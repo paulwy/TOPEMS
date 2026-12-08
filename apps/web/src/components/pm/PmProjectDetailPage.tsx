@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Edit, DollarSign, FileText, TrendingUp } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -18,18 +18,11 @@ import {
 } from '@mui/material';
 
 import GanttChart from '@/components/pm/GanttChart';
-import { pmApi, settlementApi } from '@/api/pm';
-import type {
-  ProjectPhase,
-  ProjectMilestone,
-  GanttPhase,
-  GanttMilestone,
-  Settlement,
-  SettlementItem,
-  SettlementAdjustment,
-} from '@/api/pm';
+import { pmApi } from '@/api/pm';
+import type { ProjectPhase, ProjectMilestone, GanttPhase, GanttMilestone } from '@/api/pm';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { ActionButton, StatusBadge, PageContainer } from '@/components/common';
+import PmSettlementPanel from './PmSettlementPanel';
 import { designTokens } from '@/theme/tokens';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -80,30 +73,6 @@ const PmProjectDetailPage: React.FC = () => {
     enabled: !!id,
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
-  });
-
-  const [selectedSettlementId, setSelectedSettlementId] = useState<string | null>(null);
-
-  const settlementsQuery = useQuery({
-    queryKey: [...QUERY_KEYS.PM.PROJECT(id || ''), 'settlements'],
-    queryFn: () => settlementApi.list(id || ''),
-    enabled: !!id,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
-  });
-
-  const settlementItemsQuery = useQuery({
-    queryKey: [...QUERY_KEYS.PM.PROJECT(id || ''), 'settlement_items', selectedSettlementId],
-    queryFn: () => settlementApi.items(selectedSettlementId || ''),
-    enabled: !!selectedSettlementId,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const settlementAdjustmentsQuery = useQuery({
-    queryKey: [...QUERY_KEYS.PM.PROJECT(id || ''), 'settlement_adjustments', selectedSettlementId],
-    queryFn: () => settlementApi.adjustments(selectedSettlementId || ''),
-    enabled: !!selectedSettlementId,
-    staleTime: 5 * 60 * 1000,
   });
 
   const project =
@@ -1134,245 +1103,6 @@ const PmProjectDetailPage: React.FC = () => {
     );
   }, [project, t]);
 
-  const settlements = useMemo(() => {
-    const res = settlementsQuery.data;
-    return res && res.success && res.data ? res.data : [];
-  }, [settlementsQuery.data]);
-
-  const selectedSettlement = useMemo(
-    () => settlements.find((item) => item.id === selectedSettlementId) ?? null,
-    [settlements, selectedSettlementId]
-  );
-
-  const settlementItems = useMemo(() => {
-    const res = settlementItemsQuery.data;
-    return res && res.success && res.data ? res.data : [];
-  }, [settlementItemsQuery.data]);
-
-  const settlementAdjustments = useMemo(() => {
-    const res = settlementAdjustmentsQuery.data;
-    return res && res.success && res.data ? res.data : [];
-  }, [settlementAdjustmentsQuery.data]);
-
-  const settlementStatusLabel = useMemo(
-    () => ({
-      draft: t('pm.settlement_page.k22'),
-      pending: t('pm.settlement_page.k23'),
-      approved: t('pm.settlement_page.k24'),
-      rejected: t('pm.settlement_page.k25'),
-    }),
-    [t]
-  );
-
-  const settlementContent = useMemo(() => {
-    if (settlementsQuery.isPending) {
-      return (
-        <Box sx={{ p: 3 }}>
-          <LinearProgress />
-        </Box>
-      );
-    }
-
-    if (settlements.length === 0) {
-      return (
-        <Card>
-          <CardContent sx={{ py: 6, textAlign: 'center' }}>
-            <Typography sx={{ color: 'text.secondary' }}>{t('pm.settlement_page.k9')}</Typography>
-          </CardContent>
-        </Card>
-      );
-    }
-
-    const itemsActualTotal = settlementItems.reduce(
-      (sum, item) => sum + Number(item.actual_amount || 0),
-      0
-    );
-    const mismatch =
-      selectedSettlement &&
-      settlementItems.length > 0 &&
-      Math.abs(itemsActualTotal - Number(selectedSettlement.amount || 0)) > 0.005;
-
-    return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <Card>
-          <CardHeader
-            title={t('pm.settlement_page.k0')}
-            subheader={`${settlements.length}`}
-          />
-          <CardContent>
-            <Table size='small'>
-              <TableHead>
-                <TableRow>
-                  <TableCell>{t('pm.settlement_page.k1')}</TableCell>
-                  <TableCell>{t('pm.settlement_page.k2')}</TableCell>
-                  <TableCell>{t('pm.settlement_page.k3')}</TableCell>
-                  <TableCell>{t('pm.settlement_page.k4')}</TableCell>
-                  <TableCell align='right'>{t('pm.settlement_page.k5')}</TableCell>
-                  <TableCell>{t('pm.settlement_page.k7')}</TableCell>
-                  <TableCell>{t('pm.settlement_page.k8')}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {settlements.map((item: Settlement) => (
-                  <TableRow
-                    key={item.id}
-                    hover
-                    selected={item.id === selectedSettlementId}
-                    onClick={() => setSelectedSettlementId(item.id)}
-                    sx={{ cursor: 'pointer' }}
-                  >
-                    <TableCell>{item.settlement_no || '-'}</TableCell>
-                    <TableCell>{item.settlement_name || '-'}</TableCell>
-                    <TableCell>{item.settlement_type}</TableCell>
-                    <TableCell>
-                      {item.settlement_date
-                        ? new Date(item.settlement_date).toLocaleDateString()
-                        : '-'}
-                    </TableCell>
-                    <TableCell align='right'>
-                      {formatMoney(Number(item.amount || 0))} {item.currency || ''}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        status={item.status}
-                        label={
-                          settlementStatusLabel[
-                            item.status as keyof typeof settlementStatusLabel
-                          ] || item.status
-                        }
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {item.settlement_period_start && item.settlement_period_end
-                        ? `${new Date(item.settlement_period_start).toLocaleDateString()} ~ ${new Date(
-                            item.settlement_period_end
-                          ).toLocaleDateString()}`
-                        : '-'}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        {selectedSettlement && (
-          <Card>
-            <CardHeader
-              title={`${t('pm.settlement_page.k10')} · ${selectedSettlement.settlement_name || selectedSettlement.settlement_no || ''}`}
-            />
-            <CardContent>
-              {mismatch && (
-                <Typography
-                  variant='body2'
-                  color='warning.main'
-                  sx={{ mb: 2 }}
-                >
-                  {t('pm.settlement_page.k21')}
-                </Typography>
-              )}
-              <Table size='small'>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t('pm.settlement_page.k2')}</TableCell>
-                    <TableCell>{t('pm.settlement_page.k11')}</TableCell>
-                    <TableCell>{t('pm.settlement_page.k12')}</TableCell>
-                    <TableCell>{t('pm.settlement_page.k13')}</TableCell>
-                    <TableCell>{t('pm.settlement_page.k14')}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {settlementItems.map((item: SettlementItem) => (
-                    <TableRow key={item.id}>
-                      <TableCell>{item.item_name}</TableCell>
-                      <TableCell>{formatMoney(Number(item.budget_amount || 0))}</TableCell>
-                      <TableCell>{formatMoney(Number(item.actual_amount || 0))}</TableCell>
-                      <TableCell>{formatMoney(Number(item.variance_amount || 0))}</TableCell>
-                      <TableCell>
-                        {item.variance_percent !== undefined && item.variance_percent !== null
-                          ? `${Number(item.variance_percent).toFixed(2)}%`
-                          : '-'}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {settlementItems.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5}>
-                        <Typography
-                          variant='body2'
-                          color='text.secondary'
-                        >
-                          {t('pm.settlement_page.k9')}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-              <Box sx={{ display: 'flex', gap: 4, mt: 2 }}>
-                <Typography variant='body2'>
-                  {t('pm.settlement_page.k19')}: {formatMoney(itemsActualTotal)}
-                </Typography>
-                <Typography variant='body2'>
-                  {t('pm.settlement_page.k20')}:{' '}
-                  {formatMoney(Number(selectedSettlement.amount || 0))}
-                </Typography>
-              </Box>
-
-              <Typography
-                variant='subtitle2'
-                sx={{ mt: 3, mb: 1 }}
-              >
-                {t('pm.settlement_page.k15')}
-              </Typography>
-              <Table size='small'>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t('pm.settlement_page.k16')}</TableCell>
-                    <TableCell align='right'>{t('pm.settlement_page.k5')}</TableCell>
-                    <TableCell>{t('pm.settlement_page.k17')}</TableCell>
-                    <TableCell>{t('pm.settlement_page.k18')}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {settlementAdjustments.map((item: SettlementAdjustment) => (
-                    <TableRow key={item.id}>
-                      <TableCell>{item.adjustment_type}</TableCell>
-                      <TableCell align='right'>{formatMoney(Number(item.amount || 0))}</TableCell>
-                      <TableCell>{item.reason || '-'}</TableCell>
-                      <TableCell>{item.description || '-'}</TableCell>
-                    </TableRow>
-                  ))}
-                  {settlementAdjustments.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={4}>
-                        <Typography
-                          variant='body2'
-                          color='text.secondary'
-                        >
-                          {t('pm.settlement_page.k9')}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        )}
-      </Box>
-    );
-  }, [
-    settlementsQuery.isPending,
-    settlements,
-    settlementItems,
-    settlementAdjustments,
-    selectedSettlement,
-    selectedSettlementId,
-    settlementStatusLabel,
-    t,
-  ]);
-
   const tabs: TabConfig[] = useMemo(
     () => [
       {
@@ -1446,7 +1176,7 @@ const PmProjectDetailPage: React.FC = () => {
       {
         id: 'settlement',
         label: t('pm.settlement_page.k0'),
-        content: settlementContent,
+        content: <PmSettlementPanel projectId={id || ''} />,
       },
     ],
     [
@@ -1454,7 +1184,6 @@ const PmProjectDetailPage: React.FC = () => {
       phasesContent,
       milestonesContent,
       financeContent,
-      settlementContent,
       project,
       ganttPhases,
       ganttMilestones,
