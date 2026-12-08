@@ -116,31 +116,6 @@
    "closed": false
   },
   {
-   "key": "lims.qa_lab_instruments.status",
-   "schema": "lims",
-   "table": "qa_lab_instruments",
-   "column": "status",
-   "allowed": [
-    "calibrated",
-    "normal"
-   ],
-   "enum": null,
-   "test_only": false,
-   "owner": "lims",
-   "prod_leak": [],
-   "test_leak": [],
-   "indirect": [],
-   "reads": [
-    "svc/lims/src/modules/statistics.rs:138 reads calibration",
-    "svc/lims/src/modules/statistics.rs:144 reads maintenance",
-    "svc/lims/src/modules/statistics.rs:150 reads disabled",
-    "svc/lims/src/modules/dashboard.rs:125 reads calibration",
-    "svc/lims/src/modules/dashboard.rs:131 reads maintenance",
-    "svc/lims/src/modules/dashboard.rs:137 reads disabled"
-   ],
-   "closed": false
-  },
-  {
    "key": "lims.qa_lims_instrument_data.status",
    "schema": "lims",
    "table": "qa_lims_instrument_data",
@@ -260,5 +235,5 @@
   }
  ],
  "closed": 6,
- "leak": 7
+ "leak": 6
 }
