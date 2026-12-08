@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { CreateRiskEventInput, RiskEvent } from './types';
 
 export const riskApi = {
   list: async (projectId: string) => {
@@ -30,6 +31,14 @@ export const riskApi = {
     }
   ) => {
     return apiClient.pm.post(`/projects/${projectId}/risks`, data);
+  },
+
+  events: async (id: string) => {
+    return apiClient.pm.get<RiskEvent[]>(`/risks/${id}/events`);
+  },
+
+  createEvent: async (id: string, data: CreateRiskEventInput) => {
+    return apiClient.pm.post(`/risks/${id}/events`, data);
   },
 
   update: async (
