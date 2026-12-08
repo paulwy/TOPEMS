@@ -856,6 +856,27 @@ jobs:
         run: node scripts/ci/check-nullable-mapping.mjs --gate
 
   # ──────────────────────────────────────────────────────────────────────────
+  # status-provenance：前端状态值的「出处」门禁（2026-12-09 新增）
+  # status-vocab 只保证「值不出基线」，而基线是照代码冻结的：页面新写一个后端永
+  # 不产生的值，补进基线就绿了。本门禁把每个前端 status 值到后端真源查出处：
+  #   同域服务 svc/<domain>（别名见脚本 DOMAIN_ALIAS）/ 库内 CHECK 值集 → 放行
+  #   全仓后端词表、共享基元里出现过 → 放行
+  #   其余必须登 scripts/ci/status-provenance-allowlist.json（类别 + 理由），否则红
+  # 纯静态：只跑仓库内扫描，不连库、不编译。
+  # 本地复现：node scripts/ci/check-status-provenance.mjs --gate
+  # ──────────────────────────────────────────────────────────────────────────
+  status-provenance-gate:
+    name: Gate · frontend status value provenance
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Run status provenance gate (fail on values backend never produces)
+        run: node scripts/ci/check-status-provenance.mjs --gate
+
+  # ──────────────────────────────────────────────────────────────────────────
   # seed-quality：种子/演示迁移质量门禁（2026-12-01 种子审计后新增）
   # 规则：事务化、幂等（ON CONFLICT/NOT EXISTS）、禁止会话级 SET app.*、
   #       文件名含 demo 必须带生产库守卫；历史遗留演示迁移见
@@ -3018,6 +3039,7 @@ jobs:
       - changelog-gate
       - error-handling-gate
       - silent-fallback-gate
+      - status-provenance-gate
       - gate-selftest
     if: always()
     steps:
@@ -3085,6 +3107,7 @@ jobs:
           echo "| CHANGELOG 发布校验 (P2-3 · tag only) | ${{ needs.changelog-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Gate T · 统一错误出口 (错误泄露 / 业务层 anyhow · V517) | ${{ needs.error-handling-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Gate SZ · 查询失败静默归零 (静默 unwrap_or 兜底) | ${{ needs.silent-fallback-gate.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Gate SP · 前端状态值出处 (同域服务/库约束/白名单) | ${{ needs.status-provenance-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| SQLx Cache Freshness (D-track · advisory · non-blocking) | ${{ steps.sqlx-cache.outputs.status || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           # [P3-6 2026-10-24] 补汇总行：needs 声明了 schema-defense-drift 但表中无行（此前漏汇总）
@@ -3108,7 +3131,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); only fail on failure/cancelled.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           FAILED=false
           for result in $RESULTS; do
@@ -3428,6 +3451,7 @@ jobs:
       - desktop-build
       - error-handling-gate
       - silent-fallback-gate
+      - status-provenance-gate
       - gate-selftest
       - quality-gate
       - schema-boundary-gate

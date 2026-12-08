@@ -113,6 +113,7 @@ run "账本 DDL 漂移" bash scripts/ci/check-ledger-ddl-drift.sh --selftest
 run "迁移插入形态" bash scripts/ci/check-migration-insert-shape.sh --selftest
 run "cargo 变更执行器" bash scripts/ci/run-cargo-changed.sh --selftest
 run "status 词表" node scripts/audit-status-vocabulary.mjs --selftest
+run "status 出处" node scripts/ci/check-status-provenance.mjs --selftest
 run "status 前后端一致" python3 scripts/audit-status-fe-be-parity.py --selftest
 run "status 流转闭环" python3 scripts/audit-status-flow-closure.py --selftest
 run "影子副本" node scripts/check-shadow-copies.mjs --selftest

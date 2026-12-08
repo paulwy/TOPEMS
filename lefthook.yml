@@ -1191,6 +1191,17 @@ pre-push:
         echo "处置：先核实来源（grep 使用点或迁移 COMMENT ON TABLE），确认后 bash scripts/ci/regen-assets.sh vocab --write 重写基线" >&2
         exit 1
 
+    # [Gate STATUS-PROVENANCE] 前端状态值的「出处」校验：status-vocab 只保证值不出基线，
+    # 基线本身是照代码冻结的——页面新写一个后端永不产生的值，补进基线就绿了。
+    # 本门禁把每个前端值到后端真源查一遍：同域服务 svc/<domain>（别名见脚本 DOMAIN_ALIAS）
+    # 或库内 CHECK 值集 → 放行；全仓后端词表/共享基元出现过 → 放行；其余必须登在
+    # scripts/ci/status-provenance-allowlist.json 并写明类别与理由，否则 FAIL。
+    # 白名单手维护、没有自动写入：真业务值补后端，前端瞬时态才登记。
+    status-provenance:
+      tags: frontend
+      glob: '{apps/web/src/**,svc/**/*.rs,docs/database/status-check-catalog.json,packages/shared-types/src/status-vocabulary.ts,scripts/audit-status-vocabulary.mjs,scripts/ci/check-status-provenance.mjs,scripts/ci/status-provenance-allowlist.json}'
+      run: node scripts/ci/check-status-provenance.mjs --gate
+
     # [Gate SHADOW] 影子副本复活检测（B2/B3）：权威表在 X schema，禁止在 Y schema
     # 再出现同名空副本（search_path 排序不对时写入会落到副本，请求成功但数据无人读）。
     # 清单 scripts/ci/shadow-copies-watch.json；无 DSN 时 SKIP（与其它连库钩子同口径）。

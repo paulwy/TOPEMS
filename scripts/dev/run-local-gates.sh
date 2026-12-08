@@ -188,6 +188,7 @@ stage_fast() {
   need_file scripts/ci/check-nullable-mapping.mjs && run_gate "可空列×非Option 阻断" "node scripts/ci/check-nullable-mapping.mjs --gate"
 
   # 前端
+  need_file scripts/ci/check-status-provenance.mjs && run_gate "状态值出处(前端↔后端)" "node scripts/ci/check-status-provenance.mjs --gate"
   need_file scripts/ci/frontend-lint.sh && run_gate "前端 lint" "bash scripts/ci/frontend-lint.sh"
   need_file scripts/ci/check-i18n.cjs && run_gate "i18n 质量" "node scripts/ci/check-i18n.cjs --mode=quality --strict"
   need_file scripts/ci/check-hardcoded-precise.sh && run_gate "硬编码中文精确扫描" "bash scripts/ci/check-hardcoded-precise.sh"
