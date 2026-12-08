@@ -52,7 +52,7 @@ const apiAdapter: CrudApiAdapter = {
     const response = await pdmApi.listProductConfigs();
     if (response.success && response.data) {
       const data = response.data as unknown as Record<string, unknown>;
-      const items = Array.isArray(data) ? data : data.items || [];
+      const items = Array.isArray(data) ? data : data.configurations || data.items || [];
       const flatItems = (items as ProductConfig[]).map(flattenConfig);
       return { data: flatItems as unknown as Record<string, unknown>[], total: flatItems.length };
     }
@@ -131,7 +131,7 @@ export const PdmProductConfigPage: React.FC = () => {
       const response = await pdmApi.listProductConfigs();
       if (response.success && response.data) {
         const data = response.data as unknown as Record<string, unknown>;
-        const items = Array.isArray(data) ? data : data.items || [];
+        const items = Array.isArray(data) ? data : data.configurations || data.items || [];
         return (items as ProductConfig[]).map(flattenConfig);
       }
       return [];
