@@ -65,11 +65,13 @@ pub fn create_routes() -> Router<AppState> {
 /// 事故类别码（DB 列 accident_type），与前端 accidentSchema 选项一一对应。
 pub const ACCIDENT_TYPE_CODES: &[&str] = &["safety", "environment", "health", "property"];
 /// 事故等级码（DB 列 severity），从轻到重：general < larger < major < particularly_major。
-pub const ACCIDENT_SEVERITY_CODES: &[&str] =
-    &["general", "larger", "major", "particularly_major"];
+pub const ACCIDENT_SEVERITY_CODES: &[&str] = &["general", "larger", "major", "particularly_major"];
 
 /// 词表校验：类别允许为空（历史行），等级必填；非法值由调用方转 400。
-fn validate_accident_vocab(accident_type: Option<&str>, severity: &str) -> Result<(), &'static str> {
+fn validate_accident_vocab(
+    accident_type: Option<&str>,
+    severity: &str,
+) -> Result<(), &'static str> {
     if let Some(t) = accident_type {
         if !ACCIDENT_TYPE_CODES.contains(&t) {
             return Err("无效的事故类别");
@@ -1794,7 +1796,10 @@ mod tests {
         assert_eq!(classify_accident(30, 0, 0.0), "particularly_major");
         assert_eq!(classify_accident(0, 100, 0.0), "particularly_major");
         assert_eq!(classify_accident(0, 0, 100_000_000.0), "particularly_major");
-        assert_eq!(classify_accident(100, 200, 500_000_000.0), "particularly_major");
+        assert_eq!(
+            classify_accident(100, 200, 500_000_000.0),
+            "particularly_major"
+        );
     }
 
     #[test]
