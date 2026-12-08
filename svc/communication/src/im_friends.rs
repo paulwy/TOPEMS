@@ -322,11 +322,23 @@ pub async fn send_request(
     .await
     .map_err(db_err)?;
 
+    let request_id = row.try_get::<Uuid, _>("id").ok();
+    let message = row.try_get::<Option<String>, _>("message").ok().flatten();
+    let created_at = row
+        .try_get::<chrono::DateTime<chrono::Utc>, _>("created_at")
+        .ok();
+
+    // 通知被申请人：best-effort，通知失败不阻断申请主流程。
+    if let Some(rid) = request_id {
+        let (title, content, data) = friend_request_notification(rid, me, message.as_deref());
+        insert_im_notification(conn, tenant_id, target, &title, &content, data).await;
+    }
+
     Ok(json!({
         "status": "pending",
-        "request_id": row.try_get::<Uuid, _>("id").ok(),
-        "message": row.try_get::<Option<String>, _>("message").ok().flatten(),
-        "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
+        "request_id": request_id,
+        "message": message,
+        "created_at": created_at,
         "duplicated": false,
     }))
 }
@@ -380,6 +392,10 @@ pub async fn accept_request(
     }
 
     insert_bidirectional_friends(conn, tenant_id, req.from_user_id, me).await?;
+
+    // 通知申请人：申请已被接受（best-effort，失败不影响好友关系）。
+    let (title, content, data) = friend_accepted_notification(request_id, me);
+    insert_im_notification(conn, tenant_id, req.from_user_id, &title, &content, data).await;
 
     Ok(json!({
         "status": "accepted",
@@ -544,6 +560,88 @@ pub async fn list_requests_db(
         "page_size": page_size,
         "direction": direction,
     }))
+}
+
+/// 待处理（pending）的收到申请数，用于通讯录 Tab / 全局申请角标。
+pub async fn count_pending_incoming(
+    conn: &mut PgConnection,
+    tenant_id: Uuid,
+    me: Uuid,
+) -> ImResult<i64> {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM communication.im_friend_requests
+         WHERE tenant_id = $1 AND to_user_id = $2 AND status = 'pending'",
+    )
+    .bind(tenant_id)
+    .bind(me)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db_err)?;
+    Ok(count)
+}
+
+/// 构造“收到新的好友申请”通知的标题/正文/跳转数据（纯函数，便于单测）。
+fn friend_request_notification(
+    request_id: Uuid,
+    from_user_id: Uuid,
+    message: Option<&str>,
+) -> (String, String, Value) {
+    let title = "新的好友申请".to_string();
+    let trimmed = message.map(str::trim).filter(|m| !m.is_empty());
+    let content = match trimmed {
+        Some(m) => m.chars().take(200).collect::<String>(),
+        None => "有人请求添加你为好友".to_string(),
+    };
+    let data = json!({
+        "source": "im_friend_request",
+        "request_id": request_id,
+        "from_user_id": from_user_id,
+        "link": "/im/contacts?tab=requests",
+    });
+    (title, content, data)
+}
+
+/// 构造“好友申请已通过”通知的标题/正文/跳转数据（纯函数，便于单测）。
+fn friend_accepted_notification(request_id: Uuid, friend_user_id: Uuid) -> (String, String, Value) {
+    let title = "好友申请已通过".to_string();
+    let content = "对方已接受你的好友申请".to_string();
+    let data = json!({
+        "source": "im_friend_accepted",
+        "request_id": request_id,
+        "friend_user_id": friend_user_id,
+        "link": "/im/contacts?tab=friends",
+    });
+    (title, content, data)
+}
+
+/// 写入一条 IM 好友相关站内通知（`public.core_notifications`）。
+///
+/// 通知是附属能力：写入失败仅记录告警，不阻断好友申请/接受的主事务结果。
+async fn insert_im_notification(
+    conn: &mut PgConnection,
+    tenant_id: Uuid,
+    user_id: Uuid,
+    title: &str,
+    content: &str,
+    data: Value,
+) {
+    let id = Uuid::new_v4();
+    let result = sqlx::query(
+        "INSERT INTO public.core_notifications
+            (id, user_id, title, content, notification_type, priority, data, tenant_id, created_at)
+         VALUES ($1, $2, $3, $4, 'system', 2, $5, $6, NOW())",
+    )
+    .bind(id)
+    .bind(user_id)
+    .bind(title)
+    .bind(content)
+    .bind(data)
+    .bind(tenant_id)
+    .execute(&mut *conn)
+    .await;
+    if let Err(e) = result {
+        tracing::warn!("IM 好友站内通知写入失败（不影响好友关系）: {e}");
+    }
 }
 
 /// 解除好友：软删双向两行；幂等（原本不存在也返回 removed=false）。
@@ -852,6 +950,37 @@ pub async fn list_friend_requests(
 }
 
 #[utoipa::path(
+    get,
+    security(("BearerAuth" = ["communication:read"])),
+    path = "/im/friend-requests/pending-count",
+    tag = "im",
+    responses(
+        (status = 200, description = "待处理（pending）收到的好友申请数", body = serde_json::Value),
+        (status = 401, description = "未认证"),
+        (status = 500, description = "服务内部错误"),
+    )
+)]
+pub async fn pending_request_count(
+    State(_db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> Json<Value> {
+    let ctx = match im_ctx(&claims) {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return fail((500, "数据库事务上下文缺失".to_string()));
+    };
+    let conn: &mut PgConnection = &mut **txn;
+    match count_pending_incoming(conn, ctx.tenant_id, ctx.user_id).await {
+        Ok(count) => ok(json!({"count": count}), "获取待处理申请数成功"),
+        Err(e) => fail(e),
+    }
+}
+
+#[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:write"])),
     path = "/im/friend-requests/{id}/accept",
@@ -1006,5 +1135,34 @@ mod tests {
         assert!(!can_respond("accepted"));
         assert!(!can_respond("rejected"));
         assert!(!can_respond("cancelled"));
+    }
+
+    #[test]
+    fn friend_request_notification_payload() {
+        let rid = Uuid::parse_str("33333333-3333-4333-8333-333333333333").unwrap();
+        let from = me();
+        let (title, content, data) = friend_request_notification(rid, from, Some("  你好  "));
+        assert_eq!(title, "新的好友申请");
+        assert_eq!(content, "你好");
+        assert_eq!(data["source"], "im_friend_request");
+        assert_eq!(data["request_id"], rid.to_string());
+        assert_eq!(data["from_user_id"], from.to_string());
+        assert_eq!(data["link"], "/im/contacts?tab=requests");
+
+        let (_, empty_content, _) = friend_request_notification(rid, from, Some("   "));
+        assert_eq!(empty_content, "有人请求添加你为好友");
+    }
+
+    #[test]
+    fn friend_accepted_notification_payload() {
+        let rid = Uuid::parse_str("44444444-4444-4444-8444-444444444444").unwrap();
+        let friend = me();
+        let (title, content, data) = friend_accepted_notification(rid, friend);
+        assert_eq!(title, "好友申请已通过");
+        assert_eq!(content, "对方已接受你的好友申请");
+        assert_eq!(data["source"], "im_friend_accepted");
+        assert_eq!(data["request_id"], rid.to_string());
+        assert_eq!(data["friend_user_id"], friend.to_string());
+        assert_eq!(data["link"], "/im/contacts?tab=friends");
     }
 }
