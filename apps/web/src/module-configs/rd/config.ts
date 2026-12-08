@@ -18,6 +18,7 @@ export const RD_PATHS = {
   formulaCreate: '/rd/formula/create',
   material: '/rd/material',
   patent: '/rd/patent',
+  researchCost: '/rd/research-cost',
   code: '/rd/code',
   build: '/rd/build',
   test: '/rd/test',
@@ -248,6 +249,24 @@ const rsPatentListRoute: RouteConfigV2 = {
   group: 'master',
 };
 
+const rsResearchCostListRoute: RouteConfigV2 = {
+  path: RD_PATHS.researchCost,
+  element: lazyWithRetry(
+    () => import('@/components/rd/RsResearchCostListPage'),
+    'RsResearchCostListPage'
+  ),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-research-cost');
+  },
+  titleKey: 'rd.nav.rd-research-cost',
+  code: 'rd-research-cost',
+  requiredPermissions: ['rd:research_cost:read', 'rd:dashboard:read'],
+  action: 'read',
+  template: 'list',
+  group: 'master',
+};
+
 const rsCodeRoute: RouteConfigV2 = {
   path: RD_PATHS.code,
   element: lazyWithRetry(() => import('@/components/rd/RsCodePage'), 'RsCodePage'),
@@ -444,6 +463,7 @@ export const rdModuleConfig: RouteModuleConfig = {
     rsFormulaDetailRoute,
     rsMaterialListRoute,
     rsPatentListRoute,
+    rsResearchCostListRoute,
     rsCodeRoute,
     rsBuildRoute,
     rsTestRoute,
@@ -591,6 +611,22 @@ export const rdNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('rd.nav.rd-patent_desc');
+      },
+    },
+    {
+      code: 'rd-research-cost',
+      get label() {
+        return i18n.t('rd.nav.rd-research-cost');
+      },
+      labelKey: 'rd.nav.rd-research-cost',
+      icon: 'Receipt',
+      path: RD_PATHS.researchCost,
+      permission: 'rd:research_cost:read',
+      order: 10,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('rd.nav.rd-research-cost_desc');
       },
     },
     {
