@@ -271,7 +271,7 @@ modules:
     services: [bi, erp, gis]
     schemas: [bi, crm, erp, finance, gis, hrm, iam, master_data, public]
     primary_tables: [bi.audit_logs, crm.audit_logs, erp.audit_logs, erp.bank_accounts, gis.business_locations, gis.devices, gis.factory_maps, gis.geodata, gis.locations, gis.maps]
-    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, fences, geojson, laboratory, master-data, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, system, templates, visualization, widget, widgets]
+    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, fences, geojson, laboratory, master-data, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, system, templates, widget, widgets]
   - name: crm
     route_prefix: /crm
     api_dirs: [crm, finance]
@@ -478,7 +478,7 @@ modules:
     services: [bi, unified-core]
     schemas: [bi, hrm, iam, public]
     primary_tables: [public.reports, bi.report_execution_records, bi.report_schedules, bi.report_subscriptions, bi.report_templates, bi.reports, iam.ehs_dashboard_snapshots, iam.lims_dashboard_snapshots, iam.pdm_dashboard_snapshots, iam.permission_audit_logs]
-    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, drilldown, laboratory, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, templates, visualization, widget, widgets]
+    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, drilldown, laboratory, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, templates, widget, widgets]
   - name: scm
     route_prefix: /scm
     api_dirs: [master-data, scm]

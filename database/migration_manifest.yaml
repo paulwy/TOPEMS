@@ -5023,3 +5023,10 @@ backfilled_legacy_versions:
     effect: "删除 20261208450000 误加的 lims.qa_lims_pt_plans 约束 ck_pt_plans_status_codes：其词表 planning/in_progress/completed/evaluated 与既有 ck_qa_lims_pt_plans_status_sc（planning/sample_received/testing/evaluated）冲突，会让状态更新被既有约束拒绝；状态词表以既有约束为准。DO 块内判存在再删，缺表的库上是 no-op。"
     destructive_scan: "有 1 条 ALTER TABLE DROP CONSTRAINT（DO 块内判存在，仅删 450000 新增的 ck_pt_plans_status_codes）；无 DROP TABLE/DROP COLUMN/DELETE/TRUNCATE。"
     note: "2026-12-08 撤销 450000 的 PT 状态约束（#874）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208470000"
+    file: "database/migrations/20261208470000_rd_test_asset_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#897 合入时只落了迁移与前后端契约，台账缺条目。"
+    effect: "两处码值化：1) rd.test_cases.status 撤掉 20261202000015 的单值冻结 ck_test_cases_status_frozen，默认值改为 pending，并新增 CHECK ck_test_cases_status_codes（pending/passed/failed，NOT VALID）；另加 ck_test_cases_case_type_codes（function/performance/stress/ui/security，NOT VALID）。2) erp.assets.category 的 3 行历史中文值（生产设备/检测设备/物流设备）就地 UPDATE 为 production_equipment/inspection_equipment/logistics_equipment（另含电子设备/办公设备/家具/其他四码映射），并新增 CHECK ck_assets_category_codes（七码，NOT VALID）。迁移用 BEGIN/COMMIT 显式事务。"
+    destructive_scan: "有 1 条 UPDATE（erp.assets.category，WHERE category IN 7 个中文值，destructive-max-rows 3）；有 1 条 ALTER TABLE DROP CONSTRAINT（ck_test_cases_status_frozen，DO 块内判存在）；无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；余为 1 条 ALTER COLUMN SET DEFAULT + 3 条 ADD CONSTRAINT（DO 块内 IF NOT EXISTS 幂等）。"
+    note: "2026-12-08 第 7 批 rd 测试用例状态与 erp 资产类别码值化（#897）；本条目只补台账登记，不改迁移内容。"

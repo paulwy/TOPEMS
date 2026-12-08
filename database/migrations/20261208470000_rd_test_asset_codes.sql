@@ -10,7 +10,6 @@
 --    生产 3 行里是中文（生产设备/检测设备/物流设备），回填为码值后
 --    加 NOT VALID CHECK（不校验历史行，但挡住后续中文写入）。
 
-BEGIN;
 
 -- ---------- rd.test_cases.status ----------
 DO $$
@@ -105,4 +104,3 @@ BEGIN
   END IF;
 END $$;
 
-COMMIT;
