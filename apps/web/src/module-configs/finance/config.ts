@@ -439,6 +439,40 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.riskControl,
+      element: lazyWithRetry(
+        () => import('@/components/finance/RiskControlWorkbenchPage'),
+        'RiskControlWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-risk-control',
+      get title() {
+        return i18n.t('finance.nav.finance-risk-control');
+      },
+      titleKey: 'finance.nav.finance-risk-control',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:risk:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.taxV56,
+      element: lazyWithRetry(
+        () => import('@/components/finance/TaxCompliancePage'),
+        'TaxCompliancePage'
+      ),
+      module: 'finance',
+      code: 'finance-tax-v56',
+      get title() {
+        return i18n.t('finance.nav.finance-tax-v56');
+      },
+      titleKey: 'finance.nav.finance-tax-v56',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:tax:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -991,6 +1025,38 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('finance.nav.finance-assets_desc');
+      },
+    },
+    {
+      code: 'finance-risk-control',
+      get label() {
+        return i18n.t('finance.nav.finance-risk-control');
+      },
+      labelKey: 'finance.nav.finance-risk-control',
+      icon: 'Shield',
+      path: FINANCE_PATHS.riskControl,
+      permission: 'finance:risk:read',
+      order: 14,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-risk-control_desc');
+      },
+    },
+    {
+      code: 'finance-tax-v56',
+      get label() {
+        return i18n.t('finance.nav.finance-tax-v56');
+      },
+      labelKey: 'finance.nav.finance-tax-v56',
+      icon: 'FileText',
+      path: FINANCE_PATHS.taxV56,
+      permission: 'finance:tax:read',
+      order: 15,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-tax-v56_desc');
       },
     },
     {
