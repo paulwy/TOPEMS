@@ -449,3 +449,24 @@ erp 最后 5 条 P1 分属两个「后端有、前端完全没入口」的层面
   导航 `hrm-payroll-details`（order 5、`hrm:payroll:read`）。
 - 页面 `actions={['create']}`：后端只有 GET / POST，编辑与删除按钮会是假按钮，一律不开放。
 - 池：P1 34 → **33**，候选 596 → 594（GET 也从「下线候选」转为绑定）。hrm 服务 P1 清零。
+
+### BI 下钻路径执行台 + 清掉 `visualization.ts` 占位（2026-12-08，v123）
+
+`POST /drilldown/drill-down`（`analytics:viz:write`）在池里一直是 P1：前端只有 `api/bi/visualization.ts`
+里那批 v74 占位函数（`rollUp` / `createDrilldownPath` 等），整份文件无人 import —— 于是 `GET /drilldown/path`
+和 `POST /roll-up` 因「字符串在」被判已绑，唯独 drill-down 没有对应函数才留成 P1。典型的池口径失真。
+
+- 新增 `api/bi/drilldown.ts`：`listPaths`（`GET /drilldown/path`）、`drillDown`（`POST /drilldown/drill-down`）、
+  `rollUp`（`POST /drilldown/roll-up`）。响应形状按 analytics 服务真值声明 `{success,message,data}`，
+  `apiClient.bi` 泛型返回 `ApiResponse<T>` 与之不同构，故按 `unknown` 断言收口，不伪造 `data` 字段。
+- 新增 `components/bi/DrilldownPathPage.tsx`（`/bi/drilldown`，权限 `bi:drilldown:read`，执行按钮按 `analytics:viz:write` 显隐）：
+  - 路径列表展示层级链（`levels` 是 JSON 数组，元素可能是字符串或对象，取 `name/dimension/field/label`）；
+  - 下钻 / 上卷同一个 Dialog：当前层级、下钻维度、下钻值（可选）、过滤条件（JSON，可选）；
+  - **前端先做层级校验**：后端 `next_level >= levels.length` 会直接报 `Already at the lowest drill level`（HTTP 500 体），
+    所以 `current_level + 1 >= levels.length` 在本地就拦下，单层路径的下钻按钮直接禁用，不把必然失败的请求打出去；
+  - 过滤条件非法 JSON / 非对象在本地拦下，不静默把字符串提交成 `filters`。
+- 路由与导航：`BI_PATHS.drilldown = '/bi/drilldown'`，`biDrilldownRoute`（template `list`、group `analytics`），
+  导航 `bi-drilldown`（order 8）。
+- 桩件行为差异备注：测试替身 `useMutation` 会把 mutationFn 的错误再抛一次，页面统一 `Promise.resolve(mutate(...)).catch()` 吞掉，
+  失败提示仍由 `onError` → 对话框内 Alert 承担，不吞用户可见反馈。
+- 池：P1 33 → **32**，候选 594 → 593。analytics 服务 P1 清零。
