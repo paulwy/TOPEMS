@@ -788,6 +788,29 @@
       "error": {
         "delete_conv_title": "Delete failed"
       }
+    },
+    "nav": {
+      "ai-copilotFaq": "Copilot FAQ Admin",
+      "ai-copilotFaq_desc": "Maintain business Copilot FAQ knowledge"
+    },
+    "copilot_faq_page": {
+      "k0": "Active",
+      "k1": "Disabled",
+      "k2": "FAQ Management",
+      "k3": "Business copilot questions and answers",
+      "k4": "Module",
+      "k5": "Question",
+      "k6": "Answer",
+      "k7": "Keywords",
+      "k8": "Comma separated, e.g. \"expense,travel\"",
+      "k9": "Category",
+      "k10": "Status",
+      "k11": "Created at",
+      "k12": "Copilot FAQ Admin",
+      "k13": "Maintain the business copilot Q&A knowledge base for employee self-service",
+      "k14": "Home",
+      "k15": "AI Center",
+      "k16": "Copilot FAQ Admin"
     }
   },
   "v59-devex-panel": {

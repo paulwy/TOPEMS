@@ -15,6 +15,4 @@ export const aiReadOps2 = {
     apiClient.ai.get('/dify/messages'),
   listConnectors: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.ai.get('/connectors'),
-  listAdminFaqs: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.ai.get('/dsh/copilot/admin/faqs'),
 };

@@ -538,7 +538,10 @@
       "k21": "This Month",
       "k25": "Vs Last Month",
       "k29": "Add Supplier",
-      "k30": "Quick Actions"
+      "k30": "Quick Actions",
+      "k44": "Generate Replenishment Snapshot",
+      "k45": "Generated {{count}} replenishment draft rows",
+      "k46": "Failed to generate replenishment snapshot"
     },
     "mrp_plan_page": {
       "k0": "Calculation Completed",

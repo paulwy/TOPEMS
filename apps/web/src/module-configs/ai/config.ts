@@ -21,6 +21,7 @@ export const AI_PATHS = {
   governanceDashboard: '/ai/governanceDashboard',
   dshKnowledge: '/ai/dsh-knowledge',
   dshRag: '/ai/dsh-rag',
+  copilotFaq: '/ai/copilot-faq',
 } as const;
 
 const aiDashboardRoute: RouteConfigV2 = {
@@ -252,6 +253,24 @@ const governanceDashboardRoute: RouteConfigV2 = {
 };
 
 // ---- 路由配置（供路由系统使用） ----
+const copilotFaqRoute: RouteConfigV2 = {
+  path: AI_PATHS.copilotFaq,
+  element: lazyWithRetry(
+    () => import('@/components/ai/CopilotFaqAdminPage'),
+    'CopilotFaqAdminPage'
+  ),
+  module: 'ai',
+  code: 'ai-copilot-faq',
+  get title() {
+    return i18n.t('ai.nav.ai-copilotFaq');
+  },
+  titleKey: 'ai.nav.ai-copilotFaq',
+  template: 'list',
+  group: 'business',
+  requiredPermissions: ['ai:admin'],
+  action: 'read',
+};
+
 export const aiModuleConfig: RouteModuleConfig = {
   code: 'ai',
   get name() {
@@ -282,6 +301,7 @@ export const aiModuleConfig: RouteModuleConfig = {
     governanceDashboardRoute,
     dshKnowledgeRoute,
     dshRagRoute,
+    copilotFaqRoute,
   ],
 };
 
@@ -513,6 +533,22 @@ export const aiNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('ai.nav.ai-dshRag_desc');
+      },
+    },
+    {
+      code: 'ai-copilotFaq',
+      get label() {
+        return i18n.t('ai.nav.ai-copilotFaq');
+      },
+      labelKey: 'ai.nav.ai-copilotFaq',
+      icon: 'HelpCircle',
+      path: AI_PATHS.copilotFaq,
+      permission: 'ai:admin',
+      order: 6,
+      group: 'business',
+      showInTabs: true,
+      get description() {
+        return i18n.t('ai.nav.ai-copilotFaq_desc');
       },
     },
   ],
