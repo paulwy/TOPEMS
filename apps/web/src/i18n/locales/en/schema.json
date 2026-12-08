@@ -1793,8 +1793,8 @@
       "status": {
         "label": "Status",
         "option": {
-          "active": "Active",
-          "inactive": "Inactive"
+          "active": "Enabled",
+          "inactive": "Disabled"
         }
       },
       "barcode": {
@@ -1813,9 +1813,9 @@
         "status": {
           "label": "Status",
           "option": {
-            "all": "All statuses",
-            "active": "Active",
-            "inactive": "Inactive"
+            "all": "All Statuses",
+            "active": "Enabled",
+            "inactive": "Disabled"
           }
         },
         "category": {
