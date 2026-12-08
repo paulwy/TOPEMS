@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-08T05:52:17.870Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-08T06:21:00.014Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,7 +8,7 @@
 
 ## 汇总
 
-- 前端：41 个域、516 个不同值
+- 前端：41 个域、517 个不同值
 - 后端：28 个服务、690 个不同值
 - 代码用到但库内无任何约束覆盖的值：861 个（前端+后端合计）
 
@@ -28,7 +28,7 @@
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 14 |
 | erp | 29 | 64 | 22 |
-| finance | 27 | 79 | 14 |
+| finance | 27 | 83 | 14 |
 | gis | 1 | 11 | 0 |
 | hrm | 19 | 52 | 9 |
 | iam | 1 | 2 | 0 |
@@ -51,7 +51,7 @@
 | srm | 21 | 66 | 11 |
 | system | 6 | 9 | 6（该 schema 无任何 status 约束） |
 | templates | 7 | 15 | 7（该 schema 无任何 status 约束） |
-| ticket | 3 | 4 | 0 |
+| ticket | 4 | 6 | 0 |
 | tms | 14 | 35 | 8 |
 | ui | 7 | 26 | 7（该 schema 无任何 status 约束） |
 | web-shared | 64 | 418 | 64（该 schema 无任何 status 约束） |
@@ -110,7 +110,7 @@ active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、
 
 ### finance
 
-pending(14)、active(12)、approved(6)、draft(5)、confirmed(5)、**all**(3)、completed(3)、open(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
+active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
 
 ### gis
 
@@ -202,7 +202,7 @@ active(14)、pending(6)、draft(5)、**submitted**(5)、**completed**(5)、publi
 
 ### ticket
 
-in_progress(2)、open(1)、resolved(1)
+resolved(2)、in_progress(2)、cancelled(1)、open(1)
 
 ### tms
 
