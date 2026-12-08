@@ -266,9 +266,7 @@ pub async fn get_events(Path(aggregate_id): Path<String>) -> ApiResponse<Vec<Eve
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/views/rebuild"), (status = 403, description = "权限不足"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn rebuild_views(
-    Extension(claims): Extension<Claims>,
-) -> ApiResponse<()> {
+pub async fn rebuild_views(Extension(claims): Extension<Claims>) -> ApiResponse<()> {
     // 运维操作（全量重建读模型）：服务内强制财务管理员，与 OpenAPI 声明一致；
     // 全局 require_scope_write 写门之外的第二道显式 admin 门。
     if !claims.has_permission("finance:admin") {
