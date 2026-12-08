@@ -47,6 +47,7 @@ fn get_balance_provider(
 #[utoipa::path(
     get,
     path = "/api/dashboard/financial-summary",
+    security(()),
     tag = "dashboard",
     responses((status = 200, description = "总资产看板（进程内调用 finance AccountBalanceProvider）"), (status = 500, description = "服务内部错误")),
 )]
@@ -70,6 +71,7 @@ pub async fn financial_summary(provider: Arc<dyn AccountBalanceProvider>) -> Jso
 #[utoipa::path(
     get,
     path = "/api/dashboard/account/{code}",
+    security(()),
     tag = "dashboard",
     params(("code" = String, Path, description = "科目编码")),
     responses((status = 200, description = "指定科目余额（进程内调用）"), (status = 500, description = "服务内部错误")),
@@ -104,6 +106,7 @@ pub async fn account_balance(
 #[utoipa::path(
     get,
     path = "/api/dashboard/info",
+    security(()),
     tag = "dashboard",
     responses((status = 200, description = "进程内调用链路说明"), (status = 500, description = "服务内部错误")),
 )]

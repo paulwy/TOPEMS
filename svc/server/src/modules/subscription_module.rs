@@ -74,6 +74,7 @@ const SUB_RETURN: &str =
 #[utoipa::path(
     get,
     path = "/api/subscriptions/current",
+    security(("BearerAuth" = ["subscription:read"])),
     tag = "subscription",
     responses((status = 200, description = "当前订阅与生效 tier（过期自动降级 free）"), (status = 500, description = "服务内部错误")),
 )]
@@ -143,6 +144,7 @@ pub async fn get_current_subscription(
 #[utoipa::path(
     post,
     path = "/api/subscriptions",
+    security(("BearerAuth" = ["subscription:admin"])),
     tag = "subscription",
     responses((status = 200, description = "创建/变更订阅（同租户 upsert）"), (status = 500, description = "服务内部错误")),
 )]
@@ -213,6 +215,7 @@ pub async fn upsert_subscription(
 #[utoipa::path(
     post,
     path = "/api/subscriptions/{id}/cancel",
+    security(("BearerAuth" = ["subscription:admin"])),
     tag = "subscription",
     params(("id" = String, Path, description = "订阅 ID")),
     responses((status = 200, description = "取消订阅（生效 tier 降级 free）"), (status = 500, description = "服务内部错误")),

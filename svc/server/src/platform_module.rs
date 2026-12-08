@@ -98,6 +98,7 @@ impl Module for PlatformModule {
 #[utoipa::path(
     get,
     path = "/api/server/ready",
+    security(()),
     tag = "server",
     responses((status = 200, description = "就绪探针（依赖连通的模块清单）"), (status = 503, description = "依赖未就绪")),
 )]
@@ -126,6 +127,7 @@ pub async fn server_ready(
 #[utoipa::path(
     get,
     path = "/api/server/modules",
+    security(()),
     tag = "server",
     responses((status = 200, description = "已注册模块清单与健康状态"), (status = 500, description = "服务内部错误")),
 )]
