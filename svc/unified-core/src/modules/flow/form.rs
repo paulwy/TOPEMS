@@ -729,7 +729,10 @@ pub async fn list_versions(
         .bind(tenant)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "表单定义归属查询失败，按 0 降级");
+            0
+        });
         if owned == 0 {
             return fail(404, "表单定义不存在");
         }
@@ -799,7 +802,10 @@ pub async fn get_version(
         .bind(tenant)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "表单定义归属查询失败，按 0 降级");
+            0
+        });
         if owned == 0 {
             return fail(404, "表单定义不存在");
         }
@@ -866,7 +872,10 @@ pub async fn rollback_version(
         .bind(tenant)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "表单定义归属查询失败，按 0 降级");
+            0
+        });
         if owned == 0 {
             return fail(404, "表单定义不存在");
         }

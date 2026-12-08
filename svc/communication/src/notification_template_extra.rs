@@ -239,7 +239,10 @@ pub async fn template_versions(
         .bind(tid)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "模板版本总数统计失败，按 0 降级");
+            0
+        });
         match rows {
             Ok(rows) if !rows.is_empty() => {
                 let items: Vec<Value> = rows

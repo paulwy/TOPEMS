@@ -271,13 +271,18 @@ pub async fn health_detailed(
             .await
             .is_ok();
         let channel_stats = if tenant_id.is_some() {
-            sqlx::query(
+            match sqlx::query(
                 "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE enabled) AS enabled, COUNT(*) FILTER (WHERE status = 'error') AS errored FROM communication.notification_channels",
             )
             .fetch_optional(&mut scope)
             .await
-            .ok()
-            .flatten()
+            {
+                Ok(row) => row,
+                Err(e) => {
+                    tracing::warn!(error = %e, "health_detailed 通道统计查询失败，降级为空");
+                    None
+                }
+            }
         } else {
             None
         };

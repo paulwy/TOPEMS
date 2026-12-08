@@ -498,7 +498,10 @@ pub async fn list_webhook_events(
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "Webhook 归属查询失败，按 0 降级");
+            0
+        });
         if owned == 0 {
             return fail(404, "Webhook 不存在");
         }
@@ -523,7 +526,10 @@ pub async fn list_webhook_events(
         .bind(params.event_type.as_deref())
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "Webhook 事件总数统计失败，按 0 降级");
+            0
+        });
         match rows {
             Ok(rows) => {
                 let items: Vec<Value> = rows
@@ -575,7 +581,10 @@ pub async fn list_event_deliveries(
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "Webhook 事件归属查询失败，按 0 降级");
+            0
+        });
         if owned == 0 {
             return fail(404, "事件不存在");
         }
