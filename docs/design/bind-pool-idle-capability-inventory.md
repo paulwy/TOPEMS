@@ -254,3 +254,27 @@ v107 池 P1 65 → 64。
 - `apps/web/src` 对 `api/internal` 零引用（全仓 grep 证据）。
 
 修法是在豁免表 `contains` 增加 `/api/internal/`（并给 `POST /internal/usage/collect` 单列 extra_path）：这是按语义归类（internal 前缀本就是服务间契约），不是为消数字放宽路径匹配。归真结果：**P1 64 → 59**、非前端绑定 45 → 53、下线候选 554 → 551。剩余 P1 分布：unified-core 16、gis 14（已定性待产品）、integration 8、rd 8、erp 5、其余 6。
+
+**APQP 项目详情页 FSM 接线（2026-12-08，v111）**：`QmsApqpProjectDetailPage` 的 `handleAction = (targetStatus, requiresApproval) => { void … }` 是空实现，`FSMActionButtons` 的 apqp 表挂了 8 个转换按钮，点了全无反应。后端四个写端点语义不同，不能一律走 transition：
+
+| FSM 转换 | 端点 | 说明 |
+|---|---|---|
+| `planning → in_design`、`in_design → in_pilot` | `POST /apqp/projects/{id}/transition`（body `{target_status, operator, comment?}`） | 任意目标状态 |
+| `in_pilot → in_production`（requires_approval） | `POST /apqp/projects/{id}/approve`（body `{operator, comment?}`） | handler 固定写 in_production，不接受 target_status |
+| `in_production → completed`（requires_approval） | `POST /apqp/projects/{id}/complete` | 同上 |
+| 各非终态 → `cancelled` | `POST /apqp/projects/{id}/cancel` | 同上 |
+
+- `api/qms/apqp.ts` 补 `approveApqpProject` / `completeApqpProject` / `cancelApqpProject`（`transitionApqpStatus` 原有）。
+- 页面统一先弹「审批意见」对话框，再按目标状态分派；`operator` 取 `useAuth().user.username`；成功后 `setReloadKey` 触发整页重拉 + Snackbar。
+- 测试补 `vi.mock('@/hooks/useAuth')`（组件现在依赖它）。
+- 空实现门禁基线 42 → 41（`void-param-stub` 9 → 8）。池不变（APQP 端点本不在池内）。
+
+**未接、列入下一批的重大发现：integration 的「连接管理」整页是假实现**。核实链路：
+
+1. `api/integration/connection.ts` 自述 `@deprecated 无页面消费（预埋），后端 integration 服务未提供对应路由`，实际调 `/erp/connections`、`/erp/connections/{id}`、`/erp/connections/{id}/…`、`/erp/connections/test` —— `svc/integration` 里**根本没有** `/erp/connections`（只有 `/erp/mappings` 的 GET/POST）。
+2. 真实路由是 `/api/integration/external-erp/connections…`（`svc/integration/src/external_erp.rs::create_routes`，已 nest 到 `/external-erp`，表 `integration.erp_connections`）。
+3. `IntegrationConnectionsPage` 的 `apiAdapter` 是硬编码假数据：`list: { data: [], total: 0 }`（注释「占位实现」）、`create` 生成 `conn-${Date.now()}` 本地对象、`update`/`delete` 只弹通知，`handleTest` 注释「测试连接占位调用（原页面同样为空实现）」。
+4. `schemas/integration/connection.tsx` 的字段（`sync_frequency` / `success_count` / `error_count` / `description`）后端一个都没有；真实字段是 `name/type/api_url/api_version/app_key/app_secret/sync_direction/sync_mode/sync_interval/status/isactive/last_sync_at`。
+5. 池里 external-erp 共 21 条：8 条 P1（`toggle`、`sync/{entity}`、`company-mappings` 写、`mappings/{entity}/{mapping_id}` 写、`mappings/{entity}/batch`）+ 12 条下线候选 + 1 条占位，**全部零调用**，因为前端连 base 路径都是错的。
+
+处置建议：这一块不是「漏接一行」而是**整页虚构**，需要一步到位的重建 —— 改 base 到 `/external-erp`、按真实字段重写 schema（`app_secret` 不进列表列）、adapter 真调 api、补 toggle/同步/公司映射/实体映射四块 UI。工作量约半个页面工程，单独一批做，不要拆碎了接。

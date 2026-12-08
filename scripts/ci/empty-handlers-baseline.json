@@ -1,7 +1,7 @@
 {
   "$comment": "前端空实现处理器棘轮基线（check-empty-handlers.mjs）。只允许下降：新增命中必须修掉或说明后显式更新本文件。",
   "generated_at": "2026-12-08",
-  "total": 42,
+  "total": 41,
   "entries": [
     {
       "fp": "26f9ed0d0e81d47d",
@@ -116,12 +116,6 @@
       "file": "apps/web/src/components/pm/ProjectTimelinePage.tsx",
       "rule": "empty-handler-item",
       "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "0e87d04db0c9f68f",
-      "file": "apps/web/src/components/qms/QmsApqpProjectDetailPage.tsx",
-      "rule": "void-param-stub",
-      "hit": "=> { void targetStatus; void requiresApproval; }"
     },
     {
       "fp": "f31acea4b0b65bb2",

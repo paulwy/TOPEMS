@@ -1521,5 +1521,13 @@
   "qms.nav.qms-audit": "质量审核",
   "qms.inspectionStandard.empty": "暂无检验标准",
   "qms.fmea.component": "零部件/工序",
-  "qms.apqp.create_phase_failed": "APQP 阶段创建失败"
+  "qms.apqp.create_phase_failed": "APQP 阶段创建失败",
+  "qms.qms_apqp_project_detail_page.k36": "状态变更成功",
+  "qms.qms_apqp_project_detail_page.k37": "状态变更确认",
+  "qms.qms_apqp_project_detail_page.k38": "将切换到状态：",
+  "qms.qms_apqp_project_detail_page.k39": "审批意见（可选）",
+  "qms.qms_apqp_project_detail_page.k40": "无法确定操作人，请重新登录",
+  "qms.qms_apqp_project_detail_page.k41": "状态变更失败，请重试",
+  "qms.qms_apqp_project_detail_page.k42": "取消",
+  "qms.qms_apqp_project_detail_page.k43": "确认"
 }

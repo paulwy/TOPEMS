@@ -1033,7 +1033,15 @@
       "k32": "Approver",
       "k33": "Submit Time",
       "k34": "Approval Time",
-      "k35": "Status"
+      "k35": "Status",
+      "k36": "Status changed successfully",
+      "k37": "Confirm status change",
+      "k38": "Target status: ",
+      "k39": "Approval comment (optional)",
+      "k40": "Cannot determine operator, please sign in again",
+      "k41": "Status change failed, please retry",
+      "k42": "Cancel",
+      "k43": "Confirm"
     },
     "qms_audit_management_page": {
       "k0": "Failed to load audit plan",
