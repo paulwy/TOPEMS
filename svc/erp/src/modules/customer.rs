@@ -14,6 +14,40 @@ use crate::models::material::{CreateCustomerRequest, Customer, UpdateCustomerReq
 use crate::modules::customer_calc::{
     build_search_pattern, default_credit_limit, default_customer_status, has_customer_filters,
 };
+/// 客户类型唯一词表（与 ck_customers_customer_type_codes 对齐）
+pub const CUSTOMER_TYPE_CODES: [&str; 5] = [
+    "large_enterprise",
+    "medium_enterprise",
+    "small_enterprise",
+    "government",
+    "individual",
+];
+
+/// 客户行业唯一词表（与 ck_customers_industry_codes 对齐；列可空，非空时须在词表内）
+pub const CUSTOMER_INDUSTRY_CODES: [&str; 6] =
+    ["electronics", "machinery", "chemical", "finance", "internet", "healthcare"];
+
+fn validate_customer_type(value: &str) -> Result<(), &'static str> {
+    if CUSTOMER_TYPE_CODES.contains(&value) {
+        Ok(())
+    } else {
+        Err("无效的客户类型（应为 large_enterprise/medium_enterprise/small_enterprise/government/individual）")
+    }
+}
+
+/// 空串/纯空白视为「未填」，统一落 NULL（避免空串撞 CHECK）
+fn normalized_customer_industry(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|v| !v.is_empty())
+}
+
+fn validate_customer_industry(value: &str) -> Result<(), &'static str> {
+    if CUSTOMER_INDUSTRY_CODES.contains(&value) {
+        Ok(())
+    } else {
+        Err("无效的客户行业（应为 electronics/machinery/chemical/finance/internet/healthcare）")
+    }
+}
+
 use crate::shared::permission::{check_permission, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
@@ -270,6 +304,16 @@ pub async fn create_customer(
         return e.0;
     }
 
+    if let Err(message) = validate_customer_type(&body.customer_type) {
+        return ApiResponse::bad_request(message);
+    }
+    let industry = normalized_customer_industry(body.industry.as_deref());
+    if let Some(value) = industry {
+        if let Err(message) = validate_customer_industry(value) {
+            return ApiResponse::bad_request(message);
+        }
+    }
+
     let result = sqlx::query_as::<_, Customer>(
         only_own_schema_query!("erp", "INSERT INTO erp.customers (code, name, short_name, contact_person, contact_phone, email, address, province, city, district, customer_type, industry, scale, credit_limit, status, name_en, tenant_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NULLIF(current_setting('app.tenant_id', true), '')::UUID) RETURNING id, code, CASE WHEN $17 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, short_name, contact_person, contact_phone, email, address, province, city, district, customer_type, industry, scale, COALESCE(credit_limit, 0) AS credit_limit, status, code AS customer_code, name AS customer_name, email AS contact_email, created_at, updated_at"),
     )
@@ -284,7 +328,7 @@ pub async fn create_customer(
     .bind(body.city)
     .bind(body.district)
     .bind(body.customer_type)
-    .bind(body.industry)
+    .bind(industry)
     .bind(body.scale)
     .bind(default_credit_limit(body.credit_limit))
     .bind(default_customer_status(body.status))
@@ -348,6 +392,18 @@ pub async fn update_customer(
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::FinanceWrite).await {
         return e.0;
     }
+    if let Some(value) = body.customer_type.as_deref() {
+        if let Err(message) = validate_customer_type(value) {
+            return ApiResponse::bad_request(message);
+        }
+    }
+    let industry = normalized_customer_industry(body.industry.as_deref());
+    if let Some(value) = industry {
+        if let Err(message) = validate_customer_industry(value) {
+            return ApiResponse::bad_request(message);
+        }
+    }
+
     let result = sqlx::query_as::<_, Customer>(
         only_own_schema_query!("erp", "UPDATE erp.customers SET name = COALESCE($1, name), short_name = COALESCE($2, short_name), contact_person = COALESCE($3, contact_person), contact_phone = COALESCE($4, contact_phone), email = COALESCE($5, email), address = COALESCE($6, address), province = COALESCE($7, province), city = COALESCE($8, city), district = COALESCE($9, district), customer_type = COALESCE($10, customer_type), industry = COALESCE($11, industry), scale = COALESCE($12, scale), credit_limit = COALESCE($13, credit_limit), status = COALESCE($14, status), updated_at = NOW(), name_en = COALESCE($16, name_en) WHERE id = $15 RETURNING id, code, CASE WHEN $17 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, short_name, contact_person, contact_phone, email, address, province, city, district, customer_type, industry, scale, COALESCE(credit_limit, 0) AS credit_limit, status, code AS customer_code, name AS customer_name, email AS contact_email, created_at, updated_at"),
     )
@@ -361,7 +417,7 @@ pub async fn update_customer(
     .bind(body.city)
     .bind(body.district)
     .bind(body.customer_type)
-    .bind(body.industry)
+    .bind(industry)
     .bind(body.scale)
     .bind(body.credit_limit)
     .bind(body.status)
