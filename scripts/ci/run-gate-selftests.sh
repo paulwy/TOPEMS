@@ -95,6 +95,9 @@ run "模块写入对等" node scripts/ci/check-module-write-parity.mjs --selftes
 run "rust 审计不变量" python3 scripts/ci/check-rust-audit-invariants.py --selftest
 run "前端 mock 兜底" node scripts/ci/check-frontend-mock-fallback.mjs --selftest
 run "静默兜底" node scripts/ci/check-silent-fallback.mjs --selftest
+run "译名当取值（表单控件）" node scripts/ci/check-translated-form-values.mjs --selftest
+run "schema 译名当值棘轮" node scripts/ci/check-schema-translated-values.mjs --selftest
+run "空实现处理器" node scripts/ci/check-empty-handlers.mjs --selftest
 run "stale base" bash scripts/ci/check-stale-base.sh --selftest < /dev/null
 run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs --selftest
 run "账本核销（owner/超期/陈旧键）" node scripts/ci/check-ledger-staleness.mjs --selftest

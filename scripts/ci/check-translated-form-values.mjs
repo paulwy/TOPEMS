@@ -9,6 +9,10 @@
  * 本脚本只做一件事：把这类写法数出来，和基线比对。
  * - 基线内的存量允许继续存在（逐条有说明），但不得新增；
  * - 存量条目在代码里消失后，基线必须同步删除，否则报 stale。
+ *
+ * 用法：
+ *   node scripts/ci/check-translated-form-values.mjs             # 与基线比对
+ *   node scripts/ci/check-translated-form-values.mjs --selftest  # 自证判定规则（Gate ST）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,16 +34,53 @@ function walk(dir) {
   return out;
 }
 
+// 纯函数：给一段源码，返回命中（file 用相对路径，便于自证与报告复用同一判定）
+function scanSource(rel, text) {
+  const hits = [];
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i += 1) {
+    PATTERN.lastIndex = 0;
+    const m = PATTERN.exec(lines[i]);
+    if (m) hits.push({ file: rel, line: i + 1, key: m[1] });
+  }
+  return hits;
+}
+
+function runSelftest() {
+  const bad1 = `<MenuItem value={t('invoice.type')}>工业</MenuItem>`;
+  const bad2 = `<MenuItem value={i18n.t('goods.type')}>商品</MenuItem>`;
+  const good1 = `<MenuItem value={row.code}>{t('invoice.type.' + row.code)}</MenuItem>`;
+  const good2 = `<MenuItem value="fixed_asset" label={t('asset.type.fixed')} />`;
+  const good3 = `<MenuItem label={t('x')} value={row.code} />`;
+
+  const cases = [
+    ['t() 当 value', bad1, 1],
+    ['i18n.t() 当 value', bad2, 1],
+    ['码值当 value + 译文拼 label', good1, 0],
+    ['字面码值当 value', good2, 0],
+    ['label 用译文、value 用码值', good3, 0],
+  ];
+
+  let ok = true;
+  let passed = 0;
+  for (const [name, src, want] of cases) {
+    const got = scanSource('__selftest__/x.tsx', src).length;
+    const pass = got === want;
+    if (pass) passed += 1;
+    ok = ok && pass;
+    console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  want=${want} got=${got}`);
+  }
+  console.log(`selftest passed: ${passed}/${cases.length}`);
+  console.log(ok ? 'SELFTEST_OK' : 'SELFTEST_FAIL');
+  return ok ? 0 : 1;
+}
+
+if (process.argv.includes('--selftest')) process.exit(runSelftest());
+
 const hits = [];
 for (const dir of SCAN_DIRS) {
   for (const file of walk(path.join(ROOT, dir))) {
-    const text = fs.readFileSync(file, 'utf8');
-    const lines = text.split('\n');
-    for (let i = 0; i < lines.length; i += 1) {
-      PATTERN.lastIndex = 0;
-      const m = PATTERN.exec(lines[i]);
-      if (m) hits.push({ file: path.relative(ROOT, file), line: i + 1, key: m[1] });
-    }
+    hits.push(...scanSource(path.relative(ROOT, file), fs.readFileSync(file, 'utf8')));
   }
 }
 

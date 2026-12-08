@@ -7,8 +7,12 @@
  * 命令行组件已经被上一个守卫盯住（基线已清零），但 schema DSL 里还存着一大批，
  * 逐个核对后端码值之前不能盲改，所以这里用**总数棘轮**：
  *   - 总数不得超过基线（新增即红）；
- *   - 总数下降后基线必须同步下调（防僵尸额度）；
+ *   - 总数下降后基线必须同步下调（防僵尸额度）。
  * 每次 CI 都会把当前总数打进日志，欠账是可见的，不是「已修复」。
+ *
+ * 用法：
+ *   node scripts/ci/check-schema-translated-values.mjs             # 与额度比对
+ *   node scripts/ci/check-schema-translated-values.mjs --selftest  # 自证判定规则（Gate ST）
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,14 +35,50 @@ function walk(dir) {
   return out;
 }
 
+// 纯函数：给一段源码，返回「译名当值」的处数与命中的 i18n key 列表
+function countSource(text) {
+  const keys = [];
+  PATTERN.lastIndex = 0;
+  let m;
+  while ((m = PATTERN.exec(text)) !== null) keys.push(m[1]);
+  return keys;
+}
+
+function runSelftest() {
+  const bad1 = `export const OPTIONS = [{ value: i18n.t('asset.type'), label: i18n.t('asset.type') }];`;
+  const bad2 = `export const OPTIONS = [{ value: t('status.pending'), label: t('status.pending') }];`;
+  const bad3 = `export const OPTIONS = [{ value: i18n.t('a.b') }, { value: t('c.d') }];`;
+  const good1 = `export const OPTIONS = [{ value: row.code, label: t('asset.type') }];`;
+  const good2 = `export const OPTIONS = [{ value: 'fixed', label: t('asset.fixed') }];`;
+
+  const cases = [
+    ['i18n.t() 当 value', bad1, 1],
+    ['t() 当 value', bad2, 1],
+    ['同段两处', bad3, 2],
+    ['码值 + 译文 label', good1, 0],
+    ['字面码值 + 译文 label', good2, 0],
+  ];
+
+  let ok = true;
+  let passed = 0;
+  for (const [name, src, want] of cases) {
+    const got = countSource(src).length;
+    const pass = got === want;
+    if (pass) passed += 1;
+    ok = ok && pass;
+    console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}  want=${want} got=${got}`);
+  }
+  console.log(`selftest passed: ${passed}/${cases.length}`);
+  console.log(ok ? 'SELFTEST_OK' : 'SELFTEST_FAIL');
+  return ok ? 0 : 1;
+}
+
+if (process.argv.includes('--selftest')) process.exit(runSelftest());
+
 const perFile = new Map();
 for (const dir of SCAN_DIRS) {
   for (const file of walk(path.join(ROOT, dir))) {
-    const text = fs.readFileSync(file, 'utf8');
-    PATTERN.lastIndex = 0;
-    let m;
-    let count = 0;
-    while ((m = PATTERN.exec(text)) !== null) count += 1;
+    const count = countSource(fs.readFileSync(file, 'utf8')).length;
     if (count) perFile.set(path.relative(ROOT, file), count);
   }
 }
