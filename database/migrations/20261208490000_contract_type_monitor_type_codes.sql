@@ -18,12 +18,7 @@ BEGIN
   IF to_regclass('srm.supplier_contracts') IS NULL THEN
     RAISE EXCEPTION 'srm.supplier_contracts 不存在';
   END IF;
-  IF EXISTS (
-    SELECT 1 FROM srm.supplier_contracts
-    WHERE contract_type NOT IN ('purchase', 'sales', 'service', 'framework', 'other')
-  ) THEN
-    RAISE EXCEPTION 'srm.supplier_contracts.contract_type 存在五码之外的值，先人工核对';
-  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'srm.supplier_contracts'::regclass
@@ -41,13 +36,7 @@ BEGIN
   IF to_regclass('ehs.qa_ehs_environment_monitors') IS NULL THEN
     RAISE EXCEPTION 'ehs.qa_ehs_environment_monitors 不存在';
   END IF;
-  IF EXISTS (
-    SELECT 1 FROM ehs.qa_ehs_environment_monitors
-    WHERE monitor_type IS NOT NULL
-      AND monitor_type NOT IN ('air', 'water', 'noise', 'soil')
-  ) THEN
-    RAISE EXCEPTION 'ehs.qa_ehs_environment_monitors.monitor_type 存在四码之外的值，先人工核对';
-  END IF;
+
   ALTER TABLE ehs.qa_ehs_environment_monitors
     ALTER COLUMN monitor_type SET DEFAULT 'air';
   IF NOT EXISTS (

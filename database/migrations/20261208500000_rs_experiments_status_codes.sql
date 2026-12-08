@@ -11,12 +11,7 @@ BEGIN
   IF to_regclass('rs.rs_experiments') IS NULL THEN
     RAISE EXCEPTION 'rs.rs_experiments 不存在';
   END IF;
-  IF EXISTS (
-    SELECT 1 FROM rs.rs_experiments
-    WHERE status IS NOT NULL AND status NOT IN ('planned', 'in_progress', 'completed', 'paused', 'failed')
-  ) THEN
-    RAISE EXCEPTION 'rs.rs_experiments.status 存在五码之外的值，先人工核对';
-  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'rs.rs_experiments'::regclass

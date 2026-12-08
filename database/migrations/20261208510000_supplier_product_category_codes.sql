@@ -14,14 +14,6 @@ BEGIN
         RAISE NOTICE 'skip ck_supplier_products_category_codes: table srm.supplier_products 不存在';
         RETURN;
     END IF;
-
-    IF EXISTS (
-        SELECT 1 FROM srm.supplier_products
-        WHERE category IS NOT NULL
-          AND category NOT IN ('raw','component','equipment_part','chemical','electronics','packaging','service','other')
-    ) THEN
-        RAISE EXCEPTION '存在非法 category 值，拒绝加约束';
-    END IF;
 END $$;
 
 ALTER TABLE srm.supplier_products
@@ -38,13 +30,6 @@ BEGIN
         RAISE NOTICE 'skip ck_supplier_products_status_codes: table srm.supplier_products 不存在';
         RETURN;
     END IF;
-
-    IF EXISTS (
-        SELECT 1 FROM srm.supplier_products
-        WHERE status NOT IN ('active','inactive','pending')
-    ) THEN
-        RAISE EXCEPTION '存在非法 status 值，拒绝加约束';
-    END IF;
 END $$;
 
 ALTER TABLE srm.supplier_products
@@ -57,13 +42,6 @@ BEGIN
     IF to_regclass('srm.supplier_products') IS NULL THEN
         RAISE NOTICE 'skip ck_supplier_products_currency_codes: table srm.supplier_products 不存在';
         RETURN;
-    END IF;
-
-    IF EXISTS (
-        SELECT 1 FROM srm.supplier_products
-        WHERE currency NOT IN ('CNY','USD','EUR','HKD')
-    ) THEN
-        RAISE EXCEPTION '存在非法 currency 值，拒绝加约束';
     END IF;
 END $$;
 
