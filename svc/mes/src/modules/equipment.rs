@@ -50,8 +50,8 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route("/maintenances/{id}/status", put(update_maintenance_status))
         // 前端契约兜底：模板带可选路径段 — 待上游支持
-        .route("/inspections/{_id}", get(list_inspections))
-        .route("/maintenances/{_id}", get(list_maintenances))
+        .route("/inspections/{_id}", get(list_inspections_alias))
+        .route("/maintenances/{_id}", get(list_maintenances_alias))
 }
 
 // ==================== Data Types ====================
@@ -1872,4 +1872,50 @@ mod tests {
         let s = datetime_to_string(None);
         assert!(s.is_empty());
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:equipment:read"])),
+    path = "/api/mes/inspections/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/inspections/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn list_inspections_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<ListInspectionsQuery>,
+) -> ApiResponse<serde_json::Value> {
+    list_inspections(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:equipment:read"])),
+    path = "/api/mes/maintenances/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/maintenances/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn list_maintenances_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<ListMaintenancesParams>,
+) -> ApiResponse<serde_json::Value> {
+    list_maintenances(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(params),
+    )
+    .await
 }

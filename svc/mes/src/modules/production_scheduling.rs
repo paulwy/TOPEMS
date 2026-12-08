@@ -41,7 +41,7 @@ pub fn create_routes() -> Router<AppState> {
         .route("/schedules/{id}/adjust", put(adjust_schedule))
         .route("/schedules/gantt", get(get_gantt_data))
         // 前端契约兜底：模板带可选路径段 — 待上游支持
-        .route("/schedules/gantt/{_id}", get(get_gantt_data))
+        .route("/schedules/gantt/{_id}", get(get_gantt_data_alias))
         .route("/schedules/{id}/submit", post(submit_schedule))
         .route("/schedules/{id}/release", post(release_schedule))
         .route("/schedules/{id}/hold", post(hold_schedule))
@@ -1670,4 +1670,20 @@ pub async fn cancel_schedule(
     Json(req): Json<ScheduleActionRequest>,
 ) -> ApiResponse<ScheduleActionResponse> {
     transition_schedule(&state, &claims, &txn_arc, id, "cancelled", req.comment).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:production_schedule:read"])),
+    path = "/api/mes/schedules/gantt/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/schedules/gantt/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_gantt_data_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<GanttDataResponse> {
+    get_gantt_data(State(state), Extension(txn_arc), Extension(claims)).await
 }

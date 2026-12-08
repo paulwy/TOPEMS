@@ -32,10 +32,10 @@ pub fn create_routes() -> Router<AppState> {
         .route("/traceability/chain", get(get_trace_chain))
         .route("/traceability/quality-records", get(list_quality_records))
         // 前端契约兜底：模板带可选路径段 — 待上游支持
-        .route("/traceability/chain/{_id}", get(get_trace_chain))
+        .route("/traceability/chain/{_id}", get(get_trace_chain_alias))
         .route(
             "/traceability/quality-records/{_id}",
-            get(list_quality_records),
+            get(list_quality_records_alias),
         )
 }
 
@@ -862,4 +862,50 @@ mod tests {
         let bd: BigDecimal = "-7.5".parse().unwrap();
         assert_eq!(big_decimal_to_f64(Some(bd)), -7.5);
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:traceability:read"])),
+    path = "/api/mes/traceability/chain/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/traceability/chain/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_trace_chain_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<TraceChainQuery>,
+) -> ApiResponse<TraceChainResponse> {
+    get_trace_chain(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:traceability:read"])),
+    path = "/api/mes/traceability/quality-records/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/traceability/quality-records/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn list_quality_records_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<ListQualityRecordsQuery>,
+) -> ApiResponse<ListQualityRecordsResponse> {
+    list_quality_records(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
 }

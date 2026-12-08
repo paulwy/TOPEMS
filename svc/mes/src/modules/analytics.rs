@@ -176,16 +176,25 @@ pub fn create_routes() -> Router<AppState> {
         // 前端契约兜底：模板带可选路径段 {id}，实际无路径参数 — 待上游支持
         .route(
             "/analytics/capacity-utilization/{_id}",
-            get(get_capacity_utilization),
+            get(get_capacity_utilization_alias),
         )
-        .route("/analytics/energy-cost/{_id}", get(get_energy_cost))
-        .route("/analytics/equipment-mtbf/{_id}", get(get_equipment_mtbf))
+        .route("/analytics/energy-cost/{_id}", get(get_energy_cost_alias))
+        .route(
+            "/analytics/equipment-mtbf/{_id}",
+            get(get_equipment_mtbf_alias),
+        )
         .route(
             "/analytics/delivery-analytics/{_id}",
-            get(get_delivery_analytics),
+            get(get_delivery_analytics_alias),
         )
-        .route("/analytics/oee-dashboard/{_id}", get(get_oee_dashboard))
-        .route("/analytics/quality-pareto/{_id}", get(get_quality_pareto))
+        .route(
+            "/analytics/oee-dashboard/{_id}",
+            get(get_oee_dashboard_alias),
+        )
+        .route(
+            "/analytics/quality-pareto/{_id}",
+            get(get_quality_pareto_alias),
+        )
 }
 
 // ==================== Handler 实现 ====================
@@ -1042,4 +1051,142 @@ pub async fn get_quality_pareto(
             })
         }
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:analytics:read"])),
+    path = "/api/mes/analytics/capacity-utilization/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/analytics/capacity-utilization/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_capacity_utilization_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<AnalyticsQuery>,
+) -> Json<CapacityUtilizationResponse> {
+    get_capacity_utilization(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:analytics:read"])),
+    path = "/api/mes/analytics/delivery-analytics/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/analytics/delivery-analytics/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_delivery_analytics_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<AnalyticsQuery>,
+) -> Json<DeliveryAnalyticsResponse> {
+    get_delivery_analytics(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:analytics:read"])),
+    path = "/api/mes/analytics/energy-cost/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/analytics/energy-cost/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_energy_cost_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<AnalyticsQuery>,
+) -> Json<EnergyCostResponse> {
+    get_energy_cost(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:analytics:read"])),
+    path = "/api/mes/analytics/equipment-mtbf/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/analytics/equipment-mtbf/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_equipment_mtbf_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<AnalyticsQuery>,
+) -> Json<EquipmentMtbfResponse> {
+    get_equipment_mtbf(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:analytics:read"])),
+    path = "/api/mes/analytics/oee-dashboard/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/analytics/oee-dashboard/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_oee_dashboard_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<AnalyticsQuery>,
+) -> Json<OeeDashboardResponse> {
+    get_oee_dashboard(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:analytics:read"])),
+    path = "/api/mes/analytics/quality-pareto/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/analytics/quality-pareto/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_quality_pareto_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<AnalyticsQuery>,
+) -> Json<QualityParetoResponse> {
+    get_quality_pareto(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
 }

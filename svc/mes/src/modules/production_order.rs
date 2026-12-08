@@ -51,7 +51,7 @@ pub fn create_routes() -> Router<AppState> {
         // MES 权威路径为 /orders，补别名兼容层对齐契约（后续契约统一时收敛）
         .route(
             "/production/orders",
-            get(list_production_orders).post(create_production_order),
+            get(list_production_orders_alias).post(create_production_order_alias),
         )
         .route("/orders/from-erp", post(create_order_from_erp))
         .route(
@@ -2123,4 +2123,58 @@ mod tests {
         assert!(err.to_string().contains("pending"));
         assert!(err.to_string().contains("completed"));
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    path = "/production/orders",
+    tag = "MES",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized")
+    ),
+    security(("BearerAuth" = ["mes:production_order:read"]))
+)]
+pub async fn list_production_orders_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<ListProductionOrdersQuery>,
+) -> ApiResponse<ListProductionOrdersResponse> {
+    list_production_orders(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(query),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    post,
+    path = "/production/orders",
+    tag = "MES",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized")
+    ),
+    security(("BearerAuth" = ["mes:production_order:create"]))
+)]
+pub async fn create_production_order_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<CreateProductionOrderRequest>,
+) -> ApiResponse<ProductionOrderResponse> {
+    create_production_order(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Json(req),
+    )
+    .await
 }

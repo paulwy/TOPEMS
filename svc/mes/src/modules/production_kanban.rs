@@ -33,10 +33,16 @@ pub fn create_routes() -> Router<AppState> {
         .route("/kanban/quality-trend", get(get_quality_trend))
         .route("/kanban/equipment-status", get(get_equipment_status))
         // 前端契约兜底：模板带可选路径段 — 待上游支持
-        .route("/kanban/order-progress/{_id}", get(get_order_progress))
-        .route("/kanban/quality-trend/{_id}", get(get_quality_trend))
-        .route("/kanban/dashboard/{_id}", get(get_dashboard))
-        .route("/kanban/equipment-status/{_id}", get(get_equipment_status))
+        .route(
+            "/kanban/order-progress/{_id}",
+            get(get_order_progress_alias),
+        )
+        .route("/kanban/quality-trend/{_id}", get(get_quality_trend_alias))
+        .route("/kanban/dashboard/{_id}", get(get_dashboard_alias))
+        .route(
+            "/kanban/equipment-status/{_id}",
+            get(get_equipment_status_alias),
+        )
 }
 
 // ==================== Response Types ====================
@@ -972,4 +978,68 @@ pub async fn get_equipment_status(
         .collect();
 
     ApiResponse::success(list, "获取设备状态成功")
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:kanban:read"])),
+    path = "/api/mes/kanban/dashboard/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/kanban/dashboard/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_dashboard_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<DashboardResponse> {
+    get_dashboard(State(state), Extension(txn_arc), Extension(claims)).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:kanban:read"])),
+    path = "/api/mes/kanban/equipment-status/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/kanban/equipment-status/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_equipment_status_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<Vec<EquipmentStatusResponse>> {
+    get_equipment_status(State(state), Extension(txn_arc), Extension(claims)).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:kanban:read"])),
+    path = "/api/mes/kanban/order-progress/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/kanban/order-progress/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_order_progress_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<Vec<OrderProgressResponse>> {
+    get_order_progress(State(state), Extension(txn_arc), Extension(claims)).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:kanban:read"])),
+    path = "/api/mes/kanban/quality-trend/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/kanban/quality-trend/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_quality_trend_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<Vec<QualityTrendResponse>> {
+    get_quality_trend(State(state), Extension(txn_arc), Extension(claims)).await
 }
