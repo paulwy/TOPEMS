@@ -100,7 +100,8 @@ export default function WmsStockTakeDetailPage() {
           await stockTakeApi.complete(id);
           break;
         case 'cancel':
-          await stockTakeApi.update(id, { status: 'cancelled' });
+          // 必须走 POST /stock-takes/{id}/cancel：PUT update 对改状态直接 400
+          await stockTakeApi.cancel(id);
           break;
         default:
           console.warn(`Unknown action: ${action}`);
