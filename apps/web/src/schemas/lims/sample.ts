@@ -4,6 +4,13 @@
 
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { LIMS_SAMPLE_STATUS_CODES, LIMS_SAMPLE_STATUS_LABEL_KEY } from '@topems/shared-types';
+
+/** 状态选项：码值来自共享枚举，展示走 i18n。 */
+const SAMPLE_STATUS_OPTIONS = LIMS_SAMPLE_STATUS_CODES.map((code) => ({
+  value: code,
+  label: i18n.t(LIMS_SAMPLE_STATUS_LABEL_KEY[code]),
+}));
 
 export const sampleSchema: EntitySchema = {
   entity: 'limsSample',
@@ -48,18 +55,10 @@ export const sampleSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('lims.sample.k5'),
       type: 'select',
-      defaultValue: i18n.t('lims.sample.k6'),
+      defaultValue: 'received',
       options: {
         type: 'static',
-        options: [
-          { value: i18n.t('lims.sample.k7'), label: i18n.t('lims.sample.k8') },
-          { value: i18n.t('lims.sample.k9'), label: i18n.t('lims.sample.k10') },
-          { value: i18n.t('lims.sample.k11'), label: i18n.t('lims.sample.k12') },
-          { value: i18n.t('lims.sample.k13'), label: i18n.t('lims.sample.k14') },
-          { value: i18n.t('lims.sample.k15'), label: i18n.t('lims.sample.k16') },
-          { value: i18n.t('lims.sample.k17'), label: i18n.t('lims.sample.k18') },
-          { value: i18n.t('lims.sample.k19'), label: i18n.t('lims.sample.k20') },
-        ],
+        options: SAMPLE_STATUS_OPTIONS,
       },
       listWidth: 100,
       validation: [{ type: 'maxLength', value: 50 }],
@@ -123,24 +122,20 @@ export const sampleSchema: EntitySchema = {
     pageSize: 10,
     statusBadge: {
       field: 'status',
+      // 键一律是码值（与后端 LabSampleStatus 对齐），文案走 lims.sample.* 词条
       colorMap: {
-        [i18n.t('schemas.sample.k0')]: 'default',
-        [i18n.t('schemas.sample.k1')]: 'warning',
-        [i18n.t('schemas.sample.k2')]: 'primary',
-        [i18n.t('schemas.sample.k3')]: 'info',
-        [i18n.t('schemas.sample.k4')]: 'success',
-        [i18n.t('schemas.sample.k5')]: 'info',
-        [i18n.t('schemas.sample.k6')]: 'success',
+        received: 'default',
+        registered: 'warning',
+        testing: 'info',
+        completed: 'success',
+        stored: 'success',
+        retrieved: 'info',
+        disposed: 'warning',
+        destroyed: 'default',
       },
-      labelMap: {
-        [i18n.t('schemas.sample.k7')]: i18n.t('lims.sample.k29'),
-        [i18n.t('schemas.sample.k8')]: i18n.t('lims.sample.k30'),
-        [i18n.t('schemas.sample.k9')]: i18n.t('lims.sample.k31'),
-        [i18n.t('schemas.sample.k10')]: i18n.t('lims.sample.k32'),
-        [i18n.t('schemas.sample.k11')]: i18n.t('lims.sample.k33'),
-        [i18n.t('schemas.sample.k12')]: i18n.t('lims.sample.k34'),
-        [i18n.t('schemas.sample.k13')]: i18n.t('lims.sample.k35'),
-      },
+      labelMap: Object.fromEntries(
+        LIMS_SAMPLE_STATUS_CODES.map((code) => [code, i18n.t(LIMS_SAMPLE_STATUS_LABEL_KEY[code])])
+      ),
     },
     filters: [
       {
@@ -149,13 +144,7 @@ export const sampleSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('lims.sample.k37'), value: 'all' },
-          { label: i18n.t('lims.sample.k38'), value: i18n.t('lims.sample.k39') },
-          { label: i18n.t('lims.sample.k40'), value: i18n.t('lims.sample.k41') },
-          { label: i18n.t('lims.sample.k42'), value: i18n.t('lims.sample.k43') },
-          { label: i18n.t('lims.sample.k44'), value: i18n.t('lims.sample.k45') },
-          { label: i18n.t('lims.sample.k46'), value: i18n.t('lims.sample.k47') },
-          { label: i18n.t('lims.sample.k48'), value: i18n.t('lims.sample.k49') },
-          { label: i18n.t('lims.sample.k50'), value: i18n.t('lims.sample.k51') },
+          ...SAMPLE_STATUS_OPTIONS,
         ],
       },
     ],

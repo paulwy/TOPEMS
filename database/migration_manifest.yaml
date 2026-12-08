@@ -4946,3 +4946,10 @@ backfilled_legacy_versions:
     effect: "方案B B2a 好友分组：新建 communication.im_contact_groups（属主 user_id/name/sort，软删 deleted_at，同属主活跃分组名部分唯一索引、列表排序索引）与 communication.im_contact_group_members（分组-好友多对多，冗余 user_id 便于属主过滤，(group_id,friend_user_id) 唯一、好友反查与组列表索引）；两表均 ENABLE+FORCE 租户 RLS（rls_tenant_isolation），属主隔离由应用层按当前 user_id 强制。不新增权限码与菜单。备注仍存于 im_friends.remark，不在此冗余。"
     destructive_scan: "迁移本身无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN/UPDATE 业务数据，仅 CREATE TABLE/INDEX/POLICY/COMMENT，全部 IF NOT EXISTS 幂等。运行时移除成员/删除分组由后端物理删除 im_contact_group_members 关联行（不删 im_friends 好友关系），属 B2b 应用逻辑。"
     note: "2026-12-08 方案B B2a 分组迁移先行（分组+成员表），后端 CRUD/成员管理在后续 B2b PR；版本号 320000 顺延（300000/310000 被并行文件中心/菜单迁移占用）。合入后按正常前向补丁流程应用。"
+  - version: "20261208330000"
+    file: "database/migrations/20261208330000_lims_sample_status_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "待人工补写：说明本迁移建/改了什么"
+    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 需人工补齐后再 apply-forward"

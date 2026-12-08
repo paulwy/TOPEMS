@@ -47,3 +47,13 @@ invoice_type 和 SCM 责任人这两处收口之后，用同一把尺子把整�
 1. LIMS 词表定稿（上面 7 档 + terminated），一起改 schema、详情页、后端归一、迁移约束；
 2. LIMS 检验结论（合格 / 不合格 / 待定）按同样的方式收口，注意允许空值语义；
 3. ERP 凭证类型过滤与报表模板类型：先确认后端期望的参数字典，再决定是改前端下发码值，还是由后端把中文过滤值归一。
+
+## 进展（同日）：LIMS 样品状态已对齐后端
+
+后端 `sample_status.rs` 本来就有唯一词表（received→registered→testing→completed→stored→retrieved→disposed→destroyed），前端自造的「待登记/待接收/待确认/已确认」四态没有落点。按「前端对齐后端」口径收口：
+
+- `packages/shared-types` 新增 `LIMS_SAMPLE_STATUS_CODES` / `LIMS_SAMPLE_STATUS_LABEL_KEY` / `isLimsSampleStatusCode`；
+- 样品 schema 的选项、`statusBadge` 的 `colorMap`、`labelMap`、列表过滤参数全部改按码值；
+- 样品详情弹窗状态下拉改发码值（received / testing / completed / disposed），文案走词条；
+- 迁移 `20261208320000_lims_sample_status_codes.sql` 给 `public.qa_lab_samples.status` 加 CHECK，只允许 8 个码值（生产 0 行，无回填）；
+- 基线相应删掉 4 条（`pages.lims_sample_detail_page.k59/k61/k63/k65`），剩 11 条（LIMS 检验结论 3、只读展示 3、ERP 过滤 4、报表过滤 1）。

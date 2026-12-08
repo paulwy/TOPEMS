@@ -328,8 +328,11 @@ export {
   INVOICE_TYPE_CODES,
   INVOICE_TYPE_LABEL_KEY,
   isInvoiceTypeCode,
+  LIMS_SAMPLE_STATUS_CODES,
+  LIMS_SAMPLE_STATUS_LABEL_KEY,
+  isLimsSampleStatusCode,
 } from './business-enums';
-export type { InvoiceTypeCode } from './business-enums';
+export type { InvoiceTypeCode, LimsSampleStatusCode } from './business-enums';
 
 // 状态词表：基元枚举（跨表复用）+ 库内 CHECK 约束注册表（生成物，P3-15）
 export {
