@@ -28,3 +28,38 @@ export const INVOICE_TYPE_LABEL_KEY: Record<InvoiceTypeCode, string> = {
 export function isInvoiceTypeCode(v: unknown): v is InvoiceTypeCode {
   return typeof v === 'string' && (INVOICE_TYPE_CODES as readonly string[]).includes(v);
 }
+
+/**
+ * LIMS 样品状态：与后端 `svc/lims/src/modules/sample_status.rs` 的
+ * `LabSampleStatus` 一一对应（生命周期只许相邻前进）。
+ * 前端此前自造的中文接收流程态（待登记/待接收/待确认/已确认）不在其中，已随本轮收口删除。
+ */
+export const LIMS_SAMPLE_STATUS_CODES = [
+  'received',
+  'registered',
+  'testing',
+  'completed',
+  'stored',
+  'retrieved',
+  'disposed',
+  'destroyed',
+] as const;
+
+export type LimsSampleStatusCode = (typeof LIMS_SAMPLE_STATUS_CODES)[number];
+
+/** 样品状态码值 → i18n key。 */
+export const LIMS_SAMPLE_STATUS_LABEL_KEY: Record<LimsSampleStatusCode, string> = {
+  received: 'lims.sample.k31',
+  registered: 'lims.sample.status_registered',
+  testing: 'lims.sample.k34',
+  completed: 'lims.sample.k35',
+  stored: 'lims.sample.status_stored',
+  retrieved: 'lims.sample.status_retrieved',
+  disposed: 'lims.sample.status_disposed',
+  destroyed: 'lims.sample.status_destroyed',
+};
+
+/** 是否是合法的样品状态码值。 */
+export function isLimsSampleStatusCode(v: unknown): v is LimsSampleStatusCode {
+  return typeof v === 'string' && (LIMS_SAMPLE_STATUS_CODES as readonly string[]).includes(v);
+}

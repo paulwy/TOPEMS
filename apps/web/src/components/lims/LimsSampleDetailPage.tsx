@@ -700,18 +700,11 @@ const LimsSampleDetailPage: React.FC = () => {
                 fullWidth
                 size='small'
               >
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k59')}>
-                  {i18n.t('pages.lims_sample_detail_page.k60')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k61')}>
-                  {i18n.t('pages.lims_sample_detail_page.k62')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k63')}>
-                  {i18n.t('pages.lims_sample_detail_page.k64')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k65')}>
-                  {i18n.t('pages.lims_sample_detail_page.k66')}
-                </MenuItem>
+                {/* 值与后端 LabSampleStatus 对齐（码值），文案走词条 */}
+                <MenuItem value='received'>{i18n.t('lims.sample.k31')}</MenuItem>
+                <MenuItem value='testing'>{i18n.t('lims.sample.k34')}</MenuItem>
+                <MenuItem value='completed'>{i18n.t('lims.sample.k35')}</MenuItem>
+                <MenuItem value='disposed'>{i18n.t('lims.sample.status_disposed')}</MenuItem>
               </TextField>
             </Box>
           </DialogContent>
