@@ -3,17 +3,25 @@ import { Chip } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
+// 状态码值集（与后端 `UNCERTAINTY_STATUS_CODES` 一致）：draft/calculating/completed。
+// 库内只存码值，展示一律走 i18n。
+const statusLabelMap: Record<string, string> = {
+  draft: i18n.t('lims.uncertainty.k42'),
+  calculating: i18n.t('lims.uncertainty.k43'),
+  completed: i18n.t('lims.uncertainty.k44'),
+};
+
 const statusColorMap: Record<string, 'default' | 'primary' | 'success'> = {
-  [i18n.t('schemas.uncertainty.k0')]: 'default',
-  [i18n.t('schemas.uncertainty.k1')]: 'primary',
-  [i18n.t('schemas.uncertainty.k2')]: 'success',
+  draft: 'default',
+  calculating: 'primary',
+  completed: 'success',
 };
 
 function renderStatusCell(row: Record<string, unknown>) {
   const status = String(row.status ?? '');
   const color = statusColorMap[status] || 'default';
   return React.createElement(Chip, {
-    label: status,
+    label: status ? (statusLabelMap[status] ?? status) : '-',
     size: 'small',
     color,
     variant: color === 'default' ? 'outlined' : 'filled',
@@ -77,7 +85,7 @@ export const uncertaintyProjectSchema: EntitySchema = {
       placeholder: i18n.t('lims.uncertainty.k7'),
     },
     {
-      name: 'testitem',
+      name: 'test_item',
       label: i18n.t('lims.uncertainty.k8'),
       type: 'text',
       showInList: false,
@@ -128,7 +136,7 @@ export const uncertaintyProjectSchema: EntitySchema = {
       showInDetail: true,
     },
     {
-      name: 'confidencelevel',
+      name: 'confidence_level',
       label: i18n.t('lims.uncertainty.k19'),
       type: 'number',
       showInList: false,
@@ -138,13 +146,13 @@ export const uncertaintyProjectSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('lims.uncertainty.k20'),
       type: 'select',
-      defaultValue: i18n.t('lims.uncertainty.k21'),
+      defaultValue: 'draft',
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('lims.uncertainty.k22'), label: i18n.t('lims.uncertainty.k23') },
-          { value: i18n.t('lims.uncertainty.k24'), label: i18n.t('lims.uncertainty.k25') },
-          { value: i18n.t('lims.uncertainty.k26'), label: i18n.t('lims.uncertainty.k27') },
+          { value: 'draft', label: i18n.t('lims.uncertainty.k23') },
+          { value: 'calculating', label: i18n.t('lims.uncertainty.k25') },
+          { value: 'completed', label: i18n.t('lims.uncertainty.k27') },
         ],
       },
       listWidth: 100,
@@ -196,9 +204,9 @@ export const uncertaintyProjectSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('lims.uncertainty.k35'), value: 'all' },
-          { label: i18n.t('lims.uncertainty.k36'), value: i18n.t('lims.uncertainty.k37') },
-          { label: i18n.t('lims.uncertainty.k38'), value: i18n.t('lims.uncertainty.k39') },
-          { label: i18n.t('lims.uncertainty.k40'), value: i18n.t('lims.uncertainty.k41') },
+          { label: i18n.t('lims.uncertainty.k36'), value: 'draft' },
+          { label: i18n.t('lims.uncertainty.k38'), value: 'calculating' },
+          { label: i18n.t('lims.uncertainty.k40'), value: 'completed' },
         ],
         defaultValue: 'all',
       },
@@ -206,11 +214,7 @@ export const uncertaintyProjectSchema: EntitySchema = {
     statusBadge: {
       field: 'status',
       colorMap: statusColorMap,
-      labelMap: {
-        [i18n.t('schemas.uncertainty.k3')]: i18n.t('lims.uncertainty.k42'),
-        [i18n.t('schemas.uncertainty.k4')]: i18n.t('lims.uncertainty.k43'),
-        [i18n.t('schemas.uncertainty.k5')]: i18n.t('lims.uncertainty.k44'),
-      },
+      labelMap: statusLabelMap,
     },
   },
 
@@ -222,7 +226,7 @@ export const uncertaintyProjectSchema: EntitySchema = {
     {
       title: i18n.t('lims.uncertainty.k46'),
       fields: [
-        'testitem',
+        'test_item',
         'measurand',
         'measurement_range',
         'unit',
@@ -236,7 +240,7 @@ export const uncertaintyProjectSchema: EntitySchema = {
         'combined_uncertainty',
         'expanded_uncertainty',
         'coverage_factor',
-        'confidencelevel',
+        'confidence_level',
       ],
     },
     {
