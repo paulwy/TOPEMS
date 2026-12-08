@@ -90,7 +90,8 @@ pub struct RecurrenceToken {
 #[serde(rename_all = "camelCase")]
 pub struct ClosedWithoutNote {
     pub po_no: String,
-    pub owner_name: String,
+    /// 责任人姓名；没有责任人时为 None。
+    pub owner_name: Option<String>,
     pub closed_on: Option<String>,
 }
 
@@ -319,10 +320,9 @@ pub(crate) async fn board(
         if closed {
             closed_count += 1;
             if note.trim().is_empty() {
-                let owner = if raw_owner.trim().is_empty() {
-                    "unassigned".to_string()
-                } else {
-                    raw_owner.trim().to_string()
+                let owner = {
+                    let t = raw_owner.trim();
+                    if t.is_empty() { None } else { Some(t.to_string()) }
                 };
                 no_note_list.push(ClosedWithoutNote {
                     po_no: po_no.clone(),

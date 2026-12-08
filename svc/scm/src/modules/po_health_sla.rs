@@ -85,7 +85,10 @@ pub struct SlaQuery {
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SlaOwnerRow {
-    pub owner: String,
+    /// 责任人姓名；没有责任人时为 None。
+    pub owner: Option<String>,
+    /// 聚合键：有责任人时为姓名，没有则为 unassigned。
+    pub owner_key: String,
     pub orders: i64,
     pub open: i64,
     pub closed: i64,
@@ -154,7 +157,8 @@ pub(crate) async fn sla(
     let query = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT COALESCE(NULLIF(owner_name, ''), 'unassigned') AS owner,
+        SELECT NULLIF(owner_name, '') AS owner,
+               COALESCE(NULLIF(owner_name, ''), 'unassigned') AS owner_key,
                COUNT(*)::bigint AS orders,
                COUNT(*) FILTER (WHERE status <> 'closed')::bigint AS open,
                COUNT(*) FILTER (WHERE status = 'closed')::bigint AS closed,
@@ -168,8 +172,8 @@ pub(crate) async fn sla(
                (AVG(EXTRACT(EPOCH FROM (updated_at - created_at)) / 86400.0)
                    FILTER (WHERE status = 'closed'))::float8 AS avg_close_days
         FROM scm.po_health_actions
-        GROUP BY 1
-        ORDER BY orders DESC, overdue_open DESC, owner
+        GROUP BY 1, 2
+        ORDER BY orders DESC, overdue_open DESC, owner_key
         "#
     ))
     .bind(tenant)
@@ -209,7 +213,10 @@ pub(crate) async fn sla(
                 "ok"
             };
             SlaOwnerRow {
-                owner: r.try_get("owner").unwrap_or_else(|_| "unassigned".to_string()),
+                owner: r.try_get::<Option<String>, _>("owner").unwrap_or(None),
+                owner_key: r
+                    .try_get("owner_key")
+                    .unwrap_or_else(|_| "unassigned".to_string()),
                 orders,
                 open,
                 closed,

@@ -235,7 +235,7 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
                   <TableBody>
                     {rows.map((r: SlaOwnerRow) => (
                       <TableRow
-                        key={r.owner}
+                        key={r.ownerKey}
                         hover
                       >
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))}</TableCell>

@@ -57,7 +57,8 @@ pub fn playbook_tip(code: &str) -> &'static str {
 #[serde(rename_all = "camelCase")]
 pub struct PlaybookSample {
     pub po_no: String,
-    pub owner_name: String,
+    /// 责任人姓名；没有责任人时为 None。
+    pub owner_name: Option<String>,
     pub note: String,
     pub closed_on: Option<String>,
 }
@@ -209,10 +210,9 @@ pub(crate) async fn board(
                 documented_count += 1;
             }
         }
-        let owner = if raw_owner.trim().is_empty() {
-            "unassigned".to_string()
-        } else {
-            raw_owner.trim().to_string()
+        let owner = {
+            let t = raw_owner.trim();
+            if t.is_empty() { None } else { Some(t.to_string()) }
         };
 
         for flag in normalize_flags(&flags) {

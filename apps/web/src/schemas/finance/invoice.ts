@@ -2,6 +2,7 @@ import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import { customerApi } from '@/api/crm';
 import i18n from '@/i18n';
+import { INVOICE_TYPE_LABEL_KEY } from '@topems/shared-types';
 
 async function loadCustomers(search = ''): Promise<{ value: string; label: string }[]> {
   try {
@@ -59,8 +60,9 @@ export const invoiceSchema: EntitySchema = {
       options: {
         type: 'static',
         options: [
-          { value: 'vat_special', label: i18n.t('finance.invoice.k3') },
-          { value: 'vat_general', label: i18n.t('finance.invoice.k4') },
+          { value: 'tax', label: i18n.t(INVOICE_TYPE_LABEL_KEY.tax) },
+          { value: 'vat_special', label: i18n.t(INVOICE_TYPE_LABEL_KEY.vat_special) },
+          { value: 'vat_general', label: i18n.t(INVOICE_TYPE_LABEL_KEY.vat_general) },
         ],
       },
       listWidth: 130,
@@ -173,8 +175,8 @@ export const invoiceSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('finance.invoice.k22'), value: 'all' },
-          { label: i18n.t('finance.invoice.k23'), value: 'vat_special' },
-          { label: i18n.t('finance.invoice.k24'), value: 'vat_general' },
+          { label: i18n.t(INVOICE_TYPE_LABEL_KEY.vat_special), value: 'vat_special' },
+          { label: i18n.t(INVOICE_TYPE_LABEL_KEY.vat_general), value: 'vat_general' },
         ],
       },
       {

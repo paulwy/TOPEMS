@@ -321,6 +321,16 @@ export {
 
 export type { StatusConfig } from './business-status';
 
+// 业务枚举单一出口（码值 + i18n key）
+export {
+  SCM_OWNER_UNASSIGNED,
+  SCM_OWNER_UNASSIGNED_LABEL_KEY,
+  INVOICE_TYPE_CODES,
+  INVOICE_TYPE_LABEL_KEY,
+  isInvoiceTypeCode,
+} from './business-enums';
+export type { InvoiceTypeCode } from './business-enums';
+
 // 状态词表：基元枚举（跨表复用）+ 库内 CHECK 约束注册表（生成物，P3-15）
 export {
   ACTIVE_INACTIVE,

@@ -120,7 +120,7 @@ export default function PoHealthOwnerLedgerDialog({
             <Paper variant='outlined'>
               {rows.map((r: OwnerRow, idx: number) => (
                 <Box
-                  key={r.owner}
+                  key={r.ownerKey}
                   sx={{
                     px: 2,
                     py: 1.25,

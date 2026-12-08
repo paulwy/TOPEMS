@@ -67,7 +67,10 @@ pub fn severity_of(open_overdue: u32, late: u32) -> &'static str {
 #[derive(Debug, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct OwnerCommitRow {
-    pub owner_name: String,
+    /// 责任人姓名；没有责任人时为 None。
+    pub owner_name: Option<String>,
+    /// 聚合键：有责任人时为姓名，没有则为 unassigned。
+    pub owner_key: String,
     pub promised: u32,
     pub on_time: u32,
     pub late: u32,
@@ -81,7 +84,7 @@ pub struct OwnerCommitRow {
 #[serde(rename_all = "camelCase")]
 pub struct OverdueRow {
     pub po_no: String,
-    pub owner_name: String,
+    pub owner_name: Option<String>,
     pub due_date: String,
     pub days_overdue: i64,
     pub status: String,
@@ -92,7 +95,7 @@ pub struct OverdueRow {
 #[serde(rename_all = "camelCase")]
 pub struct LateRow {
     pub po_no: String,
-    pub owner_name: String,
+    pub owner_name: Option<String>,
     pub due_date: String,
     pub closed_on: String,
     pub days_late: i64,
@@ -244,11 +247,11 @@ pub(crate) async fn board(
     for r in &rows {
         let po_no: String = r.try_get("po_no").unwrap_or_default();
         let raw_owner: String = r.try_get("owner_name").unwrap_or_default();
-        let owner_name = if raw_owner.trim().is_empty() {
-            "unassigned".to_string()
-        } else {
-            raw_owner.trim().to_string()
+        let owner_name = {
+            let t = raw_owner.trim();
+            if t.is_empty() { None } else { Some(t.to_string()) }
         };
+        let owner_key = owner_name.clone().unwrap_or_else(|| "unassigned".to_string());
         let status: String = r.try_get("status").unwrap_or_default();
         let due: Option<NaiveDate> = r.try_get("due_date").ok().flatten();
         let closed: Option<NaiveDate> = r.try_get("closed_on").ok().flatten();
@@ -256,8 +259,9 @@ pub(crate) async fn board(
             promised += 1;
         }
 
-        let entry = owners.entry(owner_name.clone()).or_insert(OwnerCommitRow {
+        let entry = owners.entry(owner_key.clone()).or_insert(OwnerCommitRow {
             owner_name: owner_name.clone(),
+            owner_key: owner_key.clone(),
             promised: 0,
             on_time: 0,
             late: 0,
@@ -328,7 +332,7 @@ pub(crate) async fn board(
             .cmp(&a.open_overdue)
             .then(b.late.cmp(&a.late))
             .then(b.promised.cmp(&a.promised))
-            .then(a.owner_name.cmp(&b.owner_name))
+            .then(a.owner_key.cmp(&b.owner_key))
     });
 
     overdue_rows.sort_by(|a, b| b.days_overdue.cmp(&a.days_overdue));
