@@ -56,6 +56,13 @@
         "profile"
       ],
       "reason": "前端用 DELETE /customers/{id}/tags/{tagId}（tag 走路径），后端把 tag 放 body 且路径多一段 profile"
+    },
+    {
+      "method": "POST",
+      "path": "/api/master-data/metadata",
+      "svc": "master-data",
+      "frontend": "/mdm-v60/metadata",
+      "reason": "同一 handler create_metadata 的两处注解/挂载（/mdm-v60 nest 的 metadata_v60::create_metadata 与 /master-data 下的 create_metadata_compat），前端 dataAssetCatalogV66 走 /mdm-v60/metadata"
     }
   ]
 }

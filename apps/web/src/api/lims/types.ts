@@ -265,18 +265,32 @@ export interface CreateMaintenanceRecordRequest {
   notes?: string;
 }
 
+/** 校准记录：字段与后端 lims::instrument::CalibrationRecord 严格对齐（qa_lab_calibration_records） */
 export interface CalibrationRecord {
   id: string;
   instrument_id: string;
+  instrument_no?: string;
+  instrument_name?: string;
+  calibrated_by: string;
   calibration_date: string;
   next_calibration_date?: string;
-  calibration_type: string;
-  result: string;
-  certificate_no?: string;
-  performed_by: string;
-  cost?: number;
+  calibration_result: string;
+  parameters?: Record<string, unknown>;
   notes?: string;
+  certificate_no?: string;
   created_at: string;
+}
+
+/** 登记校准记录（POST /calibration-records）。写入记录同时更新仪器的 last/next_calibration_at。 */
+export interface CreateCalibrationRecordPayload {
+  instrument_id: string;
+  calibrated_by: string;
+  calibration_date?: string;
+  next_calibration_date?: string;
+  calibration_result: string;
+  parameters?: Record<string, unknown>;
+  notes?: string;
+  certificate_no?: string;
 }
 
 export interface CreateCalibrationRequest {

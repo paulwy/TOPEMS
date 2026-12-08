@@ -153,6 +153,13 @@
 - wms `stock-takes/{id}/cancel`：**修的是真 bug** —— 盘点详情页原先用 `PUT /stock-takes/{id}` 带 `status='cancelled'`，而后端 `update_stock_take` 明确 `if req.status.is_some() { return 400 "盘点单状态请使用开始/取消/完成/调整接口" }`，这个「取消」按钮必然失败。已改为 `POST /stock-takes/{id}/cancel`。
 v100 池 P1 71 → 68。
 
+**C 组单点录入已接线 / 改判（2026-12-08）**：
+- **lims `POST /calibration-records`（真接线）**：仪器详情页校准 section 加「登记校准记录」按钮 + 六字段对话框（校准人 / 校准日期 / 下次校准日期 / 校准结果 / 证书号 / 备注），提交 `limsApi.createCalibrationRecord` 后 refetch。同时修掉一处**既有字段错位**：前端 `CalibrationRecord` 原按 `calibration_type / result / performed_by / cost` 定义，后端 `qa_lab_calibration_records` 实际返回 `calibrated_by / calibration_result`（无 type、无 cost），表格列因此一直取不到值；已按后端严格对齐类型与列。
+- **master-data `/api/master-data/metadata`（等价形态）**：`create_metadata` 在 master-data 里有两处注解/挂载（`/mdm-v60` nest 的 `metadata_v60::create_metadata` 与 `/master-data` 的 `create_metadata_compat`），前端 `dataAssetCatalogV66` 已走 `/mdm-v60/metadata`（`DataAssetCatalogPage` 在役）。登记进等价表，不重复建入口。
+- **hrm `POST /payroll-details`（维持 C）**：前端 `payrollApi.get` / `payrollItemApi` 在 tsx 中零使用（仅测试 mock 引用），薪资单详情页不存在，明细表无处挂载 —— 属于「要先建详情页」而非单点录入，不进本批。
+
+v101 池 P1 68 → 66（等价形态 8 条）。
+
 **口径修正（同一批）**：#636 在 ehs 引入 `*_alias` 后缀的「别名挂载包装」，池脚本原先只认 `_doc_`/`_alias_` 前缀，导致 10 条真挂载别名被误判成「下线候选」（删了前端/契约路径立刻 404）。已把 `*_alias` 纳入占位/别名判定，占位/别名回到 100、下线候选回到 511。
 
 **本轮未做**：没删任何端点；cash-flow/generate 的方法层已接，独立页面（法定现金流量表）尚未建。

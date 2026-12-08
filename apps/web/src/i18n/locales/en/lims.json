@@ -766,7 +766,13 @@
       "k42": "Instrument Detail",
       "k43": "Calibration Count",
       "k44": "Maintenance Count",
-      "k45": "Days Used"
+      "k45": "Days Used",
+      "k46": "New Calibration Record",
+      "k47": "Notes",
+      "k48": "Calibrated by and calibration result are required",
+      "k49": "Save",
+      "k50": "Cancel",
+      "k51": "Failed to save calibration record"
     },
     "lims_instrument_page": {
       "k0": "Instrument Management"

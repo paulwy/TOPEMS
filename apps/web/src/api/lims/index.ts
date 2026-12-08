@@ -109,6 +109,7 @@ export const limsApi = {
   deleteInstrument: instrumentApi.deleteInstrument,
   calibrateInstrument: instrumentApi.calibrate,
   listCalibrationRecords: instrumentApi.listCalibrationRecords,
+  createCalibrationRecord: instrumentApi.createCalibrationRecord,
 
   listMaintenanceByInstrument: maintenanceApi.listByInstrument,
 
