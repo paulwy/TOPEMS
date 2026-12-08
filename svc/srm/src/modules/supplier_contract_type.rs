@@ -16,8 +16,7 @@ pub enum SupplierContractType {
 impl SupplierContractType {
     pub const DEFAULT: Self = Self::Purchase;
 
-    pub const DB_VALUES: [&'static str; 5] =
-        ["purchase", "sales", "service", "framework", "other"];
+    pub const DB_VALUES: [&'static str; 5] = ["purchase", "sales", "service", "framework", "other"];
 
     #[must_use]
     pub const fn as_db_str(self) -> &'static str {

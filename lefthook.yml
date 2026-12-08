@@ -1338,6 +1338,20 @@ pre-push:
         echo "处置：bash scripts/ci/regen-assets.sh --write（自动补登漏登记的前向补丁，随后人工补 effect/destructive_scan）" >&2
         exit 1
 
+    # [2026-12-09 NEW Gate] module-service-map 漂移：全量比对、无 glob、不受暂存路径限制。
+    # 历史：pre-commit 的 module-service-map 只在「前端 api/模块目录 / services.yaml /
+    # 迁移」等路径变更时触发，svc/ 下的路由批量下线（A/B/C 档）不命中那条正则，
+    # 于是映射过期一路合进 main（#908/#914/#915/#918 连续把 bi/pm/report 留旧）。
+    # 成本：node 读仓库内文件，秒级；修复：
+    #   node scripts/generate-module-service-map.mjs --write
+    #   git add config/module-service-map.yaml docs/architecture/module-service-map.md
+    module-service-map-drift:
+      tags: architecture
+      run: |
+        if node scripts/generate-module-service-map.mjs --check; then exit 0; fi
+        echo "处置：node scripts/generate-module-service-map.mjs --write && git add config/module-service-map.yaml docs/architecture/module-service-map.md" >&2
+        exit 1
+
     # [2026-11-06 NEW Gate INSERT] 迁移 INSERT 列序/列数静态防线：
     # 历史事故：20261107000011 的 VALUES 行实际为 (code, resource, action, name, level)，
     #           但派生表别名声明为 (code, name, resource, action, level)，写入后

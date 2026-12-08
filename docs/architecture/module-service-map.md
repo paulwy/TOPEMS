@@ -32,7 +32,7 @@
 | oa | `/oa` | `/api/erp` `/api/mobile` | erp, mobile | crm, erp, finance, hrm, iam, master_data, mobile, public | `crm.audit_logs`<br>`erp.audit_logs`<br>`erp.bank_accounts`<br>`hrm.audit_logs`<br>`mobile.devices`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices`<br>`public.shortcuts`<br>`iam.users` |
 | pdm | `/pdm` | `/api/pdm` | pdm | pdm, public | 接口资源 `/bom-compare` `/bom-items` `/bom-versions` `/change-notices` `/configurations` `/documents` 无同名表 |
 | plugin | `/plugin` | — | — | — | 接口资源 `/marketplace` `/navigation-config` `/plugins` 无同名表 |
-| pm | `/pm` | `/api/pm` | pm | pm, public, shared | `pm.budgets`<br>`pm.contracts`<br>`pm.documents`<br>`pm.projects`<br>`pm.risks`<br>`public.report_templates`<br>`public.reports`<br>`pm.project_approvals`<br>`pm.project_benefits`<br>`pm.project_expenses` |
+| pm | `/pm` | `/api/pm` | pm | pm, public, shared | `pm.budgets`<br>`pm.contracts`<br>`pm.documents`<br>`pm.projects`<br>`pm.risks`<br>`public.reports`<br>`pm.project_approvals`<br>`pm.project_benefits`<br>`pm.project_expenses`<br>`pm.project_members` |
 | qms | `/qms` | `/api/qms` | qms | public, qms | 接口资源 `/actions` `/apqp` `/audit-findings` `/audit-plans` `/audit-tasks` `/checks` 无同名表 |
 | rd | `/rd` | `/api/erp` `/api/rd` | erp, rd | crm, erp, finance, hrm, master_data, public, rs | `crm.audit_logs`<br>`erp.audit_logs`<br>`erp.materials`<br>`hrm.audit_logs`<br>`master_data.materials`<br>`rs.audit_logs`<br>`rs.change_requests`<br>`rs.experiments`<br>`rs.formulas`<br>`rs.patents` |
 | report | `/report` | `/api/bi` `/api/core/doc` | bi, unified-core | bi, hrm, iam, public | `public.reports`<br>`bi.report_execution_records`<br>`bi.report_schedules`<br>`bi.report_subscriptions`<br>`bi.report_templates`<br>`bi.reports`<br>`iam.ehs_dashboard_snapshots`<br>`iam.lims_dashboard_snapshots`<br>`iam.pdm_dashboard_snapshots`<br>`iam.permission_audit_logs` |
@@ -84,4 +84,4 @@
 - **没有 API 引用**（1 个）：`plugin`——纯前端/壳模块，接后端前先确认是否属死代码。
 - **服务名 ≠ 目录名 ≠ 前缀**：`analytics`(目录) / `/api/bi`(前缀) / `bi`(客户端) 三名并存；`plugin-registry` 前缀 `/api/plugin`；`master-data` 另有 `master` 别名。
 - **合并服务**：`aps` 已并入 `mes`；`report` 前缀并入 `/api/bi`。
-- **接口资源在 schema 里找不到同名表**（35/35 个模块，全量清单见 config/module-service-map.yaml 的 unmatched_resources）：例 `admin`(analytes,approval-configs,audit-v52)、`ai`(assistant,chat,code)、`aps`(cost,energy,kanban)、`asset`(master-data,system)、`automation`(designer,rules,runs)、`bi`(annotations,comparison-analysis,data-sources)。改动前先按后端路由确认"资源名 ≠ 表名"还是"该模块走了聚合/跨域查询"，不要按名字猜表。
+- **接口资源在 schema 里找不到同名表**（35/35 个模块，全量清单见 config/module-service-map.yaml 的 unmatched_resources）：例 `admin`(analytes,approval-configs,audit-v52)、`ai`(assistant,chat,code)、`aps`(cost,energy,kanban)、`asset`(master-data,system)、`automation`(designer,rules,runs)、`bi`(comparison-analysis,data-sources,datasets)。改动前先按后端路由确认"资源名 ≠ 表名"还是"该模块走了聚合/跨域查询"，不要按名字猜表。

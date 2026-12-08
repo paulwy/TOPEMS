@@ -106,7 +106,11 @@ fn normalize_status(raw: Option<&str>, fallback: &str) -> std::result::Result<St
 
 fn normalize_currency(raw: Option<&str>, fallback: &str) -> std::result::Result<String, String> {
     let v = raw.map(|s| s.trim().to_uppercase()).unwrap_or_default();
-    let v = if v.is_empty() { fallback.to_string() } else { v };
+    let v = if v.is_empty() {
+        fallback.to_string()
+    } else {
+        v
+    };
     if SUPPLIER_PRODUCT_CURRENCY_CODES.contains(&v.as_str()) {
         Ok(v)
     } else {
@@ -124,7 +128,10 @@ mod tests {
 
     #[test]
     fn category_codes_accept_known_and_reject_chinese() {
-        assert_eq!(normalize_category(Some("raw")).unwrap(), Some("raw".to_string()));
+        assert_eq!(
+            normalize_category(Some("raw")).unwrap(),
+            Some("raw".to_string())
+        );
         assert_eq!(normalize_category(Some(" ")).unwrap(), None);
         assert!(normalize_category(Some("原材料")).is_err());
     }
@@ -132,7 +139,10 @@ mod tests {
     #[test]
     fn status_and_currency_default_and_validate() {
         assert_eq!(normalize_status(Some(""), "active").unwrap(), "active");
-        assert_eq!(normalize_status(Some("pending"), "active").unwrap(), "pending");
+        assert_eq!(
+            normalize_status(Some("pending"), "active").unwrap(),
+            "pending"
+        );
         assert!(normalize_status(Some("在售"), "active").is_err());
         assert_eq!(normalize_currency(None, "CNY").unwrap(), "CNY");
         assert_eq!(normalize_currency(Some("usd"), "CNY").unwrap(), "USD");

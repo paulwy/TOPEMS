@@ -168,8 +168,10 @@ mod tests {
             );
         }
         assert_eq!(AssetCategory::from_db_str("生产设备"), None);
-        assert_eq!(AssetCategory::from_db_str("PRODUCTION_EQUIPMENT"),
-            Some(AssetCategory::ProductionEquipment));
+        assert_eq!(
+            AssetCategory::from_db_str("PRODUCTION_EQUIPMENT"),
+            Some(AssetCategory::ProductionEquipment)
+        );
     }
 
     #[test]

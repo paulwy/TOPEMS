@@ -271,7 +271,7 @@ modules:
     services: [bi, erp, gis]
     schemas: [bi, crm, erp, finance, gis, hrm, iam, master_data, public]
     primary_tables: [bi.audit_logs, crm.audit_logs, erp.audit_logs, erp.bank_accounts, gis.business_locations, gis.devices, gis.factory_maps, gis.geodata, gis.locations, gis.maps]
-    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, fences, geojson, laboratory, master-data, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, system, templates, widget, widgets]
+    unmatched_resources: [comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, fences, geojson, laboratory, master-data, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, system, templates, widget]
   - name: crm
     route_prefix: /crm
     api_dirs: [crm, finance]
@@ -379,7 +379,7 @@ modules:
     services: [unified-core]
     schemas: [hrm, public]
     primary_tables: [public.schema_registry, public.tenants]
-    unmatched_resources: [automation, flow, iam, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v60, menu, menus, quality-v51, supplier-categories, suppliers, system]
+    unmatched_resources: [automation, iam, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v60, menu, menus, quality-v51, supplier-categories, suppliers, system]
   - name: mes
     route_prefix: /mes
     api_dirs: [mes]
@@ -450,8 +450,8 @@ modules:
     api_prefixes: [/api/pm]
     services: [pm]
     schemas: [pm, public, shared]
-    primary_tables: [pm.budgets, pm.contracts, pm.documents, pm.projects, pm.risks, public.report_templates, public.reports, pm.project_approvals, pm.project_benefits, pm.project_expenses]
-    unmatched_resources: [contract-templates, folders, notification-settings, notification-types, tasks]
+    primary_tables: [pm.budgets, pm.contracts, pm.documents, pm.projects, pm.risks, public.reports, pm.project_approvals, pm.project_benefits, pm.project_expenses, pm.project_members]
+    unmatched_resources: [contract-templates, tasks]
   - name: qms
     route_prefix: /qms
     api_dirs: [qms]
@@ -478,7 +478,7 @@ modules:
     services: [bi, unified-core]
     schemas: [bi, hrm, iam, public]
     primary_tables: [public.reports, bi.report_execution_records, bi.report_schedules, bi.report_subscriptions, bi.report_templates, bi.reports, iam.ehs_dashboard_snapshots, iam.lims_dashboard_snapshots, iam.pdm_dashboard_snapshots, iam.permission_audit_logs]
-    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, drilldown, laboratory, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, templates, widget, widgets]
+    unmatched_resources: [comparison-analysis, data-sources, datasets, development, drilldown, laboratory, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, templates, widget]
   - name: scm
     route_prefix: /scm
     api_dirs: [master-data, scm]
