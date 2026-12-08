@@ -22,6 +22,7 @@ import type { OwnerLedger, OwnerRow } from '@/api/scm/poHealthOwnerLedger';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthOwnerLedgerDialogProps {
   open: boolean;
@@ -136,7 +137,7 @@ export default function PoHealthOwnerLedgerDialog({
                       variant='body2'
                       sx={{ minWidth: 64 }}
                     >
-                      {r.owner}
+                      {ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))}
                     </Typography>
                     <Chip
                       size='small'

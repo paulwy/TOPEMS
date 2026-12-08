@@ -19,6 +19,7 @@ import { poHealthTimelineApi } from '@/api/scm/poHealthTimeline';
 import type { PoHealthTimeline, TimelineEvent, TimelineTone } from '@/api/scm/poHealthTimeline';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthTimelineDialogProps {
   poNo: string | null;
@@ -137,7 +138,7 @@ export default function PoHealthTimelineDialog({ poNo, onClose }: PoHealthTimeli
               <Chip
                 size='small'
                 variant='outlined'
-                label={`${t('scm.po_health_timeline.k6')} ${data.ownerName ?? '-'}`}
+                label={`${t('scm.po_health_timeline.k6')} ${ownerLabel(data.ownerName, t('scm.po_health_owner.unassigned_label'))}`}
               />
               <Chip
                 size='small'

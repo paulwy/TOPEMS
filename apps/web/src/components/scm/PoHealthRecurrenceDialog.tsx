@@ -26,6 +26,7 @@ import type { RecurrenceBoard, RecurrenceToken } from '@/api/scm/poHealthRecurre
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthRecurrenceDialogProps {
   open: boolean;
@@ -375,7 +376,7 @@ export default function PoHealthRecurrenceDialog({ open, onClose }: PoHealthRecu
                         <Chip
                           size='small'
                           variant='outlined'
-                          label={r.ownerName}
+                          label={ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}
                         />
                         <Box sx={{ flex: 1 }} />
                         <Typography

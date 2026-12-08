@@ -29,6 +29,7 @@ import type { EscalationBoard, EscalationRow, EscalationTier } from '@/api/scm/p
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthEscalationDialogProps {
   open: boolean;
@@ -219,7 +220,7 @@ export default function PoHealthEscalationDialog({ open, onClose }: PoHealthEsca
                         hover
                       >
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.poNo}</TableCell>
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.ownerName ?? '-'}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.statusLabel}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.dueDate ?? '-'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>
