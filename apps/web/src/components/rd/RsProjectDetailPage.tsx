@@ -411,7 +411,7 @@ const RsProjectDetailPage: React.FC = () => {
     {
       label: i18n.t('rd.rs_project_detail_page.k43'),
       icon: <FlaskConical size={18} />,
-      onClick: () => {},
+      onClick: () => navigate(RD_PATHS.experimentCreate),
       variant: 'contained' as const,
     },
   ];

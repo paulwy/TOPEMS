@@ -1652,5 +1652,6 @@
   "rd.rs_material_test_list_page.k2": "材料入场试验记录、试验数据与合格结论",
   "rd.rs_material_test_list_page.k3": "工作台",
   "rd.rs_material_test_list_page.k4": "研发",
-  "rd.rs_material_test_list_page.k5": "试验"
+  "rd.rs_material_test_list_page.k5": "试验",
+  "rd.rs_doc_page.permission_unavailable": "文档权限管理需要后端权限端点支持，当前版本尚未提供，暂无法在此配置"
 }

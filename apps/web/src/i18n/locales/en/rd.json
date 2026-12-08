@@ -1248,7 +1248,8 @@
       "k1": "Interface Doc",
       "k14": "Document Management",
       "k15": "R&D Management",
-      "k17": "Close"
+      "k17": "Close",
+      "permission_unavailable": "Document permission management requires backend permission endpoints, which are not yet available."
     },
     "rs_experiment_list_page": {
       "k0": "Failed to load test data",

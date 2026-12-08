@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, Edit, Trash2 } from 'lucide-react';
+import { Eye, Edit } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
@@ -31,12 +31,6 @@ const RsFormulaListPage: React.FC = () => {
       label: i18n.t('rd.rs_formula_list_page.k1'),
       icon: <Edit size={16} />,
       onClick: (row) => navigate(`${RD_PATHS.formula}/${row.id}/edit`),
-    },
-    {
-      label: i18n.t('rd.rs_formula_list_page.k2'),
-      icon: <Trash2 size={16} />,
-      color: 'error',
-      onClick: () => {},
     },
   ];
   return (

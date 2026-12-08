@@ -1,7 +1,7 @@
 {
   "$comment": "前端空实现处理器棘轮基线（check-empty-handlers.mjs）。只允许下降：新增命中必须修掉或说明后显式更新本文件。",
   "generated_at": "2026-12-08",
-  "total": 34,
+  "total": 26,
   "entries": [
     {
       "fp": "26287444955096fa",
@@ -122,54 +122,6 @@
       "file": "apps/web/src/components/qms/QmsIssueDetailPage.tsx",
       "rule": "void-param-stub",
       "hit": "=> { void targetStatus; void requiresApproval; }"
-    },
-    {
-      "fp": "d2e96d37d3ff2be5",
-      "file": "apps/web/src/components/rd/RsDocPage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "b9f3f687154c27db",
-      "file": "apps/web/src/components/rd/RsFormulaDetailPage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "0c05e7453b6c3b84",
-      "file": "apps/web/src/components/rd/RsFormulaListPage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "0e874a3092f491e0",
-      "file": "apps/web/src/components/rd/RsMaterialListPage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "9613c20b0bda684b",
-      "file": "apps/web/src/components/rd/RsProjectDetailPage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "1660020fdc32c574",
-      "file": "apps/web/src/components/rd/RsReleasePage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "2bab32fa7c624334",
-      "file": "apps/web/src/components/rd/RsReviewPage.tsx",
-      "rule": "empty-handler-item",
-      "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "117233f17a20bd3d",
-      "file": "apps/web/src/components/rd/RsSettingsPage.tsx",
-      "rule": "empty-handler-prop",
-      "hit": "onClick={() => {}}"
     },
     {
       "fp": "8d79f27a5864d0f2",
