@@ -75,19 +75,14 @@ export const inspectionTaskSchema: EntitySchema = {
     },
     {
       name: 'test_items',
+      // 后端 qa_lab_tasks.test_items 是 jsonb 字符串数组（Rust Vec<String>），
+      // 原来是 4 项静态 checkbox、value 还是 i18n 文案，且 k49~k53 词条根本不存在，
+      // 界面直接渲染成 key 串；改成自由标签输入，提交的是真正的字符串数组。
       label: i18n.t('lims.inspection_task.k49'),
-      type: 'checkbox-group',
+      placeholder: i18n.t('lims.inspection_task.k49_hint'),
+      type: 'tags',
       required: true,
-      showInList: false,
-      options: {
-        type: 'static',
-        options: [
-          { value: i18n.t('lims.inspection_task.k50'), label: i18n.t('lims.inspection_task.k50') },
-          { value: i18n.t('lims.inspection_task.k51'), label: i18n.t('lims.inspection_task.k51') },
-          { value: i18n.t('lims.inspection_task.k52'), label: i18n.t('lims.inspection_task.k52') },
-          { value: i18n.t('lims.inspection_task.k53'), label: i18n.t('lims.inspection_task.k53') },
-        ],
-      },
+      listWidth: 200,
     },
     {
       name: 'status',
