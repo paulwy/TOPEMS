@@ -98,7 +98,7 @@ export const processFlowSchema: EntitySchema = {
         options: [
           { value: 'active', label: i18n.t('mes.process_flow.k15') },
           { value: 'inactive', label: i18n.t('mes.process_flow.k16') },
-          { value: 'draft', label: i18n.t('mes.process_flow.k17') },
+          { value: 'archived', label: i18n.t('mes.process_flow.k30') },
         ],
       },
       validation: [{ type: 'maxLength', value: 32 }],
@@ -122,7 +122,7 @@ export const processFlowSchema: EntitySchema = {
           { label: i18n.t('mes.process_flow.k20'), value: 'all' },
           { label: i18n.t('mes.process_flow.k21'), value: 'active' },
           { label: i18n.t('mes.process_flow.k22'), value: 'inactive' },
-          { label: i18n.t('mes.process_flow.k23'), value: 'draft' },
+          { label: i18n.t('mes.process_flow.k30'), value: 'archived' },
         ],
         defaultValue: 'all',
       },
@@ -132,12 +132,12 @@ export const processFlowSchema: EntitySchema = {
       colorMap: {
         active: 'success',
         inactive: 'default',
-        draft: 'warning',
+        archived: 'info',
       },
       labelMap: {
         active: i18n.t('mes.process_flow.k24'),
         inactive: i18n.t('mes.process_flow.k25'),
-        draft: i18n.t('mes.process_flow.k26'),
+        archived: i18n.t('mes.process_flow.k30'),
       },
     },
     pageSize: 10,
