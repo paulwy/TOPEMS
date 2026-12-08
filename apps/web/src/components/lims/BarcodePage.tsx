@@ -27,8 +27,13 @@ const BarcodePage: React.FC = () => {
         const response = await limsApi.listBarcodes({
           page: params?.page !== undefined ? params.page : 0,
           page_size: params?.pageSize ?? 10,
-          search: params?.search as string | undefined,
+          // 后端 GET /barcodes 只认 barcode_type / status / sample_no，没有 search 参数
+          sample_no: params?.search as string | undefined,
           status: params?.status && params.status !== 'all' ? (params.status as string) : undefined,
+          barcode_type:
+            params?.barcode_type && params.barcode_type !== 'all'
+              ? (params.barcode_type as string)
+              : undefined,
         });
         if (!response.success || !response.data) {
           throw new Error(i18n.t('lims.barcode_page.k0'));
@@ -240,23 +245,11 @@ const BarcodePage: React.FC = () => {
   const detailContent = (row: Record<string, unknown>) => {
     const barcode = row as unknown as BarcodeType;
     const statusColorMap: Record<string, string> = {
-      [i18n.t('pages.barcode_page.k0')]: 'success.50',
-      [i18n.t('pages.barcode_page.k1')]: 'info.50',
-      [i18n.t('pages.barcode_page.k2')]: 'primary.50',
-      [i18n.t('pages.barcode_page.k3')]: 'grey.100',
-      normal: 'success.50',
-      printed: 'info.50',
-      scanned: 'primary.50',
+      active: 'success.50',
       disabled: 'grey.100',
     };
     const statusLabelMap: Record<string, string> = {
-      [i18n.t('pages.barcode_page.k4')]: i18n.t('lims.barcode_page.k24'),
-      [i18n.t('pages.barcode_page.k5')]: i18n.t('lims.barcode_page.k25'),
-      [i18n.t('pages.barcode_page.k6')]: i18n.t('lims.barcode_page.k26'),
-      [i18n.t('pages.barcode_page.k7')]: i18n.t('lims.barcode_page.k27'),
-      normal: i18n.t('lims.barcode_page.k28'),
-      printed: i18n.t('lims.barcode_page.k29'),
-      scanned: i18n.t('lims.barcode_page.k30'),
+      active: i18n.t('lims.barcode_page.k28'),
       disabled: i18n.t('lims.barcode_page.k31'),
     };
     const bg = statusColorMap[barcode.status] || 'grey.100';
@@ -336,21 +329,9 @@ const BarcodePage: React.FC = () => {
               fontSize: designTokens.typography.fontSize.scale['0.875rem'],
             }}
           >
-            {i18n.t('pages.barcode_page.k11')}
-          </Box>
-          <Box>{barcode.format}</Box>
-        </Box>
-        <Box>
-          <Box
-            component='span'
-            sx={{
-              color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
-            }}
-          >
             {i18n.t('pages.barcode_page.k12')}
           </Box>
-          <Box>{barcode.sample_name || '-'}</Box>
+          <Box>{barcode.sample_no || '-'}</Box>
         </Box>
         <Box>
           <Box
@@ -362,7 +343,7 @@ const BarcodePage: React.FC = () => {
           >
             {i18n.t('pages.barcode_page.k13')}
           </Box>
-          <Box>{barcode.content || '-'}</Box>
+          <Box>{barcode.rfid_tag || '-'}</Box>
         </Box>
         <Box>
           <Box
@@ -389,21 +370,7 @@ const BarcodePage: React.FC = () => {
             {i18n.t('pages.barcode_page.k15')}
           </Box>
           <Box>
-            {barcode.printed_at ? new Date(barcode.printed_at).toLocaleString('zh-CN') : '-'}
-          </Box>
-        </Box>
-        <Box>
-          <Box
-            component='span'
-            sx={{
-              color: 'text.secondary',
-              fontSize: designTokens.typography.fontSize.scale['0.875rem'],
-            }}
-          >
-            {i18n.t('pages.barcode_page.k16')}
-          </Box>
-          <Box>
-            {barcode.scanned_at ? new Date(barcode.scanned_at).toLocaleString('zh-CN') : '-'}
+            {barcode.last_printed_at ? new Date(barcode.last_printed_at).toLocaleString('zh-CN') : '-'}
           </Box>
         </Box>
         <Box>
@@ -416,7 +383,7 @@ const BarcodePage: React.FC = () => {
           >
             {i18n.t('pages.barcode_page.k17')}
           </Box>
-          <Box>{barcode.created_by || '-'}</Box>
+          <Box>{barcode.generated_by || '-'}</Box>
         </Box>
       </Box>
     );

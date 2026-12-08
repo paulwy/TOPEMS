@@ -2,6 +2,8 @@ import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
+// 事故等级码（DB 列 severity）：general < larger < major < particularly_major
+// 与后端 ACCIDENT_SEVERITY_CODES 一致，禁止把译名写进 value。
 export const accidentSchema: EntitySchema = {
   entity: 'ehsAccident',
   title: i18n.t('ehs.accident.k0'),
@@ -9,7 +11,8 @@ export const accidentSchema: EntitySchema = {
 
   api: {
     module: 'ehs',
-    resource: 'accidents',
+    // 后端只在 /accidents 挂了 GET 列表别名；创建/更新/详情/删除都在 /incidents
+    resource: 'incidents',
   },
 
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
@@ -20,7 +23,8 @@ export const accidentSchema: EntitySchema = {
       name: 'accident_no',
       label: i18n.t('ehs.accident.k2'),
       type: 'text',
-      required: true,
+      hideInForm: true,
+      showInList: true,
       readonlyOnEdit: true,
       listWidth: 140,
       validation: [{ type: 'maxLength', value: 64 }],
@@ -34,7 +38,7 @@ export const accidentSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 256 }],
     },
     {
-      name: 'category',
+      name: 'accident_type',
       label: i18n.t('ehs.accident.k4'),
       type: 'select',
       required: true,
@@ -51,18 +55,18 @@ export const accidentSchema: EntitySchema = {
       listWidth: 120,
     },
     {
-      name: 'level',
+      name: 'severity',
       label: i18n.t('ehs.accident.k9'),
       type: 'select',
       required: true,
-      defaultValue: i18n.t('ehs.accident.k10'),
+      defaultValue: 'general',
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('ehs.accident.k11'), label: i18n.t('ehs.accident.k12') },
-          { value: i18n.t('ehs.accident.k13'), label: i18n.t('ehs.accident.k14') },
-          { value: i18n.t('ehs.accident.k15'), label: i18n.t('ehs.accident.k16') },
-          { value: i18n.t('ehs.accident.k17'), label: i18n.t('ehs.accident.k18') },
+          { value: 'general', label: i18n.t('ehs.accident.k12') },
+          { value: 'larger', label: i18n.t('ehs.accident.k14') },
+          { value: 'major', label: i18n.t('ehs.accident.k16') },
+          { value: 'particularly_major', label: i18n.t('ehs.accident.k18') },
         ],
       },
       listWidth: 120,
@@ -75,15 +79,11 @@ export const accidentSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 128 }],
     },
     {
-      name: 'department_id',
-      label: i18n.t('ehs.accident.k20'),
-      type: 'select',
-      showInList: false,
-      placeholder: i18n.t('ehs.accident.department_placeholder'),
-      options: {
-        type: 'static',
-        options: [],
-      },
+      // 后端 CreateAccidentRequest 只收 occurred_at（RFC3339 或 YYYY-MM-DD）
+      name: 'occurred_at',
+      label: i18n.t('ehs.accident.k23'),
+      type: 'date',
+      listWidth: 120,
     },
     {
       name: 'casualties',
@@ -92,7 +92,7 @@ export const accidentSchema: EntitySchema = {
       showInList: false,
     },
     {
-      name: 'direct_loss',
+      name: 'economic_loss',
       label: i18n.t('ehs.accident.k22'),
       type: 'number',
       listWidth: 140,
@@ -100,15 +100,16 @@ export const accidentSchema: EntitySchema = {
         return React.createElement(
           'span',
           { style: { fontWeight: 'medium' } },
-          `¥${(row.direct_loss || 0).toLocaleString()}`
+          `¥${(row.economic_loss || 0).toLocaleString()}`
         );
       },
     },
     {
-      name: 'accident_date',
-      label: i18n.t('ehs.accident.k23'),
-      type: 'date',
-      listWidth: 120,
+      name: 'reported_by',
+      label: i18n.t('ehs.accident.k20'),
+      type: 'text',
+      showInList: false,
+      validation: [{ type: 'maxLength', value: 64 }],
     },
     {
       name: 'status',
@@ -134,7 +135,7 @@ export const accidentSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['accident_no', 'title', 'category', 'level', 'location', 'accident_date', 'status'],
+    columns: ['accident_no', 'title', 'accident_type', 'severity', 'location', 'occurred_at', 'status'],
     searchFields: ['accident_no', 'title'],
     pageSize: 10,
     statusBadge: {
@@ -150,7 +151,7 @@ export const accidentSchema: EntitySchema = {
     },
     filters: [
       {
-        id: 'category',
+        id: 'accident_type',
         label: i18n.t('ehs.accident.k39'),
         type: 'select',
         options: [
@@ -162,15 +163,15 @@ export const accidentSchema: EntitySchema = {
         ],
       },
       {
-        id: 'level',
+        id: 'severity',
         label: i18n.t('ehs.accident.k45'),
         type: 'select',
         options: [
           { label: i18n.t('ehs.accident.k46'), value: 'all' },
-          { label: i18n.t('ehs.accident.k47'), value: i18n.t('ehs.accident.k48') },
-          { label: i18n.t('ehs.accident.k49'), value: i18n.t('ehs.accident.k50') },
-          { label: i18n.t('ehs.accident.k51'), value: i18n.t('ehs.accident.k52') },
-          { label: i18n.t('ehs.accident.k53'), value: i18n.t('ehs.accident.k54') },
+          { label: i18n.t('ehs.accident.k47'), value: 'general' },
+          { label: i18n.t('ehs.accident.k49'), value: 'larger' },
+          { label: i18n.t('ehs.accident.k51'), value: 'major' },
+          { label: i18n.t('ehs.accident.k53'), value: 'particularly_major' },
         ],
       },
     ],
@@ -181,15 +182,15 @@ export const accidentSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('ehs.accident.k55'),
-      fields: ['accident_no', 'title', 'category', 'level'],
+      fields: ['title', 'accident_type', 'severity'],
     },
     {
       title: i18n.t('ehs.accident.k56'),
-      fields: ['location', 'department_id', 'accident_date'],
+      fields: ['location', 'occurred_at', 'reported_by'],
     },
     {
       title: i18n.t('ehs.accident.k57'),
-      fields: ['casualties', 'direct_loss', 'status', 'description'],
+      fields: ['casualties', 'economic_loss', 'status', 'description'],
     },
   ],
 
