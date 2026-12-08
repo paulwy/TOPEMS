@@ -20,6 +20,8 @@ import type { DbMenuItem } from '@/api/unified-core/menu';
 import { useMenuAuthority } from '@/hooks/useMenuAuthority';
 import { navGroupFromDbMenu } from '@/components/ui/layout/menuGrouping';
 import { useTenantModules } from '@/hooks/useTenantModules';
+import { useImFriendRequestBadge } from '@/hooks/useImFriendRequestBadge';
+import { resolveNavBadge, useNavBadges } from '@/store/navBadgeStore';
 import i18n, { ensureNamespacesLoaded, subscribeResourceVersion, getResourceVersion } from '@/i18n';
 
 /**
@@ -153,7 +155,8 @@ function buildSidebarItems(
   checkPermission: (permission: string) => boolean,
   unreadCount: number,
   dbMenus: Map<string, DbMenuItem> | null,
-  activeDomains: Set<string> | null = null
+  activeDomains: Set<string> | null = null,
+  navBadges: Record<string, number | string> = {}
 ): NavItem[] {
   // P2-1 mobile 模块 Web 侧隐藏：mobile 为移动端专用入口（MobileNav 独立渲染，
   // 移动端导航仍展示），Web 侧边栏不再显示 mobile 模块组。
@@ -222,6 +225,8 @@ function buildSidebarItems(
           // W1-4a：DB 分组优先；无 DB 分组时回退 config 的 child.group。
           group: navGroupFromDbMenu(dbItem) ?? child.group,
           groupOrder: dbItem?.groupOrder,
+          // 动态角标（如好友申请数）优先于静态配置；0/空值归一为 undefined 不渲染
+          badge: resolveNavBadge(child.code, child.badge, navBadges),
         };
       });
 
@@ -290,6 +295,10 @@ export const GlobalLayoutV3: React.FC<GlobalLayoutV3Props> = ({ children, fullWi
   const unreadCount = useUnreadNotificationCount();
   const setUnread = useSetUnreadNotificationCount();
 
+  // 业务动态角标（如 IM 好友申请待处理数）：store 变化时重建菜单并注入对应叶子项
+  const navBadges = useNavBadges();
+  useImFriendRequestBadge();
+
   // 侧边栏会一次性展示全部模块，预先加载其导航文案命名空间，避免未访问模块
   // 的菜单名显示成原始 i18n key（如 mes.nav.module_name）
   useEffect(() => {
@@ -329,9 +338,9 @@ export const GlobalLayoutV3: React.FC<GlobalLayoutV3Props> = ({ children, fullWi
   // 菜单内容完全由 navigationRegistryV2 动态生成：
   // P1-4：模块/子项权限均在 registry 查询时过滤；未读数注入 notification 组徽标
   const items = useMemo<NavItem[]>(
-    () => buildSidebarItems(checkPermission, unreadCount, dbMenus, activeDomains),
+    () => buildSidebarItems(checkPermission, unreadCount, dbMenus, activeDomains, navBadges),
     // resourceVersion 变化代表模块命名空间翻译已异步注入，需要重新解析 label
-    [checkPermission, unreadCount, resourceVersion, dbMenus]
+    [checkPermission, unreadCount, resourceVersion, dbMenus, navBadges]
   );
 
   // 根据当前路径计算激活的导航项（优先匹配三级，再二级，最后一级）
