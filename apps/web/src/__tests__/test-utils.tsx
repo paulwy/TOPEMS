@@ -31,5 +31,5 @@ export const renderWithProviders = (ui: React.ReactElement, options?: RenderOpti
   );
 };
 
-export { screen, waitFor, fireEvent } from '@testing-library/react';
+export { screen, waitFor, fireEvent, within } from '@testing-library/react';
 export { userEvent } from '@testing-library/user-event';

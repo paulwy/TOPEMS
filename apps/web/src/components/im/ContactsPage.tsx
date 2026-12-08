@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Avatar,
+  Badge,
   Box,
   Button,
   Chip,
@@ -27,6 +28,7 @@ import {
 } from '@mui/material';
 import { Search, UserPlus, Pencil, UserMinus, Check, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { PageContainer } from '@/components/common';
 import { ContactGroupsPanel } from './ContactGroupsPanel';
 import {
@@ -754,9 +756,30 @@ const RequestsPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
 
 // ==================== 页面容器 ====================
 
+/** Tab 与 URL ?tab= 的映射；通知 data.link 用 requests/friends 直达。 */
+const TAB_NAMES = ['directory', 'friends', 'requests', 'groups'] as const;
+
+function tabIndexFromSearch(search: URLSearchParams): number {
+  const raw = search.get('tab');
+  const idx = TAB_NAMES.findIndex((name) => name === raw);
+  return idx >= 0 ? idx : 0;
+}
+
 const ContactsPage: React.FC = () => {
   const { t } = useTranslation('im');
-  const [tab, setTab] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  // URL 作为 Tab 的唯一状态源：支持通知深链、刷新保持与浏览器前进/后退。
+  const tab = tabIndexFromSearch(searchParams);
+
+  // 收到的待处理申请数（申请 Tab 角标）；接受/拒绝后 RequestsPanel 失效
+  // im-contacts 前缀查询，本计数会随之自动刷新。
+  const pendingCountQuery = useQuery({
+    queryKey: ['im-contacts', 'pending-count'],
+    queryFn: async () => (await imApi.getPendingRequestCount()).data?.count ?? 0,
+    staleTime: 30_000,
+  });
+  const pendingCount = typeof pendingCountQuery.data === 'number' ? pendingCountQuery.data : 0;
+
   const [snack, setSnack] = useState<{
     open: boolean;
     message: string;
@@ -771,6 +794,21 @@ const ContactsPage: React.FC = () => {
     setSnack({ open: true, message, severity });
   }, []);
 
+  const handleTabChange = (_event: unknown, value: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === 0) {
+      next.delete('tab');
+    } else {
+      next.set('tab', TAB_NAMES[value] ?? 'directory');
+    }
+    setSearchParams(next, { replace: true });
+    // 进入申请 Tab 时显式刷新角标；接受/拒绝后的即时刷新由 RequestsPanel
+    // 失效 im-contacts 前缀查询（含本计数）负责。
+    if (value === 2) {
+      void pendingCountQuery.refetch();
+    }
+  };
+
   return (
     <PageContainer
       title={t('im.contacts_page.title')}
@@ -779,12 +817,23 @@ const ContactsPage: React.FC = () => {
       <Box sx={{ maxWidth: 760, mx: 'auto' }}>
         <Tabs
           value={tab}
-          onChange={(_, v) => setTab(v)}
+          onChange={handleTabChange}
           sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
         >
           <Tab label={t('im.contacts_page.tab_directory')} />
           <Tab label={t('im.contacts_page.tab_friends')} />
-          <Tab label={t('im.contacts_page.tab_requests')} />
+          <Tab
+            label={
+              <Badge
+                badgeContent={pendingCount}
+                color='error'
+                max={99}
+                sx={{ pr: 1 }}
+              >
+                {t('im.contacts_page.tab_requests')}
+              </Badge>
+            }
+          />
           <Tab label={t('im.contacts_page.tab_groups')} />
         </Tabs>
         {tab === 0 && <DirectoryPanel notify={notify} />}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderWithProviders, screen, waitFor, fireEvent } from '@/__tests__/test-utils';
+import { renderWithProviders, screen, waitFor, fireEvent, within } from '@/__tests__/test-utils';
 import ContactsPage from '../ContactsPage';
 
 // 让 t() 直接返回 key，断言不依赖具体语言包（i18n 文案由 i18n 门禁单独保证）。
@@ -17,6 +17,7 @@ const apiMocks = vi.hoisted(() => ({
   removeFriend: vi.fn(),
   acceptFriendRequest: vi.fn(),
   rejectFriendRequest: vi.fn(),
+  getPendingRequestCount: vi.fn(),
 }));
 
 vi.mock('@/api/im', () => ({
@@ -29,6 +30,7 @@ vi.mock('@/api/im', () => ({
     removeFriend: apiMocks.removeFriend,
     acceptFriendRequest: apiMocks.acceptFriendRequest,
     rejectFriendRequest: apiMocks.rejectFriendRequest,
+    getPendingRequestCount: apiMocks.getPendingRequestCount,
   },
 }));
 
@@ -72,6 +74,7 @@ const requestItem = {
 describe('ContactsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState({}, '', '/');
     apiMocks.listContacts.mockResolvedValue(
       ok({ items: [directoryItem], total: 1, page: 1, page_size: 20 })
     );
@@ -86,6 +89,7 @@ describe('ContactsPage', () => {
     );
     apiMocks.removeFriend.mockResolvedValue(ok({ removed: true, friend_user_id: 'u2' }));
     apiMocks.acceptFriendRequest.mockResolvedValue(ok({ status: 'accepted', request_id: 'r1' }));
+    apiMocks.getPendingRequestCount.mockResolvedValue(ok({ count: 0 }));
   });
 
   it('企业目录加载并发起好友申请（携带留言）', async () => {
@@ -137,5 +141,34 @@ describe('ContactsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'im.contacts_page.accept' }));
 
     await waitFor(() => expect(apiMocks.acceptFriendRequest).toHaveBeenCalledWith('r1'));
+  });
+
+  it('?tab=requests 深链直达申请 Tab 并加载申请列表', async () => {
+    window.history.replaceState({}, '', '/im/contacts?tab=requests');
+    renderWithProviders(<ContactsPage />);
+
+    const requestsTab = await screen.findByRole('tab', { name: /tab_requests/ });
+    expect(requestsTab).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(apiMocks.listFriendRequests).toHaveBeenCalled());
+    expect(await screen.findByText('王五')).toBeInTheDocument();
+  });
+
+  it('申请 Tab 展示待处理数量角标', async () => {
+    apiMocks.getPendingRequestCount.mockResolvedValue(ok({ count: 3 }));
+    renderWithProviders(<ContactsPage />);
+
+    const requestsTab = await screen.findByRole('tab', { name: /tab_requests/ });
+    await waitFor(() => expect(within(requestsTab).getByText('3')).toBeInTheDocument());
+  });
+
+  it('切换到申请 Tab 时重新拉取待处理计数', async () => {
+    apiMocks.getPendingRequestCount.mockResolvedValue(ok({ count: 1 }));
+    renderWithProviders(<ContactsPage />);
+
+    await waitFor(() => expect(apiMocks.getPendingRequestCount).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('tab', { name: /tab_requests/ }));
+
+    await waitFor(() => expect(apiMocks.getPendingRequestCount).toHaveBeenCalledTimes(2));
   });
 });
