@@ -323,12 +323,9 @@ function buildAuditTasks(rnd: () => number, plans: AuditPlan[]): AuditTask[] {
         title: `${pick(rnd, getDepartments())}${i18n.t('shared._mock.k14')}${i + 1}`,
         description: `${i18n.t('shared._mock.k15')}${pick(rnd, getDepartments())}${i18n.t('shared._mock.k16')}${pick(rnd, [i18n.t('shared._mock.k60'), i18n.t('shared._mock.k59'), i18n.t('shared._mock.k58')])}`,
         status: pick(rnd, ['pending', 'in_progress', 'completed']),
-        assigned_to: pick(rnd, getAuditors()),
-        assignee: pick(rnd, getAuditors()),
-        priority: pick(rnd, ['high', 'medium', 'low']),
-        due_date: isoFutureDate(rnd, int(rnd, 7, 30)),
+        auditor: pick(rnd, getAuditors()),
         completed_at: rnd() > 0.5 ? isoDate(rnd, int(rnd, 0, 5)) : undefined,
-        findings_count: int(rnd, 0, 5),
+        finding_count: int(rnd, 0, 5),
         created_at: isoDate(rnd, int(rnd, 1, 20)),
         updated_at: isoDate(rnd, int(rnd, 0, 5)),
       });
@@ -340,7 +337,7 @@ function buildAuditTasks(rnd: () => number, plans: AuditPlan[]): AuditTask[] {
 function buildAuditFindings(rnd: () => number, tasks: AuditTask[]): AuditFinding[] {
   const findings: AuditFinding[] = [];
   tasks.forEach((task, ti) => {
-    const findingCount = task.findings_count;
+    const findingCount = task.finding_count ?? 0;
     for (let i = 0; i < findingCount; i++) {
       findings.push({
         id: uuid(rnd, 'af-'),
@@ -357,9 +354,9 @@ function buildAuditFindings(rnd: () => number, tasks: AuditTask[]): AuditFinding
         ]),
         status: pick(rnd, ['open', 'in_review', 'confirmed', 'rectified', 'verified']),
         recommendation: `${i18n.t('shared._mock.k21')}${pick(rnd, [i18n.t('shared._mock.k75'), i18n.t('shared._mock.k74'), i18n.t('shared._mock.k73'), i18n.t('shared._mock.k72')])}`,
-        assigned_to: pick(rnd, getAuditors()),
-        due_date: isoFutureDate(rnd, int(rnd, 7, 30)),
-        resolved_at: rnd() > 0.6 ? isoDate(rnd, int(rnd, 0, 5)) : undefined,
+        responsible: pick(rnd, getAuditors()),
+        target_date: isoFutureDate(rnd, int(rnd, 7, 30)),
+        verified_at: rnd() > 0.6 ? isoDate(rnd, int(rnd, 0, 5)) : undefined,
         created_at: isoDate(rnd, int(rnd, 1, 15)),
         updated_at: isoDate(rnd, int(rnd, 0, 5)),
       });

@@ -103,9 +103,11 @@ export default function QmsAuditCompliancePage() {
     const planDeptMap = new Map<string, string[]>();
     plans.forEach((p) => planDeptMap.set(p.id, p.departments ?? []));
     const taskPlanMap = new Map<string, string>();
-    tasks.forEach((t) => taskPlanMap.set(t.id, t.plan_id));
+    tasks.forEach((t) => {
+      if (t.plan_id) taskPlanMap.set(t.id, t.plan_id);
+    });
     findings.forEach((f) => {
-      const taskId = f.task_id;
+      const taskId = f.task_id ?? '';
       const planId = taskPlanMap.get(taskId);
       const depts = planId ? (planDeptMap.get(planId) ?? []) : [];
       depts.forEach((dept) => {

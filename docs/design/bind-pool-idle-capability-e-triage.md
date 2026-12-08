@@ -73,9 +73,9 @@
 | mobile | DELETE | `/api/mobile/mobile-tasks/{id}` | `delete_task` | 110/0 | C 未建 | 移动任务无删除入口 |
 | mobile | DELETE | `/approvals/delegations/{id}` | `delete_approval_delegation` | 56/1 | C 未建 | api 层只有 list/create 委托，全仓 tsx 无 delegation 使用（无委托设置页） |
 | mobile | POST | `/offline/sync` | `sync_offline_data` | 110/3 | A 等价 | 等价：前端走 `/offline/records/*` 逐条同步 + `/offline/records/pending` |
-| qms | POST | `/audit-plans/{id}/schedule` | `schedule_audit_plan` | 84/2 | C 未建 | 审核计划页不存在（`/quality-tasks` 是另一套） |
-| qms | POST | `/audit-plans/{plan_id}/tasks` | `create_audit_task` | 83/3 | C 未建 | 同上 |
-| qms | POST | `/audit-tasks/{task_id}/findings` | `create_audit_finding` | 98/4 | C 未建 | 同上（审核发现项） |
+| qms | POST | `/audit-plans/{id}/schedule` | `schedule_audit_plan` | 84/2 | B 已接线 | 计划详情页 FSM「排期」接通（draft→scheduled）；后端无 body，只做状态迁移，不改 scheduled_start/end |
+| qms | POST | `/audit-plans/{plan_id}/tasks` | `create_audit_task` | 83/3 | B 已接线 | 详情页任务 tab 加「新增审核任务」对话框（title/description/auditor）；此前 api 层用 GET 假写，等于没创建 |
+| qms | POST | `/audit-tasks/{task_id}/findings` | `create_audit_finding` | 98/4 | B 已接线 | 发现项 tab 加「新增发现项」对话框（先选任务，再填 severity/category/recommendation/responsible/target_date）；此前同样是 GET 假写 |
 | rd | DELETE | `/patents/{id}` | `delete_patent` | 33/1 | C 未建 | 同上，无删除入口 |
 | rd | DELETE | `/research-costs/{id}` | `delete_cost` | 46/1 | C 未建 | 同上 |
 | rd | PUT | `/patents/{id}` | `update_patent` | 90/2 | C 未建 | 只有 `readOps2.ts` 里 `/patents` 的占位 list，无专利页面、无创建/编辑 |
