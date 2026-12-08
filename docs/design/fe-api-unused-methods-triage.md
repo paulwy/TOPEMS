@@ -219,7 +219,7 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
 `docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
-**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 共 8 条接已有页面（analytics 归零），ticket 6 条新建两页承接，P1 63 → 17。
+**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 共 8 条接已有页面（analytics 归零），ticket 6 条、qms 6 条各新建两页承接，P1 63 → 11。
 
 | 批次 | 端点 | PR |
 |---|---|---|
@@ -235,14 +235,18 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 | BI 调度 + 导入 | 2 条（schedules toggle、dashboard/import） | #985 |
 | BI 仪表盘生成 | 1 条（POST /visualization/gauge） | #988 |
 | ticket 自动化规则 + 知识库 | 6 条（automation-rules POST/PUT/DELETE、knowledge-articles POST/PUT/DELETE） | #989 |
+| qms 质检任务 + 质量告警 | 6 条（quality-tasks status、alert-rules CRUD、alert-messages 登记/确认） | #990 |
 
 方案见 `docs/design/pm-settlement-acceptance-plan.md`。期间修掉的真实后端/类型缺口：
 质检 `UpdateQualityCheckRequest` 缺 `result`（结果永远落不了库）、`DocumentFolder.parentId`
 字段名错（后端是 `parent_id`）、`ReportTemplate.isactive`（后端是 `is_active`）、
-通知设置 PUT 复用 Create 请求体导致 `notification_type` 必填却不参与 UPDATE。
+通知设置 PUT 复用 Create 请求体导致 `notification_type` 必填却不参与 UPDATE；
+qms 告警确认写 `status='acknowledged'` 违反 `ck_qa_alert_messages_status_standard`
+（只允许 active/inactive/archived，确认必然 500），改为归档 + 落 `acknowledged_by`/`acknowledged_at`；
+qms 告警规则与消息列表的「无筛选」分支漏 `deleted_at IS NULL`，软删数据会复活。
 
-剩 17 条按模块排期：analytics 0、ticket 0、qms 6、monitor 3、gis 2、ai 2、
-unified-core 1、rd 1、finance 1、erp 1；pm / analytics / ticket 已无 P1。
+剩 11 条按模块排期：monitor 3、gis 2、ai 2、unified-core 1、rd 1、finance 1、erp 1；
+pm / analytics / ticket / qms 已无 P1。
 
 **BI 可视化一族的空壳实现（2026-12-09，重要）**：`PUT /api/bi/dashboards/{id}/links`、
 `DELETE /api/bi/annotations/{id}`、`POST /api/bi/widgets/{id}/export`、`PUT /widgets/{id}/drilldown`

@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条已全部落地，剩 17 条在其它模块）
+# P1 未绑定写端点清单（pm 28 条、BI 8 条、ticket 6 条、qms 6 条已全部落地，剩 11 条在其它模块）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -8,7 +8,12 @@ pm 的 28 条已全部建页承接，pm 的 P1 归零（结算 #940/#943/#945、
 质检 #955、风险+预算 #966、合同 #967、文档+通知 #970、报告模板 #975）。
 ticket 的 6 条也已建页承接（自动化规则页 + 知识库文章页，#989），ticket 的 P1 归零
 （池 v204：ticket 的 6 条写端点与其 4 条列表/详情读端点一并转已绑定，ticket 不再出现在候选中）。
-剩余 17 条：qms 6、monitor 3、gis 2、ai 2、unified-core 1、
+qms 的 6 条也已建页承接（质检任务页 + 质量告警页，#990），qms 的 P1 归零
+（池 v206：6 条写端点连同 5 条读端点转已绑定）。期间修掉三个真实后端缺口：
+告警确认写 `status='acknowledged'` 违反库 CHECK（只允许 active/inactive/archived，确认必然失败）、
+告警规则列表「无筛选」分支漏 `deleted_at IS NULL`（软删规则会复活）、
+告警消息列表四个分支漏软删过滤。
+剩余 11 条：monitor 3、gis 2、ai 2、unified-core 1、
 rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
@@ -30,7 +35,7 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 |---|---|---|
 | pm | 28 | 结算/验收/缺陷/报告模板/合同/质量检查/预算项 |
 | analytics | 7 | 图表导出/看板导入/联动配置/定时调度/注释 |
-| qms | 6 | 质检任务状态、告警规则与消息 |
+| qms | 6 ✅ | 质检任务状态、告警规则与消息（#990 已建页） |
 | ticket | 6 ✅ | 自动化规则、知识库文章（#989 已建页） |
 | monitor | 3 | 抑制规则 |
 | ai | 2 | copilot 会话上下文与记录 |
@@ -87,7 +92,12 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 剩 0 条。
 
-## qms（6 条）
+## qms（6 条，✅ 已完成：#990）
+
+落点两页：`/qms/quality-tasks`（质检单台账列表 + 搜索/状态筛选/翻页 + 行内「更新状态」，
+状态按 pending/in_progress/completed/cancelled 约定，后端不校验枚举、冲突回 409）、
+`/qms/alerts`（预警规则 CRUD + 告警消息登记/确认，两个 Tab）。
+新建 `api/qms/qualityTasks.ts`、`api/qms/alert.ts`。
 
 | 方法 | 路径 | handler |
 |---|---|---|

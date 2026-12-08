@@ -37,6 +37,8 @@ export const QMS_PATHS = {
   fmeaDetail: '/qms/fmea/:id',
   eightD: '/qms/eight-d',
   audit: '/qms/audit',
+  qualityTasks: '/qms/quality-tasks',
+  alerts: '/qms/alerts',
 } as const;
 // ---- 路由配置（供路由系统使用） ----
 export const qmsModuleConfig: RouteModuleConfig = {
@@ -519,6 +521,40 @@ export const qmsModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['qms:fmea:read', 'qms:dashboard:read'],
       action: 'read',
     } as RouteConfigV2,
+    {
+      path: QMS_PATHS.qualityTasks,
+      element: lazyWithRetry(
+        () => import('@/components/qms/QmsQualityTaskPage'),
+        'QmsQualityTaskPage'
+      ),
+      module: 'qms',
+      code: 'qms-quality-tasks',
+      get title() {
+        return i18n.t('qms.nav.qms-quality-tasks');
+      },
+      titleKey: 'qms.nav.qms-quality-tasks',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['qms:quality_task:read'],
+      action: 'write',
+    } as RouteConfigV2,
+    {
+      path: QMS_PATHS.alerts,
+      element: lazyWithRetry(
+        () => import('@/components/qms/QmsAlertCenterPage'),
+        'QmsAlertCenterPage'
+      ),
+      module: 'qms',
+      code: 'qms-alerts',
+      get title() {
+        return i18n.t('qms.nav.qms-alerts');
+      },
+      titleKey: 'qms.nav.qms-alerts',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['qms:alert:read'],
+      action: 'write',
+    } as RouteConfigV2,
   ] as RouteConfigV2[],
 };
 
@@ -839,6 +875,38 @@ export const qmsNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('qms.nav.qms-audit-compliance_desc');
+      },
+    },
+    {
+      code: 'qms-quality-tasks',
+      get label() {
+        return i18n.t('qms.nav.qms-quality-tasks');
+      },
+      labelKey: 'qms.nav.qms-quality-tasks',
+      icon: 'Workflow',
+      path: QMS_PATHS.qualityTasks,
+      permission: 'qms:quality_task:read',
+      order: 30,
+      group: 'process',
+      showInTabs: true,
+      get description() {
+        return i18n.t('qms.nav.qms-quality-tasks_desc');
+      },
+    },
+    {
+      code: 'qms-alerts',
+      get label() {
+        return i18n.t('qms.nav.qms-alerts');
+      },
+      labelKey: 'qms.nav.qms-alerts',
+      icon: 'Bell',
+      path: QMS_PATHS.alerts,
+      permission: 'qms:alert:read',
+      order: 31,
+      group: 'process',
+      showInTabs: true,
+      get description() {
+        return i18n.t('qms.nav.qms-alerts_desc');
       },
     },
   ],

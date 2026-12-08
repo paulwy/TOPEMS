@@ -1095,3 +1095,14 @@ widget drilldown PUT 四个 P1 端点（连同 GET links / drilldown / annotatio
 `GET /knowledge-articles/{id}` 四条读端点转已绑定。候选 623：P1 17 / P2 3 / 下线候选 603；
 ticket 不再出现在候选中。
 
+## v206（qms 质检任务 + 质量告警，623 → 613）
+
+`PUT /api/qms/quality-tasks/{id}/status`、`POST/PUT/DELETE /alert-rules`、
+`POST /alert-messages`、`POST /alert-messages/{id}/acknowledge` 六条写端点绑定（#990）：
+新建 `api/qms/qualityTasks.ts`、`api/qms/alert.ts`，落点 `/qms/quality-tasks`
+（质检单台账 + 状态流转）与 `/qms/alerts`（预警规则 CRUD + 告警消息登记/确认）两页，
+带动 `GET /quality-tasks`、`GET /quality-tasks/{id}`、`GET /alert-rules`、`GET /alert-rules/{id}`、
+`GET /alert-messages` 五条读端点转已绑定。同批修掉三个真实后端缺口：告警确认写
+`status='acknowledged'` 违反库 CHECK（改为归档并落确认人）、告警规则「无筛选」分支与
+告警消息四个分支漏 `deleted_at IS NULL`。候选 613：P1 11 / P2 3 / 下线候选 597。
+

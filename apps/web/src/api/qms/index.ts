@@ -15,8 +15,10 @@ import { syncApi } from './sync';
 import { correctiveActionApi } from './correctiveAction';
 import { auditApi } from './audit';
 import { apqpApi } from './apqp';
-import type { QmsStatistics, ApprovalRequest, ApprovalResponse, ApprovalEntityType } from './types';
+import type { QmsStatistics } from './types';
 import i18n from '@/i18n';
+import { qualityTaskApi } from './qualityTasks';
+import { alertApi } from './alert';
 
 export * from './types';
 export * from './adapters';
@@ -50,6 +52,8 @@ export const qmsApi = {
   correctiveActions: correctiveActionApi,
   audit: auditApi,
   apqp: apqpApi,
+  qualityTasks: qualityTaskApi,
+  alerts: alertApi,
 
   // Quality Standards
   listStandards: standardApi.listStandards,
