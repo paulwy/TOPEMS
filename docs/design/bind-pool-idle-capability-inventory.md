@@ -799,3 +799,23 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - 结果：只有这一条改变（P2 → 契约兜底桩 1 条），候选 511 → 510、P2 9 → 8，其余行零变化。
 - 注：unified-core 另有同名 `create_permission`（`routes/business_tools/permission_api.rs`）是真实实现，
   但挂在别的路径；`/iam/permissions` POST 的挂载点是 501 那一版。
+## v166–v167 · P2 定性收口（8 → 1）
+
+- **等价形态 4 条**（entries 14 → 18）：
+  - unified-core `GET|POST /api/core/registry` ↔ 前端 `/api/mf/registry`（`routes/host.rs`「网关根前缀别名」节，
+    薄包装同一 get_registry/push_registry；前端 `microfrontend/registry/registry-api.ts` 走 `fetch('/api/mf/registry')`）。
+  - mes `ANY /api/mes/forecasts` ↔ 前端 `/api/mes/demand-forecasts`（`aps_compat` 兼容重定向层，模块头注释「平滑迁移」；
+    `/forecasts/{id}` 同族一并覆盖）。
+  - integration `GET /api/integration/erp/connections` ↔ 前端 `/external-erp/connections`（与已登记的 POST 同源，
+    两套实现读写同一张 `integration.erp_connections`）。
+- **非前端豁免 3 条**（52 → 55）：
+  - erp `POST /api/erp/master-data/graphql`：MDM GraphQL 统一入口，消费方是数据域/第三方集成与脚本，前端零引用；
+    `docs/architecture/modular-monolith-design.md` 明确与 portal BFF GraphQL「服务对象不同」。
+  - unified-core `GET /api/core/business-tools` + `POST /api/core/business-tools/{tool}/execute`：工具清单与执行网关
+    （`state.business_tool_registry`），前端只用同前缀下的 `/permissions/*` 权限 CRUD，清单/执行零引用。
+- **保留 P2 1 条**：portal `POST /quick-actions/{id}/execute` —— handler 是**假实现**
+  （`State(_state)` 未用，直接返回 `{id, executed:true}`，不查库、无任何真实执行），前端快捷操作是前端路由跳转，
+  全模块（list/favorites/favorite）另 3 条都在下线候选。该条应随 quick-actions 模块整体重做/下线处理，
+  现在硬接只会得到一个假的「执行成功」。
+- 口径：候选 510 → **502**、P2 8 → **1**、P1 3、下线候选 498（mes `{id}` 兼容路由由下线候选并入等价形态）、
+  等价形态 19、非前端豁免 55、契约兜底桩 1。
