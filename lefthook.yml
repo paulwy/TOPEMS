@@ -91,6 +91,16 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         python3 scripts/audit_menu_consistency.py --gate
 
+    # [Gate CMT] core_menus 全局租户键（2026-12-08）：
+    # 全局菜单/组的 tenant_id 必须是 NULL。20261208400000_menu_backfill_orphan_fe 用
+    # 零 UUID 当全局租户去 JOIN core_menu_groups，命中 0 行——迁移 success、账本有记录，
+    # 菜单却一条没写（orphan_FE 照旧）；同类形态 20261101120000 已发生过一次。
+    # 存量只读基线，新增/改动迁移命中即拦。
+    core-menu-tenant:
+      tags: database migrations menu
+      glob: 'database/migrations/**'
+      run: node scripts/ci/check-core-menu-tenant.mjs --gate
+
     # [Gate A] Frontend lint (eslint + prettier)
     frontend-lint:
       tags: frontend lint

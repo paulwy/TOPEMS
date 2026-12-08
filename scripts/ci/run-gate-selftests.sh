@@ -137,6 +137,7 @@ run "shell pipefail+grep -q（反证）" python3 scripts/ci/check-shell-pipefail
 run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-check.py --probe
 run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-status-generators.py
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
+run "菜单全局租户键（零 UUID vs NULL）" node scripts/ci/check-core-menu-tenant.mjs --selftest
 
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
@@ -145,4 +146,4 @@ if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（97 项自证全部通过）"
+echo "GATE_SELFTEST_OK（98 项自证全部通过）"
