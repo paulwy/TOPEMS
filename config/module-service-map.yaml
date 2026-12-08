@@ -310,7 +310,7 @@ modules:
     unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, bootstrap, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, forecasting, hr, income-statement, kg-v53, ledger, lineage-v52, master-data, master-data-refs, mdm-v49, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, payment-records, payments, payroll-slips, period, periods, prepayments, production-orders, quality-v51, receivables, refunds, sagas, sales-collections, setup, supplier-categories, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: finance
     route_prefix: /finance
-    api_dirs: [crm, erp, finance, hrm]
+    api_dirs: [consolidation, crm, erp, finance, hrm]
     clients: [crm, erp, finance, hrm]
     api_prefixes: [/api/crm, /api/erp, /api/finance, /api/hrm]
     services: [crm, erp, finance, hrm]
@@ -333,7 +333,7 @@ modules:
     api_prefixes: [/api/core/iam, /api/hrm]
     services: [hrm, iam]
     schemas: [hrm, iam, mobile, public, shared]
-    primary_tables: [hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts, hrm.departments, hrm.employees, hrm.interviews, hrm.job_openings, hrm.payroll_items, hrm.payroll_runs]
+    primary_tables: [hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts, hrm.departments, hrm.employees, hrm.interviews, hrm.job_openings, hrm.payroll_details, hrm.payroll_items]
     unmatched_resources: [access-logs, payroll-slips, setup]
   - name: iam
     route_prefix: /iam
@@ -342,7 +342,7 @@ modules:
     api_prefixes: [/api/core/iam, /api/hrm]
     services: [hrm, iam]
     schemas: [hrm, iam, mobile, public, shared]
-    primary_tables: [hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts, hrm.departments, hrm.employees, hrm.interviews, hrm.job_openings, hrm.payroll_items, hrm.payroll_runs]
+    primary_tables: [hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts, hrm.departments, hrm.employees, hrm.interviews, hrm.job_openings, hrm.payroll_details, hrm.payroll_items]
     unmatched_resources: [access-logs, payroll-slips, setup]
   - name: im
     route_prefix: /im
