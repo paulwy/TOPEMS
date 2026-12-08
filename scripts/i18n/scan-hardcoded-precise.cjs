@@ -254,12 +254,25 @@ for (const d of details) {
 const allowedCount = details.filter((d) => allowlisted.has(`${d.file}:${d.line}`)).length;
 total = details.filter((d) => !allowlisted.has(`${d.file}:${d.line}`)).length;
 
+// 白名单防腐化：条目必须仍然命中。代码里已经不存在的中文（比如枚举改码值后）如果还挂在
+// 名单上，就是僵尸条目——它会掩盖真实的棘轮，也让人误以为还有欠账。这里直接算作失败。
+const allowEntryHits = allowlist.map((e) => ({
+  file: e.file,
+  contains: e.contains,
+  hits: details.filter(
+    (d) => (d.file === e.file || d.file.endsWith(e.file)) && d.content.includes(e.contains),
+  ).length,
+}));
+const staleAllowEntries = allowEntryHits.filter((e) => e.hits === 0);
+report.stale_allowlist = staleAllowEntries.map((e) => ({ file: e.file, contains: e.contains }));
+report.allowlist_entries = allowEntryHits.length;
+
 if (OPTS.jsonOut) {
   fs.writeFileSync(path.resolve(OPTS.jsonOut), JSON.stringify(report, null, 2));
 }
 if (OPTS.jsonStdout) {
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
-  process.exit(OPTS.strict && report.total > baseline ? 1 : 0);
+  process.exit(OPTS.strict && (report.total > baseline || report.stale_allowlist.length > 0) ? 1 : 0);
 }
 
 console.log(`\n=== Precise Hardcoded Chinese Scan (UI only) ===`);
@@ -276,6 +289,15 @@ if (OPTS.details > 0) {
 const detailPath = path.resolve(__dirname, 'scan-precise-details.json');
 fs.writeFileSync(detailPath, JSON.stringify(details, null, 2));
 console.log(`\n💾 Full details saved to ${path.relative(process.cwd(), detailPath)} (${details.length} entries)`);
+
+// 白名单僵尸条目：命中为 0 的条目必须删掉（否则台账会越挂越多，棘轮失真）。
+if (staleAllowEntries.length > 0) {
+  console.error(
+    `\n❌ Allowlist 僵尸条目 ${staleAllowEntries.length} 条（对应中文已不在代码里，请从 scripts/ci/i18n-hardcoded-allowlist.json 删除）：`,
+  );
+  for (const e of staleAllowEntries) console.error(`   - ${e.file} :: ${e.contains}`);
+  if (OPTS.strict) process.exit(1);
+}
 
 // 棘轮基线：允许存在历史欠账，但只降不增（新代码不得再加硬编码中文）。
 if (OPTS.strict && total > baseline) {
