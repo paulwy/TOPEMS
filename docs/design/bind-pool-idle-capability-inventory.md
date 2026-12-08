@@ -582,3 +582,19 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 - `POST /locations/create`：`gis.locations` 旧实体，前端全部接 `gis.business_locations`（`api/gis/business.ts`）；`/locations` 组其余端点也零调用，需产品拍板「建页」或「退役保表」。
 - `POST /devices/{id}/location`、`POST /sync/positions/batch`、`POST /sync/evidence/batch`：设备 GPS 与离线批上报通道，Web 只读轨迹；mobile `syncService` 未显式调用、后端 handler 仍带 `#[allow(dead_code)]`，需与移动端确认接入计划后才能定「通道」或「下线」。
 - qms `PUT /api/qms/quality-tasks/{id}/status` 由并行会话合并引入，不属本轮范围。
+
+## v130 · 地点库页（`/locations` 组激活，P1 5→4）
+
+- 后端 `svc/gis/src/modules/location.rs` 是一套独立的「地点库」：`POST /locations/create`（`CreateLocation{name,code?,location_type,position,address?,description?,properties?}`）、`GET /locations`（`{locations,total}`）、`GET|PUT|DELETE /locations/{id}`、`POST /locations/search`（`{query,location_type?,bounds?}` → `{locations,total,query}`）、`POST /locations/nearby`、`POST /locations/route`。它与 `gis.business_locations`（`api/gis/business.ts`）**不是同一张表**：前者是厂区地点（建筑/车间/仓库/门岗 + 坐标），后者是业务地点（客户/供应商地址）。
+- 新增 `api/gis/locations.ts` + `components/gis/GisLocationPage.tsx`（`/gis/locations`，nav `gis-locations`，perm `gis:read`）：关键字走 `POST /locations/search`、清空关键字回 `GET /locations`；新建/编辑（`code` 创建后只读，`position` 为 GeoJSON Point 文本、本地校验 JSON）、删除二次确认。测试 4 例。
+- `nearby` / `route` 本轮未接（属 P2 能力，不在「未绑 P1」范围），留给后续按需接入，不在此处假装已覆盖。
+
+## v131 · 设备位置记录入口（`POST /devices/{id}/location`，P1 4→3）
+
+- 后端 `update_device_location`（`modules/device.rs`）向 `gis.device_location_records` 写一条位置记录，Web 端 `DeviceTrackPanel` 通过 `GET /devices/{id}/tracking` 读同一张表。此前设备页（`DevicePage`，`/gis/devices`）只有注册/编辑/删除，没有写位置记录的入口 —— 是「读轨迹有页面、写轨迹无入口」的单向缺口。
+- `api/gis/devices.ts` 加 `recordLocation`（`DeviceLocationPayload{position,accuracy?,speed?,direction?,altitude?,battery_level?,signal_strength?}`）；`DevicePage` 行操作加「记录位置」（经度/纬度必填、其余可选，提交前把经纬度组装成 `{type:'Point',coordinates:[lng,lat]}`）。测试补 1 例（`DevicePage` 7 passed）。
+- 定性说明：这是人工补录/校正点位，不是设备自动上报通道；设备自动上报走 `POST /devices/{device_code}/report`（另一条已在役）。
+
+**池 v131**：候选 505、P1 **3**、P0 0、P2 20、下线候选 482、占位/别名 33、非前端豁免 58。**gis 侧 P1 已清零**，剩 3 条均非本轮可闭环：
+- `POST /sync/positions/batch`、`POST /sync/evidence/batch`：离线批量上报通道（`modules/sync.rs`，handler 带 `#[allow(dead_code)]`）。`apps/mobile/src/services/syncService.ts` 目前只注册 attendance/task/approval 三类，没有 gis 位置/证据批量上报 —— 属设备端/移动端接入计划未落地，需与移动端确认后再定「接入」或「下线」，本轮不登记豁免（不给已绑口径造假）。
+- `PUT /api/qms/quality-tasks/{id}/status`：由并行会话合入页面引入的下游缺口，不属本轮范围（`api/qms/readOps.ts` 是只写 URL 的死封装，`MobileQualityPage` 走的是 `/mobile/quality/tasks` 另一套路由）。

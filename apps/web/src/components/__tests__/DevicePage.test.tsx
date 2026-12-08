@@ -12,6 +12,7 @@ vi.mock('@/api/gis/devices', () => ({
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    recordLocation: vi.fn(),
   },
 }));
 
@@ -77,6 +78,7 @@ describe('DevicePage', () => {
     } as never);
     vi.mocked(gisDeviceApi.update).mockResolvedValue({ success: true } as never);
     vi.mocked(gisDeviceApi.remove).mockResolvedValue({ success: true } as never);
+    vi.mocked(gisDeviceApi.recordLocation).mockResolvedValue({ success: true } as never);
   });
 
   it('renders heading, table headers and device rows with list params', async () => {
@@ -170,6 +172,28 @@ describe('DevicePage', () => {
     expect(within(dialog).getByLabelText('设备名称')).toHaveValue('一号设备');
     expect(within(dialog).getByLabelText('设备类型')).toHaveValue('GPS');
     expect(within(dialog).getByLabelText('状态')).toHaveValue('active');
+  });
+
+  it('records device position via POST /devices/{id}/location', async () => {
+    render(<DevicePage />);
+    await screen.findByText('DEV-001');
+
+    fireEvent.click(screen.getByTestId('device-location-btn'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('经度'), { target: { value: '114.5' } });
+    fireEvent.change(within(dialog).getByLabelText('纬度'), { target: { value: '38' } });
+    fireEvent.change(within(dialog).getByLabelText('电量'), { target: { value: '88' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '保存' }));
+
+    await waitFor(() =>
+      expect(gisDeviceApi.recordLocation).toHaveBeenCalledWith('d1', {
+        position: { type: 'Point', coordinates: [114.5, 38] },
+        accuracy: undefined,
+        speed: undefined,
+        battery_level: 88,
+        signal_strength: undefined,
+      })
+    );
   });
 
   it('calls remove with row id when clicking delete button', async () => {
