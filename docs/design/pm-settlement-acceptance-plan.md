@@ -133,8 +133,8 @@ git show f776a0e0f^:apps/web/src/api/pm/acceptance.ts
 | D2 | 文档文件夹树 + 通知设置（第 13/14 Tab） | #970 | 已合入 |
 | T1 | 报告模板管理页（独立路由 `/pm/report-templates`） | #975 | 已合入 |
 
-池联动：P1 63 → 35（pm 28 条写端点全部绑定），候选总数 705 → 655（v183–v195）；
-pm 已无 P1，剩余 35 条分布在 analytics 12 / ticket 6 / qms 6 / monitor 3 / gis 2 / ai 2
+池联动：P1 63 → 30（pm 28 条 + BI 5 条绑定），候选总数 705 → 646（v183–v197）；
+pm 已无 P1，剩余 30 条分布在 analytics 7 / ticket 6 / qms 6 / monitor 3 / gis 2 / ai 2
 / unified-core 1 / rd 1 / finance 1 / erp 1。
 
 附带修复（#959）：仓库误提交的 7 个 `packages/*/node_modules` 符号链接（指向

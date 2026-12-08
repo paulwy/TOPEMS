@@ -219,7 +219,7 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 既不能删（会砍真实 write 能力与已配权限 scope）也没有页面可接（硬接即摆设 UI）。清单见
 `docs/design/p1-unbound-write-endpoints.md`，按模块排期建页即可，建页后池里自动转已绑定。
 
-**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，P1 63 → 35，pm 清零。
+**P1 落地进展（2026-12-09）**：pm 28 条写端点已全部建页承接，BI 下钻/看板 5 条接已有页面，P1 63 → 30。
 
 | 批次 | 端点 | PR |
 |---|---|---|
@@ -231,14 +231,19 @@ replenishment,sync,transfer,wavePick}.ts` 19 个旧式函数，`scm/inquiry.ts` 
 | 合同 | 1 条（项目级 create） | #967 |
 | 文档文件夹 + 通知设置 | 3 条（folders POST、notification-settings POST/PUT） | #970 |
 | 报告模板 | 3 条（POST/PUT/DELETE） | #975 |
+| BI 下钻 + 看板 | 5 条（path PUT/DELETE、dashboard refresh/share、DELETE share） | #980 |
 
 方案见 `docs/design/pm-settlement-acceptance-plan.md`。期间修掉的真实后端/类型缺口：
 质检 `UpdateQualityCheckRequest` 缺 `result`（结果永远落不了库）、`DocumentFolder.parentId`
 字段名错（后端是 `parent_id`）、`ReportTemplate.isactive`（后端是 `is_active`）、
 通知设置 PUT 复用 Create 请求体导致 `notification_type` 必填却不参与 UPDATE。
 
-剩 35 条按模块排期：analytics 12、ticket 6、qms 6、monitor 3、gis 2、ai 2、
+剩 30 条按模块排期：analytics 7、ticket 6、qms 6、monitor 3、gis 2、ai 2、
 unified-core 1、rd 1、finance 1、erp 1；pm 已无 P1。
+
+BI 这批踩到的两个语义坑：`POST /dashboard/{id}/refresh` 并不重算数据，只把
+`analytics_dashboards.updated_at` 推到当前时间并返回 id/name（界面文案按「标记刷新」不承诺重算）；
+`create_share_link` 的 `permission` 后端不校验枚举，前端固定给 view/edit 两档，不给自由输入。
 
 
 ## 与 to_bind 池的联动（重要）

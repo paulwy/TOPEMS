@@ -1,4 +1,4 @@
-# P1 未绑定写端点清单（pm 28 条已全部落地，剩 35 条在其它模块）
+# P1 未绑定写端点清单（pm 28 条已全部落地，BI 5 条已接页面，剩 30 条在其它模块）
 
 数据源：`artifacts/audit/orphan-review/v182-rebuild-master.csv`（`priority=P1`）。
 
@@ -6,7 +6,7 @@
 
 pm 的 28 条已全部建页承接，pm 的 P1 归零（结算 #940/#943/#945、验收 #946、缺陷 #954、
 质检 #955、风险+预算 #966、合同 #967、文档+通知 #970、报告模板 #975）。
-剩余 35 条：analytics 12、ticket 6、qms 6、monitor 3、gis 2、ai 2、unified-core 1、
+剩余 30 条：analytics 7、ticket 6、qms 6、monitor 3、gis 2、ai 2、unified-core 1、
 rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 
 ## 结论先行
@@ -27,7 +27,7 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 | 模块 | 条数 | 涉及能力 |
 |---|---|---|
 | pm | 28 | 结算/验收/缺陷/报告模板/合同/质量检查/预算项 |
-| analytics | 12 | 图表导出/下钻/仪表盘刷新与分享/定时调度/注释 |
+| analytics | 7 | 图表导出/看板导入/联动配置/定时调度/注释 |
 | qms | 6 | 质检任务状态、告警规则与消息 |
 | ticket | 6 | 自动化规则、知识库文章 |
 | monitor | 3 | 抑制规则 |
@@ -72,7 +72,7 @@ rd 1、finance 1、erp 1，下文各段仍以 v182 数据为准。
 | PUT | `/settlement-items/{id}` | `update_settlement_item` |
 | POST | `/settlements/{id}/approve` | `approve_settlement` |
 
-## analytics（12 条）
+## analytics（12 条 → 已落地 5 条，剩 7 条）
 
 | 方法 | 路径 | handler |
 |---|---|---|

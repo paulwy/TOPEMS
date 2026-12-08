@@ -60,3 +60,34 @@ export async function createDashboardFromTemplate(templateId: string, data: Part
 export async function setAutoRefresh(id: string, data: Record<string, unknown>) {
   return await apiClient.bi.post(`/dashboard/${id}/auto-refresh`, data);
 }
+
+export interface ShareDashboardInput {
+  shared_with: string[];
+  permission: string;
+  expires_at?: string;
+}
+
+export interface DashboardShareLink {
+  id: string;
+  dashboard_id: string;
+  share_url: string;
+  permission: string;
+  expires_at?: string | null;
+}
+
+/** 后端只把 analytics_dashboards.updated_at 推到当前时间并返回 id/name，不做真实重算。 */
+export async function refreshDashboard(id: string) {
+  return await apiClient.bi.post(`/dashboard/${id}/refresh`);
+}
+
+export async function shareDashboard(id: string, data: ShareDashboardInput) {
+  return await apiClient.bi.post(`/dashboard/${id}/share`, data);
+}
+
+export async function listDashboardShares(id: string) {
+  return await apiClient.bi.get(`/dashboard/${id}/shares`);
+}
+
+export async function deleteShareLink(shareId: string) {
+  return await apiClient.bi.delete(`/dashboard/share/${shareId}`);
+}

@@ -51,6 +51,13 @@ interface AnalyticsResponse<T> {
   code?: number;
 }
 
+export interface UpdateDrilldownPathInput {
+  name?: string;
+  description?: string;
+  levels?: unknown[];
+  measures?: unknown[];
+}
+
 export const drilldownApi = {
   listPaths: async (): Promise<AnalyticsResponse<{ items: DrilldownPath[]; total: number }>> =>
     (await apiClient.bi.get('/drilldown/path')) as unknown as AnalyticsResponse<{
@@ -69,6 +76,20 @@ export const drilldownApi = {
       '/drilldown/roll-up',
       req
     )) as unknown as AnalyticsResponse<DrilldownResult>,
+
+  // 后端 UpdateDrilldownPathRequest 四个字段全 Option，COALESCE 更新：只传要改的字段。
+  updatePath: async (
+    id: string,
+    req: UpdateDrilldownPathInput
+  ): Promise<AnalyticsResponse<DrilldownPath>> =>
+    (await apiClient.bi.put(
+      `/drilldown/path/${id}`,
+      req
+    )) as unknown as AnalyticsResponse<DrilldownPath>,
+
+  // 后端 DELETE 实为 `UPDATE ... SET deleted_at = NOW()`，是软删，不是物理删除。
+  deletePath: async (id: string): Promise<AnalyticsResponse<null>> =>
+    (await apiClient.bi.delete(`/drilldown/path/${id}`)) as unknown as AnalyticsResponse<null>,
 };
 
 export default drilldownApi;
