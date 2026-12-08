@@ -49,6 +49,33 @@ export const apqpApi = {
     return apiClient.qms.post<ApqpProject>(`/apqp/projects/${id}/transition`, data);
   },
 
+  /**
+   * 审批通过：in_pilot → in_production（对应 fsm.rs 的 requires_approval 转换）。
+   * 后端 handler 固定写 in_production，不接受 target_status。
+   */
+  approveApqpProject: async (
+    id: string,
+    data: { operator: string; comment?: string }
+  ): Promise<ApiResponse<ApqpProject>> => {
+    return apiClient.qms.post<ApqpProject>(`/apqp/projects/${id}/approve`, data);
+  },
+
+  /** 结项：in_production → completed（requires_approval） */
+  completeApqpProject: async (
+    id: string,
+    data: { operator: string; comment?: string }
+  ): Promise<ApiResponse<ApqpProject>> => {
+    return apiClient.qms.post<ApqpProject>(`/apqp/projects/${id}/complete`, data);
+  },
+
+  /** 取消项目（任意非终态 → cancelled） */
+  cancelApqpProject: async (
+    id: string,
+    data: { operator: string; comment?: string }
+  ): Promise<ApiResponse<ApqpProject>> => {
+    return apiClient.qms.post<ApqpProject>(`/apqp/projects/${id}/cancel`, data);
+  },
+
   getApqpProgress: async (id: string): Promise<ApiResponse<ApqpProgressStatistics>> => {
     return apiClient.qms.get<ApqpProgressStatistics>(`/apqp/projects/${id}/progress`);
   },
