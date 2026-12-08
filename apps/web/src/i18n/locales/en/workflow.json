@@ -461,5 +461,12 @@
   "workflow.workflow_approvals_page.toast.reject_failed": "Failed to reject, please retry",
   "workflow.workflow_dashboard_page.pending_approvals": "Pending Approval",
   "workflow.workflow_dashboard_page.completed_instances": "Completed instances",
-  "workflow.workflow_dashboard_page.rejected_instances": "Rejected instances"
+  "workflow.workflow_dashboard_page.rejected_instances": "Rejected instances",
+  "workflow.workflow_monitor_page.k18": "Force complete",
+  "workflow.workflow_monitor_page.k19": "Force complete this workflow instance: ",
+  "workflow.workflow_monitor_page.k20": "Force complete succeeded",
+  "workflow.workflow_monitor_page.k21": "Force complete failed",
+  "workflow.workflow_monitor_page.k22": "Confirm force complete",
+  "workflow.workflow_monitor_page.k23": "Force completed from monitor console",
+  "workflow.workflow_monitor_page.k24": "The workflow will jump to the end state and remaining tasks are skipped. This cannot be undone."
 }

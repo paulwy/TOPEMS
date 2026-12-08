@@ -1,6 +1,15 @@
 import React, { useCallback, useMemo } from 'react';
 import { Box, Grid } from '@mui/material';
-import { Activity, AlertTriangle, Clock, XCircle, Zap, RotateCw, EyeOff } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  Check,
+  Clock,
+  XCircle,
+  Zap,
+  RotateCw,
+  EyeOff,
+} from 'lucide-react';
 import { useQueryClient, useQuery } from '@tanstack/react-query';
 import { useNotificationStore } from '../../store';
 import CrudPage, { type CrudApiAdapter } from '@/components/templates/CrudPage';
@@ -173,6 +182,53 @@ export const WorkflowMonitorPage: React.FC = () => {
     },
     [queryClient, addNotification, openConfirm]
   );
+  const handleForceComplete = useCallback(
+    async (row: Record<string, unknown>) => {
+      const instanceId = row.instanceId as string;
+      openConfirm({
+        title: i18n.t('workflow.workflow_monitor_page.k22'),
+        message: `${i18n.t('workflow.workflow_monitor_page.k19')}${instanceId}\n${i18n.t('workflow.workflow_monitor_page.k24')}`,
+        danger: true,
+        onConfirm: async () => {
+          try {
+            const res = await monitorApi.forceComplete(instanceId, {
+              reason: i18n.t('workflow.workflow_monitor_page.k23'),
+            });
+            if (!res.success) {
+              throw new Error(res.message || i18n.t('workflow.workflow_monitor_page.k21'));
+            }
+            queryClient.invalidateQueries({
+              queryKey: QUERY_KEYS.AD_HOC.WORKFLOW_MONITOR_ERROR_INSTANCES_BASE,
+              exact: false,
+              refetchType: 'active',
+            });
+            queryClient.invalidateQueries({
+              queryKey: QUERY_KEYS.AD_HOC.WORKFLOW_MONITOR_OVERDUE_INSTANCES_BASE,
+              exact: false,
+              refetchType: 'active',
+            });
+            queryClient.invalidateQueries({
+              queryKey: [workflowMonitorSchema.entity],
+              exact: false,
+              refetchType: 'active',
+            });
+            addNotification({
+              title: i18n.t('workflow.workflow_monitor_page.k20'),
+              message: instanceId,
+              type: 'success',
+            });
+          } catch (err) {
+            addNotification({
+              title: i18n.t('workflow.workflow_monitor_page.k21'),
+              message: extractErrorMessage(err),
+              type: 'error',
+            });
+          }
+        },
+      });
+    },
+    [queryClient, addNotification, openConfirm]
+  );
   const handleIgnore = useCallback(
     (row: Record<string, unknown>) => {
       const instanceId = row.instanceId as string;
@@ -198,6 +254,13 @@ export const WorkflowMonitorPage: React.FC = () => {
       icon: <RotateCw size={16} />,
       color: 'success',
       onClick: handleRetry,
+    },
+    {
+      key: 'force-complete',
+      label: i18n.t('workflow.workflow_monitor_page.k18'),
+      icon: <Check size={16} />,
+      color: 'warning',
+      onClick: handleForceComplete,
     },
     {
       key: 'ignore',
