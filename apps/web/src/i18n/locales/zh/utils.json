@@ -1,7 +1,4 @@
 {
-  "utils.test-generator.k0": "基于决策表的测试用例",
-  "utils.test-generator.k1": "基于状态转换的测试用例",
-  "utils.test-generator.k2": " * 自动生成的测试文件",
   "utils.status.k0": "待登记",
   "utils.status.k1": "待接收",
   "utils.status.k2": "已接收",

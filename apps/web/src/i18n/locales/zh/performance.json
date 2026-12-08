@@ -44,6 +44,5 @@
   "performance.performance_test_page.k29": "无需",
   "performance.performance_test_page.k30": "依赖",
   "performance.performance_test_page.k31": "独立",
-  "performance.performance_test_page.k32": "性能标记已设置",
-  "performance_dashboard": "仪表盘"
+  "performance.performance_test_page.k32": "性能标记已设置"
 }

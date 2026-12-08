@@ -1,53 +1,32 @@
 {
   "title": "Document Management",
   "menu": {
-    "document": "Document",
-    "directory": "Directory",
-    "version": "Version",
-    "approval": "Approval",
-    "permission": "Permission",
     "template": "Template"
   },
   "status": {
     "draft": "Draft",
-    "in_review": "In Review",
     "published": "Published",
     "archived": "Archived",
-    "rejected": "Rejected",
-    "deprecated": "Deprecated"
+    "rejected": "Rejected"
   },
   "action": {
     "create": "Create",
     "edit": "Edit",
     "delete": "Delete",
     "view": "View",
-    "upload": "Upload",
     "download": "Download",
     "approve": "Approval",
     "reject": "Reject",
-    "share": "Share",
     "back": "Back"
   },
   "field": {
-    "document_name": "Document Name",
-    "document_type": "Document Type",
-    "directory": "Directory",
-    "version": "Version",
     "author": "Author",
-    "owner": "Owner",
-    "tags": "Tags",
-    "size": "Size",
-    "created_at": "Created At",
-    "updated_at": "Updated At"
+    "tags": "Tags"
   },
   "message": {
-    "create_success": "Created successfully",
-    "update_success": "Updated successfully",
     "delete_success": "Deleted successfully",
     "upload_success": "Uploaded successfully",
-    "approve_success": "Approved successfully",
-    "confirm_delete": "Confirm deletion?",
-    "no_data": "No data"
+    "confirm_delete": "Confirm deletion?"
   },
   "doc.documents.stat_folders": "Folders",
   "doc.documents.stat_starred": "Starred",
@@ -72,7 +51,6 @@
       "filter_image": "Filter Image",
       "filter_zip": "Filter Zip",
       "delete_folder": "Delete Folder",
-      "file_management": "File",
       "search_placeholder": "Search...",
       "filter": "Filter",
       "new_folder": "New Folder",
