@@ -315,3 +315,13 @@ v107 池 P1 65 → 64。
 `FinanceInvoicePage` 的码值入参不兼容而红灯，#692 已用「码值 + 老中文值」的兼容 union 收口；
 CRM 客户详情页的两个选择器仍以中文作 value。为避免与在途改动冲突，本批不碰这块，只在文档留档：
 `initiated → in_progress` 类似地属于「前端有、后端无」的按钮，其余发票 options 收敛由 #692 线继续。
+
+### 「按钮弹成功、库里没变」这一类（2026-12-08，v115）
+
+池只比对 API 层是否引用，看不到「页面写了 onClick 但里面只 pushToast」这种假动作，这几处是顺着 edges 人工核出来的：
+
+- **MES 工单页四个状态按钮**（`MesWorkOrderPage`）：开工 / 暂停 / 完成 / 恢复 全部是 `onClick={() => pushToast('success', …)}`，后端 `/work-orders/{id}/{start|pause|complete|resume}` 与前端 `mesApi.workOrders` 都齐全，就是没接。已改为 `transitionMutation`（按 action 分派四个方法，成功后 invalidate + 成功 toast，失败 toast 带后端消息），并给 `api/mes/productionOrder.ts` 补上缺失的 `pause` / `resume`（后端 `production_order.rs` 有，前端一直没写）。
+- **通知归档页「恢复」**（`NotificationArchivePage`）：行操作只 `success('恢复成功：xxx')`，没有调接口。已补 `api/notification/index.ts` 的 `archiveNotification` / `unarchiveNotification`，页面改为 mutation → 成功后 invalidate。
+- 池：P1 51 → **49**（`PUT /api/mes/orders/{id}/resume`、`POST /notification/notifications/{id}/unarchive` 转绑定），候选 616、P0 0。
+
+其余零星 P1 目前都是「前端没有对应页面」：erp `company-settings`（3 条，系统设置页无此区块）、erp 合并内部往来 `confirm`/`dispute`（2 条，无页面）、ai `admin/faqs` DELETE（无 FAQ 管理页）、mobile `approvals/delegations/{id}` DELETE（无委托页）、analytics `drilldown/drill-down`（疑似页内联动接口）、scm `replenishment-snapshots`（疑似定时/后台生成）、hrm `payroll-details` POST（薪资明细无新建入口）。这些要么建页、要么定性为内部调用，等下一步按主题成批处理。

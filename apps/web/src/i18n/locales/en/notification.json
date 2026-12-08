@@ -40,7 +40,9 @@
       "k24": "Urgent",
       "k25": "High",
       "k26": "Medium",
-      "k27": "Low"
+      "k27": "Low",
+      "k29": "Failed to unarchive notification",
+      "k30": "Unarchived: "
     },
     "notification_list_page": {
       "k4": "Operation succeeded",

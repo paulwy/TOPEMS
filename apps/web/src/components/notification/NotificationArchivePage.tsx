@@ -18,6 +18,7 @@ import {
   getArchivedNotifications,
   getArchiveConfig,
   updateArchiveConfig,
+  unarchiveNotification,
 } from '@/api/notification';
 import { useNotification } from '@/hooks/useNotification';
 import { PageContainer } from '@/components/common';
@@ -95,6 +96,27 @@ const NotificationArchivePage: React.FC = () => {
   const handleViewDetail = useCallback((row: Record<string, unknown>) => {
     setSelectedNotification(row as unknown as ArchivedNotification);
   }, []);
+
+  // 取消归档：此前「恢复」只弹一条成功提示，库里什么都没变
+  const unarchiveMutation = useMutation({
+    mutationFn: async (row: ArchivedNotification) => {
+      const res = await unarchiveNotification(row.id);
+      if (!res.success) {
+        throw new Error(res.message || i18n.t('notification.notification_archive_page.k29'));
+      }
+      return res;
+    },
+    onSuccess: (_res, row) => {
+      success(`${i18n.t('notification.notification_archive_page.k30')}${String(row.title ?? '')}`);
+      queryClient.invalidateQueries({ queryKey: ['crud'], refetchType: 'active' });
+    },
+    onError: (err: unknown) => {
+      error(
+        (err as { message?: string }).message ||
+          i18n.t('notification.notification_archive_page.k29')
+      );
+    },
+  });
   const customRowActions = [
     {
       label: i18n.t('notification.notification_archive_page.k6'),
@@ -105,7 +127,7 @@ const NotificationArchivePage: React.FC = () => {
       label: i18n.t('notification.notification_archive_page.k7'),
       icon: <RotateCcw size={16} />,
       onClick: (row: Record<string, unknown>) => {
-        success(`${i18n.t('pages.notification_archive_page.k2')}${String(row.title)}`);
+        unarchiveMutation.mutate(row as unknown as ArchivedNotification);
       },
     },
   ];
@@ -217,7 +239,7 @@ const ArchiveConfigModal: React.FC<ArchiveConfigModalProps> = ({ config, onClose
       maxWidth='sm'
       fullWidth
     >
-      <DialogTitle>{i18n.t('notification.notification_archive_page.k12')}</DialogTitle>
+      <DialogTitle>{i18n.t('notification.notification_archive_page.k29')}</DialogTitle>
       <DialogContent>
         <Box sx={{ p: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <Box
@@ -473,7 +495,7 @@ const ArchivedNotificationDetailModal: React.FC<ArchivedNotificationDetailModalP
                   display: 'block',
                 }}
               >
-                {i18n.t('pages.notification_archive_page.k12')}
+                {i18n.t('pages.notification_archive_page.k29')}
               </Typography>
               <Typography sx={{ color: 'grey.700' }}>
                 {new Date(notification.archived_at).toLocaleString('zh-CN')}
