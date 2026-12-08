@@ -76,21 +76,6 @@
     }
   },
   "srm.quotation.inquiry": "Inquiry",
-  "biddingpage": {
-    "投标人列表 - {viewingBidding?": {}
-  },
-  "inquiryquotationpage": {
-    "报价单列表 - {viewingInquiry?": {}
-  },
-  "srmcontractdetailpage": {
-    "加载中": {
-      "": {
-        "": {}
-      }
-    }
-  },
-  "srmcontractpage": {},
-  "supplierportalpage": {},
   "srm": {
     "bidding": {
       "k44": "Remarks",
@@ -603,24 +588,6 @@
       "award": "Award",
       "reject": "Reject"
     }
-  },
-  "srmcategorypage": {},
-  "srmevaluationpage": {},
-  "srmfinancepage": {},
-  "srmorderpage": {},
-  "srmperformancepage": {},
-  "srmquotationpage": {},
-  "srmscoringdimensionpage": {},
-  "srmsupplierdetailpage": {
-    "加载中": {
-      "": {
-        "": {}
-      }
-    }
-  },
-  "srmsupplierpage": {},
-  "srmsupplierproductpage": {
-    "电机 Y2-7": {}
   },
   "srm.nav.module_name": "SRM",
   "srm.nav.srm-dashboard": "SRM Overview",
