@@ -4953,3 +4953,10 @@ backfilled_legacy_versions:
     effect: "待人工补写：说明本迁移建/改了什么"
     destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 需人工补齐后再 apply-forward"
+  - version: "20261208340000"
+    file: "database/migrations/20261208340000_lims_inspection_conclusion_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "待人工补写：说明本迁移建/改了什么"
+    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 需人工补齐后再 apply-forward"

@@ -36,6 +36,7 @@ import { DetailPageTemplate, type SectionConfig } from '@/components/templates';
 import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { LIMS_PATHS } from '@/module-configs/lims/config';
+import { buildConclusionOptions, conclusionLabel } from '@/schemas/lims/conclusion';
 
 interface TaskRecord extends InspectionRecord {
   step_name: string;
@@ -199,7 +200,11 @@ const LimsTaskDetailPage: React.FC = () => {
     { accessorKey: 'step_name', header: i18n.t('pages.lims_task_detail_page.k7') },
     { accessorKey: 'inspector', header: i18n.t('pages.lims_task_detail_page.k8') },
     { accessorKey: 'result', header: i18n.t('pages.lims_task_detail_page.k9') },
-    { accessorKey: 'conclusion', header: i18n.t('pages.lims_task_detail_page.k10') },
+    {
+      accessorKey: 'conclusion',
+      header: i18n.t('pages.lims_task_detail_page.k10'),
+      cell: ({ row }) => <span>{conclusionLabel(row.original.conclusion)}</span>,
+    },
     {
       accessorKey: 'created_at',
       header: i18n.t('pages.lims_task_detail_page.k11'),
@@ -557,16 +562,13 @@ const LimsTaskDetailPage: React.FC = () => {
                 fullWidth
                 size='small'
               >
-                <MenuItem value=''>{i18n.t('pages.lims_task_detail_page.k38')}</MenuItem>
-                <MenuItem value={i18n.t('pages.lims_task_detail_page.k39')}>
-                  {i18n.t('pages.lims_task_detail_page.k40')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_task_detail_page.k41')}>
-                  {i18n.t('pages.lims_task_detail_page.k42')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_task_detail_page.k43')}>
-                  {i18n.t('pages.lims_task_detail_page.k44')}
-                </MenuItem>
+                {buildConclusionOptions(
+                  i18n.t('pages.lims_task_detail_page.k38')
+                ).map((opt) => (
+                  <MenuItem key={opt.value || 'none'} value={opt.value}>
+                    {opt.label}
+                  </MenuItem>
+                ))}
               </TextField>
             </Box>
           </DialogContent>

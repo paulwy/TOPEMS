@@ -841,5 +841,8 @@
   "lims.methodCategories.empty": "暂无方法分类",
   "lims.inspection_task_page.k43": "检验任务管理",
   "lims.lims_instrument_maintenance_page.k14": "仪器维护",
-  "lims.sample_receive_page.k27": "样本接收管理"
+  "lims.sample_receive_page.k27": "样本接收管理",
+  "lims.conclusion.qualified": "合格",
+  "lims.conclusion.unqualified": "不合格",
+  "lims.conclusion.pending": "待定"
 }

@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogActions,
   TextField,
+  MenuItem,
   Button,
   Stack,
   useTheme,
@@ -20,6 +21,7 @@ import CrudPage, { type CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { PageContainer } from '@/components/common';
 import { inspectionTaskSchema } from '@/schemas/lims';
+import { buildConclusionOptions } from '@/schemas/lims/conclusion';
 import {
   limsApi,
   type InspectionTask,
@@ -372,10 +374,9 @@ const InspectionTaskPage: React.FC = () => {
               placeholder={i18n.t('lims.inspection_task_page.k38')}
             />
             <TextField
+              select
               label={i18n.t('lims.inspection_task_page.k39')}
               fullWidth
-              multiline
-              rows={2}
               value={recordFormData.conclusion}
               onChange={(e) =>
                 setRecordFormData({
@@ -383,8 +384,15 @@ const InspectionTaskPage: React.FC = () => {
                   conclusion: e.target.value,
                 })
               }
-              placeholder={i18n.t('lims.inspection_task_page.k40')}
-            />
+            >
+              {buildConclusionOptions(
+                i18n.t('lims.inspection_task_page.k40')
+              ).map((opt) => (
+                <MenuItem key={opt.value || 'none'} value={opt.value}>
+                  {opt.label}
+                </MenuItem>
+              ))}
+            </TextField>
             <TextField
               label={i18n.t('lims.inspection_task_page.k41')}
               required

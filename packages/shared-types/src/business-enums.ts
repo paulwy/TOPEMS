@@ -63,3 +63,23 @@ export const LIMS_SAMPLE_STATUS_LABEL_KEY: Record<LimsSampleStatusCode, string> 
 export function isLimsSampleStatusCode(v: unknown): v is LimsSampleStatusCode {
   return typeof v === 'string' && (LIMS_SAMPLE_STATUS_CODES as readonly string[]).includes(v);
 }
+
+/**
+ * LIMS 检验结论：与后端 `svc/lims/src/modules/conclusion.rs` 的
+ * `LabConclusion` 一一对应。空串表示「未出结论」，由后端按可选值放行。
+ */
+export const LIMS_CONCLUSION_CODES = ['qualified', 'unqualified', 'pending'] as const;
+
+export type LimsConclusionCode = (typeof LIMS_CONCLUSION_CODES)[number];
+
+/** 检验结论码值 → i18n key。 */
+export const LIMS_CONCLUSION_LABEL_KEY: Record<LimsConclusionCode, string> = {
+  qualified: 'lims.conclusion.qualified',
+  unqualified: 'lims.conclusion.unqualified',
+  pending: 'lims.conclusion.pending',
+};
+
+/** 是否是合法的检验结论码值（空串代表未出结论，不算码值）。 */
+export function isLimsConclusionCode(v: unknown): v is LimsConclusionCode {
+  return typeof v === 'string' && (LIMS_CONCLUSION_CODES as readonly string[]).includes(v);
+}

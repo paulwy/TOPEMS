@@ -209,6 +209,11 @@ pub async fn complete_step(
         Err(_) => return ApiResponse::bad_request("无效的任务ID"),
     };
 
+    // 结论只接受三态码值（空值代表未出结论），中文或任意文本一律拒绝
+    if crate::modules::conclusion::LabConclusion::validate_optional(&req.conclusion).is_err() {
+        return ApiResponse::bad_request("无效的检验结论（应为 qualified/unqualified/pending）");
+    }
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
