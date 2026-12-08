@@ -437,7 +437,7 @@ pub async fn start_instance(
         "UPDATE public.core_workflow_instances
          SET status = $2, started_at = COALESCE(started_at, NOW()), updated_at = NOW()
          WHERE id = $1 AND status IN ('pending', 'suspended', 'error')
-         RETURNING id, workflow_id, title, initiator_id, current_node_id, status, variables, started_at, completed_at, created_at, updated_at, tenant_id",
+         RETURNING id, workflow_id, title, initiator_id, current_node_id, COALESCE(status, 'pending') AS status, variables, started_at, completed_at, created_at, updated_at, tenant_id",
     )
     .bind(id)
     .bind(WorkflowInstanceStatus::Running.as_db_str())
@@ -449,7 +449,7 @@ pub async fn start_instance(
             if matches!(e, sqlx::Error::RowNotFound) {
                 // 区分「实例不存在」与「状态不允许启动」，前端要给出不同提示
                 let current = sqlx::query_scalar::<_, String>(
-                    "SELECT status FROM public.core_workflow_instances WHERE id = $1",
+                    "SELECT COALESCE(status, 'pending') FROM public.core_workflow_instances WHERE id = $1",
                 )
                 .bind(id)
                 .fetch_optional(&mut scope)
