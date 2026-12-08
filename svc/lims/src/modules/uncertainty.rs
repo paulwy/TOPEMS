@@ -648,7 +648,7 @@ pub async fn update_project(
     .bind(&req.measurand)
     .bind(&req.measurement_range)
     .bind(&req.unit)
-    .bind(&req.status)
+    .bind(&status)
     .bind(&req.evaluator)
     .bind(&req.evaluation_date)
     .bind(req.coverage_factor)

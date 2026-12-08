@@ -93,7 +93,7 @@ fn dedupe_operation_ids(paths: &mut Map<String, Value>) -> (usize, usize) {
     groups.sort_by(|a, b| a.0.cmp(&b.0));
     let mut used: HashSet<String> = {
         let mut h = HashSet::new();
-        for (path, ops) in paths.iter() {
+        for ops in paths.values() {
             if let Some(obj) = ops.as_object() {
                 for m in methods {
                     if let Some(id) = obj
