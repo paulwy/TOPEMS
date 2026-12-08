@@ -318,7 +318,11 @@ pub async fn list_hazards(
         .iter()
         .map(|r| Hazard {
             id: r.try_get::<String, _>("id").unwrap_or_default(),
-            hazard_no: r.try_get::<String, _>("hazard_no").unwrap_or_default(),
+            hazard_no: r
+                .try_get::<Option<String>, _>("hazard_no")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             title: r.try_get::<String, _>("title").unwrap_or_default(),
             description: r.try_get::<Option<String>, _>("description").ok().flatten(),
             category: r
@@ -580,7 +584,7 @@ pub async fn get_hazard(
 
     let hazard = Hazard {
         id: row.try_get::<String, _>("id").unwrap_or_default(),
-        hazard_no: row.try_get::<String, _>("hazard_no").unwrap_or_default(),
+        hazard_no: row.try_get::<Option<String>, _>("hazard_no").ok().flatten().unwrap_or_default(),
         title: row.try_get::<String, _>("title").unwrap_or_default(),
         description: row
             .try_get::<Option<String>, _>("description")
@@ -1183,12 +1187,12 @@ pub async fn create_rectification(
     ApiResponse::success(
         serde_json::json!({
             "id": row.try_get::<String, _>("id").unwrap_or_default(),
-            "hazard_id": row.try_get::<String, _>("hazard_id").unwrap_or_default(),
-            "description": row.try_get::<String, _>("description").unwrap_or_default(),
+            "hazard_id": row.try_get::<Option<String>, _>("hazard_id").ok().flatten().unwrap_or_default(),
+            "description": row.try_get::<Option<String>, _>("description").ok().flatten().unwrap_or_default(),
             "responsible": row.try_get::<Option<String>, _>("responsible").ok().flatten(),
             "deadline": row.try_get::<Option<String>, _>("deadline").ok().flatten(),
-            "status": row.try_get::<String, _>("status").unwrap_or_else(|_| RectificationStatus::DEFAULT.as_db_str().to_string()),
-            "progress": row.try_get::<i32, _>("progress").unwrap_or(0),
+            "status": row.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_else(|| RectificationStatus::DEFAULT.as_db_str().to_string()),
+            "progress": row.try_get::<Option<i32>, _>("progress").ok().flatten().unwrap_or(0),
             "started_at": row.try_get::<Option<DateTime<Utc>>, _>("started_at").ok().flatten(),
             "completed_at": row.try_get::<Option<DateTime<Utc>>, _>("completed_at").ok().flatten(),
             "created_at": row.try_get::<DateTime<Utc>, _>("created_at").unwrap_or_default(),
@@ -1350,12 +1354,12 @@ pub async fn update_rectification(
     ApiResponse::success(
         serde_json::json!({
             "id": row.try_get::<String, _>("id").unwrap_or_default(),
-            "hazard_id": row.try_get::<String, _>("hazard_id").unwrap_or_default(),
-            "description": row.try_get::<String, _>("description").unwrap_or_default(),
+            "hazard_id": row.try_get::<Option<String>, _>("hazard_id").ok().flatten().unwrap_or_default(),
+            "description": row.try_get::<Option<String>, _>("description").ok().flatten().unwrap_or_default(),
             "responsible": row.try_get::<Option<String>, _>("responsible").ok().flatten(),
             "deadline": row.try_get::<Option<String>, _>("deadline").ok().flatten(),
-            "status": row.try_get::<String, _>("status").unwrap_or_else(|_| RectificationStatus::DEFAULT.as_db_str().to_string()),
-            "progress": row.try_get::<i32, _>("progress").unwrap_or(0),
+            "status": row.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_else(|| RectificationStatus::DEFAULT.as_db_str().to_string()),
+            "progress": row.try_get::<Option<i32>, _>("progress").ok().flatten().unwrap_or(0),
             "started_at": row.try_get::<Option<DateTime<Utc>>, _>("started_at").ok().flatten(),
             "completed_at": row.try_get::<Option<DateTime<Utc>>, _>("completed_at").ok().flatten(),
             "created_at": row.try_get::<DateTime<Utc>, _>("created_at").unwrap_or_default(),
@@ -1523,7 +1527,7 @@ pub async fn verify_hazard(
     };
 
     // 验收前先确认状态，避免先插验收记录再因状态不符回滚
-    let current_status = sqlx::query_scalar::<_, String>(
+    let current_status = sqlx::query_scalar::<_, Option<String>>(
         "SELECT status FROM ehs.qa_ehs_hazards \
          WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -1532,7 +1536,7 @@ pub async fn verify_hazard(
     .fetch_optional(&mut scope)
     .await;
     match current_status {
-        Ok(Some(raw)) => match HazardStatus::from_db_str(&raw) {
+        Ok(Some(Some(raw))) => match HazardStatus::from_db_str(&raw) {
             Some(HazardStatus::PendingVerification) => {}
             Some(other) => {
                 let _ = scope.rollback().await;
@@ -1544,6 +1548,11 @@ pub async fn verify_hazard(
                 return ApiResponse::error(409, "隐患当前状态非法，不允许验收");
             }
         },
+        // 状态列为空：按状态非法处理，不当成隐患不存在
+        Ok(Some(None)) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::error(409, "隐患状态为空，不允许验收");
+        }
         Ok(None) => {
             let _ = scope.rollback().await;
             return ApiResponse::not_found("隐患不存在");
@@ -1624,9 +1633,9 @@ pub async fn verify_hazard(
     ApiResponse::success(
         serde_json::json!({
             "id": row.try_get::<String, _>("id").unwrap_or_default(),
-            "hazard_id": row.try_get::<String, _>("hazard_id").unwrap_or_default(),
+            "hazard_id": row.try_get::<Option<String>, _>("hazard_id").ok().flatten().unwrap_or_default(),
             "verifier": row.try_get::<Option<String>, _>("verifier").ok().flatten(),
-            "result": row.try_get::<String, _>("result").unwrap_or_default(),
+            "result": row.try_get::<Option<String>, _>("result").ok().flatten().unwrap_or_default(),
             "remarks": row.try_get::<Option<String>, _>("remarks").ok().flatten(),
             "verified_at": row.try_get::<DateTime<Utc>, _>("verified_at").unwrap_or_default(),
             "created_at": row.try_get::<DateTime<Utc>, _>("created_at").unwrap_or_default(),
@@ -2248,7 +2257,8 @@ pub async fn delete_safety_hazard(
 
 /// ehs.safety_hazards 行 → SafetyHazard
 fn safety_hazard_from_row(r: &sqlx::postgres::PgRow) -> SafetyHazard {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    // tenant_id 可空（超管公共行）：显式 Option 解码，解析失败回落 Nil
+    let tenant_id: Option<String> = r.try_get("tenant_id").ok().flatten();
     let control_measures: Option<serde_json::Value> = r.try_get("control_measures").ok().flatten();
     let control_measures = control_measures.and_then(|v| {
         v.as_array().map(|arr| {
@@ -2268,7 +2278,10 @@ fn safety_hazard_from_row(r: &sqlx::postgres::PgRow) -> SafetyHazard {
         risk_assessment: r.try_get("risk_assessment").ok().flatten(),
         control_measures,
         status: SafetyHazardStatus::normalize(
-            &r.try_get::<String, _>("status").unwrap_or_default(),
+            &r.try_get::<Option<String>, _>("status")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
         )
         .to_string(),
         severity: r.try_get("severity").ok().flatten(),
@@ -2277,7 +2290,10 @@ fn safety_hazard_from_row(r: &sqlx::postgres::PgRow) -> SafetyHazard {
         created_by: r.try_get("created_by").ok().flatten(),
         created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
         updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-        tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
+        tenant_id: tenant_id
+            .as_deref()
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .unwrap_or_default(),
     }
 }
 
@@ -2285,7 +2301,7 @@ fn safety_hazard_from_row(r: &sqlx::postgres::PgRow) -> SafetyHazard {
 fn hazard_from_row(row: &sqlx::postgres::PgRow) -> Hazard {
     Hazard {
         id: row.try_get::<String, _>("id").unwrap_or_default(),
-        hazard_no: row.try_get::<String, _>("hazard_no").unwrap_or_default(),
+        hazard_no: row.try_get::<Option<String>, _>("hazard_no").ok().flatten().unwrap_or_default(),
         title: row.try_get::<String, _>("title").unwrap_or_default(),
         description: row
             .try_get::<Option<String>, _>("description")
