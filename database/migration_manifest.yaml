@@ -4960,8 +4960,8 @@ backfilled_legacy_versions:
     effect: "待人工补写：说明本迁移建/改了什么"
     destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 需人工补齐后再 apply-forward"
-  - version: "20261208390000"
-    file: "database/migrations/20261208390000_menu_backfill_orphan_fe.sql"
+  - version: "20261208400000"
+    file: "database/migrations/20261208400000_menu_backfill_orphan_fe.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
     effect: "菜单基线补种 8 条 orphan_FE：admin-login-logs、admin-business-tools、erp-mdm-gateway、gis-geodata/base-maps/locations/spatial-analysis、ticket-feedbacks；全部复用既有权限码，不新增权限码。"
@@ -4981,3 +4981,10 @@ backfilled_legacy_versions:
     effect: "IM 通讯录菜单 /im/contacts 登记（global，tenant_id IS NULL），权限 im:read，挂在 im_business 组，排序 im-chat(1)/im-contacts(2)/im-mail(3)。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅菜单 INSERT/UPDATE，幂等。"
     note: "2026-12-08 并行批次迁移补登（A6 迁移对账）。"
+  - version: "20261208390000"
+    file: "database/migrations/20261208390000_erp_customer_type_industry_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#823 合入时只更新了 checksums，台账缺条目。"
+    effect: "erp.customers 的 customer_type / industry 两列码值化：新增 CHECK 约束 ck_customers_customer_type_codes（large_enterprise/medium_enterprise/small_enterprise/government/individual）与 ck_customers_industry_codes（electronics/machinery/chemical/finance/internet/healthcare，可空）；DO 块内 IF NOT EXISTS 幂等，生产表当前 0 行无需回填。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ALTER TABLE ADD CONSTRAINT（可空列 + CHECK，幂等守卫）。"
+    note: "2026-12-08 ERP 客户表单译名当值收口（#823）；本条目只补台账登记，不改迁移内容。"
