@@ -391,11 +391,11 @@ const LoginLogPage: React.FC = () => {
                 value={detail.username}
               />
               <DetailRow
-                label='User ID'
+                label={i18n.t('admin.login_log_page.col_user_id')}
                 value={detail.user_id || '-'}
               />
               <DetailRow
-                label='Tenant ID'
+                label={i18n.t('admin.login_log_page.col_tenant_id')}
                 value={detail.tenant_id || '-'}
               />
               <DetailRow
