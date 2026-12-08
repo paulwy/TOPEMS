@@ -1,7 +1,7 @@
 {
   "$comment": "前端空实现处理器棘轮基线（check-empty-handlers.mjs）。只允许下降：新增命中必须修掉或说明后显式更新本文件。",
   "generated_at": "2026-12-08",
-  "total": 11,
+  "total": 7,
   "entries": [
     {
       "fp": "26287444955096fa",
@@ -14,30 +14,6 @@
       "file": "apps/web/src/components/admin/TenantBillingPage.tsx",
       "rule": "empty-handler-item",
       "hit": "onClick: () => {},"
-    },
-    {
-      "fp": "58c72ef60ca6578d",
-      "file": "apps/web/src/components/bi/ReportBuilderPage.tsx",
-      "rule": "empty-handler-prop",
-      "hit": "onChange={() => {}}"
-    },
-    {
-      "fp": "662e64eb142defe9",
-      "file": "apps/web/src/components/bi/ReportBuilderPage.tsx",
-      "rule": "empty-handler-prop",
-      "hit": "onChange={() => {}}"
-    },
-    {
-      "fp": "61fbe9cee5f6e660",
-      "file": "apps/web/src/components/gis/MapView/components/LayerPanel.tsx",
-      "rule": "empty-handler-prop",
-      "hit": "onChange={() => {}}"
-    },
-    {
-      "fp": "263b91f4b84c5f41",
-      "file": "apps/web/src/components/gis/modules/MapModule/LayerManager.tsx",
-      "rule": "empty-handler-prop",
-      "hit": "onChange={() => {}}"
     },
     {
       "fp": "d78e1787fb148a51",

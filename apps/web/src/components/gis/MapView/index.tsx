@@ -46,6 +46,7 @@ const MapView: React.FC<MapViewProps> = ({
   const [selectedItem, setSelectedItem] = useState<DevicePoint | StorageLocation | null>(null);
   const [showDetailsPanel, setShowDetailsPanel] = useState(false);
   const [showLayerPanel, setShowLayerPanel] = useState(true);
+  const [showDrawFeatures, setShowDrawFeatures] = useState(true);
   const [visibleLayers, setVisibleLayers] = useState<VisibleLayers>({
     devices: true,
     pipelines: true,
@@ -410,6 +411,7 @@ const MapView: React.FC<MapViewProps> = ({
             measurePoints={measurePoints}
             drawFeatures={drawFeatures}
             currentDrawing={currentDrawing}
+            showDrawFeatures={showDrawFeatures}
             showHeatmap={showHeatmap}
             heatmapMode={heatmapMode}
             leafletMapRef={leafletMapRef}
@@ -551,6 +553,8 @@ const MapView: React.FC<MapViewProps> = ({
         visibleLayers={visibleLayers}
         toggleLayer={toggleLayer}
         drawFeaturesLength={drawFeatures.length}
+        showDrawFeatures={showDrawFeatures}
+        onToggleDrawFeatures={() => setShowDrawFeatures((v) => !v)}
       />
 
       {showDetailsPanel && selectedItem && (
