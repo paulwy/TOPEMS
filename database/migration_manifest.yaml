@@ -5055,7 +5055,7 @@ backfilled_legacy_versions:
     file: "database/migrations/20261208510000_supplier_product_category_codes.sql"
     status: to_apply
     ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#922 合入时只落了迁移与前后端契约，台账缺条目。"
-    effect: "srm.supplier_products 三列上约束：category（raw/component/equipment_part/chemical/electronics/packaging/service/other）、status（active/inactive/pending）、currency（CNY/USD/EUR/HKD），全部 NOT VALID。此前中文译名（原材料/零部件 等）直接入库。DO 块内先判表存在（缺表 sqlx 库上 RETURN 跳过）并对越界值 RAISE，随后 ADD CONSTRAINT；表生产 0 行，无需回填。"
+    effect: "srm.supplier_products 三列上约束：category（raw/component/equipment_part/chemical/electronics/packaging/service/other）、status（active/inactive/pending）、currency（CNY/USD/EUR/HKD），全部 NOT VALID。此前中文译名（原材料/零部件 等）直接入库。DO 块内先判表存在（缺表 sqlx 库上 RETURN 跳过），随后 ADD CONSTRAINT；表生产 0 行，无需回填。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 3 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID）。无显式事务块。"
     note: "2026-12-09 第 11 批供应商产品分类/状态/币种码值化（#922）；本条目只补台账登记，不改迁移内容。"
   - version: "20261208520000"
