@@ -1,26 +1,16 @@
 {
   "finance.budget.status_inactive": "Disable",
   "finance.budget.status_archived": "Archived",
-  "vouchers": {
-  },
-  "expenses": {
-  },
-  "budgets": {
-  },
-  "receivables": {
-  },
-  "payables": {
-  },
-  "collections": {
-  },
-  "payments": {
-  },
-  "reconciliation": {
-  },
-  "periods": {
-  },
-  "balances": {
-  },
+  "vouchers": {},
+  "expenses": {},
+  "budgets": {},
+  "receivables": {},
+  "payables": {},
+  "collections": {},
+  "payments": {},
+  "reconciliation": {},
+  "periods": {},
+  "balances": {},
   "finance.voucher_create_page.k0": "Line No.",
   "finance.voucher_create_page.k1": "Chart of Accounts",
   "finance.voucher_create_page.k2": "Summary",
@@ -1392,6 +1382,39 @@
       "sample_subject_name_expense": "Create failed",
       "sample_summary_buy_supplies": "Buy office supplies",
       "sample_subject_name_bank": "Create failed"
+    },
+    "internal_transactions_page": {
+      "k0": "Internal Transactions",
+      "k1": "Internal transaction ledger within consolidation scope: confirm and dispute",
+      "k2": "No.",
+      "k3": "Period",
+      "k4": "Between",
+      "k5": "Type",
+      "k6": "Amount",
+      "k7": "Eliminated",
+      "k8": "Remaining",
+      "k9": "Status",
+      "k10": "Status",
+      "k11": "Unmatched",
+      "k12": "Confirmed",
+      "k13": "Disputed",
+      "k14": "Eliminated",
+      "k15": "Confirm",
+      "k16": "Dispute",
+      "k17": "Dispute Transaction",
+      "k18": "Enter the dispute reason (1–1000 characters)",
+      "k19": "Transaction confirmed",
+      "k20": "Marked as disputed",
+      "k21": "Action failed",
+      "k22": "All statuses",
+      "k23": "Current account",
+      "k24": "Sale / purchase",
+      "k25": "Refresh",
+      "k26": "Failed to load internal transactions",
+      "k27": "Actions",
+      "k28": "No internal transactions",
+      "k29": "Reason must not exceed 1000 characters",
+      "k30": "Cancel"
     }
   },
   "finance.voucher_create_page.error": "Error",
@@ -1877,5 +1900,7 @@
   "finance.loan_page.k32": "Repayment Voucher No.",
   "finance.loan_page.k33": "Disbursement only records the date and voucher number; no payment or journal voucher is created.",
   "finance.loan_page.k34": "Cancel",
-  "finance.loan_page.k35": "Confirm"
+  "finance.loan_page.k35": "Confirm",
+  "finance.nav.finance-internal-transactions": "Internal Transactions",
+  "finance.nav.finance-internal-transactions_desc": "Consolidation internal transaction ledger with confirm/dispute"
 }

@@ -1,26 +1,16 @@
 {
   "finance.budget.status_inactive": "禁用",
   "finance.budget.status_archived": "已归档",
-  "vouchers": {
-  },
-  "expenses": {
-  },
-  "budgets": {
-  },
-  "receivables": {
-  },
-  "payables": {
-  },
-  "collections": {
-  },
-  "payments": {
-  },
-  "reconciliation": {
-  },
-  "periods": {
-  },
-  "balances": {
-  },
+  "vouchers": {},
+  "expenses": {},
+  "budgets": {},
+  "receivables": {},
+  "payables": {},
+  "collections": {},
+  "payments": {},
+  "reconciliation": {},
+  "periods": {},
+  "balances": {},
   "finance.budget_management_page.k0": "批量更新状态",
   "finance.budget_management_page.k1": "选择新状态",
   "finance.budget_management_page.k2": "进行中",
@@ -1785,5 +1775,38 @@
   "finance.loan_page.k32": "还款凭证号",
   "finance.loan_page.k33": "放款仅登记日期与凭证号，不生成付款单或总账凭证。",
   "finance.loan_page.k34": "取消",
-  "finance.loan_page.k35": "确认"
+  "finance.loan_page.k35": "确认",
+  "finance.internal_transactions_page.k0": "内部交易",
+  "finance.internal_transactions_page.k1": "合并范围内的内部交易台账、确认与争议处理",
+  "finance.internal_transactions_page.k2": "交易号",
+  "finance.internal_transactions_page.k3": "期间",
+  "finance.internal_transactions_page.k4": "往来双方",
+  "finance.internal_transactions_page.k5": "类型",
+  "finance.internal_transactions_page.k6": "金额",
+  "finance.internal_transactions_page.k7": "已抵消",
+  "finance.internal_transactions_page.k8": "剩余",
+  "finance.internal_transactions_page.k9": "状态",
+  "finance.internal_transactions_page.k10": "状态",
+  "finance.internal_transactions_page.k11": "未匹配",
+  "finance.internal_transactions_page.k12": "已确认",
+  "finance.internal_transactions_page.k13": "争议中",
+  "finance.internal_transactions_page.k14": "已抵消",
+  "finance.internal_transactions_page.k15": "确认",
+  "finance.internal_transactions_page.k16": "标记争议",
+  "finance.internal_transactions_page.k17": "标记争议",
+  "finance.internal_transactions_page.k18": "请输入争议原因（1–1000 字）",
+  "finance.internal_transactions_page.k19": "已确认该笔内部交易",
+  "finance.internal_transactions_page.k20": "已标记为争议",
+  "finance.internal_transactions_page.k21": "操作失败",
+  "finance.internal_transactions_page.k22": "全部状态",
+  "finance.internal_transactions_page.k23": "往来",
+  "finance.internal_transactions_page.k24": "购销",
+  "finance.internal_transactions_page.k25": "刷新",
+  "finance.internal_transactions_page.k26": "内部交易加载失败",
+  "finance.internal_transactions_page.k27": "操作",
+  "finance.internal_transactions_page.k28": "暂无内部交易",
+  "finance.internal_transactions_page.k29": "争议原因不能超过 1000 字",
+  "finance.internal_transactions_page.k30": "取消",
+  "finance.nav.finance-internal-transactions": "内部交易",
+  "finance.nav.finance-internal-transactions_desc": "合并内部交易台账与确认/争议"
 }

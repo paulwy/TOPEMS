@@ -17,6 +17,7 @@ export const ERP_PATHS = {
   purchaseOrder: '/erp/purchase-order',
   salesOrder: '/erp/sales-orders',
   dictManagement: '/erp/dict-management',
+  companySettings: '/erp/company-settings',
   databaseManagement: '/erp/database-management',
   auditLog: '/erp/audit-log',
   officeSupplies: '/erp/office-supplies',
@@ -187,6 +188,24 @@ const purchaseOrderRoute: RouteConfigV2 = {
   template: 'list',
   group: 'process',
   requiredPermissions: ['erp:purchase_order:read', 'erp:dashboard:read'],
+  action: 'read',
+};
+
+const companySettingsRoute: RouteConfigV2 = {
+  path: ERP_PATHS.companySettings,
+  element: lazyWithRetry(
+    () => import('@/components/erp/ErpCompanySettingsPage'),
+    'ErpCompanySettingsPage'
+  ),
+  module: 'erp',
+  code: 'erp-company-settings',
+  get title() {
+    return i18n.t('erp.nav.company-settings');
+  },
+  titleKey: 'erp.nav.company-settings',
+  template: 'form',
+  group: 'setting',
+  requiredPermissions: ['erp:system_settings:read'],
   action: 'read',
 };
 
@@ -464,6 +483,7 @@ export const erpModuleConfig: RouteModuleConfig = {
     materialManagementRoute,
     purchaseOrderRoute,
     dictManagementRoute,
+    companySettingsRoute,
     databaseManagementRoute,
     auditLogRoute,
     officeSuppliesRoute,
@@ -650,6 +670,21 @@ export const erpNavConfig: ModuleNavConfig = {
       group: 'setting',
       get description() {
         return i18n.t('erp.nav.erp-dictionaries_desc');
+      },
+    },
+    {
+      code: 'erp-company-settings',
+      get label() {
+        return i18n.t('erp.nav.company-settings');
+      },
+      labelKey: 'erp.nav.company-settings',
+      icon: 'SlidersHorizontal',
+      path: ERP_PATHS.companySettings,
+      permission: 'erp:system_settings:read',
+      order: 3,
+      group: 'setting',
+      get description() {
+        return i18n.t('erp.nav.company-settings_desc');
       },
     },
     {

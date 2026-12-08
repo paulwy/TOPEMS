@@ -379,3 +379,26 @@ rd 最后两条 P1 一次收掉：
   所以页面测试看不到 renderCell 效果，只能断言标题与纯文本列——Chip 列的空渲染问题靠读代码修，不能靠测试发现。
 
 池：P1 43 → **41**（rd 两条转绑定）、候选 606；rd 服务 P1 清零。
+
+### ERP 公司参数 + 财务内部交易页（建页，2026-12-08，v119），erp P1 归零
+
+erp 最后 5 条 P1 分属两个「后端有、前端完全没入口」的层面：
+
+- `/erp/system/company-settings`（列表 / 批量保存 / 单键读写删，共 5 路由）：前端只有平台层
+  `admin/SystemSettingsPage` 走 `/system/settings`，公司作用域这一层全仓零引用。
+  新建 `api/erp/companySettings.ts` + `components/erp/ErpCompanySettingsPage.tsx`，
+  路由 `/erp/company-settings`、导航 `erp-company-settings`（权限 `erp:system_settings:read`，写操作 `…:update`，
+  与后端 `FinanceRead` / `FinanceWrite` 对应层）。
+  后端配合点：`source` 三态 `company`（本司覆盖，可写）/ `master` / `platform`（只读），只对 `company` 行展示删除覆盖；
+  每次写入后端都过 `require_company_context`，缺公司上下文 400 fail-closed —— 前端不伪造上下文，依赖后端按用户默认公司兜底。
+- `/erp/consolidation/internal-transactions/{id}/confirm|dispute`：`api/consolidation/index.ts` 早有查询函数但无人使用，
+  两条写端点前端从未接通。新建 `InternalTransactionsPage`（路由 `/finance/consolidation/internal-transactions`，
+  导航可见、order 5）。
+  后端配合点：confirm 无 body、权限 `erp:consolidation-ledger:approve`，已 `eliminated` 的记录会被 conflict 拒 → 前端对该状态锁按钮；
+  dispute 必填 `reason`（1–1000 字）、权限 `erp:consolidation-ledger:write`，用 Dialog 收集后提交，不在按钮上静默补默认理由。
+  两个写按钮按权限码显隐（`useOptionalPermission`，无缓存时放行，不影响测试与首屏）。
+
+测试基建盲区补记：`@/components/common` 的 `PageContainer` 在 `setup-mocks.ts:1441` 被 mock 成只渲染 children，
+页面测试拿不到页头标题（对硬编码 title 也不渲染），因此新页测试只断言行数据、来源徽章与工具按钮/写操作调用。
+
+池：P1 41 → **36**、候选 599；erp 服务 P1 清零。剩余 P1 分布：unified-core 16、gis 14、ai/analytics/communication/hrm/mobile/scm 各 1。

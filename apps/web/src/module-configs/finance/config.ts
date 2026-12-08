@@ -510,6 +510,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.consolidationInternalTransactions,
+      element: lazyWithRetry(
+        () => import('@/components/finance/InternalTransactionsPage'),
+        'InternalTransactionsPage'
+      ),
+      module: 'finance',
+      code: 'finance-consolidation-internal-transactions',
+      get title() {
+        return i18n.t('finance.nav.finance-internal-transactions');
+      },
+      titleKey: 'finance.nav.finance-internal-transactions',
+      template: 'list',
+      group: 'analytics',
+      requiredPermissions: ['finance:consolidation:read', 'finance:dashboard:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.reports,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceReportsPage'),
@@ -1037,6 +1054,21 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('finance.nav.finance-consolidation-reports_desc');
+      },
+    },
+    {
+      code: 'finance-consolidation-internal-transactions',
+      get label() {
+        return i18n.t('finance.nav.finance-internal-transactions');
+      },
+      labelKey: 'finance.nav.finance-internal-transactions',
+      icon: 'ArrowLeftRight',
+      path: FINANCE_PATHS.consolidationInternalTransactions,
+      permission: 'finance:consolidation:read',
+      order: 5,
+      group: 'analytics',
+      get description() {
+        return i18n.t('finance.nav.finance-internal-transactions_desc');
       },
     },
     {
