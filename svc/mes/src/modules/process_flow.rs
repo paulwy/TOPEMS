@@ -274,6 +274,7 @@ pub async fn list_process_flows(
     macro_rules! pf_where {
         () => {
             " WHERE pf.tenant_id = $1::uuid \
+             AND pf.deleted_at IS NULL \
              AND ($2::text IS NULL OR pf.status = $2::text) \
              AND ($3::text IS NULL OR pf.code ILIKE $3::text OR pf.name ILIKE $3::text)"
         };
@@ -435,7 +436,7 @@ pub async fn get_process_flow(
             pr.route_name as route_name
         FROM mes.process_flows pf
         LEFT JOIN mes.process_routes pr ON pf.route_id = pr.id
-        WHERE pf.id = $1
+        WHERE pf.id = $1 AND pf.deleted_at IS NULL
         "#,
         uuid,
     )

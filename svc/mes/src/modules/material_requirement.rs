@@ -49,11 +49,21 @@ async fn load_requirement_status(
     let Some(row) = row else {
         return Err(StatusLookupError::NotFound);
     };
-    let raw = row.status;
-    let Some(raw) = raw.as_deref().filter(|v| !v.trim().is_empty()) else {
+    // mes.material_requirements.status 为 NOT NULL + DEFAULT 'draft'
+    let raw = row.status.trim().to_string();
+    if raw.is_empty() {
         return Err(StatusLookupError::Corrupt);
-    };
-    MaterialRequirementStatus::from_db_str(raw).ok_or(StatusLookupError::Corrupt)
+    }
+    MaterialRequirementStatus::from_db_str(&raw).ok_or(StatusLookupError::Corrupt)
+}
+
+/// status 列 NOT NULL + DEFAULT 'draft'，空串只可能是历史脏数据，回落默认值。
+fn normalize_material_requirement_status(raw: String) -> String {
+    if raw.trim().is_empty() {
+        MaterialRequirementStatus::DEFAULT.as_db_str().to_string()
+    } else {
+        raw
+    }
 }
 
 pub fn create_routes() -> Router<AppState> {
@@ -408,11 +418,7 @@ pub async fn get_material_requirement(
                 shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
                 required_date: r.required_date,
                 priority: r.priority,
-                status: r
-                    .status
-                    .clone()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| MaterialRequirementStatus::DEFAULT.as_db_str().to_string()),
+                status: normalize_material_requirement_status(r.status),
                 source_type: r.source_type,
                 remark: r.remark,
                 created_at: r.created_at.unwrap_or_else(Utc::now),
@@ -550,11 +556,7 @@ pub async fn create_material_requirement(
                 shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
                 required_date: r.required_date,
                 priority: r.priority,
-                status: r
-                    .status
-                    .clone()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| MaterialRequirementStatus::DEFAULT.as_db_str().to_string()),
+                status: normalize_material_requirement_status(r.status),
                 source_type: r.source_type,
                 remark: r.remark,
                 created_at: r.created_at.unwrap_or_else(Utc::now),
@@ -691,11 +693,7 @@ pub async fn update_material_requirement(
                 shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
                 required_date: r.required_date,
                 priority: r.priority,
-                status: r
-                    .status
-                    .clone()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| MaterialRequirementStatus::DEFAULT.as_db_str().to_string()),
+                status: normalize_material_requirement_status(r.status),
                 source_type: r.source_type,
                 remark: r.remark,
                 created_at: r.created_at.unwrap_or_else(Utc::now),
@@ -927,9 +925,7 @@ pub async fn calculate_requirements(
                         shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
                         required_date: r.required_date,
                         priority: r.priority,
-                        status: r.status.unwrap_or_else(|| {
-                            MaterialRequirementStatus::DEFAULT.as_db_str().to_string()
-                        }),
+                        status: normalize_material_requirement_status(r.status),
                         source_type: r.source_type,
                         remark: r.remark,
                         created_at: r.created_at.unwrap_or_else(Utc::now),
@@ -1049,11 +1045,7 @@ pub async fn confirm_requirement(
                 shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
                 required_date: r.required_date,
                 priority: r.priority,
-                status: r
-                    .status
-                    .clone()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| MaterialRequirementStatus::DEFAULT.as_db_str().to_string()),
+                status: normalize_material_requirement_status(r.status),
                 source_type: r.source_type,
                 remark: r.remark,
                 created_at: r.created_at.unwrap_or_else(Utc::now),
@@ -1167,11 +1159,7 @@ pub async fn release_requirement(
                 shortfall_quantity: Some(big_decimal_to_f64(r.shortfall_quantity)),
                 required_date: r.required_date,
                 priority: r.priority,
-                status: r
-                    .status
-                    .clone()
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or_else(|| MaterialRequirementStatus::DEFAULT.as_db_str().to_string()),
+                status: normalize_material_requirement_status(r.status),
                 source_type: r.source_type,
                 remark: r.remark,
                 created_at: r.created_at.unwrap_or_else(Utc::now),

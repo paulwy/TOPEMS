@@ -743,9 +743,7 @@ pub async fn get_wip(
                 current_process_name: r.process_name,
                 current_work_station_id: r.current_work_station_id,
                 current_work_station_name: r.work_station_name,
-                status: r
-                    .status
-                    .unwrap_or_else(|| WipStatus::DEFAULT.as_db_str().to_string()),
+                status: r.status,
                 batch_no: r.batch_no,
                 start_time: r.start_time,
                 last_transfer_time: r.last_transfer_time,

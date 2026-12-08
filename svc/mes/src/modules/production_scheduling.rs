@@ -648,7 +648,7 @@ Utc::now(),
         planned_end_time: result.planned_end_time,
         actual_start_time: result.actual_start_time,
         actual_end_time: result.actual_end_time,
-        status: result.status.unwrap_or_else(|| "pending".to_string()),
+        status: result.status,
         priority: result.priority.unwrap_or(0),
         sequence: result.sequence.unwrap_or(0),
         notes: result.notes,
@@ -743,7 +743,7 @@ pub async fn get_production_schedule(
 
     match result {
         Some(r) => {
-            if ProductionScheduleStatus::from_db_str(r.status.as_deref().unwrap_or("")).is_none() {
+            if ProductionScheduleStatus::from_db_str(&r.status).is_none() {
                 return ApiResponse::not_found("生产排产不存在");
             }
             let schedule = ProductionScheduleResponse {
@@ -765,7 +765,7 @@ pub async fn get_production_schedule(
                 planned_end_time: r.planned_end_time,
                 actual_start_time: r.actual_start_time,
                 actual_end_time: r.actual_end_time,
-                status: r.status.unwrap_or_else(|| "pending".to_string()),
+                status: r.status,
                 priority: r.priority.unwrap_or(0),
                 sequence: r.sequence.unwrap_or(0),
                 notes: r.notes,
@@ -1218,7 +1218,7 @@ pub async fn get_gantt_data(
         Ok(s) => s
             .into_iter()
             .filter(|row| {
-                ProductionScheduleStatus::from_db_str(row.status.as_deref().unwrap_or("")).is_some()
+                ProductionScheduleStatus::from_db_str(&row.status).is_some()
             })
             .collect::<Vec<_>>(),
         Err(e) => {
@@ -1261,7 +1261,7 @@ pub async fn get_gantt_data(
             start,
             end,
             progress,
-            status: s.status.clone().unwrap_or_else(|| "pending".to_string()),
+            status: s.status.clone(),
             resource: Some(resource_name),
             parent: None,
         });
