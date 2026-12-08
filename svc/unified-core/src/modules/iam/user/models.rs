@@ -332,6 +332,7 @@ mod tests {
         let params = ListUsersParams {
             page: Some(2),
             page_size: Some(50),
+            search: None,
         };
         assert_eq!(params.page, Some(2));
         assert_eq!(params.page_size, Some(50));
@@ -342,6 +343,7 @@ mod tests {
         let params = ListUsersParams {
             page: None,
             page_size: None,
+            search: None,
         };
         assert!(params.page.is_none());
         assert!(params.page_size.is_none());
