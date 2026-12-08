@@ -54,7 +54,27 @@ interface PaginatedPayload<T> {
   page_size?: number;
 }
 
+export interface CreateInternalTransactionPayload {
+  transaction_no?: string;
+  /** YYYY-MM-DD；不传后端按当天 */
+  transaction_date?: string;
+  /** 会计期间，YYYYMM 或 YYYY-MM，落库统一 YYYYMM */
+  period: string;
+  from_company_id: string;
+  to_company_id: string;
+  transaction_type: 'current_account' | 'sale_purchase';
+  description?: string;
+  amount: number;
+  currency?: string;
+}
+
 export const internalTransactionApi = {
+  /** 台账录入（POST /consolidation/internal-transactions，权限 erp:consolidation-ledger:write） */
+  create: async (
+    payload: CreateInternalTransactionPayload
+  ): Promise<ApiResponse<InternalTransaction>> =>
+    apiClient.erp.post<InternalTransaction>('/consolidation/internal-transactions', payload),
+
   list: async (
     params?: ListInternalTransactionsParams
   ): Promise<ApiResponse<{ items: InternalTransaction[]; total: number }>> => {
