@@ -490,6 +490,57 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.reportsV57,
+      element: lazyWithRetry(
+        () => import('@/components/finance/ReportsWorkbenchPage'),
+        'ReportsWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-reports-v57',
+      get title() {
+        return i18n.t('finance.nav.finance-reports-v57');
+      },
+      titleKey: 'finance.nav.finance-reports-v57',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:report:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.auditV52,
+      element: lazyWithRetry(
+        () => import('@/components/finance/AuditWorkbenchPage'),
+        'AuditWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-audit-v52',
+      get title() {
+        return i18n.t('finance.nav.finance-audit-v52');
+      },
+      titleKey: 'finance.nav.finance-audit-v52',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:audit:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.decisionV60,
+      element: lazyWithRetry(
+        () => import('@/components/finance/DecisionWorkbenchPage'),
+        'DecisionWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-decision-v60',
+      get title() {
+        return i18n.t('finance.nav.finance-decision-v60');
+      },
+      titleKey: 'finance.nav.finance-decision-v60',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:decision:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -1090,6 +1141,54 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: true,
       get description() {
         return i18n.t('finance.nav.finance-forecast-v53_desc');
+      },
+    },
+    {
+      code: 'finance-reports-v57',
+      get label() {
+        return i18n.t('finance.nav.finance-reports-v57');
+      },
+      labelKey: 'finance.nav.finance-reports-v57',
+      icon: 'BarChart3',
+      path: FINANCE_PATHS.reportsV57,
+      permission: 'finance:report:read',
+      order: 17,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-reports-v57_desc');
+      },
+    },
+    {
+      code: 'finance-audit-v52',
+      get label() {
+        return i18n.t('finance.nav.finance-audit-v52');
+      },
+      labelKey: 'finance.nav.finance-audit-v52',
+      icon: 'ShieldCheck',
+      path: FINANCE_PATHS.auditV52,
+      permission: 'finance:audit:read',
+      order: 17,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-audit-v52_desc');
+      },
+    },
+    {
+      code: 'finance-decision-v60',
+      get label() {
+        return i18n.t('finance.nav.finance-decision-v60');
+      },
+      labelKey: 'finance.nav.finance-decision-v60',
+      icon: 'Brain',
+      path: FINANCE_PATHS.decisionV60,
+      permission: 'finance:decision:read',
+      order: 18,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-decision-v60_desc');
       },
     },
     {

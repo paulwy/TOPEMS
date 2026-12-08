@@ -39,4 +39,7 @@ export const FINANCE_PATHS = {
   riskControl: '/finance/risk-control',
   taxV56: '/finance/tax-v56',
   forecastV53: '/finance/forecast',
+  reportsV57: '/finance/reports-v57',
+  decisionV60: '/finance/decision',
+  auditV52: '/finance/audit',
 } as const;
