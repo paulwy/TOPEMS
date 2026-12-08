@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, useEffect } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import styles from './OpeningBalancePage.module.css';
 import {
   Box,
@@ -42,6 +42,7 @@ import {
   useSetOpeningBalance,
 } from '@/hooks/useFinance';
 import { useNotification } from '@/hooks/useNotification';
+import { openingBalanceApi } from '@/api/finance/openingBalance';
 import type { Account, AccountCategory, AccountOpeningBalance } from '@/types/finance';
 
 const CATEGORY_CONFIG: Record<
@@ -66,7 +67,7 @@ const BALANCE_DIRECTION_CONFIG = {
 
 export default function OpeningBalancePage() {
   const { t } = useTranslation();
-  const { error: notifyError } = useNotification();
+  const { error: notifyError, success: notifySuccess } = useNotification();
   const theme = useTheme();
 
   const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
@@ -95,6 +96,100 @@ export default function OpeningBalancePage() {
 
   const setOpeningBalance = useSetOpeningBalance();
   const carryForward = useCarryForwardOpeningBalance();
+
+  const [importing, setImporting] = useState(false);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  // 导出当前期间的期初余额为 CSV（纯前端生成，不落后端）
+  const handleExportCsv = useCallback(() => {
+    const items = (openingBalancesData?.data?.items ?? []) as unknown as Array<
+      Record<string, unknown>
+    >;
+    if (items.length === 0) {
+      notifyError(t('finance.opening_balance_page.export_empty'));
+      return;
+    }
+    const header = ['subject_code', 'subject_name', 'period', 'debit_balance', 'credit_balance'];
+    const quote = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [
+      header.join(','),
+      ...items.map((ob) =>
+        [
+          ob.subject_code,
+          ob.subject_name,
+          ob.period ?? period,
+          ob.debit_balance ?? 0,
+          ob.credit_balance ?? 0,
+        ]
+          .map(quote)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `opening-balances-${period}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    notifySuccess(t('finance.opening_balance_page.export_done'));
+  }, [openingBalancesData, period, notifyError, notifySuccess, t]);
+
+  // 导入：CSV → POST /accounts/opening-balances/batch（逐行 SAVEPOINT，后端返回成功/失败计数）
+  const handleImportCsv = useCallback(
+    async (file: File) => {
+      setImporting(true);
+      try {
+        const text = (await file.text()).replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+        if (lines.length < 2) {
+          notifyError(t('finance.opening_balance_page.import_empty'));
+          return;
+        }
+        const header = lines[0].split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
+        const required = ['company_id', 'subject_code'];
+        if (!required.every((col) => header.includes(col))) {
+          notifyError(t('finance.opening_balance_page.import_invalid'));
+          return;
+        }
+        const rows = lines.slice(1).map((line) => {
+          const cells = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+          const row: Record<string, unknown> = {};
+          header.forEach((col, i) => {
+            if (cells[i] !== undefined && cells[i] !== '') row[col] = cells[i];
+          });
+          if (typeof row.debit_balance === 'string') row.debit_balance = Number(row.debit_balance);
+          if (typeof row.credit_balance === 'string')
+            row.credit_balance = Number(row.credit_balance);
+          return row;
+        });
+        const res = await openingBalanceApi.import(rows as never);
+        if (!res.success) {
+          throw new Error(res.message || t('finance.opening_balance_page.import_failed'));
+        }
+        const result = res.data;
+        if (result && result.failed_count > 0) {
+          notifyError(
+            `${t('finance.opening_balance_page.import_partial')} ${result.success_count}/${result.failed_count}${
+              result.errors?.length ? ` — ${result.errors.slice(0, 3).join('; ')}` : ''
+            }`
+          );
+        } else {
+          notifySuccess(
+            `${t('finance.opening_balance_page.import_done')} ${result?.success_count ?? rows.length}`
+          );
+        }
+        await refetch();
+      } catch (err) {
+        notifyError(
+          err instanceof Error ? err.message : t('finance.opening_balance_page.import_failed')
+        );
+      } finally {
+        setImporting(false);
+      }
+    },
+    [notifyError, notifySuccess, refetch, t]
+  );
 
   useEffect(() => {
     if (accountError) {
@@ -387,21 +482,33 @@ export default function OpeningBalancePage() {
       {
         label: t('finance.opening_balance_page.import'),
         icon: <Upload size={16} />,
-        onClick: () => {},
+        onClick: () => importInputRef.current?.click(),
         variant: 'outlined' as const,
       },
       {
         label: t('finance.opening_balance_page.export'),
         icon: <Download size={16} />,
-        onClick: () => {},
+        onClick: handleExportCsv,
         variant: 'outlined' as const,
       },
     ],
-    [t]
+    [t, handleExportCsv]
   );
 
   return (
     <>
+      <input
+        ref={importInputRef}
+        type='file'
+        accept='.csv,text/csv'
+        hidden
+        disabled={importing}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (file) void handleImportCsv(file);
+        }}
+      />
       <ListPageTemplate<Account>
         title={t('finance.opening_balance_page.page_title')}
         subtitle={t('finance.opening_balance_page.page_subtitle')}

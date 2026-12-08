@@ -2447,5 +2447,12 @@
   "finance.audit_v52.total": "总数",
   "finance.audit_v52.type": "类型",
   "finance.audit_v52.yes": "是",
-  "{}": "{}"
+  "{}": "{}",
+  "finance.opening_balance_page.export_empty": "当前期间没有可导出的期初余额",
+  "finance.opening_balance_page.export_done": "期初余额已导出为 CSV",
+  "finance.opening_balance_page.import_empty": "CSV 里没有数据行",
+  "finance.opening_balance_page.import_invalid": "CSV 表头需包含 company_id 与 subject_code 列",
+  "finance.opening_balance_page.import_partial": "部分行导入失败（成功/失败）",
+  "finance.opening_balance_page.import_done": "期初余额导入成功，共",
+  "finance.opening_balance_page.import_failed": "期初余额导入失败"
 }
