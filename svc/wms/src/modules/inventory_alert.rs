@@ -90,10 +90,13 @@ where
     ApiState: FromRef<S>,
 {
     Router::new()
-        .route("/alerts", get(list_alerts))
-        .route("/alerts/{id}", get(get_alert))
-        .route("/alerts/{id}/acknowledge", post(acknowledge_alert))
-        .route("/alerts/statistics", get(get_alert_statistics))
+        .route("/alerts", get(list_alerts_short_alias))
+        .route("/alerts/{id}", get(get_alert_short_alias))
+        .route(
+            "/alerts/{id}/acknowledge",
+            post(acknowledge_alert_short_alias),
+        )
+        .route("/alerts/statistics", get(alert_statistics_short_alias))
         .route("/alerts/summary", get(get_alert_summary))
         .route("/alerts/by-warehouse", get(get_alerts_by_warehouse))
         .route("/inventory-alerts", get(list_alerts))
@@ -1862,4 +1865,93 @@ mod tests {
         assert_eq!(summary.total_alerts, cloned.total_alerts);
         assert_eq!(summary.critical_count, cloned.critical_count);
     }
+}
+
+// ===== 前端 `/alerts*` 契约别名（与 `/inventory-alerts*` 同 handler，独立注解承载契约） =====
+
+/// 前端别名：GET /api/wms/alerts
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/api/wms/alerts",
+    tag = "wms",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_alerts_short_alias(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<AlertQueryParams>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    list_alerts(
+        State(state),
+        Extension(claims),
+        Query(params),
+        Extension(txn_arc),
+    )
+    .await
+}
+
+/// 前端别名：GET /api/wms/alerts/statistics
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/api/wms/alerts/statistics",
+    tag = "wms",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn alert_statistics_short_alias(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    get_alert_statistics(State(state), Extension(claims), Extension(txn_arc)).await
+}
+
+/// 前端别名：GET /api/wms/alerts/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/api/wms/alerts/{id}",
+    tag = "wms",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_alert_short_alias(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<InventoryAlert> {
+    get_alert(
+        State(state),
+        Extension(claims),
+        Path(id),
+        Extension(txn_arc),
+    )
+    .await
+}
+
+/// 前端别名：POST /api/wms/alerts/{id}/acknowledge
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/api/wms/alerts/{id}/acknowledge",
+    tag = "wms",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn acknowledge_alert_short_alias(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    acknowledge_alert(
+        State(state),
+        Extension(claims),
+        Path(id),
+        headers,
+        Extension(txn_arc),
+    )
+    .await
 }

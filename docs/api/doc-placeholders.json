@@ -1,13 +1,12 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-08",
-  "count": 9,
+  "count": 5,
   "by_crate": {
     "crm": 2,
     "gis": 1,
     "qms": 1,
-    "search": 1,
-    "wms": 4
+    "search": 1
   },
   "placeholders": [
     {
@@ -44,34 +43,6 @@
       "path": "/api/search/suggestions",
       "domain": "search",
       "file": "svc/search/src/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_wms_alerts_get",
-      "method": "GET",
-      "path": "/api/wms/alerts",
-      "domain": "wms",
-      "file": "svc/wms/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_wms_alerts_statistics_get",
-      "method": "GET",
-      "path": "/api/wms/alerts/statistics",
-      "domain": "wms",
-      "file": "svc/wms/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_wms_alerts_id_get",
-      "method": "GET",
-      "path": "/api/wms/alerts/{id}",
-      "domain": "wms",
-      "file": "svc/wms/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_wms_alerts_id_acknowledge_post",
-      "method": "POST",
-      "path": "/api/wms/alerts/{id}/acknowledge",
-      "domain": "wms",
-      "file": "svc/wms/src/modules/openapi.rs"
     }
   ]
 }
