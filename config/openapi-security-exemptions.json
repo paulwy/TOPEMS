@@ -583,7 +583,7 @@
       "source": "svc/gis/src/modules/device.rs:998",
       "class": "device-ownership",
       "reason": "运行时为双通道（svc/gis/src/modules/device.rs report_device_location）：X-Device-Token 设备凭证（sha256 摘要）命中即设备本人、租户取设备归属；否则走 Bearer JWT 并校验设备属于 claims 租户（超管豁免）。Bearer 通道无模块 OAuth scope，按 JWT-only 登记；设备 APIKey 通道不产生 OAuth scope。",
-      "follow_up": "可在 spec 增补 DeviceTokenAuth(apiKey header X-Device-Token) 并以 OR 表达双通道、补 header 参数；属文档增强，不影响运行时。"
+      "follow_up": "已完成（2026-12-08）：spec 新增 DeviceTokenAuth(apiKey header X-Device-Token)，operation security 以 OR 表达 Bearer/DeviceToken 双通道；X-Device-Token 为 securityScheme 声明，无需重复 parameters。"
     },
     {
       "method": "GET",
