@@ -654,3 +654,40 @@ templates / history / cc / approvers / batch / escalate / stats 等 10+ 端点�
 
 - gis 2：`POST /sync/positions/batch`、`POST /sync/evidence/batch` —— 离线批量上报通道，`syncService` 未注册 gis 通道，需与移动端确认「接入」或「下线」。
 - qms 1：`PUT /api/qms/quality-tasks/{id}/status` —— 并行会话引入的下游缺口，不属本轮范围。
+
+## v137 · tms 空实现清零（池口径不变：P1 仍 3）
+
+- 6 个 tms 详情页的 `handleAction` 是 `void targetStatus; void requiresApproval`（void-param-stub），FSM 按钮点击完全无效果。核定后按可达转换分别落地：
+  - carrier/driver/vehicle/route：非审批转换走 `PUT /{resource}/{id}` 的 `status`（四个 update handler 的 SQL 都是 `status = COALESCE($n, status)`）；审批类只提示，不绕过审批；
+  - shipment：`PUT /shipments/{id}` 不写 status，`delivered → POST /shipments/{id}/arrive`、`cancelled → /cancel`；`draft→pending`（submit-approval）与 `pending→in_transit`（approve）需要审批人，详情页只提示；
+  - transport_plan：**后端没有 transport_plan 资源**（`svc/tms/src/modules/` 无此模块），本页是运单聚合视图，计划状态由运单派生 → 移除状态变更按钮，改为一行说明。
+- 空实现门禁 40（含 #739 引入的指纹漂移）→ **34**；`MonitoringAlertTable.onPageSizeChange` 的 fp 按上下文变化更新（同一行同一命中，不是新增）。
+- 测试 `TmsDetailFsmAction.test.tsx` 3 例。**池 v137**：候选 546 → 543（新增 3 条 tms 绑定），P1 仍 3。
+
+## v138 · rd 空实现 8 条（池口径不变）
+
+- RsDocPage「权限」：后端只有 `/documents` CRUD，没有权限端点 → 点击改为明示缺口；
+- RsFormulaDetailPage「版本历史」：页面已用 `formulaApi.listVersions` 展示版本列表 → 移除重复按钮；
+- RsFormulaListPage / RsMaterialListPage 行内「删除」：schema.actions 已含 delete，CrudPage 内置删除真实可用 → 移除重复空壳；
+- RsReleasePage / RsReviewPage「查看详情」：两页都传了 `detailContent`，内置 detail 已渲染 → 移除重复空壳；
+- RsProjectDetailPage「新建实验」→ `navigate(RD_PATHS.experimentCreate)`；
+- RsSettingsPage 仓库 Tab「新增」：CrudPage 内置 create（本地 adapter 真实持久化）→ 移除重复空壳。
+- 空实现 34 → **26**；测试 `RdEmptyActions.test.tsx` 2 例。**池 v138**：候选 543，P1 3（无变化）。
+
+## v139 · pm 空实现 3 条（池口径不变）
+
+- MasterDetail「新增项目」→ `navigate('/pm/projects/create')`；
+- Kanban「新建任务」→ 新增 `taskApi`（`POST /tasks`，字段对齐后端 `CreateTaskRequest`：project_id/title 必填），弹窗选项目+标题+描述+优先级+负责人，成功后 invalidate；
+- Timeline「新建里程碑」→ 弹窗（项目+名称+日期+描述），走已有 `milestoneApi.create`，成功后 invalidate。
+- 空实现 26 → **23**；测试 `PmEmptyActions.test.tsx` 3 例。**池 v139**：候选 543 → 534（pm 任务与里程碑端点转为前端已绑），P1 3。
+
+## v140 · qms + schema 空实现 6 条（池口径不变）
+
+- `QmsIssueDetailPage`（void-param-stub）：open/in_progress 的普通转换走 `PUT /issues/{id}`（`status = COALESCE`），`resolved` 优先走专用 `POST /issues/{id}/resolve`（写 resolved_at），`resolved → closed` 需审批只提示；
+- monitor alert schema 批量确认/解决接 `POST /alerts/acknowledge|resolve` + invalidate；monitor logs schema 移除假批量删除（后端无日志删除端点）；finance fixedAsset schema 批量折旧接 `POST /fixed-assets/depreciate`；admin tenantUser 角色列由空 onChange 的 Select 改为只读 Chip。
+- 空实现 23 → **17**（void-param-stub 归零）；测试 `QmsIssueFsmAction.test.tsx` 3 例 + `SchemaBatchActions.test.tsx` 4 例。**池 v140**：候选 534，P1 3。
+
+## 当前状态（v140）
+
+- 池：候选 **534**、P0 0、**P1 3**（gis sync 2 + qms quality-tasks 1，均有定性阻塞）、P2 21、下线候选 510、占位/别名 35、契约兜底桩 0、非前端绑定豁免 52。
+- 空实现：**17** 条（基线同数），分布见 `docs/design/empty-handler-audit.md` 第 6 节。
