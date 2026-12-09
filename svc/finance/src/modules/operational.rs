@@ -2255,14 +2255,14 @@ pub async fn delete_payable(
 fn row_to_expense_json(row: &sqlx::postgres::PgRow) -> Value {
     json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
-        "expense_number": row.try_get::<String, _>("expense_number").ok(),
-        "expense_no": row.try_get::<String, _>("expense_number").ok(), // 双兼容：前端 expense_no ← 后端 expense_number
+        "expense_number": row.try_get::<Option<String>, _>("expense_number").ok().flatten(),
+        "expense_no": row.try_get::<Option<String>, _>("expense_number").ok().flatten(), // 双兼容：前端 expense_no ← 后端 expense_number
         "applicant_name": row.try_get::<Option<String>, _>("applicant_name").ok().flatten(),
         "title": row.try_get::<Option<String>, _>("applicant_name").ok().flatten(), // 双兼容：前端 title ← 后端 applicant_name
         "department_id": row.try_get::<Option<Uuid>, _>("department_id").ok().flatten(),
         "expense_type": row.try_get::<Option<String>, _>("expense_type").ok().flatten(),
         "category": row.try_get::<Option<String>, _>("expense_type").ok().flatten(), // 双兼容：前端 category ← 后端 expense_type
-        "amount": row.try_get::<Decimal, _>("amount").ok(),
+        "amount": row.try_get::<Option<Decimal>, _>("amount").ok().flatten(),
         "description": row.try_get::<Option<String>, _>("description").ok().flatten(),
         "expense_date": row.try_get::<Option<chrono::DateTime<Utc>>, _>("expense_date").ok().flatten(),
         "receipt_count": row.try_get::<Option<i32>, _>("receipt_count").ok().flatten(),
