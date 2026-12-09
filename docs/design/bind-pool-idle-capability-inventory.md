@@ -1556,3 +1556,20 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 26 个 op 的 `responses`，paths/ops 仍 4254/5780，54 处 leaf 差异全在目标 op 内。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十六批」。
+
+## v253（erp 知识图谱 / 元数据 / 血缘影响 / 数据目录整家族诚实化，582/578 不变，#1163）
+
+四份文件 `sqlx` 均 0 次，共 42 条端点：
+
+| 文件 | 规模 | 端点 | 内存形态 | 现状 |
+|---|---|---|---|---|
+| `master_data_graph.rs` | 2055→619 | 14 | `KnowledgeGraphStore` 六个 `RwLock<Vec<_>>`，6 域硬编码节点（C001 华信科技有限公司 / C002 盛达贸易集团 / C003 恒泰制造股份） | 诚实 501 |
+| `master_data_metadata.rs` | 899→378 | 11 | `MetadataStore` 三个 Mutex，预置 `schema-customer-v1`「客户元数据」 | 诚实 501 |
+| `master_data_lineage_impact.rs` | 1299→341 | 10 | `LineageTraceStore`，8 域与 CUST001/002/003 现编血缘图 | 诚实 501 |
+| `master_data_catalog.rs` | 694→247 | 7 | `DataCatalogStore`，预置 `catalog-001`「客户主数据」（销售部/张三） | 诚实 501 |
+
+删除四个 store 与初始化器（含种子）、图算法与推荐引擎、血缘/影响/目录私有实现；清掉 `LazyLock`/`RwLock`/`HashSet`/`VecDeque`/`TopemsError` 导入；types 与请求 DTO 保留。
+
+契约：同步 42 个 op 的 `responses`（保留 200，新增 501/500 纯描述），paths/ops 仍 4254/5780，84 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十七批」。
