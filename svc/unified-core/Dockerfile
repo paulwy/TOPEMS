@@ -21,6 +21,9 @@ COPY lib ./lib
 COPY svc ./svc
 COPY tools ./tools
 COPY .sqlx ./.sqlx
+# route_gate_ratchet.rs 用 include_str! 内嵌 database/migrations 下的迁移 SQL，
+# 编译期必须能读到；漏 COPY database 会报 "couldn't read ... No such file or directory"。
+COPY database ./database
 # swagger-ui 离线包（已入库）：避免 utoipa-swagger-ui build.rs 在容器内联网下载
 COPY vendor ./vendor
 ENV SQLX_OFFLINE=true

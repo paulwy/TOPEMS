@@ -7,11 +7,15 @@
 FROM rust:1.95-slim AS builder
 WORKDIR /build
 
-# etcd-client 的 build.rs 需要 protoc 编译 proto/etcd/*，并 import google/protobuf/*.proto
-# 等 well-known 类型。rust:1.95-slim 不含 protoc 与 .proto：protobuf-compiler 提供 protoc，
-# libprotobuf-dev 提供 /usr/include/google/protobuf/*.proto，缺一都会在 cargo build 阶段失败。
+# 原生构建依赖（对齐 deploy/docker/Dockerfile.service 的 Alpine 集合）：
+# - etcd-client 的 build.rs 需要 protoc 编译 proto/etcd/*，并 import google/protobuf/*.proto
+#   等 well-known 类型：protobuf-compiler 提供 protoc，libprotobuf-dev 提供 .proto。
+# - openssl-sys（workspace openssl 0.10 + lettre tokio1-native-tls）需要 pkg-config 与
+#   libssl-dev；rust:1.95-slim 自带 cc/libc6-dev，但不含 pkg-config 与 OpenSSL 开发文件。
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev \
+    && apt-get install -y --no-install-recommends \
+        protobuf-compiler libprotobuf-dev \
+        pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # 先复制 manifests 以利用依赖层缓存（无 Cargo.lock，跳过锁定）
