@@ -16,6 +16,7 @@ Rust 模块化单体（Cargo workspace 43 个 crate，`svc/` 下 28 个服务）
 - `.cargo/config.toml` 已配 sccache（`rustc-wrapper`）、sparse registry、`target-dir=target`、`SQLX_OFFLINE=true`。改这几项前先读文件内的注释，都是踩过坑的结果。
 - 前端 `pnpm@9.15.9`，工作区定义见根 `package.json`。
 - 数据库默认离线。需要连库时显式 `SQLX_OFFLINE=false`，且只连测试库（`TEST_DATABASE_URL`）；DSN 指向 `*_prod` 一律拒绝。
+- `.github/workflows/` 的写入只走 SSH push（`git push`），不走 token 的 API/HTTPS：缺 `workflow` scope 时 GitHub 对这类文件统一返回 404，会把真实原因藏起来。远端是否可达先实测（`git ls-remote origin HEAD` / `gh api rate_limit`）再下结论，不要凭一次失败断言「不可达」。
 
 ## 命令粒度：默认窄，全量只在合并前
 
@@ -49,6 +50,13 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 - 代码卫生：`check-error-handling.cjs`、`check-empty-handlers.mjs`、`check-dead-table-references.mjs`、`check-silent-fallback.mjs`、`check-axum-layer-order.cjs`
 - 安全：`check-gitleaks-full.sh`、`check-sensitive-info.sh`、`check-hardcoded-passwords.mjs`、`check-no-prod-dsn-defaults.sh`
 
+## 门禁红了怎么办：先判口径，再判代码
+
+- **同一条红由两条门禁互相矛盾产生**（例如 `perm-codegen` 说「文件少一条」、`perm-3way` 说「前端多一条」），先假定判据本身错了：修生成器/口径，不许挑一边迁就，更不许改基线或 allowlist 换绿。
+- **生成器不许按「形态」猜结构**：解析 `core_permissions` 这类 INSERT 认列清单，按列名取 `code` 列，不依赖列序；解析不出列清单或 `VALUES` 必须回退旧逻辑，并在 `--selftest` 里反证至少三条：列序变化仍取对列、字面量含逗号/转义引号不串列、解析失败必须回退而不是静默漏项。
+- **缺库不等于放行**：有合规非生产库就跑真门禁；确实没有时，`LEFTHOOK_EXCLUDE` 只排「脚本自身拒绝对生产库运行」（如 `check-rls-permissions.cjs`）或「本机确无该库」的条目，并在 PR 正文逐条给等价证据：只读事务试跑（`BEGIN; \i <file>; ROLLBACK;`，回滚后确认数据未变）、对应静态门禁结果、CI 里真正跑它的 job。这不是 `--no-verify`。
+- **`SKIP` 要能落地**：环境型门禁写明在哪台机器 / 哪个 lane 上真跑过；写不出就是没跑过，不算绿。
+
 ## 派生资产：代码先走必红
 
 `bash scripts/ci/regen-derived.sh` 只读巡检，有漂移退 1 并告诉你该跑哪条 `--write`。
@@ -59,12 +67,13 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 改路由或改模块归属后，先跑这一步，再提交。否则 `openapi-gate`、`manifest-drift`、`module-service-map` 三处会一起红。
 
-## 迁移变更四步
+## 迁移变更五步
 
 1. `bash scripts/migration/validate.sh --check` — 只读判漂移。**不要用默认模式**，它会重写 `checksums.txt` 给当前磁盘内容背书。
 2. 在 `database/migration_manifest.yaml` 人工补条目（`why_deferred` / `evidence` 这类业务语义字段脚本不会生成，`--force --write` 会洗掉它们）。
 3. `bash scripts/ci/regen-assets.sh --write` — 补 checksums 与机械登记。
 4. `bash scripts/ci/regen-derived.sh` 复核；`manifest-drift`、`migration-order`、`migration-txn-blocks` 必须绿。
+5. 新增表或新增 `status` 列时补四件套：checksums → manifest 的 `effect`/`destructive_scan` → `status-check-catalog.json`（`node scripts/ci/dump-status-checks.mjs`）→ `packages/shared-types/src/status-registry.generated.ts`（`node scripts/gen-status-registry.mjs --write`）。漏最后两件会在 `status-catalog` / `status-enum` 上被拦。catalog 只补本次涉及的表，不做全库重生，避免把他人的库漂移混进自己的 PR。
 
 ## 巡检
 
