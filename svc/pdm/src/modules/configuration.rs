@@ -62,7 +62,7 @@ pub struct Configuration {
     pub description: Option<String>,
     pub product_id: Option<Uuid>,
     pub config_items: serde_json::Value,
-    pub status: String,
+    pub status: Option<String>,
     pub created_by: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
@@ -643,7 +643,7 @@ mod tests {
             description: Some("desc".to_string()),
             product_id: Some(Uuid::new_v4()),
             config_items: serde_json::json!(["item1", "item2"]),
-            status: "active".to_string(),
+            status: Some("active".to_string()),
             created_by: Some("u1".to_string()),
             created_at: now,
             updated_at: now,
@@ -652,7 +652,7 @@ mod tests {
         let decoded: Configuration = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded.config_no, "C-001");
         assert_eq!(decoded.name, "配置A");
-        assert_eq!(decoded.status, "active");
+        assert_eq!(decoded.status.as_deref(), Some("active"));
         assert_eq!(decoded.config_items, serde_json::json!(["item1", "item2"]));
     }
 
@@ -667,7 +667,7 @@ mod tests {
             description: None,
             product_id: None,
             config_items: serde_json::json!([]),
-            status: "draft".to_string(),
+            status: Some("draft".to_string()),
             created_by: None,
             created_at: now,
             updated_at: now,
