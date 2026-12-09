@@ -836,7 +836,7 @@ jobs:
       - name: Install postgresql-client + psycopg2
         run: |
           command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
-          python3 -c 'import psycopg2' 2>/dev/null || sudo apt-get install -y -qq python3-psycopg2
+          python3 -c 'import psycopg2' 2>/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3-psycopg2; }
 
       - name: Import full schema snapshot
         run: |
@@ -2839,7 +2839,7 @@ jobs:
       - name: Install PostgreSQL client and protoc
         run: |
           command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
-          command -v protoc >/dev/null || sudo apt-get install -y -qq protobuf-compiler
+          command -v protoc >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler; }
 
       - name: Wait for PostgreSQL
         run: |
