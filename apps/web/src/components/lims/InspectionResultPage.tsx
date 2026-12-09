@@ -126,7 +126,10 @@ export default function InspectionResultPage() {
         total,
         pageBase: 0,
         onPageChange: setPage,
-        onPageSizeChange: setPageSize,
+        onPageSizeChange: (size) => {
+          setPageSize(size);
+          setPage(0);
+        },
       }}
       emptyMessage={t('pages.inspection_result_page.k0')}
     />
