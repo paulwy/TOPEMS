@@ -404,7 +404,7 @@ pub async fn receive_preview(
 
     let status: String = apt.try_get("status").unwrap_or_default();
     let supplier_id: Option<Uuid> = apt.try_get("supplier_id").ok();
-    let po_id: Option<Uuid> = apt.try_get("purchase_order_id").ok();
+    let po_id: Option<Uuid> = apt.try_get::<Option<Uuid>, _>("purchase_order_id").ok().flatten();
 
     let mut preview = ReceivePreview {
         appointment_no: apt.try_get("appointment_no").unwrap_or_default(),
@@ -478,7 +478,7 @@ pub async fn receive_preview(
                     specification: r.try_get("specification").ok(),
                     unit: r.try_get("unit").ok(),
                     quantity: r.try_get("quantity").unwrap_or(0.0),
-                    unit_price: r.try_get("unit_price").unwrap_or(0.0),
+                    unit_price: r.try_get::<Option<f64>, _>("unit_price").ok().flatten().unwrap_or(0.0),
                     total_price: r.try_get("total_price").unwrap_or(0.0),
                 })
                 .collect();
@@ -846,7 +846,7 @@ pub async fn receive_by_appointment(
         ));
     }
 
-    let po_id = req_po_id.or_else(|| apt.try_get::<Uuid, _>("purchase_order_id").ok());
+    let po_id = req_po_id.or_else(|| apt.try_get::<Option<Uuid>, _>("purchase_order_id").ok().flatten());
     let po_id = match po_id {
         Some(v) => v,
         None => return ApiResponse::bad_request("该预约尚未关联采购订单，请先关联后再入库"),
@@ -1059,7 +1059,7 @@ pub async fn receive_by_appointment(
     for row in &items {
         let name: Option<String> = row.try_get("item_name").ok();
         let qty: f64 = row.try_get("quantity").unwrap_or(0.0);
-        let price: f64 = row.try_get("unit_price").unwrap_or(0.0);
+        let price: f64 = row.try_get::<Option<f64>, _>("unit_price").ok().flatten().unwrap_or(0.0);
         let Some(name) = name else {
             stock_lines_skipped += 1;
             continue;

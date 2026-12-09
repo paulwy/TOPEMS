@@ -443,7 +443,7 @@ pub async fn apply_change(
         let line_no: i32 = row.try_get("line_no").unwrap_or(0);
         let item_name: String = row.try_get("item_name").unwrap_or_default();
         let old_qty: f64 = row.try_get("quantity").unwrap_or(0.0);
-        let old_price: f64 = row.try_get("unit_price").unwrap_or(0.0);
+        let old_price: f64 = row.try_get::<Option<f64>, _>("unit_price").ok().flatten().unwrap_or(0.0);
 
         let input = req.items.iter().find(|v| v.line_no == line_no);
         let qty = input.and_then(|v| v.quantity).unwrap_or(old_qty);
