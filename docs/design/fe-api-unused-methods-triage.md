@@ -1865,6 +1865,23 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
 四个轻量门禁全绿。池 v277 不变：585 候选 / 581 下线候选。
 
+## 第五十二批：BI 报表与调度端点真实 HTTP 状态（v278，PR #1219）
+
+`analytics/report/report.rs`（24 处）+ `report/schedule.rs`（26 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，50 处错误返回改真实状态；16 处成功分支补
+  `.into_response()`；16 个 handler 签名 `-> Response`；
+- 16 段 utoipa responses 按实际 code 重建；
+- spec 16 个 op 新增错误码（reports 8 个全集 + schedules 8 个全集）；
+- 同文件 3 处已用 `ApiResponse::not_implemented` 的 501 handler（导出任务）未动。
+
+### 本批结论（第五十二批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v278 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
