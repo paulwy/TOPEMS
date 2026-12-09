@@ -173,7 +173,7 @@ pub async fn list_templates(
             serde_json::json!({
                 "id": t.get::<Uuid, _>("id"),
                 "name": t.get::<String, _>("name"),
-                "code": t.get::<String, _>("code"),
+                "code": t.get::<Option<String>, _>("code"),
                 "category": t.get::<Option<String>, _>("category"),
                 "report_type": t.get::<Option<String>, _>("report_type"),
                 "is_active": t.get::<Option<bool>, _>("is_active"),
@@ -301,7 +301,7 @@ pub async fn get_template(
         Ok(Some(row)) => {
             let t_id: Uuid = row.get("id");
             let t_name: String = row.get("name");
-            let t_code: String = row.get("code");
+            let t_code: Option<String> = row.get("code");
             let t_description: Option<String> = row.get("description");
             let t_category: Option<String> = row.get("category");
             let t_report_type: String = row.get("report_type");
@@ -310,8 +310,8 @@ pub async fn get_template(
             let t_filter_config: serde_json::Value = row.get("filter_config");
             let t_style_config: serde_json::Value = row.get("style_config");
             let t_columns: serde_json::Value = row.get("columns");
-            let t_output_format: String = row.get("output_format");
-            let t_is_active: bool = row.get("is_active");
+            let t_output_format: Option<String> = row.get("output_format");
+            let t_is_active: Option<bool> = row.get("is_active");
             let t_created_at: chrono::DateTime<chrono::Utc> = row.get("created_at");
             let t_updated_at: chrono::DateTime<chrono::Utc> = row.get("updated_at");
             Json(serde_json::json!({
