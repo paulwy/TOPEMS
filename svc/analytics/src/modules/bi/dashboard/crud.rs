@@ -7,6 +7,7 @@ use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
 use tracing::info;
 
+use crate::modules::bi::widget::WIDGET_CACHE;
 use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
 use crate::shared::AppState;
 
@@ -397,6 +398,18 @@ pub async fn delete_dashboard(
         }
     };
 
+    // 先取该看板的组件 id（同一事务、真实行），提交后逐个失效进程内缓存；
+    // 否则按 widget id 命中缓存的调用方在 TTL 内仍能拿到已删看板的数据。
+    let widget_ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM bi.analytics_widgets WHERE dashboard_id = $1")
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "查询看板组件失败，缓存失效将只跳过组件级清理");
+                Vec::new()
+            });
+
     let result = sqlx::query!(
         r#"
         UPDATE bi.analytics_dashboards SET deleted_at = NOW()
@@ -415,6 +428,9 @@ pub async fn delete_dashboard(
                     500,
                     &format!("Failed to commit dashboard delete: {}", e),
                 ));
+            }
+            for wid in &widget_ids {
+                WIDGET_CACHE.invalidate(wid);
             }
             Json(serde_json::json!({
                 "success": true,
