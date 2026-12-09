@@ -1808,6 +1808,27 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-analytics` 0 error / 0 warning（首轮改写因 import 重复报 E0252，
 已修并复验）；全仓 fmt PASS；analytics 单测 208 passed；四个轻量门禁全绿。池 v274 不变。
 
+## 第四十九批：BI 同步记录与行级权限端点真实 HTTP 状态（v275，PR #1216）
+
+`analytics/bi/sync_records.rs`（37 处）+ `bi/row_level_permission.rs`（34 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，71 处错误返回改真实状态；13 处成功分支补
+  `.into_response()`；19 个 handler 签名 `-> Response`；
+- 19 段 utoipa responses 按实际 code 重建；
+- `sync_records.rs` 里有 3 处 handler 间组合调用（create/update/retry 后回读记录）依赖
+  原 `Json<Value>` 返回值，`get_sync_record` 改 `-> Response` 后这三处无法再解包；新增
+  `async fn response_json(resp: Response) -> serde_json::Value`（用 `axum::body::to_bytes`
+  读 body），三处改为读 body 后再包装，行为与原来一致；
+- spec 7 个 op 新增错误码（`/api/bi/sync-records` get/post、`{id}` get/put/delete/retry、
+  `/api/bi/permission/user/{user_id}` get）。
+
+### 本批结论（第四十九批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v275 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

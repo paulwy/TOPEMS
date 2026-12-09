@@ -4,6 +4,7 @@
 
 use axum::{
     extract::{Extension, Path, Query, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -88,19 +89,49 @@ pub struct RetrySyncResponse {
 
 // ==================== Handler Functions ====================
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+/// 内部转发：读取 handler 返回的 JSON body（handler 间组合调用用）。
+async fn response_json(resp: Response) -> serde_json::Value {
+    match axum::body::to_bytes(resp.into_body(), usize::MAX).await {
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null),
+        Err(_) => serde_json::Value::Null,
+    }
+}
+
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:read"])),
     path = "/api/bi/sync-records",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_sync_records(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Query(query): Query<SyncRecordQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing BI sync records with query: {:?}", query);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -110,23 +141,17 @@ pub async fn list_sync_records(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list sync records: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list sync records: {}", e));
         }
     };
 
@@ -218,10 +243,7 @@ pub async fn list_sync_records(
     let total: i64 = match count_query.fetch_one(&mut db_scope).await {
         Ok(t) => t,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to count sync records: {}", e),
-            ));
+            return err_json(500, &format!("Failed to count sync records: {}", e));
         }
     };
 
@@ -244,10 +266,7 @@ pub async fn list_sync_records(
     let rows = match list_query.fetch_all(&mut db_scope).await {
         Ok(r) => r,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list sync records: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list sync records: {}", e));
         }
     };
 
@@ -258,6 +277,7 @@ pub async fn list_sync_records(
         "message": "List sync records",
         "data": PaginatedResponse::new(items, total, page, page_size)
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -265,14 +285,20 @@ pub async fn list_sync_records(
     security(("BearerAuth" = ["analytics:read"])),
     path = "/api/bi/sync-records/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_sync_record(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting BI sync record: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -282,23 +308,17 @@ pub async fn get_sync_record(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get sync record: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get sync record: {}", e));
         }
     };
 
@@ -316,10 +336,7 @@ pub async fn get_sync_record(
     {
         Ok(r) => r,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get sync record: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get sync record: {}", e));
         }
     };
 
@@ -328,11 +345,9 @@ pub async fn get_sync_record(
             "success": true,
             "message": "Get sync record",
             "data": SyncRecordResponse::from(r)
-        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Sync record not found",
-        )),
+        }))
+        .into_response(),
+        None => err_json(404, "Sync record not found"),
     }
 }
 
@@ -341,14 +356,20 @@ pub async fn get_sync_record(
     security(("BearerAuth" = ["analytics:report:write"])),
     path = "/api/bi/sync-records",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn create_sync_record(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CreateSyncRecordRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!(
         "Creating BI sync record for data_source: {}",
         req.data_source_id
@@ -366,23 +387,17 @@ pub async fn create_sync_record(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open write scope: {}", e),
-            ));
+            return err_json(500, &format!("Failed to open write scope: {}", e));
         }
     };
 
@@ -398,17 +413,11 @@ pub async fn create_sync_record(
     {
         Ok(r) => r,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to validate data source: {}", e),
-            ));
+            return err_json(500, &format!("Failed to validate data source: {}", e));
         }
     };
     if ds_exists.is_none() {
-        return Json(topems_shared_core::response::error_value(
-            404,
-            "Data source not found",
-        ));
+        return err_json(404, "Data source not found");
     }
 
     // The INSERT...RETURNING below only returns table columns; re-fetch with the JOIN
@@ -435,34 +444,30 @@ pub async fn create_sync_record(
     .await;
 
     if let Err(e) = row {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create sync record: {}", e),
-        ));
+        return err_json(500, &format!("Failed to create sync record: {}", e));
     }
 
     if let Err(e) = db_scope.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create sync record: {}", e),
-        ));
+        return err_json(500, &format!("Failed to create sync record: {}", e));
     }
 
     drop(txn_guard);
-    match get_sync_record(
-        State(state.clone()),
-        Extension(claims.clone()),
-        Extension(txn_cell.clone()),
-        Path(id),
+    let value = response_json(
+        get_sync_record(
+            State(state.clone()),
+            Extension(claims.clone()),
+            Extension(txn_cell.clone()),
+            Path(id),
+        )
+        .await,
     )
-    .await
-    {
-        Json(value) => Json(serde_json::json!({
-            "success": true,
-            "message": "Create sync record",
-            "data": value.get("data").cloned().unwrap_or(serde_json::Value::Null)
-        })),
-    }
+    .await;
+    Json(serde_json::json!({
+        "success": true,
+        "message": "Create sync record",
+        "data": value.get("data").cloned().unwrap_or(serde_json::Value::Null)
+    }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -470,7 +475,13 @@ pub async fn create_sync_record(
     security(("BearerAuth" = ["analytics:update"])),
     path = "/api/bi/sync-records/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn update_sync_record(
     State(state): State<AppState>,
@@ -478,7 +489,7 @@ pub async fn update_sync_record(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateSyncRecordRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating BI sync record: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -488,23 +499,17 @@ pub async fn update_sync_record(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open write scope: {}", e),
-            ));
+            return err_json(500, &format!("Failed to open write scope: {}", e));
         }
     };
 
@@ -539,37 +544,30 @@ pub async fn update_sync_record(
     .await;
 
     match result {
-        Ok(r) if r.rows_affected() == 0 => Json(topems_shared_core::response::error_value(
-            404,
-            "Sync record not found",
-        )),
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Sync record not found"),
         Ok(_) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to update sync record: {}", e),
-                ));
+                return err_json(500, &format!("Failed to update sync record: {}", e));
             }
             drop(txn_guard);
-            match get_sync_record(
-                State(state.clone()),
-                Extension(claims.clone()),
-                Extension(txn_cell.clone()),
-                Path(id),
+            let value = response_json(
+                get_sync_record(
+                    State(state.clone()),
+                    Extension(claims.clone()),
+                    Extension(txn_cell.clone()),
+                    Path(id),
+                )
+                .await,
             )
-            .await
-            {
-                Json(value) => Json(serde_json::json!({
-                    "success": true,
-                    "message": "Update sync record",
-                    "data": value.get("data").cloned().unwrap_or(serde_json::Value::Null)
-                })),
-            }
+            .await;
+            Json(serde_json::json!({
+                "success": true,
+                "message": "Update sync record",
+                "data": value.get("data").cloned().unwrap_or(serde_json::Value::Null)
+            }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update sync record: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to update sync record: {}", e)),
     }
 }
 
@@ -578,14 +576,20 @@ pub async fn update_sync_record(
     security(("BearerAuth" = ["analytics:delete"])),
     path = "/api/bi/sync-records/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn delete_sync_record(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting BI sync record: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -595,23 +599,17 @@ pub async fn delete_sync_record(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open write scope: {}", e),
-            ));
+            return err_json(500, &format!("Failed to open write scope: {}", e));
         }
     };
 
@@ -621,27 +619,19 @@ pub async fn delete_sync_record(
         .await;
 
     match result {
-        Ok(r) if r.rows_affected() == 0 => Json(topems_shared_core::response::error_value(
-            404,
-            "Sync record not found",
-        )),
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Sync record not found"),
         Ok(_) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to delete sync record: {}", e),
-                ));
+                return err_json(500, &format!("Failed to delete sync record: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete sync record",
                 "data": true
             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete sync record: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to delete sync record: {}", e)),
     }
 }
 
@@ -650,7 +640,13 @@ pub async fn delete_sync_record(
     security(("BearerAuth" = ["analytics:write"])),
     path = "/api/bi/sync-records/{id}/retry",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn retry_sync(
     State(state): State<AppState>,
@@ -658,7 +654,7 @@ pub async fn retry_sync(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     req: Option<Json<RetrySyncRequest>>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Retrying BI sync record: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -668,23 +664,17 @@ pub async fn retry_sync(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open write scope: {}", e),
-            ));
+            return err_json(500, &format!("Failed to open write scope: {}", e));
         }
     };
 
@@ -704,25 +694,16 @@ pub async fn retry_sync(
     let existing = match existing {
         Ok(Some(r)) => r,
         Ok(None) => {
-            return Json(topems_shared_core::response::error_value(
-                404,
-                "Sync record not found",
-            ));
+            return err_json(404, "Sync record not found");
         }
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to load sync record: {}", e),
-            ));
+            return err_json(500, &format!("Failed to load sync record: {}", e));
         }
     };
 
     if existing.status == "running" {
         warn!("Cannot retry sync record {} while it is running", id);
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "Sync is currently running and cannot be retried",
-        ));
+        return err_json(500, "Sync is currently running and cannot be retried");
     }
 
     let now = Utc::now();
@@ -754,34 +735,28 @@ pub async fn retry_sync(
     .await;
 
     if let Err(e) = result {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to reset sync record: {}", e),
-        ));
+        return err_json(500, &format!("Failed to reset sync record: {}", e));
     }
 
     if let Err(e) = db_scope.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to reset sync record: {}", e),
-        ));
+        return err_json(500, &format!("Failed to reset sync record: {}", e));
     }
 
     let refreshed = {
         drop(txn_guard);
-        match get_sync_record(
-            State(state.clone()),
-            Extension(claims.clone()),
-            Extension(txn_cell.clone()),
-            Path(id),
+        response_json(
+            get_sync_record(
+                State(state.clone()),
+                Extension(claims.clone()),
+                Extension(txn_cell.clone()),
+                Path(id),
+            )
+            .await,
         )
         .await
-        {
-            Json(value) => value
-                .get("data")
-                .cloned()
-                .unwrap_or(serde_json::Value::Null),
-        }
+        .get("data")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null)
     };
 
     Json(serde_json::json!({
@@ -793,6 +768,7 @@ pub async fn retry_sync(
             message: "重试已加入队列".to_string(),
         }
     }))
+            .into_response()
 }
 
 // ==================== Internal helpers ====================
