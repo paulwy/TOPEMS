@@ -466,14 +466,45 @@ finance 侧 `generate_consolidated_report`（`financial_reports.rs:687`）同样
 表里若有 `erp.consolidation_reports` 记录，只可能是历史假数据，提交它们等于把假金额推进审批流。
 **结论：P1 不是「没人接」，是「没有可信数据可提交」**，等合并生成落地后与前端模块开关一并处理。
 
-### 顺带发现（不在本批处理，待单独裁决）
+### 顺带发现（第九批已处理，见下）
 
-`svc/erp/src/modules/master_data_report_automation.rs` 的 handler 全部**没有挂路由**，却在
-`svc/erp/src/modules/openapi.rs` 注册了至少 8 条 spec 条目（`generate_report`、`create/get_report_template_handler`、
-`schedule_report_handler` 等）；其中 `generate_report(req)` 用进程内模板 store 造数，写死
-`{"score": 88.5}` 这类数值。这是「spec 幽灵条目 + 假数据生成器」的组合：接口文档里有、运行时调不到、
-代码里还在造数。删注册会动契约（需 openapi-gen + 六道 spec 门禁），接线则缺真实数据源，
-本批只做记录，下一批单独裁决走哪条路。
+`svc/erp/src/modules/master_data_report_automation.rs` 有 8 条 handler 真实挂载在
+`master_data_refs.rs` 的 `/master-data-refs/reports/*` 下（templates、generate、generated、schedule、stats），
+同时在 `svc/erp/src/modules/openapi.rs` 注册了 10 条 spec 条目（多出的一条是把
+`generate_report(req: &GenerateReportRequest)` 误注到 `/erp/consolidation/reports/generate`，
+挤占了本该 501 的真实端点位置）。这些 handler 返回的是**写死数值**：
+`quality_score 88.5`、`total_records 5780`、`maturity_score 48.0`、`quality_by_domain` 四个固定分数，
+生成结果只塞进程内 `store`（重启即失），`file_url` 指向 `/reports/{period}/{template}-{ts}.pdf` 这个并不存在的文件，
+`status` 直接置 `Completed`。前端零调用。第九批整模块下线。
+
+## 第九批：erp 治理报告自动化整模块下线（假数据生成器，v235，#1097）
+
+第八批记录的「反例」在本批处理完：`svc/erp/src/modules/master_data_report_automation.rs`（917 行）
+整体删除，同时删 `master_data_refs.rs` 的 8 条 `/master-data-refs/reports/*` 路由与 9 行 use、
+`modules/mod.rs` 的一条 `pub mod`、`openapi.rs` 的 10 条注册。
+
+下线理由（逐条对应审计口径）：
+
+1. **写死数值**：`quality_score 88.5`、`quality_by_domain{customer:92.5,supplier:85.0,...}`、
+   `quality_trend` 六个月固定分数、`kpi_summary{total_records:5780,...}`、`maturity_score 48.0`、
+   6 种 `report_type` 的 `summary` 文案全部写死；`sections_data` 完全不读任何业务表。
+2. **进程内 store**：`get_report_store()` 是进程级 `Lazy` 内存结构，重启即失，无持久化、无租户隔离。
+3. **伪造文件交付**：`file_url = /reports/{period}/{template_id}-{ts}.{ext}` 指向不存在的文件，
+   `status` 直接 `Completed`，调度 `next_run` 也用固定算法算出但不落任何调度器。
+4. **契约污染**：`generate_report(req: &GenerateReportRequest)` 不是 axum handler（无 extractor），
+   却带着 `path = "/erp/consolidation/reports/generate"` 的注解被塞进 openapi 组件列表，
+   而该 path 的真实 `consolidation::generate_report` 源码注释明写「未接入，不进 OpenAPI」
+   （501 止血，原 `1000000.0 + rand()` 造假已删）。删它还这条真实端点一个干净位置。
+5. **前端零调用**：`apps/` 全量 grep `master-data-refs/reports` 无命中，池里 7 条全在下线候选。
+
+契约与地板线：`cargo run -p topems-server --bin openapi-gen`（prune）重生成 4263 → 4254 paths /
+5790 → 5780 ops（templates 一条路径带 GET+POST，故操作数多减 1）；`scripts/ci/spec-floor.json`
+手改下调并写理由（脚本 `--update` 只抬不降）。
+
+本地门禁：`cargo check -p topems-erp` 0 warning；spec-floor OK（4254/5780）、spec-legacy 差额一致、
+doc-placeholder 三方一致、operationId 5780 唯一、`check-route-annotation-paths.py --strict`
+一致 5792 / 根级挂载 7 / 未登记漂移 0；`check-empty-handlers --gate` PASS。
+`cargo fmt -p topems-erp` 顺带改了 `master_data_conflict.rs` 的既有格式（非本批引入），已还原，不进 diff。
 
 ## 与 to_bind 池的联动（重要）
 
