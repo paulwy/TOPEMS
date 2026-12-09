@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-09T01:44:11.041Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-09T02:51:57.249Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -45,7 +45,7 @@
 | pm | 21 | 79 | 20 |
 | qms | 28 | 131 | 13 |
 | rd | 9 | 14 | 5 |
-| report | 3 | 7 | 3（该 schema 无任何 status 约束） |
+| report | 3 | 7 | 3（2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。） |
 | scm | 30 | 145 | 19 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
 | srm | 21 | 58 | 11 |
@@ -245,7 +245,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | mes | 59 | 223 | 41 |
 | mobile | 22 | 68 | 13 |
 | monitor | 9 | 29 | 9（该 schema 无任何 status 约束） |
-| pdm | 14 | 45 | 12 |
+| pdm | 14 | 43 | 12 |
 | plugin-registry | 4 | 7 | 4（该 schema 无任何 status 约束） |
 | pm | 33 | 142 | 30 |
 | portal | 20 | 46 | 20（该 schema 无任何 status 约束） |
@@ -323,7 +323,7 @@ pending(13)、completed(12)、sent(5)、**open**(4)、active(4)、**synced**(4)�
 
 ### pdm
 
-active(15)、**draft**(11)、**running**(3)、inactive(3)、**cancelled**(2)、**pending_approval**(2)、**published**(2)、**pending**(1)、**approved**(1)、**rejected**(1)、**implemented**(1)、**closed**(1)、**withdrawn**(1)、**completed**(1)
+active(14)、**draft**(10)、**running**(3)、inactive(3)、**cancelled**(2)、**pending_approval**(2)、**published**(2)、**pending**(1)、**approved**(1)、**rejected**(1)、**implemented**(1)、**closed**(1)、**withdrawn**(1)、**completed**(1)
 
 ### plugin-registry
 
