@@ -1653,3 +1653,9 @@ helper 返回真实状态（400/403/409/500/503），不再「200 + body 错误�
 `unified-core/iam/position.rs` 5 个 handler 的 21 处 `Json(error_value(...))` 改 `err_json`，
 get/update/delete 的 404 由 body 错误码变为真实 404；契约 3 个 op responses 同步。
 池不变：585 候选 / 581 下线候选。
+
+## v265（IAM 角色与角色权限端点真实 HTTP 状态，585/581 不变，#1200）
+
+`unified-core/iam/role.rs` 的 `json_error` helper 由 `Json<Value>` 改 `Response` 后，73 处错误返回
+（含 18 处裸 `Json(error_value)`）全部变为真实 400/403/404/409/500；8 个 handler 签名与成功分支
+同步，契约 8 个 op responses 补齐。池不变：585 候选 / 581 下线候选。
