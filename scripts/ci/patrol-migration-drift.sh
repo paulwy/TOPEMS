@@ -10,9 +10,11 @@
 #   2. audit-status-vocabulary.mjs --gate 非 0（出现未登记状态字面量）
 #   3. origin/main 上有、账本里没有、且版本号 < 账本 max（已进远端仓库的插队，
 #      本地还没 pull 也能发现）
+#      例外：已登记 database/baseline/post-anchor-frozen.json 的冻结迁移只出
+#      NOTE: REMOTE-FROZEN，不计 RED（与 check-migration-order.py 的 R2 WARN 同口径）
 #
 # 输出契约（给定时任务的 AI 读）：
-#   绿：PATROL_RESULT=GREEN <摘要>，退出码 0
+#   绿：PATROL_RESULT=GREEN <摘要>，退出码 0（摘要里 frozen=N 表示命中 N 条冻结迁移）
 #   红：PATROL_RESULT=RED，随后每个红因一行 `REASON: ...`，退出码 1
 #   错：PATROL_RESULT=ERROR，随后 `REASON: DB-UNREACHABLE ...`，退出码 3
 #       —— 库连不上 / 正在启动不是迁移插队，不得记成 RED
@@ -28,6 +30,11 @@ NO_FETCH=0
 
 REASONS=""
 add_reason() { REASONS="${REASONS}REASON: $1
+"; }
+
+# 只提示、不判红的条目（如已登记的锚点前冻结迁移）
+NOTES=""
+add_note() { NOTES="${NOTES}NOTE: $1
 "; }
 
 CONN_ERR=""
@@ -111,8 +118,17 @@ if [ -n "$LEDGER_MAX" ] && [ "$REMOTE_CHECK" = "ok" ] && [ -n "$LEDGER_ALL" ]; t
   if [ -n "$REMOTE_VERS" ]; then
     INSERTED="$(comm -23 <(printf '%s\n' "$REMOTE_VERS") <(printf '%s\n' "$LEDGER_ALL") | awk -v m="$LEDGER_MAX" 'NF && $1 < m')"
     if [ -n "$INSERTED" ]; then
+      FROZEN_VERS=""
+      if [ -f database/baseline/post-anchor-frozen.json ]; then
+        FROZEN_VERS="$(sed -n 's/^[[:space:]]*"file":[[:space:]]*"\([0-9]\{14\}\)_.*/\1/p' database/baseline/post-anchor-frozen.json | sort -u)"
+      fi
       while IFS= read -r v; do
-        [ -n "$v" ] && add_reason "REMOTE-INSERTED $v 已进 origin/main、账本无、且 < max ${LEDGER_MAX}（pull 后会插队）"
+        [ -z "$v" ] && continue
+        if [ -n "$FROZEN_VERS" ] && printf '%s\n' "$FROZEN_VERS" | grep -qx "$v"; then
+          add_note "REMOTE-FROZEN $v 已进 origin/main、账本无，但已在 database/baseline/post-anchor-frozen.json 登记（锚点前顺序迁移，仅提示，不阻断）"
+        else
+          add_reason "REMOTE-INSERTED $v 已进 origin/main、账本无、且 < max ${LEDGER_MAX}（pull 后会插队）"
+        fi
       done <<< "$INSERTED"
     fi
   fi
@@ -120,18 +136,22 @@ fi
 
 # ---------- 输出 ----------
 TS="$(date '+%Y-%m-%d %H:%M:%S')"
+FROZEN_HIT="$(printf '%s' "$NOTES" | grep -c '^NOTE:' || true)"
 if [ -n "$CONN_ERR" ]; then
   echo "PATROL_RESULT=ERROR at $TS | db=unreachable ledger_max=${LEDGER_MAX:-?} remote=$REMOTE_CHECK status_vocab=unknown migration_order=unknown"
   printf '%s' "$CONN_ERR"
   [ -n "$REASONS" ] && printf '%s' "$REASONS"
+  [ -n "$NOTES" ] && printf '%s' "$NOTES"
   echo "HINT: 这是连接/运行态问题，不是迁移插队，别去改号。确认 Postgres 在跑（pg_isready）后重跑本脚本"
   exit 3
 fi
 if [ -n "$REASONS" ]; then
-  echo "PATROL_RESULT=RED at $TS"
+  echo "PATROL_RESULT=RED at $TS | frozen=${FROZEN_HIT}"
   printf '%s' "$REASONS"
+  [ -n "$NOTES" ] && printf '%s' "$NOTES"
   echo "HINT: 改号到 > ${LEDGER_MAX:-?}；补 FORCE ROW LEVEL SECURITY + GRANT SELECT,INSERT,UPDATE,DELETE ... TO topems_app；apply-forward --only 后登记 manifest；status-vocab 用 --write-report"
   exit 1
 fi
-echo "PATROL_RESULT=GREEN at $TS | ledger_max=${LEDGER_MAX:-?} remote=$REMOTE_CHECK status_vocab=pass migration_order=pass"
+echo "PATROL_RESULT=GREEN at $TS | ledger_max=${LEDGER_MAX:-?} remote=$REMOTE_CHECK status_vocab=pass migration_order=pass frozen=${FROZEN_HIT}"
+[ -n "$NOTES" ] && printf '%s' "$NOTES"
 exit 0
