@@ -12,6 +12,8 @@ use tracing::info;
 use uuid::Uuid;
 
 use super::{begin_tenant_txn, tenant_uuid};
+use topems_shared_core::response::ApiResponse;
+
 use crate::shared::AppState;
 
 pub fn create_routes() -> Router<AppState> {
@@ -548,18 +550,15 @@ pub async fn export_report(
     security(("BearerAuth" = ["analytics:report:read"])),
     path = "/reports/{id}/exports",
     tag = "bi",
-    responses((status = 200, description = "OK"))
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权"))
 )]
 pub async fn list_export_jobs(
     State(_state): State<AppState>,
     Path(_report_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     info!("Listing export jobs");
     // 导出任务表与文件存储均未接入：不能返回「空列表 = 没有任务」冒充成功列表。
-    Json(topems_shared_core::response::error_value(
-        501,
-        "导出任务列表未接入：导出任务执行与文件存储尚未实现",
-    ))
+    ApiResponse::not_implemented("导出任务列表未接入：导出任务执行与文件存储尚未实现")
 }
 
 #[utoipa::path(
@@ -567,18 +566,15 @@ pub async fn list_export_jobs(
     security(("BearerAuth" = ["analytics:report:read"])),
     path = "/reports/exports/{job_id}",
     tag = "bi",
-    responses((status = 200, description = "OK"))
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权"))
 )]
 pub async fn get_export_job(
     State(_state): State<AppState>,
     Path(_job_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     info!("Getting export job: {}", _job_id);
     // 原来对任意 job_id 都编造 status=completed + 占位下载地址，属假成功。
-    Json(topems_shared_core::response::error_value(
-        501,
-        "导出任务查询未接入：导出任务执行与文件存储尚未实现",
-    ))
+    ApiResponse::not_implemented("导出任务查询未接入：导出任务执行与文件存储尚未实现")
 }
 
 #[utoipa::path(
@@ -588,22 +584,16 @@ pub async fn get_export_job(
     params(
         ("job_id" = String, Path, description = "job_id")
     ),
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权")),
     tag = "Report"
 )]
 pub async fn download_export(
     State(_state): State<AppState>,
     Path(_job_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     info!("Downloading export: {}", _job_id);
     // 原来对任意 job_id 都回 success 但没有任何文件内容，属假成功。
-    Json(topems_shared_core::response::error_value(
-        501,
-        "导出文件下载未接入：导出任务执行与文件存储尚未实现",
-    ))
+    ApiResponse::not_implemented("导出文件下载未接入：导出任务执行与文件存储尚未实现")
 }
 
 // gate: admin-only

@@ -1458,6 +1458,33 @@ dashboard / maturity / graphql）、真转发、以及等前端接线的占位�
 「事件已处理 / Saga 已执行」这类无投递的假成功清零；未来若接真实投递，需要新增 side-effect
 执行器与 saga step 的 HTTP caller，并给 saga 实例加持久化表，属独立任务。
 
+## 第三十四批：BI「诚实 501」的 HTTP 状态修复（v260，PR #1180）
+
+前几轮把 BI 一批端点从「返回假数据」改成了 `Json(error_value(501, ...))`，但 `error_value` 只构造
+响应体（`{code:501, success:false, message}`），**HTTP 状态仍是 200**——客户端按状态码判断会当成
+成功，等于把假成功从「假数据」搬到了「假状态码」。
+
+本批把 14 个纯未实现端点的返回类型从 `Json<serde_json::Value>` 改为
+`ApiResponse<serde_json::Value>`（`ApiResponse` 的 `IntoResponse` 按 `self.code` 生成真实 HTTP 状态）：
+
+| 能力（用户点名） | 端点 |
+|---|---|
+| 导出 | POST `/api/bi/widgets/{widget_id}/export`、GET `/api/bi/reports/{id}/exports`、`/reports/exports/{job_id}`、`/reports/exports/{job_id}/download` |
+| 下钻 | POST `/api/bi/widgets/{widget_id}/drilldown/execute`、POST `/api/bi/permission/filter` |
+| 全屏 | GET `/api/bi/widgets/{widget_id}/fullscreen` |
+| 可视化对象 | GET/POST `/api/bi/visualization` |
+| 预测分析 | POST `/prediction/{moving-average,exponential-smoothing,trend,compare}` |
+| 行级权限判定 | GET `/api/bi/permissions/check` |
+
+同时把 14 个 op 的 `responses` 从声明的 200/201 收敛为 501（+400/401），契约不再宣称成功。
+未改动的同类点：`bi/analytics.rs` 的 `degraded_analytics` helper 被约 30 个领域 KPI 端点共用，
+需要逐个改返回类型，单列一批。
+
+### 本批结论（第三十四批）
+
+「HTTP 200 + body code 501」这类状态码级假成功在 BI 14 个端点清零；池 v260 因 3 条契约兜底桩
+不再命中而 582→585（585 候选 / 581 下线候选），属预期联动。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
