@@ -38,7 +38,7 @@ pub struct WorkflowDefinition {
     pub workflow_type: String,
     pub steps: serde_json::Value,
     pub conditions: serde_json::Value,
-    pub status: String,
+    pub status: Option<String>,
     pub created_by: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
@@ -53,7 +53,7 @@ pub struct WorkflowInstance {
     pub target_type: String,
     pub target_id: Uuid,
     pub current_step: String,
-    pub status: String,
+    pub status: Option<String>,
     pub assignees: serde_json::Value,
     pub history: serde_json::Value,
     pub created_by: String,
@@ -808,7 +808,7 @@ pub async fn advance_workflow(
         }
     };
 
-    if instance.status != "running" {
+    if instance.status.as_deref() != Some("running") {
         return ApiResponse::bad_request("工作流状态不正确");
     }
 
@@ -939,7 +939,7 @@ mod tests {
                 {"step_name": "review", "step_type": "approval", "assignee_type": "role", "assignees": ["manager"], "required_approval": 1}
             ]),
             conditions: json!({"auto_approve": false}),
-            status: "active".to_string(),
+            status: Some("active".to_string()),
             created_by: "admin".to_string(),
             created_at: Utc::now(),
             updated_at: Utc::now(),
@@ -949,7 +949,7 @@ mod tests {
         assert_eq!(d.id, wd.id);
         assert_eq!(d.name, "Document Approval");
         assert_eq!(d.workflow_type, "document");
-        assert_eq!(d.status, "active");
+        assert_eq!(d.status.as_deref(), Some("active"));
         assert_eq!(d.created_by, "admin");
         assert_eq!(d.description.as_deref(), Some("Approve docs"));
     }
@@ -964,7 +964,7 @@ mod tests {
             workflow_type: "basic".to_string(),
             steps: json!([]),
             conditions: json!({}),
-            status: "inactive".to_string(),
+            status: Some("inactive".to_string()),
             created_by: "u1".to_string(),
             created_at: Utc::now(),
             updated_at: Utc::now(),
@@ -983,7 +983,7 @@ mod tests {
             target_type: "document".to_string(),
             target_id: Uuid::new_v4(),
             current_step: "review".to_string(),
-            status: "running".to_string(),
+            status: Some("running".to_string()),
             assignees: json!(["alice", "bob"]),
             history: json!([{"step": "start", "action": "started"}]),
             created_by: "requester".to_string(),
@@ -998,7 +998,7 @@ mod tests {
         assert_eq!(d.target_type, "document");
         assert_eq!(d.target_id, wi.target_id);
         assert_eq!(d.current_step, "review");
-        assert_eq!(d.status, "running");
+        assert_eq!(d.status.as_deref(), Some("running"));
         assert_eq!(d.created_by, "requester");
     }
 
