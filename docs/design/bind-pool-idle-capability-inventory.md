@@ -1479,3 +1479,23 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 26 个 operation 的 `responses`（保留原 200 的 content，新增 501/500 纯描述），paths/ops 仍 4254/5780，逐 leaf 比对 52 处差异全部落在目标 op 内。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十二批」。
+## v249（erp 质量 AI 诚实化 + 质量报告/趋势吞错修复，582/578 不变，#1153）
+
+`svc/erp/src/modules/master_data_quality_ai.rs`（1239 行）`sqlx` 0 次，6 条端点全部对着 `build_entity_profiles()` 硬编码的 6 域样本（C001 优质客户A、C002 盛达贸易集团…）做评分/异常检测/线性回归预测，结果存 `LazyLock<QualityAiStore>`；注释声称「真实数据由 MDM_GRAPHQL_STORE 派生」但代码无派生逻辑。
+
+| 端点 | 现状 |
+|---|---|
+| `GET /api/erp/master-data/quality-ai/anomalies` | 写死样本检测 → 诚实 501 |
+| `GET /api/erp/master-data/quality-ai/predict/{id}` | 写死样本线性回归 → 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/predict/{id}` | 同上 → 诚实 501 |
+| `GET /api/erp/master-data/quality-ai/stats` | 内存计数 → 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/score/{id}` | 写死样本评分（不在池）→ 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/batch-score` | 同上（不在池）→ 诚实 501 |
+
+同批修两处「错误当成功 + 缺数据现编」（都是真 SQL，不改查询）：
+- `get_quality_trend`（`master_data_quality_trend.rs`）：原 `if let Ok(rows)` 吞查询错误，且无报告日期用 `85.0 + (i%5)*3.0`、`(timestamp%100)/5.0` 现编分数/检查数/问题数；现改为错误返回 500、删除编造分支。
+- `get_quality_report`（`master_data_quality_rules.rs`）：原 Err 返回 `success(空列表)`；现返回 500，坏行解析失败改为 warn 后跳过。
+
+契约：同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500），paths/ops 仍 4254/5780，逐 leaf 比对 15 处差异全部在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十三批」。

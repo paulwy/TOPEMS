@@ -800,7 +800,13 @@ pub async fn get_quality_report(
         Ok(rows) => {
             let items: Vec<QualityReport> = rows
                 .iter()
-                .filter_map(|r| quality_report_from_row(r).ok())
+                .filter_map(|r| match quality_report_from_row(r) {
+                    Ok(v) => Some(v),
+                    Err(e) => {
+                        tracing::warn!("[erp-mdm] 质量报告行解析失败，已跳过: {}", e);
+                        None
+                    }
+                })
                 .collect();
             let total = items.len() as i64;
             ApiResponse::success(
@@ -809,11 +815,8 @@ pub async fn get_quality_report(
             )
         }
         Err(e) => {
-            tracing::warn!("[erp-mdm] 查询质量报告失败: {}", e);
-            ApiResponse::success(
-                PaginatedResponse::new(vec![], 0, page, page_size),
-                "质量报告列表（空）",
-            )
+            tracing::error!("[erp-mdm] 查询质量报告失败: {}", e);
+            ApiResponse::server_error("质量报告查询失败：主数据质量报告表不可用")
         }
     }
 }

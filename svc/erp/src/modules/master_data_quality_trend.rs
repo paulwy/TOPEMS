@@ -96,7 +96,14 @@ pub async fn get_quality_trend(
     let mut daily_scores: std::collections::BTreeMap<String, (f64, u64, u64)> =
         std::collections::BTreeMap::new();
 
-    if let Ok(rows) = report_rows {
+    let rows = match report_rows {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("[erp-mdm] 查询质量趋势失败: {}", e);
+            return ApiResponse::server_error("质量趋势查询失败：质量报告表不可用");
+        }
+    };
+    {
         for row in rows {
             let generated_at: chrono::DateTime<chrono::Utc> = row
                 .try_get("generated_at")
@@ -133,20 +140,9 @@ pub async fn get_quality_trend(
                 issues_count: issues,
                 checked_count: checked,
             });
-        } else {
-            let base_score = 85.0 + (i as f64 % 5.0) * 3.0;
-            let variance = ((date.timestamp() % 100) as f64) / 5.0;
-            let score = (base_score + variance).min(99.5).max(75.0);
-            let checked = 50 + (i as u64 % 20) * 5;
-            let issues = ((100.0 - score) * checked as f64 / 100.0 / 3.0) as u64;
-
-            points.push(QualityTrendPoint {
-                date: date_str,
-                quality_score: score,
-                issues_count: issues,
-                checked_count: checked,
-            });
         }
+        // 没有当日质量报告的日期不补点：此前这里用日期时间戳现编分数、检查数与问题数，
+        // 属于凭空造数，已删除。
     }
 
     let trend_direction = if points.len() >= 2 {
