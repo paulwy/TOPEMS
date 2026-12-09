@@ -627,6 +627,7 @@ export const mdmRefsApi = {
     return apiClient.erp.get<Record<string, unknown>>('/master-data-refs/lineage/circular-deps');
   },
 
+  /** 成熟度评估对比：后端同步 8 个维度的能力尚未实现，当前返回 501（保留入口以便后续接线） */
   async compareMaturity(
     data: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> {
