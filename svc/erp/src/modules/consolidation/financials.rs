@@ -19,6 +19,40 @@ use crate::models::consolidation::CompanyFinancialData;
 
 use super::account_mapping;
 
+/// 现金流量汇总结果：要么三项齐全，要么整体不可用。
+enum CashFlowBuckets {
+    /// 没有现金行，或存在未打标的现金行 —— 两种情况都不给部分数。
+    UntaggedOrEmpty,
+    Sums {
+        operating: Decimal,
+        investing: Decimal,
+        financing: Decimal,
+    },
+}
+
+fn cash_flow_buckets(rows: &[(Option<String>, Decimal)]) -> CashFlowBuckets {
+    if rows.is_empty() || rows.iter().any(|(item, _)| item.is_none()) {
+        return CashFlowBuckets::UntaggedOrEmpty;
+    }
+    let mut operating = Decimal::ZERO;
+    let mut investing = Decimal::ZERO;
+    let mut financing = Decimal::ZERO;
+    for (item, amount) in rows {
+        match item.as_deref() {
+            Some("operating") => operating += *amount,
+            Some("investing") => investing += *amount,
+            Some("financing") => financing += *amount,
+            // 取值受数据库 CHECK 约束收口，出现别的值说明约束被绕过。
+            _ => return CashFlowBuckets::UntaggedOrEmpty,
+        }
+    }
+    CashFlowBuckets::Sums {
+        operating,
+        investing,
+        financing,
+    }
+}
+
 fn decimal_to_f64(d: Decimal) -> f64 {
     d.to_string().parse::<f64>().unwrap_or_default()
 }
@@ -187,6 +221,45 @@ pub async fn compute(
     let st = account_mapping::derive(&agg);
     let f = decimal_to_f64;
 
+    // 现金流量：按现金类科目行（1001 库存现金 / 1002 银行存款 / 1012 其他货币资金）
+    // 上打的现金流量项目标记汇总，借方为正（流入）、贷方为负（流出）。
+    // 只要还有一笔现金行没打标，就整体返回 null：只算「打了标的那部分」得到的
+    // 数比 null 更危险，因为看数的人无法分辨它缺了哪几笔。
+    let cash_rows: Vec<(Option<String>, Decimal)> = sqlx::query_as(
+        r#"
+        SELECT l.cash_flow_item, COALESCE(SUM(l.debit - l.credit), 0)
+        FROM finance.core_finance_ledger l
+        WHERE l.company_id = $1
+          AND l.deleted_at IS NULL
+          AND l.period >= $2
+          AND l.period <= $3
+          AND (l.account_code LIKE '1001%'
+               OR l.account_code LIKE '1002%'
+               OR l.account_code LIKE '1012%')
+        GROUP BY l.cash_flow_item
+        "#,
+    )
+    .bind(company_id)
+    .bind(year_from)
+    .bind(period)
+    .fetch_all(&mut *txn)
+    .await?;
+
+    let (operating_cash_flow, investing_cash_flow, financing_cash_flow, net_cash_flow) =
+        match cash_flow_buckets(&cash_rows) {
+            CashFlowBuckets::UntaggedOrEmpty => (None, None, None, None),
+            CashFlowBuckets::Sums {
+                operating,
+                investing,
+                financing,
+            } => (
+                Some(f(operating)),
+                Some(f(investing)),
+                Some(f(financing)),
+                Some(f(operating + investing + financing)),
+            ),
+        };
+
     Ok(CompanyFinancialData {
         company_id,
         company_name,
@@ -208,10 +281,62 @@ pub async fn compute(
         operating_profit: f(st.operating_profit),
         profit_before_tax: f(st.profit_before_tax),
         net_profit: f(st.net_profit),
-        // 现金流量三项必须依赖凭证行的现金流量项目标记，未接入前返回 null（不是 0）。
-        operating_cash_flow: None,
-        investing_cash_flow: None,
-        financing_cash_flow: None,
-        net_cash_flow: None,
+        operating_cash_flow,
+        investing_cash_flow,
+        financing_cash_flow,
+        net_cash_flow,
     })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod cash_flow_tests {
+    use super::{cash_flow_buckets, CashFlowBuckets};
+    use rust_decimal::Decimal;
+
+    fn row(item: Option<&str>, amount: i32) -> (Option<String>, Decimal) {
+        (item.map(str::to_string), Decimal::from(amount))
+    }
+
+    #[test]
+    fn untagged_cash_row_blocks_the_whole_statement() {
+        let rows = vec![
+            row(Some("operating"), 100),
+            row(None, -30), // 一笔没打标的现金行
+        ];
+        assert!(matches!(
+            cash_flow_buckets(&rows),
+            CashFlowBuckets::UntaggedOrEmpty
+        ));
+    }
+
+    #[test]
+    fn no_cash_rows_means_no_number() {
+        assert!(matches!(
+            cash_flow_buckets(&[]),
+            CashFlowBuckets::UntaggedOrEmpty
+        ));
+    }
+
+    #[test]
+    fn fully_tagged_rows_sum_into_three_buckets() {
+        let rows = vec![
+            row(Some("operating"), 120),
+            row(Some("operating"), -20),
+            row(Some("investing"), -50),
+            row(Some("financing"), 30),
+        ];
+        match cash_flow_buckets(&rows) {
+            CashFlowBuckets::Sums {
+                operating,
+                investing,
+                financing,
+            } => {
+                assert_eq!(operating, Decimal::from(100));
+                assert_eq!(investing, Decimal::from(-50));
+                assert_eq!(financing, Decimal::from(30));
+            }
+            CashFlowBuckets::UntaggedOrEmpty => panic!("打标齐全时不应返回空"),
+        }
+    }
 }

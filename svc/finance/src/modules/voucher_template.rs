@@ -317,7 +317,7 @@ pub async fn import_template(
     let json_str = match String::from_utf8(file_data) {
         Ok(s) => s,
         Err(e) => {
-            return ApiResponse::from(TopemsError::FileFormatError(format!("文件编码错误: {}", e)))
+            return ApiResponse::from(TopemsError::FileFormatError(format!("文件编码错误: {}", e)));
         }
     };
 
@@ -327,14 +327,14 @@ pub async fn import_template(
             return ApiResponse::from(TopemsError::FileFormatError(format!(
                 "JSON 解析失败: {}",
                 e
-            )))
+            )));
         }
     };
 
     let create_req: CreateVoucherTemplateRequest = match serde_json::from_value(template_data) {
         Ok(r) => r,
         Err(e) => {
-            return ApiResponse::from(TopemsError::ValidationFailed(format!("参数错误: {}", e)))
+            return ApiResponse::from(TopemsError::ValidationFailed(format!("参数错误: {}", e)));
         }
     };
     match service
@@ -379,7 +379,7 @@ async fn resolve_source_amounts(
         other => {
             return Err(format!(
                 "未知的 source_type：{other}；支持值：sale / purchase / payment"
-            ))
+            ));
         }
     };
 
@@ -676,6 +676,7 @@ pub async fn generate_from_source(
                     department_id: None,
                     aux_type: None,
                     aux_id: None,
+                    cash_flow_item: None,
                 }
             })
             .collect();
@@ -924,6 +925,7 @@ pub async fn regenerate(
             department_id: line.department_id,
             aux_type: line.aux_type.clone(),
             aux_id: line.aux_id,
+            cash_flow_item: line.cash_flow_item.clone(),
         })
         .collect();
 
@@ -956,6 +958,7 @@ pub async fn regenerate(
             department_id: line.department_id,
             aux_type: line.aux_type.clone(),
             aux_id: line.aux_id,
+            cash_flow_item: line.cash_flow_item.clone(),
         })
         .collect();
 
