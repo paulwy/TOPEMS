@@ -3,6 +3,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
+use rust_decimal::Decimal;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
@@ -10,6 +11,7 @@ use crate::models::consolidation::*;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 
+use super::account_mapping;
 use super::common::{
     company_scope_error, ensure_company_scope, log_audit, CompanyAccess, ConsolidationListParams,
 };
@@ -429,21 +431,157 @@ pub async fn get_company_financial_data(
     Path(company_id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_params): Query<ConsolidationListParams>,
+    Query(params): Query<ConsolidationListParams>,
 ) -> ApiResponse<CompanyFinancialData> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
-    // P1：先做主体范围校验（区分「主体不存在」与「无权限」），再返回未接入。
     if let Err(e) = ensure_company_scope(&mut **txn, &claims, company_id, CompanyAccess::Read).await
     {
         return company_scope_error(e);
     }
-    // P0 止血：此前返回整组硬编码金额（current_assets=500000 等），会被前端当成
-    // 真实子公司财务数据展示。财务总账尚无 company_id 维度，无法按主体归集。
-    ApiResponse::not_implemented(
-        "公司财务数据未接入：财务账簿尚无法人主体维度，无法按公司归集报表数据",
+
+    // 期间口径：`period_to` 为报表期末（yyyyMM），缺省取当前月；
+    // 利润表按「期初至期末」累计（缺省为本年 1 月至期末），资产负债表按
+    // 「截止期末累计余额」取数（依赖租户完成期末结转）。
+    let period = params
+        .period_to
+        .clone()
+        .filter(|p| p.len() == 6 && p.chars().all(|c| c.is_ascii_digit()))
+        .unwrap_or_else(|| chrono::Utc::now().format("%Y%m").to_string());
+    let year_from = params
+        .period_from
+        .clone()
+        .unwrap_or_else(|| format!("{}01", &period[..4]));
+
+    let balance_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> = sqlx::query_as(
+        r#"
+        SELECT account_code,
+               COALESCE(SUM(debit), 0)  AS debit,
+               COALESCE(SUM(credit), 0) AS credit
+        FROM finance.core_finance_ledger
+        WHERE company_id = $1
+          AND deleted_at IS NULL
+          AND period <= $2
+          AND account_code ~ '^[124]'
+        GROUP BY account_code
+        "#,
+    )
+    .bind(company_id)
+    .bind(&period)
+    .fetch_all(&mut **txn)
+    .await;
+
+    let balance_rows = match balance_rows {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!(error = %e, %company_id, "聚合公司资产负债表科目失败");
+            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
+        }
+    };
+
+    let pnl_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> = sqlx::query_as(
+        r#"
+        SELECT account_code,
+               COALESCE(SUM(debit), 0)  AS debit,
+               COALESCE(SUM(credit), 0) AS credit
+        FROM finance.core_finance_ledger
+        WHERE company_id = $1
+          AND deleted_at IS NULL
+          AND period >= $2
+          AND period <= $3
+          AND account_code ~ '^[56]'
+        GROUP BY account_code
+        "#,
+    )
+    .bind(company_id)
+    .bind(&year_from)
+    .bind(&period)
+    .fetch_all(&mut **txn)
+    .await;
+
+    let pnl_rows = match pnl_rows {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!(error = %e, %company_id, "聚合公司损益科目失败");
+            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
+        }
+    };
+
+    let company_name: Option<String> = match sqlx::query_scalar(
+        "SELECT name FROM hrm.companies WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(company_id)
+    .fetch_optional(&mut **txn)
+    .await
+    {
+        Ok(name) => name,
+        Err(e) => {
+            tracing::error!(error = %e, %company_id, "读取公司名称失败");
+            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
+        }
+    };
+    let Some(company_name) = company_name else {
+        return ApiResponse::from(TopemsError::ResourceNotFound("公司不存在".to_string()));
+    };
+
+    let to_rows = |rows: &[(String, Decimal, Decimal)]| -> Vec<account_mapping::LedgerRow> {
+        rows.iter()
+            .map(|(code, debit, credit)| account_mapping::LedgerRow {
+                account_code: code.clone(),
+                debit: *debit,
+                credit: *credit,
+            })
+            .collect()
+    };
+
+    let mut agg =
+        account_mapping::aggregate(&to_rows(&balance_rows), account_mapping::DEFAULT_RULES);
+    let pnl = account_mapping::aggregate(&to_rows(&pnl_rows), account_mapping::DEFAULT_RULES);
+    for (field, amount) in pnl.totals {
+        *agg.totals.entry(field).or_insert(Decimal::ZERO) += amount;
+    }
+    agg.unmapped.extend(pnl.unmapped);
+    agg.unmapped_amount += pnl.unmapped_amount;
+
+    // 未登记科目一律报错：合并报表宁可失败也不许把未知科目静默归零。
+    if let Some(msg) = account_mapping::unmapped_error(&agg) {
+        return ApiResponse::from(TopemsError::BusinessLogic(msg));
+    }
+
+    let st = account_mapping::derive(&agg);
+    let f = |d: Decimal| -> f64 { d.to_string().parse::<f64>().unwrap_or_default() };
+
+    ApiResponse::success(
+        CompanyFinancialData {
+            company_id,
+            company_name,
+            period: period.clone(),
+            current_assets: f(st.current_assets),
+            non_current_assets: f(st.non_current_assets),
+            total_assets: f(st.total_assets),
+            current_liabilities: f(st.current_liabilities),
+            non_current_liabilities: f(st.non_current_liabilities),
+            total_liabilities: f(st.total_liabilities),
+            paid_in_capital: f(st.paid_in_capital),
+            capital_reserve: f(st.capital_reserve),
+            surplus_reserve: f(st.surplus_reserve),
+            undistributed_profit: f(st.undistributed_profit),
+            total_equity: f(st.total_equity),
+            revenue: f(st.revenue),
+            cost_of_goods_sold: f(st.cost_of_goods_sold),
+            gross_profit: f(st.gross_profit),
+            operating_profit: f(st.operating_profit),
+            profit_before_tax: f(st.profit_before_tax),
+            net_profit: f(st.net_profit),
+            // 现金流量三项无法由科目余额直接推导，P1 统一置 0 并在方案文档留待 P2 接口径。
+            operating_cash_flow: 0.0,
+            investing_cash_flow: 0.0,
+            financing_cash_flow: 0.0,
+            net_cash_flow: 0.0,
+        },
+        "公司财务数据",
     )
 }
