@@ -376,7 +376,7 @@ async fn load_funnel(
             json!({
                 "stage": r.try_get::<String, _>("name").unwrap_or_default(),
                 "count": r.try_get::<i64, _>("count").unwrap_or_default(),
-                "total_value": r.try_get::<f64, _>("total_value").unwrap_or_default(),
+                "total_value": r.try_get::<Option<f64>, _>("total_value").ok().flatten().unwrap_or_default(),
                 "weighted_value": r.try_get::<f64, _>("weighted_value").unwrap_or_default(),
             })
         })
@@ -693,7 +693,7 @@ async fn load_billing_analytics(
             json!({
                 "status": r.try_get::<String, _>("name").unwrap_or_default(),
                 "count": r.try_get::<i64, _>("value").unwrap_or_default(),
-                "amount": r.try_get::<f64, _>("amount").unwrap_or_default(),
+                "amount": r.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or_default(),
             })
         })
         .collect();
@@ -741,8 +741,8 @@ fn rows_to_name_value_f64(rows: &[sqlx::postgres::PgRow]) -> Vec<serde_json::Val
     rows.iter()
         .map(|r| {
             json!({
-                "name": r.try_get::<String, _>("name").unwrap_or_default(),
-                "value": r.try_get::<f64, _>("value").unwrap_or_default(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten().unwrap_or_default(),
+                "value": r.try_get::<Option<f64>, _>("value").ok().flatten().unwrap_or_default(),
             })
         })
         .collect()
@@ -828,8 +828,8 @@ async fn load_recommendation(
         .iter()
         .map(|r| {
             json!({
-                "customer_name": r.try_get::<String, _>("customer_name").unwrap_or_default(),
-                "type": r.try_get::<String, _>("recommendation_type").unwrap_or_default(),
+                "customer_name": r.try_get::<Option<String>, _>("customer_name").ok().flatten().unwrap_or_default(),
+                "type": r.try_get::<Option<String>, _>("recommendation_type").ok().flatten().unwrap_or_default(),
                 "confidence": r.try_get::<Option<f64>, _>("confidence").unwrap_or(None).unwrap_or(0.0),
             })
         })
