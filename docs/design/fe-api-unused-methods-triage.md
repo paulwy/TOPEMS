@@ -545,6 +545,64 @@ bind 顺序完全不变；`read_json_rows()` 从 `__mda_result` 取数组。pivo
 `/drilldown/history`、`/dashboard/{id}/realtime`、`/reports/{id}/exports`、`/reports/exports/{job_id}`、
 `/api/bi/reports/exports/{job_id}/download`、`/report/{id}/query|export` 同法核查。
 
+## 第十一批：analytics 导出任务 / 自助报表端点真实性核查（v237）
+
+### 导出任务三条：全是假成功 → 统一诚实 501
+
+`svc/analytics/src/modules/report/report.rs`：
+
+- `GET /reports/{id}/exports`（`list_export_jobs:553`）原来固定回 `{success:true,data:[],total:0}`。
+  导出任务表与文件存储都没接入，这里「空列表」会被前端读成「没有导出任务」，等于把未实现包装成正常空态。
+- `GET /reports/exports/{job_id}`（`get_export_job:572`）对**任意** job_id 回
+  `status:"completed"` + `downloadUrl:"/download/placeholder"`——编造完成态和一个不存在的下载地址。
+- `GET /api/bi/reports/exports/{job_id}/download`（`download_export:600`）对任意 job_id 回
+  `{success:true,message:"Download export"}`，没有任何文件字节。
+
+三条统一改 `error_value(501, "导出任务…未接入")`：这类端点的正确语义是「没有这个功能」，
+不是「有这个功能但这次没数据」。等真有导出任务表和对象存储时再接。
+
+### `GET /report/{id}/query`：SQL 真执行但每格回填 Null → 已修真值
+
+`svc/analytics/src/modules/bi/self_service_report.rs:612` 的白名单/参数化绑定/排序校验都是真的，
+但结果回填是 `rows.iter().map(|_row| { 各维度与指标全部 Value::Null })`——行数随真实结果变，
+**值全是空**。前端看到「查到了 N 行但每列都是 null」，比空集更有误导性。
+
+修法与第十批多维分析同构：把原 SQL 包成 `SELECT COALESCE(json_agg(to_json(t)),'[]'::json) AS __bi_rows FROM (<原 SQL>) t`，
+由 PG 原生 JSON 化，再按维度/指标键从真实行取值投影，缺失才落 Null。`fetch_all` → `fetch_one`。
+
+**顺带把 helper 提到共享层**：第十批写在 `multidimensional_analysis.rs` 里的
+`wrap_as_json_agg` / `read_json_rows` 各模块自己复制会漂，本批提到
+`svc/analytics/src/shared/mod.rs` 的 `wrap_rows_as_json` / `read_json_rows`（`pub(crate)`，列名统一
+`__bi_rows`），多维分析 5 条改为引用，self_service 两条新用。
+
+### `GET /report/{id}/export`：CSV 只有标题和表头，不查一行数据 → 已修真值
+
+同文件 `export_report:859` 原来生成的是：`Report: <name>` + `Exported: <时间>` + 空行 + 字段名表头，
+**从不查询 `bi.analytics_data`**；且 `format=excel/xlsx` 时把 CSV 字节标成 xlsx 的 Content-Type、
+文件名给 `.xlsx`——下载下来打不开。
+
+改法：
+
+- 取数与 `/report/{id}/query` 同源（`bi.analytics_data` + `$2::uuid IS NULL OR tenant_id = $2::uuid` 租户过滤），
+  列按报表 `fields[].field` 投影并过 `quote_identifier` 白名单，未配置字段时导出全列；
+  单次上限 10,000 行（`ORDER BY id DESC`）。
+- 逐行写入 CSV，字符串原样、Null 空串、其余 `to_string`。
+- `format=excel|xlsx` 明确 400「excel 导出未接入，请使用 format=csv」——crate 只依赖 `csv`，没有 xlsx 生成库，
+  不再用 CSV 冒充 xlsx。
+
+### 顺带定性（未改）
+
+- `POST /api/bi/permission/filter`（`row_level_permission.rs:801`）已是诚实 501（注释说明 RLP 规则未注入执行层），不动。
+- `GET /drilldown/history`（`data_drilldown.rs:805`）有真实 SQL 查询，是真实现，不属假数据。
+- `bi/analytics.rs` 的 8 条业务专版（rs/lims/qms/ehs/pdm 等）走 `degraded_analytics(domain)` 统一诚实 501，不动。
+- `GET /dashboard/{id}/realtime`、`/dashboard/{id}/export`、`/dashboard/{id}/export/pdf|excel` 尚未读实现，留下一批核查。
+
+### 本批结论
+
+实际改动 5 条端点：3 条假成功→501、1 条全 Null 结果→真值、1 条仅表头导出→真实数据行（excel 明确拒绝）；
+另 3 条经核查为真实现或已是诚实 501，未改。前端仍无入口，池从 585/581 降到 **582/578**
+（3 条导出任务端点转为未实现语义，计为下线候选）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

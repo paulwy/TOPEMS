@@ -801,29 +801,48 @@ pub async fn query_report_data(
         select_clause, sort_by, sort_order
     );
 
+    // 结果列用 PG 原生 json_agg(to_json(t)) 取回，避免逐列 try_get 丢失数值/时间类型。
+    let query = crate::shared::wrap_rows_as_json(&query);
+
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(page_size)
         .bind(offset)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<serde_json::Value> = rows
+        Ok(row) => {
+            let raw_rows = match crate::shared::read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("读取报表数据失败: {}", e),
+                    ));
+                }
+            };
+            let data: Vec<serde_json::Value> = raw_rows
                 .iter()
-                .map(|_row| {
+                .map(|r| {
                     let mut map = serde_json::Map::new();
                     for col in &dimensions {
-                        map.insert(col.clone(), serde_json::Value::Null);
+                        map.insert(
+                            col.clone(),
+                            r.get(col).cloned().unwrap_or(serde_json::Value::Null),
+                        );
                     }
                     for col in &metrics {
-                        map.insert(col.clone(), serde_json::Value::Null);
+                        map.insert(
+                            col.clone(),
+                            r.get(col).cloned().unwrap_or(serde_json::Value::Null),
+                        );
                     }
                     serde_json::Value::Object(map)
                 })
                 .collect();
 
+            // total 保持历史口径：等于本页返回条数，不是全量总数。
             let total = data.len() as i64;
 
             Json(serde_json::json!({
@@ -950,6 +969,19 @@ pub async fn export_report(
 
     let format = query.format.unwrap_or_else(|| "csv".to_string());
 
+    // 当前只装了 csv 生成能力，xlsx 生成库未接入；不再用 CSV 字节冒充 xlsx。
+    if matches!(format.as_str(), "excel" | "xlsx") {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "code": 400,
+                "success": false,
+                "message": "excel 导出未接入，请使用 format=csv",
+                "data": null,
+            })),
+        ));
+    }
+
     let fields = report.fields.unwrap_or(serde_json::json!([]));
     let field_names: Vec<String> = fields
         .as_array()
@@ -961,23 +993,101 @@ pub async fn export_report(
                 .unwrap_or("")
                 .to_string()
         })
+        .filter(|s| !s.is_empty())
         .collect();
+
+    // 取数：与 /report/{id}/query 同源（bi.analytics_data + 租户过滤），
+    // 列按报表 fields 投影；未配置字段时导出全部列，列名取自结果行。
+    const EXPORT_ROW_LIMIT: i64 = 10_000;
+    let select_clause = if field_names.is_empty() {
+        "*".to_string()
+    } else {
+        let mut quoted: Vec<String> = Vec::with_capacity(field_names.len());
+        for name in &field_names {
+            match quote_identifier(name) {
+                Ok(q) => quoted.push(q),
+                Err(e) => {
+                    return Err((
+                        StatusCode::BAD_REQUEST,
+                        Json(serde_json::json!({
+                            "code": 400,
+                            "success": false,
+                            "message": format!("报表字段不合法: {}", e),
+                            "data": null,
+                        })),
+                    ))
+                }
+            }
+        }
+        quoted.join(", ")
+    };
+    let sql = format!(
+        "SELECT {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) ORDER BY id DESC LIMIT $1",
+        select_clause
+    );
+    let sql = crate::shared::wrap_rows_as_json(&sql);
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(EXPORT_ROW_LIMIT)
+        .bind(tenant_scope.tenant_id())
+        .fetch_one(&mut db_scope)
+        .await
+    {
+        Ok(row) => match crate::shared::read_json_rows(&row) {
+            Ok(v) => v,
+            Err(e) => {
+                warn!("Failed to read export rows: {}", e);
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({
+                        "code": 500,
+                        "success": false,
+                        "message": "导出失败",
+                        "data": null,
+                    })),
+                ));
+            }
+        },
+        Err(e) => {
+            warn!("Failed to query export rows: {}", e);
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "code": 500,
+                    "success": false,
+                    "message": "导出失败",
+                    "data": null,
+                })),
+            ));
+        }
+    };
 
     let mut csv_writer = csv::Writer::from_writer(Vec::new());
 
-    let _ = csv_writer.write_record(&[format!("Report: {}", report.name)]);
-    let _ = csv_writer.write_record(&[format!("Exported: {}", Utc::now().to_rfc3339())]);
-    let _ = csv_writer.write_record([""]);
-
-    if field_names.is_empty() {
-        let _ = csv_writer.write_record(["id", "value"]);
+    let header_cols: Vec<String> = if field_names.is_empty() {
+        rows.first()
+            .and_then(|r| r.as_object())
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_else(|| vec!["id".to_string()])
     } else {
-        let _ = csv_writer.write_record(
-            field_names
-                .iter()
-                .map(|s| s.as_str())
-                .collect::<Vec<&str>>(),
-        );
+        field_names.clone()
+    };
+
+    let _ = csv_writer.write_record(header_cols.iter().map(|s| s.as_str()));
+
+    for row in &rows {
+        let record: Vec<String> = header_cols
+            .iter()
+            .map(|col| {
+                row.get(col)
+                    .map(|v| match v {
+                        serde_json::Value::String(s) => s.clone(),
+                        serde_json::Value::Null => String::new(),
+                        other => other.to_string(),
+                    })
+                    .unwrap_or_default()
+            })
+            .collect();
+        let _ = csv_writer.write_record(record.iter().map(|s| s.as_str()));
     }
 
     let csv_data = match csv_writer.into_inner() {
@@ -996,14 +1106,9 @@ pub async fn export_report(
         }
     };
 
-    let content_type = match format.as_str() {
-        "excel" | "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        _ => "text/csv; charset=utf-8",
-    };
-    let filename = match format.as_str() {
-        "excel" | "xlsx" => format!("report_{}.xlsx", id),
-        _ => format!("report_{}.csv", id),
-    };
+    // excel/xlsx 已在上面明确拒绝，这里只会走 csv。
+    let content_type = "text/csv; charset=utf-8";
+    let filename = format!("report_{}.csv", id);
 
     Ok((
         [(

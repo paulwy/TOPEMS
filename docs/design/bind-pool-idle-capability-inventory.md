@@ -1295,3 +1295,22 @@ operationId 5790 唯一、floor OK、两 crate `cargo check` 0 warning。
 admin-only 且无投递通道（501）；`subscriptions/{id}/history` 执行记录表未接通，返回空集。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第七批」。
+
+## v237（analytics 导出任务 / 自助报表真实性，582 → 578 下线候选，#1106）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `GET /reports/{id}/exports` | 假成功→501 | 原固定回空列表，导出任务表与文件存储均未接入 |
+| analytics `GET /reports/exports/{job_id}` | 假成功→501 | 原对任意 job_id 编造 `status:"completed"` + `/download/placeholder` |
+| analytics `GET /api/bi/reports/exports/{job_id}/download` | 假成功→501 | 原对任意 job_id 回 success 但无文件字节 |
+| analytics `GET /report/{id}/query` | 假值→真值 | SQL 真执行但回填全 Null；改用 `shared::wrap_rows_as_json` + `read_json_rows` 按维度/指标投影真实值 |
+| analytics `GET /report/{id}/export` | 仅表头→真实数据行 | 原来从不查 `bi.analytics_data`；改为同源取数（租户过滤 + 字段白名单 + 10,000 行上限）逐行写 CSV，`format=excel/xlsx` 明确 400 |
+
+顺带把第十批写在本地的 `wrap_as_json_agg` / `read_json_rows` 提到 `svc/analytics/src/shared/mod.rs`
+（`pub(crate)`，列名统一 `__bi_rows`），多维分析 5 条改为引用，消除跨模块复制漂移。
+
+未改（核查结论）：`POST /api/bi/permission/filter` 已是诚实 501；`GET /drilldown/history` 是真 SQL 实现；
+8 条业务专版（rs/lims/qms/ehs/pdm）走 `degraded_analytics` 统一 501。
+`/dashboard/{id}/realtime` 与 `/dashboard/{id}/export|export/pdf|export/excel` 留下一批。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十一批」。
