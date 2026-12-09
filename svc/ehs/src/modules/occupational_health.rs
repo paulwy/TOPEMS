@@ -76,11 +76,27 @@ async fn next_serial(
 
 fn exam_plan_from_row(row: &PgRow) -> HealthExamPlan {
     HealthExamPlan {
-        id: row.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
-        plan_no: row.try_get::<Option<String>, _>("plan_no").ok().flatten().unwrap_or_default(),
-        title: row.try_get::<Option<String>, _>("title").ok().flatten().unwrap_or_default(),
+        id: row
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        plan_no: row
+            .try_get::<Option<String>, _>("plan_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        title: row
+            .try_get::<Option<String>, _>("title")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         description: row.try_get("description").ok().flatten(),
-        exam_type: row.try_get::<Option<String>, _>("exam_type").ok().flatten().unwrap_or_default(),
+        exam_type: row
+            .try_get::<Option<String>, _>("exam_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         plan_date: row.try_get("plan_date").ok().flatten(),
         end_date: row.try_get("end_date").ok().flatten(),
         location: row.try_get("location").ok().flatten(),
@@ -92,8 +108,13 @@ fn exam_plan_from_row(row: &PgRow) -> HealthExamPlan {
         organizer: row.try_get("organizer").ok().flatten(),
         created_at: row.try_get("created_at").ok(),
         updated_at: row.try_get("updated_at").ok(),
-        tenant_id: Uuid::parse_str(&row.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-            .unwrap_or_default(),
+        tenant_id: Uuid::parse_str(
+            &row.try_get::<Option<String>, _>("tenant_id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+        )
+        .unwrap_or_default(),
     }
 }
 
@@ -104,17 +125,41 @@ fn exam_record_from_row(row: &PgRow) -> HealthExamRecord {
         .flatten()
         .and_then(|v| serde_json::from_value(v).ok());
     HealthExamRecord {
-        id: row.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
-        record_no: row.try_get::<Option<String>, _>("record_no").ok().flatten().unwrap_or_default(),
+        id: row
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        record_no: row
+            .try_get::<Option<String>, _>("record_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         plan_id: row.try_get("plan_id").ok().flatten(),
-        employee_id: row.try_get::<Option<String>, _>("employee_id").ok().flatten().unwrap_or_default(),
-        employee_name: row.try_get::<Option<String>, _>("employee_name").ok().flatten().unwrap_or_default(),
+        employee_id: row
+            .try_get::<Option<String>, _>("employee_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        employee_name: row
+            .try_get::<Option<String>, _>("employee_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         department: row.try_get("department").ok().flatten(),
         position: row.try_get("position").ok().flatten(),
-        exam_type: row.try_get::<Option<String>, _>("exam_type").ok().flatten().unwrap_or_default(),
+        exam_type: row
+            .try_get::<Option<String>, _>("exam_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         exam_date: row.try_get("exam_date").ok().flatten(),
         hospital: row.try_get("hospital").ok().flatten(),
-        overall_result: row.try_get::<Option<String>, _>("overall_result").ok().flatten().unwrap_or_default(),
+        overall_result: row
+            .try_get::<Option<String>, _>("overall_result")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         blood_pressure: row.try_get("blood_pressure").ok().flatten(),
         heart_rate: row.try_get("heart_rate").ok().flatten(),
         vision: row.try_get("vision").ok().flatten(),
@@ -137,19 +182,40 @@ fn exam_record_from_row(row: &PgRow) -> HealthExamRecord {
             .and_then(|v| serde_json::from_value(v).ok()),
         created_at: row.try_get("created_at").ok(),
         updated_at: row.try_get("updated_at").ok(),
-        tenant_id: Uuid::parse_str(&row.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-            .unwrap_or_default(),
+        tenant_id: Uuid::parse_str(
+            &row.try_get::<Option<String>, _>("tenant_id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+        )
+        .unwrap_or_default(),
     }
 }
 
 fn contraindication_from_row(row: &PgRow) -> Contraindication {
     Contraindication {
-        id: row.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
-        employee_id: row.try_get::<Option<String>, _>("employee_id").ok().flatten().unwrap_or_default(),
-        employee_name: row.try_get::<Option<String>, _>("employee_name").ok().flatten().unwrap_or_default(),
+        id: row
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        employee_id: row
+            .try_get::<Option<String>, _>("employee_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        employee_name: row
+            .try_get::<Option<String>, _>("employee_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         department: row.try_get("department").ok().flatten(),
         position: row.try_get("position").ok().flatten(),
-        contraindication_type: row.try_get::<Option<String>, _>("contraindication_type").ok().flatten().unwrap_or_default(),
+        contraindication_type: row
+            .try_get::<Option<String>, _>("contraindication_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         description: row.try_get("description").ok().flatten(),
         diagnosed_at: row.try_get("diagnosed_at").ok().flatten(),
         hospital: row.try_get("hospital").ok().flatten(),
@@ -162,8 +228,13 @@ fn contraindication_from_row(row: &PgRow) -> Contraindication {
         remarks: row.try_get("remarks").ok().flatten(),
         created_at: row.try_get("created_at").ok(),
         updated_at: row.try_get("updated_at").ok(),
-        tenant_id: Uuid::parse_str(&row.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-            .unwrap_or_default(),
+        tenant_id: Uuid::parse_str(
+            &row.try_get::<Option<String>, _>("tenant_id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+        )
+        .unwrap_or_default(),
     }
 }
 
@@ -712,11 +783,27 @@ pub async fn list_exam_plans(
     let list: Vec<HealthExamPlan> = rows
         .iter()
         .map(|r| HealthExamPlan {
-            id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
-            plan_no: r.try_get::<Option<String>, _>("plan_no").ok().flatten().unwrap_or_default(),
-            title: r.try_get::<Option<String>, _>("title").ok().flatten().unwrap_or_default(),
+            id: r
+                .try_get::<Option<String>, _>("id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            plan_no: r
+                .try_get::<Option<String>, _>("plan_no")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            title: r
+                .try_get::<Option<String>, _>("title")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             description: r.try_get("description").ok().flatten(),
-            exam_type: r.try_get::<Option<String>, _>("exam_type").ok().flatten().unwrap_or_default(),
+            exam_type: r
+                .try_get::<Option<String>, _>("exam_type")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             plan_date: r.try_get("plan_date").ok().flatten(),
             end_date: r.try_get("end_date").ok().flatten(),
             location: r.try_get("location").ok().flatten(),
@@ -728,8 +815,13 @@ pub async fn list_exam_plans(
             organizer: r.try_get("organizer").ok().flatten(),
             created_at: None,
             updated_at: None,
-            tenant_id: Uuid::parse_str(&r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-                .unwrap_or_default(),
+            tenant_id: Uuid::parse_str(
+                &r.try_get::<Option<String>, _>("tenant_id")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+            )
+            .unwrap_or_default(),
         })
         .collect();
     tracing::debug!("Listed {} exam plans (real DB)", list.len());
@@ -876,11 +968,27 @@ pub async fn get_exam_plan(
         }
     };
     let plan = HealthExamPlan {
-        id: row.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
-        plan_no: row.try_get::<Option<String>, _>("plan_no").ok().flatten().unwrap_or_default(),
-        title: row.try_get::<Option<String>, _>("title").ok().flatten().unwrap_or_default(),
+        id: row
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        plan_no: row
+            .try_get::<Option<String>, _>("plan_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        title: row
+            .try_get::<Option<String>, _>("title")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         description: row.try_get("description").ok().flatten(),
-        exam_type: row.try_get::<Option<String>, _>("exam_type").ok().flatten().unwrap_or_default(),
+        exam_type: row
+            .try_get::<Option<String>, _>("exam_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         plan_date: row.try_get("plan_date").ok().flatten(),
         end_date: row.try_get("end_date").ok().flatten(),
         location: row.try_get("location").ok().flatten(),
@@ -892,8 +1000,13 @@ pub async fn get_exam_plan(
         organizer: row.try_get("organizer").ok().flatten(),
         created_at: None,
         updated_at: None,
-        tenant_id: Uuid::parse_str(&row.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-            .unwrap_or_default(),
+        tenant_id: Uuid::parse_str(
+            &row.try_get::<Option<String>, _>("tenant_id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+        )
+        .unwrap_or_default(),
     };
     tracing::debug!("Got exam plan from real DB: {}", id);
     ApiResponse::success(plan, "获取体检计划详情成功")
@@ -1593,12 +1706,28 @@ pub async fn list_contraindications(
     let list: Vec<Contraindication> = rows
         .iter()
         .map(|r| Contraindication {
-            id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
-            employee_id: r.try_get::<Option<String>, _>("employee_id").ok().flatten().unwrap_or_default(),
-            employee_name: r.try_get::<Option<String>, _>("employee_name").ok().flatten().unwrap_or_default(),
+            id: r
+                .try_get::<Option<String>, _>("id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            employee_id: r
+                .try_get::<Option<String>, _>("employee_id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            employee_name: r
+                .try_get::<Option<String>, _>("employee_name")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             department: r.try_get("department").ok().flatten(),
             position: r.try_get("position").ok().flatten(),
-            contraindication_type: r.try_get::<Option<String>, _>("contraindication_type").ok().flatten().unwrap_or_default(),
+            contraindication_type: r
+                .try_get::<Option<String>, _>("contraindication_type")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             description: r.try_get("description").ok().flatten(),
             diagnosed_at: r.try_get("diagnosed_at").ok().flatten(),
             hospital: r.try_get("hospital").ok().flatten(),
@@ -1609,8 +1738,13 @@ pub async fn list_contraindications(
             remarks: r.try_get("remarks").ok().flatten(),
             created_at: None,
             updated_at: None,
-            tenant_id: Uuid::parse_str(&r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-                .unwrap_or_default(),
+            tenant_id: Uuid::parse_str(
+                &r.try_get::<Option<String>, _>("tenant_id")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+            )
+            .unwrap_or_default(),
         })
         .collect();
     tracing::debug!("Listed {} contraindications (real DB)", list.len());
@@ -1749,12 +1883,28 @@ pub async fn get_contraindication(
         }
     };
     let contra = Contraindication {
-        id: row.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
-        employee_id: row.try_get::<Option<String>, _>("employee_id").ok().flatten().unwrap_or_default(),
-        employee_name: row.try_get::<Option<String>, _>("employee_name").ok().flatten().unwrap_or_default(),
+        id: row
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        employee_id: row
+            .try_get::<Option<String>, _>("employee_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        employee_name: row
+            .try_get::<Option<String>, _>("employee_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         department: row.try_get("department").ok().flatten(),
         position: row.try_get("position").ok().flatten(),
-        contraindication_type: row.try_get::<Option<String>, _>("contraindication_type").ok().flatten().unwrap_or_default(),
+        contraindication_type: row
+            .try_get::<Option<String>, _>("contraindication_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         description: row.try_get("description").ok().flatten(),
         diagnosed_at: row.try_get("diagnosed_at").ok().flatten(),
         hospital: row.try_get("hospital").ok().flatten(),
@@ -1767,8 +1917,13 @@ pub async fn get_contraindication(
         remarks: row.try_get("remarks").ok().flatten(),
         created_at: None,
         updated_at: None,
-        tenant_id: Uuid::parse_str(&row.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default())
-            .unwrap_or_default(),
+        tenant_id: Uuid::parse_str(
+            &row.try_get::<Option<String>, _>("tenant_id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+        )
+        .unwrap_or_default(),
     };
     tracing::debug!("Got contraindication from real DB: {}", id);
     ApiResponse::success(contra, "获取职业禁忌症成功")
@@ -2460,7 +2615,11 @@ pub async fn delete_health_record(
 
 /// ehs.health_records 行 → HealthRecord
 fn health_record_from_row(r: &sqlx::postgres::PgRow) -> HealthRecord {
-    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let hazard_factors: Option<serde_json::Value> = r.try_get("hazard_factors").ok().flatten();
     let hazard_factors = hazard_factors.and_then(|v| {
         v.as_array().map(|arr| {
@@ -2470,10 +2629,26 @@ fn health_record_from_row(r: &sqlx::postgres::PgRow) -> HealthRecord {
         })
     });
     HealthRecord {
-        id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
-        record_no: r.try_get::<Option<String>, _>("record_no").ok().flatten().unwrap_or_default(),
-        employee_id: r.try_get::<Option<String>, _>("employee_id").ok().flatten().unwrap_or_default(),
-        employee_name: r.try_get::<Option<String>, _>("employee_name").ok().flatten().unwrap_or_default(),
+        id: r
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        record_no: r
+            .try_get::<Option<String>, _>("record_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        employee_id: r
+            .try_get::<Option<String>, _>("employee_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        employee_name: r
+            .try_get::<Option<String>, _>("employee_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         gender: r.try_get("gender").ok().flatten(),
         birthday: r.try_get("birthday").ok().flatten(),
         department: r.try_get("department").ok().flatten(),
@@ -2485,8 +2660,14 @@ fn health_record_from_row(r: &sqlx::postgres::PgRow) -> HealthRecord {
         medical_history: r.try_get("medical_history").ok().flatten(),
         contact_info: r.try_get("contact_info").ok().flatten(),
         status: r.try_get("status").unwrap_or_else(|_| "active".to_string()),
-        created_at: r.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
-        updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+        created_at: r
+            .try_get::<Option<DateTime<Utc>>, _>("created_at")
+            .ok()
+            .flatten(),
+        updated_at: r
+            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+            .ok()
+            .flatten(),
         tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
     }
 }

@@ -819,7 +819,13 @@ pub async fn list_outbound_order_items(
             let total: i64 = items.len() as i64;
             let shipped_count: i64 = items
                 .iter()
-                .filter(|r| (*r).try_get::<Option<f64>, _>("shipped_quantity").ok().flatten().unwrap_or(0.0) > 0.0)
+                .filter(|r| {
+                    (*r).try_get::<Option<f64>, _>("shipped_quantity")
+                        .ok()
+                        .flatten()
+                        .unwrap_or(0.0)
+                        > 0.0
+                })
                 .count() as i64;
 
             let items_json: Vec<serde_json::Value> = items
@@ -1987,15 +1993,29 @@ pub async fn ship_outbound_order(
                     std::collections::HashMap::new();
                 if let Ok(rows) = line_rows {
                     for row in rows {
-                        let line_id: Uuid = row.try_get::<Option<Uuid>, _>("id").ok().flatten().unwrap_or_default();
+                        let line_id: Uuid = row
+                            .try_get::<Option<Uuid>, _>("id")
+                            .ok()
+                            .flatten()
+                            .unwrap_or_default();
                         if line_id.is_nil() {
                             continue;
                         }
-                        let material_code: String =
-                            row.try_get::<Option<String>, _>("material_code").ok().flatten().unwrap_or_default();
-                        let material_name: String =
-                            row.try_get::<Option<String>, _>("material_name").ok().flatten().unwrap_or_default();
-                        let unit: String = row.try_get::<Option<String>, _>("unit").ok().flatten().unwrap_or_default();
+                        let material_code: String = row
+                            .try_get::<Option<String>, _>("material_code")
+                            .ok()
+                            .flatten()
+                            .unwrap_or_default();
+                        let material_name: String = row
+                            .try_get::<Option<String>, _>("material_name")
+                            .ok()
+                            .flatten()
+                            .unwrap_or_default();
+                        let unit: String = row
+                            .try_get::<Option<String>, _>("unit")
+                            .ok()
+                            .flatten()
+                            .unwrap_or_default();
                         lines_by_id.insert(line_id, (material_code, material_name, unit));
                     }
                 }

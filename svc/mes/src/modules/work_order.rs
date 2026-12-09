@@ -159,8 +159,16 @@ fn row_to_work_order(r: &sqlx::postgres::PgRow) -> WorkOrderResponse {
             .flatten()
             .map(|u| u.to_string()),
         order_no: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
-        product_code: r.try_get::<Option<String>, _>("product_code").ok().flatten().unwrap_or_default(),
-        product_name: r.try_get::<Option<String>, _>("product_name").ok().flatten().unwrap_or_default(),
+        product_code: r
+            .try_get::<Option<String>, _>("product_code")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        product_name: r
+            .try_get::<Option<String>, _>("product_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         work_station_id: r
             .try_get::<Option<Uuid>, _>("work_station_id")
             .ok()
@@ -569,8 +577,16 @@ pub async fn list_work_orders(
                 .flatten()
                 .map(|u| u.to_string()),
             order_no: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
-            product_code: r.try_get::<Option<String>, _>("product_code").ok().flatten().unwrap_or_default(),
-            product_name: r.try_get::<Option<String>, _>("product_name").ok().flatten().unwrap_or_default(),
+            product_code: r
+                .try_get::<Option<String>, _>("product_code")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            product_name: r
+                .try_get::<Option<String>, _>("product_name")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             work_station_id: r
                 .try_get::<Option<Uuid>, _>("work_station_id")
                 .ok()
