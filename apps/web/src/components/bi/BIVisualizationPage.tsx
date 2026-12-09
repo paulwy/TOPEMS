@@ -37,6 +37,7 @@ import {
   Divider,
   Button,
   Alert,
+  Chip,
 } from '@mui/material';
 import { DesignerTemplate } from '@/components/templates';
 import {
@@ -49,8 +50,11 @@ import {
   deleteWidget,
   fetchDashboards,
   generateGaugeChart,
+  annotationApi,
   type Widget,
   type GaugeChartResult,
+  type ChartAnnotation,
+  type ChartAnnotationType,
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -140,6 +144,12 @@ const widgetToCanvasComponent = (widget: Widget): CanvasComponent => ({
   height: widget.position?.h || 150,
   config: widget.config || {},
 });
+const annotationTypeLabel = (type: string): string => {
+  if (type === 'text') return i18n.t('bi.bi_visualization_page.annotation_type_text');
+  if (type === 'marker') return i18n.t('bi.bi_visualization_page.annotation_type_marker');
+  if (type === 'region') return i18n.t('bi.bi_visualization_page.annotation_type_region');
+  return type;
+};
 const BIVisualizationPage = () => {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
@@ -292,6 +302,83 @@ const BIVisualizationPage = () => {
     },
     enabled: !!selectedComponent,
     staleTime: 60 * 1000,
+  });
+
+  // 图表注释：真实落库（bi.analytics_chart_annotations）。position 锚定在选中组件坐标，
+  // 不在 UI 上做任意坐标拖拽，避免出现「看着能拖、实际只存了一个固定点」的假交互。
+  const [annotationType, setAnnotationType] = useState<ChartAnnotationType>('text');
+  const [annotationContent, setAnnotationContent] = useState('');
+  const annotationsQuery = useQuery<ChartAnnotation[]>({
+    queryKey: ['ad-hoc', 'bi_widget_annotations', selectedComponent],
+    queryFn: async () => {
+      const res = await annotationApi.list(selectedComponent as string);
+      return res.success && res.data ? res.data.items : [];
+    },
+    enabled: !!selectedComponent,
+    staleTime: 30 * 1000,
+  });
+  const createAnnotationMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedComponent)
+        throw new Error(i18n.t('bi.bi_visualization_page.annotation_no_widget'));
+      const content = annotationContent.trim();
+      if (!content) throw new Error(i18n.t('bi.bi_visualization_page.annotation_content_required'));
+      const comp = canvasComponents.find((c) => c.id === selectedComponent);
+      const res = await annotationApi.create(selectedComponent, {
+        type: annotationType,
+        position: { x: comp?.x ?? 0, y: comp?.y ?? 0 },
+        content,
+      });
+      if (!res.success || !res.data) {
+        throw new Error(res.message ?? i18n.t('bi.bi_visualization_page.annotation_add_failed'));
+      }
+      return res.data;
+    },
+    onSuccess: () => {
+      setAnnotationContent('');
+      addNotification({
+        type: 'success',
+        message: i18n.t('bi.bi_visualization_page.annotation_added'),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['ad-hoc', 'bi_widget_annotations', selectedComponent],
+        exact: true,
+      });
+    },
+    onError: (e: unknown) => {
+      addNotification({
+        type: 'error',
+        message: extractErrorMessage(e, i18n.t('bi.bi_visualization_page.annotation_add_failed')),
+      });
+    },
+  });
+  const deleteAnnotationMutation = useMutation({
+    mutationFn: async (annotationId: string) => {
+      const res = await annotationApi.remove(annotationId);
+      if (!res.success) {
+        throw new Error(res.message ?? i18n.t('bi.bi_visualization_page.annotation_remove_failed'));
+      }
+      return res.data;
+    },
+    onSuccess: () => {
+      addNotification({
+        type: 'success',
+        message: i18n.t('bi.bi_visualization_page.annotation_removed'),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['ad-hoc', 'bi_widget_annotations', selectedComponent],
+        exact: true,
+      });
+    },
+    onError: (e: unknown) => {
+      addNotification({
+        type: 'error',
+        message: extractErrorMessage(
+          e,
+          i18n.t('bi.bi_visualization_page.annotation_remove_failed')
+        ),
+      });
+    },
   });
   const handleSaveComponent = () => {
     if (!selectedComponent) return;
@@ -764,6 +851,122 @@ const BIVisualizationPage = () => {
                     >
                       {i18n.t('bi.bi_visualization_page.k34')}
                     </Button>
+                  </Box>
+                  <Divider />
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <Typography
+                      variant='body2'
+                      sx={{ fontWeight: 600 }}
+                    >
+                      {i18n.t('bi.bi_visualization_page.annotations_title')}
+                    </Typography>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
+                      {i18n.t('bi.bi_visualization_page.annotation_position_hint')}
+                    </Typography>
+                    <FormControl
+                      size='small'
+                      fullWidth
+                    >
+                      <InputLabel id='bi-annotation-type-label'>
+                        {i18n.t('bi.bi_visualization_page.annotation_type')}
+                      </InputLabel>
+                      <Select
+                        labelId='bi-annotation-type-label'
+                        label={i18n.t('bi.bi_visualization_page.annotation_type')}
+                        value={annotationType}
+                        onChange={(e) => setAnnotationType(e.target.value as ChartAnnotationType)}
+                      >
+                        <MenuItem value='text'>
+                          {i18n.t('bi.bi_visualization_page.annotation_type_text')}
+                        </MenuItem>
+                        <MenuItem value='marker'>
+                          {i18n.t('bi.bi_visualization_page.annotation_type_marker')}
+                        </MenuItem>
+                        <MenuItem value='region'>
+                          {i18n.t('bi.bi_visualization_page.annotation_type_region')}
+                        </MenuItem>
+                      </Select>
+                    </FormControl>
+                    <TextField
+                      size='small'
+                      fullWidth
+                      multiline
+                      minRows={2}
+                      label={i18n.t('bi.bi_visualization_page.annotation_content')}
+                      value={annotationContent}
+                      onChange={(e) => setAnnotationContent(e.target.value)}
+                      slotProps={{ htmlInput: { maxLength: 2000 } }}
+                    />
+                    <Button
+                      size='small'
+                      variant='outlined'
+                      onClick={() => createAnnotationMutation.mutate()}
+                      disabled={
+                        createAnnotationMutation.isPending || !annotationContent.trim().length
+                      }
+                    >
+                      {i18n.t('bi.bi_visualization_page.annotation_add')}
+                    </Button>
+                    {annotationsQuery.data && annotationsQuery.data.length > 0 ? (
+                      annotationsQuery.data.map((annotation) => (
+                        <Box
+                          key={annotation.id}
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: 1,
+                            border: 1,
+                            borderColor: 'divider',
+                            borderRadius: 1,
+                            p: 1,
+                          }}
+                        >
+                          <Chip
+                            size='small'
+                            label={annotationTypeLabel(annotation.annotation_type)}
+                            sx={{ flexShrink: 0 }}
+                          />
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Typography
+                              variant='body2'
+                              sx={{ wordBreak: 'break-word' }}
+                            >
+                              {annotation.content}
+                            </Typography>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
+                              {new Date(annotation.created_at).toLocaleString()}
+                            </Typography>
+                          </Box>
+                          <Tooltip
+                            title={i18n.t('bi.bi_visualization_page.annotation_delete_tooltip')}
+                          >
+                            <IconButton
+                              size='small'
+                              aria-label={i18n.t(
+                                'bi.bi_visualization_page.annotation_delete_tooltip'
+                              )}
+                              onClick={() => deleteAnnotationMutation.mutate(annotation.id)}
+                              disabled={deleteAnnotationMutation.isPending}
+                            >
+                              <Trash2 size={14} />
+                            </IconButton>
+                          </Tooltip>
+                        </Box>
+                      ))
+                    ) : (
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
+                        {i18n.t('bi.bi_visualization_page.annotation_empty')}
+                      </Typography>
+                    )}
                   </Box>
                   {previewData ? (
                     <Box
