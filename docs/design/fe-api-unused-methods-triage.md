@@ -892,6 +892,42 @@ let to_remove: Vec<Uuid> = self.cache.iter().filter(|_entry| false)...;
 至今没有页面调用点，交易对手六条的前端方法只在单测里被引用，两者都仍在下线候选/待接线状态——
 能力做实不等于有人用，这正是池区分「已绑定」和「可下线」的意义。
 
+## 第二十批：forecasting 整模块内存桩诚实化（v246，PR #1145）
+
+账单/账龄/对账三条线查完后，`svc/finance/src/modules/forecasting.rs` 是 finance 里最后一块
+**完全不碰数据库**的模块：12 条端点全部调静态方法在内存里现编结果，文件里 `sqlx::` 出现 0 次。
+
+具体造假形态：
+
+- **现金流预测**（`/forecasting/cash-flow/{period}`、`/scenarios`、`/accuracy`）：
+  `forecast_cash_flow` 直接返回写死金额（乐观 1,920,000 / 中性 1,420,000 / 悲观 1,520,000 一类），
+  `build_forecast_items` 只是把这些数按 30 天平均摊开；`get_forecast_accuracy` 写死
+  `87/89/85` 与 `sample_count: 180`，没有任何历史预测与实际值参与计算。
+- **预算差异**（`/budget-variance/{period}`、`/trend`、`/significant`）：
+  `analyze_budget_variance` 用固定的预算/实际数拼差异项，`calculate_variance_trend`
+  硬编码「环比变化 12%」，`identify_significant_variances("current")` 忽略传入期间。
+- **智能告警**（`/alerts`、`/alerts/summary`、`/alerts/rules` POST/PUT、
+  `/alerts/{id}/acknowledge`、`/alerts/{id}/resolve`）：`evaluate_alerts` 用
+  `default_rules()` 每次现场生成带新 UUID 的「活跃告警」，创建/更新/确认/解决全部不落库，
+  确认与解决还会回填 `rule_id: Uuid::new_v4()`——同一个告警两次操作拿到不同规则 id。
+
+处理：12 条端点统一改 `ApiResponse::not_implemented`，分三组文案写明缺什么
+（历史现金流明细与预测模型 / 预算表数据 / 告警规则与告警记录表）。内部模拟算法与单测保留
+（`pub` 项不触发 dead_code），登记在「已知局限」，留给整模块下线批次一并清理；
+本轮不删路由、不删结构体，避免契约一次性掉 12 条 path。
+
+契约：单服务提取后同步 12 个 operation 的 `responses`（200 改写 + 新增 501），
+paths/ops 仍 4254/5780；逐 leaf 比对确认改动只落在这 12 条 `responses`。
+注意其中两条注解写的 path 是 `/forecasting/...`（缺 `/api/finance` 前缀），
+同步时按仓库 spec 里已有的 `/api/finance/...` 找到对应 operation，不改 path 本身——
+前缀缺失属既有注解缺陷，本批不改（改动会新增/删除 path，需单独评估）。
+
+### 本批结论（第二十批）
+
+12 条端点从「每次请求现编数据」变成诚实 501。池 582/578 不变：这 12 条里只有 5 条在候选池
+（`budget-variance/{period}`、`/trend`、`significant`、`cash-flow/{period}/scenarios`、`alerts`），
+其余不在池里是因为前端 api 层有同名方法声明但无页面调用；造假消失不改变「有没有人调」的判定。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

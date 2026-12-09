@@ -1422,3 +1422,19 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 8 个 operation 的 `responses`（200 描述 + 新增 400/501），paths/ops 仍 4254/5780，其余 4246 个 operation 逐 leaf 比对零改动。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十九批」。
+
+## v246（forecasting 整模块内存桩诚实化，582/578 不变，#1145）
+
+`svc/finance/src/modules/forecasting.rs` 文件内 `sqlx::` 出现 0 次，12 条端点全部内存现编：现金流预测写死金额（乐观 1,920,000 / 中性 1,420,000 / 悲观 1,520,000 一类）、预测准确度写死 87/89/85 + sample_count 180、预算差异硬编码「环比 12%」、智能告警用 `default_rules()` 每次现生成新 UUID 告警且创建/确认/解决均不落库（确认还会回填随机 `rule_id`）。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 现金流预测 | `/forecasting/cash-flow/{period}`、`/scenarios`、`/accuracy` | 写死金额 → 诚实 501 |
+| 预算差异 | `/forecasting/budget-variance/{period}`、`/trend`、`significant` | 写死差异项 → 诚实 501 |
+| 智能告警 | `/forecasting/alerts`、`/alerts/summary`、`/alerts/rules` POST/PUT、`/alerts/{id}/acknowledge`、`/resolve` | 内存规则现编 → 诚实 501 |
+
+12 条统一 `ApiResponse::not_implemented`，三组文案写明缺口。内部模拟算法与单测保留（pub 项不触发 dead_code），登记待整模块下线批次清理；不删路由以免契约一次掉 12 条 path。
+
+契约：同步 12 个 operation 的 `responses`（200 改写 + 新增 501），paths/ops 仍 4254/5780，逐 leaf 比对零越界。两条注解 path 缺 `/api/finance` 前缀（既有缺陷），本次按仓库 spec 已有 path 对齐，不改 path。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十批」。
