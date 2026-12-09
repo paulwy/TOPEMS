@@ -14,7 +14,7 @@ use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::Router;
 use std::sync::Arc;
 use std::time::Duration;
-use topems_hrm::modules::{hrm_plugin, ApiState};
+use topems_hrm::modules::ApiState;
 use topems_shared_auth::middleware::{
     require_module_access, require_module_write, require_scope_write,
 };
@@ -86,17 +86,8 @@ impl HrmRealModule {
                 .await,
         };
 
-        // 6. 插件路由（lib 内 handler）
-        let plugin_routes = Router::new()
-            .route(
-                "/plugins/info",
-                axum::routing::get(hrm_plugin::get_plugin_info),
-            )
-            .route(
-                "/plugins/health",
-                axum::routing::get(hrm_plugin::plugin_health_check),
-            )
-            .with_state(state.clone());
+        // 6. 插件路由已由 topems_hrm::modules::create_routes() 合并（hrm_plugin::create_routes），
+        //    此处不再重复注册，否则 axum 启动即 panic：Overlapping method route /plugins/info。
 
         // 7. 业务路由（tenant 中间件 + 权限中间件 + with_state）
         // 企业只读通讯录目录：与独立 svc/hrm main.rs 同口径，单独挂 tenant 中间件，
@@ -127,7 +118,7 @@ impl HrmRealModule {
 
         // 8. 组装路由：api_prefix + 插件路由 + 开发验证模拟认证
         let routes = axum::Router::new()
-            .nest(config.api_prefix, protected_routes.merge(plugin_routes))
+            .nest(config.api_prefix, protected_routes)
             .layer(axum::middleware::from_fn_with_state(
                 ctx.auth_state.clone(),
                 topems_shared_auth::auth::auth_middleware,
