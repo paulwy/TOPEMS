@@ -897,6 +897,8 @@ export const UNCONSTRAINED_STATUS_COLUMNS = [
   'public.core_flow_categories.status',
   'public.core_flow_delegates.status',
   'public.core_flow_rules.status',
+  'public.core_form_definitions.status',
+  'public.core_form_instances.status',
   'public.core_geofences.status',
   'public.core_login_logs.status',
   'public.core_master_data_refs.status',
