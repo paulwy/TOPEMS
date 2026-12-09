@@ -219,30 +219,6 @@
     "create_project_project_info": "引导式创建项目，逐步完善项目信息",
     "create_project": "创建项目"
   },
-  "project_master_detail_page": {
-    "project": "新建项目",
-    "zhangsan": "张三",
-    "project_erp_analytics": "公司整体数字化转型项目，包括ERP系统升级、数据分析平台建设等",
-    "manage": "客户管理系统",
-    "lisi": "李四",
-    "manage_analytics": "新一代客户关系管理系统，支持多渠道客户接入和智能分析",
-    "wangwu": "王五",
-    "process_low_high": "供应链流程优化，降低库存成本，提高配送效率",
-    "": "进度",
-    "ai_manage": "基于AI的智能仓储管理系统，实现自动化入库出库",
-    "project_name": "项目名称",
-    "in_progress_medium": "进行中",
-    "budget": "预算",
-    "low": "低",
-    "medium": "中",
-    "high": "高",
-    "urgent": "紧急",
-    "project_in_progress_medium": "项目进行中",
-    "project_list": "项目列表",
-    "manage_project_project_detail": "查看和管理所有项目，点击项目查看详情",
-    "select_project": "选择项目",
-    "list_mediumselect_project_info": "从左侧列表中选择一个项目查看详细信息"
-  },
   "project_task_kanban_page": {
     "": "已完成",
     "product_document": "完成产品需求文档",
@@ -306,11 +282,6 @@
     },
     "pm_resource_page": {
       "k16": "Text 9fe862"
-    },
-    "project_master_detail_page": {
-      "k38": "Text 13d043",
-      "k41": "Text 3b94c7",
-      "k39": "Text 2f2721"
     }
   },
   "project_detail": {
@@ -720,18 +691,6 @@
   "pm.project_create_wizard_page.k50": "新建项目向导",
   "pm.project_create_wizard_page.k51": "引导式创建项目，逐步完善项目信息",
   "pm.project_create_wizard_page.k52": "创建项目",
-  "pm.project_master_detail_page.k0": "数字化转型项目",
-  "pm.project_master_detail_page.k1": "张三",
-  "pm.project_master_detail_page.k2": "公司整体数字化转型项目，包括ERP系统升级、数据分析平台建设等",
-  "pm.project_master_detail_page.k3": "客户管理系统",
-  "pm.project_master_detail_page.k4": "李四",
-  "pm.project_master_detail_page.k5": "新一代客户关系管理系统，支持多渠道客户接入和智能分析",
-  "pm.project_master_detail_page.k6": "供应链优化项目",
-  "pm.project_master_detail_page.k7": "王五",
-  "pm.project_master_detail_page.k8": "供应链流程优化，降低库存成本，提高配送效率",
-  "pm.project_master_detail_page.k9": "智能仓储系统",
-  "pm.project_master_detail_page.k10": "赵六",
-  "pm.project_master_detail_page.k11": "基于AI的智能仓储管理系统，实现自动化入库出库",
   "pm.project_master_detail_page.k12": "项目名称",
   "pm.project_master_detail_page.k13": "负责人",
   "pm.project_master_detail_page.k14": "状态",
