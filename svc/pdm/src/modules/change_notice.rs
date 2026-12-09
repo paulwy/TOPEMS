@@ -44,8 +44,8 @@ pub struct ChangeNotice {
     pub change_type: String,
     pub affected_items: serde_json::Value,
     pub reason: Option<String>,
-    pub priority: String,
-    pub status: String,
+    pub priority: Option<String>,
+    pub status: Option<String>,
     pub initiator: String,
     pub approver: Option<String>,
     pub approved_at: Option<chrono::DateTime<chrono::Utc>>,
@@ -452,11 +452,16 @@ pub async fn update_change_notice(
         .map(|v| serde_json::to_value(v).unwrap_or_else(|_| serde_json::Value::Null))
         .unwrap_or(existing.affected_items);
     let reason = req.reason.or(existing.reason);
-    let priority = req.priority.unwrap_or(existing.priority);
-    let current_status = match ChangeNoticeStatus::from_db_str(&existing.status) {
+    let priority = req.priority.or(existing.priority);
+    let current_status = match ChangeNoticeStatus::from_db_str(
+        existing.status.as_deref().unwrap_or_default(),
+    ) {
         Some(status) => status,
         None => {
-            return ApiResponse::bad_request(&format!("变更通知当前状态非法: {}", existing.status))
+            return ApiResponse::bad_request(&format!(
+                "变更通知当前状态非法: {}",
+                existing.status.as_deref().unwrap_or("(空)")
+            ))
         }
     };
     let status = match req.status.as_deref() {
@@ -856,8 +861,8 @@ mod tests {
             change_type: "minor".to_string(),
             affected_items: json!(["item1", "item2"]),
             reason: Some("Test reason".to_string()),
-            priority: "normal".to_string(),
-            status: "draft".to_string(),
+            priority: Some("normal".to_string()),
+            status: Some("draft".to_string()),
             initiator: "user1".to_string(),
             approver: Some("approver1".to_string()),
             approved_at: Some(Utc::now()),
@@ -889,8 +894,8 @@ mod tests {
             change_type: "major".to_string(),
             affected_items: json!([]),
             reason: None,
-            priority: "high".to_string(),
-            status: "draft".to_string(),
+            priority: Some("high".to_string()),
+            status: Some("draft".to_string()),
             initiator: "u".to_string(),
             approver: None,
             approved_at: None,
