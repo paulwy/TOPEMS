@@ -1201,7 +1201,7 @@ pre-push:
         if node scripts/audit-status-vocabulary.mjs --gate && node scripts/audit-status-vocabulary.mjs --check; then
           exit 0
         fi
-        echo "处置：gate 拦未登记新值→先核实来源（grep 使用点或迁移 COMMENT ON TABLE），确认后 regen-assets.sh vocab --write；check 拦 count/values/note 过期→同命令刷新（samples 行号不参与判定）；人工 note 改 scripts/ci/status-vocab-notes.json" >&2
+        echo "处置：gate 拦未登记新值→先核实来源（grep 使用点或迁移 COMMENT ON TABLE），确认后 regen-assets.sh vocab --write；check 拦值集/note/value_count 过期→同命令刷新（samples 行号、occurrences/count 命中次数不参与判定）；人工 note 改 scripts/ci/status-vocab-notes.json" >&2
         exit 1
 
     # [Gate STATUS-PROVENANCE] 前端状态值的「出处」校验：status-vocab 只保证值不出基线，

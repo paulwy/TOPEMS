@@ -41,6 +41,9 @@ const OUT_JSON = path.join(REPO, 'scripts/ci/status-vocabulary-baseline.json');
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write-report');
 const CHECK = args.includes('--check');
+// 新鲜度比对时忽略的「统计量」字段（语义见 stripVolatile 注释）；
+// 必须在此之前定义，--selftest 段在文件顶部执行，早于下方函数定义。
+const VOLATILE_KEYS = new Set(['generated_at', 'samples', 'occurrences', 'count']);
 const JSON_ONLY = args.includes('--json');
 const GATE = args.includes('--gate');
 
@@ -322,12 +325,28 @@ if (args.includes('--selftest')) {
   const sB = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { values: [{ value: 'active', count: 1, samples: ['a.rs:99'] }] } } }));
   if (sA !== sB) bad.push('samples 行号平移应被忽略，不构成漂移');
   const sC = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { values: [{ value: 'active', count: 2, samples: ['a.rs:1'] }] } } }));
-  if (sA === sC) bad.push('count 变化不应被 samples 归一化掩盖');
+  if (sA !== sC) bad.push('count 命中次数变化应被忽略（只是用量，不是状态语义）');
+  const sD = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { values: [{ value: 'draft', count: 1 }] } } }));
+  if (sA === sD) bad.push('值名变化必须被识别为漂移');
+  const sE = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { occurrences: 7, value_count: 1, uncovered_count: 1 } } }));
+  const sF = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { occurrences: 9, value_count: 1, uncovered_count: 1 } } }));
+  if (sE !== sF) bad.push('occurrences 变化应被忽略');
+  const sG = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { occurrences: 9, value_count: 2, uncovered_count: 1 } } }));
+  if (sE === sG) bad.push('value_count 变化必须被识别为漂移');
   const mA = normalizeMdForCompare('> 生成时间：2026-01-01T00:00:00.000Z；脚本：x');
   const mB = normalizeMdForCompare('> 生成时间：2026-02-02T00:00:00.000Z；脚本：x');
   if (mA !== mB) bad.push('md 生成时间应被归一化，不构成漂移');
   const mC = normalizeMdForCompare('> 生成时间：2026-01-01T00:00:00.000Z；脚本：x\n| pdm | 14 | 45 |');
   if (mA === mC) bad.push('md 表格内容变化不应被时间戳归一化掩盖');
+  const mD = normalizeMdForCompare('| pdm | 14 | 32 | 12 |');
+  const mE = normalizeMdForCompare('| pdm | 14 | 43 | 12 |');
+  if (mD !== mE) bad.push('md 出现次数列变化应被忽略');
+  const mF = normalizeMdForCompare('active(10)、**draft**(3)');
+  const mG = normalizeMdForCompare('active(14)、**draft**(10)');
+  if (mF !== mG) bad.push('md 明细命中次数变化应被忽略');
+  const mH = normalizeMdForCompare('active(10)、**draft**(3)');
+  const mI = normalizeMdForCompare('active(10)、**running**(3)');
+  if (mH === mI) bad.push('md 值名变化必须被识别为漂移');
 
   if (bad.length) {
     console.error('[status-vocab] SELFTEST FAIL');
@@ -460,16 +479,21 @@ function renderMarkdown(rep) {
   return md.join('\n') + '\n';
 }
 
-// 比对前剔除两类易变元数据：
+// 比对前剔除三类「统计量」元数据，只留状态语义：
 //  - generated_at：每次运行都变的时间戳；
-//  - values[].samples：file:line 定位证据，会因无关代码插入/删除整体平移（如 nullable 收口），
-//    不代表状态语义变化。它仍会写入产物供人工定位，但不作为新鲜度硬门禁，避免高频噪音与基线合并冲突。
+//  - values[].samples：file:line 定位证据，会因无关代码插入/删除整体平移；
+//  - occurrences / values[].count：命中次数。非 status 语义，而是「这段代码用了几次」，
+//    任何 nullable Option 收口、分支合并、注释搬移都会让它变小，与词表是否正确无关。
+//    2026-12-09 之前这些计数参与新鲜度判定，导致每批 Option 重构都要重生基线，
+//    main 上 status-vocab --check 长期常驻红、且各 PR 在同一个文件上反复冲突。
+// 这些字段仍写入产物供人工判断「这个值有多常用」，只是不再作为硬门禁。
+// 硬门禁仍然覆盖：域集合、每域值集合（value）、covered 标记、note、value_count/uncovered_count。
 function stripVolatile(node) {
   if (Array.isArray(node)) return node.map(stripVolatile);
   if (node && typeof node === 'object') {
     const out = {};
     for (const [k, v] of Object.entries(node)) {
-      if (k === 'generated_at' || k === 'samples') continue;
+      if (VOLATILE_KEYS.has(k)) continue;
       out[k] = stripVolatile(v);
     }
     return out;
@@ -485,8 +509,15 @@ function normalizeJsonForCompare(text) {
   }
 }
 
+// markdown 侧同样只比对状态语义：去掉生成时间、汇总表里的「出现次数」列、
+// 明细里的 `value(命中次数)` 计数。值名、粗体（库内未覆盖标记）、note、值数都保留。
 function normalizeMdForCompare(text) {
-  return text.replace(/(生成时间：)[0-9T:.Z-]+/g, '$1<TS>');
+  return text
+    .replace(/(生成时间：)[0-9T:.Z-]+/g, '$1<TS>')
+    // | 域 | 值数 | 出现次数 | 库内未覆盖 |  →  第 3 列（出现次数）归零
+    .replace(/^\| ([^|]+?) \| ([0-9]+) \| ([0-9]+) \| (.+?) \|$/gm, '| $1 | $2 | <USES> | $4 |')
+    // 明细列表里的 `value(命中次数)`（半角括号只会用于计数，note 用全角括号）
+    .replace(/\(([0-9]+)\)/g, '(<USES>)');
 }
 
 /** 只读新鲜度：已提交的 baseline/candidates 必须等于当前代码重新生成的结果（时间戳除外） */
