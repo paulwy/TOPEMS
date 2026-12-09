@@ -1715,3 +1715,8 @@ spec 8 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
 `bi/sync_records.rs`（37 处）与 `bi/row_level_permission.rs`（34 处）错误返回改真实状态；
 新增 `response_json` 读取 Response body 供 3 处 handler 间组合调用复用；spec 7 个 op 同步。
 池不变：585 候选 / 581 下线候选。
+
+## v276（BI 仪表盘 CRUD 与模板端点真实 HTTP 状态，585/581 不变，PR #1217）
+
+`bi/dashboard/crud.rs`（29 处）与 `bi/dashboard/templates.rs`（29 处）错误返回改真实状态；
+spec 9 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
