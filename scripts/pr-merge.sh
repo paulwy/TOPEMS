@@ -5,7 +5,11 @@
 set -euo pipefail
 
 PR="${1:?用法: scripts/pr-merge.sh <PR号> [--squash] [-repo o/n]}"; shift || true
-METHOD="--squash"; REPO_ARGS=()  # bash 3.2 + set -u 下空数组展开会报 unbound，凡用到都走 ${REPO_ARGS[@]+...}; ADMIN=0; CHECK_ONLY=0
+METHOD="--squash"
+REPO_ARGS=()
+ADMIN=0
+CHECK_ONLY=0
+# 注意：bash 3.2 + set -u 下空数组直接展开会报 unbound，凡用到都写成 ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --squash|--merge|--rebase) METHOD="$1"; shift ;;
