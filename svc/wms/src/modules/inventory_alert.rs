@@ -1037,7 +1037,7 @@ pub async fn create_alert_rule(
                         ));
                     }
                 };
-                sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+                sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
                     "wms",
                     r#"SELECT org_id FROM wms.warehouses
                        WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
@@ -1048,7 +1048,8 @@ pub async fn create_alert_rule(
                 .await
             };
             match lookup {
-                Ok(Some(v)) => v,
+                Ok(Some(Some(v))) => v,
+                Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法创建预警规则"),
                 Ok(None) => return ApiResponse::conflict("仓库不存在，无法创建预警规则"),
                 Err(e) => {
                     tracing::error!("查询仓库组织失败: {}", e);
@@ -1515,7 +1516,7 @@ pub async fn list_alert_records(
                     "location_id": row.try_get::<Option<Uuid>, _>("location_id").ok(),
                     "location_code": row.try_get::<Option<String>, _>("location_code").ok(),
                     "alert_type": row.try_get::<String, _>("alert_type").ok(),
-                    "current_quantity": row.try_get::<f64, _>("current_quantity").ok(),
+                    "current_quantity": row.try_get::<Option<f64>, _>("current_quantity").ok().flatten(),
                     "threshold_value": row.try_get::<Option<f64>, _>("threshold_value").ok(),
                     "deviation_quantity": row.try_get::<Option<f64>, _>("deviation_quantity").ok(),
                     "severity": row.try_get::<String, _>("severity").ok(),
@@ -1588,7 +1589,7 @@ pub async fn get_alert_record(
                 "location_id": row.try_get::<Option<Uuid>, _>("location_id").ok(),
                 "location_code": row.try_get::<Option<String>, _>("location_code").ok(),
                 "alert_type": row.try_get::<String, _>("alert_type").ok(),
-                "current_quantity": row.try_get::<f64, _>("current_quantity").ok(),
+                "current_quantity": row.try_get::<Option<f64>, _>("current_quantity").ok().flatten(),
                 "threshold_value": row.try_get::<Option<f64>, _>("threshold_value").ok(),
                 "deviation_quantity": row.try_get::<Option<f64>, _>("deviation_quantity").ok(),
                 "severity": row.try_get::<String, _>("severity").ok(),

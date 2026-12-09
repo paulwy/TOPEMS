@@ -111,7 +111,11 @@ fn datetime_to_string(dt: Option<DateTime<Utc>>) -> String {
 fn row_to_workstation_response(r: &sqlx::postgres::PgRow) -> WorkStationResponse {
     WorkStationResponse {
         id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
-        station_no: r.try_get::<String, _>("station_no").unwrap_or_default(),
+        station_no: r
+            .try_get::<Option<String>, _>("station_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         name: r.try_get::<String, _>("name").unwrap_or_default(),
         workshop_id: r
             .try_get::<Option<Uuid>, _>("workshop_id")

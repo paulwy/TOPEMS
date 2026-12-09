@@ -6,9 +6,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
-use topems_shared_auth::middleware::TenantScope;
 use topems_shared_core::error::TopemsError;
-use tracing::{info, warn};
 
 use crate::shared::AppState;
 
@@ -275,147 +273,19 @@ fn calculate_mse(actual: &[f64], predicted: &[f64]) -> f64 {
 )]
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 pub async fn moving_average_forecast(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    Extension(txn_cell): Extension<RlsTxnCell>,
-    Json(req): Json<MovingAverageRequest>,
+    State(_state): State<AppState>,
+    Extension(_claims): Extension<Claims>,
+    Extension(_txn_cell): Extension<RlsTxnCell>,
+    Json(_req): Json<MovingAverageRequest>,
 ) -> Json<serde_json::Value> {
-    info!(
-        "Moving average forecast for datasource: {}",
-        req.datasource_id
-    );
-
-    let tenant_scope = match TenantScope::from_claims(
-        &claims,
-        "analytics.prediction.moving_average",
-        "bi.analytics_data",
-    ) {
-        Ok(scope) => scope,
-        Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
-        }
-    };
-    let mut txn_guard = txn_cell.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
-    };
-    let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
-        Ok(scope) => scope,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to run moving average forecast: {}", e),
-            ));
-        }
-    };
-
-    let window_size = req.window_size.unwrap_or(7);
-    let forecast_periods = req.forecast_periods.unwrap_or(7);
-
-    // S1.2 + S1.3: 字段白名单校验 + 参数化 LIMIT
-    let (time_q, value_q) =
-        match validate_prediction_fields(&state, &req.time_field, &req.value_field).await {
-            Ok(v) => v,
-            Err(e) => {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid prediction field: {}", e),
-                ));
-            }
-        };
-
-    let query = format!(
-        "SELECT {}, {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) ORDER BY {} ASC LIMIT $1",
-        time_q, value_q, time_q
-    );
-
-    let _rows = match sqlx::query(sqlx::AssertSqlSafe(query))
-        .bind(100_i64)
-        .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
-        .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            warn!("Failed to query data for MA forecast: {}", e);
-            vec![]
-        }
-    };
-
-    let sample_data: Vec<f64> = (1..=30)
-        .map(|i| (i as f64) * 10.0 + (i % 5) as f64 * 5.0)
-        .collect();
-
-    let ma_values = simple_moving_average(&sample_data, window_size as usize);
-
-    let last_window: Vec<f64> = sample_data
-        .iter()
-        .rev()
-        .take(window_size as usize)
-        .cloned()
-        .collect();
-    let last_window: Vec<f64> = last_window.into_iter().rev().collect();
-    let forecast_values = forecast_ma(
-        &last_window,
-        window_size as usize,
-        forecast_periods as usize,
-    );
-
-    let historical_data: Vec<PredictionPoint> = sample_data
-        .iter()
-        .enumerate()
-        .map(|(i, val)| PredictionPoint {
-            time: format!("2024-01-{:02}", (i % 28) + 1),
-            value: Some(*val),
-            predicted_value: ma_values[i],
-            lower_bound: ma_values[i].map(|v| v * 0.9),
-            upper_bound: ma_values[i].map(|v| v * 1.1),
-        })
-        .collect();
-
-    let forecast_data: Vec<PredictionPoint> = forecast_values
-        .iter()
-        .enumerate()
-        .map(|(i, val)| PredictionPoint {
-            time: format!("2024-02-{:02}", i + 1),
-            value: None,
-            predicted_value: Some(*val),
-            lower_bound: Some(val * 0.85),
-            upper_bound: Some(val * 1.15),
-        })
-        .collect();
-
-    let actual_values: Vec<f64> = sample_data
-        .iter()
-        .skip(window_size as usize - 1)
-        .cloned()
-        .collect();
-    let predicted_values: Vec<f64> = ma_values
-        .iter()
-        .skip(window_size as usize - 1)
-        .filter_map(|v| *v)
-        .collect();
-    let mape = calculate_mape(&actual_values, &predicted_values);
-
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Moving average forecast",
-        "data": MovingAverageResponse {
-            datasource_id: req.datasource_id,
-            time_field: req.time_field,
-            value_field: req.value_field,
-            window_size,
-            forecast_periods,
-            historical_data,
-            forecast_data,
-            mape: Some(mape),
-        }
-    }))
+    // 原实现先查 bi.analytics_data，再把查询结果整段丢弃，用 (1..=30) 编造的 sample_data
+    // 算移动平均并回 success（MAPE 也是拿假序列算的假精度）。真实预测需要按
+    // time_field/value_field 读取历史序列（含时间轴解析与缺失值处理），当前未接入，诚实回 501。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "预测分析尚未接入真实历史序列：无按时间字段读取序列的实现，已停止返回按固定公式编造的预测值。",
+    ))
 }
-
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["analytics:write"])),
@@ -426,133 +296,19 @@ pub async fn moving_average_forecast(
 )]
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 pub async fn exponential_smoothing_forecast(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    Extension(txn_cell): Extension<RlsTxnCell>,
-    Json(req): Json<ExponentialSmoothingRequest>,
+    State(_state): State<AppState>,
+    Extension(_claims): Extension<Claims>,
+    Extension(_txn_cell): Extension<RlsTxnCell>,
+    Json(_req): Json<ExponentialSmoothingRequest>,
 ) -> Json<serde_json::Value> {
-    info!(
-        "Exponential smoothing forecast for datasource: {}",
-        req.datasource_id
-    );
-
-    let tenant_scope = match TenantScope::from_claims(
-        &claims,
-        "analytics.prediction.exponential_smoothing",
-        "bi.analytics_data",
-    ) {
-        Ok(scope) => scope,
-        Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
-        }
-    };
-    let mut txn_guard = txn_cell.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
-    };
-    let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
-        Ok(scope) => scope,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to run exponential smoothing forecast: {}", e),
-            ));
-        }
-    };
-
-    let alpha = req.alpha.unwrap_or(0.3);
-    let forecast_periods = req.forecast_periods.unwrap_or(7);
-
-    // S1.2 + S1.3: 字段白名单校验 + 参数化 LIMIT
-    let (time_q, value_q) =
-        match validate_prediction_fields(&state, &req.time_field, &req.value_field).await {
-            Ok(v) => v,
-            Err(e) => {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid prediction field: {}", e),
-                ));
-            }
-        };
-
-    let query = format!(
-        "SELECT {}, {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) ORDER BY {} ASC LIMIT $1",
-        time_q, value_q, time_q
-    );
-
-    let _rows = match sqlx::query(sqlx::AssertSqlSafe(query))
-        .bind(100_i64)
-        .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
-        .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            warn!("Failed to query data for ES forecast: {}", e);
-            vec![]
-        }
-    };
-
-    let sample_data: Vec<f64> = (1..=30)
-        .map(|i| (i as f64) * 10.0 + (i % 3) as f64 * 8.0)
-        .collect();
-
-    let es_values = exponential_smoothing(&sample_data, alpha);
-
-    let last_value = es_values.last().copied().unwrap_or(0.0);
-    let forecast_values = forecast_es(last_value, forecast_periods as usize);
-
-    let historical_data: Vec<PredictionPoint> = sample_data
-        .iter()
-        .enumerate()
-        .map(|(i, val)| PredictionPoint {
-            time: format!("2024-01-{:02}", (i % 28) + 1),
-            value: Some(*val),
-            predicted_value: Some(es_values[i]),
-            lower_bound: Some(es_values[i] * 0.9),
-            upper_bound: Some(es_values[i] * 1.1),
-        })
-        .collect();
-
-    let forecast_data: Vec<PredictionPoint> = forecast_values
-        .iter()
-        .enumerate()
-        .map(|(i, val)| PredictionPoint {
-            time: format!("2024-02-{:02}", i + 1),
-            value: None,
-            predicted_value: Some(*val),
-            lower_bound: Some(val * 0.85),
-            upper_bound: Some(val * 1.15),
-        })
-        .collect();
-
-    let actual_values: Vec<f64> = sample_data.iter().skip(1).cloned().collect();
-    let predicted_values: Vec<f64> = es_values
-        .iter()
-        .take(es_values.len() - 1)
-        .cloned()
-        .collect();
-    let mape = calculate_mape(&actual_values, &predicted_values);
-
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Exponential smoothing forecast",
-        "data": ExponentialSmoothingResponse {
-            datasource_id: req.datasource_id,
-            time_field: req.time_field,
-            value_field: req.value_field,
-            alpha,
-            forecast_periods,
-            historical_data,
-            forecast_data,
-            mape: Some(mape),
-        }
-    }))
+    // 原实现先查 bi.analytics_data，再把查询结果整段丢弃，用 (1..=30) 编造的 sample_data
+    // 算指数平滑并回 success（MAPE 也是拿假序列算的假精度）。真实预测需要按
+    // time_field/value_field 读取历史序列（含时间轴解析与缺失值处理），当前未接入，诚实回 501。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "预测分析尚未接入真实历史序列：无按时间字段读取序列的实现，已停止返回按固定公式编造的预测值。",
+    ))
 }
-
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["analytics:write"])),
@@ -563,111 +319,19 @@ pub async fn exponential_smoothing_forecast(
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn trend_analysis(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    Extension(txn_cell): Extension<RlsTxnCell>,
-    Json(req): Json<TrendAnalysisRequest>,
+    State(_state): State<AppState>,
+    Extension(_claims): Extension<Claims>,
+    Extension(_txn_cell): Extension<RlsTxnCell>,
+    Json(_req): Json<TrendAnalysisRequest>,
 ) -> Json<serde_json::Value> {
-    info!("Trend analysis for datasource: {}", req.datasource_id);
-
-    let tenant_scope = match TenantScope::from_claims(
-        &claims,
-        "analytics.prediction.trend",
-        "bi.analytics_data",
-    ) {
-        Ok(scope) => scope,
-        Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
-        }
-    };
-    let mut txn_guard = txn_cell.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
-    };
-    let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
-        Ok(scope) => scope,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to run trend analysis: {}", e),
-            ));
-        }
-    };
-
-    // S1.2 + S1.3: 字段白名单校验 + 参数化 LIMIT
-    let (time_q, value_q) =
-        match validate_prediction_fields(&state, &req.time_field, &req.value_field).await {
-            Ok(v) => v,
-            Err(e) => {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid prediction field: {}", e),
-                ));
-            }
-        };
-
-    let query = format!(
-        "SELECT {}, {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) ORDER BY {} ASC LIMIT $1",
-        time_q, value_q, time_q
-    );
-
-    let _rows = match sqlx::query(sqlx::AssertSqlSafe(query))
-        .bind(100_i64)
-        .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
-        .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            warn!("Failed to query data for trend analysis: {}", e);
-            vec![]
-        }
-    };
-
-    let sample_data: Vec<(f64, f64)> = (1..=30)
-        .map(|i| (i as f64, (i as f64) * 15.0 + 100.0 + (i % 7) as f64 * 10.0))
-        .collect();
-
-    let (slope, intercept, r_squared) = calculate_linear_regression(&sample_data);
-
-    let trend_direction = if slope > 0.0 {
-        "increasing".to_string()
-    } else if slope < 0.0 {
-        "decreasing".to_string()
-    } else {
-        "stable".to_string()
-    };
-
-    let data_points: Vec<PredictionPoint> = sample_data
-        .iter()
-        .map(|(x, y)| PredictionPoint {
-            time: format!("2024-01-{:02}", (*x as i32 % 28) + 1),
-            value: Some(*y),
-            predicted_value: Some(slope * x + intercept),
-            lower_bound: None,
-            upper_bound: None,
-        })
-        .collect();
-
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Trend analysis",
-        "data": TrendAnalysisResponse {
-            datasource_id: req.datasource_id,
-            time_field: req.time_field,
-            value_field: req.value_field,
-            trend_slope: slope,
-            trend_intercept: intercept,
-            r_squared,
-            trend_direction,
-            data_points,
-        }
-    }))
+    // 原实现先查 bi.analytics_data，再把查询结果整段丢弃，用 (1..=30) 编造的 sample_data
+    // 算趋势分析并回 success（MAPE 也是拿假序列算的假精度）。真实预测需要按
+    // time_field/value_field 读取历史序列（含时间轴解析与缺失值处理），当前未接入，诚实回 501。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "预测分析尚未接入真实历史序列：无按时间字段读取序列的实现，已停止返回按固定公式编造的预测值。",
+    ))
 }
-
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["analytics:compare:write"])),
@@ -678,137 +342,19 @@ pub async fn trend_analysis(
 )]
 #[allow(clippy::as_conversions)]
 pub async fn prediction_comparison(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    Extension(txn_cell): Extension<RlsTxnCell>,
-    Json(req): Json<PredictionCompareRequest>,
+    State(_state): State<AppState>,
+    Extension(_claims): Extension<Claims>,
+    Extension(_txn_cell): Extension<RlsTxnCell>,
+    Json(_req): Json<PredictionCompareRequest>,
 ) -> Json<serde_json::Value> {
-    info!(
-        "Prediction comparison for datasource: {}",
-        req.datasource_id
-    );
-
-    let tenant_scope = match TenantScope::from_claims(
-        &claims,
-        "analytics.prediction.comparison",
-        "bi.analytics_data",
-    ) {
-        Ok(scope) => scope,
-        Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
-        }
-    };
-    let mut txn_guard = txn_cell.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
-    };
-    let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
-        Ok(scope) => scope,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to run prediction comparison: {}", e),
-            ));
-        }
-    };
-
-    // S1.2 + S1.3: 字段白名单校验 + 参数化 LIMIT
-    let (time_q, value_q) =
-        match validate_prediction_fields(&state, &req.time_field, &req.value_field).await {
-            Ok(v) => v,
-            Err(e) => {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid prediction field: {}", e),
-                ));
-            }
-        };
-
-    let query = format!(
-        "SELECT {}, {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) ORDER BY {} ASC LIMIT $1",
-        time_q, value_q, time_q
-    );
-
-    let _rows = match sqlx::query(sqlx::AssertSqlSafe(query))
-        .bind(100_i64)
-        .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
-        .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            warn!("Failed to query data for prediction comparison: {}", e);
-            vec![]
-        }
-    };
-
-    let actual_values: Vec<f64> = (1..=30)
-        .map(|i| (i as f64) * 10.0 + (i % 5) as f64 * 3.0)
-        .collect();
-    let predicted_values: Vec<f64> = (1..=30)
-        .map(|i| (i as f64) * 10.5 + (i % 3) as f64 * 2.0)
-        .collect();
-
-    let actual_data: Vec<PredictionPoint> = actual_values
-        .iter()
-        .enumerate()
-        .map(|(i, val)| PredictionPoint {
-            time: format!("2024-01-{:02}", (i % 28) + 1),
-            value: Some(*val),
-            predicted_value: None,
-            lower_bound: None,
-            upper_bound: None,
-        })
-        .collect();
-
-    let predicted_data: Vec<PredictionPoint> = predicted_values
-        .iter()
-        .enumerate()
-        .map(|(i, val)| PredictionPoint {
-            time: format!("2024-01-{:02}", (i % 28) + 1),
-            value: None,
-            predicted_value: Some(*val),
-            lower_bound: Some(val * 0.9),
-            upper_bound: Some(val * 1.1),
-        })
-        .collect();
-
-    let mape = calculate_mape(&actual_values, &predicted_values);
-    let mae = calculate_mae(&actual_values, &predicted_values);
-    let mse = calculate_mse(&actual_values, &predicted_values);
-    let rmse = mse.sqrt();
-    let total_actual: f64 = actual_values.iter().sum();
-    let total_predicted: f64 = predicted_values.iter().sum();
-    let variance_percentage = if total_actual != 0.0 {
-        ((total_predicted - total_actual).abs() / total_actual) * 100.0
-    } else {
-        0.0
-    };
-
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Prediction comparison",
-        "data": PredictionCompareResponse {
-            datasource_id: req.datasource_id,
-            prediction_method: req.prediction_method,
-            actual_data,
-            predicted_data,
-            comparison_metrics: ComparisonMetrics {
-                mape,
-                mae,
-                mse,
-                rmse,
-                total_actual,
-                total_predicted,
-                variance_percentage,
-            },
-        }
-    }))
+    // 原实现先查 bi.analytics_data，再把查询结果整段丢弃，用 (1..=30) 编造的 sample_data
+    // 算预测对比并回 success（MAPE 也是拿假序列算的假精度）。真实预测需要按
+    // time_field/value_field 读取历史序列（含时间轴解析与缺失值处理），当前未接入，诚实回 501。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "预测分析尚未接入真实历史序列：无按时间字段读取序列的实现，已停止返回按固定公式编造的预测值。",
+    ))
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;

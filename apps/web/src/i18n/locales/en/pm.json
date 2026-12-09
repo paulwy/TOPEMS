@@ -1,75 +1,4 @@
 {
-  "template_page": {
-    "notifications": {
-      "create_error_title": "Failed to create project",
-      "create_error_message": "Please retry later or contact the system administrator"
-    },
-    "templates": {
-      "software_dev": {
-        "name": "R&D Project Template",
-        "description": "Suitable for software R&D, product development and other technical projects, including requirements analysis, design, development, testing, and launch phases",
-        "tags": {
-          "research": "R&D",
-          "technology": "Technology",
-          "agile": "Agile"
-        }
-      },
-      "construction": {
-        "name": "Construction Project Template",
-        "description": "Suitable for construction and infrastructure projects, including planning, design, construction, and acceptance phases",
-        "tags": {
-          "construction": "Construction",
-          "architecture": "Architecture",
-          "engineering": "Engineering"
-        }
-      },
-      "design": {
-        "name": "Design Project Template",
-        "description": "Suitable for product design, UI design, brand design and other creative projects, including research, concept design, and proposal confirmation phases",
-        "tags": {
-          "design": "Design",
-          "creative": "Creative",
-          "brand": "Brand"
-        }
-      },
-      "marketing": {
-        "name": "Marketing Template",
-        "description": "Suitable for marketing campaigns, promotional activities, brand publicity projects, including planning, execution, monitoring, and evaluation phases",
-        "tags": {
-          "market": "Market",
-          "marketing": "Marketing",
-          "promotion": "Promotion"
-        }
-      },
-      "production": {
-        "name": "Production Project Template",
-        "description": "Suitable for product production and mass manufacturing projects, including process design, procurement, production, and quality inspection phases",
-        "tags": {
-          "production": "Production",
-          "manufacturing": "Manufacturing",
-          "process": "Process"
-        }
-      },
-      "training": {
-        "name": "Training Project Template",
-        "description": "Suitable for employee training, skill improvement, knowledge popularization projects, including needs analysis, course design, and implementation evaluation phases",
-        "tags": {
-          "training": "Training",
-          "education": "Education",
-          "learning": "Learning"
-        }
-      }
-    },
-    "actions": {
-      "create_project": "Create Project"
-    },
-    "search": {
-      "placeholder": "Search template name, type or tags..."
-    },
-    "empty": {
-      "no_templates": "No matching templates found"
-    }
-  },
   "project_detail": {
     "title": "Project Detail",
     "not_evaluated": "Not Evaluated",
@@ -122,325 +51,7 @@
     "belongs_to_phase": "Belongs To Phase",
     "no_milestone_data": "No milestone data"
   },
-  "contract_create_page": {
-    "validation": {
-      "contract_code_required": "Contract Code is required",
-      "contract_name_required": "Contract Name is required",
-      "amount_positive": "Contract amount must be greater than 0",
-      "tax_rate_range": "Tax rate must be between 0-100"
-    },
-    "contract_types": {
-      "construction": "Construction Contract",
-      "service": "Service Contract",
-      "purchase": "Purchase Contract",
-      "sales": "Sales Contract"
-    },
-    "contract_categories": {
-      "main": "Main Contract",
-      "supplement": "Supplement Agreement",
-      "servicelevel": "Service Level Agreement"
-    },
-    "currencies": {
-      "cny": "CNY",
-      "usd": "USD",
-      "eur": "EUR"
-    },
-    "messages": {
-      "create_success": "Contract created successfully",
-      "create_failed": "Create failed",
-      "error": "Failed to create contract"
-    },
-    "sections": {
-      "basic": {
-        "title": "Basic Info",
-        "description": "Contract Basic Information"
-      },
-      "parties": {
-        "title": "Contract Parties",
-        "description": "Contract Party A and B Information"
-      },
-      "amount": {
-        "title": "Amount and Currency",
-        "description": "Contract Amount Information"
-      },
-      "dates": {
-        "title": "Date Information",
-        "description": "Contract Date Related Information"
-      },
-      "description": {
-        "title": "Contract Description",
-        "description": "Contract Detailed Description"
-      }
-    },
-    "fields": {
-      "related_project": "Related Project",
-      "select_project": "Select Project...",
-      "contract_code": "Contract Code",
-      "contract_code_placeholder": "Enter Contract Code...",
-      "contract_name": "Contract Name",
-      "contract_name_placeholder": "Enter Contract Name...",
-      "contract_type": "Contract Type",
-      "contract_category": "Contract Category",
-      "party_a": "Party A",
-      "party_a_placeholder": "Enter Party A Name...",
-      "party_b": "Party B",
-      "party_b_placeholder": "Enter Party B Name...",
-      "amount": "Contract Amount",
-      "amount_placeholder": "Enter Contract Amount...",
-      "currency": "Currency",
-      "tax_rate": "Tax Rate (%)",
-      "tax_rate_placeholder": "Enter Tax Rate...",
-      "signing_date": "Signing Date",
-      "signing_date_placeholder": "Select Signing Date...",
-      "effective_date": "Effective Date",
-      "effective_date_placeholder": "Select Effective Date...",
-      "end_date": "End Date",
-      "end_date_placeholder": "Select End Date...",
-      "description": "Description",
-      "description_placeholder": "Enter Contract Description......"
-    },
-    "page": {
-      "title": "Create Contract",
-      "subtitle": "Fill in contract basic information"
-    },
-    "breadcrumbs": {
-      "home": "Home",
-      "project_management": "Project Management",
-      "contract_management": "Contract Management",
-      "create_contract": "Create Contract"
-    },
-    "actions": {
-      "create_contract": "Create Contract",
-      "cancel": "Cancel"
-    }
-  },
-  "project_create_page": {
-    "validation": {
-      "name_required": "Project Name is required",
-      "code_required": "Project Code is required",
-      "budget_non_negative": "Budget amount must be non-negative",
-      "start_date_required": "Start Date is required",
-      "end_date_required": "End Date is required"
-    },
-    "project_types": {
-      "research": {
-        "label": "Research Project",
-        "description": "Experiment-driven, innovative research, patent application"
-      },
-      "production": {
-        "label": "Production Project",
-        "description": "Standardized production, quality control, mass production"
-      },
-      "construction": {
-        "label": "Construction Project",
-        "description": "Resource-intensive, long cycle, engineering construction"
-      },
-      "design": {
-        "label": "Design Project",
-        "description": "Iterative design, version management, product design"
-      },
-      "service": {
-        "label": "Service Project",
-        "description": "Customer-oriented, flexible delivery, consulting services"
-      }
-    },
-    "messages": {
-      "create_success": "Project created successfully",
-      "create_failed": "Create failed",
-      "error": "Failed to create project"
-    },
-    "sections": {
-      "basic": {
-        "title": "Basic Info",
-        "description": "Project Basic Information"
-      },
-      "description": {
-        "title": "Project Description",
-        "description": "Project Detailed Description"
-      },
-      "budget": {
-        "title": "Budget and Leader",
-        "description": "Project Budget and Leader Information"
-      },
-      "dates": {
-        "title": "Time Schedule",
-        "description": "Project Start and End Time"
-      },
-      "tags": {
-        "title": "Tags",
-        "description": "Project Tags"
-      }
-    },
-    "fields": {
-      "project_name": "Project Name",
-      "project_name_placeholder": "Enter Project Name...",
-      "project_code": "Project Code",
-      "project_code_placeholder": "Enter Project Code...",
-      "project_type": "Project Type",
-      "description": "Description",
-      "description_placeholder": "Enter Project Description......",
-      "budget": "Project Budget",
-      "budget_placeholder": "Enter Budget Amount...",
-      "leader": "Project Leader",
-      "leader_placeholder": "Enter Leader Name...",
-      "start_date": "Start Date",
-      "start_date_placeholder": "Select Start Date...",
-      "end_date": "End Date",
-      "end_date_placeholder": "Select End Date...",
-      "tags": "Tags",
-      "tags_placeholder": "Separate multiple tags with commas"
-    },
-    "page": {
-      "title": "Create Project",
-      "subtitle": "Fill in project basic information"
-    },
-    "breadcrumbs": {
-      "home": "Home",
-      "project_management": "Project Management",
-      "project_list": "Project List",
-      "create_project": "Create Project"
-    },
-    "actions": {
-      "save_project": "Save Project",
-      "cancel": "Cancel"
-    }
-  },
-  "contract_list_page": {
-    "messages": {
-      "create_failed": "Failed to create contract",
-      "update_failed": "Failed to update contract",
-      "delete_failed": "Failed to delete contract"
-    },
-    "actions": {
-      "view_detail": "View Details"
-    },
-    "stats": {
-      "total_contracts": "Total Contracts",
-      "active_contracts": "Executing",
-      "pending_contracts": "Pending Approval",
-      "total_amount": "Total Amount"
-    },
-    "breadcrumbs": {
-      "home": "Home",
-      "project_management": "Project Management",
-      "contract_management": "Contract Management"
-    }
-  },
-  "contract_detail_page": {
-    "status": {
-      "draft": "Draft",
-      "pending": "Pending Approval",
-      "approved": "Approved",
-      "active": "Executing",
-      "completed": "Completed",
-      "cancelled": "Cancelled"
-    },
-    "contract_types": {
-      "construction": "Construction Contract",
-      "service": "Service Contract",
-      "purchase": "Purchase Contract",
-      "sales": "Sales Contract"
-    },
-    "title": "Contract Detail",
-    "overview": {
-      "basic_info": "Basic Info",
-      "contract_no": "Contract No.",
-      "contract_type": "Contract Type",
-      "amount": "Contract Amount",
-      "sign_date": "Signing Date",
-      "end_date": "End Date",
-      "parties_info": "Parties Information",
-      "party_a": "Party A",
-      "party_b": "Party B",
-      "party_a_contact": "Party A Contact",
-      "party_b_contact": "Party B Contact",
-      "description": "Contract Description"
-    },
-    "milestones": {
-      "title": "Contract Milestones",
-      "empty": "No milestone data",
-      "status_completed": "Completed",
-      "status_pending": "Pending",
-      "target_date": "Target Date"
-    },
-    "payments": {
-      "title": "Payment Schedule",
-      "empty": "No payment schedule data",
-      "period": "Period",
-      "period_value": "Period {{index}}",
-      "due_date": "Due Date",
-      "amount": "Amount",
-      "percentage": "Percentage",
-      "status": "Status",
-      "remark": "Remarks",
-      "status_paid": "Paid",
-      "status_pending": "Pending",
-      "status_overdue": "Overdue"
-    },
-    "tabs": {
-      "overview": "Overview",
-      "milestones": "Milestones",
-      "payments": "Payment Schedule"
-    },
-    "info_card": {
-      "amount": "Contract Amount",
-      "party_a": "Party A",
-      "party_b": "Party B",
-      "sign_date": "Signing Date"
-    },
-    "breadcrumbs": {
-      "home": "Home",
-      "project_management": "Project Management",
-      "contracts": "Contracts",
-      "contract_detail": "Contract Detail"
-    }
-  },
   "pm.pm_project_create_page.k33": "Select owner...",
-  "projectlist": {
-    "load_list_failed": "Failed to load project list",
-    "create_failed": "Failed to create project",
-    "update_failed": "Failed to update project",
-    "delete_failed": "Failed to delete project"
-  },
-  "projectcreatewizard": {
-    "basic_info": "Basic Info",
-    "fill_basic_info": "Fill in project name and description",
-    "project_name": "Project Name",
-    "project_desc": "Project Description",
-    "manager_config": "Owner Configuration",
-    "select_manager": "Select project owner and team",
-    "project_manager": "Project Owner",
-    "priority": "Priority",
-    "urgent": "Urgent",
-    "high": "High",
-    "medium": "Medium",
-    "low": "Low",
-    "time_plan": "Time Plan",
-    "set_dates": "Set project start and end dates",
-    "start_date": "Start Date",
-    "end_date": "End Date",
-    "budget_config": "Budget Configuration",
-    "set_budget": "Set project budget",
-    "budget_amount": "Project Budget (CNY)",
-    "budget_optional": "Budget Set To Optional, Can be modified later in project details",
-    "confirm_info": "Confirm Info",
-    "confirm_submit": "Confirm project info is correct and submit",
-    "manager": "Owner",
-    "budget": "Budget",
-    "not_filled": "Not Filled",
-    "not_set": "Not Set",
-    "zhang_san": "Zhang San",
-    "li_si": "Li Si",
-    "wang_wu": "Wang Wu",
-    "success": "Success",
-    "create_success": "Project created successfully",
-    "fail": "Failed",
-    "create_fail": "Failed to create project",
-    "wizard_title": "New Project Wizard",
-    "wizard_subtitle": "Guided project creation, step by step",
-    "create_project": "Create Project",
-    "yuan": "CNY"
-  },
   "dashboard_page": {
     "": "Quick Actions",
     "medium": "In Development",
@@ -626,20 +237,6 @@
     "update_failed": "Failed to update resource",
     "delete_failed": "Failed to delete resource"
   },
-  "pm_template_page": {
-    "": "Learning",
-    "create_project_fail": "Failed to create project",
-    "project_template": "Training Project Template",
-    "product_project_analytics_test": "For software R&D and product development projects, includes requirements, design, development, testing, launch phases",
-    "project": "New Project",
-    "product_ui_project_confirm": "Product Design, UIDesign, Brand Design Creative Project, Include Research, Design, Plan Confirm Phase",
-    "template": "Marketing Campaign Template",
-    "product_product_project_process_purchase": "For production and mass manufacturing projects, includes process design, procurement, production, QC phases",
-    "process": "Process",
-    "employee_project_analytics": "For training, skill improvement and knowledge projects, includes requirements, course design, implementation, evaluation phases",
-    "search_template_name_type_tags": "Search template name, type or tag...",
-    "product_project_process_purchase": "For production and mass manufacturing projects, includes process design, procurement, production, QC phases"
-  },
   "project_create_wizard_page": {
     "basic_info": "Basic Info",
     "fill_project_name_desc": "Fill in project name and description",
@@ -674,30 +271,6 @@
     "project_create_fail": "Failed to create project",
     "create_project_project_info": "Guided project creation, step by step",
     "create_project": "Create Project"
-  },
-  "project_master_detail_page": {
-    "project": "New Project",
-    "zhangsan": "Zhang San",
-    "project_erp_analytics": "Company-wide digital transformation project, including ERP system upgrade, data analysis platform construction etc.",
-    "manage": "Customer Management System",
-    "lisi": "Li Si",
-    "manage_analytics": "Next-gen CRM system, supports multi-channel customer access and intelligent analysis",
-    "wangwu": "Wang Wu",
-    "process_low_high": "Supply chain process optimization, reduce stock cost, improve delivery efficiency",
-    "": "Progress",
-    "ai_manage": "AI-based smart warehousing system, achieves automated inbound and outbound",
-    "project_name": "Project Name",
-    "in_progress_medium": "In Progress",
-    "budget": "Budget",
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "urgent": "Urgent",
-    "project_in_progress_medium": "Project In Progress",
-    "project_list": "Project List",
-    "manage_project_project_detail": "View and manage all projects, click a project for details",
-    "select_project": "Select Project",
-    "list_mediumselect_project_info": "Select a project from the left list to view details"
   },
   "project_task_kanban_page": {
     "": "Completed",
@@ -974,9 +547,6 @@
       "k13": "Resource Management",
       "k16": "Text 9fe862"
     },
-    "pm_template_page": {
-      "k35": "Text 5c9a55"
-    },
     "project_task_kanban_page": {
       "k11": "Design database schema, indexes, and constraints",
       "restfulapi_15": "Write RESTful API interface document",
@@ -1074,19 +644,7 @@
       "submit": "Create"
     },
     "project_master_detail_page": {
-      "k2": "Company-wide digital transformation project, including ERP system upgrade, data analysis platform construction etc.",
-      "k5": "Next-gen CRM system, supports multi-channel customer access and intelligent analysis",
-      "k8": "Supply chain process optimization, reduce stock cost, improve delivery efficiency",
-      "k11": "AI-based smart warehousing system, achieves automated inbound and outbound",
       "k18": "Progress",
-      "k0": "Digital Transformation Project",
-      "k1": "Zhang San",
-      "k3": "Customer Management System",
-      "k4": "Li Si",
-      "k6": "Supply Chain Optimization Project",
-      "k7": "Wang Wu",
-      "k9": "Smart Warehousing System",
-      "k10": "Zhao Liu",
       "k12": "Project Name",
       "k13": "Owner",
       "k14": "Status",
@@ -1105,10 +663,7 @@
       "k28": "View and manage all projects, click a project for details",
       "k29": "Select Project",
       "k30": "Select a project from the left list to view details",
-      "k31": "New Project",
-      "k38": "Text 13d043",
-      "k41": "Text 3b94c7",
-      "k39": "Text 2f2721"
+      "k31": "New Project"
     },
     "dashboard_page": {
       "k32": "Project",
@@ -1373,7 +928,6 @@
   "pm.pm_report_page.label_04ab9d": "This Year",
   "pm.pm_report_page.attr_4fcf74": "Export Report",
   "pm.pm_resource_page.k15": "Select Project",
-  "pm.pm_template_page.k34": "No matching templates found",
   "pm.pm_contract_detail_page.k58": "Paid",
   "pm.pm_contract_detail_page.k53": "Overdue",
   "pm.pm_report_page.load_failed": "Failed to load report data",

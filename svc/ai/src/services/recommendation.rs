@@ -555,7 +555,7 @@ impl RecommendationService {
             let doc_id: Uuid = row.get("id");
             let title: String = row.get("title");
             let description: Option<String> = row.get("description");
-            let category: String = row.get("category");
+            let category: Option<String> = row.get("category");
 
             items.push(RecommendationItem {
                 id: doc_id.to_string(),

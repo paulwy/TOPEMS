@@ -12,3 +12,6 @@ export type { FilterChipProps } from './FilterChip';
 
 export { Pagination } from './Pagination';
 export type { PaginationProps } from './Pagination';
+
+export { PageSizeSelect, PAGE_SIZE_OPTIONS } from './PageSizeSelect';
+export type { PageSizeSelectProps } from './PageSizeSelect';

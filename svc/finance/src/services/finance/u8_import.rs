@@ -204,13 +204,16 @@ impl FinanceService {
     ) -> Result<ImportStatusResponse, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
-        let record: U8ImportRecord = sqlx::query_as(
+        // 记录不存在应回 404，不能让 fetch_one 的 RowNotFound 落成 500。
+        let record: Option<U8ImportRecord> = sqlx::query_as(
             only_own_schema_query!("finance", "SELECT id, tenant_id, import_batch_no, source_system, import_time, total_count, success_count, failed_count, status, error_message, created_by, created_at, updated_at FROM finance.finance_u8_import_records WHERE (tenant_id = $1::uuid) AND id = $2"),
         )
         .bind(tenant_id)
         .bind(import_id)
-        .fetch_one(&mut scope)
+        .fetch_optional(&mut scope)
         .await?;
+        let record =
+            record.ok_or_else(|| TopemsError::NotFound("U8 导入记录不存在".to_string()))?;
 
         Ok(ImportStatusResponse {
             import_id: record.id,

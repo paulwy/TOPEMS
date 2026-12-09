@@ -26,8 +26,8 @@ use super::ApiState;
 /// 通讯录条目（字段白名单，禁止加入任何敏感 PII）。
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct DirectoryEntry {
-    /// IAM 用户 ID；仅返回已绑定账号的员工，故非空。
-    pub user_id: Uuid,
+    /// IAM 用户 ID；SQL 侧已过滤 `user_id IS NOT NULL`，列本身可空故按 Option 解码。
+    pub user_id: Option<Uuid>,
     pub employee_id: Uuid,
     pub name: String,
     pub department_id: Option<Uuid>,

@@ -103,7 +103,7 @@ pub async fn create_integration_action(
                 "id": row.try_get::<Uuid, _>("id").ok(),
                 "action_no": row.try_get::<String, _>("action_no").ok(),
                 "status": row.try_get::<String, _>("status").ok(),
-                "priority": row.try_get::<String, _>("priority").ok(),
+                "priority": row.try_get::<Option<String>, _>("priority").ok().flatten(),
             }),
             "集成纠正措施创建成功",
         ),
@@ -163,7 +163,7 @@ pub async fn update_integration_inspection_result(
             serde_json::json!({
                 "id": row.try_get::<Uuid, _>("id").ok(),
                 "inspection_no": row.try_get::<String, _>("inspection_no").ok(),
-                "result": row.try_get::<String, _>("result").ok(),
+                "result": row.try_get::<Option<String>, _>("result").ok().flatten(),
             }),
             "质检结果回写成功",
         ),

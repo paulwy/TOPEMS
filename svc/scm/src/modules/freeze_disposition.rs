@@ -302,7 +302,11 @@ pub async fn list_dispositions(
     for row in orders {
         let order_id: String = row.try_get("order_id").unwrap_or_default();
         let order_status: Option<String> = row.try_get("order_status").ok();
-        let order_amount: f64 = row.try_get("order_amount").unwrap_or(0.0);
+        let order_amount: f64 = row
+            .try_get::<Option<f64>, _>("order_amount")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0);
         let rec = by_order.get(&order_id);
         let disposition = normalize_disposition(
             rec.and_then(|r| r.try_get::<String, _>("disposition").ok())
@@ -463,7 +467,12 @@ pub async fn plan_dispositions(
         .bind(&supplier_name)
         .bind(order_uuid)
         .bind(row.try_get::<Option<String>, _>("po_no").ok().flatten())
-        .bind(row.try_get::<f64, _>("order_amount").unwrap_or(0.0))
+        .bind(
+            row.try_get::<Option<f64>, _>("order_amount")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0),
+        )
         .bind(
             row.try_get::<Option<String>, _>("order_status")
                 .ok()

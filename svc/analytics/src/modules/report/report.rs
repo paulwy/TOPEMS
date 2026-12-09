@@ -93,7 +93,7 @@ pub async fn list_reports(
                 "name": r.get::<String, _>("name"),
                 "description": r.get::<Option<String>, _>("description"),
                 "report_type": r.get::<String, _>("report_type"),
-                "status": r.get::<String, _>("status"),
+                "status": r.get::<Option<String>, _>("status"),
                 "template_id": r.get::<Option<Uuid>, _>("template_id"),
                 "created_by": r.get::<Option<String>, _>("created_by"),
                 "created_at": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
@@ -222,7 +222,7 @@ pub async fn create_report_from_template(
             let t_filter_config: serde_json::Value = row.get("filter_config");
             let t_style_config: serde_json::Value = row.get("style_config");
             let t_columns: serde_json::Value = row.get("columns");
-            let t_output_format: String = row.get("output_format");
+            let t_output_format: Option<String> = row.get("output_format");
             let report_name = req
                 .report_name
                 .unwrap_or_else(|| format!("{} - Report", t_name));
@@ -555,11 +555,11 @@ pub async fn list_export_jobs(
     Path(_report_id): Path<Uuid>,
 ) -> Json<serde_json::Value> {
     info!("Listing export jobs");
-    Json(serde_json::json!({
-        "success": true,
-        "data": [],
-        "total": 0
-    }))
+    // 导出任务表与文件存储均未接入：不能返回「空列表 = 没有任务」冒充成功列表。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "导出任务列表未接入：导出任务执行与文件存储尚未实现",
+    ))
 }
 
 #[utoipa::path(
@@ -573,15 +573,12 @@ pub async fn get_export_job(
     State(_state): State<AppState>,
     Path(_job_id): Path<Uuid>,
 ) -> Json<serde_json::Value> {
-    info!("Getting export job");
-    Json(serde_json::json!({
-        "success": true,
-        "data": {
-            "id": _job_id,
-            "status": "completed",
-            "downloadUrl": "/download/placeholder"
-        }
-    }))
+    info!("Getting export job: {}", _job_id);
+    // 原来对任意 job_id 都编造 status=completed + 占位下载地址，属假成功。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "导出任务查询未接入：导出任务执行与文件存储尚未实现",
+    ))
 }
 
 #[utoipa::path(
@@ -602,10 +599,11 @@ pub async fn download_export(
     Path(_job_id): Path<Uuid>,
 ) -> Json<serde_json::Value> {
     info!("Downloading export: {}", _job_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Download export"
-    }))
+    // 原来对任意 job_id 都回 success 但没有任何文件内容，属假成功。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "导出文件下载未接入：导出任务执行与文件存储尚未实现",
+    ))
 }
 
 // gate: admin-only

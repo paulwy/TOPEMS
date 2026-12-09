@@ -875,9 +875,9 @@ pub async fn get_sync_logs(
                         "target_id": row.get::<Option<Uuid>, _>("target_id"),
                         "target_code": row.get::<Option<String>, _>("target_code"),
                         "operation": row.get::<String, _>("operation"),
-                        "status": row.get::<String, _>("status"),
+                        "status": row.get::<Option<String>, _>("status"),
                         "error_message": row.get::<Option<String>, _>("error_message"),
-                        "retry_count": row.get::<i32, _>("retry_count"),
+                        "retry_count": row.get::<Option<i32>, _>("retry_count"),
                         "executed_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("executed_at"),
                         "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                     })

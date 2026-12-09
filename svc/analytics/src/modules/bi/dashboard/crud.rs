@@ -7,6 +7,7 @@ use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
 use tracing::info;
 
+use crate::modules::bi::widget::WIDGET_CACHE;
 use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
 use crate::shared::AppState;
 
@@ -397,6 +398,18 @@ pub async fn delete_dashboard(
         }
     };
 
+    // 先取该看板的组件 id（同一事务、真实行），提交后逐个失效进程内缓存；
+    // 否则按 widget id 命中缓存的调用方在 TTL 内仍能拿到已删看板的数据。
+    let widget_ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM bi.analytics_widgets WHERE dashboard_id = $1")
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "查询看板组件失败，缓存失效将只跳过组件级清理");
+                Vec::new()
+            });
+
     let result = sqlx::query!(
         r#"
         UPDATE bi.analytics_dashboards SET deleted_at = NOW()
@@ -415,6 +428,9 @@ pub async fn delete_dashboard(
                     500,
                     &format!("Failed to commit dashboard delete: {}", e),
                 ));
+            }
+            for wid in &widget_ids {
+                WIDGET_CACHE.invalidate(wid);
             }
             Json(serde_json::json!({
                 "success": true,
@@ -647,6 +663,34 @@ now,
 
             match result {
                 Ok(new_row) => {
+                    // 原实现只复制看板元数据，widgets 一个都不带，克隆出来是空看板。
+                    // 同一事务内把有效组件逐行复制过去，失败则整体回滚，不留半成品。
+                    let copied = sqlx::query(
+                        "INSERT INTO bi.analytics_widgets \
+                         (id, dashboard_id, name, widget_type, config, position, datasource_id, query_config, cache_ttl_seconds, created_at, updated_at, tenant_id) \
+                         SELECT gen_random_uuid(), $1, name, widget_type, config, position, datasource_id, query_config, cache_ttl_seconds, $2, $2, $3 \
+                         FROM bi.analytics_widgets WHERE dashboard_id = $4 AND deleted_at IS NULL",
+                    )
+                    .bind(new_id)
+                    .bind(now)
+                    .bind(tenant_uuid(&claims))
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await;
+                    match copied {
+                        Ok(r) => info!(
+                            "Cloned dashboard {} -> {} with {} widgets",
+                            id,
+                            new_id,
+                            r.rows_affected()
+                        ),
+                        Err(e) => {
+                            return Json(topems_shared_core::response::error_value(
+                                500,
+                                &format!("Failed to clone dashboard widgets: {}", e),
+                            ));
+                        }
+                    }
                     if let Err(e) = tx.commit().await {
                         return Json(topems_shared_core::response::error_value(
                             500,

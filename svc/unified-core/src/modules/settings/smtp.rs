@@ -112,7 +112,9 @@ pub async fn get_smtp_config(
 
     match result {
         Ok(Some(row)) => {
-            let raw: String = row.get("setting_value");
+            let raw: String = row
+                .get::<Option<String>, _>("setting_value")
+                .unwrap_or_default();
             match serde_json::from_str::<SmtpConfig>(&raw) {
                 Ok(mut cfg) => {
                     // Decrypt the stored password (no-op for legacy plain text)
@@ -189,7 +191,9 @@ pub async fn update_smtp_config(
         .fetch_optional(&mut scope)
         .await;
         if let Ok(Some(row)) = existing {
-            let raw: String = row.get("setting_value");
+            let raw: String = row
+                .get::<Option<String>, _>("setting_value")
+                .unwrap_or_default();
             if let Ok(prev) = serde_json::from_str::<SmtpConfig>(&raw) {
                 // `prev.password` may already be an encrypted blob (pass-through)
                 // or legacy plain text; `encrypt_secret` below handles both.

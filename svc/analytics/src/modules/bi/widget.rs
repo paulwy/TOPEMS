@@ -105,18 +105,6 @@ impl WidgetCache {
         self.cache.remove(widget_id);
     }
 
-    pub fn invalidate_by_dashboard(&self, _dashboard_id: &Uuid) {
-        let to_remove: Vec<Uuid> = self
-            .cache
-            .iter()
-            .filter(|_entry| false)
-            .map(|entry| *entry.key())
-            .collect();
-        for id in to_remove {
-            self.cache.remove(&id);
-        }
-    }
-
     pub fn clear(&self) {
         self.cache.clear();
     }
@@ -721,11 +709,16 @@ pub async fn get_widget_data(
                 columns: vec![],
             };
 
+            // 查询失败时不能再以 success:true 回一个带 error 的 payload：
+            // 调用方只看 success 就会把空图表当正常结果存下来。
             let payload = match chart_service.generate_chart(chart_query).await {
                 Ok(chart_result) => serde_json::to_value(&chart_result).unwrap_or_default(),
                 Err(e) => {
                     warn!("Failed to generate chart for widget {}: {}", id, e);
-                    serde_json::json!({ "error": e.to_string() })
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("Failed to generate chart data: {}", e),
+                    ));
                 }
             };
 
@@ -903,42 +896,6 @@ pub async fn get_widget_data_realtime(
             "Widget not found",
         )),
     }
-}
-
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["analytics:widget:write"])),
-    path = "/widget/{id}/cache/invalidate",
-    tag = "Visualization",
-    operation_id = "invalidate_widget_cache",
-    responses((status = 200, description = "OK")),
-)]
-/// Invalidate widget cache
-pub async fn invalidate_widget_cache(Path(id): Path<Uuid>) -> Json<serde_json::Value> {
-    info!("Invalidating cache for widget: {}", id);
-    WIDGET_CACHE.invalidate(&id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Widget cache invalidated"
-    }))
-}
-
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["analytics:widget:write"])),
-    path = "/widget/cache/invalidate-all",
-    tag = "Visualization",
-    operation_id = "invalidate_all_widget_cache",
-    responses((status = 200, description = "OK")),
-)]
-/// Invalidate all widget cache
-pub async fn invalidate_all_widget_cache() -> Json<serde_json::Value> {
-    info!("Invalidating all widget cache");
-    WIDGET_CACHE.clear();
-    Json(serde_json::json!({
-        "success": true,
-        "message": "All widget cache invalidated"
-    }))
 }
 
 #[cfg(test)]

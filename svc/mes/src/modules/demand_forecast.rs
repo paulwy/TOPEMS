@@ -49,10 +49,10 @@ pub struct DemandForecast {
     pub forecast_quantity: Option<f64>,
     pub actual_quantity: Option<f64>,
     pub accuracy_rate: Option<f64>,
-    pub method: String,
+    pub method: Option<String>,
     pub confidence_level: Option<f64>,
     pub notes: Option<String>,
-    pub status: String,
+    pub status: Option<String>,
     pub tenant_id: Option<Uuid>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
@@ -421,12 +421,12 @@ pub async fn update_forecast(
     let forecast_date = req.forecast_date.or(existing.forecast_date);
     let forecast_quantity = req.forecast_quantity.or(existing.forecast_quantity);
     let actual_quantity = req.actual_quantity.or(existing.actual_quantity);
-    let method = req.method.unwrap_or(existing.method);
+    let method = req.method.or(existing.method).unwrap_or_default();
     let confidence_level = req.confidence_level.or(existing.confidence_level);
     let notes = req.notes.or(existing.notes);
     if let Some(raw) = req.status.as_deref() {
         match DemandForecastStatus::from_db_str(raw) {
-            Some(v) if v.as_db_str() == existing.status => {}
+            Some(v) if Some(v.as_db_str()) == existing.status.as_deref() => {}
             Some(_) => {
                 return ApiResponse::bad_request("需求预测状态只能通过计算/验证/采纳流程变更");
             }
@@ -572,8 +572,11 @@ pub async fn calculate_forecast(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "calculated") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许计算预测", existing.status));
+    if !can_transition(existing.status.as_deref().unwrap_or(""), "calculated") {
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许计算预测",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     // 简单计算：如果没有预测数量，基于历史数据生成（此处简化为保持原值）
@@ -658,8 +661,11 @@ pub async fn validate_forecast(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "validated") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许验证预测", existing.status));
+    if !can_transition(existing.status.as_deref().unwrap_or(""), "validated") {
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许验证预测",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     // 验证：检查预测数量是否合理（>0）
@@ -742,8 +748,11 @@ pub async fn adopt_forecast(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "adopted") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许采纳预测", existing.status));
+    if !can_transition(existing.status.as_deref().unwrap_or(""), "adopted") {
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许采纳预测",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     let now = Utc::now();

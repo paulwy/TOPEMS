@@ -2,6 +2,7 @@
 
 use axum::{
     extract::{Extension, Json, Path, Query, State},
+    response::{IntoResponse, Response},
     Router,
 };
 use chrono::Utc;
@@ -14,6 +15,7 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use crate::modules::financial_report_status::{can_regenerate, normalize_financial_report};
+use crate::modules::report_center::csv_attachment_response;
 use crate::services::FinanceService;
 use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
@@ -2004,7 +2006,7 @@ async fn upsert_report(
         "org_id": row.get::<Option<Uuid>, _>("org_id"),
         "company_id": row.get::<Uuid, _>("company_id"),
         "period": row.get::<String, _>("period"),
-        "currency_code": row.get::<String, _>("currency_code"),
+        "currency_code": row.get::<Option<String>, _>("currency_code"),
         "status": row.get::<String, _>("status"),
         "approval_status": row.get::<String, _>("status"),
         "data": row.get::<serde_json::Value, _>("data"),
@@ -2055,7 +2057,7 @@ async fn fetch_report(
             "org_id": r.get::<Option<Uuid>, _>("org_id"),
             "company_id": r.get::<Uuid, _>("company_id"),
             "period": r.get::<String, _>("period"),
-            "currency_code": r.get::<String, _>("currency_code"),
+            "currency_code": r.get::<Option<String>, _>("currency_code"),
             "status": r.get::<String, _>("status"),
             "approval_status": r.get::<String, _>("status"),
             "data": r.get::<serde_json::Value, _>("data"),
@@ -2063,6 +2065,116 @@ async fn fetch_report(
             "approved_at": r.get::<Option<chrono::DateTime<chrono::Utc>>, _>("approved_at"),
         })
     }))
+}
+
+/// 报表导出的唯一实现：与 `GET /reports/{balance-sheet|income-statement}` 同源——
+/// 先取已生成的法定报表存档（`finance.financial_reports`），没有存档才用
+/// `get_statutory_reports` 实时聚合，保证导出的数字与页面看到的完全一致。
+///
+/// 字段兼容：行项在 `StatutoryBalanceSheet` 里是 `line_code/line_name`，
+/// 历史存档与前端 `BalanceItem` 用的是 `code/name`（早期是 `account_code/account_name`），
+/// 这里按优先级依次读取，避免按某一种 shape 写死导致半边空列。
+pub async fn build_statutory_report_csv(
+    db: &Db,
+    service: &FinanceService,
+    tenant_id: Uuid,
+    company_id: Uuid,
+    report_type: &str,
+    period: &str,
+    currency: &str,
+    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+) -> Result<(String, Vec<u8>), TopemsError> {
+    let archived = fetch_report(
+        db,
+        txn,
+        Some(tenant_id),
+        company_id,
+        report_type,
+        period,
+        currency,
+    )
+    .await
+    .map_err(|e| TopemsError::internal("读取报表存档失败", e))?;
+
+    let report = match archived {
+        Some(r) => r.get("data").cloned().unwrap_or(serde_json::json!({})),
+        None => {
+            let (sheet, statement) = service
+                .get_statutory_reports(tenant_id, company_id, period, txn)
+                .await?;
+            match report_type {
+                "balance_sheet" => serde_json::to_value(&sheet),
+                _ => serde_json::to_value(&statement),
+            }
+            .map_err(|e| TopemsError::internal("报表序列化失败", e))?
+        }
+    };
+
+    let mut wtr = csv::Writer::from_writer(Vec::new());
+    wtr.write_record(["section", "code", "name", "amount"])
+        .map_err(|e| TopemsError::internal("CSV 写入失败", e))?;
+
+    let (sections, totals): (&[&str], &[&str]) = match report_type {
+        "balance_sheet" => (
+            &["assets", "liabilities", "equity"],
+            &["total_assets", "total_liabilities", "total_equity"],
+        ),
+        _ => (
+            &["revenues", "expenses"],
+            &["total_revenue", "total_expense", "net_income"],
+        ),
+    };
+
+    for section in sections {
+        let Some(rows) = report.get(*section).and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for row in rows {
+            let code = row
+                .get("line_code")
+                .or_else(|| row.get("account_code"))
+                .or_else(|| row.get("code"))
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            let name = row
+                .get("line_name")
+                .or_else(|| row.get("account_name"))
+                .or_else(|| row.get("name"))
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            let amount = row.get("amount").map(value_to_plain).unwrap_or_default();
+            wtr.write_record([*section, &code, &name, &amount])
+                .map_err(|e| TopemsError::internal("CSV 写入失败", e))?;
+        }
+    }
+
+    for total in totals {
+        let amount = report.get(*total).map(value_to_plain).unwrap_or_default();
+        wtr.write_record(["total", *total, "", &amount])
+            .map_err(|e| TopemsError::internal("CSV 写入失败", e))?;
+    }
+
+    wtr.flush()
+        .map_err(|e| TopemsError::internal("CSV 落盘失败", e))?;
+    let bytes = wtr
+        .into_inner()
+        .map_err(|e| TopemsError::internal("CSV 关闭失败", e.into_error()))?;
+
+    let period_digits: String = period.chars().filter(|c| c.is_ascii_digit()).collect();
+    let file_name = format!("finance_{report_type}_{period_digits}.csv");
+    Ok((file_name, bytes))
+}
+
+/// 金额在 jsonb 里可能是字符串（`money_str`）或数字，两种都按原值输出。
+fn value_to_plain(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Number(n) => n.to_string(),
+        serde_json::Value::Null => String::new(),
+        other => other.to_string(),
+    }
 }
 
 async fn fetch_history(
@@ -2120,7 +2232,7 @@ async fn fetch_history(
                 "report_type": r.get::<String, _>("report_type"),
                 "org_id": r.get::<Option<Uuid>, _>("org_id"),
                 "period": r.get::<String, _>("period"),
-                "currency_code": r.get::<String, _>("currency_code"),
+                "currency_code": r.get::<Option<String>, _>("currency_code"),
                 "status": r.get::<String, _>("status"),
                 "approval_status": r.get::<String, _>("status"),
                 "data": r.get::<serde_json::Value, _>("data"),
@@ -3102,6 +3214,9 @@ pub async fn unlock_report(
 #[derive(Debug, Deserialize, IntoParams)]
 pub struct ExportQuery {
     pub report_type: Option<String>,
+    /// 与 /reports/{balance-sheet,income-statement} 同口径：报表必须按公司出，
+    /// 单公司租户也不省略。
+    pub company_id: Option<String>,
     pub org_id: Option<String>,
     pub period: Option<String>,
     pub currency_code: Option<String>,
@@ -3116,18 +3231,94 @@ pub struct ExportQuery {
     path = "/reports/export",
     tag = "Financial-Reports",
     operation_id = "export_report",
-    responses((status = 200, description = "OK")),
+    params(
+        ("report_type" = String, Query, description = "balance_sheet / income_statement"),
+        ("company_id" = String, Query, description = "公司 ID（必传）"),
+        ("period" = String, Query, description = "期间（YYYY-MM 或 YYYYMM）"),
+        ("currency_code" = Option<String>, Query, description = "币种，默认 CNY"),
+        ("format" = Option<String>, Query, description = "导出格式，当前仅 csv"),
+        ("org_id" = Option<String>, Query, description = "组织 ID（导出不按组织裁剪）"),
+        ("include_notes" = Option<bool>, Query, description = "预留参数，暂不参与生成"),
+        ("include_comparison" = Option<bool>, Query, description = "预留参数，暂不参与生成"),
+    ),
+    responses(
+        (status = 200, description = "报表 CSV 文件流（text/csv 附件）"),
+        (status = 400, description = "参数非法"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn export_report(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Query(_params): Query<ExportQuery>,
-) -> ApiResponse<serde_json::Value> {
-    // 原实现拼出 /exports/{type}_{org}_{period}.{fmt} 的地址并回「导出成功」，
-    // 该路径没有任何文件产出与下载服务。与 report_center::export_report_handler 同口径下线。
-    ApiResponse::not_implemented(
-        "单报表导出尚未实现真实文件生成与存储，已下线伪造下载地址（/exports/... 不存在）。",
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Query(params): Query<ExportQuery>,
+) -> Response {
+    // 与 POST /api/finance/reports/export 共用同一份真实 CSV 生成器：
+    // 数据来自身份表/利润表的真实账务查询，不再拼 /exports/... 这类不存在的下载地址。
+    let report_type = params.report_type.unwrap_or_default();
+    let period = params.period.unwrap_or_default();
+    let format = params.format.unwrap_or_else(|| "csv".to_string());
+    if format != "csv" {
+        return ApiResponse::<serde_json::Value>::error(
+            400,
+            "当前仅支持 format=csv；xlsx/pdf 生成库未接入",
+        )
+        .into_response();
+    }
+    if !matches!(report_type.as_str(), "balance_sheet" | "income_statement") {
+        return ApiResponse::<serde_json::Value>::error(
+            400,
+            &format!(
+                "report_type 缺失或不受支持（{report_type}）：仅 balance_sheet / income_statement 有真实数据源"
+            ),
+        )
+        .into_response();
+    }
+    if period.is_empty() {
+        return ApiResponse::<serde_json::Value>::error(400, "period 必填（YYYY-MM）")
+            .into_response();
+    }
+    let company_id = match required_company_id(params.company_id.as_deref()) {
+        Ok(v) => v,
+        Err(resp) => return resp.into_response(),
+    };
+    let currency = params.currency_code.as_deref().unwrap_or("CNY");
+    let period = match normalize_report_period(&period) {
+        Ok(v) => v,
+        Err(resp) => return resp.into_response(),
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::<serde_json::Value>::error(500, "请求事务缺失").into_response();
+    };
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => {
+            return ApiResponse::<serde_json::Value>::error(code, &msg).into_response()
+        }
+    };
+    let service =
+        crate::services::FinanceService::new(state.db.clone(), state.workflow_client.clone());
+
+    let (file_name, bytes) = match build_statutory_report_csv(
+        &state.db,
+        &service,
+        tenant_id,
+        company_id,
+        &report_type,
+        &period,
+        currency,
+        txn,
     )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => return crate::shared::err_resp::<serde_json::Value, _>(e).into_response(),
+    };
+
+    csv_attachment_response(&file_name, bytes)
 }
 
 // ============================================================================// V321: 10 个分析报表 handler

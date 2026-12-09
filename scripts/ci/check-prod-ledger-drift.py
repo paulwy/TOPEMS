@@ -57,7 +57,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -65,6 +65,15 @@ MIG_DIR = os.path.join(ROOT, "database", "migrations")
 DEFAULT_SINCE = "20261208070000"
 DEFAULT_ALLOW = os.path.join(ROOT, "scripts", "ci", "migration-checksum-drift-allow.json")
 DEFAULT_DB = "topems_prod"
+
+# 退出码契约（2026-12-09 起区分「漂移」与「读不到」）：
+#   0 = 无未登记漂移（可放行）
+#   1 = 存在未登记漂移（阻断；--since 之上且未在 I3 登记表里）
+#   2 = 用法/仓库侧错误（迁移目录空、同版本多文件、快照文件坏）—— 也按阻断处理，
+#       因为这几种都是「核对本身不可信」，不能当放行
+#   3 = 读不到生产账本（DB-UNREACHABLE，ssh/psql 失败或读到 0 行）—— 不能记成漂移，
+#       调度侧应记 ERROR 而不是 RED（与 patrol-migration-drift.sh 同口径）
+_ERR_READ = "[ledger-drift][ERROR] DB-UNREACHABLE: "
 DEFAULT_PSQL = "/opt/homebrew/bin/psql"
 
 LEDGER_SQL = """
@@ -118,10 +127,12 @@ def load_migrations(mig_dir: str) -> Dict[str, FileRow]:
             continue
         rows[version] = FileRow(version, rel, sha384_of(path))
     if dup:
-        raise SystemExit(
+        print(
             "[ledger-drift] 同一版本存在多个文件，无法判定口径："
-            + "; ".join(f"{v} -> {', '.join(ps)}" for v, ps in sorted(dup.items()))
+            + "; ".join(f"{v} -> {', '.join(ps)}" for v, ps in sorted(dup.items())),
+            file=sys.stderr,
         )
+        raise SystemExit(2)
     return rows
 
 
@@ -157,16 +168,20 @@ def read_ledger_live(args: argparse.Namespace) -> List[LedgerRow]:
         stdin_sql = LEDGER_SQL
     proc = subprocess.run(cmd, input=stdin_sql, capture_output=True, text=True)
     if proc.returncode != 0:
-        raise SystemExit(f"[ledger-drift] 读取生产账本失败：{proc.stderr.strip()[:400]}")
+        print(_ERR_READ + f"读取生产账本失败：{proc.stderr.strip()[:400]}", file=sys.stderr)
+        raise SystemExit(3)
     rows = parse_psql_output(proc.stdout)
     if not rows:
-        raise SystemExit("[ledger-drift] 读到 0 行账本（检查只读通道 / 库名），已中止以免误判全绿")
+        print(_ERR_READ + "读到 0 行账本（检查只读通道 / 库名），已中止以免误判全绿", file=sys.stderr)
+        raise SystemExit(3)
     return rows
 
 
 def make_snapshot(rows: List[LedgerRow], source: str, database: str) -> dict:
     return {
         "_doc": "只读账本快照：version / checksum(sha384 hex) / success / description。由 check-prod-ledger-drift.py --emit-ledger 生成。",
+        # generated_at 供消费方判断快照新鲜度（tag 发布前置入的 attestation 过期即拒）。
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "database": database,
         "source": source,
         "rows": [
@@ -177,13 +192,30 @@ def make_snapshot(rows: List[LedgerRow], source: str, database: str) -> dict:
 
 
 def load_snapshot(path: str) -> List[LedgerRow]:
-    with open(path, "r", encoding="utf-8") as f:
-        d = json.load(f)
+    # 快照读不到 / 不是 JSON / 行结构缺字段 —— 三种都是「核对本身不可信」，按 rc=2 阻断，
+    # 不能落到 Python 默认的 traceback(rc=1)，否则调度侧会把「读不到」误报成「有漂移」。
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+    except OSError as e:
+        print(f"[ledger-drift] 快照不可读：{path}（{e}）", file=sys.stderr)
+        raise SystemExit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        print(f"[ledger-drift] 快照不是合法 JSON：{path}（{e}）", file=sys.stderr)
+        raise SystemExit(2)
+    if not isinstance(d, dict) or not isinstance(d.get("rows"), list):
+        print(f"[ledger-drift] 快照结构不对（缺 rows 数组）：{path}", file=sys.stderr)
+        raise SystemExit(2)
     out = []
-    for r in d.get("rows", []):
-        out.append(LedgerRow(str(r["version"]), str(r["checksum"]).lower(), bool(r["success"]), str(r.get("description", ""))))
+    for r in d["rows"]:
+        try:
+            out.append(LedgerRow(str(r["version"]), str(r["checksum"]).lower(), bool(r["success"]), str(r.get("description", ""))))
+        except (KeyError, TypeError, AttributeError) as e:
+            print(f"[ledger-drift] 快照行结构不对（{e}）：{path}", file=sys.stderr)
+            raise SystemExit(2)
     if not out:
-        raise SystemExit(f"[ledger-drift] 快照 {path} 里没有 rows")
+        print(f"[ledger-drift] 快照 {path} 里没有 rows", file=sys.stderr)
+        raise SystemExit(2)
     return out
 
 

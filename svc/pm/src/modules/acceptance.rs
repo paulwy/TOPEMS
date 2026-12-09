@@ -277,7 +277,7 @@ async fn update_plan(
     };
     let user_id = headers.get("x-username").and_then(|v| v.to_str().ok());
     let details = Some(serde_json::json!({"status": req.status}));
-    let current = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "pm",
         "SELECT status FROM pm.acceptance_plans WHERE id = $1"
     ))
@@ -285,7 +285,8 @@ async fn update_plan(
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(status)) => status,
+        Ok(Some(Some(status))) => status,
+        Ok(Some(None)) => return ApiResponse::conflict("验收计划状态为空，需人工核对数据"),
         Ok(None) => return ApiResponse::not_found("验收计划不存在"),
         Err(e) => {
             tracing::error!("查询验收计划状态失败: {}", e);
@@ -806,7 +807,7 @@ async fn update_record(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
-    let current = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "pm",
         "SELECT status FROM pm.acceptance_records WHERE id = $1"
     ))
@@ -814,7 +815,8 @@ async fn update_record(
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(status)) => status,
+        Ok(Some(Some(status))) => status,
+        Ok(Some(None)) => return ApiResponse::conflict("验收记录状态为空，需人工核对数据"),
         Ok(None) => return ApiResponse::not_found("验收记录不存在"),
         Err(e) => {
             tracing::error!("查询验收记录状态失败: {}", e);

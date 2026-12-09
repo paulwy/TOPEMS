@@ -15,6 +15,12 @@ export type {
 export { chartLinkApi } from './chartLink';
 export type { ChartLinkRule, ChartLinkPayload } from './chartLink';
 
+export { widgetDrilldownApi } from './widgetDrilldown';
+export type { WidgetDrilldownConfig, WidgetDrilldownLevel } from './widgetDrilldown';
+
+export { drilldownApi } from './drilldown';
+export type { DrilldownPath, DrilldownResult, DrilldownQueryRequest } from './drilldown';
+
 export {
   fetchDashboards,
   fetchDashboard,
@@ -47,7 +53,10 @@ export {
   updateWidget,
   deleteWidget,
   fetchWidgetData,
+  fetchWidgetRealtimeData,
 } from './widget';
+
+export type { WidgetRealtimeData } from './widget';
 
 export {
   listDatasets,

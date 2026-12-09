@@ -328,7 +328,55 @@ const FinancialAnalysisPage: React.FC = () => {
     });
   };
 
+  const saveBlob = (blob: Blob, fileName: string) => {
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', fileName);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   const handleExport = async () => {
+    // 资产负债表 / 利润表：走后端真实 CSV（含全部科目行，与页面同一数据源：
+    // 有已生成存档就导存档，没有才实时聚合）。其余 tab 后端没有导出端点，
+    // 沿用前端本地拼 CSV —— 那些数据本身来自真实查询接口。
+    if (activeTab === 'balanceSheet' || activeTab === 'incomeStatement') {
+      if (!companyId) {
+        addNotification({
+          type: 'error',
+          title: i18n.t('erp.financial_analysis_page.k17'),
+          message: i18n.t('erp.financial_analysis_page.k16'),
+        });
+        return;
+      }
+      try {
+        const params = { period: toBackendPeriod(period), company_id: companyId };
+        const blob =
+          activeTab === 'balanceSheet'
+            ? await financeReportApi.exportBalanceSheet(params)
+            : await financeReportApi.exportIncomeStatement(params);
+        const prefix = activeTab === 'balanceSheet' ? 'balance_sheet' : 'income_statement';
+        saveBlob(blob, `finance_${prefix}_${period}.csv`);
+        addNotification({
+          type: 'success',
+          title: i18n.t('erp.financial_analysis_page.k21'),
+          message: i18n.t('erp.financial_analysis_page.csv_20'),
+        });
+      } catch (error) {
+        apiLogger.error(i18n.t('pages.financial_analysis_page.k4'), error);
+        addNotification({
+          type: 'error',
+          title: i18n.t('erp.financial_analysis_page.k23'),
+          message: i18n.t('erp.financial_analysis_page.k22'),
+        });
+      }
+      return;
+    }
+
     try {
       const exportData = currentData;
       if (!exportData) {
@@ -349,14 +397,7 @@ const FinancialAnalysisPage: React.FC = () => {
         .map((row) => row.join(','))
         .join('\n');
       const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(blob);
-      link.setAttribute('href', url);
-      link.setAttribute('download', `financial_report_${period}.csv`);
-      link.style.visibility = 'hidden';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      saveBlob(blob, `financial_report_${period}.csv`);
       addNotification({
         type: 'success',
         title: i18n.t('erp.financial_analysis_page.k21'),

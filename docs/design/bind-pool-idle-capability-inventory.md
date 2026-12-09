@@ -1229,3 +1229,273 @@ PUT 的请求体是**裸规则数组**（不是 `{ links: [...] }`），后端�
 id 与 field ≤64、同源同目标同字段不重复，规范化后只保留四个键整体覆盖写；GET 回 `data.links`。
 前端在进入编辑态前先 GET，读不到就提示并取消进入编辑 —— 否则用户保存会把服务端规则静默覆盖成空。
 新建看板必然无组件、无联动，保存时跳过 links 写入。
+
+## v226（BI 组件级下钻配置，714 → 712，-2；rebase 后重跑为 v227，数字一致）
+
+`bi.analytics_widgets.drilldown_config jsonb NOT NULL DEFAULT '{}'`（`20261209220000_bi_widget_drilldown_config.sql`）
++ `visualization.rs` 两个 drilldown config handler 真读写 + `api/bi/widgetDrilldown.ts` +
+`BIVisualizationPage` 属性面板「下钻设置」区块（启用开关 + 路径下拉 + 保存）。池里
+`GET/PUT /widgets/{widget_id}/drilldown` 两条（原下线候选）转为已绑定，下线候选 598 → 596、总 714 → 712。
+
+配置形状 `{ enabled, path_id, levels }`：`path_id` 只存对 `bi.analytics_drilldown_paths` 的引用（UUID），
+不复制 levels —— 路径改了组件侧不会看到旧副本；levels 只作展示层（≤8 层、每层 name 非空≤64、field ≤64）。
+handler 校验：enabled 布尔、path_id 为 UUID 或 null、启用时 path_id 与 levels 至少一个；组件软删/不存在回 404。
+
+没做的两条（本批不碰）：`POST /widgets/{id}/drilldown/execute` 依赖 `ChartService` 的真实查询链路，
+`POST /widgets/{id}/export` 与 `GET /widgets/{id}/fullscreen` 本质是前端渲染 / 全屏视图能力，服务端没有
+渲染管线，正确处置是把端点下线而不是补一个假 URL，留到下一批按「下线」处理。
+
+## v229（BI 组件实时数据接线，600 → 599，-1，#1055）
+
+`GET /widget/{id}/data/realtime`（`svc/analytics/src/modules/bi/widget.rs:765`）此前无前端入口：
+属性面板的「预览数据」走的是 `/widget/{id}/data`。本批新增 `fetchWidgetRealtimeData`
+（`apps/web/src/api/bi/widget.ts`，`WidgetRealtimeData{widget_id,payload,cached,cached_at}`），
+在 `BIVisualizationPage` 属性面板加「实时数据」块：手动加载/刷新、`cached` 命中 Chip + `cached_at`、
+payload JSON 预览；切换选中组件时清空上一个组件的结果，避免面板串数据。不做自动轮询。
+
+池：候选 600 → 599、下线候选 596 → 595。
+
+备注：`POST /widget/{id}/cache/invalidate` 与 `/cache/invalidate-all` 虽然也在这批候选里，但不做接线也不做
+「保留」——它们清的是进程内 `WIDGET_CACHE`，多实例部署下只清本实例，且无租户隔离（任何租户可清掉全部租户的
+缓存），属不安全能力，处置方向是下线；下线要动 `generated/openapi.d.ts`，等独立批次。
+
+## v231（诊断残留 6 条下线，599 → 593，-6，#1079）
+
+| 端点 | 判据 |
+|---|---|
+| finance `GET /events/published` | 内存事件管道自省，全仓 grep 除定义 + openapi 注册外零引用 |
+| finance `POST /api/finance/events/route` | 手动事件路由，tag `Auto-Backfill`（文档自动补产物），零消费方 |
+| finance `GET /finance/cqrs/views/voucher-summary` | CQRS 投影读视图，与已绑定业务查询并行，零消费方 |
+| finance `GET /finance/cqrs/projection-progress` | 投影进度自省 |
+| analytics `POST /widget/{id}/cache/invalidate` | 清进程内 `WIDGET_CACHE`，多实例只清本实例，无租户隔离 |
+| analytics `POST /widget/cache/invalidate-all` | 同上，清全部组件缓存 |
+
+四件套同批删：handler + `.route()` 挂载 + `openapi.rs` 注册 + DTO/roundtrip 测试（finance 顺带清
+4 个未使用 import）。契约用 `cargo run -p topems-server --bin openapi-gen`（prune）重生成：
+4267 → 4263 paths / 5794 → 5790 ops；analytics 两条原本未入权威 spec，故 paths 只减 4。
+`scripts/ci/spec-floor.json` 手改下调并补审计说明（脚本 `--update` 只抬不降，降线必须手改+写理由）。
+
+本地门禁全过：annotation-path 一致 5802 / 漂移 0、legacy 差额一致、doc-placeholder 三方一致、
+operationId 5790 唯一、floor OK、两 crate `cargo check` 0 warning。
+
+`generated/openapi.d.ts` 本批不动：仓库这份来自聚合产物（2440 paths / 1018 schemas），与权威
+（4263 / 821）已漂移，`--authoritative` 重生成是 16k 行不可评审 diff，留给聚合产物统一批次。
+
+## v233（finance 报表同比接线，593 → 592，-1，#1087）
+
+| 能力 | 处理 | 说明 |
+|---|---|---|
+| finance `GET /api/finance/reports/year-over-year` | 接线 | 真实现（`financial_reports.rs:522`）：两期 `period_net_total` 汇总 `core_finance_ledger` 借贷净额，回 `current` / `previous_year` / `changes`（`net_change` + `growth_rate`）。新增 `reportApi.getReportYearOverYear` + `FinanceReportsPage`「同比净额」柱图，期间下拉为 `YYYY-MM` 且能解析出去年同月才发请求 |
+
+同批比对但**不接线**的报表组条目：`period-over-period` 与已接 `/reports/comparison`+`/reports/trend` 等价
+（单点 vs 区间，池脚本等价登记表只支持同路径骨架变体，跨路径登记不生效）；`item-details` 与已接
+`/reports/account-ledger` 等价且后者字段更全；`financial-analysis/{period}` 是真实分析报告，接它属
+「替换前端自算」的能力升级，单独排期；`comparative/{period}`、`export`、`export/batch`、
+`consolidated/{id}/export` 为诚实 501（缺多期汇总或文件落盘）；`subscriptions/{id}/send-now` 是
+admin-only 且无投递通道（501）；`subscriptions/{id}/history` 执行记录表未接通，返回空集。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第七批」。
+
+## v237（analytics 导出任务 / 自助报表真实性，582 → 578 下线候选，#1106）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `GET /reports/{id}/exports` | 假成功→501 | 原固定回空列表，导出任务表与文件存储均未接入 |
+| analytics `GET /reports/exports/{job_id}` | 假成功→501 | 原对任意 job_id 编造 `status:"completed"` + `/download/placeholder` |
+| analytics `GET /api/bi/reports/exports/{job_id}/download` | 假成功→501 | 原对任意 job_id 回 success 但无文件字节 |
+| analytics `GET /report/{id}/query` | 假值→真值 | SQL 真执行但回填全 Null；改用 `shared::wrap_rows_as_json` + `read_json_rows` 按维度/指标投影真实值 |
+| analytics `GET /report/{id}/export` | 仅表头→真实数据行 | 原来从不查 `bi.analytics_data`；改为同源取数（租户过滤 + 字段白名单 + 10,000 行上限）逐行写 CSV，`format=excel/xlsx` 明确 400 |
+
+顺带把第十批写在本地的 `wrap_as_json_agg` / `read_json_rows` 提到 `svc/analytics/src/shared/mod.rs`
+（`pub(crate)`，列名统一 `__bi_rows`），多维分析 5 条改为引用，消除跨模块复制漂移。
+
+未改（核查结论）：`POST /api/bi/permission/filter` 已是诚实 501；`GET /drilldown/history` 是真 SQL 实现；
+8 条业务专版（rs/lims/qms/ehs/pdm）走 `degraded_analytics` 统一 501。
+`/dashboard/{id}/realtime` 与 `/dashboard/{id}/export|export/pdf|export/excel` 留下一批。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十一批」。
+
+## v238（BI dashboard 实时/导出核查，582/578 不变，#1107）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `GET /dashboard/{id}/realtime` | 核实为真实现 | 租户事务 + `ChartService` 真执行，失败 payload 带 error 不静默 |
+| analytics `GET /dashboard/{id}/export` | 修 format 误读 | 只接受 `format=json`，pdf/excel 400 指路专用端点 |
+| analytics `GET /dashboard/{id}/export/pdf` | 修静默降级 | widgets 查询失败原 `vec![]` 仍回 200 残文件，改 500 |
+| analytics `GET /dashboard/{id}/export/excel` | 修静默降级 | 同上；并更正日志措辞（实际产出 CSV） |
+| analytics `GET /visualization` | 已是诚实 501 | 无持久化可视化对象存储 |
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十二批」。
+
+## v239（可视化创建 501 + U8 导入状态 404 语义，582/578 不变，#1110）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `POST /visualization` | 假创建→501 | 只跑一次 `generate_chart` 并返回结果，不落任何对象、无 id；无持久化存储，与 GET 501 对齐 |
+| finance `GET /api/finance/u8-import/{import_id}/status` | 真实现，修 404 | 真查 `finance.finance_u8_import_records`；`fetch_one` 遇不存在落 500，改 `fetch_optional` + `NotFound` |
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十三批」。
+
+## v240（BI dashboard 克隆带组件，582/578 不变，#1125）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `POST /dashboard/{id}/clone` | 假克隆→真克隆 | 原来只 INSERT 看板壳，widgets 不复制；改为同事务 `INSERT ... SELECT` 复制有效组件，失败回滚 |
+
+核查未改：dashboard 列表三条（DB 真状态过滤已删）、get/patch/delete、create/import、share 四条
+（含归属校验与过期过滤）、templates 五条都是从库读写的真实现。
+已知缺陷登记：`get/update/clone` 的 `query!` SQL 未加 `deleted_at IS NULL`，需带库环境更新 `.sqlx` 才能改。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十四批」。
+
+## v241（widget 缓存空实现修复，582/578 不变，#1128）
+
+| 位置 | 处理 | 说明 |
+|---|---|---|
+| `WidgetCache::invalidate_by_dashboard` | 空实现→删除 | 原 `filter(|_entry| false)` 恒空转且零调用；改由 `delete_dashboard` 按组件 id 逐个真失效 |
+| analytics `GET /widget/{id}/data` | 假成功→500 | 查询失败原回 `success:true` + payload.error，改 500，与 realtime 分支一致 |
+
+登记局限：`/widget/{id}/data/realtime` 缓存命中不校验租户；`WIDGET_CACHE` 进程内、多实例仅清本实例；
+widget 四条 SQL 缺 `deleted_at IS NULL`（等带库环境修）。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十五批」。
+
+## v242（dashboard 刷新失败语义，582/578 不变，#1136）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `POST /dashboard/{id}/refresh` | 假成功→500 | 组件缓存失效阶段的 txn 打开失败原来仍回 `success:true`；组件查询失败 `vec![]` 后仍回 `widgets_refreshed:true`。两处改 500 |
+
+核查未改：`query_dashboard_realtime_data` 失败分支已正确；`bi/websocket.rs` 为真实现（归属校验 + 平台读通道 + 真图表查询 + 定时刷新）。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十六批」。
+
+## v243（finance 报表导出真实化，582/578 不变，#1138）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| finance `GET /reports/export` | 501→真实 CSV | 原来拼不存在的 `/exports/...`；改用共享 `build_report_csv`，返回 `text/csv` 附件 |
+| finance `POST /api/finance/reports/export` | 501→真实 CSV | 原来返回编造的 file_size/download_url；同上，支持 balance_sheet / income_statement |
+
+支持范围：`balance_sheet`（五段科目 + 7 合计）、`income_statement`（科目明细 + 8 指标）；其余类型 400（无真实数据源）。
+契约无变化（`openapi-gen` 新增 0 条）。前端 finance 侧尚无导出入口，留下一批接线。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十七批」。
+
+## v244（报表导出口径统一 + 前端接线，582/578 不变，#1141）
+
+第十七批（#1138）的增强版 CSV 与页面法定报表不是同一套取数（增强版按租户全量、不看公司），
+本批把四个导出入口统一到一个实现 `financial_reports::build_statutory_report_csv`：
+
+| 端点 | 现状 |
+|---|---|
+| `POST /api/finance/reports/export` | 真实 CSV（法定报表、company_id 必传） |
+| `GET /reports/export` | 同上（补 `company_id`/`period`/`currency_code`/`format` 等参数注解） |
+| `GET /reports/balance-sheet/export` | 假 JSON → 真实 `text/csv` 附件 |
+| `GET /reports/income-statement/export` | 假 JSON → 真实 `text/csv` 附件 |
+| `GET /reports/cash-flow/export` | 假 JSON → 诚实 501（现金流分类数据源未接通） |
+
+取数路径与页面 `GET /reports/balance-sheet` 完全一致：先取 `finance.financial_reports` 存档，
+无存档才 `get_statutory_reports` 实时聚合。
+
+前端 `FinancialAnalysisPage` 资产负债/利润表 tab 的「导出」按钮改调后端真文件（原来只拼 3～5 行汇总）。
+`ReportQueryParams` 放宽 `org_id`、新增 `company_id`。
+
+契约：单服务提取后精确替换 5 个 operation，paths/ops 仍 4254/5780，逐端点比对其余部分完全一致。
+遗留：`check-openapi-coverage` 在 main 上即有 1 条 ERP 漂移（consolidation generate 未注册），非本批。
+
+## v245（finance 明细账真实现 + 交易对手/维度明细诚实化，582/578 不变，#1143）
+
+| 端点 | 现状 |
+|---|---|
+| `GET /reports/account-ledger` | 恒空 → 真实明细账（`finance.core_finance_ledger`，科目 + 期间闭区间，分页） |
+| `GET /reports/dimension-detail` | 恒空数组 → 诚实 501（无按维度归集的余额/发生额表） |
+| `GET/PUT /counterparty/customers(/{id})` | 空列表/原样回显 → 诚实 501（客户主数据在 CRM） |
+| `GET/PUT /counterparty/suppliers(/{id})` | 空列表/原样回显 → 诚实 501（供应商主数据在 SRM/MDM） |
+
+明细账新增 `FinanceService::get_account_ledger_range`：`account_id` / `account_code` 过滤 +
+`period` 闭区间（`start_period`/`end_period`，单 `period` 等价同起同止），`ORDER BY voucher_date, id`；
+handler 要求科目与期间范围必传（缺失 400，不返回全库流水），返回 `items/total/page/pagesize/total_pages`。
+
+池数字不变：`reportApi.getAccountLedger` 仍无页面调用点，交易对手前端方法只在单测里被引用。
+
+契约：同步 8 个 operation 的 `responses`（200 描述 + 新增 400/501），paths/ops 仍 4254/5780，其余 4246 个 operation 逐 leaf 比对零改动。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十九批」。
+
+## v246（forecasting 整模块内存桩诚实化，582/578 不变，#1146）
+
+`svc/finance/src/modules/forecasting.rs` 文件内 `sqlx::` 出现 0 次，12 条端点全部内存现编：现金流预测写死金额（乐观 1,920,000 / 中性 1,420,000 / 悲观 1,520,000 一类）、预测准确度写死 87/89/85 + sample_count 180、预算差异硬编码「环比 12%」、智能告警用 `default_rules()` 每次现生成新 UUID 告警且创建/确认/解决均不落库（确认还会回填随机 `rule_id`）。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 现金流预测 | `/forecasting/cash-flow/{period}`、`/scenarios`、`/accuracy` | 写死金额 → 诚实 501 |
+| 预算差异 | `/forecasting/budget-variance/{period}`、`/trend`、`significant` | 写死差异项 → 诚实 501 |
+| 智能告警 | `/forecasting/alerts`、`/alerts/summary`、`/alerts/rules` POST/PUT、`/alerts/{id}/acknowledge`、`/resolve` | 内存规则现编 → 诚实 501 |
+
+12 条统一 `ApiResponse::not_implemented`，三组文案写明缺口。内部模拟算法与单测保留（pub 项不触发 dead_code），登记待整模块下线批次清理；不删路由以免契约一次掉 12 条 path。
+
+契约：同步 12 个 operation 的 `responses`（200 改写 + 新增 501），paths/ops 仍 4254/5780，逐 leaf 比对零越界。两条注解 path 缺 `/api/finance` 前缀（既有缺陷），本次按仓库 spec 已有 path 对齐，不改 path。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十批」。
+
+## v247（erp 主数据治理看板整模块诚实化，582/578 不变，#1148）
+
+`svc/erp/src/modules/master_data_dashboard.rs` 文件内 `sqlx` 出现 0 次，8 条端点全部读写进程内 `LazyLock<GovernanceDashboardStore>`（HashMap）：widget 数据写死（客户 1280 / 供应商 860 / 物料 2100 / 产品 1540，合格率 92.5%，责任人张三李四王五），KpiCard 的 value 用 `refresh_interval × 0.3` 算出，`refresh` 只改时间戳，库里无治理看板表。
+
+| 端点 | 现状 |
+|---|---|
+| `GET /api/erp/master-data-refs/dashboard/{id}` | 内存 store → 诚实 501 |
+| `POST /api/erp/master-data-refs/dashboard` | 内存写入（重启即丢）→ 诚实 501 |
+| `PUT /api/erp/master-data-refs/dashboard/{id}` | 内存更新 → 诚实 501 |
+| `DELETE /api/erp/master-data-refs/dashboard/{id}` | 内存删除 → 诚实 501 |
+| `GET /dashboard/{id}/data` | 写死 widget 数据 → 诚实 501 |
+| `GET /dashboard/kpi/summary` | 写死 KPI 汇总 → 诚实 501 |
+| `POST /dashboard/{id}/refresh` | 假刷新（只改时间戳）→ 诚实 501 |
+| `GET /dashboard/stats` | 内存统计 → 诚实 501 |
+
+删除 164～588 行内部实现段（内存 store + 写死生成器），只留请求 DTO 与 handler；types 保留待整模块下线清理。
+
+契约：同步 8 个 operation 的 `responses`（200 改写 + 新增 501），paths/ops 仍 4254/5780，逐 leaf 比对零越界。
+
+附带结论：settlement_center 的 `/api/finance/api/core/settlement-center/...` 双前缀是**真实对外路径**（`nest("/api/finance")` + 模块内完整路径），`check-route-annotation-paths` 确认一致，注解未改；改相对路径属接口迁移，需单独评估。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十一批」。
+## v248（erp 主数据质量闭环整模块诚实化，582/578 不变，#1150）
+
+`svc/erp/src/modules/master_data_quality_loop.rs`（1737 行）文件内 `sqlx` 出现 0 次，26 条端点全部读写进程内 `OnceLock<Arc<QualityLoopStore>>`（`Mutex<Vec>` / `Mutex<HashMap>`）：建工单直接 push 内存并回「质量工单创建成功」，状态流转只改内存，历史首条写死 `actor: "system"`；修复流执行结果内存拼接；数据域与所有权矩阵存 HashMap；闭环统计对内存计数、重启归零。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 质量工单 | `tickets` 的 create/list/get、`{id}/assign|start|submit|verify|close|reject|escalate|history` | 内存 push / 假成功 → 诚实 501 |
+| 修复工作流 | `repair-workflows` create/list/get、`{id}/execute|approve|verify`、`{id}/steps/{idx}/execute` | 内存执行（legacy 表已下线）→ 诚实 501 |
+| 所有权 | `domains` CRUD 4 条、`ownership-matrix/{entity_type}` get/put、`entities/{entity_type}/owner` | 内存 HashMap → 诚实 501 |
+| 统计 | `quality/loop-stats` | 内存计数 → 诚实 501 |
+
+`erp.repair_workflows` / `erp.repair_steps` 已在 `database/migrations/20261207190000_drop_legacy_erp_repair_tables.sql` 下线（本地 0 行、生产从未存在、代码零 SQL 引用），迁移注释即写明「修复流实际落在内存 OnceLock」。
+
+26 条统一 `ApiResponse::not_implemented`（四组文案），删除「内存存储」段与不再使用的 `Arc` / `Mutex` 导入，types 与请求 DTO 保留待整模块下线清理。
+
+契约：同步 26 个 operation 的 `responses`（保留原 200 的 content，新增 501/500 纯描述），paths/ops 仍 4254/5780，逐 leaf 比对 52 处差异全部落在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十二批」。
+## v249（erp 质量 AI 诚实化 + 质量报告/趋势吞错修复，582/578 不变，#1153）
+
+`svc/erp/src/modules/master_data_quality_ai.rs`（1239 行）`sqlx` 0 次，6 条端点全部对着 `build_entity_profiles()` 硬编码的 6 域样本（C001 优质客户A、C002 盛达贸易集团…）做评分/异常检测/线性回归预测，结果存 `LazyLock<QualityAiStore>`；注释声称「真实数据由 MDM_GRAPHQL_STORE 派生」但代码无派生逻辑。
+
+| 端点 | 现状 |
+|---|---|
+| `GET /api/erp/master-data/quality-ai/anomalies` | 写死样本检测 → 诚实 501 |
+| `GET /api/erp/master-data/quality-ai/predict/{id}` | 写死样本线性回归 → 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/predict/{id}` | 同上 → 诚实 501 |
+| `GET /api/erp/master-data/quality-ai/stats` | 内存计数 → 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/score/{id}` | 写死样本评分（不在池）→ 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/batch-score` | 同上（不在池）→ 诚实 501 |
+
+同批修两处「错误当成功 + 缺数据现编」（都是真 SQL，不改查询）：
+- `get_quality_trend`（`master_data_quality_trend.rs`）：原 `if let Ok(rows)` 吞查询错误，且无报告日期用 `85.0 + (i%5)*3.0`、`(timestamp%100)/5.0` 现编分数/检查数/问题数；现改为错误返回 500、删除编造分支。
+- `get_quality_report`（`master_data_quality_rules.rs`）：原 Err 返回 `success(空列表)`；现返回 500，坏行解析失败改为 warn 后跳过。
+
+契约：同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500），paths/ops 仍 4254/5780，逐 leaf 比对 15 处差异全部在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十三批」。

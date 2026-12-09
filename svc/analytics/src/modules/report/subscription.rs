@@ -137,7 +137,7 @@ pub async fn get_subscription(
                 "user_id": s.get::<String, _>("user_id"),
                 "email": s.get::<Option<String>, _>("email"),
                 "frequency": s.get::<String, _>("frequency"),
-                "enabled": s.get::<bool, _>("enabled"),
+                "enabled": s.get::<Option<bool>, _>("enabled"),
                 "created_at": s.get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at"),
             }
         })),
@@ -206,7 +206,7 @@ pub async fn list_subscriptions(
                 "user_id": s.get::<String, _>("user_id"),
                 "email": s.get::<Option<String>, _>("email"),
                 "frequency": s.get::<String, _>("frequency"),
-                "enabled": s.get::<bool, _>("enabled"),
+                "enabled": s.get::<Option<bool>, _>("enabled"),
                 "created_at": s.get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at"),
             })
         })
@@ -279,7 +279,7 @@ pub async fn get_user_subscriptions(
                 "user_id": s.get::<String, _>("user_id"),
                 "email": s.get::<Option<String>, _>("email"),
                 "frequency": s.get::<String, _>("frequency"),
-                "enabled": s.get::<bool, _>("enabled"),
+                "enabled": s.get::<Option<bool>, _>("enabled"),
                 "created_at": s.get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at"),
             })
         })

@@ -24,7 +24,7 @@ use topems_shared_core::response::{ApiResponse, PaginationParams};
 pub struct Route {
     pub id: Uuid,
     pub route_no: String,
-    pub name: String,
+    pub name: Option<String>,
     pub origin: Option<String>,
     pub destination: Option<String>,
     pub distance_km: Option<bigdecimal::BigDecimal>,

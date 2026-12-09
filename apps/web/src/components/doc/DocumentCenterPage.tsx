@@ -73,6 +73,7 @@ const DocumentCenterPage: React.FC = () => {
     category: '',
   });
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [currentPath, setCurrentPath] = useState<string[]>([]);
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -189,7 +190,6 @@ const DocumentCenterPage: React.FC = () => {
 
   const documents = documentsQuery.data?.documents ?? [];
   const folders = foldersQuery.data ?? [];
-  const total = documentsQuery.data?.total ?? 0;
   const loading = documentsQuery.isLoading;
   const versions = versionsQuery.data ?? [];
   const versionsLoading = versionsQuery.isLoading;
@@ -309,6 +309,19 @@ const DocumentCenterPage: React.FC = () => {
 
     return matchesSearch && matchesCategory;
   });
+
+  // 文档中心是一次性拉全量后本地筛选，因此分页必须在客户端切片；
+  // 之前直接把全量 data 交给 CardListTemplate，页码变化不会改变展示内容。
+  const filteredDocumentCount = filteredDocuments.length;
+  const paginatedDocuments = filteredDocuments.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setCurrentPage(1);
+  };
 
   const handleFilterChange = (filters: Record<string, unknown>) => {
     setFilterValues(filters);
@@ -656,7 +669,7 @@ const DocumentCenterPage: React.FC = () => {
       <CardListTemplate
         title=''
         subtitle=''
-        data={filteredDocuments as unknown as Record<string, unknown>[]}
+        data={paginatedDocuments as unknown as Record<string, unknown>[]}
         cardConfig={cardConfig}
         loading={loading}
         search={{
@@ -677,10 +690,11 @@ const DocumentCenterPage: React.FC = () => {
         onRefresh={handleRefresh}
         pagination={{
           page: currentPage,
-          pageSize: 20,
-          total,
+          pageSize,
+          total: filteredDocumentCount,
           pageBase: 1,
           onPageChange: setCurrentPage,
+          onPageSizeChange: handlePageSizeChange,
         }}
         cardActions={cardActions}
         showViewToggle={true}

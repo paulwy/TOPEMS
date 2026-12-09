@@ -23,6 +23,7 @@ import {
   Chip,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { PageSizeSelect } from '@/components/ui/data/PageSizeSelect';
 import { usePaginationClamp } from '@/hooks/usePaginationClamp';
 import { Search, Plus, X, PanelLeftClose, PanelLeftOpen, ChevronsRight } from 'lucide-react';
 import type { BreadcrumbItem, PageAction } from './PageHeader';
@@ -748,7 +749,17 @@ export function MasterDetailPageTemplate<T>({
           >
             {i18n.t('common.master_detail_page_template.k0')}: {pagination.total}
           </Typography>
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
+          <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
+            {pagination.onPageSizeChange && (
+              <PageSizeSelect
+                value={pagination.pageSize}
+                onChange={(size) => {
+                  pagination.onPageSizeChange?.(size);
+                  pagination.onPageChange(0);
+                }}
+                sx={{ mr: 1 }}
+              />
+            )}
             <Button
               size='small'
               disabled={pagination.page <= 0}

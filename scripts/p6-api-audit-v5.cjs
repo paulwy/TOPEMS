@@ -350,7 +350,9 @@ for (const fp of allApiFiles) {
       'void',
       'this',
       'super',
-      'import',
+      // 注意：`import` 在此处不能排除。它是 JS 保留字，但作为方法名合法
+      // （`async import() {}`），前面的 depths[pos]===0 判断已能把方法体里的
+      // 动态 import() 过滤掉；误排除会让整个 `xxxApi.import` 变成 RED。
       'export',
       'default',
       'await',

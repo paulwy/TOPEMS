@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（82 条）
+## pre-commit（83 条）
 
 ### api boundary frontend（1 条）
 
@@ -233,6 +233,10 @@
 - `noop-param-discard` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/.*\.rs$|^lib/.*\.rs$' || true)`
 - `bridge-coverage` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/.*\.rs$|^lib/.*\.rs$|scripts/ci/check-bridge-coverage.cjs|scripts/ci/bridge-coverage-allowlist.json' || true)`
 
+### rust fmt（1 条）
+
+- `cargo-fmt-staged` — `bash scripts/ci/check-cargo-fmt-staged.sh`
+
 ### rust rls transaction（2 条）
 
 - `txn-write-non2xx` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/.*\.rs$|^scripts/ci/check-txn-write-non2xx' || true)`
@@ -366,7 +370,7 @@
 ### frontend database（2 条）
 
 - `fe-permission-codes` — `node scripts/audit-fe-permission-codes.mjs --gate`
-- `status-vocab` — `if node scripts/audit-status-vocabulary.mjs --gate; then exit 0; fi`
+- `status-vocab` — `if node scripts/audit-status-vocabulary.mjs --gate && node scripts/audit-status-vocabulary.mjs --check; then`
 
 ### frontend design-tokens（2 条）
 

@@ -312,7 +312,7 @@ pub struct ProductionFormula {
     pub product_id: Option<Uuid>,
     pub description: Option<String>,
     pub formula_items: serde_json::Value,
-    pub status: String,
+    pub status: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }

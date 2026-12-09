@@ -164,14 +164,6 @@ pub fn create_protected_routes(app_state: AppState) -> Router {
             .route(
                 "/widget/{id}",
                 put(modules::bi::widget::update_widget).delete(modules::bi::widget::delete_widget),
-            )
-            .route(
-                "/widget/{id}/cache/invalidate",
-                post(modules::bi::widget::invalidate_widget_cache),
-            )
-            .route(
-                "/widget/cache/invalidate-all",
-                post(modules::bi::widget::invalidate_all_widget_cache),
             ),
     );
 

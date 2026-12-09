@@ -9,11 +9,9 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::domain::event_handler::RouteResult;
 use crate::domain::event_pipeline::{
     get_event_pipeline, get_pipeline_stats, PipelineResult, PipelineStats,
 };
-use crate::domain::event_publisher::PublishedEvent;
 use crate::domain::events::FinanceDomainEvent;
 use crate::domain::saga::{SagaInstance, SagaStats, SagaStatus};
 use crate::shared::AppState;
@@ -27,37 +25,6 @@ use topems_shared_core::{response::ApiResponse, TopemsError};
 pub struct HandlersResponse {
     pub handlers: Vec<String>,
     pub count: usize,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RouteEventRequest {
-    pub event: FinanceDomainEvent,
-    pub aggregate_id: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RouteEventResponse {
-    pub results: Vec<RouteResultDto>,
-    pub handlers_invoked: usize,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RouteResultDto {
-    pub handler_name: String,
-    pub success: bool,
-    pub error: Option<String>,
-    pub side_effects_count: usize,
-}
-
-impl From<RouteResult> for RouteResultDto {
-    fn from(r: RouteResult) -> Self {
-        Self {
-            handler_name: r.handler_name,
-            success: r.success,
-            error: r.error,
-            side_effects_count: r.side_effects.len(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -95,26 +62,6 @@ pub struct ProcessEventsRequest {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:read"])),
-    path = "/events/published",
-    responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误"),
-    ),
-    tag = "Finance Events & Sagas",
-    operation_id = "list_published_events",
-)]
-
-pub async fn list_published_events() -> ApiResponse<Vec<PublishedEvent>> {
-    let pipeline = get_event_pipeline();
-    ApiResponse::success(pipeline.get_published_events(), "查询成功")
-}
-
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["finance:read"])),
     path = "/events/handlers",
     responses(
         (status = 200, description = "成功", body = ApiResponse<HandlersResponse>),
@@ -130,30 +77,6 @@ pub async fn list_handlers() -> ApiResponse<HandlersResponse> {
     let handlers = pipeline.get_router().list_handlers();
     let count = handlers.len();
     ApiResponse::success(HandlersResponse { handlers, count }, "查询成功")
-}
-
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["finance:event:write"])),
-    path = "/api/finance/events/route",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/events/route"), (status = 500, description = "服务内部错误")),
-)]
-pub async fn route_event(Json(req): Json<RouteEventRequest>) -> ApiResponse<RouteEventResponse> {
-    let pipeline = get_event_pipeline();
-    let results = pipeline
-        .get_router()
-        .route(&req.event, &req.aggregate_id)
-        .await;
-    let handlers_invoked = results.len();
-    let results_dto: Vec<RouteResultDto> = results.into_iter().map(RouteResultDto::from).collect();
-    ApiResponse::success(
-        RouteEventResponse {
-            results: results_dto,
-            handlers_invoked,
-        },
-        "路由完成",
-    )
 }
 
 #[utoipa::path(
@@ -295,9 +218,7 @@ pub async fn pipeline_stats() -> ApiResponse<PipelineStats> {
 
 pub fn event_routes() -> Router<AppState> {
     Router::new()
-        .route("/events/published", get(list_published_events))
         .route("/events/handlers", get(list_handlers))
-        .route("/events/route", post(route_event))
         .route("/events/process", post(process_events))
         .route("/sagas", get(list_sagas))
         .route("/sagas/stats", get(saga_stats))
@@ -344,58 +265,6 @@ mod tests {
         roundtrip(&HandlersResponse {
             handlers: vec![],
             count: 0,
-        });
-    }
-
-    #[test]
-    fn route_event_request_roundtrip() {
-        let evt = FinanceDomainEvent::VoucherCreated(VoucherCreatedEvent {
-            voucher_id: uid(),
-            voucher_no: "V-001".into(),
-            voucher_type: "journal".into(),
-            total_amount: 123.45,
-            created_by: "tester".into(),
-            occurred_at: now(),
-        });
-        roundtrip(&RouteEventRequest {
-            event: evt,
-            aggregate_id: uid(),
-        });
-    }
-
-    #[test]
-    fn route_event_response_roundtrip() {
-        let success = RouteResultDto {
-            handler_name: "h".into(),
-            success: true,
-            error: None,
-            side_effects_count: 0,
-        };
-        let failed = RouteResultDto {
-            handler_name: "h".into(),
-            success: false,
-            error: Some("boom".into()),
-            side_effects_count: 0,
-        };
-        roundtrip(&RouteEventResponse {
-            results: vec![success, failed],
-            handlers_invoked: 2,
-        });
-    }
-
-    #[test]
-    fn route_result_dto_roundtrip() {
-        roundtrip(&RouteResultDto {
-            handler_name: "h".into(),
-            success: true,
-            error: None,
-            side_effects_count: 3,
-        });
-        roundtrip(&RouteResultDto {
-            handler_name: "h".into(),
-            success: false,
-            error: Some("oops".into()),
-            side_effects_count: 0,
         });
     }
 

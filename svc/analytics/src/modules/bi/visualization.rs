@@ -10,7 +10,7 @@ use tracing::info;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::modules::bi::chart_service::{ChartQuery, ChartService, ChartType};
+use crate::modules::bi::chart_service::ChartService;
 use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
 use crate::shared::AppState;
 
@@ -68,48 +68,18 @@ pub async fn list_visualizations(State(_state): State<AppState>) -> Json<serde_j
     )
 )]
 pub async fn create_visualization(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Json(req): Json<CreateVisualizationRequest>,
 ) -> Json<serde_json::Value> {
     info!("Creating visualization: {}", req.name);
 
-    let chart_service = ChartService::new(state.pool.clone());
-
-    let chart_type = match req.chart_type.as_str() {
-        "line" => ChartType::Line,
-        "bar" => ChartType::Bar,
-        "pie" => ChartType::Pie,
-        "scatter" => ChartType::Scatter,
-        "area" => ChartType::Area,
-        "histogram" => ChartType::Histogram,
-        "gauge" => ChartType::Gauge,
-        "table" => ChartType::Table,
-        _ => ChartType::Line,
-    };
-
-    #[allow(deprecated)]
-    let chart_query = ChartQuery {
-        chart_type,
-        data_source: req.data_source,
-        query: req.query,
-        params: std::collections::HashMap::new(),
-        title: req.title,
-        x_axis_label: req.x_axis_label,
-        y_axis_label: req.y_axis_label,
-        columns: vec![],
-    };
-
-    match chart_service.generate_chart(chart_query).await {
-        Ok(chart) => Json(serde_json::json!({
-            "success": true,
-            "message": "Create visualization",
-            "data": chart
-        })),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create visualization: {}", e),
-        )),
-    }
+    // 无持久化可视化对象存储：这里只做一次性图表渲染并原样返回，
+    // 既不创建对象也不返回可再查的 id。叫「创建」会让人以为写入了实体，
+    // 改为诚实 501，即时渲染请直接调 /visualization/{line|bar|pie}。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "可视化创建未接入：无持久化可视化对象存储；即时渲染请用 /visualization/{line|bar|pie}",
+    ))
 }
 
 #[utoipa::path(
@@ -593,17 +563,72 @@ pub async fn export_chart(
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
 pub async fn get_drilldown_config(
-    State(_state): State<AppState>,
-    Path(widget_id): Path<String>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(widget_id): Path<Uuid>,
 ) -> Json<serde_json::Value> {
-    info!(
-        "Getting drilldown config for widget(not implemented): {}",
-        widget_id
-    );
-    Json(topems_shared_core::response::error_value(
-        501,
-        "下钻配置读取未接入：无下钻配置存储，此前返回空 levels 属假成功（Not Implemented）",
-    ))
+    info!("Getting drilldown config for widget: {}", widget_id);
+
+    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
+        Ok(tx) => tx,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to open tenant txn: {}", e),
+            ));
+        }
+    };
+
+    let row = match sqlx::query(
+        r#"
+        SELECT drilldown_config
+          FROM bi.analytics_widgets
+         WHERE id = $1 AND deleted_at IS NULL
+        "#,
+    )
+    .bind(widget_id)
+    .fetch_optional(&mut *tx)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to read drilldown config: {}", e),
+            ));
+        }
+    };
+
+    let config: serde_json::Value = match row {
+        Some(row) => match row.try_get::<serde_json::Value, _>("drilldown_config") {
+            Ok(value) => {
+                // 列默认值是 {}，对前端补成完整形状，避免调用方到处判空
+                if value.as_object().map_or(true, |obj| obj.is_empty()) {
+                    serde_json::json!({ "enabled": false, "path_id": null, "levels": [] })
+                } else {
+                    value
+                }
+            }
+            Err(e) => {
+                return Json(topems_shared_core::response::error_value(
+                    500,
+                    &format!("Failed to decode drilldown config: {}", e),
+                ));
+            }
+        },
+        None => {
+            return Json(topems_shared_core::response::error_value(
+                404,
+                "图表组件不存在或已删除",
+            ));
+        }
+    };
+
+    Json(serde_json::json!({
+        "success": true,
+        "message": "Drilldown config",
+        "data": { "config": config }
+    }))
 }
 
 #[utoipa::path(
@@ -614,18 +639,164 @@ pub async fn get_drilldown_config(
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
 pub async fn update_drilldown_config(
-    State(_state): State<AppState>,
-    Path(widget_id): Path<String>,
-    Json(_config): Json<serde_json::Value>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(widget_id): Path<Uuid>,
+    Json(config): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    info!(
-        "Updating drilldown config for widget(not implemented): {}",
-        widget_id
-    );
-    Json(topems_shared_core::response::error_value(
-        501,
-        "下钻配置写入未接入：无下钻配置存储，此前返回成功属假成功（Not Implemented）",
-    ))
+    info!("Updating drilldown config for widget: {}", widget_id);
+
+    let Some(obj) = config.as_object() else {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "下钻配置必须是 JSON 对象",
+        ));
+    };
+    let enabled = match obj.get("enabled") {
+        None | Some(serde_json::Value::Null) => false,
+        Some(serde_json::Value::Bool(b)) => *b,
+        Some(_) => {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                "enabled 必须是布尔值",
+            ));
+        }
+    };
+    let path_id: Option<String> = match obj.get("path_id") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(s)) if s.trim().is_empty() => None,
+        Some(serde_json::Value::String(s)) => {
+            let trimmed = s.trim().to_string();
+            if Uuid::parse_str(&trimmed).is_err() {
+                return Json(topems_shared_core::response::error_value(
+                    400,
+                    "path_id 必须是 UUID（或 null）",
+                ));
+            }
+            Some(trimmed)
+        }
+        Some(_) => {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                "path_id 必须是 UUID 字符串或 null",
+            ));
+        }
+    };
+    let empty_levels: Vec<serde_json::Value> = Vec::new();
+    let levels = match obj.get("levels") {
+        None | Some(serde_json::Value::Null) => &empty_levels,
+        Some(serde_json::Value::Array(arr)) => arr,
+        Some(_) => {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                "levels 必须是数组",
+            ));
+        }
+    };
+    if levels.len() > 8 {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "下钻层级最多 8 层",
+        ));
+    }
+    if enabled && path_id.is_none() && levels.is_empty() {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "启用下钻时必须指定 path_id 或至少一层 levels",
+        ));
+    }
+    let mut normalized_levels: Vec<serde_json::Value> = Vec::with_capacity(levels.len());
+    for (idx, level) in levels.iter().enumerate() {
+        let Some(level_obj) = level.as_object() else {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                &format!("第 {} 层不是 JSON 对象", idx + 1),
+            ));
+        };
+        let name = level_obj
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if name.is_empty() || name.chars().count() > 64 {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                &format!("第 {} 层缺少 name 或超过 64 字符", idx + 1),
+            ));
+        }
+        let field = level_obj
+            .get("field")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        if let Some(f) = field.as_deref() {
+            if f.chars().count() > 64 {
+                return Json(topems_shared_core::response::error_value(
+                    400,
+                    &format!("第 {} 层的 field 超过 64 字符", idx + 1),
+                ));
+            }
+        }
+        normalized_levels.push(serde_json::json!({ "name": name, "field": field }));
+    }
+
+    let saved = serde_json::json!({
+        "enabled": enabled,
+        "path_id": path_id,
+        "levels": normalized_levels,
+    });
+
+    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
+        Ok(tx) => tx,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to open tenant txn: {}", e),
+            ));
+        }
+    };
+
+    let result = sqlx::query(
+        r#"
+        UPDATE bi.analytics_widgets
+           SET drilldown_config = $1, updated_at = now()
+         WHERE id = $2 AND deleted_at IS NULL
+        RETURNING id
+        "#,
+    )
+    .bind(&saved)
+    .bind(widget_id)
+    .fetch_optional(&mut *tx)
+    .await;
+
+    let updated = match result {
+        Ok(row) => row,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to update drilldown config: {}", e),
+            ));
+        }
+    };
+    if updated.is_none() {
+        return Json(topems_shared_core::response::error_value(
+            404,
+            "图表组件不存在或已删除",
+        ));
+    }
+    if let Err(e) = tx.commit().await {
+        return Json(topems_shared_core::response::error_value(
+            500,
+            &format!("Failed to commit drilldown config: {}", e),
+        ));
+    }
+
+    Json(serde_json::json!({
+        "success": true,
+        "message": "Drilldown config saved",
+        "data": { "config": saved }
+    }))
 }
 
 #[utoipa::path(

@@ -28,7 +28,7 @@ pub struct Version {
     pub target_name: Option<String>,
     pub version_label: String,
     pub description: Option<String>,
-    pub status: String,
+    pub status: Option<String>,
     pub created_by: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
@@ -573,7 +573,7 @@ mod tests {
             target_name: Some("产品A".to_string()),
             version_label: "1.0.0".to_string(),
             description: Some("初始版本".to_string()),
-            status: "draft".to_string(),
+            status: Some("draft".to_string()),
             created_by: Some("u1".to_string()),
             created_at: now,
             updated_at: now,
@@ -583,7 +583,7 @@ mod tests {
         assert_eq!(decoded.version_no, "V-001");
         assert_eq!(decoded.target_type, "product");
         assert_eq!(decoded.version_label, "1.0.0");
-        assert_eq!(decoded.status, "draft");
+        assert_eq!(decoded.status.as_deref(), Some("draft"));
     }
 
     #[test]
@@ -598,7 +598,7 @@ mod tests {
             target_name: None,
             version_label: "0.1.0".to_string(),
             description: None,
-            status: "draft".to_string(),
+            status: Some("draft".to_string()),
             created_by: None,
             created_at: now,
             updated_at: now,

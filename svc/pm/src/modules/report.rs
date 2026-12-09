@@ -276,7 +276,7 @@ async fn generate_report(
             .map(|p| {
                 serde_json::json!({
                     "name": p.get::<String, _>("name"),
-                    "sequence_number": p.get::<i32, _>("sequence_number"),
+                    "sequence_number": p.get::<Option<i32>, _>("sequence_number"),
                     "progress": p.get::<i32, _>("progress"),
                     "status": p.get::<String, _>("status")
                 })

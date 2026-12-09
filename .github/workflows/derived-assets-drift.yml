@@ -24,9 +24,8 @@ concurrency:
 env:
   # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
   NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
-  # setup-node 的 node 二进制默认从 github.com/actions/node-versions 下载，出口不通会卡死；
-  # NODE_MIRROR 让 setup-node 改从 npmmirror 取，避开 github.com 主站。
-  NODE_MIRROR: https://npmmirror.com/mirrors/node
+  # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
+  # NODE_MIRROR 环境变量自 setup-node v4 起已不再读取，别再用。
   # self-hosted lane 分流：github.com 直连不稳，统一走 ghfast.top 只读镜像（public 仓）
   GIT_CONFIG_COUNT: "1"
   GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
@@ -35,7 +34,9 @@ env:
 jobs:
   drift:
     name: 派生资产一致性
-    runs-on: ubuntu-latest
+    # 只读巡检，不碰浏览器/容器：迁到自托管通用池（lane-2），不占托管并发槽。
+    # 池上 python3 形态与托管不同，PyYAML 需要显式兜底（见下方 Ensure PyYAML）。
+    runs-on: [self-hosted, linux, x64, topems-ci]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -48,10 +49,23 @@ jobs:
       - name: 巡检（只读）
         run: bash scripts/ci/regen-derived.sh
 
-      - name: 门禁索引漂移（docs/ci/gate-index.md）
+      # WS04（WSL2）的 /usr/bin/python3 没有 pip，直接 pip install 会以
+      # "No module named pip" 报红；按 ci.yml config-registry-gate 同款顺序兜底。
+      - name: Ensure PyYAML
         run: |
-          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet pyyaml
-          python3 scripts/ci/gen-gate-index.py --check
+          set -euo pipefail
+          if python3 -c "import yaml" 2>/dev/null; then
+            echo "PyYAML already available: $(python3 -c 'import yaml;print(yaml.__version__)')"
+            exit 0
+          fi
+          python3 -m ensurepip --user >/dev/null 2>&1 || true
+          python3 -m pip install --user pyyaml >/dev/null 2>&1 || true
+          python3 -c "import yaml" 2>/dev/null && { echo "PyYAML installed via pip"; exit 0; }
+          echo "✗ PyYAML 不可用：请在该 runner 上预装 python3-yaml 或 pip" >&2
+          exit 1
+
+      - name: 门禁索引漂移（docs/ci/gate-index.md）
+        run: python3 scripts/ci/gen-gate-index.py --check
 
       - name: 判红时给出修法
         if: failure()

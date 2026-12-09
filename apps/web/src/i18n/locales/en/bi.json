@@ -1002,5 +1002,20 @@
   "bi.bi_visualization_page.annotation_content_required": "Annotation content cannot be empty",
   "bi.bi_dashboard_page.save_failed": "Failed to save dashboard",
   "bi.bi_dashboard_page.links_save_failed": "Failed to save chart link config",
-  "bi.bi_dashboard_page.links_load_failed": "Failed to load chart link config; editing cancelled"
+  "bi.bi_dashboard_page.links_load_failed": "Failed to load chart link config; editing cancelled",
+  "bi.bi_visualization_page.drilldown_settings": "Drilldown settings",
+  "bi.bi_visualization_page.drilldown_enabled": "Enable drilldown",
+  "bi.bi_visualization_page.drilldown_path": "Drilldown path",
+  "bi.bi_visualization_page.drilldown_no_path": "No path bound",
+  "bi.bi_visualization_page.drilldown_hint": "Levels are maintained on the drilldown-path endpoint; this only records whether the widget enables drilldown and which path it references.",
+  "bi.bi_visualization_page.drilldown_save": "Save drilldown settings",
+  "bi.bi_visualization_page.drilldown_saved": "Drilldown settings saved",
+  "bi.bi_visualization_page.drilldown_save_failed": "Failed to save drilldown settings",
+  "bi.bi_visualization_page.realtime_title": "Real-time data",
+  "bi.bi_visualization_page.realtime_hint": "Generates chart data from the widget query config on demand; results served from backend cache are labeled (no auto polling)",
+  "bi.bi_visualization_page.realtime_load": "Load real-time data",
+  "bi.bi_visualization_page.realtime_refresh": "Refresh real-time data",
+  "bi.bi_visualization_page.realtime_loading": "Loading…",
+  "bi.bi_visualization_page.realtime_cached": "Cached",
+  "bi.bi_visualization_page.realtime_failed": "Failed to load real-time data"
 }

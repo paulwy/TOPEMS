@@ -26,6 +26,17 @@ pre-commit:
       tags: shellcheck
       run: python3 scripts/ci/check-bash-var-cjk-punct.py --changed-only
 
+    # [Gate CARGO-FMT-STAGED] 逐文件 rustfmt 硬门禁（2026-12-09）
+    # 背景：pre-push 的 cargo-fmt-check 已硬拦，但它只在 push 时按 crate 扫；一批 nullable
+    # 收口用 --no-verify 推入时整条链路被绕过，格式违规直接沉淀进 main（#1091/#1095 两轮才收口完）。
+    # 判据与 cargo fmt --check -p <crate> 同源：同一个 rustfmt 二进制、同一个 edition
+    # （读 Cargo.toml [workspace.package] edition）、同一份配置，不会出现「commit 拦了 push 放行」。
+    # 成本：只扫暂存 .rs，逐文件 rustfmt --check，几十毫秒/文件；无 .rs 暂存秒级 SKIP。
+    # 失败即断 commit（硬门禁，无 || true），修法输出 cargo fmt --all。
+    cargo-fmt-staged:
+      tags: rust fmt
+      run: bash scripts/ci/check-cargo-fmt-staged.sh
+
     # [Gate UT] 身份表错位回归防线（2026-11-26 事故）：
     # 身份权威表是 iam.users；public.core_users 自 2026-10-28 收敛后废弃。
     # 脚本里出现「SQL 动词 + 裸 core_users」即阻断——裸引用按 search_path 解析，
@@ -87,7 +98,9 @@ pre-commit:
     menu-consistency:
       tags: database frontend menu
       run: |
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)
+        # merge commit 上暂存区含整批上游文件，会把上游菜单改动当本次新增。
+        # 口径见 scripts/ci/diff-base.sh：有 MERGE_HEAD 时只取本分支自有改动。
+        STAGED=$(bash scripts/ci/diff-base.sh | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)
         [ -z "$STAGED" ] && exit 0
         python3 scripts/audit_menu_consistency.py --gate
 
@@ -174,7 +187,8 @@ pre-commit:
         #    的 exit 0 吞掉，等于每次白跑 5 分钟却从不阻断。现在显式 `|| exit 1`。
         # 2) 触发面从「任意 svc/*.rs」收紧到「路由挂载/注解/spec/工具」：live 路由只随
         #    挂载点变化，普通 handler 改动不再每次都付 route-graph AST 的 5 分钟。
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/openapi|^scripts/openapi/|^scripts/ci/check-openapi|^scripts/dev/extract-live-routes\.py$|^tools/route-graph/' || true)
+        # 同上：merge commit 只按本分支自有改动触发（上游路由漂移属基线债，见 commit 正文）。
+        STAGED=$(bash scripts/ci/diff-base.sh | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/openapi|^scripts/openapi/|^scripts/ci/check-openapi|^scripts/dev/extract-live-routes\.py$|^tools/route-graph/' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-openapi-coverage.cjs || exit 1
         node scripts/ci/check-openapi-aggregated.cjs --allow-missing || exit 1
@@ -1185,10 +1199,12 @@ pre-push:
     # 先冻结现状防止继续扩散；业务确认词表后用 --write-report 重刷基线。
     status-vocab:
       tags: frontend database
-      glob: '{apps/web/src/**,svc/**/*.rs,scripts/audit-status-vocabulary.mjs,scripts/ci/status-vocabulary-baseline.json}'
+      glob: '{apps/web/src/**,svc/**/*.rs,scripts/audit-status-vocabulary.mjs,scripts/ci/status-vocabulary-baseline.json,scripts/ci/status-vocab-notes.json,docs/database/status-vocabulary-candidates.md}'
       run: |
-        if node scripts/audit-status-vocabulary.mjs --gate; then exit 0; fi
-        echo "处置：先核实来源（grep 使用点或迁移 COMMENT ON TABLE），确认后 bash scripts/ci/regen-assets.sh vocab --write 重写基线" >&2
+        if node scripts/audit-status-vocabulary.mjs --gate && node scripts/audit-status-vocabulary.mjs --check; then
+          exit 0
+        fi
+        echo "处置：gate 拦未登记新值→先核实来源（grep 使用点或迁移 COMMENT ON TABLE），确认后 regen-assets.sh vocab --write；check 拦值集/note/value_count 过期→同命令刷新（samples 行号、occurrences/count 命中次数不参与判定）；人工 note 改 scripts/ci/status-vocab-notes.json" >&2
         exit 1
 
     # [Gate STATUS-PROVENANCE] 前端状态值的「出处」校验：status-vocab 只保证值不出基线，
@@ -1391,10 +1407,12 @@ pre-push:
       tags: rust check
       run: bash scripts/ci/check-stale-base.sh && bash scripts/ci/run-cargo-changed.sh check
 
-    # [V232-P3 Gate J → 2026-12-06 改增量] cargo fmt — 增量模式，与 check/clippy 同口径：
+    # [V232-P3 Gate J → 2026-12-06 改增量，2026-12-09 明确为硬门禁] cargo fmt — 增量模式：
     # 无 .rs 变更秒级跳过；变更 crate 跑 `cargo fmt --check -p <pkg>`；WORKSPACE 归属全量兜底。
+    # **硬门禁**：rc 原样透传（脚本 `exit $?`），失败即中断 push，不存在 `|| true` 降级。
     # 全仓 fmt 兜底由 CI rust-lint job（ci.yml `cargo fmt --check --all`）承担；本地 push 链路
-    # 不再被 main 存量排版债连带拦截。全仓手动复核：bash scripts/ci/check-cargo-fmt.sh
+    # 不再被 main 存量排版债连带拦截。commit 时的逐文件硬门禁见 pre-commit `cargo-fmt-staged`。
+    # 全仓手动复核：bash scripts/ci/check-cargo-fmt.sh
     cargo-fmt-check:
       tags: rust fmt
       run: bash scripts/ci/run-cargo-changed.sh fmt

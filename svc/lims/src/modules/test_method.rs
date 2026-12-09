@@ -1234,7 +1234,7 @@ pub async fn create_validation(
         Ok(Some(row)) => (
             row.get::<String, _>("method_code"),
             row.get::<String, _>("method_name"),
-            row.get::<String, _>("version"),
+            row.get::<Option<String>, _>("version"),
         ),
         Ok(None) => return ApiResponse::not_found("检测方法不存在"),
         Err(e) => return ApiResponse::from(TopemsError::internal("查询检测方法失败", e)),
@@ -1445,12 +1445,13 @@ pub async fn create_new_version(
         Ok(Some(row)) => (
             row.get::<String, _>("method_code"),
             row.get::<String, _>("method_name"),
-            row.get::<String, _>("version"),
+            row.get::<Option<String>, _>("version"),
         ),
         Ok(None) => return ApiResponse::not_found("检测方法不存在"),
         Err(e) => return ApiResponse::from(TopemsError::internal("查询检测方法失败", e)),
     };
 
+    let current_version = current_version.unwrap_or_else(|| "1.0".to_string());
     let version_parts: Vec<&str> = current_version.split('.').collect();
     let new_version = if version_parts.len() >= 2 {
         let minor: i32 = version_parts[1].parse().unwrap_or(0);

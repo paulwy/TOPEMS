@@ -261,6 +261,32 @@ struct CreateUserRequest {
     full_name: Option<String>,
 }
 
+/// 新建成的租户成员默认绑定 `employee` 基础角色（IM 协作 / 通知 / HRM 自助）。
+///
+/// - 角色由迁移 `20261209230000_employee_default_member_role` 创建；若该迁移尚未在
+///   当前库执行，`INSERT ... SELECT` 命中 0 行，不阻断建号（与离线/测试库兼容）。
+/// - `ON CONFLICT DO NOTHING` 保证重复绑定幂等；绑定失败（如缺表、约束错误）向上传播，
+///   由调用方回滚整个建号事务，避免出现「有成员身份、无基础权限」的半成品。
+async fn bind_default_employee_role(
+    executor: impl sqlx::Executor<'_, Database = sqlx::Postgres>,
+    user_id: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        INSERT INTO public.core_user_roles (user_id, role_id, created_at)
+        SELECT $1, r.id, NOW()
+        FROM public.core_roles r
+        WHERE r.name = 'employee'
+          AND r.deleted_at IS NULL
+        ON CONFLICT (user_id, role_id) DO NOTHING
+        "#,
+    )
+    .bind(user_id)
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["unified-core:iam:user:write"])),
@@ -499,6 +525,10 @@ pub async fn create_user(
                 .execute(&mut tx)
                 .await
                 {
+                    let _ = tx.rollback().await;
+                    Err(e)
+                } else if let Err(e) = bind_default_employee_role(&mut tx, user_id).await {
+                    // 成员关系已写但默认角色绑定失败：整体回滚，避免出现「有成员身份、无基础权限」的半成品。
                     let _ = tx.rollback().await;
                     Err(e)
                 } else {

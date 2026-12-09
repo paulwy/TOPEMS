@@ -80,7 +80,7 @@ pub struct Dataset {
     pub filters: Option<serde_json::Value>,
     pub config: Option<serde_json::Value>,
     pub status: String,
-    pub is_public: bool,
+    pub is_public: Option<bool>,
     pub published_at: Option<DateTime<Utc>>,
     pub last_refreshed_at: Option<DateTime<Utc>>,
     pub owner_id: String,
@@ -744,7 +744,7 @@ pub async fn get_dataset_preview(
     Path(id): Path<Uuid>,
     Query(params): Query<LimitQuery>,
 ) -> Json<serde_json::Value> {
-    let _limit = params.limit.unwrap_or(10);
+    let limit = params.limit.unwrap_or(10).clamp(1, 100);
 
     let tenant_scope = match TenantScope::from_claims(
         &claims,
@@ -774,39 +774,70 @@ pub async fn get_dataset_preview(
         }
     };
 
-    let dataset = sqlx::query_as::<_, Dataset>(sqlx::AssertSqlSafe(format!(
-        "SELECT id, name, description, datasource_id, sql_query, fields, filters, config, status, is_public, published_at, last_refreshed_at, owner_id, created_at, updated_at FROM bi.analytics_datasets WHERE deleted_at IS NULL AND id = $1 AND {}",
+    // 只取 sql_query：预览要执行真实 SQL，字段清单由执行结果给出，不再用配置里的 fields 冒充列名。
+    let sql_query = match sqlx::query_scalar::<_, Option<String>>(sqlx::AssertSqlSafe(format!(
+        "SELECT sql_query FROM bi.analytics_datasets WHERE deleted_at IS NULL AND id = $1 AND {}",
         tenant_scope.sql_predicate("tenant_id", "$2")
     )))
     .bind(id)
     .bind_tenant_scope(&tenant_scope)
-    .fetch_one(&mut db_scope)
-    .await;
+    .fetch_optional(&mut db_scope)
+    .await
+    {
+        Ok(Some(Some(sql))) if !sql.trim().is_empty() => sql,
+        Ok(Some(Some(_))) | Ok(Some(None)) => {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                "数据集未配置 SQL，无法预览",
+            ));
+        }
+        Ok(None) => {
+            return Json(topems_shared_core::response::error_value(
+                404,
+                "数据集不存在",
+            ));
+        }
+        Err(e) => {
+            warn!("查询数据集配置失败: {}", e);
+            return Json(topems_shared_core::response::error_value(
+                500,
+                "查询数据集配置失败",
+            ));
+        }
+    };
 
-    match dataset {
-        Ok(dataset) => {
-            let preview_data: Vec<serde_json::Value> = vec![];
+    let tenant_id = tenant_id_from_claims(&claims);
+    let started = std::time::Instant::now();
+    // 与 /api/bi/datasets/query 同一条执行路径：只读事务 + 15s 超时 + limit，不返回假成功。
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        execute_bi_sql(&state.pool, &sql_query, limit, 0, tenant_id),
+    )
+    .await
+    {
+        Ok(Ok((columns, rows))) => Json(serde_json::json!({
+            "success": true,
+            "data": {
+                "columns": columns,
+                "rows": rows,
+                "total": rows.len(),
+                "execution_time": started.elapsed().as_millis(),
+            },
+            "message": "获取数据集预览成功",
+        })),
+        Ok(Err(e)) => {
+            let (_, msg, _) = e.classify();
             Json(serde_json::json!({
-                "success": true,
-                "data": {
-                    "columns": dataset.fields.unwrap_or(serde_json::json!([])),
-                    "data": preview_data,
-                    "total": 0
-                },
-                "message": "获取数据集预览成功"
+                "success": false,
+                "data": { "columns": [], "rows": [], "total": 0 },
+                "message": msg,
             }))
         }
-        Err(sqlx::Error::RowNotFound) => Json(topems_shared_core::response::error_value(
-            404,
-            "数据集不存在",
-        )),
-        Err(e) => {
-            warn!("获取数据集预览失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "获取数据集预览失败",
-            ))
-        }
+        Err(_) => Json(serde_json::json!({
+            "success": false,
+            "data": { "columns": [], "data": [], "total": 0 },
+            "message": "SQL 执行超时（>15s）",
+        })),
     }
 }
 
