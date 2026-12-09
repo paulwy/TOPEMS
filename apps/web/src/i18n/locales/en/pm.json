@@ -587,20 +587,6 @@
     "update_failed": "Failed to update resource",
     "delete_failed": "Failed to delete resource"
   },
-  "pm_template_page": {
-    "": "Learning",
-    "create_project_fail": "Failed to create project",
-    "project_template": "Training Project Template",
-    "product_project_analytics_test": "For software R&D and product development projects, includes requirements, design, development, testing, launch phases",
-    "project": "New Project",
-    "product_ui_project_confirm": "Product Design, UIDesign, Brand Design Creative Project, Include Research, Design, Plan Confirm Phase",
-    "template": "Marketing Campaign Template",
-    "product_product_project_process_purchase": "For production and mass manufacturing projects, includes process design, procurement, production, QC phases",
-    "process": "Process",
-    "employee_project_analytics": "For training, skill improvement and knowledge projects, includes requirements, course design, implementation, evaluation phases",
-    "search_template_name_type_tags": "Search template name, type or tag...",
-    "product_project_process_purchase": "For production and mass manufacturing projects, includes process design, procurement, production, QC phases"
-  },
   "project_create_wizard_page": {
     "basic_info": "Basic Info",
     "fill_project_name_desc": "Fill in project name and description",
@@ -934,9 +920,6 @@
       "k12": "Project Management",
       "k13": "Resource Management",
       "k16": "Text 9fe862"
-    },
-    "pm_template_page": {
-      "k35": "Text 5c9a55"
     },
     "project_task_kanban_page": {
       "k11": "Design database schema, indexes, and constraints",
@@ -1334,7 +1317,6 @@
   "pm.pm_report_page.label_04ab9d": "This Year",
   "pm.pm_report_page.attr_4fcf74": "Export Report",
   "pm.pm_resource_page.k15": "Select Project",
-  "pm.pm_template_page.k34": "No matching templates found",
   "pm.pm_contract_detail_page.k58": "Paid",
   "pm.pm_contract_detail_page.k53": "Overdue",
   "pm.pm_report_page.load_failed": "Failed to load report data",

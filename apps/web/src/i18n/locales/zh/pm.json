@@ -190,20 +190,6 @@
     "update_failed": "更新资源失败",
     "delete_failed": "删除资源失败"
   },
-  "pm_template_page": {
-    "": "学习",
-    "create_project_fail": "创建项目失败",
-    "project_template": "培训项目模板",
-    "product_project_analytics_test": "适用于软件研发、产品开发等技术类项目，包含需求分析、设计、开发、测试、上线等阶段",
-    "project": "新建项目",
-    "product_ui_project_confirm": "适用于产品设计、UI设计、品牌设计等创意项目，包含调研、概念设计、方案确认等阶段",
-    "template": "市场推广模板",
-    "product_product_project_process_purchase": "适用于产品生产、批量制造等项目，包含工艺设计、采购、生产、质检等阶段",
-    "process": "工艺",
-    "employee_project_analytics": "适用于员工培训、技能提升、知识普及等项目，包含需求分析、课程设计、实施评估等阶段",
-    "search_template_name_type_tags": "搜索模板名称、类型或标签...",
-    "product_project_process_purchase": "适用于产品生产、批量制造等项目，包含工艺设计、采购、生产、质检等阶段"
-  },
   "project_create_wizard_page": {
     "basic_info": "基本信息",
     "fill_project_name_desc": "填写项目名称和描述",
@@ -326,9 +312,6 @@
     },
     "pm_resource_page": {
       "k16": "Text 9fe862"
-    },
-    "pm_template_page": {
-      "k35": "Text 5c9a55"
     },
     "project_master_detail_page": {
       "k38": "Text 13d043",
@@ -1340,7 +1323,6 @@
   "pm.pm_contract_detail_page.k52": "Text 5a30f5",
   "pm.pm_contract_detail_page.k56": "Text 7ed314",
   "pm.pm_resource_page.k15": "Text 9fe862",
-  "pm.pm_template_page.k34": "Text 5c9a55",
   "pm.pm_contract_detail_page.k58": "Text 8d02a5",
   "pm.pm_contract_detail_page.k53": "Text 5d8559",
   "pm.pm_contract_detail_page.basic_info": "基本信息",
