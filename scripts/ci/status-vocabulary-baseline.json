@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T22:20:50.408Z",
+  "generated_at": "2026-12-08T23:39:23.995Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -6146,7 +6146,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/ehs/src/modules/emergency_drill.rs:1376"
+            "svc/ehs/src/modules/emergency_drill.rs:1388"
           ]
         },
         {

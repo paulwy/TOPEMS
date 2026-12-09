@@ -99,6 +99,16 @@ function segs3(full) {
 }
 
 // ---------- 1. frontend: (svc, verb, full) ----------
+// 单文件内的字符串常量表：只收 `const X = 'literal'` / `const X: string = 'literal'`，
+// 供模板字面量代入；跨文件 import 的常量不做推断（保持保守，未知占位仍剔除）。
+function fileStringConsts(src) {
+  const consts = new Map();
+  const re = /const\s+([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*(['"])([^'"`]*)\2/g;
+  let m;
+  while ((m = re.exec(src)) !== null) consts.set(m[1], m[3]);
+  return consts;
+}
+
 function frontendCalls() {
   const files = walk(WEB_SRC, '.ts').concat(walk(WEB_SRC, '.tsx'));
   const re = /apiClient\.([a-zA-Z_-]+)\.(get|post|put|delete|patch)\(\s*["'`]([^"'`]+)["'`]/g;
@@ -109,9 +119,16 @@ function frontendCalls() {
     while ((m = re.exec(src)) !== null) {
       const svc = m[1];
       const verb = m[2].toUpperCase();
-      // 剔除模板占位（${...}）再切 query：`/customers${q ? ...}` → /customers
-      // 嵌套反引号会导致捕获在占位中途截断（${queryString ? `...），补删尾部未闭合占位
+      // 先解析本文件内 `const BASE = '/finance-v60'` 这类字符串常量并代入，
+      // 否则 `${BASE}/decision/scenario` 会被整体剔除成 /decision/scenario，
+      // 与后端真实路由 /api/finance/finance-v60/decision 误判为悬空（2026-12-09）。
+      const localConsts = fileStringConsts(src);
       let p = m[3]
+        .replace(/\$\{([A-Za-z_$][\w$.]*)\}/g, (all, name) =>
+          localConsts.has(name) ? localConsts.get(name) : all,
+        )
+        // 剔除其余模板占位（${...}）再切 query：`/customers${q ? ...}` → /customers
+        // 嵌套反引号会导致捕获在占位中途截断（${queryString ? `...），补删尾部未闭合占位
         .replace(/\$\{[^}]*\}/g, '')
         .replace(/\$\{[^}]*$/g, '')
         .split('?')[0];
@@ -243,6 +260,28 @@ function selftest() {
     );
     const listed = run();
     if (listed.status !== 0) fails.push(`allowlist 登记后未放行 exit=${listed.status}`);
+
+    // 反证常量代入只限同文件：本地 const 代入后应能命中后端（2026-12-09 90 条误报的场景）
+    fs.writeFileSync(allow, JSON.stringify({ entries: [] }));
+    writeBackend('/v9/widgets');
+    fs.writeFileSync(
+      path.join(apiDir, 'mes.ts'),
+      "const BASE = '/v9';\nexport const getWidgets = () => apiClient.mes.get(`${BASE}/widgets`);\n",
+    );
+    const localConst = run();
+    if (localConst.status !== 0) fails.push(`同文件 const 未代入后放行 exit=${localConst.status}`);
+
+    // 反证不跨文件放宽：常量来自别的文件时不推断，仍按悬空置红
+    fs.writeFileSync(
+      path.join(apiDir, 'shared.ts'),
+      "export const SHARED = '/v9';\n",
+    );
+    fs.writeFileSync(
+      path.join(apiDir, 'mes.ts'),
+      "import { SHARED } from './shared';\nexport const getWidgets = () => apiClient.mes.get(`${SHARED}/widgets`);\n",
+    );
+    const crossFile = run();
+    if (crossFile.status !== 1) fails.push(`跨文件 const 被放宽 exit=${crossFile.status}`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -251,7 +290,7 @@ function selftest() {
     for (const f of fails) console.error('  - ' + f);
     return 1;
   }
-  console.log('[api-boundary-selftest] SELFTEST PASS：后端有路由放行 / 悬空路径置红 / allowlist 放行');
+  console.log('[api-boundary-selftest] SELFTEST PASS：后端有路由放行 / 悬空路径置红 / allowlist 放行 / 同文件 const 代入命中 / 跨文件 const 不放宽');
   return 0;
 }
 

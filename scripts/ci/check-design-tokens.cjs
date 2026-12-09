@@ -29,6 +29,9 @@ const ROOT = path.resolve(__dirname, '../..');
 const SCAN_ROOTS = process.env.GATE_SCAN_ROOTS
   ? process.env.GATE_SCAN_ROOTS.split(',').map((x) => x.trim()).filter(Boolean)
   : ['apps/web/src', 'packages/shared-components/src'];
+// 只扫样式/组件代码：locale JSON 等纯文本数据里会出现 "#003" 这类图例标签，
+// 不是颜色声明，纳入扫描会产生假阳性（2026-12-09 en/gis.json 误报 3 处）。
+const SCAN_EXTS = /\.(ts|tsx|css|scss|less)$/;
 const ALLOWED_FILES = new Set([
   'apps/web/src/theme/index.ts',
   'apps/web/src/theme/palette.ts',
@@ -224,6 +227,15 @@ function selftest() {
     if (dirty.status !== 1) fails.push(`硬编码颜色未置红 exit=${dirty.status}`);
     const dj = JSON.parse(dirty.stdout || '{}');
     if (!(dj.findings || []).some((f) => f.rule === 'hardcoded-color')) fails.push('未报 hardcoded-color 规则');
+
+    // 反证扩展名过滤：locale/JSON 里的图例文本 "#003" 不是颜色声明，必须 0 findings。
+    // 2026-12-09 en/gis.json:412-414 曾因缺该过滤在 --staged 下误报 3 处，全量模式覆盖不到。
+    fs.rmSync(path.join(src, 'dirty.tsx'), { force: true }); // 清掉上一个用例，避免残留 findings 干扰
+    fs.writeFileSync(path.join(src, 'legend.json'), '{"legend":{"k1":"#003","k2":"#005"}}\n');
+    const jsonRun = run();
+    if (jsonRun.status !== 0) fails.push(`JSON 图例文本被当硬编码颜色 exit=${jsonRun.status}`);
+    const jj = JSON.parse(jsonRun.stdout || '{}');
+    if ((jj.findings || []).some((f) => f.rule === 'hardcoded-color')) fails.push('JSON 文件仍在颜色扫描范围内');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -232,7 +244,7 @@ function selftest() {
     for (const f of fails) console.error('  - ' + f);
     return 1;
   }
-  console.log('[design-tokens-selftest] SELFTEST PASS：token 写法放行 / 硬编码颜色置红');
+  console.log('[design-tokens-selftest] SELFTEST PASS：token 写法放行 / 硬编码颜色置红 / JSON 图例文本不误报');
   return 0;
 }
 
@@ -246,10 +258,11 @@ function main() {
       .filter((f) => SCAN_ROOTS.some((root) => f.startsWith(root)))
       .filter((f) => !shouldIgnore(f))
       .filter((f) => !isAllowedFile(f))
+      .filter((f) => SCAN_EXTS.test(f))
       .map((f) => path.join(ROOT, f))
       .filter((f) => fs.existsSync(f) && fs.statSync(f).isFile());
   } else {
-    files = SCAN_ROOTS.flatMap((scanRoot) => walk(path.resolve(ROOT, scanRoot)));
+    files = SCAN_ROOTS.flatMap((scanRoot) => walk(path.resolve(ROOT, scanRoot))).filter((f) => SCAN_EXTS.test(f));
   }
 
   const findings = files.flatMap(collectFindings);

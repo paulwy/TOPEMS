@@ -980,5 +980,8 @@
   "bi.bi_visualization_page.gauge_generate": "Generate on server",
   "bi.bi_visualization_page.gauge_generate_ok": "Gauge config generated",
   "bi.bi_visualization_page.gauge_generate_failed": "Failed to generate gauge",
-  "bi.bi_visualization_page.gauge_invalid": "Enter valid numbers: max must be greater than min, and value must be within range"
+  "bi.bi_visualization_page.gauge_invalid": "Enter valid numbers: max must be greater than min, and value must be within range",
+  "bi": {
+    "drilldown_page": {}
+  }
 }

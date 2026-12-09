@@ -449,14 +449,15 @@
       "approved": true
     },
     {
-      "id": "B20261209-090000-rls-context",
+      "id": "B20261209-000000-rls-system-channel-replay",
       "date": "2026-12-09",
       "committer": "paulwy",
-      "reason": "20261209000000 随 #903 合入，用于声明 erp:mdm:admin / ticket:read 并给 erp_manager/ticket_manager/tenant_admin/admin 授权。Gate RLS-GRANT 报授权 INSERT 缺少 RLS 系统通道上下文：在 topems_owner 下 RLS 生效时 INSERT 会静默 0 行，权限码建了但角色没授权。受控修正：在首个 INSERT 前补 set_config('app.rls_system','on',true) 与 tenant_id 全零 uuid。版本 20261209000000 > anchor 20261208070000，尚未在任何生产库应用；仅加两条事务内 set_config，未改权限码、角色清单或 INSERT 逻辑。",
+      "reason": "#903（commit 48e11645fd）合入 main 的 20261209000000_erp_mdm_ticket_permissions.sql 在 INSERT core_role_permissions 前未设 app.rls_system；core_roles/core_role_permissions 均为 FORCE RLS，标准迁移账号 topems_owner 下 SELECT core_roles 读到 0 行，授权会静默写入 0 条（权限码建了但无人被授权）。生产 07:09 由 xingzhai 超级用户（BYPASSRLS）首次应用，erp:mdm:admin/ticket:read 共 8 条授权实际正确；为让标准通道与全新库重放一致，07:43 回滚（删 8 条授权、2 个码、2 条账本 success 行）后在授权 INSERT 前补 SELECT set_config('app.rls_system','on',true) 与系统租户并经 apply-forward 重放。属已应用迁移的受控内容修正（生产已回滚重放、账本 sha384 与磁盘逐字节一致），不是未应用窗口，故登记本豁免而非仅改 checksums。同批 20261209120000 为分支新增文件（origin 无），直接带 RLS 通道，不在本豁免 files 内。",
       "files": [
         "20261209000000_declare_erp_mdm_ticket_permissions.sql"
       ],
-      "evidence": "本地 node scripts/ci/check-rls-grant-context.cjs PASS（1133 个迁移，白名单 68 条历史项）；validate.sh --check Errors 0，checksums 已同步。",
+      "evidence": "重放前 data-only 备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql（6308 行）与 .ledger.csv（旧 sha384 83949b5c…/bb08e0e1…）；回滚事务 DELETE 14/4/2 后账本 max 回到 20261208530000；apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000 成功；重放后账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2（000000）/798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc（120000），与磁盘一致；4 码 resource/action/level 正确，14 条授权（erp/ticket 8、analytics 6）无重复，账本 max=20261209120000。validate.sh --check Errors=0/Checksum errors=0，check-rls-grant-context PASS，regen-derived PASS；manifest 两条 ledger_evidence 已补回滚重放链。PR 合并前由 paulwy 复核本豁免与生产重放记录。",
+
       "approved": true
     }
   ]

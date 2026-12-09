@@ -7,7 +7,10 @@
 -- 2) ticket:read
 --    ticket 模块的反馈列表与导航使用 `ticket:read`，但权限表只有细分的
 --    ticket:feedback:read，没有通用读码，菜单审计判为未注册。
-
+--
+-- RLS：core_roles / core_role_permissions 均为 FORCE RLS。标准迁移账号
+-- topems_owner 下若不显式打开系统通道，SELECT core_roles 读到 0 行，
+-- 授权 INSERT 会静默写入 0 条（权限码建了但无人被授权）。
 SELECT set_config('app.rls_system', 'on', true);
 SELECT set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', true);
 
