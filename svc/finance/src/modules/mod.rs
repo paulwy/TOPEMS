@@ -10616,7 +10616,7 @@ pub async fn get_account_ledger_report(
             let total_pages = if total == 0 {
                 1
             } else {
-                (total + pagesize - 1) / pagesize
+                total.div_ceil(pagesize)
             };
             let offset = (page - 1) * pagesize;
             let page_items: Vec<_> = items.into_iter().skip(offset).take(pagesize).collect();
