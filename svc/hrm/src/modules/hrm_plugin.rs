@@ -2,13 +2,8 @@
 //!
 //! Implements the plugin interface protocol for integration with unified-core
 
-use axum::{
-    extract::{Extension, State},
-    routing::get,
-    Router,
-};
+use axum::{extract::State, routing::get, Router};
 use serde::{Deserialize, Serialize};
-use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 
 use crate::modules::ApiState;
@@ -116,14 +111,11 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
     responses((status = 200, description = "plugin_health_check OK")),
     tag = "hrm_plugin"
 )]
-pub async fn plugin_health_check(
-    State(_state): State<ApiState>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
-) -> ApiResponse<String> {
-    let mut guard = txn_arc.lock().await;
-    let txn = guard.as_mut().expect("rls txn missing");
+pub async fn plugin_health_check(State(state): State<ApiState>) -> ApiResponse<String> {
+    // 系统通道：健康探针不参与租户请求事务，直接走原始池（与 ApiState::system_pool 约定一致），
+    // 否则 BFF 聚合层没有 request-scope 的 RlsTxnCell 扩展，运行期报 Missing request extension → 500。
     let db_healthy = sqlx::query(only_own_schema_query!("hrm", "SELECT 1"))
-        .fetch_one(&mut **txn)
+        .fetch_one(&state.system_pool)
         .await
         .is_ok();
 
