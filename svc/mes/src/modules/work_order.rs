@@ -159,8 +159,8 @@ fn row_to_work_order(r: &sqlx::postgres::PgRow) -> WorkOrderResponse {
             .flatten()
             .map(|u| u.to_string()),
         order_no: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
-        product_code: r.try_get::<String, _>("product_code").unwrap_or_default(),
-        product_name: r.try_get::<String, _>("product_name").unwrap_or_default(),
+        product_code: r.try_get::<Option<String>, _>("product_code").ok().flatten().unwrap_or_default(),
+        product_name: r.try_get::<Option<String>, _>("product_name").ok().flatten().unwrap_or_default(),
         work_station_id: r
             .try_get::<Option<Uuid>, _>("work_station_id")
             .ok()
@@ -569,8 +569,8 @@ pub async fn list_work_orders(
                 .flatten()
                 .map(|u| u.to_string()),
             order_no: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
-            product_code: r.try_get::<String, _>("product_code").unwrap_or_default(),
-            product_name: r.try_get::<String, _>("product_name").unwrap_or_default(),
+            product_code: r.try_get::<Option<String>, _>("product_code").ok().flatten().unwrap_or_default(),
+            product_name: r.try_get::<Option<String>, _>("product_name").ok().flatten().unwrap_or_default(),
             work_station_id: r
                 .try_get::<Option<Uuid>, _>("work_station_id")
                 .ok()
@@ -854,7 +854,7 @@ pub async fn create_work_order(
             let product_name: Option<String> = r.get("product_name");
             let work_station_id: Option<Uuid> = r.get("work_station_id");
             let process_id: Option<Uuid> = r.get("process_id");
-            let planned_quantity: BigDecimal = r.get("planned_quantity");
+            let planned_quantity: Option<BigDecimal> = r.get("planned_quantity");
             let completed_quantity: Option<BigDecimal> = r.get("completed_quantity");
             let plan_start_date: Option<DateTime<Utc>> = r.get("plan_start_date");
             let plan_end_date: Option<DateTime<Utc>> = r.get("plan_end_date");
@@ -877,7 +877,7 @@ pub async fn create_work_order(
                     product_name: product_name.unwrap_or_default(),
                     work_station_id: work_station_id.map(|u| u.to_string()),
                     process_id: process_id.map(|u| u.to_string()),
-                    planned_quantity: big_decimal_to_f64(Some(planned_quantity)),
+                    planned_quantity: big_decimal_to_f64(planned_quantity),
                     completed_quantity: big_decimal_to_f64(completed_quantity),
                     plan_start_date: opt_datetime_to_string(plan_start_date),
                     plan_end_date: opt_datetime_to_string(plan_end_date),

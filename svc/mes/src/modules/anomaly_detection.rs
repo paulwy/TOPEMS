@@ -782,12 +782,12 @@ async fn detect_equipment_anomalies(
 
     for row in rows {
         let eq_id: uuid::Uuid = row.get("id");
-        let eq_no: String = row.get("equipment_no");
-        let eq_name: String = row.get("name");
+        let eq_no: String = row.try_get::<Option<String>, _>("equipment_no").ok().flatten().unwrap_or_default();
+        let eq_name: String = row.try_get::<Option<String>, _>("name").ok().flatten().unwrap_or_default();
         let temp: Option<f64> = row.get("temperature");
         let vibration: Option<f64> = row.get("vibration");
         let noise: Option<f64> = row.get("noiselevel");
-        let status: String = row.get("status");
+        let status: String = row.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_default();
 
         // 缺失读数不能当 0：NaN 让阈值判断自然为假，趋势样本只收三值齐全的记录
         let temp_v = temp.unwrap_or(f64::NAN);
@@ -991,7 +991,7 @@ async fn detect_equipment_anomalies(
     };
     for row in rows {
         let eq_id: uuid::Uuid = row.get("id");
-        let eq_name: String = row.get("name");
+        let eq_name: String = row.try_get::<Option<String>, _>("name").ok().flatten().unwrap_or_default();
         let avg_oee: f64 = row
             .get::<sqlx::types::BigDecimal, _>("avg_oee")
             .to_string()
@@ -1052,7 +1052,7 @@ async fn detect_equipment_anomalies(
     };
     for row in rows {
         let eq_id: uuid::Uuid = row.get("id");
-        let eq_name: String = row.get("name");
+        let eq_name: String = row.try_get::<Option<String>, _>("name").ok().flatten().unwrap_or_default();
         let next_maint: Option<chrono::NaiveDate> = row.get("next_maintenance_date");
 
         let days_overdue = if let Some(nm) = next_maint {
@@ -1148,7 +1148,9 @@ async fn detect_quality_anomalies(
             .parse()
             .map_err(|e| format!("数值解析失败: {e}"))?;
         let total_defective: f64 = row
-            .get::<sqlx::types::BigDecimal, _>("total_defective")
+            .try_get::<Option<sqlx::types::BigDecimal>, _>("total_defective")
+            .map_err(|e| format!("total_defective 缺失: {e}"))?
+            .ok_or_else(|| "total_defective 为空".to_string())?
             .to_string()
             .parse()
             .map_err(|e| format!("数值解析失败: {e}"))?;
@@ -1470,8 +1472,9 @@ fn read_order_quantities(row: &sqlx::postgres::PgRow) -> Result<(f64, f64), Stri
         .try_get::<sqlx::types::BigDecimal, _>("quantity")
         .map_err(|e| format!("quantity 缺失: {e}"))?;
     let completed = row
-        .try_get::<sqlx::types::BigDecimal, _>("completed_quantity")
-        .map_err(|e| format!("completed_quantity 缺失: {e}"))?;
+        .try_get::<Option<sqlx::types::BigDecimal>, _>("completed_quantity")
+        .map_err(|e| format!("completed_quantity 缺失: {e}"))?
+        .ok_or_else(|| "completed_quantity 为空".to_string())?;
     let quantity = quantity
         .to_string()
         .parse::<f64>()
