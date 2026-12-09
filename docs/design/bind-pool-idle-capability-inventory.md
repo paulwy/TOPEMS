@@ -1403,3 +1403,22 @@ widget 四条 SQL 缺 `deleted_at IS NULL`（等带库环境修）。
 
 契约：单服务提取后精确替换 5 个 operation，paths/ops 仍 4254/5780，逐端点比对其余部分完全一致。
 遗留：`check-openapi-coverage` 在 main 上即有 1 条 ERP 漂移（consolidation generate 未注册），非本批。
+
+## v245（finance 明细账真实现 + 交易对手/维度明细诚实化，582/578 不变，#1143）
+
+| 端点 | 现状 |
+|---|---|
+| `GET /reports/account-ledger` | 恒空 → 真实明细账（`finance.core_finance_ledger`，科目 + 期间闭区间，分页） |
+| `GET /reports/dimension-detail` | 恒空数组 → 诚实 501（无按维度归集的余额/发生额表） |
+| `GET/PUT /counterparty/customers(/{id})` | 空列表/原样回显 → 诚实 501（客户主数据在 CRM） |
+| `GET/PUT /counterparty/suppliers(/{id})` | 空列表/原样回显 → 诚实 501（供应商主数据在 SRM/MDM） |
+
+明细账新增 `FinanceService::get_account_ledger_range`：`account_id` / `account_code` 过滤 +
+`period` 闭区间（`start_period`/`end_period`，单 `period` 等价同起同止），`ORDER BY voucher_date, id`；
+handler 要求科目与期间范围必传（缺失 400，不返回全库流水），返回 `items/total/page/pagesize/total_pages`。
+
+池数字不变：`reportApi.getAccountLedger` 仍无页面调用点，交易对手前端方法只在单测里被引用。
+
+契约：同步 8 个 operation 的 `responses`（200 描述 + 新增 400/501），paths/ops 仍 4254/5780，其余 4246 个 operation 逐 leaf 比对零改动。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十九批」。

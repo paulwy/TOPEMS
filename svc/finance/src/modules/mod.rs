@@ -9035,14 +9035,20 @@ pub async fn carry_forward_opening_balance(
     security(("BearerAuth" = ["finance:account:read"])),
     path = "/api/finance/counterparty/customers",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/counterparty/customers"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "客户财务档案（当前不返回数据）"),
+        (status = 501, description = "finance 无 counterparty 客户档案表，客户主数据由 CRM 维护"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn list_counterparty_customers(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     axum::extract::Query(_params): axum::extract::Query<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"items": [], "total": 0}), "查询成功")
+    ApiResponse::not_implemented(
+        "客户财务档案不在 finance 库：客户主数据由 CRM 维护，finance 没有 counterparty 客户档案表。\n此前返回空列表 + \"查询成功\"会让页面显示「0 个客户」，改为诚实说明；客户查询请用 CRM 客户端点。",
+    )
 }
 
 #[utoipa::path(
@@ -9053,14 +9059,20 @@ pub async fn list_counterparty_customers(
     params(
         ("customer_id" = String, Path, description = "customer_id"),
     ),
-    responses((status = 200, description = "get /api/finance/counterparty/customers/{customer_id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "客户财务档案（当前不返回数据）"),
+        (status = 501, description = "finance 无 counterparty 客户档案表"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_counterparty_customer(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(customer_id): Path<String>,
+    Path(_customer_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"customer_id": customer_id}), "查询成功")
+    ApiResponse::not_implemented(
+        "客户财务档案未接入：finance 没有 counterparty 客户档案表；此前把请求里的 id 原样回显并报「查询成功」，属假成功。",
+    )
 }
 
 #[utoipa::path(
@@ -9071,17 +9083,20 @@ pub async fn get_counterparty_customer(
     params(
         ("customer_id" = String, Path, description = "customer_id"),
     ),
-    responses((status = 200, description = "put /api/finance/counterparty/customers/{customer_id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "客户财务档案（当前不落库）"),
+        (status = 501, description = "finance 无 counterparty 客户档案表"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_counterparty_customer(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(customer_id): Path<String>,
-    Json(req): Json<serde_json::Value>,
+    Path(_customer_id): Path<String>,
+    Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({"customer_id": customer_id, "data": req}),
-        "更新成功",
+    ApiResponse::not_implemented(
+        "客户财务档案未接入：finance 没有 counterparty 客户档案表，此前把请求体原样回显并报「更新成功」，实际未落任何一行。",
     )
 }
 
@@ -9090,14 +9105,20 @@ pub async fn update_counterparty_customer(
     security(("BearerAuth" = ["finance:account:read"])),
     path = "/api/finance/counterparty/suppliers",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/counterparty/suppliers"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "供应商财务档案（当前不返回数据）"),
+        (status = 501, description = "finance 无 counterparty 供应商档案表，供应商主数据由 SRM/MDM 维护"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn list_counterparty_suppliers(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     axum::extract::Query(_params): axum::extract::Query<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"items": [], "total": 0}), "查询成功")
+    ApiResponse::not_implemented(
+        "供应商财务档案不在 finance 库：供应商主数据由 SRM/MDM 维护。此前返回空列表 + \"查询成功\"会让页面显示「0 个供应商」，改为诚实说明。",
+    )
 }
 
 #[utoipa::path(
@@ -9108,14 +9129,20 @@ pub async fn list_counterparty_suppliers(
     params(
         ("supplier_id" = String, Path, description = "supplier_id"),
     ),
-    responses((status = 200, description = "get /api/finance/counterparty/suppliers/{supplier_id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "供应商财务档案（当前不返回数据）"),
+        (status = 501, description = "finance 无 counterparty 供应商档案表"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_counterparty_supplier(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(supplier_id): Path<String>,
+    Path(_supplier_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"supplier_id": supplier_id}), "查询成功")
+    ApiResponse::not_implemented(
+        "供应商财务档案未接入：finance 没有 counterparty 供应商档案表；此前把 id 原样回显并报「查询成功」，属假成功。",
+    )
 }
 
 #[utoipa::path(
@@ -9126,17 +9153,20 @@ pub async fn get_counterparty_supplier(
     params(
         ("supplier_id" = String, Path, description = "supplier_id"),
     ),
-    responses((status = 200, description = "put /api/finance/counterparty/suppliers/{supplier_id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "供应商财务档案（当前不落库）"),
+        (status = 501, description = "finance 无 counterparty 供应商档案表"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_counterparty_supplier(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(supplier_id): Path<String>,
-    Json(req): Json<serde_json::Value>,
+    Path(_supplier_id): Path<String>,
+    Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({"supplier_id": supplier_id, "data": req}),
-        "更新成功",
+    ApiResponse::not_implemented(
+        "供应商财务档案未接入：finance 没有 counterparty 供应商档案表，此前把请求体原样回显并报「更新成功」，实际未落任何一行。",
     )
 }
 
@@ -10508,14 +10538,101 @@ pub async fn get_account_balance_report(
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/account-ledger",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/reports/account-ledger"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "明细账凭证明细行（按科目 + 期间范围，分页）"),
+        (status = 400, description = "缺少 account_code / account_id 或期间范围"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_account_ledger_report(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    axum::extract::Query(_params): axum::extract::Query<serde_json::Value>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"items": [], "total": 0}), "查询成功")
+    // 明细账 = core_finance_ledger 的凭证明细行（与 GET /ledger 同一数据源），
+    // 此前固定回 {"items": [], "total": 0}，页面永远空白。
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::error(500, "请求事务缺失");
+    };
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+    let norm = |v: Option<&String>| -> Option<String> {
+        v.map(|s| s.replace('-', "")).filter(|s| !s.is_empty())
+    };
+    let account_code = params
+        .get("account_code")
+        .cloned()
+        .filter(|v| !v.is_empty());
+    let account_id = params
+        .get("account_id")
+        .and_then(|v| Uuid::parse_str(v.trim()).ok());
+    let period = norm(params.get("period"));
+    let (start_period, end_period) = if period.is_some() {
+        (period.clone(), period)
+    } else {
+        (
+            norm(params.get("start_period")),
+            norm(params.get("end_period")),
+        )
+    };
+    if account_code.is_none() && account_id.is_none() {
+        return ApiResponse::error(
+            400,
+            "account_code 或 account_id 必传（明细账不返回全库流水）",
+        );
+    }
+    if start_period.is_none() && end_period.is_none() {
+        return ApiResponse::error(400, "start_period / end_period（或 period）必传");
+    }
+    let page: usize = params
+        .get("page")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1)
+        .max(1);
+    let pagesize: usize = params
+        .get("page_size")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .clamp(1, 500);
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+    match service
+        .get_account_ledger_range(
+            tenant_id,
+            account_id,
+            account_code,
+            start_period,
+            end_period,
+            txn,
+        )
+        .await
+    {
+        Ok(items) => {
+            let total = items.len();
+            let total_pages = if total == 0 {
+                1
+            } else {
+                (total + pagesize - 1) / pagesize
+            };
+            let offset = (page - 1) * pagesize;
+            let page_items: Vec<_> = items.into_iter().skip(offset).take(pagesize).collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": page_items,
+                    "total": total,
+                    "page": page,
+                    "pagesize": pagesize,
+                    "total_pages": total_pages,
+                }),
+                "查询成功",
+            )
+        }
+        Err(e) => crate::shared::err_resp(e),
+    }
 }
 
 #[utoipa::path(
@@ -10523,14 +10640,22 @@ pub async fn get_account_ledger_report(
     security(("BearerAuth" = ["finance:report:read"])),
     path = "/api/finance/reports/dimension-detail",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/reports/dimension-detail"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "辅助核算维度明细（当前不返回数据）"),
+        (status = 501, description = "finance 无按维度归集的余额/发生额表"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_dimension_detail_report(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     axum::extract::Query(_params): axum::extract::Query<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"items": []}), "查询成功")
+    // 辅助核算维度（部门/项目/客户…）的余额明细：库内没有按维度归集的余额表，
+    // 此前固定回空数组属假成功。
+    ApiResponse::not_implemented(
+        "辅助核算维度明细未接入：finance 没有按维度归集的余额/发生额表，无法按 dimension + period 出明细；此前返回空数组属假成功。",
+    )
 }
 
 /// 资产负债表 / 利润表导出的统一实现：校验 period、取租户、调真实 CSV 生成器。
