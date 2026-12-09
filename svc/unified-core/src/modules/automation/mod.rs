@@ -89,12 +89,12 @@ pub struct AutomationRun {
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct AutomationVariable {
     pub id: Uuid,
-    pub tenant_id: Uuid,
+    pub tenant_id: Option<Uuid>,
     pub key: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
     pub description: Option<String>,
-    pub scope: String,
+    pub scope: Option<String>,
     pub rule_id: Option<Uuid>,
     pub is_secret: bool,
     pub created_by: Option<Uuid>,
