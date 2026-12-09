@@ -207,7 +207,11 @@ pub async fn get_activity_trend(
             for row in rows {
                 let date: String = row.get("d");
                 let count: i64 = row.get("count");
-                let tokens: i64 = row.try_get("tokens").unwrap_or(0);
+                let tokens: i64 = row
+                    .try_get::<Option<i64>, _>("tokens")
+                    .ok()
+                    .flatten()
+                    .unwrap_or(0);
                 points.push(TrendPoint {
                     date,
                     conversations: count,
@@ -780,9 +784,21 @@ pub async fn get_model_usage(
         Ok(rows) => {
             for row in rows {
                 let date: String = row.try_get("d").unwrap_or_default();
-                let model_id_str: String = row.try_get("mid").unwrap_or_default();
-                let tokens: i64 = row.try_get("tokens").unwrap_or(0);
-                let requests: i64 = row.try_get("requests").unwrap_or(0);
+                let model_id_str: String = row
+                    .try_get::<Option<String>, _>("mid")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default();
+                let tokens: i64 = row
+                    .try_get::<Option<i64>, _>("tokens")
+                    .ok()
+                    .flatten()
+                    .unwrap_or(0);
+                let requests: i64 = row
+                    .try_get::<Option<i64>, _>("requests")
+                    .ok()
+                    .flatten()
+                    .unwrap_or(0);
                 breakdown.push(UsageBreakdown {
                     date,
                     model_id: model_id_str,
