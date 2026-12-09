@@ -5119,3 +5119,17 @@ backfilled_legacy_versions:
     effect: "BI 图表注释表落地：bi schema 下 analytics_chart_annotations（图表维度/指标注释，供前端图表说明与语义层展示），CREATE TABLE IF NOT EXISTS + 索引/约束 IF NOT EXISTS，RLS 开启并 FORCE，grant topems_app 读写。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、GRANT。"
     note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
+  - version: "20261209210000"
+    file: "database/migrations/20261209210000_bi_dashboard_chart_links.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 10:02:23.361565+08 生产 topems_prod success（只读 SELECT _sqlx_migrations；description='bi dashboard chart links'，execution_time=0）；账本 sha384=fff253e3750baae018fc379077e3c167b6bd0c4b5a7faf175420a7fc1dd0bc8c6c46f60c69ce32d9670f0385a31ba2da，与当前磁盘文件 sha384 完全一致（sha256=fbde116fb9a8850b0f42675be03e499b48db06f5157ce1e25cc6e087cc67c1ab），无 checksum 漂移。复核：bi.analytics_dashboards.chart_link_config 已存在，jsonb NOT NULL DEFAULT '[]'::jsonb，与迁移一致。"
+    effect: "BI 看板图表联动配置落库：bi.analytics_dashboards 新增 chart_link_config jsonb NOT NULL DEFAULT '[]'（数组元素 {id,source_widget_id,target_widget_id,field}，结构校验在 handler），并加列注释；承载 GET/PUT /dashboards/{id}/links 从假成功桩改为真读写。独立列而非复用 layout，避免被编辑器整体覆盖保存冲掉。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（带常量默认 '[]'，PG11+ 走元数据变更不重写表）与 COMMENT ON COLUMN；文件头 destructive-gate: allow，ticket=BI-LINK-20261209。"
+    note: "#1040（64d696f2f1）合入；2026-12-09 晚补登记。生产已应用且 checksum 与磁盘一致，无需重锚。部署耦合：须与 svc/analytics 同波次，旧代码对该端点返回 501。回滚见 database/rollback/20261209210000_bi_dashboard_chart_links.rollback.sql。"
+  - version: "20261209220000"
+    file: "database/migrations/20261209220000_bi_widget_drilldown_config.sql"
+    status: to_apply
+    ledger_evidence: "截至 2026-12-09 晚只读核对，生产 _sqlx_migrations 无 20261209220000 行（未应用）；磁盘 sha384=f2661337ce3eab7bace5cdbe865ddfcf2c0e6e6476ec6689f78d18a9fc7449ad72ef38d0ee00acbbae24a1f79871da6b（sha256=265b022b7e89465797185262e9611310b6741feb6063cf5a6682dbd6a452a843）；information_schema 中 bi.analytics_widgets.drilldown_config 列尚不存在。待发布窗口 apply-forward。"
+    effect: "BI 组件级下钻配置落库：bi.analytics_widgets 新增 drilldown_config jsonb NOT NULL DEFAULT '{}'（{enabled,path_id,levels}，结构校验在 handler），并加列注释；承载 GET/PUT /widgets/{id}/drilldown 从假成功桩改为真读写。挂在组件上而非复用 analytics_drilldown_paths，因后者是数据源级能力定义，组件级开关与 path 引用需独立存储。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（常量默认 '{}'，元数据变更）与 COMMENT ON COLUMN；文件头 destructive-gate: allow，ticket=BI-DRILL-20261209。"
+    note: "#1042（9ca54f7793）合入；2026-12-09 晚补登记，生产尚未应用，待窗口投递。回滚见 database/rollback/20261209220000_bi_widget_drilldown_config.rollback.sql。"
