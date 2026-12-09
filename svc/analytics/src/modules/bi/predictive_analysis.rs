@@ -8,6 +8,8 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::error::TopemsError;
 
+use topems_shared_core::response::ApiResponse;
+
 use crate::shared::AppState;
 
 use super::chart_service::quote_identifier;
@@ -269,7 +271,7 @@ fn calculate_mse(actual: &[f64], predicted: &[f64]) -> f64 {
     path = "/prediction/moving-average",
     tag = "Prediction",
     operation_id = "moving_average_forecast",
-    responses((status = 200, description = "OK")),
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权")),
 )]
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 pub async fn moving_average_forecast(
@@ -277,14 +279,13 @@ pub async fn moving_average_forecast(
     Extension(_claims): Extension<Claims>,
     Extension(_txn_cell): Extension<RlsTxnCell>,
     Json(_req): Json<MovingAverageRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     // 原实现先查 bi.analytics_data，再把查询结果整段丢弃，用 (1..=30) 编造的 sample_data
     // 算移动平均并回 success（MAPE 也是拿假序列算的假精度）。真实预测需要按
     // time_field/value_field 读取历史序列（含时间轴解析与缺失值处理），当前未接入，诚实回 501。
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "预测分析尚未接入真实历史序列：无按时间字段读取序列的实现，已停止返回按固定公式编造的预测值。",
-    ))
+    )
 }
 #[utoipa::path(
     post,
@@ -292,7 +293,7 @@ pub async fn moving_average_forecast(
     path = "/prediction/exponential-smoothing",
     tag = "Prediction",
     operation_id = "exponential_smoothing_forecast",
-    responses((status = 200, description = "OK")),
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权")),
 )]
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 pub async fn exponential_smoothing_forecast(
@@ -300,14 +301,13 @@ pub async fn exponential_smoothing_forecast(
     Extension(_claims): Extension<Claims>,
     Extension(_txn_cell): Extension<RlsTxnCell>,
     Json(_req): Json<ExponentialSmoothingRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     // 原实现先查 bi.analytics_data，再把查询结果整段丢弃，用 (1..=30) 编造的 sample_data
     // 算指数平滑并回 success（MAPE 也是拿假序列算的假精度）。真实预测需要按
     // time_field/value_field 读取历史序列（含时间轴解析与缺失值处理），当前未接入，诚实回 501。
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "预测分析尚未接入真实历史序列：无按时间字段读取序列的实现，已停止返回按固定公式编造的预测值。",
-    ))
+    )
 }
 #[utoipa::path(
     post,
@@ -315,7 +315,7 @@ pub async fn exponential_smoothing_forecast(
     path = "/prediction/trend",
     tag = "Prediction",
     operation_id = "trend_analysis",
-    responses((status = 200, description = "OK")),
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权")),
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn trend_analysis(
@@ -323,14 +323,13 @@ pub async fn trend_analysis(
     Extension(_claims): Extension<Claims>,
     Extension(_txn_cell): Extension<RlsTxnCell>,
     Json(_req): Json<TrendAnalysisRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     // 原实现先查 bi.analytics_data，再把查询结果整段丢弃，用 (1..=30) 编造的 sample_data
     // 算趋势分析并回 success（MAPE 也是拿假序列算的假精度）。真实预测需要按
     // time_field/value_field 读取历史序列（含时间轴解析与缺失值处理），当前未接入，诚实回 501。
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "预测分析尚未接入真实历史序列：无按时间字段读取序列的实现，已停止返回按固定公式编造的预测值。",
-    ))
+    )
 }
 #[utoipa::path(
     post,
@@ -338,7 +337,7 @@ pub async fn trend_analysis(
     path = "/prediction/compare",
     tag = "Prediction",
     operation_id = "prediction_comparison",
-    responses((status = 200, description = "OK")),
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权")),
 )]
 #[allow(clippy::as_conversions)]
 pub async fn prediction_comparison(
@@ -346,14 +345,13 @@ pub async fn prediction_comparison(
     Extension(_claims): Extension<Claims>,
     Extension(_txn_cell): Extension<RlsTxnCell>,
     Json(_req): Json<PredictionCompareRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     // 原实现先查 bi.analytics_data，再把查询结果整段丢弃，用 (1..=30) 编造的 sample_data
     // 算预测对比并回 success（MAPE 也是拿假序列算的假精度）。真实预测需要按
     // time_field/value_field 读取历史序列（含时间轴解析与缺失值处理），当前未接入，诚实回 501。
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "预测分析尚未接入真实历史序列：无按时间字段读取序列的实现，已停止返回按固定公式编造的预测值。",
-    ))
+    )
 }
 #[cfg(test)]
 mod tests {

@@ -5143,6 +5143,13 @@ backfilled_legacy_versions:
     effect: "BI 图表注释表落地：bi schema 下 analytics_chart_annotations（图表维度/指标注释，供前端图表说明与语义层展示），CREATE TABLE IF NOT EXISTS + 索引/约束 IF NOT EXISTS，RLS 开启并 FORCE，grant topems_app 读写。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、GRANT。"
     note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
+  - version: "20261209223000"
+    file: "database/migrations/20261209223000_erp_consolidation_account_mapping.sql"
+    status: to_apply
+    ledger_evidence: "未应用：随 PR 合并后 apply-forward 落地，落地后回填 success 行 sha384。"
+    effect: "建 erp.consolidation_account_mapping（租户级科目→报表项目映射：account_prefix / report_field / balance_side / enabled），唯一索引按 (tenant_id, account_prefix) 且仅未删除行；ENABLE + FORCE RLS，四条策略复用具身表同口径的 erp.group_tenant_of(app.tenant_id) 与 app.rls_system 旁路。空表语义为「使用代码内置准则默认映射」。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；CREATE TABLE/INDEX IF NOT EXISTS、COMMENT、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS + CREATE POLICY（幂等）。无显式事务块。"
+    note: "合并报表 P1 收口：映射从 Rust 常量改为租户配置表，避免单一租户口径被写死；代码保留准则默认表兜底，未登记科目仍显式报错。"
   - version: "20261209230001"
     file: "database/migrations/20261209230001_core_forms_rls.sql"
     status: applied

@@ -1619,3 +1619,10 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 saga stats / pipeline stats）由进程内模拟改为 501：事件只进内存发布器、副作用无执行者、
 Saga step 不发真实调用且不落库。域层 `EventPipeline`/`SagaCoordinator` 保留供单测。
 前端三端与其它服务零引用。池不变：582 候选 / 578 下线候选。
+
+## v260（BI 诚实 501 的 HTTP 状态修复，585/581，#1180）
+
+`bi/visualization.rs`、`bi/predictive_analysis.rs`、`bi/row_level_permission.rs`、
+`report/report.rs` 共 14 个未实现端点，由「HTTP 200 + body code 501」改为真实 501（返回类型改
+`ApiResponse`，`IntoResponse` 按 code 生成状态），契约 responses 同步收敛。池 582→585
+（585 候选 / 581 下线候选，3 条契约兜底桩不再命中）。
