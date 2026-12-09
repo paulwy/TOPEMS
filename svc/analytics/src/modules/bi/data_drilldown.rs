@@ -1,5 +1,6 @@
 use axum::{
     extract::{Extension, Path, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -85,20 +86,42 @@ pub struct DrilldownHistoryListResponse {
     pub total: i64,
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:viz:read"])),
     path = "/drilldown/path",
     tag = "Drilldown",
     operation_id = "list_drilldown_paths",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn list_drilldown_paths(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing drilldown paths");
 
     let tenant_scope = match TenantScope::from_claims(
@@ -108,23 +131,17 @@ pub async fn list_drilldown_paths(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list drilldown paths: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list drilldown paths: {}", e));
         }
     };
 
@@ -140,7 +157,7 @@ pub async fn list_drilldown_paths(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to list drilldown paths: {}", e)));
+            return err_json(500, &format!("Failed to list drilldown paths: {}", e));
         }
     };
 
@@ -168,6 +185,7 @@ pub async fn list_drilldown_paths(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -176,14 +194,19 @@ pub async fn list_drilldown_paths(
     path = "/drilldown/path",
     tag = "Drilldown",
     operation_id = "create_drilldown_path",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_drilldown_path(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CreateDrilldownPathRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating drilldown path: {}", req.name);
 
     // 下钻路径是业务数据，必须落调用方租户：零 UUID 仅供平台内置共享语料。
@@ -194,23 +217,17 @@ pub async fn create_drilldown_path(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to create drilldown path: {}", e),
-            ));
+            return err_json(500, &format!("Failed to create drilldown path: {}", e));
         }
     };
 
@@ -241,10 +258,7 @@ now,
     match result {
         Ok(row) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to create drilldown path: {}", e),
-                ));
+                return err_json(500, &format!("Failed to create drilldown path: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -261,11 +275,9 @@ now,
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create drilldown path: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create drilldown path: {}", e)),
     }
 }
 
@@ -275,14 +287,20 @@ now,
     path = "/drilldown/path/{id}",
     tag = "Drilldown",
     operation_id = "get_drilldown_path",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_drilldown_path(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting drilldown path: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -292,23 +310,17 @@ pub async fn get_drilldown_path(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get drilldown path: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get drilldown path: {}", e));
         }
     };
 
@@ -325,7 +337,7 @@ pub async fn get_drilldown_path(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to get drilldown path: {}", e)));
+            return err_json(500, &format!("Failed to get drilldown path: {}", e));
         }
     };
 
@@ -344,11 +356,9 @@ pub async fn get_drilldown_path(
         created_at: row.created_at,
         updated_at: row.updated_at,
                             }
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Drilldown path not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Drilldown path not found"),
     }
 }
 
@@ -358,7 +368,13 @@ pub async fn get_drilldown_path(
     path = "/drilldown/path/{id}",
     tag = "Drilldown",
     operation_id = "update_drilldown_path",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_drilldown_path(
     State(state): State<AppState>,
@@ -366,7 +382,7 @@ pub async fn update_drilldown_path(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateDrilldownPathRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating drilldown path: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -376,23 +392,17 @@ pub async fn update_drilldown_path(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to update drilldown path: {}", e),
-            ));
+            return err_json(500, &format!("Failed to update drilldown path: {}", e));
         }
     };
 
@@ -424,10 +434,7 @@ now,
     match result {
         Ok(Some(row)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to update drilldown path: {}", e),
-                ));
+                return err_json(500, &format!("Failed to update drilldown path: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -444,15 +451,10 @@ now,
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Drilldown path not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update drilldown path: {}", e),
-        )),
+        Ok(None) => err_json(404, "Drilldown path not found"),
+        Err(e) => err_json(500, &format!("Failed to update drilldown path: {}", e)),
     }
 }
 
@@ -462,14 +464,20 @@ now,
     path = "/drilldown/path/{id}",
     tag = "Drilldown",
     operation_id = "delete_drilldown_path",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn delete_drilldown_path(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting drilldown path: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -479,23 +487,17 @@ pub async fn delete_drilldown_path(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to delete drilldown path: {}", e),
-            ));
+            return err_json(500, &format!("Failed to delete drilldown path: {}", e));
         }
     };
 
@@ -515,24 +517,16 @@ pub async fn delete_drilldown_path(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to delete drilldown path: {}", e),
-                ));
+                return err_json(500, &format!("Failed to delete drilldown path: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete drilldown path"
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Drilldown path not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete drilldown path: {}", e),
-        )),
+        Ok(None) => err_json(404, "Drilldown path not found"),
+        Err(e) => err_json(500, &format!("Failed to delete drilldown path: {}", e)),
     }
 }
 
@@ -542,7 +536,13 @@ pub async fn delete_drilldown_path(
     path = "/drilldown/drill-down",
     tag = "Drilldown",
     operation_id = "drill_down",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 pub async fn drill_down(
@@ -550,7 +550,7 @@ pub async fn drill_down(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<DrilldownQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Drilling down on path: {}", req.path_id);
 
     // 下钻历史是业务数据，必须落调用方租户：零 UUID 仅供平台内置共享语料。
@@ -561,23 +561,17 @@ pub async fn drill_down(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get drilldown path: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get drilldown path: {}", e));
         }
     };
 
@@ -594,16 +588,10 @@ pub async fn drill_down(
     {
         Ok(Some(row)) => row,
         Ok(None) => {
-            return Json(topems_shared_core::response::error_value(
-                404,
-                "Drilldown path not found",
-            ));
+            return err_json(404, "Drilldown path not found");
         }
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get drilldown path: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get drilldown path: {}", e));
         }
     };
 
@@ -612,10 +600,7 @@ pub async fn drill_down(
     let levels_arr = levels.as_array();
 
     if levels_arr.is_none_or(|arr| next_level as usize >= arr.len()) {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "Already at the lowest drill level",
-        ));
+        return err_json(500, "Already at the lowest drill level");
     }
 
     let now = Utc::now();
@@ -643,10 +628,7 @@ now,
     .await;
 
     if let Err(e) = db_scope.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to record drilldown history: {}", e),
-        ));
+        return err_json(500, &format!("Failed to record drilldown history: {}", e));
     }
 
     Json(serde_json::json!({
@@ -664,6 +646,7 @@ now,
             "drilled_at": Utc::now().to_rfc3339(),
         }
     }))
+    .into_response()
 }
 
 // gate: admin-only
@@ -673,14 +656,20 @@ now,
     path = "/drilldown/roll-up",
     tag = "Drilldown",
     operation_id = "roll_up",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn roll_up(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<DrilldownQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Rolling up on path: {}", req.path_id);
 
     // 上卷历史是业务数据，必须落调用方租户：零 UUID 仅供平台内置共享语料。
@@ -691,23 +680,17 @@ pub async fn roll_up(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get drilldown path: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get drilldown path: {}", e));
         }
     };
 
@@ -724,24 +707,15 @@ pub async fn roll_up(
     {
         Ok(Some(row)) => row,
         Ok(None) => {
-            return Json(topems_shared_core::response::error_value(
-                404,
-                "Drilldown path not found",
-            ));
+            return err_json(404, "Drilldown path not found");
         }
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get drilldown path: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get drilldown path: {}", e));
         }
     };
 
     if req.current_level <= 0 {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "Already at the highest level",
-        ));
+        return err_json(500, "Already at the highest level");
     }
 
     let prev_level = req.current_level - 1;
@@ -772,10 +746,7 @@ now,
     .await;
 
     if let Err(e) = db_scope.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to record drilldown history: {}", e),
-        ));
+        return err_json(500, &format!("Failed to record drilldown history: {}", e));
     }
 
     Json(serde_json::json!({
@@ -791,6 +762,7 @@ now,
             "rolled_up_at": Utc::now().to_rfc3339(),
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -799,7 +771,12 @@ now,
     path = "/drilldown/history",
     tag = "Drilldown",
     operation_id = "get_drilldown_history",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_drilldown_history(
@@ -807,7 +784,7 @@ pub async fn get_drilldown_history(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<DrilldownHistoryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting drilldown history for user: {}", req.user_id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -817,23 +794,17 @@ pub async fn get_drilldown_history(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get drilldown history: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get drilldown history: {}", e));
         }
     };
 
@@ -858,7 +829,7 @@ pub async fn get_drilldown_history(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to get drilldown history: {}", e)));
+            return err_json(500, &format!("Failed to get drilldown history: {}", e));
         }
     };
 
@@ -888,4 +859,5 @@ pub async fn get_drilldown_history(
             total,
         }
     }))
+    .into_response()
 }

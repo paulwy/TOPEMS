@@ -14,6 +14,7 @@
 
 use axum::{
     extract::{Extension, Path, Query, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -123,19 +124,41 @@ pub struct RunComparisonResponse {
 // ============================================================================
 
 /// GET /api/bi/comparison-analysis
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:compare:read"])),
     path = "/api/bi/comparison-analysis",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_comparisons(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Query(query): Query<ListComparisonsQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing comparison analyses");
 
     let tenant_scope = match TenantScope::from_claims(
@@ -145,23 +168,17 @@ pub async fn list_comparisons(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list comparison analyses: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list comparison analyses: {}", e));
         }
     };
 
@@ -191,10 +208,7 @@ pub async fn list_comparisons(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list comparison analyses: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list comparison analyses: {}", e));
         }
     };
 
@@ -213,10 +227,7 @@ pub async fn list_comparisons(
     {
         Ok(c) => c,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to count comparison analyses: {}", e),
-            ));
+            return err_json(500, &format!("Failed to count comparison analyses: {}", e));
         }
     };
 
@@ -252,6 +263,7 @@ pub async fn list_comparisons(
             total_pages,
         }
     }))
+    .into_response()
 }
 
 /// GET /api/bi/comparison-analysis/{id}
@@ -260,14 +272,20 @@ pub async fn list_comparisons(
     security(("BearerAuth" = ["analytics:compare:read"])),
     path = "/api/bi/comparison-analysis/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_comparison(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id_str): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.comparison.get",
@@ -275,33 +293,24 @@ pub async fn get_comparison(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get comparison analysis: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get comparison analysis: {}", e));
         }
     };
 
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid comparison analysis ID: {}", id_str),
-            ));
+            return err_json(500, &format!("Invalid comparison analysis ID: {}", id_str));
         }
     };
 
@@ -321,10 +330,7 @@ pub async fn get_comparison(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get comparison analysis: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get comparison analysis: {}", e));
         }
     };
 
@@ -347,11 +353,9 @@ pub async fn get_comparison(
         created_at: row.created_at,
         updated_at: row.updated_at,
                             }
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Comparison analysis not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Comparison analysis not found"),
     }
 }
 
@@ -361,14 +365,19 @@ pub async fn get_comparison(
     security(("BearerAuth" = ["analytics:compare:write"])),
     path = "/api/bi/comparison-analysis",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn create_comparison(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CreateComparisonRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating comparison analysis: {}", req.name);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -378,23 +387,17 @@ pub async fn create_comparison(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to create comparison analysis: {}", e),
-            ));
+            return err_json(500, &format!("Failed to create comparison analysis: {}", e));
         }
     };
 
@@ -429,10 +432,7 @@ pub async fn create_comparison(
     match result {
         Ok(row) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to create comparison analysis: {}", e),
-                ));
+                return err_json(500, &format!("Failed to create comparison analysis: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -453,11 +453,9 @@ pub async fn create_comparison(
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create comparison analysis: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create comparison analysis: {}", e)),
     }
 }
 
@@ -467,7 +465,13 @@ pub async fn create_comparison(
     security(("BearerAuth" = ["analytics:compare:write"])),
     path = "/api/bi/comparison-analysis/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn update_comparison(
     State(state): State<AppState>,
@@ -475,7 +479,7 @@ pub async fn update_comparison(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id_str): Path<String>,
     Json(req): Json<UpdateComparisonRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.comparison.update",
@@ -483,33 +487,24 @@ pub async fn update_comparison(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to update comparison analysis: {}", e),
-            ));
+            return err_json(500, &format!("Failed to update comparison analysis: {}", e));
         }
     };
 
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid comparison analysis ID: {}", id_str),
-            ));
+            return err_json(500, &format!("Invalid comparison analysis ID: {}", id_str));
         }
     };
 
@@ -552,10 +547,7 @@ pub async fn update_comparison(
     match result {
         Ok(Some(row)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to update comparison analysis: {}", e),
-                ));
+                return err_json(500, &format!("Failed to update comparison analysis: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -576,15 +568,10 @@ pub async fn update_comparison(
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Comparison analysis not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update comparison analysis: {}", e),
-        )),
+        Ok(None) => err_json(404, "Comparison analysis not found"),
+        Err(e) => err_json(500, &format!("Failed to update comparison analysis: {}", e)),
     }
 }
 
@@ -594,14 +581,20 @@ pub async fn update_comparison(
     security(("BearerAuth" = ["analytics:compare:write"])),
     path = "/api/bi/comparison-analysis/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn delete_comparison(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id_str): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.comparison.delete",
@@ -609,33 +602,24 @@ pub async fn delete_comparison(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to delete comparison analysis: {}", e),
-            ));
+            return err_json(500, &format!("Failed to delete comparison analysis: {}", e));
         }
     };
 
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid comparison analysis ID: {}", id_str),
-            ));
+            return err_json(500, &format!("Invalid comparison analysis ID: {}", id_str));
         }
     };
 
@@ -657,25 +641,17 @@ pub async fn delete_comparison(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to delete comparison analysis: {}", e),
-                ));
+                return err_json(500, &format!("Failed to delete comparison analysis: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete comparison analysis",
                 "data": { "id": id }
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Comparison analysis not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete comparison analysis: {}", e),
-        )),
+        Ok(None) => err_json(404, "Comparison analysis not found"),
+        Err(e) => err_json(500, &format!("Failed to delete comparison analysis: {}", e)),
     }
 }
 
@@ -689,14 +665,20 @@ pub async fn delete_comparison(
     security(("BearerAuth" = ["analytics:compare:write"])),
     path = "/api/bi/comparison-analysis/{id}/run",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn run_comparison(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id_str): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.comparison.run",
@@ -704,33 +686,24 @@ pub async fn run_comparison(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get comparison analysis: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get comparison analysis: {}", e));
         }
     };
 
     let id = match Uuid::parse_str(&id_str) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid comparison analysis ID: {}", id_str),
-            ));
+            return err_json(500, &format!("Invalid comparison analysis ID: {}", id_str));
         }
     };
 
@@ -749,20 +722,14 @@ pub async fn run_comparison(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get comparison analysis: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get comparison analysis: {}", e));
         }
     };
 
     let row = match row {
         Some(r) => r,
         None => {
-            return Json(topems_shared_core::response::error_value(
-                404,
-                "Comparison analysis not found",
-            ));
+            return err_json(404, "Comparison analysis not found");
         }
     };
 
@@ -846,10 +813,7 @@ pub async fn run_comparison(
         .execute(&mut db_scope)
         .await;
 
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to persist comparison result: {}", e),
-        ));
+        return err_json(500, &format!("Failed to persist comparison result: {}", e));
     }
 
     let _ = sqlx::query!(
@@ -869,10 +833,7 @@ pub async fn run_comparison(
     .await;
 
     if let Err(e) = db_scope.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to commit comparison result: {}", e),
-        ));
+        return err_json(500, &format!("Failed to commit comparison result: {}", e));
     }
 
     Json(serde_json::json!({
@@ -887,6 +848,7 @@ pub async fn run_comparison(
             message: format!("Generated {} data points", data_points.len()),
         }
     }))
+    .into_response()
 }
 
 /// GET /api/bi/comparison-analysis/{id}/result
@@ -895,14 +857,19 @@ pub async fn run_comparison(
     security(("BearerAuth" = ["analytics:compare:read"])),
     path = "/api/bi/comparison-analysis/{id}/result",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_comparison_result(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id_str): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.comparison.get_result",
@@ -910,23 +877,17 @@ pub async fn get_comparison_result(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get comparison result: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get comparison result: {}", e));
         }
     };
 
@@ -943,17 +904,11 @@ pub async fn get_comparison_result(
                 match default_id {
                     Ok(Some(default)) => default,
                     _ => {
-                        return Json(topems_shared_core::response::error_value(
-                            500,
-                            "No comparison analysis found in database",
-                        ));
+                        return err_json(500, "No comparison analysis found in database");
                     }
                 }
             } else {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid comparison analysis ID: {}", id_str),
-                ));
+                return err_json(500, &format!("Invalid comparison analysis ID: {}", id_str));
             }
         }
     };
@@ -975,10 +930,7 @@ pub async fn get_comparison_result(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get comparison result: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get comparison result: {}", e));
         }
     };
 
@@ -1015,6 +967,7 @@ pub async fn get_comparison_result(
     generated_at: row.generated_at.map(|d| d.to_rfc3339()).unwrap_or_default(),
                 }
             }))
+    .into_response()
 }
 
 // ============================================================================
@@ -1096,10 +1049,7 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
-async fn fallback_comparison_result(
-    db_scope: &mut ScopedTxn<'_>,
-    id: Uuid,
-) -> Json<serde_json::Value> {
+async fn fallback_comparison_result(db_scope: &mut ScopedTxn<'_>, id: Uuid) -> Response {
     let row = sqlx::query!(
         r#"
         SELECT id, name, comparison_type, dimension_a, dimension_b, indicators
@@ -1115,10 +1065,7 @@ async fn fallback_comparison_result(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "查询对比分析失败");
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "查询对比分析失败，请重试",
-            ));
+            return err_json(500, "查询对比分析失败，请重试");
         }
     };
 
@@ -1157,6 +1104,7 @@ async fn fallback_comparison_result(
             generated_at: now,
         }
     }))
+    .into_response()
 }
 
 #[cfg(test)]
