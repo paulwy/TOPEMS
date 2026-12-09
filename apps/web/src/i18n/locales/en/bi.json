@@ -986,7 +986,7 @@
   },
   "bi.bi_visualization_page.annotations_title": "Chart annotations",
   "bi.bi_visualization_page.annotation_type": "Annotation type",
-  "bi.bi_visualization_page.annotation_type_text": "Text",
+  "bi.bi_visualization_page.annotation_type_text": "Text label",
   "bi.bi_visualization_page.annotation_type_marker": "Marker",
   "bi.bi_visualization_page.annotation_type_region": "Region",
   "bi.bi_visualization_page.annotation_content": "Annotation content",
