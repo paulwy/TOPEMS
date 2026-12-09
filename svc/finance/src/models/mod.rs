@@ -395,6 +395,9 @@ pub struct VoucherLine {
     pub department_id: Option<Uuid>,
     pub aux_type: Option<String>,
     pub aux_id: Option<Uuid>,
+    /// 现金流量项目：仅现金类科目行（1001/1002/1012）需要打标，
+    /// `operating` / `investing` / `financing` 封闭集合，未打标为 NULL。
+    pub cash_flow_item: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 
@@ -712,6 +715,10 @@ pub struct VoucherLineRequest {
     pub aux_type: Option<String>,
     #[serde(default)]
     pub aux_id: Option<Uuid>,
+    /// 现金流量项目标记（operating/investing/financing）。只对现金类科目行有意义，
+    /// 其他科目录入时忽略；写入非法值由数据库 CHECK 约束直接拒绝。
+    #[serde(default)]
+    pub cash_flow_item: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
