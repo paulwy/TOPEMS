@@ -1369,3 +1369,15 @@ widget 四条 SQL 缺 `deleted_at IS NULL`（等带库环境修）。
 核查未改：`query_dashboard_realtime_data` 失败分支已正确；`bi/websocket.rs` 为真实现（归属校验 + 平台读通道 + 真图表查询 + 定时刷新）。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十六批」。
+
+## v243（finance 报表导出真实化，582/578 不变，#1138）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| finance `GET /reports/export` | 501→真实 CSV | 原来拼不存在的 `/exports/...`；改用共享 `build_report_csv`，返回 `text/csv` 附件 |
+| finance `POST /api/finance/reports/export` | 501→真实 CSV | 原来返回编造的 file_size/download_url；同上，支持 balance_sheet / income_statement |
+
+支持范围：`balance_sheet`（五段科目 + 7 合计）、`income_statement`（科目明细 + 8 指标）；其余类型 400（无真实数据源）。
+契约无变化（`openapi-gen` 新增 0 条）。前端 finance 侧尚无导出入口，留下一批接线。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十七批」。
