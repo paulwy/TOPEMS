@@ -143,3 +143,13 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.release-fastl
 3. 12:23 一轮把前后端一起推到 `5ce108d55`，版本重新对齐。
 
 遗留：仓库内 `scripts/release/fastlane-release.sh` 在 12:02 被另一个会话用旧内容覆盖过一次，运行态不受影响；PR 合并后以 tracked 文件为准，建议不要在同一台机器上再跑第二套发布脚本。
+
+## 11. 防「旧版本覆盖」
+
+旧内容覆盖有两个面：仓库里的脚本被别的会话写回旧版，以及生产版本被另一路发布刷回旧提交。三层收口：
+
+1. **运行态与仓库文件解耦**：launchd 只跑 `~/topems-release/bin/fastlane-release.sh`，该副本由 `sync-from-pr.sh` 从 PR 分支同步，同步完加 `chflags uchg`（不可变标记），同用户也无法覆盖；要更新必须先 `chflags nouchg`，只能走同步脚本。仓库内 `scripts/release/fastlane-release.sh` 降级为源码，被写回旧版只影响阅读，不影响发布。
+2. **脚本自证**：每轮启动记录自身 sha，与仓库内副本比对，不一致就写日志提示「以运行副本为准」，便于发现被覆盖。
+3. **防回退闸门**：读生产账本后做双向祖先判定。`生产 ∉ 主干祖先` → 拒绝（分叉）；`主干 ∈ 生产祖先` → 说明生产装了主干之外的更新提交，本轮会把生产往回带 → 拒绝，确需降级才设 `TOPEMS_FASTLANE_ALLOW_DOWNGRADE=1`。安装后仍回读账本再比对一次，被并发写入立刻告警。
+
+约定：同一台 air 只保留一套发布脚本和一个 launchd 任务；手工排障跑 `--check`，不要另起 `--run`（`run.lock` 只能挡住共享 `$DIR` 的实例）。

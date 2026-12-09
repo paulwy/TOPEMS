@@ -64,6 +64,13 @@ RELEASES_LOG="$DIR/releases.log"
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
 stage() { log "== $*"; }
 
+# 记录本次运行的脚本指纹；仓库内副本与运行副本不一致时告警（多为其他会话把旧内容写回）
+SELF_SHA="$(shasum -a 256 "$0" 2>/dev/null | cut -c1-12)"
+repo_script="$REPO/scripts/release/fastlane-release.sh"
+if [ -f "$repo_script" ] && [ "$(shasum -a 256 "$repo_script" 2>/dev/null | cut -c1-12)" != "$SELF_SHA" ]; then
+  log "注意：仓库内脚本（$(shasum -a 256 "$repo_script" 2>/dev/null | cut -c1-12)）与运行副本（${SELF_SHA}）不一致，以运行副本为准"
+fi
+
 write_status() { # $1=action $2=reason
   FL_TS="$(date '+%F %T')"
   export FL_TS FL_ACTION="$1" FL_REASON="$2" \
@@ -150,6 +157,11 @@ PROD_SHORT="$(printf '%s' "$PROD_COMMIT" | cut -c1-9)"
 if git -C "$REPO" cat-file -e "${PROD_COMMIT}^{commit}" 2>/dev/null; then
   git -C "$REPO" merge-base --is-ancestor "$PROD_COMMIT" "$MAIN_SHA" 2>/dev/null \
     || die_skip prod_diverged "生产版本 ${PROD_COMMIT} 不是主干祖先（分叉/回滚态），需人工确认"
+  # 反向：生产装了主干之外的更新提交（另一路发布/未合入），本轮会把生产往回带
+  if git -C "$REPO" merge-base --is-ancestor "$MAIN_SHA" "$PROD_COMMIT" 2>/dev/null \
+     && [ "${TOPEMS_FASTLANE_ALLOW_DOWNGRADE:-0}" != "1" ]; then
+    die_skip prod_ahead "生产 ${PROD_COMMIT} 领先主干（含未合入提交），拒绝回退；确需降级设 TOPEMS_FASTLANE_ALLOW_DOWNGRADE=1"
+  fi
 else
   die_skip prod_unknown "生产版本 ${PROD_COMMIT} 本机仓库不存在，需人工确认"
 fi
