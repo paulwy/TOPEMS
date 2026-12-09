@@ -7,10 +7,13 @@
 #   二者处置完全不同：前者要改迁移，后者只要写在文档里当约束。
 #
 # 本矩阵记录的是：文件 → 依赖的 GUC → 四条执行路径上的授权增量。
-#   apply-forward         会话级 SET app.rls_system + app.tenant_id
-#   migrate-local         无外部上下文，文件内 set_config(..., true) 才生效（每文件一事务）
-#   sqlx-cli + PGOPTIONS  会话级 GUC 经 PGOPTIONS 传入，等价于 apply-forward
-#   进程内 from_url       无外部上下文，等价于 migrate-local（sqlx 每文件一事务）
+#   apply-forward           会话级 SET app.rls_system + app.tenant_id（正式发布路径）
+#   migrate-local（正式）    正式入口，注入 SET ROLE + app.tenant_id + app.rls_system='on'
+#   sqlx-cli + PGOPTIONS    会话级 GUC 经 PGOPTIONS 传入，等价于上面两条
+#   进程内 from_url         进程内建连、无外部注入，仅靠文件内 set_config(..., true) 生效
+#
+# ⚠️ 列名必须写清「注入 / 不注入」：migrate-local 的正式入口是注入的，只有加 --no-context
+#    才是不注入的对照。本脚本第三列之前误标成 migrate-local，会让人误以为正式入口也坏。
 #
 # 判据：四条路径中只要有一条「有产出却在这条路上掉到 0」，标红；否则绿。
 #   掉到 0 但四路都是 0（文件本身不产授权）标灰，不作结论。
@@ -76,13 +79,14 @@ for f in sorted(allow):
         verdict = '红（无上下文路径为 0）'
     else:
         verdict = '绿'
+    # 前三列都是「注入」路径，取带上下文的读数；只有 from_url 是不注入的（取无上下文读数）。
     rows.append(dict(file=f, gucs=' + '.join(gucs) or '无', scope=scope,
-                     af=c, ml=n, sx=c, fu=n, verdict=verdict))
+                     af=c, ml=c, sx=c, fu=n, verdict=verdict))
 
 csv = os.path.join(out_dir, f'rls-grant-path-matrix-{date}.csv')
 md = os.path.join(out_dir, f'rls-grant-path-matrix-{date}.md')
 with open(csv, 'w') as fh:
-    fh.write('文件,依赖 GUC,set_config 作用域,apply-forward,migrate-local,sqlx-cli+PGOPTIONS,进程内 from_url,结论\n')
+    fh.write('文件,依赖 GUC,set_config 作用域,apply-forward(注入),migrate-local 正式入口(注入),sqlx-cli+PGOPTIONS(注入),进程内 from_url(不注入),结论\n')
     for r in rows:
         fh.write(f'{r["file"]},{r["gucs"]},{r["scope"]},{r["af"]},{r["ml"]},{r["sx"]},{r["fu"]},{r["verdict"]}\n')
 
@@ -93,7 +97,17 @@ with open(md, 'w') as fh:
     fh.write(f'# 授权迁移路径矩阵（{date}）\n\n')
     fh.write('判据：四条路径中只要有一条「有产出却掉到 0」即红。\n\n')
     fh.write(f'合计 {len(rows)} 个豁免文件：红 {red} / 绿 {green} / 灰 {gray}。\n\n')
-    fh.write('| 文件 | 依赖 GUC | set_config | apply-forward | migrate-local | sqlx+PGOPTIONS | from_url | 结论 |\n')
+    fh.write('## 列的含义\n\n')
+    fh.write('- 前三列都是**注入**路径：`apply-forward`、`migrate-local` 正式入口（`SET ROLE` + `app.tenant_id`\n')
+    fh.write('  + `app.rls_system=on`）、`sqlx-cli + PGOPTIONS`。三者等价，红行在这三列都有读数。\n')
+    fh.write('- 最后一列是**不注入**路径：进程内 `from_url` 建连、只靠文件内 `set_config(..., true)`。\n')
+    fh.write('- 因此红行（本列读 0）的定性是：**只在进程内 from_url 路径上失败**，不是「正式入口也坏」。\n\n')
+    fh.write('## 定性\n\n')
+    fh.write('仓库当前 `sqlx::migrate!` 为 **0 处**（见 `docs/database/tenant-admin-default-codes-rule-2026-12-09.md` §6），\n')
+    fh.write('所以这些红行**不是今天的债**，而是「将来引入进程内迁移前必须先自注入」的约束：\n')
+    fh.write('新迁移若读 `core_roles`，须自带 `set_config(..., true)`（静态 lint `check-rls-grant-context.cjs` 已在管这件事），\n')
+    fh.write('或在文档里显式声明依赖外部注入。真要引入 `sqlx::migrate!` 那天，这份矩阵就是改造清单。\n\n')
+    fh.write('| 文件 | 依赖 GUC | set_config | apply-forward（注入） | migrate-local 正式入口（注入） | sqlx+PGOPTIONS（注入） | 进程内 from_url（不注入） | 结论 |\n')
     fh.write('|---|---|---|---|---|---|---|---|\n')
     for r in rows:
         fh.write(f'| {r["file"]} | {r["gucs"]} | {r["scope"]} | {r["af"]} | {r["ml"]} | {r["sx"]} | {r["fu"]} | {r["verdict"]} |\n')

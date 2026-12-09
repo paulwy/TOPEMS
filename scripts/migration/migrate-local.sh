@@ -89,6 +89,15 @@ runfile() {
   # MIGRATE_NO_TENANT=1：完全不给 tenant 上下文（用于「硬依赖外部 tenant_id」的分类统计）
   [[ "${MIGRATE_NO_TENANT:-0}" == "1" ]] || args+=(-c "SET app.tenant_id = '$TENANT';")
   [[ "$WITH_CONTEXT" == 1 ]] && args+=(-c "SET app.rls_system = 'on';")
+  # MIGRATE_TRACE=1：逐文件记录 core_role_permissions 的增量，用于「授权落在哪个文件」的路径矩阵
+  if [[ -n "${MIGRATE_TRACE:-}" ]]; then
+    local before after
+    before="$(psql -q -d "$DB" -t -A -c "SELECT CASE WHEN to_regclass('public.core_role_permissions') IS NULL THEN 0 ELSE (SELECT count(*) FROM core_role_permissions) END" 2>/dev/null || echo 0)"
+    psql "${args[@]}" -f "$f" >/dev/null 2>>"$ERRLOG"
+    after="$(psql -q -d "$DB" -t -A -c "SELECT CASE WHEN to_regclass('public.core_role_permissions') IS NULL THEN 0 ELSE (SELECT count(*) FROM core_role_permissions) END" 2>/dev/null || echo 0)"
+    printf '%s %s %s\n' "$(basename "$f")" "${before:-0}" "${after:-0}" >> "$MIGRATE_TRACE"
+    return 0
+  fi
   psql "${args[@]}" -f "$f" >/dev/null 2>>"$ERRLOG"
 }
 
