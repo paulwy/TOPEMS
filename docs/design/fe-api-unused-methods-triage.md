@@ -1340,6 +1340,37 @@ MDM 网关联调台从「假回执」变成真实转发：页面发出的请求�
 `aggregate` 明确 501，统计项全部有真实来源。同为前端已接线的 `master_data_maturity`（4 条）
 留待下一批按「真实现成熟度评估落表」或「前后端一起下线」处理。
 
+## 第三十批：成熟度评估合成数据清理（v256，PR #1169）
+
+`master_data_maturity.rs`（549 行）的 4 个端点全部建立在 `build_synthetic_assessment` 上：
+按 8 个维度的固定偏移量（`DataQuality +8`、`DataLifecycle -2`、`DataArchitecture +15` 等）合成
+分数，优劣势与改进动作也是写死的中文常量；`ensure_maturity_initialized` 首次调用即预置
+`maturity-001`（30 分）与 `maturity-002`（45 分）两次「历史评估」，`assess_maturity` 每次在
+上一次总分上 +3 分「模拟持续改进」，`generate_improvement_plan` 直接由这份合成分数推导工作量与
+周期（「预计提升 5-15 分 / 3-6 个月」）。这些数字与真实主数据治理状态无关。
+
+处理（v256，4 条）：
+
+- `assess_maturity_handler` / `get_maturity_history_handler` / `compare_assessments_handler` /
+  `get_improvement_plan_handler` 统一返回 501，删除 `GovernanceMaturityStore`、
+  `ensure_maturity_initialized`、`build_synthetic_assessment`、`assess_dimension`、
+  `assess_maturity`、`get_maturity_history`、`compare_assessments`、`generate_improvement_plan`
+  与 `MaturityDimension` / `MaturityLevel` 的未使用 impl 方法。文件 549→201 行。
+- 保留全部契约类型（`MaturityDimension` / `MaturityLevel` / `DimensionScore` /
+  `MaturityAssessment` / `AssessmentComparison` / `ImprovementPlan` / `CompareAssessmentsRequest`），
+  以便将来接真实指标（质量规则执行结果、标准覆盖率、血缘完整度）落库重实现。
+- 前端只有 api 层导出（`apps/web/src/api/erp/core/mdmRefs.ts` 的 `compareMaturity`），无页面/组件
+  消费，501 不会断 UI；该导出补一行注释标明「后端未实现，当前返回 501」。
+
+契约：4 个 op 的 responses 增加 501/500（纯 description），paths/ops 仍 4254/5780，8 处差异全部落在
+目标 op 内。
+
+### 本批结论（第三十批）
+
+成熟度评估线彻底诚实化：不再有「合成分数 + 预置历史 + 每次 +3 分」的伪评估。
+`master_data_gateway`（第二十九批）与 `master_data_maturity`（本批）两块前端已接线端点均已处理完，
+erp 侧 `sqlx 0 命中` 的假数据模块清零。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
