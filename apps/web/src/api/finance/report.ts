@@ -462,6 +462,9 @@ export const financeReportApi = {
   financialOverview: reportApi.getFinancialOverview,
   businessOverview: reportApi.getBusinessOverview,
   monthlyTrend: reportApi.getMonthlyTrend,
+  // 单表导出：返回真实 CSV Blob（后端 text/csv 附件流），供报表页「导出」按钮使用。
+  exportBalanceSheet: reportApi.exportBalanceSheet,
+  exportIncomeStatement: reportApi.exportIncomeStatement,
 };
 
 export default reportApi;

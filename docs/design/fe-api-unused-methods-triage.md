@@ -803,6 +803,52 @@ let to_remove: Vec<Uuid> = self.cache.iter().filter(|_entry| false)...;
 2 条诚实 501 端点升级为真实 CSV 导出（同一生成器、真实账务取数）。池不变（582/578）——
 原来这两条就在下线候选里，能力做实后仍等前端接线。
 
+### 第十八批：口径统一到法定报表 + 三张主表导出接线（v244，PR #1141）
+
+第十七批（#1138）用 `get_balance_sheet` / `get_income_statement`（增强版，五段科目、多期间对比）
+生成 CSV，但报表页 `GET /reports/balance-sheet` 展示的是**法定报表**
+（`get_statutory_reports` → `assets/liabilities/equity`，勾稽校验后落 `finance.financial_reports`，
+有存档优先用存档）。两套模型、两种取数：增强版按租户全量聚合、不看公司，页面按公司出。
+同一次「导出」和页面上的合计对不上，属于新引入的口径隐患，本批收掉。
+
+改动：
+
+1. **导出统一用法定报表，与页面完全同源** —— 新增
+   `financial_reports::build_statutory_report_csv`：先 `fetch_report` 取该公司的已生成存档，
+   没有存档才 `get_statutory_reports` 实时聚合（与 `GET /reports/balance-sheet` 的
+   `fetch_report → 实时` 同一条路径）。CSV 列 `section,code,name,amount`，
+  资产负债表三段 + `total_assets/total_liabilities/total_equity`，
+   利润表两段 + `total_revenue/total_expense/net_income`。
+   行项字段按 `line_code/account_code/code`、`line_name/account_name/name` 依次兼容，
+   不按某一种 shape 写死。
+2. **公司维度成为硬约束** —— 四个导出入口（`POST /api/finance/reports/export`、
+   `GET /reports/export`、`GET /reports/balance-sheet/export`、`GET /reports/income-statement/export`）
+   一律要求 `company_id`（单公司租户也不省略），缺失直接 400，照抄页面读取端点的既有口径。
+   `ExportReportRequest`、`ExportQuery` 都补了 `company_id`。
+3. **三个专用导出端点从假 JSON 修成真文件** —— 原来
+   `GET /reports/balance-sheet/export`、`GET /reports/income-statement/export`、
+   `GET /reports/cash-flow/export` 在 `mod.rs` 里只回 `{"file_name": "xxx.csv"}` + 「导出成功」，
+   前端 `downloadBlob` 拿到的是 JSON 冒充的 CSV。前两个改为 `text/csv` 附件流（共用同一生成器），
+   现金流量表因缺分类数据源诚实 501。
+4. **前端页面真正接线** —— `FinancialAnalysisPage` 的「导出」按钮原来是把当前 tab 的
+   3～5 个汇总字段在浏览器里拼 CSV（数据真实但粒度只有 3 行）。资产负债/利润表两个 tab
+   改为调 `financeReportApi.exportBalanceSheet / exportIncomeStatement`
+   （`downloadBlob`，真文件、含全部科目行）；其余 tab 后端没有导出端点，保留前端拼 CSV。
+   `financeReportApi` 兼容层补了这两个方法，`ReportQueryParams` 把 `org_id` 放宽为可选并加
+   `company_id`（后端本来按 company_id 取数，原类型定义的 `org_id` 必填与实现不符）。
+5. **契约同步** —— 单服务提取（`generate.sh --extract --extract-services finance`）后
+   精确替换 `docs/api/openapi.json` 里 5 个 operation（四条导出 + 一条 501），
+   paths/ops 计数不变（4254/5780）；逐端点比对确认其余 4249 个 operation 字节级一致。
+
+### 本批结论（第十八批）
+
+四个导出入口现在只有一个实现、一种口径（法定报表按公司、存档优先），前端页面按钮调到真文件。
+池数字不变（582/578）——这三个专用端点本来就不在候选池里（它们此前被算作契约兜底桩），
+价值在「前端按钮从 3 行汇总升级为真实全表导出」。
+
+已知遗留：`check-openapi-coverage` 在 main 上就有 1 条既有漂移
+（`POST /api/erp/consolidation/reports/generate` 未注册 spec），与本批无关，需 ERP 侧补注解或登记。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
