@@ -15,6 +15,9 @@
 #   - tag 支持 semver（v1.2.3）与构建序号（V473）两种命名
 #   - draft 只生成草案，不修改 CHANGELOG.md（Keep a Changelog 叙事保留人工维护）
 #   - tag 前强制校验 CHANGELOG.md 已含对应版本章节，防漏
+#   - 打 tag 前默认强制核对生产账本（RELEASE_LEDGER_MODE=strict）：
+#     没有读取通道、账本漂移、核对不可信、库读不到，一律阻断。
+#     确需在无生产通道的机器上打 tag，必须显式 RELEASE_LEDGER_MODE=off 并在发布记录里写理由。
 # =============================================================
 set -euo pipefail
 
@@ -36,20 +39,37 @@ check_changelog_present() {
 
 # 生产账本 checksum ↔ 仓库字节 漂移前置（#1059 的「发布前 job」那一半）。
 # 通道二选一：TOPEMS_PROD_LEDGER_JSON（离线快照）/ TOPEMS_PROD_SSH_HOST（只读 ssh）。
-# 都没配 → 跳过并提示；RELEASE_REQUIRE_LEDGER=1 时缺通道/读不到账本都直接阻断。
+# 模式 RELEASE_LEDGER_MODE：
+#   strict（默认）缺通道、库读不到都直接阻断 —— 发布前置是硬约束，不再是「有就查、没有就过」；
+#   soft         缺通道/库读不到只提示放行（2026-12-09 之前的历史行为）；
+#   off          整段跳过（仅限显式声明，用于无生产通道的机器，须在发布记录写理由）。
+# 兼容：RELEASE_REQUIRE_LEDGER=1 等价 strict（旧变量保留，不改变语义）。
 # 退出码口径见 scripts/ci/check-prod-ledger-drift.py 头部：0=一致、1=漂移、2=核对不可信、3=读不到。
 prod_ledger_preflight() {
   local json="${TOPEMS_PROD_LEDGER_JSON:-}" host="${TOPEMS_PROD_SSH_HOST:-}"
+  local mode="${RELEASE_LEDGER_MODE:-strict}"
+  if [ "${RELEASE_REQUIRE_LEDGER:-0}" = "1" ]; then
+    mode=strict
+  fi
+  case "$mode" in
+    strict|soft|off) ;;
+    *) die "RELEASE_LEDGER_MODE 只接受 strict|soft|off（当前：${mode}）" ;;
+  esac
+  if [ "$mode" = "off" ]; then
+    echo "ℹ️  RELEASE_LEDGER_MODE=off：显式跳过生产账本漂移前置（请在发布记录写明理由）"
+    return 0
+  fi
+
   local -a args=()
   if [ -n "$json" ]; then
     args=(--ledger-json "$json")
   elif [ -n "$host" ]; then
     args=(--ssh-host "$host")
   else
-    echo "⚠️  未配置 TOPEMS_PROD_SSH_HOST / TOPEMS_PROD_LEDGER_JSON，跳过生产账本漂移前置"
-    if [ "${RELEASE_REQUIRE_LEDGER:-0}" = "1" ]; then
-      die "RELEASE_REQUIRE_LEDGER=1：要求账本核对，但没有任何读取通道"
+    if [ "$mode" = "strict" ]; then
+      die "严格模式（RELEASE_LEDGER_MODE=strict，默认）：打 tag 必须先核对生产账本，但未配置 TOPEMS_PROD_SSH_HOST / TOPEMS_PROD_LEDGER_JSON。请先在能读生产账本的机器上导出快照或配好只读 ssh 通道；确需跳过请显式 RELEASE_LEDGER_MODE=off"
     fi
+    echo "⚠️  未配置 TOPEMS_PROD_SSH_HOST / TOPEMS_PROD_LEDGER_JSON，跳过生产账本漂移前置（soft 模式）"
     return 0
   fi
 
@@ -58,10 +78,10 @@ prod_ledger_preflight() {
   case "$rc" in
     0) echo "✅ 生产账本 checksum 与仓库字节一致" ;;
     1) die "生产账本 checksum 漂移：先按 I3 登记（scripts/ci/migration-checksum-drift-allow.json）或回退字节，再打 tag" ;;
-    3) echo "⚠️  生产账本读不到（DB-UNREACHABLE）——不作为漂移处理"
-       if [ "${RELEASE_REQUIRE_LEDGER:-0}" = "1" ]; then
-         die "RELEASE_REQUIRE_LEDGER=1：账本读不到即阻断发布"
-       fi ;;
+    3) if [ "$mode" = "strict" ]; then
+         die "严格模式（RELEASE_LEDGER_MODE=strict，默认）：生产账本读不到（DB-UNREACHABLE），拒绝打 tag"
+       fi
+       echo "⚠️  生产账本读不到（DB-UNREACHABLE）——不作为漂移处理（soft 模式放行）" ;;
     *) die "账本核对本身失败（退出码 ${rc}），拒绝放行" ;;
   esac
 }
