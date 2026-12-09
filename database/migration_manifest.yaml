@@ -4329,6 +4329,22 @@ pending_forward_patches:
     effect: "权限字典补 2 条：analytics:viz:read / analytics:viz:write（resource=analytics:viz，level=1），并授 bi_manager / tenant_admin / admin。幂等 NOT EXISTS；不建表、不改既有行。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... SELECT 写 core_permissions、1 条 INSERT ... SELECT 写 core_role_permissions，均带 NOT EXISTS 幂等守卫。"
     note: "2026-12-09 补 BI 可视化/下钻细码：svc/analytics 以 security(BearerAuth=[analytics:viz:read|write]) 声明，但 database/ 从未播种，生产 analytics:% 仅 analytics:admin，导致前端入口恒不可见。"
+
+  - version: "20261209210000"
+    file: "database/migrations/20261209210000_bi_dashboard_chart_links.sql"
+    status: to_apply
+    ledger_evidence: "未应用；version > 账本锚点 20261209120000，生产账本无 success 行。#1040 合入 main 时未登记台账，形成 unregistered_pending，本 PR (#1042) 一并补登；应用后回填 applied 与实测 sha384。"
+    effect: "bi.analytics_dashboards 追加 chart_link_config jsonb NOT NULL DEFAULT '{}'::jsonb（看板级图表联动配置存储列），ADD COLUMN IF NOT EXISTS 常量默认值不重写表，RLS/权限沿用既有 analytics_dashboards 策略；配套回滚 database/rollback/20261209210000_bi_dashboard_chart_links.rollback.sql（DROP COLUMN IF EXISTS）。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS jsonb（常量默认值，PG11+ 元数据变更），无显式事务块；回滚脚本为 DROP COLUMN IF EXISTS。"
+    note: "2026-12-09 #1040 看板图表联动配置真落库带入，合并时漏台账登记；本 PR 一并补登，避免 main 常驻 unregistered_pending。"
+
+  - version: "20261209220000"
+    file: "database/migrations/20261209220000_bi_widget_drilldown_config.sql"
+    status: to_apply
+    ledger_evidence: "未应用；version > 账本锚点 20261209120000，生产账本无 success 行；待正常窗口 apply-forward 后回填 applied 与实测 sha384。"
+    effect: "bi.analytics_widgets 追加 drilldown_config jsonb NOT NULL DEFAULT '{}'::jsonb（组件级下钻配置：启停开关 + path_id 引用 bi.analytics_drilldown_paths + 展示层 levels ≤8），ADD COLUMN IF NOT EXISTS 常量默认值不重写表，RLS/权限沿用既有 analytics_widgets 策略；配套回滚 database/rollback/20261209220000_bi_widget_drilldown_config.rollback.sql（DROP COLUMN IF EXISTS）。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS jsonb（常量默认值），无显式事务块；回滚脚本为 DROP COLUMN IF EXISTS。"
+    note: "2026-12-09 BI 五类能力第三批（#1042）：GET/PUT /widgets/{id}/drilldown 由假成功桩改真实读写；组件级只存启停与 path_id，不复制路径 levels，避免路径更新后组件侧看到旧副本。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
