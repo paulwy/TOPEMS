@@ -1,0 +1,21 @@
+name: Probe Runner Info
+on:
+  push:
+    branches: [probe/runner-info-20261209]
+jobs:
+  info:
+    runs-on: [self-hosted, linux, x64, topems-ci]
+    steps:
+      - name: env
+        shell: bash
+        run: |
+          echo "host=$(hostname)"
+          echo "user=$(whoami)"
+          echo "uname=$(uname -a)"
+          echo "shell=$BASH_VERSION"
+          command -v node && node -v || echo "no node"
+          command -v pnpm && pnpm -v || echo "no pnpm"
+          command -v cargo && cargo -V || echo "no cargo"
+          command -v python3 && python3 -V || echo "no python3"
+          command -v git && git --version || echo "no git"
+          df -h . | tail -1
