@@ -17,6 +17,7 @@ use super::common::{
     call_finance_core_approval, log_audit, require_action_permission, ConsolidationListParams,
 };
 use super::ApiState;
+use topems_shared_boundary::only_own_schema_query;
 
 #[utoipa::path(
     get,
@@ -312,10 +313,12 @@ pub async fn generate_report(
         let mut pt = PriorTotals::default();
         for (company_id, _name, ownership, _consolidation, is_parent) in &companies {
             // 本年之前没有凭证 → 该主体上年不存在，比较数就是 0，不必硬算期初。
-            let has_history: i64 = match sqlx::query_scalar(
+            let has_history: i64 = match sqlx::query_scalar(only_own_schema_query!(
+                "erp",
                 "SELECT COUNT(*) FROM finance.core_finance_ledger \
                  WHERE company_id = $1 AND deleted_at IS NULL AND period < $2",
-            )
+                "finance"
+            ))
             .bind(company_id)
             .bind(&year_from)
             .fetch_one(&mut **txn)

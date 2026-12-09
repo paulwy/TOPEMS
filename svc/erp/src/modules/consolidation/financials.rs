@@ -225,7 +225,8 @@ pub async fn compute(
     // 上打的现金流量项目标记汇总，借方为正（流入）、贷方为负（流出）。
     // 只要还有一笔现金行没打标，就整体返回 null：只算「打了标的那部分」得到的
     // 数比 null 更危险，因为看数的人无法分辨它缺了哪几笔。
-    let cash_rows: Vec<(Option<String>, Decimal)> = sqlx::query_as(
+    let cash_rows: Vec<(Option<String>, Decimal)> = sqlx::query_as(only_own_schema_query!(
+        "erp",
         r#"
         SELECT l.cash_flow_item, COALESCE(SUM(l.debit - l.credit), 0)
         FROM finance.core_finance_ledger l
@@ -238,7 +239,8 @@ pub async fn compute(
                OR l.account_code LIKE '1012%')
         GROUP BY l.cash_flow_item
         "#,
-    )
+        "finance"
+    ))
     .bind(company_id)
     .bind(year_from)
     .bind(period)
