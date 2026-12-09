@@ -1461,3 +1461,21 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 附带结论：settlement_center 的 `/api/finance/api/core/settlement-center/...` 双前缀是**真实对外路径**（`nest("/api/finance")` + 模块内完整路径），`check-route-annotation-paths` 确认一致，注解未改；改相对路径属接口迁移，需单独评估。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十一批」。
+## v248（erp 主数据质量闭环整模块诚实化，582/578 不变，#1150）
+
+`svc/erp/src/modules/master_data_quality_loop.rs`（1737 行）文件内 `sqlx` 出现 0 次，26 条端点全部读写进程内 `OnceLock<Arc<QualityLoopStore>>`（`Mutex<Vec>` / `Mutex<HashMap>`）：建工单直接 push 内存并回「质量工单创建成功」，状态流转只改内存，历史首条写死 `actor: "system"`；修复流执行结果内存拼接；数据域与所有权矩阵存 HashMap；闭环统计对内存计数、重启归零。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 质量工单 | `tickets` 的 create/list/get、`{id}/assign|start|submit|verify|close|reject|escalate|history` | 内存 push / 假成功 → 诚实 501 |
+| 修复工作流 | `repair-workflows` create/list/get、`{id}/execute|approve|verify`、`{id}/steps/{idx}/execute` | 内存执行（legacy 表已下线）→ 诚实 501 |
+| 所有权 | `domains` CRUD 4 条、`ownership-matrix/{entity_type}` get/put、`entities/{entity_type}/owner` | 内存 HashMap → 诚实 501 |
+| 统计 | `quality/loop-stats` | 内存计数 → 诚实 501 |
+
+`erp.repair_workflows` / `erp.repair_steps` 已在 `database/migrations/20261207190000_drop_legacy_erp_repair_tables.sql` 下线（本地 0 行、生产从未存在、代码零 SQL 引用），迁移注释即写明「修复流实际落在内存 OnceLock」。
+
+26 条统一 `ApiResponse::not_implemented`（四组文案），删除「内存存储」段与不再使用的 `Arc` / `Mutex` 导入，types 与请求 DTO 保留待整模块下线清理。
+
+契约：同步 26 个 operation 的 `responses`（保留原 200 的 content，新增 501/500 纯描述），paths/ops 仍 4254/5780，逐 leaf 比对 52 处差异全部落在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十二批」。

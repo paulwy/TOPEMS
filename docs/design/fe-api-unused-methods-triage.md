@@ -968,6 +968,50 @@ erp 治理看板 8 条从「进程内假数据」变成诚实 501。池 582/578 
 `dashboard/{id}/data` 与 `dashboard/kpi/summary` 在候选池，其余 6 条不在池（池判定它们有弱引用），
 造假消失不改变「有没有人调」的判定。
 
+## 第二十二批：erp 主数据质量闭环整模块诚实化（v248，PR #1150）
+
+接着第二十一批，取 `svc/erp/src/modules/master_data_quality_loop.rs`（1737 行）。
+核查结论：**整模块 26 条端点全部是进程内存储**，文件内 `sqlx` 出现 0 次，
+数据在 `OnceLock<Arc<QualityLoopStore>>` 的 `Mutex<Vec<...>>` / `Mutex<HashMap<...>>` 里，
+tickets / repair_workflows / data_domains / ownership_matrices 四个容器全部初始空、无种子数据。
+
+具体形态：
+
+- **质量工单**（`create/list/get/assign/start/submit/verify/close/reject/escalate/{id}/history`）：
+  `create_quality_ticket` 直接 `tickets.push(ticket)`，历史第一条写死 `actor: "system"`、
+  指定 `assigned_to` 时状态改 `Assigned` 并追加一条「自动分配给 xxx」；状态流转全部只改内存。
+  库里没有质量工单表。
+- **修复工作流**（`create/execute/{id}/execute/{id}/steps/{idx}/execute/{id}/approve/{id}/verify/{id}/get/list`）：
+  执行结果 `RepairResult` 在内存里拼，审批只改状态字段。
+  `erp.repair_workflows` / `erp.repair_steps` 只存在于本地 dev 库的手工建表，
+  仓库从无迁移，生产库从未存在，已在 `database/migrations/20261207190000_drop_legacy_erp_repair_tables.sql`
+  下线（迁移注释明确写「erp 质量闭环的修复流实际落在内存 OnceLock」，全仓代码零 SQL 引用）。
+- **数据域 / 所有权矩阵**（`domains` CRUD、`ownership-matrix/{entity_type}` 的 get/set、`entities/{entity_type}/owner`）：
+  全部存进程内 `HashMap`，重启即丢、多实例不一致。
+- **闭环统计**（`quality/loop-stats`）：对上述内存数据计数，重启归零。
+
+处理：26 条统一 `ApiResponse::not_implemented`，按四组（工单 / 修复流 / 所有权 / 统计）四条文案，
+删除「内存存储」段（`QualityLoopStore` 与 `get_quality_loop_store()`），清掉随后不再使用的
+`std::sync::Arc` / `tokio::sync::Mutex` 导入。
+types（`QualityTicket`、`RepairWorkflow`、`DataDomain`、`QualityLoopStats` 等）与请求 DTO 保留：
+`pub` 项不触发 `dead_code`，但已无端点返回，登记待整模块下线批次清理。
+
+契约同步 26 个 operation 的 `responses`：原有带 `content` 的 200 条目原样保留，
+仅补 501（写明无持久化表、数据存进程内 OnceLock）与 500 的纯 description 条目。
+26 条注解路径里有 3 条带 `/api/erp` 前缀（`entities/{entity_type}/owner`、`ownership-matrix/{entity_type}` 的 get/put、
+`repair-workflows/{id}/steps/{step_index}/execute`），其余是相对 erp 模块前缀的写法，
+`check-route-annotation-paths.py` 确认「未登记漂移 0」。paths/ops 仍 4254/5780，
+逐 leaf 比对 52 处差异全部落在目标 op 的 `responses/500|501`。
+
+### 本批结论（第二十二批）
+
+该模块在池里的 16 条（工单 6 条 + 修复流 7 条 + domains 2 条 + owner 1 条）从「内存假数据 / 假成功」变为诚实 501。
+池 582/578 不变：501 不等于下线，端点仍然存在（是否有人调用的判定不变）。
+模块内另外 10 条（`create_quality_ticket`、`list_quality_tickets`、`get_quality_ticket`、
+`assign_quality_ticket`、`close_quality_ticket`、`domains` 的另 3 条、`ownership-matrix` 的 get/put 之外的
+`get_ownership_matrix`、`get_quality_loop_stats` 等）本来就不在候选池，一并诚实化，
+避免同一模块里一半真一半假。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
