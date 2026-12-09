@@ -136,8 +136,9 @@ async fn load_rules(state: &AppState) -> Result<Vec<RuleRow>, TopemsError> {
                 .try_get("actions")
                 .unwrap_or_else(|_| Value::Array(Vec::new())),
             suppression_minutes: r
-                .try_get::<Value, _>("suppression")
+                .try_get::<Option<Value>, _>("suppression")
                 .ok()
+                .flatten()
                 .and_then(|v| v.get("duration_minutes").and_then(Value::as_i64))
                 .and_then(|v| i32::try_from(v).ok())
                 .filter(|v| *v > 0)

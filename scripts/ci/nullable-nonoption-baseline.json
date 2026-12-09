@@ -3,9 +3,6 @@
   "note": "DB 列可空 × Rust 非 Option 的存量（棘轮基线）。新增命中一律拦截；修掉一条即从基线删除，不回填。",
   "generated_at": "2026-12-09",
   "catalog_max_age_days": 7,
-  "count": 2,
-  "entries": [
-    "svc/mes/src/modules/capacity.rs::Capacity.status::mes.capacities.status:character varying(32)",
-    "svc/monitor/src/modules/monitor/rule_engine.rs::load_rules().suppression::monitor.alert_rules.suppression:::jsonb"
-  ]
+  "count": 0,
+  "entries": []
 }
