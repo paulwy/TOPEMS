@@ -1,7 +1,7 @@
 use axum::{
     extract::{Extension, Path, Query, State},
     http::{header, StatusCode},
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -97,14 +97,33 @@ pub struct ReportExportQuery {
     pub format: Option<String>,
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:report:read"])),
     path = "/api/bi/report",
     tag = "Report",
+
     responses(
-        (status = 200, description = "List of reports", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of reports"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
@@ -112,7 +131,7 @@ pub async fn list_reports(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing self-service reports");
 
     let tenant_scope = match TenantScope::from_claims(
@@ -122,23 +141,17 @@ pub async fn list_reports(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list reports: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list reports: {}", e));
         }
     };
 
@@ -154,7 +167,7 @@ pub async fn list_reports(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to list reports: {}", e)));
+            return err_json(500, &format!("Failed to list reports: {}", e));
         }
     };
 
@@ -184,6 +197,7 @@ pub async fn list_reports(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -208,7 +222,7 @@ pub async fn create_report(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CreateReportRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating self-service report: {}", req.name);
 
     // 报表是业务数据，必须落调用方租户：超管/服务令牌走系统通道。
@@ -219,23 +233,17 @@ pub async fn create_report(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to create report: {}", e),
-            ));
+            return err_json(500, &format!("Failed to create report: {}", e));
         }
     };
 
@@ -268,10 +276,7 @@ now,
     match result {
         Ok(row) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to create report: {}", e),
-                ));
+                return err_json(500, &format!("Failed to create report: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -290,11 +295,9 @@ now,
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create report: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create report: {}", e)),
     }
 }
 
@@ -306,9 +309,12 @@ now,
     params(
         ("id" = uuid::Uuid, Path, description = "Report ID")
     ),
+
     responses(
-        (status = 200, description = "Report details", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Report details"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn get_report(
@@ -316,7 +322,7 @@ pub async fn get_report(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting self-service report: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -326,23 +332,17 @@ pub async fn get_report(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get report: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get report: {}", e));
         }
     };
 
@@ -359,7 +359,7 @@ pub async fn get_report(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to get report: {}", e)));
+            return err_json(500, &format!("Failed to get report: {}", e));
         }
     };
 
@@ -380,11 +380,9 @@ pub async fn get_report(
         created_at: row.created_at,
         updated_at: row.updated_at,
                             }
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Report not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Report not found"),
     }
 }
 
@@ -401,12 +399,12 @@ pub async fn get_report(
         content_type = "application/json",
         description = "更新自助报表请求"
     ),
+
     responses(
         (status = 200, description = "更新成功"),
         (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn update_report(
@@ -415,7 +413,7 @@ pub async fn update_report(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateReportRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating self-service report: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -425,23 +423,17 @@ pub async fn update_report(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to update report: {}", e),
-            ));
+            return err_json(500, &format!("Failed to update report: {}", e));
         }
     };
 
@@ -479,10 +471,7 @@ now,
     match result {
         Ok(Some(row)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to update report: {}", e),
-                ));
+                return err_json(500, &format!("Failed to update report: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -501,15 +490,10 @@ now,
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Report not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update report: {}", e),
-        )),
+        Ok(None) => err_json(404, "Report not found"),
+        Err(e) => err_json(500, &format!("Failed to update report: {}", e)),
     }
 }
 
@@ -521,11 +505,12 @@ now,
     params(
         ("id" = uuid::Uuid, Path, description = "Report ID")
     ),
+
     responses(
         (status = 200, description = "删除成功"),
-        (status = 401, description = "未授权"),
+        (status = 400, description = "请求参数错误"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn delete_report(
@@ -533,7 +518,7 @@ pub async fn delete_report(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting self-service report: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -543,23 +528,17 @@ pub async fn delete_report(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to delete report: {}", e),
-            ));
+            return err_json(500, &format!("Failed to delete report: {}", e));
         }
     };
 
@@ -579,24 +558,16 @@ pub async fn delete_report(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to delete report: {}", e),
-                ));
+                return err_json(500, &format!("Failed to delete report: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete report"
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Report not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete report: {}", e),
-        )),
+        Ok(None) => err_json(404, "Report not found"),
+        Err(e) => err_json(500, &format!("Failed to delete report: {}", e)),
     }
 }
 
@@ -606,7 +577,13 @@ pub async fn delete_report(
     path = "/report/{id}/query",
     tag = "Reports",
     operation_id = "query_report_data",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn query_report_data(
@@ -615,7 +592,7 @@ pub async fn query_report_data(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<ReportQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Querying report data for: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -625,23 +602,17 @@ pub async fn query_report_data(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to query report data: {}", e),
-            ));
+            return err_json(500, &format!("Failed to query report data: {}", e));
         }
     };
 
@@ -658,16 +629,10 @@ pub async fn query_report_data(
     {
         Ok(Some(row)) => row,
         Ok(None) => {
-            return Json(topems_shared_core::response::error_value(
-                404,
-                "Report not found",
-            ));
+            return err_json(404, "Report not found");
         }
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get report: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get report: {}", e));
         }
     };
 
@@ -708,10 +673,7 @@ pub async fn query_report_data(
             match quote_identifier(d) {
                 Ok(q) => dim_q.push(q),
                 Err(e) => {
-                    return Json(topems_shared_core::response::error_value(
-                        500,
-                        &format!("Invalid dimension field: {}", e),
-                    ));
+                    return err_json(500, &format!("Invalid dimension field: {}", e));
                 }
             }
         }
@@ -720,10 +682,7 @@ pub async fn query_report_data(
             match quote_identifier(m) {
                 Ok(q) => met_q.push(q),
                 Err(e) => {
-                    return Json(topems_shared_core::response::error_value(
-                        500,
-                        &format!("Invalid metric field: {}", e),
-                    ));
+                    return err_json(500, &format!("Invalid metric field: {}", e));
                 }
             }
         }
@@ -739,10 +698,7 @@ pub async fn query_report_data(
             // sort_by 也作为 SELECT 列参与校验（若在列表中）
             if whitelist_cols.contains(&sort_by_raw) {
                 if let Err(msg) = validate_columns_meta(&state, &whitelist_cols).await {
-                    return Json(topems_shared_core::response::error_value(
-                        500,
-                        &msg.to_string(),
-                    ));
+                    return err_json(500, &msg.to_string());
                 }
             } else {
                 // sort_by 必须是已注册列或保留 id
@@ -756,10 +712,7 @@ pub async fn query_report_data(
                     );
                 }
                 if let Err(msg) = validate_columns_meta(&state, &whitelist_cols).await {
-                    return Json(topems_shared_core::response::error_value(
-                        500,
-                        &msg.to_string(),
-                    ));
+                    return err_json(500, &msg.to_string());
                 }
             }
         }
@@ -778,20 +731,14 @@ pub async fn query_report_data(
     let sort_by = match quote_identifier(&sort_by_raw) {
         Ok(q) => q,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid sort column: {}", e),
-            ));
+            return err_json(500, &format!("Invalid sort column: {}", e));
         }
     };
     let sort_order = req.sort_order.unwrap_or_else(|| "DESC".to_string());
     let sort_order = match validate_sort_order(&sort_order) {
         Ok(o) => o,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &e.to_string(),
-            ));
+            return err_json(500, &e.to_string());
         }
     };
 
@@ -816,10 +763,7 @@ pub async fn query_report_data(
             let raw_rows = match crate::shared::read_json_rows(&row) {
                 Ok(v) => v,
                 Err(e) => {
-                    return Json(topems_shared_core::response::error_value(
-                        500,
-                        &format!("读取报表数据失败: {}", e),
-                    ));
+                    return err_json(500, &format!("读取报表数据失败: {}", e));
                 }
             };
             let data: Vec<serde_json::Value> = raw_rows
@@ -859,11 +803,9 @@ pub async fn query_report_data(
                     "metrics": metrics,
                 }
             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to query report data: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to query report data: {}", e)),
     }
 }
 

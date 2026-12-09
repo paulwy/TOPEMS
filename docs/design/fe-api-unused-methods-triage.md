@@ -1790,6 +1790,24 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
 四个轻量门禁全绿。池 v273 不变：585 候选 / 581 下线候选。
 
+## 第四十八批：BI 自助报表与数据源端点真实 HTTP 状态（v274，PR #1215）
+
+`analytics/bi/self_service_report.rs`（39 处）+ `bi/datasource.rs`（39 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，78 处错误返回改真实状态；23 处成功分支补
+  `.into_response()`；13 个 handler 签名 `-> Response`；
+- 11 段 utoipa responses 按实际 code 重建；
+- spec 8 个 op 新增错误码（`/api/bi/data-sources` get、`{id}` get/refresh/test、
+  `/api/bi/report` get、`{id}` get/delete/query）。`self_service_report.rs` 的 import 原本是
+  `response::IntoResponse`，补齐 `Response` 后与原 `use axum::{...}` 块合并，避免重复导入。
+
+### 本批结论（第四十八批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning（首轮改写因 import 重复报 E0252，
+已修并复验）；全仓 fmt PASS；analytics 单测 208 passed；四个轻量门禁全绿。池 v274 不变。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
