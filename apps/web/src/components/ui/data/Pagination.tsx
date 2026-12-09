@@ -3,6 +3,7 @@ import styles from './Pagination.module.css';
 import { clsx as cx, clsx } from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { PageSizeSelect, PAGE_SIZE_OPTIONS } from './PageSizeSelect';
 
 export interface PaginationProps {
   /** 当前页码（从1开始） */
@@ -69,7 +70,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   totalItems,
   onChange,
   showSizeChanger = false,
-  pageSizeOptions = [10, 20, 50, 100],
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
   onPageSizeChange,
   showQuickJumper = false,
   showTotal = true,
@@ -212,34 +213,20 @@ export const Pagination: React.FC<PaginationProps> = ({
           <ChevronsRight size={16} />
         </button>
 
-        {/* 每页条数选择 */}
+        {/* 每页条数选择：与列表模板共用同一个 PageSizeSelect，避免两套控件两种外观 */}
         {showSizeChanger && onPageSizeChange && (
-          <select
-            data-testid='pagination-page-size'
-            aria-label={t('components.pagination.page_size')}
+          <PageSizeSelect
             value={pageSize}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            onChange={onPageSizeChange}
+            options={pageSizeOptions}
             disabled={disabled}
-            style={{
-              height: 32,
-              padding: '0 8px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border-default)',
-              backgroundColor: 'var(--surface-1)',
-              color: 'var(--text-primary)',
-              fontSize: 'var(--text-sm)',
-              cursor: disabled ? 'not-allowed' : 'pointer',
+            hideLabel
+            testId='pagination-page-size'
+            sx={{
+              '& .MuiSelect-select': { py: 0.25, fontSize: 'var(--text-sm)' },
+              minWidth: 72,
             }}
-          >
-            {pageSizeOptions.map((size) => (
-              <option
-                key={size}
-                value={size}
-              >
-                {t('components.pagination.rows_per_page', { count: size })}
-              </option>
-            ))}
-          </select>
+          />
         )}
 
         {/* 快速跳转 */}
