@@ -11,9 +11,20 @@ use std::path::Path;
 use uuid::Uuid;
 
 use crate::AppState;
+use axum::response::{IntoResponse, Response};
 use axum::Extension;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
 
 #[derive(Debug, Clone, Serialize)]
 struct FileUploadResponse {
@@ -33,14 +44,18 @@ struct FileUploadResponse {
     security(("BearerAuth" = ["file:write"])),
     path = "/file/upload",
     tag = "Core-File",
-    responses((status = 200, description = "post /file/upload"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "post /file/upload"),
+        (status = 400, description = "请求参数错误或全部文件上传失败"),
+        (status = 500, description = "服务内部错误")
+    ),
 )]
 pub async fn upload_file(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     mut multipart: Multipart,
-) -> Json<serde_json::Value> {
+) -> Response {
     // 文件写操作必须携带有效租户：缺失或零租户时返回 400，禁止把文件写入零 UUID 区间。
     let tenant_bind = match claims
         .tenant_id
@@ -49,12 +64,7 @@ pub async fn upload_file(
         .filter(|t| !t.is_nil())
     {
         Some(t) => t,
-        None => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "缺少租户上下文：拒绝文件写操作",
-            ))
-        }
+        None => return err_json(400, "缺少租户上下文：拒绝文件写操作"),
     };
     tracing::info!(
         "File upload upload_file called for user: {}",
@@ -63,19 +73,13 @@ pub async fn upload_file(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "缺少请求事务上下文",
-        ));
+        return err_json(500, "缺少请求事务上下文");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to open request scope: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -149,12 +153,16 @@ pub async fn upload_file(
         if let Some(parent) = path.parent() {
             if let Err(e) = fs::create_dir_all(parent) {
                 tracing::error!("Failed to create storage directory: {}", e);
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": "创建存储目录失败",
-                    "data": null,
-                    "code": 500
-                }));
+                return (
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "message": "创建存储目录失败",
+                        "data": null,
+                        "code": 500
+                    })),
+                )
+                    .into_response();
             }
         }
 
@@ -170,12 +178,16 @@ pub async fn upload_file(
             Ok(id) => id,
             Err(e) => {
                 tracing::error!("Invalid user ID: {}", e);
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": "无效的用户ID",
-                    "data": null,
-                    "code": 400
-                }));
+                return (
+                    axum::http::StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "message": "无效的用户ID",
+                        "data": null,
+                        "code": 400
+                    })),
+                )
+                    .into_response();
             }
         };
 
@@ -240,6 +252,7 @@ pub async fn upload_file(
             },
             "code": 0
         }))
+        .into_response()
     } else if !results.is_empty() && !failed.is_empty() {
         Json(serde_json::json!({
             "success": true,
@@ -250,16 +263,21 @@ pub async fn upload_file(
             },
             "code": 0
         }))
+            .into_response()
     } else {
-        Json(serde_json::json!({
-            "success": false,
-            "message": "文件上传失败",
-            "data": {
-                "files": [],
-                "failed": failed
-            },
-            "code": 400
-        }))
+        (
+            axum::http::StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "success": false,
+                "message": "文件上传失败",
+                "data": {
+                    "files": [],
+                    "failed": failed
+                },
+                "code": 400
+            })),
+        )
+            .into_response()
     }
 }
 
@@ -270,14 +288,18 @@ pub async fn upload_file(
     security(("BearerAuth" = ["file:write"])),
     path = "/file/upload/multiple",
     tag = "Core-File",
-    responses((status = 200, description = "post /file/upload/multiple"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "post /file/upload/multiple"),
+        (status = 400, description = "请求参数错误或全部文件上传失败"),
+        (status = 500, description = "服务内部错误")
+    ),
 )]
 pub async fn upload_multiple(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     mut multipart: Multipart,
-) -> Json<serde_json::Value> {
+) -> Response {
     // 文件写操作必须携带有效租户：缺失或零租户时返回 400，禁止把文件写入零 UUID 区间。
     let tenant_bind = match claims
         .tenant_id
@@ -286,12 +308,7 @@ pub async fn upload_multiple(
         .filter(|t| !t.is_nil())
     {
         Some(t) => t,
-        None => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "缺少租户上下文：拒绝文件写操作",
-            ))
-        }
+        None => return err_json(400, "缺少租户上下文：拒绝文件写操作"),
     };
     tracing::info!(
         "File upload upload_multiple called for user: {}",
@@ -300,19 +317,13 @@ pub async fn upload_multiple(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "缺少请求事务上下文",
-        ));
+        return err_json(500, "缺少请求事务上下文");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to open request scope: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -439,7 +450,7 @@ pub async fn upload_multiple(
         }
     }
 
-    Json(serde_json::json!({
+    let body = serde_json::json!({
         "success": !results.is_empty(),
         "message": if failed.is_empty() {
             "所有文件上传成功".to_string()
@@ -455,5 +466,10 @@ pub async fn upload_multiple(
             "failed_count": failed.len()
         },
         "code": if results.is_empty() { 400 } else { 0 }
-    }))
+    });
+    if results.is_empty() {
+        (axum::http::StatusCode::BAD_REQUEST, Json(body)).into_response()
+    } else {
+        Json(body).into_response()
+    }
 }
