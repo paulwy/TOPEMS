@@ -1326,3 +1326,12 @@ admin-only 且无投递通道（501）；`subscriptions/{id}/history` 执行记�
 | analytics `GET /visualization` | 已是诚实 501 | 无持久化可视化对象存储 |
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十二批」。
+
+## v239（可视化创建 501 + U8 导入状态 404 语义，582/578 不变，#1110）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `POST /visualization` | 假创建→501 | 只跑一次 `generate_chart` 并返回结果，不落任何对象、无 id；无持久化存储，与 GET 501 对齐 |
+| finance `GET /api/finance/u8-import/{import_id}/status` | 真实现，修 404 | 真查 `finance.finance_u8_import_records`；`fetch_one` 遇不存在落 500，改 `fetch_optional` + `NotFound` |
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十三批」。

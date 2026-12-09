@@ -10,7 +10,7 @@ use tracing::info;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::modules::bi::chart_service::{ChartQuery, ChartService, ChartType};
+use crate::modules::bi::chart_service::ChartService;
 use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
 use crate::shared::AppState;
 
@@ -68,48 +68,18 @@ pub async fn list_visualizations(State(_state): State<AppState>) -> Json<serde_j
     )
 )]
 pub async fn create_visualization(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Json(req): Json<CreateVisualizationRequest>,
 ) -> Json<serde_json::Value> {
     info!("Creating visualization: {}", req.name);
 
-    let chart_service = ChartService::new(state.pool.clone());
-
-    let chart_type = match req.chart_type.as_str() {
-        "line" => ChartType::Line,
-        "bar" => ChartType::Bar,
-        "pie" => ChartType::Pie,
-        "scatter" => ChartType::Scatter,
-        "area" => ChartType::Area,
-        "histogram" => ChartType::Histogram,
-        "gauge" => ChartType::Gauge,
-        "table" => ChartType::Table,
-        _ => ChartType::Line,
-    };
-
-    #[allow(deprecated)]
-    let chart_query = ChartQuery {
-        chart_type,
-        data_source: req.data_source,
-        query: req.query,
-        params: std::collections::HashMap::new(),
-        title: req.title,
-        x_axis_label: req.x_axis_label,
-        y_axis_label: req.y_axis_label,
-        columns: vec![],
-    };
-
-    match chart_service.generate_chart(chart_query).await {
-        Ok(chart) => Json(serde_json::json!({
-            "success": true,
-            "message": "Create visualization",
-            "data": chart
-        })),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create visualization: {}", e),
-        )),
-    }
+    // 无持久化可视化对象存储：这里只做一次性图表渲染并原样返回，
+    // 既不创建对象也不返回可再查的 id。叫「创建」会让人以为写入了实体，
+    // 改为诚实 501，即时渲染请直接调 /visualization/{line|bar|pie}。
+    Json(topems_shared_core::response::error_value(
+        501,
+        "可视化创建未接入：无持久化可视化对象存储；即时渲染请用 /visualization/{line|bar|pie}",
+    ))
 }
 
 #[utoipa::path(

@@ -631,6 +631,27 @@ bind 顺序完全不变；`read_json_rows()` 从 `__mda_result` 取数组。pivo
 `/export` 加 format 白名单、`/export/pdf` 与 `/export/excel` 的 widgets 查询失败改 500。
 前端无入口，池不变（582/578）。
 
+## 第十三批：可视化创建与 U8 导入状态（v239）
+
+### `POST /visualization`：名为「创建」，实际不落库 → 诚实 501
+
+`bi/visualization.rs` 的 `create_visualization` 做法是：拿请求里的 data_source/query 建一个 `ChartQuery`，
+调 `ChartService::generate_chart` 跑一次查询，把图表结果当 `data` 返回。全程**不写任何对象**，
+也没有可再查的 id。配合同文件 `GET /visualization` 已是 501（无持久化可视化对象存储），
+这个「创建」端点等于承诺了一个不存在的实体。改为诚实 501 并指路即时渲染端点
+`/visualization/{line|bar|pie}`，同时清掉只为这段逻辑存在的 `ChartQuery`/`ChartType` import。
+
+### `GET /api/finance/u8-import/{import_id}/status`：真实现，404 语义修正
+
+`services/finance/u8_import.rs::get_import_status` 是真查询 `finance.finance_u8_import_records`
+（租户过滤 + 真实 status/counts/error_log），不是假数据。唯一问题是 `fetch_one`：记录不存在时
+sqlx 抛 `RowNotFound` 一路映射成 500，调用方分不清「查不到」和「服务坏了」。
+改 `fetch_optional` + `TopemsError::NotFound`（404 映射见 `shared-core/error/enhanced.rs:673`）。
+
+### 本批结论
+
+1 条假创建→501，1 条真实现修 404 语义。前端无入口，池不变（582/578，P2 仍 3 条）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
