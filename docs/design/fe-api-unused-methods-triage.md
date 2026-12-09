@@ -735,6 +735,31 @@ let to_remove: Vec<Uuid> = self.cache.iter().filter(|_entry| false)...;
 1 条空实现（按看板失效缓存）改为真失效并接上删除路径；1 条失败语义从「假成功」改 500。
 前端无入口，池不变（582/578）。
 
+## 第十六批：dashboard 刷新端点假成功与静默吞错（v242）
+
+### 已修：`POST /dashboard/{id}/refresh` 两处「没干活也说成功」
+
+`dashboard/realtime.rs::refresh_dashboard_data` 在 `UPDATE ... updated_at` 提交成功后，要再开一次
+租户事务取组件 id、逐个 `WIDGET_CACHE.invalidate`。原实现两处都吞错误：
+
+1. `begin_tenant_txn` 失败时**仍返回 `success:true`**，只是少了 `widgets_refreshed` 字段——
+   一个缓存都没清，调用方却拿到成功。改 500。
+2. 组件列表查询失败时 `vec![]` 静默，循环空转，却仍回 `widgets_refreshed: true`——
+   这是明确的谎报（`true` 表示刷新了，实际零个组件）。改 500。
+
+同文件的 `query_dashboard_realtime_data` 已核实：事务打开、dashboard 查询、widgets 查询失败都回 500，
+单个 widget 图表失败以 payload 带 `error` 的方式暴露给前端（第十二批已判定为合理语义），不改。
+
+### 顺带核查：`bi/websocket.rs` 是真实现
+
+`dashboard_websocket` 走真读：看板归属校验（本租户或 `is_public`）+ 平台只读通道取组件
+（避免公开看板的跨租户组件被本租户作用域过滤）+ `ChartService` 真查询 + 首次推送 + 定时刷新，
+缓存命中直接复用。无假数据；`try_get("name").unwrap_or_default()` 只是可选列兜底。
+
+### 本批结论
+
+1 条端点（refresh）修两处假成功/静默吞错；websocket 核查为真实现。前端无入口，池不变（582/578）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

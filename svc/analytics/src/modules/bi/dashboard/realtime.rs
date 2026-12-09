@@ -219,16 +219,18 @@ pub async fn refresh_dashboard_data(
                     &format!("Failed to commit dashboard refresh: {}", e),
                 ));
             }
+            // 打不开事务就直接失败：没刷新任何组件缓存却回 success 是假成功。
             let mut wtx = match begin_tenant_txn(&state.pool, &claims).await {
                 Ok(wtx) => wtx,
-                Err(_) => {
-                    return Json(serde_json::json!({
-                        "success": true,
-                        "message": "Refresh dashboard data",
-                        "data": { "id": row.id, "name": row.name, "last_refreshed": now }
-                    }));
+                Err(e) => {
+                    warn!("Failed to open tenant txn for widget invalidation: {}", e);
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("Failed to refresh dashboard widgets: {}", e),
+                    ));
                 }
             };
+            // 查询失败同样不能吞掉：原来 vec![] 后仍回 widgets_refreshed:true，等于谎报刷新。
             let widgets = match sqlx::query!(
                 r#"SELECT id FROM bi.analytics_widgets WHERE dashboard_id = $1"#,
                 id,
@@ -237,7 +239,13 @@ pub async fn refresh_dashboard_data(
             .await
             {
                 Ok(rows) => rows,
-                Err(_) => vec![],
+                Err(e) => {
+                    warn!("Failed to list widgets for refresh: {}", e);
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("Failed to list dashboard widgets: {}", e),
+                    ));
+                }
             };
             drop(wtx);
 
