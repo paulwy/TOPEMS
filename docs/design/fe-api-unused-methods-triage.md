@@ -1303,6 +1303,43 @@ paths/ops 仍 4254/5780，逐 leaf 比对 42 处差异全部落在目标 op 的 
 - 遗留（明确登记，不在本批擅动）：`master_data_gateway` 4 条与 `master_data_maturity` 4 条前端已接线，
   需真实现（网关真转发 + 统计落库 / 成熟度评估落表）或前后端一起下线，单改 501 会断页面。
 
+## 第二十九批：MDM 网关改真转发（v255，PR #1165）
+
+`master_data_gateway.rs` 原来是纯内存网关：`mdm_gateway_route` / `mdm_gateway_batch` 不做任何
+转发，直接返回 `status: 200` 加 `"routed_to": "erp"`、`"data": {"success": true}` 的假回执；
+`mdm_gateway_aggregate` 对每个实体返回写死的 `total: 100` / `active: 85` / `quality_score: 87.5`；
+`mdm_gateway_stats` 的 `routes` 是 3 条硬编码路由（带 `rate_limit: 1000/500/200` 等并不存在的
+限流值），`request_count` 只在这几个假 handler 内部自增。前端 `apps/web/src/api/erp/mdmGateway.ts`、
+`MdmGatewayPage.tsx`、`module-configs/erp/config.ts` 已完整接线，页面也已标注「不转发下游」。
+
+处理（v255，4 条）：
+
+- `mdm_gateway_route` / `mdm_gateway_batch`：改为真实 HTTP 转发到聚合入口
+  `MONOLITH_SERVICE_URL`（沿用 `TypedServiceClient::from_env` 的既有约定），未配置时回落
+  `http://localhost:${ERP_PORT:-8010}`；只允许 `/api/` 开头的路径，拒绝协议、`..` 与网关自身
+  前缀（防 SSRF 与递归）；透传白名单头（authorization / content-type / accept / x-tenant-id /
+  x-request-id）；下游状态码、响应体（非 JSON 按 8KB 截断为字符串）与真实耗时原样返回。
+  方法与路径非法 400，下游不可达或超时 502（真实 HTTP 状态，不再包成 200）。
+- `mdm_gateway_aggregate`：没有可核实的多服务聚合数据源，返回 501，不再造
+  `total / active / quality_score`。
+- `mdm_gateway_stats`：改为 `AtomicU64` 真实计数器（进程内累计、重启清零）；`routes` 改为真实
+  可转发的 `/api/<service>/` 前缀清单，`rate_limit` 从假的 1000/500/200 改为 0（当前无流控），
+  并新增 `target_base` 与 `aggregate_implemented: false` 供联调核对。
+- 前端：`mdmGateway.ts` 头注释与 `GatewayStats` 类型同步；`MdmGatewayPage` 的说明文案
+  （zh/en `erp.mdm_gateway_page.memory_notice`）改为「真实转发 + 统计为进程内计数 + 聚合未实现」。
+
+新增单测覆盖方法白名单与大小写、转发路径拒绝 `://`/`..`/自身前缀、`derived_routes` 无虚假限流、
+透传头白名单；网关模块 26 个测试全部通过。
+
+契约：同步 4 个 op 的responses（route 200/400/502/500、batch 200/500、aggregate 200/501/500、
+stats 200），paths/ops 仍 4254/5780，6 处 leaf 差异全部落在目标 op 内。
+
+### 本批结论（第二十九批）
+
+MDM 网关联调台从「假回执」变成真实转发：页面发出的请求真的打到聚合入口并原样回传下游结果，
+`aggregate` 明确 501，统计项全部有真实来源。同为前端已接线的 `master_data_maturity`（4 条）
+留待下一批按「真实现成熟度评估落表」或「前后端一起下线」处理。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
