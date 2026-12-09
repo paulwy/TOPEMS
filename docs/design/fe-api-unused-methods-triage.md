@@ -1084,6 +1084,65 @@ types 与请求 DTO 保留，`pub` 项不触发 `dead_code`；单测只测 pub �
   池外 3 条（`classify-entity`、`batch-classify`、`get-stats`）一并处理，避免同模块一半真一半假。
 - 池 582/578 不变；paths/ops 仍 4254/5780，契约同步 10 个 op 的 `responses`，24 处 leaf 差异全在目标 op 内。
 
+## 第二十五批：erp MDM 全生命周期（mdm-v49）整家族诚实化（v251，PR #1160）
+
+`svc/erp/src/modules/mdm_v49*.rs` 五个文件（types 715 / archive 876 / retirement 588 /
+stats 448 / lifecycle 327，共约 2950 行）全部 `sqlx` 出现 0 次，共用
+`mdm_v49_types.rs` 里的 `LazyLock<LifecycleStore>`：
+
+```rust
+pub struct LifecycleStore {
+    pub entities: Mutex<HashMap<String, LifecycleEntity>>,
+    pub retirement_plans: Mutex<Vec<RetirementPlan>>,
+    pub archive_policies: Mutex<Vec<ArchivePolicy>>,
+    pub archive_records: Mutex<Vec<ArchiveRecord>>,
+    pub events: std::sync::Mutex<Vec<LifecycleEvent>>,
+    pub initialized: Mutex<bool>,
+}
+```
+
+启动时 `ensure_initialized()` 现编种子：三条归档策略（财务凭证 3 年→Glacier、客户主数据
+5 年→Cold、停用物料 1 年→Warm）、生命周期实体（`阿里巴巴集团 / C0001 / zhangsan / lisi`）等。
+库里没有生命周期实体表、退役计划表、归档策略/记录表（`database/` 下无对应建表）。
+
+具体形态：
+
+- **生命周期**（6 条）：`list/create/get` 实体、`transition` 阶段、`update task`、`events`
+  全部读写内存 map，阶段流转与任务完成只改内存。
+- **退役**（11 条）：计划、影响评估、通知、确认/执行/回滚/取消，全改内存 Vec；
+  `assess_impact` 的「影响面」也是按实体类型现编的常量。
+- **归档**（14 条）：策略 CRUD、`run` 归档、记录列表、`restore` 恢复，全部内存；
+  同一功能还各有 `_verb` 别名入口（如 `create_archive_policy` 与 `create_archive_policy_verb`）。
+- **统计**（7 条）：`stats/{lifecycle,archive,retirement}`、`dashboard`、`sla/check`，
+  对上述内存数据计数。
+
+处理：38 条统一 `not_implemented`（四组文案：生命周期 / 退役 / 归档 / 统计），删除
+`LifecycleStore`、`get_lifecycle_store`、`ensure_initialized`（含全部种子）、
+`default_tasks_for`、`record_event`、`json_first_*` / `payload_first_str` 等内部函数。
+types 保留（`pub` 不触发 `dead_code`）。文件规模：types 715→414、archive 876→282、
+retirement 588→221、stats 448→117、lifecycle 327→110。
+
+### 附带：`retirement_audit_ratchet.rs` 棘轮随实现下线收紧方向
+
+原棘轮断言源码里必须有 `plan.executed_by = Some(`、`plan.rolled_back_by = Some(`、
+`缺乏 plan_id 时拒绝按默认计划…` 等片段——它锁的是「审计字段写进内存计划」这一实现细节。
+整模块 501 后这些实现已删，棘轮无法再成立。改为锁新状态（不是放宽）：
+
+- 退役模块每条 handler 必须 `not_implemented(RETIREMENT_NOT_IMPLEMENTED)`，计数 ≥ 11；
+- 模块内不得再出现 `ApiResponse::success`（有就等于又端点在假装成功）；
+- 不得出现 `let _ = req;` / `let _ = payload;`（请求体不许静默丢弃）；
+- 不得出现 `plans.first_mut()`（verb 别名不许对第一条计划动手）。
+
+待退役计划表落地后，应重新收紧为「executed_by / rolled_back_by / rollback_reason /
+rolled_back_at 必须落到 SQL」。`default_tasks_for` / `record_event` 的单测随实现删除，
+其余枚举序列化单测保留（1839 项全过）。
+
+### 本批结论（第二十五批）
+
+池内 9 条（archive 5 + retirement 2 + stats 2）与池外 29 条一并诚实化，
+消除「同一模块一半真一半假」。池 582/578 不变；paths/ops 仍 4254/5780，
+契约同步 38 个 op 的 `responses`，105 处 leaf 差异全在目标 op 内。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

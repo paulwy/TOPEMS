@@ -1513,3 +1513,21 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 10 个 op 的 `responses`（200 改写 + 新增 501/500），paths/ops 仍 4254/5780，24 处 leaf 差异全在目标 op 内。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十四批」。
+## v251（erp MDM 全生命周期 mdm-v49 整家族诚实化，582/578 不变，#1160）
+
+`svc/erp/src/modules/mdm_v49*.rs` 五文件约 2950 行，`sqlx` 0 次，共用 `LazyLock<LifecycleStore>`（entities/retirement_plans/archive_policies/archive_records/events 五容器），启动时 `ensure_initialized()` 现编种子（财务凭证 3 年→Glacier、客户主数据 5 年→Cold、停用物料 1 年→Warm、阿里巴巴集团/C0001/zhangsan/lisi 等）；库里无生命周期/退役/归档表。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 生命周期 | entities 的 list/create/get、`transition`、`tasks`、`events` | 内存 map → 诚实 501 |
+| 退役 | plans 的 create/list/get、assess/notify/confirm/execute、cancel/rollback（含 `_verb` 别名） | 内存 Vec → 诚实 501 |
+| 归档 | policies CRUD（含 `_verb`）、run、records list/get/restore | 内存 Vec → 诚实 501 |
+| 统计 | `stats/{lifecycle,archive,retirement}`、`dashboard`、`sla/check` | 内存计数 → 诚实 501 |
+
+删除 `LifecycleStore`、`get_lifecycle_store`、`ensure_initialized`（含全部种子）、`default_tasks_for`、`record_event`、`json_first_*`/`payload_first_str`；types 保留。文件规模 types 715→414、archive 876→282、retirement 588→221、stats 448→117、lifecycle 327→110。
+
+`retirement_audit_ratchet.rs` 随实现下线改写守护目标：从「executed_by/rolled_back_by 写进内存计划」改为「每条 handler 必须 501、不得再出现 `ApiResponse::success`、`let _ = req;`、`plans.first_mut()`」，待退役表落地后重新收紧为 SQL 落库断言。
+
+契约：同步 38 个 op 的 `responses`（200 改写 + 新增 501/500），paths/ops 仍 4254/5780，105 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十五批」。
