@@ -3,8 +3,8 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use rust_decimal::Decimal;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
 use crate::models::consolidation::*;
@@ -537,7 +537,8 @@ pub async fn get_company_financial_data(
             .collect()
     };
 
-    let mut agg = account_mapping::aggregate(&to_rows(&balance_rows), account_mapping::DEFAULT_RULES);
+    let mut agg =
+        account_mapping::aggregate(&to_rows(&balance_rows), account_mapping::DEFAULT_RULES);
     let pnl = account_mapping::aggregate(&to_rows(&pnl_rows), account_mapping::DEFAULT_RULES);
     for (field, amount) in pnl.totals {
         *agg.totals.entry(field).or_insert(Decimal::ZERO) += amount;
@@ -553,31 +554,34 @@ pub async fn get_company_financial_data(
     let st = account_mapping::derive(&agg);
     let f = |d: Decimal| -> f64 { d.to_string().parse::<f64>().unwrap_or_default() };
 
-    ApiResponse::success(CompanyFinancialData {
-        company_id,
-        company_name,
-        period: period.clone(),
-        current_assets: f(st.current_assets),
-        non_current_assets: f(st.non_current_assets),
-        total_assets: f(st.total_assets),
-        current_liabilities: f(st.current_liabilities),
-        non_current_liabilities: f(st.non_current_liabilities),
-        total_liabilities: f(st.total_liabilities),
-        paid_in_capital: f(st.paid_in_capital),
-        capital_reserve: f(st.capital_reserve),
-        surplus_reserve: f(st.surplus_reserve),
-        undistributed_profit: f(st.undistributed_profit),
-        total_equity: f(st.total_equity),
-        revenue: f(st.revenue),
-        cost_of_goods_sold: f(st.cost_of_goods_sold),
-        gross_profit: f(st.gross_profit),
-        operating_profit: f(st.operating_profit),
-        profit_before_tax: f(st.profit_before_tax),
-        net_profit: f(st.net_profit),
-        // 现金流量三项无法由科目余额直接推导，P1 统一置 0 并在方案文档留待 P2 接口径。
-        operating_cash_flow: 0.0,
-        investing_cash_flow: 0.0,
-        financing_cash_flow: 0.0,
-        net_cash_flow: 0.0,
-    }, "公司财务数据")
+    ApiResponse::success(
+        CompanyFinancialData {
+            company_id,
+            company_name,
+            period: period.clone(),
+            current_assets: f(st.current_assets),
+            non_current_assets: f(st.non_current_assets),
+            total_assets: f(st.total_assets),
+            current_liabilities: f(st.current_liabilities),
+            non_current_liabilities: f(st.non_current_liabilities),
+            total_liabilities: f(st.total_liabilities),
+            paid_in_capital: f(st.paid_in_capital),
+            capital_reserve: f(st.capital_reserve),
+            surplus_reserve: f(st.surplus_reserve),
+            undistributed_profit: f(st.undistributed_profit),
+            total_equity: f(st.total_equity),
+            revenue: f(st.revenue),
+            cost_of_goods_sold: f(st.cost_of_goods_sold),
+            gross_profit: f(st.gross_profit),
+            operating_profit: f(st.operating_profit),
+            profit_before_tax: f(st.profit_before_tax),
+            net_profit: f(st.net_profit),
+            // 现金流量三项无法由科目余额直接推导，P1 统一置 0 并在方案文档留待 P2 接口径。
+            operating_cash_flow: 0.0,
+            investing_cash_flow: 0.0,
+            financing_cash_flow: 0.0,
+            net_cash_flow: 0.0,
+        },
+        "公司财务数据",
+    )
 }

@@ -68,72 +68,316 @@ pub struct AccountRule {
 /// 因此查表时按 prefix 长度倒序匹配。
 pub const DEFAULT_RULES: &[AccountRule] = &[
     // —— 资产·流动（10xx–14xx）——
-    AccountRule { prefix: "1001", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 库存现金
-    AccountRule { prefix: "1002", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 银行存款
-    AccountRule { prefix: "1012", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 其他货币资金
-    AccountRule { prefix: "1101", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 交易性金融资产
-    AccountRule { prefix: "1121", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 应收票据
-    AccountRule { prefix: "1122", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 应收账款
-    AccountRule { prefix: "1123", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 预付账款
-    AccountRule { prefix: "1131", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 应收股利
-    AccountRule { prefix: "1132", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 应收利息
-    AccountRule { prefix: "1221", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 其他应收款
-    AccountRule { prefix: "1231", field: FinField::CurrentAssets, side: BalanceSide::ContraDebit }, // 坏账准备
-    AccountRule { prefix: "1401", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 材料采购
-    AccountRule { prefix: "1402", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 在途物资
-    AccountRule { prefix: "1403", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 原材料
-    AccountRule { prefix: "1404", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 材料成本差异
-    AccountRule { prefix: "1405", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 库存商品
-    AccountRule { prefix: "1406", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 发出商品
-    AccountRule { prefix: "1407", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 商品进销差价
-    AccountRule { prefix: "1408", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 委托加工物资
-    AccountRule { prefix: "1411", field: FinField::CurrentAssets, side: BalanceSide::Debit }, // 周转材料
-    AccountRule { prefix: "1471", field: FinField::CurrentAssets, side: BalanceSide::ContraDebit }, // 存货跌价准备
+    AccountRule {
+        prefix: "1001",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 库存现金
+    AccountRule {
+        prefix: "1002",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 银行存款
+    AccountRule {
+        prefix: "1012",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 其他货币资金
+    AccountRule {
+        prefix: "1101",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 交易性金融资产
+    AccountRule {
+        prefix: "1121",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 应收票据
+    AccountRule {
+        prefix: "1122",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 应收账款
+    AccountRule {
+        prefix: "1123",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 预付账款
+    AccountRule {
+        prefix: "1131",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 应收股利
+    AccountRule {
+        prefix: "1132",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 应收利息
+    AccountRule {
+        prefix: "1221",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 其他应收款
+    AccountRule {
+        prefix: "1231",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::ContraDebit,
+    }, // 坏账准备
+    AccountRule {
+        prefix: "1401",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 材料采购
+    AccountRule {
+        prefix: "1402",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 在途物资
+    AccountRule {
+        prefix: "1403",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 原材料
+    AccountRule {
+        prefix: "1404",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 材料成本差异
+    AccountRule {
+        prefix: "1405",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 库存商品
+    AccountRule {
+        prefix: "1406",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 发出商品
+    AccountRule {
+        prefix: "1407",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 商品进销差价
+    AccountRule {
+        prefix: "1408",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 委托加工物资
+    AccountRule {
+        prefix: "1411",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 周转材料
+    AccountRule {
+        prefix: "1471",
+        field: FinField::CurrentAssets,
+        side: BalanceSide::ContraDebit,
+    }, // 存货跌价准备
     // —— 资产·非流动（15xx–18xx）——
-    AccountRule { prefix: "1501", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 持有至到期投资
-    AccountRule { prefix: "1511", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 长期股权投资
-    AccountRule { prefix: "1521", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 投资性房地产
-    AccountRule { prefix: "1601", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 固定资产
-    AccountRule { prefix: "1602", field: FinField::NonCurrentAssets, side: BalanceSide::ContraDebit }, // 累计折旧
-    AccountRule { prefix: "1604", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 在建工程
-    AccountRule { prefix: "1605", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 工程物资
-    AccountRule { prefix: "1606", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 固定资产清理
-    AccountRule { prefix: "1701", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 无形资产
-    AccountRule { prefix: "1702", field: FinField::NonCurrentAssets, side: BalanceSide::ContraDebit }, // 累计摊销
-    AccountRule { prefix: "1801", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 长期待摊费用
-    AccountRule { prefix: "1811", field: FinField::NonCurrentAssets, side: BalanceSide::Debit }, // 递延所得税资产
+    AccountRule {
+        prefix: "1501",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 持有至到期投资
+    AccountRule {
+        prefix: "1511",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 长期股权投资
+    AccountRule {
+        prefix: "1521",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 投资性房地产
+    AccountRule {
+        prefix: "1601",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 固定资产
+    AccountRule {
+        prefix: "1602",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::ContraDebit,
+    }, // 累计折旧
+    AccountRule {
+        prefix: "1604",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 在建工程
+    AccountRule {
+        prefix: "1605",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 工程物资
+    AccountRule {
+        prefix: "1606",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 固定资产清理
+    AccountRule {
+        prefix: "1701",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 无形资产
+    AccountRule {
+        prefix: "1702",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::ContraDebit,
+    }, // 累计摊销
+    AccountRule {
+        prefix: "1801",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 长期待摊费用
+    AccountRule {
+        prefix: "1811",
+        field: FinField::NonCurrentAssets,
+        side: BalanceSide::Debit,
+    }, // 递延所得税资产
     // —— 负债·流动（20xx–22xx）——
-    AccountRule { prefix: "2001", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 短期借款
-    AccountRule { prefix: "2201", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 应付票据
-    AccountRule { prefix: "2202", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 应付账款
-    AccountRule { prefix: "2203", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 预收账款
-    AccountRule { prefix: "2211", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 应付职工薪酬
-    AccountRule { prefix: "2221", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 应交税费
-    AccountRule { prefix: "2231", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 应付利息
-    AccountRule { prefix: "2232", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 应付股利
-    AccountRule { prefix: "2241", field: FinField::CurrentLiabilities, side: BalanceSide::Credit }, // 其他应付款
+    AccountRule {
+        prefix: "2001",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 短期借款
+    AccountRule {
+        prefix: "2201",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 应付票据
+    AccountRule {
+        prefix: "2202",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 应付账款
+    AccountRule {
+        prefix: "2203",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 预收账款
+    AccountRule {
+        prefix: "2211",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 应付职工薪酬
+    AccountRule {
+        prefix: "2221",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 应交税费
+    AccountRule {
+        prefix: "2231",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 应付利息
+    AccountRule {
+        prefix: "2232",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 应付股利
+    AccountRule {
+        prefix: "2241",
+        field: FinField::CurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 其他应付款
     // —— 负债·非流动（25xx–28xx）——
-    AccountRule { prefix: "2501", field: FinField::NonCurrentLiabilities, side: BalanceSide::Credit }, // 长期借款
-    AccountRule { prefix: "2502", field: FinField::NonCurrentLiabilities, side: BalanceSide::Credit }, // 应付债券
-    AccountRule { prefix: "2701", field: FinField::NonCurrentLiabilities, side: BalanceSide::Credit }, // 长期应付款
-    AccountRule { prefix: "2801", field: FinField::NonCurrentLiabilities, side: BalanceSide::Credit }, // 递延所得税负债
+    AccountRule {
+        prefix: "2501",
+        field: FinField::NonCurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 长期借款
+    AccountRule {
+        prefix: "2502",
+        field: FinField::NonCurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 应付债券
+    AccountRule {
+        prefix: "2701",
+        field: FinField::NonCurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 长期应付款
+    AccountRule {
+        prefix: "2801",
+        field: FinField::NonCurrentLiabilities,
+        side: BalanceSide::Credit,
+    }, // 递延所得税负债
     // —— 所有者权益（4xxx）——
-    AccountRule { prefix: "4001", field: FinField::PaidInCapital, side: BalanceSide::Credit }, // 实收资本
-    AccountRule { prefix: "4002", field: FinField::CapitalReserve, side: BalanceSide::Credit }, // 资本公积
-    AccountRule { prefix: "4101", field: FinField::SurplusReserve, side: BalanceSide::Credit }, // 盈余公积
-    AccountRule { prefix: "4104", field: FinField::UndistributedProfit, side: BalanceSide::Credit }, // 利润分配-未分配利润
+    AccountRule {
+        prefix: "4001",
+        field: FinField::PaidInCapital,
+        side: BalanceSide::Credit,
+    }, // 实收资本
+    AccountRule {
+        prefix: "4002",
+        field: FinField::CapitalReserve,
+        side: BalanceSide::Credit,
+    }, // 资本公积
+    AccountRule {
+        prefix: "4101",
+        field: FinField::SurplusReserve,
+        side: BalanceSide::Credit,
+    }, // 盈余公积
+    AccountRule {
+        prefix: "4104",
+        field: FinField::UndistributedProfit,
+        side: BalanceSide::Credit,
+    }, // 利润分配-未分配利润
     // —— 损益（6xxx）——
-    AccountRule { prefix: "6001", field: FinField::Revenue, side: BalanceSide::Credit }, // 主营业务收入
-    AccountRule { prefix: "6051", field: FinField::OtherRevenue, side: BalanceSide::Credit }, // 其他业务收入
-    AccountRule { prefix: "6401", field: FinField::CostOfGoodsSold, side: BalanceSide::Debit }, // 主营业务成本
-    AccountRule { prefix: "6402", field: FinField::OtherCost, side: BalanceSide::Debit }, // 其他业务成本
-    AccountRule { prefix: "6403", field: FinField::TaxesAndSurcharges, side: BalanceSide::Debit }, // 税金及附加
-    AccountRule { prefix: "6601", field: FinField::SellingExpense, side: BalanceSide::Debit }, // 销售费用
-    AccountRule { prefix: "6602", field: FinField::AdminExpense, side: BalanceSide::Debit }, // 管理费用
-    AccountRule { prefix: "6603", field: FinField::FinanceExpense, side: BalanceSide::Debit }, // 财务费用
-    AccountRule { prefix: "6701", field: FinField::NonOperatingIncome, side: BalanceSide::Credit }, // 营业外收入
-    AccountRule { prefix: "6711", field: FinField::NonOperatingExpense, side: BalanceSide::Debit }, // 营业外支出
-    AccountRule { prefix: "6801", field: FinField::IncomeTaxExpense, side: BalanceSide::Debit }, // 所得税费用
+    AccountRule {
+        prefix: "6001",
+        field: FinField::Revenue,
+        side: BalanceSide::Credit,
+    }, // 主营业务收入
+    AccountRule {
+        prefix: "6051",
+        field: FinField::OtherRevenue,
+        side: BalanceSide::Credit,
+    }, // 其他业务收入
+    AccountRule {
+        prefix: "6401",
+        field: FinField::CostOfGoodsSold,
+        side: BalanceSide::Debit,
+    }, // 主营业务成本
+    AccountRule {
+        prefix: "6402",
+        field: FinField::OtherCost,
+        side: BalanceSide::Debit,
+    }, // 其他业务成本
+    AccountRule {
+        prefix: "6403",
+        field: FinField::TaxesAndSurcharges,
+        side: BalanceSide::Debit,
+    }, // 税金及附加
+    AccountRule {
+        prefix: "6601",
+        field: FinField::SellingExpense,
+        side: BalanceSide::Debit,
+    }, // 销售费用
+    AccountRule {
+        prefix: "6602",
+        field: FinField::AdminExpense,
+        side: BalanceSide::Debit,
+    }, // 管理费用
+    AccountRule {
+        prefix: "6603",
+        field: FinField::FinanceExpense,
+        side: BalanceSide::Debit,
+    }, // 财务费用
+    AccountRule {
+        prefix: "6701",
+        field: FinField::NonOperatingIncome,
+        side: BalanceSide::Credit,
+    }, // 营业外收入
+    AccountRule {
+        prefix: "6711",
+        field: FinField::NonOperatingExpense,
+        side: BalanceSide::Debit,
+    }, // 营业外支出
+    AccountRule {
+        prefix: "6801",
+        field: FinField::IncomeTaxExpense,
+        side: BalanceSide::Debit,
+    }, // 所得税费用
 ];
 
 /// 一条科目发生额（来自 `finance.core_finance_ledger`）。
@@ -197,7 +441,11 @@ pub fn aggregate(rows: &[LedgerRow], rules: &[AccountRule]) -> Aggregate {
                 agg.add(rule.field, amount);
             }
             None => {
-                let top = if row.account_code.len() >= 4 { row.account_code[..4].to_string() } else { row.account_code.clone() };
+                let top = if row.account_code.len() >= 4 {
+                    row.account_code[..4].to_string()
+                } else {
+                    row.account_code.clone()
+                };
                 agg.unmapped.insert(top);
                 agg.unmapped_amount += row.debit.abs() + row.credit.abs();
             }
@@ -254,7 +502,8 @@ pub fn derive(agg: &Aggregate) -> Statements {
         - agg.get(FinField::SellingExpense)
         - agg.get(FinField::AdminExpense)
         - agg.get(FinField::FinanceExpense);
-    let profit_before_tax = operating_profit + agg.get(FinField::NonOperatingIncome) - agg.get(FinField::NonOperatingExpense);
+    let profit_before_tax = operating_profit + agg.get(FinField::NonOperatingIncome)
+        - agg.get(FinField::NonOperatingExpense);
     let net_profit = profit_before_tax - agg.get(FinField::IncomeTaxExpense);
 
     Statements {
@@ -295,9 +544,12 @@ pub fn unmapped_error(agg: &Aggregate) -> Option<String> {
 mod tests {
     use super::*;
 
-
     fn row(code: &str, debit: i64, credit: i64) -> LedgerRow {
-        LedgerRow { account_code: code.to_string(), debit: Decimal::from(debit), credit: Decimal::from(credit) }
+        LedgerRow {
+            account_code: code.to_string(),
+            debit: Decimal::from(debit),
+            credit: Decimal::from(credit),
+        }
     }
 
     #[test]
@@ -321,11 +573,11 @@ mod tests {
     #[test]
     fn balance_sheet_sides_are_sign_correct() {
         let rows = [
-            row("1001", 500, 0),   // 现金 500
-            row("1601", 1000, 0),  // 固定资产 1000
-            row("1602", 0, 200),   // 累计折旧 200（备抵，取负）
-            row("2202", 0, 300),   // 应付账款 300（贷方为正）
-            row("4001", 0, 400),   // 实收资本 400
+            row("1001", 500, 0),  // 现金 500
+            row("1601", 1000, 0), // 固定资产 1000
+            row("1602", 0, 200),  // 累计折旧 200（备抵，取负）
+            row("2202", 0, 300),  // 应付账款 300（贷方为正）
+            row("4001", 0, 400),  // 实收资本 400
         ];
         let s = derive(&aggregate(&rows, DEFAULT_RULES));
         assert_eq!(s.current_assets, Decimal::from(500));
