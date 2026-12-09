@@ -1359,3 +1359,13 @@ admin-only 且无投递通道（501）；`subscriptions/{id}/history` 执行记�
 widget 四条 SQL 缺 `deleted_at IS NULL`（等带库环境修）。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十五批」。
+
+## v242（dashboard 刷新失败语义，582/578 不变，#1136）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `POST /dashboard/{id}/refresh` | 假成功→500 | 组件缓存失效阶段的 txn 打开失败原来仍回 `success:true`；组件查询失败 `vec![]` 后仍回 `widgets_refreshed:true`。两处改 500 |
+
+核查未改：`query_dashboard_realtime_data` 失败分支已正确；`bi/websocket.rs` 为真实现（归属校验 + 平台读通道 + 真图表查询 + 定时刷新）。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十六批」。
