@@ -145,7 +145,11 @@ pub async fn download_file(
 
     let file_name: String = row.get("name");
     let file_path: String = row.get("path");
-    let mime_type: String = row.get("mime_type");
+    let mime_type: String = row
+        .try_get::<Option<String>, _>("mime_type")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "application/octet-stream".to_string());
     let created_by: Uuid = row.get("created_by");
 
     // 检查权限：只有文件所有者或管理员可以下载
@@ -328,7 +332,11 @@ pub async fn preview_file(
 
     let file_name: String = row.get("name");
     let file_path: String = row.get("path");
-    let mime_type: String = row.get("mime_type");
+    let mime_type: String = row
+        .try_get::<Option<String>, _>("mime_type")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "application/octet-stream".to_string());
     let created_by: Uuid = row.get("created_by");
 
     // 检查权限
@@ -510,7 +518,11 @@ pub async fn get_thumbnail(
     };
 
     let file_path: String = row.get("path");
-    let mime_type: String = row.get("mime_type");
+    let mime_type: String = row
+        .try_get::<Option<String>, _>("mime_type")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "application/octet-stream".to_string());
     let created_by: Uuid = row.get("created_by");
 
     // 检查权限
