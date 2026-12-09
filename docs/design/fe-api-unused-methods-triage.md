@@ -266,6 +266,16 @@ pm / analytics / ticket / qms / monitor 已无 P1。
 接前端就是造假能力，已从 P1/候选移到「契约兜底桩」（池 v199：桩 1 → 11，P1 30 → 26），
 并在 `scripts/rebuild-to-bind-pool.py` 补了这类形态的识别（形参下划线 + 无 await + 只回 message + 无 sqlx）。
 
+**BI 那 10 条空壳已改成诚实 501（2026-12-09，池 v220）**：它们此前不是 501，而是**假成功**——
+`export_chart` 直接回 `"url": "/download/placeholder"`、`create_chart_annotation` 回随机 UUID 加回显内容、
+`execute_drilldown` 回 `rows: []`、`get_fullscreen_chart` 回指向 export 的假 URL，形参 `_state` / `_config`
+从不使用、函数体没有 `.await`。这比 `not_implemented` 更糟：调用方会以为能力可用。已全部改为
+`error_value(501, "…未接入…（Not Implemented）")`（含 `GET /visualization` 那个返回 `data: []` 的列表），
+`cargo check -p topems-analytics` 干净；前端（web + mobile）对这 10 条为零调用、svc 内无其他模块引用、
+集成测试未覆盖，改 501 不影响任何现有链路。池里契约兜底桩 11 → 1（仅剩 unified-core
+`POST /iam/permissions`，它是诚实 501：权限为系统种子数据、无写入数据源），这 10 条转入下线候选，
+等 BI 联动/注释/导出/下钻能力真正立项时再决定是恢复实现还是下线端点。
+
 BI 这批踩到的两个语义坑：`POST /dashboard/{id}/refresh` 并不重算数据，只把
 `analytics_dashboards.updated_at` 推到当前时间并返回 id/name（界面文案按「标记刷新」不承诺重算）；
 `create_share_link` 的 `permission` 后端不校验枚举，前端固定给 view/edit 两档，不给自由输入。

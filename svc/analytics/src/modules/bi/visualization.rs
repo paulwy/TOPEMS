@@ -39,11 +39,10 @@ pub struct VisualizationResponse {
 )]
 pub async fn list_visualizations(State(_state): State<AppState>) -> Json<serde_json::Value> {
     info!("Listing visualizations");
-    Json(serde_json::json!({
-        "success": true,
-        "message": "List visualizations",
-        "data": []
-    }))
+    Json(topems_shared_core::response::error_value(
+        501,
+        "可视化列表未接入：无持久化的可视化对象存储，此前返回空数组属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -275,15 +274,14 @@ pub async fn get_chart_link_config(
     State(_state): State<AppState>,
     Path(dashboard_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    info!("Getting chart link config for dashboard: {}", dashboard_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Get chart link config",
-        "data": {
-            "dashboardId": dashboard_id,
-            "links": []
-        }
-    }))
+    info!(
+        "Getting chart link config for dashboard(not implemented): {}",
+        dashboard_id
+    );
+    Json(topems_shared_core::response::error_value(
+        501,
+        "图表联动配置读取未接入：无联动配置存储，此前返回空 links 属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -298,11 +296,14 @@ pub async fn update_chart_link_config(
     Path(dashboard_id): Path<String>,
     Json(_config): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    info!("Updating chart link config for dashboard: {}", dashboard_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Update chart link config"
-    }))
+    info!(
+        "Updating chart link config for dashboard(not implemented): {}",
+        dashboard_id
+    );
+    Json(topems_shared_core::response::error_value(
+        501,
+        "图表联动配置写入未接入：无联动配置存储，此前返回成功属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -316,11 +317,11 @@ pub async fn delete_chart_annotation(
     State(_state): State<AppState>,
     Path(annotation_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    info!("Deleting annotation: {}", annotation_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Delete chart annotation"
-    }))
+    info!("Deleting annotation(not implemented): {}", annotation_id);
+    Json(topems_shared_core::response::error_value(
+        501,
+        "图表注释删除未接入：无注释存储，此前返回成功属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -336,18 +337,13 @@ pub async fn export_chart(
     Json(req): Json<ExportRequest>,
 ) -> Json<serde_json::Value> {
     info!(
-        "Exporting chart for widget: {} format: {}",
+        "Exporting chart for widget(not implemented): {} format: {}",
         widget_id, req.format
     );
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Export chart",
-        "data": {
-            "widgetId": widget_id,
-            "format": req.format,
-            "url": "/download/placeholder"
-        }
-    }))
+    Json(topems_shared_core::response::error_value(
+        501,
+        "图表导出未接入：无图片渲染与下载链路，此前返回 /download/placeholder 假 URL（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -361,16 +357,11 @@ pub async fn get_drilldown_config(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    info!("Getting drilldown config for widget: {}", widget_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Get drilldown config",
-        "data": {
-            "widgetId": widget_id,
-            "enabled": false,
-            "levels": []
-        }
-    }))
+    info!("Getting drilldown config for widget(not implemented): {}", widget_id);
+    Json(topems_shared_core::response::error_value(
+        501,
+        "下钻配置读取未接入：无下钻配置存储，此前返回空 levels 属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -385,11 +376,14 @@ pub async fn update_drilldown_config(
     Path(widget_id): Path<String>,
     Json(_config): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    info!("Updating drilldown config for widget: {}", widget_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Update drilldown config"
-    }))
+    info!(
+        "Updating drilldown config for widget(not implemented): {}",
+        widget_id
+    );
+    Json(topems_shared_core::response::error_value(
+        501,
+        "下钻配置写入未接入：无下钻配置存储，此前返回成功属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -405,18 +399,13 @@ pub async fn execute_drilldown(
     Json(req): Json<DrilldownRequest>,
 ) -> Json<serde_json::Value> {
     info!(
-        "Executing drilldown for widget: {} level: {}",
+        "Executing drilldown for widget(not implemented): {} level: {}",
         widget_id, req.level
     );
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Execute drilldown",
-        "data": {
-            "widgetId": widget_id,
-            "level": req.level,
-            "rows": []
-        }
-    }))
+    Json(topems_shared_core::response::error_value(
+        501,
+        "下钻执行未接入：无下钻查询链路，此前返回 rows: [] 属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -430,15 +419,11 @@ pub async fn get_chart_annotations(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    info!("Getting annotations for widget: {}", widget_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Get chart annotations",
-        "data": {
-            "widgetId": widget_id,
-            "annotations": []
-        }
-    }))
+    info!("Getting annotations for widget(not implemented): {}", widget_id);
+    Json(topems_shared_core::response::error_value(
+        501,
+        "图表注释读取未接入：无注释存储，此前返回空 annotations 属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -451,21 +436,13 @@ pub async fn get_chart_annotations(
 pub async fn create_chart_annotation(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
-    Json(req): Json<AnnotationRequest>,
+    Json(_req): Json<AnnotationRequest>,
 ) -> Json<serde_json::Value> {
-    info!("Creating annotation for widget: {}", widget_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Create chart annotation",
-        "data": {
-            "id": uuid::Uuid::new_v4().to_string(),
-            "widgetId": widget_id,
-            "type": req.r#type,
-            "position": req.position,
-            "content": req.content,
-            "color": req.color
-        }
-    }))
+    info!("Creating annotation for widget(not implemented): {}", widget_id);
+    Json(topems_shared_core::response::error_value(
+        501,
+        "图表注释创建未接入：无注释存储，此前返回随机 id 与回显内容属假成功（Not Implemented）",
+    ))
 }
 
 #[utoipa::path(
@@ -479,16 +456,11 @@ pub async fn get_fullscreen_chart(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    info!("Getting fullscreen chart for widget: {}", widget_id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Get fullscreen chart",
-        "data": {
-            "widgetId": widget_id,
-            "fullscreen": true,
-            "url": "/api/bi/widgets/{}/export".replace("{}", &widget_id)
-        }
-    }))
+    info!("Getting fullscreen chart for widget(not implemented): {}", widget_id);
+    Json(topems_shared_core::response::error_value(
+        501,
+        "图表全屏未接入：无独立渲染页面，此前返回指向 export 的假 URL（Not Implemented）",
+    ))
 }
 
 #[derive(Debug, Deserialize)]
