@@ -2296,7 +2296,7 @@ pub async fn get_security_settings() -> Json<serde_json::Value> {
 struct MembershipRow {
     id: Uuid,
     tenant_id: Uuid,
-    status: String,
+    status: Option<String>,
     deleted_at: Option<chrono::DateTime<chrono::Utc>>,
     created_at: Option<chrono::DateTime<chrono::Utc>>,
 }
@@ -2314,7 +2314,7 @@ fn pick_membership_tenant(rows: Vec<MembershipRow>) -> Option<Uuid> {
     use std::cmp::Ordering;
 
     rows.into_iter()
-        .filter(|r| r.status == "active" && r.deleted_at.is_none())
+        .filter(|r| r.status.as_deref() == Some("active") && r.deleted_at.is_none())
         .min_by(|a, b| {
             match (a.created_at, b.created_at) {
                 (Some(x), Some(y)) => x.cmp(&y),
@@ -2394,7 +2394,7 @@ mod membership_tests {
         MembershipRow {
             id: Uuid::from_u128(id),
             tenant_id: Uuid::from_u128(tenant),
-            status: status.to_string(),
+            status: Some(status.to_string()),
             deleted_at: deleted.then(|| {
                 chrono::DateTime::<chrono::Utc>::from_timestamp(secs + 1_000, 0).unwrap_or_default()
             }),

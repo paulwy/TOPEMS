@@ -38,7 +38,7 @@ pub struct VariableRow {
     pub workflow_id: Option<Uuid>,
     pub var_key: String,
     pub var_value: serde_json::Value,
-    pub value_type: String,
+    pub value_type: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -67,7 +67,7 @@ impl From<VariableRow> for WorkflowVariable {
             workflow_id: r.workflow_id,
             key: r.var_key,
             value: r.var_value,
-            value_type: r.value_type,
+            value_type: r.value_type.unwrap_or_else(|| "string".to_string()),
             created_at: r.created_at,
             updated_at: r.updated_at,
         }

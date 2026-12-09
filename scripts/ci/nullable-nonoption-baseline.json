@@ -3,7 +3,7 @@
   "note": "DB 列可空 × Rust 非 Option 的存量（棘轮基线）。新增命中一律拦截；修掉一条即从基线删除，不回填。",
   "generated_at": "2026-12-09",
   "catalog_max_age_days": 7,
-  "count": 65,
+  "count": 59,
   "entries": [
     "svc/ai/src/services/recommendation.rs::recommend_articles().category::ai.documents.category:text",
     "svc/analytics/src/modules/bi/dataset.rs::Dataset.is_public::bi.analytics_datasets.is_public:boolean",
@@ -61,12 +61,6 @@
     "svc/tms/src/modules/route.rs::Route.name::tms.tms_routes.name:text",
     "svc/unified-core/src/modules/automation/mod.rs::AutomationVariable.scope::public.automation_variables.scope:text",
     "svc/unified-core/src/modules/automation/mod.rs::AutomationVariable.tenant_id::public.automation_variables.tenant_id:uuid",
-    "svc/unified-core/src/modules/file/manage.rs::copy_file().mime_type::public.core_files.mime_type:character varying(128)",
-    "svc/unified-core/src/modules/file/manage.rs::get_file().mime_type::public.core_files.mime_type:character varying(128)",
-    "svc/unified-core/src/modules/flow/variable.rs::VariableRow.value_type::public.core_flow_variables.value_type:character varying(32)",
-    "svc/unified-core/src/modules/iam/auth.rs::MembershipRow.status::public.core_tenant_users.status:character varying(32)",
-    "svc/unified-core/src/modules/settings/smtp.rs::get_smtp_config().setting_value::public.core_tenant_settings.setting_value:text",
-    "svc/unified-core/src/modules/settings/smtp.rs::update_smtp_config().setting_value::public.core_tenant_settings.setting_value:text",
     "svc/wms/src/modules/analytics.rs::get_location_utilization().warehouse_name::wms.warehouses.warehouse_name:text",
     "svc/wms/src/modules/inventory.rs::get_wms_dashboard().avg_util::wms.warehouses.utilization_rate（别名 avg_util）:::float8",
     "svc/wms/src/modules/inventory.rs::list_inventory_by_warehouse().total_value_f8::wms.inventory.total_value（别名 total_value_f8）:::float8"
