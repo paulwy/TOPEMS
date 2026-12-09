@@ -5104,3 +5104,10 @@ backfilled_legacy_versions:
     effect: "声明 4 个前端导航已在用但 core_permissions 缺登记的码：monitor:read、qms:alert:read、rd:write、ticket:ticket:write；并按域管理员口径授予 monitor_manager/qms_manager/rd_manager/ticket_manager 与 admin/tenant_admin。两段 INSERT 均 NOT EXISTS 幂等，INSERT 前显式打开 app.rls_system 与全零 tenant_id。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 INSERT ... SELECT（权限码与角色授权，均带 NOT EXISTS），无显式事务块。"
     note: "2026-12-09 Menu Health Gate P1 四个未注册码补齐；权限三向同步，permissions.ts 重生至 1635 条。"
+  - version: "20261209140000"
+    file: "database/migrations/20261209140000_notification_force_rls.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：生产账本无该版本（当前 max=20261209120000；20261209130000 亦未投）"
+    effect: "给 7 张 core_notification_* 表补 FORCE ROW LEVEL SECURITY（groups/topics/digests/scheduled/webhooks/providers/bulk_tasks），逐表 DO 块内判定：表不存在 → RAISE NOTICE 跳过；RLS 未开启 → RAISE WARNING 跳过（不在此 ENABLE，避免无策略时直接拒绝访问）；已 FORCE → 跳过；仅对 relrowsecurity=t 且 relforcerowsecurity=f 的执行 ALTER TABLE ... FORCE ROW LEVEL SECURITY。幂等可重放，生产预计命中 6 张（bulk_tasks 不存在）。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ALTER TABLE ... FORCE ROW LEVEL SECURITY（幂等，逐表存在性与当前状态判断）；无显式事务块。"
+    note: "2026-12-09 前向收敛：20261208080000/090000/100000/110000/130000 的 FORCE RLS 是生产应用后才加进文件的（I3 登记 #903），加固从未生效。本迁移承接该语义，不改已应用字节。"
