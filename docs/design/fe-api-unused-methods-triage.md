@@ -1709,6 +1709,27 @@ body 的 `code:400`）与 `file/manage.rs`（12 个 handler、84 处 `Json(json!
 固定口径（1173 passed / 1 failed / 172 skipped，失败项为 PG `28P01` 环境问题）；
 empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v269 不变：585 候选 / 581 下线候选。
 
+## 第四十四批：IAM 资源级 ACL 端点真实 HTTP 状态（v270，PR #1209）
+
+`iam/resource_permission.rs` 的 `json_error(code, msg)` 直接返回 `Json(error_value)`，7 个 handler
+（角色授予/撤销、用户例外设置/移除、三个读列表）的错误分支全部以 200 返回。
+
+### 处理
+
+- `json_error` 返回类型由 `Json<serde_json::Value>` 改为 `Response`（内部按 code 生成状态码）；
+- `parse_batch` / `parse_effect` / `parse_query_i64` / `parse_acl_list_query` 的 `Err` 类型
+  同步改为 `Response`（校验函数被 handler 以 `Err(resp) => return resp` 转发，改成 Response 才能接住）；
+- 7 个 handler 签名 `-> Response`，5 处成功分支补 `.into_response()`；
+- 7 段 utoipa responses 按实际 code 集合重建（补 500；`list_resource_permissions` 经
+  `run_acl_list` 的 500 也补上）；
+- spec 7 个 op 的 responses 补 500。
+
+### 本批结论（第四十四批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS（首轮改写引入了 utoipa
+块前导空行导致的 trailing whitespace，已修）；nextest 固定口径；四个轻量门禁全绿。池 v270 不变：
+585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

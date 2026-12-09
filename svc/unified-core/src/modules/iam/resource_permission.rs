@@ -12,6 +12,7 @@ use crate::modules::iam::tenant_scope::{self, IamScope};
 use crate::AppState;
 use axum::{
     extract::{Path, Query, State},
+    response::{IntoResponse, Response},
     Extension, Json,
 };
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -27,8 +28,14 @@ const MAX_ACTIONS: usize = 32;
 const PLATFORM_SCOPE: &str = "platform";
 const TENANT_SCOPE: &str = "tenant";
 
-fn json_error(code: u16, message: &str) -> Json<serde_json::Value> {
-    Json(topems_shared_core::response::error_value(code, message))
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn json_error(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
 }
 
 /// resource_type / action 的字符白名单：避免空白、通配符等把 ACL 键写脏。
@@ -46,7 +53,7 @@ struct ResourceBatch {
     actions: Vec<String>,
 }
 
-fn parse_batch(payload: &serde_json::Value) -> Result<ResourceBatch, Json<serde_json::Value>> {
+fn parse_batch(payload: &serde_json::Value) -> Result<ResourceBatch, Response> {
     let resource_type = payload
         .get("resource_type")
         .and_then(|v| v.as_str())
@@ -117,7 +124,7 @@ fn parse_batch(payload: &serde_json::Value) -> Result<ResourceBatch, Json<serde_
     })
 }
 
-fn parse_effect(payload: &serde_json::Value) -> Result<&'static str, Json<serde_json::Value>> {
+fn parse_effect(payload: &serde_json::Value) -> Result<&'static str, Response> {
     match payload.get("effect").and_then(|v| v.as_str()) {
         Some("allow") => Ok("allow"),
         Some("deny") => Ok("deny"),
@@ -158,11 +165,13 @@ fn resolve_grant_scope(scope: IamScope, role_tenant: Option<Uuid>) -> GrantScope
     tag = "IAM-ResourceAcl",
     params(("id" = String, Path, description = "角色 ID")),
     request_body = serde_json::Value,
+
     responses(
         (status = 200, description = "角色资源授权成功"),
         (status = 400, description = "参数错误"),
-        (status = 403, description = "无权限修改该角色"),
-        (status = 404, description = "角色不存在"),
+        (status = 403, description = "缺少租户上下文"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn grant_role_resource_permissions(
@@ -171,7 +180,7 @@ pub async fn grant_role_resource_permissions(
     Extension(claims): Extension<Claims>,
     Path(role_id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let role_uuid = match Uuid::parse_str(&role_id) {
         Ok(id) => id,
         Err(_) => return json_error(400, "无效的角色ID格式"),
@@ -319,6 +328,7 @@ pub async fn grant_role_resource_permissions(
             "requested": batch.resource_ids.len() * batch.actions.len()
         }
     }))
+    .into_response()
 }
 
 /// DELETE /iam/roles/{id}/resource-permissions — 撤销角色 → 资源授予（软删，保留审计）。
@@ -329,11 +339,13 @@ pub async fn grant_role_resource_permissions(
     tag = "IAM-ResourceAcl",
     params(("id" = String, Path, description = "角色 ID")),
     request_body = serde_json::Value,
+
     responses(
         (status = 200, description = "角色资源权限撤销成功"),
         (status = 400, description = "参数错误"),
-        (status = 403, description = "无权限修改该角色"),
-        (status = 404, description = "角色不存在"),
+        (status = 403, description = "缺少租户上下文"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn revoke_role_resource_permissions(
@@ -342,7 +354,7 @@ pub async fn revoke_role_resource_permissions(
     Extension(claims): Extension<Claims>,
     Path(role_id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let role_uuid = match Uuid::parse_str(&role_id) {
         Ok(id) => id,
         Err(_) => return json_error(400, "无效的角色ID格式"),
@@ -460,6 +472,7 @@ pub async fn revoke_role_resource_permissions(
             "requested": batch.resource_ids.len() * batch.actions.len()
         }
     }))
+    .into_response()
 }
 
 /// PUT /iam/users/{user_id}/resource-permissions — 用户显式例外（allow / deny）。
@@ -472,11 +485,13 @@ pub async fn revoke_role_resource_permissions(
     tag = "IAM-ResourceAcl",
     params(("user_id" = String, Path, description = "用户 ID")),
     request_body = serde_json::Value,
+
     responses(
         (status = 200, description = "用户资源例外设置成功"),
-        (status = 400, description = "参数错误或缺少租户上下文"),
-        (status = 403, description = "无权限修改该用户的资源例外"),
-        (status = 404, description = "用户不存在"),
+        (status = 400, description = "参数错误"),
+        (status = 403, description = "缺少租户上下文"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn set_user_resource_exception(
@@ -485,7 +500,7 @@ pub async fn set_user_resource_exception(
     Extension(claims): Extension<Claims>,
     Path(user_id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let user_uuid = match Uuid::parse_str(&user_id) {
         Ok(id) => id,
         Err(_) => return json_error(400, "无效的用户ID格式"),
@@ -657,6 +672,7 @@ pub async fn set_user_resource_exception(
             "requested": batch.resource_ids.len() * batch.actions.len()
         }
     }))
+    .into_response()
 }
 
 /// DELETE /iam/users/{user_id}/resource-permissions — 移除用户显式例外（软删，保留审计）。
@@ -669,11 +685,13 @@ pub async fn set_user_resource_exception(
     tag = "IAM-ResourceAcl",
     params(("user_id" = String, Path, description = "用户 ID")),
     request_body = serde_json::Value,
+
     responses(
         (status = 200, description = "用户资源例外移除成功"),
         (status = 400, description = "参数错误"),
-        (status = 403, description = "无权限修改该用户的资源例外"),
-        (status = 404, description = "用户不存在"),
+        (status = 403, description = "缺少租户上下文"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn remove_user_resource_exception(
@@ -682,7 +700,7 @@ pub async fn remove_user_resource_exception(
     Extension(claims): Extension<Claims>,
     Path(user_id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let user_uuid = match Uuid::parse_str(&user_id) {
         Ok(id) => id,
         Err(_) => return json_error(400, "无效的用户ID格式"),
@@ -783,6 +801,7 @@ pub async fn remove_user_resource_exception(
             "requested": batch.resource_ids.len() * batch.actions.len()
         }
     }))
+    .into_response()
 }
 
 // ---------------------------------------------------------------------------
@@ -893,11 +912,7 @@ fn trim_query_value(value: &Option<String>) -> Option<String> {
         .map(str::to_string)
 }
 
-fn parse_query_i64(
-    name: &str,
-    raw: &Option<String>,
-    default: i64,
-) -> Result<i64, Json<serde_json::Value>> {
+fn parse_query_i64(name: &str, raw: &Option<String>, default: i64) -> Result<i64, Response> {
     match trim_query_value(raw) {
         None => Ok(default),
         Some(value) => value
@@ -909,7 +924,7 @@ fn parse_query_i64(
 fn parse_acl_list_query(
     query: &ResourceAclListQuery,
     subject: AclSubject,
-) -> Result<AclListFilter, Json<serde_json::Value>> {
+) -> Result<AclListFilter, Response> {
     let page = parse_query_i64("page", &query.page, 1)?;
     if page < 1 {
         return Err(json_error(400, "page 必须大于等于 1"));
@@ -1032,7 +1047,7 @@ async fn run_acl_list(
     txn_arc: &RlsTxnCell,
     scope: IamScope,
     filter: AclListFilter,
-) -> Json<serde_json::Value> {
+) -> Response {
     // 租户作用域强制本租户；平台作用域才允许可选的 tenant_id 审计过滤。
     let tenant_filter = match scope {
         IamScope::Platform => filter.tenant_id,
@@ -1146,6 +1161,7 @@ async fn run_acl_list(
             "total_pages": topems_shared_core::response::total_pages_of(total, filter.page_size)
         }
     }))
+    .into_response()
 }
 
 /// GET /iam/roles/{id}/resource-permissions — 查询角色持有的资源级授予。
@@ -1164,11 +1180,13 @@ async fn run_acl_list(
         ("scope" = Option<String>, Query, description = "platform 或 tenant"),
         ("tenant_id" = Option<String>, Query, description = "平台作用域下按租户过滤，租户作用域忽略"),
     ),
+
     responses(
         (status = 200, description = "角色资源授权列表"),
         (status = 400, description = "参数错误"),
         (status = 403, description = "缺少租户上下文"),
-        (status = 404, description = "角色不存在"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn list_role_resource_permissions(
@@ -1177,7 +1195,7 @@ pub async fn list_role_resource_permissions(
     Extension(claims): Extension<Claims>,
     Path(role_id): Path<String>,
     Query(query): Query<ResourceAclListQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let role_uuid = match Uuid::parse_str(&role_id) {
         Ok(id) => id,
         Err(_) => return json_error(400, "无效的角色ID格式"),
@@ -1220,11 +1238,13 @@ pub async fn list_role_resource_permissions(
         ("scope" = Option<String>, Query, description = "platform 或 tenant"),
         ("tenant_id" = Option<String>, Query, description = "平台作用域下按租户过滤，租户作用域忽略"),
     ),
+
     responses(
         (status = 200, description = "用户资源例外列表"),
         (status = 400, description = "参数错误"),
         (status = 403, description = "缺少租户上下文"),
-        (status = 404, description = "用户不存在"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn list_user_resource_permissions(
@@ -1233,7 +1253,7 @@ pub async fn list_user_resource_permissions(
     Extension(claims): Extension<Claims>,
     Path(user_id): Path<String>,
     Query(query): Query<ResourceAclListQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let user_uuid = match Uuid::parse_str(&user_id) {
         Ok(id) => id,
         Err(_) => return json_error(400, "无效的用户ID格式"),
@@ -1284,10 +1304,12 @@ pub async fn list_user_resource_permissions(
         ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
         ("page_size" = Option<i64>, Query, description = "每页条数，1-200"),
     ),
+
     responses(
         (status = 200, description = "资源授权主体列表"),
         (status = 400, description = "参数错误"),
         (status = 403, description = "缺少租户上下文"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn list_resource_permissions(
@@ -1295,7 +1317,7 @@ pub async fn list_resource_permissions(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<ResourceAclListQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     if trim_query_value(&query.resource_type).is_none() {
         return json_error(400, "resource_type 不能为空");
     }
