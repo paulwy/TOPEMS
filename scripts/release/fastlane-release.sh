@@ -310,7 +310,8 @@ mkdir -p "$smoke_dir"
 [ -f "$smoke_dir/.env" ] || cp "$REPO/.env" "$smoke_dir/.env" 2>/dev/null || true
 smoke_src="$HOME/cargo-target/topems/release/topems-server"
 [ -f "$smoke_src" ] || smoke_src="$WT/target/release/topems-server"
-cp "$smoke_src" "$smoke_dir/topems-server"; chmod +x "$smoke_dir/topems-server"
+smoke_bin="$smoke_dir/topems-smoke-${MAIN_SHORT}"
+cp "$smoke_src" "$smoke_bin"; chmod +x "$smoke_bin"
 # 每个 sha 用独立空库：避免两轮/两路冒烟抢同一库的迁移锁，导致启动挂住
 smoke_db="${SMOKE_DB}_${MAIN_SHORT}"
 /opt/homebrew/bin/psql "postgres:///postgres?host=/tmp" -c 'select 1' >/dev/null 2>&1 \
@@ -324,7 +325,7 @@ if ! /opt/homebrew/bin/psql "postgres:///$smoke_db?host=/tmp" -c 'select 1' >/de
   write_status "blocked" "smoke_db_unavailable"; notify "冒烟库不可用，本轮未发布"
   exit 1
 fi
-( cd "$smoke_dir" && DATABASE_URL="postgres:///$smoke_db?host=/tmp" SERVER_PORT="$smoke_port" BIND_ADDR=127.0.0.1 MIGRATE_URL="" ./topems-server >smoke.out 2>smoke.err & echo $! > smoke.pid )
+( cd "$smoke_dir" && DATABASE_URL="postgres:///$smoke_db?host=/tmp" SERVER_PORT="$smoke_port" BIND_ADDR=127.0.0.1 MIGRATE_URL="" "./$(basename "$smoke_bin")" >smoke.out 2>smoke.err & echo $! > smoke.pid )
 smoke_pid="$(cat "$smoke_dir/smoke.pid" 2>/dev/null || true)"
 smoke_ok=0
 for _i in $(seq 1 90); do

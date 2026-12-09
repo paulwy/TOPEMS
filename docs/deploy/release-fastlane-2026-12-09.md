@@ -161,3 +161,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.release-fastl
 - **进程已退出**：判启动崩溃，sha 进黑名单，不发布；
 - **进程仍存活但 120s 未就绪**：判慢启动/环境抖动，本轮 block 不发布、**不拉黑**，等下一轮重试；
 - 每轮 stderr 归档到 `~/topems-release/smoke/<sha8>.err`，事后可分辨 panic 原文。
+
+### 12.1 冒烟被外部 pkill 误杀
+
+按脚本参数手动复现时，`./topems-server` 启动 25s 后以 **退出码 137（SIGKILL）** 结束、stderr 为空；同一二进制改名成 `smokerun` 后 40s 内 `/api/server/health=200`，进程存活。结论：有另一路脚本按进程名 `topems-server` 清理残留（`pkill`/`stop-all` 一类），把冒烟进程一起杀了，脚本误判为「启动崩溃」并拉黑（`500c36ccf`、`1cd46d340` 两条都是假阳性，已移出黑名单）。
+
+对策：冒烟二进制拷成 `topems-smoke-<sha8>` 再启动，名字不含 `topems-server`，外部按名清理不会再误伤；冒烟库也按 sha 隔离。
