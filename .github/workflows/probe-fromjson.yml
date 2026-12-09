@@ -1,0 +1,9 @@
+name: Probe FromJSON
+on:
+  push:
+    branches: [probe/fromjson-20261209]
+jobs:
+  t:
+    runs-on: ${{ fromJSON('["self-hosted","linux","x64","topems-ci"]') }}
+    steps:
+      - run: echo "runs-on fromJSON ok on $(hostname)"
