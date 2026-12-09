@@ -87,7 +87,7 @@ pub async fn create_integration_sample(
                     "id": row.try_get::<Uuid, _>("id").ok(),
                     "sample_no": row.try_get::<String, _>("sample_no").ok(),
                     "sample_name": row.try_get::<String, _>("sample_name").ok(),
-                    "status": row.try_get::<String, _>("status").ok(),
+                    "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
                 }),
                 "集成样本创建成功",
             )
@@ -169,7 +169,7 @@ pub async fn create_integration_task(
                     "id": row.try_get::<Uuid, _>("id").ok(),
                     "task_no": row.try_get::<String, _>("task_no").ok(),
                     "sample_no": row.try_get::<String, _>("sample_no").ok(),
-                    "status": row.try_get::<String, _>("status").ok(),
+                    "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
                 }),
                 "集成任务创建成功",
             )

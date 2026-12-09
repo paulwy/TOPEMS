@@ -93,7 +93,7 @@ pub async fn list_reports(
                 "name": r.get::<String, _>("name"),
                 "description": r.get::<Option<String>, _>("description"),
                 "report_type": r.get::<String, _>("report_type"),
-                "status": r.get::<String, _>("status"),
+                "status": r.get::<Option<String>, _>("status"),
                 "template_id": r.get::<Option<Uuid>, _>("template_id"),
                 "created_by": r.get::<Option<String>, _>("created_by"),
                 "created_at": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
@@ -222,7 +222,7 @@ pub async fn create_report_from_template(
             let t_filter_config: serde_json::Value = row.get("filter_config");
             let t_style_config: serde_json::Value = row.get("style_config");
             let t_columns: serde_json::Value = row.get("columns");
-            let t_output_format: String = row.get("output_format");
+            let t_output_format: Option<String> = row.get("output_format");
             let report_name = req
                 .report_name
                 .unwrap_or_else(|| format!("{} - Report", t_name));
