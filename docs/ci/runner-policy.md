@@ -19,6 +19,8 @@
 
 `lane-1` 是独占闸门：同一时刻只有一条作业能上 lane-1。并发上限等于 lane 数，不是标签数。
 
+**池上还有个 node 版本坑**：`setup-node` 的 `node-version` 必须写精确版本（`22.23.5`），不能写 LTS 别名（`'20'`/`'22'`）。别名要先拉 manifest 才能解析，而池的出口 IP 是共享的（同一条宽带的 60 次/小时 GitHub API 配额会被同池作业一起打满），manifest 拉不到就退化成直连下载，别名随即报 "Unable to find Node version '20'"——`run 48263632458` 就是这么在 18 秒内红的（日志里能看到 `API rate limit exceeded for 106.117.85.173`）。精确版本不会卡在这里：tool cache 已缓存 `22.23.5`，命中即秒过。本地由 `node-version-pinned` 门禁拦。
+
 ## 2. 分流规则
 
 - **同仓 PR 与 push 同池**。`#1139` 取消了早期「PR 留 hosted、push 才上自托管」的分流，统一用 `head.repo.full_name == github.repository` 守卫。

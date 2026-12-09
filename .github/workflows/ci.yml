@@ -949,7 +949,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: '22'
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Run seed quality gate
         run: node scripts/ci/check-seed-quality.mjs
@@ -1975,7 +1975,7 @@ jobs:
         uses: actions/setup-node@v5
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: '22'
+          node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
       - name: "Run Axum Layer Order Checker (R1 strict: --fail-fast R1:0 + R2:0 / R3 allowed)"
