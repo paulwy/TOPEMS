@@ -47,14 +47,14 @@ services:
     service_dir: erp
     schemas: [erp, public, crm, finance, hrm, master_data]
     api_prefixes: [/api/erp]
-    table_count: 545
+    table_count: 546
   - name: finance
     group: erp
     port: 8011
     service_dir: finance
     schemas: [finance, public, erp, hrm]
     api_prefixes: [/api/finance]
-    table_count: 428
+    table_count: 429
   - name: gis
     group: infrastructure
     port: 8071
@@ -103,7 +103,7 @@ services:
     service_dir: mes
     schemas: [mes, public, erp]
     api_prefixes: [/api/mes]
-    table_count: 356
+    table_count: 357
   - name: mobile
     group: infrastructure
     port: 8070
@@ -166,7 +166,7 @@ services:
     service_dir: scm
     schemas: [scm, public, shared, master_data, wms, erp]
     api_prefixes: [/api/scm]
-    table_count: 504
+    table_count: 505
   - name: search
     group: extension
     port: 8082
