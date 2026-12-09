@@ -80,12 +80,55 @@ A 侧 25 条按域分布：`mobile:*` 7、`plugin-registry:*` 7、`erp:consolida
 不为保持绿色而调参。若实现时改用会话级 `set_config(…, false)`，A 侧也会落库、差值不变，
 但会话级设置会溢出到同一连接上的后续迁移（含 sqlx 单连接场景），需单独评估，本规则不预先定死。
 
-## 7. 待拍板（三项）
+## 7. 三条裁决（2026-12-09）
 
-1. **`monitor:` 是否仍算平台码**：现生产 `tenant_admin` 持 13 条 monitor（threshold/SLO/settings/read），
-   是 11-08 回收之后由多批授权加回的（12-02 阈值监控批次 `20261202000700`、12-05 批次、
-   12-09 `20261209130000` 导航码迁移）。若 monitor 已降级为租户可见，排除清单应去掉 `monitor:`，
-   否则回填会把这 13 条删掉；若仍算平台码，则 §5 的 B 侧断言现在就是红，需要连 13 条一起回收。
-2. ②的落点：租户创建事务内同步授予（强一致、失败可见），还是异步后置（建租户快、失败要补）。
-3. 谓词与集合函数放在哪个 schema（`public` 还是 `shared`），以及是否 `SECURITY DEFINER`
-   （`core_permissions` 无 RLS，`SECURITY INVOKER` 足够，可少一处越权面）。
+1. **`monitor:` 移出排除清单**。理由不是「生产已授 13 条」，而是口径过期：
+   `20261108120000`（11-08）收回 `monitor:%` 时 `public.monitor_thresholds` 还没有租户归属；
+   `20261202000600`（12-02）才补 `tenant_id NOT NULL` + FORCE RLS + 三条策略，注释写明
+   「全零 UUID = 平台全局阈值，仅平台 / 超管可维护」。平台行的限制改由数据层（RLS + 全零租户行）承担，
+   不再需要权限码阻挡。11-08 的清单比这次语义变更早三个多星期。
+2. **② 同步授予 + 同事务内断言**：租户创建事务里授予后立即跑 §5 两条断言（差集为 0）才提交，
+   不依赖夜间门禁 —— 夜间发现时这批租户已经带着缺口上线一整夜。
+3. **`public` + `SECURITY INVOKER`**：函数体表名全限定 `public.core_permissions`，
+   `EXECUTE` 显式授给应用角色，不留 `PUBLIC` 默认。
+
+## 8. 减法清单：13 条，不是 26 条
+
+26 条被回收码按 `monitor:` 移出后剩 13 条，全部是 `system:` 10 + `iam:` 3。逐条核页面归属后，
+**没有一条是租户页**：
+
+| 码 | 前端引用点 | 后端检查点 | 归属 |
+|---|---|---|---|
+| `system:audit-log:read/write` | `module-configs/admin/config.ts` → `/admin/audit-log` | `/api/business-tools/permissions/audit-logs` | 平台业务工具 |
+| `system:permission:read/write` | 同上 | `/api/business-tools/permissions/*` | 平台业务工具 |
+| `system:automation:read/write` | 仅 `config/permissions.ts` 字典 | `/admin` 模块 | 平台控制台 |
+| `system:business-tool:read/write` | 同上 | 同上 | 平台控制台 |
+| `system:rate-limit:read/write` | 同上 | 同上 | 平台控制台 |
+| `iam:resource_acl:read/write/delete` | `module-configs/iam/config.ts` → `/iam` | 平台 IAM 端点 | 平台 IAM |
+
+生产实测：这 13 条的持有者都是 `admin,tenant_admin` 两方；`system:` 另有 9 条
+（`system:read/write/audit/center:read/dictionary/migration/monitor/plugin/settings`）只有 `admin` 持有，
+`tenant_admin` 本就没有，不在回收范围。**因此不需要把 `system:%` 拆到 `system:migration` 那种粒度**：
+租户侧「系统中心」并不使用 `system:*` 前缀，`system:*` 整段是平台台面。
+减法只删这 13 条，DELETE 清单本身就是审计证据（写进 destructive-gate 的 note）。
+
+## 9. 未闭环：Rust 侧已经有第二份前缀表
+
+`svc/unified-core/src/modules/iam/tenant_scope.rs` 的 `is_platform_code()` 现有 **10 个前缀**：
+`iam / admin / system / migration / plugin / plugin-registry / subscription / monitor` + `tenant:`
+（除 `tenant:iam:`）。与本规则按迁移派生的 8 前缀有实质差异：
+
+- `plugin-registry:` 在 Rust 里是平台码，在 11-08 的迁移口径里**不是** —— 那 7 条正落在差里；
+  若只按 SQL 谓词回填，`tenant_admin` 会拿到 Rust 认为它不该有的码，此后 `can_grant_codes` 又拒授。
+- `monitor:` 按本次裁决两侧都要移出，Rust 那份也得改。
+
+所以「唯一来源」不能停在 SQL 函数：`is_platform_code` 是请求内热路径，不能每调用一次查库。
+建议一份清单存 `public.core_platform_code_prefixes(prefix, note, reviewed_at)`，
+SQL 谓词读它、Rust 启动时加载进缓存（`OnceLock` + 重载接口），再加一条门禁比对 Rust 缓存与表内容，
+差异即红。这样「新增一个码 / 调整一个前缀」只有一处可改。
+
+## 10. 基线按最终状态定
+
+- 加法（回填）在 A/B 脚本的逐语句重放里只落 B 侧：A 3209 不动，B 3651 + 约 25 → 约 3676。
+- 减法（删 13 条）在链条两侧都命中 0 行（链条的 `tenant_admin` 从未持有平台码），不改变 B。
+- 预期差值 **442 → 约 467**，以重放实测为准再人工改数；不为保绿改数，也不按中间状态定。
