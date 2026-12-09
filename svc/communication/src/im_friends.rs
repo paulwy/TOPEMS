@@ -425,6 +425,7 @@ pub async fn reject_request(
             return Ok(json!({
                 "status": "rejected",
                 "request_id": request_id,
+                "from_user_id": req.from_user_id,
                 "idempotent": true,
             }));
         }
@@ -450,9 +451,14 @@ pub async fn reject_request(
         return Err((409, "好友申请状态已变更，请刷新后重试".to_string()));
     }
 
+    // 通知申请人：申请已被拒绝（best-effort，失败不影响拒绝主流程）。
+    let (title, content, data) = friend_rejected_notification(request_id, me);
+    insert_im_notification(conn, tenant_id, req.from_user_id, &title, &content, data).await;
+
     Ok(json!({
         "status": "rejected",
         "request_id": request_id,
+        "from_user_id": req.from_user_id,
     }))
 }
 
@@ -615,6 +621,26 @@ pub(crate) fn friend_accepted_notification(
         "request_id": request_id,
         "friend_user_id": friend_user_id,
         "link": "/im/contacts?tab=friends",
+    });
+    (title, content, data)
+}
+
+/// 构造“好友申请已被拒绝”通知的标题/正文/跳转数据（纯函数，便于单测）。
+///
+/// 接收方（拒绝者）操作后通知申请人；跳转回好友申请 Tab（申请人视角的
+/// “我发出的”列表）。WS 帧经事件桥白名单仅透传 `link_url`，前端按
+/// `?tab=requests` 失效整个通讯录查询域（含 outgoing），故复用 requests Tab。
+pub(crate) fn friend_rejected_notification(
+    request_id: Uuid,
+    rejecter_user_id: Uuid,
+) -> (String, String, Value) {
+    let title = "好友申请已被拒绝".to_string();
+    let content = "对方拒绝了你的好友申请".to_string();
+    let data = json!({
+        "source": "im_friend_rejected",
+        "request_id": request_id,
+        "rejecter_user_id": rejecter_user_id,
+        "link": "/im/contacts?tab=requests",
     });
     (title, content, data)
 }
@@ -1154,6 +1180,7 @@ pub async fn reject_friend_request(
     State(_db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
 ) -> Json<Value> {
     let ctx = match im_ctx(&claims) {
@@ -1170,7 +1197,36 @@ pub async fn reject_friend_request(
     };
     let conn: &mut PgConnection = &mut **txn;
     match reject_request(conn, ctx.tenant_id, ctx.user_id, request_id).await {
-        Ok(v) => ok(v, "已拒绝好友申请"),
+        Ok(v) => {
+            // 仅本次真正拒绝（非幂等重复）时实时通知申请人；幂等重放不重复推送。
+            let idempotent = v
+                .get("idempotent")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            if !idempotent {
+                if let (Some(rid), Some(from_user_id)) = (
+                    v.get("request_id")
+                        .and_then(Value::as_str)
+                        .and_then(|s| Uuid::parse_str(s).ok()),
+                    v.get("from_user_id")
+                        .and_then(Value::as_str)
+                        .and_then(|s| Uuid::parse_str(s).ok()),
+                ) {
+                    let (title, content, data) = friend_rejected_notification(rid, ctx.user_id);
+                    let link = notification_link(&data, "/im/contacts?tab=requests");
+                    let event = friend_notification_event(
+                        ctx.tenant_id,
+                        from_user_id,
+                        rid,
+                        &title,
+                        &content,
+                        &link,
+                    );
+                    crate::im_event::publish_notification_published(&publisher, event);
+                }
+            }
+            ok(v, "已拒绝好友申请")
+        }
         Err(e) => fail(e),
     }
 }
@@ -1324,5 +1380,18 @@ mod tests {
             notification_link(&empty_link, "/im/contacts?tab=requests"),
             "/im/contacts?tab=requests"
         );
+    }
+
+    #[test]
+    fn friend_rejected_notification_payload() {
+        let rid = Uuid::parse_str("55555555-5555-4555-8555-555555555555").unwrap();
+        let rejecter = me();
+        let (title, content, data) = friend_rejected_notification(rid, rejecter);
+        assert_eq!(title, "好友申请已被拒绝");
+        assert_eq!(content, "对方拒绝了你的好友申请");
+        assert_eq!(data["source"], "im_friend_rejected");
+        assert_eq!(data["request_id"], rid.to_string());
+        assert_eq!(data["rejecter_user_id"], rejecter.to_string());
+        assert_eq!(data["link"], "/im/contacts?tab=requests");
     }
 }
