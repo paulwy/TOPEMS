@@ -1659,3 +1659,9 @@ get/update/delete 的 404 由 body 错误码变为真实 404；契约 3 个 op r
 `unified-core/iam/role.rs` 的 `json_error` helper 由 `Json<Value>` 改 `Response` 后，73 处错误返回
 （含 18 处裸 `Json(error_value)`）全部变为真实 400/403/404/409/500；8 个 handler 签名与成功分支
 同步，契约 8 个 op responses 补齐。池不变：585 候选 / 581 下线候选。
+
+## v266（IAM 用户权限与用户岗位端点真实 HTTP 状态，585/581 不变，#1202）
+
+`unified-core/iam/user_permission.rs`（33 处中的 17 处错误返回）与 `user_position.rs`（16 处）
+改为 `err_json` 真实状态；`user_positions_response` 辅助函数返回 `Response`；契约 3 个 op 同步。
+池不变：585 候选 / 581 下线候选。
