@@ -4329,6 +4329,14 @@ pending_forward_patches:
     effect: "权限字典补 2 条：analytics:viz:read / analytics:viz:write（resource=analytics:viz，level=1），并授 bi_manager / tenant_admin / admin。幂等 NOT EXISTS；不建表、不改既有行。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... SELECT 写 core_permissions、1 条 INSERT ... SELECT 写 core_role_permissions，均带 NOT EXISTS 幂等守卫。"
     note: "2026-12-09 补 BI 可视化/下钻细码：svc/analytics 以 security(BearerAuth=[analytics:viz:read|write]) 声明，但 database/ 从未播种，生产 analytics:% 仅 analytics:admin，导致前端入口恒不可见。"
+  - version: "20261209210000"
+    file: "database/migrations/20261209210000_bi_dashboard_chart_links.sql"
+    status: to_apply
+    ledger_evidence: "登记口径：2026-12-09 由 #1040 新写，尚未经 apply-forward 在任何环境正式应用；版本 > 当前生产账本 max（20261209200000，见本文件同号条目），落入 apply-forward 正常扫描范围。dev 库 topems 由作者本地手工应用并端到端验证（PUT /api/bi/dashboards/{id}/links 落库、GET 读回），生产待窗口。"
+    effect: "给 bi.analytics_dashboards 增 chart_link_config jsonb NOT NULL DEFAULT '[]'：承载看板图表联动规则数组（{id,source_widget_id,target_widget_id,field}），把此前「读取回空 / 写入无条件成功」的两个假成功端点改成真读写。独立列而非塞进 layout，避免前端编辑器整体覆盖 layout 时冲掉联动配置；结构校验放 handler（数组、元素对象、widget id ≤64、最多 50 条）。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（带常量默认值，PG11+ 元数据变更不重写表）+ COMMENT ON COLUMN。不改既有列语义，不加策略（dashboards 既有 tenant_isolation_analytics_dashboards 覆盖新列）。"
+    note: "2026-12-09 #1040 带入漏门禁补登台账；回滚见 database/rollback/20261209210000_bi_dashboard_chart_links.rollback.sql。部署耦合：必须与 svc/analytics 同窗口上线，只上迁移不影响旧代码（旧代码 501）。"
+
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
