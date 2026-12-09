@@ -1489,7 +1489,7 @@
   "pm.settlement_page.k65": "Approval",
   "pm.settlement_page.k66": "Approving locks the settlement to Approved and writes back the project settled amount. This cannot be undone.",
   "pm.settlement_page.k67": "Settlement approved",
-  "pm.settlement_page.k68": "Your account lacks settlement approval permission (pm:settlement:write)",
+  "pm.settlement_page.k68": "Your account lacks settlement approval permission",
   "pm.acceptance_page.k0": "Acceptance plans",
   "pm.acceptance_page.k1": "New plan",
   "pm.acceptance_page.k2": "Plan name",

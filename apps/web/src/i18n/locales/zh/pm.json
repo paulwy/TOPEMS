@@ -1467,7 +1467,7 @@
   "pm.settlement_page.k65": "审批",
   "pm.settlement_page.k66": "审批后结算状态将锁定为「已审批」，并回写项目已结算金额，操作不可撤销。",
   "pm.settlement_page.k67": "结算已审批",
-  "pm.settlement_page.k68": "当前账号无结算审批权限（pm:settlement:write）",
+  "pm.settlement_page.k68": "当前账号无结算审批权限",
   "pm.acceptance_page.k0": "验收计划",
   "pm.acceptance_page.k1": "新建计划",
   "pm.acceptance_page.k2": "计划名称",
