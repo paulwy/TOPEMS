@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use crate::models::consolidation::*;
 use topems_shared_auth::auth::Claims;
+use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 
 use super::account_mapping;
@@ -461,7 +462,8 @@ pub async fn get_company_financial_data(
 
     // 跨年历史检测：账套有本年之前的凭证，却没录年首期初余额时，直接报错——否则
     // 资产总额会静默少算，这类错误在合并报表里最难发现。
-    let prior_year_rows: i64 = match sqlx::query_scalar(
+    let prior_year_rows: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "erp",
         r#"
         SELECT COUNT(*)
         FROM finance.core_finance_ledger
@@ -470,7 +472,8 @@ pub async fn get_company_financial_data(
           AND period < $2
           AND account_code ~ '^[124]'
         "#,
-    )
+        "finance"
+    ))
     .bind(company_id)
     .bind(&year_from)
     .fetch_one(&mut **txn)
@@ -484,7 +487,9 @@ pub async fn get_company_financial_data(
     };
 
     let opening_rows: Vec<(String, Decimal, Decimal)> = match sqlx::query_as(
-        r#"
+        only_own_schema_query!(
+            "erp",
+            r#"
         SELECT subject_code,
                COALESCE(SUM(debit_balance), 0)  AS debit,
                COALESCE(SUM(credit_balance), 0) AS credit
@@ -494,6 +499,8 @@ pub async fn get_company_financial_data(
           AND deleted_at IS NULL
         GROUP BY subject_code
         "#,
+            "finance"
+        ),
     )
     .bind(company_id)
     .bind(&opening_period)
@@ -508,9 +515,11 @@ pub async fn get_company_financial_data(
     };
 
     if prior_year_rows > 0 && opening_rows.is_empty() {
-        let name: Option<String> = sqlx::query_scalar(
+        let name: Option<String> = sqlx::query_scalar(only_own_schema_query!(
+            "erp",
             "SELECT name FROM hrm.companies WHERE id = $1 AND deleted_at IS NULL",
-        )
+            "hrm"
+        ))
         .bind(company_id)
         .fetch_optional(&mut **txn)
         .await
@@ -524,8 +533,10 @@ pub async fn get_company_financial_data(
         )));
     }
 
-    let balance_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> = sqlx::query_as(
-        r#"
+    let balance_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> =
+        sqlx::query_as(only_own_schema_query!(
+            "erp",
+            r#"
         SELECT account_code,
                COALESCE(SUM(debit), 0)  AS debit,
                COALESCE(SUM(credit), 0) AS credit
@@ -537,12 +548,13 @@ pub async fn get_company_financial_data(
           AND account_code ~ '^[124]'
         GROUP BY account_code
         "#,
-    )
-    .bind(company_id)
-    .bind(&year_from)
-    .bind(&period)
-    .fetch_all(&mut **txn)
-    .await;
+            "finance"
+        ))
+        .bind(company_id)
+        .bind(&year_from)
+        .bind(&period)
+        .fetch_all(&mut **txn)
+        .await;
 
     let balance_rows = match balance_rows {
         Ok(rows) => rows,
@@ -552,8 +564,10 @@ pub async fn get_company_financial_data(
         }
     };
 
-    let pnl_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> = sqlx::query_as(
-        r#"
+    let pnl_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> =
+        sqlx::query_as(only_own_schema_query!(
+            "erp",
+            r#"
         SELECT account_code,
                COALESCE(SUM(debit), 0)  AS debit,
                COALESCE(SUM(credit), 0) AS credit
@@ -565,12 +579,13 @@ pub async fn get_company_financial_data(
           AND account_code ~ '^6'
         GROUP BY account_code
         "#,
-    )
-    .bind(company_id)
-    .bind(&year_from)
-    .bind(&period)
-    .fetch_all(&mut **txn)
-    .await;
+            "finance"
+        ))
+        .bind(company_id)
+        .bind(&year_from)
+        .bind(&period)
+        .fetch_all(&mut **txn)
+        .await;
 
     let pnl_rows = match pnl_rows {
         Ok(rows) => rows,
@@ -580,9 +595,11 @@ pub async fn get_company_financial_data(
         }
     };
 
-    let company_name: Option<String> = match sqlx::query_scalar(
+    let company_name: Option<String> = match sqlx::query_scalar(only_own_schema_query!(
+        "erp",
         "SELECT name FROM hrm.companies WHERE id = $1 AND deleted_at IS NULL",
-    )
+        "hrm"
+    ))
     .bind(company_id)
     .fetch_optional(&mut **txn)
     .await
