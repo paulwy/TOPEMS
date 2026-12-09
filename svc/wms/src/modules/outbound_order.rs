@@ -281,7 +281,7 @@ pub async fn create_outbound_order(
                 return ApiResponse::from(TopemsError::Internal("创建出库订单失败".to_string()));
             }
         };
-        sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
             "wms",
             r#"SELECT org_id FROM wms.warehouses
                WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
@@ -292,7 +292,10 @@ pub async fn create_outbound_order(
         .await
     };
     let org_id = match org_id {
-        Ok(Some(v)) => v,
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => {
+            return ApiResponse::conflict("仓库组织为空，无法创建出库订单");
+        }
         Ok(None) => return ApiResponse::conflict("仓库不存在，无法创建出库订单"),
         Err(e) => {
             tracing::error!("查询仓库组织失败: {}", e);
@@ -816,23 +819,23 @@ pub async fn list_outbound_order_items(
             let total: i64 = items.len() as i64;
             let shipped_count: i64 = items
                 .iter()
-                .filter(|r| (*r).try_get::<f64, _>("shipped_quantity").unwrap_or(0.0) > 0.0)
+                .filter(|r| (*r).try_get::<Option<f64>, _>("shipped_quantity").ok().flatten().unwrap_or(0.0) > 0.0)
                 .count() as i64;
 
             let items_json: Vec<serde_json::Value> = items
                 .iter()
                 .map(|row| {
                     serde_json::json!({
-                        "id": row.try_get::<Uuid, _>("id").ok(),
-                        "line_number": row.try_get::<i32, _>("line_number").ok(),
-                        "material_code": row.try_get::<String, _>("material_code").ok(),
-                        "material_name": row.try_get::<String, _>("material_name").ok(),
+                        "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                        "line_number": row.try_get::<Option<i32>, _>("line_number").ok().flatten(),
+                        "material_code": row.try_get::<Option<String>, _>("material_code").ok().flatten(),
+                        "material_name": row.try_get::<Option<String>, _>("material_name").ok().flatten(),
                         "specification": row.try_get::<Option<String>, _>("specification").ok(),
                         "batch_number": row.try_get::<Option<String>, _>("batch_number").ok(),
-                        "requested_quantity": row.try_get::<f64, _>("requested_quantity").ok(),
-                        "shipped_quantity": row.try_get::<f64, _>("shipped_quantity").ok(),
-                        "unit": row.try_get::<String, _>("unit").ok(),
-                        "status": row.try_get::<String, _>("status").ok(),
+                        "requested_quantity": row.try_get::<Option<f64>, _>("requested_quantity").ok().flatten(),
+                        "shipped_quantity": row.try_get::<Option<f64>, _>("shipped_quantity").ok().flatten(),
+                        "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
+                        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
                     })
                 })
                 .collect();
@@ -966,12 +969,12 @@ pub async fn create_outbound_order_item(
     let (response, status_str, error_msg, response_data) = match &result {
         Ok(item) => {
             let item_json = serde_json::json!({
-                "id": item.try_get::<Uuid, _>("id").ok(),
-                "line_number": item.try_get::<i32, _>("line_number").ok(),
-                "material_code": item.try_get::<String, _>("material_code").ok(),
-                "material_name": item.try_get::<String, _>("material_name").ok(),
-                "requested_quantity": item.try_get::<f64, _>("requested_quantity").ok(),
-                "unit": item.try_get::<String, _>("unit").ok(),
+                "id": item.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "line_number": item.try_get::<Option<i32>, _>("line_number").ok().flatten(),
+                "material_code": item.try_get::<Option<String>, _>("material_code").ok().flatten(),
+                "material_name": item.try_get::<Option<String>, _>("material_name").ok().flatten(),
+                "requested_quantity": item.try_get::<Option<f64>, _>("requested_quantity").ok().flatten(),
+                "unit": item.try_get::<Option<String>, _>("unit").ok().flatten(),
             });
             (
                 ApiResponse::success(item_json.clone(), "出库订单明细创建成功"),
@@ -1069,12 +1072,12 @@ pub async fn update_outbound_order_item(
     let (response, status_str, error_msg, response_data) = match &result {
         Ok(item) => {
             let item_json = serde_json::json!({
-                "id": item.try_get::<Uuid, _>("id").ok(),
-                "line_number": item.try_get::<i32, _>("line_number").ok(),
-                "material_code": item.try_get::<String, _>("material_code").ok(),
-                "material_name": item.try_get::<String, _>("material_name").ok(),
-                "shipped_quantity": item.try_get::<f64, _>("shipped_quantity").ok(),
-                "unit": item.try_get::<String, _>("unit").ok(),
+                "id": item.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "line_number": item.try_get::<Option<i32>, _>("line_number").ok().flatten(),
+                "material_code": item.try_get::<Option<String>, _>("material_code").ok().flatten(),
+                "material_name": item.try_get::<Option<String>, _>("material_name").ok().flatten(),
+                "shipped_quantity": item.try_get::<Option<f64>, _>("shipped_quantity").ok().flatten(),
+                "unit": item.try_get::<Option<String>, _>("unit").ok().flatten(),
             });
             (
                 ApiResponse::success(item_json.clone(), "出库订单明细更新成功"),
@@ -1984,15 +1987,15 @@ pub async fn ship_outbound_order(
                     std::collections::HashMap::new();
                 if let Ok(rows) = line_rows {
                     for row in rows {
-                        let line_id: Uuid = row.try_get("id").unwrap_or_default();
+                        let line_id: Uuid = row.try_get::<Option<Uuid>, _>("id").ok().flatten().unwrap_or_default();
                         if line_id.is_nil() {
                             continue;
                         }
                         let material_code: String =
-                            row.try_get("material_code").unwrap_or_default();
+                            row.try_get::<Option<String>, _>("material_code").ok().flatten().unwrap_or_default();
                         let material_name: String =
-                            row.try_get("material_name").unwrap_or_default();
-                        let unit: String = row.try_get("unit").unwrap_or_default();
+                            row.try_get::<Option<String>, _>("material_name").ok().flatten().unwrap_or_default();
+                        let unit: String = row.try_get::<Option<String>, _>("unit").ok().flatten().unwrap_or_default();
                         lines_by_id.insert(line_id, (material_code, material_name, unit));
                     }
                 }
