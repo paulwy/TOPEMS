@@ -1685,6 +1685,30 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
 empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v268 不变：585 候选 / 581 下线候选。
 
+## 第四十三批：文件上传与文件管理端点真实 HTTP 状态（v269，PR #1208）
+
+`file/upload.rs`（6 处裸 `error_value` + 2 处循环内 `Json(json!{code:500/400})` + 2 段汇总
+body 的 `code:400`）与 `file/manage.rs`（12 个 handler、84 处 `Json(json!{code:...})` 错误分支 +
+1 处裸 `error_value`）此前全部以 200 返回错误。
+
+### 处理
+
+- upload.rs 加 `err_json` helper；`upload_file`/`upload_multiple` 的 tenant 缺失 400、
+  事务缺失 500、scope 失败 500 改 `err_json`；循环内「创建存储目录失败」「无效的用户ID」
+  改 `(StatusCode, Json)`；两段「全部文件上传失败」的汇总 body 保留明细但状态改 400；
+  签名 `-> Response`，成功分支补 `.into_response()`；utoipa 补 400。
+- manage.rs 加 `err_body(status, body)` 与 `err_json(code, msg)`；84 处错误分支按自身 code
+  改真实状态（400/403/404/500），17 处成功分支补 `.into_response()`，7 处已带
+  `.into_response()` 的 `forbidden_response` 路径保持；12 个 handler 签名 `-> Response`；
+  12 段 utoipa responses 按各 handler 实际 code 集合重建。
+- `list_files`/`get_file`/`get_file_stats` 等原先已有 `forbidden_response`（真实 403），未回退。
+
+### 本批结论（第四十三批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 结果见下方
+固定口径（1173 passed / 1 failed / 172 skipped，失败项为 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v269 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

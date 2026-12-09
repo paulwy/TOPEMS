@@ -1677,3 +1677,8 @@ get/update/delete 的 404 由 body 错误码变为真实 404；契约 3 个 op r
 `unified-core/iam/user/profile.rs`（10 处）与 `profile_ext.rs::get_my_permissions`（4 处）改
 `err_json`；契约 4 个 op 同步。`PUT /iam/users/me` 的 409/400 契约失真留作后续。
 池不变：585 候选 / 581 下线候选。
+
+## v269（文件上传与文件管理端点真实 HTTP 状态，585/581 不变，PR #1208）
+
+`file/upload.rs`（8 处）与 `file/manage.rs`（12 个 handler、85 处）错误分支改真实状态；
+spec 13 个 op responses 同步（`files/stats` 原本已声明 500，无变化）。池不变：585 候选 / 581 下线候选。
