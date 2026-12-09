@@ -281,89 +281,95 @@ pub async fn generate_report(
     let parent_net_profit = net_profit - minority_interest;
     let company_count = i32::try_from(per_company.len()).unwrap_or(i32::MAX);
 
-    // 3) 内部交易抵消：只取「已确认、尚未落地抵消凭证」的记录。
-    //    eliminated 状态的记录说明抵消凭证已入账、账里已经净过，再扣一次就是重复抵消。
+    // 3) 内部交易抵消（本期）。eliminated 状态说明凭证已入账、账里已经净过，
+    //    再扣一次就是重复抵消，所以只取 confirmed。
     let scope_ids: Vec<Uuid> = companies.iter().map(|(id, ..)| *id).collect();
-    let internal_rows: Vec<(String, String, Decimal, Uuid, Uuid)> = match sqlx::query_as(
-        r#"
-        SELECT transaction_no, transaction_type, amount, from_company_id, to_company_id
-        FROM erp.internal_transactions
-        WHERE deleted_at IS NULL
-          AND elimination_status = 'confirmed'
-          AND (period = $1 OR period = $2)
-          AND from_company_id = ANY($3)
-          AND to_company_id = ANY($3)
-        ORDER BY transaction_no
-        "#,
-    )
-    .bind(&period_month)
-    .bind(&period_ledger)
-    .bind(&scope_ids)
-    .fetch_all(&mut **txn)
-    .await
-    {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(error = %e, "读取内部交易失败");
-            return ApiResponse::from(TopemsError::Internal("读取内部交易失败".to_string()));
-        }
-    };
-
-    let mut elim_income: Vec<serde_json::Value> = Vec::new();
-    let mut elim_balance: Vec<serde_json::Value> = Vec::new();
-    let mut elim_revenue = Decimal::ZERO;
-    let mut elim_cogs = Decimal::ZERO;
-    let mut elim_current = Decimal::ZERO;
-    let mut eliminated_pairs: std::collections::BTreeSet<(Uuid, Uuid)> =
-        std::collections::BTreeSet::new();
-
-    for (no, ty, amount, from, to) in &internal_rows {
-        match EliminationBucket::of(ty) {
-            Some(EliminationBucket::IncomeStatement) => {
-                elim_revenue += *amount;
-                elim_cogs += *amount;
-                elim_income.push(serde_json::json!({
-                    "transaction_no": no,
-                    "transaction_type": ty,
-                    "from_company_id": from,
-                    "to_company_id": to,
-                    "amount": amount.to_string(),
-                }));
-                eliminated_pairs.insert((*from, *to));
-            }
-            Some(EliminationBucket::BalanceSheet) => {
-                elim_current += *amount;
-                elim_balance.push(serde_json::json!({
-                    "transaction_no": no,
-                    "transaction_type": ty,
-                    "from_company_id": from,
-                    "to_company_id": to,
-                    "amount": amount.to_string(),
-                }));
-                eliminated_pairs.insert((*from, *to));
-            }
-            // 类型是封闭集合（内部交易表只允许 current_account / sale_purchase），
-            // 出现别的值说明数据被绕过接口写入，必须显式报错而不是猜。
-            None => {
-                tracing::error!(transaction_no = %no, transaction_type = %ty, "内部交易类型不可归类");
-                return ApiResponse::from(TopemsError::BusinessLogic(format!(
-                    "内部交易 {no} 的类型 `{ty}` 无法归类为往来或购销，请先修正数据再生成合并报表"
-                )));
-            }
-        }
-    }
-
-    // 往来抵消按「流动资产 / 流动负债」同额扣减：映射表暂不区分应收/应付明细，
-    // 同额扣减后资产负债仍平衡（资产与负债各减同一笔）。
-    let applied_income = elim_revenue.min(revenue).min(cogs);
-    let applied_balance = elim_current.min(current_assets).min(current_liabilities);
+    let current_elim =
+        match query_eliminations(&mut **txn, &period_month, &period_ledger, &scope_ids).await {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(e),
+        };
+    let applied_income = current_elim.income.min(revenue).min(cogs);
+    let applied_balance = current_elim
+        .current
+        .min(current_assets)
+        .min(current_liabilities);
     revenue -= applied_income;
     cogs -= applied_income;
     current_assets -= applied_balance;
     total_assets -= applied_balance;
     current_liabilities -= applied_balance;
     total_liabilities -= applied_balance;
-    let eliminated_company_count = i32::try_from(eliminated_pairs.len()).unwrap_or(i32::MAX);
+    let eliminated_company_count = i32::try_from(current_elim.pairs.len()).unwrap_or(i32::MAX);
+
+    // 4) 上期比较数：合并报表没有可比数基本没法读，所以缺省就算；显式 false 才跳过。
+    let with_prior = req.include_prior_period.unwrap_or(true);
+    let prior_period_month = format!("{}-{:02}", year - 1, month);
+    let prior_period_ledger = format!("{}{:02}", year - 1, month);
+    let prior_year_from = format!("{}01", year - 1);
+    let mut prior = None;
+    if with_prior {
+        let mut pt = PriorTotals::default();
+        for (company_id, _name, ownership, _consolidation, is_parent) in &companies {
+            // 本年之前没有凭证 → 该主体上年不存在，比较数就是 0，不必硬算期初。
+            let has_history: i64 = match sqlx::query_scalar(
+                "SELECT COUNT(*) FROM finance.core_finance_ledger \
+                 WHERE company_id = $1 AND deleted_at IS NULL AND period < $2",
+            )
+            .bind(company_id)
+            .bind(&year_from)
+            .fetch_one(&mut **txn)
+            .await
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, %company_id, "检查上期历史失败");
+                    return ApiResponse::from(TopemsError::Internal(
+                        "检查上期历史失败".to_string(),
+                    ));
+                }
+            };
+            if has_history == 0 {
+                continue;
+            }
+            match super::financials::compute(
+                &mut **txn,
+                *company_id,
+                &prior_period_ledger,
+                &prior_year_from,
+            )
+            .await
+            {
+                Ok(data) => {
+                    pt.add(&data);
+                    // 少数股东损益上期同口径：非母公司主体净利润 × 少数股东比例。
+                    if !is_parent && *ownership < Decimal::from(100u32) {
+                        let ratio = (Decimal::from(100u32) - *ownership) / Decimal::from(100u32);
+                        let np = Decimal::from_f64_retain(data.net_profit).unwrap_or(Decimal::ZERO);
+                        pt.minority_interest += np * ratio;
+                    }
+                }
+                Err(e) => {
+                    tracing::error!(error = %e, %company_id, "上期比较数取数失败");
+                    return ApiResponse::from(e);
+                }
+            }
+        }
+        // 上期同样做抵消：抵消口径与本期一致，否则本期/上期不可比。
+        let prior_elim = match query_eliminations(
+            &mut **txn,
+            &prior_period_month,
+            &prior_period_ledger,
+            &scope_ids,
+        )
+        .await
+        {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(e),
+        };
+        pt.eliminate(&prior_elim);
+        prior = Some(pt);
+    }
 
     // 4) 落库：状态 draft + approval pending，金额全部来自真实汇总（无 rand、无占位）。
     let tenant_id = scope_tenant.or_else(|| {
@@ -531,8 +537,12 @@ pub async fn generate_report(
     // 抵消明细挂到被扣减的行上，审计时能逐笔追到是哪几笔内部交易抵掉的。
     let elimination_detail = |code: &str| -> serde_json::Value {
         let (bucket, applied, items) = match code {
-            "BS002" | "BS005" => ("current_account", applied_balance, &elim_balance),
-            "IS001" | "IS002" => ("sale_purchase", applied_income, &elim_income),
+            "BS002" | "BS005" => (
+                "current_account",
+                applied_balance,
+                &current_elim.balance_items,
+            ),
+            "IS001" | "IS002" => ("sale_purchase", applied_income, &current_elim.income_items),
             _ => return serde_json::Value::Array(Vec::new()),
         };
         if items.is_empty() {
@@ -545,14 +555,38 @@ pub async fn generate_report(
         })
     };
 
+    // 上期比较数按同一个行项目码取；上期缺失（本年是首个会计年度）时保持 NULL，
+    // 不写 0 —— 「没有上期」和「上期是 0」必须能区分。
+    let prior_value = |code: &str| -> Option<Decimal> {
+        let p = prior.as_ref()?;
+        Some(match code {
+            "BS001" => p.total_assets,
+            "BS002" => p.current_assets,
+            "BS003" => p.non_current_assets,
+            "BS004" => p.total_liabilities,
+            "BS005" => p.current_liabilities,
+            "BS006" => p.non_current_liabilities,
+            "BS007" => p.total_equity,
+            "IS001" => p.revenue,
+            "IS002" => p.cogs,
+            "IS003" => p.gross_profit,
+            "IS004" => p.operating_profit,
+            "IS005" => p.profit_before_tax,
+            "IS006" => p.net_profit,
+            "IS007" => p.minority_interest,
+            "IS008" => p.net_profit - p.minority_interest,
+            _ => return None,
+        })
+    };
+
     for (idx, (code, name, amount, detail)) in lines.iter().enumerate() {
         let line_no = i32::try_from(idx + 1).unwrap_or(i32::MAX);
         if let Err(e) = sqlx::query(
             r#"
             INSERT INTO erp.consolidation_report_lines
                 (tenant_id, report_id, line_no, item_code, item_name, item_level,
-                 current_period, company_breakdown, elimination_breakdown)
-            VALUES ($1::uuid, $2::uuid, $3, $4, $5, 1, $6::numeric, $7, $8)
+                 current_period, prior_period, company_breakdown, elimination_breakdown)
+            VALUES ($1::uuid, $2::uuid, $3, $4, $5, 1, $6::numeric, $7::numeric, $8, $9)
             "#,
         )
         .bind(tenant_id)
@@ -561,6 +595,7 @@ pub async fn generate_report(
         .bind(code)
         .bind(name)
         .bind(*amount)
+        .bind(prior_value(code))
         .bind(detail.clone())
         .bind(elimination_detail(code))
         .execute(&mut **txn)
@@ -588,6 +623,128 @@ pub async fn generate_report(
             tracing::error!(error = %e, "回读合并报表失败");
             ApiResponse::from(TopemsError::Internal("回读合并报表失败".to_string()))
         }
+    }
+}
+
+/// 一期内部交易的抵消效应，本期与上期比较数共用同一套取数与归类。
+#[derive(Default)]
+struct EliminationEffect {
+    income: Decimal,
+    current: Decimal,
+    income_items: Vec<serde_json::Value>,
+    balance_items: Vec<serde_json::Value>,
+    pairs: std::collections::BTreeSet<(Uuid, Uuid)>,
+}
+
+async fn query_eliminations(
+    txn: &mut sqlx::PgConnection,
+    period_month: &str,
+    period_ledger: &str,
+    scope_ids: &[Uuid],
+) -> Result<EliminationEffect, TopemsError> {
+    let rows: Vec<(String, String, Decimal, Uuid, Uuid)> = sqlx::query_as(
+        r#"
+        SELECT transaction_no, transaction_type, amount, from_company_id, to_company_id
+        FROM erp.internal_transactions
+        WHERE deleted_at IS NULL
+          AND elimination_status = 'confirmed'
+          AND (period = $1 OR period = $2)
+          AND from_company_id = ANY($3)
+          AND to_company_id = ANY($3)
+        ORDER BY transaction_no
+        "#,
+    )
+    .bind(period_month)
+    .bind(period_ledger)
+    .bind(scope_ids)
+    .fetch_all(txn)
+    .await
+    .map_err(|e| {
+        tracing::error!(error = %e, "读取内部交易失败");
+        TopemsError::Internal("读取内部交易失败".to_string())
+    })?;
+
+    let mut effect = EliminationEffect::default();
+    for (no, ty, amount, from, to) in &rows {
+        let item = serde_json::json!({
+            "transaction_no": no,
+            "transaction_type": ty,
+            "from_company_id": from,
+            "to_company_id": to,
+            "amount": amount.to_string(),
+        });
+        match EliminationBucket::of(ty) {
+            Some(EliminationBucket::IncomeStatement) => {
+                effect.income += *amount;
+                effect.income_items.push(item);
+            }
+            Some(EliminationBucket::BalanceSheet) => {
+                effect.current += *amount;
+                effect.balance_items.push(item);
+            }
+            // 类型是封闭集合（内部交易表只允许 current_account / sale_purchase），
+            // 出现别的值说明数据被绕过接口写入，必须显式报错而不是猜。
+            None => {
+                tracing::error!(transaction_no = %no, transaction_type = %ty, "内部交易类型不可归类");
+                return Err(TopemsError::BusinessLogic(format!(
+                    "内部交易 {no} 的类型 `{ty}` 无法归类为往来或购销，请先修正数据再生成合并报表"
+                )));
+            }
+        }
+        effect.pairs.insert((*from, *to));
+    }
+    Ok(effect)
+}
+
+/// 上期比较数：与本期同口径加总，再按同一抵消规则扣减。
+#[derive(Default)]
+struct PriorTotals {
+    total_assets: Decimal,
+    current_assets: Decimal,
+    non_current_assets: Decimal,
+    total_liabilities: Decimal,
+    current_liabilities: Decimal,
+    non_current_liabilities: Decimal,
+    total_equity: Decimal,
+    revenue: Decimal,
+    cogs: Decimal,
+    gross_profit: Decimal,
+    operating_profit: Decimal,
+    profit_before_tax: Decimal,
+    net_profit: Decimal,
+    minority_interest: Decimal,
+}
+
+impl PriorTotals {
+    fn add(&mut self, d: &CompanyFinancialData) {
+        let f = |v: f64| Decimal::from_f64_retain(v).unwrap_or(Decimal::ZERO);
+        self.total_assets += f(d.total_assets);
+        self.current_assets += f(d.current_assets);
+        self.non_current_assets += f(d.non_current_assets);
+        self.total_liabilities += f(d.total_liabilities);
+        self.current_liabilities += f(d.current_liabilities);
+        self.non_current_liabilities += f(d.non_current_liabilities);
+        self.total_equity += f(d.total_equity);
+        self.revenue += f(d.revenue);
+        self.cogs += f(d.cost_of_goods_sold);
+        self.gross_profit += f(d.gross_profit);
+        self.operating_profit += f(d.operating_profit);
+        self.profit_before_tax += f(d.profit_before_tax);
+        self.net_profit += f(d.net_profit);
+    }
+
+    fn eliminate(&mut self, effect: &EliminationEffect) {
+        let income = effect.income.min(self.revenue).min(self.cogs);
+        let current = effect
+            .current
+            .min(self.current_assets)
+            .min(self.current_liabilities);
+        self.revenue -= income;
+        self.cogs -= income;
+        self.current_assets -= current;
+        self.total_assets -= current;
+        self.current_liabilities -= current;
+        self.total_liabilities -= current;
     }
 }
 
@@ -1046,6 +1203,32 @@ mod p0_tests {
         .await;
         assert_eq!(resp.code, 403);
         assert!(resp.data.is_none());
+    }
+
+    #[test]
+    fn prior_elimination_clamps_instead_of_going_negative() {
+        let mut p = PriorTotals {
+            revenue: Decimal::from(100u32),
+            cogs: Decimal::from(80u32),
+            current_assets: Decimal::from(50u32),
+            total_assets: Decimal::from(200u32),
+            current_liabilities: Decimal::from(30u32),
+            total_liabilities: Decimal::from(120u32),
+            ..Default::default()
+        };
+        let effect = EliminationEffect {
+            income: Decimal::from(120u32),
+            current: Decimal::from(40u32),
+            ..Default::default()
+        };
+        p.eliminate(&effect);
+        // 收入成本各冲 80（受营业成本上限约束），往来冲 30（受流动负债上限约束）。
+        assert_eq!(p.revenue, Decimal::from(20u32));
+        assert_eq!(p.cogs, Decimal::ZERO);
+        assert_eq!(p.current_assets, Decimal::from(20u32));
+        assert_eq!(p.total_assets, Decimal::from(170u32));
+        assert_eq!(p.current_liabilities, Decimal::ZERO);
+        assert_eq!(p.total_liabilities, Decimal::from(90u32));
     }
 
     #[test]

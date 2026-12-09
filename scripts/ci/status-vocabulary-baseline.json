@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T15:34:38.068Z",
+  "generated_at": "2026-12-09T16:59:33.914Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -6242,7 +6242,7 @@
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 246,
+      "occurrences": 247,
       "values": [
         {
           "value": "active",
@@ -6295,6 +6295,16 @@
           ]
         },
         {
+          "value": "confirmed",
+          "count": 8,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
+            "svc/erp/src/models/material.rs:910",
+            "svc/erp/src/models/meeting_room.rs:175"
+          ]
+        },
+        {
           "value": "cancelled",
           "count": 8,
           "covered": true,
@@ -6312,16 +6322,6 @@
             "apps/web/src/components/erp/VehiclePage.tsx:28",
             "svc/erp/src/models/asset.rs:161",
             "svc/erp/src/models/asset.rs:304"
-          ]
-        },
-        {
-          "value": "confirmed",
-          "count": 7,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
-            "svc/erp/src/models/material.rs:910",
-            "svc/erp/src/models/meeting_room.rs:175"
           ]
         },
         {
@@ -11397,7 +11397,7 @@
           "samples": [
             "svc/unified-core/src/modules/audit/login_status.rs:17",
             "svc/unified-core/src/modules/automation/mod.rs:1808",
-            "svc/unified-core/src/modules/iam/auth.rs:113"
+            "svc/unified-core/src/modules/iam/auth.rs:125"
           ]
         },
         {
