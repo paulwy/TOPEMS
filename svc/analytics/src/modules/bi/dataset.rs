@@ -80,7 +80,7 @@ pub struct Dataset {
     pub filters: Option<serde_json::Value>,
     pub config: Option<serde_json::Value>,
     pub status: String,
-    pub is_public: bool,
+    pub is_public: Option<bool>,
     pub published_at: Option<DateTime<Utc>>,
     pub last_refreshed_at: Option<DateTime<Utc>>,
     pub owner_id: String,
