@@ -1747,3 +1747,8 @@ spec 16 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
 `communication/notification.rs`（186 处、75 个 handler）错误返回改真实状态；
 同步修 `resolve_user_id` 返回类型与 `list_channels` 计数静默回退；spec 37 个 op 新增错误码。
 池不变：585 候选 / 581 下线候选。至此 communication 域失真返回全量为 0。
+
+## v282（文件下载/预览/缩略图端点真实 HTTP 状态，585/581 不变，全仓清零，PR #1223）
+
+`unified-core/file/download.rs` 三处 `Err((StatusCode::OK, json!{"code":404}))` 改真实 404；
+spec 4 个 op 补 404。池不变：585 候选 / 581 下线候选。至此全仓失真返回实测为 0。

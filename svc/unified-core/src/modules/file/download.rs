@@ -45,7 +45,7 @@ fn tenant_scope_or_400(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "/file/download/{id} get"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "/file/download/{id} get"), (status = 404, description = "资源不存在"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn download_file(
     State(state): State<AppState>,
@@ -120,7 +120,7 @@ pub async fn download_file(
         Ok(None) => {
             tracing::warn!("File not found: {}", id);
             return Err((
-                StatusCode::OK,
+                StatusCode::NOT_FOUND,
                 Json(serde_json::json!({
                     "success": false,
                     "message": "文件不存在",
@@ -232,7 +232,7 @@ pub async fn download_file(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /file/preview/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /file/preview/{id}"), (status = 404, description = "资源不存在"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn preview_file(
     State(state): State<AppState>,
@@ -307,7 +307,7 @@ pub async fn preview_file(
         Ok(None) => {
             tracing::warn!("File not found: {}", id);
             return Err((
-                StatusCode::OK,
+                StatusCode::NOT_FOUND,
                 Json(serde_json::json!({
                     "success": false,
                     "message": "文件不存在",
@@ -419,7 +419,7 @@ pub async fn preview_file(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /file/thumbnail/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /file/thumbnail/{id}"), (status = 404, description = "资源不存在"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_thumbnail(
     State(state): State<AppState>,
@@ -494,7 +494,7 @@ pub async fn get_thumbnail(
         Ok(None) => {
             tracing::warn!("File not found: {}", id);
             return Err((
-                StatusCode::OK,
+                StatusCode::NOT_FOUND,
                 Json(serde_json::json!({
                     "success": false,
                     "message": "文件不存在",
@@ -631,7 +631,7 @@ pub async fn get_thumbnail(
         ("id" = String, Path, description = "id"),
         ("size" = String, Path, description = "size"),
     ),
-    responses((status = 200, description = "get /file/thumbnail/{id}/{size}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /file/thumbnail/{id}/{size}"), (status = 404, description = "资源不存在"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn thumbnail_compat(
     State(state): State<AppState>,
