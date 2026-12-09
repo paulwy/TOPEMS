@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T07:00:12.218Z",
+  "generated_at": "2026-12-09T09:03:38.708Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1049,7 +1049,7 @@
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:242",
             "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
-            "svc/erp/src/modules/master_data_quality_loop.rs:934"
+            "svc/erp/src/modules/master_data_sync.rs:38"
           ]
         },
         {
@@ -6242,7 +6242,7 @@
     },
     "erp": {
       "value_count": 64,
-      "occurrences": 262,
+      "occurrences": 257,
       "values": [
         {
           "value": "active",
@@ -6256,7 +6256,7 @@
         },
         {
           "value": "pending",
-          "count": 27,
+          "count": 25,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:173",
@@ -6395,16 +6395,6 @@
           ]
         },
         {
-          "value": "failed",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/AuditLogPage.tsx:242",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
-            "svc/erp/src/modules/master_data_quality_loop.rs:934"
-          ]
-        },
-        {
           "value": "healthy",
           "count": 4,
           "covered": false,
@@ -6440,7 +6430,7 @@
           "covered": false,
           "samples": [
             "svc/erp/src/models/production_order.rs:95",
-            "svc/erp/src/modules/master_data_quality_loop.rs:45",
+            "svc/erp/src/modules/master_data_quality_loop.rs:43",
             "svc/erp/src/modules/production_order_status.rs:69"
           ]
         },
@@ -6563,7 +6553,7 @@
           "covered": false,
           "samples": [
             "svc/erp/src/modules/master_data_conflict.rs:601",
-            "svc/erp/src/modules/master_data_quality_loop.rs:47"
+            "svc/erp/src/modules/master_data_quality_loop.rs:45"
           ]
         },
         {
@@ -6581,7 +6571,7 @@
           "covered": false,
           "samples": [
             "svc/erp/src/modules/master_data_conflict.rs:321",
-            "svc/erp/src/modules/master_data_quality_loop.rs:46"
+            "svc/erp/src/modules/master_data_quality_loop.rs:44"
           ]
         },
         {
@@ -6598,7 +6588,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_quality_loop.rs:43",
+            "svc/erp/src/modules/master_data_quality_loop.rs:41",
             "svc/erp/src/modules/procurement_e2e.rs:1259"
           ]
         },
@@ -6745,7 +6735,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_quality_loop.rs:44"
+            "svc/erp/src/modules/master_data_quality_loop.rs:42"
           ]
         },
         {
@@ -6753,7 +6743,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_quality_loop.rs:48"
+            "svc/erp/src/modules/master_data_quality_loop.rs:46"
           ]
         },
         {
@@ -6761,7 +6751,17 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_quality_loop.rs:49"
+            "svc/erp/src/modules/master_data_quality_loop.rs:47"
+          ]
+        },
+        {
+          "value": "failed",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/AuditLogPage.tsx:242",
+            "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
+            "svc/erp/src/modules/master_data_sync.rs:38"
           ]
         },
         {
@@ -7017,7 +7017,7 @@
           "samples": [
             "svc/finance/src/modules/audit_v52.rs:1118",
             "svc/finance/src/modules/decision_v60.rs:1120",
-            "svc/finance/src/modules/forecasting.rs:701"
+            "svc/finance/src/modules/forecasting.rs:700"
           ]
         },
         {
@@ -7046,8 +7046,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/financial_report_status.rs:39",
-            "svc/finance/src/modules/financial_reports.rs:3017",
-            "svc/finance/src/modules/financial_reports.rs:3077"
+            "svc/finance/src/modules/financial_reports.rs:3126",
+            "svc/finance/src/modules/financial_reports.rs:3186"
           ]
         },
         {
@@ -7076,7 +7076,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:9",
-            "svc/finance/src/modules/financial_reports.rs:1820"
+            "svc/finance/src/modules/financial_reports.rs:1819"
           ]
         },
         {
@@ -7085,7 +7085,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:10",
-            "svc/finance/src/modules/financial_reports.rs:1896"
+            "svc/finance/src/modules/financial_reports.rs:1895"
           ]
         },
         {
@@ -7103,7 +7103,7 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/decision_v60.rs:1074",
-            "svc/finance/src/modules/forecasting.rs:700"
+            "svc/finance/src/modules/forecasting.rs:699"
           ]
         },
         {
@@ -7189,7 +7189,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/finance/src/modules/forecasting.rs:702"
+            "svc/finance/src/modules/forecasting.rs:701"
           ]
         },
         {
