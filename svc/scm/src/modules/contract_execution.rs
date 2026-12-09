@@ -181,7 +181,11 @@ pub async fn contract_execution(
     let mut ordered_amount = 0.0_f64;
     if let Ok(rows) = rows {
         for row in rows {
-            let amount: f64 = row.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0);
+            let amount: f64 = row
+                .try_get::<Option<f64>, _>("amount")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0);
             ordered_amount += amount;
             let status: String = row.try_get("status").unwrap_or_default();
             *by_status.entry(status.clone()).or_insert(0_i64) += 1;
@@ -198,7 +202,11 @@ pub async fn contract_execution(
         }
     }
 
-    let contract_amount: f64 = head.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0);
+    let contract_amount: f64 = head
+        .try_get::<Option<f64>, _>("amount")
+        .ok()
+        .flatten()
+        .unwrap_or(0.0);
     let payload = ContractExecution {
         contract_no: head.try_get("contract_no").unwrap_or_default(),
         contract_status: head.try_get("status").unwrap_or_default(),
@@ -276,7 +284,11 @@ pub async fn execution_summary(
     if let Ok(row) = contract_row {
         out.contract_total = row.try_get("total").unwrap_or(0);
         out.contract_active = row.try_get("active").unwrap_or(0);
-        out.contract_amount = row.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0);
+        out.contract_amount = row
+            .try_get::<Option<f64>, _>("amount")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0);
     }
 
     let order_row = sqlx::query(only_own_schema_query!(
