@@ -2,6 +2,7 @@
 
 use axum::{
     extract::{Path, State},
+    response::{IntoResponse, Response},
     routing::get,
     Extension, Json, Router,
 };
@@ -129,28 +130,44 @@ pub struct TemplateListItem {
     pub created_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:read"])),
     path = "/templates",
     tag = "Report-Templates",
     operation_id = "list_templates",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn list_templates(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing templates");
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let templates = sqlx::query(
@@ -187,6 +204,7 @@ pub async fn list_templates(
         "data": result,
         "total": result.len()
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -195,13 +213,17 @@ pub async fn list_templates(
     path = "/templates",
     tag = "Report-Templates",
     operation_id = "create_template",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateTemplateRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating template: {}", req.name);
 
     let id = Uuid::new_v4();
@@ -209,12 +231,7 @@ pub async fn create_template(
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query(
@@ -248,16 +265,11 @@ pub async fn create_template(
                 "success": true,
                 "message": "Template created",
                 "data": id
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit template: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit template: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create template: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create template: {}", e)),
     }
 }
 
@@ -267,23 +279,23 @@ pub async fn create_template(
     path = "/templates/{id}",
     tag = "Report-Templates",
     operation_id = "get_template",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting template: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let template = sqlx::query(
@@ -334,15 +346,10 @@ pub async fn get_template(
                     "updated_at": t_updated_at,
                 }
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Template not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to get template: {}", e),
-        )),
+        Ok(None) => err_json(404, "Template not found"),
+        Err(e) => err_json(500, &format!("Failed to get template: {}", e)),
     }
 }
 
@@ -352,24 +359,23 @@ pub async fn get_template(
     path = "/templates/{id}",
     tag = "Report-Templates",
     operation_id = "update_template",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateTemplateRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating template: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query(
@@ -411,16 +417,11 @@ pub async fn update_template(
             Ok(()) => Json(serde_json::json!({
                 "success": true,
                 "message": "Template updated"
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit template: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit template: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update template: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to update template: {}", e)),
     }
 }
 
@@ -430,23 +431,22 @@ pub async fn update_template(
     path = "/templates/{id}",
     tag = "Report-Templates",
     operation_id = "delete_template",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn delete_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting template: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query!(
@@ -464,15 +464,10 @@ pub async fn delete_template(
             Ok(()) => Json(serde_json::json!({
                 "success": true,
                 "message": "Template deleted"
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit template: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit template: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete template: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to delete template: {}", e)),
     }
 }

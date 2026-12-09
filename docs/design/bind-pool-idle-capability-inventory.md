@@ -1730,3 +1730,9 @@ spec 8 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
 
 `report/report.rs`（24 处）与 `report/schedule.rs`（26 处）错误返回改真实状态；
 spec 16 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
+
+## v279（BI 订阅/实时刷新/报表模板/仪表盘导出端点真实 HTTP 状态，585/581 不变，analytics 域清零，PR #1220）
+
+`report/subscription.rs`（21）、`bi/dashboard/realtime.rs`（14）、`report/template.rs`（13）、
+`bi/dashboard/export.rs`（4）错误返回改真实状态；spec 16 个 op 新增错误码。
+池不变：585 候选 / 581 下线候选。至此 analytics 域失真返回全量为 0。
