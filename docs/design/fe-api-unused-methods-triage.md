@@ -1012,6 +1012,45 @@ types（`QualityTicket`、`RepairWorkflow`、`DataDomain`、`QualityLoopStats` �
 `get_ownership_matrix`、`get_quality_loop_stats` 等）本来就不在候选池，一并诚实化，
 避免同一模块里一半真一半假。
 
+## 第二十三批：erp 质量 AI 与质量报告/趋势诚实化（v249，PR #1153）
+
+第二十二批把质量工单/修复流/所有权/统计诚实化后，同一片还有两组：
+
+**一、`master_data_quality_ai.rs`（1239 行，`sqlx` 0 次）的 6 条端点**
+
+- 评分对象不是库里的主数据，是 `build_entity_profiles()` 里硬编码的 6 域样本
+  （`C001 优质客户A`、`C002 盛达贸易集团`……），注释写着「真实数据由 MDM_GRAPHQL_STORE 派生」，
+  实际代码没有任何派生逻辑。
+- 完整度/准确度/一致性/及时性/唯一性/有效性六项分数、风险因子、异常检测、线性回归预测
+  都是对这些写死样本做算术，结果存 `LazyLock<QualityAiStore>`（scores / anomalies /
+  quality_history 三个 `tokio::sync::Mutex`），重启即丢。
+- 历史序列也是现编：每个实体 8 个时间点，`base - i*1.2 + ((i*1.3 + code.len()) % 3.0) - 1.5`。
+
+处理：6 条统一 `not_implemented`，删掉 `QualityAiStore`、`get_quality_ai_store`、
+`ensure_quality_ai_initialized`、`build_entity_profiles`、六个 `score_*`、`weighted_overall`、
+`build_risk_factors_and_recommendations`、`detect_anomalies_internal`、`linear_regression`、
+`predict_quality_internal`。单测只覆盖 pub 类型的序列化/反序列化，保留并全部通过（1865 项）。
+
+**二、`master_data_quality_trend.rs` 的凭空造数 + 两处静默吞错**
+
+`get_quality_trend` 整体是真 SQL（读 `erp.erp_master_data_quality_reports`），但有两个问题：
+
+- 查询失败时 `if let Ok(rows)` 把错误吞掉，继续走下面的循环——而循环的 `else` 分支
+  会**用日期时间戳现编当天分数**：`base = 85.0 + (i % 5)*3.0`、`variance = (timestamp % 100)/5.0`、
+  `checked = 50 + (i%20)*5`、`issues = (100-score)*checked/100/3`。也就是说数据库里一条报告都没有时，
+  接口仍能画出漂亮的 7/30/90 天趋势曲线，全是编的。
+- 处理：`Err` 改为 `server_error` 并 `tracing::error`；删除 `else` 编造分支，没有当日报告的日期不再补点。
+
+`master_data_quality_rules.rs::get_quality_report`（同样真 SQL）的 `Err` 分支原来返回
+`ApiResponse::success(空列表, "质量报告列表（空）")`——查询失败也回成功。改为 `server_error`；
+行解析失败从 `.ok()` 静默丢弃改为 `tracing::warn` 后跳过，不再无声吞掉坏行。
+
+### 本批结论（第二十三批）
+
+- 质量 AI 6 条：4 条在候选池（`anomalies`、`predict` 两份、`stats`），2 条（`score/{id}`、`batch-score`）不在池，一并诚实化。
+- `get_quality_trend`、`get_quality_report` 是真实现，本批只修「错误当成功」与「缺数据现编」，不改 SQL 与返回结构。
+- 池 582/578 不变；paths/ops 仍 4254/5780，契约只同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
