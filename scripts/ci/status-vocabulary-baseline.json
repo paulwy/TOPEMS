@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T09:17:50.214Z",
+  "generated_at": "2026-12-09T12:14:37.427Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1049,7 +1049,7 @@
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:242",
             "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
-            "svc/erp/src/modules/master_data_sync.rs:38"
+            "svc/erp/src/modules/master_data_sync.rs:43"
           ]
         },
         {
@@ -6241,8 +6241,8 @@
       "note": ""
     },
     "erp": {
-      "value_count": 64,
-      "occurrences": 257,
+      "value_count": 62,
+      "occurrences": 250,
       "values": [
         {
           "value": "active",
@@ -6256,7 +6256,7 @@
         },
         {
           "value": "pending",
-          "count": 25,
+          "count": 22,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:173",
@@ -6365,16 +6365,6 @@
           ]
         },
         {
-          "value": "archived",
-          "count": 5,
-          "covered": true,
-          "samples": [
-            "svc/erp/src/modules/content_status.rs:38",
-            "svc/erp/src/modules/master_data_governance.rs:94",
-            "svc/erp/src/modules/master_data_lifecycle.rs:148"
-          ]
-        },
-        {
           "value": "success",
           "count": 5,
           "covered": false,
@@ -6392,6 +6382,16 @@
             "apps/web/src/components/erp/AnnouncementPage.tsx:30",
             "svc/erp/src/models/announcement.rs:72",
             "svc/erp/src/modules/announcement.rs:565"
+          ]
+        },
+        {
+          "value": "archived",
+          "count": 4,
+          "covered": true,
+          "samples": [
+            "svc/erp/src/modules/content_status.rs:38",
+            "svc/erp/src/modules/master_data_governance.rs:94",
+            "svc/erp/src/modules/master_data_lifecycle.rs:148"
           ]
         },
         {
@@ -6544,7 +6544,7 @@
           "covered": false,
           "samples": [
             "svc/erp/src/modules/erp_plugin.rs:483",
-            "svc/erp/src/modules/master_data_sync.rs:36"
+            "svc/erp/src/modules/master_data_sync.rs:41"
           ]
         },
         {
@@ -6590,15 +6590,6 @@
           "samples": [
             "svc/erp/src/modules/master_data_quality_loop.rs:41",
             "svc/erp/src/modules/procurement_e2e.rs:1259"
-          ]
-        },
-        {
-          "value": "restored",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "svc/erp/src/modules/mdm_v49_archive.rs:510",
-            "svc/erp/src/modules/mdm_v49_archive.rs:836"
           ]
         },
         {
@@ -6761,7 +6752,7 @@
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:242",
             "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
-            "svc/erp/src/modules/master_data_sync.rs:38"
+            "svc/erp/src/modules/master_data_sync.rs:43"
           ]
         },
         {
@@ -6769,7 +6760,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_sync.rs:39"
+            "svc/erp/src/modules/master_data_sync.rs:44"
           ]
         },
         {
@@ -6777,7 +6768,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_sync.rs:40"
+            "svc/erp/src/modules/master_data_sync.rs:45"
           ]
         },
         {
@@ -6785,15 +6776,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_sync.rs:41"
-          ]
-        },
-        {
-          "value": "sent",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/erp/src/modules/mdm_v49_retirement.rs:287"
+            "svc/erp/src/modules/master_data_sync.rs:46"
           ]
         },
         {
@@ -6823,7 +6806,7 @@
           ]
         }
       ],
-      "uncovered_count": 50,
+      "uncovered_count": 48,
       "note": ""
     },
     "finance": {
@@ -11961,8 +11944,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 532,
-    "backend_values": 705,
-    "uncovered_values": 888,
+    "backend_values": 703,
+    "uncovered_values": 886,
     "db_constrained_columns": 164
   }
 }
