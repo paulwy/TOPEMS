@@ -4332,19 +4332,19 @@ pending_forward_patches:
 
   - version: "20261209210000"
     file: "database/migrations/20261209210000_bi_dashboard_chart_links.sql"
-    status: to_apply
-    ledger_evidence: "未应用；version > 账本锚点 20261209120000，生产账本无 success 行。#1040 合入 main 时未登记台账，形成 unregistered_pending，本 PR (#1042) 一并补登；应用后回填 applied 与实测 sha384。"
-    effect: "bi.analytics_dashboards 追加 chart_link_config jsonb NOT NULL DEFAULT '{}'::jsonb（看板级图表联动配置存储列），ADD COLUMN IF NOT EXISTS 常量默认值不重写表，RLS/权限沿用既有 analytics_dashboards 策略；配套回滚 database/rollback/20261209210000_bi_dashboard_chart_links.rollback.sql（DROP COLUMN IF EXISTS）。"
-    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS jsonb（常量默认值，PG11+ 元数据变更），无显式事务块；回滚脚本为 DROP COLUMN IF EXISTS。"
-    note: "2026-12-09 #1040 看板图表联动配置真落库带入，合并时漏台账登记；本 PR 一并补登，避免 main 常驻 unregistered_pending。"
+    status: applied
+    ledger_evidence: "2026-12-09 10:02:23.361565+08 生产 topems_prod success（只读 SELECT _sqlx_migrations；description='bi dashboard chart links'，execution_time=0）；账本 sha384=fff253e3750baae018fc379077e3c167b6bd0c4b5a7faf175420a7fc1dd0bc8c6c46f60c69ce32d9670f0385a31ba2da，与当前磁盘文件 sha384 完全一致（sha256=fbde116fb9a8850b0f42675be03e499b48db06f5157ce1e25cc6e087cc67c1ab），无 checksum 漂移。复核：bi.analytics_dashboards.chart_link_config 已存在，jsonb NOT NULL DEFAULT '[]'::jsonb，与迁移一致。"
+    effect: "BI 看板图表联动配置落库：bi.analytics_dashboards 新增 chart_link_config jsonb NOT NULL DEFAULT '[]'::jsonb（数组元素 {id,source_widget_id,target_widget_id,field}，结构校验在 handler），并加列注释；承载 GET/PUT /dashboards/{id}/links 由假成功桩改真读写。独立列而非复用 layout，避免被编辑器整体覆盖保存冲掉；RLS/权限沿用既有 analytics_dashboards 策略。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（常量默认 '[]'，PG11+ 元数据变更不重写表）与 COMMENT ON COLUMN；文件头 destructive-gate: allow，ticket=BI-LINK-20261209。回滚 database/rollback/20261209210000_bi_dashboard_chart_links.rollback.sql（DROP COLUMN IF EXISTS）。"
+    note: "#1040（64d696f2f1）合入时漏登记，2026-12-09 补登。生产已应用且 checksum 与磁盘一致，无需重锚。部署耦合：须与 svc/analytics 同波次，旧代码对该端点返回 501。"
 
   - version: "20261209220000"
     file: "database/migrations/20261209220000_bi_widget_drilldown_config.sql"
     status: to_apply
-    ledger_evidence: "未应用；version > 账本锚点 20261209120000，生产账本无 success 行；待正常窗口 apply-forward 后回填 applied 与实测 sha384。"
-    effect: "bi.analytics_widgets 追加 drilldown_config jsonb NOT NULL DEFAULT '{}'::jsonb（组件级下钻配置：启停开关 + path_id 引用 bi.analytics_drilldown_paths + 展示层 levels ≤8），ADD COLUMN IF NOT EXISTS 常量默认值不重写表，RLS/权限沿用既有 analytics_widgets 策略；配套回滚 database/rollback/20261209220000_bi_widget_drilldown_config.rollback.sql（DROP COLUMN IF EXISTS）。"
-    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS jsonb（常量默认值），无显式事务块；回滚脚本为 DROP COLUMN IF EXISTS。"
-    note: "2026-12-09 BI 五类能力第三批（#1042）：GET/PUT /widgets/{id}/drilldown 由假成功桩改真实读写；组件级只存启停与 path_id，不复制路径 levels，避免路径更新后组件侧看到旧副本。"
+    ledger_evidence: "截至 2026-12-09 晚只读核对，生产 _sqlx_migrations 无 20261209220000 行（未应用）；磁盘 sha384=f2661337ce3eab7bace5cdbe865ddfcf2c0e6e6476ec6689f78d18a9fc7449ad72ef38d0ee00acbbae24a1f79871da6b（sha256=265b022b7e89465797185262e9611310b6741feb6063cf5a6682dbd6a452a843）；information_schema 中 bi.analytics_widgets.drilldown_config 列尚不存在。待发布窗口 apply-forward 后回填 applied 与实测 sha384。"
+    effect: "BI 组件级下钻配置落库：bi.analytics_widgets 新增 drilldown_config jsonb NOT NULL DEFAULT '{}'::jsonb（{enabled,path_id,levels}，结构校验在 handler，levels ≤8），并加列注释；承载 GET/PUT /widgets/{id}/drilldown 由假成功桩改真读写。挂在组件上而非复用 analytics_drilldown_paths，因后者是数据源级能力定义，组件级开关与 path 引用需独立存储；RLS/权限沿用既有 analytics_widgets 策略。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（常量默认 '{}'，元数据变更）与 COMMENT ON COLUMN；文件头 destructive-gate: allow，ticket=BI-DRILL-20261209。回滚 database/rollback/20261209220000_bi_widget_drilldown_config.rollback.sql（DROP COLUMN IF EXISTS）。"
+    note: "#1042（9ca54f7793）合入时漏登记，2026-12-09 补登；生产尚未应用，待窗口投递。部署耦合：须与 svc/analytics 同波次。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
