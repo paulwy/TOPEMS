@@ -1,8 +1,18 @@
 use crate::AppState;
+use axum::response::{IntoResponse, Response};
 use axum::Extension;
 use axum::{extract::State, Json};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
 
 use super::models::{
     resolve_user_grants, superuser_permission_codes, superuser_role_names, UserResponse, UserRow,
@@ -20,28 +30,25 @@ use super::models::{
     security(("BearerAuth" = [])),
     path = "/iam/users/me/preferences",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /users/me/preferences"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "当前用户偏好"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_preferences(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut rls_scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("打开 IAM 用户作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("查询用户失败: {}", e),
-            ));
+            return err_json(500, &format!("查询用户失败: {}", e));
         }
     };
 
@@ -96,6 +103,7 @@ pub async fn get_preferences(
         },
         "code": 200
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -103,14 +111,18 @@ pub async fn get_preferences(
     security(("BearerAuth" = [])),
     path = "/iam/users/me/preferences",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "put /users/me/preferences"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "偏好已保存"),
+        (status = 400, description = "无效的用户ID或偏好格式"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_preferences(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "IAM user update_preferences called for user: {} with payload: {:?}",
         claims.sub,
@@ -120,28 +132,19 @@ pub async fn update_preferences(
     let user_id = match uuid::Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID",
-            ));
+            return err_json(400, "无效的用户ID");
         }
     };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("初始化偏好保存事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化偏好保存事务作用域失败",
-            ));
+            return err_json(500, "初始化偏好保存事务作用域失败");
         }
     };
 
@@ -165,10 +168,7 @@ pub async fn update_preferences(
 
         if let Err(e) = result {
             tracing::error!("save preference {} failed for {}: {}", key, claims.sub, e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("保存偏好 {} 失败", key),
-            ));
+            return err_json(500, &format!("保存偏好 {} 失败", key));
         }
     }
 
@@ -186,6 +186,7 @@ pub async fn update_preferences(
         "data": payload,
         "code": 200
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -193,29 +194,28 @@ pub async fn update_preferences(
     security(("BearerAuth" = [])),
     path = "/iam/users/me",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /users/me"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "当前用户信息"),
+        (status = 400, description = "无效的用户ID"),
+        (status = 404, description = "用户不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_current_user(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     headers: axum::http::HeaderMap,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut rls_scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("打开 IAM 用户作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("查询用户失败: {}", e),
-            ));
+            return err_json(500, &format!("查询用户失败: {}", e));
         }
     };
 
@@ -225,10 +225,7 @@ pub async fn get_current_user(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID format: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID",
-            ));
+            return err_json(400, "无效的用户ID");
         }
     };
 
@@ -280,10 +277,11 @@ pub async fn get_current_user(
                 "data": user_response,
                 "code": 200
             }))
+            .into_response()
         }
         None => {
             tracing::warn!("User not found: {}", claims.sub);
-            Json(topems_shared_core::response::error_value(404, "用户不存在"))
+            err_json(404, "用户不存在")
         }
     }
 }
