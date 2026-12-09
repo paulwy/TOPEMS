@@ -634,7 +634,11 @@ pub async fn get_company_financial_data(
             invalid_rules.join("；")
         )));
     }
-    let rules = if rules.is_empty() { account_mapping::default_rules() } else { rules };
+    let rules = if rules.is_empty() {
+        account_mapping::default_rules()
+    } else {
+        rules
+    };
 
     let mut agg = account_mapping::aggregate(&to_rows(&opening_rows), &rules);
     agg.merge(account_mapping::aggregate(&to_rows(&balance_rows), &rules));
