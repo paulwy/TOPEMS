@@ -1371,6 +1371,67 @@ MDM 网关联调台从「假回执」变成真实转发：页面发出的请求�
 `master_data_gateway`（第二十九批）与 `master_data_maturity`（本批）两块前端已接线端点均已处理完，
 erp 侧 `sqlx 0 命中` 的假数据模块清零。
 
+## 第三十一批：MDM GraphQL 假实现清理（v257，PR #1173）
+
+`master_data_graphql.rs`（1028 行）把「REST 模拟的 GraphQL」做成字符串匹配：
+`graphql_endpoint` 用 `query.contains("masterData(")`、`query.contains("mdmStats")` 等 14 个
+`contains` 分支代替 GraphQL 语法解析（不校验字段、不处理 fragment/alias/变量类型），数据来自
+`MdmGraphqlStore` 预置的 6 个域 × 5 条共 30 条 `"{domain} 示例数据 {j}"`（`sample: true`），
+create / update / delete / merge / sync 等 mutation 全部改进程内 HashMap 并返回「成功」，
+`mdmStats` 返回写死的 5 个活跃服务、50 个今日同步任务与 4 点虚构质量趋势。
+
+处理（v257，1 条）：
+
+- `graphql_endpoint` 返回 501，说明「历史实现按 query 字符串包含判断分派并读进程内示例实体，
+  不解析 GraphQL 语法；请改用 REST 端点」。
+- 删除 `MdmGraphqlStore` / `MDM_GRAPHQL_STORE` 与 13 个 `handle_*` 分派函数；文件 1028→372 行。
+- 保留全部契约类型（`MasterDataEntity` / `MasterDataConnection` / `GraphqlRequest` /
+  `GraphqlResponse` / `MdmStats` 等）及 13 个类型序列化单测，便于将来接 async-graphql 与真实
+  主数据表重实现。
+- 前端 web / mobile / desktop 三端对 `/master-data/graphql` 零引用，501 不影响任何页面。
+
+契约：`graphql_endpoint` 的 responses 增加 501/500（纯 description），paths/ops 仍 4254/5780，
+2 处差异全部落在该 op 内。
+
+### 本批结论（第三十一批）
+
+GraphQL「REST 模拟」这一最容易被误认为真实能力的假实现被清除；erp 侧 `sqlx 0 命中` 的模块已全部
+收敛为四种合法状态：真实现（health / procurement_e2e / hr_proxy / gateway）、已 501（mdm_v49 五模块 /
+dashboard / maturity / graphql）、真转发、以及等前端接线的占位。
+
+## 第三十二批：finance CQRS 内存态清理（v258，PR #1174）
+
+`finance/cqrs_routes.rs` 里 8 个端点走 `get_cqrs_context()` —— 那是 `CqrsContext::new()` 构造的
+**进程内** `InMemoryEventStore` + 内存物化视图。具体后果：
+
+- `POST /finance/cqrs/commands/create-voucher`、`/post-voucher/{id}`、`/reverse-voucher/{id}`
+  返回「创建凭证成功 / 过账成功 / 冲销成功」，但只写进内存事件流，不落 `finance` 库，重启即丢、
+  多实例互不可见；
+- `GET views/voucher-summary/{id}`、`views/receivable-aging`、`events/{aggregate_id}`、`stats`
+  读的是这份内存视图，永远是空的或本地写入的；
+- `POST views/rebuild` 重建的也是内存视图。
+
+同文件另有 `list_events_paginated`（`get_events_by_type`）与 `replay_view`（`async_projector`）
+已经走 `get_pg_cqrs_context()` 的真实 PG 实现，两条保持不动。
+
+处理（v258，8 条）：
+
+- 上述 8 条统一返回 501，说明「CQRS 凭证命令与读模型只在进程内生效、未接线 PgCqrsContext」，
+  避免写凭证返回成功后实际无数据；
+- `rebuild_views` 保留 handler 内 `finance:admin` 强制检查后再 501；
+- 前端 web / mobile / desktop 对 `/finance/cqrs/` 零引用，其它服务也不经由 HTTP 调用该前缀，
+  501 不影响调用方；
+- `InMemoryEventStore` / `CqrsContext` 保留（单测仍在用），仅路由不再引用。
+
+契约：8 个 op 的 responses 增加 501（纯 description），paths/ops 仍 4254/5780，8 处差异全部落在
+`/finance/cqrs/` 内。
+
+### 本批结论（第三十二批）
+
+`write 成功但不落库` 这类最危险的假成功被清除；同一模块里已走 PG 的两条端点成为未来接线样板
+（把 8 条统一改到 `PgCqrsContext` 需统一 `VoucherSummaryView` / `ReceivableAgingView` 与
+`Pg*` 类型的差异，属独立任务）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

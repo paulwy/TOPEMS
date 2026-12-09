@@ -1600,3 +1600,15 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 `master_data_maturity` 4 条（assess / history / compare / improvement-plan）改 501，删除
 `build_synthetic_assessment` 与预置两次「历史评估」的合成实现（文件 549→201 行），保留契约类型。
 前端仅 `mdmRefs.ts` 的 `compareMaturity` 导出、无页面消费，501 不断 UI。池不变：582 候选 / 578 下线候选。
+
+## v257（MDM GraphQL 假实现清理，582/578 不变，#1173）
+
+`master_data_graphql` 的 `graphql_endpoint` 由「14 个 contains 分支 + 30 条示例实体」改为 501，
+删除 `MdmGraphqlStore` 与 13 个 `handle_*`（1028→372 行），保留类型与 13 个序列化单测。
+前端三端零引用，不影响页面。池不变：582 候选 / 578 下线候选。
+
+## v258（finance CQRS 内存态清理，582/578 不变，#1174）
+
+`finance/cqrs_routes.rs` 8 条走进程内 `CqrsContext`（内存事件存储 + 内存视图）的端点改 501，
+其中 `rebuild_views` 先保留 finance:admin 强制检查；同文件 `list_events_paginated` / `replay_view`
+已走 `PgCqrsContext`，保持不动。前端三端与其它服务均不调用该前缀。池不变：582 候选 / 578 下线候选。

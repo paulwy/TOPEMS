@@ -1,0 +1,74 @@
+# 合并报表生成：实施方案（2026-12-09）
+
+对应事项：`#1168`。本文给出「把 ERP 合并报表生成从 501 占位做成真功能」的分期方案，取代 `reports.rs` 里「尚无法人主体账簿归集能力」这条注释。
+
+## 1. 结论：阻塞已解除，可以直接开工
+
+`svc/erp/src/modules/consolidation/reports.rs` 里 `generate_report` 目前返回 501，理由是「尚无法人主体账簿归集与内部交易匹配能力」。这条理由成立于当时，但现在已过期：
+
+- `database/migrations/20261108140000_p2a_company_dimension.sql` 已为 `finance.core_finance_vouchers / _voucher_lines / _ledger / _aux_balances` 与 `erp.opening_balances` 补齐 `company_id`，回填后在第 240–243 行 `SET NOT NULL`，并把唯一键升级为「租户 + 公司」。
+- 同一份 `company_relations.rs:427` 的 `get_company_financial_data` 也还挂着 501（理由「财务账簿尚无法人主体维度」），逻辑上同样过期，应与本期一起解封。
+
+也就是说：**按法人主体归集的数据层已经存在，缺的是查询与合并逻辑，不是 schema。**
+
+## 2. 已有资产（不用重造的部分）
+
+| 能力 | 位置 | 可直接用 |
+|------|------|----------|
+| 合并范围与持股比例 | `consolidation_scopes` / `scope_companies`（`models/consolidation.rs:37`，含 `ownership_percentage` / `consolidation_percentage` / `minority_interest`） | 是 |
+| 内部交易台账 | `internal_transactions`（`models/consolidation.rs:127`，含 `elimination_status` / `eliminated_amount` / `remaining_amount`） | 是 |
+| 抵消候选扫描与预览 | `elimination_flow.rs`：`scan_elimination_candidates`(316) / `list_elimination_candidates`(481) / `get_reconciliation_summary`(643) / `preview_eliminations`(782) | 是 |
+| 抵消规则 | `elimination_rules.rs` | 是 |
+| 报表实体与行项目 | `consolidation_reports`（含 `total_assets…net_profit` / `minority_interest` / `parent_net_profit`）、`consolidation_report_lines`（含 `company_breakdown` / `elimination_breakdown`） | 是 |
+| 主体范围校验 | `common.rs:89` `ensure_company_scope` + `CompanyAccess` | 是 |
+| 总账明细查询范式 | `svc/finance/src/modules/financial_reports.rs:192` 已按 `account_code + period` 读 `core_finance_ledger` | 是 |
+
+真正缺的三件事：
+
+1. **科目 → 报表项目映射**（`account_code` 前缀到 `CompanyFinancialData` 的 20 个字段）。
+2. **比例折算与少数股东权益算法**（合并数 = Σ 成员数 × 合并比例；少数股东损益 = 子公司净利润 × (1 − 持股比例)）。
+3. **抵消落账**（把 `preview_eliminations` 的结果写进报表行的 `elimination_breakdown`，并保证幂等）。
+
+## 3. 分期
+
+### P1 · 单体报表归集（解封 `get_company_financial_data`）
+
+- 用 `company_id + period` 聚合 `finance.core_finance_ledger`：资产负债表类科目取期末 `balance`，损益类科目取期间 `debit - credit` 累计。
+- 科目归类按 `account_code` 一级前缀：`1xxx` 资产（`10xx–12xx` 流动、`15xx–18xx` 非流动）、`2xxx` 负债（`20xx–22xx` 流动、`25xx–28xx` 非流动）、`4xxx` 所有者权益、`6xxx` 损益（`60xx` 收入、`64xx` 成本、`66xx` 期间费用）。
+- 映射表落到配置而非硬编码：新增 `scripts`/配置项 `consolidation.account_mapping`，避免每次准则调整改代码。
+- 验收：同一主体的 `total_assets` 与「试算平衡表期末借方合计」一致；差额不为 0 时报错而不是静默补 0。
+
+### P2 · 合并汇总（`generate_report` 主路径）
+
+- 按 `scope_id` 取成员（`expiry_date IS NULL OR expiry_date >= period`），逐个取 P1 结果。
+- 合并数 = Σ(成员数 × `consolidation_percentage`)；母公司数全额并入。
+- `minority_interest` = Σ(子公司 `net_profit` × (1 − `ownership_percentage`))，`parent_net_profit = net_profit − minority_interest`。
+- 写 `consolidation_reports`（`status='draft'`、`report_no` 按 `period + scope.code` 生成、`company_count` / `eliminated_company_count` 落地）与 `consolidation_report_lines`（`company_breakdown` 存逐主体明细）。
+- 幂等：同一 `scope_id + period + report_type` 重复生成时更新草稿行而不是追加新报表。
+
+### P3 · 抵消
+
+- `auto_eliminate=true` 时调 `preview_eliminations`，把每条抵消写入对应行的 `elimination_breakdown`（`{ "transaction_no", "from_company", "to_company", "amount" }`）。
+- 已确认（`elimination_status='confirmed'`）才自动抵消；`disputed` / 未确认交易不参与自动抵消，但要在报表 `notes` 里列出阻断项，避免「悄悄少抵一笔」。
+- 抵消后 `total_assets / total_revenue` 等字段重算，不接受「汇总数减抵消数」两套口径并存。
+
+### P4 · 审批与导出
+
+- 复用现有 `submit_report` / `approve_report` / `publish_report` / `export_report`，把 `approval_status` 与 `ConsolidationReportApprovalStatus` 串起来。
+- 导出走既有 CSV/Excel 通道，不在本期新造格式。
+
+## 4. 风险与约束
+
+- **科目映射必须业务确认**：`account_code` 前缀归类是通用准则做法，但各租户可能自定义科目表。P1 先把映射做成可配置并给出默认表，缺映射的科目直接报错列出，不猜。
+- **历史期间质量**：`company_id` 回填依赖 `voucher` 关联，历史凭证若无主体则回填失败（迁移里是 `RAISE`）。P1 遇到 `company_id` 为空的期间应返回明确错误。
+- **性能**：全量 `ledger` 聚合必须命中 `(tenant_id, company_id)` 复合索引（P2a 已建）；不要 `SELECT *`，按 `account_code` 归组一次查询完成。
+- **权限**：写路径沿用 `require_action_permission(claims, "erp:consolidation-report:write")`，不新增旁路。
+
+## 5. 总体验收
+
+- [ ] `get_company_financial_data` 不再返回 501，返回真实聚合值，且与总账试算平衡自洽
+- [ ] `generate_report` 生成 `draft` 报表，含 20 个汇总字段与逐主体 `company_breakdown`
+- [ ] `auto_eliminate=true` 时抵消明细进 `elimination_breakdown`，未确认交易进 `notes`
+- [ ] 同一 scope + period 重复生成幂等，不产生重复报表
+- [ ] `POST /consolidation/reports/generate` 别名路由删除，`#1166` 里的 OpenAPI `design_exemptions` 条目一并移除
+- [ ] 前端「生成报表」入口恢复可用（`#1168` 的 A 方案随之作废）
