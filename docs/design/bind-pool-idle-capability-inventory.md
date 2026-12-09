@@ -1688,3 +1688,9 @@ spec 13 个 op responses 同步（`files/stats` 原本已声明 500，无变化�
 `iam/resource_permission.rs` 的 `json_error` 改为返回 `Response`，连带 `parse_batch`/`parse_effect`/
 `parse_acl_list_query` 的 `Err` 类型；7 个 handler 改真实状态，spec 7 个 op 补 500。
 至此 unified-core 的裸 `Json(error_value)` 已清零。池不变：585 候选 / 581 下线候选。
+
+## v271（BI 可视化端点真实 HTTP 状态，585/581 不变，PR #1210）
+
+`analytics/bi/visualization.rs` 10 个 handler、55 处错误返回改真实状态（新增 err_body/err_json，
+签名统一 Response），spec 11 个 op 同步。已是 ApiResponse 501 的 5 个 handler 未动。
+池不变：585 候选 / 581 下线候选。
