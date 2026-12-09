@@ -1904,6 +1904,22 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
 四个轻量门禁全绿。池 v279 不变：585 候选 / 581 下线候选。
 
+## 第五十四批：邮件端点真实 HTTP 状态（v280，PR #1221）
+
+`svc/communication/src/mail.rs`（42 处 `Json(json!{"code":4xx/5xx})`）错误返回全为 200。
+
+### 处理
+
+- 新增 `err_body`/`err_json`，42 处错误返回改真实状态；9 处成功分支补 `.into_response()`；
+- 8 段 utoipa responses 按实际 code 重建；
+- spec 6 个 op 新增错误码（`/api/communication/mail/emails` get/post、`/emails/resend`、
+  `/emails/{id}` get/delete、`/emails/{id}/read`）。
+
+### 本批结论（第五十四批）
+
+`cargo check -p topems-communication` 0 error / 0 warning；全仓 fmt PASS；
+communication 单测 396 passed / 2 skipped；四个轻量门禁全绿。池 v280 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
