@@ -51,15 +51,15 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
   const [filterLevel, setFilterLevel] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [ruleDialogOpen, setRuleDialogOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AlertRule | null>(null);
-
-  const PER_PAGE = 20;
 
   const alertsQuery = useQuery<{ items: Alert[]; total: number }>({
     queryKey: [
       ...QUERY_KEYS.AD_HOC.ADMIN_MONITORING_ALERTS_BASE,
       currentPage,
+      pageSize,
       searchQuery,
       filterLevel,
       filterStatus,
@@ -67,7 +67,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
     queryFn: async () => {
       const params: Record<string, unknown> = {
         page: currentPage,
-        page_size: PER_PAGE,
+        page_size: pageSize,
       };
       if (filterLevel !== 'all') params.severity = filterLevel;
       if (filterStatus !== 'all') params.status = filterStatus;
@@ -124,6 +124,11 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
   useEffect(() => {
     setCurrentPage(1);
   }, [activeTab, filterLevel, filterStatus]);
+
+  const handlePageSizeChange = useCallback((size: number) => {
+    setPageSize(size);
+    setCurrentPage(1);
+  }, []);
 
   useEffect(() => {
     if (alertsQuery.isError) {
@@ -898,10 +903,11 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                   renderRowActions={renderAlertRowActions}
                   pagination={{
                     page: currentPage,
-                    pageSize: PER_PAGE,
+                    pageSize,
                     total: alertsQuery.data?.total ?? 0,
                     pageBase: 1,
                     onPageChange: setCurrentPage,
+                    onPageSizeChange: handlePageSizeChange,
                   }}
                   searchable
                   searchValue={searchQuery}

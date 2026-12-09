@@ -1668,7 +1668,8 @@ export function ListPageTemplate<
         onRowsPerPageChange={(e) => resolvedPagination.onPageSizeChange?.(Number(e.target.value))}
         showFirstButton
         showLastButton
-        rowsPerPageOptions={[10, 20, 50, 100]}
+        // 没有 onPageSizeChange 时不渲染每页条数选择器，避免出现“能选但不生效”的死控件。
+        rowsPerPageOptions={resolvedPagination.onPageSizeChange ? [10, 20, 50, 100] : []}
         labelRowsPerPage={i18n.t('templates.list_page_template.k26')}
         labelDisplayedRows={({ from, to, count }) =>
           `${from}-${to} ${i18n.t('components.list_page_template.k15')} ${count} ${i18n.t('components.list_page_template.k16')}`

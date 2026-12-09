@@ -56,19 +56,21 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PER_PAGE);
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   const permissionChangesQuery = useQuery<{ items: PermissionChange[]; total: number }>({
     queryKey: [
       ...QUERY_KEYS.AD_HOC.ADMIN_PERMISSION_CHANGES_BASE,
       currentPage,
+      pageSize,
       debouncedSearch,
       filterType,
     ],
     queryFn: async () => {
       const response = await permissionAuditApi.listPermissionChanges({
         page: currentPage,
-        page_size: PER_PAGE,
+        page_size: pageSize,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
         ...(filterType !== 'all' ? { change_type: filterType } : {}),
       });
@@ -85,13 +87,14 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
     queryKey: [
       ...QUERY_KEYS.AD_HOC.ADMIN_ACCESS_LOGS_BASE,
       currentPage,
+      pageSize,
       debouncedSearch,
       filterType,
     ],
     queryFn: async () => {
       const response = await permissionAuditApi.listAccessLogs({
         page: currentPage,
-        page_size: PER_PAGE,
+        page_size: pageSize,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
         ...(filterType !== 'all' ? { action: filterType } : {}),
       });
@@ -138,6 +141,11 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
   useEffect(() => {
     setCurrentPage(1);
   }, [filterType]);
+
+  const handlePageSizeChange = useCallback((size: number) => {
+    setPageSize(size);
+    setCurrentPage(1);
+  }, []);
 
   useEffect(() => {
     if (permissionChangesQuery.isError) {
@@ -705,10 +713,11 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
           filterContent={renderFilter}
           pagination={{
             page: currentPage,
-            pageSize: PER_PAGE,
+            pageSize,
             total: permissionChangesQuery.data?.total ?? 0,
             pageBase: 1,
             onPageChange: (page) => setCurrentPage(page),
+            onPageSizeChange: handlePageSizeChange,
           }}
           {...commonSearchProps}
         />
@@ -725,10 +734,11 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
           filterContent={renderFilter}
           pagination={{
             page: currentPage,
-            pageSize: PER_PAGE,
+            pageSize,
             total: accessLogsQuery.data?.total ?? 0,
             pageBase: 1,
             onPageChange: (page) => setCurrentPage(page),
+            onPageSizeChange: handlePageSizeChange,
           }}
           {...commonSearchProps}
         />

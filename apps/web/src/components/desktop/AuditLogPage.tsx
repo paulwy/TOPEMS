@@ -68,6 +68,7 @@ const AuditLogPage = () => {
   const [filterOpen, setFilterOpen] = useState(true);
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -166,8 +167,13 @@ const AuditLogPage = () => {
   }, [logs, sortAsc]);
 
   const paginatedLogs = useMemo(() => {
-    return sortedLogs.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-  }, [sortedLogs, page]);
+    return sortedLogs.slice(page * pageSize, (page + 1) * pageSize);
+  }, [sortedLogs, page, pageSize]);
+
+  const handlePageSizeChange = useCallback((size: number) => {
+    setPageSize(size);
+    setPage(0);
+  }, []);
 
   const handleExport = useCallback(() => {
     if (sortedLogs.length === 0) return;
@@ -463,10 +469,11 @@ const AuditLogPage = () => {
         onSort={handleSort}
         pagination={{
           page,
-          pageSize: PAGE_SIZE,
+          pageSize,
           total: sortedLogs.length,
           pageBase: 0,
           onPageChange: setPage,
+          onPageSizeChange: handlePageSizeChange,
         }}
         expandable={(row) =>
           row.details ? (

@@ -18,7 +18,6 @@ import {
   ListItem,
   ListItemAvatar,
   ListItemText,
-  Pagination,
   Snackbar,
   Tab,
   Tabs,
@@ -30,6 +29,7 @@ import { Search, UserPlus, Pencil, UserMinus, Check, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { PageContainer } from '@/components/common';
+import { Pagination as SharedPagination } from '@/components/ui/data';
 import { ContactGroupsPanel } from './ContactGroupsPanel';
 import {
   imApi,
@@ -41,7 +41,7 @@ import {
   type SendFriendRequestResult,
 } from '@/api/im';
 
-const PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 20;
 
 /** 统一从信封 data 中取分页 items/total（后端字段稳定，仍做防御性兜底）。 */
 export function pickPaged<T>(data: unknown): { items: T[]; total: number } {
@@ -301,6 +301,7 @@ const DirectoryPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [keyword, setKeyword] = useState('');
   const [debounced, setDebounced] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [target, setTarget] = useState<DirectoryContact | null>(null);
 
   useEffect(() => {
@@ -312,15 +313,20 @@ const DirectoryPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
   }, [keyword]);
 
   const query = useQuery({
-    queryKey: ['im-contacts', 'directory', debounced, page],
+    queryKey: ['im-contacts', 'directory', debounced, page, pageSize],
     queryFn: async () =>
       pickPaged<DirectoryContact>(
-        (await imApi.listContacts({ keyword: debounced || undefined, page, page_size: PAGE_SIZE }))
+        (await imApi.listContacts({ keyword: debounced || undefined, page, page_size: pageSize }))
           .data
       ),
   });
 
-  const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / pageSize));
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setPage(1);
+  };
 
   return (
     <Box>
@@ -387,13 +393,16 @@ const DirectoryPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
           })}
         </List>
       )}
-      {totalPages > 1 && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
-          <Pagination
-            count={totalPages}
-            page={page}
-            onChange={(_, value) => setPage(value)}
-            size='small'
+      {(query.data?.total ?? 0) > 0 && (
+        <Box sx={{ mt: 1.5 }}>
+          <SharedPagination
+            current={page}
+            total={totalPages}
+            totalItems={query.data?.total ?? 0}
+            pageSize={pageSize}
+            onChange={setPage}
+            showSizeChanger
+            onPageSizeChange={handlePageSizeChange}
           />
         </Box>
       )}
@@ -415,6 +424,7 @@ const FriendsPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
   const [keyword, setKeyword] = useState('');
   const [debounced, setDebounced] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [remarkFriend, setRemarkFriend] = useState<Friend | null>(null);
   const [removeFriend, setRemoveFriend] = useState<Friend | null>(null);
 
@@ -427,10 +437,10 @@ const FriendsPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
   }, [keyword]);
 
   const query = useQuery({
-    queryKey: ['im-contacts', 'friends', debounced, page],
+    queryKey: ['im-contacts', 'friends', debounced, page, pageSize],
     queryFn: async () =>
       pickPaged<Friend>(
-        (await imApi.listFriends({ keyword: debounced || undefined, page, page_size: PAGE_SIZE }))
+        (await imApi.listFriends({ keyword: debounced || undefined, page, page_size: pageSize }))
           .data
       ),
   });
@@ -445,7 +455,12 @@ const FriendsPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
     onError: () => notify(t('im.contacts_page.load_failed'), 'error'),
   });
 
-  const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / pageSize));
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setPage(1);
+  };
 
   return (
     <Box>
@@ -536,13 +551,16 @@ const FriendsPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
           ))}
         </List>
       )}
-      {totalPages > 1 && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
-          <Pagination
-            count={totalPages}
-            page={page}
-            onChange={(_, v) => setPage(v)}
-            size='small'
+      {(query.data?.total ?? 0) > 0 && (
+        <Box sx={{ mt: 1.5 }}>
+          <SharedPagination
+            current={page}
+            total={totalPages}
+            totalItems={query.data?.total ?? 0}
+            pageSize={pageSize}
+            onChange={setPage}
+            showSizeChanger
+            onPageSizeChange={handlePageSizeChange}
           />
         </Box>
       )}
@@ -581,16 +599,17 @@ const RequestsPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
   const queryClient = useQueryClient();
   const [direction, setDirection] = useState<'incoming' | 'outgoing'>('incoming');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   const query = useQuery({
-    queryKey: ['im-contacts', 'requests', direction, page],
+    queryKey: ['im-contacts', 'requests', direction, page, pageSize],
     queryFn: async () =>
       pickPaged<FriendRequest>(
         (
           await imApi.listFriendRequests({
             direction,
             page,
-            page_size: PAGE_SIZE,
+            page_size: pageSize,
           })
         ).data
       ),
@@ -614,7 +633,12 @@ const RequestsPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
     onError: () => notify(t('im.contacts_page.reject_failed'), 'error'),
   });
 
-  const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil((query.data?.total ?? 0) / pageSize));
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setPage(1);
+  };
 
   return (
     <Box>
@@ -740,13 +764,16 @@ const RequestsPanel: React.FC<{ notify: Notify }> = ({ notify }) => {
           })}
         </List>
       )}
-      {totalPages > 1 && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
-          <Pagination
-            count={totalPages}
-            page={page}
-            onChange={(_, v) => setPage(v)}
-            size='small'
+      {(query.data?.total ?? 0) > 0 && (
+        <Box sx={{ mt: 1.5 }}>
+          <SharedPagination
+            current={page}
+            total={totalPages}
+            totalItems={query.data?.total ?? 0}
+            pageSize={pageSize}
+            onChange={setPage}
+            showSizeChanger
+            onPageSizeChange={handlePageSizeChange}
           />
         </Box>
       )}

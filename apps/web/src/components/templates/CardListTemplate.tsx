@@ -26,6 +26,7 @@ import {
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import i18n from '@/i18n';
+import { PageSizeSelect } from '@/components/ui/data/PageSizeSelect';
 import { usePaginationClamp } from '@/hooks/usePaginationClamp';
 import { semanticTileSx } from '@/theme/semanticTile';
 import { Search, RefreshCw, Filter, Plus, ChevronDown, ChevronUp, Grid, List } from 'lucide-react';
@@ -779,7 +780,16 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
     const pageBase = pagination.pageBase ?? 1;
 
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: 2,
+          flexWrap: 'wrap',
+          mt: 3,
+        }}
+      >
         <Pagination
           count={totalPages}
           page={pagination.page - pageBase + 1}
@@ -788,6 +798,15 @@ export const CardListTemplate: React.FC<CardListTemplateProps> = ({
           showFirstButton
           showLastButton
         />
+        {pagination.onPageSizeChange && (
+          <PageSizeSelect
+            value={pagination.pageSize}
+            onChange={(size) => {
+              pagination.onPageSizeChange?.(size);
+              pagination.onPageChange(pageBase);
+            }}
+          />
+        )}
       </Box>
     );
   };
