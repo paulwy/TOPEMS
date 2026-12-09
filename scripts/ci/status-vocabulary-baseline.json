@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T13:29:59.335Z",
+  "generated_at": "2026-12-09T15:34:38.068Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1172,8 +1172,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/MaterialManagementPage.tsx:32",
-            "svc/erp/src/models/consolidation.rs:513",
-            "svc/erp/src/models/consolidation.rs:694"
+            "svc/erp/src/models/consolidation.rs:515",
+            "svc/erp/src/models/consolidation.rs:696"
           ]
         },
         {
@@ -6242,11 +6242,11 @@
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 247,
+      "occurrences": 246,
       "values": [
         {
           "value": "active",
-          "count": 52,
+          "count": 51,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AssetManagementPage.tsx:29",
@@ -6280,8 +6280,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/MaterialManagementPage.tsx:32",
-            "svc/erp/src/models/consolidation.rs:513",
-            "svc/erp/src/models/consolidation.rs:694"
+            "svc/erp/src/models/consolidation.rs:515",
+            "svc/erp/src/models/consolidation.rs:696"
           ]
         },
         {

@@ -53,7 +53,7 @@ SELECT r.id, p.id
 -- destructive-backup: 执行前 pg_dump -t public.core_role_permissions 存档；回滚按 note 清单逐条 INSERT 回
 -- destructive-reason: tenant_admin 持有平台台面的码，属 2026-11-08 回收后被后续批次加回，逐条核页面归属后确认 13 条不属租户页
 -- destructive-owner: xingzhai
--- destructive-ticket: docs/database/tenant-admin-default-codes-rule-2026-12-09.md
+-- destructive-ticket: IAM-PERM-20261209
 -- destructive-note: 删除清单（即审计证据）：system:audit-log:read, system:audit-log:write, system:automation:read, system:automation:write, system:business-tool:read, system:business-tool:write, system:permission:read, system:permission:write, system:rate-limit:read, system:rate-limit:write, iam:resource_acl:read, iam:resource_acl:write, iam:resource_acl:delete
 DELETE FROM public.core_role_permissions rp
  USING public.core_roles r, public.core_permissions p

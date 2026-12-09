@@ -144,9 +144,15 @@ fi
 # 拿它判幂等会得到假红。这里只把本次新增的两条迁移再应用一遍（模拟补跑/重放）。
 echo "-- 幂等检查：两条授权迁移各自单独重放一次（分开判「幂等」与「互相覆盖」）"
 IDEM_OK=1
-for f in "$ROOT/database/migrations/20261209240000_platform_code_prefixes.sql" \
-         "$ROOT/database/migrations/20261209250000_tenant_admin_default_codes_backfill.sql"; do
-  [[ -f "$f" ]] || continue
+# 按文件名后缀发现，不写死版本号：撞号改号时脚本跟着走。找不到就判失败，
+# 不静默 continue（那会让幂等断言一条都不跑、结论却是绿的）。
+IDEM_FILES=()
+for f in "$ROOT/database/migrations"/*_platform_code_prefixes.sql \
+         "$ROOT/database/migrations"/*_tenant_admin_default_codes_backfill.sql; do
+  [[ -f "$f" ]] && IDEM_FILES[${#IDEM_FILES[@]}]="$f"
+done
+[[ "${#IDEM_FILES[@]}" -eq 2 ]] || fail "幂等检查未找到两条授权迁移（期望 2 条，实得 ${#IDEM_FILES[@]}）"
+for f in ${IDEM_FILES[@]+"${IDEM_FILES[@]}"}; do
   b_total="$(sql "SELECT count(*) FROM core_role_permissions")"
   b_ta="$(sql "SELECT count(*) FROM core_role_permissions rp JOIN core_roles r ON r.id = rp.role_id JOIN core_permissions p ON p.id = rp.permission_id WHERE r.name = 'tenant_admin' AND NOT public.fn_platform_code_excluded(p.code)")"
   psql -q -d "$DB" -v ON_ERROR_STOP=1 \
@@ -159,10 +165,11 @@ for f in "$ROOT/database/migrations/20261209240000_platform_code_prefixes.sql" \
   [[ "$a_total" == "$b_total" ]] || fail "${name} 单独重放后总数变化（${b_total} → ${a_total}）"
   [[ "$a_ta" == "$b_ta" ]] || fail "${name} 单独重放后 tenant_admin 计数变化（${b_ta} → ${a_ta}）"
 done
-[[ "$IDEM_OK" == "1" ]] || fail "单独重放授权迁移时报错（见错误日志）"
-
+[[ "$IDEM_OK" == "1" ]] || fail "重放授权迁移时报错（见错误日志）"
+# 两条迁移都重放过之后，从库里重新读数再比对（不靠上一段循环里的局部变量）。
+TOTAL2="$(sql "SELECT count(*) FROM core_role_permissions")"
+TA2="$(sql "SELECT count(*) FROM core_role_permissions rp JOIN core_roles r ON r.id = rp.role_id JOIN core_permissions p ON p.id = rp.permission_id WHERE r.name = 'tenant_admin' AND NOT public.fn_platform_code_excluded(p.code)")"
 echo "  重放后总数: ${TOTAL2}（原 ${TOTAL}）   tenant_admin 非平台码: ${TA2}（原 ${TA_REAL}）"
-[[ "$IDEM_OK" == "1" ]] || fail "重复应用授权迁移时报错（见错误日志）"
 [[ "$TOTAL2" == "$TOTAL" ]] || fail "重复应用后授权总数变化（${TOTAL} → ${TOTAL2}）"
 [[ "$TA2" == "$TA_REAL" ]] || fail "重复应用后 tenant_admin 计数变化（${TA_REAL} → ${TA2}）"
 
