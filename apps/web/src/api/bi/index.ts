@@ -53,7 +53,10 @@ export {
   updateWidget,
   deleteWidget,
   fetchWidgetData,
+  fetchWidgetRealtimeData,
 } from './widget';
+
+export type { WidgetRealtimeData } from './widget';
 
 export {
   listDatasets,

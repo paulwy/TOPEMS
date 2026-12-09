@@ -355,6 +355,25 @@ name 非空≤64、field ≤64）、启用时 path_id 与 levels 至少一个；
 analytics_widgets.drilldown_config）；下钻执行与导出 / 全屏三条保留 501，等下线批次或前端
 渲染链路落地后再动。池从 719 一路降到 712（-3 注释、-2 联动、-2 下钻配置）。
 
+**第五批 组件实时数据接线（v229，`#1055`）**：`GET /widget/{id}/data/realtime`（`widget.rs:765`）是
+真实实现——按 widget 的 `query_config` 走 `ChartService` 生成图表数据，命中后端进程内缓存时
+返回 `cached:true` + `cached_at`。此前前端只有 `/widget/{id}/data` 的 `fetchWidgetData`，
+属性面板「预览数据」查的是另一条路径，realtime 一直无入口。本批新增
+`fetchWidgetRealtimeData`（`apps/web/src/api/bi/widget.ts`，带 `WidgetRealtimeData` 类型），
+在 `BIVisualizationPage` 属性面板加「实时数据」块：手动「加载/刷新」、缓存命中 Chip +
+`cached_at`、payload JSON 预览，切换选中组件时清空上一个组件的结果。
+不做自动轮询、不做假"实时刷新"动画。池 v229：候选 600→599、下线候选 596→595。
+
+**为什么下线候选这笔账不能批量删**：596 条里 `internal_ref=spec-only` 只有 186 条，抽样
+finance 75 条看，绝大多数是真实业务能力（报表生成、对账会话、账龄、现金流预测、合规控制点），
+只是前端没接；真正无消费的只有 CQRS/事件管道自省一类（`list_published_events` /
+`route_event` / `voucher-summary` / `projection-progress`，全仓 grep 仅定义 + openapi 注册），
+而 `/api/server/ready`、`/api/monitor/metrics/snapshot` 属运维端点必须保留。所以正确处置是分层：
+能力未接 → 接线批次（本条是首例）；诊断残留 → 下线，但删路由必须同步重生成
+`packages/shared-types/src/generated/openapi.d.ts`，而 analytics 不在
+`generate.sh --extract` 的默认服务列表内（finance/hrm/mes/master-data/qms/unified-core/wms/feedback），
+需要先补 `extract_openapi_spec` 测试，属独立批次，不夹在实现批里做。
+
 **P2 弱引用 4 条的定性（2026-12-09）**：P1 收口后池里剩 4 条 P2（读 + 弱引用），逐条查清后 1 条接线、3 条定性阻塞：
 
 | 端点 | 定性 | 处理 |

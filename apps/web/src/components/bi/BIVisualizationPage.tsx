@@ -46,6 +46,7 @@ import {
   fetchWidgetsByDashboard,
   fetchWidget,
   fetchWidgetData,
+  fetchWidgetRealtimeData,
   updateWidget,
   createWidget,
   deleteWidget,
@@ -59,6 +60,7 @@ import {
   type ChartAnnotation,
   type ChartAnnotationType,
   type WidgetDrilldownConfig,
+  type WidgetRealtimeData,
   type DrilldownPath,
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
@@ -166,6 +168,8 @@ const BIVisualizationPage = () => {
   const [, setIsDragging] = useState(false);
   const [dashboardId, setDashboardId] = useState<string>('');
   const [previewData, setPreviewData] = useState<unknown>(null);
+  const [realtimeData, setRealtimeData] = useState<WidgetRealtimeData | null>(null);
+  const [realtimeLoading, setRealtimeLoading] = useState(false);
   const [gaugeError, setGaugeError] = useState<string | null>(null);
 
   const dashboardsQuery = useQuery<Array<{ id: string; name?: string }>>({
@@ -297,6 +301,11 @@ const BIVisualizationPage = () => {
       setGaugeError(extractErrorMessage(e));
     },
   });
+
+  // 切换选中组件时清掉上一个组件的实时结果，避免面板串数据
+  useEffect(() => {
+    setRealtimeData(null);
+  }, [selectedComponent]);
 
   // 选中组件时拉一次服务端详情，面板显示服务端记录而不是只靠本地状态
   const widgetDetailQuery = useQuery<Widget | null>({
@@ -465,6 +474,33 @@ const BIVisualizationPage = () => {
     } catch (e) {
       logger.error('Failed to load widget data:', e);
       setPreviewData(null);
+    }
+  };
+  // 组件实时数据：GET /widget/{id}/data/realtime，走 ChartService 按 query_config 真实查询，
+  // 命中后端进程内缓存时带回 cached=true。手动点击触发，不做自动轮询，避免切组件就压后端。
+  const handleLoadRealtimeData = async () => {
+    if (!selectedComponent) return;
+    setRealtimeLoading(true);
+    try {
+      const res = await fetchWidgetRealtimeData(selectedComponent);
+      if (res.success && res.data) {
+        setRealtimeData(res.data);
+      } else {
+        setRealtimeData(null);
+        addNotification({
+          type: 'error',
+          message: res.message ?? i18n.t('bi.bi_visualization_page.realtime_failed'),
+        });
+      }
+    } catch (e) {
+      logger.error('Failed to load widget realtime data:', e);
+      setRealtimeData(null);
+      addNotification({
+        type: 'error',
+        message: extractErrorMessage(e, i18n.t('bi.bi_visualization_page.realtime_failed')),
+      });
+    } finally {
+      setRealtimeLoading(false);
     }
   };
   const filteredComponents = componentList.filter((comp) => {
@@ -1096,6 +1132,67 @@ const BIVisualizationPage = () => {
                     >
                       {i18n.t('bi.bi_visualization_page.drilldown_save')}
                     </Button>
+                  </Box>
+                  <Divider />
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <Typography
+                      variant='body2'
+                      sx={{ fontWeight: 600 }}
+                    >
+                      {i18n.t('bi.bi_visualization_page.realtime_title')}
+                    </Typography>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
+                      {i18n.t('bi.bi_visualization_page.realtime_hint')}
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Button
+                        size='small'
+                        variant='outlined'
+                        onClick={() => {
+                          void handleLoadRealtimeData();
+                        }}
+                        disabled={realtimeLoading}
+                      >
+                        {realtimeLoading
+                          ? i18n.t('bi.bi_visualization_page.realtime_loading')
+                          : realtimeData
+                            ? i18n.t('bi.bi_visualization_page.realtime_refresh')
+                            : i18n.t('bi.bi_visualization_page.realtime_load')}
+                      </Button>
+                      {realtimeData?.cached ? (
+                        <Chip
+                          size='small'
+                          label={i18n.t('bi.bi_visualization_page.realtime_cached')}
+                        />
+                      ) : null}
+                      {realtimeData?.cached_at ? (
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
+                          {realtimeData.cached_at}
+                        </Typography>
+                      ) : null}
+                    </Box>
+                    {realtimeData ? (
+                      <Box
+                        component='pre'
+                        sx={{
+                          m: 0,
+                          p: 1,
+                          maxHeight: 160,
+                          overflow: 'auto',
+                          bgcolor: 'action.hover',
+                          borderRadius: 1,
+                          fontSize: 12,
+                        }}
+                      >
+                        {JSON.stringify(realtimeData.payload, null, 2)}
+                      </Box>
+                    ) : null}
                   </Box>
                   {previewData ? (
                     <Box

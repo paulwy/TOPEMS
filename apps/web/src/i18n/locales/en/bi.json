@@ -1010,5 +1010,12 @@
   "bi.bi_visualization_page.drilldown_hint": "Levels are maintained on the drilldown-path endpoint; this only records whether the widget enables drilldown and which path it references.",
   "bi.bi_visualization_page.drilldown_save": "Save drilldown settings",
   "bi.bi_visualization_page.drilldown_saved": "Drilldown settings saved",
-  "bi.bi_visualization_page.drilldown_save_failed": "Failed to save drilldown settings"
+  "bi.bi_visualization_page.drilldown_save_failed": "Failed to save drilldown settings",
+  "bi.bi_visualization_page.realtime_title": "Real-time data",
+  "bi.bi_visualization_page.realtime_hint": "Generates chart data from the widget query config on demand; results served from backend cache are labeled (no auto polling)",
+  "bi.bi_visualization_page.realtime_load": "Load real-time data",
+  "bi.bi_visualization_page.realtime_refresh": "Refresh real-time data",
+  "bi.bi_visualization_page.realtime_loading": "Loading…",
+  "bi.bi_visualization_page.realtime_cached": "Cached",
+  "bi.bi_visualization_page.realtime_failed": "Failed to load real-time data"
 }
