@@ -259,7 +259,7 @@ async fn catalog(
 
     let mut board = CatalogBoard::default();
     for row in rows {
-        let product_code: String = row.try_get("product_code").unwrap_or_default();
+        let product_code: String = row.try_get::<Option<String>, _>("product_code").ok().flatten().unwrap_or_default();
         let product_name: String = row
             .try_get("product_name")
             .unwrap_or_else(|_| product_code.clone());

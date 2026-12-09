@@ -247,7 +247,7 @@ pub(crate) fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_j
         "suggested_order_date": row.try_get::<Option<chrono::NaiveDate>, _>("suggested_order_date").ok(),
         "suggested_delivery_date": row.try_get::<Option<chrono::NaiveDate>, _>("suggested_delivery_date").ok(),
         "status": row.try_get::<String, _>("status").ok(),
-        "source_type": row.try_get::<String, _>("source_type").ok(),
+        "source_type": row.try_get::<Option<String>, _>("source_type").ok().flatten(),
         "source_order_id": row.try_get::<Option<Uuid>, _>("source_order_id").ok(),
         "remarks": row.try_get::<Option<String>, _>("remarks").ok(),
         "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
@@ -1222,7 +1222,7 @@ async fn resolve_supplier_for_material(
     material_code: &str,
     tenant_bind: Uuid,
 ) -> Option<Uuid> {
-    let by_relation = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    let by_relation = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "scm",
         r#"
         SELECT sp.supplier_id
@@ -1243,13 +1243,14 @@ async fn resolve_supplier_for_material(
     .unwrap_or_else(|e| {
         tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
         None
-    });
+    })
+    .flatten();
 
     if by_relation.is_some() {
         return by_relation;
     }
 
-    sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "scm",
         r#"
         SELECT po.supplier_id
@@ -1271,6 +1272,7 @@ async fn resolve_supplier_for_material(
         tracing::warn!(error = %e, "SCM 查询失败，按“无记录”继续（降级）");
         None
     })
+    .flatten()
 }
 
 /// 由 MRP 建议生成采购申请（采购申请的"申请→订单"链路已存在，
@@ -1361,7 +1363,7 @@ pub async fn suggestion_to_requisition(
     let unit: Option<String> = existing.try_get("unit").ok();
     let spec: Option<String> = existing.try_get("specification").ok();
     let qty: f64 = existing.try_get("suggested_quantity").unwrap_or(0.0);
-    let mut supplier_id: Option<Uuid> = existing.try_get("supplier_id").ok();
+    let mut supplier_id: Option<Uuid> = existing.try_get::<Option<Uuid>, _>("supplier_id").ok().flatten();
     let mut supplier_name: Option<String> = existing.try_get("supplier_name").ok();
     let suggestion_number: String = existing
         .try_get::<String, _>("suggestion_number")
