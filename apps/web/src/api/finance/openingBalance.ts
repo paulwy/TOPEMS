@@ -99,7 +99,7 @@ export const openingBalanceApi = {
     return this.remove(id);
   },
 
-  async import(
+  async importBatch(
     data: CreateOpeningBalanceRequest[]
   ): Promise<ApiResponse<{ success_count: number; failed_count: number; errors: string[] }>> {
     return apiClient.finance.post<{

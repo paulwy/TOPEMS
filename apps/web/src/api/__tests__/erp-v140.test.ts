@@ -223,7 +223,7 @@ describe('V140 ERP - openingBalanceApi', () => {
         credit_balance: 0,
       },
     ];
-    await openingBalanceApi.import(data);
+    await openingBalanceApi.importBatch(data);
     expect(mockClient.post).toHaveBeenCalledWith('/accounts/opening-balances/batch', data);
   });
 
