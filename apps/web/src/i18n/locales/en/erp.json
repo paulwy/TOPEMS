@@ -814,7 +814,7 @@
   "erp.nav.erp-mdm-gateway_desc": "Route / batch / aggregate / stats for the master-data gateway (in-memory implementation)",
   "erp.mdm_gateway_page.title": "MDM gateway console",
   "erp.mdm_gateway_page.subtitle": "Master-data gateway: single route, batch routes and runtime stats",
-  "erp.mdm_gateway_page.memory_notice": "Note: the backend gateway is an in-process, in-memory implementation (hard-coded route table, responses not persisted and not forwarded downstream). This page is for integration testing only.",
+  "erp.mdm_gateway_page.memory_notice": "Note: requests from this page are actually forwarded by the backend gateway to the aggregate entry (MONOLITH_SERVICE_URL, falling back to this service port), passing downstream auth, status codes and bodies through unchanged. Stats are per-process forward counters reset on restart; aggregate query is not implemented yet (returns 501).",
   "erp.mdm_gateway_page.stats_title": "Gateway stats",
   "erp.mdm_gateway_page.stat_requests": "Total requests",
   "erp.mdm_gateway_page.stat_errors": "Errors",
