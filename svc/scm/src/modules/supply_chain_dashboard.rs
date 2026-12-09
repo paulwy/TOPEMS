@@ -188,8 +188,8 @@ pub async fn overview(
             "approved_orders": row.try_get::<i64, _>("approved_orders").unwrap_or(0),
             "rejected_orders": row.try_get::<i64, _>("rejected_orders").unwrap_or(0),
             "completed_orders": row.try_get::<i64, _>("completed_orders").unwrap_or(0),
-            "total_amount": row.try_get::<f64, _>("total_amount").unwrap_or(0.0),
-            "avg_order_amount": row.try_get::<f64, _>("avg_order_amount").unwrap_or(0.0),
+            "total_amount": row.try_get::<Option<f64>, _>("total_amount").ok().flatten().unwrap_or(0.0),
+            "avg_order_amount": row.try_get::<Option<f64>, _>("avg_order_amount").ok().flatten().unwrap_or(0.0),
         });
     }
 
