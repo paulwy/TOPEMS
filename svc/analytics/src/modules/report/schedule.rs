@@ -2,6 +2,7 @@
 
 use axum::{
     extract::{Path, State},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Extension, Json, Router,
 };
@@ -154,28 +155,44 @@ pub struct ScheduleExecutionRecord {
     pub completed_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:schedule:read"])),
     path = "/schedules",
     tag = "Schedules",
     operation_id = "list_schedules",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn list_schedules(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing schedules");
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let schedules = sqlx::query(
@@ -195,12 +212,7 @@ pub async fn list_schedules(
 
     let schedules = match schedules {
         Ok(rows) => rows,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list schedules: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to list schedules: {}", e)),
     };
 
     let result: Vec<serde_json::Value> = schedules
@@ -231,6 +243,7 @@ pub async fn list_schedules(
         "data": result,
         "total": result.len()
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -239,13 +252,17 @@ pub async fn list_schedules(
     path = "/schedules",
     tag = "Schedules",
     operation_id = "create_schedule",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_schedule(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateScheduleRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating schedule: {}", req.name);
 
     let id = Uuid::new_v4();
@@ -253,12 +270,7 @@ pub async fn create_schedule(
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query(
@@ -290,16 +302,11 @@ pub async fn create_schedule(
                 "success": true,
                 "message": "Schedule created",
                 "data": id
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit schedule: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit schedule: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create schedule: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create schedule: {}", e)),
     }
 }
 
@@ -309,23 +316,23 @@ pub async fn create_schedule(
     path = "/schedules/{id}",
     tag = "Schedules",
     operation_id = "get_schedule",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_schedule(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting schedule: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let schedule = sqlx::query(
@@ -364,15 +371,16 @@ pub async fn get_schedule(
                 "created_at": s.get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at"),
                 "updated_at": s.get::<Option<chrono::DateTime<chrono::Utc>>, _>("updated_at"),
             }
-        })),
-        Ok(None) => Json(topems_shared_core::response::error_value(
+        }))
+            .into_response(),
+        Ok(None) => err_json(
             404,
             "Schedule not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
+        ),
+        Err(e) => err_json(
             500,
             &format!("Failed to get schedule: {}", e),
-        )),
+        ),
     }
 }
 
@@ -382,24 +390,24 @@ pub async fn get_schedule(
     path = "/schedules/{id}",
     tag = "Schedules",
     operation_id = "update_schedule",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_schedule(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateScheduleRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating schedule: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query(
@@ -426,24 +434,16 @@ pub async fn update_schedule(
     .await;
 
     match result {
-        Ok(r) if r.rows_affected() == 0 => Json(topems_shared_core::response::error_value(
-            404,
-            "Schedule not found or already deleted",
-        )),
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Schedule not found or already deleted"),
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
                 "message": "Schedule updated"
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit schedule: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit schedule: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update schedule: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to update schedule: {}", e)),
     }
 }
 
@@ -453,23 +453,23 @@ pub async fn update_schedule(
     path = "/schedules/{id}",
     tag = "Schedules",
     operation_id = "delete_schedule",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn delete_schedule(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting schedule: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query!(
@@ -484,24 +484,16 @@ pub async fn delete_schedule(
     .await;
 
     match result {
-        Ok(r) if r.rows_affected() == 0 => Json(topems_shared_core::response::error_value(
-            404,
-            "Schedule not found or already deleted",
-        )),
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Schedule not found or already deleted"),
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
                 "message": "Schedule deleted"
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit schedule: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit schedule: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete schedule: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to delete schedule: {}", e)),
     }
 }
 
@@ -511,25 +503,25 @@ pub async fn delete_schedule(
     path = "/schedules/{id}/execute",
     tag = "Schedules",
     operation_id = "execute_schedule",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn execute_schedule(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Executing schedule: {}", id);
 
     let now = chrono::Utc::now();
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query(
@@ -547,24 +539,16 @@ pub async fn execute_schedule(
     .await;
 
     match result {
-        Ok(r) if r.rows_affected() == 0 => Json(topems_shared_core::response::error_value(
-            404,
-            "Schedule not found or already deleted",
-        )),
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Schedule not found or already deleted"),
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
                 "message": "Schedule execution triggered"
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit schedule: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit schedule: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to execute schedule: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to execute schedule: {}", e)),
     }
 }
 
@@ -574,23 +558,22 @@ pub async fn execute_schedule(
     path = "/schedules/{id}/history",
     tag = "Schedules",
     operation_id = "get_execution_history",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_execution_history(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting execution history for schedule: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let records = sqlx::query(
@@ -609,12 +592,7 @@ pub async fn get_execution_history(
 
     let records = match records {
         Ok(rows) => rows,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to load execution history: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to load execution history: {}", e)),
     };
 
     let result: Vec<serde_json::Value> = records
@@ -638,6 +616,7 @@ pub async fn get_execution_history(
         "data": result,
         "total": result.len()
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -647,9 +626,11 @@ pub async fn get_execution_history(
     params(
         ("id" = String, Path, description = "id")
     ),
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "Report"
 )]
@@ -657,17 +638,12 @@ pub async fn toggle_schedule(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Toggling schedule: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query(
@@ -685,24 +661,16 @@ pub async fn toggle_schedule(
     .await;
 
     match result {
-        Ok(r) if r.rows_affected() == 0 => Json(topems_shared_core::response::error_value(
-            404,
-            "Schedule not found or already deleted",
-        )),
+        Ok(r) if r.rows_affected() == 0 => err_json(404, "Schedule not found or already deleted"),
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
                 "message": "Schedule status toggled"
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit schedule: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit schedule: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to toggle schedule: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to toggle schedule: {}", e)),
     }
 }
 
