@@ -366,7 +366,7 @@
 ### frontend database（2 条）
 
 - `fe-permission-codes` — `node scripts/audit-fe-permission-codes.mjs --gate`
-- `status-vocab` — `if node scripts/audit-status-vocabulary.mjs --gate; then exit 0; fi`
+- `status-vocab` — `if node scripts/audit-status-vocabulary.mjs --gate && node scripts/audit-status-vocabulary.mjs --check; then`
 
 ### frontend design-tokens（2 条）
 

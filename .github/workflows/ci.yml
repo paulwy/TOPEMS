@@ -203,6 +203,8 @@ jobs:
             ci:
               - '.github/**'
               - 'scripts/**'
+              # status-vocab 候选清单是生成物，纯 md 刷新也要跑新鲜度校验
+              - 'docs/database/status-vocabulary-candidates.md'
               - 'deploy/docker/**'
               # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
               - 'deny.toml'
@@ -875,6 +877,9 @@ jobs:
 
       - name: Run status provenance gate (fail on values backend never produces)
         run: node scripts/ci/check-status-provenance.mjs --gate
+
+      - name: Check status vocabulary baseline freshness (count/samples/note drift)
+        run: node scripts/audit-status-vocabulary.mjs --check
 
   # ──────────────────────────────────────────────────────────────────────────
   # seed-quality：种子/演示迁移质量门禁（2026-12-01 种子审计后新增）
