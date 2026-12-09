@@ -1381,3 +1381,25 @@ widget 四条 SQL 缺 `deleted_at IS NULL`（等带库环境修）。
 契约无变化（`openapi-gen` 新增 0 条）。前端 finance 侧尚无导出入口，留下一批接线。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十七批」。
+
+## v244（报表导出口径统一 + 前端接线，582/578 不变，#1141）
+
+第十七批（#1138）的增强版 CSV 与页面法定报表不是同一套取数（增强版按租户全量、不看公司），
+本批把四个导出入口统一到一个实现 `financial_reports::build_statutory_report_csv`：
+
+| 端点 | 现状 |
+|---|---|
+| `POST /api/finance/reports/export` | 真实 CSV（法定报表、company_id 必传） |
+| `GET /reports/export` | 同上（补 `company_id`/`period`/`currency_code`/`format` 等参数注解） |
+| `GET /reports/balance-sheet/export` | 假 JSON → 真实 `text/csv` 附件 |
+| `GET /reports/income-statement/export` | 假 JSON → 真实 `text/csv` 附件 |
+| `GET /reports/cash-flow/export` | 假 JSON → 诚实 501（现金流分类数据源未接通） |
+
+取数路径与页面 `GET /reports/balance-sheet` 完全一致：先取 `finance.financial_reports` 存档，
+无存档才 `get_statutory_reports` 实时聚合。
+
+前端 `FinancialAnalysisPage` 资产负债/利润表 tab 的「导出」按钮改调后端真文件（原来只拼 3～5 行汇总）。
+`ReportQueryParams` 放宽 `org_id`、新增 `company_id`。
+
+契约：单服务提取后精确替换 5 个 operation，paths/ops 仍 4254/5780，逐端点比对其余部分完全一致。
+遗留：`check-openapi-coverage` 在 main 上即有 1 条 ERP 漂移（consolidation generate 未注册），非本批。

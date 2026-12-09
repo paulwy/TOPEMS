@@ -773,6 +773,8 @@ pub struct ExportReportRequest {
     /// 报表类型：balance_sheet / income_statement / cash_flow / financial_analysis / comparative
     pub report_type: String,
     pub period: String,
+    /// 公司 ID：与 GET /reports/balance-sheet 同口径，报表必须按公司出。
+    pub company_id: Option<String>,
     /// 导出格式：xlsx / pdf / csv
     pub format: Option<String>,
 }
@@ -788,186 +790,23 @@ pub struct ExportReportResponse {
     pub generated_at: String,
 }
 
-/// 把一行写进内存 CSV（写入无 IO，失败仅可能是序列化，忽略返回不影响数据）。
-fn csv_push(wtr: &mut csv::Writer<Vec<u8>>, rec: &[String]) {
-    let _ = wtr.write_record(rec);
-}
-
-fn dec_str(v: &Decimal) -> String {
-    v.to_string()
-}
-
-/// 生成真实报表 CSV：目前只支持有真实账务数据源的两张主表。
-///
-/// - `balance_sheet`：五段科目（流动/非流动资产、流动/非流动负债、权益）+ 四项合计
-/// - `income_statement`：利润表科目 + 四个关键指标
-///
-/// 现金流量表增强版本身缺分类数据源（`get_enhanced_cash_flow_handler` 仍是 501），
-/// 合并报表依赖上游 ERP 生成能力，故不在此处凭猜构造列。
-pub async fn build_report_csv(
-    service: &FinanceService,
-    tenant_id: uuid::Uuid,
-    report_type: &str,
-    period: &str,
-    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-) -> Result<(String, Vec<u8>), TopemsError> {
-    let mut wtr = csv::Writer::from_writer(Vec::new());
-
-    match report_type {
-        "balance_sheet" => {
-            let current = service.get_balance_sheet(tenant_id, period, txn).await?;
-            let previous = match previous_period(period) {
-                Some(p) => Some(service.get_balance_sheet(tenant_id, &p, txn).await?),
-                None => None,
-            };
-            let last_year = match last_year_period(period) {
-                Some(p) => Some(service.get_balance_sheet(tenant_id, &p, txn).await?),
-                None => None,
-            };
-            let report =
-                generate_balance_sheet(period, &current, previous.as_ref(), last_year.as_ref());
-
-            csv_push(
-                &mut wtr,
-                &[
-                    "section".to_string(),
-                    "account_code".to_string(),
-                    "account_name".to_string(),
-                    "amount".to_string(),
-                    "period_amount".to_string(),
-                    "year_amount".to_string(),
-                    "percentage".to_string(),
-                ],
-            );
-            let sections: [(&str, &Vec<BalanceSheetItem>); 5] = [
-                ("current_assets", &report.current_assets),
-                ("non_current_assets", &report.non_current_assets),
-                ("current_liabilities", &report.current_liabilities),
-                ("non_current_liabilities", &report.non_current_liabilities),
-                ("equity", &report.equity),
-            ];
-            for (section, items) in sections {
-                for it in items {
-                    csv_push(
-                        &mut wtr,
-                        &[
-                            section.to_string(),
-                            it.account_code.clone(),
-                            it.account_name.clone(),
-                            dec_str(&it.amount),
-                            dec_str(&it.period_amount),
-                            dec_str(&it.year_amount),
-                            dec_str(&it.percentage),
-                        ],
-                    );
-                }
-            }
-            for (name, value) in [
-                ("total_current_assets", &report.total_current_assets),
-                ("total_non_current_assets", &report.total_non_current_assets),
-                ("total_assets", &report.total_assets),
-                (
-                    "total_current_liabilities",
-                    &report.total_current_liabilities,
-                ),
-                (
-                    "total_non_current_liabilities",
-                    &report.total_non_current_liabilities,
-                ),
-                ("total_liabilities", &report.total_liabilities),
-                ("total_equity", &report.total_equity),
-            ] {
-                csv_push(
-                    &mut wtr,
-                    &[
-                        "total".to_string(),
-                        name.to_string(),
-                        String::new(),
-                        dec_str(value),
-                        String::new(),
-                        String::new(),
-                        String::new(),
-                    ],
-                );
-            }
-        }
-        "income_statement" => {
-            let current = service.get_income_statement(tenant_id, period, txn).await?;
-            let previous = match previous_period(period) {
-                Some(p) => Some(service.get_income_statement(tenant_id, &p, txn).await?),
-                None => None,
-            };
-            let report = generate_income_statement(period, &current, previous.as_ref());
-
-            csv_push(
-                &mut wtr,
-                &[
-                    "project_code".to_string(),
-                    "project_name".to_string(),
-                    "current_amount".to_string(),
-                    "previous_amount".to_string(),
-                    "year_cumulative".to_string(),
-                    "yoy_change".to_string(),
-                ],
-            );
-            for it in &report.items {
-                csv_push(
-                    &mut wtr,
-                    &[
-                        it.project_code.clone(),
-                        it.project_name.clone(),
-                        dec_str(&it.current_amount),
-                        dec_str(&it.previous_amount),
-                        dec_str(&it.year_cumulative),
-                        dec_str(&it.yoy_change),
-                    ],
-                );
-            }
-            for (name, value) in [
-                ("operating_revenue", &report.operating_revenue),
-                ("operating_cost", &report.operating_cost),
-                ("period_expenses", &report.period_expenses),
-                ("total_profit", &report.total_profit),
-                ("net_profit", &report.net_profit),
-                ("gross_margin", &report.gross_margin),
-                ("net_margin", &report.net_margin),
-                ("expense_ratio", &report.expense_ratio),
-            ] {
-                csv_push(
-                    &mut wtr,
-                    &[
-                        format!("total.{name}"),
-                        String::new(),
-                        dec_str(value),
-                        String::new(),
-                        String::new(),
-                        String::new(),
-                    ],
-                );
-            }
-        }
-        other => {
-            return Err(TopemsError::ServiceError {
-                status_code: 400,
-                message: format!(
-                    "暂不支持导出报表类型 {other}：仅 balance_sheet / income_statement 有真实数据源"
-                ),
-            })
-        }
-    }
-
-    let bytes = wtr.into_inner().map_err(|e| {
-        TopemsError::internal(
-            "finance.reports.export",
-            std::io::Error::other(e.to_string()),
-        )
-    })?;
-    let file_name = format!(
-        "finance_{}_{}.csv",
-        report_type,
-        period.replace(|c: char| !c.is_ascii_digit() && c != '-', "")
-    );
-    Ok((file_name, bytes))
+/// CSV 附件响应：四个导出入口（POST /reports/export、GET /reports/export、
+/// GET /reports/balance-sheet/export、GET /reports/income-statement/export）共用，
+/// 避免各自手写 Content-Disposition 出现转义差异。
+pub fn csv_attachment_response(file_name: &str, bytes: Vec<u8>) -> Response {
+    let disposition = HeaderValue::from_str(&format!("attachment; filename=\"{file_name}\""))
+        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
+    (
+        [
+            (
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/csv; charset=utf-8"),
+            ),
+            (header::CONTENT_DISPOSITION, disposition),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 // ==================== Handlers ====================
@@ -1282,6 +1121,21 @@ pub async fn export_report_handler(
         .into_response();
     }
 
+    let company_id = match req
+        .company_id
+        .as_deref()
+        .and_then(|v| uuid::Uuid::parse_str(v.trim()).ok())
+    {
+        Some(v) => v,
+        None => {
+            return ApiResponse::<serde_json::Value>::error(
+                400,
+                "company_id 必传（报表按公司出，单公司租户也不省略）",
+            )
+            .into_response()
+        }
+    };
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::<serde_json::Value>::error(500, "请求事务缺失").into_response();
@@ -1289,27 +1143,25 @@ pub async fn export_report_handler(
     let tenant_id = get_tenant_id_from_claims(&claims);
     let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
 
-    let (file_name, bytes) =
-        match build_report_csv(&service, tenant_id, &req.report_type, &req.period, txn).await {
-            Ok(v) => v,
-            Err(e) => {
-                return crate::shared::err_resp::<serde_json::Value, _>(e).into_response();
-            }
-        };
-
-    let disposition = HeaderValue::from_str(&format!("attachment; filename=\"{file_name}\""))
-        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
-    (
-        [
-            (
-                header::CONTENT_TYPE,
-                HeaderValue::from_static("text/csv; charset=utf-8"),
-            ),
-            (header::CONTENT_DISPOSITION, disposition),
-        ],
-        bytes,
+    let (file_name, bytes) = match crate::modules::financial_reports::build_statutory_report_csv(
+        &state.db,
+        &service,
+        tenant_id,
+        company_id,
+        &req.report_type,
+        &req.period,
+        "CNY",
+        txn,
     )
-        .into_response()
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            return crate::shared::err_resp::<serde_json::Value, _>(e).into_response();
+        }
+    };
+
+    csv_attachment_response(&file_name, bytes)
 }
 
 // ==================== 路由 ====================

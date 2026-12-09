@@ -728,7 +728,10 @@ export interface VoucherQueryParams {
 }
 
 export interface ReportQueryParams {
-  org_id: string;
+  // 后端报表端点按 company_id 取数（单公司租户也不省略）；org_id 是早期口径，
+  // 现已不是必填，放宽为可选以免调用方被迫编一个组织 ID。
+  org_id?: string;
+  company_id?: string;
   period: string;
   year?: number;
   month?: number;
