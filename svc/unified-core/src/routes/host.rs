@@ -385,7 +385,6 @@ where
 {
     Router::new()
         .route("/", get(list_reports))
-        // api-dup-exempt: 单段资源详情，归一化后与 integration /{entity} 同形，语义与路径都不同
         .route("/{id}", get(get_report))
         .route("/{id}/refresh", post(refresh_report))
         .layer(Extension(db))
@@ -510,7 +509,6 @@ where
     S: Clone + Send + Sync + 'static,
 {
     Router::new()
-        // api-dup-exempt: 网关别名，挂载前缀 /api/mf 与 core 的 /mf 不同，不是同一路径
         .route(
             "/registry",
             get(get_registry_gateway).post(push_registry_gateway),
@@ -525,9 +523,7 @@ where
 {
     Router::new()
         .route("/", get(list_reports_gateway))
-        // api-dup-exempt: 网关别名，挂载前缀 /api/reports 与 core 的 /reports 不同
         .route("/{id}", get(get_report_gateway))
-        // api-dup-exempt: 同上，别名前缀不同；单段参数归一化后与 integration /{entity} 同形但语义不同
         .route("/{id}/refresh", post(refresh_report_gateway))
         .layer(Extension(db))
 }

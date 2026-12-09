@@ -18,7 +18,7 @@ zh_term,standard_en,category,notes,allowed_aliases
 创建失败,Create failed,ACTION_RESULT,所有"XX 失败"统一句式: Verb + past + lowercase failed 含空格（非驼峰）,
 取消,Cancel,UI_COMMON,按钮统一用 Cancel（祈使句动词原形）；取消/取消了/Cancelled 不保留,
 删除失败,Delete failed,ACTION_RESULT,句式: Verb past + failed（过去式修饰动词）,
-启用,Enabled,UI_COMMON,状态列值（"开关状态"）→ Enable 用作按钮动词；此处为状态值统一 Enabled,"Enable"
+启用,Enabled,UI_COMMON,状态列值（"开关状态"）→ Enable 用作按钮动词；此处为状态值统一 Enabled
 全部状态,All Statuses,UI_COMMON,过滤器下拉头；All Status (无复数)不规范；AllStatus（无空格）是旧驼峰应移除,
 创建时间,Created At,TIME_DATE,表格列头统一 Created At / Updated At 两词首大写 + 空格,
 更新失败,Update failed,ACTION_RESULT,同创建失败句式,
