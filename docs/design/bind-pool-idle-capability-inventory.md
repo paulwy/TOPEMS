@@ -1531,3 +1531,28 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 38 个 op 的 `responses`（200 改写 + 新增 501/500），paths/ops 仍 4254/5780，105 处 leaf 差异全在目标 op 内。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十五批」。
+## v252（erp 主数据同步 / 同步 V2 / 合规审计诚实化，582/578 不变，#1161）
+
+三份文件 `sqlx` 均 0 次：
+
+- `master_data_sync.rs`（1101→561，11 条）：`SyncStore` 内存 Vec，私有 `simulate_sync_step` 直接 `let _ = (target_system, operation); true`——任何目标系统、任何操作恒成功；死信重放只改内存状态。
+- `master_data_sync_v2.rs`（706→380，6 条）：`lazy_static` 的 `SYNC_ENGINE_V2_STORE`，`new()` 启动时生成 `tenant-a/b/c × 3` 条假任务，状态按 `i%4` 编、失败原因「同步失败: 网络超时 #i」。
+- `master_data_compliance_audit.rs`（1033→429，9 条）：`LazyLock<ComplianceAuditStore>` + `ensure_compliance_audit_initialized()` 预置写死的合规规则与审计发现，框架/评级/报告/评分卡全部内存计算。
+
+| 模块 | 端点 | 现状 |
+|---|---|---|
+| 同步 | jobs 的 create/get/list、retry/cancel、`compensate`、`stats`、dead-letters 的 list/replay/batch-replay/delete | 内存模拟、恒成功 → 诚实 501 |
+| 同步 V2 | jobs 的 create/list/get、dead-letters retry/batch-retry、`stats` | 内存种子任务 → 诚实 501 |
+| 合规审计 | audit 的 rules list/create、`check`、`findings`、resolve、`report`（get/post）、`scorecard`、`stats` | 内存规则/发现种子 → 诚实 501 |
+
+删除 `SyncStore`/`get_sync_store`/`execute_sync_job`/`simulate_sync_step`/`simulate_compensation`、`SYNC_ENGINE_V2_STORE` 及种子、`ComplianceAuditStore` 与全部私有业务函数；types 与请求 DTO 保留。
+
+| 组 | 200 | 204 | 501 | 500 |
+|---|---|---|---|---|
+| sync（11） | 保留 10 条带 content 的 200 | delete 204→200 | 11 | 11 |
+| sync_v2（6） | 保留 6 条带 content 的 200 | — | 6 | 6 |
+| compliance（9） | 保留 9 条纯 description 的 200 | — | 9 | 9 |
+
+契约：同步 26 个 op 的 `responses`，paths/ops 仍 4254/5780，54 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十六批」。

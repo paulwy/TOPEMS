@@ -1143,6 +1143,68 @@ rolled_back_at 必须落到 SQL」。`default_tasks_for` / `record_event` 的单
 消除「同一模块一半真一半假」。池 582/578 不变；paths/ops 仍 4254/5780，
 契约同步 38 个 op 的 `responses`，105 处 leaf 差异全在目标 op 内。
 
+## 第二十六批：erp 主数据同步 / 同步 V2 / 合规审计三次诚实化（v252，PR #1161）
+
+三份文件全部 `sqlx` 出现 0 次，是本条线里假程度最深的一批：
+
+**一、`master_data_sync.rs`（1101 行，0 sqlx，11 条端点）**
+
+`SyncStore { jobs: Mutex<Vec<SyncJob>>, dead_letters: Mutex<Vec<DeadLetterEntry>> }` 挂在
+`OnceLock<Arc<...>>` 上，创建任务只 push 内存 Vec。最赤裸的是两个私有函数：
+
+```rust
+async fn simulate_sync_step(target_system: &str, operation: &str) -> bool {
+    let _ = (target_system, operation);
+    true
+}
+```
+
+`simulate_compensation` 同样直接 `true`——**任何目标系统、任何操作都恒成功**，
+死信重放与批量重放也只是把内存条目改回 pending、计个数字。库里没有同步任务表与死信表。
+
+处理：11 条统一 `not_implemented(SYNC_NOT_IMPLEMENTED)`，删除 `SyncStore`、`get_sync_store`、
+`execute_sync_job`、`simulate_sync_step`、`simulate_compensation`，清掉 `Arc` / `Mutex` /
+`StatusCode` 导入。`delete_dead_letter` 原签名是 `Result<StatusCode, (StatusCode, Json<...>)>`，
+改为 `ApiResponse<serde_json::Value>` 才能走统一响应类型。文件 1101→561 行。
+
+**二、`master_data_sync_v2.rs`（706 行，0 sqlx，6 条端点）**
+
+`lazy_static! { static ref SYNC_ENGINE_V2_STORE: tokio::sync::Mutex<SyncEngineV2Store> }`，
+`SyncEngineV2Store::new()` 在启动时直接生成 `tenant-a/tenant-b/tenant-c × 3` 条假任务：
+状态按 `i % 4` 编成 completed/running/pending/failed，失败原因写「同步失败: 网络超时 #i」，
+优先级队列与 `tenant_stats` 也是内存记账。单测只覆盖 pub 类型的序列化。
+
+处理：6 条统一 `not_implemented(SYNC_V2_NOT_IMPLEMENTED)`，删除 store 与种子（注意插入点必须
+落在首个 `#[utoipa::path(` 之前，否则会把注解一起删掉——本批踩过）。文件 706→380 行。
+
+**三、`master_data_compliance_audit.rs`（1033 行，0 sqlx，9 条端点）**
+
+`LazyLock<ComplianceAuditStore { rules, findings, initialized }` 三个 `tokio::sync::Mutex`；
+`ensure_compliance_audit_initialized()` 首次调用时预置写死的合规规则清单与审计发现，
+规则框架（GDPR/SOX/ISO27001/数据治理/内部策略/自定义）与评级（A–F）都在代码里算，
+报告与评分卡对内存数据汇总。库里没有合规规则表、审计发现表。
+
+处理：9 条统一 `not_implemented(COMPLIANCE_NOT_IMPLEMENTED)`，删除存储段与全部私有业务函数
+（`ensure_compliance_audit_initialized` / `create_compliance_rule` / `list_compliance_rules` /
+`run_compliance_check` / `get_audit_findings` / `resolve_finding` / `generate_audit_report` /
+`get_audit_scorecard` / `get_compliance_audit_stats` 等），清掉 `LazyLock` 导入。
+types（`ComplianceRule`、`AuditFinding`、`AuditScorecard` 等）与请求 DTO 保留待整模块下线清理。
+文件 1033→429 行。
+
+契约：26 个 operation 的 `responses` 只做状态码同步——原有带 `content` 的 200 条目原样保留，
+`delete_dead_letter` 的 204 改为 200（源码注解与返回类型都已是 200），统一补 501（写明内存形态）
+与 500（「服务内部错误」）的纯 description。paths/ops 仍 4254/5780，逐 leaf 比对 54 处差异
+全部落在目标 op 的 `responses` 内。注解路径有 4 条带 `/api/erp` 前缀（合规审计的 rules/check/
+resolve/stats），其余为相对写法，`check-route-annotation-paths.py` 确认未登记漂移 0。
+
+### 本批结论（第二十六批）
+
+池内 17 条（sync 5 + sync_v2 4 + compliance 8）从「内存模拟 / 恒成功 / 预置种子」变为诚实 501；
+池外 9 条（`create_sync_job`、`get_sync_job`、`list_sync_jobs`、`retry_sync_job`、`cancel_sync_job`、
+`get_sync_stats`、`create_sync_job_v2`、`list_sync_jobs_v2`、`resolve_finding_handler` 等）一并处理，
+避免同模块一半真一半假。池 582/578 不变（P0 0 / P1 1 / P2 3）：501 不等于下线，端点仍然存在。
+nextest 1839 项全过（`test_sync_status_serialization` 等类型序列化单测保留）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

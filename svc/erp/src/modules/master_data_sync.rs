@@ -4,13 +4,18 @@
 //! 以及同步统计和死信队列管理。使用内存存储（非持久化）。
 //! 从 master_data_refs.rs 拆分。
 
+// 本模块 11 条端点全部在进程内 LazyLock/Arc<SyncStore> 里跑，文件内 sqlx 出现 0 次；
+// 同步执行是 simulate_sync_step() 直接 `let _ = (target_system, operation); true`，
+// 即任何目标系统、任何操作都恒成功，前端拿到的「同步完成」与真实系统毫无关系；
+// 补偿执行同样是 simulate_compensation() 恒 true。
+// 现统一诚实 501，模拟器与 store 删除，types 与请求 DTO 保留待整模块下线清理。
+
+const SYNC_NOT_IMPLEMENTED: &str = "主数据同步未接入真实目标系统：此前同步与补偿都是 simulate 函数直接返回 true，任务状态、步骤、死信全存进程内 LazyLock，没有任何出站调用或落库；「同步完成」不代表任何系统真的收到了数据。";
+
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
 use axum::Json;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::sync::Mutex;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
@@ -185,30 +190,12 @@ pub struct BatchReplayRequest {
 
 // --- 内存存储 ---
 
-struct SyncStore {
-    jobs: Mutex<Vec<SyncJob>>,
-    dead_letters: Mutex<Vec<DeadLetterEntry>>,
-}
-
-fn get_sync_store() -> Arc<SyncStore> {
-    use std::sync::OnceLock;
-    static STORE: OnceLock<Arc<SyncStore>> = OnceLock::new();
-    STORE
-        .get_or_init(|| {
-            Arc::new(SyncStore {
-                jobs: Mutex::new(Vec::new()),
-                dead_letters: Mutex::new(Vec::new()),
-            })
-        })
-        .clone()
-}
-
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:master-data:write"])),
     path = "/erp/master-data/sync/jobs",
     tag = "Master Data",
-    responses((status = 200, description = "创建同步任务成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(
     clippy::as_conversions,
@@ -216,61 +203,10 @@ fn get_sync_store() -> Arc<SyncStore> {
     clippy::cast_possible_wrap
 )]
 pub async fn create_sync_job(
-    State(state): State<ApiState>,
-    Json(payload): Json<CreateSyncJobRequest>,
+    State(_state): State<ApiState>,
+    Json(_payload): Json<CreateSyncJobRequest>,
 ) -> ApiResponse<SyncJob> {
-    let _ = &state;
-    let now = chrono::Utc::now();
-    let job_id = uuid::Uuid::new_v4().to_string();
-    let max_retries = payload.max_retries.unwrap_or(3);
-
-    let steps: Vec<SyncStep> = payload
-        .target_systems
-        .iter()
-        .enumerate()
-        .map(|(i, system)| SyncStep {
-            id: format!("step-{}-{}", job_id, i),
-            step_name: format!("sync_to_{}", system),
-            target_system: system.clone(),
-            status: SyncStatus::Pending,
-            order: i as i32,
-            retry_count: 0,
-            max_retries,
-            started_at: None,
-            completed_at: None,
-            error_message: None,
-            compensation_status: None,
-        })
-        .collect();
-
-    let job = SyncJob {
-        id: job_id.clone(),
-        entity_type: payload.entity_type,
-        entity_id: payload.entity_id,
-        operation: payload.operation,
-        status: SyncStatus::Pending,
-        source_system: payload.source_system,
-        target_systems: payload.target_systems,
-        steps,
-        current_step: 0,
-        retry_count: 0,
-        max_retries,
-        created_at: now,
-        updated_at: now,
-        completed_at: None,
-        error_message: None,
-    };
-
-    let store = get_sync_store();
-    let mut jobs = store.jobs.lock().await;
-    jobs.push(job.clone());
-    drop(jobs);
-
-    tokio::spawn(async move {
-        execute_sync_job(job_id).await;
-    });
-
-    ApiResponse::success(job, "同步任务创建成功")
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 #[allow(
@@ -278,109 +214,6 @@ pub async fn create_sync_job(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap
 )]
-#[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
-async fn execute_sync_job(job_id: String) {
-    let store = get_sync_store();
-    let mut jobs = store.jobs.lock().await;
-
-    let Some(job_pos) = jobs.iter().position(|j| j.id == job_id) else {
-        return;
-    };
-
-    jobs[job_pos].status = SyncStatus::Running;
-    jobs[job_pos].updated_at = chrono::Utc::now();
-
-    let operation = jobs[job_pos].operation.clone();
-    let job_id_clone = jobs[job_pos].id.clone();
-    let entity_type = jobs[job_pos].entity_type.clone();
-    let steps_count = jobs[job_pos].steps.len();
-
-    let mut all_completed = true;
-    let mut has_failure = false;
-    let mut dead_letters_to_add: Vec<DeadLetterEntry> = Vec::new();
-
-    for i in 0..steps_count {
-        jobs[job_pos].current_step = i as i32;
-        let step = &mut jobs[job_pos].steps[i];
-        step.status = SyncStatus::Running;
-        step.started_at = Some(chrono::Utc::now());
-        let target_system = step.target_system.clone();
-        let step_id = step.id.clone();
-        let step_max_retries = step.max_retries;
-        let mut step_retry_count = step.retry_count;
-
-        let success = simulate_sync_step(&target_system, &operation);
-
-        if success {
-            step.status = SyncStatus::Completed;
-            step.completed_at = Some(chrono::Utc::now());
-        } else {
-            step.status = SyncStatus::Failed;
-            step.error_message = Some(format!("同步到 {} 失败", target_system));
-            all_completed = false;
-            has_failure = true;
-
-            if step_retry_count < step_max_retries {
-                step_retry_count += 1;
-                step.retry_count = step_retry_count;
-                let retry_success = simulate_sync_step(&target_system, &operation);
-                if retry_success {
-                    step.status = SyncStatus::Completed;
-                    step.completed_at = Some(chrono::Utc::now());
-                    step.error_message = None;
-                    all_completed = true;
-                    has_failure = false;
-                }
-            }
-
-            if step.status == SyncStatus::Failed {
-                let dead_letter = DeadLetterEntry {
-                    id: uuid::Uuid::new_v4().to_string(),
-                    job_id: job_id_clone.clone(),
-                    step_id: step_id.clone(),
-                    entity_type: entity_type.clone(),
-                    operation: operation.clone(),
-                    error_message: step.error_message.clone().unwrap_or_default(),
-                    retry_count: step_retry_count,
-                    created_at: chrono::Utc::now(),
-                    last_retry_at: None,
-                };
-                dead_letters_to_add.push(dead_letter);
-            }
-        }
-    }
-
-    if all_completed {
-        jobs[job_pos].status = SyncStatus::Completed;
-    } else if has_failure {
-        let completed_count = jobs[job_pos]
-            .steps
-            .iter()
-            .filter(|s| s.status == SyncStatus::Completed)
-            .count();
-        if completed_count > 0 {
-            jobs[job_pos].status = SyncStatus::PartiallyFailed;
-        } else {
-            jobs[job_pos].status = SyncStatus::Failed;
-        }
-        jobs[job_pos].error_message = Some("部分或全部步骤同步失败".to_string());
-    }
-
-    jobs[job_pos].completed_at = Some(chrono::Utc::now());
-    jobs[job_pos].updated_at = chrono::Utc::now();
-
-    drop(jobs);
-
-    if !dead_letters_to_add.is_empty() {
-        let mut dl = store.dead_letters.lock().await;
-        dl.extend(dead_letters_to_add);
-    }
-}
-
-fn simulate_sync_step(target_system: &str, operation: &str) -> bool {
-    let _ = (target_system, operation);
-    true
-}
 
 /// V41.0 AC-13: 获取同步任务详情
 #[utoipa::path(
@@ -389,20 +222,13 @@ fn simulate_sync_step(target_system: &str, operation: &str) -> bool {
     path = "/erp/master-data/sync/jobs/{id}",
     tag = "Master Data",
     params(("id" = String, Path, description = "同步任务ID")),
-    responses((status = 200, description = "获取同步任务详情成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 pub async fn get_sync_job(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<SyncJob> {
-    let _ = &state;
-    let store = get_sync_store();
-    let jobs = store.jobs.lock().await;
-
-    match jobs.iter().find(|j| j.id == id) {
-        Some(job) => ApiResponse::success(job.clone(), "同步任务详情"),
-        None => ApiResponse::not_found("未找到同步任务"),
-    }
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 /// V41.0 AC-13: 列出同步任务
@@ -411,7 +237,7 @@ pub async fn get_sync_job(
     security(("BearerAuth" = ["erp:read"])),
     path = "/erp/master-data/sync/jobs",
     tag = "Master Data",
-    responses((status = 200, description = "获取同步任务列表成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(
     clippy::as_conversions,
@@ -420,57 +246,10 @@ pub async fn get_sync_job(
     clippy::cast_sign_loss
 )]
 pub async fn list_sync_jobs(
-    Query(params): Query<ListSyncJobsParams>,
-    State(state): State<ApiState>,
+    Query(_params): Query<ListSyncJobsParams>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<serde_json::Value> {
-    let _ = &state;
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
-
-    let store = get_sync_store();
-    let jobs = store.jobs.lock().await;
-
-    let filtered: Vec<&SyncJob> = jobs
-        .iter()
-        .filter(|j| {
-            if let Some(ref et) = params.entity_type {
-                if &j.entity_type != et {
-                    return false;
-                }
-            }
-            if let Some(ref st) = params.status {
-                if j.status.as_str() != st {
-                    return false;
-                }
-            }
-            if let Some(ref ss) = params.source_system {
-                if &j.source_system != ss {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
-
-    let total = filtered.len() as i64;
-    let offset = ((page - 1) * page_size) as usize;
-    let items: Vec<SyncJob> = filtered
-        .into_iter()
-        .skip(offset)
-        .take(page_size as usize)
-        .cloned()
-        .collect();
-
-    ApiResponse::success(
-        serde_json::json!({
-            "items": items,
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
-        }),
-        "同步任务列表",
-    )
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 /// V41.0 AC-13: 重试失败任务
@@ -480,49 +259,14 @@ pub async fn list_sync_jobs(
     path = "/erp/master-data/sync/jobs/{id}/retry",
     tag = "Master Data",
     params(("id" = String, Path, description = "同步任务ID")),
-    responses((status = 200, description = "重试同步任务成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn retry_sync_job(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<SyncJob> {
-    let _ = &state;
-    let store = get_sync_store();
-    let mut jobs = store.jobs.lock().await;
-
-    let job_pos = match jobs.iter().position(|j| j.id == id) {
-        Some(pos) => pos,
-        None => return ApiResponse::not_found("未找到同步任务"),
-    };
-
-    if jobs[job_pos].retry_count >= jobs[job_pos].max_retries {
-        return ApiResponse::bad_request("已达到最大重试次数");
-    }
-
-    jobs[job_pos].retry_count += 1;
-    jobs[job_pos].status = SyncStatus::Running;
-    jobs[job_pos].updated_at = chrono::Utc::now();
-    jobs[job_pos].error_message = None;
-
-    for step in &mut jobs[job_pos].steps {
-        if step.status == SyncStatus::Failed {
-            step.status = SyncStatus::Pending;
-            step.error_message = None;
-            step.started_at = None;
-            step.completed_at = None;
-        }
-    }
-
-    let job = jobs[job_pos].clone();
-    let job_id = id.clone();
-    drop(jobs);
-
-    tokio::spawn(async move {
-        execute_sync_job(job_id).await;
-    });
-
-    ApiResponse::success(job, "同步任务已重试")
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 /// V41.0 AC-13: 取消同步任务
@@ -532,36 +276,14 @@ pub async fn retry_sync_job(
     path = "/erp/master-data/sync/jobs/{id}/cancel",
     tag = "Master Data",
     params(("id" = String, Path, description = "同步任务ID")),
-    responses((status = 200, description = "取消同步任务成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn cancel_sync_job(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<SyncJob> {
-    let _ = &state;
-    let store = get_sync_store();
-    let mut jobs = store.jobs.lock().await;
-
-    let job_pos = match jobs.iter().position(|j| j.id == id) {
-        Some(pos) => pos,
-        None => return ApiResponse::not_found("未找到同步任务"),
-    };
-
-    if jobs[job_pos].status == SyncStatus::Completed
-        || jobs[job_pos].status == SyncStatus::Failed
-        || jobs[job_pos].status == SyncStatus::Compensated
-    {
-        return ApiResponse::bad_request("当前状态不可取消");
-    }
-
-    jobs[job_pos].status = SyncStatus::Failed;
-    jobs[job_pos].updated_at = chrono::Utc::now();
-    jobs[job_pos].completed_at = Some(chrono::Utc::now());
-    jobs[job_pos].error_message = Some("任务已被取消".to_string());
-
-    let job = jobs[job_pos].clone();
-    ApiResponse::success(job, "同步任务已取消")
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 /// V41.0 AC-13: 触发补偿
@@ -571,67 +293,14 @@ pub async fn cancel_sync_job(
     path = "/erp/master-data/sync/jobs/{id}/compensate",
     tag = "Master Data",
     params(("id" = String, Path, description = "同步任务ID")),
-    responses((status = 200, description = "触发同步补偿成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn trigger_compensation(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<SyncJob> {
-    let _ = &state;
-    let store = get_sync_store();
-    let mut jobs = store.jobs.lock().await;
-
-    let job_pos = match jobs.iter().position(|j| j.id == id) {
-        Some(pos) => pos,
-        None => return ApiResponse::not_found("未找到同步任务"),
-    };
-
-    if jobs[job_pos].status != SyncStatus::Failed
-        && jobs[job_pos].status != SyncStatus::PartiallyFailed
-    {
-        return ApiResponse::bad_request("只有失败或部分失败的任务才能触发补偿");
-    }
-
-    jobs[job_pos].status = SyncStatus::Compensating;
-    jobs[job_pos].updated_at = chrono::Utc::now();
-
-    let operation = jobs[job_pos].operation.clone();
-    let total_steps = jobs[job_pos].steps.len();
-    let mut compensated_count = 0;
-
-    for i in (0..total_steps).rev() {
-        let step = &mut jobs[job_pos].steps[i];
-        if step.status == SyncStatus::Completed {
-            step.compensation_status = Some(SyncStatus::Running);
-            let target_system = step.target_system.clone();
-
-            let success = simulate_compensation(&target_system, &operation);
-
-            if success {
-                step.compensation_status = Some(SyncStatus::Completed);
-                compensated_count += 1;
-            } else {
-                step.compensation_status = Some(SyncStatus::Failed);
-            }
-        }
-    }
-
-    if compensated_count > 0 {
-        jobs[job_pos].status = SyncStatus::Compensated;
-    } else {
-        jobs[job_pos].status = SyncStatus::Failed;
-    }
-
-    jobs[job_pos].updated_at = chrono::Utc::now();
-    let job = jobs[job_pos].clone();
-
-    ApiResponse::success(job, "补偿执行完成")
-}
-
-fn simulate_compensation(target_system: &str, operation: &str) -> bool {
-    let _ = (target_system, operation);
-    true
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 /// V41.0 AC-13: 同步统计
@@ -640,110 +309,11 @@ fn simulate_compensation(target_system: &str, operation: &str) -> bool {
     security(("BearerAuth" = ["erp:read"])),
     path = "/erp/master-data/sync/stats",
     tag = "Master Data",
-    responses((status = 200, description = "获取同步统计成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
-pub async fn get_sync_stats(State(state): State<ApiState>) -> ApiResponse<SyncStats> {
-    let _ = &state;
-    let store = get_sync_store();
-    let jobs = store.jobs.lock().await;
-    let dead_letters = store.dead_letters.lock().await;
-
-    let total_jobs = jobs.len() as u64;
-    let successful = jobs
-        .iter()
-        .filter(|j| j.status == SyncStatus::Completed)
-        .count() as u64;
-    let failed = jobs
-        .iter()
-        .filter(|j| j.status == SyncStatus::Failed || j.status == SyncStatus::PartiallyFailed)
-        .count() as u64;
-    let compensating = jobs
-        .iter()
-        .filter(|j| j.status == SyncStatus::Compensating)
-        .count() as u64;
-    let total_compensations = jobs
-        .iter()
-        .filter(|j| j.status == SyncStatus::Compensated)
-        .count() as u64;
-
-    let success_rate = if total_jobs > 0 {
-        (successful as f64) / (total_jobs as f64) * 100.0
-    } else {
-        100.0
-    };
-
-    let total_duration: i64 = jobs
-        .iter()
-        .filter_map(|j| {
-            j.completed_at
-                .map(|c| (c - j.created_at).num_milliseconds())
-        })
-        .sum();
-    let completed_count = jobs.iter().filter(|j| j.completed_at.is_some()).count() as f64;
-    let avg_duration_ms = if completed_count > 0.0 {
-        total_duration as f64 / completed_count
-    } else {
-        0.0
-    };
-
-    let mut system_stats: HashMap<String, SystemSyncStats> = HashMap::new();
-    let mut system_durations: HashMap<String, (u64, i64)> = HashMap::new();
-
-    for job in jobs.iter() {
-        for step in &job.steps {
-            let entry = system_stats
-                .entry(step.target_system.clone())
-                .or_insert(SystemSyncStats {
-                    system_name: step.target_system.clone(),
-                    total: 0,
-                    successful: 0,
-                    failed: 0,
-                    avg_latency_ms: 0.0,
-                });
-            entry.total += 1;
-
-            match step.status {
-                SyncStatus::Completed => entry.successful += 1,
-                SyncStatus::Failed => entry.failed += 1,
-                _ => {}
-            }
-
-            if let (Some(start), Some(end)) = (step.started_at, step.completed_at) {
-                let dur = (end - start).num_milliseconds();
-                let dur_entry = system_durations
-                    .entry(step.target_system.clone())
-                    .or_insert((0, 0));
-                dur_entry.0 += 1;
-                dur_entry.1 += dur;
-            }
-        }
-    }
-
-    for (system, stats) in system_stats.iter_mut() {
-        if let Some(&(count, total_dur)) = system_durations.get(system) {
-            if count > 0 {
-                stats.avg_latency_ms = total_dur as f64 / count as f64;
-            }
-        }
-    }
-
-    let dead_letter_count = dead_letters.len() as u64;
-
-    ApiResponse::success(
-        SyncStats {
-            total_jobs,
-            successful,
-            failed,
-            compensating,
-            success_rate,
-            avg_duration_ms,
-            total_compensations,
-            dead_letter_count,
-            sync_per_system: system_stats,
-        },
-        "同步统计数据",
-    )
+pub async fn get_sync_stats(State(_state): State<ApiState>) -> ApiResponse<SyncStats> {
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 // --- 死信队列 Handlers ---
@@ -754,7 +324,7 @@ pub async fn get_sync_stats(State(state): State<ApiState>) -> ApiResponse<SyncSt
     security(("BearerAuth" = ["erp:read"])),
     path = "/erp/master-data/sync/dead-letters",
     tag = "Master Data",
-    responses((status = 200, description = "获取死信队列成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(
     clippy::as_conversions,
@@ -762,42 +332,10 @@ pub async fn get_sync_stats(State(state): State<ApiState>) -> ApiResponse<SyncSt
     clippy::cast_sign_loss
 )]
 pub async fn list_dead_letters(
-    Query(params): Query<ListDeadLettersParams>,
-    State(state): State<ApiState>,
+    Query(_params): Query<ListDeadLettersParams>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<Vec<DeadLetterEntry>> {
-    let _ = &state;
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
-    let offset = ((page - 1) * page_size) as usize;
-
-    let store = get_sync_store();
-    let dead_letters = store.dead_letters.lock().await;
-
-    let filtered: Vec<&DeadLetterEntry> = dead_letters
-        .iter()
-        .filter(|d| {
-            if let Some(ref et) = params.entity_type {
-                if &d.entity_type != et {
-                    return false;
-                }
-            }
-            if let Some(ref jid) = params.job_id {
-                if &d.job_id != jid {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
-
-    let items: Vec<DeadLetterEntry> = filtered
-        .into_iter()
-        .skip(offset)
-        .take(page_size as usize)
-        .cloned()
-        .collect();
-
-    ApiResponse::success(items, "死信队列列表")
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 /// V41.0 AC-13: 重放死信
@@ -807,40 +345,14 @@ pub async fn list_dead_letters(
     path = "/erp/master-data/sync/dead-letters/{id}/replay",
     tag = "Master Data",
     params(("id" = String, Path, description = "死信ID")),
-    responses((status = 200, description = "重放死信成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn replay_dead_letter(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<bool> {
-    let _ = &state;
-    let store = get_sync_store();
-    let mut dead_letters = store.dead_letters.lock().await;
-
-    let pos = match dead_letters.iter().position(|d| d.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到死信记录"),
-    };
-
-    let job_id = dead_letters[pos].job_id.clone();
-    dead_letters[pos].retry_count += 1;
-    dead_letters[pos].last_retry_at = Some(chrono::Utc::now());
-
-    drop(dead_letters);
-
-    let mut jobs = store.jobs.lock().await;
-    if let Some(job_pos) = jobs.iter().position(|j| j.id == job_id) {
-        jobs[job_pos].status = SyncStatus::Running;
-        jobs[job_pos].updated_at = chrono::Utc::now();
-        let jid = job_id.clone();
-        drop(jobs);
-        tokio::spawn(async move {
-            execute_sync_job(jid).await;
-        });
-    }
-
-    ApiResponse::success(true, "死信重放成功")
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 /// V41.0 AC-13: 批量重放死信
@@ -849,46 +361,14 @@ pub async fn replay_dead_letter(
     security(("BearerAuth" = ["erp:write"])),
     path = "/erp/master-data/sync/dead-letters/batch-replay",
     tag = "Master Data",
-    responses((status = 200, description = "批量重放死信成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn batch_replay_dead_letters(
-    State(state): State<ApiState>,
-    Json(payload): Json<BatchReplayRequest>,
+    State(_state): State<ApiState>,
+    Json(_payload): Json<BatchReplayRequest>,
 ) -> ApiResponse<u64> {
-    let _ = &state;
-    let store = get_sync_store();
-    let mut dead_letters = store.dead_letters.lock().await;
-    let mut replayed = 0u64;
-
-    let mut job_ids = Vec::new();
-
-    for id in &payload.ids {
-        if let Some(pos) = dead_letters.iter().position(|d| d.id == *id) {
-            dead_letters[pos].retry_count += 1;
-            dead_letters[pos].last_retry_at = Some(chrono::Utc::now());
-            job_ids.push(dead_letters[pos].job_id.clone());
-            replayed += 1;
-        }
-    }
-
-    drop(dead_letters);
-
-    for job_id in job_ids {
-        let store_clone = store.clone();
-        let jid = job_id.clone();
-        tokio::spawn(async move {
-            let mut jobs = store_clone.jobs.lock().await;
-            if let Some(pos) = jobs.iter().position(|j| j.id == jid) {
-                jobs[pos].status = SyncStatus::Running;
-                jobs[pos].updated_at = chrono::Utc::now();
-                drop(jobs);
-                execute_sync_job(jid).await;
-            }
-        });
-    }
-
-    ApiResponse::success(replayed, "批量重放完成")
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 /// V41.0 AC-13: 删除死信
@@ -898,33 +378,13 @@ pub async fn batch_replay_dead_letters(
     path = "/erp/master-data/sync/dead-letters/{id}",
     tag = "Master Data",
     params(("id" = String, Path, description = "死信ID")),
-    responses((status = 204, description = "删除死信成功"))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存模拟同步，无真实目标系统与落库"),(status = 500, description = "服务内部错误")),
 )]
 pub async fn delete_dead_letter(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-) -> Result<StatusCode, (StatusCode, Json<serde_json::Value>)> {
-    let _ = &state;
-    let store = get_sync_store();
-    let mut dead_letters = store.dead_letters.lock().await;
-
-    let pos = match dead_letters.iter().position(|d| d.id == id) {
-        Some(p) => p,
-        None => {
-            return Err((
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({
-                    "code": 404,
-                    "success": false,
-                    "message": "死信记录不存在",
-                    "data": null,
-                })),
-            ))
-        }
-    };
-
-    dead_letters.remove(pos);
-    Ok(StatusCode::NO_CONTENT)
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
 #[cfg(test)]
