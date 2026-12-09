@@ -15,11 +15,27 @@
  *   实测：`admin` 角色持 1245 条码却 0 条 `system:automation/*`，切门即 403；
  *   `pm_manager` 域内 78 条码只持 17 条。几十个迁移的角色授权全部空转。
  *
- * 判据：任何含 `INSERT INTO core_role_permissions` 的迁移，必须显式写出
- *   `SELECT set_config('app.rls_system', 'on', ...)`。
- * 历史迁移已应用，改正文会让 checksum 漂移，故登记在白名单里（其效果由
+ * 判据（2026-12-09 收紧为三条同时成立）：
+ *   ① `INSERT INTO core_role_permissions`
+ *   ② 从 `core_roles` 取行（`FROM core_roles` / `JOIN core_roles`）
+ *   ③ 没有 `set_config('app.rls_system', ...)`
+ *   → 违规。只插固定 id、不读 core_roles 的迁移不受 RLS 影响（「读到 0 行」这个前提
+ *   根本不成立），2026-12-09 起不再计入，豁免清单由 68 条降到 63 条。
+ *
+ * 2026-12-09 离线 A/B 对照（空库重放全量迁移，只改一个 GUC）：
+ *   只设 app.tenant_id、不设 app.rls_system → core_role_permissions 3201 行
+ *   两者都设                                  → 3639 行
+ *   → 差 438 条授权，覆盖 438 个码、归属 40 个迁移文件（最大单点
+ *     20261204360000_b2_1b_role_grant_backfill.sql 一个文件 368 条）。
+ *
+ * 历史迁移已应用，改正文会让 checksum 漂移，故登记在豁免清单里（其效果由
  *   `20261204360000_b2_1b_role_grant_backfill.sql` 一次性回填）；
- * 白名单只增不减靠本脚本反向检查腐化：已带上下文的文件若仍留在白名单 → 提示清理。
+ * 豁免清单只增不减靠本脚本反向检查腐化：已不需要豁免的文件若仍留在清单 → 提示清理。
+ * **新增迁移一律不得进豁免清单。**
+ *
+ * 与重量级对照的分工（scripts/ci/check-rls-grant-replay.sh）：
+ *   本脚本是静态判据，秒级，挡新增；它只证明「新迁移都带了上下文」，
+ *   不证明「存量在任意重放路径下都真的落库」。后者要空库 A/B 重放对照（分钟级）。
  *
  * 用法：
  *   node scripts/ci/check-rls-grant-context.cjs
@@ -34,6 +50,7 @@ const MIGRATIONS = path.join(ROOT, 'database/migrations');
 const ALLOWLIST = path.join(ROOT, 'scripts/ci/rls-grant-legacy-allowlist.json');
 
 const GRANT_RE = /INSERT\s+INTO\s+(?:public\.)?core_role_permissions/i;
+const ROLES_READ_RE = /\b(?:FROM|JOIN)\s+(?:public\.)?core_roles\b/i;
 const CONTEXT_RE = /set_config\s*\(\s*'app\.rls_system'/;
 
 function listSql() {
@@ -44,31 +61,35 @@ function listSql() {
 }
 
 function loadAllowlist() {
-  if (!fs.existsSync(ALLOWLIST)) return { files: [], note: '' };
-  return JSON.parse(fs.readFileSync(ALLOWLIST, 'utf8'));
+  if (!fs.existsSync(ALLOWLIST)) return { entries: [], note: '' };
+  const raw = JSON.parse(fs.readFileSync(ALLOWLIST, 'utf8'));
+  // 兼容旧格式 { files: [...] }；新格式 { entries: [{file, reason}] }
+  const entries = (raw.entries || []).map((e) =>
+    typeof e === 'string' ? { file: e, reason: '' } : e
+  );
+  const legacy = (raw.files || []).map((f) => ({ file: f, reason: '' }));
+  return { entries: [...entries, ...legacy], note: raw.note || '' };
+}
+
+/** 判据：插入授权 + 读 core_roles + 无上下文 */
+function isViolation(text) {
+  return GRANT_RE.test(text) && ROLES_READ_RE.test(text) && !CONTEXT_RE.test(text);
 }
 
 function run() {
   const allow = loadAllowlist();
-  const allowed = new Set(allow.files || []);
+  const allowed = new Map();
+  for (const e of allow.entries) allowed.set(e.file, e.reason || '');
   const violations = [];
   const stale = [];
 
   for (const f of listSql()) {
-    const p = path.join(MIGRATIONS, f);
-    const text = fs.readFileSync(p, 'utf8');
-    if (!GRANT_RE.test(text)) continue;
-    const hasContext = CONTEXT_RE.test(text);
-    if (!hasContext && !allowed.has(f)) violations.push(f);
-    if (hasContext && allowed.has(f)) stale.push(f);
-  }
-
-  // 白名单里若指向不存在的文件 / 已不再是授权迁移，也算腐化
-  const existing = new Set(listSql());
-  for (const f of allowed) {
-    if (!existing.has(f)) {
-      // 归档进 retired 也算合理，给出提示而非失败
-      continue;
+    const text = fs.readFileSync(path.join(MIGRATIONS, f), 'utf8');
+    if (isViolation(text)) {
+      if (!allowed.has(f)) violations.push(f);
+    } else if (allowed.has(f)) {
+      // 已不需要豁免（带了上下文，或本身不读 core_roles）→ 清单腐化
+      stale.push(f);
     }
   }
 
@@ -82,29 +103,51 @@ function run() {
     console.error("     SELECT set_config('app.rls_system', 'on', true);");
     console.error("     SELECT set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', true);");
     console.error('   否则语句在 topems_owner 下静默 INSERT 0 行，权限码建了但没人被授权。');
+    console.error('   新增迁移不得登记进 scripts/ci/rls-grant-legacy-allowlist.json。');
     return 1;
   }
 
   if (stale.length) {
-    console.log(`[提示] 以下文件已带 RLS 上下文但仍在白名单，可从 allowlist 移除：`);
+    console.log('[提示] 以下文件已不需要豁免，请从 allowlist 移除：');
     for (const f of stale) console.log(`   - ${f}`);
   }
 
-  console.log(`[Gate RLS-GRANT] PASS：${listSql().length} 个迁移检查完成（白名单 ${allowed.size} 条历史项）`);
+  console.log(
+    `[Gate RLS-GRANT] PASS：${listSql().length} 个迁移检查完成（豁免 ${allowed.size} 条历史项）`
+  );
   return 0;
 }
 
 function selftest() {
-  // 自证：探针必须能识别「有 INSERT 无 context」与「有 context」
-  const bad = 'INSERT INTO core_role_permissions (role_id) SELECT 1;';
-  const good = bad + "\nSELECT set_config('app.rls_system', 'on', true);";
-  const okGrant = GRANT_RE.test(bad) && !CONTEXT_RE.test(bad);
-  const okCtx = GRANT_RE.test(good) && CONTEXT_RE.test(good);
-  if (!okGrant || !okCtx) {
-    console.error('❌ selftest 失败：正则判据失效');
-    return 1;
+  const readNoCtx = [
+    'INSERT INTO core_role_permissions (role_id, permission_id)',
+    'SELECT r.id, p.id FROM core_roles r JOIN core_permissions p ON p.code = :code;',
+  ].join('\n');
+  const readWithCtx = readNoCtx + "\nSELECT set_config('app.rls_system', 'on', true);";
+  const literalOnly = [
+    'INSERT INTO core_role_permissions (role_id, permission_id)',
+    "VALUES ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222');",
+  ].join('\n');
+  const readsOwnTable = [
+    'INSERT INTO core_role_permissions (role_id, permission_id)',
+    'SELECT role_id, permission_id FROM core_role_permissions;',
+  ].join('\n');
+
+  const cases = [
+    ['读 core_roles 且无上下文 → 违规', isViolation(readNoCtx), true],
+    ['读 core_roles 且有上下文 → 放行', isViolation(readWithCtx), false],
+    ['只插固定 id、不读 core_roles → 放行（不误红）', isViolation(literalOnly), false],
+    ['读的是 core_role_permissions 自己 → 放行', isViolation(readsOwnTable), false],
+  ];
+  let ok = true;
+  for (const [name, got, want] of cases) {
+    if (got !== want) {
+      console.error(`❌ selftest 失败：${name}，期望 ${want} 实得 ${got}`);
+      ok = false;
+    }
   }
-  console.log('✅ selftest 通过：缺上下文可识别、有上下文可识别');
+  if (!ok) return 1;
+  console.log('✅ selftest 通过：4 条判据（读/不读 core_roles × 有/无上下文）均符合预期');
   return 0;
 }
 
