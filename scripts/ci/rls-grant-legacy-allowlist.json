@@ -1,73 +1,259 @@
 {
-  "note": "历史角色授权迁移，写入时未设 app.rls_system，已在非 BYPASSRLS 账号下静默空转。这些文件已应用，改正文会导致 sqlx checksum 漂移，故登记豁免；其授权效果由 20261204360000_b2_1b_role_grant_backfill.sql 一次性回填。新增迁移一律不得进本清单。",
-  "files": [
-    "20260724000004_seed_module_permissions.sql",
-    "20260908000014_sync_frontend_permission_codes.sql",
-    "20261023000002_iam_seed_manager_role_permissions.sql",
-    "20261023000004_master_data_mdm_permissions.sql",
-    "20261024000014_portal_admin_role_seed.sql",
-    "20261024000016_copilot_faq_admin_permission.sql",
-    "20261024000017_portal_admin_permission_public.sql",
-    "20261107000005_resource_write_codes.sql",
-    "20261107000006_api_resource_semantic_mapping_codes.sql",
-    "20261107000007_module_resource_level_codes.sql",
-    "20261107000009_tenant_member_resource_codes.sql",
-    "20261107000010_erp_manager_finance_voucher_read.sql",
-    "20261107000011_resource_crud_codes_batch24.sql",
-    "20261107000021_route_permission_gaps_batch27.sql",
-    "20261107000022_domain_manager_roles_batch28.sql",
-    "20261107000023_domain_admin_code_grants_batch28.sql",
-    "20261107000024_finance_admin_seed.sql",
-    "20261107000040_finance_budget_perm_batch40.sql",
-    "20261107000041_finance_submodule_perms_batch40.sql",
-    "20261107000042_ai_comm_perm_grants_batch40.sql",
-    "20261107000043_finance_smallfiles_perms_batch41.sql",
-    "20261108090000_admin_role_grant_all_permissions.sql",
-    "20261108110000_tenant_admin_scoped_iam_permissions.sql",
-    "20261108115000_erp_consolidation_action_permissions.sql",
-    "20261108141500_finance_admin_umbrella_grant.sql",
-    "20261109100700_p3_drift_rbac_submodule_codes.sql",
-    "20261109100900_p3_drift_tenant_admin_module_read.sql",
-    "20261109101000_p3_drift_tenant_admin_rd_formula_write.sql",
-    "20261109101100_p3_drift_tenant_admin_module_reads_align.sql",
-    "20261109101200_p3_bi_finegrained_permissions.sql",
-    "20261109101400_p3_bi_missing_compare_visual_write.sql",
-    "20261109140200_p4_consolidation_ledger_permissions.sql",
-    "20261109150000_p4_tenant_admin_ledger_permissions.sql",
-    "20261118125000_seed_module_umbrella_permissions.sql",
-    "20261119010000_iam_resource_permissions_role_grants.sql",
-    "20261119220000_iam_resource_acl_read_permission.sql",
-    "20261129260000_finance_audit_risk_write_permissions.sql",
-    "20261201010000_mobile_write_permission_split.sql",
-    "20261202000004_finance_accounting_subject_read_permission.sql",
-    "20261202000008_add_missing_module_permissions.sql",
-    "20261202000010_add_resource_read_permissions.sql",
-    "20261202000011_add_subresource_read_permissions.sql",
-    "20261202000072_scm_declared_permission_codes.sql",
-    "20261202000700_monitor_threshold_permissions.sql",
-    "20261202001000_scm_fine_codes_backfill_grants.sql",
-    "20261204120000_qms_scope_write_permissions.sql",
-    "20261204130000_qms_sync_read_permission.sql",
-    "20261204140000_crm_scope_write_permissions.sql",
-    "20261204150000_scm_scope_write_permissions.sql",
-    "20261204160000_srm_scope_write_permissions.sql",
-    "20261204170000_wms_scope_write_permissions.sql",
-    "20261204180000_pm_scope_write_permissions.sql",
-    "20261204181000_pm_scope_read_permissions.sql",
-    "20261204190000_tms_scope_write_permissions.sql",
-    "20261204191000_pdm_scope_write_permissions.sql",
-    "20261204192000_rd_scope_write_permissions.sql",
-    "20261204210000_hrm_scope_write_permissions.sql",
-    "20261204230000_lims_scope_write_permissions.sql",
-    "20261204240000_ehs_scope_write_permissions.sql",
-    "20261204250000_mes_scope_write_permissions.sql",
-    "20261204260000_erp_scope_write_permissions.sql",
-    "20261204270000_ticket_scope_write_permissions.sql",
-    "20261204280000_finance_scope_write_permissions.sql",
-    "20261204290000_master_data_scope_write_permissions.sql",
-    "20261204300000_integration_scope_write_permissions.sql",
-    "20261204310000_monitor_scope_write_permissions.sql",
-    "20261204320000_gis_scope_write_permissions.sql",
-    "20261205100000_finance_refund_scope_permissions.sql"
+  "schema": "2026-12-09 起带 entries/file+reason；判据为「插入 core_role_permissions 且读 core_roles 且无 set_config(app.rls_system)」",
+  "note": "历史角色授权迁移，写入时未设 app.rls_system，已在非 BYPASSRLS 账号下静默空转。这些文件已应用，改正文会导致 sqlx checksum 漂移，故登记豁免；其授权效果由 20261204360000_b2_1b_role_grant_backfill.sql 一次性回填。新增迁移一律不得进本清单。 2026-12-09 收紧判据后，5 个只插固定 id、不读 core_roles 的文件（20261202000004/000008/000010/000011、20261202001000）已移出：它们不受 RLS 影响。",
+  "count": 63,
+  "entries": [
+    {
+      "file": "20260724000004_seed_module_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20260908000014_sync_frontend_permission_codes.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261023000002_iam_seed_manager_role_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261023000004_master_data_mdm_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261024000014_portal_admin_role_seed.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261024000016_copilot_faq_admin_permission.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261024000017_portal_admin_permission_public.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000005_resource_write_codes.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000006_api_resource_semantic_mapping_codes.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000007_module_resource_level_codes.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000009_tenant_member_resource_codes.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000010_erp_manager_finance_voucher_read.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000011_resource_crud_codes_batch24.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000021_route_permission_gaps_batch27.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000022_domain_manager_roles_batch28.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000023_domain_admin_code_grants_batch28.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000024_finance_admin_seed.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000040_finance_budget_perm_batch40.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000041_finance_submodule_perms_batch40.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000042_ai_comm_perm_grants_batch40.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261107000043_finance_smallfiles_perms_batch41.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261108090000_admin_role_grant_all_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261108110000_tenant_admin_scoped_iam_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261108115000_erp_consolidation_action_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261108141500_finance_admin_umbrella_grant.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261109100700_p3_drift_rbac_submodule_codes.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261109100900_p3_drift_tenant_admin_module_read.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261109101000_p3_drift_tenant_admin_rd_formula_write.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261109101100_p3_drift_tenant_admin_module_reads_align.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261109101200_p3_bi_finegrained_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261109101400_p3_bi_missing_compare_visual_write.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261109140200_p4_consolidation_ledger_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261109150000_p4_tenant_admin_ledger_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261118125000_seed_module_umbrella_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261119010000_iam_resource_permissions_role_grants.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261119220000_iam_resource_acl_read_permission.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261129260000_finance_audit_risk_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261201010000_mobile_write_permission_split.sql",
+      "reason": "12-01 批次（移动端写权限拆分等）：授权 INSERT 读 core_roles 但未设 app.rls_system；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261202000072_scm_declared_permission_codes.sql",
+      "reason": "12-02 批次（SCM 细码/阈值/监控等）：同上，读 core_roles 无上下文；已应用不可改正文"
+    },
+    {
+      "file": "20261202000700_monitor_threshold_permissions.sql",
+      "reason": "12-02 批次（SCM 细码/阈值/监控等）：同上，读 core_roles 无上下文；已应用不可改正文"
+    },
+    {
+      "file": "20261204120000_qms_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204130000_qms_sync_read_permission.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204140000_crm_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204150000_scm_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204160000_srm_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204170000_wms_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204180000_pm_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204181000_pm_scope_read_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204190000_tms_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204191000_pdm_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204192000_rd_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204210000_hrm_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204230000_lims_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204240000_ehs_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204250000_mes_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204260000_erp_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204270000_ticket_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204280000_finance_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204290000_master_data_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204300000_integration_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204310000_monitor_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261204320000_gis_scope_write_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    },
+    {
+      "file": "20261205100000_finance_refund_scope_permissions.sql",
+      "reason": "历史授权迁移：插入走 core_roles 但未设 app.rls_system，在 topems_owner 下静默 0 行；已应用，改正文会使 checksum 漂移"
+    }
   ]
 }
