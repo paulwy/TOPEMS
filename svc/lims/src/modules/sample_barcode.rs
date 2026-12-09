@@ -1546,7 +1546,7 @@ pub async fn trace_sample_by_barcode(
                 "source": row.get::<Option<String>, _>("source"),
                 "quantity": row.get::<Option<f64>, _>("quantity"),
                 "unit": row.get::<Option<String>, _>("unit"),
-                "status": row.get::<String, _>("status"),
+                "status": row.get::<Option<String>, _>("status"),
                 "received_at": row.get::<Option<String>, _>("received_at"),
                 "expired_at": row.get::<Option<String>, _>("expired_at"),
                 "created_at": row.get::<Option<String>, _>("created_at"),
@@ -1584,7 +1584,7 @@ pub async fn trace_sample_by_barcode(
                     "operator": row.get::<Option<String>, _>("operator"),
                     "location": row.get::<Option<String>, _>("location"),
                     "notes": row.get::<Option<String>, _>("notes"),
-                    "scanned_at": row.get::<String, _>("scanned_at"),
+                    "scanned_at": row.get::<Option<String>, _>("scanned_at"),
                 })
             })
             .collect(),

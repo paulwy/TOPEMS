@@ -1922,7 +1922,7 @@ pub async fn generate_report(
                 "measurand": row.get::<Option<String>, _>("measurand"),
                 "measurement_range": row.get::<Option<String>, _>("measurement_range"),
                 "unit": row.get::<Option<String>, _>("unit"),
-                "status": row.get::<String, _>("status"),
+                "status": row.get::<Option<String>, _>("status"),
                 "evaluator": row.get::<Option<String>, _>("evaluator"),
                 "evaluation_date": row.get::<Option<String>, _>("evaluation_date"),
                 "combined_uncertainty": row.get::<Option<f64>, _>("combined_uncertainty"),

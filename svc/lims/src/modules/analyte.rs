@@ -254,7 +254,7 @@ pub(crate) async fn get_analyte(
                 "method_reference": r.get::<Option<String>, _>("method_reference"),
                 "limit_value": r.get::<Option<String>, _>("limit_value"),
                 "accuracy": r.get::<Option<String>, _>("accuracy"),
-                "status": r.get::<String, _>("status"),
+                "status": r.get::<Option<String>, _>("status"),
                 "description": r.get::<Option<String>, _>("description"),
             }),
             "查询成功",
