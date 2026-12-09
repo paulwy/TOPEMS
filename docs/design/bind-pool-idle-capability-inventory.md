@@ -1626,3 +1626,10 @@ Saga step 不发真实调用且不落库。域层 `EventPipeline`/`SagaCoordinat
 `report/report.rs` 共 14 个未实现端点，由「HTTP 200 + body code 501」改为真实 501（返回类型改
 `ApiResponse`，`IntoResponse` 按 code 生成状态），契约 responses 同步收敛。池 582→585
 （585 候选 / 581 下线候选，3 条契约兜底桩不再命中）。
+
+## v261（BI 领域 KPI 降级端点真实 501，585/581 不变）
+
+`bi/analytics.rs` 36 个领域 KPI 端点（含 7 个 legacy alias）的 `degraded_analytics` 改
+`ApiResponse<Value>`，HTTP 状态由 200+body 501 变为真实 501；`get_module_analytics` 未知模块
+返回真实 400；契约 36 个 op responses 同步收敛；单测与集成测试断言改读 `resp.code`。
+池不变：585 候选 / 581 下线候选。

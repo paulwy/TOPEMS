@@ -1485,6 +1485,27 @@ dashboard / maturity / graphql）、真转发、以及等前端接线的占位�
 「HTTP 200 + body code 501」这类状态码级假成功在 BI 14 个端点清零；池 v260 因 3 条契约兜底桩
 不再命中而 582→585（585 候选 / 581 下线候选），属预期联动。
 
+## 第三十五批：BI 领域 KPI 降级端点的真实 501（v261）
+
+`svc/analytics/src/modules/bi/analytics.rs`（620 行）的 36 个领域 KPI 端点（summary / development /
+quality / production / laboratory / overview / report / srm / ehs / rs / lims / qms / pdm 及 7 个
+legacy alias）共用一个 `degraded_analytics(domain)` helper，此前返回 `Json(error_value(501, ...))`，
+**HTTP 状态是 200**，与第三十四批同一病根。
+
+### 处理
+
+- `degraded_analytics` 返回类型改 `ApiResponse<Value>`，body 用 `ApiResponse::not_implemented`；
+- 36 个 handler 签名 `-> Json<Value>` 全部改 `-> ApiResponse<Value>`；
+- `get_module_analytics` 未知模块分支改 `ApiResponse::bad_request`（真实 400）；
+- 36 个 op 的 `responses` 由 200/400/401/404/500 收敛为 501(+400)+401；
+- 单测与 `tests/analytics_tests.rs` 的断言从 `json["code"]` 改为 `resp.code`，并新增
+  「真实 501 状态码」的断言文案。
+
+### 本批结论（第三十五批）
+
+analytics 服务的「200 + body 501」全部清零；至此该服务所有未实现端点都返回真实状态码。
+池 v261 稳定 585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
