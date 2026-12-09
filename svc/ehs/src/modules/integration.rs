@@ -157,9 +157,9 @@ async fn persist_integration_hazard(
 
     let data = serde_json::json!({
         "id": row.try_get::<String, _>("id").ok(),
-        "hazard_no": row.try_get::<String, _>("hazard_no").ok(),
+        "hazard_no": row.try_get::<Option<String>, _>("hazard_no").ok().flatten(),
         "title": row.try_get::<String, _>("title").ok(),
-        "status": row.try_get::<String, _>("status").ok(),
+        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
         "tenant_id": tenant_id.to_string(),
     });
     scope.commit().await?;
@@ -256,7 +256,7 @@ async fn persist_integration_alert(
         "id": row.try_get::<String, _>("id").ok(),
         "alert_no": row.try_get::<String, _>("alert_no").ok(),
         "title": row.try_get::<String, _>("title").ok(),
-        "status": row.try_get::<String, _>("status").ok(),
+        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
         "tenant_id": tenant_id.to_string(),
     });
     scope.commit().await?;
