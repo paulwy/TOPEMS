@@ -1,7 +1,7 @@
 use axum::{
     extract::{Extension, Path, Query, State},
     http::{header, StatusCode},
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
@@ -15,29 +15,49 @@ use crate::shared::AppState;
 
 use super::models::ExportFormatQuery;
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/dashboard/{id}/export",
     tag = "Dashboard",
     operation_id = "export_dashboard",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn export_dashboard(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Query(query): Query<ExportFormatQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Exporting dashboard: {} format: {:?}", id, query.format);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to open tenant txn: {}", e));
         }
     };
 
@@ -54,10 +74,7 @@ pub async fn export_dashboard(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get dashboard: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get dashboard: {}", e));
         }
     };
     drop(tx);
@@ -65,10 +82,10 @@ pub async fn export_dashboard(
     // 该端点只产出 JSON 结构；pdf / excel 有各自端点，避免「format=pdf 却拿到 json」。
     let format = query.format.clone().unwrap_or_else(|| "json".to_string());
     if format != "json" {
-        return Json(topems_shared_core::response::error_value(
+        return err_json(
             400,
             "该端点仅支持 format=json；PDF 用 /dashboard/{id}/export/pdf，表格用 /dashboard/{id}/export/excel",
-        ));
+        );
     }
 
     match row {
@@ -94,11 +111,9 @@ pub async fn export_dashboard(
                 "data": export_data,
                 "format": format,
             }))
+            .into_response()
         }
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        )),
+        None => err_json(404, "Dashboard not found"),
     }
 }
 

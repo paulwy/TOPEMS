@@ -1882,6 +1882,28 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
 四个轻量门禁全绿。池 v278 不变：585 候选 / 581 下线候选。
 
+## 第五十三批：BI 订阅/实时刷新/报表模板/仪表盘导出端点真实 HTTP 状态（v279，PR #1220，analytics 域清零）
+
+`report/subscription.rs`（21 处）+ `bi/dashboard/realtime.rs`（14 处）+
+`report/template.rs`（13 处）+ `bi/dashboard/export.rs`（4 处），错误返回全为 200。
+
+### 处理
+
+- 四文件各新增 `err_body`/`err_json`，52 处错误返回改真实状态；16 处成功分支补
+  `.into_response()`；
+- 16 段 utoipa responses 按实际 code 重建；
+- spec 16 个 op 新增错误码（subscriptions 7、realtime 3、templates 5、dashboard export 1）；
+  导出 PDF/Excel 两个 handler 原本就用 `Result<impl IntoResponse, StatusCode>`，已返回真实状态，
+  且无 utoipa 注释，不在 spec 中。
+
+### 本批结论（第五十三批）
+
+至此 `svc/analytics` 域内 `Json(error_value(..))` 与 `Json(json!{"code":4xx})` 形态的失真返回
+**全量为 0**（脚本扫描 `svc/analytics/src/**/*.rs` 实测 total 0）。
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v279 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
