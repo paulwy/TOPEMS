@@ -51,7 +51,7 @@ pub struct Material {
     pub name: String,
     pub spec: Option<String>,
     pub unit: Option<String>,
-    pub status: String,
+    pub status: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -342,7 +342,7 @@ pub async fn create_material(
             let mat_name = material.name.clone();
             let mat_spec = material.spec.clone();
             let mat_unit = material.unit.clone();
-            let mat_status = material.status.clone();
+            let mat_status = material.status.clone().unwrap_or_default();
             let tid = tenant_id;
             tokio::spawn(async move {
                 mdm_service
@@ -532,7 +532,7 @@ pub async fn update_material(
     let name = req.name.unwrap_or(existing.name);
     let spec = req.spec.or(existing.spec);
     let unit = req.unit.or(existing.unit);
-    let status = req.status.unwrap_or(existing.status);
+    let status = req.status.or(existing.status);
     let now = Utc::now();
 
     let result = sqlx::query_as::<_, Material>(
@@ -564,7 +564,7 @@ pub async fn update_material(
             let mat_name = material.name.clone();
             let mat_spec = material.spec.clone();
             let mat_unit = material.unit.clone();
-            let mat_status = material.status.clone();
+            let mat_status = material.status.clone().unwrap_or_default();
             let tid = tenant_id;
             tokio::spawn(async move {
                 mdm_service
@@ -830,7 +830,7 @@ mod tests {
             name: "钢材".to_string(),
             spec: Some("Φ10".to_string()),
             unit: Some("kg".to_string()),
-            status: "active".to_string(),
+            status: Some("active".to_string()),
             created_at: now,
             updated_at: now,
         };
@@ -852,7 +852,7 @@ mod tests {
             name: "裸物料".to_string(),
             spec: None,
             unit: None,
-            status: "draft".to_string(),
+            status: Some("draft".to_string()),
             created_at: now,
             updated_at: now,
         };
