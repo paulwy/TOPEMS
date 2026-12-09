@@ -92,3 +92,5 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 2. 与改动相关的 changed-only 门禁。
 3. `python3 scripts/ci/run-gate-board.py --skip-heavy`，红了先修，不要 `--no-verify`。
 4. 迁移或派生资产有改动 → 先 `regen-derived.sh` 复核。
+5. 用 `--no-verify` 推送前，必须单独跑一次 `bash scripts/ci/check-cargo-fmt.sh`（全仓口径）。`--no-verify` 会跳过 lefthook 的增量 fmt 检查，而 CI 的 `cargo fmt --check --all` 不是 required check，漏跑的格式违规会直接落进 main。
+6. nullable 批次（`check-nullable-mapping.mjs --write-baseline` 收棘轮）收尾固定跑一次 `cargo fmt --all` 再提交：每批要改十几处 `Option` 解码，漏跑就会以一个独立的 fmt PR 回流。
