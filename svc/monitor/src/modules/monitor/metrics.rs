@@ -913,7 +913,7 @@ async fn fetch_metrics_text(client: &reqwest::Client, url: &str) -> Option<Strin
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/performance/api",
     tag = "performance",
     responses(
@@ -996,7 +996,7 @@ pub async fn get_api_performance(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/performance/trend",
     tag = "performance",
     responses(
@@ -1017,7 +1017,7 @@ pub async fn get_performance_trend(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/performance/services",
     tag = "performance",
     responses(
@@ -1061,7 +1061,7 @@ pub async fn get_service_performance(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/performance/summary",
     tag = "performance",
     responses(
@@ -1122,7 +1122,7 @@ pub async fn get_performance_summary(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/performance/slow-queries",
     tag = "performance",
     responses(
@@ -1175,7 +1175,7 @@ pub struct ExportRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["monitor:write"])),
+    security(("BearerAuth" = ["monitor:metric:write"])),
     path = "/api/monitor/performance/export",
     request_body = ExportRequest,
     tag = "performance",

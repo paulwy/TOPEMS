@@ -110,7 +110,7 @@ pub async fn plugin_health_check() -> Json<ServiceHealth> {
 /// GET /plugins/health（校 /api/monitor/plugins/health）—— 模块内挂载点，与插件注册中心 /api/plugins/health 同源。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/plugins/health",
     tag = "health",
     responses(
@@ -124,7 +124,7 @@ pub async fn monitor_plugin_health() -> Json<ServiceHealth> {
 /// GET /plugins/info（校 /api/monitor/plugins/info）—— 模块内挂载点。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/plugins/info",
     tag = "monitor_plugin",
     responses(

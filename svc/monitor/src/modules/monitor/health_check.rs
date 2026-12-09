@@ -167,7 +167,7 @@ pub fn create_routes() -> Router<AppState> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/health",
     tag = "health",
     responses(
@@ -408,7 +408,7 @@ pub struct InfrastructureHealth {
 /// - cache：进程内缓存（portal 聚合 / GraphQL 查询缓存），未启用 Redis
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:metric:read"])),
     path = "/api/monitor/infrastructure",
     tag = "health",
     responses(
