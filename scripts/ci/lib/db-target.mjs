@@ -113,6 +113,26 @@ export const PROFILES = {
       envfile(3, "TEST_DATABASE_URL"),
     ],
   },
+  // 同一个 pre-commit 钩子下有两条检查项读 core_menus：audit_menu_consistency.py（--verify-db）
+  // 与 check-menu-permission-codes.mjs。改造前前者只认 TOPEMS_AUDIT_DSN/.env DATABASE_URL，
+  // 后者走 rls-policy-snapshot；只设 RLS_POLICY_DB_URL 时会出现「一条绿一条红」。
+  // 这里给两条检查项一个共用 profile：保留 TOPEMS_AUDIT_DSN 的最高优先级（历史调用不失效），
+  // 其后接与其他连库钩子一致的通用链，并允许 socket 回落。
+  "menu-consistency": {
+    label: "menu-consistency",
+    socketFallback: true,
+    candidates: [
+      env(1, "TOPEMS_AUDIT_DSN"),
+      envfile(1, "TOPEMS_AUDIT_DSN"),
+      env(1, "RLS_POLICY_DB_URL"),
+      envfile(1, "RLS_POLICY_DB_URL"),
+      env(2, "MIGRATION_DRIFT_DB_URL"),
+      env(2, "DATABASE_URL"),
+      envfile(2, "MIGRATE_URL"),
+      env(3, "TEST_DATABASE_URL"),
+      envfile(3, "TEST_DATABASE_URL"),
+    ],
+  },
   "rls-permissions": {
     label: "rls-permissions",
     socketFallback: false,

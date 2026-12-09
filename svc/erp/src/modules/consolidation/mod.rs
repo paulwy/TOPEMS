@@ -7,6 +7,7 @@ pub mod common;
 pub mod company_relations;
 pub mod elimination_flow;
 pub mod elimination_rules;
+pub mod financials;
 pub mod internal_transactions;
 pub mod reports;
 pub mod scope_companies;

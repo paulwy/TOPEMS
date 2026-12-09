@@ -3,16 +3,13 @@ use axum::{
     http::HeaderMap,
     Json,
 };
-use rust_decimal::Decimal;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
 use crate::models::consolidation::*;
 use topems_shared_auth::auth::Claims;
-use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 
-use super::account_mapping;
 use super::common::{
     company_scope_error, ensure_company_scope, log_audit, CompanyAccess, ConsolidationListParams,
 };
@@ -49,7 +46,7 @@ pub async fn list_company_relations(
         Err(_) => {
             return ApiResponse::from(TopemsError::PermissionDenied {
                 required: "company-scope".to_string(),
-            })
+            });
         }
     };
     let result = sqlx::query_as::<_, CompanyRelation>(
@@ -107,7 +104,7 @@ pub async fn get_company_tree(
         Err(_) => {
             return ApiResponse::from(TopemsError::PermissionDenied {
                 required: "company-scope".to_string(),
-            })
+            });
         }
     };
     let relations: Vec<CompanyRelation> = sqlx::query_as::<_, CompanyRelation>(
@@ -444,9 +441,7 @@ pub async fn get_company_financial_data(
         return company_scope_error(e);
     }
 
-    // 期间口径：`period_to` 为报表期末（yyyyMM），缺省取当前月；
-    // 利润表按「期初至期末」累计（缺省为本年 1 月至期末），资产负债表按
-    // 「截止期末累计余额」取数（依赖租户完成期末结转）。
+    // 期间口径：`period_to` 为期末（yyyyMM），缺省当月；利润表与资产负债表同用本年区间。
     let period = params
         .period_to
         .clone()
@@ -457,246 +452,9 @@ pub async fn get_company_financial_data(
         .clone()
         .unwrap_or_else(|| format!("{}01", &period[..4]));
 
-    // 资产负债表口径：期初余额（finance.opening_balances，period = 年首）+ 本年发生额。
-    let opening_period = format!("{}01", &period[..4]);
-
-    // 跨年历史检测：账套有本年之前的凭证，却没录年首期初余额时，直接报错——否则
-    // 资产总额会静默少算，这类错误在合并报表里最难发现。
-    let prior_year_rows: i64 = match sqlx::query_scalar(only_own_schema_query!(
-        "erp",
-        r#"
-        SELECT COUNT(*)
-        FROM finance.core_finance_ledger
-        WHERE company_id = $1
-          AND deleted_at IS NULL
-          AND period < $2
-          AND account_code ~ '^[124]'
-        "#,
-        "finance"
-    ))
-    .bind(company_id)
-    .bind(&year_from)
-    .fetch_one(&mut **txn)
-    .await
-    {
-        Ok(v) => v,
-        Err(e) => {
-            tracing::error!(error = %e, %company_id, "检测跨年历史凭证失败");
-            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
-        }
-    };
-
-    let opening_rows: Vec<(String, Decimal, Decimal)> = match sqlx::query_as(
-        only_own_schema_query!(
-            "erp",
-            r#"
-        SELECT subject_code,
-               COALESCE(SUM(debit_balance), 0)  AS debit,
-               COALESCE(SUM(credit_balance), 0) AS credit
-        FROM finance.opening_balances
-        WHERE company_id = $1
-          AND period = $2
-          AND deleted_at IS NULL
-        GROUP BY subject_code
-        "#,
-            "finance"
-        ),
-    )
-    .bind(company_id)
-    .bind(&opening_period)
-    .fetch_all(&mut **txn)
-    .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            tracing::error!(error = %e, %company_id, "读取期初余额失败");
-            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
-        }
-    };
-
-    if prior_year_rows > 0 && opening_rows.is_empty() {
-        let name: Option<String> = sqlx::query_scalar(only_own_schema_query!(
-            "erp",
-            "SELECT name FROM hrm.companies WHERE id = $1 AND deleted_at IS NULL",
-            "hrm"
-        ))
-        .bind(company_id)
-        .fetch_optional(&mut **txn)
-        .await
-        .ok()
-        .flatten();
-        let name = name.unwrap_or_else(|| company_id.to_string());
-        return ApiResponse::from(TopemsError::BusinessLogic(format!(
-            "主体「{name}」存在 {} 年之前的历史凭证，但未录入 {opening_period} 期初余额。\
-             请先在财务-期初余额录入后再生成报表，否则资产负债会被少算",
-            &period[..4]
-        )));
+    // 取数算法单点在 financials::compute，与合并汇总共用，避免两处口径漂移。
+    match super::financials::compute(&mut **txn, company_id, &period, &year_from).await {
+        Ok(data) => ApiResponse::success(data, "公司财务数据"),
+        Err(e) => ApiResponse::from(e),
     }
-
-    let balance_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> =
-        sqlx::query_as(only_own_schema_query!(
-            "erp",
-            r#"
-        SELECT account_code,
-               COALESCE(SUM(debit), 0)  AS debit,
-               COALESCE(SUM(credit), 0) AS credit
-        FROM finance.core_finance_ledger
-        WHERE company_id = $1
-          AND deleted_at IS NULL
-          AND period >= $2
-          AND period <= $3
-          AND account_code ~ '^[124]'
-        GROUP BY account_code
-        "#,
-            "finance"
-        ))
-        .bind(company_id)
-        .bind(&year_from)
-        .bind(&period)
-        .fetch_all(&mut **txn)
-        .await;
-
-    let balance_rows = match balance_rows {
-        Ok(rows) => rows,
-        Err(e) => {
-            tracing::error!(error = %e, %company_id, "聚合公司资产负债表科目失败");
-            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
-        }
-    };
-
-    let pnl_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> =
-        sqlx::query_as(only_own_schema_query!(
-            "erp",
-            r#"
-        SELECT account_code,
-               COALESCE(SUM(debit), 0)  AS debit,
-               COALESCE(SUM(credit), 0) AS credit
-        FROM finance.core_finance_ledger
-        WHERE company_id = $1
-          AND deleted_at IS NULL
-          AND period >= $2
-          AND period <= $3
-          AND account_code ~ '^6'
-        GROUP BY account_code
-        "#,
-            "finance"
-        ))
-        .bind(company_id)
-        .bind(&year_from)
-        .bind(&period)
-        .fetch_all(&mut **txn)
-        .await;
-
-    let pnl_rows = match pnl_rows {
-        Ok(rows) => rows,
-        Err(e) => {
-            tracing::error!(error = %e, %company_id, "聚合公司损益科目失败");
-            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
-        }
-    };
-
-    let company_name: Option<String> = match sqlx::query_scalar(only_own_schema_query!(
-        "erp",
-        "SELECT name FROM hrm.companies WHERE id = $1 AND deleted_at IS NULL",
-        "hrm"
-    ))
-    .bind(company_id)
-    .fetch_optional(&mut **txn)
-    .await
-    {
-        Ok(name) => name,
-        Err(e) => {
-            tracing::error!(error = %e, %company_id, "读取公司名称失败");
-            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
-        }
-    };
-    let Some(company_name) = company_name else {
-        return ApiResponse::from(TopemsError::ResourceNotFound("公司不存在".to_string()));
-    };
-
-    let to_rows = |rows: &[(String, Decimal, Decimal)]| -> Vec<account_mapping::LedgerRow> {
-        rows.iter()
-            .map(|(code, debit, credit)| account_mapping::LedgerRow {
-                account_code: code.clone(),
-                debit: *debit,
-                credit: *credit,
-            })
-            .collect()
-    };
-
-    // 科目映射优先取租户配置；租户未配置时用准则默认表（不硬编码单一租户口径）。
-    let mapping_rows: Vec<(String, String, String)> = match sqlx::query_as(
-        r#"
-        SELECT account_prefix, report_field, balance_side
-        FROM erp.consolidation_account_mapping
-        WHERE deleted_at IS NULL
-          AND enabled
-        ORDER BY account_prefix
-        "#,
-    )
-    .fetch_all(&mut **txn)
-    .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            tracing::error!(error = %e, %company_id, "读取合并报表科目映射配置失败");
-            return ApiResponse::from(TopemsError::Internal("读取科目映射配置失败".to_string()));
-        }
-    };
-
-    let (rules, invalid_rules) = account_mapping::rules_from_rows(&mapping_rows);
-    if !invalid_rules.is_empty() {
-        return ApiResponse::from(TopemsError::BusinessLogic(format!(
-            "合并报表科目映射配置存在非法行：{}",
-            invalid_rules.join("；")
-        )));
-    }
-    let rules = if rules.is_empty() {
-        account_mapping::default_rules()
-    } else {
-        rules
-    };
-
-    let mut agg = account_mapping::aggregate(&to_rows(&opening_rows), &rules);
-    agg.merge(account_mapping::aggregate(&to_rows(&balance_rows), &rules));
-    agg.merge(account_mapping::aggregate(&to_rows(&pnl_rows), &rules));
-
-    // 未登记科目一律报错：合并报表宁可失败也不许把未知科目静默归零。
-    if let Some(msg) = account_mapping::unmapped_error(&agg) {
-        return ApiResponse::from(TopemsError::BusinessLogic(msg));
-    }
-
-    let st = account_mapping::derive(&agg);
-    let f = |d: Decimal| -> f64 { d.to_string().parse::<f64>().unwrap_or_default() };
-
-    ApiResponse::success(
-        CompanyFinancialData {
-            company_id,
-            company_name,
-            period: period.clone(),
-            current_assets: f(st.current_assets),
-            non_current_assets: f(st.non_current_assets),
-            total_assets: f(st.total_assets),
-            current_liabilities: f(st.current_liabilities),
-            non_current_liabilities: f(st.non_current_liabilities),
-            total_liabilities: f(st.total_liabilities),
-            paid_in_capital: f(st.paid_in_capital),
-            capital_reserve: f(st.capital_reserve),
-            surplus_reserve: f(st.surplus_reserve),
-            undistributed_profit: f(st.undistributed_profit),
-            total_equity: f(st.total_equity),
-            revenue: f(st.revenue),
-            cost_of_goods_sold: f(st.cost_of_goods_sold),
-            gross_profit: f(st.gross_profit),
-            operating_profit: f(st.operating_profit),
-            profit_before_tax: f(st.profit_before_tax),
-            net_profit: f(st.net_profit),
-            // 现金流量三项必须依赖凭证行的现金流量项目标记，未接入前返回 null（不是 0）。
-            operating_cash_flow: None,
-            investing_cash_flow: None,
-            financing_cash_flow: None,
-            net_cash_flow: None,
-        },
-        "公司财务数据",
-    )
 }
