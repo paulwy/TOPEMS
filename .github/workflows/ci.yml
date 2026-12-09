@@ -285,7 +285,7 @@ jobs:
     name: Rust Smoke (Phase 1.0 — 5 standalone services)
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
     steps:
@@ -328,7 +328,7 @@ jobs:
     name: Rust Lint
     needs: changes
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
 
@@ -582,7 +582,7 @@ jobs:
     name: Gate L · cargo check --workspace --all-targets -D warnings
     needs: changes
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
 
@@ -648,7 +648,7 @@ jobs:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     services:
       postgres:
         # baseline 快照含 vector 扩展；与 migration-test job 保持同一镜像。
@@ -982,7 +982,7 @@ jobs:
     name: Cargo Test (V251 blocking)
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 30
     # V251: 已连续 3 版守绿，切换为 blocking
     # V278+: shared-bootstrap default_init_db 单元测试需要真实 PostgreSQL 连接
@@ -1032,7 +1032,7 @@ jobs:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     env:
       # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
       # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
@@ -1137,7 +1137,7 @@ jobs:
     # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
     # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && !(github.event_name == 'push' && github.ref_type == 'branch')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 110
     env:
       # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
@@ -2335,7 +2335,7 @@ jobs:
     name: Frontend Build & Bundle Check
     needs: [changes, frontend-lint, frontend-typecheck]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 10
 
     steps:
@@ -2574,7 +2574,7 @@ jobs:
     name: Migration Up-Down-Up Test
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 30
     env:
       POSTGRES_VERSION: '16'
