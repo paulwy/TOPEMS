@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-09T02:51:57.249Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-09T04:12:38.750Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -232,7 +232,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 |---|---|---|---|
 | ai | 17 | 39 | 16 |
 | analytics | 8 | 16 | 4 |
-| communication | 14 | 37 | 10 |
+| communication | 14 | 36 | 10 |
 | crm | 29 | 109 | 17 |
 | ehs | 33 | 82 | 25 |
 | erp | 62 | 239 | 48 |
@@ -271,7 +271,7 @@ active(5)、failed(2)、completed(2)、**success**(2)、**published**(2)、runni
 
 ### communication
 
-pending(12)、failed(5)、active(4)、**accepted**(3)、**rejected**(2)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**delivered**(1)、**expired**(1)、**error**(1)、**cancelled**(1)
+pending(12)、failed(5)、active(4)、**accepted**(2)、**rejected**(2)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**delivered**(1)、**expired**(1)、**error**(1)、**cancelled**(1)
 
 ### crm
 

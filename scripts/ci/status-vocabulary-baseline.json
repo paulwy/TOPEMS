@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T02:51:57.249Z",
+  "generated_at": "2026-12-09T04:12:38.750Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -32,7 +32,7 @@
           "samples": [
             "apps/web/src/components/admin/MonitorPage.tsx:122",
             "apps/web/src/components/admin/MonitorPage.tsx:129",
-            "apps/web/src/components/admin/MonitoringAlertPage.tsx:956"
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:962"
           ]
         },
         {
@@ -51,8 +51,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/admin/MonitorPage.tsx:230",
-            "apps/web/src/components/admin/MonitoringAlertPage.tsx:695",
-            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:216"
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:700",
+            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:220"
           ]
         },
         {
@@ -70,8 +70,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/MonitoringAlertPage.tsx:685",
-            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:209"
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:690",
+            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:213"
           ]
         },
         {
@@ -79,8 +79,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/MonitoringAlertPage.tsx:695",
-            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:216"
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:700",
+            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:220"
           ]
         },
         {
@@ -88,8 +88,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:243",
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:414"
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:251",
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:422"
           ]
         },
         {
@@ -114,7 +114,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:242"
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:250"
           ]
         },
         {
@@ -1747,7 +1747,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/im/ContactsPage.tsx:658"
+            "apps/web/src/components/im/ContactsPage.tsx:682"
           ]
         },
         {
@@ -5526,7 +5526,7 @@
     },
     "communication": {
       "value_count": 14,
-      "occurrences": 37,
+      "occurrences": 36,
       "values": [
         {
           "value": "pending",
@@ -5535,7 +5535,7 @@
           "samples": [
             "svc/communication/src/im_friends.rs:225",
             "svc/communication/src/im_friends.rs:381",
-            "svc/communication/src/im_friends.rs:439"
+            "svc/communication/src/im_friends.rs:440"
           ]
         },
         {
@@ -5560,12 +5560,11 @@
         },
         {
           "value": "accepted",
-          "count": 3,
+          "count": 2,
           "covered": false,
           "samples": [
             "svc/communication/src/im_friends.rs:380",
-            "svc/communication/src/im_friends.rs:364",
-            "svc/communication/src/im_friends.rs:431"
+            "svc/communication/src/im_friends.rs:364"
           ]
         },
         {
@@ -5573,7 +5572,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/im_friends.rs:438",
+            "svc/communication/src/im_friends.rs:439",
             "svc/communication/src/im_friends.rs:424"
           ]
         },
@@ -6447,9 +6446,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_conflict.rs:195",
-            "svc/erp/src/modules/master_data_conflict.rs:220",
-            "svc/erp/src/modules/master_data_conflict.rs:245"
+            "svc/erp/src/modules/master_data_conflict.rs:207",
+            "svc/erp/src/modules/master_data_conflict.rs:232",
+            "svc/erp/src/modules/master_data_conflict.rs:257"
           ]
         },
         {
@@ -6523,7 +6522,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_conflict.rs:590",
+            "svc/erp/src/modules/master_data_conflict.rs:602",
             "svc/erp/src/modules/master_data_quality_loop.rs:47"
           ]
         },
@@ -6532,8 +6531,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_conflict.rs:710",
-            "svc/erp/src/modules/master_data_conflict.rs:268"
+            "svc/erp/src/modules/master_data_conflict.rs:726",
+            "svc/erp/src/modules/master_data_conflict.rs:280"
           ]
         },
         {
@@ -6541,7 +6540,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_conflict.rs:310",
+            "svc/erp/src/modules/master_data_conflict.rs:322",
             "svc/erp/src/modules/master_data_quality_loop.rs:46"
           ]
         },
@@ -11610,8 +11609,8 @@
           "covered": false,
           "samples": [
             "svc/wms/src/models/inventory_alert.rs:247",
-            "svc/wms/src/modules/inventory_alert.rs:1765",
-            "svc/wms/src/modules/inventory_alert.rs:1840"
+            "svc/wms/src/modules/inventory_alert.rs:1768",
+            "svc/wms/src/modules/inventory_alert.rs:1843"
           ]
         },
         {
