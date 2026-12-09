@@ -453,17 +453,16 @@ pub async fn update_change_notice(
         .unwrap_or(existing.affected_items);
     let reason = req.reason.or(existing.reason);
     let priority = req.priority.or(existing.priority);
-    let current_status = match ChangeNoticeStatus::from_db_str(
-        existing.status.as_deref().unwrap_or_default(),
-    ) {
-        Some(status) => status,
-        None => {
-            return ApiResponse::bad_request(&format!(
-                "变更通知当前状态非法: {}",
-                existing.status.as_deref().unwrap_or("(空)")
-            ))
-        }
-    };
+    let current_status =
+        match ChangeNoticeStatus::from_db_str(existing.status.as_deref().unwrap_or_default()) {
+            Some(status) => status,
+            None => {
+                return ApiResponse::bad_request(&format!(
+                    "变更通知当前状态非法: {}",
+                    existing.status.as_deref().unwrap_or("(空)")
+                ))
+            }
+        };
     let status = match req.status.as_deref() {
         None => current_status.as_db_str().to_string(),
         Some(raw) => {
