@@ -1948,7 +1948,7 @@ pub async fn export_collections(
             csv_escape(&r.get::<String, _>("no")),
             csv_escape(&r.get::<String, _>("cname")),
             r.get::<String, _>("d"),
-            r.get::<f64, _>("amount"),
+            r.get::<Option<f64>, _>("amount").unwrap_or(0.0),
             csv_escape(&r.get::<String, _>("pm")),
             csv_escape(&r.get::<String, _>("st")),
         ));

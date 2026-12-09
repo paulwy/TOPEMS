@@ -1039,8 +1039,10 @@ pub async fn get_location_utilization(
         for row in rows {
             let warehouse_id: Option<Uuid> = row.try_get("warehouse_id").ok();
             let warehouse_name: String = row
-                .try_get("warehouse_name")
-                .unwrap_or_else(|_| "未知仓库".to_string());
+                .try_get::<Option<String>, _>("warehouse_name")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "未知仓库".to_string());
             let total: i64 = row.try_get("total_locations").unwrap_or(0);
             let used: i64 = row.try_get("used_locations").unwrap_or(0);
             let avg_usage: f64 = row.try_get("avg_capacity_usage").unwrap_or(0.0);
