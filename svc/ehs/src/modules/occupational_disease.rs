@@ -593,9 +593,17 @@ pub async fn get_hazard_factor(
         .and_then(|t| serde_json::from_str(&t).ok());
     let factor = HazardFactor {
         id: row.try_get::<String, _>("id").unwrap_or_default(),
-        factor_no: row.try_get::<String, _>("factor_no").unwrap_or_default(),
+        factor_no: row
+            .try_get::<Option<String>, _>("factor_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         name: row.try_get::<String, _>("name").unwrap_or_default(),
-        factor_type: row.try_get::<String, _>("factor_type").unwrap_or_default(),
+        factor_type: row
+            .try_get::<Option<String>, _>("factor_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         category: row.try_get::<Option<String>, _>("category").ok().flatten(),
         description: row
             .try_get::<Option<String>, _>("description")
@@ -2374,7 +2382,11 @@ pub async fn update_detection_record(
 
 /// qa_ehs_disease_cases 行 → DiseaseCase（表列名 → 前端字段名）
 fn disease_case_from_row(r: &sqlx::postgres::PgRow) -> DiseaseCase {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let attachments: Option<serde_json::Value> = r.try_get("attachments").ok().flatten();
     let attachments = attachments.and_then(|v| {
         v.as_array().map(|arr| {
@@ -2553,9 +2565,17 @@ fn json_to_strings(v: Option<serde_json::Value>) -> Option<Vec<String>> {
 fn hazard_factor_from_row(r: &sqlx::postgres::PgRow) -> HazardFactor {
     HazardFactor {
         id: r.try_get("id").unwrap_or_default(),
-        factor_no: r.try_get("factor_no").unwrap_or_default(),
+        factor_no: r
+            .try_get::<Option<String>, _>("factor_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         name: r.try_get("name").unwrap_or_default(),
-        factor_type: r.try_get("factor_type").unwrap_or_default(),
+        factor_type: r
+            .try_get::<Option<String>, _>("factor_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         category: r.try_get("category").ok().flatten(),
         description: r.try_get("description").ok().flatten(),
         hazard_level: r.try_get("hazard_level").ok().flatten(),

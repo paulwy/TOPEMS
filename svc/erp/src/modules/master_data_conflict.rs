@@ -64,8 +64,16 @@ fn conflict_from_row(r: &sqlx::postgres::PgRow) -> Result<MasterDataConflict, sq
         remote_value: r
             .try_get::<serde_json::Value, _>("remote_value")
             .unwrap_or_default(),
-        remote_service: r.try_get::<String, _>("remote_service").unwrap_or_default(),
-        status: r.try_get::<String, _>("status").unwrap_or_default(),
+        remote_service: r
+            .try_get::<Option<String>, _>("remote_service")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        status: r
+            .try_get::<Option<String>, _>("status")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         merge_strategy: r.try_get::<String, _>("merge_strategy").unwrap_or_default(),
         resolved_value: r
             .try_get::<Option<serde_json::Value>, _>("resolved_value")
@@ -163,7 +171,11 @@ pub async fn detect_conflicts(
         Ok(Some(row)) => (
             row.try_get::<String, _>("domain").unwrap_or_default(),
             row.try_get::<Option<String>, _>("name").ok().flatten(),
-            row.try_get::<String, _>("status").unwrap_or_default(),
+            row
+                .try_get::<Option<String>, _>("status")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             row.try_get::<String, _>("code").unwrap_or_default(),
             row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at")
                 .unwrap_or_else(|_| chrono::Utc::now()),
@@ -677,7 +689,11 @@ pub async fn auto_merge_conflict(
                 .unwrap_or_default(),
             r.try_get::<serde_json::Value, _>("remote_value")
                 .unwrap_or_default(),
-            r.try_get::<String, _>("remote_service").unwrap_or_default(),
+            r
+                .try_get::<Option<String>, _>("remote_service")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
         ),
         _ => return ApiResponse::not_found("未找到待合并的冲突记录"),
     };
