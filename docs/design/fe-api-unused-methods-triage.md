@@ -270,6 +270,19 @@ BI 这批踩到的两个语义坑：`POST /dashboard/{id}/refresh` 并不重算�
 `analytics_dashboards.updated_at` 推到当前时间并返回 id/name（界面文案按「标记刷新」不承诺重算）；
 `create_share_link` 的 `permission` 后端不校验枚举，前端固定给 view/edit 两档，不给自由输入。
 
+**P2 弱引用 4 条的定性（2026-12-09）**：P1 收口后池里剩 4 条 P2（读 + 弱引用），逐条查清后 1 条接线、3 条定性阻塞：
+
+| 端点 | 定性 | 处理 |
+|---|---|---|
+| ai `GET /dsh/governance/export` | 真实：按 `time_range` 现算仪表盘，以 JSON 附件下发（PDF/Excel 尚未实现） | 已接线：`exportGovernanceReport` + 治理看板页工具栏「导出报告」，池 v219 转已绑定 |
+| finance `GET /u8-import/{import_id}/status` | 上游 X-Stub：`import_vouchers` 单张凭证落库未实现，整批以 503 收尾（`success_count=0` / `status=failed`），只能查到失败批次 | 不接；等 U8 单张落库落地后与导入向导一并接 |
+| analytics `GET /visualization` | 空壳：`State(_state)` 不使用、`data: []`、只回 message | 与 BI 10 条同族，归「契约兜底桩」，不接 |
+| analytics `POST /visualization` | 真实生成图，但 `ChartQuery` 已标 deprecated，且能力被已接的 `/visualization/gauge` 覆盖（gauge 是其子集） | 等价形态，不重复接线 |
+
+`exportGovernanceReport` 只给 JSON 一种格式：后端 `export_governance_report` 完全不读 `format` 参数、
+固定回 `application/json` 的 `governance-report.json`，generated client 里 `format: 'pdf' | 'excel' | 'json'`
+的签名是错配（选 PDF 也会拿到 JSON），页面因此不提供格式下拉。
+
 
 ## 与 to_bind 池的联动（重要）
 

@@ -51,12 +51,15 @@ import LightbulbIcon from '@mui/icons-material/Lightbulb';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';
 import InfoIcon from '@mui/icons-material/Info';
+import DownloadIcon from '@mui/icons-material/Download';
 
 import { GovernanceDashboard } from '@/components/ai/business';
 import { useGovernanceDashboard } from '@/hooks/features/ai/useGovernanceDashboard';
 import { formatNumber, formatMoney } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
-import type { TimeRange } from '@/api/ai/governanceDashboard';
+import { exportGovernanceReport, type TimeRange } from '@/api/ai/governanceDashboard';
+import { useNotificationStore } from '@/store';
+import { extractErrorMessage } from '@/utils/errors';
 
 // ============================================================================
 // 页面组件
@@ -67,6 +70,8 @@ const GovernanceDashboardPage: React.FC = () => {
 
   // 状态
   const [selectedTimeRange, setSelectedTimeRange] = useState<TimeRange>('24h');
+  const [exporting, setExporting] = useState(false);
+  const addNotification = useNotificationStore((state) => state.addNotification);
 
   // 使用治理仪表盘 Hook
   const {
@@ -88,6 +93,33 @@ const GovernanceDashboardPage: React.FC = () => {
     setSelectedTimeRange(range);
     setTimeRange(range);
     loadDashboard(range);
+  };
+
+  // 导出治理报告：后端按当前时间范围现算，以 JSON 附件下发（PDF/Excel 尚未实现）
+  const handleExportReport = async () => {
+    setExporting(true);
+    try {
+      const blob = await exportGovernanceReport(selectedTimeRange);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'governance-report.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      addNotification({
+        type: 'success',
+        message: t('ai.governance_dashboard.export_ok'),
+      });
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        message: extractErrorMessage(err, t('ai.governance_dashboard.export_fail')),
+      });
+    } finally {
+      setExporting(false);
+    }
   };
 
   // 时间范围选项
@@ -227,6 +259,19 @@ const GovernanceDashboardPage: React.FC = () => {
                 onClick={clearCacheAndRefresh}
               >
                 {t('ai.governance_dashboard.clear_cache')}
+              </Button>
+
+              {/* 导出治理报告（JSON） */}
+              <Button
+                variant='outlined'
+                size='small'
+                startIcon={<DownloadIcon />}
+                onClick={handleExportReport}
+                disabled={exporting}
+              >
+                {exporting
+                  ? t('ai.governance_dashboard.exporting')
+                  : t('ai.governance_dashboard.export_report')}
               </Button>
             </Stack>
           </Grid>

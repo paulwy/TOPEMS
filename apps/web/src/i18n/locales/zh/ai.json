@@ -1204,5 +1204,9 @@
   "ai.business_copilot.records_invalid_json": "选中记录不是合法 JSON",
   "ai.business_copilot.records_not_array": "选中记录必须是 JSON 数组",
   "ai.business_copilot.records_bad_item": "每项需含字符串 record_type 与 record_id",
-  "ai.business_copilot.records_save_failed": "保存选中记录失败"
+  "ai.business_copilot.records_save_failed": "保存选中记录失败",
+  "ai.governance_dashboard.export_report": "导出报告",
+  "ai.governance_dashboard.exporting": "导出中…",
+  "ai.governance_dashboard.export_ok": "治理报告已导出",
+  "ai.governance_dashboard.export_fail": "导出治理报告失败"
 }

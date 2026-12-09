@@ -1176,3 +1176,14 @@ v218 之后池里只剩 1 条 P1：`POST /erp/consolidation/reports/{reportId}/s
 都按 P0 止血返回 501（法人主体账簿归集与内部交易匹配未落地），报表无法生成，前端
 `ConsolidationReportsPage` 以 `CONSOLIDATION_MODULE_AVAILABLE = false` 关闭操作入口。此时接线
 要么按钮永不渲染（池里却记成已绑定），要么把历史假数据推进审批流，两者都不做，故池内保留 1 条。
+
+## v219（ai 治理报表导出，720 → 719）
+
+`GET /dsh/governance/export` 绑定：`api/ai/governanceDashboard.ts` 增 `exportGovernanceReport`
+（`downloadBlob('ai', '/dsh/governance/export', { params: { time_range } })`），落点
+`/ai/governance` 治理看板页工具栏「导出报告」。后端按 `time_range` 现算仪表盘并以
+`Content-Disposition` 下发 `governance-report.json`；`export_governance_report` 不读 `format`、
+固定 JSON，generated client 里 `pdf/excel/json` 的签名是错配，页面只提供 JSON 导出。
+候选 597：P1 1 / P2 3 / 下线候选 593；剩下 3 条 P2 定性为上游 X-Stub（finance u8 状态）、
+空壳（analytics GET /visualization）、等价形态（analytics POST /visualization），均不接线。
+
