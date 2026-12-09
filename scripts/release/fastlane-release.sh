@@ -1,0 +1,360 @@
+#!/bin/bash
+# =====================================================================
+# fastlane-release.sh — 开发直连生产快车道（air 侧一键/定时发布）
+# =====================================================================
+# 定位：www.topmap.net 由 xingzhai 生产机直接对外，开发需要及时上线。
+#       本脚本在 air 上按「origin/main 有新提交」自动构建、打包、安装，
+#       安装仍走唯一入口 install-release.sh（备份/重签/DSN 断言/探针/自动回滚/记账）。
+#
+# 调用方式：
+#   ./fastlane-release.sh --check   # 只判定「该不该发」，不构建、不碰生产
+#   ./fastlane-release.sh --run     # 执行一轮（launchd 每 5 分钟调用）
+#
+# 安全边界（缺一不可，任一不满足就本轮跳过并记录原因）：
+#   1) 暂停开关：$HOME/topems-release/PAUSE 存在即不发布
+#   2) 单实例：本机 run.lock + 生产端 install-release 的 release-lock 双层互斥
+#   3) 合批：主干最新提交需「冷却」≥ TIP_AGE 秒，避免一个 PR 一次构建
+#   4) 限速：两次发布间隔 ≥ MIN_INTERVAL；每小时 ≤ MAX_PER_HOUR 次
+#   5) 迁移闸门：只自动应用「非破坏性」迁移；命中破坏性守卫的一律停下等人
+#   6) 失败隔离：构建/安装失败的 sha 进黑名单，不自动重试同一份代码
+#
+# 产物与留痕：
+#   $HOME/topems-release/{pkgs,fastlane.log,status.json,releases.log,bad-shas.txt}
+#   生产端：releases/RELEASES.md + ops/release-ledger.jsonl（install-release.sh 写）
+# =====================================================================
+set -uo pipefail
+
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO="${TOPEMS_REPO:-$(cd "$SELF_DIR/../.." && pwd)}"
+WT="${TOPEMS_FASTLANE_WT:-$HOME/ws/topems-release}"
+DIR="${TOPEMS_FASTLANE_DIR:-$HOME/topems-release}"
+PROD="${TOPEMS_PROD_HOST:-topems-prod}"
+PROD_REPO="${TOPEMS_PROD_REPO:-/Users/xingzhai/topems}"
+PSQL_PROD="${TOPEMS_PROD_PSQL:-/opt/homebrew/bin/psql}"
+LOCK="$DIR/run.lock"
+
+MIN_INTERVAL_SEC="${TOPEMS_FASTLANE_MIN_INTERVAL:-480}"   # 8 分钟
+TIP_AGE_SEC="${TOPEMS_FASTLANE_TIP_AGE:-0}"               # 默认不冷却：提交持续不断时按轮次快照发布
+MAX_PER_HOUR="${TOPEMS_FASTLANE_MAX_PER_HOUR:-6}"
+MIN_FREE_GB="${TOPEMS_FASTLANE_MIN_FREE_GB:-20}"
+KEEP_LOCAL_PKGS="${TOPEMS_FASTLANE_KEEP_PKGS:-3}"
+
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH:-}"
+export SQLX_OFFLINE="${SQLX_OFFLINE:-true}"
+
+MODE="run"
+for a in "$@"; do
+  case "$a" in
+    --check|--dry-run) MODE="check" ;;
+    --run) MODE="run" ;;
+    --help|-h) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "未知参数: $a" >&2; exit 2 ;;
+  esac
+done
+
+mkdir -p "$DIR/pkgs"
+LOG="$DIR/fastlane.log"
+STATUS="$DIR/status.json"
+BAD="$DIR/bad-shas.txt"
+RELEASES_LOG="$DIR/releases.log"
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
+stage() { log "== $*"; }
+
+write_status() { # $1=action $2=reason
+  FL_TS="$(date '+%F %T')"
+  export FL_TS FL_ACTION="$1" FL_REASON="$2" \
+         FL_MAIN="$MAIN_SHA" FL_PROD="$PROD_COMMIT" FL_PKG="${PKG_NAME:-}" \
+         FL_RESULT="${RESULT:-skip}" FL_BUILD_SECS="${BUILD_SECS:-0}" \
+         FL_STATUS="$STATUS"
+  # shellcheck disable=SC2086
+  python3 - <<'PY' 2>/dev/null || true
+import json, os
+st = {
+    "ts": os.environ.get("FL_TS"),
+    "action": os.environ.get("FL_ACTION"),
+    "reason": os.environ.get("FL_REASON"),
+    "main_sha": os.environ.get("FL_MAIN"),
+    "prod_sha": os.environ.get("FL_PROD"),
+    "pkg": os.environ.get("FL_PKG") or None,
+    "result": os.environ.get("FL_RESULT"),
+    "build_secs": int(os.environ.get("FL_BUILD_SECS") or 0),
+}
+open(os.environ["FL_STATUS"], "w", encoding="utf-8").write(json.dumps(st, ensure_ascii=False, indent=1) + "\n")
+PY
+}
+
+notify() {
+  command -v osascript >/dev/null 2>&1 || return 0
+  osascript -e "display notification \"$1\" with title \"TOPEMS 快车道\"" >/dev/null 2>&1 || true
+}
+
+die_skip() { # $1=reason $2=message
+  REASON="$1"; RESULT="skip"
+  log "跳过：$2"
+  write_status "skip" "$REASON"
+  exit 0
+}
+
+# ---------- 单实例锁（带陈旧回收）----------
+acquire_lock() {
+  if mkdir "$LOCK" 2>/dev/null; then
+    printf '%s\n' $$ > "$LOCK/pid"
+    trap 'rm -rf "$LOCK"' EXIT INT TERM
+    return 0
+  fi
+  local pid; pid="$(cat "$LOCK/pid" 2>/dev/null || true)"
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    return 1
+  fi
+  log "回收陈旧锁（pid=${pid:-unknown} 已不存在）"
+  rm -rf "$LOCK"
+  mkdir "$LOCK" 2>/dev/null && printf '%s\n' $$ > "$LOCK/pid" && trap 'rm -rf "$LOCK"' EXIT INT TERM
+}
+
+acquire_lock || { log "另一轮快车道仍在运行，本轮退出"; exit 0; }
+
+MAIN_SHA=""; PROD_COMMIT=""; REASON=""; RESULT="skip"; PKG_NAME=""; BUILD_SECS=0
+
+# ---------- 0 暂停开关 ----------
+[ -f "$DIR/PAUSE" ] && die_skip paused "存在 PAUSE 开关（$DIR/PAUSE），暂停自动发布"
+
+# ---------- 1 取主干 ----------
+stage "1/8 同步 origin/main"
+git -C "$REPO" fetch -q origin main || die_skip fetch_failed "git fetch 失败"
+MAIN_SHA="$(git -C "$REPO" rev-parse origin/main)" || die_skip rev_parse_failed "解析 origin/main 失败"
+MAIN_SHORT="$(printf '%s' "$MAIN_SHA" | cut -c1-9)"
+log "主干 ${MAIN_SHORT} $(git -C "$REPO" log -1 --format='%s' origin/main | cut -c1-60)"
+
+# ---------- 2 生产当前版本 ----------
+stage "2/8 读取生产版本"
+PROD_COMMIT="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" \
+  "tail -1 $PROD_REPO/ops/release-ledger.jsonl" 2>/dev/null \
+  | python3 -c 'import json,sys
+try:
+    d=json.loads(sys.stdin.read() or "{}")
+except Exception:
+    d={}
+print(d.get("commit") or d.get("revision") or "")' 2>/dev/null)"
+if [ -z "$PROD_COMMIT" ]; then
+  die_skip prod_unreachable "读不到生产发布账本（ssh/台账异常），本轮不发布"
+fi
+log "生产 ${PROD_COMMIT}"
+PROD_SHORT="$(printf '%s' "$PROD_COMMIT" | cut -c1-9)"
+
+[ "$PROD_SHORT" = "$MAIN_SHORT" ] && die_skip up_to_date "生产已是最新 ${PROD_COMMIT}"
+
+if git -C "$REPO" cat-file -e "${PROD_COMMIT}^{commit}" 2>/dev/null; then
+  git -C "$REPO" merge-base --is-ancestor "$PROD_COMMIT" "$MAIN_SHA" 2>/dev/null \
+    || die_skip prod_diverged "生产版本 ${PROD_COMMIT} 不是主干祖先（分叉/回滚态），需人工确认"
+else
+  die_skip prod_unknown "生产版本 ${PROD_COMMIT} 本机仓库不存在，需人工确认"
+fi
+
+# ---------- 3 合批与限速 ----------
+stage "3/8 合批与限速"
+tip_ts="$(git -C "$REPO" log -1 --format=%ct origin/main)"
+age=$(( $(date +%s) - tip_ts ))
+if [ "$TIP_AGE_SEC" -gt 0 ] && [ "$age" -lt "$TIP_AGE_SEC" ]; then
+  die_skip tip_too_new "主干最新提交仅 ${age}s，等待合批（≥${TIP_AGE_SEC}s）"
+fi
+
+last_ts="$(cat "$DIR/last_release_epoch" 2>/dev/null || echo 0)"
+[ $(( $(date +%s) - last_ts )) -lt "$MIN_INTERVAL_SEC" ] \
+  && die_skip throttled "距上次发布不足 ${MIN_INTERVAL_SEC}s"
+
+if [ -f "$RELEASES_LOG" ]; then
+  hour_count="$(awk -v since="$(( $(date +%s) - 3600 ))" '$1 >= since {c++} END{print c+0}' "$RELEASES_LOG" 2>/dev/null)"
+else
+  hour_count=0
+fi
+[ "${hour_count:-0}" -ge "$MAX_PER_HOUR" ] && die_skip rate_limited "过去一小时已发布 ${hour_count} 次（上限 ${MAX_PER_HOUR}）"
+
+# ---------- 4 黑名单 ----------
+if [ -f "$BAD" ] && grep -qx "$MAIN_SHORT" "$BAD" 2>/dev/null; then
+  die_skip bad_sha "该提交此前构建/安装失败（$BAD 记录），等新提交覆盖"
+fi
+
+# ---------- 5 磁盘 ----------
+free_gb="$(df -g "$HOME" | awk 'NR==2{print $4}')"
+[ "${free_gb:-0}" -lt "$MIN_FREE_GB" ] && die_skip low_disk "磁盘可用 ${free_gb}G < ${MIN_FREE_GB}G"
+
+# ---------- 6 更新构建工作树 ----------
+stage "4/8 更新构建工作树 $WT"
+if [ ! -e "$WT/.git" ]; then
+  mkdir -p "$(dirname "$WT")"
+  git -C "$REPO" worktree add --detach "$WT" origin/main >/dev/null 2>&1 \
+    || die_skip wt_create_failed "无法创建构建工作树 $WT"
+fi
+git -C "$WT" fetch -q origin main || die_skip wt_fetch_failed "工作树 fetch 失败"
+git -C "$WT" checkout -q --detach "$MAIN_SHA" || die_skip wt_checkout_failed "工作树 checkout $MAIN_SHORT 失败"
+git -C "$WT" reset -q --hard "$MAIN_SHA"
+git -C "$WT" clean -qfd
+# 构建期只读环境变量：避免缺 .env 导致 build.rs/编译期宏取不到配置
+if [ ! -f "$WT/.env" ] && [ -f "$REPO/.env" ]; then cp "$REPO/.env" "$WT/.env"; fi
+log "工作树就绪：$(git -C "$WT" rev-parse --short HEAD)"
+
+# ---------- 7 迁移闸门 ----------
+stage "5/8 迁移闸门"
+prod_max="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" \
+  "$PSQL_PROD \"postgres:///topems_prod?host=/tmp\" -tAc 'select max(version) from public._sqlx_migrations where success'" 2>/dev/null \
+  | tr -d '[:space:]')"
+case "$prod_max" in
+  ''|*[!0-9]*) die_skip migration_probe_failed "查不到生产迁移账本最大版本" ;;
+esac
+log "生产迁移账本 max=${prod_max}"
+
+PENDING=""
+for f in "$WT"/database/migrations/[0-9]*_*.sql; do
+  [ -f "$f" ] || continue
+  case "$f" in *.rollback.sql) continue ;; esac
+  v="$(basename "$f" | cut -d_ -f1)"
+  [ "$v" -gt "$prod_max" ] 2>/dev/null && PENDING="$PENDING $v:$f"
+done
+
+if [ -n "$PENDING" ]; then
+  pending_count=0
+  for _i in $PENDING; do pending_count=$((pending_count + 1)); done
+  log "待应用迁移：${pending_count} 条"
+  BLOCKED=""
+  for item in $PENDING; do
+    v="${item%%:*}"; f="${item#*:}"
+    if ! ( cd "$WT" && node scripts/ci/check-destructive-sql.mjs --check-file "$f" >/dev/null 2>&1 ); then
+      BLOCKED="$BLOCKED $v"
+    fi
+  done
+  if [ -n "$BLOCKED" ]; then
+    log "破坏性/未豁免迁移，停下等人工窗口：$BLOCKED"
+    die_skip destructive_migration "迁移含破坏性语句（${BLOCKED}），自动发布不越过迁移窗口"
+  fi
+  [ "$MODE" = "check" ] && die_skip check_mode "待应用迁移 ${PENDING}（check 模式不执行）"
+
+  # 非破坏性迁移：逐条应用（每条独立事务），失败即停
+  for item in $PENDING; do
+    v="${item%%:*}"; f="${item#*:}"
+    base="$(basename "$f")"
+    local_sha="$(shasum -a 256 "$f" | awk '{print $1}')"
+    remote_sha="$(ssh -o BatchMode=yes "$PROD" "shasum -a 256 $PROD_REPO/database/migrations/$base 2>/dev/null | awk '{print \$1}'" 2>/dev/null)"
+    if [ -z "$remote_sha" ]; then
+      log "上传迁移 $base → 生产"
+      scp -q "$f" "$PROD:$PROD_REPO/database/migrations/$base" || die_skip migration_push_failed "迁移 $v 上传失败"
+    elif [ "$remote_sha" != "$local_sha" ]; then
+      die_skip migration_mismatch "迁移 $v 在生产已存在但内容不同，需人工比对"
+    fi
+
+    # 迁移前结构快照（秒级，可回查）
+    ssh -o BatchMode=yes "$PROD" "$PSQL_PROD --version >/dev/null 2>&1; \
+      /opt/homebrew/bin/pg_dump 'postgres:///topems_prod?host=/tmp' -s \
+      -f '$PROD_REPO/backups/pre-fastlane-$v-$(date +%H%M%S).sql'" >/dev/null 2>&1 || log "警告：迁移前结构快照失败（继续）"
+
+    log "应用迁移 $v"
+    if ! ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO && bash scripts/db/migrate.sh apply --db topems_prod --only $v" >>"$LOG" 2>&1; then
+      die_skip migration_apply_failed "迁移 $v 应用失败，生产库可能半途（停止发布，需人工介入）"
+    fi
+    ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO && bash scripts/ops/deploy-record.sh --kind migration --target $v --note 'fastlane 自动应用（非破坏性守卫通过）'" >/dev/null 2>&1 || true
+  done
+else
+  log "无待应用迁移"
+fi
+
+# ---------- 8 构建 ----------
+if [ "$MODE" = "check" ]; then
+  die_skip check_mode "可发布：主干 ${MAIN_SHORT}（check 模式不构建）"
+fi
+
+stage "6/8 构建 topems-server（release）"
+build_start="$(date +%s)"
+( cd "$WT" && CARGO_TARGET_DIR="$HOME/cargo-target/topems" cargo build --release --locked -p topems-server ) >>"$LOG" 2>&1
+rc=$?
+BUILD_SECS=$(( $(date +%s) - build_start ))
+if [ "$rc" -ne 0 ]; then
+  RESULT="fail"; REASON="build_failed"
+  echo "$MAIN_SHORT" >> "$BAD"
+  log "构建失败（${BUILD_SECS}s），$MAIN_SHORT 进黑名单"
+  write_status "blocked" "build_failed"
+  notify "构建失败 ${MAIN_SHORT}，生产保持上一版"
+  exit 1
+fi
+log "构建完成（${BUILD_SECS}s）"
+
+# ---------- 9 打包 ----------
+stage "7/8 打包并上传"
+stamp="$(date +%Y%m%d-%H%M%S)"
+PKG_NAME="topems-server-${MAIN_SHORT}-${stamp}"
+stage_dir="/tmp/${PKG_NAME}"
+rm -rf "$stage_dir"; mkdir -p "$stage_dir"
+src_bin=""
+for c in "$HOME/cargo-target/topems/release/topems-server" "$WT/target/release/topems-server"; do
+  [ -f "$c" ] && { src_bin="$c"; break; }
+done
+[ -n "$src_bin" ] || { RESULT="fail"; REASON="binary_missing"; echo "$MAIN_SHORT" >> "$BAD"; write_status "blocked" "binary_missing"; notify "找不到构建产物 ${MAIN_SHORT}"; exit 1; }
+# 产物必须是本轮构建出来的（防止拿到上一版缓存二进制）
+bin_mtime="$(stat -f %m "$src_bin")"
+if [ "$bin_mtime" -lt $((build_start - 30)) ]; then
+  RESULT="fail"; REASON="binary_stale"
+  echo "$MAIN_SHORT" >> "$BAD"
+  log "构建产物时间早于本轮构建（${src_bin}），拒绝发布"
+  write_status "blocked" "binary_stale"; notify "构建产物陈旧 ${MAIN_SHORT}，生产保持上一版"
+  exit 1
+fi
+cp "$src_bin" "$stage_dir/topems-server"
+
+{
+  echo "commit=$MAIN_SHA"
+  echo "commit_short=$MAIN_SHORT"
+  echo "built_at=$(date '+%F %T %z')"
+  echo "built_by=fastlane@$(hostname -s)"
+  echo "toolchain=$(cargo --version 2>/dev/null)"
+  echo "profile=release"
+} > "$stage_dir/VERSION"
+
+pkg_path="$DIR/pkgs/${PKG_NAME}.tar.gz"
+tar czf "$pkg_path" -C /tmp "$PKG_NAME" || die_skip package_failed "打包失败"
+shasum -a 256 "$pkg_path" | awk '{print $1"  '"$(basename "$pkg_path")"'"}' > "$pkg_path.sha256"
+log "包 $(basename "$pkg_path") $(du -h "$pkg_path" | awk '{print $1}')"
+
+scp -q "$pkg_path" "$pkg_path.sha256" "$PROD:$PROD_REPO/releases/" || die_skip scp_failed "包上传失败"
+
+# ---------- 10 安装（唯一入口，自带回滚）----------
+stage "8/8 安装到生产"
+ssh -o BatchMode=yes "$PROD" "bash $PROD_REPO/scripts/release/install-release.sh $PROD_REPO/releases/$(basename "$pkg_path")" >>"$LOG" 2>&1
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  if [ "$rc" -eq 3 ]; then
+    RESULT="skip"; REASON="prod_lock_busy"
+    log "生产端发布锁被占用，本轮放弃（不重试）"
+    write_status "skip" "prod_lock_busy"
+    exit 0
+  fi
+  RESULT="fail"; REASON="install_failed"
+  echo "$MAIN_SHORT" >> "$BAD"
+  log "安装失败，install-release.sh 已自动回滚（见日志尾部）"
+  write_status "blocked" "install_failed"
+  notify "安装失败并回滚 ${MAIN_SHORT}，生产仍是上一版"
+  exit 1
+fi
+
+# ---------- 11 留痕与清理 ----------
+# 部署登记（deploy-registry.tsv）：动生产必须留一行
+ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO && bash scripts/ops/deploy-record.sh --kind server --target $MAIN_SHORT --note '快车道自动发布（构建 ${BUILD_SECS}s，包 $(basename "$pkg_path")）'" >/dev/null 2>&1 \
+  || log "警告：deploy-registry 登记失败（不影响已完成的发布）"
+
+# 生产端只保留最近 3 个包与对应解包目录
+ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO/releases && ls -1t topems-server-*.tar.gz 2>/dev/null | tail -n +4 | while read -r f; do rm -f \"\$f\" \"\$f.sha256\"; rm -rf \"\${f%.tar.gz}\"; done" >/dev/null 2>&1 || true
+
+date +%s > "$DIR/last_release_epoch"
+printf '%s\n' "$MAIN_SHORT" > "$DIR/last_release_sha"
+printf '%s %s %s %s\n' "$(date +%s)" "$MAIN_SHORT" "$BUILD_SECS" "$(basename "$pkg_path")" >> "$RELEASES_LOG"
+
+ls -1t "$DIR"/pkgs/*.tar.gz 2>/dev/null | tail -n +$((KEEP_LOCAL_PKGS + 1)) | while read -r old; do
+  rm -f "$old" "$old.sha256"
+done
+ls -1t "$DIR"/pkgs/*.sha256 2>/dev/null | tail -n +$((KEEP_LOCAL_PKGS + 1)) | while read -r old; do
+  [ -f "${old%.sha256}.tar.gz" ] || rm -f "$old"
+done
+rm -rf "$stage_dir"
+
+RESULT="ok"; REASON="released"
+write_status "release" "ok"
+log "发布成功：${MAIN_SHORT} → 生产（构建 ${BUILD_SECS}s，包 $(basename "$pkg_path")）"
+exit 0
