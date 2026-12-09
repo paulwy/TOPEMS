@@ -4340,11 +4340,11 @@ pending_forward_patches:
 
   - version: "20261209220000"
     file: "database/migrations/20261209220000_bi_widget_drilldown_config.sql"
-    status: to_apply
-    ledger_evidence: "截至 2026-12-09 晚只读核对，生产 _sqlx_migrations 无 20261209220000 行（未应用）；磁盘 sha384=f2661337ce3eab7bace5cdbe865ddfcf2c0e6e6476ec6689f78d18a9fc7449ad72ef38d0ee00acbbae24a1f79871da6b（sha256=265b022b7e89465797185262e9611310b6741feb6063cf5a6682dbd6a452a843）；information_schema 中 bi.analytics_widgets.drilldown_config 列尚不存在。待发布窗口 apply-forward 后回填 applied 与实测 sha384。"
+    status: applied
+    ledger_evidence: "2026-12-09 10:53:16.006672+08 生产 topems_prod success（只读 SELECT _sqlx_migrations；description='bi widget drilldown config'，execution_time=0），deploy-registry 同刻记录 fastlane 自动应用（非破坏性守卫通过）；账本 sha384=f2661337ce3eab7bace5cdbe865ddfcf2c0e6e6476ec6689f78d18a9fc7449ad72ef38d0ee00acbbae24a1f79871da6b，与当前磁盘文件 sha384 完全一致（sha256=265b022b7e89465797185262e9611310b6741feb6063cf5a6682dbd6a452a843），无 checksum 漂移。复核：bi.analytics_widgets.drilldown_config 已存在，jsonb NOT NULL DEFAULT '{}'::jsonb，与迁移一致。"
     effect: "BI 组件级下钻配置落库：bi.analytics_widgets 新增 drilldown_config jsonb NOT NULL DEFAULT '{}'::jsonb（{enabled,path_id,levels}，结构校验在 handler，levels ≤8），并加列注释；承载 GET/PUT /widgets/{id}/drilldown 由假成功桩改真读写。挂在组件上而非复用 analytics_drilldown_paths，因后者是数据源级能力定义，组件级开关与 path 引用需独立存储；RLS/权限沿用既有 analytics_widgets 策略。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（常量默认 '{}'，元数据变更）与 COMMENT ON COLUMN；文件头 destructive-gate: allow，ticket=BI-DRILL-20261209。回滚 database/rollback/20261209220000_bi_widget_drilldown_config.rollback.sql（DROP COLUMN IF EXISTS）。"
-    note: "#1042（9ca54f7793）合入时漏登记，2026-12-09 补登；生产尚未应用，待窗口投递。部署耦合：须与 svc/analytics 同波次。"
+    note: "#1042（9ca54f7793）合入时漏登记，2026-12-09 补登；生产已于 2026-12-09 10:53:16 由快车道 apply-forward（deploy-registry 有记录），checksum 与磁盘一致、列已建，无需重锚。部署耦合：须与 svc/analytics 同波次。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
