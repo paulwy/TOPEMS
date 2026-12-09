@@ -344,6 +344,17 @@ name 非空≤64、field ≤64）、启用时 path_id 与 levels 至少一个；
 `POST /widgets/{id}/export` 与 `GET /widgets/{id}/fullscreen` 本质是前端渲染 / 全屏视图能力，服务端没有
 渲染管线也没有截图能力，正确处置是**下线端点**（删路由 + 从 OpenAPI 摘掉），不是补一个指向占位路径的假 URL。
 
+**为什么没在本轮直接删这两个端点**：`packages/shared-types/src/generated/openapi.d.ts` 里有
+`/api/bi/widgets/{widget_id}/export` 的 paths 与 `export_chart` 的 operations（两处），
+删后端路由必须同步重新生成这份契约产物，属独立的「下线批次」（与 603 条下线候选一并裁决），
+不适合夹在实现批里手改生成文件。在此之前两个端点保持诚实 501、前端不提供调用入口，
+不制造「按钮在、能力空」的摆设。
+
+**BI 五类能力收口状态（2026-12-09，本轮四批）**：联动 ✅（`#1040`，chart_link_config）、
+注释 ✅（`#1032` + 版本号修复 `#1036`，bi.analytics_chart_annotations）、下钻配置 ✅（`#1042`，
+analytics_widgets.drilldown_config）；下钻执行与导出 / 全屏三条保留 501，等下线批次或前端
+渲染链路落地后再动。池从 719 一路降到 712（-3 注释、-2 联动、-2 下钻配置）。
+
 **P2 弱引用 4 条的定性（2026-12-09）**：P1 收口后池里剩 4 条 P2（读 + 弱引用），逐条查清后 1 条接线、3 条定性阻塞：
 
 | 端点 | 定性 | 处理 |
