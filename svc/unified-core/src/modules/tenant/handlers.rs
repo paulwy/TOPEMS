@@ -460,7 +460,79 @@ async fn seed_tenant_defaults(
     // 7. P1：0 公司租户供给时自动建一个默认法人主体，保证主体范围校验有落点。
     ensure_default_company(&mut *tx, tenant_id, tenant_name).await?;
 
+    // 8. tenant_admin 默认码集：唯一来源是 public.fn_tenant_admin_default_codes()。
+    //    角色本身复用全局模板（core_roles.name 全局唯一，见函数头 note），因此这里
+    //    做的是「缺则建角色、缺则补授权」，对存量租户同样幂等。
+    //    断言用「默认码集条数 == 实授条数」而不是差集：差集容易把平台码算漏。
+    ensure_tenant_admin_default_codes(tx).await?;
+
     Ok(admin_user_id)
+}
+
+/// 保证全局 `tenant_admin` 角色存在，且其授权与默认码集一致；不一致即失败。
+///
+/// 与 20261209220000/20261209230000 引用同一来源（SQL 函数），Rust 侧不硬编码码表。
+async fn ensure_tenant_admin_default_codes(
+    tx: &mut topems_shared_db::scope::ScopedTxn<'_>,
+) -> Result<(), TopemsError> {
+    sqlx::query(
+        r#"
+        INSERT INTO public.core_roles (name, description, tenant_id)
+        SELECT 'tenant_admin', '租户管理员（本租户用户/角色管理）',
+               '00000000-0000-0000-0000-000000000000'::uuid
+        WHERE NOT EXISTS (SELECT 1 FROM public.core_roles WHERE name = 'tenant_admin')
+        "#,
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| {
+        TopemsError::DatabaseQuery(format!("Failed to ensure tenant_admin role: {}", e))
+    })?;
+
+    sqlx::query(
+        r#"
+        INSERT INTO public.core_role_permissions (role_id, permission_id)
+        SELECT r.id, p.id
+          FROM public.core_roles r
+          JOIN public.core_permissions p
+            ON NOT public.fn_platform_code_excluded(p.code)
+         WHERE r.name = 'tenant_admin'
+           AND NOT EXISTS (
+               SELECT 1 FROM public.core_role_permissions x
+                WHERE x.role_id = r.id AND x.permission_id = p.id
+           )
+        "#,
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| {
+        TopemsError::DatabaseQuery(format!("Failed to grant tenant_admin default codes: {}", e))
+    })?;
+
+    let expected: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM public.fn_tenant_admin_default_codes()")
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| TopemsError::DatabaseQuery(format!("Failed to count default codes: {}", e)))?;
+    let actual: i64 = sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*)
+          FROM public.core_role_permissions rp
+          JOIN public.core_roles r ON r.id = rp.role_id
+          JOIN public.core_permissions p ON p.id = rp.permission_id
+         WHERE r.name = 'tenant_admin'
+           AND NOT public.fn_platform_code_excluded(p.code)
+        "#,
+    )
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| TopemsError::DatabaseQuery(format!("Failed to count tenant_admin grants: {}", e)))?;
+
+    if expected != actual {
+        return Err(TopemsError::BusinessLogic(format!(
+            "tenant_admin 默认码集未对齐：期望 {expected} 条，实授 {actual} 条"
+        )));
+    }
+    Ok(())
 }
 
 /// P1：为 0 公司租户创建默认法人主体（幂等）。
