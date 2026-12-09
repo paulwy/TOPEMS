@@ -1720,3 +1720,8 @@ spec 8 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
 
 `bi/dashboard/crud.rs`（29 处）与 `bi/dashboard/templates.rs`（29 处）错误返回改真实状态；
 spec 9 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
+
+## v277（BI 图表组件与仪表盘分享端点真实 HTTP 状态，585/581 不变，PR #1218）
+
+`bi/widget.rs`（26 处）与 `bi/dashboard/share.rs`（22 处）错误返回改真实状态；
+spec 8 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
