@@ -1752,3 +1752,8 @@ spec 16 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
 
 `unified-core/file/download.rs` 三处 `Err((StatusCode::OK, json!{"code":404}))` 改真实 404；
 spec 4 个 op 补 404。池不变：585 候选 / 581 下线候选。至此全仓失真返回实测为 0。
+
+## v283（前端 5xx 错误可读化，585/581 不变，PR #1224）
+
+`apps/web/src/api/client.ts` 响应拦截器补 5xx 分支：500/502/504 统一可读兜底、501 透出后端文案；
+原始 message 留 `originalMessage`。池不变：585 候选 / 581 下线候选。

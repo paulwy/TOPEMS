@@ -1966,6 +1966,26 @@ communication 单测 396 passed / 2 skipped；四个轻量门禁全绿。池 v28
 unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 本机凭据已知问题，与改动无关）；
 四个轻量门禁全绿。池 v282 不变：585 候选 / 581 下线候选。
 
+## 第五十七批：前端 5xx 错误可读化（v283，PR #1224）
+
+后端错误分支改真实状态后，400/403/404/409/422 已在 `client.ts` 做到「取后端 message + 中文兜底」，
+但 5xx 仍把 axios 原文或后端 DB 细节抛给页面。
+
+### 处理
+
+- `apps/web/src/api/client.ts` 响应拦截器新增 5xx 分支：
+  - 500/502/504 等（503 由 `handleServiceUnavailable` 单独提示）统一给
+    `shared.error_handler.k8`「服务暂时不可用，请稍后重试」，原始 message 存入 `originalMessage` 与日志，
+    避免把「查询失败: <PG 错误>」这类实现细节渲染给用户；
+  - 501 例外：后端 501 的 message 是「未接入/未实现」这类可读文案，直接透出。
+- 未新增 i18n key，复用 `shared.error_handler.k8`（已有 zh 文案，en 缺省走 fallback）。
+
+### 本批结论（第五十七批）
+
+`pnpm --filter topems-portal typecheck` 通过；`eslint src/api/client.ts` 无告警；
+`check-i18n.cjs`（7-in-1）PASS；`check-design-tokens` 偏差 0；
+四个后端轻量门禁全绿。池 v283 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
