@@ -350,8 +350,21 @@ pub async fn refresh_report(
     .await
     {
         Ok(Some(r)) => api_success(report_json(&r)),
-        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("报表不存在".to_string())),
-        Err(e) => internal("刷新报表", e),
+        // 0 行命中（报表被并发删除）：显式回滚后再返回 404，避免「写入后非 2xx」被静默丢弃
+        Ok(None) => {
+            drop(scope);
+            if let Some(tx) = guard.take() {
+                let _ = tx.rollback().await;
+            }
+            ApiResponse::from(TopemsError::ResourceNotFound("报表不存在".to_string()))
+        }
+        Err(e) => {
+            drop(scope);
+            if let Some(tx) = guard.take() {
+                let _ = tx.rollback().await;
+            }
+            internal("刷新报表", e)
+        }
     }
 }
 

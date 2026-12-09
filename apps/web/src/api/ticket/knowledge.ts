@@ -3,7 +3,7 @@
  *
  * 后端语义：
  * - 列表 `SELECT ... FROM ticket.ticket_knowledge_articles ORDER BY updated_at DESC`，`data` 直接是数组；
- * - POST / PUT / DELETE 需 `ticket:ticket:write`；
+ * - POST / PUT / DELETE 需 `ticket:knowledge:create` / `ticket:knowledge:update`；
  * - PUT 是 COALESCE 更新（title/content/category/keywords 都可选）；
  * - DELETE 是物理删除（`DELETE FROM ticket.ticket_knowledge_articles`），不是软删。
  */

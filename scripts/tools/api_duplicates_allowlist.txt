@@ -1,0 +1,16 @@
+# api-dup 结构性豁免白名单（2026-12-09 起取代路由旁的行内注释通道）
+#
+# 为什么需要：本脚本只扫 `.route("/path", ...)` 的相对路径，看不见它挂在哪个 nest
+# 前缀下，也看不见跨服务的参数命名差异，因此少数「结构上合理」的重复会被误判。
+# 这些条目集中登记在本文件：改动会进 diff、要过 CODEOWNERS 评审，且只精确匹配
+# 当前扫描 key；任何新增重复都不会命中任何一行。
+#
+# 行格式：intra|<service>|<METHOD> <扫描到的路径>|<理由>
+#         cross|<METHOD> <归一化路径>|<理由>
+
+intra|unified-core|GET /registry|MF 注册表由 mf_routes（core 挂 /mf）与 mf_gateway_routes（网关别名挂 /api/mf）各注册一次，相对路径相同、实际全路径不同
+intra|unified-core|GET /{id}|报表详情由 reports_routes（core 挂 /reports）与 reports_gateway_routes（网关别名挂 /api/reports）各注册一次，相对路径相同、实际全路径不同
+intra|unified-core|POST /{id}/refresh|报表刷新同上：core /reports 与网关别名 /api/reports 两处挂载，共享相对路径
+cross|GET /:param|单段参数路径在 integration（/{entity}）与 unified-core（/{id}）归一化后同形，语义分别是外部 ERP 实体转发与报表详情，不是同一端点
+cross|GET /plugins/health|各服务自身的插件健康探针，路径固定为 /plugins/health 但服务进程隔离，不构成路由歧义
+cross|GET /plugins/info|同上：插件自描述端点按服务各自挂载，同形不同实例，非同一端点

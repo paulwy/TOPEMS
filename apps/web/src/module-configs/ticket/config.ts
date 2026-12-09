@@ -71,7 +71,7 @@ const automationRulesRoute: RouteConfigV2 = {
   titleKey: 'ticket.nav.ticket-automation-rules',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['ticket:ticket:write'],
+  requiredPermissions: ['ticket:automation:read'],
   action: 'write',
 };
 
@@ -89,7 +89,7 @@ const knowledgeArticlesRoute: RouteConfigV2 = {
   titleKey: 'ticket.nav.ticket-knowledge-articles',
   template: 'list',
   group: 'business',
-  requiredPermissions: ['ticket:ticket:write'],
+  requiredPermissions: ['ticket:knowledge:read'],
   action: 'write',
 };
 
@@ -175,7 +175,7 @@ export const ticketNavConfig: ModuleNavConfig = {
       labelKey: 'ticket.nav.ticket-automation-rules',
       icon: 'Zap',
       path: TICKET_PATHS.automationRules,
-      permission: 'ticket:ticket:write',
+      permission: 'ticket:automation:read',
       order: 3,
       group: 'business',
       showInTabs: true,
@@ -191,7 +191,7 @@ export const ticketNavConfig: ModuleNavConfig = {
       labelKey: 'ticket.nav.ticket-knowledge-articles',
       icon: 'BookOpen',
       path: TICKET_PATHS.knowledgeArticles,
-      permission: 'ticket:ticket:write',
+      permission: 'ticket:knowledge:read',
       order: 4,
       group: 'business',
       showInTabs: true,

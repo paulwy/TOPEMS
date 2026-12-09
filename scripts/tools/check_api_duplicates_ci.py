@@ -42,6 +42,48 @@ SVC_DIR = os.path.normpath(SVC_DIR)
 # 行格式：intra|<service>|<METHOD> <path>|<count>   /   cross|<METHOD> <normalized_path>|<service_count>
 BASELINE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_duplicates_baseline.txt")
 
+# 结构性豁免：脚本只看得见 `.route("/path", ...)` 的相对路径，看不见它挂在哪个 nest 前缀下，
+# 因此「同一组路由按不同前缀挂两次」会被误判成重复；跨服务的单段参数路径（`/{id}` 与 `/{entity}`）
+# 归一化后也会同形。2026-12-09 起不再允许「在路由旁写一行注释」就地豁免（那样任何 PR 都能
+# 就近压掉新重复，绕开 baseline 的 diff + CODEOWNERS 约束），改为独立白名单文件：
+#   scripts/tools/api_duplicates_allowlist.txt
+# 行格式（`#` 起始为注释）：
+#   intra|<service>|<METHOD> <route path as scanned>|<reason>
+#   cross|<METHOD> <normalized_path>|<reason>
+# 白名单只精确匹配当前扫描到的 key，新增重复不会命中任何一行。
+ALLOWLIST_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_duplicates_allowlist.txt")
+
+
+
+def load_allowlist(path: str = ALLOWLIST_FILE) -> Dict[str, str]:
+    """读结构性豁免白名单。
+
+    行格式（`#` 起始为注释，`|` 分隔）：
+        intra|<service>|<METHOD> <扫描到的路径>|<理由>
+        cross|<METHOD> <归一化路径>|<理由>
+    返回 key → 理由。key 只做精确匹配，新增重复不会命中。
+    """
+    entries: Dict[str, str] = {}
+    if not os.path.exists(path):
+        return entries
+    with open(path, "r", encoding="utf-8") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = [p.strip() for p in line.split("|")]
+            if len(parts) == 4:
+                kind, scope, target, reason = parts
+                entries[f"{kind}|{scope}|{target}"] = reason
+            elif len(parts) == 3:
+                kind, target, reason = parts
+                entries[f"{kind}|{target}"] = reason
+    return entries
+
+ALLOWLIST: Dict[str, str] = load_allowlist()
+# 本次实际命中的白名单 key：用于检测「白名单已失效但仍躺着」的条目
+ALLOWLIST_USED: set = set()
+
 # 命名规范检查时忽略的路径前缀（这些是基础路径或特殊用途路径）
 IGNORE_PATHS_FOR_NAMING = [
     "/health",
@@ -465,6 +507,12 @@ def check_intra_service_duplicates(services: Dict[str, Dict]) -> List[Dict]:
             if _should_ignore_path(route["path"], IGNORE_PATHS_FOR_INTRA_DUP):
                 continue
 
+            # 结构性白名单（前缀不同的一次性重复挂载）：键精确匹配，新增重复不会命中
+            allow_key = f"intra|{service_name}|{route['method']} {route['path']}"
+            if allow_key in ALLOWLIST:
+                ALLOWLIST_USED.add(allow_key)
+                continue
+
             key = f"{route['method']}:{route['path']}"
             route_map[key].append(
                 {"file": route["file"], "line": route["line"], "path": route["path"]}
@@ -544,7 +592,13 @@ def check_cross_service_duplicates(services: Dict[str, Dict]) -> Tuple[List[Dict
             if _should_ignore_path(route["path"], IGNORE_PATHS_FOR_CROSS_DUP):
                 continue
 
+            # 结构性白名单（跨服务单段参数同形）：键精确匹配，新增重复不会命中
             norm_path = normalize_path(route["path"])
+            allow_key = f"cross|{route['method']} {norm_path}"
+            if allow_key in ALLOWLIST:
+                ALLOWLIST_USED.add(allow_key)
+                continue
+
             key = f"{route['method']}:{norm_path}"
             global_index[key].append(
                 {
@@ -1058,7 +1112,13 @@ CI 集成示例（GitLab CI）：
             )
 
     # 计算错误数（只计算 error 级别的，info 级别的通用路径不计算）
-    error_count = len(new_intra_dups) + len(new_cross_error_dups)
+    unused_allow = sorted(set(ALLOWLIST) - ALLOWLIST_USED)
+    if unused_allow:
+        print(f"✗ 白名单有 {len(unused_allow)} 条未命中任何重复（已失效，请删除或修正）:")
+        for _k in unused_allow:
+            print(f"  - {_k}")
+
+    error_count = len(new_intra_dups) + len(new_cross_error_dups) + len(unused_allow)
     if args.strict:
         error_count += len(naming_violations)
 
