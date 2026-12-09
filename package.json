@@ -51,7 +51,8 @@
     "verify:rust-full": "bash scripts/ci/verify-rust-full.sh",
     "verify:web-full": "bash scripts/ci/verify-web-full.sh",
     "verify:full": "bash scripts/ci/verify-full.sh",
-    "check:iam-legacy-rbac": "python3 scripts/ci/check-iam-legacy-rbac.py"
+    "check:iam-legacy-rbac": "python3 scripts/ci/check-iam-legacy-rbac.py",
+    "check:rls-grant-replay": "bash scripts/ci/check-rls-grant-replay.sh"
   },
   "keywords": [
     "enterprise",
