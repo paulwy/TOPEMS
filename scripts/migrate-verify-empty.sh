@@ -93,7 +93,13 @@ $PSQL -v ON_ERROR_STOP=1 -q \
 echo "== 全量应用 database/migrations =="
 DB_URL2="postgres://$PG_USER:$PG_PASS@$PG_HOST:$PG_PORT/$PG_DB"
 DB_CONN="psql $DB_URL2"
-MIGRATE_URL="$DB_URL2"
+# RLS 系统通道：core_roles 是 FORCE RLS，空库重放若不带 app.rls_system，
+# 历史授权迁移会静默 INSERT 0 行（2026-12-09 实测差 438 条授权）。这里用连接串
+# 的 options 参数注入 —— 实测 sqlx-cli 0.9.0 在 `?options=-c app.rls_system=on`
+# 下会话内 current_setting 为 'on'；PGOPTIONS 环境变量同样生效，但只在 from_env
+# 建连时被读取，连接串参数对 from_url 也成立，故以连接串为准。
+# 严禁 ALTER DATABASE ... SET app.rls_system：那是库级默认，会让所有连接绕过租户隔离。
+MIGRATE_URL="${DB_URL2}$([[ "$DB_URL2" == *\?* ]] && echo '&' || echo '?')options=-c%20app.rls_system%3Don"
 OUT="$("$SQLX" migrate run --source database/migrations --database-url "$MIGRATE_URL" 2>&1)"
 RC=$?
 echo "$OUT" | tail -8
@@ -132,6 +138,16 @@ if [[ "$TOTAL" == "0" ]]; then
 fi
 if [[ "$TOTAL" != "$FILES" ]]; then
   echo "❌ 账本记录数($TOTAL) ≠ 迁移文件数($FILES)——有迁移未应用或账本缺记录（2026-10-07 A2 教训：5432 曾 280 记录 vs 300 文件）" >&2
+  exit 1
+fi
+
+# --- 3b. 断言授权不为空：防「账本全绿但角色一条没被授权」的静默空转 ---------------
+GRANTS="$($DB_CONN -t -A -c "SELECT count(*) FROM core_role_permissions;" 2>/dev/null || echo 0)"
+PERMS="$($DB_CONN -t -A -c "SELECT count(*) FROM core_permissions;" 2>/dev/null || echo 0)"
+echo "  权限码: $PERMS 条，角色授权: $GRANTS 条"
+if [[ "$GRANTS" == "0" ]]; then
+  echo "❌ 角色授权为 0：RLS 上下文没有生效，历史授权迁移全部空转（core_roles 是 FORCE RLS）" >&2
+  echo "   检查连接串是否带 options=-c app.rls_system=on，或迁移角色是否 BYPASSRLS。" >&2
   exit 1
 fi
 
