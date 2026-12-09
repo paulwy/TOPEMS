@@ -456,6 +456,74 @@ pub async fn get_company_financial_data(
         .clone()
         .unwrap_or_else(|| format!("{}01", &period[..4]));
 
+    // 资产负债表口径：期初余额（finance.opening_balances，period = 年首）+ 本年发生额。
+    let opening_period = format!("{}01", &period[..4]);
+
+    // 跨年历史检测：账套有本年之前的凭证，却没录年首期初余额时，直接报错——否则
+    // 资产总额会静默少算，这类错误在合并报表里最难发现。
+    let prior_year_rows: i64 = match sqlx::query_scalar(
+        r#"
+        SELECT COUNT(*)
+        FROM finance.core_finance_ledger
+        WHERE company_id = $1
+          AND deleted_at IS NULL
+          AND period < $2
+          AND account_code ~ '^[124]'
+        "#,
+    )
+    .bind(company_id)
+    .bind(&year_from)
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, %company_id, "检测跨年历史凭证失败");
+            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
+        }
+    };
+
+    let opening_rows: Vec<(String, Decimal, Decimal)> = match sqlx::query_as(
+        r#"
+        SELECT subject_code,
+               COALESCE(SUM(debit_balance), 0)  AS debit,
+               COALESCE(SUM(credit_balance), 0) AS credit
+        FROM finance.opening_balances
+        WHERE company_id = $1
+          AND period = $2
+          AND deleted_at IS NULL
+        GROUP BY subject_code
+        "#,
+    )
+    .bind(company_id)
+    .bind(&opening_period)
+    .fetch_all(&mut **txn)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!(error = %e, %company_id, "读取期初余额失败");
+            return ApiResponse::from(TopemsError::Internal("查询公司财务数据失败".to_string()));
+        }
+    };
+
+    if prior_year_rows > 0 && opening_rows.is_empty() {
+        let name: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM hrm.companies WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(company_id)
+        .fetch_optional(&mut **txn)
+        .await
+        .ok()
+        .flatten();
+        let name = name.unwrap_or_else(|| company_id.to_string());
+        return ApiResponse::from(TopemsError::BusinessLogic(format!(
+            "主体「{name}」存在 {} 年之前的历史凭证，但未录入 {opening_period} 期初余额。\
+             请先在财务-期初余额录入后再生成报表，否则资产负债会被少算",
+            &period[..4]
+        )));
+    }
+
     let balance_rows: Result<Vec<(String, Decimal, Decimal)>, sqlx::Error> = sqlx::query_as(
         r#"
         SELECT account_code,
@@ -464,12 +532,14 @@ pub async fn get_company_financial_data(
         FROM finance.core_finance_ledger
         WHERE company_id = $1
           AND deleted_at IS NULL
-          AND period <= $2
+          AND period >= $2
+          AND period <= $3
           AND account_code ~ '^[124]'
         GROUP BY account_code
         "#,
     )
     .bind(company_id)
+    .bind(&year_from)
     .bind(&period)
     .fetch_all(&mut **txn)
     .await;
@@ -492,7 +562,7 @@ pub async fn get_company_financial_data(
           AND deleted_at IS NULL
           AND period >= $2
           AND period <= $3
-          AND account_code ~ '^[56]'
+          AND account_code ~ '^6'
         GROUP BY account_code
         "#,
     )
@@ -566,9 +636,9 @@ pub async fn get_company_financial_data(
     }
     let rules = if rules.is_empty() { account_mapping::default_rules() } else { rules };
 
-    let mut agg = account_mapping::aggregate(&to_rows(&balance_rows), &rules);
-    let pnl = account_mapping::aggregate(&to_rows(&pnl_rows), &rules);
-    agg.merge(pnl);
+    let mut agg = account_mapping::aggregate(&to_rows(&opening_rows), &rules);
+    agg.merge(account_mapping::aggregate(&to_rows(&balance_rows), &rules));
+    agg.merge(account_mapping::aggregate(&to_rows(&pnl_rows), &rules));
 
     // 未登记科目一律报错：合并报表宁可失败也不许把未知科目静默归零。
     if let Some(msg) = account_mapping::unmapped_error(&agg) {
