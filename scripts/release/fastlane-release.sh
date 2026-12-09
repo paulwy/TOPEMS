@@ -381,7 +381,18 @@ if [ "$rc" -ne 0 ]; then
   notify "安装失败并回滚 ${MAIN_SHORT}，生产仍是上一版"
   exit 1
 fi
-
+# 装完回读账本：若生产 commit 不是本轮目标，说明有另一路发布插进来（并发/回滚）
+prod_after="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" \
+  "tail -1 $PROD_REPO/ops/release-ledger.jsonl" 2>/dev/null \
+  | python3 -c 'import json,sys
+try:
+    print(json.loads(sys.stdin.readline()).get("commit","")[:9])
+except Exception:
+    print("")' 2>/dev/null || true)"
+if [ -n "$prod_after" ] && [ "$prod_after" != "$MAIN_SHORT" ]; then
+  log "警告：安装后生产 commit=${prod_after}，与本轮目标 ${MAIN_SHORT} 不一致（可能有另一路发布写入了生产）"
+  notify "生产版本与本轮目标不一致：${prod_after}（目标 ${MAIN_SHORT}），请检查是否有并行发布"
+fi
 
 # ---------- 10 前端静态（仅当 web 相关路径有变更，失败不影响后端）----------
 stage "10/10 前端静态"
