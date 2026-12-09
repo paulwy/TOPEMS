@@ -506,6 +506,45 @@ doc-placeholder 三方一致、operationId 5780 唯一、`check-route-annotation
 一致 5792 / 根级挂载 7 / 未登记漂移 0；`check-empty-handlers --gate` PASS。
 `cargo fmt -p topems-erp` 顺带改了 `master_data_conflict.rs` 的既有格式（非本批引入），已还原，不进 diff。
 
+## 第十批：analytics 多维/预测端点真实性核查（v236，#1103）
+
+这批一开始以为是「真实现但没人接」，逐条打开后发现 9 条里 9 条都在骗人，只是骗法不同。
+
+### 多维分析 5 条：查了但把值全丢掉 → 已修成真值
+
+`/multidim/{cube,slice,dice}` 的 `sqlx::query(...).fetch_all()` 是**真执行**的（含列白名单、参数化 LIMIT/OFFSET、
+租户谓语），但回填时用 `rows.iter().map(|_| { 全 Null map })`——行数对、每行每个字段都是 `null`；
+`/multidim/pivot` 更进一步，`rows` 全 null、`values` 直接 `vec![]`、`columns` 只是把请求的列维度抄回去；
+`/multidim/rank` 最离谱：`dimension_value: format!("value_{}", i)`、`measure_value: 0.0`，排名完全编造。
+
+修法（`multidimensional_analysis.rs`）：新增 `wrap_as_json_agg()` 把原 SQL 包进
+`SELECT COALESCE(json_agg(to_json(t)), '[]'::json) AS __mda_result FROM (<原 SQL>) t`，与
+`dataset.rs::execute_bi_sql` 同一手法，由 PG 原生 JSON 化（数字/文本/时间/bool 都正确），占位符与
+bind 顺序完全不变；`read_json_rows()` 从 `__mda_result` 取数组。pivot 的 `values` 改为按
+`column_dimensions` 从真实行投影；rank 的 `dimension_value`/`measure_value` 从真实行取
+（`json_scalar_to_string` / `json_scalar_to_f64`，字符串数字也能解析）。
+
+### 预测分析 4 条：查询结果整个丢弃，改用编造序列 → 诚实化 501
+
+`/prediction/{moving-average,exponential-smoothing,trend}` 都执行了「按 time_field/value_field 取 100 行」的查询，
+结果绑给 `let _rows`（下划线丢弃），然后 `sample_data = (1..=30).map(|i| i*10.0 + (i%5)*5.0)` 编 30 个点，
+时间轴写死 `2024-01-01..28` / `2024-02-01..`，MAPE 也是拿假序列算出来的「精度」。
+`/prediction/compare` 没有 sample_data 但同样丢弃查询结果。四条改为诚实 501（说明缺「按时间字段读取
+序列 + 时间轴解析 + 缺失值处理」的实现），不再返回编造的预测值。
+
+### 顺带定性：`/visualization/{line,bar,pie}` 是真实现
+
+走 `ChartService::generate_*` → `execute_query`：`columns` 非空时走 `query_real_dataset`
+（`SELECT to_jsonb("col") ... FROM "table" LIMIT 500`，标识符白名单；失败记 warn 回空集，绝不回退假数据），
+`columns` 为空时才在 `DEMO_MODE` 下出演示数据。这三条是真能力、前端零入口，仍留下线候选等接 OLAP UI。
+
+### 本批结论
+
+9 条端点没有一条能靠「补前端入口」处理——5 条是后端假成功（已修成真值）、4 条是编造序列（已诚实化）。
+修完仍是「前端无入口」，池不变（585/581），价值在消除假成功。待下一批：`/permission/filter`、
+`/drilldown/history`、`/dashboard/{id}/realtime`、`/reports/{id}/exports`、`/reports/exports/{job_id}`、
+`/api/bi/reports/exports/{job_id}/download`、`/report/{id}/query|export` 同法核查。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
