@@ -78,7 +78,6 @@
   "asset.depreciation_page.depreciate_failed": "计提折旧失败，请重试",
   "asset.depreciation_page.hint": "提示",
   "asset.depreciation_page.please_select": "请选择",
-  "asset.depreciation_page.view_detail": "详情",
   "asset.depreciation_page.depreciate": "计提折旧",
   "asset.depreciation_page.total_assets": "总计assets",
   "asset.depreciation_page.asset_value": "资产值",
