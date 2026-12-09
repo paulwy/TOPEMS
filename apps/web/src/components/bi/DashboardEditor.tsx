@@ -18,6 +18,7 @@ import {
   Table,
 } from 'lucide-react';
 import i18n from '@/i18n';
+import type { ChartLinkRule } from '@/api/bi';
 import { BackButton } from '../common';
 import {
   Box,
@@ -35,6 +36,7 @@ import {
   InputLabel,
   Divider,
   Chip,
+  Alert,
   useTheme,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -117,9 +119,10 @@ const CELL_HEIGHT = 50;
 
 export const DashboardEditor: React.FC<{
   initialConfig?: DashboardConfig;
-  onSave?: (config: DashboardConfig) => void;
+  initialLinks?: ChartLinkRule[];
+  onSave?: (config: DashboardConfig, links: ChartLinkRule[]) => void;
   onCancel?: () => void;
-}> = ({ initialConfig, onSave, onCancel }) => {
+}> = ({ initialConfig, initialLinks, onSave, onCancel }) => {
   const [widgets, setWidgets] = useState<DashboardWidget[]>(initialConfig?.widgets || []);
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
   const theme = useTheme();
@@ -140,6 +143,15 @@ export const DashboardEditor: React.FC<{
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [resizing, setResizing] = useState<string | null>(null);
   const [_resizeDirection, setResizeDirection] = useState<'se' | 'sw' | 'ne' | 'nw'>('se');
+
+  // 图表联动：规则存服务端 bi.analytics_dashboards.chart_link_config，保存时随看板一起提交。
+  // widget id 用 layout 内组件 id（本地生成），不是 bi.analytics_widgets 的 UUID。
+  const [links, setLinks] = useState<ChartLinkRule[]>(initialLinks || []);
+  const [showLinkDialog, setShowLinkDialog] = useState(false);
+  const [linkSourceId, setLinkSourceId] = useState('');
+  const [linkTargetId, setLinkTargetId] = useState('');
+  const [linkField, setLinkField] = useState('');
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   useEffect(() => {
     historyIndexRef.current = historyIndex;
@@ -338,7 +350,57 @@ export const DashboardEditor: React.FC<{
       description: dashboardDescription,
       widgets,
     };
-    onSave?.(config);
+    onSave?.(config, links);
+  };
+
+  const handleAddLink = () => {
+    if (!linkSourceId || !linkTargetId) {
+      setLinkError(i18n.t('components.dashboard_editor.link_need_both'));
+      return;
+    }
+    if (linkSourceId === linkTargetId) {
+      setLinkError(i18n.t('components.dashboard_editor.link_same_widget'));
+      return;
+    }
+    const field = linkField.trim();
+    if (field.length > 64) {
+      setLinkError(i18n.t('components.dashboard_editor.link_field_too_long'));
+      return;
+    }
+    const duplicated = links.some(
+      (l) =>
+        l.source_widget_id === linkSourceId &&
+        l.target_widget_id === linkTargetId &&
+        (l.field ?? '') === field
+    );
+    if (duplicated) {
+      setLinkError(i18n.t('components.dashboard_editor.link_duplicated'));
+      return;
+    }
+    if (links.length >= 50) {
+      setLinkError(i18n.t('components.dashboard_editor.link_limit'));
+      return;
+    }
+    setLinks((prev) => [
+      ...prev,
+      {
+        id: `link-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        source_widget_id: linkSourceId,
+        target_widget_id: linkTargetId,
+        field: field || null,
+      },
+    ]);
+    setLinkField('');
+    setLinkError(null);
+  };
+
+  const handleRemoveLink = (id: string) => {
+    setLinks((prev) => prev.filter((l) => l.id !== id));
+  };
+
+  const widgetTitle = (id: string): string => {
+    const widget = widgets.find((w) => w.id === id);
+    return widget ? widget.title : id;
   };
 
   const selectedWidget = widgets.find((w) => w.id === selectedWidgetId);
@@ -421,6 +483,18 @@ export const DashboardEditor: React.FC<{
               {isPreviewMode
                 ? i18n.t('components.dashboard_editor.k31')
                 : i18n.t('components.dashboard_editor.k30')}
+            </Button>
+            <Button
+              variant='outlined'
+              size='small'
+              onClick={() => {
+                setLinkError(null);
+                setShowLinkDialog(true);
+              }}
+              disabled={isPreviewMode}
+            >
+              {i18n.t('components.dashboard_editor.chart_links')}
+              {links.length > 0 ? ` (${links.length})` : ''}
             </Button>
             <Button
               variant='contained'
@@ -929,6 +1003,139 @@ export const DashboardEditor: React.FC<{
             onClick={handleAddWidget}
           >
             {i18n.t('components.dashboard_editor.add_confirm')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={showLinkDialog}
+        onClose={() => setShowLinkDialog(false)}
+        maxWidth='md'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('components.dashboard_editor.chart_links')}</DialogTitle>
+        <DialogContent sx={{ mt: 1 }}>
+          <Typography
+            variant='body2'
+            sx={{ color: 'text.secondary', mb: 2 }}
+          >
+            {i18n.t('components.dashboard_editor.chart_links_hint')}
+          </Typography>
+          {widgets.length === 0 ? (
+            <Alert severity='info'>{i18n.t('components.dashboard_editor.link_no_widget')}</Alert>
+          ) : (
+            <>
+              <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', mb: 2 }}>
+                <FormControl
+                  size='small'
+                  fullWidth
+                >
+                  <InputLabel>{i18n.t('components.dashboard_editor.link_source')}</InputLabel>
+                  <Select
+                    value={linkSourceId}
+                    label={i18n.t('components.dashboard_editor.link_source')}
+                    onChange={(e) => setLinkSourceId(e.target.value as string)}
+                  >
+                    {widgets.map((widget) => (
+                      <MenuItem
+                        key={widget.id}
+                        value={widget.id}
+                      >
+                        {widget.title}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <FormControl
+                  size='small'
+                  fullWidth
+                >
+                  <InputLabel>{i18n.t('components.dashboard_editor.link_target')}</InputLabel>
+                  <Select
+                    value={linkTargetId}
+                    label={i18n.t('components.dashboard_editor.link_target')}
+                    onChange={(e) => setLinkTargetId(e.target.value as string)}
+                  >
+                    {widgets.map((widget) => (
+                      <MenuItem
+                        key={widget.id}
+                        value={widget.id}
+                      >
+                        {widget.title}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+                <TextField
+                  size='small'
+                  fullWidth
+                  label={i18n.t('components.dashboard_editor.link_field')}
+                  value={linkField}
+                  onChange={(e) => setLinkField(e.target.value)}
+                  slotProps={{ htmlInput: { maxLength: 64 } }}
+                />
+                <Button
+                  variant='outlined'
+                  onClick={handleAddLink}
+                  sx={{ flexShrink: 0 }}
+                >
+                  {i18n.t('components.dashboard_editor.link_add')}
+                </Button>
+              </Box>
+              {linkError ? (
+                <Alert
+                  severity='error'
+                  sx={{ mb: 2 }}
+                >
+                  {linkError}
+                </Alert>
+              ) : null}
+              {links.length > 0 ? (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  {links.map((link) => (
+                    <Box
+                      key={link.id}
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1,
+                        border: 1,
+                        borderColor: 'divider',
+                        borderRadius: 1,
+                        p: 1,
+                      }}
+                    >
+                      <Typography
+                        variant='body2'
+                        sx={{ flex: 1 }}
+                      >
+                        {widgetTitle(link.source_widget_id)} → {widgetTitle(link.target_widget_id)}
+                        {link.field ? ` · ${link.field}` : ''}
+                      </Typography>
+                      <Button
+                        size='small'
+                        color='error'
+                        onClick={() => handleRemoveLink(link.id)}
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </Box>
+                  ))}
+                </Box>
+              ) : (
+                <Typography
+                  variant='body2'
+                  sx={{ color: 'text.secondary' }}
+                >
+                  {i18n.t('components.dashboard_editor.link_empty')}
+                </Typography>
+              )}
+            </>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setShowLinkDialog(false)}>
+            {i18n.t('components.dashboard_editor.k49')}
           </Button>
         </DialogActions>
       </Dialog>

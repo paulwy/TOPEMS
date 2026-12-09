@@ -12,6 +12,9 @@ export type {
   CreateChartAnnotationInput,
 } from './annotation';
 
+export { chartLinkApi } from './chartLink';
+export type { ChartLinkRule, ChartLinkPayload } from './chartLink';
+
 export {
   fetchDashboards,
   fetchDashboard,

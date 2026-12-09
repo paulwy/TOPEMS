@@ -275,17 +275,62 @@ pub async fn generate_gauge_chart(
     responses((status = 200, description = "OK")),
 )]
 pub async fn get_chart_link_config(
-    State(_state): State<AppState>,
-    Path(dashboard_id): Path<String>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(dashboard_id): Path<Uuid>,
 ) -> Json<serde_json::Value> {
-    info!(
-        "Getting chart link config for dashboard(not implemented): {}",
-        dashboard_id
-    );
-    Json(topems_shared_core::response::error_value(
-        501,
-        "图表联动配置读取未接入：无联动配置存储，此前返回空 links 属假成功（Not Implemented）",
-    ))
+    info!("Getting chart link config for dashboard: {}", dashboard_id);
+
+    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
+        Ok(tx) => tx,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to open tenant txn: {}", e),
+            ));
+        }
+    };
+
+    let row = match sqlx::query(
+        r#"
+        SELECT chart_link_config
+          FROM bi.analytics_dashboards
+         WHERE id = $1 AND deleted_at IS NULL
+        "#,
+    )
+    .bind(dashboard_id)
+    .fetch_optional(&mut *tx)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to read chart link config: {}", e),
+            ));
+        }
+    };
+
+    let links: serde_json::Value = match row {
+        Some(row) => match row.try_get::<serde_json::Value, _>("chart_link_config") {
+            Ok(value) => value,
+            Err(e) => {
+                return Json(topems_shared_core::response::error_value(
+                    500,
+                    &format!("Failed to decode chart link config: {}", e),
+                ));
+            }
+        },
+        None => {
+            return Json(topems_shared_core::response::error_value(404, "看板不存在或已删除"));
+        }
+    };
+
+    Json(serde_json::json!({
+        "success": true,
+        "message": "Chart link config",
+        "data": { "links": links }
+    }))
 }
 
 #[utoipa::path(
@@ -296,18 +341,152 @@ pub async fn get_chart_link_config(
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
 pub async fn update_chart_link_config(
-    State(_state): State<AppState>,
-    Path(dashboard_id): Path<String>,
-    Json(_config): Json<serde_json::Value>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(dashboard_id): Path<Uuid>,
+    Json(config): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    info!(
-        "Updating chart link config for dashboard(not implemented): {}",
-        dashboard_id
-    );
-    Json(topems_shared_core::response::error_value(
-        501,
-        "图表联动配置写入未接入：无联动配置存储，此前返回成功属假成功（Not Implemented）",
-    ))
+    info!("Updating chart link config for dashboard: {}", dashboard_id);
+
+    let arr = match config.as_array() {
+        Some(arr) => arr,
+        None => {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                "联动配置必须是数组（请求体直接传规则数组）",
+            ));
+        }
+    };
+    if arr.len() > 50 {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "联动规则最多 50 条",
+        ));
+    }
+
+    let mut normalized: Vec<serde_json::Value> = Vec::with_capacity(arr.len());
+    let mut seen: Vec<String> = Vec::with_capacity(arr.len());
+    for (idx, item) in arr.iter().enumerate() {
+        let Some(obj) = item.as_object() else {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                &format!("第 {} 条联动规则不是 JSON 对象", idx + 1),
+            ));
+        };
+        let source = obj
+            .get("source_widget_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let target = obj
+            .get("target_widget_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if source.is_empty() || target.is_empty() {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                &format!("第 {} 条联动规则缺少 source_widget_id / target_widget_id", idx + 1),
+            ));
+        }
+        if source.len() > 64 || target.len() > 64 {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                &format!("第 {} 条联动规则的组件 id 超过 64 字符", idx + 1),
+            ));
+        }
+        if source == target {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                &format!("第 {} 条联动规则的源组件与目标组件相同", idx + 1),
+            ));
+        }
+        let field = obj
+            .get("field")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        if let Some(f) = field.as_deref() {
+            if f.len() > 64 {
+                return Json(topems_shared_core::response::error_value(
+                    400,
+                    &format!("第 {} 条联动规则的字段名超过 64 字符", idx + 1),
+                ));
+            }
+        }
+        let dedupe_key = format!("{}|{}|{}", source, target, field.as_deref().unwrap_or(""));
+        if seen.contains(&dedupe_key) {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                &format!("第 {} 条联动规则与前面的重复", idx + 1),
+            ));
+        }
+        seen.push(dedupe_key);
+
+        let id = obj
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| Uuid::new_v4().to_string());
+        normalized.push(serde_json::json!({
+            "id": id,
+            "source_widget_id": source,
+            "target_widget_id": target,
+            "field": field,
+        }));
+    }
+
+    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
+        Ok(tx) => tx,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to open tenant txn: {}", e),
+            ));
+        }
+    };
+
+    let saved = serde_json::Value::Array(normalized);
+    let result = sqlx::query(
+        r#"
+        UPDATE bi.analytics_dashboards
+           SET chart_link_config = $1, updated_at = now()
+         WHERE id = $2 AND deleted_at IS NULL
+        RETURNING id
+        "#,
+    )
+    .bind(&saved)
+    .bind(dashboard_id)
+    .fetch_optional(&mut *tx)
+    .await;
+
+    let updated = match result {
+        Ok(row) => row,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to update chart link config: {}", e),
+            ));
+        }
+    };
+    if updated.is_none() {
+        return Json(topems_shared_core::response::error_value(404, "看板不存在或已删除"));
+    }
+    if let Err(e) = tx.commit().await {
+        return Json(topems_shared_core::response::error_value(
+            500,
+            &format!("Failed to commit chart link config: {}", e),
+        ));
+    }
+
+    Json(serde_json::json!({
+        "success": true,
+        "message": "Chart link config saved",
+        "data": { "links": saved }
+    }))
 }
 
 #[utoipa::path(

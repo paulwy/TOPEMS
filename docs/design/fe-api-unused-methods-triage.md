@@ -317,6 +317,18 @@ BI 这批踩到的两个语义坑：`POST /dashboard/{id}/refresh` 并不重算�
 **它仍是 501 未实现端点，属第二批（联动配置）待做，不是前端漏接**。这也再次印证「不要靠改文案
 去对齐分类」，要看函数体本身。
 
+**BI 五类能力第二批「图表联动配置」已真落库（2026-12-09，池 v224；rebase 后 v225 同数）**：dashboard 级联动规则存在
+`bi.analytics_dashboards.chart_link_config`（jsonb 数组，`20261209210000_bi_dashboard_chart_links.sql`
+用 ADD COLUMN 常量默认值加列，不重写表；dashboards 原有 RLS 策略不变）。不放 `layout` 里，因为
+`PUT /dashboards/{id}` 会整体覆盖 layout，编辑器一保存就把联动冲掉。后端两个 handler 改成真读写：
+GET 按看板 id 读列、404 当看板不存在；PUT 请求体是**裸数组**，校验数组≤50、元素为对象、
+source/target 非空且不相同、id 与 field ≤64、同源同目标同字段不重复，规范化成
+`{id, source_widget_id, target_widget_id, field}` 后整体覆盖写、404 同上。前端 `api/bi/chartLink.ts`
++ `DashboardEditor` 工具栏「图表联动」对话框（源/目标下拉取自 layout 内组件、字段可选、逐条删除）+
+`BIDashboardPage` 进入编辑态前先 GET 配置——**读不到就提示并取消进入编辑**，否则保存会把服务端规则
+静默覆盖成空；新建看板无组件必然无联动，保存跳过 links。池 v224（rebase 后 v225 同数）：候选 604 → 602、下线 599 → 598、
+P1 2 → 1（links PUT 归零）、总 716 → 714。
+
 **P2 弱引用 4 条的定性（2026-12-09）**：P1 收口后池里剩 4 条 P2（读 + 弱引用），逐条查清后 1 条接线、3 条定性阻塞：
 
 | 端点 | 定性 | 处理 |

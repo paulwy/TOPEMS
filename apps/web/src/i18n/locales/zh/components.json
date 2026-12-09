@@ -1506,5 +1506,18 @@
   "components.dashboard_editor.cols_unit": "列",
   "components.dashboard_editor.rows_unit": "行",
   "components.dashboard_editor.no_data": "暂无数据",
-  "demo.page_title": "工业操作系统看板"
+  "demo.page_title": "工业操作系统看板",
+  "components.dashboard_editor.chart_links": "图表联动",
+  "components.dashboard_editor.chart_links_hint": "联动规则在保存看板时一并写入服务端，最多 50 条；组件 id 取自看板布局内组件。",
+  "components.dashboard_editor.link_source": "源组件",
+  "components.dashboard_editor.link_target": "目标组件",
+  "components.dashboard_editor.link_field": "联动字段（可选）",
+  "components.dashboard_editor.link_add": "添加规则",
+  "components.dashboard_editor.link_empty": "暂无联动规则",
+  "components.dashboard_editor.link_no_widget": "当前看板还没有组件，先添加组件再配置联动",
+  "components.dashboard_editor.link_need_both": "请选择源组件和目标组件",
+  "components.dashboard_editor.link_same_widget": "源组件和目标组件不能相同",
+  "components.dashboard_editor.link_field_too_long": "联动字段不能超过 64 字符",
+  "components.dashboard_editor.link_duplicated": "已存在相同的联动规则",
+  "components.dashboard_editor.link_limit": "联动规则最多 50 条"
 }

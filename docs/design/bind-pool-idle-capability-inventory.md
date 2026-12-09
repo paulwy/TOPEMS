@@ -1215,3 +1215,17 @@ P1 由 1 变 2 的是 `PUT /api/bi/dashboards/{dashboard_id}/links`：后端仍�
 剩余 7 条 BI 端点分布：links 读写 2 条（第二批，dashboard 落 jsonb 配置列）、drilldown 配置 2 条 +
 execute 1 条（第三批，配置同 widget 级 jsonb，execute 依赖 `ChartService` 查询链路）、
 export 1 条与 fullscreen 1 条（第四批，前端渲染能力，后端端点应下线而非补实现）。
+
+## v224（BI 看板图表联动配置，716 → 714，-2；rebase 后重跑为 v225，数字一致）
+
+`bi.analytics_dashboards.chart_link_config jsonb NOT NULL DEFAULT '[]'`（`20261209210000_bi_dashboard_chart_links.sql`，
+ADD COLUMN 常量默认值不重写表，dashboards 既有 RLS 策略不动）+ `visualization.rs` 两个 links handler 真读写 +
+`api/bi/chartLink.ts`（list/save）+ `DashboardEditor` 工具栏「图表联动」对话框 +
+`BIDashboardPage` 进入编辑态前先读回配置。池里 `GET /dashboards/{dashboard_id}/links`（原下线候选）与
+`PUT /api/bi/dashboards/{dashboard_id}/links`（原 P1）两条转为已绑定，候选 604 → 602、下线 599 → 598、
+P1 2 → 1、总 716 → 714。
+
+PUT 的请求体是**裸规则数组**（不是 `{ links: [...] }`），后端校验数组≤50、元素为对象、source/target 非空且不同、
+id 与 field ≤64、同源同目标同字段不重复，规范化后只保留四个键整体覆盖写；GET 回 `data.links`。
+前端在进入编辑态前先 GET，读不到就提示并取消进入编辑 —— 否则用户保存会把服务端规则静默覆盖成空。
+新建看板必然无组件、无联动，保存时跳过 links 写入。
