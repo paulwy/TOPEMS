@@ -105,18 +105,6 @@ impl WidgetCache {
         self.cache.remove(widget_id);
     }
 
-    pub fn invalidate_by_dashboard(&self, _dashboard_id: &Uuid) {
-        let to_remove: Vec<Uuid> = self
-            .cache
-            .iter()
-            .filter(|_entry| false)
-            .map(|entry| *entry.key())
-            .collect();
-        for id in to_remove {
-            self.cache.remove(&id);
-        }
-    }
-
     pub fn clear(&self) {
         self.cache.clear();
     }
@@ -721,11 +709,16 @@ pub async fn get_widget_data(
                 columns: vec![],
             };
 
+            // 查询失败时不能再以 success:true 回一个带 error 的 payload：
+            // 调用方只看 success 就会把空图表当正常结果存下来。
             let payload = match chart_service.generate_chart(chart_query).await {
                 Ok(chart_result) => serde_json::to_value(&chart_result).unwrap_or_default(),
                 Err(e) => {
                     warn!("Failed to generate chart for widget {}: {}", id, e);
-                    serde_json::json!({ "error": e.to_string() })
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("Failed to generate chart data: {}", e),
+                    ));
                 }
             };
 

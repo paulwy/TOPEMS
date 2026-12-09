@@ -1347,3 +1347,15 @@ admin-only 且无投递通道（501）；`subscriptions/{id}/history` 执行记�
 已知缺陷登记：`get/update/clone` 的 `query!` SQL 未加 `deleted_at IS NULL`，需带库环境更新 `.sqlx` 才能改。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十四批」。
+
+## v241（widget 缓存空实现修复，582/578 不变，#1128）
+
+| 位置 | 处理 | 说明 |
+|---|---|---|
+| `WidgetCache::invalidate_by_dashboard` | 空实现→删除 | 原 `filter(|_entry| false)` 恒空转且零调用；改由 `delete_dashboard` 按组件 id 逐个真失效 |
+| analytics `GET /widget/{id}/data` | 假成功→500 | 查询失败原回 `success:true` + payload.error，改 500，与 realtime 分支一致 |
+
+登记局限：`/widget/{id}/data/realtime` 缓存命中不校验租户；`WIDGET_CACHE` 进程内、多实例仅清本实例；
+widget 四条 SQL 缺 `deleted_at IS NULL`（等带库环境修）。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十五批」。

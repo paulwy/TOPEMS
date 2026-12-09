@@ -694,6 +694,47 @@ FROM bi.analytics_widgets WHERE dashboard_id = $4 AND deleted_at IS NULL
 
 1 条假克隆（只复制壳）已修真；21 条 CRUD/分享/模板端点核查为真实现。前端无入口，池不变（582/578）。
 
+## 第十五批：widget 缓存空实现与数据失败语义（v241）
+
+### 已修：`WidgetCache::invalidate_by_dashboard` 是永远什么都不做的空实现
+
+`bi/widget.rs` 里这个方法的实现是
+
+```rust
+let to_remove: Vec<Uuid> = self.cache.iter().filter(|_entry| false)...;
+```
+
+`filter(|_entry| false)` 恒假，循环永远为空——按看板失效缓存是个空操作。全仓也没有任何调用点，
+所以它既是空实现又是死代码。删除该函数，改在 `delete_dashboard` 里做真失效：
+
+- 软删看板前，在同一事务里 `SELECT id FROM bi.analytics_widgets WHERE dashboard_id = $1` 取组件 id
+  （运行时 `query_scalar`，避免 `.sqlx` 缓存依赖；查询失败只 warn 并跳过组件级清理）；
+- 提交成功后逐 id `WIDGET_CACHE.invalidate`。
+
+这样「删看板」不再留下 TTL 窗口：原来删了看板，`GET /widget/{id}/data/realtime` 仍能从进程内缓存
+返回已删看板的数据，直到缓存自己过期。
+
+### 已修：`GET /widget/{id}/data` 查询失败仍回 success:true
+
+`get_widget_data` 原来 chart 生成失败时把 `{ "error": ... }` 塞进 `payload`，外层仍 `success:true, data:{...}`。
+调用方只看 `success` 就会把「空图表 + error 文案」当正常数据缓存/展示。改为直接返回 500 + 错误信息，
+与同模块 `/widget/{id}/data/realtime` 已有的失败分支保持一致。
+
+### 核查结论（不改，登记局限）
+
+- `GET /widget/{id}/data/realtime` 缓存命中路径只有 `WIDGET_CACHE.get(&id)`，不校验租户与「组件是否还存在」。
+  widget id 是全局 UUID、跨租户猜中不现实，但「已删组件的缓存命中」正是上面删除路径要堵的窗口；
+  加 `tenant_id` 到缓存条目需要改 6 处 `set` 调用，收益与风险不匹配，暂列观察项。
+- `WIDGET_CACHE` 是进程内 `DashMap`：多实例下 `invalidate` 只清本实例，别实例的旧值仍活到 TTL。
+  属架构限制（跨实例需 Redis/广播），不是本批能改的，已在台账登记。
+- `get_widget` / `get_widget_data` / `update_widget` / `delete_widget` 的 `query!` SQL 同样缺
+  `AND deleted_at IS NULL`，与第十四批登记的那组一并等带库环境修。
+
+### 本批结论
+
+1 条空实现（按看板失效缓存）改为真失效并接上删除路径；1 条失败语义从「假成功」改 500。
+前端无入口，池不变（582/578）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
