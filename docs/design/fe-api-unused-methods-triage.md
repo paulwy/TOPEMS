@@ -1051,6 +1051,39 @@ types（`QualityTicket`、`RepairWorkflow`、`DataDomain`、`QualityLoopStats` �
 - `get_quality_trend`、`get_quality_report` 是真实现，本批只修「错误当成功」与「缺数据现编」，不改 SQL 与返回结构。
 - 池 582/578 不变；paths/ops 仍 4254/5780，契约只同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500）。
 
+## 第二十四批：erp 主数据智能匹配与自动分类诚实化（v250，PR #1158）
+
+两个模块共用同一批硬编码样本，且全部 0 sqlx，必须一起处理（`master_data_classification.rs`
+第 10 行 `use super::master_data_matching::{build_entity_profiles, EntityProfile}`）。
+
+**`master_data_matching.rs`（842 行，0 sqlx，4 条端点）**
+
+`build_entity_profiles()` 写死 6 域样本，连字段值都是固定串：客户电话统一 `13800138000`、
+邮箱 `C001@example.com`、地址统一「北京市朝阳区」，物料价格统一 `99.50`，供应商等级统一 `A`。
+`find-matches` / `find-duplicates` / `duplicate-groups` / `suggest-merge` 就是对这些样本跑
+Levenshtein + Jaro-Winkler + 拼音/缩写相似度，重复组存 `LazyLock<SmartMatcherStore>`。
+
+**`master_data_classification.rs`（895 行，0 sqlx，6 条端点）**
+
+- 分类树 `build_preset_categories()` 写死（客户/供应商/物料/员工/科目/组织及其子类），
+  规则 `build_preset_rules()` 写死；被分类对象是上面那批匹配样本。
+- `learn-rule` 只是把规则 push 进内存 `Vec`，重启即丢。
+- `suggest-tags` / `list-categories` / `stats` 都对这套内存分类树输出。
+
+处理：10 条统一 `not_implemented`，删除 `EntityProfile`、`build_entity_profiles()`、
+六个相似度函数（`levenshtein` / `levenshtein_similarity` / `jaro_winkler` /
+`phonetic_similarity` / `abbreviation_similarity` / `match_field_value`）、`weighted_match`、
+两套 store（`SmartMatcherStore` / `AutoClassifierStore`）与初始化器、预设分类树/规则、
+`tfidf_score` / `apply_rules` / `classify_entity_internal` / `build_category_path` /
+`suggest_tags_internal`。文件从 842→312、895→194 行，删除的行全部是不可达的假数据生成器。
+types 与请求 DTO 保留，`pub` 项不触发 `dead_code`；单测只测 pub 类型序列化，1865 项全过。
+
+### 本批结论（第二十四批）
+
+- 池内 7 条（matching 4 + classification 3）从「对写死样本算相似度」变为诚实 501；
+  池外 3 条（`classify-entity`、`batch-classify`、`get-stats`）一并处理，避免同模块一半真一半假。
+- 池 582/578 不变；paths/ops 仍 4254/5780，契约同步 10 个 op 的 `responses`，24 处 leaf 差异全在目标 op 内。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
