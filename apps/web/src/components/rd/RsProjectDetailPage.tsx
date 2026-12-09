@@ -385,7 +385,7 @@ const RsProjectDetailPage: React.FC = () => {
         subtitle: `${i18n.t('pages.rs_project_detail_page.k1')}${project.code}${i18n.t('pages.rs_project_detail_page.k2')}${project.project_type}${i18n.t('pages.rs_project_detail_page.k3')}${project.leader}`,
         tags: [
           getStatusLabel(project.status),
-          `${i18n.t('pages.rs_project_detail_page.k4')}${project.risklevel || '-'}`,
+          `${i18n.t('pages.rs_project_detail_page.k4')}${project.risk_level || project.risklevel || '-'}`,
           `${i18n.t('pages.rs_project_detail_page.k5')}${project.budget ? (project.budget / 10000).toFixed(1) : '-'}${i18n.t('pages.rs_project_detail_page.k6')}`,
         ],
         stats: [

@@ -18,7 +18,12 @@
     "formula_optimization": "Formula Optimization",
     "technical_breakthrough": "Technical Breakthrough",
     "equipment_modification": "Equipment Modification",
-    "other": "Other"
+    "other": "Other",
+    "backend_rd": "R&D Project",
+    "backend_production": "Production Project",
+    "backend_design": "Design Project",
+    "backend_construction": "Construction Project",
+    "backend_service": "Service Project"
   },
   "common": {
     "all": "All",
@@ -1464,5 +1469,7 @@
   "rd.ai_analysis_page.load_failed": "Failed to load AI analyses",
   "rd.ai_analysis_page.detail_title": "Analysis detail",
   "rd.ai_analysis_page.meta": "Started by {{by}} at {{at}}",
-  "rd.ai_analysis_page.close": "Close"
+  "rd.ai_analysis_page.close": "Close",
+  "rd.form_validation.required": "{{field}} is required",
+  "rd.form_validation.non_negative": "{{field}} must not be negative"
 }

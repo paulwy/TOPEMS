@@ -204,10 +204,13 @@ pub struct CreateProjectRequest {
 
     // 新增字段
     pub project_config: Option<serde_json::Value>,
+    #[serde(alias = "benefittarget")]
     pub benefit_target: Option<serde_json::Value>,
+    #[serde(alias = "risklevel")]
     pub risk_level: Option<String>,
     pub priority: Option<i32>,
     pub tags: Option<serde_json::Value>,
+    #[serde(alias = "parentId")]
     pub parent_id: Option<Uuid>,
     pub workspace_id: Option<Uuid>,
 }
@@ -215,20 +218,28 @@ pub struct CreateProjectRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateProjectRequest {
     pub name: Option<String>,
+    pub code: Option<String>,
+    pub project_type: Option<ProjectType>,
     pub description: Option<String>,
     pub status: Option<ProjectStatus>,
     pub leader: Option<String>,
     pub team_members: Option<serde_json::Value>,
+    #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
+    pub start_date: Option<DateTime<Utc>>,
+    #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
     pub end_date: Option<DateTime<Utc>>,
     pub budget: Option<f64>,
     pub progress: Option<i32>,
 
     // 新增字段
     pub project_config: Option<serde_json::Value>,
+    #[serde(alias = "benefittarget")]
     pub benefit_target: Option<serde_json::Value>,
+    #[serde(alias = "risklevel")]
     pub risk_level: Option<String>,
     pub priority: Option<i32>,
     pub tags: Option<serde_json::Value>,
+    #[serde(alias = "parentId")]
     pub parent_id: Option<Uuid>,
     pub workspace_id: Option<Uuid>,
 }
@@ -478,6 +489,9 @@ mod tests {
     fn test_update_project_request_all_none_roundtrip() {
         let req = UpdateProjectRequest {
             name: None,
+            code: None,
+            project_type: None,
+            start_date: None,
             description: None,
             status: None,
             leader: None,

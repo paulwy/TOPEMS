@@ -11,22 +11,18 @@ export const contractApi = {
   },
 
   create: async (data: {
-    project_id?: string;
-    contract_code: string;
+    project_id: string;
+    contract_no: string;
     contract_name: string;
     contract_type: string;
-    contract_category?: string;
-    party_a_name?: string;
-    party_a_id?: string;
-    party_b_name?: string;
-    party_b_id?: string;
-    amount: number;
+    party_a: string;
+    party_b: string;
+    amount?: number;
     currency?: string;
     tax_rate?: number;
-    signing_date?: string;
-    effective_date?: string;
+    sign_date?: string;
+    start_date?: string;
     end_date?: string;
-    template_id?: string;
     description?: string;
     created_by?: string;
   }) => {
@@ -63,19 +59,16 @@ export const contractApi = {
     id: string,
     data: {
       contract_name?: string;
-      contract_category?: string;
-      party_a_name?: string;
-      party_a_id?: string;
-      party_b_name?: string;
-      party_b_id?: string;
+      party_a?: string;
+      party_b?: string;
       amount?: number;
       currency?: string;
       tax_rate?: number;
-      signing_date?: string;
-      effective_date?: string;
+      description?: string;
+      sign_date?: string;
+      start_date?: string;
       end_date?: string;
       status?: string;
-      description?: string;
     }
   ) => {
     return apiClient.pm.put(`/contracts/${id}`, data);

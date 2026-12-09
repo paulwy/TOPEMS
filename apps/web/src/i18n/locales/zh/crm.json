@@ -22,6 +22,8 @@
       "breadcrumb_new": "新建客户",
       "breadcrumb_list": "客户列表",
       "submit": "创建客户",
+      "msg_create_success": "客户创建成功",
+      "msg_create_error": "创建客户失败",
       "validation_name_required": "客户名称不能为空",
       "validation_website_invalid": "请输入有效的网址",
       "validation_email_invalid": "请输入有效的邮箱地址",

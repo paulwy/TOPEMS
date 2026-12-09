@@ -8,6 +8,7 @@ import FormPageTemplate from '@/components/templates/FormPageTemplate';
 import type { FormSection } from '@/components/templates/FormPageTemplate';
 import { PageContainer } from '@/components/common';
 import { crmApi } from '@/api/crm';
+import { useNotification } from '@/hooks/useNotification';
 import { logger } from '@/utils/logger';
 import { CRM_PATHS } from '@/module-configs/crm/config';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -18,11 +19,12 @@ const CustomerCreatePage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { success, error } = useNotification();
 
   const customerSchema = useMemo(
     () =>
       z.object({
-        name: z.string().min(1, t('crm.customerCreate.validation_name_required')),
+        name: z.string().trim().min(1, t('crm.customerCreate.validation_name_required')),
         code: z.string().optional(),
         type: z.enum(['enterprise', 'personal', 'government']),
         industry: z
@@ -35,12 +37,14 @@ const CustomerCreatePage: React.FC = () => {
           .optional(),
         website: z
           .string()
+          .trim()
           .url(t('crm.customerCreate.validation_website_invalid'))
           .or(z.literal(''))
           .optional(),
         phone: z.string().optional(),
         email: z
           .string()
+          .trim()
           .email(t('crm.customerCreate.validation_email_invalid'))
           .or(z.literal(''))
           .optional(),
@@ -89,6 +93,7 @@ const CustomerCreatePage: React.FC = () => {
         notes: data.description?.trim() || undefined,
       }),
     onSuccess: () => {
+      success(t('crm.customerCreate.msg_create_success'));
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.CRM.CUSTOMERS,
         exact: false,
@@ -96,16 +101,20 @@ const CustomerCreatePage: React.FC = () => {
       });
       navigate(CRM_PATHS.customers);
     },
+    onError: (err: unknown) => {
+      logger.error('Failed to create customer:', err);
+      error(
+        err instanceof Error && err.message
+          ? err.message
+          : t('crm.customerCreate.msg_create_error')
+      );
+    },
   });
 
   const handleSubmit = useCallback(
     async (data: unknown) => {
       const formData = data as CustomerFormData;
-      try {
-        await createMutation.mutateAsync(formData);
-      } catch (err: unknown) {
-        logger.error('Failed to create customer:', err);
-      }
+      await createMutation.mutateAsync(formData);
     },
     [createMutation]
   );

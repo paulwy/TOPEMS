@@ -12,16 +12,16 @@ import { useNotification } from '@/hooks/useNotification';
 import { logger } from '@/utils/logger';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
+import { toIsoDateTime } from '@/lib/formDate';
 import i18n from '@/i18n';
 
 const contractSchema = z.object({
-  project_id: z.string().optional(),
-  contract_code: z.string().min(1, i18n.t('pm.pm_contract_create_page.k0')),
-  contract_name: z.string().min(1, i18n.t('pm.pm_contract_create_page.k1')),
+  project_id: z.string().min(1, i18n.t('pm.pm_contract_create_page.k21')),
+  contract_code: z.string().trim().min(1, i18n.t('pm.pm_contract_create_page.k0')),
+  contract_name: z.string().trim().min(1, i18n.t('pm.pm_contract_create_page.k1')),
   contract_type: z.enum(['construction', 'service', 'purchase', 'sales']),
-  contract_category: z.enum(['main', 'supplement', 'servicelevel']),
-  party_a_name: z.string().optional(),
-  party_b_name: z.string().optional(),
+  party_a_name: z.string().trim().min(1, i18n.t('pm.pm_contract_create_page.k30')),
+  party_b_name: z.string().trim().min(1, i18n.t('pm.pm_contract_create_page.k32')),
   amount: z.string().refine((val) => parseFloat(val) > 0, i18n.t('pm.pm_contract_create_page.0_2')),
   currency: z.enum(['CNY', 'USD', 'EUR']),
   tax_rate: z
@@ -42,11 +42,6 @@ const CONTRACT_TYPES = [
   { value: 'purchase', label: i18n.t('pm.pm_contract_create_page.k6') },
   { value: 'sales', label: i18n.t('pm.pm_contract_create_page.k7') },
 ];
-const CONTRACT_CATEGORIES = [
-  { value: 'main', label: i18n.t('pm.pm_contract_create_page.k8') },
-  { value: 'supplement', label: i18n.t('pm.pm_contract_create_page.k9') },
-  { value: 'servicelevel', label: i18n.t('pm.pm_contract_create_page.k10') },
-];
 const CURRENCIES = [
   { value: 'CNY', label: i18n.t('pm.pm_contract_create_page.k11') },
   { value: 'USD', label: i18n.t('pm.pm_contract_create_page.k12') },
@@ -59,7 +54,7 @@ const PmContractCreatePage: React.FC = () => {
   const { data: projectsData, isPending: loading } = useQuery({
     queryKey: QUERY_KEYS.PM.PROJECTS,
     queryFn: async (): Promise<Project[]> => {
-      const response = await pmApi.projects.list();
+      const response = await pmApi.projects.list({ page: 1, page_size: 100 });
       const payload = response.data as { projects?: Project[]; items?: Project[] } | undefined;
       return (payload?.projects ?? payload?.items ?? []) as Project[];
     },
@@ -69,19 +64,18 @@ const PmContractCreatePage: React.FC = () => {
   const createMutation = useMutation({
     mutationFn: async (formData: ContractFormData) => {
       return pmApi.contracts.create({
-        project_id: formData.project_id || undefined,
-        contract_code: formData.contract_code.trim(),
+        project_id: formData.project_id,
+        contract_no: formData.contract_code.trim(),
         contract_name: formData.contract_name.trim(),
         contract_type: formData.contract_type,
-        contract_category: formData.contract_category,
-        party_a_name: formData.party_a_name?.trim() || undefined,
-        party_b_name: formData.party_b_name?.trim() || undefined,
+        party_a: formData.party_a_name.trim(),
+        party_b: formData.party_b_name.trim(),
         amount: parseFloat(formData.amount),
         currency: formData.currency,
         tax_rate: parseFloat(formData.tax_rate),
-        signing_date: formData.signing_date || undefined,
-        effective_date: formData.effective_date || undefined,
-        end_date: formData.end_date || undefined,
+        sign_date: toIsoDateTime(formData.signing_date),
+        start_date: toIsoDateTime(formData.effective_date),
+        end_date: toIsoDateTime(formData.end_date),
         description: formData.description?.trim() || undefined,
       });
     },
@@ -131,6 +125,7 @@ const PmContractCreatePage: React.FC = () => {
           name: 'project_id',
           label: i18n.t('pm.pm_contract_create_page.k19'),
           type: 'select',
+          required: true,
           options: [
             { label: i18n.t('pm.pm_contract_create_page.k20'), value: '' },
             ...projectOptions,
@@ -162,16 +157,6 @@ const PmContractCreatePage: React.FC = () => {
           })),
           defaultValue: 'construction',
         },
-        {
-          name: 'contract_category',
-          label: i18n.t('pm.pm_contract_create_page.k27'),
-          type: 'select',
-          options: CONTRACT_CATEGORIES.map((category) => ({
-            label: category.label,
-            value: category.value,
-          })),
-          defaultValue: 'main',
-        },
       ],
     },
     {
@@ -185,12 +170,14 @@ const PmContractCreatePage: React.FC = () => {
           name: 'party_a_name',
           label: i18n.t('pm.pm_contract_create_page.k30'),
           type: 'text',
+          required: true,
           placeholder: i18n.t('pm.pm_contract_create_page.k31'),
         },
         {
           name: 'party_b_name',
           label: i18n.t('pm.pm_contract_create_page.k32'),
           type: 'text',
+          required: true,
           placeholder: i18n.t('pm.pm_contract_create_page.k33'),
         },
       ],

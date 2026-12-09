@@ -16,6 +16,7 @@ interface CodeRepo {
   progress: number;
   start_date: string;
   risklevel?: string;
+  risk_level?: string;
   created_at: string;
 }
 
@@ -42,7 +43,7 @@ const codeApiAdapter: CrudApiAdapter<CodeRepo> = {
       status: p.status || '',
       progress: p.progress,
       start_date: p.start_date || '',
-      risklevel: p.risklevel,
+      risklevel: p.risk_level ?? p.risklevel,
       created_at: p.created_at || '',
     }));
     return {

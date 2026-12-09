@@ -444,8 +444,13 @@ pub async fn update_formula(
     let request_data = serde_json::to_value(&req).ok();
 
     let name = req.name.unwrap_or(existing.name);
+    let code = req.code.unwrap_or(existing.code);
+    let version = req.version.unwrap_or(existing.version);
+    let project_id = req.project_id.or(existing.project_id);
     let category = req.category.or(existing.category);
     let description = req.description.or(existing.description);
+    let effective_date = req.effective_date.or(existing.effective_date);
+    let expiration_date = req.expiration_date.or(existing.expiration_date);
     let current = match FormulaStatus::from_db_str(&existing.status) {
         Some(status) => status,
         None => match FormulaStatus::normalize(&existing.status) {
@@ -480,15 +485,11 @@ pub async fn update_formula(
     let result = sqlx::query_as::<_, Formula>(
         r#"
         UPDATE rs.formulas SET
-            name = $2, category = $3, description = $4, status = $5,
-            effective_date = $6::timestamptz, expiration_date = $7::timestamptz,
-            ingredients = $8, process_steps = $9, properties = $10, updated_at = $11
+            name = $2, code = $3, version = $4, project_id = $5,
+            category = $6, description = $7, status = $8,
+            effective_date = $9::timestamptz, expiration_date = $10::timestamptz,
+            ingredients = $11, process_steps = $12, properties = $13, updated_at = $14
         WHERE id = $1
-          AND status <> 'archived'
-          AND (
-              ($7::text = 'approve')
-              OR ($7::text IN ('submit', 'reject') AND status IN ('draft', 'testing'))
-          )
         RETURNING id, tenant_id, name, code, version, category, description, project_id, status,
                   approval_status, approved_by, approved_at, effective_date, expiration_date,
                   ingredients, process_steps, properties,
@@ -497,11 +498,14 @@ pub async fn update_formula(
     )
     .bind(id)
     .bind(&name)
+    .bind(&code)
+    .bind(&version)
+    .bind(project_id)
     .bind(&category)
     .bind(&description)
     .bind(status.as_db_str())
-    .bind(req.effective_date)
-    .bind(req.expiration_date)
+    .bind(effective_date)
+    .bind(expiration_date)
     .bind(serde_json::to_value(ingredients).unwrap_or(serde_json::Value::Array(vec![])))
     .bind(&process_steps)
     .bind(properties)
@@ -902,7 +906,6 @@ pub async fn review_formula(
     .bind(reviewer.as_deref())
     .bind(if write_reviewer { Some(now) } else { None })
     .bind(now)
-    .bind(req.action.as_str())
     .fetch_one(&mut **txn)
     .await;
 

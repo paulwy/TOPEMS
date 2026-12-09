@@ -12,12 +12,20 @@ import { useNotification } from '@/hooks/useNotification';
 import { logger } from '@/utils/logger';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { toDateInputValue, toIsoDateTime } from '@/lib/formDate';
 import i18n from '@/i18n';
 
+const normalizeProjectType = (raw?: string | null): string => {
+  const value = (raw || 'RESEARCH').trim().toUpperCase();
+  if (value === 'R&D' || value === 'RD') return 'RESEARCH';
+  return ['RESEARCH', 'PRODUCTION', 'CONSTRUCTION', 'DESIGN', 'SERVICE'].includes(value)
+    ? value
+    : 'RESEARCH';
+};
 const getProjectSchema = () =>
   z.object({
-    name: z.string().min(1, i18n.t('pm.pm_project_create_page.k0')),
-    code: z.string().min(1, i18n.t('pm.pm_project_create_page.k1')),
+    name: z.string().trim().min(1, i18n.t('pm.pm_project_create_page.k0')),
+    code: z.string().trim().min(1, i18n.t('pm.pm_project_create_page.k1')),
     project_type: z.enum(['RESEARCH', 'PRODUCTION', 'CONSTRUCTION', 'DESIGN', 'SERVICE']),
     description: z.string().optional(),
     budget: z
@@ -75,9 +83,12 @@ const PmProjectEditPage: React.FC = () => {
     mutationFn: async (data: ProjectFormData) => {
       return pmApi.projects.update(id as string, {
         name: data.name.trim(),
+        code: data.code.trim(),
+        project_type: data.project_type,
         description: data.description?.trim() || undefined,
         leader: data.leader?.trim() || undefined,
-        end_date: data.end_date,
+        start_date: toIsoDateTime(data.start_date),
+        end_date: toIsoDateTime(data.end_date),
         budget: data.budget ? parseFloat(data.budget) : undefined,
         tags: data.tags?.trim() ? data.tags.split(',').map((t) => t.trim()) : undefined,
       });
@@ -172,7 +183,6 @@ const PmProjectEditPage: React.FC = () => {
           name: 'budget',
           label: i18n.t('pm.pm_project_create_page.k30'),
           type: 'number',
-          required: true,
           placeholder: i18n.t('pm.pm_project_create_page.k31'),
         },
         {
@@ -194,14 +204,12 @@ const PmProjectEditPage: React.FC = () => {
           name: 'start_date',
           label: i18n.t('pm.pm_project_create_page.k36'),
           type: 'date',
-          required: true,
           placeholder: i18n.t('pm.pm_project_create_page.k37'),
         },
         {
           name: 'end_date',
           label: i18n.t('pm.pm_project_create_page.k38'),
           type: 'date',
-          required: true,
           placeholder: i18n.t('pm.pm_project_create_page.k39'),
         },
       ],
@@ -226,12 +234,12 @@ const PmProjectEditPage: React.FC = () => {
     ? {
         name: detail.name ?? '',
         code: detail.code ?? '',
-        project_type: (detail.project_type ?? 'RESEARCH').toUpperCase(),
+        project_type: normalizeProjectType(detail.project_type),
         description: detail.description ?? '',
         budget: detail.budget != null ? String(detail.budget) : '',
         leader: detail.leader ?? '',
-        start_date: detail.start_date ?? '',
-        end_date: detail.end_date ?? '',
+        start_date: toDateInputValue(detail.start_date),
+        end_date: toDateInputValue(detail.end_date),
         tags: Array.isArray(detail.tags) ? detail.tags.join(',') : '',
       }
     : undefined;

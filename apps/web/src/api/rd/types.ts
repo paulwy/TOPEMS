@@ -31,10 +31,13 @@ export interface Project {
   created_at: string;
   updated_at: string;
   project_config?: ProjectConfig;
+  benefit_target?: BenefitTarget;
   benefittarget?: BenefitTarget;
+  risk_level?: string;
   risklevel?: string;
   priority?: number;
   tags?: string[];
+  parent_id?: string;
   parentId?: string;
   workspace_id?: string;
 }
@@ -50,28 +53,37 @@ export interface CreateProjectRequest {
   end_date?: string;
   budget?: number;
   project_config?: ProjectConfig;
+  benefit_target?: BenefitTarget;
   benefittarget?: BenefitTarget;
+  risk_level?: string;
   risklevel?: string;
   priority?: number;
   tags?: string[];
+  parent_id?: string;
   parentId?: string;
   workspace_id?: string;
 }
 
 export interface UpdateProjectRequest {
   name?: string;
+  code?: string;
+  project_type?: string;
   description?: string;
   status?: string;
   leader?: string;
   team_members?: TeamMember[];
+  start_date?: string;
   end_date?: string;
   budget?: number;
   progress?: number;
   project_config?: ProjectConfig;
+  benefit_target?: BenefitTarget;
   benefittarget?: BenefitTarget;
+  risk_level?: string;
   risklevel?: string;
   priority?: number;
   tags?: string[];
+  parent_id?: string;
   parentId?: string;
   workspace_id?: string;
 }
@@ -121,6 +133,14 @@ export interface CreateExperimentRequest {
 
 export interface UpdateExperimentRequest {
   name?: string;
+  code?: string;
+  project_id?: string;
+  formula_id?: string;
+  experiment_type?: string;
+  phase?: string;
+  objective?: string;
+  method?: string;
+  experimenter?: string;
   status?: string;
   results?: ExperimentResult;
   conclusions?: string;
@@ -194,15 +214,15 @@ export interface FormulaIngredient {
 }
 
 export interface CreateFormulaRequest {
-  project_id: string;
+  project_id?: string;
   name: string;
   code: string;
-  version: string;
+  version?: string;
   category?: string;
   description?: string;
   ingredients?: FormulaIngredient[];
   process_steps?: string;
-  status: string;
+  status?: string;
   effective_date?: string;
   expiration_date?: string;
 }
@@ -210,6 +230,7 @@ export interface CreateFormulaRequest {
 export interface UpdateFormulaRequest {
   name?: string;
   code?: string;
+  project_id?: string;
   version?: string;
   category?: string;
   description?: string;

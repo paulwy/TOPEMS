@@ -8,9 +8,11 @@ import { contractSchema } from '@/schemas/pm';
 import { pmApi } from '@/api/pm';
 import type { Contract } from '@/api/pm';
 import { PM_PATHS } from '@/module-configs/pm/config';
+import i18n from '@/i18n';
 import { designTokens } from '@/theme/tokens';
 import i18n from '@/i18n';
 import { formatMoney } from '@/utils/format';
+import { toIsoDateTime } from '@/lib/formDate';
 
 interface StatCardProps {
   label: string;
@@ -91,11 +93,22 @@ const contractApiAdapter: CrudApiAdapter = {
   },
   create: async (data) => {
     const payload = data as Record<string, unknown>;
-    // 后端 create 接口使用 contract_code 字段，列表数据使用 contractNo
-    const { contractNo, ...rest } = payload;
+    const projectId = String(payload.project_id ?? '').trim();
+    if (!projectId) {
+      throw new Error(i18n.t('pm.pm_contract_list_page.project_required'));
+    }
     const response = await pmApi.contracts.create({
-      ...(rest as Parameters<typeof pmApi.contracts.create>[0]),
-      contract_code: (contractNo as string) || '',
+      project_id: projectId,
+      contract_no: String(payload.contractNo ?? '').trim(),
+      contract_name: String(payload.contract_name ?? '').trim(),
+      contract_type: String(payload.contract_type ?? ''),
+      party_a: String(payload.party_a ?? '').trim(),
+      party_b: String(payload.party_b ?? '').trim(),
+      amount: payload.amount == null ? undefined : Number(payload.amount),
+      currency: payload.currency ? String(payload.currency) : undefined,
+      sign_date: toIsoDateTime(payload.sign_date ? String(payload.sign_date) : undefined),
+      start_date: toIsoDateTime(payload.start_date ? String(payload.start_date) : undefined),
+      end_date: toIsoDateTime(payload.end_date ? String(payload.end_date) : undefined),
     });
     if (!response.success) {
       throw new Error(response.message || i18n.t('pm.pm_contract_list_page.k0'));
@@ -103,10 +116,18 @@ const contractApiAdapter: CrudApiAdapter = {
     return data as Record<string, unknown>;
   },
   update: async (id, data) => {
-    const response = await pmApi.contracts.update(
-      id,
-      data as Parameters<typeof pmApi.contracts.update>[1]
-    );
+    const payload = data as Record<string, unknown>;
+    const response = await pmApi.contracts.update(id, {
+      contract_name: payload.contract_name ? String(payload.contract_name).trim() : undefined,
+      party_a: payload.party_a ? String(payload.party_a).trim() : undefined,
+      party_b: payload.party_b ? String(payload.party_b).trim() : undefined,
+      amount: payload.amount == null ? undefined : Number(payload.amount),
+      currency: payload.currency ? String(payload.currency) : undefined,
+      sign_date: toIsoDateTime(payload.sign_date ? String(payload.sign_date) : undefined),
+      start_date: toIsoDateTime(payload.start_date ? String(payload.start_date) : undefined),
+      end_date: toIsoDateTime(payload.end_date ? String(payload.end_date) : undefined),
+      status: payload.status ? String(payload.status) : undefined,
+    });
     if (!response.success) {
       throw new Error(response.message || i18n.t('pm.pm_contract_list_page.k1'));
     }
