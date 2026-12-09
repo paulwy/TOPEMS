@@ -1201,7 +1201,7 @@ v218 之后池里只剩 1 条 P1：`POST /erp/consolidation/reports/{reportId}/s
 
 ## v222（BI 图表注释落库（PR #1032），719 → 716，-3；rebase 到 #1027 后重跑为 v223，数字一致）
 
-`bi.analytics_chart_annotations` 新表（`20261209130000_bi_chart_annotations.sql`，严格 B RLS）+
+`bi.analytics_chart_annotations` 新表（`20261209150000_bi_chart_annotations.sql`，严格 B RLS）+
 `svc/analytics` 三个 handler 真读写 + 前端 `api/bi/annotation.ts` 与 `BIVisualizationPage`
 属性面板「图表注释」区块。池里 `GET/POST /widgets/{widget_id}/annotations`、
 `DELETE /api/bi/annotations/{annotation_id}` 三条从候选转为已绑定，总 719 → 716（候选 604）：

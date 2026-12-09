@@ -5111,3 +5111,10 @@ backfilled_legacy_versions:
     effect: "给 7 张 core_notification_* 表补 FORCE ROW LEVEL SECURITY（groups/topics/digests/scheduled/webhooks/providers/bulk_tasks），逐表 DO 块内判定：表不存在 → RAISE NOTICE 跳过；RLS 未开启 → RAISE WARNING 跳过（不在此 ENABLE，避免无策略时直接拒绝访问）；已 FORCE → 跳过；仅对 relrowsecurity=t 且 relforcerowsecurity=f 的执行 ALTER TABLE ... FORCE ROW LEVEL SECURITY。幂等可重放，生产预计命中 6 张（bulk_tasks 不存在）。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ALTER TABLE ... FORCE ROW LEVEL SECURITY（幂等，逐表存在性与当前状态判断）；无显式事务块。"
     note: "2026-12-09 前向收敛：20261208080000/090000/100000/110000/130000 的 FORCE RLS 是生产应用后才加进文件的（I3 登记 #903），加固从未生效。本迁移承接该语义，不改已应用字节。"
+  - version: "20261209150000"
+    file: "database/migrations/20261209150000_bi_chart_annotations.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：生产账本无该版本（当前 max=20261209140000）"
+    effect: "新建 bi.analytics_chart_annotations（图表注释真存储，替代 #1032 前三个假成功端点）：widget_id 外键 → bi.analytics_widgets(id) ON DELETE CASCADE，deleted_at 软删，tenant_id NOT NULL 无全零默认，annotation_type 由应用层校验；ENABLE + FORCE RLS + 唯一策略 rls_tenant_isolation（USING == WITH CHECK）并保留 app.rls_system 系统通道；2 个索引（tenant_id、widget_id）。表 0 行，CREATE TABLE/INDEX 均 IF NOT EXISTS。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE IF NOT EXISTS、2 条 CREATE INDEX IF NOT EXISTS、DROP POLICY IF EXISTS + CREATE POLICY；无显式事务块。"
+    note: "2026-12-09 承接 #1032（图表注释真落库）。原版本号 20261209130000 与 #1021 的 declare_nav_permission_codes 撞车（prod 已按后者应用 130000），故改为 20261209150000 重排；字节仅改注释内的回滚路径，SQL 语义不变。"
