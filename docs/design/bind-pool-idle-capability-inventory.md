@@ -1314,3 +1314,15 @@ admin-only 且无投递通道（501）；`subscriptions/{id}/history` 执行记�
 `/dashboard/{id}/realtime` 与 `/dashboard/{id}/export|export/pdf|export/excel` 留下一批。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十一批」。
+
+## v238（BI dashboard 实时/导出核查，582/578 不变，#1107）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `GET /dashboard/{id}/realtime` | 核实为真实现 | 租户事务 + `ChartService` 真执行，失败 payload 带 error 不静默 |
+| analytics `GET /dashboard/{id}/export` | 修 format 误读 | 只接受 `format=json`，pdf/excel 400 指路专用端点 |
+| analytics `GET /dashboard/{id}/export/pdf` | 修静默降级 | widgets 查询失败原 `vec![]` 仍回 200 残文件，改 500 |
+| analytics `GET /dashboard/{id}/export/excel` | 修静默降级 | 同上；并更正日志措辞（实际产出 CSV） |
+| analytics `GET /visualization` | 已是诚实 501 | 无持久化可视化对象存储 |
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十二批」。

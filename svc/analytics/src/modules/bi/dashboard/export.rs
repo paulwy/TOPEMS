@@ -62,6 +62,15 @@ pub async fn export_dashboard(
     };
     drop(tx);
 
+    // 该端点只产出 JSON 结构；pdf / excel 有各自端点，避免「format=pdf 却拿到 json」。
+    let format = query.format.clone().unwrap_or_else(|| "json".to_string());
+    if format != "json" {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "该端点仅支持 format=json；PDF 用 /dashboard/{id}/export/pdf，表格用 /dashboard/{id}/export/excel",
+        ));
+    }
+
     match row {
         Some(row) => {
             let export_data = serde_json::json!({
@@ -83,7 +92,7 @@ pub async fn export_dashboard(
                 "success": true,
                 "message": "Export dashboard",
                 "data": export_data,
-                "format": query.format.unwrap_or_else(|| "json".to_string()),
+                "format": format,
             }))
         }
         None => Json(topems_shared_core::response::error_value(
@@ -153,7 +162,7 @@ pub async fn export_dashboard_pdf(
         Ok(rows) => rows,
         Err(e) => {
             warn!("Failed to get widgets for PDF export: {}", e);
-            vec![]
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
         }
     };
 
@@ -283,7 +292,10 @@ pub async fn export_dashboard_excel(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, StatusCode> {
-    info!("Exporting dashboard as Excel/CSV: {}", id);
+    info!(
+        "Exporting dashboard as CSV (endpoint name says excel): {}",
+        id
+    );
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
@@ -330,7 +342,7 @@ pub async fn export_dashboard_excel(
         Ok(rows) => rows,
         Err(e) => {
             warn!("Failed to get widgets for Excel export: {}", e);
-            vec![]
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
         }
     };
 
