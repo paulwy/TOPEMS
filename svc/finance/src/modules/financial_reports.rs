@@ -2,6 +2,8 @@
 
 use axum::{
     extract::{Extension, Json, Path, Query, State},
+    http::{header, HeaderValue},
+    response::{IntoResponse, Response},
     Router,
 };
 use chrono::Utc;
@@ -14,6 +16,7 @@ use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 use crate::modules::financial_report_status::{can_regenerate, normalize_financial_report};
+use crate::modules::report_center::build_report_csv;
 use crate::services::FinanceService;
 use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
@@ -3119,15 +3122,70 @@ pub struct ExportQuery {
     responses((status = 200, description = "OK")),
 )]
 pub async fn export_report(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Query(_params): Query<ExportQuery>,
-) -> ApiResponse<serde_json::Value> {
-    // 原实现拼出 /exports/{type}_{org}_{period}.{fmt} 的地址并回「导出成功」，
-    // 该路径没有任何文件产出与下载服务。与 report_center::export_report_handler 同口径下线。
-    ApiResponse::not_implemented(
-        "单报表导出尚未实现真实文件生成与存储，已下线伪造下载地址（/exports/... 不存在）。",
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Query(params): Query<ExportQuery>,
+) -> Response {
+    // 与 POST /api/finance/reports/export 共用同一份真实 CSV 生成器：
+    // 数据来自身份表/利润表的真实账务查询，不再拼 /exports/... 这类不存在的下载地址。
+    let report_type = params.report_type.unwrap_or_default();
+    let period = params.period.unwrap_or_default();
+    let format = params.format.unwrap_or_else(|| "csv".to_string());
+    if format != "csv" {
+        return ApiResponse::<serde_json::Value>::error(
+            400,
+            "当前仅支持 format=csv；xlsx/pdf 生成库未接入",
+        )
+        .into_response();
+    }
+    if !matches!(report_type.as_str(), "balance_sheet" | "income_statement") {
+        return ApiResponse::<serde_json::Value>::error(
+            400,
+            &format!(
+                "report_type 缺失或不受支持（{report_type}）：仅 balance_sheet / income_statement 有真实数据源"
+            ),
+        )
+        .into_response();
+    }
+    if period.is_empty() {
+        return ApiResponse::<serde_json::Value>::error(400, "period 必填（YYYY-MM）")
+            .into_response();
+    }
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::<serde_json::Value>::error(500, "请求事务缺失").into_response();
+    };
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => {
+            return ApiResponse::<serde_json::Value>::error(code, &msg).into_response()
+        }
+    };
+    let service =
+        crate::services::FinanceService::new(state.db.clone(), state.workflow_client.clone());
+
+    let (file_name, bytes) =
+        match build_report_csv(&service, tenant_id, &report_type, &period, txn).await {
+            Ok(v) => v,
+            Err(e) => return crate::shared::err_resp::<serde_json::Value, _>(e).into_response(),
+        };
+
+    let disposition = HeaderValue::from_str(&format!("attachment; filename=\"{file_name}\""))
+        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
+    (
+        [
+            (
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/csv; charset=utf-8"),
+            ),
+            (header::CONTENT_DISPOSITION, disposition),
+        ],
+        bytes,
     )
+        .into_response()
 }
 
 // ============================================================================// V321: 10 个分析报表 handler

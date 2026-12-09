@@ -760,6 +760,49 @@ let to_remove: Vec<Uuid> = self.cache.iter().filter(|_entry| false)...;
 
 1 条端点（refresh）修两处假成功/静默吞错；websocket 核查为真实现。前端无入口，池不变（582/578）。
 
+## 第十七批：finance 报表导出从 501 转为真实 CSV（v243，能力建设，PR #1138）
+
+前十六批都是「止损」——把假成功改成诚实失败。这一批开始是相反方向：把诚实 501 补成真实能力。
+
+### 现状：两个导出入口都曾给出不存在的下载地址
+
+- `GET /reports/export`（`financial_reports.rs::export_report`）原来的实现拼
+  `/exports/{type}_{org}_{period}.{fmt}` 并回「导出成功」；该路径没有任何文件产出，已先降为 501。
+- `POST /api/finance/reports/export`（`report_center.rs::export_report_handler`）返回
+  `ExportReportResponse`（`file_name` / `file_size` / `download_url` / `generated_at`），
+  同样是编造的文件元数据，也已降为 501。
+
+### 本批：真实取数 + 真实文件字节，两个入口共用一份生成器
+
+新增 `report_center::build_report_csv(service, tenant_id, report_type, period, txn)`：
+
+- `balance_sheet`：`FinanceService::get_balance_sheet`（本期/上期/去年同月，真实账务）→
+  `generate_balance_sheet` 五段科目 + 7 个合计项，逐行写 CSV
+  （列：`section, account_code, account_name, amount, period_amount, year_amount, percentage`）。
+- `income_statement`：`get_income_statement`（本期/上期）→ `generate_income_statement` 科目明细 +
+  8 个关键指标（营收/营业成本/期间费用/利润总额/净利润/毛利率/净利率/费用率）。
+- 其它类型（`cash_flow`、`financial_analysis`、`comparative`、合并报表）**不猜列**：
+  `cash_flow` 的增强版 handler 本身因缺现金流分类数据源仍是 501，合并报表依赖上游 ERP 生成，
+  一律 400 并说明「仅 balance_sheet / income_statement 有真实数据源」。
+
+两个 handler 都改为直接返回 `text/csv` 附件流（`Content-Disposition: attachment`，文件名
+`finance_{type}_{period}.csv`，period 里非 `[0-9-]` 字符会被剥掉），不再返回 JSON 里的假下载地址。
+`format` 只接受 `csv`，`xlsx`/`pdf` 明确 400（crate 只有 `csv` 依赖，没有另外两种生成库）。
+
+契约没有变化：两个端点的 utoipa 注解本来就没有 body schema，重跑 `openapi-gen` 后
+「新增 0 条」，`docs/api/openapi.json` 未改。
+
+### 未完成（下一批）
+
+前端 finance 侧目前没有单报表导出入口（`apps/web/src/api/finance/*` 无 export 方法），
+这批只把后端能力做实，不做摆设 UI；接线要落到真正展示资产负债/利润表的页面上（`FinancialAnalysisPage`
+一类），连 i18n 与测试一起做。
+
+### 本批结论
+
+2 条诚实 501 端点升级为真实 CSV 导出（同一生成器、真实账务取数）。池不变（582/578）——
+原来这两条就在下线候选里，能力做实后仍等前端接线。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
