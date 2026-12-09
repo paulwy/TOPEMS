@@ -12,6 +12,8 @@ use topems_shared_core::error::TopemsError;
 use tracing::{info, warn};
 use utoipa::ToSchema;
 
+use topems_shared_core::response::ApiResponse;
+
 use crate::shared::AppState;
 
 fn validate_table_name(table_name: &str) -> Result<(), TopemsError> {
@@ -796,18 +798,15 @@ pub async fn validate_permission(
     path = "/permission/filter",
     tag = "Permission",
     operation_id = "filter_data",
-    responses((status = 200, description = "OK")),
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 400, description = "请求参数错误"), (status = 401, description = "未授权")),
 )]
 pub async fn filter_data(
     State(_state): State<AppState>,
     Json(req): Json<FilterDataRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     if let Err(e) = validate_table_name(&req.table_name) {
         warn!("Invalid table name '{}': {}", req.table_name, e);
-        return Json(topems_shared_core::response::error_value(
-            400,
-            &format!("Invalid table name: {}", e),
-        ));
+        return ApiResponse::bad_request(&format!("Invalid table name: {}", e));
     }
     // RLP 规则未注入实际查询执行层：此前 SELECT 1 + applied_filters=[] 属假过滤
     // （返回空过滤集的空数据）。已停止返回伪造结果，诚实 501（enforcement 未接线，规则仅做管理存储）。
@@ -815,10 +814,9 @@ pub async fn filter_data(
         "filter_data called but RLP enforcement not wired for table '{}'; returning 501",
         req.table_name
     );
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "行级权限数据过滤尚未在查询执行层接线：规则条件未注入实际 SQL，已停止返回伪造的过滤结果；当前规则仅做管理存储。",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -925,22 +923,21 @@ pub async fn get_user_permissions(
     security(("BearerAuth" = ["analytics:acl:read"])),
     path = "/api/bi/permissions/check",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 400, description = "请求参数错误"), (status = 401, description = "未授权"))
 )]
 pub async fn check_permission(
     State(_state): State<AppState>,
     Query(params): Query<CheckPermissionQuery>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     // RLP 尚未在数据查询执行层接线：规则仅做管理存储，未对任何查询做行级过滤。
     // 此前恒返 hasPermission=true 属权限判定造假，已停止，诚实返回 501。
     warn!(
         "check_permission called but RLP enforcement not wired (resource {} {} {}); returning 501",
         params.resource_type, params.resource_id, params.permission
     );
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "行级权限（RLP）尚未在数据查询执行层接线生效：当前仅为规则管理存储，未对查询结果做行级过滤；不再返回恒真的权限判定。",
-    ))
+    )
 }
 
 #[derive(Debug, Deserialize)]

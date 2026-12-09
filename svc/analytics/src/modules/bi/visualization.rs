@@ -10,6 +10,8 @@ use tracing::info;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use topems_shared_core::response::ApiResponse;
+
 use crate::modules::bi::chart_service::ChartService;
 use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
 use crate::shared::AppState;
@@ -39,14 +41,13 @@ pub struct VisualizationResponse {
     path = "/visualization",
     tag = "Visualization",
     operation_id = "list_visualizations",
-    responses((status = 200, description = "OK")),
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权")),
 )]
-pub async fn list_visualizations(State(_state): State<AppState>) -> Json<serde_json::Value> {
+pub async fn list_visualizations(State(_state): State<AppState>) -> ApiResponse<serde_json::Value> {
     info!("Listing visualizations");
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "可视化列表未接入：无持久化的可视化对象存储，此前返回空数组属假成功（Not Implemented）",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -60,26 +61,20 @@ pub async fn list_visualizations(State(_state): State<AppState>) -> Json<serde_j
         content_type = "application/json",
         description = "创建可视化请求"
     ),
-    responses(
-        (status = 201, description = "创建成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 500, description = "服务内部错误")
-    )
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 400, description = "请求参数错误"), (status = 401, description = "未授权"))
 )]
 pub async fn create_visualization(
     State(_state): State<AppState>,
     Json(req): Json<CreateVisualizationRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     info!("Creating visualization: {}", req.name);
 
     // 无持久化可视化对象存储：这里只做一次性图表渲染并原样返回，
     // 既不创建对象也不返回可再查的 id。叫「创建」会让人以为写入了实体，
     // 改为诚实 501，即时渲染请直接调 /visualization/{line|bar|pie}。
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "可视化创建未接入：无持久化可视化对象存储；即时渲染请用 /visualization/{line|bar|pie}",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -538,21 +533,20 @@ pub async fn delete_chart_annotation(
     security(("BearerAuth" = ["analytics:viz:write"])),
     path = "/api/bi/widgets/{widget_id}/export",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权"))
 )]
 pub async fn export_chart(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
     Json(req): Json<ExportRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     info!(
         "Exporting chart for widget(not implemented): {} format: {}",
         widget_id, req.format
     );
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "图表导出未接入：无图片渲染与下载链路，此前返回 /download/placeholder 假 URL（Not Implemented）",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -804,21 +798,20 @@ pub async fn update_drilldown_config(
     security(("BearerAuth" = ["analytics:viz:write"])),
     path = "/widgets/{widget_id}/drilldown/execute",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权"))
 )]
 pub async fn execute_drilldown(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
     Json(req): Json<DrilldownRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     info!(
         "Executing drilldown for widget(not implemented): {} level: {}",
         widget_id, req.level
     );
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "下钻执行未接入：无下钻查询链路，此前返回 rows: [] 属假成功（Not Implemented）",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -1019,20 +1012,19 @@ pub async fn create_chart_annotation(
     security(("BearerAuth" = ["analytics:viz:read"])),
     path = "/widgets/{widget_id}/fullscreen",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权"))
 )]
 pub async fn get_fullscreen_chart(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     info!(
         "Getting fullscreen chart for widget(not implemented): {}",
         widget_id
     );
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "图表全屏未接入：无独立渲染页面，此前返回指向 export 的假 URL（Not Implemented）",
-    ))
+    )
 }
 
 #[derive(Debug, Deserialize)]
