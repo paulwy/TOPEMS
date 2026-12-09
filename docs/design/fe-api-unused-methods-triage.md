@@ -1829,6 +1829,24 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
 四个轻量门禁全绿。池 v275 不变：585 候选 / 581 下线候选。
 
+## 第五十批：BI 仪表盘 CRUD 与模板端点真实 HTTP 状态（v276，PR #1217）
+
+`analytics/bi/dashboard/crud.rs`（29 处）+ `bi/dashboard/templates.rs`（29 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，58 处错误返回改真实状态；15 处成功分支补
+  `.into_response()`；15 个 handler 签名 `-> Response`；
+- 14 段 utoipa responses 按实际 code 重建；
+- spec 9 个 op 新增错误码（`/api/bi/dashboard` get、`/import`、`/public`、`/template` get、
+  `/template/{id}` get/delete、`/template/{template_id}/create`、`/user/{owner_id}`、
+  `/{id}/clone`）。
+
+### 本批结论（第五十批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v276 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

@@ -1,5 +1,6 @@
 use axum::{
     extract::{Extension, Path, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
@@ -18,19 +19,41 @@ use super::models::{
 };
 use super::IntoDateTime;
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/template",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn list_dashboard_templates(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing dashboard templates");
 
     let tenant_scope = match TenantScope::from_claims(
@@ -40,23 +63,17 @@ pub async fn list_dashboard_templates(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list templates: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list templates: {}", e));
         }
     };
 
@@ -73,7 +90,7 @@ pub async fn list_dashboard_templates(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to list templates: {}", e)));
+            return err_json(500, &format!("Failed to list templates: {}", e));
         }
     };
 
@@ -102,6 +119,7 @@ pub async fn list_dashboard_templates(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -120,7 +138,7 @@ pub async fn create_dashboard_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateDashboardTemplateRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating dashboard template: {}", req.name);
 
     let id = Uuid::new_v4();
@@ -129,10 +147,7 @@ pub async fn create_dashboard_template(
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to open tenant txn: {}", e));
         }
     };
 
@@ -160,10 +175,7 @@ now,
     match result {
         Ok(row) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit dashboard template: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit dashboard template: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -181,11 +193,9 @@ now,
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create template: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create template: {}", e)),
     }
 }
 
@@ -194,14 +204,20 @@ now,
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/template/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_dashboard_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting dashboard template: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -211,23 +227,17 @@ pub async fn get_dashboard_template(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get template: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get template: {}", e));
         }
     };
 
@@ -244,7 +254,7 @@ pub async fn get_dashboard_template(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to get template: {}", e)));
+            return err_json(500, &format!("Failed to get template: {}", e));
         }
     };
 
@@ -264,11 +274,9 @@ pub async fn get_dashboard_template(
         created_at: row.created_at,
         updated_at: row.updated_at,
                             }
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Template not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Template not found"),
     }
 }
 
@@ -277,12 +285,12 @@ pub async fn get_dashboard_template(
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/template/{id}",
     tag = "BI",
+
     responses(
         (status = 200, description = "更新成功"),
         (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn update_dashboard_template(
@@ -291,7 +299,7 @@ pub async fn update_dashboard_template(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateDashboardTemplateRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating dashboard template: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -301,23 +309,17 @@ pub async fn update_dashboard_template(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to update template: {}", e),
-            ));
+            return err_json(500, &format!("Failed to update template: {}", e));
         }
     };
 
@@ -355,10 +357,7 @@ now,
     match result {
         Ok(Some(row)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to update template: {}", e),
-                ));
+                return err_json(500, &format!("Failed to update template: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -376,15 +375,10 @@ now,
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Template not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update template: {}", e),
-        )),
+        Ok(None) => err_json(404, "Template not found"),
+        Err(e) => err_json(500, &format!("Failed to update template: {}", e)),
     }
 }
 
@@ -393,11 +387,12 @@ now,
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/template/{id}",
     tag = "BI",
+
     responses(
         (status = 200, description = "删除成功"),
-        (status = 401, description = "未授权"),
+        (status = 400, description = "请求参数错误"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn delete_dashboard_template(
@@ -405,7 +400,7 @@ pub async fn delete_dashboard_template(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting dashboard template: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -415,23 +410,17 @@ pub async fn delete_dashboard_template(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to delete template: {}", e),
-            ));
+            return err_json(500, &format!("Failed to delete template: {}", e));
         }
     };
 
@@ -453,24 +442,16 @@ pub async fn delete_dashboard_template(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to delete template: {}", e),
-                ));
+                return err_json(500, &format!("Failed to delete template: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete dashboard template"
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Template not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete template: {}", e),
-        )),
+        Ok(None) => err_json(404, "Template not found"),
+        Err(e) => err_json(500, &format!("Failed to delete template: {}", e)),
     }
 }
 
@@ -479,23 +460,25 @@ pub async fn delete_dashboard_template(
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/template/{template_id}/create",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn create_dashboard_from_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(req): Json<CreateDashboardRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating dashboard from template: {}", template_id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to open tenant txn: {}", e));
         }
     };
 
@@ -512,10 +495,7 @@ pub async fn create_dashboard_from_template(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get template: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get template: {}", e));
         }
     };
 
@@ -546,10 +526,7 @@ now,
             match result {
                 Ok(new_row) => {
                     if let Err(e) = tx.commit().await {
-                        return Json(topems_shared_core::response::error_value(
-                            500,
-                            &format!("Failed to commit dashboard: {}", e),
-                        ));
+                        return err_json(500, &format!("Failed to commit dashboard: {}", e));
                     }
                     Json(serde_json::json!({
                                                         "success": true,
@@ -565,16 +542,11 @@ now,
                     updated_at: new_row.updated_at.into_datetime(),
                                                         }
                                                     }))
+            .into_response()
                 }
-                Err(e) => Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to create dashboard: {}", e),
-                )),
+                Err(e) => err_json(500, &format!("Failed to create dashboard: {}", e)),
             }
         }
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Template not found or inactive",
-        )),
+        None => err_json(404, "Template not found or inactive"),
     }
 }
