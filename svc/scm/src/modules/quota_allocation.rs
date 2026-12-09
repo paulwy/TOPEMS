@@ -171,7 +171,11 @@ pub async fn list_candidates(
     };
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
-        let code: String = r.try_get::<Option<String>, _>("material_code").ok().flatten().unwrap_or_default();
+        let code: String = r
+            .try_get::<Option<String>, _>("material_code")
+            .ok()
+            .flatten()
+            .unwrap_or_default();
         // 名称优先用物料主数据（供应商侧填的往往是自己的供应名），取不到才回退
         let master_name = match load_material(&mut **txn, &code, tenant).await {
             Some(m) if !m.material_name.trim().is_empty() => Some(m.material_name),
