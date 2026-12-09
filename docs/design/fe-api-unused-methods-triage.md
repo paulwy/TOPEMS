@@ -1943,6 +1943,29 @@ communication 单测 396 passed / 2 skipped；四个轻量门禁全绿。池 v28
 `cargo check -p topems-communication` 0 error / 0 warning；全仓 fmt PASS；
 communication 单测 396 passed / 2 skipped；四个轻量门禁全绿。池 v281 不变：585 候选 / 581 下线候选。
 
+## 第五十六批：文件下载/预览/缩略图端点真实 HTTP 状态（v282，PR #1223，全仓清零）
+
+`svc/unified-core/src/modules/file/download.rs` 三个 handler 的「文件不存在」分支写成
+`Err((StatusCode::OK, Json({"code": 404})))`，body 说 404、HTTP 实际 200。
+
+### 处理
+
+- `download_file`、`preview_file`、`get_thumbnail` 三处 `StatusCode::OK` 改 `NOT_FOUND`；
+- 三处 handler 与 `thumbnail_compat` 的 utoipa responses 补 404；
+- spec 4 个 op 补 404（`/api/core/file/download/{id}`、`/preview/{id}`、
+  `/thumbnail/{id}`、`/thumbnail/{id}/{size}`）；
+- `thumbnail_compat` 直接转发 `get_thumbnail`，错误随之变为真实 404，已在 responses 同步。
+
+### 本批结论（第五十六批）
+
+至此全仓 `svc/**` 与 `lib/**` 中「HTTP 200 + body code=4xx/5xx」的错误返回实测为 0
+（`fix_http.py --dry` 全量扫描 fixable_total 0；另扫 `(StatusCode::OK, json!{code:4xx})`
+与 `.status(StatusCode::OK)` 邻近 4xx/5xx 的形态，仅剩 3 处为文件流成功响应，非失真）。
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；
+unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 本机凭据已知问题，与改动无关）；
+四个轻量门禁全绿。池 v282 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
