@@ -49,8 +49,10 @@ const ROOT = path.resolve(__dirname, '../..');
 const MIGRATIONS = path.join(ROOT, 'database/migrations');
 const ALLOWLIST = path.join(ROOT, 'scripts/ci/rls-grant-legacy-allowlist.json');
 
-const GRANT_RE = /INSERT\s+INTO\s+(?:public\.)?core_role_permissions/i;
-const ROLES_READ_RE = /\b(?:FROM|JOIN)\s+(?:public\.)?core_roles\b/i;
+// schema/表名均允许双引号（PG 标识符），如 INSERT INTO "core_role_permissions"、
+// FROM public."core_roles"、FROM "public"."core_roles"；\s 覆盖换行。
+const GRANT_RE = /INSERT\s+INTO\s+(?:(?:"public"|public)\s*\.\s*)?["`]?core_role_permissions["`]?\b/i;
+const ROLES_READ_RE = /\b(?:FROM|JOIN)\s+(?:(?:"public"|public)\s*\.\s*)?["`]?core_roles["`]?\b/i;
 const CONTEXT_RE = /set_config\s*\(\s*'app\.rls_system'/;
 
 function listSql() {
@@ -119,25 +121,54 @@ function run() {
 }
 
 function selftest() {
+  const insert = 'INSERT INTO core_role_permissions (role_id, permission_id)';
   const readNoCtx = [
-    'INSERT INTO core_role_permissions (role_id, permission_id)',
+    insert,
     'SELECT r.id, p.id FROM core_roles r JOIN core_permissions p ON p.code = :code;',
   ].join('\n');
   const readWithCtx = readNoCtx + "\nSELECT set_config('app.rls_system', 'on', true);";
   const literalOnly = [
-    'INSERT INTO core_role_permissions (role_id, permission_id)',
+    insert,
     "VALUES ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222');",
   ].join('\n');
   const readsOwnTable = [
-    'INSERT INTO core_role_permissions (role_id, permission_id)',
+    insert,
     'SELECT role_id, permission_id FROM core_role_permissions;',
   ].join('\n');
+  // 引号 / schema 限定 / CTE / 子查询别名：core_roles 在内层被读取时，全文扫描仍须命中。
+  const quotedTable = [
+    insert,
+    'SELECT r.id, p.id FROM "core_roles" r JOIN core_permissions p ON p.code = :code;',
+  ].join('\n');
+  const quotedSchema = [
+    insert,
+    'SELECT r.id, p.id FROM public."core_roles" r JOIN core_permissions p ON p.code = :code;',
+  ].join('\n');
+  const quotedBoth = [
+    insert,
+    'SELECT r.id, p.id FROM "public"."core_roles" r JOIN core_permissions p ON p.code = :code;',
+  ].join('\n');
+  const cteAlias = [
+    insert,
+    'WITH cr AS (SELECT id FROM core_roles) SELECT cr.id, p.id FROM cr JOIN core_permissions p ON p.code = :code;',
+  ].join('\n');
+  const subqueryAlias = [
+    insert,
+    'SELECT r.id, p.id FROM (SELECT id FROM core_roles) r JOIN core_permissions p ON p.code = :code;',
+  ].join('\n');
+  const quotedWithCtx = quotedTable + "\nSELECT set_config('app.rls_system', 'on', true);";
 
   const cases = [
     ['读 core_roles 且无上下文 → 违规', isViolation(readNoCtx), true],
     ['读 core_roles 且有上下文 → 放行', isViolation(readWithCtx), false],
     ['只插固定 id、不读 core_roles → 放行（不误红）', isViolation(literalOnly), false],
     ['读的是 core_role_permissions 自己 → 放行', isViolation(readsOwnTable), false],
+    ['双引号表名 "core_roles" 无上下文 → 违规', isViolation(quotedTable), true],
+    ['schema 双引号 public."core_roles" 无上下文 → 违规', isViolation(quotedSchema), true],
+    ['全限定双引号 "public"."core_roles" 无上下文 → 违规', isViolation(quotedBoth), true],
+    ['CTE 别名内层读 core_roles → 违规', isViolation(cteAlias), true],
+    ['子查询别名内层读 core_roles → 违规', isViolation(subqueryAlias), true],
+    ['双引号表名但有上下文 → 放行（不误红）', isViolation(quotedWithCtx), false],
   ];
   let ok = true;
   for (const [name, got, want] of cases) {
@@ -147,7 +178,7 @@ function selftest() {
     }
   }
   if (!ok) return 1;
-  console.log('✅ selftest 通过：4 条判据（读/不读 core_roles × 有/无上下文）均符合预期');
+  console.log(`✅ selftest 通过：${cases.length} 条判据（读/不读 core_roles、引号/schema/CTE/子查询 × 有/无上下文）均符合预期`);
   return 0;
 }
 
