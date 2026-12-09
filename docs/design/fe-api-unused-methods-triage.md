@@ -603,6 +603,34 @@ bind 顺序完全不变；`read_json_rows()` 从 `__mda_result` 取数组。pivo
 另 3 条经核查为真实现或已是诚实 501，未改。前端仍无入口，池从 585/581 降到 **582/578**
 （3 条导出任务端点转为未实现语义，计为下线候选）。
 
+## 第十二批：BI dashboard 实时/导出端点核查（v238）
+
+### 真实现，不动（3 条）
+
+- `GET /dashboard/{id}/realtime`（`dashboard/realtime.rs:26`）：租户事务查 dashboard + widgets，
+  逐 widget 走 `ChartService::generate_chart` 真实执行 SQL，失败时 payload 带 `error` 字段（前端可见，
+  不是静默降级），成功结果写 `WIDGET_CACHE`。整体 `success:true` + 单 widget 报错是合理语义。
+- `GET /dashboard/{id}/export/pdf`（`:104`）：用 lopdf 生成真实 PDF（名称/ID/描述/导出时间 + widget 名称与类型清单）。
+  局限：不含 widget 数据（只有清单），属能力深度问题不是造假，留作后续增强。
+- `GET /visualization`（`visualization.rs:44`）：已是诚实 501（注释说明无持久化可视化对象存储，此前空数组属假成功），不动。
+
+### 已修：导出文件静默降级 + format 误读（`dashboard/export.rs`）
+
+- `GET /dashboard/{id}/export`（`export_dashboard:26`）导出内容是真实元数据（id/name/description/layout/
+  owner/is_public/时间戳）的 JSON，本身不算造假；但它不校验 `format`：
+  传 `format=pdf` 或 `format=excel` 仍回 JSON 且把 format 原样回显。
+  改为只接受 `json`（或省略），其它值 400 并指路 `/export/pdf`、`/export/excel`。
+- `export_dashboard_pdf` 与 `export_dashboard_excel` 里 widgets 查询失败原来 `vec![]` 静默降级：
+  数据库出错时仍返回 200 和一份"看起来完整、实际没有 widget"的文件。改为 500，宁可失败也不给残文件。
+- `export/excel` 实际产出 CSV 字节（Content-Type/文件名都是 csv），端点名却叫 excel。
+  本批只更正日志措辞与台账记录，不改路径（改路径属契约变更，收益不抵成本）。
+
+### 本批结论
+
+3 条核实为真实现/已诚实 501 不动（realtime、pdf、visualization）；3 条改：
+`/export` 加 format 白名单、`/export/pdf` 与 `/export/excel` 的 widgets 查询失败改 500。
+前端无入口，池不变（582/578）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
