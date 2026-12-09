@@ -417,6 +417,17 @@ git push -u origin feat/your-feature-name
 - 合并方式推荐使用 `Squash and merge`（压缩合并）
 - 合并后删除 feature 分支
 
+**合并必须过闸门**，不要直接 `gh pr merge`：
+
+```bash
+scripts/pr-merge.sh <PR号>            # 检查「至少一个 APPROVED、无未解决 CHANGES_REQUESTED、非作者自批」后 squash 合并
+scripts/pr-merge.sh <PR号> --check-only   # 只看结论，不合并
+```
+
+- 闸门拒绝的条件：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；唯一审批人就是作者本人（自审自合）。
+- 确属基础设施阻塞（例如 mac/linux required checks 无 runner 可用）时才允许紧急放行：`TOPEMS_MERGE_BYPASS="原因" scripts/pr-merge.sh <PR号> --admin`。放行会写一行到 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md`，合并后必须提交该文件，否则等于没有留痕。
+- 放行是例外而非常态；同一个原因连续出现三次，先修 runner 或收敛 required checks，不要继续放行。
+
 #### 10. 清理本地分支
 
 ```bash
