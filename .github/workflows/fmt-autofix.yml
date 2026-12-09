@@ -1,0 +1,82 @@
+name: fmt-autofix
+
+# 用途：给「绕过本地 hook」的推送兜底。
+#
+# 背景：lefthook 的 cargo-fmt-check 是增量口径，但 nullable 批次普遍用
+# `git push --no-verify` 推入，本地 hook 整段不执行；CI 里的 `cargo fmt --check --all`
+# （ci.yml → Rust Lint）虽然存在，但 main-protect ruleset 没有 required_status_checks，
+# 红着也能合。结果 2026-12-09 一天内连续 5 个批次把格式违规送进 main，
+# 每次都要一条独立的 `cargo fmt --all` PR 回收。
+#
+# 本 workflow 在 PR 上直接跑 `cargo fmt --all` 并把结果提交回源分支：
+# 只要 PR 还在评审窗口里，格式就是合规的，不需要任何人记得跑门禁，
+# 也不依赖管理员去配 required check。
+#
+# 边界：
+#   - 只处理同仓库分支（fork PR 的 GITHUB_TOKEN 无写权限，直接跳过）。
+#   - 纯格式化，不做语义改动；提交信息固定，便于事后辨认。
+#   - 幂等：修复提交后 `synchronize` 会再触发一次，此时无 diff 直接退出，不成环。
+#   - 不碰 protected branch（只推 PR 源分支）。
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '**/*.rs'
+      - 'rustfmt.toml'
+      - '.rustfmt.toml'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/fmt-autofix.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fmt-autofix-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  autofix:
+    name: fmt 自动修复
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Setup rustfmt
+        uses: ./.github/actions/setup-rust
+        with:
+          components: rustfmt
+          enable-cache: 'false'
+          enable-sccache: 'false'
+          install-protoc: 'false'
+
+      - name: cargo fmt --all
+        run: cargo fmt --all
+
+      - name: Commit & push formatted files
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "格式已合规，无需修复。"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "style: cargo fmt --all（fmt-autofix 自动修复）"
+          echo "修复文件："
+          git show --stat --oneline HEAD
+          # 源分支若在 fmt 期间又前进，rebase 后重推一次
+          if ! git push; then
+            git pull --rebase origin "${{ github.event.pull_request.head.ref }}"
+            git push
+          fi
