@@ -849,6 +849,49 @@ let to_remove: Vec<Uuid> = self.cache.iter().filter(|_entry| false)...;
 已知遗留：`check-openapi-coverage` 在 main 上就有 1 条既有漂移
 （`POST /api/erp/consolidation/reports/generate` 未注册 spec），与本批无关，需 ERP 侧补注解或登记。
 
+## 第十九批：finance 明细账真实现 + 交易对手/维度明细诚实化（v245，PR #1143）
+
+第十七、十八批做完导出口径后，v244 池里 finance 还有 102 条下线候选。按「先处理会让人看错的」
+排序，本批挑三类：**恒回空列表的明细账**（页面看着像没数据，其实没查）、
+**把请求原样回显的交易对手档案**（假写入）、**恒回空数组的维度明细**（假查询）。
+
+改动：
+
+1. **交易对手财务档案 6 条全部诚实 501** —— `GET/PUT /counterparty/customers(/{id})`、
+   `GET/PUT /counterparty/suppliers(/{id})`。finance 库里没有 counterparty 档案表
+   （客户主数据在 CRM、供应商在 SRM/MDM），原实现分别是：列表回
+   `{"items": [], "total": 0}` + 「查询成功」（页面显示「0 个客户」）；单条把路径里的
+   `customer_id` 原样回显 + 「查询成功」；更新把请求体原样回显 + 「更新成功」（一行都没落）。
+   `customer_id`/`supplier_id` 也不做任何校验——传任意字符串都「成功」。现统一
+   `ApiResponse::not_implemented`，文案写明主数据归属，便于前端引导到 CRM/SRM。
+2. **明细账从"恒空"改为真查** —— `GET /api/finance/reports/account-ledger` 原来固定回
+   `{"items": [], "total": 0}` + 「查询成功」。新增
+   `FinanceService::get_account_ledger_range`：与 `GET /ledger` 同一张
+   `finance.core_finance_ledger`，按 `account_id` / `account_code` 过滤 +
+   `period` 闭区间（`start_period`/`end_period`，单 `period` 收成同起同止），
+   `ORDER BY voucher_date, id`。handler 侧硬约束：`account_code` 或 `account_id` 必传
+   （明细账不返回全库流水）、期间范围必传，缺失 400；`period` 里的 `-` 统一去掉
+   （库内 `period` 是 `YYYYMM`）；返回对齐 `PaginatedResult` 形状
+   （`items/total/page/pagesize/total_pages`），在内存分页（单科目单期间行数有界，避免
+   多一次 SQL 往返）。前端 `reportApi.getAccountLedger` 的类型本来就已声明
+   `account_id/start_period/end_period/page/page_size`，此前只是拿不到数据。
+3. **维度明细从"恒空"改为诚实 501** —— `GET /api/finance/reports/dimension-detail` 原来回
+   `{"items": []}` + 「查询成功」。辅助核算维度（部门/项目/客户…）需要按维度归集的
+   余额/发生额表，finance 库里没有这样的表，也没有维度→科目的映射，无法凭空出数；
+   改为 501 并写明缺什么，不保留空数组。
+4. **契约同步** —— 单服务提取后精确同步 `docs/api/openapi.json` 里这 8 个 operation 的
+   `responses`（200 描述改写、新增 400/501），paths/ops 仍 4254/5780；
+   逐 leaf 比对确认改动只落在这 8 条 `responses` 上，其余 4246 个 operation 一个字节没动
+   （提取链路与仓库 spec 的 schema 命名/security scope 有系统性差异，所以只同步
+   纯 description 的状态码段，不整段替换 operation）。
+
+### 本批结论（第十九批）
+
+一条端点从假数据变成真数据（明细账，与 `/ledger` 同源），七条从假成功变成诚实 501
+（6 条交易对手 + 维度明细）。池数字不变（582/578）：明细账的 `reportApi.getAccountLedger`
+至今没有页面调用点，交易对手六条的前端方法只在单测里被引用，两者都仍在下线候选/待接线状态——
+能力做实不等于有人用，这正是池区分「已绑定」和「可下线」的意义。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
