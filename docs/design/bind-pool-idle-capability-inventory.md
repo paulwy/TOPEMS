@@ -1594,3 +1594,9 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 `mdm_gateway_stats`）前端已完整接线，本批不再 501 化，而是把 route/batch 改成真实 HTTP 转发到
 `MONOLITH_SERVICE_URL`（回落 `${ERP_PORT:-8010}`）、aggregate 明确 501、stats 改真实计数器与真实
 前缀路由清单。池不变（582/578）：4 条均为前端绑定项，本就不在候选内。
+
+## v256（成熟度评估合成数据清理，582/578 不变，#1169）
+
+`master_data_maturity` 4 条（assess / history / compare / improvement-plan）改 501，删除
+`build_synthetic_assessment` 与预置两次「历史评估」的合成实现（文件 549→201 行），保留契约类型。
+前端仅 `mdmRefs.ts` 的 `compareMaturity` 导出、无页面消费，501 不断 UI。池不变：582 候选 / 578 下线候选。
