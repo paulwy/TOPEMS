@@ -1,6 +1,1 @@
-{
-  "use_performance_monitor.k0": "\n                {{v0}}: {{v1}}ms (更新: {{v2}}次)\n              ",
-  "use_performance_monitor.v0_1": "\n            慢组件渲染 ({{v0}}):\n          ",
-  "use_performance_monitor.k2": "\n            慢 API 调用 ({{v0}}):\n          ",
-  "use_performance_monitor.k3": "⚠️ 性能警告"
-}
+{}
