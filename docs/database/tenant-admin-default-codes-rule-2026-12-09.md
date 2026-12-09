@@ -72,7 +72,14 @@ A 侧 25 条按域分布：`mobile:*` 7、`plugin-registry:*` 7、`erp:consolida
 `qms:defect|quality_task` 3、`erp:financial_*` 2、`finance:audit|risk` 2、`scm:purchase-order|supplier` 2。
 其中 `erp:financial_analysis:read` / `erp:financial_statement:read` 两条正好是链条独有、生产缺失的那 2 条。
 
-## 6. 对 A/B 对照基线的影响
+## 6. 对 A/B 对照基线的影响（结论已被实测推翻，A/B 指标已删除）
+
+> **2026-12-09 复测结论**：A（只设 `tenant_id`）=4656、B（含 `app.rls_system`）=4656、
+> A′（连 `tenant_id` 都不设）=4656，`tenant_admin` 授权三组均 1569。任何上下文组合下差值都是 0，
+> A/B 差值指标**没有区分力**，已从 `scripts/ci/check-rls-grant-replay.sh` 删除，不再维护基线数字。
+> 原因：`core_role_permissions` 本身无 RLS；取角色的语句都发生在「自己 `set_config(..., true)`」
+> 的文件事务里，外部注不注入都一样落库。旧读数 438/442/1447 都是逐语句自动提交语义造出来的。
+> 现行判据改为「单次无上下文重放 + 授权落库断言」，并带负控（移除文件内 `set_config` 后必须变红）。
 
 回填迁移会自带 `set_config('app.rls_system','on',true)`（事务内）。在 A/B 脚本「每语句自动提交」
 的重放语义下，文件内的局部设置不生效：A 侧仍读不到 `core_roles` → 回填只落在 B 侧。
@@ -131,7 +138,11 @@ SQL 谓词读它、Rust 启动时加载进缓存（`OnceLock` + 重载接口）�
 
 - 加法（回填）在 A/B 脚本的逐语句重放里只落 B 侧：A 3209 不动，B 3651 + 约 25 → 约 3676。
 - 减法（删 13 条）在链条两侧都命中 0 行（链条的 `tenant_admin` 从未持有平台码），不改变 B。
-- 预期差值 **442 → 约 467**，以重放实测为准再人工改数；不为保绿改数，也不按中间状态定。
+- ~~预期差值 442 → 约 467~~ **已作废**：A/B 差值不再作为判据（见 §6 复测结论）。
+- 现行基线只有一条：`scripts/ci/rls-tenant-guc-baseline.txt` 记录「无上下文重放时硬依赖
+  `app.tenant_id`」的 87 个存量文件；新增文件落到该清单之外即红。授权落库用断言验，
+  不用常数比对：`tenant_admin` 非平台码 == `count(fn_tenant_admin_default_codes())`、
+  平台码残留 0、`(role_id, permission_id)` 无重复、每个角色至少 1 条。
 
 ## 11. 不变量：角色模型是全局的
 

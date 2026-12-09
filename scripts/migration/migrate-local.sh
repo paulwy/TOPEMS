@@ -50,8 +50,15 @@ done
 [[ -z "$DB" ]] && { echo "错误: 需要 --db <库名>" >&2; exit 1; }
 command -v psql >/dev/null || { echo "错误: 未找到 psql" >&2; exit 2; }
 
-ERRLOG="$(mktemp -t migrate-local.XXXXXX)"
-trap 'rm -f "$ERRLOG"' EXIT
+ERRLOG="${MIGRATE_ERRLOG:-}"
+if [[ -z "$ERRLOG" ]]; then
+  ERRLOG="$(mktemp -t migrate-local.XXXXXX)"
+  trap 'rm -f "$ERRLOG"' EXIT
+else
+  : > "$ERRLOG"
+fi
+# 允许替换迁移目录（负控时用被改写的副本）
+MIG_DIR="${MIGRATE_DIR:-$ROOT/database/migrations}"
 
 echo "== 直连重放 =="
 echo "  库: $DB   角色: $ROLE   RLS 上下文: $([[ $WITH_CONTEXT == 1 ]] && echo '注入' || echo '不注入（对照）')"
@@ -79,13 +86,14 @@ runfile() {
   fi
   # 注意 set -u 下空数组展开会报 unbound，必须用 ${arr[@]+...} 形式。
   local args=(${txn_args[@]+"${txn_args[@]}"} -q -v "ON_ERROR_STOP=$STOP_ON_ERROR" -d "$DB" -c "SET ROLE $ROLE;")
-  args+=(-c "SET app.tenant_id = '$TENANT';")
+  # MIGRATE_NO_TENANT=1：完全不给 tenant 上下文（用于「硬依赖外部 tenant_id」的分类统计）
+  [[ "${MIGRATE_NO_TENANT:-0}" == "1" ]] || args+=(-c "SET app.tenant_id = '$TENANT';")
   [[ "$WITH_CONTEXT" == 1 ]] && args+=(-c "SET app.rls_system = 'on';")
   psql "${args[@]}" -f "$f" >/dev/null 2>>"$ERRLOG"
 }
 
 count=0
-for f in "$ROOT"/database/migrations/*.sql; do
+for f in "$MIG_DIR"/*.sql; do
   runfile "$f"
   count=$((count + 1))
 done
