@@ -905,42 +905,6 @@ pub async fn get_widget_data_realtime(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["analytics:widget:write"])),
-    path = "/widget/{id}/cache/invalidate",
-    tag = "Visualization",
-    operation_id = "invalidate_widget_cache",
-    responses((status = 200, description = "OK")),
-)]
-/// Invalidate widget cache
-pub async fn invalidate_widget_cache(Path(id): Path<Uuid>) -> Json<serde_json::Value> {
-    info!("Invalidating cache for widget: {}", id);
-    WIDGET_CACHE.invalidate(&id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Widget cache invalidated"
-    }))
-}
-
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["analytics:widget:write"])),
-    path = "/widget/cache/invalidate-all",
-    tag = "Visualization",
-    operation_id = "invalidate_all_widget_cache",
-    responses((status = 200, description = "OK")),
-)]
-/// Invalidate all widget cache
-pub async fn invalidate_all_widget_cache() -> Json<serde_json::Value> {
-    info!("Invalidating all widget cache");
-    WIDGET_CACHE.clear();
-    Json(serde_json::json!({
-        "success": true,
-        "message": "All widget cache invalidated"
-    }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

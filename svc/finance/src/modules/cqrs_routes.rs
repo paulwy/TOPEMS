@@ -1,11 +1,9 @@
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query},
     Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
 
-use crate::domain::async_projector::ProjectionProgress;
 use crate::domain::cqrs::*;
 use crate::domain::event_store::{EventMetadata, EventRecord, EventStore};
 use crate::domain::materialized_view::*;
@@ -13,13 +11,6 @@ use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginatedResponse;
-
-#[derive(Debug, Deserialize, utoipa::IntoParams, ToSchema)]
-pub struct VoucherSummaryQueryParams {
-    pub page: Option<i64>,
-    pub page_size: Option<i64>,
-    pub status: Option<String>,
-}
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct ReceivableAgingQueryParams {
@@ -145,44 +136,6 @@ pub async fn handle_reverse_voucher(
         Err(e) => crate::shared::err_resp(e),
     }
 }
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["finance:voucher:read"])),
-    path = "/finance/cqrs/views/voucher-summary",
-    responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误"),
-    ),
-    params(
-        ("query" = VoucherSummaryQueryParams, Query, description = "查询参数"),
-    ),
-    tag = "Finance CQRS",
-    operation_id = "list_voucher_summary",
-)]
-
-pub async fn list_voucher_summary(
-    Query(params): Query<VoucherSummaryQueryParams>,
-) -> ApiResponse<PaginatedResponse<VoucherSummaryView>> {
-    let context = get_cqrs_context();
-    let page = params.page.unwrap_or(1);
-    let page_size = params.page_size.unwrap_or(20);
-
-    match context
-        .voucher_summary_view
-        .list(page, page_size, params.status)
-        .await
-    {
-        Ok((items, total)) => {
-            let paginated = PaginatedResponse::new(items, total, page, page_size);
-            ApiResponse::success(paginated, "查询成功")
-        }
-        Err(e) => crate::shared::err_resp(e),
-    }
-}
-
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:event:read"])),
@@ -321,33 +274,6 @@ pub async fn get_stats() -> ApiResponse<CqrsStatsResponse> {
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:read"])),
-    path = "/finance/cqrs/projection-progress",
-    responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误"),
-    ),
-    tag = "Finance CQRS",
-    operation_id = "get_projection_progress",
-)]
-
-pub async fn get_projection_progress(
-    State(_state): State<AppState>,
-) -> ApiResponse<Vec<ProjectionProgress>> {
-    match get_pg_cqrs_context() {
-        Some(ctx) => match ctx.async_projector.get_progress().await {
-            Ok(progress) => ApiResponse::success(progress, "查询成功"),
-            Err(e) => crate::shared::err_resp(e),
-        },
-        None => ApiResponse::server_error("PgCqrsContext 未初始化"),
-    }
-}
-
-#[utoipa::path(
-    get,
     security(("BearerAuth" = ["finance:event:read"])),
     path = "/finance/cqrs/events",
     tag = "Auto-Backfill",
@@ -425,10 +351,6 @@ pub fn cqrs_routes() -> Router<AppState> {
             axum::routing::post(handle_reverse_voucher),
         )
         .route(
-            "/views/voucher-summary",
-            axum::routing::get(list_voucher_summary),
-        )
-        .route(
             "/views/voucher-summary/{id}",
             axum::routing::get(get_voucher_summary_by_id),
         )
@@ -439,10 +361,6 @@ pub fn cqrs_routes() -> Router<AppState> {
         .route("/events/{aggregate_id}", axum::routing::get(get_events))
         .route("/views/rebuild", axum::routing::post(rebuild_views))
         .route("/stats", axum::routing::get(get_stats))
-        .route(
-            "/projection-progress",
-            axum::routing::get(get_projection_progress),
-        )
         .route("/events", axum::routing::get(list_events_paginated))
         .route(
             "/views/replay/{view_name}",

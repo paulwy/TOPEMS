@@ -374,6 +374,36 @@ finance 75 条看，绝大多数是真实业务能力（报表生成、对账会
 `generate.sh --extract` 的默认服务列表内（finance/hrm/mes/master-data/qms/unified-core/wms/feedback），
 需要先补 `extract_openapi_spec` 测试，属独立批次，不夹在实现批里做。
 
+**第六批 诊断残留下线（v231，`#1079`）**：核实后这次真删了 6 条，判据是「全仓 grep 除定义与 openapi
+注册外零引用」且不属于业务能力：
+
+| 端点 | 判据 |
+|---|---|
+| finance `GET /events/published` | 内存事件管道自省，返回已发布事件列表，无消费方 |
+| finance `POST /api/finance/events/route` | 手动把事件投进管道路由（tag `Auto-Backfill`，文档自动补产物） |
+| finance `GET /finance/cqrs/views/voucher-summary` | CQRS 读模型投影分页视图，与已绑定业务查询并行，无消费方 |
+| finance `GET /finance/cqrs/projection-progress` | 投影进度自省 |
+| analytics `POST /widget/{id}/cache/invalidate` | 清进程内 `WIDGET_CACHE`：多实例只清本实例，且无租户隔离 |
+| analytics `POST /widget/cache/invalidate-all` | 同上，一次清全部组件的缓存 |
+
+做法：handler + `.route()` 挂载 + `openapi.rs` 注册 + 相关 DTO/`impl From`/roundtrip 测试同批删除
+（finance 顺带清出 4 个未使用 import）。契约产物用 `cargo run -p topems-server --bin openapi-gen`
+（prune 模式）重生成：4267 → 4263 paths、5794 → 5790 operations，删的 4 条 finance 路径如期消失；
+analytics 两条原本就不在权威 spec（只有路由没有注解进 spec），所以 paths 只减 4。
+`scripts/ci/spec-floor.json` 按脚本注释「确属有意删除时手改地板并写明原因」下调并补了审计说明。
+
+本地门禁：`check-route-annotation-paths --strict`（注解 5809、live 4406、一致 5802、漂移 0）、
+`spec-legacy-check`（差额一致）、`spec-doc-placeholder-check`（三者一致）、`spec-operation-id-check`
+（5790 唯一）、`spec-floor-check`（OK）。
+
+**没重生成 `generated/openapi.d.ts` 的原因**：仓库里这份 d.ts 是从**聚合产物**生成的
+（`--aggregated`，paths 2440 / schemas 1018），与权威 spec（4263 / 821 schemas）本来就漂移；
+用 `--authoritative` 重生成会带出 16k 行 diff（8384 增 / 8087 删），无法评审，且会把聚合侧独有的
+schema 抹掉。正确做法是等聚合产物统一批次（`generate.sh --extract` 全量约 2–2.5 小时）一起处理，
+这批先不动 d.ts，缺的是 6 条已删端点的死类型，不影响运行时。
+
+池 v231：候选 599 → 593、下线候选 595 → 589（-6）。
+
 **P2 弱引用 4 条的定性（2026-12-09）**：P1 收口后池里剩 4 条 P2（读 + 弱引用），逐条查清后 1 条接线、3 条定性阻塞：
 
 | 端点 | 定性 | 处理 |

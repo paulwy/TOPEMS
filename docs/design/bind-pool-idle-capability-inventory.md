@@ -1258,3 +1258,25 @@ payload JSON 预览；切换选中组件时清空上一个组件的结果，避�
 备注：`POST /widget/{id}/cache/invalidate` 与 `/cache/invalidate-all` 虽然也在这批候选里，但不做接线也不做
 「保留」——它们清的是进程内 `WIDGET_CACHE`，多实例部署下只清本实例，且无租户隔离（任何租户可清掉全部租户的
 缓存），属不安全能力，处置方向是下线；下线要动 `generated/openapi.d.ts`，等独立批次。
+
+## v231（诊断残留 6 条下线，599 → 593，-6，#1079）
+
+| 端点 | 判据 |
+|---|---|
+| finance `GET /events/published` | 内存事件管道自省，全仓 grep 除定义 + openapi 注册外零引用 |
+| finance `POST /api/finance/events/route` | 手动事件路由，tag `Auto-Backfill`（文档自动补产物），零消费方 |
+| finance `GET /finance/cqrs/views/voucher-summary` | CQRS 投影读视图，与已绑定业务查询并行，零消费方 |
+| finance `GET /finance/cqrs/projection-progress` | 投影进度自省 |
+| analytics `POST /widget/{id}/cache/invalidate` | 清进程内 `WIDGET_CACHE`，多实例只清本实例，无租户隔离 |
+| analytics `POST /widget/cache/invalidate-all` | 同上，清全部组件缓存 |
+
+四件套同批删：handler + `.route()` 挂载 + `openapi.rs` 注册 + DTO/roundtrip 测试（finance 顺带清
+4 个未使用 import）。契约用 `cargo run -p topems-server --bin openapi-gen`（prune）重生成：
+4267 → 4263 paths / 5794 → 5790 ops；analytics 两条原本未入权威 spec，故 paths 只减 4。
+`scripts/ci/spec-floor.json` 手改下调并补审计说明（脚本 `--update` 只抬不降，降线必须手改+写理由）。
+
+本地门禁全过：annotation-path 一致 5802 / 漂移 0、legacy 差额一致、doc-placeholder 三方一致、
+operationId 5790 唯一、floor OK、两 crate `cargo check` 0 warning。
+
+`generated/openapi.d.ts` 本批不动：仓库这份来自聚合产物（2440 paths / 1018 schemas），与权威
+（4263 / 821）已漂移，`--authoritative` 重生成是 16k 行不可评审 diff，留给聚合产物统一批次。
