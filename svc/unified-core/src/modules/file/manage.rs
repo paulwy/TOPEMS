@@ -390,7 +390,7 @@ pub async fn get_file(
         id: row.get::<Uuid, _>("id").to_string(),
         name: row.get::<String, _>("name"),
         size: row.get::<i64, _>("size") as u64,
-        mime_type: row.get::<String, _>("mime_type"),
+        mime_type: row.get::<Option<String>, _>("mime_type").unwrap_or_default(),
         path: row.get::<String, _>("path"),
         folder_id: row
             .get::<Option<Uuid>, _>("folder_id")
@@ -1120,7 +1120,7 @@ pub async fn copy_file(
 
     let name: String = row.get("name");
     let size: i64 = row.get("size");
-    let mime_type: String = row.get("mime_type");
+    let mime_type: String = row.get::<Option<String>, _>("mime_type").unwrap_or_default();
     let source_path: String = row.get("path");
 
     // 获取目标文件夹ID
