@@ -1499,3 +1499,17 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500），paths/ops 仍 4254/5780，逐 leaf 比对 15 处差异全部在目标 op 内。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十三批」。
+## v250（erp 主数据匹配/自动分类诚实化，582/578 不变，#1158）
+
+`master_data_matching.rs`（842 行，0 sqlx，4 条）与 `master_data_classification.rs`（895 行，0 sqlx，6 条）共用 `build_entity_profiles()` 的硬编码 6 域样本（客户电话统一 13800138000、地址统一「北京市朝阳区」、物料价格统一 99.50、供应商等级统一 A）；分类树与规则也是 `build_preset_categories()` / `build_preset_rules()` 写死，`learn-rule` 只 push 内存 Vec，匹配/重复组结果存 `LazyLock`。
+
+| 模块 | 端点 | 现状 |
+|---|---|---|
+| 匹配 | `find-matches/{id}`、`duplicates`、`duplicate-groups`、`suggest-merge` | 写死样本相似度 → 诚实 501 |
+| 分类 | `classify-entity`、`batch-classify`、`suggest-tags/{id}`、`categories`、`learn-rule`、`stats` | 写死分类树/规则 → 诚实 501 |
+
+删除 `EntityProfile`、`build_entity_profiles()`、六个相似度函数、`weighted_match`、两套 store 与初始化器、预设分类树/规则、`tfidf_score`/`apply_rules`/`classify_entity_internal`/`build_category_path`/`suggest_tags_internal`；文件从 842→312、895→194 行。types 与请求 DTO 保留。
+
+契约：同步 10 个 op 的 `responses`（200 改写 + 新增 501/500），paths/ops 仍 4254/5780，24 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十四批」。
