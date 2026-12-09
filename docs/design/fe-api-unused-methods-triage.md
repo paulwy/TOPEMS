@@ -438,6 +438,43 @@ schema 抹掉。正确做法是等聚合产物统一批次（`generate.sh --extr
 借贷合计与净额，不是报表存档里的已生成数字。期间为空或格式不是 `YYYY-MM` 时前端不发请求（`previousYearPeriod`
 解析失败即跳过），不会用默认期间编一条曲线。
 
+## 第八批：数据集预览伪成功修复 + ERP 合并报表 P1 定性（v234，#1089）
+
+### analytics `GET /api/bi/datasets/{id}/preview`：修伪成功，不接线
+
+原实现是**假成功**：`let _limit = params.limit.unwrap_or(10)`（参数下划线丢弃）、`let preview_data = vec![]`、
+返回 `{"success": true, "columns": <config.fields>, "data": [], "total": 0}`——声称「获取数据集预览成功」
+却一行数据都不给，列名还是配置里可能过时的 `fields`。
+
+修后与已接的 `POST /api/bi/datasets/query` 走同一条执行路径：`execute_bi_sql`（只读事务 + 15s 超时 +
+`limit` 生效，clamp 1–100），列名取自真实执行结果，返回形状对齐 query 的
+`{columns, rows, total, execution_time}`；数据集不存在 404、未配置 SQL 400、执行失败/超时回 `success: false`
+并给后端分类出的原因，不再有任何「成功但空」的分支。
+
+前端**不新增入口**：`DatasetPage` 列表的「查看」按钮已走 `/datasets/query`（默认 limit 100，还能带 offset），
+覆盖同一能力且更强。本条能力已真实，但前端无独立调用点，仍留在下线候选（池数字不变），等下线批次统一裁决。
+
+### erp `POST /erp/consolidation/reports/{reportId}/submit`（P1）：上游阻塞，不接
+
+`submit_report`（`consolidation/reports.rs:227`）本身是实现完整的：查报表 → `approval_status.can_submit_from()`
+状态机校验 → 调 `call_finance_core_approval` 推审批 → `UPDATE ... approval_status='pending'` → `log_audit`。
+
+但它的**数据前提不存在**：`generate_report`（同文件 `:136`）是 P0 止血的诚实 501，注释写明原实现用
+`1000000.0 + rand()` 造数并置 `completed`，在「法人主体账簿归集 + 内部交易识别」落地前禁止写入任何金额；
+finance 侧 `generate_consolidated_report`（`financial_reports.rs:687`）同样 501，并明确把生成职责指向 ERP 端点；
+前端 `ConsolidationReportsPage` 用 `CONSOLIDATION_MODULE_AVAILABLE = false` 整块隐藏。
+表里若有 `erp.consolidation_reports` 记录，只可能是历史假数据，提交它们等于把假金额推进审批流。
+**结论：P1 不是「没人接」，是「没有可信数据可提交」**，等合并生成落地后与前端模块开关一并处理。
+
+### 顺带发现（不在本批处理，待单独裁决）
+
+`svc/erp/src/modules/master_data_report_automation.rs` 的 handler 全部**没有挂路由**，却在
+`svc/erp/src/modules/openapi.rs` 注册了至少 8 条 spec 条目（`generate_report`、`create/get_report_template_handler`、
+`schedule_report_handler` 等）；其中 `generate_report(req)` 用进程内模板 store 造数，写死
+`{"score": 88.5}` 这类数值。这是「spec 幽灵条目 + 假数据生成器」的组合：接口文档里有、运行时调不到、
+代码里还在造数。删注册会动契约（需 openapi-gen + 六道 spec 门禁），接线则缺真实数据源，
+本批只做记录，下一批单独裁决走哪条路。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
