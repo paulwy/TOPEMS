@@ -575,6 +575,7 @@ pub struct VehicleRequest {
         crate::modules::consolidation::elimination_flow::list_elimination_candidates,
         crate::modules::consolidation::elimination_flow::get_reconciliation_summary,
         crate::modules::consolidation::elimination_flow::preview_eliminations,
+        crate::modules::consolidation::reports::generate_report,
         crate::modules::consolidation::reports::list_reports,
         crate::modules::consolidation::reports::get_report,
         crate::modules::consolidation::reports::get_report_lines,
