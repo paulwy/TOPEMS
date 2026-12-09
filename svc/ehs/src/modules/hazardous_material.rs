@@ -1044,15 +1044,16 @@ pub async fn list_stock_records(
     let list: Vec<StockRecord> = rows
         .iter()
         .map(|r| StockRecord {
-            id: r.try_get("id").unwrap_or_default(),
-            record_no: r.try_get("record_no").unwrap_or_default(),
+            id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
+            record_no: r.try_get::<Option<String>, _>("record_no").ok().flatten().unwrap_or_default(),
             material_id: r
-                .try_get::<String, _>("material_id")
+                .try_get::<Option<String>, _>("material_id")
                 .ok()
+                .flatten()
                 .unwrap_or_default(),
-            material_name: r.try_get("material_name").unwrap_or_default(),
-            record_type: r.try_get("record_type").unwrap_or_default(),
-            quantity: r.try_get("quantity").unwrap_or_default(),
+            material_name: r.try_get::<Option<String>, _>("material_name").ok().flatten().unwrap_or_default(),
+            record_type: r.try_get::<Option<String>, _>("record_type").ok().flatten().unwrap_or_default(),
+            quantity: r.try_get::<Option<f64>, _>("quantity").ok().flatten().unwrap_or(0.0),
             unit: r.try_get("unit").ok().flatten(),
             batch_no: r.try_get("batch_no").ok().flatten(),
             related_order: r.try_get("related_order").ok().flatten(),
@@ -1129,15 +1130,16 @@ pub async fn get_stock_record(
         }
     };
     let rec = StockRecord {
-        id: row.try_get("id").unwrap_or_default(),
-        record_no: row.try_get("record_no").unwrap_or_default(),
+        id: row.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
+        record_no: row.try_get::<Option<String>, _>("record_no").ok().flatten().unwrap_or_default(),
         material_id: row
-            .try_get::<String, _>("material_id")
+            .try_get::<Option<String>, _>("material_id")
             .ok()
+            .flatten()
             .unwrap_or_default(),
-        material_name: row.try_get("material_name").unwrap_or_default(),
-        record_type: row.try_get("record_type").unwrap_or_default(),
-        quantity: row.try_get("quantity").unwrap_or_default(),
+        material_name: row.try_get::<Option<String>, _>("material_name").ok().flatten().unwrap_or_default(),
+        record_type: row.try_get::<Option<String>, _>("record_type").ok().flatten().unwrap_or_default(),
+        quantity: row.try_get::<Option<f64>, _>("quantity").ok().flatten().unwrap_or(0.0),
         unit: row.try_get("unit").ok().flatten(),
         batch_no: row.try_get("batch_no").ok().flatten(),
         related_order: row.try_get("related_order").ok().flatten(),
@@ -1312,7 +1314,7 @@ pub async fn get_material_statistics(
         })
         .iter()
         .map(|r| {
-            let cat: String = r.try_get("category").unwrap_or_default();
+            let cat: String = r.try_get::<Option<String>, _>("category").ok().flatten().unwrap_or_default();
             let cnt: i32 = r.try_get("cnt").unwrap_or(0);
             serde_json::json!({ "category": cat, "count": cnt })
         })
@@ -1335,7 +1337,7 @@ pub async fn get_material_statistics(
         })
         .iter()
         .map(|r| {
-            let level: String = r.try_get("hazard_level").unwrap_or_default();
+            let level: String = r.try_get::<Option<String>, _>("hazard_level").ok().flatten().unwrap_or_default();
             let cnt: i32 = r.try_get("cnt").unwrap_or(0);
             serde_json::json!({ "level": level, "count": cnt })
         })
@@ -1487,7 +1489,7 @@ pub fn storage_compatibility(classes: &[&str]) -> bool {
 
 /// qa_ehs_hazardous_materials 行 → HazardousMaterial（jsonb 字段宽容解析）
 fn material_from_row(r: &sqlx::postgres::PgRow) -> HazardousMaterial {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
     let hazards: Option<serde_json::Value> = r.try_get("hazards").ok().flatten();
     let hazards = hazards.and_then(|v| {
         v.as_array().map(|arr| {
@@ -1497,10 +1499,10 @@ fn material_from_row(r: &sqlx::postgres::PgRow) -> HazardousMaterial {
         })
     });
     HazardousMaterial {
-        id: r.try_get("id").unwrap_or_default(),
-        material_no: r.try_get("material_no").unwrap_or_default(),
-        name: r.try_get("name").unwrap_or_default(),
-        category: r.try_get("category").unwrap_or_default(),
+        id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
+        material_no: r.try_get::<Option<String>, _>("material_no").ok().flatten().unwrap_or_default(),
+        name: r.try_get::<Option<String>, _>("name").ok().flatten().unwrap_or_default(),
+        category: r.try_get::<Option<String>, _>("category").ok().flatten().unwrap_or_default(),
         hazard_level: r.try_get("hazard_level").ok().flatten(),
         current_stock: r.try_get("current_stock").ok().flatten(),
         storage_location: r.try_get("storage_location").ok().flatten(),
@@ -1516,8 +1518,8 @@ fn material_from_row(r: &sqlx::postgres::PgRow) -> HazardousMaterial {
         emergency_measures: r.try_get("emergency_measures").ok().flatten(),
         msds_url: r.try_get("msds_url").ok().flatten(),
         status: r.try_get("status").unwrap_or_else(|_| "active".to_string()),
-        created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
-        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+        created_at: r.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
+        updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
         tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
     }
 }
@@ -1587,12 +1589,12 @@ async fn hm_next_serial(
 
 fn stock_record_from_row(r: &sqlx::postgres::PgRow) -> StockRecord {
     StockRecord {
-        id: r.try_get("id").unwrap_or_default(),
-        record_no: r.try_get("record_no").unwrap_or_default(),
-        material_id: r.try_get("material_id").unwrap_or_default(),
-        material_name: r.try_get("material_name").unwrap_or_default(),
-        record_type: r.try_get("record_type").unwrap_or_default(),
-        quantity: r.try_get("quantity").unwrap_or_default(),
+        id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
+        record_no: r.try_get::<Option<String>, _>("record_no").ok().flatten().unwrap_or_default(),
+        material_id: r.try_get::<Option<String>, _>("material_id").ok().flatten().unwrap_or_default(),
+        material_name: r.try_get::<Option<String>, _>("material_name").ok().flatten().unwrap_or_default(),
+        record_type: r.try_get::<Option<String>, _>("record_type").ok().flatten().unwrap_or_default(),
+        quantity: r.try_get::<Option<f64>, _>("quantity").ok().flatten().unwrap_or(0.0),
         unit: r.try_get("unit").ok().flatten(),
         batch_no: r.try_get("batch_no").ok().flatten(),
         related_order: r.try_get("related_order").ok().flatten(),
@@ -1602,7 +1604,7 @@ fn stock_record_from_row(r: &sqlx::postgres::PgRow) -> StockRecord {
         to_location: r.try_get("to_location").ok().flatten(),
         recipient: r.try_get("recipient").ok().flatten(),
         remarks: r.try_get("remarks").ok().flatten(),
-        created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
+        created_at: r.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
         tenant_id: r
             .try_get::<String, _>("tenant_id")
             .ok()
@@ -2732,11 +2734,11 @@ pub struct UpdateMsdsRequest {
 }
 
 fn msds_from_row(r: &sqlx::postgres::PgRow) -> MsdsData {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
     MsdsData {
-        id: r.try_get("id").unwrap_or_default(),
-        material_id: r.try_get("material_id").unwrap_or_default(),
-        material_name: r.try_get("material_name").unwrap_or_default(),
+        id: r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default(),
+        material_id: r.try_get::<Option<String>, _>("material_id").ok().flatten().unwrap_or_default(),
+        material_name: r.try_get::<Option<String>, _>("material_name").ok().flatten().unwrap_or_default(),
         version: r.try_get("version").ok().flatten(),
         product_name: r.try_get("product_name").ok().flatten(),
         manufacturer: r.try_get("manufacturer").ok().flatten(),
@@ -2757,8 +2759,8 @@ fn msds_from_row(r: &sqlx::postgres::PgRow) -> MsdsData {
         regulatory_info: r.try_get("regulatory_info").ok().flatten(),
         other_info: r.try_get("other_info").ok().flatten(),
         file_url: None,
-        created_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+        created_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+        updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
         tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
     }
 }

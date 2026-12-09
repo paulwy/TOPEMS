@@ -351,12 +351,12 @@ async fn get_workshop(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "code": r.get::<String, _>("code"),
-                "name": r.get::<String, _>("name"),
+                "id": r.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
                 "location": r.get::<Option<String>, _>("location"),
                 "manager": r.get::<Option<String>, _>("manager"),
-                "status": r.get::<String, _>("status"),
+                "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
                 "description": r.get::<Option<String>, _>("description"),
             }),
             "查询成功",
@@ -724,12 +724,12 @@ async fn get_production_line(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "code": r.get::<String, _>("code"),
-                "name": r.get::<String, _>("name"),
+                "id": r.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
                 "workshop_id": r.get::<Option<Uuid>, _>("workshop_id"),
                 "description": r.get::<Option<String>, _>("description"),
-                "status": r.get::<String, _>("status"),
+                "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
             }),
             "查询成功",
         ),
@@ -1134,13 +1134,13 @@ async fn get_shift(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "code": r.get::<String, _>("code"),
-                "name": r.get::<String, _>("name"),
-                "start_time": r.get::<NaiveTime, _>("start_time").to_string(),
-                "end_time": r.get::<NaiveTime, _>("end_time").to_string(),
-                "is_overnight": r.get::<bool, _>("is_overnight"),
-                "status": r.get::<String, _>("status"),
+                "id": r.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
+                "start_time": r.try_get::<Option<NaiveTime>, _>("start_time").ok().flatten().map(|t| t.format("%H:%M:%S").to_string()).unwrap_or_default(),
+                "end_time": r.try_get::<Option<NaiveTime>, _>("end_time").ok().flatten().map(|t| t.format("%H:%M:%S").to_string()).unwrap_or_default(),
+                "is_overnight": r.try_get::<Option<bool>, _>("is_overnight").ok().flatten(),
+                "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
                 "description": r.get::<Option<String>, _>("description"),
             }),
             "查询成功",
@@ -1513,13 +1513,13 @@ async fn get_work_calendar(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "code": r.get::<String, _>("code"),
-                "name": r.get::<String, _>("name"),
-                "calendar_type": r.get::<String, _>("calendar_type"),
+                "id": r.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
+                "calendar_type": r.try_get::<Option<String>, _>("calendar_type").ok().flatten(),
                 "work_date": r.get::<chrono::NaiveDate, _>("work_date").to_string(),
                 "shift_id": r.get::<Option<Uuid>, _>("shift_id"),
-                "is_working": r.get::<bool, _>("is_working"),
+                "is_working": r.try_get::<Option<bool>, _>("is_working").ok().flatten(),
                 "remark": r.get::<Option<String>, _>("remark"),
             }),
             "查询成功",
