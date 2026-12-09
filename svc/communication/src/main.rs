@@ -262,6 +262,13 @@ async fn main() -> anyhow::Result<()> {
     // ===== IM 路由（需要认证） =====
     // 同一 path 的读/写必须在**同一个** MethodRouter 上合并：此前拆成 im_read / im_write
     // 两个 Router 再 merge，PUT/DELETE 与 /im/rooms/search 会被覆盖成 405/误匹配 {id}。
+    //
+    // 口径（B4 好友申请角标验收拍板）：会话/消息/好友/好友申请/通讯录等个人自助资源，
+    // 服务端只要求 JWT 认证 + 租户中间件 + 行级 RLS/资源归属，不校验 im:read/im:write；
+    // 后者是前端模块/动作可见性码（默认 employee 角色已授予），并非这些个人路由的服务端
+    // 硬门，管理类动作（地理位置写、通知广播等）另挂 admin_only。若日后要加服务端纵深门，
+    // 正确顺序是先完成 employee 角色回填并确认全员持码，再作为独立安全批次评审，不与前端
+    // 可见性收敛捆绑。
     let im_routes = Router::new()
         .route("/im/rooms", get(im::list_rooms).post(im::create_room))
         .route("/im/rooms/search", get(im::search_rooms))

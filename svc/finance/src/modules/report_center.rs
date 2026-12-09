@@ -25,6 +25,8 @@ use std::collections::HashMap;
 
 use axum::{
     extract::{Extension, Json, Path, State},
+    http::{header, HeaderValue},
+    response::{IntoResponse, Response},
     Router,
 };
 use rust_decimal::{prelude::ToPrimitive, Decimal};
@@ -771,6 +773,8 @@ pub struct ExportReportRequest {
     /// 报表类型：balance_sheet / income_statement / cash_flow / financial_analysis / comparative
     pub report_type: String,
     pub period: String,
+    /// 公司 ID：与 GET /reports/balance-sheet 同口径，报表必须按公司出。
+    pub company_id: Option<String>,
     /// 导出格式：xlsx / pdf / csv
     pub format: Option<String>,
 }
@@ -784,6 +788,25 @@ pub struct ExportReportResponse {
     pub file_size: i64,
     pub download_url: String,
     pub generated_at: String,
+}
+
+/// CSV 附件响应：四个导出入口（POST /reports/export、GET /reports/export、
+/// GET /reports/balance-sheet/export、GET /reports/income-statement/export）共用，
+/// 避免各自手写 Content-Disposition 出现转义差异。
+pub fn csv_attachment_response(file_name: &str, bytes: Vec<u8>) -> Response {
+    let disposition = HeaderValue::from_str(&format!("attachment; filename=\"{file_name}\""))
+        .unwrap_or_else(|_| HeaderValue::from_static("attachment"));
+    (
+        [
+            (
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/csv; charset=utf-8"),
+            ),
+            (header::CONTENT_DISPOSITION, disposition),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 // ==================== Handlers ====================
@@ -1071,13 +1094,74 @@ pub async fn get_comparative_report_handler(
     responses((status = 200, description = "post /api/finance/reports/export"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn export_report_handler(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Json(_req): Json<ExportReportRequest>,
-) -> ApiResponse<ExportReportResponse> {
-    ApiResponse::not_implemented(
-        "报表导出尚未实现真实文件生成与存储，已下线模拟导出（不再返回伪造的文件大小与下载地址）。",
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Json(req): Json<ExportReportRequest>,
+) -> Response {
+    let format = req.format.clone().unwrap_or_else(|| "csv".to_string());
+    if format != "csv" {
+        return ApiResponse::<serde_json::Value>::error(
+            400,
+            "当前仅支持 format=csv；xlsx/pdf 生成库未接入",
+        )
+        .into_response();
+    }
+    if !matches!(
+        req.report_type.as_str(),
+        "balance_sheet" | "income_statement"
+    ) {
+        return ApiResponse::<serde_json::Value>::error(
+            400,
+            &format!(
+                "暂不支持导出报表类型 {}：仅 balance_sheet / income_statement 有真实数据源",
+                req.report_type
+            ),
+        )
+        .into_response();
+    }
+
+    let company_id = match req
+        .company_id
+        .as_deref()
+        .and_then(|v| uuid::Uuid::parse_str(v.trim()).ok())
+    {
+        Some(v) => v,
+        None => {
+            return ApiResponse::<serde_json::Value>::error(
+                400,
+                "company_id 必传（报表按公司出，单公司租户也不省略）",
+            )
+            .into_response()
+        }
+    };
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::<serde_json::Value>::error(500, "请求事务缺失").into_response();
+    };
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
+
+    let (file_name, bytes) = match crate::modules::financial_reports::build_statutory_report_csv(
+        &state.db,
+        &service,
+        tenant_id,
+        company_id,
+        &req.report_type,
+        &req.period,
+        "CNY",
+        txn,
     )
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            return crate::shared::err_resp::<serde_json::Value, _>(e).into_response();
+        }
+    };
+
+    csv_attachment_response(&file_name, bytes)
 }
 
 // ==================== 路由 ====================

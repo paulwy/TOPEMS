@@ -38,6 +38,8 @@ env:
 jobs:
   generate:
     name: Generate aggregated OpenAPI + manifest
+    # 故意留 hosted：要跑 `cargo run openapi-gen` 并重新生成 spec（build 级耗时，timeout 240 分钟），
+    # 迁到只有 2 条 lane 的池会把门禁与主线 CI 长期挤在后面；只在 push/dispatch 跑。
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:

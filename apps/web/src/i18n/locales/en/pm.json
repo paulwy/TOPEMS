@@ -272,30 +272,6 @@
     "create_project_project_info": "Guided project creation, step by step",
     "create_project": "Create Project"
   },
-  "project_master_detail_page": {
-    "project": "New Project",
-    "zhangsan": "Zhang San",
-    "project_erp_analytics": "Company-wide digital transformation project, including ERP system upgrade, data analysis platform construction etc.",
-    "manage": "Customer Management System",
-    "lisi": "Li Si",
-    "manage_analytics": "Next-gen CRM system, supports multi-channel customer access and intelligent analysis",
-    "wangwu": "Wang Wu",
-    "process_low_high": "Supply chain process optimization, reduce stock cost, improve delivery efficiency",
-    "": "Progress",
-    "ai_manage": "AI-based smart warehousing system, achieves automated inbound and outbound",
-    "project_name": "Project Name",
-    "in_progress_medium": "In Progress",
-    "budget": "Budget",
-    "low": "Low",
-    "medium": "Medium",
-    "high": "High",
-    "urgent": "Urgent",
-    "project_in_progress_medium": "Project In Progress",
-    "project_list": "Project List",
-    "manage_project_project_detail": "View and manage all projects, click a project for details",
-    "select_project": "Select Project",
-    "list_mediumselect_project_info": "Select a project from the left list to view details"
-  },
   "project_task_kanban_page": {
     "": "Completed",
     "product_document": "Complete PRD",
@@ -668,19 +644,7 @@
       "submit": "Create"
     },
     "project_master_detail_page": {
-      "k2": "Company-wide digital transformation project, including ERP system upgrade, data analysis platform construction etc.",
-      "k5": "Next-gen CRM system, supports multi-channel customer access and intelligent analysis",
-      "k8": "Supply chain process optimization, reduce stock cost, improve delivery efficiency",
-      "k11": "AI-based smart warehousing system, achieves automated inbound and outbound",
       "k18": "Progress",
-      "k0": "Digital Transformation Project",
-      "k1": "Zhang San",
-      "k3": "Customer Management System",
-      "k4": "Li Si",
-      "k6": "Supply Chain Optimization Project",
-      "k7": "Wang Wu",
-      "k9": "Smart Warehousing System",
-      "k10": "Zhao Liu",
       "k12": "Project Name",
       "k13": "Owner",
       "k14": "Status",
@@ -699,10 +663,7 @@
       "k28": "View and manage all projects, click a project for details",
       "k29": "Select Project",
       "k30": "Select a project from the left list to view details",
-      "k31": "New Project",
-      "k38": "Text 13d043",
-      "k41": "Text 3b94c7",
-      "k39": "Text 2f2721"
+      "k31": "New Project"
     },
     "dashboard_page": {
       "k32": "Project",

@@ -59,11 +59,18 @@ const FE_PATTERNS = [
   /\b\w*[sS]tatus\s*(?:===|!==|==|!=)\s*['"]([a-z][a-z0-9_]*)['"]/g,
   /\b\w*[sS]tatus\s*:\s*['"]([a-z][a-z0-9_]*)['"]/g,
 ];
-/** 后端 Rust：status = 'x' / status = "x" / status: "x".into() / "x".to_string() 赋值 */
+/** 后端 Rust：status = 'x' / status = "x" / status: "x".into() / "x".to_string() 赋值
+ *  2026-12-09：nullable 批次（#1109/#1114/#1118/#1120 等）把 status 从 String 改成
+ *  Option<String>，赋值形态变成 `status: Some("draft".to_string())` / `status = Some("draft")`，
+ *  旧三条正则只认裸字面量，直接把这类字面量扫丢（pdm 域实测 43 次掉到 23 次、值少了 inactive）。
+ *  这里补 Option 化后的 Some(...) 形态；宁可多一条正则，也不把「扫描丢词」当成「业务少了状态」去下调基线。 */
 const BE_PATTERNS = [
   /\b\w*status\s*=\s*'([a-z][a-z0-9_]*)'/g,
   /\b\w*status\s*=\s*"([a-z][a-z0-9_]*)"/g,
   /\bstatus\s*:\s*"([a-z][a-z0-9_]*)"/g,
+  // Option 化后的赋值：status = Some("x") / status: Some("x".to_string()) / Some("x".into())
+  /\b\w*status\s*=\s*Some\s*\(\s*"([a-z][a-z0-9_]+)"/g,
+  /\bstatus\s*:\s*Some\s*\(\s*"([a-z][a-z0-9_]+)"/g,
 ];
 
 function walk(dir, out) {

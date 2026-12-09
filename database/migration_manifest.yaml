@@ -4345,6 +4345,14 @@ pending_forward_patches:
     effect: "BI 组件级下钻配置落库：bi.analytics_widgets 新增 drilldown_config jsonb NOT NULL DEFAULT '{}'::jsonb（{enabled,path_id,levels}，结构校验在 handler，levels ≤8），并加列注释；承载 GET/PUT /widgets/{id}/drilldown 由假成功桩改真读写。挂在组件上而非复用 analytics_drilldown_paths，因后者是数据源级能力定义，组件级开关与 path 引用需独立存储；RLS/权限沿用既有 analytics_widgets 策略。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（常量默认 '{}'，元数据变更）与 COMMENT ON COLUMN；文件头 destructive-gate: allow，ticket=BI-DRILL-20261209。回滚 database/rollback/20261209220000_bi_widget_drilldown_config.rollback.sql（DROP COLUMN IF EXISTS）。"
     note: "#1042（9ca54f7793）合入时漏登记，2026-12-09 补登；生产已于 2026-12-09 10:53:16 由快车道 apply-forward（deploy-registry 有记录），checksum 与磁盘一致、列已建，无需重锚。部署耦合：须与 svc/analytics 同波次。"
+
+  - version: "20261209230000"
+    file: "database/migrations/20261209230000_employee_default_member_role.sql"
+    status: to_apply
+    ledger_evidence: "2026-12-09 本地 worktree（基于 origin/main）静态校验：validate.sh --check 仅报新文件未登记，版本顺序/显式事务/单职责/幂等均通过；check-destructive-sql --check-file 通过（仅 INSERT...SELECT 与 ON CONFLICT DO UPDATE 角色 upsert，无 DELETE/UPDATE 业务行/DROP/TRUNCATE）。尚未在测试库回放、未上生产；待 CI db-tests 与隔离库 apply-forward 验证后回填实际影响行数、checksum 与生产应用时间。"
+    effect: "为普通员工建立系统内置 employee 低权角色（nil 租户，对齐 admin/tenant_admin 系统角色），授予 IM 基础协作（im:read/im:write）、通知只读（notification:read）与 HRM 自助只读包（hrm:read、hrm:dashboard:read、hrm:employee:read、hrm:attendance:read、hrm:leave:read、hrm:payroll:read，与 database/seeds/default_roles.sql 一致）；并给所有 active 的普通租户成员（core_tenant_users.role=member、status=active、未软删）幂等叠加 employee 角色，已绑 manager/admin 等角色者只增不减、不降级。配合 svc/unified-core 建号事务（user/crud.rs）在新建 active 成员时自动绑定，覆盖存量与未来管理员建号。"
+    destructive_scan: "无 DELETE/UPDATE 业务行/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT INTO core_roles ... ON CONFLICT(name) DO UPDATE（仅在角色已存在时刷新 description/deleted_at/updated_at，可重复执行），2 条 INSERT...SELECT...WHERE NOT EXISTS（core_role_permissions 授权、core_user_roles 成员绑定）。回滚 database/rollback/20261209230000_employee_default_member_role.rollback.sql 仅按 name=employee 删除本迁移创建的角色及其授权/绑定（先子表后父表），不触碰其他角色。"
+    note: "B4 好友申请角标验收遗留：生产此前无低权普通员工角色，普通成员登录后无 im:read，前端按码隐藏通讯录/角标，而后端个人 IM 路由是认证+租户+RLS 自助资源，形成前后端口径差；临时角色 b4_im_test 仅用于验收，employee 上线并复测通过后再清理。邀请（invited，不建 iam.users）与自助注册（pending）为未激活占位路径，不在本迁移绑定；其激活事务须在 iam.users 落库后调用同一幂等绑定。生产 apply-forward 与发布需单独授权，不在代码 PR 合并范围内。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
@@ -5135,3 +5143,17 @@ backfilled_legacy_versions:
     effect: "BI 图表注释表落地：bi schema 下 analytics_chart_annotations（图表维度/指标注释，供前端图表说明与语义层展示），CREATE TABLE IF NOT EXISTS + 索引/约束 IF NOT EXISTS，RLS 开启并 FORCE，grant topems_app 读写。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、GRANT。"
     note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
+  - version: "20261209230001"
+    file: "database/migrations/20261209230001_core_forms_rls.sql"
+    status: to_apply
+    ledger_evidence: "未应用：同 20261210093000，随 PR 合并后 apply-forward 一并落地，落地后回填 success 行 sha384。"
+    effect: "两张表各先跑一段 DO 块前置断言（tenant_id IS NULL 行数 > 0 就 RAISE EXCEPTION，避免 FORCE RLS 后存量行对全租户不可见），再 ENABLE + FORCE ROW LEVEL SECURITY，建单策略 rls_tenant_isolation（ALL；USING/WITH CHECK 允许 app.rls_system=on 系统通道，否则按 app.tenant_id 精确匹配）。生产当前两表 0 行。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；两个只读 count 前置断言（DO $$，异常时才 RAISE）、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS + CREATE POLICY（幂等）。无显式事务块。"
+    note: "2026-12-09 audit-rls-coverage --gate 检出两张有 tenant_id 却 relrowsecurity=f 的表，按 W7 严格模板收紧，不登记例外。"
+  - version: "20261210093000"
+    file: "database/migrations/20261210093000_nav_menu_rows_backfill.sql"
+    status: to_apply
+    ledger_evidence: "未应用：本 PR 合并后经 scripts/release.sh apply-forward --prod 落地，落地后回填 success 行 sha384。"
+    effect: "补 9 条全局菜单行（tenant_id NULL）：finance-report-subscriptions、gis-sync、monitor-suppression、pm-report-templates、qms-quality-tasks、qms-alerts、rd-ai-analysis、ticket-automation-rules、ticket-knowledge-articles；按 code JOIN core_menu_groups 取 group_id，sort_order 取组内 max + 序号，permissions 引已在库的 11 个权限码。单条 INSERT ... SELECT，按 code NOT EXISTS 幂等。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 INSERT ... SELECT（NOT EXISTS 幂等）。无显式事务块。"
+    note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"

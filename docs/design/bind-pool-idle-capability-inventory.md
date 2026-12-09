@@ -1369,3 +1369,228 @@ widget 四条 SQL 缺 `deleted_at IS NULL`（等带库环境修）。
 核查未改：`query_dashboard_realtime_data` 失败分支已正确；`bi/websocket.rs` 为真实现（归属校验 + 平台读通道 + 真图表查询 + 定时刷新）。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十六批」。
+
+## v243（finance 报表导出真实化，582/578 不变，#1138）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| finance `GET /reports/export` | 501→真实 CSV | 原来拼不存在的 `/exports/...`；改用共享 `build_report_csv`，返回 `text/csv` 附件 |
+| finance `POST /api/finance/reports/export` | 501→真实 CSV | 原来返回编造的 file_size/download_url；同上，支持 balance_sheet / income_statement |
+
+支持范围：`balance_sheet`（五段科目 + 7 合计）、`income_statement`（科目明细 + 8 指标）；其余类型 400（无真实数据源）。
+契约无变化（`openapi-gen` 新增 0 条）。前端 finance 侧尚无导出入口，留下一批接线。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十七批」。
+
+## v244（报表导出口径统一 + 前端接线，582/578 不变，#1141）
+
+第十七批（#1138）的增强版 CSV 与页面法定报表不是同一套取数（增强版按租户全量、不看公司），
+本批把四个导出入口统一到一个实现 `financial_reports::build_statutory_report_csv`：
+
+| 端点 | 现状 |
+|---|---|
+| `POST /api/finance/reports/export` | 真实 CSV（法定报表、company_id 必传） |
+| `GET /reports/export` | 同上（补 `company_id`/`period`/`currency_code`/`format` 等参数注解） |
+| `GET /reports/balance-sheet/export` | 假 JSON → 真实 `text/csv` 附件 |
+| `GET /reports/income-statement/export` | 假 JSON → 真实 `text/csv` 附件 |
+| `GET /reports/cash-flow/export` | 假 JSON → 诚实 501（现金流分类数据源未接通） |
+
+取数路径与页面 `GET /reports/balance-sheet` 完全一致：先取 `finance.financial_reports` 存档，
+无存档才 `get_statutory_reports` 实时聚合。
+
+前端 `FinancialAnalysisPage` 资产负债/利润表 tab 的「导出」按钮改调后端真文件（原来只拼 3～5 行汇总）。
+`ReportQueryParams` 放宽 `org_id`、新增 `company_id`。
+
+契约：单服务提取后精确替换 5 个 operation，paths/ops 仍 4254/5780，逐端点比对其余部分完全一致。
+遗留：`check-openapi-coverage` 在 main 上即有 1 条 ERP 漂移（consolidation generate 未注册），非本批。
+
+## v245（finance 明细账真实现 + 交易对手/维度明细诚实化，582/578 不变，#1143）
+
+| 端点 | 现状 |
+|---|---|
+| `GET /reports/account-ledger` | 恒空 → 真实明细账（`finance.core_finance_ledger`，科目 + 期间闭区间，分页） |
+| `GET /reports/dimension-detail` | 恒空数组 → 诚实 501（无按维度归集的余额/发生额表） |
+| `GET/PUT /counterparty/customers(/{id})` | 空列表/原样回显 → 诚实 501（客户主数据在 CRM） |
+| `GET/PUT /counterparty/suppliers(/{id})` | 空列表/原样回显 → 诚实 501（供应商主数据在 SRM/MDM） |
+
+明细账新增 `FinanceService::get_account_ledger_range`：`account_id` / `account_code` 过滤 +
+`period` 闭区间（`start_period`/`end_period`，单 `period` 等价同起同止），`ORDER BY voucher_date, id`；
+handler 要求科目与期间范围必传（缺失 400，不返回全库流水），返回 `items/total/page/pagesize/total_pages`。
+
+池数字不变：`reportApi.getAccountLedger` 仍无页面调用点，交易对手前端方法只在单测里被引用。
+
+契约：同步 8 个 operation 的 `responses`（200 描述 + 新增 400/501），paths/ops 仍 4254/5780，其余 4246 个 operation 逐 leaf 比对零改动。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十九批」。
+
+## v246（forecasting 整模块内存桩诚实化，582/578 不变，#1146）
+
+`svc/finance/src/modules/forecasting.rs` 文件内 `sqlx::` 出现 0 次，12 条端点全部内存现编：现金流预测写死金额（乐观 1,920,000 / 中性 1,420,000 / 悲观 1,520,000 一类）、预测准确度写死 87/89/85 + sample_count 180、预算差异硬编码「环比 12%」、智能告警用 `default_rules()` 每次现生成新 UUID 告警且创建/确认/解决均不落库（确认还会回填随机 `rule_id`）。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 现金流预测 | `/forecasting/cash-flow/{period}`、`/scenarios`、`/accuracy` | 写死金额 → 诚实 501 |
+| 预算差异 | `/forecasting/budget-variance/{period}`、`/trend`、`significant` | 写死差异项 → 诚实 501 |
+| 智能告警 | `/forecasting/alerts`、`/alerts/summary`、`/alerts/rules` POST/PUT、`/alerts/{id}/acknowledge`、`/resolve` | 内存规则现编 → 诚实 501 |
+
+12 条统一 `ApiResponse::not_implemented`，三组文案写明缺口。内部模拟算法与单测保留（pub 项不触发 dead_code），登记待整模块下线批次清理；不删路由以免契约一次掉 12 条 path。
+
+契约：同步 12 个 operation 的 `responses`（200 改写 + 新增 501），paths/ops 仍 4254/5780，逐 leaf 比对零越界。两条注解 path 缺 `/api/finance` 前缀（既有缺陷），本次按仓库 spec 已有 path 对齐，不改 path。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十批」。
+
+## v247（erp 主数据治理看板整模块诚实化，582/578 不变，#1148）
+
+`svc/erp/src/modules/master_data_dashboard.rs` 文件内 `sqlx` 出现 0 次，8 条端点全部读写进程内 `LazyLock<GovernanceDashboardStore>`（HashMap）：widget 数据写死（客户 1280 / 供应商 860 / 物料 2100 / 产品 1540，合格率 92.5%，责任人张三李四王五），KpiCard 的 value 用 `refresh_interval × 0.3` 算出，`refresh` 只改时间戳，库里无治理看板表。
+
+| 端点 | 现状 |
+|---|---|
+| `GET /api/erp/master-data-refs/dashboard/{id}` | 内存 store → 诚实 501 |
+| `POST /api/erp/master-data-refs/dashboard` | 内存写入（重启即丢）→ 诚实 501 |
+| `PUT /api/erp/master-data-refs/dashboard/{id}` | 内存更新 → 诚实 501 |
+| `DELETE /api/erp/master-data-refs/dashboard/{id}` | 内存删除 → 诚实 501 |
+| `GET /dashboard/{id}/data` | 写死 widget 数据 → 诚实 501 |
+| `GET /dashboard/kpi/summary` | 写死 KPI 汇总 → 诚实 501 |
+| `POST /dashboard/{id}/refresh` | 假刷新（只改时间戳）→ 诚实 501 |
+| `GET /dashboard/stats` | 内存统计 → 诚实 501 |
+
+删除 164～588 行内部实现段（内存 store + 写死生成器），只留请求 DTO 与 handler；types 保留待整模块下线清理。
+
+契约：同步 8 个 operation 的 `responses`（200 改写 + 新增 501），paths/ops 仍 4254/5780，逐 leaf 比对零越界。
+
+附带结论：settlement_center 的 `/api/finance/api/core/settlement-center/...` 双前缀是**真实对外路径**（`nest("/api/finance")` + 模块内完整路径），`check-route-annotation-paths` 确认一致，注解未改；改相对路径属接口迁移，需单独评估。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十一批」。
+## v248（erp 主数据质量闭环整模块诚实化，582/578 不变，#1150）
+
+`svc/erp/src/modules/master_data_quality_loop.rs`（1737 行）文件内 `sqlx` 出现 0 次，26 条端点全部读写进程内 `OnceLock<Arc<QualityLoopStore>>`（`Mutex<Vec>` / `Mutex<HashMap>`）：建工单直接 push 内存并回「质量工单创建成功」，状态流转只改内存，历史首条写死 `actor: "system"`；修复流执行结果内存拼接；数据域与所有权矩阵存 HashMap；闭环统计对内存计数、重启归零。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 质量工单 | `tickets` 的 create/list/get、`{id}/assign|start|submit|verify|close|reject|escalate|history` | 内存 push / 假成功 → 诚实 501 |
+| 修复工作流 | `repair-workflows` create/list/get、`{id}/execute|approve|verify`、`{id}/steps/{idx}/execute` | 内存执行（legacy 表已下线）→ 诚实 501 |
+| 所有权 | `domains` CRUD 4 条、`ownership-matrix/{entity_type}` get/put、`entities/{entity_type}/owner` | 内存 HashMap → 诚实 501 |
+| 统计 | `quality/loop-stats` | 内存计数 → 诚实 501 |
+
+`erp.repair_workflows` / `erp.repair_steps` 已在 `database/migrations/20261207190000_drop_legacy_erp_repair_tables.sql` 下线（本地 0 行、生产从未存在、代码零 SQL 引用），迁移注释即写明「修复流实际落在内存 OnceLock」。
+
+26 条统一 `ApiResponse::not_implemented`（四组文案），删除「内存存储」段与不再使用的 `Arc` / `Mutex` 导入，types 与请求 DTO 保留待整模块下线清理。
+
+契约：同步 26 个 operation 的 `responses`（保留原 200 的 content，新增 501/500 纯描述），paths/ops 仍 4254/5780，逐 leaf 比对 52 处差异全部落在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十二批」。
+## v249（erp 质量 AI 诚实化 + 质量报告/趋势吞错修复，582/578 不变，#1153）
+
+`svc/erp/src/modules/master_data_quality_ai.rs`（1239 行）`sqlx` 0 次，6 条端点全部对着 `build_entity_profiles()` 硬编码的 6 域样本（C001 优质客户A、C002 盛达贸易集团…）做评分/异常检测/线性回归预测，结果存 `LazyLock<QualityAiStore>`；注释声称「真实数据由 MDM_GRAPHQL_STORE 派生」但代码无派生逻辑。
+
+| 端点 | 现状 |
+|---|---|
+| `GET /api/erp/master-data/quality-ai/anomalies` | 写死样本检测 → 诚实 501 |
+| `GET /api/erp/master-data/quality-ai/predict/{id}` | 写死样本线性回归 → 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/predict/{id}` | 同上 → 诚实 501 |
+| `GET /api/erp/master-data/quality-ai/stats` | 内存计数 → 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/score/{id}` | 写死样本评分（不在池）→ 诚实 501 |
+| `POST /api/erp/master-data/quality-ai/batch-score` | 同上（不在池）→ 诚实 501 |
+
+同批修两处「错误当成功 + 缺数据现编」（都是真 SQL，不改查询）：
+- `get_quality_trend`（`master_data_quality_trend.rs`）：原 `if let Ok(rows)` 吞查询错误，且无报告日期用 `85.0 + (i%5)*3.0`、`(timestamp%100)/5.0` 现编分数/检查数/问题数；现改为错误返回 500、删除编造分支。
+- `get_quality_report`（`master_data_quality_rules.rs`）：原 Err 返回 `success(空列表)`；现返回 500，坏行解析失败改为 warn 后跳过。
+
+契约：同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500），paths/ops 仍 4254/5780，逐 leaf 比对 15 处差异全部在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十三批」。
+## v250（erp 主数据匹配/自动分类诚实化，582/578 不变，#1158）
+
+`master_data_matching.rs`（842 行，0 sqlx，4 条）与 `master_data_classification.rs`（895 行，0 sqlx，6 条）共用 `build_entity_profiles()` 的硬编码 6 域样本（客户电话统一 13800138000、地址统一「北京市朝阳区」、物料价格统一 99.50、供应商等级统一 A）；分类树与规则也是 `build_preset_categories()` / `build_preset_rules()` 写死，`learn-rule` 只 push 内存 Vec，匹配/重复组结果存 `LazyLock`。
+
+| 模块 | 端点 | 现状 |
+|---|---|---|
+| 匹配 | `find-matches/{id}`、`duplicates`、`duplicate-groups`、`suggest-merge` | 写死样本相似度 → 诚实 501 |
+| 分类 | `classify-entity`、`batch-classify`、`suggest-tags/{id}`、`categories`、`learn-rule`、`stats` | 写死分类树/规则 → 诚实 501 |
+
+删除 `EntityProfile`、`build_entity_profiles()`、六个相似度函数、`weighted_match`、两套 store 与初始化器、预设分类树/规则、`tfidf_score`/`apply_rules`/`classify_entity_internal`/`build_category_path`/`suggest_tags_internal`；文件从 842→312、895→194 行。types 与请求 DTO 保留。
+
+契约：同步 10 个 op 的 `responses`（200 改写 + 新增 501/500），paths/ops 仍 4254/5780，24 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十四批」。
+## v251（erp MDM 全生命周期 mdm-v49 整家族诚实化，582/578 不变，#1160）
+
+`svc/erp/src/modules/mdm_v49*.rs` 五文件约 2950 行，`sqlx` 0 次，共用 `LazyLock<LifecycleStore>`（entities/retirement_plans/archive_policies/archive_records/events 五容器），启动时 `ensure_initialized()` 现编种子（财务凭证 3 年→Glacier、客户主数据 5 年→Cold、停用物料 1 年→Warm、阿里巴巴集团/C0001/zhangsan/lisi 等）；库里无生命周期/退役/归档表。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 生命周期 | entities 的 list/create/get、`transition`、`tasks`、`events` | 内存 map → 诚实 501 |
+| 退役 | plans 的 create/list/get、assess/notify/confirm/execute、cancel/rollback（含 `_verb` 别名） | 内存 Vec → 诚实 501 |
+| 归档 | policies CRUD（含 `_verb`）、run、records list/get/restore | 内存 Vec → 诚实 501 |
+| 统计 | `stats/{lifecycle,archive,retirement}`、`dashboard`、`sla/check` | 内存计数 → 诚实 501 |
+
+删除 `LifecycleStore`、`get_lifecycle_store`、`ensure_initialized`（含全部种子）、`default_tasks_for`、`record_event`、`json_first_*`/`payload_first_str`；types 保留。文件规模 types 715→414、archive 876→282、retirement 588→221、stats 448→117、lifecycle 327→110。
+
+`retirement_audit_ratchet.rs` 随实现下线改写守护目标：从「executed_by/rolled_back_by 写进内存计划」改为「每条 handler 必须 501、不得再出现 `ApiResponse::success`、`let _ = req;`、`plans.first_mut()`」，待退役表落地后重新收紧为 SQL 落库断言。
+
+契约：同步 38 个 op 的 `responses`（200 改写 + 新增 501/500），paths/ops 仍 4254/5780，105 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十五批」。
+## v252（erp 主数据同步 / 同步 V2 / 合规审计诚实化，582/578 不变，#1161）
+
+三份文件 `sqlx` 均 0 次：
+
+- `master_data_sync.rs`（1101→561，11 条）：`SyncStore` 内存 Vec，私有 `simulate_sync_step` 直接 `let _ = (target_system, operation); true`——任何目标系统、任何操作恒成功；死信重放只改内存状态。
+- `master_data_sync_v2.rs`（706→380，6 条）：`lazy_static` 的 `SYNC_ENGINE_V2_STORE`，`new()` 启动时生成 `tenant-a/b/c × 3` 条假任务，状态按 `i%4` 编、失败原因「同步失败: 网络超时 #i」。
+- `master_data_compliance_audit.rs`（1033→429，9 条）：`LazyLock<ComplianceAuditStore>` + `ensure_compliance_audit_initialized()` 预置写死的合规规则与审计发现，框架/评级/报告/评分卡全部内存计算。
+
+| 模块 | 端点 | 现状 |
+|---|---|---|
+| 同步 | jobs 的 create/get/list、retry/cancel、`compensate`、`stats`、dead-letters 的 list/replay/batch-replay/delete | 内存模拟、恒成功 → 诚实 501 |
+| 同步 V2 | jobs 的 create/list/get、dead-letters retry/batch-retry、`stats` | 内存种子任务 → 诚实 501 |
+| 合规审计 | audit 的 rules list/create、`check`、`findings`、resolve、`report`（get/post）、`scorecard`、`stats` | 内存规则/发现种子 → 诚实 501 |
+
+删除 `SyncStore`/`get_sync_store`/`execute_sync_job`/`simulate_sync_step`/`simulate_compensation`、`SYNC_ENGINE_V2_STORE` 及种子、`ComplianceAuditStore` 与全部私有业务函数；types 与请求 DTO 保留。
+
+| 组 | 200 | 204 | 501 | 500 |
+|---|---|---|---|---|
+| sync（11） | 保留 10 条带 content 的 200 | delete 204→200 | 11 | 11 |
+| sync_v2（6） | 保留 6 条带 content 的 200 | — | 6 | 6 |
+| compliance（9） | 保留 9 条纯 description 的 200 | — | 9 | 9 |
+
+契约：同步 26 个 op 的 `responses`，paths/ops 仍 4254/5780，54 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十六批」。
+
+## v253（erp 知识图谱 / 元数据 / 血缘影响 / 数据目录整家族诚实化，582/578 不变，#1163）
+
+四份文件 `sqlx` 均 0 次，共 42 条端点：
+
+| 文件 | 规模 | 端点 | 内存形态 | 现状 |
+|---|---|---|---|---|
+| `master_data_graph.rs` | 2055→619 | 14 | `KnowledgeGraphStore` 六个 `RwLock<Vec<_>>`，6 域硬编码节点（C001 华信科技有限公司 / C002 盛达贸易集团 / C003 恒泰制造股份） | 诚实 501 |
+| `master_data_metadata.rs` | 899→378 | 11 | `MetadataStore` 三个 Mutex，预置 `schema-customer-v1`「客户元数据」 | 诚实 501 |
+| `master_data_lineage_impact.rs` | 1299→341 | 10 | `LineageTraceStore`，8 域与 CUST001/002/003 现编血缘图 | 诚实 501 |
+| `master_data_catalog.rs` | 694→247 | 7 | `DataCatalogStore`，预置 `catalog-001`「客户主数据」（销售部/张三） | 诚实 501 |
+
+删除四个 store 与初始化器（含种子）、图算法与推荐引擎、血缘/影响/目录私有实现；清掉 `LazyLock`/`RwLock`/`HashSet`/`VecDeque`/`TopemsError` 导入；types 与请求 DTO 保留。
+
+契约：同步 42 个 op 的 `responses`（保留 200，新增 501/500 纯描述），paths/ops 仍 4254/5780，84 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十七批」。
+
+## v254（erp 服务注册诚实化 + HR 代理假成功修复，582/578 不变，#1164）
+
+| 对象 | 规模 | 端点 | 现状 |
+|---|---|---|---|
+| `master_data_service_registry.rs` | 439 行，0 sqlx | 6 | 预置 svc-erp/svc-crm/svc-finance/svc-hr 四条硬编码服务（endpoint `http://erp:8080`，状态一律 healthy），注册/心跳只改内存 → 诚实 501 |
+| `hr_proxy.rs` | 真代理 | 15 | 下游 404 被改写成 200+success:true+data:null、下游故障 body 写 502 但 HTTP 200 → 透传 404 / 真实 502，注解补 404/502 |
+
+排除项（不是假数据）：`health.rs`（真 DB 健康检查）、`procurement_e2e.rs`（纯计算校验器，输入由调用方传入）。
+遗留项：`master_data_gateway` 4 条、`master_data_maturity` 4 条前端已接线（`mdmGateway.ts`/`MdmGatewayPage.tsx`/`mdmRefs.ts`），需真实现或前后端一起下线，单改 501 会断页面。
+
+契约：同步 21 个 op 的 `responses`（6 个 501/500、15 个 404/502），paths/ops 仍 4254/5780，42 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十八批」。
+
+## v255（MDM 网关改真转发 + aggregate 501，582/578 不变，#1165）
+
+`master_data_gateway` 4 条（`mdm_gateway_route` / `mdm_gateway_batch` / `mdm_gateway_aggregate` /
+`mdm_gateway_stats`）前端已完整接线，本批不再 501 化，而是把 route/batch 改成真实 HTTP 转发到
+`MONOLITH_SERVICE_URL`（回落 `${ERP_PORT:-8010}`）、aggregate 明确 501、stats 改真实计数器与真实
+前缀路由清单。池不变（582/578）：4 条均为前端绑定项，本就不在候选内。

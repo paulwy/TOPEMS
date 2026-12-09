@@ -29,7 +29,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use crate::services::FinanceService;
 use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
@@ -1011,15 +1010,20 @@ impl SmartAlertSystem {
 }
 
 // ==================== Handlers ====================
+//
+// 本模块 12 条端点此前全部是内存桩：不碰数据库、用写死金额与默认规则生成结果。
+// 现统一诚实 501，内部模拟算法保留待整模块下线批次清理。
+
+const FORECAST_NOT_IMPLEMENTED: &str = "现金流预测未接入真实数据源：没有历史现金流明细与预测模型，此前返回写死金额（如现金流入 1,520,000），属假数据。";
+const BUDGET_VARIANCE_NOT_IMPLEMENTED: &str = "预算差异分析未接入预算数据：finance 没有预算表数据支撑，此前返回写死的差异项与趋势，属假数据。";
+const ALERT_NOT_IMPLEMENTED: &str = "智能告警未接入规则与告警存储：没有告警规则表与告警记录表，此前用默认规则即时生成告警、创建/确认/解决均未落库，属假成功。";
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:forecast:read"])),
     path = "/forecasting/cash-flow/{period}",
     responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 404, description = "资源不存在"),
+        (status = 200, description = "现金流预测（当前未实现）"),
+        (status = 501, description = "无历史现金流明细与预测模型，此前返回写死金额"),
         (status = 500, description = "服务内部错误"),
     ),
     params(
@@ -1030,17 +1034,11 @@ impl SmartAlertSystem {
 )]
 
 pub async fn get_cash_flow_forecast_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(period): Path<String>,
-) -> ApiResponse<CashFlowForecast> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let forecast = CashFlowForecaster::forecast_cash_flow(
-        &period,
-        ForecastPeriod::Monthly,
-        ForecastScenario::Base,
-    );
-    ApiResponse::success(forecast, "查询成功")
+    Path(_period): Path<String>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(FORECAST_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1051,16 +1049,18 @@ pub async fn get_cash_flow_forecast_handler(
     params(
         ("period" = String, Path, description = "period"),
     ),
-    responses((status = 200, description = "get /api/finance/forecasting/cash-flow/{period}/scenarios"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "现金流预测（当前未实现）"),
+        (status = 501, description = "无历史现金流明细与预测模型，此前返回写死金额"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_forecast_scenarios_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(period): Path<String>,
-) -> ApiResponse<ScenarioForecasts> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let scenarios = CashFlowForecaster::generate_scenarios(&period, ForecastPeriod::Monthly);
-    ApiResponse::success(scenarios, "查询成功")
+    Path(_period): Path<String>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(FORECAST_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1068,15 +1068,17 @@ pub async fn get_forecast_scenarios_handler(
     security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecasting/cash-flow/accuracy",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/forecasting/cash-flow/accuracy"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "现金流预测（当前未实现）"),
+        (status = 501, description = "无历史现金流明细与预测模型，此前返回写死金额"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_forecast_accuracy_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> ApiResponse<ForecastAccuracy> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let accuracy = CashFlowForecaster::get_forecast_accuracy("current");
-    ApiResponse::success(accuracy, "查询成功")
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(FORECAST_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1087,26 +1089,26 @@ pub async fn get_forecast_accuracy_handler(
     params(
         ("period" = String, Path, description = "period"),
     ),
-    responses((status = 200, description = "get /api/finance/forecasting/budget-variance/{period}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "预算差异分析（当前未实现）"),
+        (status = 501, description = "finance 无预算表数据，此前返回写死的差异项与趋势"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_budget_variance_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(period): Path<String>,
-) -> ApiResponse<BudgetVarianceReport> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let report = BudgetVarianceAnalyzer::analyze_budget_variance(&period);
-    ApiResponse::success(report, "查询成功")
+    Path(_period): Path<String>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(BUDGET_VARIANCE_NOT_IMPLEMENTED)
 }
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:read"])),
     path = "/forecasting/budget-variance/{period}/trend",
     responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 404, description = "资源不存在"),
+        (status = 200, description = "预算差异分析（当前未实现）"),
+        (status = 501, description = "finance 无预算表数据，此前返回写死的差异项与趋势"),
         (status = 500, description = "服务内部错误"),
     ),
     params(
@@ -1117,13 +1119,11 @@ pub async fn get_budget_variance_handler(
 )]
 
 pub async fn get_variance_trend_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(period): Path<String>,
-) -> ApiResponse<VarianceTrendAnalysis> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let trend = BudgetVarianceAnalyzer::calculate_variance_trend(&period);
-    ApiResponse::success(trend, "查询成功")
+    Path(_period): Path<String>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(BUDGET_VARIANCE_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1131,15 +1131,17 @@ pub async fn get_variance_trend_handler(
     security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecasting/budget-variance/significant",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/forecasting/budget-variance/significant"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "预算差异分析（当前未实现）"),
+        (status = 501, description = "finance 无预算表数据，此前返回写死的差异项与趋势"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_significant_variances_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> ApiResponse<Vec<BudgetVarianceItem>> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let items = BudgetVarianceAnalyzer::identify_significant_variances("current");
-    ApiResponse::success(items, "查询成功")
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(BUDGET_VARIANCE_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1147,15 +1149,17 @@ pub async fn get_significant_variances_handler(
     security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecasting/alerts",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/forecasting/alerts"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "智能告警（当前未实现）"),
+        (status = 501, description = "无告警规则表与告警记录表，创建/确认/解决均未落库"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 async fn get_active_alerts_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> ApiResponse<Vec<SmartAlert>> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let alerts = SmartAlertSystem::get_active_alerts();
-    ApiResponse::success(alerts, "查询成功")
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(ALERT_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1163,15 +1167,17 @@ async fn get_active_alerts_handler(
     security(("BearerAuth" = ["finance:budget:read"])),
     path = "/api/finance/forecasting/alerts/summary",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/forecasting/alerts/summary"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "智能告警（当前未实现）"),
+        (status = 501, description = "无告警规则表与告警记录表，创建/确认/解决均未落库"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_alert_summary_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> ApiResponse<AlertSummary> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let summary = SmartAlertSystem::get_alert_summary();
-    ApiResponse::success(summary, "查询成功")
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(ALERT_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1179,26 +1185,26 @@ pub async fn get_alert_summary_handler(
     security(("BearerAuth" = ["finance:read"])),
     path = "/api/finance/forecasting/alerts/rules",
     tag = "finance",
-    responses((status = 200, description = "OK"))
+    responses(
+        (status = 200, description = "智能告警（当前未实现）"),
+        (status = 501, description = "无告警规则表与告警记录表，创建/确认/解决均未落库"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 async fn create_alert_rule_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Json(req): Json<CreateAlertRuleRequest>,
-) -> ApiResponse<AlertRule> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let rule = SmartAlertSystem::create_alert_rule(req);
-    ApiResponse::success(rule, "创建成功")
+    Json(_req): Json<CreateAlertRuleRequest>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(ALERT_NOT_IMPLEMENTED)
 }
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["finance:update"])),
     path = "/forecasting/alerts/rules/{rule_id}",
     responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 404, description = "资源不存在"),
+        (status = 200, description = "智能告警（当前未实现）"),
+        (status = 501, description = "无告警规则表与告警记录表，创建/确认/解决均未落库"),
         (status = 500, description = "服务内部错误"),
     ),
     params(
@@ -1209,24 +1215,12 @@ async fn create_alert_rule_handler(
 )]
 
 pub async fn update_alert_rule_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(rule_id): Path<Uuid>,
-    Json(req): Json<UpdateAlertRuleRequest>,
-) -> ApiResponse<AlertRule> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let existing = AlertRule {
-        rule_id,
-        name: String::new(),
-        description: String::new(),
-        metric: String::new(),
-        condition: AlertCondition::GreaterThan,
-        threshold: Decimal::ZERO,
-        severity: AlertSeverity::Info,
-        enabled: true,
-    };
-    let rule = SmartAlertSystem::update_alert_rule(existing, req);
-    ApiResponse::success(rule, "更新成功")
+    Path(_rule_id): Path<Uuid>,
+    Json(_req): Json<UpdateAlertRuleRequest>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(ALERT_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1237,16 +1231,18 @@ pub async fn update_alert_rule_handler(
     params(
         ("alert_id" = String, Path, description = "alert_id"),
     ),
-    responses((status = 200, description = "post /api/finance/forecasting/alerts/{alert_id}/acknowledge"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "智能告警（当前未实现）"),
+        (status = 501, description = "无告警规则表与告警记录表，创建/确认/解决均未落库"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 async fn acknowledge_alert_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(alert_id): Path<Uuid>,
-) -> ApiResponse<SmartAlert> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let alert = SmartAlertSystem::acknowledge_alert(alert_id);
-    ApiResponse::success(alert, "告警已确认")
+    Path(_alert_id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(ALERT_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -1257,16 +1253,18 @@ async fn acknowledge_alert_handler(
     params(
         ("alert_id" = String, Path, description = "alert_id"),
     ),
-    responses((status = 200, description = "post /api/finance/forecasting/alerts/{alert_id}/resolve"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "智能告警（当前未实现）"),
+        (status = 501, description = "无告警规则表与告警记录表，创建/确认/解决均未落库"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 async fn resolve_alert_handler(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Path(alert_id): Path<Uuid>,
-) -> ApiResponse<SmartAlert> {
-    let _service = FinanceService::new(state.db.clone(), state.workflow_client);
-    let alert = SmartAlertSystem::resolve_alert(alert_id);
-    ApiResponse::success(alert, "告警已解决")
+    Path(_alert_id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::not_implemented(ALERT_NOT_IMPLEMENTED)
 }
 
 pub fn create_routes() -> Router<AppState> {

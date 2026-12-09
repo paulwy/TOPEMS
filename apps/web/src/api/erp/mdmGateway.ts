@@ -2,13 +2,13 @@
  * ERP · MDM API 网关（`svc/erp/src/modules/master_data_gateway.rs`）
  *
  * `gate: admin-only`（`erp:mdm:admin`）：
- *   POST /master-data/gateway/route    单条路由（path + method + body + headers）
- *   POST /master-data/gateway/batch    批量路由（requests[]）
- *   POST /master-data/gateway/aggregate 聚合查询（entities[] + fields?）
- *   GET  /master-data/gateway/stats    网关统计（request_count / error_count / avg_latency）
+ *   POST /master-data/gateway/route    单条转发（path + method + body + headers）
+ *   POST /master-data/gateway/batch    批量转发（requests[]）
+ *   POST /master-data/gateway/aggregate 聚合查询（entities[] + fields?）— 后端未实现，返回 501
+ *   GET  /master-data/gateway/stats    网关统计（本进程累计的转发计数）
  *
- * 后端实现是进程内内存态网关（`lazy_static` 的 `ApiGatewayStore`）：路由表硬编码、
- * 响应不落库也不真正转发下游，因此前端页面按「联调/自测台」定位，并明确标注这一点。
+ * 后端把请求真实转发到聚合入口（`MONOLITH_SERVICE_URL`，未配置时回落本服务端口），
+ * 下游状态码、响应体与耗时原样回传；统计为进程内计数器，重启清零。
  */
 
 import apiClient from '../client';
@@ -43,6 +43,10 @@ export interface GatewayStats {
   avg_latency_ms: number;
   routes_count: number;
   routes: GatewayRoute[];
+  /** 转发目标基址（`MONOLITH_SERVICE_URL` 或本服务端口回落） */
+  target_base?: string;
+  /** 聚合查询是否已实现（当前恒为 false，调用 aggregate 返回 501） */
+  aggregate_implemented?: boolean;
 }
 
 export interface GatewayAggregateRequest {

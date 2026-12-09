@@ -32,6 +32,40 @@ impl FinanceService {
         Ok(entries)
     }
 
+    /// 明细账区间查询：报表页「明细账」按科目 + 期间范围出凭证明细行。
+    /// 与 `get_ledger` 同一张 `finance.core_finance_ledger`，只把单期间换成闭区间。
+    pub async fn get_account_ledger_range(
+        &self,
+        tenant_id: Uuid,
+        account_id: Option<Uuid>,
+        account_code: Option<String>,
+        start_period: Option<String>,
+        end_period: Option<String>,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Vec<LedgerEntry>, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.read_scope(txn).await?;
+        let entries = sqlx::query_as(
+            "SELECT id, tenant_id, account_id, account_code, account_name, voucher_id, voucher_no, voucher_date, period, description, debit, credit, balance, created_at \
+             FROM finance.core_finance_ledger \
+             WHERE (tenant_id = $1::uuid) \
+               AND ($2::uuid IS NULL OR account_id = $2) \
+               AND ($3::text IS NULL OR account_code = $3) \
+               AND ($4::text IS NULL OR period >= $4) \
+               AND ($5::text IS NULL OR period <= $5) \
+             ORDER BY voucher_date, id",
+        )
+        .bind(tenant_id)
+        .bind(account_id)
+        .bind(account_code.as_deref())
+        .bind(start_period.as_deref())
+        .bind(end_period.as_deref())
+        .fetch_all(&mut scope)
+        .await?;
+        scope.commit().await.ok();
+        Ok(entries)
+    }
+
     pub async fn get_trial_balance(
         &self,
         tenant_id: Uuid,

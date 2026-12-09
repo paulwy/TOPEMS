@@ -760,6 +760,586 @@ let to_remove: Vec<Uuid> = self.cache.iter().filter(|_entry| false)...;
 
 1 条端点（refresh）修两处假成功/静默吞错；websocket 核查为真实现。前端无入口，池不变（582/578）。
 
+## 第十七批：finance 报表导出从 501 转为真实 CSV（v243，能力建设，PR #1138）
+
+前十六批都是「止损」——把假成功改成诚实失败。这一批开始是相反方向：把诚实 501 补成真实能力。
+
+### 现状：两个导出入口都曾给出不存在的下载地址
+
+- `GET /reports/export`（`financial_reports.rs::export_report`）原来的实现拼
+  `/exports/{type}_{org}_{period}.{fmt}` 并回「导出成功」；该路径没有任何文件产出，已先降为 501。
+- `POST /api/finance/reports/export`（`report_center.rs::export_report_handler`）返回
+  `ExportReportResponse`（`file_name` / `file_size` / `download_url` / `generated_at`），
+  同样是编造的文件元数据，也已降为 501。
+
+### 本批：真实取数 + 真实文件字节，两个入口共用一份生成器
+
+新增 `report_center::build_report_csv(service, tenant_id, report_type, period, txn)`：
+
+- `balance_sheet`：`FinanceService::get_balance_sheet`（本期/上期/去年同月，真实账务）→
+  `generate_balance_sheet` 五段科目 + 7 个合计项，逐行写 CSV
+  （列：`section, account_code, account_name, amount, period_amount, year_amount, percentage`）。
+- `income_statement`：`get_income_statement`（本期/上期）→ `generate_income_statement` 科目明细 +
+  8 个关键指标（营收/营业成本/期间费用/利润总额/净利润/毛利率/净利率/费用率）。
+- 其它类型（`cash_flow`、`financial_analysis`、`comparative`、合并报表）**不猜列**：
+  `cash_flow` 的增强版 handler 本身因缺现金流分类数据源仍是 501，合并报表依赖上游 ERP 生成，
+  一律 400 并说明「仅 balance_sheet / income_statement 有真实数据源」。
+
+两个 handler 都改为直接返回 `text/csv` 附件流（`Content-Disposition: attachment`，文件名
+`finance_{type}_{period}.csv`，period 里非 `[0-9-]` 字符会被剥掉），不再返回 JSON 里的假下载地址。
+`format` 只接受 `csv`，`xlsx`/`pdf` 明确 400（crate 只有 `csv` 依赖，没有另外两种生成库）。
+
+契约没有变化：两个端点的 utoipa 注解本来就没有 body schema，重跑 `openapi-gen` 后
+「新增 0 条」，`docs/api/openapi.json` 未改。
+
+### 未完成（下一批）
+
+前端 finance 侧目前没有单报表导出入口（`apps/web/src/api/finance/*` 无 export 方法），
+这批只把后端能力做实，不做摆设 UI；接线要落到真正展示资产负债/利润表的页面上（`FinancialAnalysisPage`
+一类），连 i18n 与测试一起做。
+
+### 本批结论
+
+2 条诚实 501 端点升级为真实 CSV 导出（同一生成器、真实账务取数）。池不变（582/578）——
+原来这两条就在下线候选里，能力做实后仍等前端接线。
+
+### 第十八批：口径统一到法定报表 + 三张主表导出接线（v244，PR #1141）
+
+第十七批（#1138）用 `get_balance_sheet` / `get_income_statement`（增强版，五段科目、多期间对比）
+生成 CSV，但报表页 `GET /reports/balance-sheet` 展示的是**法定报表**
+（`get_statutory_reports` → `assets/liabilities/equity`，勾稽校验后落 `finance.financial_reports`，
+有存档优先用存档）。两套模型、两种取数：增强版按租户全量聚合、不看公司，页面按公司出。
+同一次「导出」和页面上的合计对不上，属于新引入的口径隐患，本批收掉。
+
+改动：
+
+1. **导出统一用法定报表，与页面完全同源** —— 新增
+   `financial_reports::build_statutory_report_csv`：先 `fetch_report` 取该公司的已生成存档，
+   没有存档才 `get_statutory_reports` 实时聚合（与 `GET /reports/balance-sheet` 的
+   `fetch_report → 实时` 同一条路径）。CSV 列 `section,code,name,amount`，
+  资产负债表三段 + `total_assets/total_liabilities/total_equity`，
+   利润表两段 + `total_revenue/total_expense/net_income`。
+   行项字段按 `line_code/account_code/code`、`line_name/account_name/name` 依次兼容，
+   不按某一种 shape 写死。
+2. **公司维度成为硬约束** —— 四个导出入口（`POST /api/finance/reports/export`、
+   `GET /reports/export`、`GET /reports/balance-sheet/export`、`GET /reports/income-statement/export`）
+   一律要求 `company_id`（单公司租户也不省略），缺失直接 400，照抄页面读取端点的既有口径。
+   `ExportReportRequest`、`ExportQuery` 都补了 `company_id`。
+3. **三个专用导出端点从假 JSON 修成真文件** —— 原来
+   `GET /reports/balance-sheet/export`、`GET /reports/income-statement/export`、
+   `GET /reports/cash-flow/export` 在 `mod.rs` 里只回 `{"file_name": "xxx.csv"}` + 「导出成功」，
+   前端 `downloadBlob` 拿到的是 JSON 冒充的 CSV。前两个改为 `text/csv` 附件流（共用同一生成器），
+   现金流量表因缺分类数据源诚实 501。
+4. **前端页面真正接线** —— `FinancialAnalysisPage` 的「导出」按钮原来是把当前 tab 的
+   3～5 个汇总字段在浏览器里拼 CSV（数据真实但粒度只有 3 行）。资产负债/利润表两个 tab
+   改为调 `financeReportApi.exportBalanceSheet / exportIncomeStatement`
+   （`downloadBlob`，真文件、含全部科目行）；其余 tab 后端没有导出端点，保留前端拼 CSV。
+   `financeReportApi` 兼容层补了这两个方法，`ReportQueryParams` 把 `org_id` 放宽为可选并加
+   `company_id`（后端本来按 company_id 取数，原类型定义的 `org_id` 必填与实现不符）。
+5. **契约同步** —— 单服务提取（`generate.sh --extract --extract-services finance`）后
+   精确替换 `docs/api/openapi.json` 里 5 个 operation（四条导出 + 一条 501），
+   paths/ops 计数不变（4254/5780）；逐端点比对确认其余 4249 个 operation 字节级一致。
+
+### 本批结论（第十八批）
+
+四个导出入口现在只有一个实现、一种口径（法定报表按公司、存档优先），前端页面按钮调到真文件。
+池数字不变（582/578）——这三个专用端点本来就不在候选池里（它们此前被算作契约兜底桩），
+价值在「前端按钮从 3 行汇总升级为真实全表导出」。
+
+已知遗留：`check-openapi-coverage` 在 main 上就有 1 条既有漂移
+（`POST /api/erp/consolidation/reports/generate` 未注册 spec），与本批无关，需 ERP 侧补注解或登记。
+
+## 第十九批：finance 明细账真实现 + 交易对手/维度明细诚实化（v245，PR #1143）
+
+第十七、十八批做完导出口径后，v244 池里 finance 还有 102 条下线候选。按「先处理会让人看错的」
+排序，本批挑三类：**恒回空列表的明细账**（页面看着像没数据，其实没查）、
+**把请求原样回显的交易对手档案**（假写入）、**恒回空数组的维度明细**（假查询）。
+
+改动：
+
+1. **交易对手财务档案 6 条全部诚实 501** —— `GET/PUT /counterparty/customers(/{id})`、
+   `GET/PUT /counterparty/suppliers(/{id})`。finance 库里没有 counterparty 档案表
+   （客户主数据在 CRM、供应商在 SRM/MDM），原实现分别是：列表回
+   `{"items": [], "total": 0}` + 「查询成功」（页面显示「0 个客户」）；单条把路径里的
+   `customer_id` 原样回显 + 「查询成功」；更新把请求体原样回显 + 「更新成功」（一行都没落）。
+   `customer_id`/`supplier_id` 也不做任何校验——传任意字符串都「成功」。现统一
+   `ApiResponse::not_implemented`，文案写明主数据归属，便于前端引导到 CRM/SRM。
+2. **明细账从"恒空"改为真查** —— `GET /api/finance/reports/account-ledger` 原来固定回
+   `{"items": [], "total": 0}` + 「查询成功」。新增
+   `FinanceService::get_account_ledger_range`：与 `GET /ledger` 同一张
+   `finance.core_finance_ledger`，按 `account_id` / `account_code` 过滤 +
+   `period` 闭区间（`start_period`/`end_period`，单 `period` 收成同起同止），
+   `ORDER BY voucher_date, id`。handler 侧硬约束：`account_code` 或 `account_id` 必传
+   （明细账不返回全库流水）、期间范围必传，缺失 400；`period` 里的 `-` 统一去掉
+   （库内 `period` 是 `YYYYMM`）；返回对齐 `PaginatedResult` 形状
+   （`items/total/page/pagesize/total_pages`），在内存分页（单科目单期间行数有界，避免
+   多一次 SQL 往返）。前端 `reportApi.getAccountLedger` 的类型本来就已声明
+   `account_id/start_period/end_period/page/page_size`，此前只是拿不到数据。
+3. **维度明细从"恒空"改为诚实 501** —— `GET /api/finance/reports/dimension-detail` 原来回
+   `{"items": []}` + 「查询成功」。辅助核算维度（部门/项目/客户…）需要按维度归集的
+   余额/发生额表，finance 库里没有这样的表，也没有维度→科目的映射，无法凭空出数；
+   改为 501 并写明缺什么，不保留空数组。
+4. **契约同步** —— 单服务提取后精确同步 `docs/api/openapi.json` 里这 8 个 operation 的
+   `responses`（200 描述改写、新增 400/501），paths/ops 仍 4254/5780；
+   逐 leaf 比对确认改动只落在这 8 条 `responses` 上，其余 4246 个 operation 一个字节没动
+   （提取链路与仓库 spec 的 schema 命名/security scope 有系统性差异，所以只同步
+   纯 description 的状态码段，不整段替换 operation）。
+
+### 本批结论（第十九批）
+
+一条端点从假数据变成真数据（明细账，与 `/ledger` 同源），七条从假成功变成诚实 501
+（6 条交易对手 + 维度明细）。池数字不变（582/578）：明细账的 `reportApi.getAccountLedger`
+至今没有页面调用点，交易对手六条的前端方法只在单测里被引用，两者都仍在下线候选/待接线状态——
+能力做实不等于有人用，这正是池区分「已绑定」和「可下线」的意义。
+
+## 第二十批：forecasting 整模块内存桩诚实化（v246，PR #1146）
+
+账单/账龄/对账三条线查完后，`svc/finance/src/modules/forecasting.rs` 是 finance 里最后一块
+**完全不碰数据库**的模块：12 条端点全部调静态方法在内存里现编结果，文件里 `sqlx::` 出现 0 次。
+
+具体造假形态：
+
+- **现金流预测**（`/forecasting/cash-flow/{period}`、`/scenarios`、`/accuracy`）：
+  `forecast_cash_flow` 直接返回写死金额（乐观 1,920,000 / 中性 1,420,000 / 悲观 1,520,000 一类），
+  `build_forecast_items` 只是把这些数按 30 天平均摊开；`get_forecast_accuracy` 写死
+  `87/89/85` 与 `sample_count: 180`，没有任何历史预测与实际值参与计算。
+- **预算差异**（`/budget-variance/{period}`、`/trend`、`/significant`）：
+  `analyze_budget_variance` 用固定的预算/实际数拼差异项，`calculate_variance_trend`
+  硬编码「环比变化 12%」，`identify_significant_variances("current")` 忽略传入期间。
+- **智能告警**（`/alerts`、`/alerts/summary`、`/alerts/rules` POST/PUT、
+  `/alerts/{id}/acknowledge`、`/alerts/{id}/resolve`）：`evaluate_alerts` 用
+  `default_rules()` 每次现场生成带新 UUID 的「活跃告警」，创建/更新/确认/解决全部不落库，
+  确认与解决还会回填 `rule_id: Uuid::new_v4()`——同一个告警两次操作拿到不同规则 id。
+
+处理：12 条端点统一改 `ApiResponse::not_implemented`，分三组文案写明缺什么
+（历史现金流明细与预测模型 / 预算表数据 / 告警规则与告警记录表）。内部模拟算法与单测保留
+（`pub` 项不触发 dead_code），登记在「已知局限」，留给整模块下线批次一并清理；
+本轮不删路由、不删结构体，避免契约一次性掉 12 条 path。
+
+契约：单服务提取后同步 12 个 operation 的 `responses`（200 改写 + 新增 501），
+paths/ops 仍 4254/5780；逐 leaf 比对确认改动只落在这 12 条 `responses`。
+注意其中两条注解写的 path 是 `/forecasting/...`（缺 `/api/finance` 前缀），
+同步时按仓库 spec 里已有的 `/api/finance/...` 找到对应 operation，不改 path 本身——
+前缀缺失属既有注解缺陷，本批不改（改动会新增/删除 path，需单独评估）。
+
+### 本批结论（第二十批）
+
+12 条端点从「每次请求现编数据」变成诚实 501。池 582/578 不变：这 12 条里只有 5 条在候选池
+（`budget-variance/{period}`、`/trend`、`significant`、`cash-flow/{period}/scenarios`、`alerts`），
+其余不在池里是因为前端 api 层有同名方法声明但无页面调用；造假消失不改变「有没有人调」的判定。
+
+## 第二十一批：erp 主数据治理看板整模块诚实化（v247，PR #1148）
+
+finance 收完后转到 erp 的 98 条下线候选。候选高度集中在 master-data 系列，先挑
+`svc/erp/src/modules/master_data_dashboard.rs`——8 条端点、文件内 `sqlx` 出现 0 次、
+数据全在 `LazyLock<GovernanceDashboardStore>` 的进程内 HashMap 里。
+
+具体造假形态：
+
+- **widget 数据写死**（`GET /dashboard/{id}/data`）：KpiCard 的 `value` 直接用
+  `refresh_interval * 0.3` 算出来（刷新间隔变成指标值）；BarChart/PieChart 固定
+  `["客户","供应商","物料","产品"]` + `[1280, 860, 2100, 1540]`；LineChart 固定 6 个月的
+  `[1200, 1350, 1420, 1380, 1500, 1620]`；DataTable 固定「合格率 92.5% / 责任人张三李四王五」。
+- **KPI 摘要**（`GET /dashboard/kpi/summary`）：把上述写死 widget 的 summary 去重拼起来。
+- **看板 CRUD**：创建/更新/删除只动进程内 HashMap，重启即丢、多实例互不可见；
+  `refresh` 只改 `last_updated` 时间戳，数据不变。
+- 库里没有治理看板表（`database/` 下无 `governance_dashboard` / `mdm_dashboard` 建表）。
+
+处理：8 条端点统一 `ApiResponse::not_implemented`（文案写明缺表与写死值样例），
+删除 164～588 行的内部实现段（内存 store、ensure_dashboard_initialized、写死 widget 生成器），
+只留请求 DTO 与 8 个 handler，避免留下「无人调用但仍在编译的假数据生成器」。
+types（`DashboardLayout`/`DashboardData` 等）保留：`pub` 项不触发 dead_code，
+但已无端点返回它们，登记待整模块下线批次清理。
+
+### 附带核查结论：settlement_center 的「双前缀」不是缺陷
+
+池里 15 条 `/api/finance/api/core/settlement-center/...` 标为「疑似差异」。核查后确认
+**这个路径是真实对外的**：`svc/server/src/modules/finance_real_module.rs` 用
+`nest("/api/finance", ...)` 挂 finance 模块，而 `settlement_center/routes.rs` 内部写的是
+完整路径 `/api/core/settlement-center/...`，两者相加就是双前缀。
+`check-route-annotation-paths.py` 也确认「注解 path 与真实挂载一致（未登记漂移 0）」。
+曾试图把注解改成 `/api/core/...`，脚本立刻报 DRIFT 并指出对外路径含 `/api/finance` 前缀，
+已回退。正确做法是把模块内路由改成相对路径（`/core/settlement-center/...`）避免双前缀，
+但那会改变现有对外 URL，需单独评估（当前前端 0 调用，风险低但属接口迁移，不在本批）。
+
+### 本批结论（第二十一批）
+
+erp 治理看板 8 条从「进程内假数据」变成诚实 501。池 582/578 不变：8 条里只有
+`dashboard/{id}/data` 与 `dashboard/kpi/summary` 在候选池，其余 6 条不在池（池判定它们有弱引用），
+造假消失不改变「有没有人调」的判定。
+
+## 第二十二批：erp 主数据质量闭环整模块诚实化（v248，PR #1150）
+
+接着第二十一批，取 `svc/erp/src/modules/master_data_quality_loop.rs`（1737 行）。
+核查结论：**整模块 26 条端点全部是进程内存储**，文件内 `sqlx` 出现 0 次，
+数据在 `OnceLock<Arc<QualityLoopStore>>` 的 `Mutex<Vec<...>>` / `Mutex<HashMap<...>>` 里，
+tickets / repair_workflows / data_domains / ownership_matrices 四个容器全部初始空、无种子数据。
+
+具体形态：
+
+- **质量工单**（`create/list/get/assign/start/submit/verify/close/reject/escalate/{id}/history`）：
+  `create_quality_ticket` 直接 `tickets.push(ticket)`，历史第一条写死 `actor: "system"`、
+  指定 `assigned_to` 时状态改 `Assigned` 并追加一条「自动分配给 xxx」；状态流转全部只改内存。
+  库里没有质量工单表。
+- **修复工作流**（`create/execute/{id}/execute/{id}/steps/{idx}/execute/{id}/approve/{id}/verify/{id}/get/list`）：
+  执行结果 `RepairResult` 在内存里拼，审批只改状态字段。
+  `erp.repair_workflows` / `erp.repair_steps` 只存在于本地 dev 库的手工建表，
+  仓库从无迁移，生产库从未存在，已在 `database/migrations/20261207190000_drop_legacy_erp_repair_tables.sql`
+  下线（迁移注释明确写「erp 质量闭环的修复流实际落在内存 OnceLock」，全仓代码零 SQL 引用）。
+- **数据域 / 所有权矩阵**（`domains` CRUD、`ownership-matrix/{entity_type}` 的 get/set、`entities/{entity_type}/owner`）：
+  全部存进程内 `HashMap`，重启即丢、多实例不一致。
+- **闭环统计**（`quality/loop-stats`）：对上述内存数据计数，重启归零。
+
+处理：26 条统一 `ApiResponse::not_implemented`，按四组（工单 / 修复流 / 所有权 / 统计）四条文案，
+删除「内存存储」段（`QualityLoopStore` 与 `get_quality_loop_store()`），清掉随后不再使用的
+`std::sync::Arc` / `tokio::sync::Mutex` 导入。
+types（`QualityTicket`、`RepairWorkflow`、`DataDomain`、`QualityLoopStats` 等）与请求 DTO 保留：
+`pub` 项不触发 `dead_code`，但已无端点返回，登记待整模块下线批次清理。
+
+契约同步 26 个 operation 的 `responses`：原有带 `content` 的 200 条目原样保留，
+仅补 501（写明无持久化表、数据存进程内 OnceLock）与 500 的纯 description 条目。
+26 条注解路径里有 3 条带 `/api/erp` 前缀（`entities/{entity_type}/owner`、`ownership-matrix/{entity_type}` 的 get/put、
+`repair-workflows/{id}/steps/{step_index}/execute`），其余是相对 erp 模块前缀的写法，
+`check-route-annotation-paths.py` 确认「未登记漂移 0」。paths/ops 仍 4254/5780，
+逐 leaf 比对 52 处差异全部落在目标 op 的 `responses/500|501`。
+
+### 本批结论（第二十二批）
+
+该模块在池里的 16 条（工单 6 条 + 修复流 7 条 + domains 2 条 + owner 1 条）从「内存假数据 / 假成功」变为诚实 501。
+池 582/578 不变：501 不等于下线，端点仍然存在（是否有人调用的判定不变）。
+模块内另外 10 条（`create_quality_ticket`、`list_quality_tickets`、`get_quality_ticket`、
+`assign_quality_ticket`、`close_quality_ticket`、`domains` 的另 3 条、`ownership-matrix` 的 get/put 之外的
+`get_ownership_matrix`、`get_quality_loop_stats` 等）本来就不在候选池，一并诚实化，
+避免同一模块里一半真一半假。
+
+## 第二十三批：erp 质量 AI 与质量报告/趋势诚实化（v249，PR #1153）
+
+第二十二批把质量工单/修复流/所有权/统计诚实化后，同一片还有两组：
+
+**一、`master_data_quality_ai.rs`（1239 行，`sqlx` 0 次）的 6 条端点**
+
+- 评分对象不是库里的主数据，是 `build_entity_profiles()` 里硬编码的 6 域样本
+  （`C001 优质客户A`、`C002 盛达贸易集团`……），注释写着「真实数据由 MDM_GRAPHQL_STORE 派生」，
+  实际代码没有任何派生逻辑。
+- 完整度/准确度/一致性/及时性/唯一性/有效性六项分数、风险因子、异常检测、线性回归预测
+  都是对这些写死样本做算术，结果存 `LazyLock<QualityAiStore>`（scores / anomalies /
+  quality_history 三个 `tokio::sync::Mutex`），重启即丢。
+- 历史序列也是现编：每个实体 8 个时间点，`base - i*1.2 + ((i*1.3 + code.len()) % 3.0) - 1.5`。
+
+处理：6 条统一 `not_implemented`，删掉 `QualityAiStore`、`get_quality_ai_store`、
+`ensure_quality_ai_initialized`、`build_entity_profiles`、六个 `score_*`、`weighted_overall`、
+`build_risk_factors_and_recommendations`、`detect_anomalies_internal`、`linear_regression`、
+`predict_quality_internal`。单测只覆盖 pub 类型的序列化/反序列化，保留并全部通过（1865 项）。
+
+**二、`master_data_quality_trend.rs` 的凭空造数 + 两处静默吞错**
+
+`get_quality_trend` 整体是真 SQL（读 `erp.erp_master_data_quality_reports`），但有两个问题：
+
+- 查询失败时 `if let Ok(rows)` 把错误吞掉，继续走下面的循环——而循环的 `else` 分支
+  会**用日期时间戳现编当天分数**：`base = 85.0 + (i % 5)*3.0`、`variance = (timestamp % 100)/5.0`、
+  `checked = 50 + (i%20)*5`、`issues = (100-score)*checked/100/3`。也就是说数据库里一条报告都没有时，
+  接口仍能画出漂亮的 7/30/90 天趋势曲线，全是编的。
+- 处理：`Err` 改为 `server_error` 并 `tracing::error`；删除 `else` 编造分支，没有当日报告的日期不再补点。
+
+`master_data_quality_rules.rs::get_quality_report`（同样真 SQL）的 `Err` 分支原来返回
+`ApiResponse::success(空列表, "质量报告列表（空）")`——查询失败也回成功。改为 `server_error`；
+行解析失败从 `.ok()` 静默丢弃改为 `tracing::warn` 后跳过，不再无声吞掉坏行。
+
+### 本批结论（第二十三批）
+
+- 质量 AI 6 条：4 条在候选池（`anomalies`、`predict` 两份、`stats`），2 条（`score/{id}`、`batch-score`）不在池，一并诚实化。
+- `get_quality_trend`、`get_quality_report` 是真实现，本批只修「错误当成功」与「缺数据现编」，不改 SQL 与返回结构。
+- 池 582/578 不变；paths/ops 仍 4254/5780，契约只同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500）。
+
+## 第二十四批：erp 主数据智能匹配与自动分类诚实化（v250，PR #1158）
+
+两个模块共用同一批硬编码样本，且全部 0 sqlx，必须一起处理（`master_data_classification.rs`
+第 10 行 `use super::master_data_matching::{build_entity_profiles, EntityProfile}`）。
+
+**`master_data_matching.rs`（842 行，0 sqlx，4 条端点）**
+
+`build_entity_profiles()` 写死 6 域样本，连字段值都是固定串：客户电话统一 `13800138000`、
+邮箱 `C001@example.com`、地址统一「北京市朝阳区」，物料价格统一 `99.50`，供应商等级统一 `A`。
+`find-matches` / `find-duplicates` / `duplicate-groups` / `suggest-merge` 就是对这些样本跑
+Levenshtein + Jaro-Winkler + 拼音/缩写相似度，重复组存 `LazyLock<SmartMatcherStore>`。
+
+**`master_data_classification.rs`（895 行，0 sqlx，6 条端点）**
+
+- 分类树 `build_preset_categories()` 写死（客户/供应商/物料/员工/科目/组织及其子类），
+  规则 `build_preset_rules()` 写死；被分类对象是上面那批匹配样本。
+- `learn-rule` 只是把规则 push 进内存 `Vec`，重启即丢。
+- `suggest-tags` / `list-categories` / `stats` 都对这套内存分类树输出。
+
+处理：10 条统一 `not_implemented`，删除 `EntityProfile`、`build_entity_profiles()`、
+六个相似度函数（`levenshtein` / `levenshtein_similarity` / `jaro_winkler` /
+`phonetic_similarity` / `abbreviation_similarity` / `match_field_value`）、`weighted_match`、
+两套 store（`SmartMatcherStore` / `AutoClassifierStore`）与初始化器、预设分类树/规则、
+`tfidf_score` / `apply_rules` / `classify_entity_internal` / `build_category_path` /
+`suggest_tags_internal`。文件从 842→312、895→194 行，删除的行全部是不可达的假数据生成器。
+types 与请求 DTO 保留，`pub` 项不触发 `dead_code`；单测只测 pub 类型序列化，1865 项全过。
+
+### 本批结论（第二十四批）
+
+- 池内 7 条（matching 4 + classification 3）从「对写死样本算相似度」变为诚实 501；
+  池外 3 条（`classify-entity`、`batch-classify`、`get-stats`）一并处理，避免同模块一半真一半假。
+- 池 582/578 不变；paths/ops 仍 4254/5780，契约同步 10 个 op 的 `responses`，24 处 leaf 差异全在目标 op 内。
+
+## 第二十五批：erp MDM 全生命周期（mdm-v49）整家族诚实化（v251，PR #1160）
+
+`svc/erp/src/modules/mdm_v49*.rs` 五个文件（types 715 / archive 876 / retirement 588 /
+stats 448 / lifecycle 327，共约 2950 行）全部 `sqlx` 出现 0 次，共用
+`mdm_v49_types.rs` 里的 `LazyLock<LifecycleStore>`：
+
+```rust
+pub struct LifecycleStore {
+    pub entities: Mutex<HashMap<String, LifecycleEntity>>,
+    pub retirement_plans: Mutex<Vec<RetirementPlan>>,
+    pub archive_policies: Mutex<Vec<ArchivePolicy>>,
+    pub archive_records: Mutex<Vec<ArchiveRecord>>,
+    pub events: std::sync::Mutex<Vec<LifecycleEvent>>,
+    pub initialized: Mutex<bool>,
+}
+```
+
+启动时 `ensure_initialized()` 现编种子：三条归档策略（财务凭证 3 年→Glacier、客户主数据
+5 年→Cold、停用物料 1 年→Warm）、生命周期实体（`阿里巴巴集团 / C0001 / zhangsan / lisi`）等。
+库里没有生命周期实体表、退役计划表、归档策略/记录表（`database/` 下无对应建表）。
+
+具体形态：
+
+- **生命周期**（6 条）：`list/create/get` 实体、`transition` 阶段、`update task`、`events`
+  全部读写内存 map，阶段流转与任务完成只改内存。
+- **退役**（11 条）：计划、影响评估、通知、确认/执行/回滚/取消，全改内存 Vec；
+  `assess_impact` 的「影响面」也是按实体类型现编的常量。
+- **归档**（14 条）：策略 CRUD、`run` 归档、记录列表、`restore` 恢复，全部内存；
+  同一功能还各有 `_verb` 别名入口（如 `create_archive_policy` 与 `create_archive_policy_verb`）。
+- **统计**（7 条）：`stats/{lifecycle,archive,retirement}`、`dashboard`、`sla/check`，
+  对上述内存数据计数。
+
+处理：38 条统一 `not_implemented`（四组文案：生命周期 / 退役 / 归档 / 统计），删除
+`LifecycleStore`、`get_lifecycle_store`、`ensure_initialized`（含全部种子）、
+`default_tasks_for`、`record_event`、`json_first_*` / `payload_first_str` 等内部函数。
+types 保留（`pub` 不触发 `dead_code`）。文件规模：types 715→414、archive 876→282、
+retirement 588→221、stats 448→117、lifecycle 327→110。
+
+### 附带：`retirement_audit_ratchet.rs` 棘轮随实现下线收紧方向
+
+原棘轮断言源码里必须有 `plan.executed_by = Some(`、`plan.rolled_back_by = Some(`、
+`缺乏 plan_id 时拒绝按默认计划…` 等片段——它锁的是「审计字段写进内存计划」这一实现细节。
+整模块 501 后这些实现已删，棘轮无法再成立。改为锁新状态（不是放宽）：
+
+- 退役模块每条 handler 必须 `not_implemented(RETIREMENT_NOT_IMPLEMENTED)`，计数 ≥ 11；
+- 模块内不得再出现 `ApiResponse::success`（有就等于又端点在假装成功）；
+- 不得出现 `let _ = req;` / `let _ = payload;`（请求体不许静默丢弃）；
+- 不得出现 `plans.first_mut()`（verb 别名不许对第一条计划动手）。
+
+待退役计划表落地后，应重新收紧为「executed_by / rolled_back_by / rollback_reason /
+rolled_back_at 必须落到 SQL」。`default_tasks_for` / `record_event` 的单测随实现删除，
+其余枚举序列化单测保留（1839 项全过）。
+
+### 本批结论（第二十五批）
+
+池内 9 条（archive 5 + retirement 2 + stats 2）与池外 29 条一并诚实化，
+消除「同一模块一半真一半假」。池 582/578 不变；paths/ops 仍 4254/5780，
+契约同步 38 个 op 的 `responses`，105 处 leaf 差异全在目标 op 内。
+
+## 第二十六批：erp 主数据同步 / 同步 V2 / 合规审计三次诚实化（v252，PR #1161）
+
+三份文件全部 `sqlx` 出现 0 次，是本条线里假程度最深的一批：
+
+**一、`master_data_sync.rs`（1101 行，0 sqlx，11 条端点）**
+
+`SyncStore { jobs: Mutex<Vec<SyncJob>>, dead_letters: Mutex<Vec<DeadLetterEntry>> }` 挂在
+`OnceLock<Arc<...>>` 上，创建任务只 push 内存 Vec。最赤裸的是两个私有函数：
+
+```rust
+async fn simulate_sync_step(target_system: &str, operation: &str) -> bool {
+    let _ = (target_system, operation);
+    true
+}
+```
+
+`simulate_compensation` 同样直接 `true`——**任何目标系统、任何操作都恒成功**，
+死信重放与批量重放也只是把内存条目改回 pending、计个数字。库里没有同步任务表与死信表。
+
+处理：11 条统一 `not_implemented(SYNC_NOT_IMPLEMENTED)`，删除 `SyncStore`、`get_sync_store`、
+`execute_sync_job`、`simulate_sync_step`、`simulate_compensation`，清掉 `Arc` / `Mutex` /
+`StatusCode` 导入。`delete_dead_letter` 原签名是 `Result<StatusCode, (StatusCode, Json<...>)>`，
+改为 `ApiResponse<serde_json::Value>` 才能走统一响应类型。文件 1101→561 行。
+
+**二、`master_data_sync_v2.rs`（706 行，0 sqlx，6 条端点）**
+
+`lazy_static! { static ref SYNC_ENGINE_V2_STORE: tokio::sync::Mutex<SyncEngineV2Store> }`，
+`SyncEngineV2Store::new()` 在启动时直接生成 `tenant-a/tenant-b/tenant-c × 3` 条假任务：
+状态按 `i % 4` 编成 completed/running/pending/failed，失败原因写「同步失败: 网络超时 #i」，
+优先级队列与 `tenant_stats` 也是内存记账。单测只覆盖 pub 类型的序列化。
+
+处理：6 条统一 `not_implemented(SYNC_V2_NOT_IMPLEMENTED)`，删除 store 与种子（注意插入点必须
+落在首个 `#[utoipa::path(` 之前，否则会把注解一起删掉——本批踩过）。文件 706→380 行。
+
+**三、`master_data_compliance_audit.rs`（1033 行，0 sqlx，9 条端点）**
+
+`LazyLock<ComplianceAuditStore { rules, findings, initialized }` 三个 `tokio::sync::Mutex`；
+`ensure_compliance_audit_initialized()` 首次调用时预置写死的合规规则清单与审计发现，
+规则框架（GDPR/SOX/ISO27001/数据治理/内部策略/自定义）与评级（A–F）都在代码里算，
+报告与评分卡对内存数据汇总。库里没有合规规则表、审计发现表。
+
+处理：9 条统一 `not_implemented(COMPLIANCE_NOT_IMPLEMENTED)`，删除存储段与全部私有业务函数
+（`ensure_compliance_audit_initialized` / `create_compliance_rule` / `list_compliance_rules` /
+`run_compliance_check` / `get_audit_findings` / `resolve_finding` / `generate_audit_report` /
+`get_audit_scorecard` / `get_compliance_audit_stats` 等），清掉 `LazyLock` 导入。
+types（`ComplianceRule`、`AuditFinding`、`AuditScorecard` 等）与请求 DTO 保留待整模块下线清理。
+文件 1033→429 行。
+
+契约：26 个 operation 的 `responses` 只做状态码同步——原有带 `content` 的 200 条目原样保留，
+`delete_dead_letter` 的 204 改为 200（源码注解与返回类型都已是 200），统一补 501（写明内存形态）
+与 500（「服务内部错误」）的纯 description。paths/ops 仍 4254/5780，逐 leaf 比对 54 处差异
+全部落在目标 op 的 `responses` 内。注解路径有 4 条带 `/api/erp` 前缀（合规审计的 rules/check/
+resolve/stats），其余为相对写法，`check-route-annotation-paths.py` 确认未登记漂移 0。
+
+### 本批结论（第二十六批）
+
+池内 17 条（sync 5 + sync_v2 4 + compliance 8）从「内存模拟 / 恒成功 / 预置种子」变为诚实 501；
+池外 9 条（`create_sync_job`、`get_sync_job`、`list_sync_jobs`、`retry_sync_job`、`cancel_sync_job`、
+`get_sync_stats`、`create_sync_job_v2`、`list_sync_jobs_v2`、`resolve_finding_handler` 等）一并处理，
+避免同模块一半真一半假。池 582/578 不变（P0 0 / P1 1 / P2 3）：501 不等于下线，端点仍然存在。
+nextest 1839 项全过（`test_sync_status_serialization` 等类型序列化单测保留）。
+
+## 第二十七批：erp 知识图谱 / 元数据 / 血缘影响 / 数据目录整家族诚实化（v253，PR #1163）
+
+沿用第二十六批的判定口径（`sqlx` 0 次 + 进程内 `LazyLock` 存储 + 硬编码种子），同片还有四个模块，
+共 42 条端点，一起处理避免「同一片一半真一半假」：
+
+**一、`master_data_graph.rs`（2055 行，0 sqlx，14 条）**
+
+`KnowledgeGraphStore` 六个 `RwLock<Vec<_>>`（graph_nodes / graph_edges / concepts / triples /
+inference_rules / initialized），`ensure_knowledge_graph_initialized()` 按 6 个域
+（客户 5 个 / 供应商 4 个 / 物料 6 个 / 员工 4 个 / 会计科目 3 个 / 组织 3 个）现编节点，
+实体名写死 `C001 华信科技有限公司`、`C002 盛达贸易集团`、`C003 恒泰制造股份` 等，
+地址统一「北京市朝阳区」「上海市浦东新区」，边按域内/跨域规则批量生成。
+图遍历、最短路径、多跳、三元组推理、相似实体与关联推荐全部对这张内存图做算法。
+文件 2055→619 行，删除存储段、`// ==== 图算法实现 ====` 与 `// ==== 推荐引擎实现 ====` 两整段。
+
+**二、`master_data_metadata.rs`（899 行，0 sqlx，11 条）**
+
+`MetadataStore` 三个 `tokio::sync::Mutex<Vec<_>>`（schemas / records / relations），
+`ensure_metadata_initialized()` 预置 `schema-customer-v1`「客户元数据」等硬编码 schema
+（字段名 `customer_name`、类型 String、required 等全在代码里）。创建/更新 schema、记录校验、
+upsert、查询、关系登记全部内存操作。文件 899→378 行。
+
+**三、`master_data_lineage_impact.rs`（1299 行，0 sqlx，10 条）**
+
+`LineageTraceStore`（nodes / edges / impact_reports / initialized），
+`ensure_lineage_trace_initialized()` 按 8 个域与 `CUST001 华信科技`、`CUST002 盛达贸易`、
+`CUST003 恒泰制造` 等实体现编血缘节点与边。溯源、上下游、数据来源、影响分析、
+关键路径、环检测全部对内存图计算。文件 1299→341 行；
+删除三处「功能」段（Part 1/2/3），保留三个 Handler 段。
+
+**四、`master_data_catalog.rs`（694 行，0 sqlx，7 条）**
+
+`DataCatalogStore`（entries / initialized），`ensure_catalog_initialized()` 预置
+`catalog-001`「客户主数据」（负责部门「销售部」、负责人「张三」）等种子。检索、条目 CRUD、
+热度榜、统计全部内存计算。文件 694→247 行。
+
+处理：42 条统一 `not_implemented`（四条文案：GRAPH / METADATA / LINEAGE / CATALOG），
+删除四个 store 与初始化器（含全部种子）、图算法与推荐引擎、血缘/影响/目录的全部私有实现；
+清掉随之失效的 `LazyLock`、`RwLock`、`HashSet`、`VecDeque`、`TopemsError` 导入。
+types 与请求 DTO 保留待整模块下线清理。`cargo check -p topems-erp` 0 error 0 warning。
+
+契约：42 个 operation 的 `responses`——保留原 200（`get_graph_stats` 原有 500 一并归一为
+「服务内部错误」），统一补 501（写明内存种子形态）与 500 的纯 description。
+paths/ops 仍 4254/5780，逐 leaf 比对 84 处差异全部落在目标 op 的 `responses` 内；
+注解路径全部为相对写法，`check-route-annotation-paths.py` 未登记漂移 0。
+
+### 本批结论（第二十七批）
+
+池内 16 条（graph 5、metadata 4、lineage 4、catalog 3 类）从「对硬编码种子算图/算元数据」变为诚实 501；
+池外 26 条一并处理。池 582/578 不变（P0 0 / P1 1 / P2 3），501 不等于下线。
+nextest 1839 项全过。
+
+## 第二十八批：erp 服务注册诚实化 + HR 代理假成功修复（v254，PR #1164）
+
+继续扫描剩余 `sqlx` 0 次的 erp 模块，先把「不是假数据」的排除掉，避免误伤：
+
+- `health.rs`（2 条）：`shared_core::simple_health_check` 带真实 `system_pool` DB 检查，是真实现。
+- `procurement_e2e.rs`（2 条）：`validate_procurement_chain` 是纯计算校验器（PO/GRN/发票/付款数量与金额平衡、复式记账平衡），输入由调用方传入、不需要数据库，是真实现。
+- `master_data_gateway.rs`（4 条）与 `master_data_maturity.rs`（4 条）：内存 store 无疑是假的，但**前端已完整接线**
+  （`apps/web/src/api/erp/mdmGateway.ts` 的 route/batch/aggregate/stats、`MdmGatewayPage.tsx`、
+  `api/erp/core/mdmRefs.ts` 的 `maturity/compare`）。单方面改 501 会打断页面，属「不留隐患」的反面，
+  不放进本批，登记为「需真实现或前后端一起下线」。
+
+本批只处理两处可安全动的：
+
+**一、`master_data_service_registry.rs`（6 条，0 sqlx，前端 0 引用）**
+
+`lazy_static` 的 `SERVICE_REGISTRY: Mutex<ServiceRegistryStore>`，`new()` 预置 4 个服务：
+`svc-erp`（ERP 服务，`http://erp:8080`，domains customer/supplier/material）、`svc-crm`、`svc-finance`、`svc-hr`，
+状态一律 `"healthy"`，`capabilities` 写死 read/write。注册、注销、心跳（只把 `last_heartbeat` 改成当前时间）、
+健康检查全部改进程内 `HashMap`，没有真实服务发现或探测。
+
+处理：6 条统一 `not_implemented(SERVICE_REGISTRY_NOT_IMPLEMENTED)`，删除 store 与 4 条种子、
+清掉 `std::collections::HashMap` 导入；类型与请求 DTO 保留。文件 439→243 行。
+
+**二、`hr_proxy.rs`（15 个代理 op，两处假成功）**
+
+代理本身是真的（`TypedServiceClient<HrmApi>` + 租户头透传），但两处把错误改写成成功：
+
+- 下游 404（HRM 尚未实现的 dashboard/payrolls/attendances/by-user 等端点）被改写成
+  `HTTP 200 + {"code":200,"success":true,"data":null}`，注释写「避免前端裸 404」——正是
+  「空返回 + 查询成功」。改为原样透传 404，body `code:404, success:false`。
+- 下游不可用时返回 `{"code":502,...}` 但 HTTP 状态仍是 200——「错误当成功」。改为真实 `502 Bad Gateway`。
+
+15 个 op 的注解补 404（上游未实现，原样透传）与 502（HRM 不可用）两条纯 description。
+
+契约：6 个服务注册 op 保留原 200、补 501/500；15 个 HR 代理 op 保留原 200、补 404/502。
+paths/ops 仍 4254/5780，逐 leaf 比对 42 处差异全部落在目标 op 的 `responses` 内。
+
+### 本批结论（第二十八批）
+
+- 池内 6 条（service_registry 5 + `proxy_get_attendance` 1）从「内存服务清单」变为诚实 501；
+  `mdm_service_health` 在池里标「非前端绑定」，一并 501。
+- HR 代理 15 条不再把 404/502 包装成 200 成功（前端 0 调用，改动不影响现有页面）。
+- 池 582/578 不变（P0 0 / P1 1 / P2 3）。
+- 遗留（明确登记，不在本批擅动）：`master_data_gateway` 4 条与 `master_data_maturity` 4 条前端已接线，
+  需真实现（网关真转发 + 统计落库 / 成熟度评估落表）或前后端一起下线，单改 501 会断页面。
+
+## 第二十九批：MDM 网关改真转发（v255，PR #1165）
+
+`master_data_gateway.rs` 原来是纯内存网关：`mdm_gateway_route` / `mdm_gateway_batch` 不做任何
+转发，直接返回 `status: 200` 加 `"routed_to": "erp"`、`"data": {"success": true}` 的假回执；
+`mdm_gateway_aggregate` 对每个实体返回写死的 `total: 100` / `active: 85` / `quality_score: 87.5`；
+`mdm_gateway_stats` 的 `routes` 是 3 条硬编码路由（带 `rate_limit: 1000/500/200` 等并不存在的
+限流值），`request_count` 只在这几个假 handler 内部自增。前端 `apps/web/src/api/erp/mdmGateway.ts`、
+`MdmGatewayPage.tsx`、`module-configs/erp/config.ts` 已完整接线，页面也已标注「不转发下游」。
+
+处理（v255，4 条）：
+
+- `mdm_gateway_route` / `mdm_gateway_batch`：改为真实 HTTP 转发到聚合入口
+  `MONOLITH_SERVICE_URL`（沿用 `TypedServiceClient::from_env` 的既有约定），未配置时回落
+  `http://localhost:${ERP_PORT:-8010}`；只允许 `/api/` 开头的路径，拒绝协议、`..` 与网关自身
+  前缀（防 SSRF 与递归）；透传白名单头（authorization / content-type / accept / x-tenant-id /
+  x-request-id）；下游状态码、响应体（非 JSON 按 8KB 截断为字符串）与真实耗时原样返回。
+  方法与路径非法 400，下游不可达或超时 502（真实 HTTP 状态，不再包成 200）。
+- `mdm_gateway_aggregate`：没有可核实的多服务聚合数据源，返回 501，不再造
+  `total / active / quality_score`。
+- `mdm_gateway_stats`：改为 `AtomicU64` 真实计数器（进程内累计、重启清零）；`routes` 改为真实
+  可转发的 `/api/<service>/` 前缀清单，`rate_limit` 从假的 1000/500/200 改为 0（当前无流控），
+  并新增 `target_base` 与 `aggregate_implemented: false` 供联调核对。
+- 前端：`mdmGateway.ts` 头注释与 `GatewayStats` 类型同步；`MdmGatewayPage` 的说明文案
+  （zh/en `erp.mdm_gateway_page.memory_notice`）改为「真实转发 + 统计为进程内计数 + 聚合未实现」。
+
+新增单测覆盖方法白名单与大小写、转发路径拒绝 `://`/`..`/自身前缀、`derived_routes` 无虚假限流、
+透传头白名单；网关模块 26 个测试全部通过。
+
+契约：同步 4 个 op 的responses（route 200/400/502/500、batch 200/500、aggregate 200/501/500、
+stats 200），paths/ops 仍 4254/5780，6 处 leaf 差异全部落在目标 op 内。
+
+### 本批结论（第二十九批）
+
+MDM 网关联调台从「假回执」变成真实转发：页面发出的请求真的打到聚合入口并原样回传下游结果，
+`aggregate` 明确 501，统计项全部有真实来源。同为前端已接线的 `master_data_maturity`（4 条）
+留待下一批按「真实现成熟度评估落表」或「前后端一起下线」处理。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

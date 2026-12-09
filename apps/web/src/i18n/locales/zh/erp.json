@@ -736,7 +736,7 @@
   "erp.nav.erp-mdm-gateway_desc": "主数据网关的路由/批量/聚合/统计联调（内存态实现）",
   "erp.mdm_gateway_page.title": "MDM 网关联调台",
   "erp.mdm_gateway_page.subtitle": "主数据网关：单条路由、批量路由与运行统计",
-  "erp.mdm_gateway_page.memory_notice": "注意：后端网关目前为进程内内存态实现（路由表硬编码、响应不落库、不转发下游）。本页用于联调与自测，不代表生产级网关能力。",
+  "erp.mdm_gateway_page.memory_notice": "说明：本页请求会由后端网关真实转发到聚合入口（MONOLITH_SERVICE_URL，未配置时回落本服务端口），下游鉴权、状态码与响应体原样透传；统计为进程内累计的转发计数，重启清零；聚合查询暂未实现（返回 501）。",
   "erp.mdm_gateway_page.stats_title": "网关统计",
   "erp.mdm_gateway_page.stat_requests": "累计请求",
   "erp.mdm_gateway_page.stat_errors": "错误数",
