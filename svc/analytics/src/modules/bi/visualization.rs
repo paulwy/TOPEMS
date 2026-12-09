@@ -322,7 +322,10 @@ pub async fn get_chart_link_config(
             }
         },
         None => {
-            return Json(topems_shared_core::response::error_value(404, "看板不存在或已删除"));
+            return Json(topems_shared_core::response::error_value(
+                404,
+                "看板不存在或已删除",
+            ));
         }
     };
 
@@ -388,7 +391,10 @@ pub async fn update_chart_link_config(
         if source.is_empty() || target.is_empty() {
             return Json(topems_shared_core::response::error_value(
                 400,
-                &format!("第 {} 条联动规则缺少 source_widget_id / target_widget_id", idx + 1),
+                &format!(
+                    "第 {} 条联动规则缺少 source_widget_id / target_widget_id",
+                    idx + 1
+                ),
             ));
         }
         if source.len() > 64 || target.len() > 64 {
@@ -473,7 +479,10 @@ pub async fn update_chart_link_config(
         }
     };
     if updated.is_none() {
-        return Json(topems_shared_core::response::error_value(404, "看板不存在或已删除"));
+        return Json(topems_shared_core::response::error_value(
+            404,
+            "看板不存在或已删除",
+        ));
     }
     if let Err(e) = tx.commit().await {
         return Json(topems_shared_core::response::error_value(
@@ -587,7 +596,10 @@ pub async fn get_drilldown_config(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    info!("Getting drilldown config for widget(not implemented): {}", widget_id);
+    info!(
+        "Getting drilldown config for widget(not implemented): {}",
+        widget_id
+    );
     Json(topems_shared_core::response::error_value(
         501,
         "下钻配置读取未接入：无下钻配置存储，此前返回空 levels 属假成功（Not Implemented）",
@@ -735,7 +747,10 @@ pub async fn create_chart_annotation(
     }
     let content = req.content.trim().to_string();
     if content.is_empty() {
-        return Json(topems_shared_core::response::error_value(400, "注释内容不能为空"));
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "注释内容不能为空",
+        ));
     }
     if content.chars().count() > 2000 {
         return Json(topems_shared_core::response::error_value(
@@ -839,7 +854,10 @@ pub async fn get_fullscreen_chart(
     State(_state): State<AppState>,
     Path(widget_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    info!("Getting fullscreen chart for widget(not implemented): {}", widget_id);
+    info!(
+        "Getting fullscreen chart for widget(not implemented): {}",
+        widget_id
+    );
     Json(topems_shared_core::response::error_value(
         501,
         "图表全屏未接入：无独立渲染页面，此前返回指向 export 的假 URL（Not Implemented）",
