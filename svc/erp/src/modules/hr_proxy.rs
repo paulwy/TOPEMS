@@ -50,16 +50,17 @@ async fn proxy_hrm_get(
             let status = resp.status();
             let bytes = resp.bytes().await.unwrap_or_default();
             let json: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-            // 下游 HRM 尚未实现该代理端点（dashboard/payrolls/attendances/by-user 等）
-            // 会返回 404 空响应。此处兜底为 200 空数据信封，避免前端裸 404（待上游支持）。
+            // 下游 HRM 尚未实现该代理端点（dashboard/payrolls/attendances/by-user 等）会返回 404。
+            // 原实现把 404 改写为 HTTP 200 + success:true + data:null，属「空返回 + 查询成功」的假成功；
+            // 现原样透传 404，body 明确标注上游未实现，由调用方按错误处理。
             if status == axum::http::StatusCode::NOT_FOUND {
                 let fallback = serde_json::json!({
-                    "code": 200,
-                    "success": true,
+                    "code": 404,
+                    "success": false,
                     "data": null,
-                    "message": "HRM 上游暂未支持该接口，返回空数据（待上游支持）"
+                    "message": "HRM 上游暂未实现该接口"
                 });
-                return (axum::http::StatusCode::OK, axum::Json(fallback)).into_response();
+                return (axum::http::StatusCode::NOT_FOUND, axum::Json(fallback)).into_response();
             }
             let mut response = (status, Json(json)).into_response();
             response.headers_mut().insert(
@@ -72,12 +73,17 @@ async fn proxy_hrm_get(
             );
             response
         }
-        Err(e) => Json(serde_json::json!({
-            "code": 502,
-            "message": format!("HRM service unavailable: {}", e),
-            "data": null,
-        }))
-        .into_response(),
+        // 原实现 body 写 code:502 但 HTTP 状态仍是 200，属「错误当成功」；现返回真实 502。
+        Err(e) => (
+            axum::http::StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({
+                "code": 502,
+                "success": false,
+                "message": format!("HRM service unavailable: {}", e),
+                "data": null,
+            })),
+        )
+            .into_response(),
     }
 }
 
@@ -90,7 +96,7 @@ async fn proxy_hrm_get(
     tag = "HrProxy",
     operation_id = "proxy_list_employees",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_list_employees(
@@ -114,7 +120,7 @@ pub async fn proxy_list_employees(
     tag = "HrProxy",
     operation_id = "proxy_get_employee",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_get_employee(
@@ -133,7 +139,7 @@ pub async fn proxy_get_employee(
     tag = "HrProxy",
     operation_id = "proxy_get_employee_by_user",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_get_employee_by_user(
@@ -154,7 +160,7 @@ pub async fn proxy_get_employee_by_user(
     tag = "HrProxy",
     operation_id = "proxy_list_departments",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_list_departments(
@@ -178,7 +184,7 @@ pub async fn proxy_list_departments(
     tag = "HrProxy",
     operation_id = "proxy_get_department",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_get_department(
@@ -197,7 +203,7 @@ pub async fn proxy_get_department(
     tag = "HrProxy",
     operation_id = "proxy_get_department_tree",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_get_department_tree(
@@ -222,7 +228,7 @@ pub async fn proxy_get_department_tree(
     tag = "HrProxy",
     operation_id = "proxy_list_companies",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_list_companies(
@@ -246,7 +252,7 @@ pub async fn proxy_list_companies(
     tag = "HrProxy",
     operation_id = "proxy_get_company",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_get_company(
@@ -267,7 +273,7 @@ pub async fn proxy_get_company(
     tag = "HrProxy",
     operation_id = "proxy_list_positions",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_list_positions(
@@ -291,7 +297,7 @@ pub async fn proxy_list_positions(
     tag = "HrProxy",
     operation_id = "proxy_get_position",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_get_position(
@@ -312,7 +318,7 @@ pub async fn proxy_get_position(
     tag = "HrProxy",
     operation_id = "proxy_list_payrolls",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_list_payrolls(
@@ -330,7 +336,7 @@ pub async fn proxy_list_payrolls(
     tag = "HrProxy",
     operation_id = "proxy_get_payroll",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_get_payroll(
@@ -351,7 +357,7 @@ pub async fn proxy_get_payroll(
     tag = "HrProxy",
     operation_id = "proxy_list_attendances",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_list_attendances(
@@ -375,7 +381,7 @@ pub async fn proxy_list_attendances(
     tag = "HrProxy",
     operation_id = "proxy_get_attendance",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 pub async fn proxy_get_attendance(
@@ -427,7 +433,7 @@ pub fn proxy_routes() -> axum::Router<ApiState> {
     tag = "HrProxy",
     operation_id = "proxy_hrm_dashboard",
     responses(
-        (status = 200, description = "操作成功"),
+        (status = 200, description = "操作成功"),(status = 404, description = "HRM 上游未实现该接口（原样透传 404）"),(status = 502, description = "HRM 服务不可用"),
     ),
 )]
 async fn proxy_hrm_dashboard(

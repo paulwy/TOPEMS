@@ -1573,3 +1573,17 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 42 个 op 的 `responses`（保留 200，新增 501/500 纯描述），paths/ops 仍 4254/5780，84 处 leaf 差异全在目标 op 内。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十七批」。
+
+## v254（erp 服务注册诚实化 + HR 代理假成功修复，582/578 不变，#1164）
+
+| 对象 | 规模 | 端点 | 现状 |
+|---|---|---|---|
+| `master_data_service_registry.rs` | 439 行，0 sqlx | 6 | 预置 svc-erp/svc-crm/svc-finance/svc-hr 四条硬编码服务（endpoint `http://erp:8080`，状态一律 healthy），注册/心跳只改内存 → 诚实 501 |
+| `hr_proxy.rs` | 真代理 | 15 | 下游 404 被改写成 200+success:true+data:null、下游故障 body 写 502 但 HTTP 200 → 透传 404 / 真实 502，注解补 404/502 |
+
+排除项（不是假数据）：`health.rs`（真 DB 健康检查）、`procurement_e2e.rs`（纯计算校验器，输入由调用方传入）。
+遗留项：`master_data_gateway` 4 条、`master_data_maturity` 4 条前端已接线（`mdmGateway.ts`/`MdmGatewayPage.tsx`/`mdmRefs.ts`），需真实现或前后端一起下线，单改 501 会断页面。
+
+契约：同步 21 个 op 的 `responses`（6 个 501/500、15 个 404/502），paths/ops 仍 4254/5780，42 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十八批」。

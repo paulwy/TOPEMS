@@ -1257,6 +1257,52 @@ paths/ops 仍 4254/5780，逐 leaf 比对 84 处差异全部落在目标 op 的 
 池外 26 条一并处理。池 582/578 不变（P0 0 / P1 1 / P2 3），501 不等于下线。
 nextest 1839 项全过。
 
+## 第二十八批：erp 服务注册诚实化 + HR 代理假成功修复（v254，PR #1164）
+
+继续扫描剩余 `sqlx` 0 次的 erp 模块，先把「不是假数据」的排除掉，避免误伤：
+
+- `health.rs`（2 条）：`shared_core::simple_health_check` 带真实 `system_pool` DB 检查，是真实现。
+- `procurement_e2e.rs`（2 条）：`validate_procurement_chain` 是纯计算校验器（PO/GRN/发票/付款数量与金额平衡、复式记账平衡），输入由调用方传入、不需要数据库，是真实现。
+- `master_data_gateway.rs`（4 条）与 `master_data_maturity.rs`（4 条）：内存 store 无疑是假的，但**前端已完整接线**
+  （`apps/web/src/api/erp/mdmGateway.ts` 的 route/batch/aggregate/stats、`MdmGatewayPage.tsx`、
+  `api/erp/core/mdmRefs.ts` 的 `maturity/compare`）。单方面改 501 会打断页面，属「不留隐患」的反面，
+  不放进本批，登记为「需真实现或前后端一起下线」。
+
+本批只处理两处可安全动的：
+
+**一、`master_data_service_registry.rs`（6 条，0 sqlx，前端 0 引用）**
+
+`lazy_static` 的 `SERVICE_REGISTRY: Mutex<ServiceRegistryStore>`，`new()` 预置 4 个服务：
+`svc-erp`（ERP 服务，`http://erp:8080`，domains customer/supplier/material）、`svc-crm`、`svc-finance`、`svc-hr`，
+状态一律 `"healthy"`，`capabilities` 写死 read/write。注册、注销、心跳（只把 `last_heartbeat` 改成当前时间）、
+健康检查全部改进程内 `HashMap`，没有真实服务发现或探测。
+
+处理：6 条统一 `not_implemented(SERVICE_REGISTRY_NOT_IMPLEMENTED)`，删除 store 与 4 条种子、
+清掉 `std::collections::HashMap` 导入；类型与请求 DTO 保留。文件 439→243 行。
+
+**二、`hr_proxy.rs`（15 个代理 op，两处假成功）**
+
+代理本身是真的（`TypedServiceClient<HrmApi>` + 租户头透传），但两处把错误改写成成功：
+
+- 下游 404（HRM 尚未实现的 dashboard/payrolls/attendances/by-user 等端点）被改写成
+  `HTTP 200 + {"code":200,"success":true,"data":null}`，注释写「避免前端裸 404」——正是
+  「空返回 + 查询成功」。改为原样透传 404，body `code:404, success:false`。
+- 下游不可用时返回 `{"code":502,...}` 但 HTTP 状态仍是 200——「错误当成功」。改为真实 `502 Bad Gateway`。
+
+15 个 op 的注解补 404（上游未实现，原样透传）与 502（HRM 不可用）两条纯 description。
+
+契约：6 个服务注册 op 保留原 200、补 501/500；15 个 HR 代理 op 保留原 200、补 404/502。
+paths/ops 仍 4254/5780，逐 leaf 比对 42 处差异全部落在目标 op 的 `responses` 内。
+
+### 本批结论（第二十八批）
+
+- 池内 6 条（service_registry 5 + `proxy_get_attendance` 1）从「内存服务清单」变为诚实 501；
+  `mdm_service_health` 在池里标「非前端绑定」，一并 501。
+- HR 代理 15 条不再把 404/502 包装成 200 成功（前端 0 调用，改动不影响现有页面）。
+- 池 582/578 不变（P0 0 / P1 1 / P2 3）。
+- 遗留（明确登记，不在本批擅动）：`master_data_gateway` 4 条与 `master_data_maturity` 4 条前端已接线，
+  需真实现（网关真转发 + 统计落库 / 成熟度评估落表）或前后端一起下线，单改 501 会断页面。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
