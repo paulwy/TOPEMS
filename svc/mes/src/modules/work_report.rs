@@ -384,7 +384,11 @@ pub async fn list_work_reports(
         .into_iter()
         .map(|r| WorkReportResponse {
             id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
-            report_no: r.try_get::<String, _>("report_no").unwrap_or_default(),
+            report_no: r
+                .try_get::<Option<String>, _>("report_no")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             work_order_id: r
                 .try_get::<Option<Uuid>, _>("work_order_id")
                 .ok()
@@ -409,7 +413,11 @@ pub async fn list_work_reports(
                 .try_get::<Option<String>, _>("work_station_name")
                 .ok()
                 .flatten(),
-            reporter_name: r.try_get::<String, _>("reporter_name").unwrap_or_default(),
+            reporter_name: r
+                .try_get::<Option<String>, _>("reporter_name")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             report_date: r
                 .try_get::<Option<NaiveDate>, _>("report_date")
                 .ok()
