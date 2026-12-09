@@ -800,7 +800,7 @@ pub async fn retry_sync(
 #[derive(sqlx::FromRow)]
 struct SyncRecordRow {
     id: Uuid,
-    data_source_id: Uuid,
+    data_source_id: Option<Uuid>,
     data_source_name: Option<String>,
     status: String,
     sync_type: String,
@@ -818,7 +818,7 @@ impl From<SyncRecordRow> for SyncRecordResponse {
     fn from(row: SyncRecordRow) -> Self {
         Self {
             id: row.id,
-            data_source_id: row.data_source_id,
+            data_source_id: row.data_source_id.unwrap_or_default(),
             data_source_name: row.data_source_name,
             status: row.status,
             sync_type: row.sync_type,

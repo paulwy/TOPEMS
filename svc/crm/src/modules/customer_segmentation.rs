@@ -24,7 +24,7 @@ pub struct CustomerSegment {
     pub name: String,
     pub description: Option<String>,
     pub criteria: serde_json::Value,
-    pub customer_count: i64,
+    pub customer_count: Option<i64>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

@@ -112,7 +112,11 @@ impl Loader<uuid::Uuid> for TodoLoader {
             use sqlx::Row;
             for row in rows {
                 let id: uuid::Uuid = row.try_get("id").unwrap_or_default();
-                let title: String = row.try_get("title").unwrap_or_default();
+                let title: String = row
+                    .try_get::<Option<String>, _>("title")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default();
                 let created_at: chrono::DateTime<chrono::Utc> = row
                     .try_get("created_at")
                     .unwrap_or_else(|_| chrono::Utc::now());
