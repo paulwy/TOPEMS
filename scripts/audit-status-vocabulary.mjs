@@ -14,6 +14,7 @@
  * 用法：
  *   node scripts/audit-status-vocabulary.mjs                  # 打印摘要
  *   node scripts/audit-status-vocabulary.mjs --write-report   # 写 markdown + json
+ *   node scripts/audit-status-vocabulary.mjs --check          # 只读校验两产物与代码一致（忽略时间戳与 samples 行号）
  *   node scripts/audit-status-vocabulary.mjs --json           # 只吐 json
  *   node scripts/audit-status-vocabulary.mjs --gate           # 新增未登记值即 FAIL（配合 baseline）
  *
@@ -39,6 +40,7 @@ const OUT_JSON = path.join(REPO, 'scripts/ci/status-vocabulary-baseline.json');
 
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write-report');
+const CHECK = args.includes('--check');
 const JSON_ONLY = args.includes('--json');
 const GATE = args.includes('--gate');
 
@@ -310,6 +312,23 @@ if (args.includes('--selftest')) {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+  // 新鲜度归一化：仅生成时间不同不算漂移；count/内容变化必须能被识别
+  const jA = normalizeJsonForCompare(JSON.stringify({ generated_at: '2026-01-01T00:00:00.000Z', a: 1 }));
+  const jB = normalizeJsonForCompare(JSON.stringify({ generated_at: '2026-02-02T00:00:00.000Z', a: 1 }));
+  if (jA !== jB) bad.push('json 生成时间应被归一化，不构成漂移');
+  const jC = normalizeJsonForCompare(JSON.stringify({ generated_at: 'x', a: 2 }));
+  if (jA === jC) bad.push('json 内容变化不应被时间戳归一化掩盖');
+  const sA = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { values: [{ value: 'active', count: 1, samples: ['a.rs:1'] }] } } }));
+  const sB = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { values: [{ value: 'active', count: 1, samples: ['a.rs:99'] }] } } }));
+  if (sA !== sB) bad.push('samples 行号平移应被忽略，不构成漂移');
+  const sC = normalizeJsonForCompare(JSON.stringify({ frontend: { d: { values: [{ value: 'active', count: 2, samples: ['a.rs:1'] }] } } }));
+  if (sA === sC) bad.push('count 变化不应被 samples 归一化掩盖');
+  const mA = normalizeMdForCompare('> 生成时间：2026-01-01T00:00:00.000Z；脚本：x');
+  const mB = normalizeMdForCompare('> 生成时间：2026-02-02T00:00:00.000Z；脚本：x');
+  if (mA !== mB) bad.push('md 生成时间应被归一化，不构成漂移');
+  const mC = normalizeMdForCompare('> 生成时间：2026-01-01T00:00:00.000Z；脚本：x\n| pdm | 14 | 45 |');
+  if (mA === mC) bad.push('md 表格内容变化不应被时间戳归一化掩盖');
+
   if (bad.length) {
     console.error('[status-vocab] SELFTEST FAIL');
     for (const b of bad) console.error(`  - ${b}`);
@@ -406,6 +425,101 @@ report.summary = {
   db_constrained_columns: constraints.length,
 };
 
+// ---- 产物渲染 / 新鲜度校验 -------------------------------------------------
+// generated_at 与 md 头部「生成时间」是每次运行都变的元数据，新鲜度比对必须忽略，
+// 否则代码没动也会因时间戳恒红（regen-derived 当年因此把 vocab 排除在巡检外）。
+function renderJson(rep) {
+  return JSON.stringify(rep, null, 2) + '\n';
+}
+
+function renderMarkdown(rep) {
+  const md = [];
+  md.push('# 状态词表候选清单（代码反推）', '');
+  md.push(`> 生成时间：${rep.generated_at}；脚本：\`scripts/audit-status-vocabulary.mjs\``);
+  md.push('>', '> 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。');
+  md.push('> 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。');
+  md.push('> 「库内已覆盖」= 该值出现在同 schema 至少一条 status 约束里；不等于该列约束正确。', '');
+  md.push('## 汇总', '');
+  md.push(`- 前端：${rep.summary.frontend_domains} 个域、${rep.summary.frontend_values} 个不同值`);
+  md.push(`- 后端：${rep.summary.backend_services} 个服务、${rep.summary.backend_values} 个不同值`);
+  md.push(`- 代码用到但库内无任何约束覆盖的值：${rep.summary.uncovered_values} 个（前端+后端合计）`, '');
+  for (const [side, label] of [['frontend', '前端'], ['backend', '后端']]) {
+    md.push(`## ${label}词表`, '');
+    md.push('| 域 | 值数 | 出现次数 | 库内未覆盖 |', '|---|---|---|---|');
+    for (const [d, v] of Object.entries(rep[side])) {
+      md.push(`| ${d} | ${v.value_count} | ${v.occurrences} | ${v.uncovered_count}${v.note ? `（${v.note}）` : ''} |`);
+    }
+    md.push('');
+    md.push('<details><summary>展开明细</summary>', '');
+    for (const [d, v] of Object.entries(rep[side])) {
+      md.push(`### ${d}`, '');
+      md.push(v.values.map((x) => `${x.covered ? '' : '**'}${x.value}${x.covered ? '' : '**'}(${x.count})`).join('、'), '');
+    }
+    md.push('</details>', '');
+  }
+  return md.join('\n') + '\n';
+}
+
+// 比对前剔除两类易变元数据：
+//  - generated_at：每次运行都变的时间戳；
+//  - values[].samples：file:line 定位证据，会因无关代码插入/删除整体平移（如 nullable 收口），
+//    不代表状态语义变化。它仍会写入产物供人工定位，但不作为新鲜度硬门禁，避免高频噪音与基线合并冲突。
+function stripVolatile(node) {
+  if (Array.isArray(node)) return node.map(stripVolatile);
+  if (node && typeof node === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'generated_at' || k === 'samples') continue;
+      out[k] = stripVolatile(v);
+    }
+    return out;
+  }
+  return node;
+}
+
+function normalizeJsonForCompare(text) {
+  try {
+    return JSON.stringify(stripVolatile(JSON.parse(text)), null, 2);
+  } catch {
+    return text; // 非法 JSON 原样返回，交由差异/缺失逻辑报错
+  }
+}
+
+function normalizeMdForCompare(text) {
+  return text.replace(/(生成时间：)[0-9T:.Z-]+/g, '$1<TS>');
+}
+
+/** 只读新鲜度：已提交的 baseline/candidates 必须等于当前代码重新生成的结果（时间戳除外） */
+function checkFreshness() {
+  const expected = [
+    [OUT_JSON, renderJson(report), normalizeJsonForCompare],
+    [OUT_MD, renderMarkdown(report), normalizeMdForCompare],
+  ];
+  const problems = [];
+  for (const [file, want, normalize] of expected) {
+    if (!fs.existsSync(file)) {
+      problems.push(`${path.relative(REPO, file)} 缺失，先跑 --write-report`);
+      continue;
+    }
+    const committed = fs.readFileSync(file, 'utf8');
+    if (normalize(committed) !== normalize(want)) {
+      problems.push(`${path.relative(REPO, file)} 与代码重新生成结果不一致（count/values/note/汇总漂移；生成时间与 samples 行号已忽略）`);
+    }
+  }
+  if (problems.length) {
+    console.error('[status-vocab][Check] FAIL：派生基线过期');
+    for (const p of problems) console.error('  - ' + p);
+    console.error('  处置：node scripts/audit-status-vocabulary.mjs --write-report（或 bash scripts/ci/regen-assets.sh vocab --write）');
+    process.exit(1);
+  }
+  console.log('[status-vocab][Check] PASS：baseline/candidates 与当前代码一致（忽略生成时间戳）');
+  process.exit(0);
+}
+
+if (CHECK) {
+  checkFreshness();
+}
+
 if (JSON_ONLY) {
   console.log(JSON.stringify(report, null, 2));
 } else {
@@ -419,32 +533,8 @@ if (JSON_ONLY) {
 }
 
 if (WRITE) {
-  fs.writeFileSync(OUT_JSON, JSON.stringify(report, null, 2) + '\n', 'utf8');
-  const md = [];
-  md.push('# 状态词表候选清单（代码反推）', '');
-  md.push(`> 生成时间：${report.generated_at}；脚本：\`scripts/audit-status-vocabulary.mjs\``);
-  md.push('>', '> 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。');
-  md.push('> 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。');
-  md.push('> 「库内已覆盖」= 该值出现在同 schema 至少一条 status 约束里；不等于该列约束正确。', '');
-  md.push('## 汇总', '');
-  md.push(`- 前端：${report.summary.frontend_domains} 个域、${report.summary.frontend_values} 个不同值`);
-  md.push(`- 后端：${report.summary.backend_services} 个服务、${report.summary.backend_values} 个不同值`);
-  md.push(`- 代码用到但库内无任何约束覆盖的值：${report.summary.uncovered_values} 个（前端+后端合计）`, '');
-  for (const [side, label] of [['frontend', '前端'], ['backend', '后端']]) {
-    md.push(`## ${label}词表`, '');
-    md.push('| 域 | 值数 | 出现次数 | 库内未覆盖 |', '|---|---|---|---|');
-    for (const [d, v] of Object.entries(report[side])) {
-      md.push(`| ${d} | ${v.value_count} | ${v.occurrences} | ${v.uncovered_count}${v.note ? `（${v.note}）` : ''} |`);
-    }
-    md.push('');
-    md.push('<details><summary>展开明细</summary>', '');
-    for (const [d, v] of Object.entries(report[side])) {
-      md.push(`### ${d}`, '');
-      md.push(v.values.map((x) => `${x.covered ? '' : '**'}${x.value}${x.covered ? '' : '**'}(${x.count})`).join('、'), '');
-    }
-    md.push('</details>', '');
-  }
-  fs.writeFileSync(OUT_MD, md.join('\n') + '\n', 'utf8');
+  fs.writeFileSync(OUT_JSON, renderJson(report), 'utf8');
+  fs.writeFileSync(OUT_MD, renderMarkdown(report), 'utf8');
   console.log(`[status-vocab] 已写入 ${path.relative(ROOT, OUT_MD)} 与 ${path.relative(ROOT, OUT_JSON)}`);
 }
 

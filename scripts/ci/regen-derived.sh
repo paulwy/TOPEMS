@@ -17,14 +17,14 @@
 # 边界（为什么默认不整包写）：
 #   * openapi 重生成要 `cargo run -p topems-server --bin openapi-gen`（cargo build 级耗时），
 #     所以只在 --with-openapi 时处理；改路由的推送本来就由 openapi-gate 拦。
-#   * regen-assets --write 会顺带重写 status-vocabulary 两个文件（无关 churn），
-#     这里只取 checksums / manifest。
+#   * status-vocab 由独立 step 巡检（--check 忽略生成时间戳，人工 note 走
+#     status-vocab-notes.json 覆盖）；run_assets 只取 checksums/manifest，避免 --write 连带。
 #   * 不碰生产库写入；manifest 追加条目仍带「待人工补写」标记，需人工复核 destructive_scan。
 #
 # 用法：
-#   bash scripts/ci/regen-derived.sh                     # 只读巡检（assets + msmap）
+#   bash scripts/ci/regen-derived.sh                     # 只读巡检（assets + msmap + vocab）
 #   bash scripts/ci/regen-derived.sh --with-openapi      # 连 spec 漂移一起巡检（慢，需 Rust）
-#   bash scripts/ci/regen-derived.sh --write             # 重生成 assets + msmap 并复核
+#   bash scripts/ci/regen-derived.sh --write             # 重生成 assets + msmap + vocab 并复核
 #   bash scripts/ci/regen-derived.sh --write --with-openapi
 #   bash scripts/ci/regen-derived.sh --selftest          # 自检：假仓库里造漂移，断言 check 判红
 #
@@ -87,6 +87,15 @@ run_msmap() {
     node scripts/generate-module-service-map.mjs --write
   else
     node scripts/generate-module-service-map.mjs --check
+  fi
+}
+
+# shellcheck disable=SC2329 # 经 step "<label>" run_vocab 间接调用
+run_vocab() {
+  if [ "$MODE" = "write" ]; then
+    bash scripts/ci/regen-assets.sh vocab --write
+  else
+    bash scripts/ci/regen-assets.sh vocab
   fi
 }
 
@@ -153,6 +162,7 @@ fi
 # ---- run -------------------------------------------------------------------
 step "assets(checksums+manifest)" run_assets
 step "module-service-map" run_msmap
+step "status-vocab" run_vocab
 if [ "$WITH_OPENAPI" = "1" ]; then
   step "openapi(spec 地板 + 覆盖)" run_openapi
 fi
