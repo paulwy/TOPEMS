@@ -1,7 +1,7 @@
 use axum::{
+    Json,
     extract::{Extension, Path, Query, State},
     http::HeaderMap,
-    Json,
 };
 use rust_decimal::Decimal;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -11,12 +11,12 @@ use crate::models::consolidation::*;
 use crate::modules::consolidation_report_approval_status::ConsolidationReportApprovalStatus;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::PaginatedResponse;
-use topems_shared_core::{response::ApiResponse, TopemsError};
+use topems_shared_core::{TopemsError, response::ApiResponse};
 
-use super::common::{
-    call_finance_core_approval, log_audit, require_action_permission, ConsolidationListParams,
-};
 use super::ApiState;
+use super::common::{
+    ConsolidationListParams, call_finance_core_approval, log_audit, require_action_permission,
+};
 
 #[utoipa::path(
     get,
@@ -281,7 +281,91 @@ pub async fn generate_report(
     let parent_net_profit = net_profit - minority_interest;
     let company_count = i32::try_from(per_company.len()).unwrap_or(i32::MAX);
 
-    // 3) 落库：状态 draft + approval pending，金额全部来自真实汇总（无 rand、无占位）。
+    // 3) 内部交易抵消：只取「已确认、尚未落地抵消凭证」的记录。
+    //    eliminated 状态的记录说明抵消凭证已入账、账里已经净过，再扣一次就是重复抵消。
+    let scope_ids: Vec<Uuid> = companies.iter().map(|(id, ..)| *id).collect();
+    let internal_rows: Vec<(String, String, Decimal, Uuid, Uuid)> = match sqlx::query_as(
+        r#"
+        SELECT transaction_no, transaction_type, amount, from_company_id, to_company_id
+        FROM erp.internal_transactions
+        WHERE deleted_at IS NULL
+          AND elimination_status = 'confirmed'
+          AND (period = $1 OR period = $2)
+          AND from_company_id = ANY($3)
+          AND to_company_id = ANY($3)
+        ORDER BY transaction_no
+        "#,
+    )
+    .bind(&period_month)
+    .bind(&period_ledger)
+    .bind(&scope_ids)
+    .fetch_all(&mut **txn)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "读取内部交易失败");
+            return ApiResponse::from(TopemsError::Internal("读取内部交易失败".to_string()));
+        }
+    };
+
+    let mut elim_income: Vec<serde_json::Value> = Vec::new();
+    let mut elim_balance: Vec<serde_json::Value> = Vec::new();
+    let mut elim_revenue = Decimal::ZERO;
+    let mut elim_cogs = Decimal::ZERO;
+    let mut elim_current = Decimal::ZERO;
+    let mut eliminated_pairs: std::collections::BTreeSet<(Uuid, Uuid)> =
+        std::collections::BTreeSet::new();
+
+    for (no, ty, amount, from, to) in &internal_rows {
+        match EliminationBucket::of(ty) {
+            Some(EliminationBucket::IncomeStatement) => {
+                elim_revenue += *amount;
+                elim_cogs += *amount;
+                elim_income.push(serde_json::json!({
+                    "transaction_no": no,
+                    "transaction_type": ty,
+                    "from_company_id": from,
+                    "to_company_id": to,
+                    "amount": amount.to_string(),
+                }));
+                eliminated_pairs.insert((*from, *to));
+            }
+            Some(EliminationBucket::BalanceSheet) => {
+                elim_current += *amount;
+                elim_balance.push(serde_json::json!({
+                    "transaction_no": no,
+                    "transaction_type": ty,
+                    "from_company_id": from,
+                    "to_company_id": to,
+                    "amount": amount.to_string(),
+                }));
+                eliminated_pairs.insert((*from, *to));
+            }
+            // 类型是封闭集合（内部交易表只允许 current_account / sale_purchase），
+            // 出现别的值说明数据被绕过接口写入，必须显式报错而不是猜。
+            None => {
+                tracing::error!(transaction_no = %no, transaction_type = %ty, "内部交易类型不可归类");
+                return ApiResponse::from(TopemsError::BusinessLogic(format!(
+                    "内部交易 {no} 的类型 `{ty}` 无法归类为往来或购销，请先修正数据再生成合并报表"
+                )));
+            }
+        }
+    }
+
+    // 往来抵消按「流动资产 / 流动负债」同额扣减：映射表暂不区分应收/应付明细，
+    // 同额扣减后资产负债仍平衡（资产与负债各减同一笔）。
+    let applied_income = elim_revenue.min(revenue).min(cogs);
+    let applied_balance = elim_current.min(current_assets).min(current_liabilities);
+    revenue -= applied_income;
+    cogs -= applied_income;
+    current_assets -= applied_balance;
+    total_assets -= applied_balance;
+    current_liabilities -= applied_balance;
+    total_liabilities -= applied_balance;
+    let eliminated_company_count = i32::try_from(eliminated_pairs.len()).unwrap_or(i32::MAX);
+
+    // 4) 落库：状态 draft + approval pending，金额全部来自真实汇总（无 rand、无占位）。
     let tenant_id = scope_tenant.or_else(|| {
         claims
             .tenant_id
@@ -305,10 +389,10 @@ pub async fn generate_report(
              generated_at, generated_by)
         VALUES
             ($1::uuid, $2, $3, $4::uuid, $5, $6, $7, $8, $9,
-             'draft', 'pending', $10, 0,
-             $11::numeric, $12::numeric, $13::numeric,
-             $14::numeric, $15::numeric, $16::numeric, $17::numeric, $18::numeric,
-             now(), $19::uuid)
+             'draft', 'pending', $10, $11,
+             $12::numeric, $13::numeric, $14::numeric,
+             $15::numeric, $16::numeric, $17::numeric, $18::numeric, $19::numeric,
+             now(), $20::uuid)
         RETURNING id
         "#,
     )
@@ -322,6 +406,7 @@ pub async fn generate_report(
     .bind(month)
     .bind(quarter)
     .bind(company_count)
+    .bind(eliminated_company_count)
     .bind(total_assets)
     .bind(total_liabilities)
     .bind(total_equity)
@@ -443,14 +528,31 @@ pub async fn generate_report(
         ));
     }
 
+    // 抵消明细挂到被扣减的行上，审计时能逐笔追到是哪几笔内部交易抵掉的。
+    let elimination_detail = |code: &str| -> serde_json::Value {
+        let (bucket, applied, items) = match code {
+            "BS002" | "BS005" => ("current_account", applied_balance, &elim_balance),
+            "IS001" | "IS002" => ("sale_purchase", applied_income, &elim_income),
+            _ => return serde_json::Value::Array(Vec::new()),
+        };
+        if items.is_empty() {
+            return serde_json::Value::Array(Vec::new());
+        }
+        serde_json::json!({
+            "bucket": bucket,
+            "applied": applied.to_string(),
+            "items": items,
+        })
+    };
+
     for (idx, (code, name, amount, detail)) in lines.iter().enumerate() {
         let line_no = i32::try_from(idx + 1).unwrap_or(i32::MAX);
         if let Err(e) = sqlx::query(
             r#"
             INSERT INTO erp.consolidation_report_lines
                 (tenant_id, report_id, line_no, item_code, item_name, item_level,
-                 current_period, company_breakdown)
-            VALUES ($1::uuid, $2::uuid, $3, $4, $5, 1, $6::numeric, $7)
+                 current_period, company_breakdown, elimination_breakdown)
+            VALUES ($1::uuid, $2::uuid, $3, $4, $5, 1, $6::numeric, $7, $8)
             "#,
         )
         .bind(tenant_id)
@@ -460,6 +562,7 @@ pub async fn generate_report(
         .bind(name)
         .bind(*amount)
         .bind(detail.clone())
+        .bind(elimination_detail(code))
         .execute(&mut **txn)
         .await
         {
@@ -484,6 +587,25 @@ pub async fn generate_report(
         Err(e) => {
             tracing::error!(error = %e, "回读合并报表失败");
             ApiResponse::from(TopemsError::Internal("回读合并报表失败".to_string()))
+        }
+    }
+}
+
+/// 内部交易抵消的两条通道：购销冲收入成本，往来冲流动资产负债。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EliminationBucket {
+    IncomeStatement,
+    BalanceSheet,
+}
+
+impl EliminationBucket {
+    /// 类型是封闭集合（`internal_transactions` 只允许这两种），
+    /// 返回 `None` 表示数据异常，由调用方显式报错，不做兜底归类。
+    fn of(transaction_type: &str) -> Option<Self> {
+        match transaction_type {
+            "sale_purchase" => Some(Self::IncomeStatement),
+            "current_account" => Some(Self::BalanceSheet),
+            _ => None,
         }
     }
 }
@@ -924,6 +1046,21 @@ mod p0_tests {
         .await;
         assert_eq!(resp.code, 403);
         assert!(resp.data.is_none());
+    }
+
+    #[test]
+    fn elimination_bucket_maps_closed_set_and_rejects_unknown() {
+        assert_eq!(
+            EliminationBucket::of("sale_purchase"),
+            Some(EliminationBucket::IncomeStatement)
+        );
+        assert_eq!(
+            EliminationBucket::of("current_account"),
+            Some(EliminationBucket::BalanceSheet)
+        );
+        // 大小写/别名都不放过：写入侧只允许这两个规范值，其他一律显式报错。
+        assert_eq!(EliminationBucket::of("SALE_PURCHASE"), None);
+        assert_eq!(EliminationBucket::of("loan"), None);
     }
 
     #[test]
