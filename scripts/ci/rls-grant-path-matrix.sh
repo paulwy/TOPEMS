@@ -62,7 +62,14 @@ def load(path):
     return d
 
 ctx, none = load(tctx), load(tnone)
-allow = json.load(open(os.path.join(root, 'scripts/ci/rls-grant-legacy-allowlist.json')))['files']
+raw = json.load(open(os.path.join(root, 'scripts/ci/rls-grant-legacy-allowlist.json')))
+# 兼容两种形态：{files: [...]} 与 {entries: [{file, reason}, ...]}（当前为后者）。
+if 'files' in raw:
+    allow = raw['files']
+elif 'entries' in raw:
+    allow = {e['file']: e for e in raw['entries'] if isinstance(e, dict) and 'file' in e}
+else:
+    raise SystemExit('[matrix] 豁免清单既无 files 也无 entries，拒绝继续')
 
 rows = []
 for f in sorted(allow):
