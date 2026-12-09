@@ -121,10 +121,10 @@ pub async fn list_api_keys(
             for row in rows {
                 let setting_key: String = row.get("setting_key");
                 let raw: String = row
-                .try_get::<Option<String>, _>("setting_value")
-                .ok()
-                .flatten()
-                .unwrap_or_default();
+                    .try_get::<Option<String>, _>("setting_value")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default();
                 let updated_at: chrono::DateTime<chrono::Utc> = row.get("updated_at");
                 let id = setting_key
                     .strip_prefix(API_KEY_PREFIX)
@@ -466,10 +466,10 @@ pub async fn update_api_key(
 
     let setting_key: String = row.get("setting_key");
     let raw: String = row
-                .try_get::<Option<String>, _>("setting_value")
-                .ok()
-                .flatten()
-                .unwrap_or_default();
+        .try_get::<Option<String>, _>("setting_value")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let updated_at: chrono::DateTime<chrono::Utc> = row.get("updated_at");
 
     let mut entry = match serde_json::from_str::<ApiKeyEntry>(&raw) {
