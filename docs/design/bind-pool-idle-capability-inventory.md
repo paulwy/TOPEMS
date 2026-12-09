@@ -1229,3 +1229,18 @@ PUT 的请求体是**裸规则数组**（不是 `{ links: [...] }`），后端�
 id 与 field ≤64、同源同目标同字段不重复，规范化后只保留四个键整体覆盖写；GET 回 `data.links`。
 前端在进入编辑态前先 GET，读不到就提示并取消进入编辑 —— 否则用户保存会把服务端规则静默覆盖成空。
 新建看板必然无组件、无联动，保存时跳过 links 写入。
+
+## v226（BI 组件级下钻配置，714 → 712，-2；rebase 后重跑为 v227，数字一致）
+
+`bi.analytics_widgets.drilldown_config jsonb NOT NULL DEFAULT '{}'`（`20261209220000_bi_widget_drilldown_config.sql`）
++ `visualization.rs` 两个 drilldown config handler 真读写 + `api/bi/widgetDrilldown.ts` +
+`BIVisualizationPage` 属性面板「下钻设置」区块（启用开关 + 路径下拉 + 保存）。池里
+`GET/PUT /widgets/{widget_id}/drilldown` 两条（原下线候选）转为已绑定，下线候选 598 → 596、总 714 → 712。
+
+配置形状 `{ enabled, path_id, levels }`：`path_id` 只存对 `bi.analytics_drilldown_paths` 的引用（UUID），
+不复制 levels —— 路径改了组件侧不会看到旧副本；levels 只作展示层（≤8 层、每层 name 非空≤64、field ≤64）。
+handler 校验：enabled 布尔、path_id 为 UUID 或 null、启用时 path_id 与 levels 至少一个；组件软删/不存在回 404。
+
+没做的两条（本批不碰）：`POST /widgets/{id}/drilldown/execute` 依赖 `ChartService` 的真实查询链路，
+`POST /widgets/{id}/export` 与 `GET /widgets/{id}/fullscreen` 本质是前端渲染 / 全屏视图能力，服务端没有
+渲染管线，正确处置是把端点下线而不是补一个假 URL，留到下一批按「下线」处理。

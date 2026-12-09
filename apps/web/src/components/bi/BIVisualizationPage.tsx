@@ -38,6 +38,7 @@ import {
   Button,
   Alert,
   Chip,
+  Switch,
 } from '@mui/material';
 import { DesignerTemplate } from '@/components/templates';
 import {
@@ -51,10 +52,14 @@ import {
   fetchDashboards,
   generateGaugeChart,
   annotationApi,
+  widgetDrilldownApi,
+  drilldownApi,
   type Widget,
   type GaugeChartResult,
   type ChartAnnotation,
   type ChartAnnotationType,
+  type WidgetDrilldownConfig,
+  type DrilldownPath,
 } from '@/api/bi';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -377,6 +382,65 @@ const BIVisualizationPage = () => {
           e,
           i18n.t('bi.bi_visualization_page.annotation_remove_failed')
         ),
+      });
+    },
+  });
+  // 组件级下钻配置：真实落库（bi.analytics_widgets.drilldown_config）。
+  // 这里只做「是否启用 + 引用哪条下钻路径」，层级仍在 /drilldown/path 端点维护，不复制 levels。
+  const [drilldownEnabled, setDrilldownEnabled] = useState(false);
+  const [drilldownPathId, setDrilldownPathId] = useState('');
+  const drilldownConfigQuery = useQuery<WidgetDrilldownConfig>({
+    queryKey: ['ad-hoc', 'bi_widget_drilldown', selectedComponent],
+    queryFn: async () => {
+      const res = await widgetDrilldownApi.get(selectedComponent as string);
+      if (res.success && res.data) return res.data.config;
+      return { enabled: false, path_id: null, levels: [] };
+    },
+    enabled: !!selectedComponent,
+    staleTime: 30 * 1000,
+  });
+  useEffect(() => {
+    if (drilldownConfigQuery.data) {
+      setDrilldownEnabled(drilldownConfigQuery.data.enabled);
+      setDrilldownPathId(drilldownConfigQuery.data.path_id ?? '');
+    }
+  }, [drilldownConfigQuery.data]);
+  const drilldownPathsQuery = useQuery<DrilldownPath[]>({
+    queryKey: ['ad-hoc', 'bi_drilldown_paths'],
+    queryFn: async () => {
+      const res = await drilldownApi.listPaths();
+      return res.success && res.data ? res.data.items : [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const saveDrilldownMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedComponent)
+        throw new Error(i18n.t('bi.bi_visualization_page.annotation_no_widget'));
+      const res = await widgetDrilldownApi.save(selectedComponent, {
+        enabled: drilldownEnabled,
+        path_id: drilldownPathId || null,
+        levels: drilldownConfigQuery.data?.levels ?? [],
+      });
+      if (!res.success || !res.data) {
+        throw new Error(res.message ?? i18n.t('bi.bi_visualization_page.drilldown_save_failed'));
+      }
+      return res.data.config;
+    },
+    onSuccess: () => {
+      addNotification({
+        type: 'success',
+        message: i18n.t('bi.bi_visualization_page.drilldown_saved'),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['ad-hoc', 'bi_widget_drilldown', selectedComponent],
+        exact: true,
+      });
+    },
+    onError: (e: unknown) => {
+      addNotification({
+        type: 'error',
+        message: extractErrorMessage(e, i18n.t('bi.bi_visualization_page.drilldown_save_failed')),
       });
     },
   });
@@ -967,6 +1031,71 @@ const BIVisualizationPage = () => {
                         {i18n.t('bi.bi_visualization_page.annotation_empty')}
                       </Typography>
                     )}
+                  </Box>
+                  <Divider />
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                    <Typography
+                      variant='body2'
+                      sx={{ fontWeight: 600 }}
+                    >
+                      {i18n.t('bi.bi_visualization_page.drilldown_settings')}
+                    </Typography>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <Switch
+                        size='small'
+                        checked={drilldownEnabled}
+                        onChange={(e) => setDrilldownEnabled(e.target.checked)}
+                        slotProps={{
+                          input: {
+                            'aria-label': i18n.t('bi.bi_visualization_page.drilldown_enabled'),
+                          },
+                        }}
+                      />
+                      <Typography variant='body2'>
+                        {i18n.t('bi.bi_visualization_page.drilldown_enabled')}
+                      </Typography>
+                    </Box>
+                    <FormControl
+                      size='small'
+                      fullWidth
+                      disabled={!drilldownEnabled}
+                    >
+                      <InputLabel id='bi-drilldown-path-label'>
+                        {i18n.t('bi.bi_visualization_page.drilldown_path')}
+                      </InputLabel>
+                      <Select
+                        labelId='bi-drilldown-path-label'
+                        label={i18n.t('bi.bi_visualization_page.drilldown_path')}
+                        value={drilldownPathId}
+                        onChange={(e) => setDrilldownPathId(e.target.value as string)}
+                      >
+                        <MenuItem value=''>
+                          {i18n.t('bi.bi_visualization_page.drilldown_no_path')}
+                        </MenuItem>
+                        {(drilldownPathsQuery.data ?? []).map((path) => (
+                          <MenuItem
+                            key={path.id}
+                            value={path.id}
+                          >
+                            {path.name}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
+                      {i18n.t('bi.bi_visualization_page.drilldown_hint')}
+                    </Typography>
+                    <Button
+                      size='small'
+                      variant='outlined'
+                      onClick={() => saveDrilldownMutation.mutate()}
+                      disabled={saveDrilldownMutation.isPending}
+                    >
+                      {i18n.t('bi.bi_visualization_page.drilldown_save')}
+                    </Button>
                   </Box>
                   {previewData ? (
                     <Box

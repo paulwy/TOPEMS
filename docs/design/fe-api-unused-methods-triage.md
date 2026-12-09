@@ -329,6 +329,21 @@ source/target 非空且不相同、id 与 field ≤64、同源同目标同字段
 静默覆盖成空；新建看板无组件必然无联动，保存跳过 links。池 v224（rebase 后 v225 同数）：候选 604 → 602、下线 599 → 598、
 P1 2 → 1（links PUT 归零）、总 716 → 714。
 
+**BI 五类能力第三批「组件级下钻配置」已真落库（2026-12-09，池 v226；rebase 后 v227 同数）**：`bi.analytics_widgets.drilldown_config`
+（jsonb，`20261209220000_bi_widget_drilldown_config.sql` 加列，常量默认 `{}`，不重写表）。为什么不复用
+`bi.analytics_drilldown_paths`：path 是数据源级能力定义（levels/measures），多组件共用；「这个组件是否
+允许下钻、用哪条路径」是组件级开关与引用，职责不同，不合并。配置只存 `path_id` 引用不复制 levels，
+避免路径更新后组件侧看到旧副本。handler 校验 enabled 布尔、path_id 为 UUID 或 null、levels ≤8 层（每层
+name 非空≤64、field ≤64）、启用时 path_id 与 levels 至少一个；组件软删/不存在 404。前端
+`api/bi/widgetDrilldown.ts`（get/save）+ `BIVisualizationPage` 属性面板「下钻设置」（启用开关 + 路径下拉
+取 `/drilldown/path` + 保存，层级不在本页编辑）。池 v226：下线候选 598 → 596（drilldown GET/PUT 两条转已绑定），
+总 714 → 712。
+
+**BI 剩余 3 条定性与下一批处置（2026-12-09）**：`POST /widgets/{id}/drilldown/execute` 依赖
+`ChartService` 的真实查询链路（与已接的 `/drilldown/drill-down` 同源），要做只能复用它而不是另起一套；
+`POST /widgets/{id}/export` 与 `GET /widgets/{id}/fullscreen` 本质是前端渲染 / 全屏视图能力，服务端没有
+渲染管线也没有截图能力，正确处置是**下线端点**（删路由 + 从 OpenAPI 摘掉），不是补一个指向占位路径的假 URL。
+
 **P2 弱引用 4 条的定性（2026-12-09）**：P1 收口后池里剩 4 条 P2（读 + 弱引用），逐条查清后 1 条接线、3 条定性阻塞：
 
 | 端点 | 定性 | 处理 |
