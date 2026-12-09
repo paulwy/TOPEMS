@@ -373,6 +373,30 @@ function build(bucket, side) {
 
 report.frontend = build(fe, 'fe');
 report.backend = build(be, 'be');
+
+// 人工 domain note 覆盖：全量重生会用自动文案（如“该 schema 无任何 status 约束”）
+// 洗掉手工补登说明。notes 文件按 <frontend|backend>.<domain> 登记，生成时合并；
+// 仅覆盖 note，不影响值/计数/gate。文件缺失时保持纯自动生成（向后兼容）。
+const NOTES_PATH = path.join(REPO, 'scripts/ci/status-vocab-notes.json');
+if (fs.existsSync(NOTES_PATH)) {
+  const manualNotes = JSON.parse(fs.readFileSync(NOTES_PATH, 'utf8'));
+  for (const [key, note] of Object.entries(manualNotes)) {
+    if (key.startsWith('_')) continue;
+    if (typeof note !== 'string' || !note.trim()) {
+      console.error(`[status-vocab] notes 文件 ${key} 的值必须是非空字符串`);
+      process.exit(1);
+    }
+    const dot = key.indexOf('.');
+    const side = dot > 0 ? key.slice(0, dot) : '';
+    const domain = dot > 0 ? key.slice(dot + 1) : '';
+    if (!side || !domain || !report[side]?.[domain]) {
+      console.error(`[status-vocab] notes key 非法或域不存在：${key}（应为 <frontend|backend>.<domain>）`);
+      process.exit(1);
+    }
+    report[side][domain].note = note;
+  }
+}
+
 report.summary = {
   frontend_domains: Object.keys(report.frontend).length,
   backend_services: Object.keys(report.backend).length,

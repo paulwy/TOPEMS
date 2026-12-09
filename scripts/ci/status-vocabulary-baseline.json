@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T01:44:11.041Z",
+  "generated_at": "2026-12-09T02:51:57.249Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3480,7 +3480,7 @@
         }
       ],
       "uncovered_count": 3,
-      "note": "该 schema 无任何 status 约束。2026-12-09 补登 #985/#988/#975：报表调度启用/暂停与看板导入、gauge 服务端生成、报表模板管理页新增 active/paused；仅改本域，不做全量重生。"
+      "note": "2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。"
     },
     "scm": {
       "value_count": 30,
@@ -9179,11 +9179,11 @@
     },
     "pdm": {
       "value_count": 14,
-      "occurrences": 45,
+      "occurrences": 43,
       "values": [
         {
           "value": "active",
-          "count": 15,
+          "count": 14,
           "covered": true,
           "samples": [
             "apps/web/src/components/pdm/BomPage.tsx:99",
@@ -9193,7 +9193,7 @@
         },
         {
           "value": "draft",
-          "count": 11,
+          "count": 10,
           "covered": false,
           "samples": [
             "apps/web/src/components/pdm/BomPage.tsx:100",
