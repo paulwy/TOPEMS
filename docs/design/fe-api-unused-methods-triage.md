@@ -276,6 +276,14 @@ pm / analytics / ticket / qms / monitor 已无 P1。
 `POST /iam/permissions`，它是诚实 501：权限为系统种子数据、无写入数据源），这 10 条转入下线候选，
 等 BI 联动/注释/导出/下钻能力真正立项时再决定是恢复实现还是下线端点。
 
+**别为归类改措辞（本轮踩过的坑）**：池脚本的 `not_implemented` 判定是 `error_value(\s*501` +
+函数文本里出现「未实现」四字，而函数文本是 `utoipa` 宏之后 **2500 字符窗口**（
+`scripts/rebuild-to-bind-pool.py` 的 `fn_src`，按位置近似、非函数边界）。试把上面这批的消息从
+「未接入」改成「未实现」后，`POST /visualization/pie`（真实调 `ChartService.generate_pie_chart`）的
+窗口扫到了相邻的 501 文案，被误判成契约兜底桩。已回退措辞：保持「未接入」，让这 10 条留在
+下线候选（603 条）而不是桩里。结论是 **不要用改文案去左右分类**；`GET /visualization` 现在确实是
+501，但脚本按「读 + 弱引用」仍把它列在 P2 —— 这类标签以人工判断为准，不要在批量下线时按标签直接删。
+
 BI 这批踩到的两个语义坑：`POST /dashboard/{id}/refresh` 并不重算数据，只把
 `analytics_dashboards.updated_at` 推到当前时间并返回 id/name（界面文案按「标记刷新」不承诺重算）；
 `create_share_link` 的 `permission` 后端不校验枚举，前端固定给 view/edit 两档，不给自由输入。
