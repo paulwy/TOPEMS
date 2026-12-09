@@ -1730,6 +1730,28 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 块前导空行导致的 trailing whitespace，已修）；nextest 固定口径；四个轻量门禁全绿。池 v270 不变：
 585 候选 / 581 下线候选。
 
+## 第四十五批：BI 可视化端点真实 HTTP 状态（v271，PR #1210）
+
+`analytics/bi/visualization.rs` 里 10 个 `-> Json<serde_json::Value>` 的 handler 共 55 处
+`Json(error_value(...))` 错误返回全为 200；同一文件的 `list_visualizations`/
+`create_visualization`/`export_chart`/`execute_drilldown`/`get_fullscreen_chart` 已用
+`ApiResponse::not_implemented`（真实 501），本批未动。
+
+### 处理
+
+- 文件内新增 `err_body`/`err_json`；55 处 `Json(error_value)` 改为 `err_json`，12 处成功分支补
+  `.into_response()`；10 个 handler 签名 `-> Response`；
+- 10 段 utoipa responses 按各 handler 实际 code 重建（500/404/400）；
+- spec 11 个 op（`/api/bi/visualization/{line,bar,pie,gauge}`、`dashboards/{id}/links` get+put、
+  `annotations/{id}` delete、`widgets/{id}/drilldown` get+put、`widgets/{id}/annotations` get+post）
+  同步 responses。注意该文件 utoipa path 混用：部分带 `/api/bi` 前缀、部分不带，spec key 一律
+  `/api/bi/...`。
+
+### 本批结论（第四十五批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测与四个轻量
+门禁结果见批末固定口径。池 v271 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
