@@ -6769,6 +6769,24 @@
     },
     {
       "schema": "public",
+      "table": "core_form_definitions",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'draft'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_form_instances",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'draft'::text"
+    },
+    {
+      "schema": "public",
       "table": "core_geofences",
       "column": "status",
       "type": "character varying(50)",
