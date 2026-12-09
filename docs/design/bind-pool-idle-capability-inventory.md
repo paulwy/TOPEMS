@@ -1499,3 +1499,77 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500），paths/ops 仍 4254/5780，逐 leaf 比对 15 处差异全部在目标 op 内。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十三批」。
+## v250（erp 主数据匹配/自动分类诚实化，582/578 不变，#1158）
+
+`master_data_matching.rs`（842 行，0 sqlx，4 条）与 `master_data_classification.rs`（895 行，0 sqlx，6 条）共用 `build_entity_profiles()` 的硬编码 6 域样本（客户电话统一 13800138000、地址统一「北京市朝阳区」、物料价格统一 99.50、供应商等级统一 A）；分类树与规则也是 `build_preset_categories()` / `build_preset_rules()` 写死，`learn-rule` 只 push 内存 Vec，匹配/重复组结果存 `LazyLock`。
+
+| 模块 | 端点 | 现状 |
+|---|---|---|
+| 匹配 | `find-matches/{id}`、`duplicates`、`duplicate-groups`、`suggest-merge` | 写死样本相似度 → 诚实 501 |
+| 分类 | `classify-entity`、`batch-classify`、`suggest-tags/{id}`、`categories`、`learn-rule`、`stats` | 写死分类树/规则 → 诚实 501 |
+
+删除 `EntityProfile`、`build_entity_profiles()`、六个相似度函数、`weighted_match`、两套 store 与初始化器、预设分类树/规则、`tfidf_score`/`apply_rules`/`classify_entity_internal`/`build_category_path`/`suggest_tags_internal`；文件从 842→312、895→194 行。types 与请求 DTO 保留。
+
+契约：同步 10 个 op 的 `responses`（200 改写 + 新增 501/500），paths/ops 仍 4254/5780，24 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十四批」。
+## v251（erp MDM 全生命周期 mdm-v49 整家族诚实化，582/578 不变，#1160）
+
+`svc/erp/src/modules/mdm_v49*.rs` 五文件约 2950 行，`sqlx` 0 次，共用 `LazyLock<LifecycleStore>`（entities/retirement_plans/archive_policies/archive_records/events 五容器），启动时 `ensure_initialized()` 现编种子（财务凭证 3 年→Glacier、客户主数据 5 年→Cold、停用物料 1 年→Warm、阿里巴巴集团/C0001/zhangsan/lisi 等）；库里无生命周期/退役/归档表。
+
+| 组 | 端点 | 现状 |
+|---|---|---|
+| 生命周期 | entities 的 list/create/get、`transition`、`tasks`、`events` | 内存 map → 诚实 501 |
+| 退役 | plans 的 create/list/get、assess/notify/confirm/execute、cancel/rollback（含 `_verb` 别名） | 内存 Vec → 诚实 501 |
+| 归档 | policies CRUD（含 `_verb`）、run、records list/get/restore | 内存 Vec → 诚实 501 |
+| 统计 | `stats/{lifecycle,archive,retirement}`、`dashboard`、`sla/check` | 内存计数 → 诚实 501 |
+
+删除 `LifecycleStore`、`get_lifecycle_store`、`ensure_initialized`（含全部种子）、`default_tasks_for`、`record_event`、`json_first_*`/`payload_first_str`；types 保留。文件规模 types 715→414、archive 876→282、retirement 588→221、stats 448→117、lifecycle 327→110。
+
+`retirement_audit_ratchet.rs` 随实现下线改写守护目标：从「executed_by/rolled_back_by 写进内存计划」改为「每条 handler 必须 501、不得再出现 `ApiResponse::success`、`let _ = req;`、`plans.first_mut()`」，待退役表落地后重新收紧为 SQL 落库断言。
+
+契约：同步 38 个 op 的 `responses`（200 改写 + 新增 501/500），paths/ops 仍 4254/5780，105 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十五批」。
+## v252（erp 主数据同步 / 同步 V2 / 合规审计诚实化，582/578 不变，#1161）
+
+三份文件 `sqlx` 均 0 次：
+
+- `master_data_sync.rs`（1101→561，11 条）：`SyncStore` 内存 Vec，私有 `simulate_sync_step` 直接 `let _ = (target_system, operation); true`——任何目标系统、任何操作恒成功；死信重放只改内存状态。
+- `master_data_sync_v2.rs`（706→380，6 条）：`lazy_static` 的 `SYNC_ENGINE_V2_STORE`，`new()` 启动时生成 `tenant-a/b/c × 3` 条假任务，状态按 `i%4` 编、失败原因「同步失败: 网络超时 #i」。
+- `master_data_compliance_audit.rs`（1033→429，9 条）：`LazyLock<ComplianceAuditStore>` + `ensure_compliance_audit_initialized()` 预置写死的合规规则与审计发现，框架/评级/报告/评分卡全部内存计算。
+
+| 模块 | 端点 | 现状 |
+|---|---|---|
+| 同步 | jobs 的 create/get/list、retry/cancel、`compensate`、`stats`、dead-letters 的 list/replay/batch-replay/delete | 内存模拟、恒成功 → 诚实 501 |
+| 同步 V2 | jobs 的 create/list/get、dead-letters retry/batch-retry、`stats` | 内存种子任务 → 诚实 501 |
+| 合规审计 | audit 的 rules list/create、`check`、`findings`、resolve、`report`（get/post）、`scorecard`、`stats` | 内存规则/发现种子 → 诚实 501 |
+
+删除 `SyncStore`/`get_sync_store`/`execute_sync_job`/`simulate_sync_step`/`simulate_compensation`、`SYNC_ENGINE_V2_STORE` 及种子、`ComplianceAuditStore` 与全部私有业务函数；types 与请求 DTO 保留。
+
+| 组 | 200 | 204 | 501 | 500 |
+|---|---|---|---|---|
+| sync（11） | 保留 10 条带 content 的 200 | delete 204→200 | 11 | 11 |
+| sync_v2（6） | 保留 6 条带 content 的 200 | — | 6 | 6 |
+| compliance（9） | 保留 9 条纯 description 的 200 | — | 9 | 9 |
+
+契约：同步 26 个 op 的 `responses`，paths/ops 仍 4254/5780，54 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十六批」。
+
+## v253（erp 知识图谱 / 元数据 / 血缘影响 / 数据目录整家族诚实化，582/578 不变，#1163）
+
+四份文件 `sqlx` 均 0 次，共 42 条端点：
+
+| 文件 | 规模 | 端点 | 内存形态 | 现状 |
+|---|---|---|---|---|
+| `master_data_graph.rs` | 2055→619 | 14 | `KnowledgeGraphStore` 六个 `RwLock<Vec<_>>`，6 域硬编码节点（C001 华信科技有限公司 / C002 盛达贸易集团 / C003 恒泰制造股份） | 诚实 501 |
+| `master_data_metadata.rs` | 899→378 | 11 | `MetadataStore` 三个 Mutex，预置 `schema-customer-v1`「客户元数据」 | 诚实 501 |
+| `master_data_lineage_impact.rs` | 1299→341 | 10 | `LineageTraceStore`，8 域与 CUST001/002/003 现编血缘图 | 诚实 501 |
+| `master_data_catalog.rs` | 694→247 | 7 | `DataCatalogStore`，预置 `catalog-001`「客户主数据」（销售部/张三） | 诚实 501 |
+
+删除四个 store 与初始化器（含种子）、图算法与推荐引擎、血缘/影响/目录私有实现；清掉 `LazyLock`/`RwLock`/`HashSet`/`VecDeque`/`TopemsError` 导入；types 与请求 DTO 保留。
+
+契约：同步 42 个 op 的 `responses`（保留 200，新增 501/500 纯描述），paths/ops 仍 4254/5780，84 处 leaf 差异全在目标 op 内。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十七批」。

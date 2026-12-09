@@ -1051,6 +1051,212 @@ types（`QualityTicket`、`RepairWorkflow`、`DataDomain`、`QualityLoopStats` �
 - `get_quality_trend`、`get_quality_report` 是真实现，本批只修「错误当成功」与「缺数据现编」，不改 SQL 与返回结构。
 - 池 582/578 不变；paths/ops 仍 4254/5780，契约只同步 8 个 op 的 `responses`（6 条质量 AI 加 501、trend/report 加 500）。
 
+## 第二十四批：erp 主数据智能匹配与自动分类诚实化（v250，PR #1158）
+
+两个模块共用同一批硬编码样本，且全部 0 sqlx，必须一起处理（`master_data_classification.rs`
+第 10 行 `use super::master_data_matching::{build_entity_profiles, EntityProfile}`）。
+
+**`master_data_matching.rs`（842 行，0 sqlx，4 条端点）**
+
+`build_entity_profiles()` 写死 6 域样本，连字段值都是固定串：客户电话统一 `13800138000`、
+邮箱 `C001@example.com`、地址统一「北京市朝阳区」，物料价格统一 `99.50`，供应商等级统一 `A`。
+`find-matches` / `find-duplicates` / `duplicate-groups` / `suggest-merge` 就是对这些样本跑
+Levenshtein + Jaro-Winkler + 拼音/缩写相似度，重复组存 `LazyLock<SmartMatcherStore>`。
+
+**`master_data_classification.rs`（895 行，0 sqlx，6 条端点）**
+
+- 分类树 `build_preset_categories()` 写死（客户/供应商/物料/员工/科目/组织及其子类），
+  规则 `build_preset_rules()` 写死；被分类对象是上面那批匹配样本。
+- `learn-rule` 只是把规则 push 进内存 `Vec`，重启即丢。
+- `suggest-tags` / `list-categories` / `stats` 都对这套内存分类树输出。
+
+处理：10 条统一 `not_implemented`，删除 `EntityProfile`、`build_entity_profiles()`、
+六个相似度函数（`levenshtein` / `levenshtein_similarity` / `jaro_winkler` /
+`phonetic_similarity` / `abbreviation_similarity` / `match_field_value`）、`weighted_match`、
+两套 store（`SmartMatcherStore` / `AutoClassifierStore`）与初始化器、预设分类树/规则、
+`tfidf_score` / `apply_rules` / `classify_entity_internal` / `build_category_path` /
+`suggest_tags_internal`。文件从 842→312、895→194 行，删除的行全部是不可达的假数据生成器。
+types 与请求 DTO 保留，`pub` 项不触发 `dead_code`；单测只测 pub 类型序列化，1865 项全过。
+
+### 本批结论（第二十四批）
+
+- 池内 7 条（matching 4 + classification 3）从「对写死样本算相似度」变为诚实 501；
+  池外 3 条（`classify-entity`、`batch-classify`、`get-stats`）一并处理，避免同模块一半真一半假。
+- 池 582/578 不变；paths/ops 仍 4254/5780，契约同步 10 个 op 的 `responses`，24 处 leaf 差异全在目标 op 内。
+
+## 第二十五批：erp MDM 全生命周期（mdm-v49）整家族诚实化（v251，PR #1160）
+
+`svc/erp/src/modules/mdm_v49*.rs` 五个文件（types 715 / archive 876 / retirement 588 /
+stats 448 / lifecycle 327，共约 2950 行）全部 `sqlx` 出现 0 次，共用
+`mdm_v49_types.rs` 里的 `LazyLock<LifecycleStore>`：
+
+```rust
+pub struct LifecycleStore {
+    pub entities: Mutex<HashMap<String, LifecycleEntity>>,
+    pub retirement_plans: Mutex<Vec<RetirementPlan>>,
+    pub archive_policies: Mutex<Vec<ArchivePolicy>>,
+    pub archive_records: Mutex<Vec<ArchiveRecord>>,
+    pub events: std::sync::Mutex<Vec<LifecycleEvent>>,
+    pub initialized: Mutex<bool>,
+}
+```
+
+启动时 `ensure_initialized()` 现编种子：三条归档策略（财务凭证 3 年→Glacier、客户主数据
+5 年→Cold、停用物料 1 年→Warm）、生命周期实体（`阿里巴巴集团 / C0001 / zhangsan / lisi`）等。
+库里没有生命周期实体表、退役计划表、归档策略/记录表（`database/` 下无对应建表）。
+
+具体形态：
+
+- **生命周期**（6 条）：`list/create/get` 实体、`transition` 阶段、`update task`、`events`
+  全部读写内存 map，阶段流转与任务完成只改内存。
+- **退役**（11 条）：计划、影响评估、通知、确认/执行/回滚/取消，全改内存 Vec；
+  `assess_impact` 的「影响面」也是按实体类型现编的常量。
+- **归档**（14 条）：策略 CRUD、`run` 归档、记录列表、`restore` 恢复，全部内存；
+  同一功能还各有 `_verb` 别名入口（如 `create_archive_policy` 与 `create_archive_policy_verb`）。
+- **统计**（7 条）：`stats/{lifecycle,archive,retirement}`、`dashboard`、`sla/check`，
+  对上述内存数据计数。
+
+处理：38 条统一 `not_implemented`（四组文案：生命周期 / 退役 / 归档 / 统计），删除
+`LifecycleStore`、`get_lifecycle_store`、`ensure_initialized`（含全部种子）、
+`default_tasks_for`、`record_event`、`json_first_*` / `payload_first_str` 等内部函数。
+types 保留（`pub` 不触发 `dead_code`）。文件规模：types 715→414、archive 876→282、
+retirement 588→221、stats 448→117、lifecycle 327→110。
+
+### 附带：`retirement_audit_ratchet.rs` 棘轮随实现下线收紧方向
+
+原棘轮断言源码里必须有 `plan.executed_by = Some(`、`plan.rolled_back_by = Some(`、
+`缺乏 plan_id 时拒绝按默认计划…` 等片段——它锁的是「审计字段写进内存计划」这一实现细节。
+整模块 501 后这些实现已删，棘轮无法再成立。改为锁新状态（不是放宽）：
+
+- 退役模块每条 handler 必须 `not_implemented(RETIREMENT_NOT_IMPLEMENTED)`，计数 ≥ 11；
+- 模块内不得再出现 `ApiResponse::success`（有就等于又端点在假装成功）；
+- 不得出现 `let _ = req;` / `let _ = payload;`（请求体不许静默丢弃）；
+- 不得出现 `plans.first_mut()`（verb 别名不许对第一条计划动手）。
+
+待退役计划表落地后，应重新收紧为「executed_by / rolled_back_by / rollback_reason /
+rolled_back_at 必须落到 SQL」。`default_tasks_for` / `record_event` 的单测随实现删除，
+其余枚举序列化单测保留（1839 项全过）。
+
+### 本批结论（第二十五批）
+
+池内 9 条（archive 5 + retirement 2 + stats 2）与池外 29 条一并诚实化，
+消除「同一模块一半真一半假」。池 582/578 不变；paths/ops 仍 4254/5780，
+契约同步 38 个 op 的 `responses`，105 处 leaf 差异全在目标 op 内。
+
+## 第二十六批：erp 主数据同步 / 同步 V2 / 合规审计三次诚实化（v252，PR #1161）
+
+三份文件全部 `sqlx` 出现 0 次，是本条线里假程度最深的一批：
+
+**一、`master_data_sync.rs`（1101 行，0 sqlx，11 条端点）**
+
+`SyncStore { jobs: Mutex<Vec<SyncJob>>, dead_letters: Mutex<Vec<DeadLetterEntry>> }` 挂在
+`OnceLock<Arc<...>>` 上，创建任务只 push 内存 Vec。最赤裸的是两个私有函数：
+
+```rust
+async fn simulate_sync_step(target_system: &str, operation: &str) -> bool {
+    let _ = (target_system, operation);
+    true
+}
+```
+
+`simulate_compensation` 同样直接 `true`——**任何目标系统、任何操作都恒成功**，
+死信重放与批量重放也只是把内存条目改回 pending、计个数字。库里没有同步任务表与死信表。
+
+处理：11 条统一 `not_implemented(SYNC_NOT_IMPLEMENTED)`，删除 `SyncStore`、`get_sync_store`、
+`execute_sync_job`、`simulate_sync_step`、`simulate_compensation`，清掉 `Arc` / `Mutex` /
+`StatusCode` 导入。`delete_dead_letter` 原签名是 `Result<StatusCode, (StatusCode, Json<...>)>`，
+改为 `ApiResponse<serde_json::Value>` 才能走统一响应类型。文件 1101→561 行。
+
+**二、`master_data_sync_v2.rs`（706 行，0 sqlx，6 条端点）**
+
+`lazy_static! { static ref SYNC_ENGINE_V2_STORE: tokio::sync::Mutex<SyncEngineV2Store> }`，
+`SyncEngineV2Store::new()` 在启动时直接生成 `tenant-a/tenant-b/tenant-c × 3` 条假任务：
+状态按 `i % 4` 编成 completed/running/pending/failed，失败原因写「同步失败: 网络超时 #i」，
+优先级队列与 `tenant_stats` 也是内存记账。单测只覆盖 pub 类型的序列化。
+
+处理：6 条统一 `not_implemented(SYNC_V2_NOT_IMPLEMENTED)`，删除 store 与种子（注意插入点必须
+落在首个 `#[utoipa::path(` 之前，否则会把注解一起删掉——本批踩过）。文件 706→380 行。
+
+**三、`master_data_compliance_audit.rs`（1033 行，0 sqlx，9 条端点）**
+
+`LazyLock<ComplianceAuditStore { rules, findings, initialized }` 三个 `tokio::sync::Mutex`；
+`ensure_compliance_audit_initialized()` 首次调用时预置写死的合规规则清单与审计发现，
+规则框架（GDPR/SOX/ISO27001/数据治理/内部策略/自定义）与评级（A–F）都在代码里算，
+报告与评分卡对内存数据汇总。库里没有合规规则表、审计发现表。
+
+处理：9 条统一 `not_implemented(COMPLIANCE_NOT_IMPLEMENTED)`，删除存储段与全部私有业务函数
+（`ensure_compliance_audit_initialized` / `create_compliance_rule` / `list_compliance_rules` /
+`run_compliance_check` / `get_audit_findings` / `resolve_finding` / `generate_audit_report` /
+`get_audit_scorecard` / `get_compliance_audit_stats` 等），清掉 `LazyLock` 导入。
+types（`ComplianceRule`、`AuditFinding`、`AuditScorecard` 等）与请求 DTO 保留待整模块下线清理。
+文件 1033→429 行。
+
+契约：26 个 operation 的 `responses` 只做状态码同步——原有带 `content` 的 200 条目原样保留，
+`delete_dead_letter` 的 204 改为 200（源码注解与返回类型都已是 200），统一补 501（写明内存形态）
+与 500（「服务内部错误」）的纯 description。paths/ops 仍 4254/5780，逐 leaf 比对 54 处差异
+全部落在目标 op 的 `responses` 内。注解路径有 4 条带 `/api/erp` 前缀（合规审计的 rules/check/
+resolve/stats），其余为相对写法，`check-route-annotation-paths.py` 确认未登记漂移 0。
+
+### 本批结论（第二十六批）
+
+池内 17 条（sync 5 + sync_v2 4 + compliance 8）从「内存模拟 / 恒成功 / 预置种子」变为诚实 501；
+池外 9 条（`create_sync_job`、`get_sync_job`、`list_sync_jobs`、`retry_sync_job`、`cancel_sync_job`、
+`get_sync_stats`、`create_sync_job_v2`、`list_sync_jobs_v2`、`resolve_finding_handler` 等）一并处理，
+避免同模块一半真一半假。池 582/578 不变（P0 0 / P1 1 / P2 3）：501 不等于下线，端点仍然存在。
+nextest 1839 项全过（`test_sync_status_serialization` 等类型序列化单测保留）。
+
+## 第二十七批：erp 知识图谱 / 元数据 / 血缘影响 / 数据目录整家族诚实化（v253，PR #1163）
+
+沿用第二十六批的判定口径（`sqlx` 0 次 + 进程内 `LazyLock` 存储 + 硬编码种子），同片还有四个模块，
+共 42 条端点，一起处理避免「同一片一半真一半假」：
+
+**一、`master_data_graph.rs`（2055 行，0 sqlx，14 条）**
+
+`KnowledgeGraphStore` 六个 `RwLock<Vec<_>>`（graph_nodes / graph_edges / concepts / triples /
+inference_rules / initialized），`ensure_knowledge_graph_initialized()` 按 6 个域
+（客户 5 个 / 供应商 4 个 / 物料 6 个 / 员工 4 个 / 会计科目 3 个 / 组织 3 个）现编节点，
+实体名写死 `C001 华信科技有限公司`、`C002 盛达贸易集团`、`C003 恒泰制造股份` 等，
+地址统一「北京市朝阳区」「上海市浦东新区」，边按域内/跨域规则批量生成。
+图遍历、最短路径、多跳、三元组推理、相似实体与关联推荐全部对这张内存图做算法。
+文件 2055→619 行，删除存储段、`// ==== 图算法实现 ====` 与 `// ==== 推荐引擎实现 ====` 两整段。
+
+**二、`master_data_metadata.rs`（899 行，0 sqlx，11 条）**
+
+`MetadataStore` 三个 `tokio::sync::Mutex<Vec<_>>`（schemas / records / relations），
+`ensure_metadata_initialized()` 预置 `schema-customer-v1`「客户元数据」等硬编码 schema
+（字段名 `customer_name`、类型 String、required 等全在代码里）。创建/更新 schema、记录校验、
+upsert、查询、关系登记全部内存操作。文件 899→378 行。
+
+**三、`master_data_lineage_impact.rs`（1299 行，0 sqlx，10 条）**
+
+`LineageTraceStore`（nodes / edges / impact_reports / initialized），
+`ensure_lineage_trace_initialized()` 按 8 个域与 `CUST001 华信科技`、`CUST002 盛达贸易`、
+`CUST003 恒泰制造` 等实体现编血缘节点与边。溯源、上下游、数据来源、影响分析、
+关键路径、环检测全部对内存图计算。文件 1299→341 行；
+删除三处「功能」段（Part 1/2/3），保留三个 Handler 段。
+
+**四、`master_data_catalog.rs`（694 行，0 sqlx，7 条）**
+
+`DataCatalogStore`（entries / initialized），`ensure_catalog_initialized()` 预置
+`catalog-001`「客户主数据」（负责部门「销售部」、负责人「张三」）等种子。检索、条目 CRUD、
+热度榜、统计全部内存计算。文件 694→247 行。
+
+处理：42 条统一 `not_implemented`（四条文案：GRAPH / METADATA / LINEAGE / CATALOG），
+删除四个 store 与初始化器（含全部种子）、图算法与推荐引擎、血缘/影响/目录的全部私有实现；
+清掉随之失效的 `LazyLock`、`RwLock`、`HashSet`、`VecDeque`、`TopemsError` 导入。
+types 与请求 DTO 保留待整模块下线清理。`cargo check -p topems-erp` 0 error 0 warning。
+
+契约：42 个 operation 的 `responses`——保留原 200（`get_graph_stats` 原有 500 一并归一为
+「服务内部错误」），统一补 501（写明内存种子形态）与 500 的纯 description。
+paths/ops 仍 4254/5780，逐 leaf 比对 84 处差异全部落在目标 op 的 `responses` 内；
+注解路径全部为相对写法，`check-route-annotation-paths.py` 未登记漂移 0。
+
+### 本批结论（第二十七批）
+
+池内 16 条（graph 5、metadata 4、lineage 4、catalog 3 类）从「对硬编码种子算图/算元数据」变为诚实 501；
+池外 26 条一并处理。池 582/578 不变（P0 0 / P1 1 / P2 3），501 不等于下线。
+nextest 1839 项全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

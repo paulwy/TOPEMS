@@ -587,6 +587,13 @@ pre-commit:
       tags: database security config
       run: bash scripts/ci/check-no-prod-dsn-defaults.sh
 
+    # [Gate NVP] node-version 必须写精确版本，禁主版本别名（'20'/'22'/'lts/*'）
+    # 别名要先查 manifest 才能解析；池上共享出口 IP 会打满 GitHub API 配额，
+    # 拉不到 manifest 时别名直接红（run 48263632458 实跑，见 #1156）。
+    node-version-pinned:
+      tags: ci config
+      run: python3 scripts/ci/check-node-version-pin.py
+
     # [Gate PASSWD] 硬编码管理员/默认口令常量扫描（代码/配置，测试夹具与文档除外）
     hardcoded-passwords:
       tags: security secrets

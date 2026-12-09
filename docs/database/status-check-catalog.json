@@ -7246,66 +7246,12 @@
     },
     {
       "schema": "scm",
-      "table": "po_health_due_requests",
-      "column": "status",
-      "type": "character varying(16)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'pending'::character varying"
-    },
-    {
-      "schema": "scm",
       "table": "po_health_escalation_notices",
       "column": "status",
       "type": "character varying(16)",
       "enum_type": "varchar",
       "not_null": true,
       "default_expr": "'sent'::character varying"
-    },
-    {
-      "schema": "scm",
-      "table": "po_health_followup_escalations",
-      "column": "status",
-      "type": "character varying(16)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'sent'::character varying"
-    },
-    {
-      "schema": "scm",
-      "table": "po_health_followups",
-      "column": "status",
-      "type": "character varying(16)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'open'::character varying"
-    },
-    {
-      "schema": "scm",
-      "table": "po_health_owner_pings",
-      "column": "status",
-      "type": "character varying(16)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'sent'::character varying"
-    },
-    {
-      "schema": "scm",
-      "table": "po_health_receipt_escalations",
-      "column": "status",
-      "type": "character varying(16)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'sent'::character varying"
-    },
-    {
-      "schema": "scm",
-      "table": "po_health_supplier_receipts",
-      "column": "status",
-      "type": "character varying(16)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'pending'::character varying"
     },
     {
       "schema": "scm",

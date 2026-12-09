@@ -5143,6 +5143,13 @@ backfilled_legacy_versions:
     effect: "BI 图表注释表落地：bi schema 下 analytics_chart_annotations（图表维度/指标注释，供前端图表说明与语义层展示），CREATE TABLE IF NOT EXISTS + 索引/约束 IF NOT EXISTS，RLS 开启并 FORCE，grant topems_app 读写。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、GRANT。"
     note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
+  - version: "20261209230001"
+    file: "database/migrations/20261209230001_core_forms_rls.sql"
+    status: to_apply
+    ledger_evidence: "未应用：同 20261210093000，随 PR 合并后 apply-forward 一并落地，落地后回填 success 行 sha384。"
+    effect: "两张表各先跑一段 DO 块前置断言（tenant_id IS NULL 行数 > 0 就 RAISE EXCEPTION，避免 FORCE RLS 后存量行对全租户不可见），再 ENABLE + FORCE ROW LEVEL SECURITY，建单策略 rls_tenant_isolation（ALL；USING/WITH CHECK 允许 app.rls_system=on 系统通道，否则按 app.tenant_id 精确匹配）。生产当前两表 0 行。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；两个只读 count 前置断言（DO $$，异常时才 RAISE）、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS + CREATE POLICY（幂等）。无显式事务块。"
+    note: "2026-12-09 audit-rls-coverage --gate 检出两张有 tenant_id 却 relrowsecurity=f 的表，按 W7 严格模板收紧，不登记例外。"
   - version: "20261209240000"
     file: "database/migrations/20261209240000_platform_code_prefixes.sql"
     status: to_apply
@@ -5157,3 +5164,10 @@ backfilled_legacy_versions:
     effect: "tenant_admin 补全默认码集（INSERT … SELECT … WHERE NOT EXISTS，按 r.name='tenant_admin'），再回收已逐条核过页面归属的 13 条平台码（system 10 + iam 3）。"
     destructive_scan: "1 条 DELETE ON public.core_role_permissions，带 destructive-gate: allow、max-rows=13、expires=2026-12-31、backup 与删除清单 note；其余为 INSERT … WHERE NOT EXISTS。"
     note: "加法/减法刻意分两步：加法补齐白名单、减法回收平台码，回滚时可分辨被删项。destructive 清单见 docs/database/tenant-admin-default-codes-rule-2026-12-09.md §8。"
+  - version: "20261210093000"
+    file: "database/migrations/20261210093000_nav_menu_rows_backfill.sql"
+    status: to_apply
+    ledger_evidence: "未应用：本 PR 合并后经 scripts/release.sh apply-forward --prod 落地，落地后回填 success 行 sha384。"
+    effect: "补 9 条全局菜单行（tenant_id NULL）：finance-report-subscriptions、gis-sync、monitor-suppression、pm-report-templates、qms-quality-tasks、qms-alerts、rd-ai-analysis、ticket-automation-rules、ticket-knowledge-articles；按 code JOIN core_menu_groups 取 group_id，sort_order 取组内 max + 序号，permissions 引已在库的 11 个权限码。单条 INSERT ... SELECT，按 code NOT EXISTS 幂等。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 INSERT ... SELECT（NOT EXISTS 幂等）。无显式事务块。"
+    note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"

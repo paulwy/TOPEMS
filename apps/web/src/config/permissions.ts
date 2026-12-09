@@ -2426,7 +2426,6 @@ export const CORE_PERMISSION_CODES: string[] = [
   'ticket:workflow:delete',
   'ticket:workflow:read',
   'ticket:workflow:update',
-  'ticket:write',
   'tms:admin',
   'tms:analytics:read',
   'tms:assignment:read',

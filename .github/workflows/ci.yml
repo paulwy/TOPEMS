@@ -286,6 +286,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
+    timeout-minutes: 45
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
     steps:
@@ -328,6 +329,7 @@ jobs:
     needs: changes
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -582,6 +584,7 @@ jobs:
     needs: changes
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
@@ -602,7 +605,8 @@ jobs:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
     if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:18
@@ -648,6 +652,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
+    timeout-minutes: 45
     services:
       postgres:
         # baseline 快照含 vector 扩展；与 migration-test job 保持同一镜像。
@@ -809,7 +814,8 @@ jobs:
     name: Gate · runtime SQL contract (all 29 crates)
     needs: changes
     if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 45
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -943,7 +949,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: '22'
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Run seed quality gate
         run: node scripts/ci/check-seed-quality.mjs
@@ -1032,6 +1038,7 @@ jobs:
     needs: [changes, rust-lint, cargo-check]
     if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
+    timeout-minutes: 60
     env:
       # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
       # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
@@ -1267,7 +1274,8 @@ jobs:
     name: Rust Security Audit
     needs: [changes, rust-test]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -1304,7 +1312,8 @@ jobs:
     name: Cargo Deny (License + Security + Bans)
     needs: [changes, rust-test]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -1334,7 +1343,8 @@ jobs:
     name: Frontend Lint
     needs: changes
     if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
 
@@ -1377,7 +1387,8 @@ jobs:
     name: Design System Token Check
     needs: changes
     if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -1465,7 +1476,8 @@ jobs:
     name: OpenAPI Contract Gate（W6-C）
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
@@ -1963,7 +1975,7 @@ jobs:
         uses: actions/setup-node@v5
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: '22'
+          node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
       - name: "Run Axum Layer Order Checker (R1 strict: --fail-fast R1:0 + R2:0 / R3 allowed)"
@@ -2101,7 +2113,8 @@ jobs:
     name: Frontend Type Check
     needs: changes
     if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
 
@@ -2165,7 +2178,7 @@ jobs:
     if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -2220,7 +2233,7 @@ jobs:
     if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 15
 
     steps:
@@ -2425,7 +2438,7 @@ jobs:
     name: Lighthouse Performance Audit
     needs: [changes, frontend-build]
     if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 15
 
     steps:
@@ -2495,7 +2508,8 @@ jobs:
     name: Security Scan
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -2784,7 +2798,7 @@ jobs:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
     if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 30
     env:
       # 本作业不使用 sccache，覆盖全局 RUSTC_WRAPPER，避免 Setup Rust 未安装 sccache 时构建失败。
@@ -3034,7 +3048,8 @@ jobs:
   gate-selftest:
     name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
