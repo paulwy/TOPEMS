@@ -438,9 +438,10 @@ async fn calculate_work_order_cost_detail_db(
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("查询库存单价失败: {e}")))?;
         for r in price_rows {
-            let code: String = r.try_get("material_code").map_err(|e| {
+            let code: Option<String> = r.try_get("material_code").map_err(|e| {
                 TopemsError::DatabaseQuery(format!("读取库存单价物料编码失败: {e}"))
             })?;
+            let Some(code) = code else { continue };
             let price: Option<f64> = r
                 .try_get("unit_price")
                 .map_err(|e| TopemsError::DatabaseQuery(format!("读取库存单价失败: {e}")))?;

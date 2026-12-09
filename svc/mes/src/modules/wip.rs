@@ -113,7 +113,7 @@ async fn stub_wip_transfer_detail(
                 "quantity": big_decimal_to_f64_non_opt(r.get::<BigDecimal, _>("quantity")),
                 "transfer_time": r.get::<DateTime<Utc>, _>("transfer_time"),
                 "operator": r.get::<Option<String>, _>("operator"),
-                "transfer_type": r.get::<String, _>("transfer_type"),
+                "transfer_type": r.get::<Option<String>, _>("transfer_type"),
                 "notes": r.get::<Option<String>, _>("notes"),
             });
             ApiResponse::success(vec![record], "调拨记录查询成功")
