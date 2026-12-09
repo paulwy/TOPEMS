@@ -1626,3 +1626,17 @@ Saga step 不发真实调用且不落库。域层 `EventPipeline`/`SagaCoordinat
 `report/report.rs` 共 14 个未实现端点，由「HTTP 200 + body code 501」改为真实 501（返回类型改
 `ApiResponse`，`IntoResponse` 按 code 生成状态），契约 responses 同步收敛。池 582→585
 （585 候选 / 581 下线候选，3 条契约兜底桩不再命中）。
+
+## v261（BI 领域 KPI 降级端点真实 501，585/581 不变）
+
+`bi/analytics.rs` 36 个领域 KPI 端点（含 7 个 legacy alias）的 `degraded_analytics` 改
+`ApiResponse<Value>`，HTTP 状态由 200+body 501 变为真实 501；`get_module_analytics` 未知模块
+返回真实 400；契约 36 个 op responses 同步收敛；单测与集成测试断言改读 `resp.code`。
+池不变：585 候选 / 581 下线候选。
+
+## v262（IAM auth 错误分支真实 HTTP 状态，585/581 不变，#1186）
+
+`unified-core/iam/auth.rs` 的 `register` / `forgot_password` / `reset_password` 改用 `err_json`
+helper 返回真实状态（400/403/409/500/503），不再「200 + body 错误码」；三段 utoipa responses 与
+3 个 op 的契约同步。同文件 `list_sessions` / `delete_session` / `revoke_all_sessions` 仍为
+`Json(json!{{"code":400}})` 返回 200，未处理。池不变：585 候选 / 581 下线候选。

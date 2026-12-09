@@ -18,6 +18,18 @@ use topems_shared_auth::auth::Claims;
 /// 用户无 active membership 时的登录租户兜底（与历史行为一致）。
 const DEFAULT_TENANT_ID: &str = "00000000-0000-0000-0000-000000000001";
 
+/// 错误响应的真实 HTTP 状态：`error_value` 只构造 body，直接 `Json(...)` 会让 400/401/409/500
+/// 全部以 HTTP 200 返回，前端按状态码判断会当成成功。
+#[allow(clippy::expect_used)]
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
+
 /// membership 查询失败计数（`path` = login / refresh / logout）。
 ///
 /// 失败**不回落默认租户**：宁可 5xx，也不能把用户静默签到错误租户。
@@ -624,8 +636,9 @@ struct RegisterRequest {
     tag = "IAM-Auth",
     request_body = serde_json::Value,
     responses(
-        (status = 200, description = "注册成功"),
+        (status = 200, description = "注册成功（账号 pending，待管理员激活）"),
         (status = 400, description = "参数错误"),
+        (status = 403, description = "自助注册未开放"),
         (status = 409, description = "用户名或邮箱已存在"),
         (status = 500, description = "注册失败"),
     ),
@@ -634,7 +647,7 @@ struct RegisterRequest {
 pub async fn register(
     State(state): State<crate::AppState>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let username = payload
         .get("username")
         .and_then(|v| v.as_str())
@@ -663,18 +676,12 @@ pub async fn register(
         .unwrap_or(false);
     if !register_enabled {
         tracing::warn!("自助注册已关闭，拒绝注册尝试: {}", username);
-        return Json(topems_shared_core::response::error_value(
-            403,
-            "自助注册未开放，请联系管理员创建账号",
-        ));
+        return err_json(403, "自助注册未开放，请联系管理员创建账号");
     }
 
     // 验证必填字段
     if username.is_empty() || email.is_empty() || password.is_empty() {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "用户名、邮箱和密码不能为空",
-        ));
+        return err_json(400, "用户名、邮箱和密码不能为空");
     }
 
     // 验证用户名格式（3-20字符，只允许字母、数字、下划线）
@@ -684,23 +691,17 @@ pub async fn register(
         || username.len() < 3
         || username.len() > 20
     {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "用户名必须为3-20个字符，只允许字母、数字和下划线",
-        ));
+        return err_json(400, "用户名必须为3-20个字符，只允许字母、数字和下划线");
     }
 
     // 验证邮箱格式
     if !email.contains('@') || !email.contains('.') {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "请输入有效的邮箱地址",
-        ));
+        return err_json(400, "请输入有效的邮箱地址");
     }
 
     // 验证密码强度：与创建用户/改密/admin 工具同一实现
     if let Err(message) = validate_password_strength(password) {
-        return Json(topems_shared_core::response::error_value(400, &message));
+        return err_json(400, &message);
     }
 
     // 检查用户名是否已存在（注册无 Claims：系统通道读）
@@ -717,18 +718,12 @@ pub async fn register(
     .await;
     match username_exists {
         Ok(count) if count > 0 => {
-            return Json(topems_shared_core::response::error_value(
-                409,
-                "用户名已存在",
-            ));
+            return err_json(409, "用户名已存在");
         }
         Ok(_) => {}
         Err(e) => {
             tracing::error!("查询用户失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -745,18 +740,12 @@ pub async fn register(
     .await;
     match email_exists {
         Ok(count) if count > 0 => {
-            return Json(topems_shared_core::response::error_value(
-                409,
-                "邮箱已被注册",
-            ));
+            return err_json(409, "邮箱已被注册");
         }
         Ok(_) => {}
         Err(e) => {
             tracing::error!("查询用户失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -765,10 +754,7 @@ pub async fn register(
         Ok(h) => h,
         Err(e) => {
             tracing::error!("密码哈希失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -809,10 +795,11 @@ pub async fn register(
                 },
                 "code": 0
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("创建用户失败: {}", e);
-            Json(topems_shared_core::response::error_value(500, "注册失败"))
+            err_json(500, "注册失败")
         }
     }
 }
@@ -1416,21 +1403,23 @@ pub async fn logout(
     security(("BearerAuth" = [])),
     path = "/iam/auth/forgot-password",
     tag = "Core-IAM",
-    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "已受理（防枚举，不暴露邮箱是否存在）"),
+        (status = 400, description = "邮箱不能为空"),
+        (status = 500, description = "服务内部错误"),
+        (status = 503, description = "系统无管理员，无法受理密码重置"),
+    ),
 )]
 pub async fn forgot_password(
     State(state): State<crate::AppState>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let email = payload.get("email").and_then(|v| v.as_str()).unwrap_or("");
 
     tracing::info!("IAM auth forgot_password called for email: {}", email);
 
     if email.is_empty() {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "邮箱不能为空",
-        ));
+        return err_json(400, "邮箱不能为空");
     }
 
     // 邮件通道在 prod 不可用（SMTP 出站连接超时），改为站内通知管理员人工处置。
@@ -1460,19 +1449,13 @@ pub async fn forgot_password(
         Ok(c) => c,
         Err(e) => {
             tracing::error!("查询密码重置受理人失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
     if admin_count == 0 {
         tracing::error!("密码重置请求无法受理：系统未配置管理员");
-        return Json(topems_shared_core::response::error_value(
-            503,
-            "系统未配置密码重置受理人，请联系系统管理员",
-        ));
+        return err_json(503, "系统未配置密码重置受理人，请联系系统管理员");
     }
 
     // 查找用户（系统通道读）
@@ -1511,14 +1494,12 @@ pub async fn forgot_password(
                 "message": PASSWORD_RESET_ACK,
                 "data": null,
                 "code": 0
-            }));
+            }))
+            .into_response();
         }
         Err(e) => {
             tracing::error!("查询用户失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -1545,10 +1526,7 @@ pub async fn forgot_password(
         Ok(_) => tracing::debug!("Password reset token saved for user: {}", user.username),
         Err(e) => {
             tracing::error!("Failed to save password reset token: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -1592,10 +1570,7 @@ pub async fn forgot_password(
         ),
         Err(e) => {
             tracing::error!("Failed to notify admins for password reset: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -1605,6 +1580,7 @@ pub async fn forgot_password(
         "data": null,
         "code": 0
     }))
+    .into_response()
 }
 
 /// 重置密码
@@ -1613,12 +1589,16 @@ pub async fn forgot_password(
     security(("BearerAuth" = [])),
     path = "/api/core/iam/auth/reset-password",
     tag = "Core",
-    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "重置成功"),
+        (status = 400, description = "参数错误或令牌无效/过期"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn reset_password(
     State(state): State<crate::AppState>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let reset_token = payload
         .get("reset_token")
         .and_then(|v| v.as_str())
@@ -1631,15 +1611,12 @@ pub async fn reset_password(
     tracing::info!("IAM auth reset_password called");
 
     if reset_token.is_empty() || new_password.is_empty() {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "重置令牌和新密码不能为空",
-        ));
+        return err_json(400, "重置令牌和新密码不能为空");
     }
 
     // 验证密码强度：与创建用户/改密/admin 工具同一实现
     if let Err(message) = validate_password_strength(new_password) {
-        return Json(topems_shared_core::response::error_value(400, &message));
+        return err_json(400, &message);
     }
 
     // 查询重置令牌（无 Claims：系统通道读）
@@ -1659,17 +1636,11 @@ pub async fn reset_password(
         Ok(Some(r)) => r,
         Ok(None) => {
             tracing::warn!("Invalid or expired password reset token");
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "重置令牌无效或已过期",
-            ));
+            return err_json(400, "重置令牌无效或已过期");
         }
         Err(e) => {
             tracing::error!("查询重置令牌失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -1680,10 +1651,7 @@ pub async fn reset_password(
         Ok(h) => h,
         Err(e) => {
             tracing::error!("密码哈希失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -1692,10 +1660,7 @@ pub async fn reset_password(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to start transaction: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -1710,10 +1675,7 @@ pub async fn reset_password(
         Err(e) => {
             tracing::error!("Failed to update password: {}", e);
             let _ = scope.rollback().await;
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "密码更新失败",
-            ));
+            return err_json(500, "密码更新失败");
         }
     }
 
@@ -1727,10 +1689,7 @@ pub async fn reset_password(
         Err(e) => {
             tracing::error!("Failed to delete password reset token: {}", e);
             let _ = scope.rollback().await;
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -1748,10 +1707,7 @@ pub async fn reset_password(
 
     if scope.commit().await.is_err() {
         tracing::error!("Failed to commit transaction");
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "内部服务器错误",
-        ));
+        return err_json(500, "内部服务器错误");
     }
 
     tracing::info!("Password reset successful for user_id: {}", user_id);
@@ -1762,6 +1718,7 @@ pub async fn reset_password(
         "data": null,
         "code": 0
     }))
+    .into_response()
 }
 
 #[utoipa::path(

@@ -3,6 +3,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
+use rust_decimal::Decimal;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
@@ -133,19 +134,379 @@ pub async fn get_report(
 // 未接入，不进 OpenAPI：handler 保留（返回 501），但该路径被
 // /erp/consolidation/reports/{reportId} 的 GET/DELETE 抢占，POST 永远不会命中，
 // 文档声明它等于承诺一个取不到的端点。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["erp:consolidation-report:write"])),
+    path = "/erp/consolidation/reports/generate",
+    tag = "Consolidation",
+    request_body = GenerateConsolidationReportRequest,
+    responses(
+        (status = 200, description = "合并报表已生成", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数校验失败"),
+        (status = 404, description = "合并范围不存在"),
+    )
+)]
 pub async fn generate_report(
     Extension(claims): Extension<Claims>,
-    Json(_req): Json<GenerateConsolidationReportRequest>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<GenerateConsolidationReportRequest>,
 ) -> ApiResponse<ConsolidationReport> {
     if let Err(e) = require_action_permission(&claims, "erp:consolidation-report:write") {
         return e.0;
     }
 
-    // P0 止血：此前此处用 `1000000.0 + rand()` 造数并写入正式表、置为 completed。
-    // 在法人主体账簿归集与内部交易识别能力落地前，禁止写入任何金额。
-    ApiResponse::not_implemented(
-        "合并报表生成未接入：尚无法人主体账簿归集与内部交易匹配能力，功能暂不开放",
+    let Some((period_month, period_ledger, year, month, quarter)) = normalize_period(&req.period)
+    else {
+        return ApiResponse::bad_request("period 需为 YYYY-MM 或 YYYYMM 格式");
+    };
+    let report_type = req.report_type.trim();
+    if !matches!(
+        report_type,
+        "balance_sheet" | "income_statement" | "combined"
+    ) {
+        return ApiResponse::bad_request(
+            "report_type 仅支持 balance_sheet / income_statement / combined；现金流量表尚未接入",
+        );
+    }
+
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => unreachable!("rls txn missing"),
+    };
+
+    // 1) 合并范围：取架构配置，主体清单与持股比例都在这里，不从公司关系表反推。
+    let scope: Option<(String, Option<Uuid>)> = match sqlx::query_as(
+        "SELECT name, tenant_id FROM erp.consolidation_scopes WHERE id = $1 AND deleted_at IS NULL",
     )
+    .bind(req.scope_id)
+    .fetch_optional(&mut **txn)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "读取合并范围失败");
+            return ApiResponse::from(TopemsError::Internal("读取合并范围失败".to_string()));
+        }
+    };
+    let Some((scope_name, scope_tenant)) = scope else {
+        return ApiResponse::from(TopemsError::ResourceNotFound("合并范围不存在".to_string()));
+    };
+
+    let companies: Vec<(Uuid, String, Decimal, Decimal, bool)> = match sqlx::query_as(
+        r#"
+        SELECT company_id,
+               COALESCE(company_name, ''),
+               ownership_percentage,
+               consolidation_percentage,
+               is_parent
+        FROM erp.consolidation_scope_companies
+        WHERE scope_id = $1
+          AND deleted_at IS NULL
+        ORDER BY is_parent DESC, company_name
+        "#,
+    )
+    .bind(req.scope_id)
+    .fetch_all(&mut **txn)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "读取合并范围主体失败");
+            return ApiResponse::from(TopemsError::Internal("读取合并范围主体失败".to_string()));
+        }
+    };
+    if companies.is_empty() {
+        return ApiResponse::from(TopemsError::BusinessLogic(
+            "合并范围内没有主体，请先在合并范围配置子公司".to_string(),
+        ));
+    }
+
+    // 2) 逐主体取数：与单体接口共用 financials::compute，口径不会漂移。
+    let year_from = format!("{year}01");
+    let mut per_company = Vec::with_capacity(companies.len());
+    for (company_id, _company_name, ownership, _consolidation, is_parent) in &companies {
+        match super::financials::compute(&mut **txn, *company_id, &period_ledger, &year_from).await
+        {
+            Ok(data) => per_company.push((data, *ownership, *is_parent)),
+            Err(e) => {
+                // 单体取数失败必须整体失败：合并数由各单体相加而来，缺一家就是错数。
+                tracing::error!(error = %e, %company_id, "合并汇总单体取数失败");
+                return ApiResponse::from(e);
+            }
+        }
+    }
+
+    let f = |v: f64| Decimal::from_f64_retain(v).unwrap_or(Decimal::ZERO);
+    let mut total_assets = Decimal::ZERO;
+    let mut total_liabilities = Decimal::ZERO;
+    let mut total_equity = Decimal::ZERO;
+    let mut current_assets = Decimal::ZERO;
+    let mut non_current_assets = Decimal::ZERO;
+    let mut current_liabilities = Decimal::ZERO;
+    let mut non_current_liabilities = Decimal::ZERO;
+    let mut revenue = Decimal::ZERO;
+    let mut cogs = Decimal::ZERO;
+    let mut gross_profit = Decimal::ZERO;
+    let mut operating_profit = Decimal::ZERO;
+    let mut profit_before_tax = Decimal::ZERO;
+    let mut net_profit = Decimal::ZERO;
+    let mut minority_interest = Decimal::ZERO;
+
+    for (data, ownership, is_parent) in &per_company {
+        total_assets += f(data.total_assets);
+        total_liabilities += f(data.total_liabilities);
+        total_equity += f(data.total_equity);
+        current_assets += f(data.current_assets);
+        non_current_assets += f(data.non_current_assets);
+        current_liabilities += f(data.current_liabilities);
+        non_current_liabilities += f(data.non_current_liabilities);
+        revenue += f(data.revenue);
+        cogs += f(data.cost_of_goods_sold);
+        gross_profit += f(data.gross_profit);
+        operating_profit += f(data.operating_profit);
+        profit_before_tax += f(data.profit_before_tax);
+        let np = f(data.net_profit);
+        net_profit += np;
+
+        // 少数股东损益 = 子公司净利润 × 少数股东持股比例（仅非母公司主体）。
+        if !is_parent {
+            let own = *ownership;
+            if own < Decimal::from(100u32) {
+                let minority_ratio = (Decimal::from(100u32) - own) / Decimal::from(100u32);
+                minority_interest += np * minority_ratio;
+            }
+        }
+    }
+    let parent_net_profit = net_profit - minority_interest;
+    let company_count = i32::try_from(per_company.len()).unwrap_or(i32::MAX);
+
+    // 3) 落库：状态 draft + approval pending，金额全部来自真实汇总（无 rand、无占位）。
+    let tenant_id = scope_tenant.or_else(|| {
+        claims
+            .tenant_id
+            .as_deref()
+            .and_then(|t| Uuid::parse_str(t).ok())
+    });
+    let generated_by = Uuid::parse_str(&claims.sub).ok();
+    let report_no = format!(
+        "CR-{}-{}",
+        period_ledger,
+        &Uuid::new_v4().simple().to_string()[..8]
+    );
+
+    let insert = sqlx::query_scalar::<_, Uuid>(
+        r#"
+        INSERT INTO erp.consolidation_reports
+            (tenant_id, report_no, report_type, scope_id, scope_name, period, year, month, quarter,
+             status, approval_status, company_count, eliminated_company_count,
+             total_assets, total_liabilities, total_equity,
+             total_revenue, total_profit, net_profit, minority_interest, parent_net_profit,
+             generated_at, generated_by)
+        VALUES
+            ($1::uuid, $2, $3, $4::uuid, $5, $6, $7, $8, $9,
+             'draft', 'pending', $10, 0,
+             $11::numeric, $12::numeric, $13::numeric,
+             $14::numeric, $15::numeric, $16::numeric, $17::numeric, $18::numeric,
+             now(), $19::uuid)
+        RETURNING id
+        "#,
+    )
+    .bind(tenant_id)
+    .bind(&report_no)
+    .bind(report_type)
+    .bind(req.scope_id)
+    .bind(&scope_name)
+    .bind(&period_month)
+    .bind(year)
+    .bind(month)
+    .bind(quarter)
+    .bind(company_count)
+    .bind(total_assets)
+    .bind(total_liabilities)
+    .bind(total_equity)
+    .bind(revenue)
+    .bind(profit_before_tax)
+    .bind(net_profit)
+    .bind(minority_interest)
+    .bind(parent_net_profit)
+    .bind(generated_by)
+    .fetch_one(&mut **txn)
+    .await;
+
+    let report_id = match insert {
+        Ok(id) => id,
+        Err(e) => {
+            tracing::error!(error = %e, "写入合并报表主行失败");
+            return ApiResponse::from(TopemsError::Internal("写入合并报表失败".to_string()));
+        }
+    };
+
+    // 4) 行项目：每个项目带主体分解，便于审计「这个合并数是怎么加出来的」。
+    let breakdown = |pick: &dyn Fn(&CompanyFinancialData) -> f64| -> serde_json::Value {
+        serde_json::Value::Array(
+            per_company
+                .iter()
+                .map(|(d, _, _)| {
+                    serde_json::json!({
+                        "company_id": d.company_id,
+                        "company_name": d.company_name,
+                        "value": pick(d),
+                    })
+                })
+                .collect(),
+        )
+    };
+    let mut lines: Vec<(&str, &str, Decimal, serde_json::Value)> = Vec::new();
+    if report_type != "income_statement" {
+        lines.push((
+            "BS001",
+            "资产总额",
+            total_assets,
+            breakdown(&|d| d.total_assets),
+        ));
+        lines.push((
+            "BS002",
+            "流动资产",
+            current_assets,
+            breakdown(&|d| d.current_assets),
+        ));
+        lines.push((
+            "BS003",
+            "非流动资产",
+            non_current_assets,
+            breakdown(&|d| d.non_current_assets),
+        ));
+        lines.push((
+            "BS004",
+            "负债总额",
+            total_liabilities,
+            breakdown(&|d| d.total_liabilities),
+        ));
+        lines.push((
+            "BS005",
+            "流动负债",
+            current_liabilities,
+            breakdown(&|d| d.current_liabilities),
+        ));
+        lines.push((
+            "BS006",
+            "非流动负债",
+            non_current_liabilities,
+            breakdown(&|d| d.non_current_liabilities),
+        ));
+        lines.push((
+            "BS007",
+            "所有者权益",
+            total_equity,
+            breakdown(&|d| d.total_equity),
+        ));
+    }
+    if report_type != "balance_sheet" {
+        lines.push(("IS001", "营业收入", revenue, breakdown(&|d| d.revenue)));
+        lines.push((
+            "IS002",
+            "营业成本",
+            cogs,
+            breakdown(&|d| d.cost_of_goods_sold),
+        ));
+        lines.push((
+            "IS003",
+            "毛利",
+            gross_profit,
+            breakdown(&|d| d.gross_profit),
+        ));
+        lines.push((
+            "IS004",
+            "营业利润",
+            operating_profit,
+            breakdown(&|d| d.operating_profit),
+        ));
+        lines.push((
+            "IS005",
+            "利润总额",
+            profit_before_tax,
+            breakdown(&|d| d.profit_before_tax),
+        ));
+        lines.push(("IS006", "净利润", net_profit, breakdown(&|d| d.net_profit)));
+        lines.push((
+            "IS007",
+            "少数股东损益",
+            minority_interest,
+            serde_json::json!([]),
+        ));
+        lines.push((
+            "IS008",
+            "归属于母公司净利润",
+            parent_net_profit,
+            serde_json::json!([]),
+        ));
+    }
+
+    for (idx, (code, name, amount, detail)) in lines.iter().enumerate() {
+        let line_no = i32::try_from(idx + 1).unwrap_or(i32::MAX);
+        if let Err(e) = sqlx::query(
+            r#"
+            INSERT INTO erp.consolidation_report_lines
+                (tenant_id, report_id, line_no, item_code, item_name, item_level,
+                 current_period, company_breakdown)
+            VALUES ($1::uuid, $2::uuid, $3, $4, $5, 1, $6::numeric, $7)
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(report_id)
+        .bind(line_no)
+        .bind(code)
+        .bind(name)
+        .bind(*amount)
+        .bind(detail.clone())
+        .execute(&mut **txn)
+        .await
+        {
+            tracing::error!(error = %e, "写入合并报表行项目失败");
+            return ApiResponse::from(TopemsError::Internal("写入合并报表行项目失败".to_string()));
+        }
+    }
+
+    match sqlx::query_as::<_, ConsolidationReport>(
+        r#"
+        SELECT cr.*, cs.name as scope_name
+        FROM erp.consolidation_reports cr
+        LEFT JOIN erp.consolidation_scopes cs ON cs.id = cr.scope_id
+        WHERE cr.id = $1
+        "#,
+    )
+    .bind(report_id)
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(report) => ApiResponse::success(report, "合并报表已生成"),
+        Err(e) => {
+            tracing::error!(error = %e, "回读合并报表失败");
+            ApiResponse::from(TopemsError::Internal("回读合并报表失败".to_string()))
+        }
+    }
+}
+
+/// 期间归一：接受 `YYYY-MM` / `YYYYMM`，返回 (存库格式, 总账期间, 年, 月, 季)。
+fn normalize_period(raw: &str) -> Option<(String, String, i32, i32, i32)> {
+    let digits: String = raw.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() != 6 {
+        return None;
+    }
+    let year: i32 = digits[..4].parse().ok()?;
+    let month: i32 = digits[4..].parse().ok()?;
+    if !(1..=12).contains(&month) || !(2000..=2100).contains(&year) {
+        return None;
+    }
+    let quarter = (month - 1) / 3 + 1;
+    Some((
+        format!("{year:04}-{month:02}"),
+        digits.clone(),
+        year,
+        month,
+        quarter,
+    ))
 }
 
 #[utoipa::path(
@@ -257,7 +618,7 @@ pub async fn submit_report(
     let report = match report_result {
         Ok(Some(r)) => r,
         Ok(None) => {
-            return ApiResponse::from(TopemsError::ResourceNotFound("合并报表不存在".to_string()))
+            return ApiResponse::from(TopemsError::ResourceNotFound("合并报表不存在".to_string()));
         }
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败: {}", e)),
     };
@@ -269,7 +630,7 @@ pub async fn submit_report(
                 return ApiResponse::bad_request(&format!(
                     "合并报表审批状态非法: {}",
                     report.approval_status
-                ))
+                ));
             }
         };
     if !approval_status.can_submit_from() {
@@ -364,7 +725,7 @@ pub async fn approve_report(
     let report = match report_result {
         Ok(Some(r)) => r,
         Ok(None) => {
-            return ApiResponse::from(TopemsError::ResourceNotFound("合并报表不存在".to_string()))
+            return ApiResponse::from(TopemsError::ResourceNotFound("合并报表不存在".to_string()));
         }
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败: {}", e)),
     };
@@ -376,7 +737,7 @@ pub async fn approve_report(
                 return ApiResponse::bad_request(&format!(
                     "合并报表审批状态非法: {}",
                     report.approval_status
-                ))
+                ));
             }
         };
     if !approval_status.can_approve_from() {
@@ -557,6 +918,7 @@ mod p0_tests {
     async fn generate_denies_module_level_user() {
         let resp = generate_report(
             Extension(claims(vec!["erp:write".to_string()], false)),
+            Extension(RlsTxnCell::default()),
             Json(generate_req()),
         )
         .await;
@@ -564,19 +926,19 @@ mod p0_tests {
         assert!(resp.data.is_none());
     }
 
-    #[tokio::test]
-    async fn generate_returns_not_implemented_without_persisting() {
-        let resp = generate_report(
-            Extension(claims(
-                vec!["erp:consolidation-report:write".to_string()],
-                false,
-            )),
-            Json(generate_req()),
-        )
-        .await;
-        assert_eq!(resp.code, 501);
-        assert!(resp.data.is_none());
-        assert!(resp.message.contains("未接入"));
+    #[test]
+    fn normalize_period_accepts_both_shapes() {
+        let (month, ledger, year, m, q) = normalize_period("2026-10").expect("dash form");
+        assert_eq!(month, "2026-10");
+        assert_eq!(ledger, "202610");
+        assert_eq!((year, m, q), (2026, 10, 4));
+
+        let (month, ledger, _, _, _) = normalize_period("202612").expect("compact form");
+        assert_eq!(month, "2026-12");
+        assert_eq!(ledger, "202612");
+        assert_eq!(normalize_period("2026-13"), None);
+        assert_eq!(normalize_period("2026-1"), None);
+        assert_eq!(normalize_period("abc"), None);
     }
 
     #[tokio::test]

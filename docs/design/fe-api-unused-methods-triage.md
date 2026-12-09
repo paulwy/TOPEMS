@@ -1485,6 +1485,59 @@ dashboard / maturity / graphql）、真转发、以及等前端接线的占位�
 「HTTP 200 + body code 501」这类状态码级假成功在 BI 14 个端点清零；池 v260 因 3 条契约兜底桩
 不再命中而 582→585（585 候选 / 581 下线候选），属预期联动。
 
+## 第三十五批：BI 领域 KPI 降级端点的真实 501（v261）
+
+`svc/analytics/src/modules/bi/analytics.rs`（620 行）的 36 个领域 KPI 端点（summary / development /
+quality / production / laboratory / overview / report / srm / ehs / rs / lims / qms / pdm 及 7 个
+legacy alias）共用一个 `degraded_analytics(domain)` helper，此前返回 `Json(error_value(501, ...))`，
+**HTTP 状态是 200**，与第三十四批同一病根。
+
+### 处理
+
+- `degraded_analytics` 返回类型改 `ApiResponse<Value>`，body 用 `ApiResponse::not_implemented`；
+- 36 个 handler 签名 `-> Json<Value>` 全部改 `-> ApiResponse<Value>`；
+- `get_module_analytics` 未知模块分支改 `ApiResponse::bad_request`（真实 400）；
+- 36 个 op 的 `responses` 由 200/400/401/404/500 收敛为 501(+400)+401；
+- 单测与 `tests/analytics_tests.rs` 的断言从 `json["code"]` 改为 `resp.code`，并新增
+  「真实 501 状态码」的断言文案。
+
+### 本批结论（第三十五批）
+
+analytics 服务的「200 + body 501」全部清零；至此该服务所有未实现端点都返回真实状态码。
+池 v261 稳定 585 候选 / 581 下线候选。
+
+## 第三十六批：IAM auth 错误分支的真实 HTTP 状态（v262，PR #1186）
+
+`svc/unified-core/src/modules/iam/auth.rs`（约 2290 行）里，`login` / `refresh` 等关键路径早已用
+`(StatusCode, Json(error_value(...)))` 返回真实状态，但 `register` / `forgot_password` /
+`reset_password` 仍是 `Json(error_value(...))`，**HTTP 状态永远是 200**，body 里才带 400/403/409/500/503。
+前端 `apps/web/src/api/client.ts` 的响应拦截器成功分支直接 `return response.data`，不看 body 的
+`success`/`code`，所以「注册失败」「找回密码拒绝」在前端都表现为成功 —— 与第三十四/三十五批同一病根。
+
+### 处理
+
+- 新增文件内 helper `err_json(code, msg) -> Response`，内部
+  `(StatusCode::from_u16(code).unwrap_or(500), Json(error_value(code, msg))).into_response()`；
+- 三个 handler 的 26 处错误返回由 `Json(error_value(...))` 改 `err_json(...)`：
+  `register` 用 400/403/409/500，`forgot_password` 用 400/500/503，`reset_password` 用 400/500；
+- 三个 handler 返回类型 `-> Json<serde_json::Value>` 改 `-> Response`，成功分支补 `.into_response()`；
+- 三段 `utoipa::path` 的 `responses` 由「200 + 500」补齐真实错误码（register 加 403，
+  forgot 加 400/503，reset 加 400），`docs/api/openapi.json` 同名 3 个 op 的 `responses` 同步。
+
+`logout`（1213 行）返回类型本就是 `impl IntoResponse` 且各错误分支已 `.into_response()`，真实状态
+已正确，本批未动。
+
+### 同文件未处理项（事实）
+
+`list_sessions`(1886)、`delete_session`(2042)、`revoke_all_sessions`(2155) 仍在 claims 解析失败分支
+返回 `Json(json!{"code":400, ...})`，HTTP 仍是 200，属同病根，留待后续批次。
+
+### 本批结论（第三十六批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；`iam::auth` 单测 24 passed；
+全仓 `check-cargo-fmt.sh` PASS；empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。
+池 v262 不变：585 候选 / 581 下线候选（3 个端点前端均有引用）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

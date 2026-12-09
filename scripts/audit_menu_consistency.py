@@ -36,7 +36,7 @@ audit_menu_consistency.py — TOPEMS 前端 navItems ↔ DB core_menus 菜单对
 
 依赖：Python 3.8+ 标准库 + psql（--verify-db 需要）。只读，不修改任何项目文件。
 """
-import re, os, sys, json, glob, subprocess
+import re, os, sys, json, glob, shutil, subprocess
 
 # MENU_AUDIT_ROOT：供 --selftest 指向临时仓（默认恒为真实仓根，生产行为不变）
 ROOT = os.environ.get('MENU_AUDIT_ROOT') or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -334,34 +334,57 @@ LEGACY_TENANTS = ('00000000-0000-0000-0000-000000000001',
                   '00000000-0000-0000-0000-000000000000')
 
 
-def _project_env_value(key):
-    """从仓库根 .env 读取键值（不打印内容）。找不到返回空串。"""
-    try:
-        with open(os.path.join(ROOT, '.env'), encoding='utf-8') as fh:
-            for line in fh:
-                line = line.strip()
-                if line.startswith(key + '='):
-                    return line.split('=', 1)[1].strip().strip('"\'')
-    except OSError:
-        pass
-    return ''
-
 
 def resolve_dsn(dsn=None):
-    """DSN 优先级与 audit_permission_codes.py 保持一致：
-    --dsn > TOPEMS_AUDIT_DSN > .env:DATABASE_URL > env:DATABASE_URL。"""
+    """DSN 解析统一走 scripts/ci/lib/db-target.mjs（profile=menu-consistency）。
+
+    背景：同一个 pre-commit 钩子里还有 check-menu-permission-codes.mjs 读同一批
+    core_menus/core_permissions。改造前本脚本只认 --dsn > TOPEMS_AUDIT_DSN >
+    .env:DATABASE_URL > env:DATABASE_URL，而那条走 rls-policy-snapshot；
+    只设 RLS_POLICY_DB_URL 时会出现「一条连上、一条报未提供 DSN」。
+    现在优先级只在一处定义（db-target PROFILE menu-consistency）：
+      --dsn > TOPEMS_AUDIT_DSN > RLS_POLICY_DB_URL > MIGRATION_DRIFT_DB_URL
+            > DATABASE_URL / .env MIGRATE_URL > TEST_DATABASE_URL
+    缺库仍 fail-closed：返回空串，由调用方按原有文案报错，不跳过。
+    """
     if dsn:
         return dsn, '--dsn'
-    audit_dsn = os.environ.get('TOPEMS_AUDIT_DSN')
-    if audit_dsn:
-        return audit_dsn, 'TOPEMS_AUDIT_DSN'
-    project_dsn = _project_env_value('DATABASE_URL')
-    if project_dsn:
-        return project_dsn, '.env:DATABASE_URL'
-    env_dsn = os.environ.get('DATABASE_URL')
-    if env_dsn:
-        return env_dsn, 'env:DATABASE_URL'
-    return '', 'none'
+    return _db_target_menu()
+
+
+def _shell_unquote(value):
+    """还原 db-target.shQuote 的单引号形式（值内的 ' 写作 '\\''）。"""
+    if len(value) >= 2 and value[0] == "'" and value[-1] == "'":
+        return value[1:-1].replace("'\\''", "'")
+    return value
+
+
+def _db_target_menu(timeout=20):
+    """调 db-target CLI 取连接串与来源。返回 (url, source)，失败时 url 为空。"""
+    cli = os.path.join(ROOT, 'scripts', 'ci', 'lib', 'db-target.mjs')
+    if not os.path.exists(cli):
+        return '', 'none（缺 scripts/ci/lib/db-target.mjs）'
+    node = shutil.which('node')
+    if not node:
+        return '', 'none（未找到 node，无法调用 db-target）'
+    try:
+        proc = subprocess.run(
+            [node, cli, '--hook', 'menu-consistency', '--shell'],
+            capture_output=True, text=True, timeout=timeout,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return '', 'none（db-target 调用失败: %s）' % type(exc).__name__
+    if proc.returncode != 0:
+        detail = (proc.stderr or '').strip().split('\n')
+        first = detail[0][:160] if detail else 'rc=%d' % proc.returncode
+        return '', 'none（db-target: %s）' % first
+    fields = {}
+    for line in proc.stdout.split('\n'):
+        if not line.strip() or '=' not in line:
+            continue
+        key, _, raw = line.partition('=')
+        fields[key.strip()] = _shell_unquote(raw)
+    return fields.get('DB_TARGET_URL', ''), fields.get('DB_TARGET_SOURCE', '') or 'db-target:menu-consistency'
 
 
 def _dsn_dbname(target):
@@ -399,7 +422,7 @@ def collect_live_menus(dsn=None):
     """读取运行时 public.core_menus（全局行 NULL + 租户行）。返回 (data, err, source)。"""
     target, source = resolve_dsn(dsn)
     if not target:
-        return None, '未提供 DSN（--dsn / TOPEMS_AUDIT_DSN / .env / env 均无）', source
+        return None, '未提供 DSN（--dsn / TOPEMS_AUDIT_DSN / RLS_POLICY_DB_URL / MIGRATION_DRIFT_DB_URL / DATABASE_URL / .env MIGRATE_URL / TEST_DATABASE_URL 均无）', source
 
     sql = """
 SELECT json_build_object(
