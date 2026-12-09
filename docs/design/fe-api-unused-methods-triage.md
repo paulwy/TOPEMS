@@ -1772,6 +1772,24 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
 四个轻量门禁全绿。池 v272 不变：585 候选 / 581 下线候选。
 
+## 第四十七批：BI 数据集与多维分析端点真实 HTTP 状态（v273，PR #1214）
+
+`analytics/bi/dataset.rs`（43 处）+ `bi/multidimensional_analysis.rs`（43 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，86 处错误返回改真实状态；24 处成功分支补
+  `.into_response()`（dataset.rs 内 19 处含聚合明细 body）；13 个 handler 签名 `-> Response`；
+- 13 段 utoipa responses 按实际 code 重建；
+- spec 11 个 op 新增错误码（`/api/bi/datasets/{id}` get/delete/preview/publish/refresh、
+  `/api/bi/datasets/query`、`/api/bi/multidim/{cube,dice,pivot,rank,slice}`）；另外 4 个 op
+  原本已声明 400/500，无变化。
+
+### 本批结论（第四十七批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v273 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
