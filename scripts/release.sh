@@ -18,6 +18,8 @@
 #   - 打 tag 前默认强制核对生产账本（RELEASE_LEDGER_MODE=strict）：
 #     没有读取通道、账本漂移、核对不可信、库读不到，一律阻断。
 #     确需在无生产通道的机器上打 tag，必须显式 RELEASE_LEDGER_MODE=off 并在发布记录里写理由。
+#   - 核对通过后会把账本快照写进 tag annotation（---ledger-snapshot-begin/end--- 定界块），
+#     供 CI 的 prod-ledger-gate 离线复验：CI 不需要任何生产通道，只验「你打 tag 时看到的账本」。
 # =============================================================
 set -euo pipefail
 
@@ -25,8 +27,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GEN="$ROOT/scripts/ci/generate-changelog.py"
 CHANGELOG="$ROOT/CHANGELOG.md"
 DRAFT="$ROOT/docs/changelog/draft.md"
+# 打 tag 时随 tag annotation 一起发布的账本 attestation（ops/ledger 已在 .gitignore 内，不污染工作树）
+LEDGER_SNAPSHOT="$ROOT/ops/ledger/prod-ledger-attestation.json"
 
 die() { echo "❌ $*" >&2; exit 1; }
+
+# 本机是否已有可直接用的只读 psql 通道（生产库就在本机时用这条，不需要 env 通道）。
+# 只做一次 pg_isready 探活，不做任何查询；探不到就当没有，仍然阻断。
+local_ledger_ready() {
+  local db="${TOPEMS_PROD_DB:-topems_prod}" pg="${PG_ISREADY:-}"
+  if [ -z "$pg" ]; then
+    pg="$(command -v pg_isready 2>/dev/null || true)"
+    [ -n "$pg" ] || pg="/opt/homebrew/bin/pg_isready"
+  fi
+  [ -x "$pg" ] || return 1
+  "$pg" -h /tmp -U xingzhai -d "$db" -q
+}
 
 # 最近 tag（git describe 按可达性取最近一个）
 last_tag() { git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null || echo ""; }
@@ -61,22 +77,29 @@ prod_ledger_preflight() {
   fi
 
   local -a args=()
+  local channel=""
   if [ -n "$json" ]; then
-    args=(--ledger-json "$json")
+    args=(--ledger-json "$json"); channel="快照"
   elif [ -n "$host" ]; then
-    args=(--ssh-host "$host")
+    args=(--ssh-host "$host"); channel="ssh:${host}"
+  elif [ "${TOPEMS_PROD_LOCAL:-0}" = "1" ] || local_ledger_ready; then
+    args=(); channel="本机只读 psql（-h /tmp -U xingzhai）"
+    echo "ℹ️  账本通道：${channel}"
   else
     if [ "$mode" = "strict" ]; then
-      die "严格模式（RELEASE_LEDGER_MODE=strict，默认）：打 tag 必须先核对生产账本，但未配置 TOPEMS_PROD_SSH_HOST / TOPEMS_PROD_LEDGER_JSON。请先在能读生产账本的机器上导出快照或配好只读 ssh 通道；确需跳过请显式 RELEASE_LEDGER_MODE=off"
+      die "严格模式（RELEASE_LEDGER_MODE=strict，默认）：打 tag 必须先核对生产账本，但三条通道都没有——TOPEMS_PROD_SSH_HOST / TOPEMS_PROD_LEDGER_JSON 未配，本机也没有可用的只读 psql（pg_isready -h /tmp -U xingzhai 失败）。请在能读生产账本的机器上打 tag，或导出快照；确需跳过请显式 RELEASE_LEDGER_MODE=off"
     fi
-    echo "⚠️  未配置 TOPEMS_PROD_SSH_HOST / TOPEMS_PROD_LEDGER_JSON，跳过生产账本漂移前置（soft 模式）"
+    echo "⚠️  三条账本通道都不可用，跳过生产账本漂移前置（soft 模式）"
     return 0
   fi
 
   local rc=0
-  python3 "$ROOT/scripts/ci/check-prod-ledger-drift.py" "${args[@]}" || rc=$?
+  mkdir -p "$(dirname "$LEDGER_SNAPSHOT")"
+  # --emit-ledger 在比对之后才落盘：只有核对通过（rc=0）的快照才有意义，供 tag annotation 使用。
+  python3 "$ROOT/scripts/ci/check-prod-ledger-drift.py" ${args[@]+"${args[@]}"} --emit-ledger "$LEDGER_SNAPSHOT" || rc=$?
   case "$rc" in
-    0) echo "✅ 生产账本 checksum 与仓库字节一致" ;;
+    0) echo "✅ 生产账本 checksum 与仓库字节一致"
+       LEDGER_ATTEST_READY=1 ;;
     1) die "生产账本 checksum 漂移：先按 I3 登记（scripts/ci/migration-checksum-drift-allow.json）或回退字节，再打 tag" ;;
     3) if [ "$mode" = "strict" ]; then
          die "严格模式（RELEASE_LEDGER_MODE=strict，默认）：生产账本读不到（DB-UNREACHABLE），拒绝打 tag"
@@ -106,9 +129,26 @@ do_tag() {
     echo "   → 请先: python3 $GEN --write，核对后将 [未发布] 转为版本章节并提交"
     die "CHANGELOG 未包含版本 ${version}，拒绝打 tag"
   fi
+  LEDGER_ATTEST_READY=0
   prod_ledger_preflight
-  git -C "$ROOT" tag -a "$version" -m "Release $version"
-  echo "✅ 已打 tag: ${version}（CHANGELOG 已含对应章节）"
+  if [ "${LEDGER_ATTEST_READY:-0}" = "1" ] && [ -s "$LEDGER_SNAPSHOT" ]; then
+    local msgfile
+    msgfile="$(mktemp)"
+    {
+      echo "Release $version"
+      echo
+      echo "---ledger-snapshot-begin---"
+      cat "$LEDGER_SNAPSHOT"
+      echo
+      echo "---ledger-snapshot-end---"
+    } > "$msgfile"
+    git -C "$ROOT" tag -a "$version" -F "$msgfile"
+    rm -f "$msgfile"
+    echo "✅ 已打 tag: ${version}（CHANGELOG 已含对应章节，账本快照已附进 tag annotation）"
+  else
+    git -C "$ROOT" tag -a "$version" -m "Release $version"
+    echo "⚠️  已打 tag: ${version}，但未附账本快照：CI 的 prod-ledger-gate 会拒绝该 tag（只在 RELEASE_LEDGER_MODE=soft/off 时出现）" >&2
+  fi
   echo "→ 推送: git push origin $version 触发发布 CI"
 }
 
