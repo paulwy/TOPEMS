@@ -73,7 +73,7 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 2. 在 `database/migration_manifest.yaml` 人工补条目（`why_deferred` / `evidence` 这类业务语义字段脚本不会生成，`--force --write` 会洗掉它们）。
 3. `bash scripts/ci/regen-assets.sh --write` — 补 checksums 与机械登记。
 4. `bash scripts/ci/regen-derived.sh` 复核；`manifest-drift`、`migration-order`、`migration-txn-blocks` 必须绿。
-5. 新增表或新增 `status` 列时补四件套：checksums → manifest 的 `effect`/`destructive_scan` → `status-check-catalog.json`（`node scripts/ci/dump-status-checks.mjs`）→ `packages/shared-types/src/status-registry.generated.ts`（`node scripts/gen-status-registry.mjs --write`）。漏最后两件会在 `status-catalog` / `status-enum` 上被拦。catalog 只补本次涉及的表，不做全库重生，避免把他人的库漂移混进自己的 PR。
+5. 新增表或新增 `status` 列时补四件套：checksums → manifest 的 `effect`/`destructive_scan` → `docs/database/status-check-catalog.json`（`node scripts/ci/dump-status-checks.mjs`）→ `packages/shared-types/src/status-registry.generated.ts`（`node scripts/gen-status-registry.mjs --write`）。漏最后两件会在 `status-catalog` / `status-enum` 上被拦。catalog 只补本次涉及的表，不做全库重生，避免把他人的库漂移混进自己的 PR。
 
 ## 巡检
 
