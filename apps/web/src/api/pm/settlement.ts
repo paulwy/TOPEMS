@@ -22,7 +22,7 @@ export const settlementApi = {
   get: (id: string) => apiClient.pm.get<Settlement>(`/settlements/${id}`),
   update: (id: string, data: UpdateSettlementInput) =>
     apiClient.pm.put<Settlement>(`/settlements/${id}`, data),
-  /** 审批：后端仅接受 draft/pending，成功后置 approved 并回写项目 settled_amount；scope pm:settlement:write。 */
+  /** 审批：后端仅接受 draft/pending，成功后置 approved 并回写项目 settled_amount；scope pm:write。 */
   approve: (id: string) => apiClient.pm.post<Settlement>(`/settlements/${id}/approve`),
   items: (settlementId: string) =>
     apiClient.pm.get<SettlementItem[]>(`/settlements/${settlementId}/items`),
