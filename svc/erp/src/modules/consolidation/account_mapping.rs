@@ -136,7 +136,11 @@ pub struct Rule {
 
 impl Rule {
     fn new(prefix: &str, field: FinField, side: BalanceSide) -> Self {
-        Self { prefix: prefix.to_string(), field, side }
+        Self {
+            prefix: prefix.to_string(),
+            field,
+            side,
+        }
     }
 }
 
@@ -201,14 +205,14 @@ pub fn default_rules() -> Vec<Rule> {
         Rule::new("4101", SurplusReserve, Credit), // 盈余公积
         Rule::new("4104", UndistributedProfit, Credit), // 利润分配-未分配利润
         // —— 损益（6xxx）——
-        Rule::new("6001", Revenue, Credit), // 主营业务收入
-        Rule::new("6051", OtherRevenue, Credit), // 其他业务收入
+        Rule::new("6001", Revenue, Credit),        // 主营业务收入
+        Rule::new("6051", OtherRevenue, Credit),   // 其他业务收入
         Rule::new("6401", CostOfGoodsSold, Debit), // 主营业务成本
-        Rule::new("6402", OtherCost, Debit), // 其他业务成本
+        Rule::new("6402", OtherCost, Debit),       // 其他业务成本
         Rule::new("6403", TaxesAndSurcharges, Debit), // 税金及附加
-        Rule::new("6601", SellingExpense, Debit), // 销售费用
-        Rule::new("6602", AdminExpense, Debit), // 管理费用
-        Rule::new("6603", FinanceExpense, Debit), // 财务费用
+        Rule::new("6601", SellingExpense, Debit),  // 销售费用
+        Rule::new("6602", AdminExpense, Debit),    // 管理费用
+        Rule::new("6603", FinanceExpense, Debit),  // 财务费用
         Rule::new("6701", NonOperatingIncome, Credit), // 营业外收入
         Rule::new("6711", NonOperatingExpense, Debit), // 营业外支出
         Rule::new("6801", IncomeTaxExpense, Debit), // 所得税费用
@@ -234,7 +238,11 @@ pub fn rules_from_rows(rows: &[(String, String, String)]) -> (Vec<Rule>, Vec<Str
             invalid.push("空科目前缀".to_string());
             continue;
         }
-        rules.push(Rule { prefix: prefix.trim().to_string(), field: f, side: s });
+        rules.push(Rule {
+            prefix: prefix.trim().to_string(),
+            field: f,
+            side: s,
+        });
     }
     (rules, invalid)
 }
@@ -501,7 +509,11 @@ mod tests {
                 "unknown_field".to_string(),
                 "debit".to_string(),
             ),
-            ("7000".to_string(), "revenue".to_string(), "sideways".to_string()),
+            (
+                "7000".to_string(),
+                "revenue".to_string(),
+                "sideways".to_string(),
+            ),
         ];
         let (rules, invalid) = rules_from_rows(&rows);
         assert!(rules.is_empty());
