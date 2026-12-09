@@ -257,7 +257,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（68 条）
+## pre-push（69 条）
 
 ### architecture（1 条）
 
@@ -350,8 +350,9 @@
 
 - `decode-contract` — `SNAPSHOT="scripts/ci/data/prod_cols.psv"`
 
-### frontend（1 条）
+### frontend（2 条）
 
+- `status-provenance` — `node scripts/ci/check-status-provenance.mjs --gate`
 - `frontend-mock-fallback` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/.*\.(ts|tsx)$' || true)`
 
 ### frontend backend（1 条）

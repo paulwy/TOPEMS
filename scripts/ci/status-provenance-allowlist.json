@@ -1,0 +1,461 @@
+{
+  "version": 1,
+  "note": "STATUS-PROVENANCE 白名单（手维护，无自动写入）。条目 = 前端域 | 状态值，必须带 category 与理由。原则：值是真业务状态就补后端/库约束，不要往这里加；前端专用瞬时态才登记。只减不增：条目失效（值不再出现）时清理，新值先回答「前端凭什么判它」再登记。",
+  "categories": {
+    "ui_transient": "前端瞬时/连接/执行中状态（loading/connected/pong 等），后端无对应列，不进库",
+    "filter_meta": "筛选或聚合伪值（all/default/current），不是业务状态",
+    "backend_gap": "前端在判、后端代码与库约束均无出处的业务状态；可疑为幽灵值，需补后端或由 owner 定口径"
+  },
+  "entries": [
+    {
+      "domain": "admin",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "admin",
+      "value": "denied",
+      "category": "backend_gap",
+      "reason": "审批拒绝；与 rejected 语义重叠，需确认后端到底写哪个"
+    },
+    {
+      "domain": "automation",
+      "value": "timeout",
+      "category": "backend_gap",
+      "reason": "自动化执行超时；运行结果态，后端未见"
+    },
+    {
+      "domain": "common",
+      "value": "current",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "ehs",
+      "value": "effective",
+      "category": "backend_gap",
+      "reason": "整改/措施生效态；后端未见该值"
+    },
+    {
+      "domain": "erp",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "erp",
+      "value": "ordered",
+      "category": "backend_gap",
+      "reason": "已下单；采购进度态，后端未见"
+    },
+    {
+      "domain": "erp",
+      "value": "partially_received",
+      "category": "backend_gap",
+      "reason": "部分到货；采购收货进度态，后端未见"
+    },
+    {
+      "domain": "finance",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "finance",
+      "value": "calculating",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "finance",
+      "value": "partial_received",
+      "category": "backend_gap",
+      "reason": "部分收货；财务侧复用了采购进度态"
+    },
+    {
+      "domain": "finance",
+      "value": "repaying",
+      "category": "backend_gap",
+      "reason": "还款中；贷款/应付还款流程态，后端未见"
+    },
+    {
+      "domain": "hrm",
+      "value": "in_review",
+      "category": "backend_gap",
+      "reason": "复核中；人事流程态，后端未见"
+    },
+    {
+      "domain": "hrm",
+      "value": "leave",
+      "category": "backend_gap",
+      "reason": "请假态；考勤/人事写入未见"
+    },
+    {
+      "domain": "hrm",
+      "value": "probation",
+      "category": "backend_gap",
+      "reason": "试用期；员工状态枚举应含但后端未见"
+    },
+    {
+      "domain": "hrm",
+      "value": "resigned",
+      "category": "backend_gap",
+      "reason": "已离职；员工状态枚举应含但后端未见"
+    },
+    {
+      "domain": "im",
+      "value": "already_friends",
+      "category": "backend_gap",
+      "reason": "好友关系判定；关系表若用 friendship_status 应把该值写进后端枚举与库约束"
+    },
+    {
+      "domain": "integration",
+      "value": "connected",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "lims",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "lims",
+      "value": "calculating",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "lims",
+      "value": "printed",
+      "category": "backend_gap",
+      "reason": "样本已打印；条码打印执行态，后端未见"
+    },
+    {
+      "domain": "lims",
+      "value": "scanned",
+      "category": "backend_gap",
+      "reason": "样本已扫描；接收扫码态，后端未见"
+    },
+    {
+      "domain": "master",
+      "value": "proposed",
+      "category": "backend_gap",
+      "reason": "待提议/提议态；主数据变更流程，后端未见"
+    },
+    {
+      "domain": "mes",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "mes",
+      "value": "connected",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "mes",
+      "value": "connecting",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "mes",
+      "value": "loading",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "mes",
+      "value": "reconnecting",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "mobile",
+      "value": "checked_in",
+      "category": "backend_gap",
+      "reason": "考勤签到态；移动端判到但后端考勤写入未见该值"
+    },
+    {
+      "domain": "mobile",
+      "value": "checked_out",
+      "category": "backend_gap",
+      "reason": "考勤签退态；同上"
+    },
+    {
+      "domain": "mobile",
+      "value": "current",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "mobile",
+      "value": "not_checked_in",
+      "category": "backend_gap",
+      "reason": "未签到态；同上"
+    },
+    {
+      "domain": "monitor",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "monitor",
+      "value": "unhealthy",
+      "category": "backend_gap",
+      "reason": "健康度判定档（healthy/warning/unhealthy）；后端 monitor 只覆盖前两档"
+    },
+    {
+      "domain": "pdm",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "pm",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "qms",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "qms",
+      "value": "contained",
+      "category": "backend_gap",
+      "reason": "质量问题遏制态；8D 流程里页面在用，后端未见"
+    },
+    {
+      "domain": "qms",
+      "value": "d1",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "qms",
+      "value": "default",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "qms",
+      "value": "info",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "rd",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "scm",
+      "value": "caution",
+      "category": "backend_gap",
+      "reason": "供应商风险档位（caution/warn）；风险等级枚举在后端未见此档"
+    },
+    {
+      "domain": "scm",
+      "value": "decided",
+      "category": "backend_gap",
+      "reason": "询价/比价决策完成态；后端代码未出现该值"
+    },
+    {
+      "domain": "scm",
+      "value": "negotiating",
+      "category": "backend_gap",
+      "reason": "议价中；合同/询价流程态，后端未出现"
+    },
+    {
+      "domain": "shared",
+      "value": "beta",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "srm",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "srm",
+      "value": "bidding",
+      "category": "backend_gap",
+      "reason": "招标阶段；采购寻源流程里页面在用，后端未见该取值"
+    },
+    {
+      "domain": "srm",
+      "value": "evaluating",
+      "category": "backend_gap",
+      "reason": "评标中；同上，需以寻源流程状态机为准统一"
+    },
+    {
+      "domain": "tms",
+      "value": "on_leave",
+      "category": "backend_gap",
+      "reason": "请假中；同上（hrm 与 tms 各有一套，需归一）"
+    },
+    {
+      "domain": "web-shared",
+      "value": "compliant",
+      "category": "backend_gap",
+      "reason": "合规评价档（compliant/non_compliant）；后端未见该档位"
+    },
+    {
+      "domain": "web-shared",
+      "value": "connected",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "deploying",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "detecting",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "escalated",
+      "category": "backend_gap",
+      "reason": "工单升级态；后端未见"
+    },
+    {
+      "domain": "web-shared",
+      "value": "fast",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "firing",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "good",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "installed",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "installing",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "loaded",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "loading",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "not_checked_in",
+      "category": "backend_gap",
+      "reason": "共享组件在判考勤态，与 mobile 同源"
+    },
+    {
+      "domain": "web-shared",
+      "value": "on_track",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "pong",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "proposed",
+      "category": "backend_gap",
+      "reason": "共享组件在判提议态，与 master 同源"
+    },
+    {
+      "domain": "web-shared",
+      "value": "reloading",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "scaling",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "slow",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "web-shared",
+      "value": "timeout",
+      "category": "backend_gap",
+      "reason": "共享组件在判超时态，与 automation 同源"
+    },
+    {
+      "domain": "web-shared",
+      "value": "unhealthy",
+      "category": "backend_gap",
+      "reason": "共享健康度徽标，与 monitor 同源"
+    },
+    {
+      "domain": "web-shared",
+      "value": "warn",
+      "category": "ui_transient",
+      "reason": "前端瞬时/连接/执行中状态，用于加载动画与重试提示，后端无对应列"
+    },
+    {
+      "domain": "wms",
+      "value": "quality_check",
+      "category": "backend_gap",
+      "reason": "质检中；wms 页面在用，后端未见该值（其余 wms 值均在后端有据）"
+    },
+    {
+      "domain": "workflow",
+      "value": "all",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    },
+    {
+      "domain": "workflow",
+      "value": "current",
+      "category": "filter_meta",
+      "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
+    }
+  ]
+}
