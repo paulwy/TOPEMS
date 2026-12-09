@@ -142,7 +142,7 @@ pub fn create_routes() -> Router<AppState> {
 /// GET /settings — 获取当前租户所有设置
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:settings:read"])),
     path = "/api/monitor/settings",
     responses(
         (status = 200, description = "设置列表", body = serde_json::Value),
@@ -237,7 +237,7 @@ pub async fn list_settings(
 /// PUT /settings — 批量 upsert 设置
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:settings:update"])),
     path = "/api/monitor/settings",
     responses(
         (status = 200, description = "批量更新设置", body = serde_json::Value),
@@ -365,7 +365,7 @@ pub async fn batch_update_settings(
 /// GET /settings/{key} — 获取单个设置
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:settings:read"])),
     path = "/api/monitor/settings/{key}",
     params(
         ("key" = String, Path, description = "设置键")
@@ -438,7 +438,7 @@ pub async fn get_setting(
 /// PUT /settings/{key} — 更新单个设置
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:settings:update"])),
     path = "/api/monitor/settings/{key}",
     params(
         ("key" = String, Path, description = "设置键")
@@ -567,7 +567,7 @@ pub async fn update_setting(
 /// DELETE /settings/{key} — 删除单个设置
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["monitor:read"])),
+    security(("BearerAuth" = ["monitor:settings:delete"])),
     path = "/api/monitor/settings/{key}",
     params(
         ("key" = String, Path, description = "设置键")
