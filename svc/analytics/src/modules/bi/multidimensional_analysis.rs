@@ -4,7 +4,6 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
-use sqlx::{Column, Row};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::TenantScope;
@@ -41,16 +40,6 @@ async fn validate_columns_meta(state: &AppState, columns: &[String]) -> Result<(
     validate_columns(pool, DEFAULT_BI_TABLE, columns).await
 }
 
-/// 把 `<原 SQL>` 包成 `SELECT COALESCE(json_agg(to_json(t)), '[]'::json) AS __mda_result FROM (<原 SQL>) t`。
-/// 与 dataset.rs 的 execute_bi_sql 同一手法：由 PG 原生 JSON 化（数字/文本/bool/null/时间 都正确），
-/// 不再手工解码；占位符按内层 SQL 原样嵌入，调用方 bind 顺序保持不变。
-fn wrap_as_json_agg(sql: &str) -> String {
-    format!(
-        "SELECT COALESCE(json_agg(to_json(t)), '[]'::json) AS __mda_result FROM ({}) t",
-        sql
-    )
-}
-
 /// 把 JSON 标量转成展示用字符串（字符串原样、数字/bool 转字面量、null 空串）。
 fn json_scalar_to_string(v: &serde_json::Value) -> String {
     match v {
@@ -67,19 +56,6 @@ fn json_scalar_to_f64(v: &serde_json::Value) -> Option<f64> {
         serde_json::Value::String(s) => s.trim().parse::<f64>().ok(),
         _ => None,
     }
-}
-
-/// 从聚合结果行里取出 `__mda_result` 的 JSON 数组（每行一个对象）。
-fn read_json_rows(row: &sqlx::postgres::PgRow) -> Result<Vec<serde_json::Value>, String> {
-    let idx = row
-        .columns()
-        .iter()
-        .position(|c| c.name() == "__mda_result")
-        .ok_or_else(|| "结果列 __mda_result 缺失".to_string())?;
-    let raw = row.try_get_raw(idx).map_err(|e| e.to_string())?;
-    let bytes = raw.as_bytes().map_err(|e| e.to_string())?;
-    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
-    Ok(value.as_array().cloned().unwrap_or_default())
 }
 
 #[derive(Debug, Deserialize)]
@@ -269,7 +245,7 @@ pub async fn query_cube(
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = wrap_as_json_agg(&format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
     ));
@@ -283,7 +259,7 @@ pub async fn query_cube(
 
     match data_result {
         Ok(row) => {
-            let data = match read_json_rows(&row) {
+            let data = match crate::shared::read_json_rows(&row) {
                 Ok(v) => v,
                 Err(e) => {
                     return Json(topems_shared_core::response::error_value(
@@ -428,7 +404,7 @@ pub async fn slice_cube(
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = wrap_as_json_agg(&format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
     ));
@@ -442,7 +418,7 @@ pub async fn slice_cube(
 
     match data_result {
         Ok(row) => {
-            let data = match read_json_rows(&row) {
+            let data = match crate::shared::read_json_rows(&row) {
                 Ok(v) => v,
                 Err(e) => {
                     return Json(topems_shared_core::response::error_value(
@@ -588,7 +564,7 @@ pub async fn dice_cube(
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = wrap_as_json_agg(&format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
     ));
@@ -602,7 +578,7 @@ pub async fn dice_cube(
 
     match data_result {
         Ok(row) => {
-            let data = match read_json_rows(&row) {
+            let data = match crate::shared::read_json_rows(&row) {
                 Ok(v) => v,
                 Err(e) => {
                     return Json(topems_shared_core::response::error_value(
@@ -714,7 +690,7 @@ pub async fn pivot_table(
     let limit = req.limit.unwrap_or(100).clamp(1, 10_000);
 
     // S1.1: LIMIT 参数化绑定，杜绝 format! 硬编码数字。
-    let query = wrap_as_json_agg(&format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) LIMIT $1",
         select_clause
     ));
@@ -727,7 +703,7 @@ pub async fn pivot_table(
 
     match data_result {
         Ok(row) => {
-            let rows_json = match read_json_rows(&row) {
+            let rows_json = match crate::shared::read_json_rows(&row) {
                 Ok(v) => v,
                 Err(e) => {
                     return Json(topems_shared_core::response::error_value(
@@ -877,7 +853,7 @@ pub async fn rank_data(
     }
 
     // S1.1: 使用参数化绑定 LIMIT，避免通过 format! 拼接用户可控数值
-    let query = wrap_as_json_agg(&format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {}, {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) ORDER BY {} {} LIMIT $1",
         dimension, measure, measure, sort_order
     ));
@@ -890,7 +866,7 @@ pub async fn rank_data(
 
     match data_result {
         Ok(row) => {
-            let rows_json = match read_json_rows(&row) {
+            let rows_json = match crate::shared::read_json_rows(&row) {
                 Ok(v) => v,
                 Err(e) => {
                     return Json(topems_shared_core::response::error_value(
