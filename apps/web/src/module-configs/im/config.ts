@@ -67,7 +67,7 @@ const mailRoute: RouteConfigV2 = {
   },
   titleKey: 'im.nav.im-mail',
   code: 'im-mail',
-  requiredPermissions: ['im:mail:read', 'im:mail:read'],
+  requiredPermissions: ['im:mail:read'],
   action: 'read',
   template: 'list',
   group: 'business',
@@ -94,7 +94,9 @@ export const imModuleConfig: RouteModuleConfig = {
   get description() {
     return i18n.t('im.nav.module_name_desc');
   },
-  permission: 'im:mail:read',
+  // 模块基础门 = IM 协作只读（聊天/通讯录/好友申请），普通员工 employee 角色即授予；
+  // 邮件是独立子域，其叶子路由/导航仍单独要求 im:mail:read。
+  permission: 'im:read',
   routes: [dashboardRoute, chatRoute, contactsRoute, mailRoute],
 };
 
@@ -107,7 +109,8 @@ export const imNavConfig: ModuleNavConfig = {
   nameKey: 'im.nav.module_name',
   icon: 'MessageSquare',
   path: IM_PATHS.root,
-  permission: 'im:mail:read',
+  // 与 imModuleConfig 对齐：模块/导航基础门用 im:read；邮件叶子另用 im:mail:read。
+  permission: 'im:read',
   source: 'plugin',
   suite: 'collaboration',
   status: 'online',
