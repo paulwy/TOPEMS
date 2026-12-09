@@ -1671,3 +1671,9 @@ get/update/delete 的 404 由 body 错误码变为真实 404；契约 3 个 op r
 `unified-core/iam/permission_verify.rs`（12 处）与 `permission.rs`（9 处）改 `err_json`；
 `create/update/delete_permission` 由「200 + body 501」变真实 501；契约 7 个 op 同步。
 池不变：585 候选 / 581 下线候选。
+
+## v268（IAM 用户资料与偏好端点真实 HTTP 状态，585/581 不变，PR #1207）
+
+`unified-core/iam/user/profile.rs`（10 处）与 `profile_ext.rs::get_my_permissions`（4 处）改
+`err_json`；契约 4 个 op 同步。`PUT /iam/users/me` 的 409/400 契约失真留作后续。
+池不变：585 候选 / 581 下线候选。

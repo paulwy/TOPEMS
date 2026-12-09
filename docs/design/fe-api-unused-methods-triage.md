@@ -1662,6 +1662,29 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
 empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v267 不变：585 候选 / 581 下线候选。
 
+## 第四十二批：IAM 用户资料与偏好端点真实 HTTP 状态（v268，PR #1207）
+
+`svc/unified-core/src/modules/iam/user/profile.rs`（3 handler，10 处错误返回）全裸
+`Json(error_value(...))`；`profile_ext.rs` 里 `update_current_user` 早已是
+`(StatusCode, Json)` tuple，但 `get_my_permissions` 仍是裸 `Json`（4 处）。
+
+### 处理
+
+- profile.rs 新增 `err_json` helper；`get_preferences` 500、`update_preferences` 400/500、
+  `get_current_user` 400/404/500；3 个签名 `-> Response`，3 处成功分支补 `.into_response()`；
+- profile_ext.rs 只改 `get_my_permissions`（400/404/500，返回类型 `-> Response`，成功分支补
+  `.into_response()`），复用已有 `StatusCode` import，另加 `Response`/`IntoResponse` 与 `err_json`；
+- 4 段 utoipa responses 补齐；spec 4 个 op（`users/me/preferences` get/put、`users/me` get、
+  `permissions/my-permissions` get）同步。
+- `profile_ext.rs` 的 `PUT /iam/users/me` 实现已返回真实 409/400/500，但 spec 该 op 只声明 200/500，
+  属既有契约失真，本批未动，记入后续待办。
+
+### 本批结论（第四十二批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v268 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
