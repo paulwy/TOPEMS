@@ -190,11 +190,27 @@ def make_snapshot(rows: List[LedgerRow], source: str, database: str) -> dict:
 
 
 def load_snapshot(path: str) -> List[LedgerRow]:
-    with open(path, "r", encoding="utf-8") as f:
-        d = json.load(f)
+    # 快照读不到 / 不是 JSON / 行结构缺字段 —— 三种都是「核对本身不可信」，按 rc=2 阻断，
+    # 不能落到 Python 默认的 traceback(rc=1)，否则调度侧会把「读不到」误报成「有漂移」。
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+    except OSError as e:
+        print(f"[ledger-drift] 快照不可读：{path}（{e}）", file=sys.stderr)
+        raise SystemExit(2)
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        print(f"[ledger-drift] 快照不是合法 JSON：{path}（{e}）", file=sys.stderr)
+        raise SystemExit(2)
+    if not isinstance(d, dict) or not isinstance(d.get("rows"), list):
+        print(f"[ledger-drift] 快照结构不对（缺 rows 数组）：{path}", file=sys.stderr)
+        raise SystemExit(2)
     out = []
-    for r in d.get("rows", []):
-        out.append(LedgerRow(str(r["version"]), str(r["checksum"]).lower(), bool(r["success"]), str(r.get("description", ""))))
+    for r in d["rows"]:
+        try:
+            out.append(LedgerRow(str(r["version"]), str(r["checksum"]).lower(), bool(r["success"]), str(r.get("description", ""))))
+        except (KeyError, TypeError, AttributeError) as e:
+            print(f"[ledger-drift] 快照行结构不对（{e}）：{path}", file=sys.stderr)
+            raise SystemExit(2)
     if not out:
         print(f"[ledger-drift] 快照 {path} 里没有 rows", file=sys.stderr)
         raise SystemExit(2)
