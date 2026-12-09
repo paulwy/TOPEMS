@@ -1699,3 +1699,8 @@ spec 13 个 op responses 同步（`files/stats` 原本已声明 500，无变化�
 
 `bi/comparison_analysis.rs`（45 处）与 `bi/data_drilldown.rs`（44 处）错误返回改真实状态；
 spec 15 个 op 同步。池不变：585 候选 / 581 下线候选。
+
+## v273（BI 数据集与多维分析端点真实 HTTP 状态，585/581 不变，PR #1214）
+
+`bi/dataset.rs`（43 处）与 `bi/multidimensional_analysis.rs`（43 处）错误返回改真实状态；
+spec 11 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
