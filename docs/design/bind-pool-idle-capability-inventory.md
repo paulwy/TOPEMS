@@ -1741,3 +1741,9 @@ spec 16 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
 
 `communication/mail.rs`（42 处）错误返回改真实状态；spec 6 个 op 新增错误码。
 池不变：585 候选 / 581 下线候选。
+
+## v281（通知中心端点真实 HTTP 状态，585/581 不变，communication 域清零，PR #1222）
+
+`communication/notification.rs`（186 处、75 个 handler）错误返回改真实状态；
+同步修 `resolve_user_id` 返回类型与 `list_channels` 计数静默回退；spec 37 个 op 新增错误码。
+池不变：585 候选 / 581 下线候选。至此 communication 域失真返回全量为 0。
