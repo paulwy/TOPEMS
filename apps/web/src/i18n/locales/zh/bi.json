@@ -1005,5 +1005,12 @@
   "bi.bi_visualization_page.drilldown_hint": "层级在「下钻路径」端点维护，这里只记录组件是否启用、引用哪条路径。",
   "bi.bi_visualization_page.drilldown_save": "保存下钻设置",
   "bi.bi_visualization_page.drilldown_saved": "下钻设置已保存",
-  "bi.bi_visualization_page.drilldown_save_failed": "保存下钻设置失败"
+  "bi.bi_visualization_page.drilldown_save_failed": "保存下钻设置失败",
+  "bi.bi_visualization_page.realtime_title": "实时数据",
+  "bi.bi_visualization_page.realtime_hint": "按组件的查询配置实时生成图表数据，命中后端缓存时会标注（不做自动轮询）",
+  "bi.bi_visualization_page.realtime_load": "加载实时数据",
+  "bi.bi_visualization_page.realtime_refresh": "刷新实时数据",
+  "bi.bi_visualization_page.realtime_loading": "加载中…",
+  "bi.bi_visualization_page.realtime_cached": "缓存命中",
+  "bi.bi_visualization_page.realtime_failed": "实时数据加载失败"
 }

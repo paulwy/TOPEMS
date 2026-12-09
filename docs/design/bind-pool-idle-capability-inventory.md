@@ -1244,3 +1244,17 @@ handler 校验：enabled 布尔、path_id 为 UUID 或 null、启用时 path_id 
 没做的两条（本批不碰）：`POST /widgets/{id}/drilldown/execute` 依赖 `ChartService` 的真实查询链路，
 `POST /widgets/{id}/export` 与 `GET /widgets/{id}/fullscreen` 本质是前端渲染 / 全屏视图能力，服务端没有
 渲染管线，正确处置是把端点下线而不是补一个假 URL，留到下一批按「下线」处理。
+
+## v229（BI 组件实时数据接线，600 → 599，-1，#1055）
+
+`GET /widget/{id}/data/realtime`（`svc/analytics/src/modules/bi/widget.rs:765`）此前无前端入口：
+属性面板的「预览数据」走的是 `/widget/{id}/data`。本批新增 `fetchWidgetRealtimeData`
+（`apps/web/src/api/bi/widget.ts`，`WidgetRealtimeData{widget_id,payload,cached,cached_at}`），
+在 `BIVisualizationPage` 属性面板加「实时数据」块：手动加载/刷新、`cached` 命中 Chip + `cached_at`、
+payload JSON 预览；切换选中组件时清空上一个组件的结果，避免面板串数据。不做自动轮询。
+
+池：候选 600 → 599、下线候选 596 → 595。
+
+备注：`POST /widget/{id}/cache/invalidate` 与 `/cache/invalidate-all` 虽然也在这批候选里，但不做接线也不做
+「保留」——它们清的是进程内 `WIDGET_CACHE`，多实例部署下只清本实例，且无租户隔离（任何租户可清掉全部租户的
+缓存），属不安全能力，处置方向是下线；下线要动 `generated/openapi.d.ts`，等独立批次。
