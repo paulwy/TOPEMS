@@ -44,6 +44,8 @@ env:
 jobs:
   prune:
     name: Prune Actions caches
+    # 故意留 hosted：整条 job 依赖 gh CLI（gh cache list/delete），而自托管池（WS04 WSL2）
+    # 上 gh 的可用性从未验证过；这是周级 + 事件级低频作业，占一个托管槽不值得冒险。
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

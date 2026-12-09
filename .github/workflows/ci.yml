@@ -317,12 +317,11 @@ jobs:
         run: cargo test -p topems-scm --test openapi_route_parity
 
   # ──────────────────────────────────────────────────────────────────────────
-  # [self-hosted 分流 · 2026-12-08] rust-lint / cargo-check / rust-test 三个最重的
-  # Rust job 与 changes 在非 PR 事件（push main、schedule、workflow_dispatch）走局域网 runner
-  # topems-win-01（16C/48G，lane-1）；PR 仍用 ubuntu-latest，保持公开仓安全边界。
-  # changes 必须一起切：否则 hosted 队列停摆时，push CI 连路径判定都起不来。
-  # 目的：把 push 队列里最占托管并发槽的三条挪出排队。回滚方式：把下方三处
-  # runs-on 表达式改回 ubuntu-latest 即可。
+  # [lane-1 独占 · 2026-12-09 / #1139] 下列 9 条重作业钉在 lane-1：
+  # rust-smoke / rust-lint / cargo-check(Gate L) / cargo-test / rust-test /
+  # rust-coverage / db-tests / frontend-build / migration-test。它们吃满 CPU 或长跑，
+  # 与 lane-2 上的门禁互斥，避免两条重作业在同一台机器上互相拖死；其余 job 走通用池。
+  # 池构成、fork PR 行为、回滚方式见 docs/ci/runner-policy.md。
   # ──────────────────────────────────────────────────────────────────────────
   rust-lint:
     name: Rust Lint
