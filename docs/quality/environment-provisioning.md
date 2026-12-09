@@ -567,7 +567,8 @@ bash scripts/dev/run-migration-drill.sh anchor
 | pre-commit `status-catalog` | `STATUS_CATALOG_DB_URL` | `RLS_POLICY_DB_URL` → `MIGRATION_DRIFT_DB_URL` → `DATABASE_URL` → `.env MIGRATE_URL` | `TEST_DATABASE_URL` | 不读 `.env` 的 `MIGRATION_DRIFT_DB_URL` |
 | pre-push `ledger-ddl-drift` | `MIGRATION_DRIFT_DB_URL` | `DATABASE_URL`（env）→ `.env MIGRATE_URL` | `TEST_DATABASE_URL` | TCP 无口令回落 socket |
 | pre-push `migration-drill-anchor` | `MIGRATION_DRILL_DB_URL` | 不接 | `TEST_DATABASE_URL` | 内置默认；不回落 socket |
-| RLS 快照 / 菜单权限 / dump 共用 | `--dsn` → `RLS_POLICY_DB_URL` | `MIGRATION_DRIFT_DB_URL` → `DATABASE_URL` → `.env MIGRATE_URL` | `TEST_DATABASE_URL` | TCP 无口令回落 socket |
+| pre-commit `menu-consistency`（菜单审计 `--verify-db` + 菜单权限码） | `TOPEMS_AUDIT_DSN` → `RLS_POLICY_DB_URL` | `MIGRATION_DRIFT_DB_URL` → `DATABASE_URL` → `.env MIGRATE_URL` | `TEST_DATABASE_URL` | 同一钩子的两条检查项共用此 profile（改造前 python 只认 `TOPEMS_AUDIT_DSN`，另一条走 RLS 快照链，只设 `RLS_POLICY_DB_URL` 时会一条绿一条红） |
+| RLS 快照 / dump 共用 | `--dsn` → `RLS_POLICY_DB_URL` | `MIGRATION_DRIFT_DB_URL` → `DATABASE_URL` → `.env MIGRATE_URL` | `TEST_DATABASE_URL` | TCP 无口令回落 socket |
 
 **不纳入统一回落的检查项**（各有特殊语义，保持原样）：`migration-validate` 仅在显式设置
 `DATABASE_URL` 时才做账本漂移检查；`cargo-test-workspace` 只认 `TEST_DATABASE_URL`
@@ -580,7 +581,7 @@ bash scripts/dev/run-migration-drill.sh anchor
 不会被借用。调用方只需设置变量或在 `.env` 配置夹具库；无法从既有环境/.env 获得口令时，
 失败提示会说明应由哪个变量、哪个角色提供。
 
-**socket 回落**：仅 `ledger-ddl-drift`、`status-catalog`、`rls-policy-snapshot` 在
+**socket 回落**：仅 `ledger-ddl-drift`、`status-catalog`、`rls-policy-snapshot`、`menu-consistency` 在
 「TCP 且无任何口令来源」时回落 `postgresql:///<库名>`（peer 认证）。`migration-drill`
 与 `rls-permissions` 不回落：前者会以 OS 用户（通常 superuser）连入，后者会掩盖运行角色。
 
