@@ -418,6 +418,26 @@ schema 抹掉。正确做法是等聚合产物统一批次（`generate.sh --extr
 的签名是错配（选 PDF 也会拿到 JSON），页面因此不提供格式下拉。
 
 
+## 第七批：finance 报表组逐条比对 + 同比接线（v233）
+
+报表组 10 条候选（不含合并报表 consolidated 子树的 9 条）逐条读实现，结论分三类。**这一批只接一条**，
+其余不是「不想接」，而是后端本身没有可用能力、或前端已有等价能力只是路径不同。
+
+| 端点 | 后端事实（文件:行） | 结论 |
+|---|---|---|
+| `GET /api/finance/reports/year-over-year` | 真实现（`financial_reports.rs:522`）：`current_period` / `previous_year_period` 两期各调 `period_net_total`（`:114`，直查 `finance.core_finance_ledger WHERE period=$1` 汇总借贷与净额），算 `net_change` 与 `growth_rate`，回 `current` / `previous_year` / `changes` | **本批接线**：`reportApi.getReportYearOverYear` + 报表页「同比净额」柱图（期间下拉选到 `YYYY-MM` 时自动取去年同月）。池 593 → 592（#1087） |
+| `GET /api/finance/reports/period-over-period` | 真实现（`:605`），与同比同一套 `period_net_total`，只是把「去年同期」换成「上一期」 | 等价形态：已接的 `/reports/comparison`（区间，`get_report_comparison`）与 `/reports/trend`（逐期净额 + 环比增长率）覆盖同一能力，单点版没有额外信息。**不下线**——池脚本的等价登记表按 `_skeleton` 比对路径骨架，只支持「同一路径去参数段」的变体（如 `/barcodes/{id}/print` ↔ `/barcodes/print`），`period-over-period` ↔ `comparison` 是两条不同路径，登记了也不生效，只能留候选 |
+| `GET /reports/item-details` | 真实现（`:169`）：按 `account_code`（必填）+ 可选 `period` 查 `core_finance_ledger` 的 `account_code/account_name/period/debit/credit/balance` 行 | 等价形态：已接的 `/reports/account-ledger` 是同一「科目明细」能力，且按凭证行给 `voucher_no/summary/counterparty`，字段更全。同上，跨路径不登记，保留候选 |
+| `GET /api/finance/reports/financial-analysis/{period}` | 真实现（`report_center.rs:950`）：取本期资产负债表 + 利润表，再取上期资产负债表与去年同期两表，任一取数失败即上抛（注释明确拒绝「全 0 报表算出正常结论」的假成功），最后 `calculate_financial_ratios` + `generate_analysis_report` | 前端 `FinancialAnalysisPage` 目前自己用三表 + `reportComparison` / `reportTrend` 在前端算比率，语义重叠但结构不同。改成用后端分析报告是「能力升级」，不是补缺，单独排期 |
+| `GET /reports/comparative/{period}` | 诚实 501（`:1055`）：注释写明缺「多期真实账务汇总（含现金流分类）」数据源，已停止按固定比例缩放模拟 | 上游阻塞，保留 501 |
+| `POST /api/finance/reports/export`、`POST /api/finance/reports/export/batch`、`GET /reports/consolidated/{id}/export` | 三条都是诚实 501（不伪造 `file_size` / `download_url` / `status=completed`） | 上游阻塞（无文件生成与落盘），保留 501 |
+| `POST /reports/subscriptions/{id}/send-now` | admin-only（`financial_reports.rs:1761`）：先校验订阅存在（不存在 404），再因投递通道未接入回 501；`financial_reports_fake_data_ratchet.rs:67` 有棘轮测试钉住「不得无通道回 sent」 | 上游阻塞，保留 501 |
+| `GET /reports/subscriptions/{id}/history` | 执行记录表未接通，返回空集（响应描述自己写明「执行记录表未接通时为空集」） | 空实现，不接；等订阅投递通道落地后与 history 一并做 |
+
+同比柱图的数据来源要说清楚：`period_net_total` 是本租户 `finance.core_finance_ledger` 按 `period` 的
+借贷合计与净额，不是报表存档里的已生成数字。期间为空或格式不是 `YYYY-MM` 时前端不发请求（`previousYearPeriod`
+解析失败即跳过），不会用默认期间编一条曲线。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
