@@ -48,7 +48,7 @@
 | 服务 | 组 | 端口 | 目录 | API 前缀 | schema（含 search_path/allow） | 表数（迁移声明） |
 |---|---|---|---|---|---|---|
 | ai | erp | 8013 | ai | `/api/ai` | ai, ai_service, public, shared | 261 |
-| bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 295 |
+| bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 296 |
 | communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 292 |
 | crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 273 |
 | ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 310 |
@@ -84,4 +84,4 @@
 - **没有 API 引用**（1 个）：`plugin`——纯前端/壳模块，接后端前先确认是否属死代码。
 - **服务名 ≠ 目录名 ≠ 前缀**：`analytics`(目录) / `/api/bi`(前缀) / `bi`(客户端) 三名并存；`plugin-registry` 前缀 `/api/plugin`；`master-data` 另有 `master` 别名。
 - **合并服务**：`aps` 已并入 `mes`；`report` 前缀并入 `/api/bi`。
-- **接口资源在 schema 里找不到同名表**（35/35 个模块，全量清单见 config/module-service-map.yaml 的 unmatched_resources）：例 `admin`(analytes,approval-configs,audit-v52)、`ai`(assistant,chat,code)、`aps`(cost,energy,kanban)、`asset`(master-data,system)、`automation`(designer,rules,runs)、`bi`(comparison-analysis,data-sources,datasets)。改动前先按后端路由确认"资源名 ≠ 表名"还是"该模块走了聚合/跨域查询"，不要按名字猜表。
+- **接口资源在 schema 里找不到同名表**（35/35 个模块，全量清单见 config/module-service-map.yaml 的 unmatched_resources）：例 `admin`(analytes,approval-configs,audit-v52)、`ai`(assistant,chat,code)、`aps`(cost,energy,kanban)、`asset`(master-data,system)、`automation`(designer,rules,runs)、`bi`(annotations,comparison-analysis,data-sources)。改动前先按后端路由确认"资源名 ≠ 表名"还是"该模块走了聚合/跨域查询"，不要按名字猜表。

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-08T23:39:23.995Z",
+  "generated_at": "2026-12-09T01:44:11.041Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -2338,7 +2338,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/mes/MaterialRequirementPage.tsx:160",
-            "svc/mes/src/modules/anomaly_detection.rs:1259",
+            "svc/mes/src/modules/anomaly_detection.rs:1281",
             "svc/mes/src/modules/material_requirement_status.rs:25"
           ]
         },
@@ -3480,8 +3480,7 @@
         }
       ],
       "uncovered_count": 3,
-      "note": "2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。"
-
+      "note": "该 schema 无任何 status 约束"
     },
     "scm": {
       "value_count": 30,
@@ -8399,9 +8398,9 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "svc/mes/src/modules/anomaly_detection.rs:854",
-            "svc/mes/src/modules/anomaly_detection.rs:882",
-            "svc/mes/src/modules/anomaly_detection.rs:924"
+            "svc/mes/src/modules/anomaly_detection.rs:866",
+            "svc/mes/src/modules/anomaly_detection.rs:894",
+            "svc/mes/src/modules/anomaly_detection.rs:936"
           ]
         },
         {
@@ -8459,8 +8458,8 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "svc/mes/src/modules/anomaly_detection.rs:1206",
-            "svc/mes/src/modules/anomaly_detection.rs:1513",
+            "svc/mes/src/modules/anomaly_detection.rs:1228",
+            "svc/mes/src/modules/anomaly_detection.rs:1536",
             "svc/mes/src/modules/quality_traceability_status.rs:19"
           ]
         },
@@ -8560,7 +8559,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/mes/MaterialRequirementPage.tsx:160",
-            "svc/mes/src/modules/anomaly_detection.rs:1259",
+            "svc/mes/src/modules/anomaly_detection.rs:1281",
             "svc/mes/src/modules/material_requirement_status.rs:25"
           ]
         },
