@@ -154,8 +154,6 @@ use utoipa::OpenApi;
         modules::bi::visualization::create_chart_annotation,
         modules::bi::visualization::get_fullscreen_chart,
         modules::bi::widget::get_widget_data_realtime,
-        modules::bi::widget::invalidate_widget_cache,
-        modules::bi::widget::invalidate_all_widget_cache,
         modules::bi::dashboard::crud::list_dashboards,
         modules::bi::dashboard::crud::create_dashboard,
         modules::bi::dashboard::crud::get_dashboard,
