@@ -39,6 +39,8 @@ jobs:
   autofix:
     name: fmt 自动修复
     if: github.event.pull_request.head.repo.full_name == github.repository
+    # 故意留 hosted：这里持 contents:write 并往别人分支推提交，跑在一次性托管机器上
+    # 比跑在长期在线、复用了凭据的自建池上更干净；PR 触发频率低，不占常态并发。
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
