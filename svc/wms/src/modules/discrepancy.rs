@@ -297,7 +297,7 @@ async fn fetch_stock_take_org(
         .scope_with(txn)
         .await
         .map_err(|e| format!("建立 RLS 事务作用域失败: {e}"))?;
-    sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "wms",
         r#"SELECT org_id FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
     ))
@@ -306,7 +306,8 @@ async fn fetch_stock_take_org(
     .fetch_optional(&mut scope)
     .await
     .map_err(|e| format!("查询盘点单组织失败: {e}"))?
-    .ok_or_else(|| "盘点单不存在".to_string())
+    .flatten()
+    .ok_or_else(|| "盘点单不存在或组织为空".to_string())
 }
 
 /// 创建差异处理记录

@@ -744,7 +744,7 @@ pub async fn ship_transfer(
     }
 
     // D1：发货真正扣减来源仓库存（带行锁，一次只锁一行）。
-    let organization_id = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    let organization_id = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "wms",
         r#"SELECT organization_id FROM wms.warehouses WHERE id = $1 AND tenant_id = $2"#
     ))
@@ -753,7 +753,8 @@ pub async fn ship_transfer(
     .fetch_optional(&mut scope)
     .await;
     let organization_id = match organization_id {
-        Ok(Some(v)) => v,
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
         Ok(None) => {
             let _ = scope.rollback().await;
             return ApiResponse::conflict("来源仓库不存在，无法发货");
@@ -1094,7 +1095,7 @@ pub async fn receive_transfer(
         return ApiResponse::conflict(&format!("调拨单当前状态不允许收货: {}", status));
     }
 
-    let organization_id = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    let organization_id = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "wms",
         r#"SELECT organization_id FROM wms.warehouses WHERE id = $1 AND tenant_id = $2"#
     ))
@@ -1103,7 +1104,8 @@ pub async fn receive_transfer(
     .fetch_optional(&mut scope)
     .await;
     let organization_id = match organization_id {
-        Ok(Some(v)) => v,
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
         Ok(None) => {
             let _ = scope.rollback().await;
             return ApiResponse::conflict("目的仓库不存在，无法收货");
