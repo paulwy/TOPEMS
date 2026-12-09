@@ -4,6 +4,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
+use sqlx::{Column, Row};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::TenantScope;
@@ -38,6 +39,47 @@ fn validate_sort_order(order: &str) -> Result<String, TopemsError> {
 async fn validate_columns_meta(state: &AppState, columns: &[String]) -> Result<(), TopemsError> {
     let AppState { pool, .. } = state;
     validate_columns(pool, DEFAULT_BI_TABLE, columns).await
+}
+
+/// 把 `<原 SQL>` 包成 `SELECT COALESCE(json_agg(to_json(t)), '[]'::json) AS __mda_result FROM (<原 SQL>) t`。
+/// 与 dataset.rs 的 execute_bi_sql 同一手法：由 PG 原生 JSON 化（数字/文本/bool/null/时间 都正确），
+/// 不再手工解码；占位符按内层 SQL 原样嵌入，调用方 bind 顺序保持不变。
+fn wrap_as_json_agg(sql: &str) -> String {
+    format!(
+        "SELECT COALESCE(json_agg(to_json(t)), '[]'::json) AS __mda_result FROM ({}) t",
+        sql
+    )
+}
+
+/// 把 JSON 标量转成展示用字符串（字符串原样、数字/bool 转字面量、null 空串）。
+fn json_scalar_to_string(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+/// 把 JSON 标量转成 f64（数字直接取，字符串尝试解析，其余 None）。
+fn json_scalar_to_f64(v: &serde_json::Value) -> Option<f64> {
+    match v {
+        serde_json::Value::Number(n) => n.as_f64(),
+        serde_json::Value::String(s) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    }
+}
+
+/// 从聚合结果行里取出 `__mda_result` 的 JSON 数组（每行一个对象）。
+fn read_json_rows(row: &sqlx::postgres::PgRow) -> Result<Vec<serde_json::Value>, String> {
+    let idx = row
+        .columns()
+        .iter()
+        .position(|c| c.name() == "__mda_result")
+        .ok_or_else(|| "结果列 __mda_result 缺失".to_string())?;
+    let raw = row.try_get_raw(idx).map_err(|e| e.to_string())?;
+    let bytes = raw.as_bytes().map_err(|e| e.to_string())?;
+    let value: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    Ok(value.as_array().cloned().unwrap_or_default())
 }
 
 #[derive(Debug, Deserialize)]
@@ -227,33 +269,29 @@ pub async fn query_cube(
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = format!(
+    let query = wrap_as_json_agg(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(limit)
         .bind(offset)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<serde_json::Value> = rows
-                .iter()
-                .map(|_| {
-                    let mut map = serde_json::Map::new();
-                    for dim in &req.dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for meas in &req.measures {
-                        map.insert(meas.clone(), serde_json::Value::Null);
-                    }
-                    serde_json::Value::Object(map)
-                })
-                .collect();
+        Ok(row) => {
+            let data = match read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("读取多维查询结果失败: {}", e),
+                    ));
+                }
+            };
 
             let total = data.len() as i64;
             let query_time_ms = start_time.elapsed().as_millis() as i64;
@@ -390,33 +428,29 @@ pub async fn slice_cube(
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = format!(
+    let query = wrap_as_json_agg(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(limit)
         .bind(offset)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<serde_json::Value> = rows
-                .iter()
-                .map(|_| {
-                    let mut map = serde_json::Map::new();
-                    for dim in &req.dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for meas in &req.measures {
-                        map.insert(meas.clone(), serde_json::Value::Null);
-                    }
-                    serde_json::Value::Object(map)
-                })
-                .collect();
+        Ok(row) => {
+            let data = match read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("读取多维查询结果失败: {}", e),
+                    ));
+                }
+            };
 
             let total = data.len() as i64;
             let query_time_ms = start_time.elapsed().as_millis() as i64;
@@ -554,33 +588,29 @@ pub async fn dice_cube(
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = format!(
+    let query = wrap_as_json_agg(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(limit)
         .bind(offset)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<serde_json::Value> = rows
-                .iter()
-                .map(|_| {
-                    let mut map = serde_json::Map::new();
-                    for dim in &req.dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for meas in &req.measures {
-                        map.insert(meas.clone(), serde_json::Value::Null);
-                    }
-                    serde_json::Value::Object(map)
-                })
-                .collect();
+        Ok(row) => {
+            let data = match read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("读取多维查询结果失败: {}", e),
+                    ));
+                }
+            };
 
             let total = data.len() as i64;
             let query_time_ms = start_time.elapsed().as_millis() as i64;
@@ -684,41 +714,52 @@ pub async fn pivot_table(
     let limit = req.limit.unwrap_or(100).clamp(1, 10_000);
 
     // S1.1: LIMIT 参数化绑定，杜绝 format! 硬编码数字。
-    let query = format!(
+    let query = wrap_as_json_agg(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) LIMIT $1",
         select_clause
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(limit)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let row_data: Vec<serde_json::Value> = rows
-                .iter()
-                .map(|_| {
-                    let mut map = serde_json::Map::new();
-                    for dim in &req.row_dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for dim in &req.column_dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for meas in &req.measures {
-                        map.insert(meas.clone(), serde_json::Value::Null);
-                    }
-                    serde_json::Value::Object(map)
-                })
-                .collect();
+        Ok(row) => {
+            let rows_json = match read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("读取透视表结果失败: {}", e),
+                    ));
+                }
+            };
 
-            let columns: Vec<String> = req.column_dimensions.clone();
-            let values: Vec<Vec<serde_json::Value>> = vec![];
+            // 列值矩阵按 column_dimensions 从真实行投影；列维度为空时不构造矩阵。
+            let values: Vec<Vec<serde_json::Value>> = if req.column_dimensions.is_empty() {
+                vec![]
+            } else {
+                rows_json
+                    .iter()
+                    .map(|r| {
+                        req.column_dimensions
+                            .iter()
+                            .map(|c| {
+                                r.get(c.as_str())
+                                    .cloned()
+                                    .unwrap_or(serde_json::Value::Null)
+                            })
+                            .collect()
+                    })
+                    .collect()
+            };
 
             let query_time_ms = start_time.elapsed().as_millis() as i64;
 
+            // 响应里的 columns 与 column_dimensions 是同一份列维度，先拷一份再 move。
+            let columns: Vec<String> = req.column_dimensions.clone();
             Json(serde_json::json!({
                 "success": true,
                 "message": "Pivot table",
@@ -727,7 +768,7 @@ pub async fn pivot_table(
                     row_dimensions: req.row_dimensions,
                     column_dimensions: req.column_dimensions,
                     measures: req.measures,
-                    rows: row_data,
+                    rows: rows_json,
                     columns,
                     values,
                     query_time_ms,
@@ -836,26 +877,41 @@ pub async fn rank_data(
     }
 
     // S1.1: 使用参数化绑定 LIMIT，避免通过 format! 拼接用户可控数值
-    let query = format!(
+    let query = wrap_as_json_agg(&format!(
         "SELECT {}, {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) ORDER BY {} {} LIMIT $1",
         dimension, measure, measure, sort_order
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(top_n)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<RankItem> = rows
+        Ok(row) => {
+            let rows_json = match read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Json(topems_shared_core::response::error_value(
+                        500,
+                        &format!("读取排名结果失败: {}", e),
+                    ));
+                }
+            };
+            let data: Vec<RankItem> = rows_json
                 .iter()
                 .enumerate()
-                .map(|(i, _)| RankItem {
+                .map(|(i, r)| RankItem {
                     rank: (i as i64) + 1,
-                    dimension_value: format!("value_{}", i),
-                    measure_value: 0.0,
+                    dimension_value: r
+                        .get(req.dimension.as_str())
+                        .map(json_scalar_to_string)
+                        .unwrap_or_default(),
+                    measure_value: r
+                        .get(req.measure.as_str())
+                        .and_then(json_scalar_to_f64)
+                        .unwrap_or(0.0),
                     percentage: None,
                 })
                 .collect();
