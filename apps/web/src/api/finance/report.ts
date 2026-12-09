@@ -67,6 +67,14 @@ export interface ReportComparison {
   changes: { net_change: number | string; growth_rate: number };
 }
 
+/** 同比对比（后端 /reports/year-over-year：本期 vs 去年同期的借贷/净额 + 变动与增长率） */
+export interface ReportYearOverYear {
+  report_type: string;
+  current: ReportPeriodNet;
+  previous_year: ReportPeriodNet;
+  changes: { net_change: number | string; growth_rate: number };
+}
+
 /** 已生成报表存档条目（finance.financial_reports，三表 history 共用一个结构） */
 export interface FinancialReportHistoryItem {
   id: string;
@@ -268,6 +276,21 @@ export const reportApi = {
     });
   },
 
+  /**
+   * 同比对比（后端 financial_reports::get_report_year_over_year）：本期 vs 去年同期，
+   * 返回 current / previous_year / changes（net_change + growth_rate）。
+   * 两个期间均由调用方显式给出，后端按 period 直查 core_finance_ledger 汇总借贷与净额。
+   */
+  getReportYearOverYear: (params: {
+    report_type?: string;
+    current_period: string;
+    previous_year_period: string;
+  }): Promise<ApiResponse<ReportYearOverYear>> => {
+    return apiClient.finance.get('/reports/year-over-year', {
+      params,
+    });
+  },
+
   /** 资产负债表历史：finance.financial_reports 里已生成的 balance_sheet 报表存档（分页） */
   getBalanceSheetHistory: (
     params: ReportHistoryParams
@@ -424,6 +447,7 @@ export const financeReportApi = {
     >,
   agingAnalysis: reportApi.getAgingAnalysis,
   reportComparison: reportApi.getReportComparison,
+  reportYearOverYear: reportApi.getReportYearOverYear,
   balanceSheetHistory: reportApi.getBalanceSheetHistory,
   incomeStatementHistory: reportApi.getIncomeStatementHistory,
   cashFlowHistory: reportApi.getCashFlowHistory,

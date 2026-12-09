@@ -1280,3 +1280,18 @@ operationId 5790 唯一、floor OK、两 crate `cargo check` 0 warning。
 
 `generated/openapi.d.ts` 本批不动：仓库这份来自聚合产物（2440 paths / 1018 schemas），与权威
 （4263 / 821）已漂移，`--authoritative` 重生成是 16k 行不可评审 diff，留给聚合产物统一批次。
+
+## v233（finance 报表同比接线，593 → 592，-1，#1087）
+
+| 能力 | 处理 | 说明 |
+|---|---|---|
+| finance `GET /api/finance/reports/year-over-year` | 接线 | 真实现（`financial_reports.rs:522`）：两期 `period_net_total` 汇总 `core_finance_ledger` 借贷净额，回 `current` / `previous_year` / `changes`（`net_change` + `growth_rate`）。新增 `reportApi.getReportYearOverYear` + `FinanceReportsPage`「同比净额」柱图，期间下拉为 `YYYY-MM` 且能解析出去年同月才发请求 |
+
+同批比对但**不接线**的报表组条目：`period-over-period` 与已接 `/reports/comparison`+`/reports/trend` 等价
+（单点 vs 区间，池脚本等价登记表只支持同路径骨架变体，跨路径登记不生效）；`item-details` 与已接
+`/reports/account-ledger` 等价且后者字段更全；`financial-analysis/{period}` 是真实分析报告，接它属
+「替换前端自算」的能力升级，单独排期；`comparative/{period}`、`export`、`export/batch`、
+`consolidated/{id}/export` 为诚实 501（缺多期汇总或文件落盘）；`subscriptions/{id}/send-now` 是
+admin-only 且无投递通道（501）；`subscriptions/{id}/history` 执行记录表未接通，返回空集。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第七批」。

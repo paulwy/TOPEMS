@@ -2618,5 +2618,8 @@
   "finance.report_subscriptions_page.freq_weekly": "Weekly",
   "finance.report_subscriptions_page.freq_monthly": "Monthly",
   "finance.report_subscriptions_page.freq_quarterly": "Quarterly",
-  "finance.report_subscriptions_page.freq_yearly": "Yearly"
+  "finance.report_subscriptions_page.freq_yearly": "Yearly",
+  "finance.finance_reports_page.chart_year_over_year": "YoY Net: {{period}} vs Same Period Last Year (general ledger period totals)",
+  "finance.finance_reports_page.series_current_period": "Current Period Net",
+  "finance.finance_reports_page.series_last_year_period": "Same Period Last Year Net"
 }
