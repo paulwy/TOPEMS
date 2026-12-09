@@ -323,16 +323,30 @@ fi
 ( cd "$smoke_dir" && DATABASE_URL="postgres:///$SMOKE_DB?host=/tmp" SERVER_PORT="$smoke_port" BIND_ADDR=127.0.0.1 MIGRATE_URL="" ./topems-server >smoke.out 2>smoke.err & echo $! > smoke.pid )
 smoke_pid="$(cat "$smoke_dir/smoke.pid" 2>/dev/null || true)"
 smoke_ok=0
-for _i in $(seq 1 30); do
+for _i in $(seq 1 60); do
   [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${smoke_port}/api/server/health" 2>/dev/null)" = "200" ] && { smoke_ok=1; break; }
+  # 进程已经退出就不用再等：属于启动崩溃，不是慢启动
+  if [ -n "$smoke_pid" ] && ! kill -0 "$smoke_pid" 2>/dev/null; then break; fi
   sleep 2
 done
+smoke_alive=0
+[ -n "$smoke_pid" ] && kill -0 "$smoke_pid" 2>/dev/null && smoke_alive=1
 if [ -n "$smoke_pid" ]; then kill "$smoke_pid" 2>/dev/null || true; sleep 1; kill -9 "$smoke_pid" 2>/dev/null || true; fi
 if [ "$smoke_ok" != "1" ]; then
-  RESULT="fail"; REASON="smoke_failed"
-  echo "$MAIN_SHORT" >> "$BAD"
-  log "启动冒烟失败（${SMOKE_DB}@${smoke_port}），不进入生产：$(tail -3 "$smoke_dir/smoke.err" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
-  write_status "blocked" "smoke_failed"; notify "启动冒烟失败 ${MAIN_SHORT}，生产保持上一版"
+  # 归档本轮的 stderr，便于事后区分「panic」与「环境/慢启动」
+  cp "$smoke_dir/smoke.err" "$DIR/smoke/${MAIN_SHORT}.err" 2>/dev/null || true
+  smoke_err_head="$(head -c 400 "$smoke_dir/smoke.err" 2>/dev/null | tr '\n' ' ')"
+  if [ "$smoke_alive" = "1" ]; then
+    # 进程活着但 120s 没就绪：慢启动/环境抖动，不拉黑代码，本轮不发布
+    RESULT="fail"; REASON="smoke_timeout"
+    log "启动冒烟超时（${SMOKE_DB}@${smoke_port}，120s 未就绪，进程仍在运行），本轮不发布、不拉黑"
+    write_status "blocked" "smoke_timeout"; notify "启动冒烟超时 ${MAIN_SHORT}，生产保持上一版"
+  else
+    RESULT="fail"; REASON="smoke_failed"
+    echo "$MAIN_SHORT" >> "$BAD"
+    log "启动冒烟失败（${SMOKE_DB}@${smoke_port}，进程已退出），不进入生产：${smoke_err_head:-（stderr 为空）}"
+    write_status "blocked" "smoke_failed"; notify "启动冒烟失败 ${MAIN_SHORT}，生产保持上一版"
+  fi
   exit 1
 fi
 log "冒烟通过：${SMOKE_DB}@${smoke_port} 上 /api/server/health=200"

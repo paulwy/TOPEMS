@@ -153,3 +153,11 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.release-fastl
 3. **防回退闸门**：读生产账本后做双向祖先判定。`生产 ∉ 主干祖先` → 拒绝（分叉）；`主干 ∈ 生产祖先` → 说明生产装了主干之外的更新提交，本轮会把生产往回带 → 拒绝，确需降级才设 `TOPEMS_FASTLANE_ALLOW_DOWNGRADE=1`。安装后仍回读账本再比对一次，被并发写入立刻告警。
 
 约定：同一台 air 只保留一套发布脚本和一个 launchd 任务；手工排障跑 `--check`，不要另起 `--run`（`run.lock` 只能挡住共享 `$DIR` 的实例）。
+
+## 12. 冒烟判定：崩溃 vs 慢启动
+
+13:00 那轮 `500c36ccf` 冒烟 65s 未就绪、stderr 为空，被按失败处理并拉黑。空 stderr + 进程仍在跑说明不是启动 panic，而是高负载下的慢启动（同机当时负载 90+，构建本身 24 分钟）。已改成区分两种：
+
+- **进程已退出**：判启动崩溃，sha 进黑名单，不发布；
+- **进程仍存活但 120s 未就绪**：判慢启动/环境抖动，本轮 block 不发布、**不拉黑**，等下一轮重试；
+- 每轮 stderr 归档到 `~/topems-release/smoke/<sha8>.err`，事后可分辨 panic 原文。
