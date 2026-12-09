@@ -13,7 +13,9 @@
  *   node scripts/ci/check-menu-permission-codes.mjs --dsn 'postgresql:///topems?host=/tmp'
  *   node scripts/ci/check-menu-permission-codes.mjs --summary
  *
- * 连接解析顺序：--dsn > RLS_POLICY_DB_URL > MIGRATION_DRIFT_DB_URL > DATABASE_URL > .env MIGRATE_URL。
+ * 连接解析顺序（与 audit_menu_consistency.py 共用 db-target profile=menu-consistency）：
+ * --dsn > TOPEMS_AUDIT_DSN > RLS_POLICY_DB_URL > MIGRATION_DRIFT_DB_URL > DATABASE_URL
+ *       > .env MIGRATE_URL > TEST_DATABASE_URL。
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, chmodSync, rmSync } from "node:fs";
@@ -105,9 +107,14 @@ function selftest() {
 function main() {
   if (process.argv.includes("--selftest")) process.exit(selftest());
   const args = parseArgs(process.argv.slice(2));
-  const { url, source } = resolveDbUrl(args.dsn);
+  // 与 audit_menu_consistency.py 共用 profile：同一个 pre-commit 钩子里读同一批
+  // core_menus/core_permissions，解析顺序不能再分叉（曾出现只设 RLS_POLICY_DB_URL
+  // 时此处绿、python 那条报「未提供 DSN」）。
+  const { url, source } = resolveDbUrl(args.dsn, "menu-consistency");
   if (!url) {
-    console.error(`${TAG} FAIL: 未找到数据库连接（--dsn / RLS_POLICY_DB_URL / DATABASE_URL / .env MIGRATE_URL）`);
+    console.error(
+      `${TAG} FAIL: 未找到数据库连接（--dsn / TOPEMS_AUDIT_DSN / RLS_POLICY_DB_URL / MIGRATION_DRIFT_DB_URL / DATABASE_URL / .env MIGRATE_URL / TEST_DATABASE_URL）`,
+    );
     process.exit(1);
   }
 
