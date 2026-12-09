@@ -39,6 +39,8 @@ success，再改文件字节（哪怕只是剥掉 BEGIN/COMMIT、改中文注释
 
 判定口径
 --------
+- 先看登记表 scripts/ci/migration-checksum-drift-allow.json（与 check-migration-immutability.py
+  同一份 I3 登记）：版本已登记且 expires 未过 → 归「已登记漂移」，只 WARN；expires 过期 → 重新判红。
 - version >= --since（默认 20261208070000，即 12-08 之后进入发布窗口的迁移）：
   任何 DRIFT / 账本 success=false / 文件缺失 → 退出码 1。
 - version < --since：历史漂移只 WARN 列出，不阻断（当年逐条改过字节，数量可能不小）。
@@ -55,11 +57,13 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+from datetime import date
 from typing import Dict, List, Optional, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MIG_DIR = os.path.join(ROOT, "database", "migrations")
 DEFAULT_SINCE = "20261208070000"
+DEFAULT_ALLOW = os.path.join(ROOT, "scripts", "ci", "migration-checksum-drift-allow.json")
 DEFAULT_DB = "topems_prod"
 DEFAULT_PSQL = "/opt/homebrew/bin/psql"
 
@@ -183,9 +187,24 @@ def load_snapshot(path: str) -> List[LedgerRow]:
     return out
 
 
-def compare(ledger: List[LedgerRow], files: Dict[str, FileRow], since: str) -> Tuple[list, list, list]:
-    """返回 (blocking, historical, skipped)。"""
-    blocking, historical, skipped = [], [], []
+def load_allow(path: str) -> Dict[str, dict]:
+    """读 I3 漂移登记表（与 check-migration-immutability.py 共用）。"""
+    if not path or not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        return {}
+    entries = d.get("entries") or {}
+    return {str(k): v for k, v in entries.items() if isinstance(v, dict)}
+
+
+def compare(ledger: List[LedgerRow], files: Dict[str, FileRow], since: str, allow: Optional[Dict[str, dict]] = None, today: Optional[str] = None):
+    """返回 (blocking, registered, historical, skipped)。"""
+    allow = allow or {}
+    today = today or date.today().isoformat()
+    blocking, registered, historical, skipped = [], [], [], []
     for row in ledger:
         vin = row.version
         if len(vin) != 14:
@@ -211,11 +230,22 @@ def compare(ledger: List[LedgerRow], files: Dict[str, FileRow], since: str) -> T
             item["reason"] = "checksum 漂移（已应用后被改字节）"
         else:
             continue
-        (blocking if vin >= since else historical).append(item)
-    return blocking, historical, skipped
+        reg = allow.get(vin)
+        if vin < since:
+            historical.append(item)
+        elif reg and str(reg.get("expires", "")) >= today:
+            item["ticket"] = reg.get("ticket", "")
+            item["expires"] = reg.get("expires", "")
+            registered.append(item)
+        elif reg:
+            item["reason"] += f"；I3 登记已过期（{reg.get('expires')}，ticket {reg.get('ticket','')}）"
+            blocking.append(item)
+        else:
+            blocking.append(item)
+    return blocking, registered, historical, skipped
 
 
-def print_report(blocking: list, historical: list, skipped: list, ledger_n: int, file_n: int, since: str, as_json: bool) -> None:
+def print_report(blocking: list, registered: list, historical: list, skipped: list, ledger_n: int, file_n: int, since: str, as_json: bool) -> None:
     if as_json:
         json.dump(
             {
@@ -223,6 +253,7 @@ def print_report(blocking: list, historical: list, skipped: list, ledger_n: int,
                 "ledger_rows": ledger_n,
                 "migration_files": file_n,
                 "blocking": blocking,
+                "registered": registered,
                 "historical": historical,
                 "skipped": skipped,
             },
@@ -240,7 +271,11 @@ def print_report(blocking: list, historical: list, skipped: list, ledger_n: int,
             print(f"    {it['file']}")
             print(f"    账本 sha384={it['ledger_checksum'][:16]}… 仓库 sha384={it['repo_checksum'][:16]}…  ({it['reason']})")
     else:
-        print(f"\n✓ {since} 之后无漂移（账本 checksum 与仓库字节一致）")
+        print(f"\n✓ {since} 之后无未登记漂移（账本 checksum 与仓库字节一致）")
+    if registered:
+        print(f"\n⚠️  已登记漂移 {len(registered)} 条（I3 登记未过期，不阻断；到期重新判红）：")
+        for it in registered:
+            print(f"  - {it['version']} ticket={it.get('ticket') or '-'} expires={it.get('expires') or '-'}  {it['file']}")
     if historical:
         print(f"\n⚠️  历史漂移 {len(historical)} 条（< {since}，仅提示，不阻断）：")
         for it in historical[: args_hist_limit]:
@@ -280,7 +315,7 @@ def selftest() -> int:
             LedgerRow("123", "3" * 96, True, "legacy 3-digit"),
         ]
         since = "20261202000000"
-        blocking, historical, skipped = compare(ledger, files, since)
+        blocking, registered, historical, skipped = compare(ledger, files, since)
         got = {it["version"] for it in blocking}
         assert got == {"20261202000000", "20261204000000"}, got
         assert not historical, historical
@@ -288,8 +323,16 @@ def selftest() -> int:
 
         # 低版本的漂移应落到 historical，不阻断
         ledger2 = [LedgerRow("20261201000000", "9" * 96, True, "old drift")]
-        b2, h2, _ = compare(ledger2, files, since)
+        b2, r2, h2, _ = compare(ledger2, files, since)
         assert not b2 and h2 and h2[0]["version"] == "20261201000000", (b2, h2)
+
+        # I3 登记未过期 → 不阻断；过期 → 重新判红
+        allow_ok = {"20261202000000": {"ticket": "#1", "expires": "2099-12-31"}}
+        bb, rr, hh, _ = compare(ledger, files, since, allow_ok, "2026-12-09")
+        assert "20261202000000" in {i["version"] for i in rr} and "20261202000000" not in {i["version"] for i in bb}, (bb, rr)
+        allow_expired = {"20261202000000": {"ticket": "#1", "expires": "2026-01-01"}}
+        bb2, rr2, _, _ = compare(ledger, files, since, allow_expired, "2026-12-09")
+        assert "20261202000000" in {i["version"] for i in bb2} and not rr2, (bb2, rr2)
 
         # 同版本两个文件必须报错，不能悄悄比错
         with open(os.path.join(mig, "20261201000000_good_dup.sql"), "wb") as f:
@@ -319,6 +362,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--emit-ledger", help="把本次读到的账本写成快照 JSON")
     ap.add_argument("--since", default=DEFAULT_SINCE, help=f"阻断线版本号（默认 {DEFAULT_SINCE}）")
     ap.add_argument("--migrations-dir", default=MIG_DIR, help="迁移目录（默认 database/migrations）")
+    ap.add_argument("--allow-json", default=DEFAULT_ALLOW, help="I3 漂移登记表（默认 scripts/ci/migration-checksum-drift-allow.json）")
+    ap.add_argument("--today", help="判定 expires 用的日期 YYYY-MM-DD（默认今天，自测用）")
     ap.add_argument("--json", action="store_true", help="输出 JSON 报告")
     ap.add_argument("--selftest", action="store_true", help="不碰生产，跑合成用例")
     ap.add_argument("--hist-limit", type=int, default=20, help="历史漂移最多列几条（默认 20）")
@@ -349,8 +394,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             f.write("\n")
         print(f"[ledger-drift] 账本快照已写入 {args.emit_ledger}（{len(ledger)} 行）", file=sys.stderr)
 
-    blocking, historical, skipped = compare(ledger, files, args.since)
-    print_report(blocking, historical, skipped, len(ledger), len(files), args.since, args.json)
+    allow = load_allow(args.allow_json)
+    blocking, registered, historical, skipped = compare(ledger, files, args.since, allow, args.today)
+    print_report(blocking, registered, historical, skipped, len(ledger), len(files), args.since, args.json)
     return 1 if blocking else 0
 
 
