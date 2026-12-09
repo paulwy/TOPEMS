@@ -6,8 +6,14 @@
 
 | lane | runner 名 | 规格 | label |
 |---|---|---|---|
-| lane-1 | `topems-win-01` | 16C / 48G，独占 | `self-hosted, linux, x64, topems-ci, lane-1` |
-| lane-2 | `topems-win-02` | 通用 | `self-hosted, linux, x64, topems-ci` |
+| lane-1 | `topems-win-01` | 16C / 48G | `self-hosted, Linux, X64, topems-ci, lane-1` |
+| lane-2 | `topems-win-02` | 通用 | `self-hosted, Linux, X64, topems-ci, lane-2` |
+
+实际标签是 `Linux`/`X64` 大写（GitHub 标签匹配不区分大小写，workflow 里写小写照样命中）。
+
+**通用标签同时匹配两台机器**：只写 `[self-hosted, linux, x64, topems-ci]` 的作业，落在 win-01 还是 win-02 由 GitHub 调度决定——历史上 Glossary Gate、Gitleaks Scan 都出现过在 win-01 上跑。所以 lane-1 不是「把这台机器独占给重作业」，而是「让 9 条重作业互相串行、不会两条同时压在一台机上」；一条轻作业仍可能占着 win-01 让重作业等。
+
+`lane-2` 标签已注册但**没有任何 workflow 使用**——win-02 完全靠通用标签接活。要用它做真分流，得先把若干作业改成显式 `lane-2`。
 
 两台都是 WS04 上的 WSL2（Ubuntu），所以 `bash`、`/tmp`、`python3`、`sudo apt-get` 都可用。**但与托管 runner 的 python3 形态不同**：`/usr/bin/python3` 没有 pip，需要 PyYAML 时必须走 `ensurepip → pip --user → 显式失败` 三段兜底（模板见 `ci.yml` 的 `config-registry-gate → Ensure PyYAML`）。
 
@@ -23,7 +29,9 @@
 
 `rust-smoke`、`rust-lint`、`cargo-check`(Gate L)、`cargo-test`、`rust-test`、`rust-coverage`、`db-tests`、`frontend-build`、`migration-test`。
 
-它们吃满 CPU 或长跑，和 lane-2 上的门禁互斥，避免两条重作业在同一台机器上互相拖死。代价是这 9 条串行——这是 deliberate 的取舍，不是遗漏。
+它们吃满 CPU 或长跑，钉 lane-1 是为了让这 9 条**互相**串行，避免两条重作业同时压在一台机器上互相拖死。代价是这 9 条串行——这是 deliberate 的取舍，不是遗漏。
+
+**吞吐事实**（2026-12-09 16:43 观测）：两台 runner 各自同时只跑 1 个 job，即全池并发上限 = 2。main CI 一次扇出 21 个作业 ≈ 10 轮串行；单条 `Rust Smoke` 当时已跑 >14 分钟。所以「全是 queued」是容量现实，不是池故障——判故障看 `busy` 与作业是否长期停在 0 步骤，别拿队列长度当指标。
 
 ## 4. 仍然守 hosted 的作业，以及理由
 
