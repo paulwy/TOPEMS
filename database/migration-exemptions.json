@@ -459,6 +459,17 @@
       "evidence": "重放前 data-only 备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql（6308 行）与 .ledger.csv（旧 sha384 83949b5c…/bb08e0e1…）；回滚事务 DELETE 14/4/2 后账本 max 回到 20261208530000；apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000 成功；重放后账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2（000000）/798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc（120000），与磁盘一致；4 码 resource/action/level 正确，14 条授权（erp/ticket 8、analytics 6）无重复，账本 max=20261209120000。validate.sh --check Errors=0/Checksum errors=0，check-rls-grant-context PASS，regen-derived PASS；manifest 两条 ledger_evidence 已补回滚重放链。PR 合并前由 paulwy 复核本豁免与生产重放记录。",
 
       "approved": true
+    },
+    {
+      "id": "B20261209-rd-asset-codes-bytes-revert",
+      "date": "2026-12-09",
+      "committer": "topmap163",
+      "reason": "20261208470000（#897 第 7 批 rd 测试用例状态 / erp 资产类别码值化）生产已于 2026-12-09 00:16:54 应用；合入 #905 时为符合 apply-forward 单事务约定剥掉了文件顶层 BEGIN/COMMIT，使已应用迁移字节变化（sha384 d5292dfa…）。发布时 sqlx 会判 previously applied but has been modified 而中止，故本 PR 将其回退为生产账本原始字节（sha384 4e77f5eb…），并在 legacy-transaction-block-allowlist 登记；同一 PR 只做改名（rd_test_asset_codes→rd_asset_codes，去掉 test 环境特征），版本号与内容回到生产字节。",
+      "files": [
+        "20261208470000_rd_asset_codes.sql"
+      ],
+      "evidence": "生产只读账本核验（2026-12-09，psql -d topems_prod）：20261208470000 success，installed_on 2026-12-09 00:16:54.544942+08，checksum sha384=4e77f5eb18236e7af322d0f7b2ee2e7208062e8eec226646137910aab1eb5633df9ed66e309548b681bf9888e236d2a0；回退后本地文件 sha384 与账本一致、sha256=cbdfc1e7f67e55b368a0308a7357951ee1c8b44f9efe4f8670ec8c8f3654df32。回退后静态校验：check-migration-txn-blocks PASS（豁免 +1）、gen-manifest.sh --check 无漂移、check-directed-migrations PASS、check-rls-grant-context PASS。生产无需补投（版本已 success，apply-forward 不重复应用）。",
+      "approved": true
     }
   ]
 }
