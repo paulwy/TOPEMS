@@ -994,5 +994,8 @@
   "bi.bi_visualization_page.annotation_delete_tooltip": "删除这条注释",
   "bi.bi_visualization_page.annotation_position_hint": "注释锚定在当前组件位置（新增与删除都会立即写入服务端）",
   "bi.bi_visualization_page.annotation_no_widget": "请先选择一个图表组件",
-  "bi.bi_visualization_page.annotation_content_required": "注释内容不能为空"
+  "bi.bi_visualization_page.annotation_content_required": "注释内容不能为空",
+  "bi.bi_dashboard_page.save_failed": "保存看板失败",
+  "bi.bi_dashboard_page.links_save_failed": "联动配置保存失败",
+  "bi.bi_dashboard_page.links_load_failed": "联动配置读取失败，已取消进入编辑"
 }

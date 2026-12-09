@@ -1760,5 +1760,18 @@
   "components.dashboard_editor.cols_unit": "cols",
   "components.dashboard_editor.rows_unit": "rows",
   "components.dashboard_editor.no_data": "No data",
-  "demo.page_title": "Industrial OS Dashboard"
+  "demo.page_title": "Industrial OS Dashboard",
+  "components.dashboard_editor.chart_links": "Chart links",
+  "components.dashboard_editor.chart_links_hint": "Link rules are written to the server together with the dashboard, up to 50; widget ids come from the dashboard layout.",
+  "components.dashboard_editor.link_source": "Source widget",
+  "components.dashboard_editor.link_target": "Target widget",
+  "components.dashboard_editor.link_field": "Link field (optional)",
+  "components.dashboard_editor.link_add": "Add rule",
+  "components.dashboard_editor.link_empty": "No link rules yet",
+  "components.dashboard_editor.link_no_widget": "This dashboard has no widgets yet; add a widget before configuring links",
+  "components.dashboard_editor.link_need_both": "Select both source and target widgets",
+  "components.dashboard_editor.link_same_widget": "Source and target widgets must differ",
+  "components.dashboard_editor.link_field_too_long": "Link field must be at most 64 characters",
+  "components.dashboard_editor.link_duplicated": "The same link rule already exists",
+  "components.dashboard_editor.link_limit": "At most 50 link rules"
 }

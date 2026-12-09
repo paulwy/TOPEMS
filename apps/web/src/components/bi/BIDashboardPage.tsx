@@ -48,9 +48,11 @@ import {
   listDashboardShares,
   deleteShareLink,
   importDashboard,
+  chartLinkApi,
   type Dashboard,
   type DashboardTemplate,
   type DashboardShareLink,
+  type ChartLinkRule,
 } from '@/api/bi';
 import {
   DashboardEditor,
@@ -81,6 +83,8 @@ const BIDashboardPage = () => {
   const [activeTab, setActiveTab] = useState<TabType>('dashboards');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDashboard, setSelectedDashboard] = useState<Dashboard | null>(null);
+  // 编辑器里展示的联动规则：进入编辑态前必须先成功读取，避免保存时把服务端配置静默覆盖成空
+  const [editorLinks, setEditorLinks] = useState<ChartLinkRule[]>([]);
   const [publicOwnerId, setPublicOwnerId] = useState<string | null>(null);
   const [createDialog, setCreateDialog] = useState<CreateDialogState>({
     open: false,
@@ -261,9 +265,11 @@ const BIDashboardPage = () => {
   const saveMutation = useMutation({
     mutationFn: async ({
       config,
+      links,
       selectedDashboard,
     }: {
       config: DashboardConfig;
+      links: ChartLinkRule[];
       selectedDashboard: Dashboard | null;
     }) => {
       const data: Partial<Dashboard> = {
@@ -272,8 +278,21 @@ const BIDashboardPage = () => {
         layout: { widgets: config.widgets },
       };
       if (selectedDashboard) {
-        return await updateDashboard(selectedDashboard.id, data);
+        const res = (await updateDashboard(selectedDashboard.id, data)) as unknown as {
+          success?: boolean;
+          message?: string;
+        };
+        if (res?.success === false) {
+          throw new Error(res.message ?? i18n.t('bi.bi_dashboard_page.save_failed'));
+        }
+        // 联动规则是独立列（chart_link_config），整体覆盖写；看板本体保存成功后再写
+        const linkRes = await chartLinkApi.save(selectedDashboard.id, links);
+        if (linkRes.success === false) {
+          throw new Error(linkRes.message ?? i18n.t('bi.bi_dashboard_page.links_save_failed'));
+        }
+        return res;
       }
+      // 新建看板时编辑器里还没有任何组件，联动规则必然为空，不需要额外写
       return await createDashboard({
         ...data,
         owner_id: 'current-user',
@@ -290,6 +309,10 @@ const BIDashboardPage = () => {
     },
     onError: (error: unknown) => {
       logger.error('Failed to save dashboard:', error);
+      addNotification({
+        type: 'error',
+        message: extractErrorMessage(error, i18n.t('bi.bi_dashboard_page.save_failed')),
+      });
     },
   });
   const handleCreateDashboard = () => {
@@ -433,19 +456,35 @@ const BIDashboardPage = () => {
       try {
         const res = await fetchDashboard(dashboard.id);
         if (res.success && res.data) {
+          // 先把联动配置读回来；读不到就不进编辑态（否则保存会把服务端的规则整块覆盖成空）
+          const linkRes = await chartLinkApi.list(dashboard.id);
+          if (!linkRes.success || !linkRes.data) {
+            addNotification({
+              type: 'error',
+              message: linkRes.message ?? i18n.t('bi.bi_dashboard_page.links_load_failed'),
+            });
+            return;
+          }
+          setEditorLinks(linkRes.data.links ?? []);
           setSelectedDashboard({ ...dashboard, ...(res.data as Dashboard) });
           setViewMode('editor');
           return;
         }
       } catch (error: unknown) {
         logger.error('Failed to load dashboard detail:', error);
+        addNotification({
+          type: 'error',
+          message: extractErrorMessage(error, i18n.t('bi.bi_dashboard_page.links_load_failed')),
+        });
+        return;
       }
     }
+    setEditorLinks([]);
     setSelectedDashboard(dashboard || null);
     setViewMode('editor');
   };
-  const handleSaveDashboard = (config: DashboardConfig) => {
-    saveMutation.mutate({ config, selectedDashboard });
+  const handleSaveDashboard = (config: DashboardConfig, links: ChartLinkRule[]) => {
+    saveMutation.mutate({ config, links, selectedDashboard });
   };
   const filteredDashboards = dashboards.filter(
     (d) =>
@@ -466,6 +505,7 @@ const BIDashboardPage = () => {
               }
             : undefined
         }
+        initialLinks={editorLinks}
         onSave={handleSaveDashboard}
         onCancel={() => {
           setViewMode('list');
