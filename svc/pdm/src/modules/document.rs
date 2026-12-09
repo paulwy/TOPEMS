@@ -566,7 +566,10 @@ pub async fn update_document(
     let file_path = req.file_path.or(existing.file_path);
     let file_size = req.file_size.or(existing.file_size);
     let version = req.version.or(existing.version);
-    let status = req.status.or(existing.status).unwrap_or_else(|| "active".to_string());
+    let status = req
+        .status
+        .or(existing.status)
+        .unwrap_or_else(|| "active".to_string());
     let now = Utc::now();
 
     let result = sqlx::query_as::<_, Document>(

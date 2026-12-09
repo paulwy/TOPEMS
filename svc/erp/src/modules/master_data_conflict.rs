@@ -171,8 +171,7 @@ pub async fn detect_conflicts(
         Ok(Some(row)) => (
             row.try_get::<String, _>("domain").unwrap_or_default(),
             row.try_get::<Option<String>, _>("name").ok().flatten(),
-            row
-                .try_get::<Option<String>, _>("status")
+            row.try_get::<Option<String>, _>("status")
                 .ok()
                 .flatten()
                 .unwrap_or_default(),
@@ -689,8 +688,7 @@ pub async fn auto_merge_conflict(
                 .unwrap_or_default(),
             r.try_get::<serde_json::Value, _>("remote_value")
                 .unwrap_or_default(),
-            r
-                .try_get::<Option<String>, _>("remote_service")
+            r.try_get::<Option<String>, _>("remote_service")
                 .ok()
                 .flatten()
                 .unwrap_or_default(),

@@ -533,7 +533,10 @@ pub async fn submit_plan(
     };
 
     if !can_transition(existing.status.as_deref().unwrap_or(""), "pending_approval") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许提交审批", existing.status.as_deref().unwrap_or("")));
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许提交审批",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     let now = Utc::now();
@@ -606,7 +609,10 @@ pub async fn approve_plan(
     };
 
     if !can_transition(existing.status.as_deref().unwrap_or(""), "approved") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许审批通过", existing.status.as_deref().unwrap_or("")));
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许审批通过",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     let now = Utc::now();
@@ -679,7 +685,10 @@ pub async fn reject_plan(
     };
 
     if !can_transition(existing.status.as_deref().unwrap_or(""), "draft") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许驳回", existing.status.as_deref().unwrap_or("")));
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许驳回",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     let now = Utc::now();

@@ -573,7 +573,10 @@ pub async fn calculate_forecast(
     };
 
     if !can_transition(existing.status.as_deref().unwrap_or(""), "calculated") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许计算预测", existing.status.as_deref().unwrap_or("")));
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许计算预测",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     // 简单计算：如果没有预测数量，基于历史数据生成（此处简化为保持原值）
@@ -659,7 +662,10 @@ pub async fn validate_forecast(
     };
 
     if !can_transition(existing.status.as_deref().unwrap_or(""), "validated") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许验证预测", existing.status.as_deref().unwrap_or("")));
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许验证预测",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     // 验证：检查预测数量是否合理（>0）
@@ -743,7 +749,10 @@ pub async fn adopt_forecast(
     };
 
     if !can_transition(existing.status.as_deref().unwrap_or(""), "adopted") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许采纳预测", existing.status.as_deref().unwrap_or("")));
+        return ApiResponse::bad_request(&format!(
+            "当前状态 {} 不允许采纳预测",
+            existing.status.as_deref().unwrap_or("")
+        ));
     }
 
     let now = Utc::now();

@@ -1049,9 +1049,7 @@ pub async fn create_alert_rule(
             };
             match lookup {
                 Ok(Some(Some(v))) => v,
-                Ok(Some(None)) => {
-                    return ApiResponse::conflict("仓库组织为空，无法创建预警规则")
-                }
+                Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法创建预警规则"),
                 Ok(None) => return ApiResponse::conflict("仓库不存在，无法创建预警规则"),
                 Err(e) => {
                     tracing::error!("查询仓库组织失败: {}", e);

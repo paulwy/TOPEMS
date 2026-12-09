@@ -522,8 +522,14 @@ pub async fn profile(
     let (material_count, total_quota, avg_price) = match scale_row {
         Ok(r) => (
             r.try_get::<i64, _>("c").unwrap_or(0),
-            r.try_get::<Option<f64>, _>("quota").ok().flatten().unwrap_or(0.0),
-            r.try_get::<Option<f64>, _>("price").ok().flatten().unwrap_or(0.0),
+            r.try_get::<Option<f64>, _>("quota")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0),
+            r.try_get::<Option<f64>, _>("price")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0),
         ),
         Err(e) => return ApiResponse::from(TopemsError::internal("load scale", e)),
     };
@@ -550,7 +556,10 @@ pub async fn profile(
     let (orders_180d, amount_180d, delivered, ontime, avg_delay) = match delivery_row {
         Ok(r) => (
             r.try_get::<i64, _>("orders").unwrap_or(0),
-            r.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0),
+            r.try_get::<Option<f64>, _>("amount")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0),
             r.try_get::<i64, _>("delivered").unwrap_or(0),
             r.try_get::<i64, _>("ontime").unwrap_or(0),
             r.try_get::<Option<f64>, _>("avg_delay").ok().flatten(),
@@ -574,7 +583,10 @@ pub async fn profile(
     let (inflight_count, inflight_amount) = match inflight_row {
         Ok(r) => (
             r.try_get::<i64, _>("c").unwrap_or(0),
-            r.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0),
+            r.try_get::<Option<f64>, _>("amount")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0),
         ),
         Err(e) => return ApiResponse::from(TopemsError::internal("load inflight", e)),
     };
@@ -644,7 +656,11 @@ pub async fn profile(
     .await;
 
     let pending_claim = match claim_row {
-        Ok(r) => r.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0),
+        Ok(r) => r
+            .try_get::<Option<f64>, _>("amount")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0),
         Err(e) => return ApiResponse::from(TopemsError::internal("load claim", e)),
     };
 
