@@ -35,11 +35,31 @@ fn audit_event_from_row(r: &sqlx::postgres::PgRow) -> Result<MasterDataAuditEven
             .try_get::<uuid::Uuid, _>("id")
             .unwrap_or_default()
             .to_string(),
-        master_data_id: r.try_get::<Option<String>, _>("master_data_id").ok().flatten().unwrap_or_default(),
-        domain: r.try_get::<Option<String>, _>("domain").ok().flatten().unwrap_or_default(),
-        action: r.try_get::<Option<String>, _>("action").ok().flatten().unwrap_or_default(),
-        source_service: r.try_get::<Option<String>, _>("source_service").ok().flatten().unwrap_or_default(),
-        target_service: r.try_get::<Option<String>, _>("target_service").ok().flatten().unwrap_or_default(),
+        master_data_id: r
+            .try_get::<Option<String>, _>("master_data_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        domain: r
+            .try_get::<Option<String>, _>("domain")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        action: r
+            .try_get::<Option<String>, _>("action")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        source_service: r
+            .try_get::<Option<String>, _>("source_service")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        target_service: r
+            .try_get::<Option<String>, _>("target_service")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         changed_by: r.try_get::<Option<String>, _>("changed_by").ok().flatten(),
         old_values: r
             .try_get::<Option<serde_json::Value>, _>("old_values")
