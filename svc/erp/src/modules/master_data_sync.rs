@@ -209,12 +209,6 @@ pub async fn create_sync_job(
     ApiResponse::not_implemented(SYNC_NOT_IMPLEMENTED)
 }
 
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap
-)]
-
 /// V41.0 AC-13: 获取同步任务详情
 #[utoipa::path(
     get,

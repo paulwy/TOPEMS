@@ -9,13 +9,14 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::domain::event_pipeline::{
-    get_event_pipeline, get_pipeline_stats, PipelineResult, PipelineStats,
-};
+use crate::domain::event_pipeline::{PipelineResult, PipelineStats};
 use crate::domain::events::FinanceDomainEvent;
 use crate::domain::saga::{SagaInstance, SagaStats, SagaStatus};
 use crate::shared::AppState;
-use topems_shared_core::{response::ApiResponse, TopemsError};
+const EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED: &str =
+    "Finance 事件管道与 Saga 协调器当前是进程内模拟：事件只发布到内存发布器、副作用（同步/缓存失效/通知）只被记录不执行，Saga 步骤不发起真实调用也不落库，重启即丢；为避免返回「处理完成/执行成功」而实际无任何投递，已下线";
+
+use topems_shared_core::response::ApiResponse;
 
 // =============================================================================
 // 响应模型
@@ -64,19 +65,15 @@ pub struct ProcessEventsRequest {
     security(("BearerAuth" = ["finance:read"])),
     path = "/events/handlers",
     responses(
-        (status = 200, description = "成功", body = ApiResponse<HandlersResponse>),
+        (status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"),
         (status = 401, description = "未授权"),
-        (status = 500, description = "服务内部错误"),
     ),
     tag = "Finance Events & Sagas",
     operation_id = "list_event_handlers",
 )]
-/// 事件管道诊断自省：返回当前已注册的处理器名列表（内存管道，非 DB 存储）
+/// 事件管道诊断自省（已下线）：进程内管道的处理器名列表不具业务意义，统一 501
 pub async fn list_handlers() -> ApiResponse<HandlersResponse> {
-    let pipeline = get_event_pipeline();
-    let handlers = pipeline.get_router().list_handlers();
-    let count = handlers.len();
-    ApiResponse::success(HandlersResponse { handlers, count }, "查询成功")
+    ApiResponse::not_implemented(EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -84,12 +81,10 @@ pub async fn list_handlers() -> ApiResponse<HandlersResponse> {
     security(("BearerAuth" = ["finance:event:write"])),
     path = "/api/finance/events/process",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/events/process"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"), (status = 401, description = "未授权")),
 )]
-pub async fn process_events(Json(req): Json<ProcessEventsRequest>) -> ApiResponse<PipelineResult> {
-    let pipeline = get_event_pipeline();
-    let result = pipeline.process_events(&req.events).await;
-    ApiResponse::success(result, "处理完成")
+pub async fn process_events(Json(_req): Json<ProcessEventsRequest>) -> ApiResponse<PipelineResult> {
+    ApiResponse::not_implemented(EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -97,24 +92,18 @@ pub async fn process_events(Json(req): Json<ProcessEventsRequest>) -> ApiRespons
     security(("BearerAuth" = ["finance:event:read"])),
     path = "/api/finance/sagas",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/sagas"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"), (status = 401, description = "未授权")),
 )]
 pub async fn list_sagas() -> ApiResponse<SagasListResponse> {
-    let pipeline = get_event_pipeline();
-    let items = pipeline.get_saga_coordinator().list_sagas(None).await;
-    let total = items.len();
-    ApiResponse::success(SagasListResponse { items, total }, "查询成功")
+    ApiResponse::not_implemented(EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED)
 }
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:read"])),
     path = "/sagas/{saga_id}",
     responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
+        (status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"),
         (status = 401, description = "未授权"),
-        (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误"),
     ),
     params(
         ("saga_id" = String, Path, description = "资源 ID"),
@@ -123,12 +112,8 @@ pub async fn list_sagas() -> ApiResponse<SagasListResponse> {
     operation_id = "get_saga",
 )]
 
-pub async fn get_saga(Path(saga_id): Path<String>) -> ApiResponse<SagaInstance> {
-    let pipeline = get_event_pipeline();
-    match pipeline.get_saga_coordinator().get_saga(&saga_id).await {
-        Some(instance) => ApiResponse::success(instance, "查询成功"),
-        None => ApiResponse::not_found(&format!("Saga {} 未找到", saga_id)),
-    }
+pub async fn get_saga(Path(_saga_id): Path<String>) -> ApiResponse<SagaInstance> {
+    ApiResponse::not_implemented(EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -136,28 +121,10 @@ pub async fn get_saga(Path(saga_id): Path<String>) -> ApiResponse<SagaInstance> 
     security(("BearerAuth" = ["finance:event:write"])),
     path = "/api/finance/sagas/start",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/sagas/start"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"), (status = 401, description = "未授权")),
 )]
-pub async fn start_saga(Json(req): Json<StartSagaRequest>) -> ApiResponse<StartSagaResponse> {
-    let pipeline = get_event_pipeline();
-    match pipeline
-        .get_saga_coordinator()
-        .start_saga(&req.saga_type, req.payload)
-        .await
-    {
-        Ok(saga_id) => {
-            // 立即执行（内存模拟）
-            let _ = pipeline.get_saga_coordinator().execute_saga(&saga_id).await;
-            let status = pipeline
-                .get_saga_coordinator()
-                .get_saga(&saga_id)
-                .await
-                .map(|i| i.status)
-                .unwrap_or(SagaStatus::Running);
-            ApiResponse::success(StartSagaResponse { saga_id, status }, "Saga 已启动并执行")
-        }
-        Err(e) => ApiResponse::from(TopemsError::internal("启动 Saga 失败", e)),
-    }
+pub async fn start_saga(Json(_req): Json<StartSagaRequest>) -> ApiResponse<StartSagaResponse> {
+    ApiResponse::not_implemented(EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -168,18 +135,10 @@ pub async fn start_saga(Json(req): Json<StartSagaRequest>) -> ApiResponse<StartS
     params(
         ("saga_id" = String, Path, description = "saga_id"),
     ),
-    responses((status = 200, description = "post /api/finance/sagas/{saga_id}/compensate"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"), (status = 401, description = "未授权")),
 )]
-pub async fn compensate_saga(Path(saga_id): Path<String>) -> ApiResponse<CompensateSagaResponse> {
-    let pipeline = get_event_pipeline();
-    match pipeline
-        .get_saga_coordinator()
-        .compensate_saga(&saga_id)
-        .await
-    {
-        Ok(status) => ApiResponse::success(CompensateSagaResponse { saga_id, status }, "补偿完成"),
-        Err(e) => ApiResponse::from(TopemsError::internal("补偿 Saga 失败", e)),
-    }
+pub async fn compensate_saga(Path(_saga_id): Path<String>) -> ApiResponse<CompensateSagaResponse> {
+    ApiResponse::not_implemented(EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -187,29 +146,25 @@ pub async fn compensate_saga(Path(saga_id): Path<String>) -> ApiResponse<Compens
     security(("BearerAuth" = ["finance:event:read"])),
     path = "/api/finance/sagas/stats",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/sagas/stats"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"), (status = 401, description = "未授权")),
 )]
 pub async fn saga_stats() -> ApiResponse<SagaStats> {
-    let pipeline = get_event_pipeline();
-    ApiResponse::success(pipeline.get_saga_coordinator().get_stats(), "查询成功")
+    ApiResponse::not_implemented(EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED)
 }
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:read"])),
     path = "/pipeline/stats",
     responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
+        (status = 501, description = "事件管道与 Saga 为进程内模拟实现，未接线真实投递与持久化"),
         (status = 401, description = "未授权"),
-        (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误"),
     ),
     tag = "Finance Events & Sagas",
     operation_id = "pipeline_stats",
 )]
 
 pub async fn pipeline_stats() -> ApiResponse<PipelineStats> {
-    ApiResponse::success(get_pipeline_stats(), "查询成功")
+    ApiResponse::not_implemented(EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED)
 }
 
 // =============================================================================
