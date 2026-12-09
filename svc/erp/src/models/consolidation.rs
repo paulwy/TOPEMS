@@ -355,7 +355,7 @@ pub struct ConsolidationReport {
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct GenerateConsolidationReportRequest {
     pub scope_id: uuid::Uuid,
     pub report_type: String,
