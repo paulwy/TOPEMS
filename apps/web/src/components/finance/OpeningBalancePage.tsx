@@ -163,7 +163,7 @@ export default function OpeningBalancePage() {
             row.credit_balance = Number(row.credit_balance);
           return row;
         });
-        const res = await openingBalanceApi.import(rows as never);
+        const res = await openingBalanceApi.bulkImport(rows as never);
         if (!res.success) {
           throw new Error(res.message || t('finance.opening_balance_page.import_failed'));
         }
