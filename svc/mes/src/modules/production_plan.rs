@@ -39,10 +39,10 @@ pub struct ProductionPlan {
     pub id: Uuid,
     pub plan_no: String,
     pub plan_name: String,
-    pub plan_type: String,
+    pub plan_type: Option<String>,
     pub start_date: Option<NaiveDate>,
     pub end_date: Option<NaiveDate>,
-    pub status: String,
+    pub status: Option<String>,
     pub product_id: Option<Uuid>,
     pub product_name: Option<String>,
     pub target_quantity: Option<f64>,
@@ -381,12 +381,12 @@ pub async fn update_plan(
     };
 
     let plan_name = req.plan_name.unwrap_or(existing.plan_name);
-    let plan_type = req.plan_type.unwrap_or(existing.plan_type);
+    let plan_type = req.plan_type.or(existing.plan_type).unwrap_or_default();
     let start_date = req.start_date.or(existing.start_date);
     let end_date = req.end_date.or(existing.end_date);
     if let Some(raw) = req.status.as_deref() {
         match ProductionPlanStatus::from_db_str(raw) {
-            Some(v) if v.as_db_str() == existing.status => {}
+            Some(v) if Some(v.as_db_str()) == existing.status.as_deref() => {}
             Some(_) => {
                 return ApiResponse::bad_request("生产计划状态只能通过审批流变更");
             }
@@ -532,8 +532,8 @@ pub async fn submit_plan(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "pending_approval") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许提交审批", existing.status));
+    if !can_transition(existing.status.as_deref().unwrap_or(""), "pending_approval") {
+        return ApiResponse::bad_request(&format!("当前状态 {} 不允许提交审批", existing.status.as_deref().unwrap_or("")));
     }
 
     let now = Utc::now();
@@ -605,8 +605,8 @@ pub async fn approve_plan(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "approved") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许审批通过", existing.status));
+    if !can_transition(existing.status.as_deref().unwrap_or(""), "approved") {
+        return ApiResponse::bad_request(&format!("当前状态 {} 不允许审批通过", existing.status.as_deref().unwrap_or("")));
     }
 
     let now = Utc::now();
@@ -678,8 +678,8 @@ pub async fn reject_plan(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "draft") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许驳回", existing.status));
+    if !can_transition(existing.status.as_deref().unwrap_or(""), "draft") {
+        return ApiResponse::bad_request(&format!("当前状态 {} 不允许驳回", existing.status.as_deref().unwrap_or("")));
     }
 
     let now = Utc::now();

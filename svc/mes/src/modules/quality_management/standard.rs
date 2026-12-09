@@ -244,7 +244,11 @@ pub async fn list_standards(
             let values = values_map.remove(&sid).unwrap_or_default();
             StandardResponse {
                 id: sid.to_string(),
-                code: r.try_get::<String, _>("code").unwrap_or_default(),
+                code: r
+                    .try_get::<Option<String>, _>("code")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
                 name: r.try_get::<String, _>("name").unwrap_or_default(),
                 product_code: r
                     .try_get::<Option<String>, _>("product_code")
@@ -255,7 +259,9 @@ pub async fn list_standards(
                     .ok()
                     .flatten(),
                 inspection_type: r
-                    .try_get::<String, _>("inspection_type")
+                    .try_get::<Option<String>, _>("inspection_type")
+                    .ok()
+                    .flatten()
                     .unwrap_or_default(),
                 standard_values: values,
                 status: r
