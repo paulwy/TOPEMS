@@ -1736,3 +1736,8 @@ spec 16 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
 `report/subscription.rs`（21）、`bi/dashboard/realtime.rs`（14）、`report/template.rs`（13）、
 `bi/dashboard/export.rs`（4）错误返回改真实状态；spec 16 个 op 新增错误码。
 池不变：585 候选 / 581 下线候选。至此 analytics 域失真返回全量为 0。
+
+## v280（邮件端点真实 HTTP 状态，585/581 不变，PR #1221）
+
+`communication/mail.rs`（42 处）错误返回改真实状态；spec 6 个 op 新增错误码。
+池不变：585 候选 / 581 下线候选。
