@@ -742,6 +742,26 @@ const createAxiosClient = ({
         apiLogger.warn(`[API ${httpStatus}] ${fullUrl} → ${error.message}`);
       }
 
+      // 5xx 可读化：后端 500 的 message 常带 DB/内部细节（如「查询失败: ...」），直接渲染会
+      // 把实现细节和英文技术串暴露给用户。除 503（已由 handleServiceUnavailable 单独提示）
+      // 与 501（后端给的「未接入/未实现」是可读文案，直接透出）外，统一给可读兜底，
+      // 原始 message 保留在 originalMessage 与日志里供排查。
+      if (httpStatus === 501) {
+        const body = error.response?.data as { message?: string } | undefined;
+        const backendMsg = String(body?.message || '').trim();
+        if (backendMsg) {
+          (error as unknown as { originalMessage?: string }).originalMessage =
+            (error as unknown as { originalMessage?: string }).originalMessage || error.message;
+          error.message = backendMsg;
+          apiLogger.warn(`[API 501] ${fullUrl} → ${error.message}`);
+        }
+      } else if (httpStatus !== undefined && httpStatus >= 500 && httpStatus !== 503) {
+        (error as unknown as { originalMessage?: string }).originalMessage =
+          (error as unknown as { originalMessage?: string }).originalMessage || error.message;
+        error.message = String(i18n.t('shared.error_handler.k8'));
+        apiLogger.warn(`[API ${httpStatus}] ${fullUrl} → ${error.message}`);
+      }
+
       const startTime = Number(error.config?.headers?.['X-Request-Start']) || Date.now();
 
       if (shouldRetry(error, retries, startTime)) {
