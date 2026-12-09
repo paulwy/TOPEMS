@@ -295,7 +295,10 @@ pub async fn review(
     {
         Ok(r) => (
             r.try_get::<i64, _>("c").unwrap_or(0),
-            r.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0),
+            r.try_get::<Option<f64>, _>("amount")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0),
         ),
         Err(e) => return ApiResponse::from(TopemsError::internal("inflight stats", e)),
     };
@@ -456,7 +459,11 @@ async fn segment(
 
     Ok(Segment {
         orders,
-        amount: row.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0),
+        amount: row
+            .try_get::<Option<f64>, _>("amount")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0),
         delivered,
         overdue,
         on_time_rate: on_time_rate(delivered, overdue),
@@ -465,7 +472,11 @@ async fn segment(
             / 10.0,
         returns: ret.try_get("c").unwrap_or(0),
         return_quantity: ret.try_get("qty").unwrap_or(0.0),
-        deduction_amount: deduct.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0),
+        deduction_amount: deduct
+            .try_get::<Option<f64>, _>("amount")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0),
         inspections: insp.try_get("c").unwrap_or(0),
         inspected_quantity: inspected,
         failed_quantity: failed,

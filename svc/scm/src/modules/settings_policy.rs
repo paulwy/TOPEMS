@@ -985,7 +985,11 @@ pub async fn confirm_block_reason(
     };
 
     let status: String = row.try_get("status").unwrap_or_default();
-    let amount: f64 = row.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0);
+    let amount: f64 = row
+        .try_get::<Option<f64>, _>("amount")
+        .ok()
+        .flatten()
+        .unwrap_or(0.0);
     drop(scope);
     let policy = load_threshold_policy(txn, tenant).await;
     // 不要 take + commit：事务还要交回给 confirm_order 继续用，take 走会让它拿不到连接。

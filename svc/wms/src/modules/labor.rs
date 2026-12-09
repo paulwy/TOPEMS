@@ -669,7 +669,7 @@ pub async fn create_labor_shift(
             };
             match lookup {
                 Ok(Some(Some(v))) => v,
-        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
+                Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
                 Ok(None) => return ApiResponse::conflict("仓库不存在，无法创建班次"),
                 Err(e) => {
                     tracing::error!("查询仓库组织失败: {}", e);
