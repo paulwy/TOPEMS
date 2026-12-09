@@ -1,19 +1,19 @@
 use axum::{
-    Json,
     extract::{Extension, Path, Query, State},
     http::HeaderMap,
+    Json,
 };
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
 use crate::models::consolidation::*;
 use topems_shared_auth::auth::Claims;
-use topems_shared_core::{TopemsError, response::ApiResponse};
+use topems_shared_core::{response::ApiResponse, TopemsError};
 
-use super::ApiState;
 use super::common::{
-    CompanyAccess, ConsolidationListParams, company_scope_error, ensure_company_scope, log_audit,
+    company_scope_error, ensure_company_scope, log_audit, CompanyAccess, ConsolidationListParams,
 };
+use super::ApiState;
 
 fn viewer_id(claims: &Claims) -> Result<Option<Uuid>, ()> {
     if claims.is_superuser {
