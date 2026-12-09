@@ -438,7 +438,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+        run: command -v shellcheck >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck; }
 
       - name: Run shellcheck (all tracked scripts)
         run: bash scripts/ci/check-shellcheck.sh
@@ -626,7 +626,7 @@ jobs:
           cache-prefix: "mes-online-check-snapshot-2026-09-22"
 
       - name: Install postgresql-client (psql)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
 
       - name: Import mes compile schema snapshot
         run: |
@@ -676,7 +676,7 @@ jobs:
       - name: Create non-superuser DB test role
         # 权限回填测试要验证 FORCE RLS 对普通角色生效；postgres 超级用户会绕过 RLS。
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           DO $$
           BEGIN
@@ -829,7 +829,9 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install postgresql-client + psycopg2
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client python3-psycopg2 >/dev/null
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          python3 -c 'import psycopg2' 2>/dev/null || sudo apt-get install -y -qq python3-psycopg2
 
       - name: Import full schema snapshot
         run: |
@@ -1084,7 +1086,7 @@ jobs:
           restore-keys: nextest-${{ runner.os }}-
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
 
       - name: Wait for PostgreSQL
         run: |
@@ -1178,7 +1180,7 @@ jobs:
           cache-prefix: "rust-coverage-nightly-2026-07-01"
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
 
       - name: Wait for PostgreSQL
         run: |
@@ -2658,7 +2660,7 @@ jobs:
         run: cargo install sqlx-cli --no-default-features --features postgres,rustls
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
 
       - name: Wait for PostgreSQL
         # V278: 双保险 — service health check 通过后，再显式等待 user/db 就绪
@@ -2822,7 +2824,9 @@ jobs:
           cache-prefix: "hrm-setup-smoke-2026-11-24"
 
       - name: Install PostgreSQL client and protoc
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client protobuf-compiler
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          command -v protoc >/dev/null || sudo apt-get install -y -qq protobuf-compiler
 
       - name: Wait for PostgreSQL
         run: |
@@ -3305,7 +3309,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Install postgresql-client (pg_isready + psql)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+        run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
 
       - name: Run slow DB startup regression test
         # 参数 10 = 注入 10s 延迟（本地验证通过的最小回归用例）
@@ -3383,7 +3387,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Install python yaml
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml >/dev/null
+        run: python3 -c 'import yaml' 2>/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml; }
 
       - name: Run environment consistency checks
         run: |
