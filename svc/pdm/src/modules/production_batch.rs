@@ -78,7 +78,7 @@ pub struct ProductionBatch {
     pub unit: Option<String>,
     pub start_date: Option<chrono::DateTime<chrono::Utc>>,
     pub end_date: Option<chrono::DateTime<chrono::Utc>>,
-    pub status: String,
+    pub status: Option<String>,
     pub notes: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
@@ -637,7 +637,7 @@ mod tests {
             unit: Some("个".to_string()),
             start_date: Some(now),
             end_date: None,
-            status: "running".to_string(),
+            status: Some("running".to_string()),
             notes: Some("备注".to_string()),
             created_at: now,
             updated_at: now,
@@ -645,7 +645,7 @@ mod tests {
         let json = serde_json::to_string(&b).unwrap();
         let decoded: ProductionBatch = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded.batch_no, "B-001");
-        assert_eq!(decoded.status, "running");
+        assert_eq!(decoded.status.as_deref(), Some("running"));
         assert_eq!(decoded.unit, Some("个".to_string()));
         assert!(decoded.quantity.is_some());
     }
@@ -663,7 +663,7 @@ mod tests {
             unit: None,
             start_date: None,
             end_date: None,
-            status: "draft".to_string(),
+            status: Some("draft".to_string()),
             notes: None,
             created_at: now,
             updated_at: now,
