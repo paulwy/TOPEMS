@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T12:14:37.427Z",
+  "generated_at": "2026-12-09T12:46:39.939Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -6242,7 +6242,7 @@
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 250,
+      "occurrences": 247,
       "values": [
         {
           "value": "active",
@@ -6392,16 +6392,6 @@
             "svc/erp/src/modules/content_status.rs:38",
             "svc/erp/src/modules/master_data_governance.rs:94",
             "svc/erp/src/modules/master_data_lifecycle.rs:148"
-          ]
-        },
-        {
-          "value": "healthy",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "svc/erp/src/modules/master_data_service_registry.rs:198",
-            "svc/erp/src/modules/master_data_service_registry.rs:89",
-            "svc/erp/src/modules/master_data_service_registry.rs:128"
           ]
         },
         {
@@ -6795,6 +6785,14 @@
           "covered": false,
           "samples": [
             "svc/erp/src/modules/production_order_status.rs:68"
+          ]
+        },
+        {
+          "value": "healthy",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/erp/tests/erp_tests.rs:130"
           ]
         },
         {
