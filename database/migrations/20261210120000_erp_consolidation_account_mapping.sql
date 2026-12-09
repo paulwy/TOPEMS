@@ -60,3 +60,6 @@ BEGIN
         v_tbl || '_tenant_delete', v_tbl, v_tenant, v_system);
 END
 $policies$;
+
+-- 授权：与同 schema 其他 erp 表一致（topems_app 需要读写，RLS 已按租户隔离）
+GRANT SELECT, INSERT, UPDATE, DELETE ON erp.consolidation_account_mapping TO topems_app;
