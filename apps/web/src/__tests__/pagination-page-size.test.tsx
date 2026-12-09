@@ -52,6 +52,36 @@ describe('每页条数契约', () => {
     expect(screen.getByRole('combobox')).toBeInTheDocument();
   });
 
+  it('ListPageTemplate 改每页条数时回到第一页（不靠 clamp 落最后一页）', () => {
+    const onPageSizeChange = vi.fn();
+    const onPageChange = vi.fn();
+    renderWithProviders(
+      <ListPageTemplate<Row>
+        columns={columns}
+        data={rows}
+        pagination={{
+          page: 3,
+          pageSize: 10,
+          total: 500,
+          pageBase: 0,
+          onPageChange,
+          onPageSizeChange,
+        }}
+      />
+    );
+
+    const combobox = screen.getByRole('combobox');
+    fireEvent.mouseDown(combobox);
+    const option = screen
+      .getAllByRole('option')
+      .find((el) => /50/.test(el.textContent ?? ''));
+    expect(option).toBeDefined();
+    fireEvent.click(option as HTMLElement);
+
+    expect(onPageSizeChange).toHaveBeenCalledWith(50);
+    expect(onPageChange).toHaveBeenCalledWith(0);
+  });
+
   it('CardListTemplate 未传 onPageSizeChange 时不渲染选择器', () => {
     renderWithProviders(
       <CardListTemplate
