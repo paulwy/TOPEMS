@@ -537,14 +537,38 @@ pub async fn get_company_financial_data(
             .collect()
     };
 
-    let mut agg =
-        account_mapping::aggregate(&to_rows(&balance_rows), account_mapping::DEFAULT_RULES);
-    let pnl = account_mapping::aggregate(&to_rows(&pnl_rows), account_mapping::DEFAULT_RULES);
-    for (field, amount) in pnl.totals {
-        *agg.totals.entry(field).or_insert(Decimal::ZERO) += amount;
+    // 科目映射优先取租户配置；租户未配置时用准则默认表（不硬编码单一租户口径）。
+    let mapping_rows: Vec<(String, String, String)> = match sqlx::query_as(
+        r#"
+        SELECT account_prefix, report_field, balance_side
+        FROM erp.consolidation_account_mapping
+        WHERE deleted_at IS NULL
+          AND enabled
+        ORDER BY account_prefix
+        "#,
+    )
+    .fetch_all(&mut **txn)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!(error = %e, %company_id, "读取合并报表科目映射配置失败");
+            return ApiResponse::from(TopemsError::Internal("读取科目映射配置失败".to_string()));
+        }
+    };
+
+    let (rules, invalid_rules) = account_mapping::rules_from_rows(&mapping_rows);
+    if !invalid_rules.is_empty() {
+        return ApiResponse::from(TopemsError::BusinessLogic(format!(
+            "合并报表科目映射配置存在非法行：{}",
+            invalid_rules.join("；")
+        )));
     }
-    agg.unmapped.extend(pnl.unmapped);
-    agg.unmapped_amount += pnl.unmapped_amount;
+    let rules = if rules.is_empty() { account_mapping::default_rules() } else { rules };
+
+    let mut agg = account_mapping::aggregate(&to_rows(&balance_rows), &rules);
+    let pnl = account_mapping::aggregate(&to_rows(&pnl_rows), &rules);
+    agg.merge(pnl);
 
     // 未登记科目一律报错：合并报表宁可失败也不许把未知科目静默归零。
     if let Some(msg) = account_mapping::unmapped_error(&agg) {
@@ -576,11 +600,11 @@ pub async fn get_company_financial_data(
             operating_profit: f(st.operating_profit),
             profit_before_tax: f(st.profit_before_tax),
             net_profit: f(st.net_profit),
-            // 现金流量三项无法由科目余额直接推导，P1 统一置 0 并在方案文档留待 P2 接口径。
-            operating_cash_flow: 0.0,
-            investing_cash_flow: 0.0,
-            financing_cash_flow: 0.0,
-            net_cash_flow: 0.0,
+            // 现金流量三项必须依赖凭证行的现金流量项目标记，未接入前返回 null（不是 0）。
+            operating_cash_flow: None,
+            investing_cash_flow: None,
+            financing_cash_flow: None,
+            net_cash_flow: None,
         },
         "公司财务数据",
     )
