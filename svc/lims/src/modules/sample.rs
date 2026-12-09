@@ -1172,7 +1172,7 @@ pub async fn record_lifecycle_event(
     let (sample_no, sample_tenant_id) = match sample_row {
         Ok(Some(row)) => (
             row.get::<String, _>("sample_no"),
-            row.try_get::<Uuid, _>("tenant_id").ok(),
+            row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
         ),
         Ok(None) => return ApiResponse::not_found("样品不存在"),
         Err(e) => return ApiResponse::from(TopemsError::internal("查询样品失败", e)),
@@ -1308,7 +1308,7 @@ pub async fn transition_sample_stage(
     let (sample_no, current_stage) = match current_row {
         Ok(Some(row)) => (
             row.get::<String, _>("sample_no"),
-            row.get::<String, _>("status"),
+            row.get::<Option<String>, _>("status").unwrap_or_default(),
         ),
         Ok(None) => return ApiResponse::not_found("样品不存在"),
         Err(e) => return ApiResponse::from(TopemsError::internal("查询样品失败", e)),
@@ -1516,14 +1516,14 @@ pub async fn get_sample_traceability(
     let sample = match sample_row {
         Ok(Some(row)) => serde_json::json!({
             "id": row.get::<String, _>("id"),
-            "tenant_id": row.get::<String, _>("tenant_id"),
+            "tenant_id": row.get::<Option<String>, _>("tenant_id"),
             "sample_no": row.get::<String, _>("sample_no"),
             "sample_name": row.get::<String, _>("sample_name"),
             "sample_type": row.get::<Option<String>, _>("sample_type"),
             "source": row.get::<Option<String>, _>("source"),
             "quantity": row.get::<Option<f64>, _>("quantity"),
             "unit": row.get::<Option<String>, _>("unit"),
-            "status": row.get::<String, _>("status"),
+            "status": row.get::<Option<String>, _>("status"),
             "received_at": row.get::<Option<String>, _>("received_at"),
             "expired_at": row.get::<Option<String>, _>("expired_at"),
             "created_at": row.get::<Option<String>, _>("created_at"),

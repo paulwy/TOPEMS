@@ -56,14 +56,14 @@ pub struct ReceiveItemRequest {
 fn pg_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
-        "line_number": row.try_get::<i32, _>("line_number").ok(),
+        "line_number": row.try_get::<Option<i32>, _>("line_number").ok().flatten(),
         "material_code": row.try_get::<String, _>("material_code").ok(),
         "material_name": row.try_get::<String, _>("material_name").ok(),
         "specification": row.try_get::<Option<String>, _>("specification").ok(),
         "batch_number": row.try_get::<Option<String>, _>("batch_number").ok(),
         "expected_quantity": row.try_get::<f64, _>("expected_quantity").ok(),
-        "received_quantity": row.try_get::<f64, _>("received_quantity").ok(),
-        "rejected_quantity": row.try_get::<f64, _>("rejected_quantity").ok(),
+        "received_quantity": row.try_get::<Option<f64>, _>("received_quantity").ok().flatten(),
+        "rejected_quantity": row.try_get::<Option<f64>, _>("rejected_quantity").ok().flatten(),
         "unit": row.try_get::<Option<String>, _>("unit").ok(),
         "location_id": row.try_get::<Option<Uuid>, _>("location_id").ok(),
         "location_code": row.try_get::<Option<String>, _>("location_code").ok(),
@@ -818,7 +818,13 @@ pub async fn list_inbound_order_items(
             let total: i64 = items.len() as i64;
             let received_count: i64 = items
                 .iter()
-                .filter(|r| r.try_get::<f64, _>("received_quantity").unwrap_or(0.0) > 0.0)
+                .filter(|r| {
+                    r.try_get::<Option<f64>, _>("received_quantity")
+                        .ok()
+                        .flatten()
+                        .unwrap_or(0.0)
+                        > 0.0
+                })
                 .count() as i64;
 
             let items_json: Vec<serde_json::Value> = items.iter().map(pg_row_to_json).collect();

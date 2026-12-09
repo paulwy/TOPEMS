@@ -48,7 +48,7 @@ pub struct Document {
     pub file_path: Option<String>,
     pub file_size: Option<i64>,
     pub version: Option<String>,
-    pub status: String,
+    pub status: Option<String>,
     pub created_by: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
@@ -566,7 +566,7 @@ pub async fn update_document(
     let file_path = req.file_path.or(existing.file_path);
     let file_size = req.file_size.or(existing.file_size);
     let version = req.version.or(existing.version);
-    let status = req.status.unwrap_or(existing.status);
+    let status = req.status.or(existing.status).unwrap_or_else(|| "active".to_string());
     let now = Utc::now();
 
     let result = sqlx::query_as::<_, Document>(
@@ -820,7 +820,7 @@ pub async fn start_document_approval(
         }
     };
 
-    if document.status != "active" {
+    if document.status.as_deref() != Some("active") {
         return ApiResponse::bad_request("文档状态不正确，无法发起审批");
     }
 
@@ -916,7 +916,7 @@ pub async fn start_document_approval(
                     "workflow_id": row.get::<Uuid, _>("workflow_id"),
                     "workflow_name": row.get::<String, _>("workflow_name"),
                     "current_step": row.get::<String, _>("current_step"),
-                    "status": row.get::<String, _>("status"),
+                    "status": row.get::<Option<String>, _>("status"),
                     "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                     "document_id": id,
                     "document_name": document.name
@@ -1001,7 +1001,7 @@ pub async fn get_document_approval_history(
                         "workflow_id": r.get::<Uuid, _>("workflow_id"),
                         "workflow_name": r.get::<String, _>("workflow_name"),
                         "current_step": r.get::<String, _>("current_step"),
-                        "status": r.get::<String, _>("status"),
+                        "status": r.get::<Option<String>, _>("status"),
                         "assignees": r.get::<serde_json::Value, _>("assignees"),
                         "history": r.get::<serde_json::Value, _>("history"),
                         "created_by": r.get::<String, _>("created_by"),
@@ -1096,7 +1096,7 @@ pub async fn list_pending_documents(
                         "description": r.get::<Option<String>, _>("description"),
                         "document_type": r.get::<Option<String>, _>("document_type"),
                         "version": r.get::<Option<String>, _>("version"),
-                        "status": r.get::<String, _>("status"),
+                        "status": r.get::<Option<String>, _>("status"),
                         "created_by": r.get::<Option<String>, _>("created_by"),
                         "created_at": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                         "updated_at": r.get::<chrono::DateTime<chrono::Utc>, _>("updated_at"),
@@ -1216,7 +1216,7 @@ mod tests {
             file_path: Some("/tmp/a.pdf".to_string()),
             file_size: Some(1024),
             version: Some("1.0".to_string()),
-            status: "active".to_string(),
+            status: Some("active".to_string()),
             created_by: Some("u1".to_string()),
             created_at: now,
             updated_at: now,
@@ -1242,7 +1242,7 @@ mod tests {
             file_path: None,
             file_size: None,
             version: None,
-            status: "draft".to_string(),
+            status: Some("draft".to_string()),
             created_by: None,
             created_at: now,
             updated_at: now,
