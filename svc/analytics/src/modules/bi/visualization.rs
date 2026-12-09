@@ -603,7 +603,7 @@ pub async fn get_drilldown_config(
         Some(row) => match row.try_get::<serde_json::Value, _>("drilldown_config") {
             Ok(value) => {
                 // 列默认值是 {}，对前端补成完整形状，避免调用方到处判空
-                if value.as_object().map_or(true, |obj| obj.is_empty()) {
+                if value.as_object().is_none_or(|obj| obj.is_empty()) {
                     serde_json::json!({ "enabled": false, "path_id": null, "levels": [] })
                 } else {
                     value
