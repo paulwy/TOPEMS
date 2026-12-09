@@ -88,6 +88,12 @@ ORPHAN_EXCLUDE = {
     "scripts/ci/check-api-call-sites.mjs":
         "人工 triage 工具：产出 docs/design/fe-api-unused-methods-triage.md 的"
         "「导出面无人用」清单，无判定阈值；硬接进门禁只会造出恒绿假门禁（#911）",
+    "scripts/ci/check-rls-grant-replay.sh":
+        "RLS 授权链 A/B 重放需真实迁移库与 app.rls_system 系统通道，由夜间门禁 "
+        "run-nightly-gates.sh 与手动 apply-forward 流程执行，不进静态 push/CI",
+    "scripts/ci/check-prod-ledger-drift.py":
+        "生产账本与 SQL 字节的只读漂移审计，需 prod 只读 ssh 通道或离线 ledger 快照"
+        "（--ledger-json），发布前手动执行，不进静态 push/CI",
 }
 
 
