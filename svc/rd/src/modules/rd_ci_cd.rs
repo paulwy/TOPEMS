@@ -626,7 +626,7 @@ fn deploy_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
         "project_name": row.get::<Option<String>, _>("project_name"),
         "build_id": row.get::<Option<Uuid>, _>("build_id").map(|v| v.to_string()),
         "env": row.get::<Option<String>, _>("env"),
-        "deploy_type": row.get::<String, _>("deploy_type"),
+        "deploy_type": row.get::<Option<String>, _>("deploy_type"),
         "environment": row.get::<Option<String>, _>("environment"),
         "app_name": row.get::<Option<String>, _>("app_name"),
         "version": row.get::<Option<String>, _>("version"),

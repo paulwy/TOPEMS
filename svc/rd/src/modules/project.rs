@@ -1475,7 +1475,7 @@ pub async fn get_project_dashboard(
     let avg_progress = if total_phases > 0 {
         phases
             .iter()
-            .map(|p| p.get::<i32, _>("progress"))
+            .map(|p| p.get::<Option<i32>, _>("progress").unwrap_or(0))
             .sum::<i32>()
             / total_phases as i32
     } else {

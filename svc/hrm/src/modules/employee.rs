@@ -64,7 +64,7 @@ async fn employee_tenant_by_id(
         .scope_with(txn)
         .await
         .map_err(|e| TopemsError::Internal(format!("建立员工租户解析作用域失败: {e}")))?;
-    let tenant = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    let tenant = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "hrm",
         "SELECT tenant_id FROM hrm.employees WHERE id = $1 AND deleted_at IS NULL"
     ))
@@ -72,7 +72,8 @@ async fn employee_tenant_by_id(
     .fetch_optional(&mut scope)
     .await
     .map_err(|e| TopemsError::Internal(format!("查询员工租户失败: {e}")))?
-    .ok_or_else(|| TopemsError::ResourceNotFound("员工不存在".to_string()))?;
+    .flatten()
+    .ok_or_else(|| TopemsError::ResourceNotFound("员工不存在或租户为空".to_string()))?;
 
     // 语义显式化：知道 id 即可按行回退租户读取（用户已批准的 by-id 读语义），
     // 必须逐次留痕，不能作为隐含行为。
