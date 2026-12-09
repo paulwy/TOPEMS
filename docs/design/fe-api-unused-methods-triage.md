@@ -1371,6 +1371,34 @@ MDM 网关联调台从「假回执」变成真实转发：页面发出的请求�
 `master_data_gateway`（第二十九批）与 `master_data_maturity`（本批）两块前端已接线端点均已处理完，
 erp 侧 `sqlx 0 命中` 的假数据模块清零。
 
+## 第三十一批：MDM GraphQL 假实现清理（v257，PR #1173）
+
+`master_data_graphql.rs`（1028 行）把「REST 模拟的 GraphQL」做成字符串匹配：
+`graphql_endpoint` 用 `query.contains("masterData(")`、`query.contains("mdmStats")` 等 14 个
+`contains` 分支代替 GraphQL 语法解析（不校验字段、不处理 fragment/alias/变量类型），数据来自
+`MdmGraphqlStore` 预置的 6 个域 × 5 条共 30 条 `"{domain} 示例数据 {j}"`（`sample: true`），
+create / update / delete / merge / sync 等 mutation 全部改进程内 HashMap 并返回「成功」，
+`mdmStats` 返回写死的 5 个活跃服务、50 个今日同步任务与 4 点虚构质量趋势。
+
+处理（v257，1 条）：
+
+- `graphql_endpoint` 返回 501，说明「历史实现按 query 字符串包含判断分派并读进程内示例实体，
+  不解析 GraphQL 语法；请改用 REST 端点」。
+- 删除 `MdmGraphqlStore` / `MDM_GRAPHQL_STORE` 与 13 个 `handle_*` 分派函数；文件 1028→372 行。
+- 保留全部契约类型（`MasterDataEntity` / `MasterDataConnection` / `GraphqlRequest` /
+  `GraphqlResponse` / `MdmStats` 等）及 13 个类型序列化单测，便于将来接 async-graphql 与真实
+  主数据表重实现。
+- 前端 web / mobile / desktop 三端对 `/master-data/graphql` 零引用，501 不影响任何页面。
+
+契约：`graphql_endpoint` 的 responses 增加 501/500（纯 description），paths/ops 仍 4254/5780，
+2 处差异全部落在该 op 内。
+
+### 本批结论（第三十一批）
+
+GraphQL「REST 模拟」这一最容易被误认为真实能力的假实现被清除；erp 侧 `sqlx 0 命中` 的模块已全部
+收敛为四种合法状态：真实现（health / procurement_e2e / hr_proxy / gateway）、已 501（mdm_v49 五模块 /
+dashboard / maturity / graphql）、真转发、以及等前端接线的占位。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
