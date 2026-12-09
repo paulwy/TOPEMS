@@ -1,10 +1,20 @@
 //! Permission submodule - Permission management handlers
 
 use crate::AppState;
+use axum::response::{IntoResponse, Response};
 use axum::{extract::State, Extension, Json};
 use serde::{Deserialize, Serialize};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 struct PermissionRow {
@@ -42,25 +52,19 @@ struct PermissionResponse {
 pub async fn list_permissions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!("IAM permission list_permissions called");
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("权限目录作用域创建失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("获取权限列表失败: {}", e),
-            ));
+            return err_json(500, &format!("获取权限列表失败: {}", e));
         }
     };
     let result = sqlx::query_as::<_, PermissionRow>(
@@ -80,13 +84,11 @@ pub async fn list_permissions(
                 "message": "获取权限列表成功",
                 "data": permission_responses
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to fetch permissions: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                &format!("获取权限列表失败: {}", e),
-            ))
+            err_json(500, &format!("获取权限列表失败: {}", e))
         }
     }
 }
@@ -127,25 +129,19 @@ pub async fn list_grantable_permissions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!("IAM permission list_grantable_permissions called");
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("可授权限作用域创建失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("获取可授权限失败: {}", e),
-            ));
+            return err_json(500, &format!("获取可授权限失败: {}", e));
         }
     };
     let result = sqlx::query_as::<_, PermissionRow>(
@@ -169,13 +165,11 @@ pub async fn list_grantable_permissions(
                 "data": permission_responses,
                 "code": 200
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to fetch grantable permissions: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                &format!("获取可授权限列表失败: {}", e),
-            ))
+            err_json(500, &format!("获取可授权限列表失败: {}", e))
         }
     }
 }
@@ -190,20 +184,22 @@ pub async fn list_grantable_permissions(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "put /iam/permissions/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 501, description = "权限项修改未实现（权限表为只读同步资产）"),
+    ),
 )]
 pub async fn update_permission(
     State(_state): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "IAM permission update_permission not-implemented called for id: {}",
         id
     );
-    Json(topems_shared_core::response::error_value(
+    err_json(
         501,
         "权限更新未实现：权限为系统种子数据，unified-core 无权限定义写入数据源（Not Implemented）",
-    ))
+    )
 }
 
 /// DELETE /permissions/{id} — P2-5 诚实 501：权限定义为系统种子数据，
@@ -216,20 +212,22 @@ pub async fn update_permission(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /iam/permissions/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 501, description = "权限项删除未实现（权限表为只读同步资产）"),
+    ),
 )]
 pub async fn delete_permission(
     State(_state): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "IAM permission delete_permission not-implemented called for id: {}",
         id
     );
-    Json(topems_shared_core::response::error_value(
+    err_json(
         501,
         "权限删除未实现：权限为系统种子数据，unified-core 无权限定义写入数据源（Not Implemented）",
-    ))
+    )
 }
 
 /// POST /permissions — P2-5 诚实 501：权限定义为系统种子数据，
@@ -240,17 +238,19 @@ pub async fn delete_permission(
     security(("BearerAuth" = ["iam:permission:create"])),
     path = "/iam/permissions",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /iam/permissions"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 501, description = "权限项新建未实现（权限表为只读同步资产）"),
+    ),
 )]
 pub async fn create_permission(
     State(_state): State<AppState>,
     Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!("IAM permission create_permission not-implemented called");
-    Json(topems_shared_core::response::error_value(
+    err_json(
         501,
         "权限创建未实现：权限为系统种子数据，unified-core 无权限定义写入数据源（Not Implemented）",
-    ))
+    )
 }
 
 /// GET /health — IAM 模块健康检查（前端契约 /api/core/iam/health）
@@ -261,13 +261,14 @@ pub async fn create_permission(
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /iam/health"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn health() -> Json<serde_json::Value> {
+pub async fn health() -> Response {
     Json(serde_json::json!({
         "success": true,
         "message": "iam service healthy",
         "data": { "status": "ok", "service": "iam" },
         "code": 200
     }))
+    .into_response()
 }
 
 #[cfg(test)]
