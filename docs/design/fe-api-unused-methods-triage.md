@@ -1752,6 +1752,26 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测与四个轻量
 门禁结果见批末固定口径。池 v271 不变：585 候选 / 581 下线候选。
 
+## 第四十六批：BI 对比分析与下钻路径端点真实 HTTP 状态（v272，PR #1212）
+
+`analytics/bi/comparison_analysis.rs`（7 handler / 45 处）与 `bi/data_drilldown.rs`（8 handler /
+44 处）的错误返回全为 `Json(error_value)`，HTTP 恒 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，89 处错误返回改真实状态（400/404/500），16 处成功分支补
+  `.into_response()`，15 个 handler 签名 `-> Response`；
+- 15 段 utoipa responses 按实际 code 重建；
+- spec 15 个 op 同步：`/api/bi/comparison-analysis`（集合 get/post、{id} get/put/delete、
+  {id}/run、{id}/result）与 `/api/bi/drilldown`（path get/post、path/{id} get/put/delete、
+  drill-down、roll-up、history）。注意 `data_drilldown.rs` 的 utoipa path 不带 `/api/bi` 前缀，
+  spec key 需补前缀。
+
+### 本批结论（第四十六批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v272 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
