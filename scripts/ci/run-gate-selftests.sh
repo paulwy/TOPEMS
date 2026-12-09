@@ -142,6 +142,8 @@ run "菜单全局租户键（零 UUID vs NULL）" node scripts/ci/check-core-men
 
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 
+run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci/tag-ledger-attestation.sh --selftest
+
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
 
@@ -149,4 +151,4 @@ if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（98 项自证全部通过）"
+echo "GATE_SELFTEST_OK（99 项自证全部通过）"

@@ -57,7 +57,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -180,6 +180,8 @@ def read_ledger_live(args: argparse.Namespace) -> List[LedgerRow]:
 def make_snapshot(rows: List[LedgerRow], source: str, database: str) -> dict:
     return {
         "_doc": "只读账本快照：version / checksum(sha384 hex) / success / description。由 check-prod-ledger-drift.py --emit-ledger 生成。",
+        # generated_at 供消费方判断快照新鲜度（tag 发布前置入的 attestation 过期即拒）。
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "database": database,
         "source": source,
         "rows": [

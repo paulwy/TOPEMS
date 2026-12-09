@@ -43,6 +43,18 @@ jobs:
     
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # 取 tag 对象本体（%(contents) 取 annotation）
+
+      # [P0 2026-12-09] tag 部署前必须能验出「发布时的账本 attestation」。
+      # 与 ci.yml 的 prod-ledger-gate 同一判据，但这里挡在 rollout 之前：CI 那个 job 红了
+      # 不代表没人手点 workflow_dispatch，只有把这一步放在部署 job 里才真正挡住生产。
+      # 代价：没有 attestation 的历史 tag 重新部署会失败——这是有意的（宁可红，不要静默带病上生产）。
+      - name: Require ledger attestation before tag deploy
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          MAX_AGE_HOURS: "24"
+        run: bash scripts/ci/tag-ledger-attestation.sh --tag "${GITHUB_REF_NAME}"
 
       - name: Determine image tag
         id: tag

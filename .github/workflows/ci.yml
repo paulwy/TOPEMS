@@ -523,34 +523,35 @@ jobs:
         run: ./scripts/release.sh check
 
   # ──────────────────────────────────────────────────────────────────────────
-  # [P0 NEW Gate] tag 发布前置：生产账本漂移核对（硬闸，不再「有通道才查」）
-  # 背景：scripts/release.sh 打 tag 时默认 RELEASE_LEDGER_MODE=strict，缺通道即拒绝；
-  # 本地可被 `RELEASE_LEDGER_MODE=off` 显式绕过，所以 CI 侧必须再挂一道不可绕过的核对。
+  # [P0 NEW Gate] tag 发布前置：生产账本 attestation 复验（硬闸，离线，不连生产）
+  # 背景：scripts/release.sh 打 tag 默认 RELEASE_LEDGER_MODE=strict，且核对通过后把账本快照
+  # 写进 tag annotation。本 job 把那个快照取出来再比一遍仓库字节——这样 CI 不需要任何生产通道。
   #
-  # 为什么在 self-hosted：生产库在内网，ubuntu-latest 连不上；账本快照放 secret 也不行
-  # （单值上限 48KB，1142 行 JSON ≈ 119KB）。本 job 用 runner 自带的只读通道：
-  #   - 仓库变量 TOPEMS_PROD_SSH_HOST 指向只读 ssh 别名（如 topems-prod），或
-  #   - runner 上直接有只读 psql（脚本默认 --db topems_prod + /opt/homebrew/bin/psql 或 PATH 内 psql）。
-  # 两者都没有时本 job 必须红——这就是「CI 侧强制点」：没核对过的 tag 不算发布成功。
+  # 为什么不再用 self-hosted + TOPEMS_PROD_SSH_HOST：生产库在内网，runner 上并没有该通道；
+  # 账本快照也塞不进 secret（单值上限 48KB，1142 行 JSON ≈ 119KB）。挂一个「永远红」的
+  # 自托管 job 等于把 tag 发布永久卡死，还给了「要么红要么关掉」的错误选择。
+  #
+  # 判据（scripts/ci/tag-ledger-attestation.sh）：
+  #   - tag annotation 里没有 ---ledger-snapshot-begin/end--- 块 → 红（该 tag 不是 release.sh 打的）
+  #   - generated_at 缺/不可解析 → 红（旧快照或手工拼块）
+  #   - 快照年龄 > 24h → 红（发布前必须现场核对，不接受陈旧快照）
+  #   - 快照与仓库 database/migrations 字节漂移 → 红
   # 非 tag 事件跳过，PR 不阻塞。
   # ──────────────────────────────────────────────────────────────────────────
   prod-ledger-gate:
-    name: Gate · 生产账本漂移前置（tag 发布硬闸）
+    name: Gate · 生产账本 attestation 复验（tag 发布硬闸）
     if: github.ref_type == 'tag'
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # 需要 tag 对象本体（%(contents) 取 annotation）
 
-      - name: Run production ledger preflight (strict)
+      - name: Verify ledger attestation from tag annotation
         env:
-          RELEASE_LEDGER_MODE: strict
-          TOPEMS_PROD_SSH_HOST: ${{ vars.TOPEMS_PROD_SSH_HOST }}
-        run: |
-          if [ -z "${TOPEMS_PROD_SSH_HOST}" ]; then
-            echo "::error::tag 发布要求生产账本只读通道，但仓库变量 TOPEMS_PROD_SSH_HOST 为空。请二选一：①在 runner 上配只读 ssh 别名并设置该变量；②在有生产通道的机器上本地打 tag（release.sh 会就地核对）。不要用 RELEASE_LEDGER_MODE=off 绕过。"
-          fi
-          ./scripts/release.sh ledger
+          MAX_AGE_HOURS: "24"
+        run: bash scripts/ci/tag-ledger-attestation.sh --tag "${GITHUB_REF_NAME}"
 
   # ──────────────────────────────────────────────────────────────────────────
   # [V232-P3 NEW Gate K] Cargo clippy workspace -- -D warnings (standalone job)
