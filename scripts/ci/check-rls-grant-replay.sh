@@ -142,17 +142,25 @@ fi
 
 # 幂等只针对「授权类迁移」：全链本身是一次性的（sqlx 有账本），重跑全链不是真实场景，
 # 拿它判幂等会得到假红。这里只把本次新增的两条迁移再应用一遍（模拟补跑/重放）。
-echo "-- 幂等检查：重复应用两条授权迁移（240000 / 250000）"
+echo "-- 幂等检查：两条授权迁移各自单独重放一次（分开判「幂等」与「互相覆盖」）"
 IDEM_OK=1
 for f in "$ROOT/database/migrations/20261209240000_platform_code_prefixes.sql" \
          "$ROOT/database/migrations/20261209250000_tenant_admin_default_codes_backfill.sql"; do
   [[ -f "$f" ]] || continue
+  b_total="$(sql "SELECT count(*) FROM core_role_permissions")"
+  b_ta="$(sql "SELECT count(*) FROM core_role_permissions rp JOIN core_roles r ON r.id = rp.role_id JOIN core_permissions p ON p.id = rp.permission_id WHERE r.name = 'tenant_admin' AND NOT public.fn_platform_code_excluded(p.code)")"
   psql -q -d "$DB" -v ON_ERROR_STOP=1 \
     -c "SET ROLE $ROLE;" -c "SET app.tenant_id = '00000000-0000-0000-0000-000000000000';" \
     -c "SET app.rls_system = 'on';" -f "$f" >/dev/null 2>>"$ERRLOG2" || IDEM_OK=0
+  a_total="$(sql "SELECT count(*) FROM core_role_permissions")"
+  a_ta="$(sql "SELECT count(*) FROM core_role_permissions rp JOIN core_roles r ON r.id = rp.role_id JOIN core_permissions p ON p.id = rp.permission_id WHERE r.name = 'tenant_admin' AND NOT public.fn_platform_code_excluded(p.code)")"
+  name="$(basename "$f")"
+  echo "  ${name}: 总数 ${b_total} → ${a_total}   tenant_admin ${b_ta} → ${a_ta}"
+  [[ "$a_total" == "$b_total" ]] || fail "${name} 单独重放后总数变化（${b_total} → ${a_total}）"
+  [[ "$a_ta" == "$b_ta" ]] || fail "${name} 单独重放后 tenant_admin 计数变化（${b_ta} → ${a_ta}）"
 done
-TOTAL2="$(sql "SELECT count(*) FROM core_role_permissions")"
-TA2="$(sql "SELECT count(*) FROM core_role_permissions rp JOIN core_roles r ON r.id = rp.role_id JOIN core_permissions p ON p.id = rp.permission_id WHERE r.name = 'tenant_admin' AND NOT public.fn_platform_code_excluded(p.code)")"
+[[ "$IDEM_OK" == "1" ]] || fail "单独重放授权迁移时报错（见错误日志）"
+
 echo "  重放后总数: ${TOTAL2}（原 ${TOTAL}）   tenant_admin 非平台码: ${TA2}（原 ${TA_REAL}）"
 [[ "$IDEM_OK" == "1" ]] || fail "重复应用授权迁移时报错（见错误日志）"
 [[ "$TOTAL2" == "$TOTAL" ]] || fail "重复应用后授权总数变化（${TOTAL} → ${TOTAL2}）"

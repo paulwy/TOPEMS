@@ -88,6 +88,12 @@ ORPHAN_EXCLUDE = {
     "scripts/ci/check-api-call-sites.mjs":
         "人工 triage 工具：产出 docs/design/fe-api-unused-methods-triage.md 的"
         "「导出面无人用」清单，无判定阈值；硬接进门禁只会造出恒绿假门禁（#911）",
+    "scripts/ci/check-rls-grant-replay.sh":
+        "重量级：两个空库 × 全量迁移重放（分钟级），只进预发布 / nightly；"
+        "pre-commit 每次提交跑全链，且本地缺 BFF / 库时必然红",
+    "scripts/ci/check-prod-ledger-drift.py":
+        "生产账本漂移核对，需活生产库只读 DSN；本地 / CI 无该库时不可判定，"
+        "由 release workflow 单点执行，不进静态门禁",
 }
 
 
