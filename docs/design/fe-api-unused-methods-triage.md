@@ -928,6 +928,46 @@ paths/ops 仍 4254/5780；逐 leaf 比对确认改动只落在这 12 条 `respon
 （`budget-variance/{period}`、`/trend`、`significant`、`cash-flow/{period}/scenarios`、`alerts`），
 其余不在池里是因为前端 api 层有同名方法声明但无页面调用；造假消失不改变「有没有人调」的判定。
 
+## 第二十一批：erp 主数据治理看板整模块诚实化（v247，PR #1148）
+
+finance 收完后转到 erp 的 98 条下线候选。候选高度集中在 master-data 系列，先挑
+`svc/erp/src/modules/master_data_dashboard.rs`——8 条端点、文件内 `sqlx` 出现 0 次、
+数据全在 `LazyLock<GovernanceDashboardStore>` 的进程内 HashMap 里。
+
+具体造假形态：
+
+- **widget 数据写死**（`GET /dashboard/{id}/data`）：KpiCard 的 `value` 直接用
+  `refresh_interval * 0.3` 算出来（刷新间隔变成指标值）；BarChart/PieChart 固定
+  `["客户","供应商","物料","产品"]` + `[1280, 860, 2100, 1540]`；LineChart 固定 6 个月的
+  `[1200, 1350, 1420, 1380, 1500, 1620]`；DataTable 固定「合格率 92.5% / 责任人张三李四王五」。
+- **KPI 摘要**（`GET /dashboard/kpi/summary`）：把上述写死 widget 的 summary 去重拼起来。
+- **看板 CRUD**：创建/更新/删除只动进程内 HashMap，重启即丢、多实例互不可见；
+  `refresh` 只改 `last_updated` 时间戳，数据不变。
+- 库里没有治理看板表（`database/` 下无 `governance_dashboard` / `mdm_dashboard` 建表）。
+
+处理：8 条端点统一 `ApiResponse::not_implemented`（文案写明缺表与写死值样例），
+删除 164～588 行的内部实现段（内存 store、ensure_dashboard_initialized、写死 widget 生成器），
+只留请求 DTO 与 8 个 handler，避免留下「无人调用但仍在编译的假数据生成器」。
+types（`DashboardLayout`/`DashboardData` 等）保留：`pub` 项不触发 dead_code，
+但已无端点返回它们，登记待整模块下线批次清理。
+
+### 附带核查结论：settlement_center 的「双前缀」不是缺陷
+
+池里 15 条 `/api/finance/api/core/settlement-center/...` 标为「疑似差异」。核查后确认
+**这个路径是真实对外的**：`svc/server/src/modules/finance_real_module.rs` 用
+`nest("/api/finance", ...)` 挂 finance 模块，而 `settlement_center/routes.rs` 内部写的是
+完整路径 `/api/core/settlement-center/...`，两者相加就是双前缀。
+`check-route-annotation-paths.py` 也确认「注解 path 与真实挂载一致（未登记漂移 0）」。
+曾试图把注解改成 `/api/core/...`，脚本立刻报 DRIFT 并指出对外路径含 `/api/finance` 前缀，
+已回退。正确做法是把模块内路由改成相对路径（`/core/settlement-center/...`）避免双前缀，
+但那会改变现有对外 URL，需单独评估（当前前端 0 调用，风险低但属接口迁移，不在本批）。
+
+### 本批结论（第二十一批）
+
+erp 治理看板 8 条从「进程内假数据」变成诚实 501。池 582/578 不变：8 条里只有
+`dashboard/{id}/data` 与 `dashboard/kpi/summary` 在候选池，其余 6 条不在池（池判定它们有弱引用），
+造假消失不改变「有没有人调」的判定。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

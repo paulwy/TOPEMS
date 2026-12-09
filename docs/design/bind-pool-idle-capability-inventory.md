@@ -1438,3 +1438,26 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 契约：同步 12 个 operation 的 `responses`（200 改写 + 新增 501），paths/ops 仍 4254/5780，逐 leaf 比对零越界。两条注解 path 缺 `/api/finance` 前缀（既有缺陷），本次按仓库 spec 已有 path 对齐，不改 path。
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十批」。
+
+## v247（erp 主数据治理看板整模块诚实化，582/578 不变，#1148）
+
+`svc/erp/src/modules/master_data_dashboard.rs` 文件内 `sqlx` 出现 0 次，8 条端点全部读写进程内 `LazyLock<GovernanceDashboardStore>`（HashMap）：widget 数据写死（客户 1280 / 供应商 860 / 物料 2100 / 产品 1540，合格率 92.5%，责任人张三李四王五），KpiCard 的 value 用 `refresh_interval × 0.3` 算出，`refresh` 只改时间戳，库里无治理看板表。
+
+| 端点 | 现状 |
+|---|---|
+| `GET /api/erp/master-data-refs/dashboard/{id}` | 内存 store → 诚实 501 |
+| `POST /api/erp/master-data-refs/dashboard` | 内存写入（重启即丢）→ 诚实 501 |
+| `PUT /api/erp/master-data-refs/dashboard/{id}` | 内存更新 → 诚实 501 |
+| `DELETE /api/erp/master-data-refs/dashboard/{id}` | 内存删除 → 诚实 501 |
+| `GET /dashboard/{id}/data` | 写死 widget 数据 → 诚实 501 |
+| `GET /dashboard/kpi/summary` | 写死 KPI 汇总 → 诚实 501 |
+| `POST /dashboard/{id}/refresh` | 假刷新（只改时间戳）→ 诚实 501 |
+| `GET /dashboard/stats` | 内存统计 → 诚实 501 |
+
+删除 164～588 行内部实现段（内存 store + 写死生成器），只留请求 DTO 与 handler；types 保留待整模块下线清理。
+
+契约：同步 8 个 operation 的 `responses`（200 改写 + 新增 501），paths/ops 仍 4254/5780，逐 leaf 比对零越界。
+
+附带结论：settlement_center 的 `/api/finance/api/core/settlement-center/...` 双前缀是**真实对外路径**（`nest("/api/finance")` + 模块内完整路径），`check-route-annotation-paths` 确认一致，注解未改；改相对路径属接口迁移，需单独评估。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第二十一批」。
