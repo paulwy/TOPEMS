@@ -467,8 +467,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install PyYAML
-        run: python3 -m pip install --user pyyaml
+      # 自托管（WS04 WSL2）与托管 runner 的 python3 形态不同：WS04 的 /usr/bin/python3 没有 pip，
+      # 直接 pip install 会以 “No module named pip” 报红。先探测已装（多数镜像预装 PyYAML），
+      # 再退回 ensurepip / 系统包，最后才 pip，全部失败才真正缺依赖。
+      - name: Ensure PyYAML
+        run: |
+          set -euo pipefail
+          if python3 -c "import yaml" 2>/dev/null; then
+            echo "PyYAML already available: $(python3 -c 'import yaml;print(yaml.__version__)')"
+            exit 0
+          fi
+          python3 -m ensurepip --user >/dev/null 2>&1 || true
+          python3 -m pip install --user pyyaml >/dev/null 2>&1 || true
+          python3 -c "import yaml" 2>/dev/null && { echo "PyYAML installed via pip"; exit 0; }
+          echo "✗ PyYAML 不可用：请在该 runner 上预装 python3-yaml 或 pip" >&2
+          exit 1
 
       - name: Check workspace registry consistency
         run: python3 scripts/check-workspace-registry.py --check
