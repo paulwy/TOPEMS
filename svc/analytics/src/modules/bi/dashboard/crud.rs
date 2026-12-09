@@ -647,6 +647,34 @@ now,
 
             match result {
                 Ok(new_row) => {
+                    // 原实现只复制看板元数据，widgets 一个都不带，克隆出来是空看板。
+                    // 同一事务内把有效组件逐行复制过去，失败则整体回滚，不留半成品。
+                    let copied = sqlx::query(
+                        "INSERT INTO bi.analytics_widgets \
+                         (id, dashboard_id, name, widget_type, config, position, datasource_id, query_config, cache_ttl_seconds, created_at, updated_at, tenant_id) \
+                         SELECT gen_random_uuid(), $1, name, widget_type, config, position, datasource_id, query_config, cache_ttl_seconds, $2, $2, $3 \
+                         FROM bi.analytics_widgets WHERE dashboard_id = $4 AND deleted_at IS NULL",
+                    )
+                    .bind(new_id)
+                    .bind(now)
+                    .bind(tenant_uuid(&claims))
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await;
+                    match copied {
+                        Ok(r) => info!(
+                            "Cloned dashboard {} -> {} with {} widgets",
+                            id,
+                            new_id,
+                            r.rows_affected()
+                        ),
+                        Err(e) => {
+                            return Json(topems_shared_core::response::error_value(
+                                500,
+                                &format!("Failed to clone dashboard widgets: {}", e),
+                            ));
+                        }
+                    }
                     if let Err(e) = tx.commit().await {
                         return Json(topems_shared_core::response::error_value(
                             500,

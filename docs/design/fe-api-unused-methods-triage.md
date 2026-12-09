@@ -652,6 +652,48 @@ sqlx 抛 `RowNotFound` 一路映射成 500，调用方分不清「查不到」�
 
 1 条假创建→501，1 条真实现修 404 语义。前端无入口，池不变（582/578，P2 仍 3 条）。
 
+## 第十四批：BI dashboard CRUD / 分享 / 模板核查（v240）
+
+### 已修：`POST /dashboard/{id}/clone` 只复制看板壳，组件一个不带
+
+`dashboard/crud.rs::clone_dashboard` 原来只 `SELECT name/description/layout/owner_id/is_public` 再
+`INSERT` 一条新看板——**widgets 完全没复制**。用户点「克隆」拿到的是同名空看板，布局 JSON 在但组件全丢。
+改为同一事务内追加：
+
+```sql
+INSERT INTO bi.analytics_widgets
+  (id, dashboard_id, name, widget_type, config, position, datasource_id,
+   query_config, cache_ttl_seconds, created_at, updated_at, tenant_id)
+SELECT gen_random_uuid(), $1, name, widget_type, config, position, datasource_id,
+       query_config, cache_ttl_seconds, $2, $2, $3
+FROM bi.analytics_widgets WHERE dashboard_id = $4 AND deleted_at IS NULL
+```
+
+用运行时 `sqlx::query`（非 `query!` 宏）避免 `.sqlx` 离线缓存对新增 SQL 的绑定要求；
+复制失败即返回 500、整事务回滚，不留"看板建好但组件缺一半"的中间态。
+
+### 核查为真实现（不改）
+
+- `GET /dashboard`、`/api/bi/dashboard/public`、`/api/bi/dashboard/user/{owner_id}`：真实查询，
+  已删看板由 `SELECT id FROM bi.analytics_dashboards WHERE deleted_at IS NOT NULL` 结果集过滤（DB 真状态，非内存）。
+- `GET /dashboard/{id}`、`PATCH`、`DELETE /dashboard/{id}`：真读 / 真 `COALESCE` 部分更新 / 真软删
+  （`UPDATE ... SET deleted_at = NOW()`），不存在回 404。
+- `POST /dashboard`、`POST /dashboard/import`、`POST /dashboard/template/{id}`：真 INSERT，`.sqlx` 编译期校验。
+- `dashboard/share.rs` 四条：真 INSERT 分享记录 + 创建前校验看板归属（防跨租户经 share_id 读布局）+
+  读取时带 `expires_at` 过期过滤，属完整实现。
+- `dashboard/templates.rs` 五条 CRUD + 从模板建看板：真落库；模板只带 layout 不带 widgets，是表结构本身没模板组件表，属设计局限。
+
+### 已知缺陷（本机改不了，登记）
+
+`get_dashboard` / `update_dashboard` / `clone_dashboard` 的 SQL 条件只有 `WHERE id = $1`，
+**没有 `AND deleted_at IS NULL`**：软删后的看板仍能被读、被改、被克隆。修它要改 `query!` 的 SQL 文本，
+会要求更新 `.sqlx` 离线缓存（需要连测试库重新 prepare），本地无库环境无法编译验证，
+留到能连库的批次一起修（issue 已在台账登记，不靠 CI 兜）。
+
+### 本批结论
+
+1 条假克隆（只复制壳）已修真；21 条 CRUD/分享/模板端点核查为真实现。前端无入口，池不变（582/578）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

@@ -1335,3 +1335,15 @@ admin-only 且无投递通道（501）；`subscriptions/{id}/history` 执行记�
 | finance `GET /api/finance/u8-import/{import_id}/status` | 真实现，修 404 | 真查 `finance.finance_u8_import_records`；`fetch_one` 遇不存在落 500，改 `fetch_optional` + `NotFound` |
 
 明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十三批」。
+
+## v240（BI dashboard 克隆带组件，582/578 不变，#1125）
+
+| 端点 | 处理 | 说明 |
+|---|---|---|
+| analytics `POST /dashboard/{id}/clone` | 假克隆→真克隆 | 原来只 INSERT 看板壳，widgets 不复制；改为同事务 `INSERT ... SELECT` 复制有效组件，失败回滚 |
+
+核查未改：dashboard 列表三条（DB 真状态过滤已删）、get/patch/delete、create/import、share 四条
+（含归属校验与过期过滤）、templates 五条都是从库读写的真实现。
+已知缺陷登记：`get/update/clone` 的 `query!` SQL 未加 `deleted_at IS NULL`，需带库环境更新 `.sqlx` 才能改。
+
+明细见 `docs/design/fe-api-unused-methods-triage.md` 的「第十四批」。
