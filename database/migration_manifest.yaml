@@ -5097,3 +5097,10 @@ backfilled_legacy_versions:
     effect: "补声明两个已在用但 core_permissions 未登记的权限码：erp:mdm:admin（11 条 MDM/网关路由的 security 声明与前端入口）、ticket:read（工单反馈列表与导航）；并按既有域管理员口径授予 erp_manager/ticket_manager/tenant_admin/admin。两段 INSERT 均 NOT EXISTS 幂等。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 INSERT ... SELECT（权限码与角色授权，均带 NOT EXISTS）。"
     note: "2026-12-09 权限三向对齐：补齐 Perm-Gate 检测到的未登记权限码。"
+  - version: "20261209130000"
+    file: "database/migrations/20261209130000_declare_nav_permission_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "声明 4 个前端导航已在用但 core_permissions 缺登记的码：monitor:read、qms:alert:read、rd:write、ticket:ticket:write；并按域管理员口径授予 monitor_manager/qms_manager/rd_manager/ticket_manager 与 admin/tenant_admin。两段 INSERT 均 NOT EXISTS 幂等，INSERT 前显式打开 app.rls_system 与全零 tenant_id。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 INSERT ... SELECT（权限码与角色授权，均带 NOT EXISTS），无显式事务块。"
+    note: "2026-12-09 Menu Health Gate P1 四个未注册码补齐；权限三向同步，permissions.ts 重生至 1635 条。"
