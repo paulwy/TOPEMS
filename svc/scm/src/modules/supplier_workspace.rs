@@ -192,7 +192,7 @@ pub async fn workspace(
                 po_no: r.try_get("po_no").ok(),
                 order_date: r.try_get("order_date").ok(),
                 expected_date: r.try_get("expected_date").ok(),
-                total_amount: r.try_get::<f64, _>("total_amount").unwrap_or(0.0),
+                total_amount: r.try_get::<Option<f64>, _>("total_amount").ok().flatten().unwrap_or(0.0),
                 status: r.try_get("status").ok(),
                 days_left: r.try_get::<Option<i32>, _>("days_left").ok().flatten(),
             })
@@ -312,7 +312,7 @@ pub async fn workspace(
                     .map(|v| v.to_string()),
                 return_number: r.try_get("return_number").ok(),
                 followup_type: r.try_get("followup_type").ok(),
-                amount: r.try_get::<f64, _>("amount").unwrap_or(0.0),
+                amount: r.try_get::<Option<f64>, _>("amount").ok().flatten().unwrap_or(0.0),
                 status: r.try_get("status").ok(),
                 created_at: r.try_get("created_at").ok(),
             })
