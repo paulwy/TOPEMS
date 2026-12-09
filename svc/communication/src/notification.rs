@@ -112,16 +112,33 @@ pub fn truncate_notification_title(title: &str, max_len: usize) -> String {
 }
 
 /// 发送通知（管理员或系统使用）
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notify/send",
     tag = "notification",
     request_body = SendNotificationRequest,
+
+
     responses(
-        (status = 200, description = "Notification sent", body = serde_json::Value),
-        (status = 403, description = "Forbidden"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Notification sent"),
     )
 )]
 pub async fn send_notification(
@@ -280,9 +297,10 @@ pub async fn send_notification(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notify/broadcast",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
     ),
     tag = "notification"
 )]
@@ -468,9 +486,10 @@ pub async fn broadcast_notification(
     path = "/notification/notifications",
     tag = "notification",
     request_body = serde_json::Value,
+
+
     responses(
-        (status = 200, description = "通知创建成功", body = serde_json::Value),
-        (status = 500, description = "服务器内部错误"),
+        (status = 200, description = "通知创建成功"),
     ),
 )]
 pub async fn create_notification(
@@ -506,9 +525,12 @@ pub async fn create_notification(
         ("page_size" = Option<u32>, Query, description = "Items per page"),
         ("unread_only" = Option<bool>, Query, description = "Filter unread only"),
     ),
+
+
     responses(
-        (status = 200, description = "List of notifications", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of notifications"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn list_notifications(
@@ -516,27 +538,33 @@ pub async fn list_notifications(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<NotificationQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let page = params.page.unwrap_or(1).max(1);
@@ -547,12 +575,15 @@ pub async fn list_notifications(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -632,6 +663,7 @@ pub async fn list_notifications(
                     "unread_count": unread_count
                 }
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to list notifications: {}", e);
@@ -640,6 +672,7 @@ pub async fn list_notifications(
                 "message": format!("Failed to list notifications: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -653,10 +686,13 @@ pub async fn list_notifications(
     params(
         ("id" = Uuid, Path, description = "通知ID"),
     ),
+
+
     responses(
-        (status = 200, description = "标记成功", body = serde_json::Value),
-        (status = 404, description = "通知不存在"),
-        (status = 500, description = "服务器内部错误"),
+        (status = 200, description = "标记成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn mark_as_read(
@@ -664,27 +700,33 @@ pub async fn mark_as_read(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -697,12 +739,15 @@ pub async fn mark_as_read(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -719,22 +764,28 @@ pub async fn mark_as_read(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "校验通知归属失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "校验通知归属失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "校验通知归属失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
     if !belongs_to_user {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限操作此通知",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限操作此通知",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let result = sqlx::query(only_own_schema_query!(
@@ -755,12 +806,14 @@ pub async fn mark_as_read(
             "success": true,
             "message": "Notification marked as read",
             "data": null
-        })),
+        }))
+        .into_response(),
         Ok(_) => Json(serde_json::json!({
             "success": false,
             "message": "Notification not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to mark notification as read: {}", e);
             Json(serde_json::json!({
@@ -768,6 +821,7 @@ pub async fn mark_as_read(
                 "message": format!("Failed to mark notification as read: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -777,9 +831,12 @@ pub async fn mark_as_read(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notify/read-all",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -787,27 +844,33 @@ pub async fn mark_all_as_read(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -819,12 +882,15 @@ pub async fn mark_all_as_read(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -847,7 +913,8 @@ pub async fn mark_all_as_read(
             "data": {
                 "updated_count": r.rows_affected()
             }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to mark all notifications as read: {}", e);
             Json(serde_json::json!({
@@ -855,6 +922,7 @@ pub async fn mark_all_as_read(
                 "message": format!("Failed to mark all notifications as read: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -870,9 +938,10 @@ pub async fn mark_all_as_read(
         ("page_size" = Option<u32>, Query, description = "Items per page"),
         ("unread_only" = Option<bool>, Query, description = "Filter unread only"),
     ),
+
+
     responses(
-        (status = 200, description = "List of notifications", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of notifications"),
     )
 )]
 pub async fn get_notifications(
@@ -880,7 +949,7 @@ pub async fn get_notifications(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<NotificationQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     list_notifications(
         State(db),
         Extension(txn_arc),
@@ -896,9 +965,10 @@ pub async fn get_notifications(
     put,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/read-all",
+
+
     responses(
-        (status = 200, description = "全部标记已读", body = serde_json::Value),
-        (status = 500, description = "服务器内部错误"),
+        (status = 200, description = "全部标记已读"),
     ),
     tag = "notification"
 )]
@@ -906,7 +976,7 @@ pub async fn mark_all_as_read_rest(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     mark_all_as_read(State(db), Extension(txn_arc), Extension(claims)).await
 }
 
@@ -915,9 +985,12 @@ pub async fn mark_all_as_read_rest(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/notifications/unread-count",
+
+
     responses(
-        (status = 200, description = "Get unread count", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Get unread count"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -925,27 +998,33 @@ pub async fn get_unread_count(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -957,12 +1036,15 @@ pub async fn get_unread_count(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": 0,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": 0,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -978,7 +1060,8 @@ pub async fn get_unread_count(
             "success": true,
             "message": "Get unread count success",
             "data": count
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to get unread count: {}", e);
             Json(serde_json::json!({
@@ -986,6 +1069,7 @@ pub async fn get_unread_count(
                 "message": format!("Failed to get unread count: {}", e),
                 "data": 0
             }))
+            .into_response()
         }
     }
 }
@@ -995,9 +1079,12 @@ pub async fn get_unread_count(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/notifications/unread",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -1006,27 +1093,33 @@ pub async fn get_unread_notifications(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<NotificationQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let page = params.page.unwrap_or(1).max(1);
@@ -1037,12 +1130,15 @@ pub async fn get_unread_notifications(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": [],
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": [],
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1090,6 +1186,7 @@ pub async fn get_unread_notifications(
                 "message": "Get unread notifications success",
                 "data": notifications
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to get unread notifications: {}", e);
@@ -1098,6 +1195,7 @@ pub async fn get_unread_notifications(
                 "message": format!("Failed to get unread notifications: {}", e),
                 "data": []
             }))
+            .into_response()
         }
     }
 }
@@ -1111,10 +1209,13 @@ pub async fn get_unread_notifications(
     params(
         ("id" = Uuid, Path, description = "通知ID"),
     ),
+
+
     responses(
-        (status = 200, description = "删除成功", body = serde_json::Value),
-        (status = 404, description = "通知不存在"),
-        (status = 500, description = "服务器内部错误"),
+        (status = 200, description = "删除成功"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn delete_notification(
@@ -1122,27 +1223,33 @@ pub async fn delete_notification(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -1155,12 +1262,15 @@ pub async fn delete_notification(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1176,22 +1286,28 @@ pub async fn delete_notification(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "校验通知归属失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "校验通知归属失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "校验通知归属失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
     if !belongs_to_user {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限操作此通知",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限操作此通知",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let result = sqlx::query(only_own_schema_query!(
@@ -1208,12 +1324,14 @@ pub async fn delete_notification(
             "success": true,
             "message": "Notification deleted successfully",
             "data": null
-        })),
+        }))
+        .into_response(),
         Ok(_) => Json(serde_json::json!({
             "success": false,
             "message": "Notification not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to delete notification: {}", e);
             Json(serde_json::json!({
@@ -1221,6 +1339,7 @@ pub async fn delete_notification(
                 "message": format!("Failed to delete notification: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -1230,9 +1349,12 @@ pub async fn delete_notification(
     delete,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -1240,27 +1362,33 @@ pub async fn delete_all_notifications(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("Deleting all notifications for user: {}", claims.username);
@@ -1269,12 +1397,15 @@ pub async fn delete_all_notifications(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1293,7 +1424,8 @@ pub async fn delete_all_notifications(
             "data": {
                 "deleted_count": r.rows_affected()
             }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to delete all notifications: {}", e);
             Json(serde_json::json!({
@@ -1301,6 +1433,7 @@ pub async fn delete_all_notifications(
                 "message": format!("Failed to delete all notifications: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -1314,10 +1447,12 @@ pub async fn delete_all_notifications(
     params(
         ("id" = Uuid, Path, description = "Notification ID"),
     ),
+
+
     responses(
-        (status = 200, description = "Notification detail", body = serde_json::Value),
-        (status = 404, description = "Notification not found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Notification detail"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn get_notification(
@@ -1325,27 +1460,33 @@ pub async fn get_notification(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("Getting notification: {} for user: {}", id, claims.username);
@@ -1354,12 +1495,15 @@ pub async fn get_notification(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1395,12 +1539,14 @@ pub async fn get_notification(
                 "message": "Get notification success",
                 "data": notification
             }))
+            .into_response()
         }
         Ok(None) => Json(serde_json::json!({
             "success": false,
             "message": "Notification not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to get notification: {}", e);
             Json(serde_json::json!({
@@ -1408,6 +1554,7 @@ pub async fn get_notification(
                 "message": format!("Failed to get notification: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -1420,9 +1567,13 @@ pub async fn get_notification(
     params(
         ("id" = String, Path, description = "Notification ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -1431,27 +1582,33 @@ pub async fn mark_as_unread(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -1464,12 +1621,15 @@ pub async fn mark_as_unread(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1485,22 +1645,28 @@ pub async fn mark_as_unread(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "校验通知归属失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "校验通知归属失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "校验通知归属失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
     if !belongs_to_user {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限操作此通知",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限操作此通知",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let result = sqlx::query(only_own_schema_query!(
@@ -1521,12 +1687,14 @@ pub async fn mark_as_unread(
             "success": true,
             "message": "Notification marked as unread",
             "data": null
-        })),
+        }))
+        .into_response(),
         Ok(_) => Json(serde_json::json!({
             "success": false,
             "message": "Notification not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to mark notification as unread: {}", e);
             Json(serde_json::json!({
@@ -1534,6 +1702,7 @@ pub async fn mark_as_unread(
                 "message": format!("Failed to mark notification as unread: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -1543,9 +1712,12 @@ pub async fn mark_as_unread(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/bulk-read",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -1554,7 +1726,7 @@ pub async fn bulk_mark_read(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<BulkIdsRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "Bulk marking {} notifications as read for user: {}",
         payload.notification_ids.len(),
@@ -1565,12 +1737,15 @@ pub async fn bulk_mark_read(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1581,29 +1756,36 @@ pub async fn bulk_mark_read(
             "data": {
                 "updated_count": 0
             }
-        }));
+        }))
+        .into_response();
     }
 
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -1627,7 +1809,8 @@ pub async fn bulk_mark_read(
             "data": {
                 "updated_count": r.rows_affected()
             }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to bulk mark notifications as read: {}", e);
             Json(serde_json::json!({
@@ -1635,6 +1818,7 @@ pub async fn bulk_mark_read(
                 "message": format!("Failed to bulk mark notifications as read: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -1644,9 +1828,12 @@ pub async fn bulk_mark_read(
     delete,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/bulk-delete",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -1655,7 +1842,7 @@ pub async fn bulk_delete(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<BulkIdsRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "Bulk deleting {} notifications for user: {}",
         payload.notification_ids.len(),
@@ -1666,12 +1853,15 @@ pub async fn bulk_delete(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1682,29 +1872,36 @@ pub async fn bulk_delete(
             "data": {
                 "deleted_count": 0
             }
-        }));
+        }))
+        .into_response();
     }
 
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -1724,7 +1921,8 @@ pub async fn bulk_delete(
             "data": {
                 "deleted_count": r.rows_affected()
             }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to bulk delete notifications: {}", e);
             Json(serde_json::json!({
@@ -1732,6 +1930,7 @@ pub async fn bulk_delete(
                 "message": format!("Failed to bulk delete notifications: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -1741,9 +1940,12 @@ pub async fn bulk_delete(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/notifications/stats/me",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -1751,27 +1953,33 @@ pub async fn get_notification_stats(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("Getting notification stats for user: {}", claims.username);
@@ -1780,12 +1988,15 @@ pub async fn get_notification_stats(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1829,12 +2040,15 @@ pub async fn get_notification_stats(
                 Ok(v) => v,
                 Err(e) => {
                     tracing::error!(error = %e, "统计通知总数失败");
-                    return Json(serde_json::json!({
-                        "success": false,
-                        "message": "统计通知总数失败",
-                        "data": null,
-                        "code": 500
-                    }));
+                    return err_body(
+                        500,
+                        serde_json::json!({
+                            "success": false,
+                            "message": "统计通知总数失败",
+                            "data": null,
+                            "code": 500
+                        }),
+                    );
                 }
             };
 
@@ -1848,12 +2062,15 @@ pub async fn get_notification_stats(
                 Ok(v) => v,
                 Err(e) => {
                     tracing::error!(error = %e, "统计未读通知数失败");
-                    return Json(serde_json::json!({
-                        "success": false,
-                        "message": "统计未读通知数失败",
-                        "data": null,
-                        "code": 500
-                    }));
+                    return err_body(
+                        500,
+                        serde_json::json!({
+                            "success": false,
+                            "message": "统计未读通知数失败",
+                            "data": null,
+                            "code": 500
+                        }),
+                    );
                 }
             };
 
@@ -1866,6 +2083,7 @@ pub async fn get_notification_stats(
                     "total_unread": total_unread_result
                 }
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to get notification stats: {}", e);
@@ -1874,6 +2092,7 @@ pub async fn get_notification_stats(
                 "message": format!("Failed to get notification stats: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -1886,9 +2105,13 @@ pub async fn get_notification_stats(
     params(
         ("id" = String, Path, description = "Notification ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -1897,27 +2120,33 @@ pub async fn archive_notification(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -1930,12 +2159,15 @@ pub async fn archive_notification(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1951,22 +2183,28 @@ pub async fn archive_notification(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "校验通知归属失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "校验通知归属失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "校验通知归属失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
     if !belongs_to_user {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限操作此通知",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限操作此通知",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let result = sqlx::query(only_own_schema_query!(
@@ -1987,12 +2225,14 @@ pub async fn archive_notification(
             "success": true,
             "message": "Notification archived successfully",
             "data": null
-        })),
+        }))
+        .into_response(),
         Ok(_) => Json(serde_json::json!({
             "success": false,
             "message": "Notification not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to archive notification: {}", e);
             Json(serde_json::json!({
@@ -2000,6 +2240,7 @@ pub async fn archive_notification(
                 "message": format!("Failed to archive notification: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -2012,9 +2253,13 @@ pub async fn archive_notification(
     params(
         ("id" = String, Path, description = "Notification ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -2023,27 +2268,33 @@ pub async fn unarchive_notification(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -2056,12 +2307,15 @@ pub async fn unarchive_notification(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -2077,22 +2331,28 @@ pub async fn unarchive_notification(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "校验通知归属失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "校验通知归属失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "校验通知归属失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
     if !belongs_to_user {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限操作此通知",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限操作此通知",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let result = sqlx::query(only_own_schema_query!(
@@ -2113,12 +2373,14 @@ pub async fn unarchive_notification(
             "success": true,
             "message": "Notification unarchived successfully",
             "data": null
-        })),
+        }))
+        .into_response(),
         Ok(_) => Json(serde_json::json!({
             "success": false,
             "message": "Notification not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to unarchive notification: {}", e);
             Json(serde_json::json!({
@@ -2126,6 +2388,7 @@ pub async fn unarchive_notification(
                 "message": format!("Failed to unarchive notification: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -2135,9 +2398,12 @@ pub async fn unarchive_notification(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/notifications/archived",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -2146,27 +2412,33 @@ pub async fn list_archived_notifications(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<NotificationQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -2182,12 +2454,15 @@ pub async fn list_archived_notifications(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -2260,6 +2535,7 @@ pub async fn list_archived_notifications(
                     "page_size": page_size
                 }
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to list archived notifications: {}", e);
@@ -2268,6 +2544,7 @@ pub async fn list_archived_notifications(
                 "message": format!("Failed to list archived notifications: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -2276,16 +2553,17 @@ pub async fn list_archived_notifications(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/notifications/archive/config",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
     ),
     tag = "notification"
 )]
 pub async fn get_archive_config(
     State(_db): State<Db>,
     Extension(_claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     Json(serde_json::json!({
         "success": true,
         "message": "Success",
@@ -2298,15 +2576,17 @@ pub async fn get_archive_config(
         },
         "code": 0
     }))
+    .into_response()
 }
 
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/archive/config",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
     ),
     tag = "notification"
 )]
@@ -2314,13 +2594,14 @@ pub async fn update_archive_config(
     State(_db): State<Db>,
     Extension(_claims): Extension<Claims>,
     Json(_config): Json<ArchiveConfig>,
-) -> Json<serde_json::Value> {
+) -> Response {
     Json(serde_json::json!({
         "success": true,
         "message": "Archive config updated",
         "data": _config,
         "code": 0
     }))
+    .into_response()
 }
 
 // gate: admin-only
@@ -2328,9 +2609,11 @@ pub async fn update_archive_config(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/archive/run",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 403, description = "权限不足"),
     ),
     tag = "notification"
 )]
@@ -2338,14 +2621,17 @@ pub async fn run_auto_archive(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     if !claims.is_superuser && !claims.has_permission("notification:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限执行自动归档",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限执行自动归档",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let mut txn_guard = txn_arc.lock().await;
@@ -2415,6 +2701,7 @@ pub async fn run_auto_archive(
         "data": { "archived_count": count },
         "code": 0
     }))
+    .into_response()
 }
 
 /// 列出通知模板
@@ -2422,9 +2709,11 @@ pub async fn run_auto_archive(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/notification-templates",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -2432,27 +2721,33 @@ pub async fn list_templates(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -2494,6 +2789,7 @@ pub async fn list_templates(
                 "message": "List templates success",
                 "data": templates
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to list templates: {}", e);
@@ -2502,6 +2798,7 @@ pub async fn list_templates(
                 "message": format!("Failed to list templates: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -2514,9 +2811,11 @@ pub async fn list_templates(
     params(
         ("id" = String, Path, description = "Template ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -2525,27 +2824,33 @@ pub async fn get_template(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("Getting template: {} for user: {}", id, claims.username);
@@ -2581,12 +2886,14 @@ pub async fn get_template(
                 "message": "Get template success",
                 "data": template
             }))
+            .into_response()
         }
         Ok(None) => Json(serde_json::json!({
             "success": false,
             "message": "Template not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to get template: {}", e);
             Json(serde_json::json!({
@@ -2594,6 +2901,7 @@ pub async fn get_template(
                 "message": format!("Failed to get template: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -2603,9 +2911,11 @@ pub async fn get_template(
     post,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/notification-templates/{id}/render",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -2615,27 +2925,33 @@ pub async fn render_template(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(data): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("Rendering template: {} for user: {}", id, claims.username);
@@ -2667,12 +2983,14 @@ pub async fn render_template(
                     "content": rendered_content,
                 }
             }))
+            .into_response()
         }
         Ok(None) => Json(serde_json::json!({
             "success": false,
             "message": "Template not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to render template: {}", e);
             Json(serde_json::json!({
@@ -2680,6 +2998,7 @@ pub async fn render_template(
                 "message": format!("Failed to render template: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -2718,9 +3037,13 @@ fn render_template_vars(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notification-templates",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -2729,27 +3052,33 @@ pub async fn create_template(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateTemplateRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -2759,12 +3088,15 @@ pub async fn create_template(
     );
 
     if !claims.is_superuser && !claims.has_permission("notification:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限创建通知模板",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限创建通知模板",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let id = Uuid::new_v4();
@@ -2783,12 +3115,15 @@ pub async fn create_template(
     {
         Some(t) => t,
         None => {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "缺少租户上下文：拒绝创建通知模板",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "缺少租户上下文：拒绝创建通知模板",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
     let result = sqlx::query(
@@ -2828,6 +3163,7 @@ pub async fn create_template(
                 "message": "Template created successfully",
                 "data": template
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to create template: {}", e);
@@ -2836,6 +3172,7 @@ pub async fn create_template(
                 "message": format!("Failed to create template: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -2848,9 +3185,12 @@ pub async fn create_template(
     params(
         ("id" = String, Path, description = "Template ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -2860,38 +3200,47 @@ pub async fn update_template(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateTemplateRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("Updating template: {} by user: {}", id, claims.username);
 
     if !claims.is_superuser && !claims.has_permission("notification:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限更新通知模板",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限更新通知模板",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let result = sqlx::query(
@@ -2937,12 +3286,14 @@ pub async fn update_template(
                 "message": "Template updated successfully",
                 "data": template
             }))
+            .into_response()
         }
         Ok(None) => Json(serde_json::json!({
             "success": false,
             "message": "Template not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to update template: {}", e);
             Json(serde_json::json!({
@@ -2950,6 +3301,7 @@ pub async fn update_template(
                 "message": format!("Failed to update template: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -2962,9 +3314,12 @@ pub async fn update_template(
     params(
         ("id" = String, Path, description = "Template ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -2973,38 +3328,47 @@ pub async fn delete_template(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("Deleting template: {} by user: {}", id, claims.username);
 
     if !claims.is_superuser && !claims.has_permission("notification:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限删除通知模板",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限删除通知模板",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let result = sqlx::query(only_own_schema_query!(
@@ -3020,12 +3384,14 @@ pub async fn delete_template(
             "success": true,
             "message": "Template deleted successfully",
             "data": null
-        })),
+        }))
+        .into_response(),
         Ok(_) => Json(serde_json::json!({
             "success": false,
             "message": "Template not found",
             "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to delete template: {}", e);
             Json(serde_json::json!({
@@ -3033,6 +3399,7 @@ pub async fn delete_template(
                 "message": format!("Failed to delete template: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -3094,9 +3461,11 @@ async fn send_notification_email(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/channels",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3106,27 +3475,33 @@ pub async fn list_channels(
     Extension(_claims): Extension<Claims>,
     Query(query): Query<ChannelQuery>,
     headers: HeaderMap,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let page = query.page.unwrap_or(1).max(1);
@@ -3159,13 +3534,16 @@ pub async fn list_channels(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("list_channels error: {}", e);
-            return Json(serde_json::json!({
-                "success": false, "message": format!("查询失败: {}", e), "data": null, "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false, "message": format!("查询失败: {}", e), "data": null, "code": 500
+                }),
+            );
         }
     };
 
-    let total = sqlx::query_scalar::<_, i64>(
+    let total = match sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM communication.notification_channels \
          WHERE ($1::text IS NULL OR type = $1) AND ($2::text IS NULL OR status = $2)",
     )
@@ -3173,7 +3551,13 @@ pub async fn list_channels(
     .bind(query.status)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(t) => t,
+        Err(e) => {
+            tracing::error!("count channels error: {}", e);
+            return err_json(500, &format!("查询失败: {}", e));
+        }
+    };
 
     Json(serde_json::json!({
         "success": true,
@@ -3186,6 +3570,7 @@ pub async fn list_channels(
         },
         "code": 200
     }))
+    .into_response()
 }
 
 /// 获取单个渠道
@@ -3196,9 +3581,12 @@ pub async fn list_channels(
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3208,27 +3596,33 @@ pub async fn get_channel(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let locale = Locale::from_headers(&headers).as_sql();
@@ -3247,13 +3641,20 @@ pub async fn get_channel(
     {
         Ok(Some(ch)) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": ch, "code": 200
-        })),
-        Ok(None) => Json(serde_json::json!({
-            "success": false, "message": "渠道不存在", "data": null, "code": 404
-        })),
-        Err(e) => Json(serde_json::json!({
-            "success": false, "message": format!("查询失败: {}", e), "data": null, "code": 500
-        })),
+        }))
+        .into_response(),
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false, "message": "渠道不存在", "data": null, "code": 404
+            }),
+        ),
+        Err(e) => err_body(
+            500,
+            serde_json::json!({
+                "success": false, "message": format!("查询失败: {}", e), "data": null, "code": 500
+            }),
+        ),
     }
 }
 
@@ -3262,9 +3663,12 @@ pub async fn get_channel(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/channels",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3273,27 +3677,33 @@ pub async fn create_channel(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateChannelRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     // tenant_id 列为 uuid；信用渠道写入必须携带有效租户，缺失/零租户返回 400。
@@ -3305,12 +3715,15 @@ pub async fn create_channel(
     {
         Some(t) => t,
         None => {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "缺少租户上下文：拒绝创建通知渠道",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "缺少租户上下文：拒绝创建通知渠道",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
     let id = Uuid::new_v4();
@@ -3351,10 +3764,14 @@ pub async fn create_channel(
     {
         Ok(ch) => Json(serde_json::json!({
             "success": true, "message": "创建成功", "data": ch, "code": 200
-        })),
-        Err(e) => Json(serde_json::json!({
-            "success": false, "message": format!("创建失败: {}", e), "data": null, "code": 500
-        })),
+        }))
+        .into_response(),
+        Err(e) => err_body(
+            500,
+            serde_json::json!({
+                "success": false, "message": format!("创建失败: {}", e), "data": null, "code": 500
+            }),
+        ),
     }
 }
 
@@ -3366,9 +3783,13 @@ pub async fn create_channel(
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3378,27 +3799,33 @@ pub async fn update_channel(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateChannelRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     // tenant_id 列为 uuid；信用渠道写入必须携带有效租户，缺失/零租户返回 400。
@@ -3410,12 +3837,15 @@ pub async fn update_channel(
     {
         Some(t) => t,
         None => {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "缺少租户上下文：拒绝更新通知渠道",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "缺少租户上下文：拒绝更新通知渠道",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -3459,13 +3889,20 @@ pub async fn update_channel(
     {
         Ok(Some(ch)) => Json(serde_json::json!({
             "success": true, "message": "更新成功", "data": ch, "code": 200
-        })),
-        Ok(None) => Json(serde_json::json!({
-            "success": false, "message": "渠道不存在", "data": null, "code": 404
-        })),
-        Err(e) => Json(serde_json::json!({
-            "success": false, "message": format!("更新失败: {}", e), "data": null, "code": 500
-        })),
+        }))
+        .into_response(),
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false, "message": "渠道不存在", "data": null, "code": 404
+            }),
+        ),
+        Err(e) => err_body(
+            500,
+            serde_json::json!({
+                "success": false, "message": format!("更新失败: {}", e), "data": null, "code": 500
+            }),
+        ),
     }
 }
 
@@ -3477,9 +3914,13 @@ pub async fn update_channel(
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3488,27 +3929,33 @@ pub async fn delete_channel(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     // tenant_id 列为 uuid；删除渠道必须携带有效租户，缺失/零租户返回 400。
@@ -3520,12 +3967,15 @@ pub async fn delete_channel(
     {
         Some(t) => t,
         None => {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "缺少租户上下文：拒绝删除通知渠道",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "缺少租户上下文：拒绝删除通知渠道",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
     match sqlx::query(
@@ -3541,15 +3991,22 @@ pub async fn delete_channel(
                 Json(serde_json::json!({
                     "success": true, "message": "删除成功", "data": {"deleted": true}, "code": 200
                 }))
+                .into_response()
             } else {
-                Json(serde_json::json!({
-                    "success": false, "message": "渠道不存在", "data": null, "code": 404
-                }))
+                err_body(
+                    404,
+                    serde_json::json!({
+                        "success": false, "message": "渠道不存在", "data": null, "code": 404
+                    }),
+                )
             }
         }
-        Err(e) => Json(serde_json::json!({
-            "success": false, "message": format!("删除失败: {}", e), "data": null, "code": 500
-        })),
+        Err(e) => err_body(
+            500,
+            serde_json::json!({
+                "success": false, "message": format!("删除失败: {}", e), "data": null, "code": 500
+            }),
+        ),
     }
 }
 
@@ -3561,9 +4018,12 @@ pub async fn delete_channel(
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3572,27 +4032,33 @@ pub async fn test_channel(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     match sqlx::query_as::<_, NotificationChannel>(
@@ -3609,13 +4075,20 @@ pub async fn test_channel(
             Json(serde_json::json!({
                 "success": true, "message": "渠道测试通过（模拟）", "data": {"success": true}, "code": 200
             }))
+            .into_response()
         }
-        Ok(None) => Json(serde_json::json!({
-            "success": false, "message": "渠道不存在", "data": null, "code": 404
-        })),
-        Err(e) => Json(serde_json::json!({
-            "success": false, "message": format!("测试失败: {}", e), "data": null, "code": 500
-        })),
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false, "message": "渠道不存在", "data": null, "code": 404
+            }),
+        ),
+        Err(e) => err_body(
+            500,
+            serde_json::json!({
+                "success": false, "message": format!("测试失败: {}", e), "data": null, "code": 500
+            }),
+        ),
     }
 }
 
@@ -3627,9 +4100,10 @@ pub async fn test_channel(
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
     ),
     tag = "notification"
 )]
@@ -3637,7 +4111,7 @@ pub async fn get_channel_metrics(
     State(_db): State<Db>,
     Extension(_claims): Extension<Claims>,
     Path(_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     // 最小可用：返回空指标结构，避免 404
     let metrics = ChannelMetrics {
         total_sent: 0,
@@ -3649,6 +4123,7 @@ pub async fn get_channel_metrics(
     Json(serde_json::json!({
         "success": true, "message": "ok", "data": metrics, "code": 200
     }))
+    .into_response()
 }
 
 /// 批量标记未读（`POST /notifications/bulk-unread`，载荷 `{ ids }`）
@@ -3656,9 +4131,12 @@ pub async fn get_channel_metrics(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/bulk-unread",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3667,43 +4145,53 @@ pub async fn bulk_mark_unread(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<BulkIdsV2Request>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false, "message": "无效的用户ID", "data": null, "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false, "message": "无效的用户ID", "data": null, "code": 400
+                }),
+            );
         }
     };
     if payload.ids.is_empty() {
         return Json(serde_json::json!({
             "success": true, "message": "No notifications to mark as unread",
             "data": { "updated_count": 0 }
-        }));
+        }))
+        .into_response();
     }
     let result = sqlx::query(only_own_schema_query!(
         "public",
@@ -3718,7 +4206,8 @@ pub async fn bulk_mark_unread(
             "success": true,
             "message": format!("Marked {} notifications as unread", r.rows_affected()),
             "data": { "updated_count": r.rows_affected() }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to bulk mark notifications as unread: {}", e);
             Json(serde_json::json!({
@@ -3726,6 +4215,7 @@ pub async fn bulk_mark_unread(
                 "message": format!("Failed to bulk mark notifications as unread: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -3735,9 +4225,12 @@ pub async fn bulk_mark_unread(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/bulk-read-by-condition",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3746,36 +4239,45 @@ pub async fn bulk_read_by_condition(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<BulkConditionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false, "message": "无效的用户ID", "data": null, "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false, "message": "无效的用户ID", "data": null, "code": 400
+                }),
+            );
         }
     };
     let result = sqlx::query(only_own_schema_query!(
@@ -3799,7 +4301,8 @@ pub async fn bulk_read_by_condition(
             "success": true,
             "message": format!("Marked {} notifications as read", r.rows_affected()),
             "data": { "updated_count": r.rows_affected() }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to bulk read by condition: {}", e);
             Json(serde_json::json!({
@@ -3807,6 +4310,7 @@ pub async fn bulk_read_by_condition(
                 "message": format!("Failed to bulk read by condition: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -3816,9 +4320,12 @@ pub async fn bulk_read_by_condition(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/bulk-delete-by-condition",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3827,36 +4334,45 @@ pub async fn bulk_delete_by_condition(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<BulkConditionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false, "message": "无效的用户ID", "data": null, "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false, "message": "无效的用户ID", "data": null, "code": 400
+                }),
+            );
         }
     };
     let result = sqlx::query(only_own_schema_query!(
@@ -3882,7 +4398,8 @@ pub async fn bulk_delete_by_condition(
             "success": true,
             "message": format!("Deleted {} notifications", r.rows_affected()),
             "data": { "deleted_count": r.rows_affected() }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to bulk delete by condition: {}", e);
             Json(serde_json::json!({
@@ -3890,6 +4407,7 @@ pub async fn bulk_delete_by_condition(
                 "message": format!("Failed to bulk delete by condition: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -3899,9 +4417,12 @@ pub async fn bulk_delete_by_condition(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/bulk-archive",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3910,36 +4431,45 @@ pub async fn bulk_archive(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<BulkConditionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false, "message": "无效的用户ID", "data": null, "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false, "message": "无效的用户ID", "data": null, "code": 400
+                }),
+            );
         }
     };
     let result = sqlx::query(only_own_schema_query!(
@@ -3963,7 +4493,8 @@ pub async fn bulk_archive(
             "success": true,
             "message": format!("Archived {} notifications", r.rows_affected()),
             "data": { "archived_count": r.rows_affected() }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to bulk archive notifications: {}", e);
             Json(serde_json::json!({
@@ -3971,6 +4502,7 @@ pub async fn bulk_archive(
                 "message": format!("Failed to bulk archive notifications: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -3980,9 +4512,12 @@ pub async fn bulk_archive(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/notifications/bulk-unarchive",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -3991,43 +4526,53 @@ pub async fn bulk_unarchive(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<BulkIdsV2Request>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false, "message": "无效的用户ID", "data": null, "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false, "message": "无效的用户ID", "data": null, "code": 400
+                }),
+            );
         }
     };
     if payload.ids.is_empty() {
         return Json(serde_json::json!({
             "success": true, "message": "No notifications to unarchive",
             "data": { "updated_count": 0 }
-        }));
+        }))
+        .into_response();
     }
     let result = sqlx::query(only_own_schema_query!(
         "public",
@@ -4042,7 +4587,8 @@ pub async fn bulk_unarchive(
             "success": true,
             "message": format!("Unarchived {} notifications", r.rows_affected()),
             "data": { "updated_count": r.rows_affected() }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to bulk unarchive notifications: {}", e);
             Json(serde_json::json!({
@@ -4050,6 +4596,7 @@ pub async fn bulk_unarchive(
                 "message": format!("Failed to bulk unarchive notifications: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4060,9 +4607,12 @@ pub async fn bulk_unarchive(
     put,
     security(("BearerAuth" = ["communication:notification:admin"])),
     path = "/notification/notification-templates/batch-status",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4071,42 +4621,52 @@ pub async fn batch_update_template_status(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<BulkTemplateStatusRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     if !claims.is_superuser && !claims.has_permission("notification:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限更新通知模板状态",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限更新通知模板状态",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
     if req.ids.is_empty() {
         return Json(serde_json::json!({
             "success": true, "message": "No templates to update",
             "data": { "updated_count": 0 }
-        }));
+        }))
+        .into_response();
     }
     let result = sqlx::query(only_own_schema_query!(
         "public",
@@ -4125,7 +4685,8 @@ pub async fn batch_update_template_status(
             "success": true,
             "message": format!("Updated {} templates", r.rows_affected()),
             "data": { "updated_count": r.rows_affected() }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to batch update template status: {}", e);
             Json(serde_json::json!({
@@ -4133,6 +4694,7 @@ pub async fn batch_update_template_status(
                 "message": format!("Failed to batch update template status: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4156,12 +4718,10 @@ fn default_preferences(user_id: Uuid) -> serde_json::Value {
     })
 }
 
-fn resolve_user_id(claims: &Claims) -> Result<Uuid, serde_json::Value> {
+fn resolve_user_id(claims: &Claims) -> Result<Uuid, Response> {
     Uuid::parse_str(&claims.sub).map_err(|e| {
         tracing::error!("Invalid user ID: {}", e);
-        serde_json::json!({
-            "success": false, "message": "无效的用户ID", "data": null, "code": 400
-        })
+        err_json(400, "无效的用户ID")
     })
 }
 
@@ -4223,9 +4783,11 @@ async fn load_preference_row(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/preferences",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4233,39 +4795,42 @@ pub async fn get_preferences(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     get_preferences_impl(&claims, &mut scope).await
 }
 
-async fn get_preferences_impl(
-    claims: &Claims,
-    scope: &mut ScopedTxn<'_>,
-) -> Json<serde_json::Value> {
+async fn get_preferences_impl(claims: &Claims, scope: &mut ScopedTxn<'_>) -> Response {
     let user_id = match resolve_user_id(claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     match load_preference_row(scope, user_id).await {
         Ok(Some((categories, quiet_hours, global_mute, channels, language, timezone))) => {
@@ -4283,17 +4848,20 @@ async fn get_preferences_impl(
                     "updated_at": chrono::Utc::now().to_rfc3339()
                 }
             }))
+            .into_response()
         }
         Ok(None) => Json(serde_json::json!({
             "success": true,
             "message": "ok",
             "data": default_preferences(user_id)
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("{}", e);
             Json(serde_json::json!({
                 "success": false, "message": e, "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4303,9 +4871,11 @@ async fn get_preferences_impl(
     put,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/preferences",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4314,32 +4884,38 @@ pub async fn update_preferences(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<PreferencesUpdate>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let existing = load_preference_row(&mut scope, user_id).await;
     // 读偏好失败必须失败关闭：当成「没有偏好」会用默认值覆盖用户已有设置。
@@ -4347,12 +4923,15 @@ pub async fn update_preferences(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "读取通知偏好失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "读取通知偏好失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "读取通知偏好失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let (old_cat, old_qh, old_gm, old_ch, old_lang, old_tz) = existing.unwrap_or((
@@ -4400,6 +4979,7 @@ pub async fn update_preferences(
                 "message": format!("Failed to update preferences: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4409,9 +4989,11 @@ pub async fn update_preferences(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/preferences/categories",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4419,45 +5001,54 @@ pub async fn get_category_preferences(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     match load_preference_row(&mut scope, user_id).await {
         Ok(Some((categories, _, _, _, _, _))) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": { "categories": categories }
-        })),
+        }))
+        .into_response(),
         Ok(None) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": { "categories": [] }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("{}", e);
             Json(serde_json::json!({
                 "success": false, "message": e, "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4467,9 +5058,11 @@ pub async fn get_category_preferences(
     put,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/preferences/categories/{category}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4479,44 +5072,53 @@ pub async fn update_category_preference(
     Extension(claims): Extension<Claims>,
     Path(category): Path<String>,
     Json(req): Json<CategoryPreferenceUpdate>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let pref_row = load_preference_row(&mut scope, user_id).await;
     let pref_row = match pref_row {
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "读取通知偏好失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "读取通知偏好失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "读取通知偏好失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let (current, _, _, _, _, _) = pref_row.unwrap_or((
@@ -4569,7 +5171,8 @@ pub async fn update_category_preference(
         Ok(_) => Json(serde_json::json!({
             "success": true, "message": "ok",
             "data": serde_json::json!({ "category": category })
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to update category preference: {}", e);
             Json(serde_json::json!({
@@ -4577,6 +5180,7 @@ pub async fn update_category_preference(
                 "message": format!("Failed to update category preference: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4586,9 +5190,11 @@ pub async fn update_category_preference(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/preferences/global-mute",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4597,32 +5203,38 @@ pub async fn set_global_mute(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<GlobalMuteRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let mute = serde_json::json!({
         "enabled": true,
@@ -4644,7 +5256,8 @@ pub async fn set_global_mute(
     match result {
         Ok(_) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": mute
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to set global mute: {}", e);
             Json(serde_json::json!({
@@ -4652,6 +5265,7 @@ pub async fn set_global_mute(
                 "message": format!("Failed to set global mute: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4661,9 +5275,11 @@ pub async fn set_global_mute(
     delete,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/preferences/global-mute",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4671,32 +5287,38 @@ pub async fn cancel_global_mute(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let mute = serde_json::json!({ "enabled": false });
     let tenant_bind = tenant_bind_for(&claims);
@@ -4714,7 +5336,8 @@ pub async fn cancel_global_mute(
     match result {
         Ok(_) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": mute
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to cancel global mute: {}", e);
             Json(serde_json::json!({
@@ -4722,6 +5345,7 @@ pub async fn cancel_global_mute(
                 "message": format!("Failed to cancel global mute: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4731,9 +5355,11 @@ pub async fn cancel_global_mute(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/preferences/quiet-hours",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4741,37 +5367,44 @@ pub async fn get_quiet_hours(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     match load_preference_row(&mut scope, user_id).await {
         Ok(Some((_, quiet_hours, _, _, _, _))) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": quiet_hours
-        })),
+        }))
+        .into_response(),
         Ok(None) => Json(serde_json::json!({
             "success": true, "message": "ok",
             "data": {
@@ -4781,12 +5414,14 @@ pub async fn get_quiet_hours(
                 "days_of_week": [1, 2, 3, 4, 5],
                 "bypass_priority": 2
             }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("{}", e);
             Json(serde_json::json!({
                 "success": false, "message": e, "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4796,9 +5431,11 @@ pub async fn get_quiet_hours(
     put,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/preferences/quiet-hours",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4807,44 +5444,53 @@ pub async fn update_quiet_hours(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<QuietHoursUpdate>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let pref_row = load_preference_row(&mut scope, user_id).await;
     let pref_row = match pref_row {
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "读取通知偏好失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "读取通知偏好失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "读取通知偏好失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let (_, old_qh, _, _, _, _) = pref_row.unwrap_or((
@@ -4886,7 +5532,8 @@ pub async fn update_quiet_hours(
     match result {
         Ok(_) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": serde_json::json!(qh)
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to update quiet hours: {}", e);
             Json(serde_json::json!({
@@ -4894,6 +5541,7 @@ pub async fn update_quiet_hours(
                 "message": format!("Failed to update quiet hours: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4903,9 +5551,11 @@ pub async fn update_quiet_hours(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/preferences/reset",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -4913,31 +5563,37 @@ pub async fn reset_preferences(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let defaults = default_preferences(user_id);
@@ -4965,7 +5621,8 @@ pub async fn reset_preferences(
     match result {
         Ok(_) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": defaults
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to reset preferences: {}", e);
             Json(serde_json::json!({
@@ -4973,6 +5630,7 @@ pub async fn reset_preferences(
                 "message": format!("Failed to reset preferences: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -4982,19 +5640,19 @@ pub async fn reset_preferences(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/preferences/defaults",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
     ),
     tag = "notification"
 )]
-pub async fn get_default_preferences(
-    Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+pub async fn get_default_preferences(Extension(claims): Extension<Claims>) -> Response {
     let user_id = Uuid::parse_str(&claims.sub).unwrap_or_default();
     Json(serde_json::json!({
         "success": true, "message": "ok", "data": default_preferences(user_id)
     }))
+    .into_response()
 }
 
 fn subscription_row_to_json(r: &sqlx::postgres::PgRow) -> Result<serde_json::Value, String> {
@@ -5053,9 +5711,11 @@ fn subscription_row_to_json(r: &sqlx::postgres::PgRow) -> Result<serde_json::Val
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/subscriptions",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5064,32 +5724,38 @@ pub async fn list_subscriptions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<SubscriptionQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
@@ -5137,6 +5803,7 @@ pub async fn list_subscriptions(
                 "success": true, "message": "ok",
                 "data": { "items": items, "total": total, "page": page, "page_size": page_size }
             }))
+            .into_response()
         }
         (Err(e), _) | (_, Err(e)) => {
             tracing::error!("Failed to list subscriptions: {}", e);
@@ -5145,6 +5812,7 @@ pub async fn list_subscriptions(
                 "message": format!("Failed to list subscriptions: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5154,9 +5822,12 @@ pub async fn list_subscriptions(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/subscriptions/{id}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5165,32 +5836,38 @@ pub async fn get_subscription(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let row = sqlx::query(
         "SELECT id, user_id, tenant_id, event_type, event_category, channels, status, \
@@ -5203,12 +5880,17 @@ pub async fn get_subscription(
     .await;
     match row {
         Ok(Some(r)) => match subscription_row_to_json(&r) {
-            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v })),
-            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null })),
+            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v }))
+                .into_response(),
+            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null }))
+                .into_response(),
         },
-        Ok(None) => Json(serde_json::json!({
-            "success": false, "message": "订阅不存在", "data": null, "code": 404
-        })),
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false, "message": "订阅不存在", "data": null, "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to get subscription: {}", e);
             Json(serde_json::json!({
@@ -5216,6 +5898,7 @@ pub async fn get_subscription(
                 "message": format!("Failed to get subscription: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5225,9 +5908,11 @@ pub async fn get_subscription(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/subscriptions",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5236,32 +5921,38 @@ pub async fn create_subscription(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateSubscriptionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let channels = req.channels.unwrap_or_else(|| vec!["in_app".to_string()]);
     let tenant_bind = tenant_bind_for(&claims);
@@ -5289,12 +5980,15 @@ pub async fn create_subscription(
     .await;
     match row {
         Ok(Some(r)) => match subscription_row_to_json(&r) {
-            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v })),
-            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null })),
+            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v }))
+                .into_response(),
+            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null }))
+                .into_response(),
         },
         Ok(None) => Json(serde_json::json!({
             "success": false, "message": "创建订阅失败", "data": null
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to create subscription: {}", e);
             Json(serde_json::json!({
@@ -5302,6 +5996,7 @@ pub async fn create_subscription(
                 "message": format!("Failed to create subscription: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5311,9 +6006,12 @@ pub async fn create_subscription(
     put,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/subscriptions/{id}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5323,32 +6021,38 @@ pub async fn update_subscription(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateSubscriptionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let expires = req.expires_at.as_deref().and_then(|s| {
         chrono::DateTime::parse_from_rfc3339(s)
@@ -5376,12 +6080,17 @@ pub async fn update_subscription(
     .await;
     match row {
         Ok(Some(r)) => match subscription_row_to_json(&r) {
-            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v })),
-            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null })),
+            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v }))
+                .into_response(),
+            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null }))
+                .into_response(),
         },
-        Ok(None) => Json(serde_json::json!({
-            "success": false, "message": "订阅不存在", "data": null, "code": 404
-        })),
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false, "message": "订阅不存在", "data": null, "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to update subscription: {}", e);
             Json(serde_json::json!({
@@ -5389,6 +6098,7 @@ pub async fn update_subscription(
                 "message": format!("Failed to update subscription: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5398,9 +6108,11 @@ pub async fn update_subscription(
     delete,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/subscriptions/{id}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5409,32 +6121,38 @@ pub async fn delete_subscription(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let result = sqlx::query(
         "DELETE FROM communication.core_notification_subscriptions WHERE id = $1 AND user_id = $2",
@@ -5447,7 +6165,8 @@ pub async fn delete_subscription(
         Ok(r) => Json(serde_json::json!({
             "success": true, "message": "ok",
             "data": { "deleted": r.rows_affected() > 0 }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to delete subscription: {}", e);
             Json(serde_json::json!({
@@ -5455,6 +6174,7 @@ pub async fn delete_subscription(
                 "message": format!("Failed to delete subscription: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5464,9 +6184,12 @@ pub async fn delete_subscription(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/subscriptions/{id}/pause",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5475,32 +6198,38 @@ pub async fn pause_subscription(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let row = sqlx::query(
         "UPDATE communication.core_notification_subscriptions SET status = 'paused', updated_at = NOW() \
@@ -5514,12 +6243,17 @@ pub async fn pause_subscription(
     .await;
     match row {
         Ok(Some(r)) => match subscription_row_to_json(&r) {
-            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v })),
-            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null })),
+            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v }))
+                .into_response(),
+            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null }))
+                .into_response(),
         },
-        Ok(None) => Json(serde_json::json!({
-            "success": false, "message": "订阅不存在", "data": null, "code": 404
-        })),
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false, "message": "订阅不存在", "data": null, "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to pause subscription: {}", e);
             Json(serde_json::json!({
@@ -5527,6 +6261,7 @@ pub async fn pause_subscription(
                 "message": format!("Failed to pause subscription: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5536,9 +6271,12 @@ pub async fn pause_subscription(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/subscriptions/{id}/resume",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5547,32 +6285,38 @@ pub async fn resume_subscription(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let row = sqlx::query(
         "UPDATE communication.core_notification_subscriptions SET status = 'active', updated_at = NOW() \
@@ -5586,12 +6330,17 @@ pub async fn resume_subscription(
     .await;
     match row {
         Ok(Some(r)) => match subscription_row_to_json(&r) {
-            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v })),
-            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null })),
+            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v }))
+                .into_response(),
+            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null }))
+                .into_response(),
         },
-        Ok(None) => Json(serde_json::json!({
-            "success": false, "message": "订阅不存在", "data": null, "code": 404
-        })),
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false, "message": "订阅不存在", "data": null, "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to resume subscription: {}", e);
             Json(serde_json::json!({
@@ -5599,6 +6348,7 @@ pub async fn resume_subscription(
                 "message": format!("Failed to resume subscription: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5608,9 +6358,10 @@ pub async fn resume_subscription(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/my-subscriptions",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
     ),
     tag = "notification"
 )]
@@ -5619,7 +6370,7 @@ pub async fn my_subscriptions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<SubscriptionQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     list_subscriptions(
         State(db),
         Extension(txn_arc),
@@ -5634,9 +6385,11 @@ pub async fn my_subscriptions(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/batch-subscribe",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5645,32 +6398,38 @@ pub async fn batch_subscribe(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<BatchSubscribeRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let tenant_bind = tenant_bind_for(&claims);
     let mut created = 0;
@@ -5707,6 +6466,7 @@ pub async fn batch_subscribe(
     Json(serde_json::json!({
         "success": true, "message": "ok", "data": { "created_count": created }
     }))
+    .into_response()
 }
 
 /// 批量退订（`DELETE /notification/batch-unsubscribe`）
@@ -5714,9 +6474,11 @@ pub async fn batch_subscribe(
     delete,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/batch-unsubscribe",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5725,32 +6487,38 @@ pub async fn batch_unsubscribe(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<BatchUnsubscribeRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let result = sqlx::query(
         "DELETE FROM communication.core_notification_subscriptions WHERE user_id = $1 AND id = ANY($2)",
@@ -5763,7 +6531,8 @@ pub async fn batch_unsubscribe(
         Ok(r) => Json(serde_json::json!({
             "success": true, "message": "ok",
             "data": { "cancelled_count": r.rows_affected() }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to batch unsubscribe: {}", e);
             Json(serde_json::json!({
@@ -5771,6 +6540,7 @@ pub async fn batch_unsubscribe(
                 "message": format!("Failed to batch unsubscribe: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5780,9 +6550,12 @@ pub async fn batch_unsubscribe(
     delete,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/subscriptions/event",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -5791,37 +6564,46 @@ pub async fn unsubscribe_event(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<SubscriptionQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let Some(event_type) = query.event_type else {
-        return Json(serde_json::json!({
-            "success": false, "message": "缺少 event_type 参数", "data": null, "code": 400
-        }));
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false, "message": "缺少 event_type 参数", "data": null, "code": 400
+            }),
+        );
     };
     let result = sqlx::query(
         "DELETE FROM communication.core_notification_subscriptions WHERE user_id = $1 AND event_type = $2",
@@ -5834,7 +6616,8 @@ pub async fn unsubscribe_event(
         Ok(r) => Json(serde_json::json!({
             "success": true, "message": "ok",
             "data": { "deleted": r.rows_affected() > 0 }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to unsubscribe event: {}", e);
             Json(serde_json::json!({
@@ -5842,6 +6625,7 @@ pub async fn unsubscribe_event(
                 "message": format!("Failed to unsubscribe event: {}", e),
                 "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -5851,13 +6635,14 @@ pub async fn unsubscribe_event(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/event-types",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
     ),
     tag = "notification"
 )]
-pub async fn list_event_types() -> Json<serde_json::Value> {
+pub async fn list_event_types() -> Response {
     let types = serde_json::json!([
         { "event_type": "system", "description": "系统通知", "category": "system" },
         { "event_type": "workflow", "description": "流程待办", "category": "workflow" },
@@ -5870,7 +6655,7 @@ pub async fn list_event_types() -> Json<serde_json::Value> {
         { "event_type": "mention", "description": "提及", "category": "mention" },
         { "event_type": "announcement", "description": "公告", "category": "announcement" }
     ]);
-    Json(serde_json::json!({ "success": true, "message": "ok", "data": types }))
+    Json(serde_json::json!({ "success": true, "message": "ok", "data": types })).into_response()
 }
 
 fn delivery_row_to_json(r: &sqlx::postgres::PgRow) -> Result<serde_json::Value, String> {
@@ -5969,7 +6754,7 @@ async fn paginated_deliveries(
     scope: &mut ScopedTxn<'_>,
     user_id: Uuid,
     query: &DeliveryQuery,
-) -> Json<serde_json::Value> {
+) -> Response {
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
@@ -6024,12 +6809,14 @@ async fn paginated_deliveries(
                 "success": true, "message": "ok",
                 "data": { "deliveries": items, "total": total, "page": page, "page_size": page_size }
             }))
+            .into_response()
         }
         (Err(e), _) | (_, Err(e)) => {
             tracing::error!("Failed to list deliveries: {}", e);
             Json(serde_json::json!({
                 "success": false, "message": format!("Failed to list deliveries: {}", e), "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -6039,9 +6826,11 @@ async fn paginated_deliveries(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/deliveries",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6050,32 +6839,38 @@ pub async fn list_deliveries(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<DeliveryQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     paginated_deliveries(&mut scope, user_id, &query).await
 }
@@ -6085,9 +6880,12 @@ pub async fn list_deliveries(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/deliveries/{id}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6096,32 +6894,38 @@ pub async fn get_delivery(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{} WHERE id = $1 AND user_id = $2",
@@ -6133,17 +6937,23 @@ pub async fn get_delivery(
     .await;
     match row {
         Ok(Some(r)) => match delivery_row_to_json(&r) {
-            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v })),
-            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null })),
+            Ok(v) => Json(serde_json::json!({ "success": true, "message": "ok", "data": v }))
+                .into_response(),
+            Err(e) => Json(serde_json::json!({ "success": false, "message": e, "data": null }))
+                .into_response(),
         },
-        Ok(None) => Json(serde_json::json!({
-            "success": false, "message": "投递记录不存在", "data": null, "code": 404
-        })),
+        Ok(None) => err_body(
+            404,
+            serde_json::json!({
+                "success": false, "message": "投递记录不存在", "data": null, "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to get delivery: {}", e);
             Json(serde_json::json!({
                 "success": false, "message": format!("Failed to get delivery: {}", e), "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -6153,9 +6963,12 @@ pub async fn get_delivery(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/deliveries/{id}/retry",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6164,32 +6977,38 @@ pub async fn retry_delivery(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let prev = sqlx::query_scalar::<_, String>(
         "SELECT status FROM communication.core_notification_deliveries WHERE id = $1 AND user_id = $2",
@@ -6201,15 +7020,17 @@ pub async fn retry_delivery(
     let previous_status = match prev {
         Ok(Some(s)) => s,
         Ok(None) => {
-            return Json(serde_json::json!({
-                "success": false, "message": "投递记录不存在", "data": null, "code": 404
-            }))
+            return err_body(
+                404,
+                serde_json::json!({
+                    "success": false, "message": "投递记录不存在", "data": null, "code": 404
+                }),
+            )
         }
-        Err(e) => {
-            return Json(serde_json::json!({
-                "success": false, "message": format!("Failed to retry delivery: {}", e), "data": null
-            }))
-        }
+        Err(e) => return Json(serde_json::json!({
+            "success": false, "message": format!("Failed to retry delivery: {}", e), "data": null
+        }))
+        .into_response(),
     };
     let row = sqlx::query(
         "UPDATE communication.core_notification_deliveries SET status = 'pending', \
@@ -6228,8 +7049,9 @@ pub async fn retry_delivery(
         Ok(Some(_)) => Json(serde_json::json!({
             "success": true, "message": "ok",
             "data": { "id": id.to_string(), "previous_status": previous_status, "new_status": "pending" }
-        })),
-        Ok(None) => Json(serde_json::json!({
+        }))
+            .into_response(),
+        Ok(None) => err_body(404, serde_json::json!({
             "success": false, "message": "投递记录不存在", "data": null, "code": 404
         })),
         Err(e) => {
@@ -6237,6 +7059,7 @@ pub async fn retry_delivery(
             Json(serde_json::json!({
                 "success": false, "message": format!("Failed to retry delivery: {}", e), "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -6246,9 +7069,11 @@ pub async fn retry_delivery(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/deliveries/batch/{batchId}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6258,32 +7083,38 @@ pub async fn list_batch_deliveries(
     Extension(claims): Extension<Claims>,
     Path(batch_id): Path<Uuid>,
     Query(query): Query<DeliveryQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let mut q = query;
     q.batch_id = Some(batch_id);
@@ -6295,9 +7126,11 @@ pub async fn list_batch_deliveries(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/deliveries/by-user/{userId}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6307,27 +7140,33 @@ pub async fn list_user_deliveries(
     Extension(_claims): Extension<Claims>,
     Path(user_id): Path<Uuid>,
     Query(query): Query<DeliveryQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     paginated_deliveries(&mut scope, user_id, &query).await
@@ -6338,9 +7177,11 @@ pub async fn list_user_deliveries(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/deliveries/stats",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6348,27 +7189,33 @@ pub async fn delivery_stats(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<DeliveryStatsQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let from = parse_ts(&query.from_date);
@@ -6464,18 +7311,21 @@ pub async fn delivery_stats(
                     "failure_reasons": failure_reasons
                 }
             }))
+            .into_response()
         }
         (Err(e), _, _, _) => {
             tracing::error!("Failed to compute delivery stats: {}", e);
             Json(serde_json::json!({
                 "success": false, "message": format!("Failed to compute delivery stats: {}", e), "data": null
             }))
+            .into_response()
         }
         (_, Err(e), _, _) | (_, _, Err(e), _) | (_, _, _, Err(e)) => {
             tracing::error!("Failed to compute delivery stats: {}", e);
             Json(serde_json::json!({
                 "success": false, "message": format!("Failed to compute delivery stats: {}", e), "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -6485,9 +7335,11 @@ pub async fn delivery_stats(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/deliveries/failed",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6496,32 +7348,38 @@ pub async fn list_failed_deliveries(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<DeliveryQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let mut q = query;
     q.status = Some("failed".to_string());
@@ -6533,9 +7391,11 @@ pub async fn list_failed_deliveries(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/deliveries/retry-all",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6543,32 +7403,38 @@ pub async fn retry_all_failed(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let result = sqlx::query(
         "UPDATE communication.core_notification_deliveries SET status = 'pending', \
@@ -6583,12 +7449,14 @@ pub async fn retry_all_failed(
         Ok(r) => Json(serde_json::json!({
             "success": true, "message": "ok",
             "data": { "retried_count": r.rows_affected() }
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to retry all failed deliveries: {}", e);
             Json(serde_json::json!({
                 "success": false, "message": format!("Failed to retry all failed deliveries: {}", e), "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -6598,9 +7466,11 @@ pub async fn retry_all_failed(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
     path = "/notification/deliveries/by-channel/{channel}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6610,32 +7480,38 @@ pub async fn list_channel_deliveries(
     Extension(claims): Extension<Claims>,
     Path(channel): Path<String>,
     Query(query): Query<DeliveryQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(id) => id,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let mut q = query;
     q.channel = Some(channel);
@@ -6647,9 +7523,11 @@ pub async fn list_channel_deliveries(
     delete,
     security(("BearerAuth" = ["communication:notification:write"])),
     path = "/notification/deliveries/{id}",
+
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "notification"
 )]
@@ -6658,32 +7536,38 @@ pub async fn delete_delivery(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let user_id = match resolve_user_id(&claims) {
         Ok(uid) => uid,
-        Err(v) => return Json(v),
+        Err(resp) => return resp,
     };
     let result = sqlx::query(
         "DELETE FROM communication.core_notification_deliveries WHERE id = $1 AND user_id = $2",
@@ -6695,12 +7579,14 @@ pub async fn delete_delivery(
     match result {
         Ok(r) => Json(serde_json::json!({
             "success": true, "message": "ok", "data": r.rows_affected() > 0
-        })),
+        }))
+        .into_response(),
         Err(e) => {
             tracing::error!("Failed to delete delivery: {}", e);
             Json(serde_json::json!({
                 "success": false, "message": format!("Failed to delete delivery: {}", e), "data": null
             }))
+            .into_response()
         }
     }
 }
@@ -6967,7 +7853,7 @@ mod tests {
         let pool = lazy_pool();
         let claims = sample_claims();
         let res = get_archive_config(State(pool), Extension(claims)).await;
-        let v = res.0;
+        let v = response_json(res).await;
         assert_eq!(v["success"], true);
         assert_eq!(v["data"]["enabled"], false);
         assert_eq!(v["data"]["retention_days"], 90);
@@ -6987,7 +7873,7 @@ mod tests {
             auto_archive_days: 3,
         };
         let res = update_archive_config(State(pool), Extension(claims), Json(cfg)).await;
-        let v = res.0;
+        let v = response_json(res).await;
         assert_eq!(v["success"], true);
         assert_eq!(v["data"]["enabled"], true);
         assert_eq!(v["data"]["retention_days"], 7);
@@ -7001,7 +7887,7 @@ mod tests {
         let claims = sample_claims(); // is_superuser=false, 无权限
         let res =
             run_auto_archive(State(pool), Extension(test_txn_cell()), Extension(claims)).await;
-        let v = res.0;
+        let v = response_json(res).await;
         assert_eq!(v["success"], false);
         assert_eq!(v["code"], 403);
     }
@@ -7014,7 +7900,7 @@ mod tests {
         // 不可达 DB → query 失败 → unwrap_or(0)，但仍返回 success:true
         let res =
             run_auto_archive(State(pool), Extension(test_txn_cell()), Extension(claims)).await;
-        let v = res.0;
+        let v = response_json(res).await;
         assert_eq!(v["success"], true);
         assert_eq!(v["data"]["archived_count"], 0);
     }
@@ -7103,7 +7989,7 @@ mod tests {
             }),
         )
         .await;
-        let v = res.0;
+        let v = response_json(res).await;
         assert_eq!(v["success"], true);
         assert_eq!(v["data"]["updated_count"], 0);
     }
@@ -7122,7 +8008,7 @@ mod tests {
             }),
         )
         .await;
-        let v = res.0;
+        let v = response_json(res).await;
         assert_eq!(v["success"], true);
         assert_eq!(v["data"]["deleted_count"], 0);
     }
@@ -7134,13 +8020,17 @@ mod tests {
     security(("BearerAuth" = ["communication:read"])),
     path = "/notify/{id}/read",
     tag = "communication",
-    responses((status = 200, description = "OK"))
+
+
+    responses(
+        (status = 200, description = "OK"),
+    )
 )]
 pub async fn mark_as_read_post_alias(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     mark_as_read(State(db), Extension(txn_arc), Extension(claims), Path(id)).await
 }

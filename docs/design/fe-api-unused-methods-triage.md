@@ -1920,6 +1920,29 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 `cargo check -p topems-communication` 0 error / 0 warning；全仓 fmt PASS；
 communication 单测 396 passed / 2 skipped；四个轻量门禁全绿。池 v280 不变：585 候选 / 581 下线候选。
 
+## 第五十五批：通知中心端点真实 HTTP 状态（v281，PR #1222，communication 域清零）
+
+`svc/communication/src/notification.rs` 186 处 `Json(json!{"code":4xx/5xx})` 错误返回恒为 200，
+覆盖 75 个 handler。
+
+### 处理
+
+- 新增 `err_body`/`err_json`，186 处错误返回改真实状态；153 处成功分支补 `.into_response()`；
+  75 个 handler 签名 `-> Response`；
+- `resolve_user_id` 由返回 `Result<Uuid, serde_json::Value>` 改 `Result<Uuid, Response>`，
+  27 处 `Err(v) => return Json(v)` 改为直接返回真实状态响应（原来即使 body code=400 也是 200）；
+- `list_channels` 的 `COUNT(*)` 原 `.unwrap_or(0)` 静默吞 DB 错误后仍返回 success，
+  改为 `match` + 错误分支 500（`check-silent-fallback` 报 new，已真修而非登记基线）；
+- 单元测试 6 处 `res.0` 解包改走已有 `response_json(res).await`；
+- 75 段 utoipa responses 按实际 code 重建；spec 37 个 op 新增错误码（45 处 responses 变更）。
+
+### 本批结论（第五十五批）
+
+至此 `svc/communication` 域（mail + notification）失真返回全量为 0。
+
+`cargo check -p topems-communication` 0 error / 0 warning；全仓 fmt PASS；
+communication 单测 396 passed / 2 skipped；四个轻量门禁全绿。池 v281 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
