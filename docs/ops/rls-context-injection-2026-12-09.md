@@ -21,6 +21,18 @@
 两次重放各有约 340 个 ERROR（多为前置表缺失的级联），因此 3639 是**下界**；
 438 是同一口径下的对照差值，不受该偏差影响。
 
+> 上表是 2026-12-09 早间的实测，只作为「为什么必须注入」的证据保留。同日该差值指标
+> 已被废弃，原因见下一节；当前门禁不再读这两个数。
+
+## 判据变更（2026-12-09 晚）：A/B 差值已废弃
+
+链条里的授权文件都在**自己文件的 `set_config(..., true)` 事务**里取角色，外部注不注入
+结果一样。追加文件后复测：A（只设 `tenant_id`）=4656、B（含 `app.rls_system`）=4656、
+A′（连 `tenant_id` 也不设）=4656，`tenant_admin` 三组均为 1569 —— 差值恒 0，
+指标已无区分力，留着只会让门禁显示「绿」却什么都没验。因此
+`check-rls-grant-replay.sh` 改为**单次重放 + 绝对断言**，不再维护差值基线，
+也不再读 `EXPECT_DELTA`。
+
 ## 三条路径的正确做法
 
 | 路径 | 做法 | 状态 |
@@ -54,40 +66,41 @@ ALTER DATABASE topems_prod SET app.rls_system = 'on';   -- ❌
 | 检查 | 位置 | 判据 | 成本 |
 |------|------|------|------|
 | 静态 | `scripts/ci/check-rls-grant-context.cjs`（pre-commit 已接） | 插入 `core_role_permissions` + 读 `core_roles` + 无 `set_config('app.rls_system')` → 红；豁免清单 63 条历史项，只挡新增 | 秒级 |
-| 动态 | `scripts/ci/check-rls-grant-replay.sh`（`npm run check:rls-grant-replay`，夜间 `run-nightly-gates.sh` 已接） | 空库 A/B 重放，差值不得超过存量基线 442；修完存量后人工下调为 0 | 分钟级 |
+| 动态 | `scripts/ci/check-rls-grant-replay.sh`（`npm run check:rls-grant-replay`，夜间 `run-nightly-gates.sh` 已接） | 空库重放一遍（不注入任何外部上下文），断言：默认码集一致、平台码残留 0、无重复、每角色有授权、硬依赖 GUC 不新增文件、两条授权迁移单独重放幂等 | 分钟级 |
 
 静态检查证明「文件里写了」，动态检查证明「重放时真的落库」——两者不能互相替代。
 2026-12-09 收紧判据后，只插固定 id、不读 `core_roles` 的 5 个文件
 （`20261202000004/000008/000010/000011`、`20261202001000`）已移出豁免清单：它们不受 RLS 影响。
 
-## A/B 差值基线上调的合法路径
+## 动态判据怎么加严（没有可调的基线）
 
-差值上升是**合法动作**（新增授权迁移会带来新的语义差），但必须先复算确认、再人工上调，
-不能把基线当成 bug 直接改死数。权威规则写在 `scripts/ci/check-rls-grant-replay.sh`
-头部注释，要点：
+旧版「差值基线」（438 → 442）已经没有区分力（见上一节），所以现在**没有可上调的数字**，
+判据是绝对断言，任何一条不成立就是红：
 
-1. 先跑 `bash scripts/ci/check-rls-grant-replay.sh` 复算真实差值，逐文件定位增量来源，
-   确认不是重放环境噪声、漏注入或前置表缺失级联造成的假增量。
-2. 确认新增授权迁移已通过静态检查（`check-rls-grant-context.cjs`），增量来自「新码授权」
-   的预期语义差，而不是历史授权空转。
-3. 在 `check-rls-grant-replay.sh` 同步更新 `EXPECT_DELTA` 默认值与头部实测注释
-   （A/B 授权行数、覆盖码数/文件数、增量来源迁移与条数）；提交信息写清
-   「新增了哪个文件、为什么它算同类差值」。
-4. 不得为让门禁变绿而无依据上调；存量授权补齐后，应把基线人工下调到 0。
+| 断言 | 想抓的失效形态 |
+|------|----------------|
+| `tenant_admin` 非平台码授权数 == `count(fn_tenant_admin_default_codes())` | 默认码集被别处硬编码、回填漏行、或平台码漏切 |
+| `tenant_admin` 平台码残留 == 0 | 减法清单被后续批次加回 |
+| `(role_id, permission_id)` 无重复 | 补码脚本用 INSERT 而非 WHERE NOT EXISTS |
+| 零授权角色数 == 0 | 链断了但每条计数都「成立」 |
+| 无上下文重放报错的文件 ⊆ `scripts/ci/rls-tenant-guc-baseline.txt` | 新迁移硬依赖外部 `app.tenant_id`（基线只收存量，不给新文件开口子） |
+| 两条授权迁移各自单独重放后计数不变 | 补码/回收语句写成非幂等（重复补跑会翻倍或再删一遍） |
 
-2026-12-09 的上调：首次基线为 438（A=3201 / B=3639，40 个历史文件）；
-`20261209130000_declare_nav_permission_codes.sql`（4 个导航码 + 12 条授权，其中 4 条属
-domain_manager 语义差）使差值变为 **442**（A=3209 / B=3651，41 个文件），
-`EXPECT_DELTA` 随之由 438 上调到 442。
+判据本身也要自证：`--negative-control` 会把迁移副本里所有 `set_config(..., true)` 去掉再重放，
+此时断言**必须**变红；仍全绿就说明判据没有区分力，脚本自己退 1。
+
+新增写授权的迁移，正确做法是自己在文件事务内声明上下文（
+`SELECT set_config('app.rls_system', 'on', true);`），而不是来这里改白名单。
 
 ## 复现
 
 ```bash
-bash scripts/ci/check-rls-grant-replay.sh --keep     # 保留两个对照库
-psql -d topems_rls_replay_tmp_ctx  -Atc "select count(*) from core_role_permissions"
-psql -d topems_rls_replay_tmp_none -Atc "select count(*) from core_role_permissions"
+bash scripts/ci/check-rls-grant-replay.sh --keep     # 保留重放库 topems_rls_replay_tmp_landing
+psql -d topems_rls_replay_tmp_landing -Atc "select count(*) from core_role_permissions"
+bash scripts/ci/check-rls-grant-replay.sh --negative-control   # 判据自证：应「按预期变红」退 0
 ```
 
 注意：空库重建链与生产并不等价（2026-12-09 实测生产 `core_role_permissions` 4633 行，
-链条带上下文只到 3639 行，差 994 行，来源疑似 baseline 种子与历史窗口）。那是另一条债，
-不与本文件混算：本文件只讨论「同一链条下，注入与否的差值」（首次实测 438，当前基线 442，见上节）。
+链条重放只到 3639 量级，差近千行，来源疑似 baseline 种子与历史窗口）。那是另一条债，
+与本文件无关：本文件只讨论「重放时授权是否自给自足地落库」。
+
