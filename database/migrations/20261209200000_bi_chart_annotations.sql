@@ -22,13 +22,15 @@
 --
 -- 锁影响：新表 0 行，CREATE TABLE + 2 个索引 + 策略均为秒级。
 --
--- 回滚：database/rollback/20261209130000_bi_chart_annotations.rollback.sql
+-- 回滚：database/rollback/20261209200000_bi_chart_annotations.rollback.sql
 --
 -- 部署耦合：必须与 svc/analytics 本波次代码同窗口。只上迁移不影响旧代码（旧代码 501）；
 --   只上代码会在缺表时报 relation does not exist（端点 500，前端显示失败而非假成功）。
 --
 -- destructive-gate: allow
 -- ticket: BI-ANNOT-20261209
+-- 版本号说明：原取 20261209130000，与同批并入主线的 20261209130000_declare_nav_permission_codes.sql
+--   时间戳重复（validate: Duplicate versions 1 / Errors 2），已改 20261209200000 避让。
 
 CREATE TABLE IF NOT EXISTS bi.analytics_chart_annotations (
     id uuid DEFAULT gen_random_uuid() NOT NULL,

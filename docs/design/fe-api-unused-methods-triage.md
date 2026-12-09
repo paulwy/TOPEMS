@@ -293,7 +293,7 @@ BI 这批踩到的两个语义坑：`POST /dashboard/{id}/refresh` 并不重算�
 下钻执行依赖真实查询链路，导出与全屏本质是前端渲染能力。第一批只做注释（3 条，PR #1032），因为它是三者里
 唯一「存储语义完全确定」的：一条注释 = 一个 widget 上的一个位置 + 一段文字。
 
-- 迁移 `database/migrations/20261209130000_bi_chart_annotations.sql` 新建 `bi.analytics_chart_annotations`
+- 迁移 `database/migrations/20261209200000_bi_chart_annotations.sql` 新建 `bi.analytics_chart_annotations`
   （`widget_id` 外键 → `bi.analytics_widgets(id)` `ON DELETE CASCADE`、`annotation_type`、
   `position jsonb`、`content`（非空白 CHECK）、`color`、`created_by`、软删 `deleted_at`），
   按 `20261118093000` 的严格 B 范式上 `ENABLE + FORCE RLS` + 唯一策略 `rls_tenant_isolation`
