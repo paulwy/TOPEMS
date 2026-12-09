@@ -10,6 +10,8 @@ www.topmap.net 由 xingzhai 生产机直接对外，开发需要及时看到最�
 - **提交即进队**：origin/main 有新提交就进入下一轮；
 - **5 分钟一拍**：launchd 每 300 秒跑一次 `fastlane-release.sh --run`；
 - **守卫拦截**：迁移、磁盘、限速、失败隔离任一条不满足就跳过，不让坏东西上线；
+- **先冒烟再上线**：构建完成先在本机空库 + 备用端口起一次，`/api/server/health` 200 才允许上传；
+- **前后端同一轮**：后端装完后，若本轮含 web 相关变更，自动构建并切换 `dist/current`（失败只跳过前端）；
 - **安装仍是唯一入口**：`install-release.sh`（备份 → 重签 → DSN 断言 → 探针 → 自动回滚 → 记账）。
 
 实测时延 ≈ 5 分钟轮询 + 20–25 分钟 release 构建（全量重编时 25 分钟，增量 5–10 分钟），**合并进主干后 25–35 分钟上线**，期间的新提交进入下一轮。
@@ -22,7 +24,10 @@ www.topmap.net 由 xingzhai 生产机直接对外，开发需要及时看到最�
 | `TOPEMS_FASTLANE_MAX_PER_HOUR` | 6 | 每小时发布上限，防发布踩踏 |
 | `TOPEMS_FASTLANE_TIP_AGE` | 0 | 合批冷却；提交持续不断时保持 0，按轮次快照发 |
 | `TOPEMS_FASTLANE_MIN_FREE_GB` | 20 | air 磁盘水位门限 |
-| `TOPEMS_FASTLANE_KEEP_PKGS` | 3 | 本地保留包数（生产端同样只留 3 包） |
+| `TOPEMS_FASTLANE_KEEP_PKGS` | 3 | 本地保留包数（生产端同样只留 3 包、前端目录同样只留 3 个） |
+| `TOPEMS_FASTLANE_SMOKE_PORT` | 18199 | 启动冒烟端口（本机备用端口，与生产 8099 隔离） |
+| `TOPEMS_FASTLANE_SMOKE_DB` | `topems_smoke` | 冒烟空库；不存在时自动建，不承载业务数据 |
+| `TOPEMS_FASTLANE_WEB` | 1 | 是否跟随发布前端静态；0 = 只发后端 |
 
 构建固定 `CARGO_TARGET_DIR=~/cargo-target/topems`，与其它工作树共用 release 缓存，避免每轮全量重编。
 
@@ -35,6 +40,7 @@ www.topmap.net 由 xingzhai 生产机直接对外，开发需要及时看到最�
 5. **磁盘/限速/小时配额**：任一不满足跳过并写 `status.json`。
 6. **失败隔离**：构建或安装失败的 sha8 写入 `bad-shas.txt`，同一份代码不再自动重试，等新提交覆盖。
 7. **产物新鲜度**：二进制 mtime 必须晚于本轮构建开始，避免误拿旧缓存。
+8. **启动冒烟**：本机 `topems_smoke` 空库 + `127.0.0.1:18199` 起进程，60s 内 health=200 才继续；失败即黑名单，不碰生产。
 
 ## 4. 迁移怎么处理
 
@@ -47,6 +53,7 @@ www.topmap.net 由 xingzhai 生产机直接对外，开发需要及时看到最�
 ## 5. 失败与回滚
 
 - 构建失败：不进生产，sha 进黑名单，桌面通知。
+- 冒烟失败：不打包、不上传、不装生产，sha 进黑名单，桌面通知。
 - 安装失败：`install-release.sh` 用 `bin/topems-server.prev` 自动回滚并重启，探针复验，sha 进黑名单。
 - 手工回滚（任一时刻）：
 
@@ -87,10 +94,15 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.release-fastl
 - 回滚次数与原因；同一 sha 反复失败说明主干门禁漏了。
 - 构建耗时趋势（缓存失效、依赖膨胀会先体现在这里）。
 
-## 8. 前端静态（第二阶段）
+## 8. 前端静态（已并入）
 
-当前快车道只发后端 `topems-server`。前端 `~/TOPEMS/dist/current` 切换仍是独立链路（构建 → 打包 → 解压到 `dist/topems-<标识>-<日期>` → `ln -sfn` → `deploy-record --kind web`）。
-待后端快车道跑稳 24 小时、无回滚后，再把 web 构建并入同一脚本（失败只跳过前端、不影响后端），避免一次性把两条链路的故障面叠在一起。
+后端装完后执行，判定与顺序：
+
+1. 读 `~/topems-release/last_web_sha`，与本轮基线 diff；`apps/web/`、`packages/`、根 `package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` 无变更则跳过。
+2. 有变更：`pnpm install --frozen-lockfile --prefer-offline` → `pnpm --filter topems-portal build` → 产物必须含 `apps/web/dist/index.html`。
+3. 打包成 `topems-web-<sha8>-<ts>/web`，上传 → 解到 `~/TOPEMS/dist/<name>` → `ln -sfn <name> current`（nginx root = `dist/current/web`）。
+4. 切换后校验 `https://localhost/` 200，通过才写 `last_web_sha` 并 `deploy-record --kind web`；失败保留旧 `current`，只告警不回滚后端。
+5. 生产端 `dist/` 只保留最近 3 个 web 目录。
 
 ## 9. 与既有约定的关系
 
@@ -107,4 +119,6 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.release-fastl
 | 09:51 | 安装 `52e6ae337` | sha/来源/重签/DSN 全过，探针 BFF=200 nginx=200 menu=0；账本 + deploy-registry 双留痕；生产包清理到 3 个 |
 | — | 根因修复 | `#1030`（`9987b9fff`）去掉重复插件路由，已在 `52e6ae337` 之前合入 |
 
-首轮失败暴露的缺口：**运行时启动 panic 只能在安装后被发现**。当前靠 `install-release.sh` 的 120s 探针 + 自动回滚兜底，代价是一次约 2 分钟的线上抖动。下一步建议在构建后、上传前加「本机 dev 库 + 备用端口起的 startup smoke」：进程起得来、`/api/server/health` 200 才允许上传，把这类 panic 挡在 air 上。
+首轮失败暴露的缺口是**运行时启动 panic 只能在安装后被发现**。已补上启动冒烟（§3 第 8 条）：
+构建后先用 `topems_smoke` 空库 + `127.0.0.1:18199` 起进程，health 200 才允许上传；同类 panic 从此挡在 air 上，不再需要生产探针+回滚兜底。
+前端静态也已并入同一轮（§8），失败只跳过前端、不影响后端。
