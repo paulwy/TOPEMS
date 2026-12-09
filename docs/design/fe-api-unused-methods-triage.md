@@ -1570,6 +1570,26 @@ route-annotation / status-vocab 全绿。池 v263 不变：585 候选 / 581 下�
 至此 `iam/auth.rs` 内已无「HTTP 200 + body 错误码」：错误分支要么是 `(StatusCode, Json)` tuple，
 要么走 `err_json`。
 
+## 第三十八批：IAM 岗位端点真实 HTTP 状态（v264，PR #1197）
+
+`svc/unified-core/src/modules/iam/position.rs`（471 行）5 个 handler 全部 `-> Json<serde_json::Value>`，
+21 处错误返回是 `Json(error_value(...))`，HTTP 恒 200（第三十四～三十七批同一病根）。
+
+### 处理
+
+- 文件内新增 `err_json(code, msg) -> Response` helper；
+- 21 处 `Json(error_value(...))` 改 `err_json(...)`：`list_positions` 500，`create_position` 500，
+  `get_position` / `update_position` / `delete_position` 404+500；
+- 5 个 handler 签名 `-> Response`，4 处成功 `Json(json!{...})` 补 `.into_response()`；
+- `get_position` / `update_position` / `delete_position` 三段 utoipa responses 补 404；
+  spec 中 `/api/core/iam/positions/{id}` 的 get/put/delete 三个 op responses 同步。
+
+### 本批结论（第三十八批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 本机测试库密码问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v264 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

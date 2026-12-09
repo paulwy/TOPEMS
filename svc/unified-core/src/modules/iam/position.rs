@@ -1,10 +1,21 @@
 use crate::AppState;
-use axum::{extract::Path, extract::State, Extension, Json};
+use axum::{
+    extract::Path, extract::State, response::IntoResponse, response::Response, Extension, Json,
+};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
+
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreatePositionRequest {
@@ -34,22 +45,16 @@ pub struct UpdatePositionRequest {
 pub async fn list_positions(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位列表事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位列表事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位列表事务作用域失败");
         }
     };
 
@@ -62,10 +67,7 @@ pub async fn list_positions(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("查询岗位列表失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "查询岗位列表失败",
-            ));
+            return err_json(500, "查询岗位列表失败");
         }
     };
 
@@ -87,6 +89,7 @@ pub async fn list_positions(
         "data": result,
         "code": 200,
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -101,7 +104,7 @@ pub async fn create_position(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreatePositionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let position_id = Uuid::new_v4();
     let tenant_id = claims
         .tenant_id
@@ -111,19 +114,13 @@ pub async fn create_position(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位创建事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位创建事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位创建事务作用域失败");
         }
     };
 
@@ -140,7 +137,7 @@ pub async fn create_position(
     .await
     {
         tracing::error!("创建岗位失败: {}", e);
-        return Json(topems_shared_core::response::error_value(500, "创建岗位失败"));
+        return err_json(500, "创建岗位失败");
     }
 
     Json(serde_json::json!({
@@ -154,6 +151,7 @@ pub async fn create_position(
         },
         "code": 201,
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -164,28 +162,26 @@ pub async fn create_position(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "Core positions/{id} GET"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "岗位详情"),
+        (status = 404, description = "岗位不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_position(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位详情事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位详情事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位详情事务作用域失败");
         }
     };
 
@@ -199,16 +195,13 @@ pub async fn get_position(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("查询岗位详情失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "查询岗位详情失败",
-            ));
+            return err_json(500, "查询岗位详情失败");
         }
     };
 
     let p = match row {
         Some(p) => p,
-        None => return Json(topems_shared_core::response::error_value(404, "岗位不存在")),
+        None => return err_json(404, "岗位不存在"),
     };
 
     Json(serde_json::json!({
@@ -222,6 +215,7 @@ pub async fn get_position(
         },
         "code": 200,
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -232,7 +226,11 @@ pub async fn get_position(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "Core positions/{id} PUT"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "岗位已更新"),
+        (status = 404, description = "岗位不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_position(
     State(state): State<AppState>,
@@ -240,22 +238,16 @@ pub async fn update_position(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdatePositionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位更新事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位更新事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位更新事务作用域失败");
         }
     };
 
@@ -268,15 +260,12 @@ pub async fn update_position(
             Ok(v) => v,
             Err(e) => {
                 tracing::error!("查询岗位失败: {}", e);
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    "查询岗位失败",
-                ));
+                return err_json(500, "查询岗位失败");
             }
         };
 
     if exists.is_none() {
-        return Json(topems_shared_core::response::error_value(404, "岗位不存在"));
+        return err_json(404, "岗位不存在");
     }
 
     if let Some(name) = &req.name {
@@ -287,10 +276,7 @@ pub async fn update_position(
             .await
         {
             tracing::error!("更新岗位名称失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "更新岗位失败",
-            ));
+            return err_json(500, "更新岗位失败");
         }
     }
 
@@ -302,10 +288,7 @@ pub async fn update_position(
             .await
         {
             tracing::error!("更新岗位部门失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "更新岗位失败",
-            ));
+            return err_json(500, "更新岗位失败");
         }
     }
 
@@ -317,10 +300,7 @@ pub async fn update_position(
             .await
         {
             tracing::error!("更新岗位描述失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "更新岗位失败",
-            ));
+            return err_json(500, "更新岗位失败");
         }
     }
 
@@ -338,14 +318,18 @@ pub async fn update_position(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "Core positions/{id} DELETE"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "岗位已删除"),
+        (status = 404, description = "岗位不存在"),
+        (status = 500, description = "删除失败"),
+    ),
 )]
 pub async fn delete_position(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_id = claims
         .tenant_id
         .as_deref()
@@ -354,19 +338,13 @@ pub async fn delete_position(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位删除事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位删除事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位删除事务作用域失败");
         }
     };
 
@@ -390,14 +368,12 @@ pub async fn delete_position(
             "success": true,
             "message": "删除成功",
             "code": 200,
-        })),
-        Ok(_) => Json(topems_shared_core::response::error_value(404, "岗位不存在")),
+        }))
+        .into_response(),
+        Ok(_) => err_json(404, "岗位不存在"),
         Err(e) => {
             tracing::error!("删除岗位失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "删除岗位失败",
-            ))
+            err_json(500, "删除岗位失败")
         }
     }
 }

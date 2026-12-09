@@ -1647,3 +1647,9 @@ helper 返回真实状态（400/403/409/500/503），不再「200 + body 错误�
 `Json(json!{"code":N})` 改 `err_json`（真实 400/404/401/500），`login` 与 `logout` 两处只加了
 `.into_response()` 却没配 `StatusCode` 的 500 分支一并修正。三个 sessions op 的契约 responses 同步。
 至此该文件内已无「200 + body 错误码」。池不变：585 候选 / 581 下线候选。
+
+## v264（IAM 岗位端点真实 HTTP 状态，585/581 不变，#1197）
+
+`unified-core/iam/position.rs` 5 个 handler 的 21 处 `Json(error_value(...))` 改 `err_json`，
+get/update/delete 的 404 由 body 错误码变为真实 404；契约 3 个 op responses 同步。
+池不变：585 候选 / 581 下线候选。
