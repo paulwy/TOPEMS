@@ -282,36 +282,48 @@ log "构建完成（${BUILD_SECS}s）"
 
 # ---------- 7 启动冒烟（本机空库 + 备用端口，挡住启动期 panic）----------
 stage "7/10 启动冒烟"
-if lsof -nP -iTCP:"$SMOKE_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-  log "警告：端口 ${SMOKE_PORT} 被占用，跳过本轮冒烟（不阻断发布）"
-else
-  smoke_dir="$DIR/smoke"
-  mkdir -p "$smoke_dir"
-  [ -f "$smoke_dir/.env" ] || cp "$REPO/.env" "$smoke_dir/.env" 2>/dev/null || true
-  smoke_src="$HOME/cargo-target/topems/release/topems-server"
-  [ -f "$smoke_src" ] || smoke_src="$WT/target/release/topems-server"
-  cp "$smoke_src" "$smoke_dir/topems-server"; chmod +x "$smoke_dir/topems-server"
-  # 冒烟库不存在就建一个空库：只用于启动自检，不承载业务数据
-  if ! /opt/homebrew/bin/psql "postgres:///$SMOKE_DB?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
-    /opt/homebrew/bin/createdb "$SMOKE_DB" >/dev/null 2>&1 || true
-  fi
-  ( cd "$smoke_dir" && DATABASE_URL="postgres:///$SMOKE_DB?host=/tmp" SERVER_PORT="$SMOKE_PORT" BIND_ADDR=127.0.0.1 MIGRATE_URL="" ./topems-server >smoke.out 2>smoke.err & echo $! > smoke.pid )
-  smoke_pid="$(cat "$smoke_dir/smoke.pid" 2>/dev/null || true)"
-  smoke_ok=0
-  for _i in $(seq 1 30); do
-    [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${SMOKE_PORT}/api/server/health" 2>/dev/null)" = "200" ] && { smoke_ok=1; break; }
-    sleep 2
-  done
-  if [ -n "$smoke_pid" ]; then kill "$smoke_pid" 2>/dev/null || true; sleep 1; kill -9 "$smoke_pid" 2>/dev/null || true; fi
-  if [ "$smoke_ok" != "1" ]; then
-    RESULT="fail"; REASON="smoke_failed"
-    echo "$MAIN_SHORT" >> "$BAD"
-    log "启动冒烟失败（${SMOKE_DB}@${SMOKE_PORT}），不进入生产：$(tail -3 "$smoke_dir/smoke.err" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
-    write_status "blocked" "smoke_failed"; notify "启动冒烟失败 ${MAIN_SHORT}，生产保持上一版"
-    exit 1
-  fi
-  log "冒烟通过：${SMOKE_DB} 上 /api/server/health=200"
+# 不用固定端口：从 SMOKE_PORT 起找第一个空闲口，找不到就算环境不可用（不拉黑代码）
+smoke_port=""
+for _p in $(seq 0 20); do
+  cand=$((SMOKE_PORT + _p))
+  if ! lsof -nP -iTCP:"$cand" -sTCP:LISTEN >/dev/null 2>&1; then smoke_port="$cand"; break; fi
+done
+if [ -z "$smoke_port" ]; then
+  log "冒烟环境不可用：端口 ${SMOKE_PORT}..$((SMOKE_PORT + 20)) 全部被占用，本轮不发布（不拉黑）"
+  write_status "blocked" "smoke_port_busy"; notify "冒烟端口全被占用，本轮未发布"
+  exit 1
 fi
+smoke_dir="$DIR/smoke"
+mkdir -p "$smoke_dir"
+[ -f "$smoke_dir/.env" ] || cp "$REPO/.env" "$smoke_dir/.env" 2>/dev/null || true
+smoke_src="$HOME/cargo-target/topems/release/topems-server"
+[ -f "$smoke_src" ] || smoke_src="$WT/target/release/topems-server"
+cp "$smoke_src" "$smoke_dir/topems-server"; chmod +x "$smoke_dir/topems-server"
+# 冒烟库不存在就建一个空库：只用于启动自检，不承载业务数据
+if ! /opt/homebrew/bin/psql "postgres:///$SMOKE_DB?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
+  /opt/homebrew/bin/createdb "$SMOKE_DB" >/dev/null 2>&1 || true
+fi
+if ! /opt/homebrew/bin/psql "postgres:///$SMOKE_DB?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
+  log "冒烟环境不可用：冒烟库 ${SMOKE_DB} 无法连接，本轮不发布（不拉黑）"
+  write_status "blocked" "smoke_db_unavailable"; notify "冒烟库不可用，本轮未发布"
+  exit 1
+fi
+( cd "$smoke_dir" && DATABASE_URL="postgres:///$SMOKE_DB?host=/tmp" SERVER_PORT="$smoke_port" BIND_ADDR=127.0.0.1 MIGRATE_URL="" ./topems-server >smoke.out 2>smoke.err & echo $! > smoke.pid )
+smoke_pid="$(cat "$smoke_dir/smoke.pid" 2>/dev/null || true)"
+smoke_ok=0
+for _i in $(seq 1 30); do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${smoke_port}/api/server/health" 2>/dev/null)" = "200" ] && { smoke_ok=1; break; }
+  sleep 2
+done
+if [ -n "$smoke_pid" ]; then kill "$smoke_pid" 2>/dev/null || true; sleep 1; kill -9 "$smoke_pid" 2>/dev/null || true; fi
+if [ "$smoke_ok" != "1" ]; then
+  RESULT="fail"; REASON="smoke_failed"
+  echo "$MAIN_SHORT" >> "$BAD"
+  log "启动冒烟失败（${SMOKE_DB}@${smoke_port}），不进入生产：$(tail -3 "$smoke_dir/smoke.err" 2>/dev/null | tr '\n' ' ' | cut -c1-200)"
+  write_status "blocked" "smoke_failed"; notify "启动冒烟失败 ${MAIN_SHORT}，生产保持上一版"
+  exit 1
+fi
+log "冒烟通过：${SMOKE_DB}@${smoke_port} 上 /api/server/health=200"
 
 # ---------- 9 打包 ----------
 stage "8/10 打包并上传"
