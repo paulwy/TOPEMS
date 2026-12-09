@@ -1198,3 +1198,20 @@ v218 之后池里只剩 1 条 P1：`POST /erp/consolidation/reports/{reportId}/s
 池结构：契约兜底桩 11 → 1（只剩 unified-core `POST /iam/permissions` 的诚实 501），
 下线候选 593 → 603；P1 1 / P2 3 不变，总数仍 719。
 
+
+## v222（BI 图表注释落库（PR #1032），719 → 716，-3；rebase 到 #1027 后重跑为 v223，数字一致）
+
+`bi.analytics_chart_annotations` 新表（`20261209130000_bi_chart_annotations.sql`，严格 B RLS）+
+`svc/analytics` 三个 handler 真读写 + 前端 `api/bi/annotation.ts` 与 `BIVisualizationPage`
+属性面板「图表注释」区块。池里 `GET/POST /widgets/{widget_id}/annotations`、
+`DELETE /api/bi/annotations/{annotation_id}` 三条从候选转为已绑定，总 719 → 716（候选 604）：
+P1 2 / P2 3 / 下线候选 599 / 契约兜底桩 1 / 非前端绑定 55 / 占位别名 37。
+
+P1 由 1 变 2 的是 `PUT /api/bi/dashboards/{dashboard_id}/links`：后端仍是本波次没动的 501，
+脚本分类随相邻窗口文案变化而漂移（v221 桩 → v221b 下线候选 → v222 P1）。它不是漏接，
+而是第二批「联动配置」的目标端点，函数体仍是 501，不做假绑定。注释三条之所以能离开候选，
+是前端 `annotationApi` 的模板路径被池的路径匹配识别，不是靠改措辞。
+
+剩余 7 条 BI 端点分布：links 读写 2 条（第二批，dashboard 落 jsonb 配置列）、drilldown 配置 2 条 +
+execute 1 条（第三批，配置同 widget 级 jsonb，execute 依赖 `ChartService` 查询链路）、
+export 1 条与 fullscreen 1 条（第四批，前端渲染能力，后端端点应下线而非补实现）。

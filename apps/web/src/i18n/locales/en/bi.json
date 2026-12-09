@@ -983,5 +983,21 @@
   "bi.bi_visualization_page.gauge_invalid": "Enter valid numbers: max must be greater than min, and value must be within range",
   "bi": {
     "drilldown_page": {}
-  }
+  },
+  "bi.bi_visualization_page.annotations_title": "Chart annotations",
+  "bi.bi_visualization_page.annotation_type": "Annotation type",
+  "bi.bi_visualization_page.annotation_type_text": "Text",
+  "bi.bi_visualization_page.annotation_type_marker": "Marker",
+  "bi.bi_visualization_page.annotation_type_region": "Region",
+  "bi.bi_visualization_page.annotation_content": "Annotation content",
+  "bi.bi_visualization_page.annotation_add": "Add annotation",
+  "bi.bi_visualization_page.annotation_empty": "No annotations yet",
+  "bi.bi_visualization_page.annotation_added": "Annotation added",
+  "bi.bi_visualization_page.annotation_add_failed": "Failed to add annotation",
+  "bi.bi_visualization_page.annotation_removed": "Annotation deleted",
+  "bi.bi_visualization_page.annotation_remove_failed": "Failed to delete annotation",
+  "bi.bi_visualization_page.annotation_delete_tooltip": "Delete this annotation",
+  "bi.bi_visualization_page.annotation_position_hint": "Annotations are anchored to the current widget position (add and delete write through immediately)",
+  "bi.bi_visualization_page.annotation_no_widget": "Select a chart widget first",
+  "bi.bi_visualization_page.annotation_content_required": "Annotation content cannot be empty"
 }

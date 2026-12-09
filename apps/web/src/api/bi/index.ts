@@ -5,6 +5,13 @@ export * from './types';
 export { generateGaugeChart } from './visualization';
 export type { GenerateGaugeChartInput, GaugeChartResult } from './visualization';
 
+export { annotationApi } from './annotation';
+export type {
+  ChartAnnotation,
+  ChartAnnotationType,
+  CreateChartAnnotationInput,
+} from './annotation';
+
 export {
   fetchDashboards,
   fetchDashboard,

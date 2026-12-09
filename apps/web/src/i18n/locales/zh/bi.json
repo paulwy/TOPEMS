@@ -978,5 +978,21 @@
   "bi.bi_visualization_page.gauge_generate": "服务端生成",
   "bi.bi_visualization_page.gauge_generate_ok": "仪表盘配置已生成",
   "bi.bi_visualization_page.gauge_generate_failed": "生成仪表盘失败",
-  "bi.bi_visualization_page.gauge_invalid": "请填写有效数字：最大值必须大于最小值，且当前值需在量程内"
+  "bi.bi_visualization_page.gauge_invalid": "请填写有效数字：最大值必须大于最小值，且当前值需在量程内",
+  "bi.bi_visualization_page.annotations_title": "图表注释",
+  "bi.bi_visualization_page.annotation_type": "注释类型",
+  "bi.bi_visualization_page.annotation_type_text": "文字",
+  "bi.bi_visualization_page.annotation_type_marker": "标记",
+  "bi.bi_visualization_page.annotation_type_region": "区域",
+  "bi.bi_visualization_page.annotation_content": "注释内容",
+  "bi.bi_visualization_page.annotation_add": "添加注释",
+  "bi.bi_visualization_page.annotation_empty": "暂无注释",
+  "bi.bi_visualization_page.annotation_added": "注释已添加",
+  "bi.bi_visualization_page.annotation_add_failed": "添加注释失败",
+  "bi.bi_visualization_page.annotation_removed": "注释已删除",
+  "bi.bi_visualization_page.annotation_remove_failed": "删除注释失败",
+  "bi.bi_visualization_page.annotation_delete_tooltip": "删除这条注释",
+  "bi.bi_visualization_page.annotation_position_hint": "注释锚定在当前组件位置（新增与删除都会立即写入服务端）",
+  "bi.bi_visualization_page.annotation_no_widget": "请先选择一个图表组件",
+  "bi.bi_visualization_page.annotation_content_required": "注释内容不能为空"
 }

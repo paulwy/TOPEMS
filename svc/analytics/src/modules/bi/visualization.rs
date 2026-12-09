@@ -1,13 +1,17 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Extension, Path, State},
     Json,
 };
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::Row;
+use topems_shared_auth::auth::Claims;
 use tracing::info;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::modules::bi::chart_service::{ChartQuery, ChartService, ChartType};
+use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
 use crate::shared::AppState;
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -314,14 +318,61 @@ pub async fn update_chart_link_config(
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
 pub async fn delete_chart_annotation(
-    State(_state): State<AppState>,
-    Path(annotation_id): Path<String>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(annotation_id): Path<Uuid>,
 ) -> Json<serde_json::Value> {
-    info!("Deleting annotation(not implemented): {}", annotation_id);
-    Json(topems_shared_core::response::error_value(
-        501,
-        "图表注释删除未接入：无注释存储，此前返回成功属假成功（Not Implemented）",
-    ))
+    info!("Deleting annotation: {}", annotation_id);
+
+    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
+        Ok(tx) => tx,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to open tenant txn: {}", e),
+            ));
+        }
+    };
+
+    let deleted = match sqlx::query(
+        r#"
+        UPDATE bi.analytics_chart_annotations
+           SET deleted_at = now(), updated_at = now()
+         WHERE id = $1 AND deleted_at IS NULL
+        RETURNING id
+        "#,
+    )
+    .bind(annotation_id)
+    .fetch_optional(&mut *tx)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to delete annotation: {}", e),
+            ));
+        }
+    };
+
+    if let Err(e) = tx.commit().await {
+        return Json(topems_shared_core::response::error_value(
+            500,
+            &format!("Failed to commit annotation delete: {}", e),
+        ));
+    }
+
+    match deleted {
+        Some(_) => Json(serde_json::json!({
+            "success": true,
+            "message": "Annotation deleted",
+            "data": { "id": annotation_id }
+        })),
+        None => Json(topems_shared_core::response::error_value(
+            404,
+            "注释不存在或已删除",
+        )),
+    }
 }
 
 #[utoipa::path(
@@ -416,14 +467,63 @@ pub async fn execute_drilldown(
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
 pub async fn get_chart_annotations(
-    State(_state): State<AppState>,
-    Path(widget_id): Path<String>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(widget_id): Path<Uuid>,
 ) -> Json<serde_json::Value> {
-    info!("Getting annotations for widget(not implemented): {}", widget_id);
-    Json(topems_shared_core::response::error_value(
-        501,
-        "图表注释读取未接入：无注释存储，此前返回空 annotations 属假成功（Not Implemented）",
-    ))
+    info!("Getting annotations for widget: {}", widget_id);
+
+    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
+        Ok(tx) => tx,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to open tenant txn: {}", e),
+            ));
+        }
+    };
+
+    let rows = match sqlx::query(
+        r#"
+        SELECT id, widget_id, annotation_type, position, content, color, created_by, created_at
+          FROM bi.analytics_chart_annotations
+         WHERE widget_id = $1 AND deleted_at IS NULL
+         ORDER BY created_at ASC
+        "#,
+    )
+    .bind(widget_id)
+    .fetch_all(&mut *tx)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to list annotations: {}", e),
+            ));
+        }
+    };
+
+    let items: Vec<ChartAnnotationResponse> = match rows
+        .iter()
+        .map(ChartAnnotationResponse::try_from_row)
+        .collect::<Result<Vec<_>, _>>()
+    {
+        Ok(items) => items,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to decode annotations: {}", e),
+            ));
+        }
+    };
+
+    let total = items.len();
+    Json(serde_json::json!({
+        "success": true,
+        "message": "List chart annotations",
+        "data": { "items": items, "total": total }
+    }))
 }
 
 #[utoipa::path(
@@ -434,15 +534,119 @@ pub async fn get_chart_annotations(
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
 pub async fn create_chart_annotation(
-    State(_state): State<AppState>,
-    Path(widget_id): Path<String>,
-    Json(_req): Json<AnnotationRequest>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(widget_id): Path<Uuid>,
+    Json(req): Json<AnnotationRequest>,
 ) -> Json<serde_json::Value> {
-    info!("Creating annotation for widget(not implemented): {}", widget_id);
-    Json(topems_shared_core::response::error_value(
-        501,
-        "图表注释创建未接入：无注释存储，此前返回随机 id 与回显内容属假成功（Not Implemented）",
-    ))
+    info!("Creating annotation for widget: {}", widget_id);
+
+    let annotation_type = req.r#type.trim().to_ascii_lowercase();
+    if !matches!(annotation_type.as_str(), "text" | "marker" | "region") {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "注释类型只支持 text / marker / region",
+        ));
+    }
+    if !req.position.is_object() {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "position 必须是 JSON 对象（标注位置）",
+        ));
+    }
+    let content = req.content.trim().to_string();
+    if content.is_empty() {
+        return Json(topems_shared_core::response::error_value(400, "注释内容不能为空"));
+    }
+    if content.chars().count() > 2000 {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "注释内容不能超过 2000 字符",
+        ));
+    }
+    let color = req
+        .color
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty());
+    if let Some(c) = color.as_deref() {
+        if c.len() > 16 || !c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '#') {
+            return Json(topems_shared_core::response::error_value(
+                400,
+                "颜色只接受 16 字符内的十六进制色值或字母数字名称",
+            ));
+        }
+    }
+
+    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
+        Ok(tx) => tx,
+        Err(e) => {
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to open tenant txn: {}", e),
+            ));
+        }
+    };
+
+    let tenant_id = tenant_uuid(&claims);
+    let created_by = claims.sub.clone();
+    let row = match sqlx::query(
+        r#"
+        INSERT INTO bi.analytics_chart_annotations
+            (widget_id, tenant_id, annotation_type, position, content, color, created_by)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING id, widget_id, annotation_type, position, content, color, created_by, created_at
+        "#,
+    )
+    .bind(widget_id)
+    .bind(tenant_id)
+    .bind(&annotation_type)
+    .bind(&req.position)
+    .bind(&content)
+    .bind(color.as_deref())
+    .bind(&created_by)
+    .fetch_one(&mut *tx)
+    .await
+    {
+        Ok(row) => row,
+        Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23503") => {
+            let _ = tx.rollback().await;
+            return Json(topems_shared_core::response::error_value(
+                404,
+                "图表组件不存在，无法添加注释",
+            ));
+        }
+        Err(e) => {
+            let _ = tx.rollback().await;
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to create annotation: {}", e),
+            ));
+        }
+    };
+
+    let created = match ChartAnnotationResponse::try_from_row(&row) {
+        Ok(item) => item,
+        Err(e) => {
+            let _ = tx.rollback().await;
+            return Json(topems_shared_core::response::error_value(
+                500,
+                &format!("Failed to decode annotation: {}", e),
+            ));
+        }
+    };
+
+    if let Err(e) = tx.commit().await {
+        return Json(topems_shared_core::response::error_value(
+            500,
+            &format!("Failed to commit annotation: {}", e),
+        ));
+    }
+
+    Json(serde_json::json!({
+        "success": true,
+        "message": "Annotation created",
+        "data": created
+    }))
 }
 
 #[utoipa::path(
@@ -467,6 +671,33 @@ pub async fn get_fullscreen_chart(
 pub struct DrilldownRequest {
     pub level: i64,
     pub filters: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ChartAnnotationResponse {
+    pub id: Uuid,
+    pub widget_id: Uuid,
+    pub annotation_type: String,
+    pub position: serde_json::Value,
+    pub content: String,
+    pub color: Option<String>,
+    pub created_by: String,
+    pub created_at: DateTime<Utc>,
+}
+
+impl ChartAnnotationResponse {
+    fn try_from_row(row: &sqlx::postgres::PgRow) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            id: row.try_get("id")?,
+            widget_id: row.try_get("widget_id")?,
+            annotation_type: row.try_get("annotation_type")?,
+            position: row.try_get("position")?,
+            content: row.try_get("content")?,
+            color: row.try_get("color")?,
+            created_by: row.try_get("created_by")?,
+            created_at: row.try_get("created_at")?,
+        })
+    }
 }
 
 #[derive(Debug, Deserialize)]

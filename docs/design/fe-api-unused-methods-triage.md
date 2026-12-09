@@ -288,6 +288,35 @@ BI 这批踩到的两个语义坑：`POST /dashboard/{id}/refresh` 并不重算�
 `analytics_dashboards.updated_at` 推到当前时间并返回 id/name（界面文案按「标记刷新」不承诺重算）；
 `create_share_link` 的 `permission` 后端不校验枚举，前端固定给 view/edit 两档，不给自由输入。
 
+**BI 五类能力立项：第一批「图表注释」已真落库（2026-12-09，池 v222；rebase 到 #1027 后重跑为 v223，数字一致）**：用户决定不再把这 10 条
+501 挂着等下架，而是立项补后端存储再接线。五类性质不同，分批做：联动 / 注释 / 下钻配置是落库类，
+下钻执行依赖真实查询链路，导出与全屏本质是前端渲染能力。第一批只做注释（3 条，PR #1032），因为它是三者里
+唯一「存储语义完全确定」的：一条注释 = 一个 widget 上的一个位置 + 一段文字。
+
+- 迁移 `database/migrations/20261209130000_bi_chart_annotations.sql` 新建 `bi.analytics_chart_annotations`
+  （`widget_id` 外键 → `bi.analytics_widgets(id)` `ON DELETE CASCADE`、`annotation_type`、
+  `position jsonb`、`content`（非空白 CHECK）、`color`、`created_by`、软删 `deleted_at`），
+  按 `20261118093000` 的严格 B 范式上 `ENABLE + FORCE RLS` + 唯一策略 `rls_tenant_isolation`
+  （含 `app.rls_system` 系统通道）+ `tenant_id` / `widget_id` 索引；回滚脚本直接 DROP 表。
+- `svc/analytics/src/modules/bi/visualization.rs` 三个 handler 改成真读写：`get_chart_annotations`
+  按 `widget_id` 列出未删注释；`create_chart_annotation` 校验 `type ∈ text/marker/region`、
+  `position` 必须是 JSON 对象、内容非空且 ≤2000 字符、`color` ≤16 字符且只允许十六进制/字母数字，
+  外键违约（widget 不存在）转 404；`delete_chart_annotation` 写 `deleted_at`，无命中返回 404。
+  三个都走 `begin_tenant_txn`（同连接设 `app.tenant_id`），查询用运行时 `sqlx::query` + `try_get`
+  （本波次不重生成 `.sqlx`，避免本地无库时编译卡死）。
+- 前端 `apps/web/src/api/bi/annotation.ts`（`list/create/remove`）+ `BIVisualizationPage` 组件属性面板的
+  「图表注释」区块：类型下拉 + 内容输入 + 添加 + 按条删除，锚点取选中组件坐标（不做假拖拽），
+  增删即写服务端并 invalidate 列表，i18n zh/en 各 16 键。
+- 池 v222：这三条（GET/POST `…/annotations`、DELETE `/bi/annotations/{id}`）连同前端调用一起离开候选，
+  总候选 604、下线候选 599（603 − 3 − 1，另一个 −1 见下条）。
+
+**v222 里 `PUT /api/bi/dashboards/{id}/links` 从「桩」漂移到 P1，不是漏接**：这条后端仍是 501
+（本批没动 links），脚本的分类却三次不同 —— v221 判「契约兜底桩」、v221b 判「下线候选」、v222 判 P1
+（写端点 + 前端零调用）。根因还是 `fn_src` 的 2500 字符窗口：注释 handler 从 501 改成真实实现后，
+相邻窗口里的 501 + 「未实现」组合消失，它的桩判据不再命中，落到「写端点未调用」。人工定性：
+**它仍是 501 未实现端点，属第二批（联动配置）待做，不是前端漏接**。这也再次印证「不要靠改文案
+去对齐分类」，要看函数体本身。
+
 **P2 弱引用 4 条的定性（2026-12-09）**：P1 收口后池里剩 4 条 P2（读 + 弱引用），逐条查清后 1 条接线、3 条定性阻塞：
 
 | 端点 | 定性 | 处理 |
