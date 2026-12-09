@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（83 条）
+## pre-commit（84 条）
 
 ### api boundary frontend（1 条）
 
@@ -34,6 +34,10 @@
 ### ci allowlist（1 条）
 
 - `allowlist-integrity` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^scripts/ci/.*\.json$|^scripts/ci/check-allowlist-integrity\.mjs$' || true)`
+
+### ci config（1 条）
+
+- `node-version-pinned` — `python3 scripts/ci/check-node-version-pin.py`
 
 ### config deploy（1 条）
 
