@@ -10,7 +10,10 @@ FROM rust:1.95-alpine AS builder
 WORKDIR /app
 
 # Install build dependencies
-RUN apk add --no-cache musl-dev openssl-dev openssl-libs-static pkgconfig protobuf
+# protobuf-dev 必装：etcd-client 的 build.rs 要 protoc 编译 proto/etcd/*，其中 import 了
+# google/protobuf/descriptor.proto 等 well-known 类型；仅装 protobuf（运行时库）不含
+# /usr/include/google/protobuf/*.proto，会报「File not found」（与 Dockerfile.service 同因）。
+RUN apk add --no-cache musl-dev openssl-dev openssl-libs-static pkgconfig protobuf protobuf-dev
 
 # Copy workspace files for dependency caching
 COPY Cargo.toml Cargo.lock ./

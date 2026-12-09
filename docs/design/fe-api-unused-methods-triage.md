@@ -1617,6 +1617,28 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 期间并行会话的 #1194/#1195/#1196 又在 `erp/consolidation/reports.rs` 引入 4 处 rustfmt 违规，
 已用独立 fmt PR #1198（`c18c89759`）修掉。
 
+## 第四十批：IAM 用户权限与用户岗位端点真实 HTTP 状态（v266，PR #1202）
+
+`svc/unified-core/src/modules/iam/user_permission.rs`（394 行，2 handler，17 处错误返回）与
+`user_position.rs`（469 行，5 handler，16 处错误返回）同样全裸 `Json(error_value(...))` → HTTP 200。
+
+### 处理
+
+- 两文件各新增 `err_json(code, msg) -> Response` helper；
+- user_permission：17 处改 `err_json`，`get`/`update` 均 400/404/500；
+- user_position：16 处改 `err_json`，get/assign/batch 为 500，unassign 为 404+500，
+  `get_position_users` 500；内部 `user_positions_response(rows)` 辅助函数返回类型改 `Response`
+  并在末尾补 `.into_response()`；
+- 7 个 handler 签名 `-> Response`，6 处成功 `Json(json!{...})` 补 `.into_response()`；
+- 7 段 utoipa responses 补齐（user-permissions 400/404/500、unassign 404/500），
+  spec 3 个 op（`user-permissions/{user_id}` get/put、`users/{user_id}/positions/{position_id}` delete）同步。
+
+### 本批结论（第四十批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v266 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
