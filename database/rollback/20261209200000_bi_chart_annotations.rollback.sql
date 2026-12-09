@@ -1,6 +1,6 @@
 -- 回滚：移除 bi.analytics_chart_annotations（BI 图表注释表）
 --
--- 对应正向迁移：20261209130000_bi_chart_annotations.sql
+-- 对应正向迁移：20261209200000_bi_chart_annotations.sql
 --
 -- 说明：
 --   - 表在正向迁移时才创建，此前不存在。回滚直接 DROP TABLE，连带策略、索引、外键。
