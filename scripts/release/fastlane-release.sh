@@ -311,19 +311,23 @@ mkdir -p "$smoke_dir"
 smoke_src="$HOME/cargo-target/topems/release/topems-server"
 [ -f "$smoke_src" ] || smoke_src="$WT/target/release/topems-server"
 cp "$smoke_src" "$smoke_dir/topems-server"; chmod +x "$smoke_dir/topems-server"
-# 冒烟库不存在就建一个空库：只用于启动自检，不承载业务数据
-if ! /opt/homebrew/bin/psql "postgres:///$SMOKE_DB?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
-  /opt/homebrew/bin/createdb "$SMOKE_DB" >/dev/null 2>&1 || true
+# 每个 sha 用独立空库：避免两轮/两路冒烟抢同一库的迁移锁，导致启动挂住
+smoke_db="${SMOKE_DB}_${MAIN_SHORT}"
+/opt/homebrew/bin/psql "postgres:///postgres?host=/tmp" -c 'select 1' >/dev/null 2>&1 \
+  || log "注意：本机 postgres 不可达，冒烟大概率失败"
+if ! /opt/homebrew/bin/psql "postgres:///$smoke_db?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
+  /opt/homebrew/bin/dropdb --if-exists "$smoke_db" >/dev/null 2>&1 || true
+  /opt/homebrew/bin/createdb "$smoke_db" >/dev/null 2>&1 || true
 fi
-if ! /opt/homebrew/bin/psql "postgres:///$SMOKE_DB?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
-  log "冒烟环境不可用：冒烟库 ${SMOKE_DB} 无法连接，本轮不发布（不拉黑）"
+if ! /opt/homebrew/bin/psql "postgres:///$smoke_db?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
+  log "冒烟环境不可用：冒烟库 ${smoke_db} 无法连接，本轮不发布（不拉黑）"
   write_status "blocked" "smoke_db_unavailable"; notify "冒烟库不可用，本轮未发布"
   exit 1
 fi
-( cd "$smoke_dir" && DATABASE_URL="postgres:///$SMOKE_DB?host=/tmp" SERVER_PORT="$smoke_port" BIND_ADDR=127.0.0.1 MIGRATE_URL="" ./topems-server >smoke.out 2>smoke.err & echo $! > smoke.pid )
+( cd "$smoke_dir" && DATABASE_URL="postgres:///$smoke_db?host=/tmp" SERVER_PORT="$smoke_port" BIND_ADDR=127.0.0.1 MIGRATE_URL="" ./topems-server >smoke.out 2>smoke.err & echo $! > smoke.pid )
 smoke_pid="$(cat "$smoke_dir/smoke.pid" 2>/dev/null || true)"
 smoke_ok=0
-for _i in $(seq 1 60); do
+for _i in $(seq 1 90); do
   [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${smoke_port}/api/server/health" 2>/dev/null)" = "200" ] && { smoke_ok=1; break; }
   # 进程已经退出就不用再等：属于启动崩溃，不是慢启动
   if [ -n "$smoke_pid" ] && ! kill -0 "$smoke_pid" 2>/dev/null; then break; fi
@@ -331,25 +335,33 @@ for _i in $(seq 1 60); do
 done
 smoke_alive=0
 [ -n "$smoke_pid" ] && kill -0 "$smoke_pid" 2>/dev/null && smoke_alive=1
-if [ -n "$smoke_pid" ]; then kill "$smoke_pid" 2>/dev/null || true; sleep 1; kill -9 "$smoke_pid" 2>/dev/null || true; fi
+if [ -n "$smoke_pid" ]; then kill "$smoke_pid" 2>/dev/null || true; fi
+sleep 1
+# 兜底按端口回收：冒烟进程若没被 pid 杀掉，会长期占住冒烟口，连带把后续轮次误判为「端口被占」
+port_pids="$(lsof -nP -tiTCP:"$smoke_port" -sTCP:LISTEN 2>/dev/null | tr '\n' ' ')"
+# shellcheck disable=SC2086
+[ -n "$port_pids" ] && kill -9 $port_pids 2>/dev/null || true
+if [ -n "$smoke_pid" ]; then kill -9 "$smoke_pid" 2>/dev/null || true; fi
 if [ "$smoke_ok" != "1" ]; then
   # 归档本轮的 stderr，便于事后区分「panic」与「环境/慢启动」
   cp "$smoke_dir/smoke.err" "$DIR/smoke/${MAIN_SHORT}.err" 2>/dev/null || true
   smoke_err_head="$(head -c 400 "$smoke_dir/smoke.err" 2>/dev/null | tr '\n' ' ')"
+  /opt/homebrew/bin/dropdb --if-exists "$smoke_db" >/dev/null 2>&1 || true
   if [ "$smoke_alive" = "1" ]; then
     # 进程活着但 120s 没就绪：慢启动/环境抖动，不拉黑代码，本轮不发布
     RESULT="fail"; REASON="smoke_timeout"
-    log "启动冒烟超时（${SMOKE_DB}@${smoke_port}，120s 未就绪，进程仍在运行），本轮不发布、不拉黑"
+    log "启动冒烟超时（${smoke_db}@${smoke_port}，180s 未就绪，进程仍在运行），本轮不发布、不拉黑"
     write_status "blocked" "smoke_timeout"; notify "启动冒烟超时 ${MAIN_SHORT}，生产保持上一版"
   else
     RESULT="fail"; REASON="smoke_failed"
     echo "$MAIN_SHORT" >> "$BAD"
-    log "启动冒烟失败（${SMOKE_DB}@${smoke_port}，进程已退出），不进入生产：${smoke_err_head:-（stderr 为空）}"
+    log "启动冒烟失败（${smoke_db}@${smoke_port}，进程已退出），不进入生产：${smoke_err_head:-（stderr 为空）}"
     write_status "blocked" "smoke_failed"; notify "启动冒烟失败 ${MAIN_SHORT}，生产保持上一版"
   fi
   exit 1
 fi
-log "冒烟通过：${SMOKE_DB}@${smoke_port} 上 /api/server/health=200"
+log "冒烟通过：${smoke_db}@${smoke_port} 上 /api/server/health=200"
+/opt/homebrew/bin/dropdb --if-exists "$smoke_db" >/dev/null 2>&1 || true
 
 # ---------- 9 打包 ----------
 stage "8/10 打包并上传"
