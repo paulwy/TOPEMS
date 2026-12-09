@@ -5,7 +5,7 @@
 set -euo pipefail
 
 PR="${1:?用法: scripts/pr-merge.sh <PR号> [--squash] [-repo o/n]}"; shift || true
-METHOD="--squash"; REPO_ARGS=(); ADMIN=0; CHECK_ONLY=0
+METHOD="--squash"; REPO_ARGS=()  # bash 3.2 + set -u 下空数组展开会报 unbound，凡用到都走 ${REPO_ARGS[@]+...}; ADMIN=0; CHECK_ONLY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --squash|--merge|--rebase) METHOD="$1"; shift ;;
@@ -16,7 +16,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner "${REPO_ARGS[@]}")
+REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner ${REPO_ARGS[@]+"${REPO_ARGS[@]}"})
 HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
 PR_STATE=$(gh api "repos/$REPO/pulls/$PR" --jq .state)
 
@@ -55,7 +55,7 @@ if [[ "$FAIL" -ne 0 ]]; then
     [[ -f "$LEDGER" ]] || { echo "# 合并放行留痕（2026-12）" > "$LEDGER"; echo "" >> "$LEDGER"; echo "| 时间 | PR | 身份 | 原因 | 合并 commit |" >> "$LEDGER"; echo "| --- | --- | --- | --- | --- |" >> "$LEDGER"; }
     echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | $REASON | 待补 |" >> "$LEDGER"
     echo "→ 已写入 $LEDGER，合完请补 commit 并提交该文件" >&2
-    gh pr merge "$PR" "$METHOD" --admin --delete-branch=false "${REPO_ARGS[@]}"
+    gh pr merge "$PR" "$METHOD" --admin --delete-branch=false ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
     exit $?
   fi
   echo "拒绝合并。若确属基础设施阻塞，使用：TOPEMS_MERGE_BYPASS=\"原因\" scripts/pr-merge.sh $PR --admin" >&2
@@ -64,4 +64,4 @@ fi
 
 echo "→ 闸门通过，head=${HEAD_SHA:0:9}"
 [[ "$CHECK_ONLY" -eq 1 ]] && { echo "（--check-only，不执行合并）"; exit 0; }
-gh pr merge "$PR" "$METHOD" --delete-branch=false "${REPO_ARGS[@]}"
+gh pr merge "$PR" "$METHOD" --delete-branch=false ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
