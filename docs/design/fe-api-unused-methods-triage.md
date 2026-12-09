@@ -1205,6 +1205,58 @@ resolve/stats），其余为相对写法，`check-route-annotation-paths.py` 确
 避免同模块一半真一半假。池 582/578 不变（P0 0 / P1 1 / P2 3）：501 不等于下线，端点仍然存在。
 nextest 1839 项全过（`test_sync_status_serialization` 等类型序列化单测保留）。
 
+## 第二十七批：erp 知识图谱 / 元数据 / 血缘影响 / 数据目录整家族诚实化（v253，PR #1163）
+
+沿用第二十六批的判定口径（`sqlx` 0 次 + 进程内 `LazyLock` 存储 + 硬编码种子），同片还有四个模块，
+共 42 条端点，一起处理避免「同一片一半真一半假」：
+
+**一、`master_data_graph.rs`（2055 行，0 sqlx，14 条）**
+
+`KnowledgeGraphStore` 六个 `RwLock<Vec<_>>`（graph_nodes / graph_edges / concepts / triples /
+inference_rules / initialized），`ensure_knowledge_graph_initialized()` 按 6 个域
+（客户 5 个 / 供应商 4 个 / 物料 6 个 / 员工 4 个 / 会计科目 3 个 / 组织 3 个）现编节点，
+实体名写死 `C001 华信科技有限公司`、`C002 盛达贸易集团`、`C003 恒泰制造股份` 等，
+地址统一「北京市朝阳区」「上海市浦东新区」，边按域内/跨域规则批量生成。
+图遍历、最短路径、多跳、三元组推理、相似实体与关联推荐全部对这张内存图做算法。
+文件 2055→619 行，删除存储段、`// ==== 图算法实现 ====` 与 `// ==== 推荐引擎实现 ====` 两整段。
+
+**二、`master_data_metadata.rs`（899 行，0 sqlx，11 条）**
+
+`MetadataStore` 三个 `tokio::sync::Mutex<Vec<_>>`（schemas / records / relations），
+`ensure_metadata_initialized()` 预置 `schema-customer-v1`「客户元数据」等硬编码 schema
+（字段名 `customer_name`、类型 String、required 等全在代码里）。创建/更新 schema、记录校验、
+upsert、查询、关系登记全部内存操作。文件 899→378 行。
+
+**三、`master_data_lineage_impact.rs`（1299 行，0 sqlx，10 条）**
+
+`LineageTraceStore`（nodes / edges / impact_reports / initialized），
+`ensure_lineage_trace_initialized()` 按 8 个域与 `CUST001 华信科技`、`CUST002 盛达贸易`、
+`CUST003 恒泰制造` 等实体现编血缘节点与边。溯源、上下游、数据来源、影响分析、
+关键路径、环检测全部对内存图计算。文件 1299→341 行；
+删除三处「功能」段（Part 1/2/3），保留三个 Handler 段。
+
+**四、`master_data_catalog.rs`（694 行，0 sqlx，7 条）**
+
+`DataCatalogStore`（entries / initialized），`ensure_catalog_initialized()` 预置
+`catalog-001`「客户主数据」（负责部门「销售部」、负责人「张三」）等种子。检索、条目 CRUD、
+热度榜、统计全部内存计算。文件 694→247 行。
+
+处理：42 条统一 `not_implemented`（四条文案：GRAPH / METADATA / LINEAGE / CATALOG），
+删除四个 store 与初始化器（含全部种子）、图算法与推荐引擎、血缘/影响/目录的全部私有实现；
+清掉随之失效的 `LazyLock`、`RwLock`、`HashSet`、`VecDeque`、`TopemsError` 导入。
+types 与请求 DTO 保留待整模块下线清理。`cargo check -p topems-erp` 0 error 0 warning。
+
+契约：42 个 operation 的 `responses`——保留原 200（`get_graph_stats` 原有 500 一并归一为
+「服务内部错误」），统一补 501（写明内存种子形态）与 500 的纯 description。
+paths/ops 仍 4254/5780，逐 leaf 比对 84 处差异全部落在目标 op 的 `responses` 内；
+注解路径全部为相对写法，`check-route-annotation-paths.py` 未登记漂移 0。
+
+### 本批结论（第二十七批）
+
+池内 16 条（graph 5、metadata 4、lineage 4、catalog 3 类）从「对硬编码种子算图/算元数据」变为诚实 501；
+池外 26 条一并处理。池 582/578 不变（P0 0 / P1 1 / P2 3），501 不等于下线。
+nextest 1839 项全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
