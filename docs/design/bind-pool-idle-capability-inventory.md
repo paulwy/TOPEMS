@@ -1612,3 +1612,10 @@ handler 要求科目与期间范围必传（缺失 400，不返回全库流水�
 `finance/cqrs_routes.rs` 8 条走进程内 `CqrsContext`（内存事件存储 + 内存视图）的端点改 501，
 其中 `rebuild_views` 先保留 finance:admin 强制检查；同文件 `list_events_paginated` / `replay_view`
 已走 `PgCqrsContext`，保持不动。前端三端与其它服务均不调用该前缀。池不变：582 候选 / 578 下线候选。
+
+## v259（finance 事件管道/Saga 内存模拟清理，582/578 不变，#1177）
+
+`finance/event_routes.rs` 8 条（handlers / process / sagas 列表与详情 / start / compensate /
+saga stats / pipeline stats）由进程内模拟改为 501：事件只进内存发布器、副作用无执行者、
+Saga step 不发真实调用且不落库。域层 `EventPipeline`/`SagaCoordinator` 保留供单测。
+前端三端与其它服务零引用。池不变：582 候选 / 578 下线候选。
