@@ -1363,7 +1363,10 @@ pub async fn suggestion_to_requisition(
     let unit: Option<String> = existing.try_get("unit").ok();
     let spec: Option<String> = existing.try_get("specification").ok();
     let qty: f64 = existing.try_get("suggested_quantity").unwrap_or(0.0);
-    let mut supplier_id: Option<Uuid> = existing.try_get::<Option<Uuid>, _>("supplier_id").ok().flatten();
+    let mut supplier_id: Option<Uuid> = existing
+        .try_get::<Option<Uuid>, _>("supplier_id")
+        .ok()
+        .flatten();
     let mut supplier_name: Option<String> = existing.try_get("supplier_name").ok();
     let suggestion_number: String = existing
         .try_get::<String, _>("suggestion_number")

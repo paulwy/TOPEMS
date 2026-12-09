@@ -304,7 +304,11 @@ pub async fn list_materials(
     let mut materials: Vec<MaterialQuota> = Vec::new();
     let mut seen: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
     for row in rows {
-        let material_code: String = row.try_get::<Option<String>, _>("material_code").ok().flatten().unwrap_or_default();
+        let material_code: String = row
+            .try_get::<Option<String>, _>("material_code")
+            .ok()
+            .flatten()
+            .unwrap_or_default();
         let supplier_id: Option<String> = row.try_get("supplier_id").ok().flatten();
         let Some(supplier_id) = supplier_id else {
             continue;
