@@ -1793,6 +1793,12 @@
         "path": "/api/info",
         "class": "info-probe",
         "reason": "unified-core/shared-core 版本探针（legacy alias 注册），属运维面，不进业务契约"
+      },
+      {
+        "method": "POST",
+        "path": "/api/erp/consolidation/reports/generate",
+        "class": "stub-compat",
+        "reason": "generate_report 是未接入的占位 handler（源码注释明确「不进 OpenAPI」），线上注册只为历史别名兜底；写入走 POST /api/erp/consolidation/reports，故不入对外契约"
       }
     ]
   },
