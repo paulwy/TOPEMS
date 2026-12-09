@@ -86,7 +86,11 @@ pub async fn get_data_lineage(
                     return ApiResponse::from(TopemsError::internal("解析 last_synced_at 失败", e));
                 }
             };
-            let status: String = row.try_get("status").unwrap_or_default();
+            let status: String = row
+                .try_get::<Option<String>, _>("status")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
 
             // 构建血缘节点：来源服务 → ERP 本地引用
             let mut references = Vec::new();

@@ -148,7 +148,7 @@ pub async fn get_wms_dashboard(
     let location_utilization: f64 = utilization_row
         .as_ref()
         .ok()
-        .and_then(|r| r.try_get::<f64, _>("avg_util").ok())
+        .and_then(|r| r.try_get::<Option<f64>, _>("avg_util").ok().flatten())
         .unwrap_or(0.0);
 
     // 出入库趋势（近 7 日）—— 防御式：失败返回空数组
@@ -1028,7 +1028,7 @@ pub async fn list_inventory_by_warehouse(
                 .sum();
             let total_value: f64 = items
                 .iter()
-                .filter_map(|r| r.try_get::<f64, _>("total_value_f8").ok())
+                .filter_map(|r| r.try_get::<Option<f64>, _>("total_value_f8").ok().flatten())
                 .sum();
 
             ApiResponse::success(
