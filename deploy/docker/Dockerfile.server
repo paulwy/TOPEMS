@@ -28,6 +28,10 @@ COPY database/ ./database/
 COPY config/ ./config/
 # workspace 成员 tools/migration-sdk 被 Cargo.toml 引用，缺了 cargo 直接 failed to load manifest
 COPY tools/ ./tools/
+# sqlx 离线查询缓存：analytics 等 crate 的 query! 宏在 SQLX_OFFLINE=true 下读取 .sqlx/，
+# 缺了 COPY 或未设离线变量时，容器内无 DATABASE_URL 会报
+# "set DATABASE_URL to use query macros online, or run cargo sqlx prepare"（与 Dockerfile.service 对齐）。
+COPY .sqlx ./.sqlx
 # server/src/registry.rs 用 include_str! 内嵌 API 文档
 COPY docs/api/ ./docs/api/
 
@@ -39,6 +43,9 @@ COPY vendor/ ./vendor/
 # 说明：vendor/swagger-ui-*.zip 不会被使用——svc/server 显式关闭了 unified-core 的
 # `swagger-ui` feature（见 svc/server/Cargo.toml 注释），构建期不触发 utoipa-swagger-ui
 # 的下载/解压逻辑；该 zip 仅对开启该 feature 的本地/其他构建有用。
+
+# 编译期使用 .sqlx 缓存，不连数据库（迁移由运行时/独立任务执行）
+ENV SQLX_OFFLINE=true
 
 # 编译模块化单体二进制（release，stripped 由运行时处理）
 RUN cargo build --release -p topems-server --bin topems-server
