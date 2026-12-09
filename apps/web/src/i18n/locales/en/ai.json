@@ -1242,5 +1242,9 @@
   "ai.business_copilot.records_invalid_json": "Selected records are not valid JSON",
   "ai.business_copilot.records_not_array": "Selected records must be a JSON array",
   "ai.business_copilot.records_bad_item": "Each item needs string record_type and record_id",
-  "ai.business_copilot.records_save_failed": "Failed to save selected records"
+  "ai.business_copilot.records_save_failed": "Failed to save selected records",
+  "ai.governance_dashboard.export_report": "Export report",
+  "ai.governance_dashboard.exporting": "Exporting…",
+  "ai.governance_dashboard.export_ok": "Governance report exported",
+  "ai.governance_dashboard.export_fail": "Failed to export the governance report"
 }

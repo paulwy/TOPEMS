@@ -14,7 +14,7 @@
  * - 建议和改进项
  */
 
-import { apiClient } from '../client';
+import { apiClient, downloadBlob } from '../client';
 import type { ApiResponse } from '../client';
 
 // ============================================================================
@@ -297,4 +297,18 @@ export async function getRecommendations(
 export async function refreshDashboardCache(): Promise<ApiResponse<void>> {
   // 对齐 core 契约 stub（/governance/refresh POST）
   return apiClient.core.post(`/governance/refresh`);
+}
+
+/**
+ * 导出治理报告
+ *
+ * 后端 `GET /dsh/governance/export` 按 `time_range` 现算仪表盘数据，以 JSON 附件的
+ * `Content-Disposition` 直接下发（`governance-report.json`）。PDF/Excel 尚未实现，
+ * 所以这里不提供 format 参数——避免前端选 PDF 拿到 JSON 的错配。
+ */
+export async function exportGovernanceReport(timeRange: TimeRange = '24h'): Promise<Blob> {
+  return downloadBlob('ai', '/dsh/governance/export', {
+    params: { time_range: timeRange },
+    timeout: 60_000,
+  });
 }
