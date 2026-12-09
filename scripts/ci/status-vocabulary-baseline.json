@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T12:46:39.939Z",
+  "generated_at": "2026-12-09T19:20:12.942Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1172,8 +1172,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/MaterialManagementPage.tsx:32",
-            "svc/erp/src/models/consolidation.rs:513",
-            "svc/erp/src/models/consolidation.rs:694"
+            "svc/erp/src/models/consolidation.rs:515",
+            "svc/erp/src/models/consolidation.rs:696"
           ]
         },
         {
@@ -1452,7 +1452,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:194",
-            "svc/finance/src/services/finance/voucher.rs:375"
+            "svc/finance/src/services/finance/voucher.rs:376"
           ]
         },
         {
@@ -6246,7 +6246,7 @@
       "values": [
         {
           "value": "active",
-          "count": 52,
+          "count": 51,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AssetManagementPage.tsx:29",
@@ -6280,8 +6280,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/MaterialManagementPage.tsx:32",
-            "svc/erp/src/models/consolidation.rs:513",
-            "svc/erp/src/models/consolidation.rs:694"
+            "svc/erp/src/models/consolidation.rs:515",
+            "svc/erp/src/models/consolidation.rs:696"
           ]
         },
         {
@@ -6292,6 +6292,16 @@
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
             "apps/web/src/components/erp/components/VoucherTable.tsx:207",
             "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
+          ]
+        },
+        {
+          "value": "confirmed",
+          "count": 8,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
+            "svc/erp/src/models/material.rs:910",
+            "svc/erp/src/models/meeting_room.rs:175"
           ]
         },
         {
@@ -6312,16 +6322,6 @@
             "apps/web/src/components/erp/VehiclePage.tsx:28",
             "svc/erp/src/models/asset.rs:161",
             "svc/erp/src/models/asset.rs:304"
-          ]
-        },
-        {
-          "value": "confirmed",
-          "count": 7,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
-            "svc/erp/src/models/material.rs:910",
-            "svc/erp/src/models/meeting_room.rs:175"
           ]
         },
         {
@@ -7279,7 +7279,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:194",
-            "svc/finance/src/services/finance/voucher.rs:375"
+            "svc/finance/src/services/finance/voucher.rs:376"
           ]
         }
       ],
@@ -11397,7 +11397,7 @@
           "samples": [
             "svc/unified-core/src/modules/audit/login_status.rs:17",
             "svc/unified-core/src/modules/automation/mod.rs:1808",
-            "svc/unified-core/src/modules/iam/auth.rs:113"
+            "svc/unified-core/src/modules/iam/auth.rs:125"
           ]
         },
         {
