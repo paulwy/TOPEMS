@@ -963,6 +963,8 @@ export const CORE_PERMISSION_CODES: string[] = [
   'ai:read',
   'ai:write',
   'analytics:admin',
+  'analytics:viz:read',
+  'analytics:viz:write',
   'aps:capacity:create',
   'aps:capacity:delete',
   'aps:capacity:read',

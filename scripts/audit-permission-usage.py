@@ -148,8 +148,9 @@ def main() -> int:
                 print(f'    - {c}  ← {", ".join(report["fe_evidence"][c][:2])}')
 
     if args.write_report:
-        path = os.path.join(ROOT, 'docs', 'audit', '2026-11',
-                            f'permission-code-usage-{datetime.date.today().isoformat()}.md')
+        today = datetime.date.today()
+        path = os.path.join(ROOT, 'docs', 'audit', today.strftime('%Y-%m'),
+                            f'permission-code-usage-{today.isoformat()}.md')
         lines = [
             '# 权限码使用面分级（B4）',
             '',

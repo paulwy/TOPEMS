@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1099
-    ledger_rows_14digit: 1085
+    ledger_rows: 1144
+    ledger_rows_14digit: 1130
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261208070000"
+    anchor: "20261209120000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -103,6 +103,10 @@ ledger_evidence:
       1099 行 / max 20261208070000 / failed 0 / 14 位 1085 / 旧 3 位 14；
       DROP TABLE 预演 0 行（上限 0），应用后 erp.core_erp_materials 已不存在（to_regclass = NULL）。
       账本前两条 20261208050000（04:57）/ 20261208060000（05:11）由 finance AR/AP 并行会话先行应用，本窗口未重放
+      2026-12-09 07:09:19 apply-forward 窗口（--only 20261209000000,20261209120000，锚点 20261208530000）应用后复核：
+      1144 行 / max 20261209120000 / failed 0 / 14 位 1130 / 旧 3 位 14；
+      07:43:57 两条授权 INSERT 首版未设 app.rls_system，标准迁移账号 topems_owner 下会静默空转，
+      回滚后补 RLS 系统通道重放成功（账本 sha384 已更新，授权 analytics:viz 6 行 / erp:mdm:admin+ticket:read 8 行，无重复）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -4318,6 +4322,13 @@ pending_forward_patches:
     effect: "把 A1~A4b 的 19 条菜单 tuple 按模板口径重种进 public.core_menus：tenant_id IS NULL、JOIN core_menu_groups ON g.code=v.group_code AND g.tenant_id IS NULL，冲突走全局唯一索引 (code) WHERE tenant_id IS NULL AND deleted_at IS NULL。修复 20261208210000~20261208280000 八条迁移因「组行 tenant_id 为 NULL、迁移却按默认租户 join」导致的生产静默空写（账本 success 但 core_menus 0 行）。权限码/路径/排序沿用原迁移，不新增权限码"
     destructive_scan: "纯 INSERT ... ON CONFLICT DO UPDATE（19 行 upsert），无 DELETE/TRUNCATE/DROP/ALTER"
     note: "唯一偏差：源迁移把「移动端授权 mobile-delegations」挂在不存在的组 'process'，本迁移改挂已存在的 'mobile_process'（移动端流程），与 FE 导航归属一致。已在生产用 BEGIN/ROLLBACK 预演验证：19 行全部命中插入，ON CONFLICT 部分索引推断成立"
+  - version: "20261209120000"
+    file: "database/migrations/20261209120000_analytics_viz_scope_permissions.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 07:09:19 生产 success（apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000）；应用后账本 max=20261209120000。analytics:viz:read/write 各授 admin/bi_manager/tenant_admin，共 6 行，无重复授权。应用前 core_permissions/core_role_permissions data-only 备份：~/backups/topems_prod-perms-pre-20261209-070825.data.sql；回滚见迁移文件尾 ROLLBACK。【RLS 修正重放 2026-12-09 07:43】首版授权 INSERT 未设 app.rls_system，标准迁移账号 topems_owner 下会因 core_roles/core_role_permissions 的 FORCE RLS 读到 0 行而静默空转（首次由 xingzhai 超级用户执行，6 行授权实际正确）。已在授权 INSERT 前补 SELECT set_config('app.rls_system','on',true) 与 app.tenant_id 系统租户；07:43:57 先回滚（删 6 条授权、2 个码、2 条账本 success 行；重放前备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql 与 .ledger.csv），再经 apply-forward --anchor 20261208530000 --only 重放成功，账本 sha384=798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc，授权仍为 6 行、无重复。"
+    effect: "权限字典补 2 条：analytics:viz:read / analytics:viz:write（resource=analytics:viz，level=1），并授 bi_manager / tenant_admin / admin。幂等 NOT EXISTS；不建表、不改既有行。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... SELECT 写 core_permissions、1 条 INSERT ... SELECT 写 core_role_permissions，均带 NOT EXISTS 幂等守卫。"
+    note: "2026-12-09 补 BI 可视化/下钻细码：svc/analytics 以 security(BearerAuth=[analytics:viz:read|write]) 声明，但 database/ 从未播种，生产 analytics:% 仅 analytics:admin，导致前端入口恒不可见。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
@@ -5081,8 +5092,8 @@ backfilled_legacy_versions:
     note: "2026-12-09 补登 #957；补台账登记，并将加约束改为幂等。"
   - version: "20261209000000"
     file: "database/migrations/20261209000000_declare_erp_mdm_ticket_permissions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：新增权限声明迁移，账本无 success 行（version > 锚点 20261208070000）。"
+    status: applied
+    ledger_evidence: "2026-12-09 07:09:19 生产 success（apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000）；应用后账本 max=20261209120000。erp:mdm:admin、ticket:read 各授 admin/erp_manager/ticket_manager/tenant_admin，共 8 行，无重复授权。应用前 core_permissions/core_role_permissions data-only 备份：~/backups/topems_prod-perms-pre-20261209-070825.data.sql；回滚按 code 先删 core_role_permissions 再删 core_permissions（NOT EXISTS 幂等，可安全重放）。【RLS 修正重放 2026-12-09 07:43】首版授权 INSERT 未设 app.rls_system，标准迁移账号 topems_owner 下会因 FORCE RLS 静默空转（首次由 xingzhai 超级用户执行，8 行授权实际正确）。已在授权 INSERT 前补 SELECT set_config('app.rls_system','on',true) 与 app.tenant_id 系统租户；07:43:57 先回滚（删 8 条授权、2 个码、2 条账本 success 行；重放前备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql 与 .ledger.csv），再经 apply-forward --anchor 20261208530000 --only 重放成功，账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2，授权仍为 8 行、无重复。"
     effect: "补声明两个已在用但 core_permissions 未登记的权限码：erp:mdm:admin（11 条 MDM/网关路由的 security 声明与前端入口）、ticket:read（工单反馈列表与导航）；并按既有域管理员口径授予 erp_manager/ticket_manager/tenant_admin/admin。两段 INSERT 均 NOT EXISTS 幂等。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 INSERT ... SELECT（权限码与角色授权，均带 NOT EXISTS）。"
     note: "2026-12-09 权限三向对齐：补齐 Perm-Gate 检测到的未登记权限码。"
