@@ -406,6 +406,9 @@ ops/*.out
 ops/*.root
 ops/*.state
 ops/logs/
+# launchd 巡检的运行态目录（日志/上次退出码，由 wrapper 写入）
+ops/patrol/
+ops/ledger/
 
 # relocate-docs 的移动留痕（生成物，门禁已改模式扫描，不依赖它）
 scripts/.relocate-docs.map.json

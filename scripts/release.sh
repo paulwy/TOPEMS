@@ -9,6 +9,7 @@
 #   ./scripts/release.sh draft            # 生成草案到 docs/changelog/draft.md
 #   ./scripts/release.sh tag <VERSION>    # 校验 CHANGELOG 已含 <VERSION> 后打 tag
 #   ./scripts/release.sh check            # 只校验（不写文件、不打 tag）
+#   ./scripts/release.sh ledger           # 只跑生产账本 checksum 漂移前置（不写文件、不打 tag）
 #
 # 说明：
 #   - tag 支持 semver（v1.2.3）与构建序号（V473）两种命名
@@ -33,6 +34,38 @@ check_changelog_present() {
   echo "✅ CHANGELOG.md 存在且含 [未发布] 章节"
 }
 
+# 生产账本 checksum ↔ 仓库字节 漂移前置（#1059 的「发布前 job」那一半）。
+# 通道二选一：TOPEMS_PROD_LEDGER_JSON（离线快照）/ TOPEMS_PROD_SSH_HOST（只读 ssh）。
+# 都没配 → 跳过并提示；RELEASE_REQUIRE_LEDGER=1 时缺通道/读不到账本都直接阻断。
+# 退出码口径见 scripts/ci/check-prod-ledger-drift.py 头部：0=一致、1=漂移、2=核对不可信、3=读不到。
+prod_ledger_preflight() {
+  local json="${TOPEMS_PROD_LEDGER_JSON:-}" host="${TOPEMS_PROD_SSH_HOST:-}"
+  local -a args=()
+  if [ -n "$json" ]; then
+    args=(--ledger-json "$json")
+  elif [ -n "$host" ]; then
+    args=(--ssh-host "$host")
+  else
+    echo "⚠️  未配置 TOPEMS_PROD_SSH_HOST / TOPEMS_PROD_LEDGER_JSON，跳过生产账本漂移前置"
+    if [ "${RELEASE_REQUIRE_LEDGER:-0}" = "1" ]; then
+      die "RELEASE_REQUIRE_LEDGER=1：要求账本核对，但没有任何读取通道"
+    fi
+    return 0
+  fi
+
+  local rc=0
+  python3 "$ROOT/scripts/ci/check-prod-ledger-drift.py" "${args[@]}" || rc=$?
+  case "$rc" in
+    0) echo "✅ 生产账本 checksum 与仓库字节一致" ;;
+    1) die "生产账本 checksum 漂移：先按 I3 登记（scripts/ci/migration-checksum-drift-allow.json）或回退字节，再打 tag" ;;
+    3) echo "⚠️  生产账本读不到（DB-UNREACHABLE）——不作为漂移处理"
+       if [ "${RELEASE_REQUIRE_LEDGER:-0}" = "1" ]; then
+         die "RELEASE_REQUIRE_LEDGER=1：账本读不到即阻断发布"
+       fi ;;
+    *) die "账本核对本身失败（退出码 ${rc}），拒绝放行" ;;
+  esac
+}
+
 do_draft() {
   check_changelog_present
   local tag
@@ -53,6 +86,7 @@ do_tag() {
     echo "   → 请先: python3 $GEN --write，核对后将 [未发布] 转为版本章节并提交"
     die "CHANGELOG 未包含版本 ${version}，拒绝打 tag"
   fi
+  prod_ledger_preflight
   git -C "$ROOT" tag -a "$version" -m "Release $version"
   echo "✅ 已打 tag: ${version}（CHANGELOG 已含对应章节）"
   echo "→ 推送: git push origin $version 触发发布 CI"
@@ -71,5 +105,6 @@ case "${1:-}" in
   draft)  do_draft ;;
   tag)    do_tag "${2:-}" ;;
   check)  do_check ;;
-  *) echo "用法: $0 {draft|tag <VERSION>|check}"; exit 1 ;;
+  ledger) prod_ledger_preflight ;;
+  *) echo "用法: $0 {draft|tag <VERSION>|check|ledger}"; exit 1 ;;
 esac
