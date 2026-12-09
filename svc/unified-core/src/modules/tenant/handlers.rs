@@ -509,10 +509,13 @@ async fn ensure_tenant_admin_default_codes(
         TopemsError::DatabaseQuery(format!("Failed to grant tenant_admin default codes: {}", e))
     })?;
 
-    let expected: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM public.fn_tenant_admin_default_codes()")
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(|e| TopemsError::DatabaseQuery(format!("Failed to count default codes: {}", e)))?;
+    let expected: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM public.fn_tenant_admin_default_codes()")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|e| {
+                TopemsError::DatabaseQuery(format!("Failed to count default codes: {}", e))
+            })?;
     let actual: i64 = sqlx::query_scalar(
         r#"
         SELECT COUNT(*)
@@ -525,7 +528,9 @@ async fn ensure_tenant_admin_default_codes(
     )
     .fetch_one(&mut *tx)
     .await
-    .map_err(|e| TopemsError::DatabaseQuery(format!("Failed to count tenant_admin grants: {}", e)))?;
+    .map_err(|e| {
+        TopemsError::DatabaseQuery(format!("Failed to count tenant_admin grants: {}", e))
+    })?;
 
     if expected != actual {
         return Err(TopemsError::BusinessLogic(format!(
