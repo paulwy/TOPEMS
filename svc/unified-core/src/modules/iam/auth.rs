@@ -460,11 +460,7 @@ pub async fn login(
         Ok(token) => token,
         Err(e) => {
             tracing::error!("JWT 编码失败: {:?}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "Token 生成失败",
-            ))
-            .into_response();
+            return err_json(500, "Token 生成失败");
         }
     };
 
@@ -1392,7 +1388,7 @@ pub async fn logout(
         }
         Err(e) => {
             tracing::error!("Logout commit failed: {}", e);
-            Json(topems_shared_core::response::error_value(500, "登出失败")).into_response()
+            err_json(500, "登出失败")
         }
     }
 }
@@ -1834,17 +1830,19 @@ struct SessionInfo {
     security(("BearerAuth" = [])),
     path = "/iam/auth/sessions",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /iam/auth/sessions"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "当前用户的有效会话列表"),
+        (status = 400, description = "令牌无效，无法解析用户"),
+        (status = 500, description = "获取会话列表失败"),
+    ),
 )]
 pub async fn list_sessions(
     State(state): State<crate::AppState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<serde_json::Value> {
+) -> Response {
     let Ok(user_id) = claims.user_id() else {
-        return Json(serde_json::json!({
-            "code": 400, "success": false, "data": null, "message": "无效的用户ID"
-        }));
+        return err_json(400, "无效的用户ID");
     };
     // RLS FORCE：会话行已绑定租户（追补后），读取须带租户上下文；从 JWT claims 取租户，
     // 缺失时 fallback 默认租户（与 login 同口径）
@@ -1857,9 +1855,7 @@ pub async fn list_sessions(
             Ok(tx) => tx,
             Err(e) => {
                 tracing::error!("开启事务失败: {}", e);
-                return Json(serde_json::json!({
-                    "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-                }));
+                return err_json(500, "获取会话列表失败");
             }
         };
         if let Err(e) = sqlx::query(
@@ -1871,9 +1867,7 @@ pub async fn list_sessions(
         {
             tracing::error!("设置租户上下文失败: {}", e);
             let _ = ctx_tx.rollback().await;
-            return Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-            }));
+            return err_json(500, "获取会话列表失败");
         }
         let r = sqlx::query_as::<
             _,
@@ -1919,11 +1913,7 @@ pub async fn list_sessions(
                 let hash = hash_token(&t);
                 let mut tx = match state.pool.begin().await {
                     Ok(tx) => tx,
-                    Err(_) => {
-                        return Json(serde_json::json!({
-                            "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-                        }))
-                    }
+                    Err(_) => return err_json(500, "获取会话列表失败"),
                 };
                 let _ = sqlx::query(
                     "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",
@@ -1971,12 +1961,11 @@ pub async fn list_sessions(
             Json(serde_json::json!({
                 "code": 200, "success": true, "data": data, "message": "获取会话列表成功"
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("获取会话列表失败: {}", e);
-            Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-            }))
+            err_json(500, "获取会话列表失败")
         }
     }
 }
@@ -1990,17 +1979,20 @@ pub async fn list_sessions(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /iam/auth/sessions/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "会话已注销"),
+        (status = 400, description = "令牌无效，无法解析用户"),
+        (status = 404, description = "会话不存在或已注销"),
+        (status = 500, description = "注销会话失败"),
+    ),
 )]
 pub async fn delete_session(
     State(state): State<crate::AppState>,
     Extension(claims): Extension<Claims>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let Ok(user_id) = claims.user_id() else {
-        return Json(serde_json::json!({
-            "code": 400, "success": false, "data": null, "message": "无效的用户ID"
-        }));
+        return err_json(400, "无效的用户ID");
     };
     // RLS FORCE：会话行已绑定租户（追补后），写路径须带租户上下文；从 JWT claims 取租户
     let tenant_ctx = claims
@@ -2012,9 +2004,7 @@ pub async fn delete_session(
             Ok(tx) => tx,
             Err(e) => {
                 tracing::error!("开启事务失败: {}", e);
-                return Json(serde_json::json!({
-                    "code": 500, "success": false, "data": null, "message": "注销会话失败"
-                }));
+                return err_json(500, "注销会话失败");
             }
         };
         if let Err(e) = sqlx::query(
@@ -2026,9 +2016,7 @@ pub async fn delete_session(
         {
             tracing::error!("设置租户上下文失败: {}", e);
             let _ = ctx_tx.rollback().await;
-            return Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "注销会话失败"
-            }));
+            return err_json(500, "注销会话失败");
         }
         // 先记下该会话的 access token 哈希，便于本进程立即失效缓存
         let token_hash: Option<String> = sqlx::query_scalar(
@@ -2078,15 +2066,12 @@ pub async fn delete_session(
     match result {
         Ok(res) if res.rows_affected() > 0 => Json(serde_json::json!({
             "code": 200, "success": true, "data": null, "message": "会话已注销"
-        })),
-        Ok(_) => Json(serde_json::json!({
-            "code": 404, "success": false, "data": null, "message": "会话不存在或已注销"
-        })),
+        }))
+        .into_response(),
+        Ok(_) => err_json(404, "会话不存在或已注销"),
         Err(e) => {
             tracing::error!("注销会话失败: {}", e);
-            Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "注销会话失败"
-            }))
+            err_json(500, "注销会话失败")
         }
     }
 }
@@ -2103,26 +2088,27 @@ pub async fn delete_session(
     security(("BearerAuth" = [])),
     path = "/iam/auth/sessions/revoke-all",
     tag = "IAM-Auth",
-    responses((status = 200, description = "注销成功"), (status = 401, description = "未授权")),
+    responses(
+        (status = 200, description = "已注销其他会话，返回实际注销的会话与 refresh token 数"),
+        (status = 400, description = "令牌无效，无法解析用户"),
+        (status = 401, description = "缺少认证令牌"),
+        (status = 500, description = "注销其他会话失败"),
+    ),
 )]
 pub async fn revoke_all_sessions(
     State(state): State<crate::AppState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<serde_json::Value> {
+) -> Response {
     let Ok(user_id) = claims.user_id() else {
-        return Json(serde_json::json!({
-            "code": 400, "success": false, "data": null, "message": "无效的用户ID"
-        }));
+        return err_json(400, "无效的用户ID");
     };
     let Some(raw_token) = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|h| h.to_str().ok())
         .map(|h| h.strip_prefix("Bearer ").unwrap_or(h).to_string())
     else {
-        return Json(serde_json::json!({
-            "code": 401, "success": false, "data": null, "message": "未授权：缺少认证令牌"
-        }));
+        return err_json(401, "未授权：缺少认证令牌");
     };
     let current_hash = hash_token(&raw_token);
     let tenant_ctx = claims
@@ -2190,12 +2176,11 @@ pub async fn revoke_all_sessions(
                 },
                 "message": "已注销其他会话"
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("注销其他会话失败: {}", e);
-            Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "注销其他会话失败"
-            }))
+            err_json(500, "注销其他会话失败")
         }
     }
 }

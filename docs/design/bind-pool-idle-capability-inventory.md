@@ -1640,3 +1640,10 @@ Saga step 不发真实调用且不落库。域层 `EventPipeline`/`SagaCoordinat
 helper 返回真实状态（400/403/409/500/503），不再「200 + body 错误码」；三段 utoipa responses 与
 3 个 op 的契约同步。同文件 `list_sessions` / `delete_session` / `revoke_all_sessions` 仍为
 `Json(json!{{"code":400}})` 返回 200，未处理。池不变：585 候选 / 581 下线候选。
+
+## v263（IAM 会话管理与 login/logout 残留，585/581 不变，#1193）
+
+`unified-core/iam/auth.rs` 的 `list_sessions` / `delete_session` / `revoke_all_sessions` 13 处
+`Json(json!{"code":N})` 改 `err_json`（真实 400/404/401/500），`login` 与 `logout` 两处只加了
+`.into_response()` 却没配 `StatusCode` 的 500 分支一并修正。三个 sessions op 的契约 responses 同步。
+至此该文件内已无「200 + body 错误码」。池不变：585 候选 / 581 下线候选。
