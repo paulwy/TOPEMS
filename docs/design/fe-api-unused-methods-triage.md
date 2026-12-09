@@ -1590,6 +1590,33 @@ route-annotation / status-vocab 全绿。池 v263 不变：585 候选 / 581 下�
 1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 本机测试库密码问题）；
 empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v264 不变：585 候选 / 581 下线候选。
 
+## 第三十九批：IAM 角色与角色权限端点真实 HTTP 状态（v265，PR #1200）
+
+`svc/unified-core/src/modules/iam/role.rs`（1197 行）原本就有一个 `json_error(code, msg)` helper，
+但它返回 `Json<serde_json::Value>` —— 73 处错误返回、8 个 handler 全是 HTTP 200。
+其中若干处还被权限校验函数以 `Result<_, Json<Value>>` 的 `Err` 承载（第 35 行）。
+
+### 处理
+
+- `json_error` 返回类型改 `Response`（`StatusCode::from_u16(code)` + `error_value` body + `into_response`）；
+- 权限校验函数签名 `Result<Vec<Uuid>, Json<serde_json::Value>>` 改 `Result<Vec<Uuid>, Response>`；
+- 18 处裸 `Json(error_value(...))`（未走 helper）统一改 `json_error(...)`；
+- 8 个 handler 签名 `-> Response`，9 处成功 `Json(json!{...})` 补 `.into_response()`；
+- 8 段 utoipa responses 按各 handler 实际错误码补齐：
+  list 403/500、create 400/403/409/500、get 400/403/404/500、
+  update 400/403/404/409/500、delete 400/403/404/409/500、
+  get_permissions 400/403/500、add_permission 400/403/404/500、
+  remove_permission 400/403/404/500；spec 8 个 op responses 同步。
+
+### 本批结论（第三十九批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v265 不变：585 候选 / 581 下线候选。
+
+期间并行会话的 #1194/#1195/#1196 又在 `erp/consolidation/reports.rs` 引入 4 处 rustfmt 违规，
+已用独立 fmt PR #1198（`c18c89759`）修掉。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
