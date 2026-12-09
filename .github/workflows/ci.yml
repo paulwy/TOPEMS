@@ -1357,6 +1357,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -1401,6 +1402,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -1432,6 +1434,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -1485,6 +1488,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -1565,6 +1569,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -1757,6 +1762,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -1877,6 +1883,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -1975,6 +1982,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2033,6 +2041,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2127,6 +2136,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2209,6 +2219,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2248,6 +2259,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2362,6 +2374,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2453,6 +2466,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2522,6 +2536,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2559,6 +2574,7 @@ jobs:
 
       - name: Set up Python
         uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.11'
 
@@ -2921,6 +2937,7 @@ jobs:
 
       - name: Install Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -2989,6 +3006,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -3024,6 +3042,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -3062,6 +3081,7 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -3125,6 +3145,7 @@ jobs:
 
       - name: Setup Node.js (for SQLx cache freshness check)
         uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
