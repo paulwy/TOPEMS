@@ -1187,3 +1187,14 @@ v218 之后池里只剩 1 条 P1：`POST /erp/consolidation/reports/{reportId}/s
 候选 597：P1 1 / P2 3 / 下线候选 593；剩下 3 条 P2 定性为上游 X-Stub（finance u8 状态）、
 空壳（analytics GET /visualization）、等价形态（analytics POST /visualization），均不接线。
 
+## v220（BI 假成功桩诚实化，719 → 719，结构变化）
+
+`svc/analytics/src/modules/bi/visualization.rs` 里 11 个 handler 此前是假成功：`list_visualizations`
+回 `data: []`，`get/update_chart_link_config` 回空 links / 成功、`delete_chart_annotation` 与
+`get/update_drilldown_config` 回成功、`export_chart` 回 `/download/placeholder` 假 URL、
+`execute_drilldown` 回 `rows: []`、`get_chart_annotations`/`create_chart_annotation` 回空数组与随机 UUID、
+`get_fullscreen_chart` 回指向 export 的假 URL。全部改为 `error_value(501, "…未接入…")`，
+并在日志里标注 `(not implemented)`。前端与 svc 内部对这批端点零调用、无集成测试覆盖。
+池结构：契约兜底桩 11 → 1（只剩 unified-core `POST /iam/permissions` 的诚实 501），
+下线候选 593 → 603；P1 1 / P2 3 不变，总数仍 719。
+
