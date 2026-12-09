@@ -1,10 +1,20 @@
 use crate::modules::iam::tenant_scope::{self, IamScope};
 use crate::AppState;
+use axum::response::{IntoResponse, Response};
 use axum::{extract::State, Extension, Json};
 use serde::{Deserialize, Serialize};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
+
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VerifyPermissionRequest {
@@ -28,6 +38,8 @@ pub struct VerifyPermissionResponse {
     request_body = serde_json::Value,
     responses(
         (status = 200, description = "权限校验结果（has_permission）"),
+        (status = 400, description = "权限码或用户ID非法"),
+        (status = 403, description = "缺少租户上下文"),
         (status = 500, description = "服务内部错误"),
     )
 )]
@@ -36,31 +48,20 @@ pub async fn verify_permission(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<VerifyPermissionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID",
-            ));
+            return err_json(400, "无效的用户ID");
         }
     };
     let scope_kind = match tenant_scope::iam_read_scope(&claims) {
         Ok(scope) => scope,
-        Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                403,
-                "缺少租户上下文",
-            ))
-        }
+        Err(_) => return err_json(403, "缺少租户上下文"),
     };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let scope = match scope_kind {
         IamScope::Platform => state.db.scope_with_system(txn).await,
@@ -70,10 +71,7 @@ pub async fn verify_permission(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("打开权限校验作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "权限校验失败",
-            ));
+            return err_json(500, "权限校验失败");
         }
     };
     let result = verify_user_permission(&mut scope, &user_id, &req.permission).await;
@@ -88,6 +86,7 @@ pub async fn verify_permission(
         },
         "code": 200,
     }))
+    .into_response()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,6 +109,8 @@ pub struct VerifyMultiplePermissionsResponse {
     request_body = serde_json::Value,
     responses(
         (status = 200, description = "批量权限校验结果（results/all_granted/any_granted）"),
+        (status = 400, description = "权限码列表非法"),
+        (status = 403, description = "缺少租户上下文"),
         (status = 500, description = "服务内部错误"),
     )
 )]
@@ -118,32 +119,21 @@ pub async fn verify_multiple_permissions(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<VerifyMultiplePermissionsRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID",
-            ));
+            return err_json(400, "无效的用户ID");
         }
     };
 
     let scope_kind = match tenant_scope::iam_read_scope(&claims) {
         Ok(scope) => scope,
-        Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                403,
-                "缺少租户上下文",
-            ))
-        }
+        Err(_) => return err_json(403, "缺少租户上下文"),
     };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let scope = match scope_kind {
         IamScope::Platform => state.db.scope_with_system(txn).await,
@@ -153,10 +143,7 @@ pub async fn verify_multiple_permissions(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("打开批量权限校验作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "权限校验失败",
-            ));
+            return err_json(500, "权限校验失败");
         }
     };
     let mut results = Vec::new();
@@ -186,6 +173,7 @@ pub async fn verify_multiple_permissions(
         },
         "code": 200,
     }))
+    .into_response()
 }
 
 async fn verify_user_permission(
@@ -248,22 +236,23 @@ pub struct CheckResourcePermissionRequest {
     security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/permissions/check-resource",
     tag = "Core-IAM",
-    responses((status = 200, description = "Core permissions/check-resource POST"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "资源级权限判定结果"),
+        (status = 400, description = "请求参数非法"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn check_resource_permission(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CheckResourcePermissionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     // 从 Claims 获取当前用户 ID，不接受请求体传入的 user_id
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID",
-            ));
+            return err_json(400, "无效的用户ID");
         }
     };
 
@@ -287,6 +276,7 @@ pub async fn check_resource_permission(
         },
         "code": 200,
     }))
+    .into_response()
 }
 
 /// 资源级 ACL 判定顺序：用户例外优先于角色授予；角色授予先看平台级、再看本租户；
@@ -414,38 +404,33 @@ async fn check_user_resource_permission(
     security(("BearerAuth" = [])),
     path = "/iam/users/me/permissions",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /users/me/permissions"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "当前用户的权限码"),
+        (status = 400, description = "令牌无效，无法解析用户"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_my_permissions(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut rls_scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("打开 IAM 权限作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("查询权限失败: {}", e),
-            ));
+            return err_json(500, &format!("查询权限失败: {}", e));
         }
     };
 
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID",
-            ));
+            return err_json(400, "无效的用户ID");
         }
     };
 
@@ -484,6 +469,7 @@ pub async fn get_my_permissions(
         "data": permissions,
         "code": 200,
     }))
+    .into_response()
 }
 
 #[cfg(test)]

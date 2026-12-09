@@ -1665,3 +1665,9 @@ get/update/delete 的 404 由 body 错误码变为真实 404；契约 3 个 op r
 `unified-core/iam/user_permission.rs`（33 处中的 17 处错误返回）与 `user_position.rs`（16 处）
 改为 `err_json` 真实状态；`user_positions_response` 辅助函数返回 `Response`；契约 3 个 op 同步。
 池不变：585 候选 / 581 下线候选。
+
+## v267（IAM 权限校验与权限管理端点真实 HTTP 状态，585/581 不变，#1205）
+
+`unified-core/iam/permission_verify.rs`（12 处）与 `permission.rs`（9 处）改 `err_json`；
+`create/update/delete_permission` 由「200 + body 501」变真实 501；契约 7 个 op 同步。
+池不变：585 候选 / 581 下线候选。

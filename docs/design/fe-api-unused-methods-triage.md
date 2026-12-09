@@ -1639,6 +1639,29 @@ empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 
 1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
 empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v266 不变：585 候选 / 581 下线候选。
 
+## 第四十一批：IAM 权限校验与权限管理端点真实 HTTP 状态（v267，PR #1205）
+
+`svc/unified-core/src/modules/iam/permission_verify.rs`（608 行，4 handler，12 处错误返回）与
+`permission.rs`（306 行，5 handler，9 处）继续是 `Json(error_value(...))` → HTTP 200。
+其中 `permission.rs` 的 create/update/delete 三个写端点是「未实现」，此前返回 200+501 body。
+
+### 处理
+
+- 两文件各新增 `err_json(code, msg) -> Response` helper；
+- `verify_permission` / `verify_multiple_permissions` 400/403/500；`check_resource_permission` 400；
+  `get_my_permissions` 400/500；`list_permissions` / `list_grantable_permissions` 500；
+- `create/update/delete_permission` 的未实现回执由「200+body 501」改为真实 501；
+  两个 list handler 的成功分支补 `.into_response()`，共 7 个 handler 签名 `-> Response`；
+- 7 段 utoipa responses 收敛：permission 三个写 op 只声明 501，校验类 op 补 400/403；
+  spec 7 个 op（permissions post、permissions/{id} put/delete、verify、verify-multiple、
+  check-resource、users/me/permissions）同步。
+
+### 本批结论（第四十一批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v267 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
