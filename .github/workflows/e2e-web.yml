@@ -103,6 +103,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache pnpm store
