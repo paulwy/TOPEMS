@@ -1538,6 +1538,38 @@ analytics 服务的「200 + body 501」全部清零；至此该服务所有未�
 全仓 `check-cargo-fmt.sh` PASS；empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。
 池 v262 不变：585 候选 / 581 下线候选（3 个端点前端均有引用）。
 
+## 第三十七批：IAM 会话管理与 login/logout 残留（v263，PR #1193）
+
+第三十六批把 `register`/`forgot_password`/`reset_password` 改真实状态后，同文件还有两类漏网：
+
+1. `list_sessions` / `delete_session` / `revoke_all_sessions` 三个 handler 用**手写**
+   `Json(json!{"code": N, "success": false, "data": null, "message": ...})` 返回错误，
+   HTTP 恒为 200；
+2. `login` 的 JWT 编码失败分支与 `logout` 的 commit 失败分支写的是
+   `Json(error_value(500, ...)).into_response()` —— 只做了 `into_response()`，
+   **没有配 `StatusCode`**，状态仍是 200。
+
+### 处理
+
+- 三个 session handler 的 13 处错误返回改 `err_json(code, msg)`：`list_sessions` 400/500，
+  `delete_session` 400/404/500，`revoke_all_sessions` 400/401/500；成功分支补 `.into_response()`；
+  三个签名 `-> Json<serde_json::Value>` 改 `-> Response`（`data` 字段在错误 body 里略去，
+  前端错误分支不读 body）；
+- `login` 的 Token 生成失败、`logout` 的 Logout commit failed 两处改 `err_json(500, ...)`；
+- 三段 utoipa responses 补齐（sessions 加 400，sessions/{id} 加 400/404，revoke-all 加 400/500）；
+  spec 里这三个 op 挂在 `/api/core` 前缀，3 个 op responses 同步；login/logout 的 500 契约本就已声明，未改。
+
+### 本批结论（第三十七批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 `check-cargo-fmt.sh` PASS；
+`nextest -p topems-unified-core` 1174 tests：1173 passed / 1 failed / 172 skipped，唯一失败是
+`master_closed_loop_e2e::master_routes_enforce_system_write_permission`，报 PG `28P01`
+（本机测试库密码认证失败，环境问题，与本批改动无关）；empty-handlers / silent-fallback /
+route-annotation / status-vocab 全绿。池 v263 不变：585 候选 / 581 下线候选。
+
+至此 `iam/auth.rs` 内已无「HTTP 200 + body 错误码」：错误分支要么是 `(StatusCode, Json)` tuple，
+要么走 `err_json`。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
