@@ -1432,6 +1432,32 @@ dashboard / maturity / graphql）、真转发、以及等前端接线的占位�
 （把 8 条统一改到 `PgCqrsContext` 需统一 `VoucherSummaryView` / `ReceivableAgingView` 与
 `Pg*` 类型的差异，属独立任务）。
 
+## 第三十三批：finance 事件管道 / Saga 内存模拟清理（v259，PR #1177）
+
+`svc/finance/src/modules/event_routes.rs`（358 行、8 个 handler、文件内 `sqlx` 0）整块挂在
+`/api/finance` 下，全部走 `get_event_pipeline()`（`OnceLock<EventPipeline>`）：
+
+| 端点 | 现状 |
+|------|------|
+| GET `/finance/events/handlers` | 返回内存路由表里注册的 handler 名 |
+| POST `/finance/events/process` | 事件只 publish 到 `InMemoryEventPublisher`，副作用（`TriggerSync`/`UpdateCache`/`InvalidateView`/`SendNotification`）只被记录进响应，**全仓无执行者** |
+| GET `/finance/sagas`、`/finance/sagas/{id}` | 读内存里的 saga 实例，重启即空 |
+| POST `/finance/sagas/start` | 注释自述「内存模拟」：`execute_saga` 直接把每个 step 标 Completed，不发 HTTP、不落库，仍返回「已启动并执行」 |
+| POST `/finance/sagas/{id}/compensate` | 同上，反向把 step 标 Compensated，不调任何补偿接口 |
+| GET `/finance/sagas/stats`、`/finance/pipeline/stats` | 内存计数 |
+
+### 处理
+
+8 条统一改为 501（`EVENT_PIPELINE_INMEMORY_NOT_IMPLEMENTED`），文案说明「事件只发到内存发布器、
+副作用只记录不执行、Saga 不发起真实调用也不落库、重启即丢」。域层 `EventPipeline` / `SagaCoordinator` /
+`EventRouter` 全部保留（domain 单测仍依赖其真实内存语义），只是 HTTP 面不再对外宣称成功。
+路由级 `finance:event:read` 中间件保留，鉴权语义不变。
+
+### 本批结论（第三十三批）
+
+「事件已处理 / Saga 已执行」这类无投递的假成功清零；未来若接真实投递，需要新增 side-effect
+执行器与 saga step 的 HTTP caller，并给 saga 实例加持久化表，属独立任务。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
