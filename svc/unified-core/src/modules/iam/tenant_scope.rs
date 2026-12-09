@@ -169,7 +169,7 @@ pub fn is_reserved_role_name(name: &str) -> bool {
 
 /// 平台层权限码的唯一来源：`public.core_platform_code_prefixes`。
 ///
-/// 该表由 20261210100000 建立，SQL 侧的 `fn_platform_code_excluded` 读同一张表。
+/// 该表由 20261210130000 建立，SQL 侧的 `fn_platform_code_excluded` 读同一张表。
 /// 本进程在启动时把它加载进 [`PLATFORM_PREFIXES`]（`load_platform_prefixes`）；
 /// 加载失败或为空 → 启动直接失败，这是刻意的 fail-closed：
 /// 宁可拒绝启动，也不能让「所有码都能授给租户」这种 fail-open 生效。
@@ -505,7 +505,7 @@ mod tests {
 
     #[test]
     fn platform_code_classification() {
-        // 与 20261210100000 种子一致：monitor: 移出、plugin-registry: 归租户。
+        // 与 20261210130000 种子一致：monitor: 移出、plugin-registry: 归租户。
         seed_platform_prefixes_for_test();
         assert!(is_platform_code("admin:iam:write"));
         assert!(is_platform_code("system:config:write"));

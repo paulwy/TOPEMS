@@ -471,7 +471,7 @@ async fn seed_tenant_defaults(
 
 /// 保证全局 `tenant_admin` 角色存在，且其授权与默认码集一致；不一致即失败。
 ///
-/// 与 20261210100000/20261210110000 引用同一来源（SQL 函数），Rust 侧不硬编码码表。
+/// 与 20261210130000/20261210140000 引用同一来源（SQL 函数），Rust 侧不硬编码码表。
 async fn ensure_tenant_admin_default_codes(
     tx: &mut topems_shared_db::scope::ScopedTxn<'_>,
 ) -> Result<(), TopemsError> {
