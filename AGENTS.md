@@ -1,0 +1,94 @@
+# AGENTS.md — TOPEMS 仓库协作入口
+
+Rust 模块化单体（Cargo workspace 43 个 crate，`svc/` 下 28 个服务）+ React 19 pnpm 单体仓（`apps/web`、`apps/mobile`、`apps/desktop`、`packages/*`）。
+
+本文件给所有 AI 编码工具和自动化代理用，只回答三件事：去哪查、跑什么命令、什么不能碰。细则以 `docs/` 为准。
+
+## 先读这三份
+
+- `docs/architecture/modular-monolith-design.md` — 7 个模块组（core / erp / finance / crm / wms / advanced / ai）的边界与归属。
+- `docs/developer/git-workflow.md` — 分支、提交、审查、发布。
+- `scripts/ci/ledger-meta.json` — 每个账本的 owner、复核日期、失效与核销规则。
+
+## 环境前提
+
+- Rust 由 `rust-toolchain.toml` 锁定 nightly-2026-07-01，不要切回其他工具链（Homebrew rust 已废弃）。
+- `.cargo/config.toml` 已配 sccache（`rustc-wrapper`）、sparse registry、`target-dir=target`、`SQLX_OFFLINE=true`。改这几项前先读文件内的注释，都是踩过坑的结果。
+- 前端 `pnpm@9.15.9`，工作区定义见根 `package.json`。
+- 数据库默认离线。需要连库时显式 `SQLX_OFFLINE=false`，且只连测试库（`TEST_DATABASE_URL`）；DSN 指向 `*_prod` 一律拒绝。
+
+## 命令粒度：默认窄，全量只在合并前
+
+| 场景 | 用 | 不要用 |
+|------|----|--------|
+| 编译单个 crate | `cargo check -p <crate>` | `cargo check --workspace` |
+| 测试单个 crate | `cargo nextest run -p <crate>` | `cargo test --workspace` |
+| 单个前端包 | `pnpm --filter <pkg> typecheck` / `build` | `pnpm -r build` |
+| 全量 Rust（合前） | `npm run verify:rust-full` | — |
+| 全量前端（合前） | `npm run verify:web-full` | — |
+| 两者并行 | `npm run verify:full`（日志在 `target/verify-full/`） | — |
+
+`package.json` 里还有 changed-only 入口（`check:error-handling:changed`、`check:design-tokens:ci`），只改局部代码时优先用它们。
+
+sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release profile 产物混叠，按 profile 清旧产物，不要整目录删 `target/`。
+
+## 门禁：`lefthook.yml` 是唯一事实来源
+
+- 条数以 `lefthook.yml` 实数为准（文档里不要写死数字）：`grep -c "^    [a-z].*:$" lefthook.yml` 只是粗估，权威入口是 `bash scripts/ci/gen-gate-index.py` 生成的 `docs/ci/gate-index.md`。
+- 一次看全貌、允许失败跑完：`python3 scripts/ci/run-gate-board.py --json /tmp/gb.json --md /tmp/gb.md`；先摸底加 `--skip-heavy`。
+- 判定语义：PASS=退出码 0，FAIL≠0，SKIP=条目自带开关，TIMEOUT=超时。**SKIP 不算红，但也不等于跑过。**
+- 按标签定位脚本：读 `docs/ci/gate-index.md`（由 `scripts/ci/gen-gate-index.py` 从 `lefthook.yml` 生成，按 hook + tag 分组，勿手改）；需要现查时 `grep -n "tags:" -A2 lefthook.yml`。
+
+按域速查（代表性脚本，非全量）：
+
+- 迁移 / 台账：`check-migration-order.py`、`check-manifest-yaml.py`、`gen-manifest.sh --check`、`check-migration-immutability.py`、`check-migration-txn-blocks.py`、`check-destructive-sql.mjs`、`check-ledger-ddl-drift.sh`
+- RLS / 权限：`scripts/audit-rls-coverage.py`、`check-rls-grant-context.cjs`、`check-rls-policy-shape.sh`、`check-menu-permission-codes.mjs`、`check-iam-legacy-rbac.py`、`audit-fe-permission-codes.mjs`
+- 租户隔离：`check-tenant-context.cjs`、`check-real-module-tenant-middleware.mjs`、`check-repo-tenant-nil-bind.cjs`、`check-tenant-integrity.mjs`
+- API / OpenAPI 契约：`check-api-coverage.cjs`、`check-openapi-coverage.cjs`、`check-route-annotation-paths.py`、`api-contract.mjs`、`auto-insert-utoipa-permission.cjs`
+- 前端：`check-design-tokens.cjs`、`check-i18n.cjs`、`check-icons.cjs`、`check-nav-route.cjs`
+- 代码卫生：`check-error-handling.cjs`、`check-empty-handlers.mjs`、`check-dead-table-references.mjs`、`check-silent-fallback.mjs`、`check-axum-layer-order.cjs`
+- 安全：`check-gitleaks-full.sh`、`check-sensitive-info.sh`、`check-hardcoded-passwords.mjs`、`check-no-prod-dsn-defaults.sh`
+
+## 派生资产：代码先走必红
+
+`bash scripts/ci/regen-derived.sh` 只读巡检，有漂移退 1 并告诉你该跑哪条 `--write`。
+
+- `--write`：重生 checksums/manifest 等机械资产 + 模块服务映射。
+- `--with-openapi`：连 OpenAPI spec 一起刷，走 `cargo run -p topems-server --bin openapi-gen`，分钟级。
+- 单点入口：`regen-assets.sh`（checksums / manifest / RLS 快照 / 状态词基线）、`generate-module-service-map.mjs`、`scripts/openapi/generate.sh`。
+
+改路由或改模块归属后，先跑这一步，再提交。否则 `openapi-gate`、`manifest-drift`、`module-service-map` 三处会一起红。
+
+## 迁移变更四步
+
+1. `bash scripts/migration/validate.sh --check` — 只读判漂移。**不要用默认模式**，它会重写 `checksums.txt` 给当前磁盘内容背书。
+2. 在 `database/migration_manifest.yaml` 人工补条目（`why_deferred` / `evidence` 这类业务语义字段脚本不会生成，`--force --write` 会洗掉它们）。
+3. `bash scripts/ci/regen-assets.sh --write` — 补 checksums 与机械登记。
+4. `bash scripts/ci/regen-derived.sh` 复核；`manifest-drift`、`migration-order`、`migration-txn-blocks` 必须绿。
+
+## 巡检
+
+`bash scripts/ci/patrol-migration-drift.sh`，建议 30 分钟一次。输出契约：`PATROL_RESULT=GREEN|RED|ERROR` 对应退出码 `0|1|3`。**ERROR（DB-UNREACHABLE）表示库连不上，不是 RED，不得记成插队迁移。**
+
+## 禁止
+
+- 为了让门禁变绿去改基线或 allowlist。核销必须走 `ledger-meta.json` 的规则：下调计数 + 手写更新 `reviewed_at`（脚本自动刷写等于取消复核）。
+- 在本机重复跑全量编译或全量 e2e；全量 e2e 由 self-hosted runner 承担。
+- 把 `*_prod` DSN 传给任何 check / test 脚本。
+- 删除迁移、回滚、发布脚本而不登记理由（`check-migration-deletion.py` 会拦，理由写进 allowlist）。
+- 用正则做结构性批量改写（死代码摘除、注解补登、错误处理注入）。用 ast-grep 按语法结构改，正则一定误伤。
+
+## 服务启停
+
+`./scripts/topems.sh start|stop|status|restart|logs|build <服务>`；批量 `start-all` / `stop-all`。前端开发 `pnpm dev` 走 `scripts/start-local.sh`。
+
+## 文档导航
+
+架构 `docs/architecture/`；规范 `docs/developer/standards/`；质量快照 `docs/quality/facts-latest.json`（`npm run facts:check`）；API `docs/api/`；审计与看板产物 `docs/audit/<年-月>/`；仓库清单 `node scripts/generate-inventory.mjs --json`（不落盘，避免合并期漂移）。
+
+## 提交前自检
+
+1. `npm run lint` + `pnpm typecheck`（只跑改动面）。
+2. 与改动相关的 changed-only 门禁。
+3. `python3 scripts/ci/run-gate-board.py --skip-heavy`，红了先修，不要 `--no-verify`。
+4. 迁移或派生资产有改动 → 先 `regen-derived.sh` 复核。
