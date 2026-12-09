@@ -1906,8 +1906,16 @@ pub async fn get_billing_info(
 
     match row {
         Some(r) => {
-            let plan: String = r.try_get::<Option<String>,_>("plan").ok().flatten().unwrap_or_else(|| "free".to_string());
-            let status: String = r.try_get::<Option<String>,_>("status").ok().flatten().unwrap_or_else(|| "inactive".to_string());
+            let plan: String = r
+                .try_get::<Option<String>, _>("plan")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "free".to_string());
+            let status: String = r
+                .try_get::<Option<String>, _>("status")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "inactive".to_string());
             let billing_info = TenantBillingInfo {
                 plan,
                 current_period_start: chrono::Utc::now() - chrono::Duration::days(30),
@@ -2291,7 +2299,11 @@ async fn tenant_setting_get(
     let _ = scope.commit().await;
     match row {
         Some(r) => {
-            let raw: String = r.try_get::<Option<String>,_>("setting_value").ok().flatten().unwrap_or_default();
+            let raw: String = r
+                .try_get::<Option<String>, _>("setting_value")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
             serde_json::from_str(&raw).map_err(|e| TopemsError::internal("解析租户配置失败", e))
         }
         // 未配置=默认空对象（settings/branding 语义）
@@ -2715,7 +2727,11 @@ async fn tenant_setting_array(
     let _ = scope.commit().await;
     match row {
         Some(r) => {
-            let raw: String = r.try_get::<Option<String>,_>("setting_value").ok().flatten().unwrap_or_default();
+            let raw: String = r
+                .try_get::<Option<String>, _>("setting_value")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
             match serde_json::from_str::<serde_json::Value>(&raw) {
                 Ok(serde_json::Value::Array(a)) => Ok(a),
                 _ => Ok(Vec::new()),
@@ -4101,8 +4117,16 @@ async fn tenant_billing_default(
     let _ = scope.commit().await;
     match row {
         Some(r) => {
-            let plan: String = r.try_get::<Option<String>,_>("plan").ok().flatten().unwrap_or_else(|| "free".to_string());
-            let status: String = r.try_get::<Option<String>,_>("status").ok().flatten().unwrap_or_else(|| "inactive".to_string());
+            let plan: String = r
+                .try_get::<Option<String>, _>("plan")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "free".to_string());
+            let status: String = r
+                .try_get::<Option<String>, _>("status")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "inactive".to_string());
             serde_json::json!({
                 "plan": plan,
                 "status": status,

@@ -584,7 +584,11 @@ pub async fn get_hazard(
 
     let hazard = Hazard {
         id: row.try_get::<String, _>("id").unwrap_or_default(),
-        hazard_no: row.try_get::<Option<String>, _>("hazard_no").ok().flatten().unwrap_or_default(),
+        hazard_no: row
+            .try_get::<Option<String>, _>("hazard_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         title: row.try_get::<String, _>("title").unwrap_or_default(),
         description: row
             .try_get::<Option<String>, _>("description")
@@ -2301,7 +2305,11 @@ fn safety_hazard_from_row(r: &sqlx::postgres::PgRow) -> SafetyHazard {
 fn hazard_from_row(row: &sqlx::postgres::PgRow) -> Hazard {
     Hazard {
         id: row.try_get::<String, _>("id").unwrap_or_default(),
-        hazard_no: row.try_get::<Option<String>, _>("hazard_no").ok().flatten().unwrap_or_default(),
+        hazard_no: row
+            .try_get::<Option<String>, _>("hazard_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         title: row.try_get::<String, _>("title").unwrap_or_default(),
         description: row
             .try_get::<Option<String>, _>("description")

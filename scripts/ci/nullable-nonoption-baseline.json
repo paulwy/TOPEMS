@@ -3,7 +3,11 @@
   "note": "DB 列可空 × Rust 非 Option 的存量（棘轮基线）。新增命中一律拦截；修掉一条即从基线删除，不回填。",
   "generated_at": "2026-12-09",
   "catalog_max_age_days": 7,
+<<<<<<< HEAD
   "count": 170,
+=======
+  "count": 190,
+>>>>>>> origin/main
   "entries": [
     "svc/ai/src/handlers/model_admin_handlers.rs::get_model_usage().mid::ai.model_usage_stats.model_id（别名 mid）:::text",
     "svc/ai/src/handlers/model_admin_handlers.rs::get_model_usage().requests::ai.model_usage_stats.request_count（别名 requests）:bigint",
@@ -31,6 +35,14 @@
     "svc/ehs/src/modules/occupational_disease.rs::disease_case_from_row().tenant_id::ehs.qa_ehs_disease_cases.tenant_id:::text",
     "svc/ehs/src/modules/occupational_disease.rs::get_hazard_factor().factor_no::ehs.qa_ehs_hazard_factors.factor_no:character varying(64)",
     "svc/ehs/src/modules/occupational_disease.rs::get_hazard_factor().factor_type::ehs.qa_ehs_hazard_factors.factor_type:character varying(64)",
+<<<<<<< HEAD
+=======
+    "svc/erp/src/modules/master_data_audit.rs::audit_event_from_row().action::erp.erp_master_data_audit_trail.action:text",
+    "svc/erp/src/modules/master_data_audit.rs::audit_event_from_row().domain::erp.erp_master_data_audit_trail.domain:text",
+    "svc/erp/src/modules/master_data_audit.rs::audit_event_from_row().master_data_id::erp.erp_master_data_audit_trail.master_data_id:::text",
+    "svc/erp/src/modules/master_data_audit.rs::audit_event_from_row().source_service::erp.erp_master_data_audit_trail.source_service:text",
+    "svc/erp/src/modules/master_data_audit.rs::audit_event_from_row().target_service::erp.erp_master_data_audit_trail.target_service:text",
+>>>>>>> origin/main
     "svc/erp/src/modules/master_data_conflict.rs::auto_merge_conflict().remote_service::erp.erp_master_data_conflicts.remote_service:text",
     "svc/erp/src/modules/master_data_conflict.rs::conflict_from_row().remote_service::erp.erp_master_data_conflicts.remote_service:text",
     "svc/erp/src/modules/master_data_conflict.rs::detect_conflicts().status::erp.erp_master_data_refs.status:character varying(32)",
@@ -55,6 +67,14 @@
     "svc/lims/src/modules/test_method.rs::create_new_version().version::lims.qa_lims_test_methods.version:character varying(32)",
     "svc/lims/src/modules/test_method.rs::create_validation().version::lims.qa_lims_test_methods.version:character varying(32)",
     "svc/lims/src/modules/uncertainty.rs::generate_report().status::lims.qa_lims_uncertainty_projects.status:character varying(32)",
+<<<<<<< HEAD
+=======
+    "svc/mes/src/modules/anomaly_detection.rs::detect_equipment_anomalies().equipment_no::mes.equipment_inspections.equipment_code（别名 equipment_no）:character varying(64)",
+    "svc/mes/src/modules/anomaly_detection.rs::detect_equipment_anomalies().name::mes.equipment_inspections.equipment_name（别名 name）:character varying(128)",
+    "svc/mes/src/modules/anomaly_detection.rs::detect_equipment_anomalies().status::mes.equipment_inspections.status:character varying(32)",
+    "svc/mes/src/modules/anomaly_detection.rs::detect_quality_anomalies().total_defective:sqlx::types:::mes.quality_records.defective_quantity（别名 total_defective）:numeric(12,2)",
+    "svc/mes/src/modules/anomaly_detection.rs::read_order_quantities().completed_quantity:sqlx::types:::mes.production_orders.completed_quantity:::numeric",
+>>>>>>> origin/main
     "svc/mes/src/modules/capacity.rs::Capacity.status::mes.capacities.status:character varying(32)",
     "svc/mes/src/modules/demand_forecast.rs::DemandForecast.method::mes.demand_forecasts.method:character varying(64)",
     "svc/mes/src/modules/demand_forecast.rs::DemandForecast.status::mes.demand_forecasts.status:character varying(32)",

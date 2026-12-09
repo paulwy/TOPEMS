@@ -226,7 +226,7 @@ modules:
     services: [crm, erp, finance, lims, monitor, rd, unified-core]
     schemas: [crm, erp, finance, hrm, lims, master_data, public, rs, shared]
     primary_tables: [crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.materials, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables]
-    unmatched_resources: [analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, bootstrap, budgets, bugs, builds, business-metrics, calibration-records, cash-flow, collection-tasks, collections, counterparty, currencies, deploys, income-statement, instrument-data, ledger, lifecycle-stages, login-log, marketplace, master-data, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payments, period, periods, phases, plugins, prepayments, print-config, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, refunds, rfid-tags, rules, sales-collections, slos, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
+    unmatched_resources: [analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, bootstrap, budgets, bugs, builds, business-metrics, calibration-records, cash-flow, collection-tasks, collections, counterparty, currencies, deploys, income-statement, instrument-data, ledger, lifecycle-stages, login-log, marketplace, master-data, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payments, period, periods, phases, plugins, prepayments, print-config, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, refunds, rfid-tags, rules, sales-collections, slos, suppression, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
   - name: ai
     route_prefix: /ai
     api_dirs: [ai]
@@ -271,7 +271,7 @@ modules:
     services: [bi, erp, gis]
     schemas: [bi, crm, erp, finance, gis, hrm, iam, master_data, public]
     primary_tables: [bi.audit_logs, crm.audit_logs, erp.audit_logs, erp.bank_accounts, gis.business_locations, gis.devices, gis.factory_maps, gis.geodata, gis.locations, gis.maps]
-    unmatched_resources: [comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, fences, geojson, laboratory, master-data, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, system, templates, widget]
+    unmatched_resources: [comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, fences, geojson, laboratory, master-data, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, sync, system, templates, visualization, widget]
   - name: crm
     route_prefix: /crm
     api_dirs: [crm, finance]
@@ -325,7 +325,7 @@ modules:
     services: [gis]
     schemas: [gis, public]
     primary_tables: [gis.business_locations, gis.devices, gis.factory_maps, gis.geodata, gis.locations, gis.maps, gis.pipelines, gis.warehouse_locations, public.devices, gis.device_location_records]
-    unmatched_resources: [device-tracks, fences, geojson]
+    unmatched_resources: [device-tracks, fences, geojson, sync]
   - name: hrm
     route_prefix: /hrm
     api_dirs: [hrm, iam]
@@ -406,7 +406,7 @@ modules:
     services: [monitor]
     schemas: [public]
     primary_tables: [public.alerts, public.reports]
-    unmatched_resources: [business-metrics, performance, plugins, rules, slos, templates, thresholds]
+    unmatched_resources: [business-metrics, performance, plugins, rules, slos, suppression, templates, thresholds]
   - name: notification
     route_prefix: /notification
     api_dirs: [notification]
@@ -460,7 +460,7 @@ modules:
     services: [qms]
     schemas: [public, qms]
     primary_tables: []
-    unmatched_resources: [actions, apqp, audit-findings, audit-plans, audit-tasks, checks, defect-records, eightd, fmea, fmea-items, inspection-items, inspection-plans, issues, quality-costs, quality-dashboard, sampling-plans, spc, standards, sync, sync-records]
+    unmatched_resources: [actions, alert-messages, alert-rules, apqp, audit-findings, audit-plans, audit-tasks, checks, defect-records, eightd, fmea, fmea-items, inspection-items, inspection-plans, issues, quality-costs, quality-dashboard, quality-tasks, sampling-plans, spc, standards, sync, sync-records]
   - name: rd
     route_prefix: /rd
     api_dirs: [rd]
@@ -478,7 +478,7 @@ modules:
     services: [bi, unified-core]
     schemas: [bi, hrm, iam, public]
     primary_tables: [public.reports, bi.report_execution_records, bi.report_schedules, bi.report_subscriptions, bi.report_templates, bi.reports, iam.ehs_dashboard_snapshots, iam.lims_dashboard_snapshots, iam.pdm_dashboard_snapshots, iam.permission_audit_logs]
-    unmatched_resources: [comparison-analysis, data-sources, datasets, development, drilldown, laboratory, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, templates, widget]
+    unmatched_resources: [comparison-analysis, data-sources, datasets, development, drilldown, laboratory, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, templates, visualization, widget]
   - name: scm
     route_prefix: /scm
     api_dirs: [master-data, scm]
@@ -505,7 +505,7 @@ modules:
     services: [ticket]
     schemas: [public, ticket]
     primary_tables: [ticket.ticket_attachments, ticket.ticket_automation_rules, ticket.ticket_knowledge_articles]
-    unmatched_resources: [feedbacks, sla-policies, ticket-tags, workflows]
+    unmatched_resources: [automation-rules, feedbacks, knowledge-articles, sla-policies, ticket-tags, workflows]
   - name: tms
     route_prefix: /tms
     api_dirs: [tms]

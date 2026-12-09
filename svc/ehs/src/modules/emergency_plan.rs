@@ -870,13 +870,37 @@ pub async fn delete_plan_category(
 
 /// qa_ehs_emergency_plans 行 → EmergencyPlan（serde rename 输出前端契约键）
 fn plan_from_row(r: &sqlx::postgres::PgRow) -> EmergencyPlan {
-    let id: String = r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default();
-    let plan_no: String = r.try_get::<Option<String>, _>("plan_no").ok().flatten().unwrap_or_default();
-    let title: String = r.try_get::<Option<String>, _>("title").ok().flatten().unwrap_or_default();
+    let id: String = r
+        .try_get::<Option<String>, _>("id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let plan_no: String = r
+        .try_get::<Option<String>, _>("plan_no")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let title: String = r
+        .try_get::<Option<String>, _>("title")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let description: Option<String> = r.try_get("description").ok().flatten();
-    let category: String = r.try_get::<Option<String>, _>("category").ok().flatten().unwrap_or_default();
-    let version: String = r.try_get::<Option<String>, _>("version").ok().flatten().unwrap_or_default();
-    let status: String = r.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_default();
+    let category: String = r
+        .try_get::<Option<String>, _>("category")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let version: String = r
+        .try_get::<Option<String>, _>("version")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let status: String = r
+        .try_get::<Option<String>, _>("status")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let scope: Option<String> = r.try_get("scope").ok().flatten();
     let emergency_level: Option<String> = r.try_get("emergency_level").ok().flatten();
     let responsible_dept: Option<String> = r.try_get("responsible_dept").ok().flatten();
@@ -890,7 +914,11 @@ fn plan_from_row(r: &sqlx::postgres::PgRow) -> EmergencyPlan {
     let expiry_date: Option<String> = r.try_get("expiry_date").ok().flatten();
     let created_at: Option<DateTime<Utc>> = r.try_get("created_at").ok().flatten();
     let updated_at: Option<DateTime<Utc>> = r.try_get("updated_at").ok().flatten();
-    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     EmergencyPlan {
         id,
         plan_no,
@@ -918,17 +946,37 @@ fn plan_from_row(r: &sqlx::postgres::PgRow) -> EmergencyPlan {
 
 /// qa_ehs_emergency_plan_supplies 行 → PlanSupply
 fn plan_supply_from_row(r: &sqlx::postgres::PgRow) -> PlanSupply {
-    let id: String = r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default();
-    let plan_id: String = r.try_get::<Option<String>, _>("plan_id").ok().flatten().unwrap_or_default();
-    let name: String = r.try_get::<Option<String>, _>("name").ok().flatten().unwrap_or_default();
+    let id: String = r
+        .try_get::<Option<String>, _>("id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let plan_id: String = r
+        .try_get::<Option<String>, _>("plan_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let name: String = r
+        .try_get::<Option<String>, _>("name")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let specification: Option<String> = r.try_get("specification").ok().flatten();
-    let quantity: i32 = r.try_get::<Option<i32>, _>("quantity").ok().flatten().unwrap_or(0);
+    let quantity: i32 = r
+        .try_get::<Option<i32>, _>("quantity")
+        .ok()
+        .flatten()
+        .unwrap_or(0);
     let unit: Option<String> = r.try_get("unit").ok().flatten();
     let storage_location: Option<String> = r.try_get("storage_location").ok().flatten();
     let responsible_person: Option<String> = r.try_get("responsible_person").ok().flatten();
     let remarks: Option<String> = r.try_get("remarks").ok().flatten();
     let created_at: Option<DateTime<Utc>> = r.try_get("created_at").ok().flatten();
-    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     PlanSupply {
         id,
         plan_id,
@@ -946,14 +994,30 @@ fn plan_supply_from_row(r: &sqlx::postgres::PgRow) -> PlanSupply {
 
 /// qa_ehs_emergency_plan_versions 行 → PlanVersion
 fn plan_version_from_row(r: &sqlx::postgres::PgRow) -> PlanVersion {
-    let id: String = r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default();
-    let plan_id: String = r.try_get::<Option<String>, _>("plan_id").ok().flatten().unwrap_or_default();
-    let version: String = r.try_get::<Option<String>, _>("version").ok().flatten().unwrap_or_default();
+    let id: String = r
+        .try_get::<Option<String>, _>("id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let plan_id: String = r
+        .try_get::<Option<String>, _>("plan_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let version: String = r
+        .try_get::<Option<String>, _>("version")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let change_description: Option<String> = r.try_get("change_description").ok().flatten();
     let changed_by: Option<String> = r.try_get("changed_by").ok().flatten();
     let changed_at: Option<DateTime<Utc>> = r.try_get("changed_at").ok().flatten();
     let content: Option<String> = r.try_get("content").ok().flatten();
-    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     PlanVersion {
         id,
         plan_id,
@@ -968,15 +1032,35 @@ fn plan_version_from_row(r: &sqlx::postgres::PgRow) -> PlanVersion {
 
 /// qa_ehs_emergency_plan_approvals 行 → PlanApproval
 fn plan_approval_from_row(r: &sqlx::postgres::PgRow) -> PlanApproval {
-    let id: String = r.try_get::<Option<String>, _>("id").ok().flatten().unwrap_or_default();
-    let plan_id: String = r.try_get::<Option<String>, _>("plan_id").ok().flatten().unwrap_or_default();
+    let id: String = r
+        .try_get::<Option<String>, _>("id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let plan_id: String = r
+        .try_get::<Option<String>, _>("plan_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let approver: Option<String> = r.try_get("approver").ok().flatten();
     let approver_role: Option<String> = r.try_get("approver_role").ok().flatten();
-    let status: String = r.try_get::<Option<String>, _>("status").ok().flatten().unwrap_or_default();
+    let status: String = r
+        .try_get::<Option<String>, _>("status")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let opinion: Option<String> = r.try_get("opinion").ok().flatten();
     let approved_at: Option<DateTime<Utc>> = r.try_get("approved_at").ok().flatten();
-    let order_num: i32 = r.try_get::<Option<i32>, _>("order_num").ok().flatten().unwrap_or(0);
-    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
+    let order_num: i32 = r
+        .try_get::<Option<i32>, _>("order_num")
+        .ok()
+        .flatten()
+        .unwrap_or(0);
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     PlanApproval {
         id,
         plan_id,

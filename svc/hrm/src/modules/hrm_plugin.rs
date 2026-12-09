@@ -44,7 +44,7 @@ pub struct PermissionDef {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["hrm:read"])),
-    path = "/api/plugins/info",
+    path = "/api/hrm/plugins/info",
     responses((status = 200, description = "get_plugin_info OK")),
     tag = "hrm_plugin"
 )]
@@ -112,7 +112,7 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["hrm:read"])),
-    path = "/api/plugins/health",
+    path = "/api/hrm/plugins/health",
     responses((status = 200, description = "plugin_health_check OK")),
     tag = "hrm_plugin"
 )]
@@ -136,8 +136,8 @@ pub async fn plugin_health_check(
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
-        .route("/api/plugins/info", get(get_plugin_info))
-        .route("/api/plugins/health", get(plugin_health_check))
+        .route("/plugins/info", get(get_plugin_info))
+        .route("/plugins/health", get(plugin_health_check))
 }
 
 /// 启动时自动注册到统一核心

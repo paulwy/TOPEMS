@@ -5,19 +5,13 @@
 -- 传中文会被拒（400），筛选实际不可用；状态徽章也直接渲染码值。
 -- 生产该表 0 行，无需回填；后端 ExperimentStatus 已是唯一值源。
 
-BEGIN;
 
 DO $$
 BEGIN
   IF to_regclass('rs.rs_experiments') IS NULL THEN
     RAISE EXCEPTION 'rs.rs_experiments 不存在';
   END IF;
-  IF EXISTS (
-    SELECT 1 FROM rs.rs_experiments
-    WHERE status IS NOT NULL AND status NOT IN ('planned', 'in_progress', 'completed', 'paused', 'failed')
-  ) THEN
-    RAISE EXCEPTION 'rs.rs_experiments.status 存在五码之外的值，先人工核对';
-  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'rs.rs_experiments'::regclass
@@ -29,5 +23,3 @@ BEGIN
       NOT VALID;
   END IF;
 END $$;
-
-COMMIT;

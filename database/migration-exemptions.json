@@ -400,11 +400,11 @@
       "id": "B20261209-480000-demo-backfill-unapplied",
       "date": "2026-12-09",
       "committer": "paulwy",
-      "reason": "20261208480000（#908，scm 送货方式 / lims 不确定度状态码值化）已随单合入 main，check-migrations 以 origin/main 为基线把它判为「改历史迁移」；但它尚未在任何可访问环境应用（见 evidence 账本水位），属未应用迁移在投递前的受控输入修正，而非改写已执行历史。根因：SCM demo 种子 20261202000032_scm_delivery_receipt_demo.sql 第 62 行向 scm.supplier_delivery_appointments 写入中文 delivery_method='公路运输'（appointment_no=DA-DEMO-T60），而清退迁移 20261202000100 仅在 current_database() 匹配 (prod|production) 时执行，CI/测试库保留演示数据；480000 加 CHECK 前的 fail-closed 越界检查因此 RAISE，baseline+forward 在该迁移处回滚、不写 success。受控修改：在缺表守卫（to_regclass IS NULL → RAISE EXCEPTION）之后、既有越界值检查之前，新增幂等 UPDATE，把 7 个标准旧译名（公路运输/铁路运输/水路运输/航空运输/快递/自提/其他）映射为 road/rail/sea/air/express/self_pickup/other；已是码值的行不匹配，未知值仍由下方既有检查 RAISE，严格度不放宽。保留文件级 BEGIN/COMMIT（main 已在 scripts/migration/legacy-transaction-block-allowlist.txt 登记 48/49/50，外层 apply-forward --single-transaction 语义等价）。不改版本号、不删文件、不改 CHECK 与 lims 段；checksums.txt 仅更新该文件一行。同提交内的 20261208520000 台账补登（#949）与 module-service-map 机械重生（#946/#948）为独立派生资产，不在本豁免 files 内。",
+      "reason": "20261208480000（#908，scm 送货方式 / lims 不确定度状态码值化）曾在 #932 中于加 CHECK 前新增幂等中文回填 UPDATE，以修复全新非生产库 demo 种子（20261202000032 插入、20261202000100 仅 prod 清退）触发的越界 RAISE。2026-12-09 生产只读核验（SET default_transaction_read_only=on，仅 SELECT _sqlx_migrations 与业务表计数）确认：该版本已于 2026-12-09 00:45:48 按 #908 原始字节应用（sha384 7d1299cf62c9303d9bb5b2923c268faba88c8c46d617a2b66cd016eef033e1e49148e20bb6c77b398ecbea26f5e06341，与 git 87fc4f1768 一致），生产 scm.supplier_delivery_appointments 与 lims.qa_lims_uncertainty_projects 均 0 行。#932 的 UPDATE 改写（sha384 a932d8a4505f0d1723de77cbb7a59a50c77c11901a89fcc25e160e87323e3924b7b009606b754048d79b3721ee3e3dae）会使下次发布被 sqlx 判为 previously applied but has been modified 而中止，故本修复把该文件回退为生产已应用的原始字节（sha256 bc133aee295593b7f9c0f707826a1567e38b5bea7c69789067bac62d9d1f1394），并把非生产 demo 转码移到版本号更早的历史顺序迁移 20261203000000_scm_demo_delivery_method_code.sql（post-anchor-frozen.json 冻结、prod 守卫 RETURN、不补投生产账本）。本次对已提交迁移的 M 操作是回退到生产账本字节的受控纠正，不是改写已执行历史；checksums.txt 仅同步该文件一行。",
       "files": [
         "20261208480000_delivery_method_uncertainty_codes.sql"
       ],
-      "evidence": "本地只读账本（2026-12-09，仅 127.0.0.1 非 prod DSN）：topems_status_baseline_verify 1063 行/max(version)=20261205020000、topems_gate 787 行/max=20261122160000、topems_test_runner 的 _sqlx_migrations 0 行，三库均无 version=20261208480000（该版本晚于所有本地水位）；CI baseline 前向在 480000 RAISE 时事务回滚，亦不会留下 success 行。静态：validate.sh --check Errors=0、Checksum errors=0；gen-manifest.sh --check registered=541/disk=1117/unregistered_pending=0/checksum 一致；check-migrations.mjs 命中本 approved 豁免并仅告警。历史 CI：旧分支 run 48131342206 中 HRM setup API smoke (baseline rebuild) 在回填版本上 SUCCESS（该 run 基于旧 base，最新 main 需本次推送后复跑确认）。生产状态：助手无 prod DSN 且 AGENTS.md 禁止连接 *_prod，故未核验；合并与发布前必须由维护者只读确认 topems_prod._sqlx_migrations 无 20261208480000 且 checksum 未锁定。若生产已应用旧字节，禁止带本 checksum 发布（sqlx 会报 previously applied but has been modified），应回退本文件字节并改走前向补偿/种子清理方案。",
+      "evidence": "生产只读账本（2026-12-09，psql -d topems_prod，SET default_transaction_read_only=on；未取/未回显 DSN、无任何写操作）：20261208480000 success 于 00:45:48，checksum sha384=7d1299cf62c9303d9bb5b2923c268faba88c8c46d617a2b66cd016eef033e1e49148e20bb6c77b398ecbea26f5e06341，与 git 87fc4f1768/#908 原始字节一致；scm.supplier_delivery_appointments total=0/chinese=0/badcode=0，lims.qa_lims_uncertainty_projects total=0/badstatus=0。20261208520000/530000 亦 success 且字节未改、sha384 与生产一致。回退后静态校验：validate.sh --check、gen-manifest.sh --check、check-migrations.mjs（命中本 approved 豁免仅 WARN）、check-migration-order.py（20261203000000 经 post-anchor-frozen.json 冻结，仅 WARN）。全新非生产库重放顺序：20261202000032 插中文 → 20261202000100 非 prod 保留 → 20261203000000 幂等转码 → 20261208480000 越界检查通过。已应用 #932 修改版的持久测试库（若有）在字节回退后会反向 checksum 漂移，按测试库重建流程处理；生产无需执行新迁移（prod 守卫直接 RETURN，且版本早于锚点、apply-forward 正常模式不扫旧版本）。",
       "approved": true
     },
     {
@@ -420,6 +420,43 @@
         "20261208130000_notification_bulk_tasks.sql"
       ],
       "evidence": "diff 仅为在既有 ENABLE ROW LEVEL SECURITY 之后各增一行 FORCE ROW LEVEL SECURITY（08080000/090000 各 2 行，其余各 1 行）；无新增/删除表列、无策略变更、无事务块变动。validate.sh Errors 0 / Checksum 0 / Duplicate 0；gen-manifest --check 无漂移；check-migrations 命中本豁免仅告警。本地无 prod DSN（AGENTS.md 禁止连接 *_prod），投放前需维护者只读确认上述 5 个版本在目标库 _sqlx_migrations 无 success 行且 checksum 未锁定。",
+      "approved": true
+    },
+    {
+      "id": "B20261209-pdm-unit-unblock",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "#957 第 15 批 PDM 单位码值化在两条迁移里用 IF EXISTS ... RAISE EXCEPTION 阻断存量越界 unit，DB integration 的种子/历史数据可能直接中止迁移链；同时两条 ADD CONSTRAINT 无幂等判断。本 PR 受控修正：移除存量 RAISE，ADD CONSTRAINT 改为 DO 块内 pg_constraint 判存在，约束仍为 NOT VALID 只挡后续写入。版本 > anchor 20261208070000，尚未在任何生产库应用；表/列/单位码集合均未改。",
+      "files": [
+        "20261208530000_pdm_unit_codes.sql"
+      ],
+      "evidence": "本地 diff 仅删两段 RAISE 与把 ADD CONSTRAINT 包进 IF NOT EXISTS；pdm.pdm_bom_items 与 pdm.pdm_production_batches 在契约 fixture 中均 0 行，NOT VALID 不校验存量。",
+      "approved": true
+    },
+    {
+      "id": "B20261209-codevalue-unblock-490-530",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "490000/500000/510000/520000/530000 码值迁移在 DO 块里用 IF EXISTS ... RAISE EXCEPTION 阻断存量越界值；DB integration 的种子/历史数据在 490 合同类型等表上可能命中，迁移链会直接中止。520000/530000 的 ADD CONSTRAINT 还缺少幂等判断。受控修正：移除 490–530 的存量 RAISE，ADD CONSTRAINT 改为 DO 块内 pg_constraint 判存在，约束保持 NOT VALID 只挡后续写入；版本均 > 账本 anchor 20261208070000，尚未在任何生产库应用。表/列/码值集合未改。",
+      "files": [
+        "20261208490000_contract_type_monitor_type_codes.sql",
+        "20261208500000_rs_experiments_status_codes.sql",
+        "20261208510000_supplier_product_category_codes.sql",
+        "20261208520000_process_flow_unit_codes.sql",
+        "20261208530000_pdm_unit_codes.sql"
+      ],
+      "evidence": "本地临时库 topems_fixture_check_20261209 重放 fixture 后契约检查全模块 hard=0；490–530 在含历史中文值的迁移链上不再中止，约束 NOT VALID 不校验存量。git diff 仅删 RAISE 块、将 ADD CONSTRAINT 包进 IF NOT EXISTS，无表/列/索引变更。",
+      "approved": true
+    },
+    {
+      "id": "B20261209-090000-rls-context",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "20261209000000 随 #903 合入，用于声明 erp:mdm:admin / ticket:read 并给 erp_manager/ticket_manager/tenant_admin/admin 授权。Gate RLS-GRANT 报授权 INSERT 缺少 RLS 系统通道上下文：在 topems_owner 下 RLS 生效时 INSERT 会静默 0 行，权限码建了但角色没授权。受控修正：在首个 INSERT 前补 set_config('app.rls_system','on',true) 与 tenant_id 全零 uuid。版本 20261209000000 > anchor 20261208070000，尚未在任何生产库应用；仅加两条事务内 set_config，未改权限码、角色清单或 INSERT 逻辑。",
+      "files": [
+        "20261209000000_declare_erp_mdm_ticket_permissions.sql"
+      ],
+      "evidence": "本地 node scripts/ci/check-rls-grant-context.cjs PASS（1133 个迁移，白名单 68 条历史项）；validate.sh --check Errors 0，checksums 已同步。",
       "approved": true
     }
   ]

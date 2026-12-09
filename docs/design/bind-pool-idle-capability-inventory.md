@@ -1157,3 +1157,22 @@ pending / suspended / error）。实例创建时默认即 running，所以「启
 同批修掉 `created_by` 必填的硬约束：改为可选，留空取当前登录用户（`claims.user_id()`），
 显式传入先校验 UUID，非法值返回 400 而不是 500。
 候选 600：P1 2 / P2 4 / 下线候选 594；rd 的 P1 归零。
+
+## v218（finance 报表订阅，600 → 598）
+
+`POST /reports/subscriptions` 与同域 `GET` 列表绑定（#1008），`PUT` / `DELETE` 同页接线但这两条在池里原本未计候选：
+新建 `api/finance/reportSubscription.ts`（`list` / `create` / `update` / `remove`，挂
+`financeApi.reportSubscription`），落点 `/finance/report-subscriptions`「报表订阅」页。
+后端读写真实表 `finance.finance_report_subscriptions`（`tenant_id` + `deleted_at` 软删 + FORCE RLS），
+`report_type` / `frequency` / `format` 三项是真白名单（界面用下拉而非自由输入），
+`org_ids` / `periods` / `recipients` 后端逐项校验必须是 JSON 字符串数组（界面按行填写后转数组）。
+权限分开：GET 是 `finance:report:read`，POST/PUT/DELETE 都是 `finance:admin`，路由与侧栏都要求
+`finance:admin`，非管理员不进页面，写入口不向无权限用户摆空壳。`send-now` 与 `history` 后端已按
+`.not_implemented` 诚实下线（501），页面不提供这两个按钮。
+候选 598：P1 1 / P2 4 / 下线候选 593（总数 722 → 720）；finance 的 P1 归零。
+
+v218 之后池里只剩 1 条 P1：`POST /erp/consolidation/reports/{reportId}/submit`。它不接线的原因是
+上游阻塞——`submit_report` 本身是真实现，但 `consolidation/reports/generate`、`publish`、`export`
+都按 P0 止血返回 501（法人主体账簿归集与内部交易匹配未落地），报表无法生成，前端
+`ConsolidationReportsPage` 以 `CONSOLIDATION_MODULE_AVAILABLE = false` 关闭操作入口。此时接线
+要么按钮永不渲染（池里却记成已绑定），要么把历史假数据推进审批流，两者都不做，故池内保留 1 条。

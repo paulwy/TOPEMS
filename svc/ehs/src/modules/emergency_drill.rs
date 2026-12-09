@@ -430,7 +430,11 @@ pub async fn list_drill_plans(
             plan_no: r.try_get::<String, _>("plan_no").unwrap_or_default(),
             title: r.try_get::<String, _>("title").unwrap_or_default(),
             description: r.try_get::<Option<String>, _>("description").ok().flatten(),
-            drill_type: r.try_get::<Option<String>, _>("drill_type").ok().flatten().unwrap_or_default(),
+            drill_type: r
+                .try_get::<Option<String>, _>("drill_type")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             plan_date: r.try_get::<Option<String>, _>("plan_date").ok().flatten(),
             location: r.try_get::<Option<String>, _>("location").ok().flatten(),
             participants: r.try_get::<Option<i32>, _>("participants").ok().flatten(),
@@ -557,7 +561,11 @@ pub async fn create_drill_plan(
             .try_get::<Option<String>, _>("description")
             .ok()
             .flatten(),
-        drill_type: row.try_get::<Option<String>, _>("drill_type").ok().flatten().unwrap_or_default(),
+        drill_type: row
+            .try_get::<Option<String>, _>("drill_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         plan_date: row.try_get::<Option<String>, _>("plan_date").ok().flatten(),
         location: row.try_get::<Option<String>, _>("location").ok().flatten(),
         participants: row.try_get::<Option<i32>, _>("participants").ok().flatten(),
@@ -687,7 +695,11 @@ pub async fn submit_drill_evaluation(
 
     let eval = DrillEvaluation {
         id: row.try_get::<String, _>("id").unwrap_or_default(),
-        drill_id: row.try_get::<Option<String>, _>("drill_id").ok().flatten().unwrap_or_default(),
+        drill_id: row
+            .try_get::<Option<String>, _>("drill_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         evaluator: row.try_get::<Option<String>, _>("evaluator").ok().flatten(),
         overall_score: row
             .try_get::<Option<i32>, _>("overall_score")
@@ -1508,7 +1520,11 @@ pub async fn list_drill_types(
     }
     if let Ok(rows) = types_query.fetch_all(&mut scope).await {
         for r in rows {
-            let code = r.try_get::<Option<String>, _>("drill_type").ok().flatten().unwrap_or_default();
+            let code = r
+                .try_get::<Option<String>, _>("drill_type")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
             types.push(DrillType {
                 code: code.clone(),
                 name: code,
@@ -1521,7 +1537,11 @@ pub async fn list_drill_types(
 
 /// qa_ehs_drill_records 行 → DrillRecord（SELECT 列别名对齐本函数字段）
 fn drill_record_from_row(r: &sqlx::postgres::PgRow) -> DrillRecord {
-    let tenant_id: String = r.try_get::<Option<String>, _>("tenant_id").ok().flatten().unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let participants: Option<serde_json::Value> = r.try_get("participants").ok().flatten();
     let participants = participants.and_then(|v| {
         v.as_array().map(|arr| {
