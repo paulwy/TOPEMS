@@ -210,8 +210,8 @@
    "test_leak": [],
    "indirect": [],
    "reads": [
-    "svc/mes/src/modules/anomaly_detection.rs:1208 reads rejected",
-    "svc/mes/src/modules/anomaly_detection.rs:1516 reads rejected"
+    "svc/mes/src/modules/anomaly_detection.rs:1228 reads rejected",
+    "svc/mes/src/modules/anomaly_detection.rs:1536 reads rejected"
    ],
    "closed": false
   },
