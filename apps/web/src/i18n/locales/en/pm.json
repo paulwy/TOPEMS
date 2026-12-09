@@ -305,27 +305,6 @@
       "cancel": "Cancel"
     }
   },
-  "contract_list_page": {
-    "messages": {
-      "create_failed": "Failed to create contract",
-      "update_failed": "Failed to update contract",
-      "delete_failed": "Failed to delete contract"
-    },
-    "actions": {
-      "view_detail": "View Details"
-    },
-    "stats": {
-      "total_contracts": "Total Contracts",
-      "active_contracts": "Executing",
-      "pending_contracts": "Pending Approval",
-      "total_amount": "Total Amount"
-    },
-    "breadcrumbs": {
-      "home": "Home",
-      "project_management": "Project Management",
-      "contract_management": "Contract Management"
-    }
-  },
   "contract_detail_page": {
     "status": {
       "draft": "Draft",
@@ -396,12 +375,6 @@
     }
   },
   "pm.pm_project_create_page.k33": "Select owner...",
-  "projectlist": {
-    "load_list_failed": "Failed to load project list",
-    "create_failed": "Failed to create project",
-    "update_failed": "Failed to update project",
-    "delete_failed": "Failed to delete project"
-  },
   "dashboard_page": {
     "": "Quick Actions",
     "medium": "In Development",

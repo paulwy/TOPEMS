@@ -1,10 +1,4 @@
 {
-  "projectlist": {
-    "load_list_failed": "加载项目列表失败",
-    "create_failed": "创建项目失败",
-    "update_failed": "更新项目失败",
-    "delete_failed": "删除项目失败"
-  },
   "dashboard_page": {
     "": "快捷操作",
     "medium": "开发中",
@@ -623,27 +617,6 @@
     "actions": {
       "save_project": "保存项目",
       "cancel": "取消"
-    }
-  },
-  "contract_list_page": {
-    "messages": {
-      "create_failed": "创建合同失败",
-      "update_failed": "更新合同失败",
-      "delete_failed": "删除合同失败"
-    },
-    "actions": {
-      "view_detail": "查看详情"
-    },
-    "stats": {
-      "total_contracts": "合同总数",
-      "active_contracts": "执行中",
-      "pending_contracts": "待审批",
-      "total_amount": "合同总金额"
-    },
-    "breadcrumbs": {
-      "home": "首页",
-      "project_management": "项目管理",
-      "contract_management": "合同管理"
     }
   },
   "contract_detail_page": {
