@@ -6,6 +6,7 @@
 
 use axum::{
     extract::{Extension, Path, Query, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -225,18 +226,39 @@ async fn test_connection_result(
 // ==================== Handlers ====================
 
 /// List datasources with optional pagination and filtering.
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:datasource:read"])),
     path = "/api/bi/data-sources",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_datasources(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListDatasourceQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing datasources");
 
     let page = query.page.unwrap_or(1).max(1);
@@ -256,10 +278,7 @@ pub async fn list_datasources(
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to begin RLS txn: {}", e));
         }
     };
     if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
@@ -267,10 +286,7 @@ pub async fn list_datasources(
         .execute(&mut *tx)
         .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
+        return err_json(500, &format!("Failed to set RLS context: {}", e));
     }
 
     let rows = match sqlx::query!(
@@ -296,10 +312,7 @@ pub async fn list_datasources(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list datasources: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list datasources: {}", e));
         }
     };
 
@@ -320,10 +333,7 @@ pub async fn list_datasources(
     {
         Ok(c) => c,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to count datasources: {}", e),
-            ));
+            return err_json(500, &format!("Failed to count datasources: {}", e));
         }
     };
 
@@ -356,6 +366,7 @@ pub async fn list_datasources(
         "message": "List datasources",
         "data": PaginatedResponse::new(items, total, page, page_size)
     }))
+    .into_response()
 }
 
 /// Create a new datasource.
@@ -375,7 +386,7 @@ pub async fn create_datasource(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateDatasourceRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating datasource: {}", req.name);
 
     let id = Uuid::new_v4();
@@ -390,7 +401,7 @@ pub async fn create_datasource(
             "status",
         );
         if let Some(err) = sv.get_errors().first() {
-            return Json(topems_shared_core::response::error_value(400, &err.message));
+            return err_json(400, &err.message);
         }
     }
     let status = req.status.unwrap_or_else(|| "inactive".to_string());
@@ -407,17 +418,14 @@ pub async fn create_datasource(
     ) {
         Ok(scope) => scope,
         Err((code, message)) => {
-            return Json(topems_shared_core::response::error_value(code, &message));
+            return err_json(code, &message);
         }
     };
     let tenant_id = tenant_scope.create_tenant_id();
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to begin RLS txn: {}", e));
         }
     };
     if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
@@ -425,10 +433,7 @@ pub async fn create_datasource(
         .execute(&mut *tx)
         .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
+        return err_json(500, &format!("Failed to set RLS context: {}", e));
     }
 
     let result = sqlx::query!(
@@ -468,18 +473,12 @@ pub async fn create_datasource(
     let row = match result {
         Ok(r) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit create datasource: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit create datasource: {}", e));
             }
             r
         }
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to create datasource: {}", e),
-            ));
+            return err_json(500, &format!("Failed to create datasource: {}", e));
         }
     };
 
@@ -505,6 +504,7 @@ pub async fn create_datasource(
             row.updated_at,
         )
     }))
+    .into_response()
 }
 
 /// Get a single datasource by id.
@@ -513,13 +513,18 @@ pub async fn create_datasource(
     security(("BearerAuth" = ["analytics:datasource:read"])),
     path = "/api/bi/data-sources/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_datasource(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting datasource: {}", id);
 
     // RLS 连接级隔离：事务内设置租户上下文，确保 SELECT 与 set_config 同连接
@@ -529,10 +534,7 @@ pub async fn get_datasource(
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to begin RLS txn: {}", e));
         }
     };
     if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
@@ -540,10 +542,7 @@ pub async fn get_datasource(
         .execute(&mut *tx)
         .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
+        return err_json(500, &format!("Failed to set RLS context: {}", e));
     }
 
     let row = match sqlx::query!(
@@ -561,10 +560,7 @@ pub async fn get_datasource(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get datasource: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get datasource: {}", e));
         }
     };
 
@@ -590,11 +586,9 @@ pub async fn get_datasource(
         r.created_at,
         r.updated_at,
                             )
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Datasource not found"),
     }
 }
 
@@ -604,12 +598,11 @@ pub async fn get_datasource(
     security(("BearerAuth" = ["analytics:datasource:admin"])),
     path = "/api/bi/data-sources/{id}",
     tag = "BI",
+
     responses(
         (status = 200, description = "更新成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn update_datasource(
@@ -617,7 +610,7 @@ pub async fn update_datasource(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateDatasourceRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating datasource: {}", id);
 
     let now = Utc::now();
@@ -632,17 +625,14 @@ pub async fn update_datasource(
     ) {
         Ok(scope) => scope,
         Err((code, message)) => {
-            return Json(topems_shared_core::response::error_value(code, &message));
+            return err_json(code, &message);
         }
     };
     let tenant_id = tenant_scope.create_tenant_id();
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to begin RLS txn: {}", e));
         }
     };
     if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
@@ -650,10 +640,7 @@ pub async fn update_datasource(
         .execute(&mut *tx)
         .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
+        return err_json(500, &format!("Failed to set RLS context: {}", e));
     }
 
     let result = sqlx::query!(
@@ -706,10 +693,7 @@ pub async fn update_datasource(
     match result {
         Ok(Some(r)) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit update datasource: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit update datasource: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -733,15 +717,10 @@ pub async fn update_datasource(
                                     r.updated_at,
                                 )
                             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update datasource: {}", e),
-        )),
+        Ok(None) => err_json(404, "Datasource not found"),
+        Err(e) => err_json(500, &format!("Failed to update datasource: {}", e)),
     }
 }
 
@@ -751,18 +730,18 @@ pub async fn update_datasource(
     security(("BearerAuth" = ["analytics:datasource:admin"])),
     path = "/api/bi/data-sources/{id}",
     tag = "BI",
+
     responses(
         (status = 200, description = "删除成功"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn delete_datasource(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting datasource: {}", id);
 
     // RLS 连接级隔离：事务内设置租户上下文，确保 set_config 与软删 UPDATE 同连接
@@ -775,17 +754,14 @@ pub async fn delete_datasource(
     ) {
         Ok(scope) => scope,
         Err((code, message)) => {
-            return Json(topems_shared_core::response::error_value(code, &message));
+            return err_json(code, &message);
         }
     };
     let tenant_id = tenant_scope.create_tenant_id();
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to begin RLS txn: {}", e));
         }
     };
     if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
@@ -793,10 +769,7 @@ pub async fn delete_datasource(
         .execute(&mut *tx)
         .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
+        return err_json(500, &format!("Failed to set RLS context: {}", e));
     }
 
     let result = sqlx::query!(
@@ -813,24 +786,16 @@ pub async fn delete_datasource(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit delete datasource: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit delete datasource: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete datasource"
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete datasource: {}", e),
-        )),
+        Ok(None) => err_json(404, "Datasource not found"),
+        Err(e) => err_json(500, &format!("Failed to delete datasource: {}", e)),
     }
 }
 
@@ -848,14 +813,19 @@ pub async fn delete_datasource(
     security(("BearerAuth" = ["analytics:datasource:admin"])),
     path = "/api/bi/data-sources/{id}/test",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn test_datasource(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Testing datasource connection: {}", id);
 
     let started = std::time::Instant::now();
@@ -867,10 +837,7 @@ pub async fn test_datasource(
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to begin RLS txn: {}", e));
         }
     };
     if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
@@ -878,10 +845,7 @@ pub async fn test_datasource(
         .execute(&mut *tx)
         .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
+        return err_json(500, &format!("Failed to set RLS context: {}", e));
     }
 
     let row = match sqlx::query!(
@@ -898,25 +862,16 @@ pub async fn test_datasource(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to load datasource: {}", e),
-            ));
+            return err_json(500, &format!("Failed to load datasource: {}", e));
         }
     };
 
     let Some(r) = row else {
-        return Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        ));
+        return err_json(404, "Datasource not found");
     };
 
     if !r.is_enabled.unwrap_or(true) {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "Datasource is disabled",
-        ));
+        return err_json(500, "Datasource is disabled");
     }
 
     let probe = ConnectionProbe {
@@ -949,10 +904,7 @@ pub async fn test_datasource(
     }
 
     if let Err(e) = tx.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to commit test datasource: {}", e),
-        ));
+        return err_json(500, &format!("Failed to commit test datasource: {}", e));
     }
 
     Json(serde_json::json!({
@@ -965,6 +917,7 @@ pub async fn test_datasource(
             tested_at: Utc::now().to_rfc3339(),
         }
     }))
+    .into_response()
 }
 
 /// Trigger a manual refresh/sync for a datasource.
@@ -977,14 +930,19 @@ pub async fn test_datasource(
     security(("BearerAuth" = ["analytics:datasource:admin"])),
     path = "/api/bi/data-sources/{id}/refresh",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn refresh_datasource(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Refreshing datasource: {}", id);
 
     let started = std::time::Instant::now();
@@ -1000,17 +958,14 @@ pub async fn refresh_datasource(
     ) {
         Ok(scope) => scope,
         Err((code, message)) => {
-            return Json(topems_shared_core::response::error_value(code, &message));
+            return err_json(code, &message);
         }
     };
     let tenant_id = tenant_scope.create_tenant_id();
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to begin RLS txn: {}", e));
         }
     };
     if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
@@ -1018,10 +973,7 @@ pub async fn refresh_datasource(
         .execute(&mut *tx)
         .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
+        return err_json(500, &format!("Failed to set RLS context: {}", e));
     }
 
     let row = match sqlx::query!(
@@ -1037,18 +989,12 @@ pub async fn refresh_datasource(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to load datasource: {}", e),
-            ));
+            return err_json(500, &format!("Failed to load datasource: {}", e));
         }
     };
 
     let Some(r) = row else {
-        return Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        ));
+        return err_json(404, "Datasource not found");
     };
 
     // Heuristic record count. Real sync logic would dispatch by source_type
@@ -1075,17 +1021,11 @@ pub async fn refresh_datasource(
     .execute(&mut *tx)
     .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update refresh state: {}", e),
-        ));
+        return err_json(500, &format!("Failed to update refresh state: {}", e));
     }
 
     if let Err(e) = tx.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to commit refresh datasource: {}", e),
-        ));
+        return err_json(500, &format!("Failed to commit refresh datasource: {}", e));
     }
 
     let duration_ms = started.elapsed().as_millis() as u64;
@@ -1102,4 +1042,5 @@ pub async fn refresh_datasource(
             duration_ms,
         }
     }))
+    .into_response()
 }

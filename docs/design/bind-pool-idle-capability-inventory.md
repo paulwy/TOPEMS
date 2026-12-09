@@ -1704,3 +1704,8 @@ spec 15 个 op 同步。池不变：585 候选 / 581 下线候选。
 
 `bi/dataset.rs`（43 处）与 `bi/multidimensional_analysis.rs`（43 处）错误返回改真实状态；
 spec 11 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
+
+## v274（BI 自助报表与数据源端点真实 HTTP 状态，585/581 不变，PR #1215）
+
+`bi/self_service_report.rs`（39 处）与 `bi/datasource.rs`（39 处）错误返回改真实状态；
+spec 8 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
