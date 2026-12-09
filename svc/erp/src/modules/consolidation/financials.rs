@@ -11,6 +11,7 @@
 //! 用同一套算法，否则单体数与合并数会互相打架，且两处口径漂移极难排查。
 
 use rust_decimal::Decimal;
+use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
@@ -33,18 +34,22 @@ pub async fn compute(
 ) -> Result<CompanyFinancialData, TopemsError> {
     let opening_period = format!("{}01", &period[..4]);
 
-    let company_name: Option<String> =
-        sqlx::query_scalar("SELECT name FROM hrm.companies WHERE id = $1 AND deleted_at IS NULL")
-            .bind(company_id)
-            .fetch_optional(&mut *txn)
-            .await
-            .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
+    let company_name: Option<String> = sqlx::query_scalar(only_own_schema_query!(
+        "erp",
+        "SELECT name FROM hrm.companies WHERE id = $1 AND deleted_at IS NULL",
+        "hrm"
+    ))
+    .bind(company_id)
+    .fetch_optional(&mut *txn)
+    .await
+    .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
     let Some(company_name) = company_name else {
         return Err(TopemsError::ResourceNotFound("公司不存在".to_string()));
     };
 
     // 跨年历史检测：有本年之前的 1/2/4 类凭证，却没有年初期初余额 → 明确报错。
-    let prior_year_rows: i64 = sqlx::query_scalar(
+    let prior_year_rows: i64 = sqlx::query_scalar(only_own_schema_query!(
+        "erp",
         r#"
         SELECT COUNT(*)
         FROM finance.core_finance_ledger
@@ -53,14 +58,16 @@ pub async fn compute(
           AND period < $2
           AND account_code ~ '^[124]'
         "#,
-    )
+        "finance"
+    ))
     .bind(company_id)
     .bind(year_from)
     .fetch_one(&mut *txn)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
 
-    let opening_rows: Vec<(String, Decimal, Decimal)> = sqlx::query_as(
+    let opening_rows: Vec<(String, Decimal, Decimal)> = sqlx::query_as(only_own_schema_query!(
+        "erp",
         r#"
         SELECT subject_code,
                COALESCE(SUM(debit_balance), 0)  AS debit,
@@ -71,7 +78,8 @@ pub async fn compute(
           AND deleted_at IS NULL
         GROUP BY subject_code
         "#,
-    )
+        "finance"
+    ))
     .bind(company_id)
     .bind(&opening_period)
     .fetch_all(&mut *txn)
@@ -86,7 +94,8 @@ pub async fn compute(
         )));
     }
 
-    let balance_rows: Vec<(String, Decimal, Decimal)> = sqlx::query_as(
+    let balance_rows: Vec<(String, Decimal, Decimal)> = sqlx::query_as(only_own_schema_query!(
+        "erp",
         r#"
         SELECT account_code,
                COALESCE(SUM(debit), 0)  AS debit,
@@ -99,7 +108,8 @@ pub async fn compute(
           AND account_code ~ '^[124]'
         GROUP BY account_code
         "#,
-    )
+        "finance"
+    ))
     .bind(company_id)
     .bind(year_from)
     .bind(period)
@@ -107,7 +117,8 @@ pub async fn compute(
     .await
     .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
 
-    let pnl_rows: Vec<(String, Decimal, Decimal)> = sqlx::query_as(
+    let pnl_rows: Vec<(String, Decimal, Decimal)> = sqlx::query_as(only_own_schema_query!(
+        "erp",
         r#"
         SELECT account_code,
                COALESCE(SUM(debit), 0)  AS debit,
@@ -120,7 +131,8 @@ pub async fn compute(
           AND account_code ~ '^6'
         GROUP BY account_code
         "#,
-    )
+        "finance"
+    ))
     .bind(company_id)
     .bind(year_from)
     .bind(period)
