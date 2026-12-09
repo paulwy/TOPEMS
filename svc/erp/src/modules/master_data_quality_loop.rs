@@ -7,8 +7,6 @@ use axum::extract::{Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::sync::Mutex;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
@@ -308,29 +306,16 @@ pub struct QualityLoopStats {
     pub tickets_by_domain: HashMap<String, u64>,
 }
 
-// --- 内存存储 ---
+// 本模块 26 条端点全部是进程内 OnceLock 存储（QualityLoopStore：Mutex<Vec>/<HashMap>），
+// 文件内 sqlx 出现 0 次，重启即丢、多实例互不可见；erp.repair_workflows / repair_steps 两张
+// legacy 手工表已在 20261207190000_drop_legacy_erp_repair_tables.sql 下线，代码零引用。
+// 现统一诚实 501，内存结构与校验逻辑保留待整模块下线批次清理。
 
-struct QualityLoopStore {
-    tickets: Mutex<Vec<QualityTicket>>,
-    repair_workflows: Mutex<Vec<RepairWorkflow>>,
-    data_domains: Mutex<Vec<DataDomain>>,
-    ownership_matrices: Mutex<HashMap<String, DataOwnershipMatrix>>,
-}
-
-fn get_quality_loop_store() -> Arc<QualityLoopStore> {
-    use std::sync::OnceLock;
-    static STORE: OnceLock<Arc<QualityLoopStore>> = OnceLock::new();
-    STORE
-        .get_or_init(|| {
-            Arc::new(QualityLoopStore {
-                tickets: Mutex::new(Vec::new()),
-                repair_workflows: Mutex::new(Vec::new()),
-                data_domains: Mutex::new(Vec::new()),
-                ownership_matrices: Mutex::new(HashMap::new()),
-            })
-        })
-        .clone()
-}
+const TICKET_NOT_IMPLEMENTED: &str = "质量工单闭环未接入持久化：库里没有质量工单表，此前工单存在进程内 OnceLock（Vec），重启即丢、多实例互不可见，状态流转（start/submit/verify/reject/close/escalate）只改内存。";
+const REPAIR_NOT_IMPLEMENTED: &str = "自动修复工作流未接入持久化：erp.repair_workflows / repair_steps 已作为 legacy 手工表下线（迁移 20261207190000），修复流一直落在内存 OnceLock，执行/审批/验证都不落库。";
+const OWNER_NOT_IMPLEMENTED: &str = "数据域与所有权矩阵未接入持久化：库里没有 data_domain / ownership_matrix 表，此前存进程内 HashMap，重启即丢、多实例不一致。";
+const LOOP_STATS_NOT_IMPLEMENTED: &str =
+    "质量闭环统计未接入真实数据：没有工单与修复流表可聚合，此前对内存数据计数，重启后归零。";
 
 // ==================== 质量工单 Handlers ====================
 
@@ -340,60 +325,17 @@ fn get_quality_loop_store() -> Arc<QualityLoopStore> {
     security(("BearerAuth" = ["erp:master-data:write"])),
     path = "/erp/master-data/quality/tickets",
     tag = "Master Data",
-    responses((status = 200, description = "创建质量工单成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_quality_ticket(
-    State(state): State<ApiState>,
-    Json(req): Json<CreateQualityTicketRequest>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<CreateQualityTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let now = chrono::Utc::now();
-    let ticket_id = uuid::Uuid::new_v4().to_string();
-
-    let history_entry = TicketHistoryEntry {
-        action: "created".to_string(),
-        actor: "system".to_string(),
-        comment: Some(format!("质量工单创建，关联问题: {}", req.issue_id)),
-        timestamp: now,
-    };
-
-    let mut ticket = QualityTicket {
-        id: ticket_id,
-        issue_id: req.issue_id,
-        entity_type: req.entity_type,
-        entity_id: req.entity_id,
-        rule_id: req.rule_id,
-        severity: req.severity,
-        status: QualityTicketStatus::Open,
-        assigned_to: None,
-        assigned_at: None,
-        resolution: None,
-        resolved_at: None,
-        verified_by: None,
-        verified_at: None,
-        created_at: now,
-        updated_at: now,
-        history: vec![history_entry],
-    };
-
-    // 如果指定了责任人，直接分配
-    if let Some(assignee) = req.assigned_to.as_deref() {
-        ticket.assigned_to = Some(assignee.to_string());
-        ticket.assigned_at = Some(now);
-        ticket.status = QualityTicketStatus::Assigned;
-        ticket.history.push(TicketHistoryEntry {
-            action: "assigned".to_string(),
-            actor: "system".to_string(),
-            comment: Some(format!("自动分配给: {}", assignee)),
-            timestamp: now,
-        });
-    }
-
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-    tickets.push(ticket.clone());
-
-    ApiResponse::success(ticket, "质量工单创建成功")
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 列出质量工单（支持状态/严重级别/实体类型筛选）
@@ -402,7 +344,11 @@ pub async fn create_quality_ticket(
     security(("BearerAuth" = ["erp:read"])),
     path = "/erp/master-data/quality/tickets",
     tag = "Master Data",
-    responses((status = 200, description = "获取质量工单列表成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(
     clippy::as_conversions,
@@ -411,57 +357,10 @@ pub async fn create_quality_ticket(
     clippy::cast_sign_loss
 )]
 pub async fn list_quality_tickets(
-    Query(params): Query<ListQualityTicketsQuery>,
-    State(state): State<ApiState>,
+    Query(_params): Query<ListQualityTicketsQuery>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<serde_json::Value> {
-    let _ = &state;
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
-
-    let store = get_quality_loop_store();
-    let tickets = store.tickets.lock().await;
-
-    let filtered: Vec<&QualityTicket> = tickets
-        .iter()
-        .filter(|t| {
-            if let Some(ref st) = params.status {
-                if t.status.as_str() != st {
-                    return false;
-                }
-            }
-            if let Some(ref sev) = params.severity {
-                if &t.severity != sev {
-                    return false;
-                }
-            }
-            if let Some(ref et) = params.entity_type {
-                if &t.entity_type != et {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
-
-    let total = filtered.len() as i64;
-    let offset = ((page - 1) * page_size) as usize;
-    let items: Vec<QualityTicket> = filtered
-        .into_iter()
-        .skip(offset)
-        .take(page_size as usize)
-        .cloned()
-        .collect();
-
-    ApiResponse::success(
-        serde_json::json!({
-            "items": items,
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
-        }),
-        "质量工单列表",
-    )
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 获取质量工单详情
@@ -471,20 +370,17 @@ pub async fn list_quality_tickets(
     path = "/erp/master-data/quality/tickets/{id}",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "获取质量工单详情成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_quality_ticket(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let tickets = store.tickets.lock().await;
-
-    match tickets.iter().find(|t| t.id == id) {
-        Some(ticket) => ApiResponse::success(ticket.clone(), "质量工单详情"),
-        None => ApiResponse::not_found("未找到质量工单"),
-    }
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 获取质量工单历史记录
@@ -494,20 +390,17 @@ pub async fn get_quality_ticket(
     path = "/erp/master-data/quality/tickets/{id}/history",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "获取质量工单历史成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_quality_ticket_history(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<Vec<TicketHistoryEntry>> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let tickets = store.tickets.lock().await;
-
-    match tickets.iter().find(|t| t.id == id) {
-        Some(ticket) => ApiResponse::success(ticket.history.clone(), "工单历史记录"),
-        None => ApiResponse::not_found("未找到质量工单"),
-    }
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 分配质量工单责任人
@@ -517,36 +410,19 @@ pub async fn get_quality_ticket_history(
     path = "/erp/master-data/quality/tickets/{id}/assign",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "分配质量工单成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn assign_quality_ticket(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<AssignTicketRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<AssignTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
-    };
-
-    let now = chrono::Utc::now();
-    tickets[pos].assigned_to = Some(req.assigned_to.clone());
-    tickets[pos].assigned_at = Some(now);
-    tickets[pos].status = QualityTicketStatus::Assigned;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
-        action: "assigned".to_string(),
-        actor: req.assigned_to,
-        comment: req.comment,
-        timestamp: now,
-    });
-
-    ApiResponse::success(tickets[pos].clone(), "工单已分配")
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 开始处理质量工单
@@ -556,44 +432,19 @@ pub async fn assign_quality_ticket(
     path = "/erp/master-data/quality/tickets/{id}/start",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "启动质量工单成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn start_quality_ticket(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<AssignTicketRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<AssignTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
-    };
-
-    if tickets[pos].status != QualityTicketStatus::Open
-        && tickets[pos].status != QualityTicketStatus::Assigned
-    {
-        return ApiResponse::bad_request("当前状态不可开始处理");
-    }
-
-    let now = chrono::Utc::now();
-    if tickets[pos].assigned_to.is_none() {
-        tickets[pos].assigned_to = Some(req.assigned_to.clone());
-        tickets[pos].assigned_at = Some(now);
-    }
-    tickets[pos].status = QualityTicketStatus::InProgress;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
-        action: "started".to_string(),
-        actor: req.assigned_to,
-        comment: req.comment,
-        timestamp: now,
-    });
-
-    ApiResponse::success(tickets[pos].clone(), "工单处理已开始")
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 提交修复方案
@@ -603,40 +454,19 @@ pub async fn start_quality_ticket(
     path = "/erp/master-data/quality/tickets/{id}/submit",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "提交质量工单成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn submit_quality_ticket(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<SubmitTicketRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<SubmitTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
-    };
-
-    if tickets[pos].status != QualityTicketStatus::InProgress {
-        return ApiResponse::bad_request("只有处理中的工单才能提交修复");
-    }
-
-    let now = chrono::Utc::now();
-    tickets[pos].resolution = Some(req.resolution.clone());
-    tickets[pos].resolved_at = Some(now);
-    tickets[pos].status = QualityTicketStatus::PendingReview;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
-        action: "submitted".to_string(),
-        actor: req.actor,
-        comment: Some(format!("修复方案: {}", req.resolution)),
-        timestamp: now,
-    });
-
-    ApiResponse::success(tickets[pos].clone(), "修复方案已提交，等待审核")
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 验证修复结果
@@ -646,42 +476,19 @@ pub async fn submit_quality_ticket(
     path = "/erp/master-data/quality/tickets/{id}/verify",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "验证质量工单成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn verify_quality_ticket(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<VerifyTicketRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<VerifyTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
-    };
-
-    if tickets[pos].status != QualityTicketStatus::PendingReview
-        && tickets[pos].status != QualityTicketStatus::Resolved
-    {
-        return ApiResponse::bad_request("只有待审核或已解决的工单才能验证");
-    }
-
-    let now = chrono::Utc::now();
-    tickets[pos].verified_by = Some(req.verified_by.clone());
-    tickets[pos].verified_at = Some(now);
-    tickets[pos].status = QualityTicketStatus::Verified;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
-        action: "verified".to_string(),
-        actor: req.verified_by,
-        comment: req.comment,
-        timestamp: now,
-    });
-
-    ApiResponse::success(tickets[pos].clone(), "修复结果已验证通过")
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 关闭质量工单
@@ -691,40 +498,19 @@ pub async fn verify_quality_ticket(
     path = "/erp/master-data/quality/tickets/{id}/close",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "关闭质量工单成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn close_quality_ticket(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<CloseTicketRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<CloseTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
-    };
-
-    if tickets[pos].status != QualityTicketStatus::Verified
-        && tickets[pos].status != QualityTicketStatus::Resolved
-    {
-        return ApiResponse::bad_request("只有已验证或已解决的工单才能关闭");
-    }
-
-    let now = chrono::Utc::now();
-    tickets[pos].status = QualityTicketStatus::Closed;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
-        action: "closed".to_string(),
-        actor: req.actor,
-        comment: req.comment,
-        timestamp: now,
-    });
-
-    ApiResponse::success(tickets[pos].clone(), "工单已关闭")
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 驳回质量工单
@@ -734,38 +520,19 @@ pub async fn close_quality_ticket(
     path = "/erp/master-data/quality/tickets/{id}/reject",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "驳回质量工单成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn reject_quality_ticket(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<RejectTicketRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<RejectTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut tickets = store.tickets.lock().await;
-
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
-    };
-
-    if tickets[pos].status != QualityTicketStatus::PendingReview {
-        return ApiResponse::bad_request("只有待审核的工单才能驳回");
-    }
-
-    let now = chrono::Utc::now();
-    tickets[pos].status = QualityTicketStatus::Rejected;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
-        action: "rejected".to_string(),
-        actor: req.actor,
-        comment: req.comment,
-        timestamp: now,
-    });
-
-    ApiResponse::success(tickets[pos].clone(), "工单已驳回")
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 升级质量工单（按升级路径逐级升级）
@@ -775,87 +542,19 @@ pub async fn reject_quality_ticket(
     path = "/erp/master-data/quality/tickets/{id}/escalate",
     tag = "Master Data",
     params(("id" = String, Path, description = "质量工单ID")),
-    responses((status = 200, description = "升级质量工单成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn escalate_ticket(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<EscalateTicketRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<EscalateTicketRequest>,
 ) -> ApiResponse<QualityTicket> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-
-    // Step 1: 获取工单信息和当前分配人
-    let (entity_type, current_assignee) = {
-        let tickets = store.tickets.lock().await;
-        let ticket = match tickets.iter().find(|t| t.id == id) {
-            Some(t) => t,
-            None => return ApiResponse::not_found("未找到质量工单"),
-        };
-        (
-            ticket.entity_type.clone(),
-            ticket.assigned_to.clone().unwrap_or_default(),
-        )
-    };
-
-    // Step 2: 查找升级路径
-    let escalation_path = {
-        let matrices = store.ownership_matrices.lock().await;
-        match matrices.get(&entity_type) {
-            Some(matrix) => matrix.escalation_path.clone(),
-            None => vec![
-                "data_steward".to_string(),
-                "data_owner".to_string(),
-                "cto".to_string(),
-            ],
-        }
-    };
-
-    if escalation_path.is_empty() {
-        return ApiResponse::bad_request("未配置升级路径，无法升级");
-    }
-
-    // Step 3: 确定当前在升级路径中的位置，升级到下一级
-    let current_idx = escalation_path
-        .iter()
-        .position(|p| *p == current_assignee)
-        .unwrap_or(0);
-
-    if current_idx + 1 >= escalation_path.len() {
-        return ApiResponse::bad_request("已达到最高升级级别，无法继续升级");
-    }
-
-    let next_assignee = escalation_path[current_idx + 1].clone();
-
-    // Step 4: 更新工单
-    let mut tickets = store.tickets.lock().await;
-    let pos = match tickets.iter().position(|t| t.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到质量工单"),
-    };
-
-    let now = chrono::Utc::now();
-    let prev_assignee = if current_assignee.is_empty() {
-        "未分配".to_string()
-    } else {
-        current_assignee
-    };
-
-    tickets[pos].assigned_to = Some(next_assignee.clone());
-    tickets[pos].assigned_at = Some(now);
-    tickets[pos].status = QualityTicketStatus::Assigned;
-    tickets[pos].updated_at = now;
-    tickets[pos].history.push(TicketHistoryEntry {
-        action: "escalated".to_string(),
-        actor: req.actor,
-        comment: req
-            .comment
-            .or_else(|| Some(format!("工单升级: {} → {}", prev_assignee, next_assignee))),
-        timestamp: now,
-    });
-
-    ApiResponse::success(tickets[pos].clone(), "工单已升级")
+    ApiResponse::not_implemented(TICKET_NOT_IMPLEMENTED)
 }
 
 // ==================== 自动修复工作流 Handlers ====================
@@ -866,82 +565,17 @@ pub async fn escalate_ticket(
     security(("BearerAuth" = ["erp:master-data:write"])),
     path = "/erp/master-data/quality/repair-workflows",
     tag = "Master Data",
-    responses((status = 200, description = "创建修复工作流成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_repair_workflow(
-    State(state): State<ApiState>,
-    Json(req): Json<CreateRepairWorkflowRequest>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<CreateRepairWorkflowRequest>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
-
-    // 检查关联工单是否存在
-    {
-        let store = get_quality_loop_store();
-        let tickets = store.tickets.lock().await;
-        if !tickets.iter().any(|t| t.id == req.ticket_id) {
-            return ApiResponse::not_found("关联的质量工单不存在");
-        }
-    }
-
-    let now = chrono::Utc::now();
-    let workflow_id = uuid::Uuid::new_v4().to_string();
-
-    let steps: Vec<RepairStep> = req
-        .steps
-        .iter()
-        .enumerate()
-        .map(|(i, s)| RepairStep {
-            step_id: format!("step-{}-{}", workflow_id, i),
-            step_name: s.step_name.clone(),
-            action: s.action.clone(),
-            target_field: s.target_field.clone(),
-            new_value: s.new_value.clone(),
-            status: "pending".to_string(),
-            error_message: None,
-            executed_at: None,
-        })
-        .collect();
-
-    let requires_approval = req.requires_approval.unwrap_or(false);
-    let auto_execute = req.auto_execute.unwrap_or(false);
-
-    let workflow = RepairWorkflow {
-        id: workflow_id,
-        ticket_id: req.ticket_id,
-        strategy: req.strategy,
-        status: "pending".to_string(),
-        steps,
-        current_step: 0,
-        auto_execute,
-        requires_approval,
-        approved_by: None,
-        approved_at: None,
-        executed_at: None,
-        result: None,
-        created_at: now,
-    };
-
-    let store = get_quality_loop_store();
-    {
-        let mut workflows = store.repair_workflows.lock().await;
-        workflows.push(workflow.clone());
-    }
-
-    // 如果自动执行且不需要审批，标记为降级（无真实数据源，不模拟成功）
-    if auto_execute && !requires_approval {
-        let mut workflows = store.repair_workflows.lock().await;
-        if let Some(wf) = workflows.iter_mut().find(|w| w.id == workflow.id) {
-            wf.status = "failed".to_string();
-        }
-        if let Some(wf) = workflows.iter().find(|w| w.id == workflow.id) {
-            return ApiResponse::success(
-                wf.clone(),
-                "修复工作流创建成功（自动修复未启用：无持久化数据源，501 degraded）",
-            );
-        }
-    }
-
-    ApiResponse::success(workflow, "修复工作流创建成功")
+    ApiResponse::not_implemented(REPAIR_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 执行修复工作流
@@ -951,47 +585,17 @@ pub async fn create_repair_workflow(
     path = "/erp/master-data/quality/repair-workflows/{id}/execute",
     tag = "Master Data",
     params(("id" = String, Path, description = "修复工作流ID")),
-    responses((status = 200, description = "执行修复工作流成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn execute_repair_workflow(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
-
-    // 前置检查
-    {
-        let store = get_quality_loop_store();
-        let workflows = store.repair_workflows.lock().await;
-        let wf = match workflows.iter().find(|w| w.id == id) {
-            Some(w) => w,
-            None => return ApiResponse::not_found("未找到修复工作流"),
-        };
-
-        if wf.requires_approval && wf.approved_by.is_none() {
-            return ApiResponse::bad_request("该工作流需要审批后才能执行");
-        }
-
-        if wf.status == "completed" || wf.status == "executing" {
-            return ApiResponse::bad_request("工作流已执行或正在执行中");
-        }
-    }
-
-    // 诚实降级：当前质量修复工作流无真实数据表（erp_master_data_quality_tickets /
-    // repair_workflows 均为内存 OnceLock 存储），不具备落库修复能力。
-    // 返回 501 而非模拟成功，避免误报修复完成。
-    let store = get_quality_loop_store();
-    let mut workflows = store.repair_workflows.lock().await;
-    if let Some(pos) = workflows.iter().position(|w| w.id == id) {
-        if let Some(wf) = workflows.get_mut(pos) {
-            wf.status = "failed".to_string();
-        }
-        ApiResponse::not_implemented(
-            "自动修复暂不可用：质量修复工作流尚未接入真实数据表，请联系管理员手动处理",
-        )
-    } else {
-        ApiResponse::not_found("未找到修复工作流")
-    }
+    ApiResponse::not_implemented(REPAIR_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 执行单个修复步骤
@@ -1004,35 +608,18 @@ pub async fn execute_repair_workflow(
         ("workflowId" = String, Path, description = "修复工作流ID"),
         ("stepIndex" = usize, Path, description = "步骤序号")
     ),
-    responses((status = 200, description = "执行修复步骤成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn execute_repair_step(
-    Path((workflow_id, step_index)): Path<(String, usize)>,
-    State(state): State<ApiState>,
+    Path((_workflow_id, _step_index)): Path<(String, usize)>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<RepairStep> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut workflows = store.repair_workflows.lock().await;
-
-    let pos = match workflows.iter().position(|w| w.id == workflow_id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到修复工作流"),
-    };
-
-    if step_index >= workflows[pos].steps.len() {
-        return ApiResponse::bad_request("步骤索引超出范围");
-    }
-
-    let step = &mut workflows[pos].steps[step_index];
-    step.status = "failed".to_string();
-    step.executed_at = Some(chrono::Utc::now());
-    step.error_message =
-        Some("单步修复未启用：无持久化数据源，修复引擎暂不可用（501 degraded）".to_string());
-
-    ApiResponse::not_implemented(
-        "单步修复暂不可用：质量修复尚未接入真实数据表，请联系管理员手动处理",
-    )
+    ApiResponse::not_implemented(REPAIR_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 审批修复工作流
@@ -1042,32 +629,19 @@ pub async fn execute_repair_step(
     path = "/erp/master-data/quality/repair-workflows/{id}/approve",
     tag = "Master Data",
     params(("id" = String, Path, description = "修复工作流ID")),
-    responses((status = 200, description = "审批修复工作流成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn approve_repair_workflow(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<ApproveRepairRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<ApproveRepairRequest>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut workflows = store.repair_workflows.lock().await;
-
-    let pos = match workflows.iter().position(|w| w.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到修复工作流"),
-    };
-
-    if workflows[pos].approved_by.is_some() {
-        return ApiResponse::bad_request("该工作流已被审批");
-    }
-
-    let now = chrono::Utc::now();
-    workflows[pos].approved_by = Some(req.approved_by);
-    workflows[pos].approved_at = Some(now);
-
-    ApiResponse::success(workflows[pos].clone(), "修复工作流已审批通过")
+    ApiResponse::not_implemented(REPAIR_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 获取修复工作流详情
@@ -1077,20 +651,17 @@ pub async fn approve_repair_workflow(
     path = "/erp/master-data/quality/repair-workflows/{id}",
     tag = "Master Data",
     params(("id" = String, Path, description = "修复工作流ID")),
-    responses((status = 200, description = "获取修复工作流详情成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_repair_workflow(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let workflows = store.repair_workflows.lock().await;
-
-    match workflows.iter().find(|w| w.id == id) {
-        Some(wf) => ApiResponse::success(wf.clone(), "修复工作流详情"),
-        None => ApiResponse::not_found("未找到修复工作流"),
-    }
+    ApiResponse::not_implemented(REPAIR_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 列出修复工作流
@@ -1099,7 +670,11 @@ pub async fn get_repair_workflow(
     security(("BearerAuth" = ["erp:read"])),
     path = "/erp/master-data/quality/repair-workflows",
     tag = "Master Data",
-    responses((status = 200, description = "获取修复工作流列表成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(
     clippy::as_conversions,
@@ -1108,47 +683,10 @@ pub async fn get_repair_workflow(
     clippy::cast_sign_loss
 )]
 pub async fn list_repair_workflows(
-    Query(params): Query<ListQualityTicketsQuery>,
-    State(state): State<ApiState>,
+    Query(_params): Query<ListQualityTicketsQuery>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<serde_json::Value> {
-    let _ = &state;
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
-
-    let store = get_quality_loop_store();
-    let workflows = store.repair_workflows.lock().await;
-
-    let filtered: Vec<&RepairWorkflow> = workflows
-        .iter()
-        .filter(|w| {
-            if let Some(ref st) = params.status {
-                if &w.status != st {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
-
-    let total = filtered.len() as i64;
-    let offset = ((page - 1) * page_size) as usize;
-    let items: Vec<RepairWorkflow> = filtered
-        .into_iter()
-        .skip(offset)
-        .take(page_size as usize)
-        .cloned()
-        .collect();
-
-    ApiResponse::success(
-        serde_json::json!({
-            "items": items,
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
-        }),
-        "修复工作流列表",
-    )
+    ApiResponse::not_implemented(REPAIR_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 验证修复结果（重新运行质量规则）
@@ -1158,43 +696,18 @@ pub async fn list_repair_workflows(
     path = "/erp/master-data/quality/repair-workflows/{id}/verify",
     tag = "Master Data",
     params(("id" = String, Path, description = "修复工作流ID")),
-    responses((status = 200, description = "验证修复工作流成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn verify_repair(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<RepairWorkflow> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut workflows = store.repair_workflows.lock().await;
-
-    let pos = match workflows.iter().position(|w| w.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到修复工作流"),
-    };
-
-    if workflows[pos].status != "completed" {
-        return ApiResponse::bad_request("只有已完成的工作流才能验证");
-    }
-
-    // 模拟重新运行质量规则验证（占位实现）
-    let verification_passed = workflows[pos]
-        .result
-        .as_ref()
-        .map(|r| r.success)
-        .unwrap_or(false);
-
-    if let Some(result) = &mut workflows[pos].result {
-        result.verification_passed = verification_passed;
-        result.message = if verification_passed {
-            "修复验证通过，质量问题已解决".to_string()
-        } else {
-            "修复验证未通过，质量问题仍存在".to_string()
-        };
-    }
-
-    ApiResponse::success(workflows[pos].clone(), "修复验证完成")
+    ApiResponse::not_implemented(REPAIR_NOT_IMPLEMENTED)
 }
 
 // ==================== 数据所有权管理 Handlers ====================
@@ -1205,33 +718,17 @@ pub async fn verify_repair(
     security(("BearerAuth" = ["erp:master-data:write"])),
     path = "/erp/master-data/domains",
     tag = "Master Data",
-    responses((status = 200, description = "创建数据域成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_data_domain(
-    State(state): State<ApiState>,
-    Json(req): Json<CreateDataDomainRequest>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<CreateDataDomainRequest>,
 ) -> ApiResponse<DataDomain> {
-    let _ = &state;
-    let now = chrono::Utc::now();
-    let domain_id = uuid::Uuid::new_v4().to_string();
-
-    let domain = DataDomain {
-        id: domain_id,
-        name: req.name,
-        description: req.description.unwrap_or_default(),
-        owner: req.owner,
-        owner_email: req.owner_email,
-        stewards: req.stewards.unwrap_or_default(),
-        entities: req.entities.unwrap_or_default(),
-        sla_hours: req.sla_hours.unwrap_or(48),
-        created_at: now,
-    };
-
-    let store = get_quality_loop_store();
-    let mut domains = store.data_domains.lock().await;
-    domains.push(domain.clone());
-
-    ApiResponse::success(domain, "数据域创建成功")
+    ApiResponse::not_implemented(OWNER_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 列出数据域
@@ -1240,13 +737,14 @@ pub async fn create_data_domain(
     security(("BearerAuth" = ["erp:read"])),
     path = "/erp/master-data/domains",
     tag = "Master Data",
-    responses((status = 200, description = "获取数据域列表成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
-pub async fn list_data_domains(State(state): State<ApiState>) -> ApiResponse<Vec<DataDomain>> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let domains = store.data_domains.lock().await;
-    ApiResponse::success(domains.clone(), "数据域列表")
+pub async fn list_data_domains(State(_state): State<ApiState>) -> ApiResponse<Vec<DataDomain>> {
+    ApiResponse::not_implemented(OWNER_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 获取数据域详情
@@ -1256,20 +754,17 @@ pub async fn list_data_domains(State(state): State<ApiState>) -> ApiResponse<Vec
     path = "/erp/master-data/domains/{id}",
     tag = "Master Data",
     params(("id" = String, Path, description = "数据域ID")),
-    responses((status = 200, description = "获取数据域详情成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_data_domain(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<DataDomain> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let domains = store.data_domains.lock().await;
-
-    match domains.iter().find(|d| d.id == id) {
-        Some(domain) => ApiResponse::success(domain.clone(), "数据域详情"),
-        None => ApiResponse::not_found("未找到数据域"),
-    }
+    ApiResponse::not_implemented(OWNER_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 更新数据域
@@ -1279,46 +774,19 @@ pub async fn get_data_domain(
     path = "/erp/master-data/domains/{id}",
     tag = "Master Data",
     params(("id" = String, Path, description = "数据域ID")),
-    responses((status = 200, description = "更新数据域成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn update_data_domain(
-    Path(id): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<UpdateDataDomainRequest>,
+    Path(_id): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<UpdateDataDomainRequest>,
 ) -> ApiResponse<DataDomain> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut domains = store.data_domains.lock().await;
-
-    let pos = match domains.iter().position(|d| d.id == id) {
-        Some(p) => p,
-        None => return ApiResponse::not_found("未找到数据域"),
-    };
-
-    if let Some(name) = req.name {
-        domains[pos].name = name;
-    }
-    if let Some(description) = req.description {
-        domains[pos].description = description;
-    }
-    if let Some(owner) = req.owner {
-        domains[pos].owner = owner;
-    }
-    if let Some(owner_email) = req.owner_email {
-        domains[pos].owner_email = Some(owner_email);
-    }
-    if let Some(stewards) = req.stewards {
-        domains[pos].stewards = stewards;
-    }
-    if let Some(entities) = req.entities {
-        domains[pos].entities = entities;
-    }
-    if let Some(sla_hours) = req.sla_hours {
-        domains[pos].sla_hours = sla_hours;
-    }
-
-    ApiResponse::success(domains[pos].clone(), "数据域更新成功")
+    ApiResponse::not_implemented(OWNER_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 获取责任矩阵（RACI）
@@ -1328,20 +796,17 @@ pub async fn update_data_domain(
     path = "/api/erp/master-data/ownership-matrix/{entity_type}",
     tag = "Master Data",
     params(("entity_type" = String, Path, description = "实体类型")),
-    responses((status = 200, description = "获取责任矩阵成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_ownership_matrix(
-    Path(entity_type): Path<String>,
-    State(state): State<ApiState>,
+    Path(_entity_type): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<DataOwnershipMatrix> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let matrices = store.ownership_matrices.lock().await;
-
-    match matrices.get(&entity_type) {
-        Some(matrix) => ApiResponse::success(matrix.clone(), "责任矩阵"),
-        None => ApiResponse::not_found("未找到该实体的责任矩阵"),
-    }
+    ApiResponse::not_implemented(OWNER_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 设置责任矩阵
@@ -1351,31 +816,18 @@ pub async fn get_ownership_matrix(
     path = "/api/erp/master-data/ownership-matrix/{entity_type}",
     tag = "Master Data",
     params(("entity_type" = String, Path, description = "实体类型")),
-    responses((status = 200, description = "设置责任矩阵成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn set_ownership_matrix(
-    Path(entity_type): Path<String>,
-    State(state): State<ApiState>,
-    Json(req): Json<SetOwnershipMatrixRequest>,
+    Path(_entity_type): Path<String>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<SetOwnershipMatrixRequest>,
 ) -> ApiResponse<DataOwnershipMatrix> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-    let mut matrices = store.ownership_matrices.lock().await;
-
-    let matrix = DataOwnershipMatrix {
-        entity_type: entity_type.clone(),
-        data_domain: req.data_domain,
-        data_owner: req.data_owner,
-        data_steward: req.data_steward,
-        approvers: req.approvers,
-        viewers: req.viewers,
-        auto_repair_enabled: req.auto_repair_enabled.unwrap_or(false),
-        escalation_path: req.escalation_path,
-    };
-
-    matrices.insert(entity_type, matrix.clone());
-
-    ApiResponse::success(matrix, "责任矩阵设置成功")
+    ApiResponse::not_implemented(OWNER_NOT_IMPLEMENTED)
 }
 
 /// V42.0 AC-14: 获取实体所有者信息
@@ -1385,45 +837,17 @@ pub async fn set_ownership_matrix(
     path = "/api/erp/master-data/entities/{entity_type}/owner",
     tag = "Master Data",
     params(("entity_type" = String, Path, description = "实体类型")),
-    responses((status = 200, description = "获取实体负责人成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_entity_owner(
-    Path(entity_type): Path<String>,
-    State(state): State<ApiState>,
+    Path(_entity_type): Path<String>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<serde_json::Value> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-
-    let matrix = {
-        let matrices = store.ownership_matrices.lock().await;
-        matrices.get(&entity_type).cloned()
-    };
-
-    match matrix {
-        Some(matrix) => {
-            let domain_info = {
-                let domains = store.data_domains.lock().await;
-                domains
-                    .iter()
-                    .find(|d| d.name == matrix.data_domain)
-                    .cloned()
-            };
-
-            ApiResponse::success(
-                serde_json::json!({
-                    "entity_type": matrix.entity_type,
-                    "data_owner": matrix.data_owner,
-                    "data_steward": matrix.data_steward,
-                    "data_domain": matrix.data_domain,
-                    "domain_info": domain_info,
-                    "auto_repair_enabled": matrix.auto_repair_enabled,
-                    "escalation_path": matrix.escalation_path,
-                }),
-                "实体所有者信息",
-            )
-        }
-        None => ApiResponse::not_found("未找到该实体的所有权配置"),
-    }
+    ApiResponse::not_implemented(OWNER_NOT_IMPLEMENTED)
 }
 
 // ==================== 质量闭环统计 ====================
@@ -1434,132 +858,17 @@ pub async fn get_entity_owner(
     security(("BearerAuth" = ["erp:read"])),
     path = "/erp/master-data/quality/loop-stats",
     tag = "Master Data",
-    responses((status = 200, description = "获取质量闭环统计成功", body = ApiResponse<serde_json::Value>))
+    responses(
+        (status = 200, description = "质量闭环（当前未实现）"),
+        (status = 501, description = "无持久化表，原数据存进程内 OnceLock"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 pub async fn get_quality_loop_stats(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
 ) -> ApiResponse<QualityLoopStats> {
-    let _ = &state;
-    let store = get_quality_loop_store();
-
-    // 克隆数据以避免长时间持锁
-    let tickets: Vec<QualityTicket> = store.tickets.lock().await.clone();
-    let workflows: Vec<RepairWorkflow> = store.repair_workflows.lock().await.clone();
-    let domains: Vec<DataDomain> = store.data_domains.lock().await.clone();
-    let matrices: HashMap<String, DataOwnershipMatrix> =
-        store.ownership_matrices.lock().await.clone();
-
-    let total_tickets = tickets.len() as u64;
-    let open_tickets = tickets
-        .iter()
-        .filter(|t| {
-            t.status == QualityTicketStatus::Open || t.status == QualityTicketStatus::Assigned
-        })
-        .count() as u64;
-    let in_progress = tickets
-        .iter()
-        .filter(|t| {
-            t.status == QualityTicketStatus::InProgress
-                || t.status == QualityTicketStatus::PendingReview
-        })
-        .count() as u64;
-    let resolved = tickets
-        .iter()
-        .filter(|t| t.status == QualityTicketStatus::Resolved)
-        .count() as u64;
-    let verified = tickets
-        .iter()
-        .filter(|t| t.status == QualityTicketStatus::Verified)
-        .count() as u64;
-    let closed = tickets
-        .iter()
-        .filter(|t| t.status == QualityTicketStatus::Closed)
-        .count() as u64;
-    let rejected = tickets
-        .iter()
-        .filter(|t| t.status == QualityTicketStatus::Rejected)
-        .count() as u64;
-
-    // 自动修复统计
-    let auto_repair_count = workflows.len() as u64;
-    let auto_repair_success = workflows.iter().filter(|w| w.status == "completed").count() as u64;
-    let auto_repair_success_rate = if auto_repair_count > 0 {
-        (auto_repair_success as f64) / (auto_repair_count as f64) * 100.0
-    } else {
-        0.0
-    };
-
-    // 平均解决时间（小时）— 基于 created_at 到 resolved_at
-    let resolution_times: Vec<f64> = tickets
-        .iter()
-        .filter_map(|t| {
-            t.resolved_at.map(|resolved| {
-                let duration = resolved - t.created_at;
-                duration.num_hours() as f64
-            })
-        })
-        .collect();
-    let avg_resolution_time_hours = if !resolution_times.is_empty() {
-        resolution_times.iter().sum::<f64>() / resolution_times.len() as f64
-    } else {
-        0.0
-    };
-
-    // SLA 合规率 — 基于 created_at 到 resolved_at 的时间差与 SLA 配置比较
-    let mut sla_compliant: u64 = 0;
-    let mut sla_total: u64 = 0;
-    for t in tickets.iter() {
-        if let Some(resolved) = t.resolved_at {
-            sla_total += 1;
-            // 查找实体对应的 SLA 小时数
-            let sla_hours = matrices
-                .get(&t.entity_type)
-                .and_then(|m| domains.iter().find(|d| d.name == m.data_domain))
-                .map(|d| d.sla_hours)
-                .unwrap_or(48) as i64;
-            let duration = resolved - t.created_at;
-            if duration.num_hours() <= sla_hours {
-                sla_compliant += 1;
-            }
-        }
-    }
-    let sla_compliance_rate = if sla_total > 0 {
-        (sla_compliant as f64) / (sla_total as f64) * 100.0
-    } else {
-        100.0
-    };
-
-    // 按严重级别统计
-    let mut tickets_by_severity: HashMap<String, u64> = HashMap::new();
-    for t in tickets.iter() {
-        *tickets_by_severity.entry(t.severity.clone()).or_insert(0) += 1;
-    }
-
-    // 按数据域（实体类型）统计
-    let mut tickets_by_domain: HashMap<String, u64> = HashMap::new();
-    for t in tickets.iter() {
-        *tickets_by_domain.entry(t.entity_type.clone()).or_insert(0) += 1;
-    }
-
-    ApiResponse::success(
-        QualityLoopStats {
-            total_tickets,
-            open_tickets,
-            in_progress,
-            resolved,
-            verified,
-            closed,
-            rejected,
-            auto_repair_count,
-            auto_repair_success_rate,
-            avg_resolution_time_hours,
-            sla_compliance_rate,
-            tickets_by_severity,
-            tickets_by_domain,
-        },
-        "质量闭环统计数据",
-    )
+    ApiResponse::not_implemented(LOOP_STATS_NOT_IMPLEMENTED)
 }
 
 #[cfg(test)]
