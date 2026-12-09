@@ -453,10 +453,12 @@ pub struct CompanyFinancialData {
     pub operating_profit: f64,
     pub profit_before_tax: f64,
     pub net_profit: f64,
-    pub operating_cash_flow: f64,
-    pub investing_cash_flow: f64,
-    pub financing_cash_flow: f64,
-    pub net_cash_flow: f64,
+    /// 现金流量表三项：`None` 表示该账套尚未接入现金流量项目标记，
+    /// 与「本期恰好为 0」不可混同，因此不用 0 兜底。
+    pub operating_cash_flow: Option<f64>,
+    pub investing_cash_flow: Option<f64>,
+    pub financing_cash_flow: Option<f64>,
+    pub net_cash_flow: Option<f64>,
 }
 
 #[cfg(test)]
@@ -718,10 +720,10 @@ mod tests {
             operating_profit: 150000.0,
             profit_before_tax: 140000.0,
             net_profit: 100000.0,
-            operating_cash_flow: 120000.0,
-            investing_cash_flow: -50000.0,
-            financing_cash_flow: -20000.0,
-            net_cash_flow: 50000.0,
+            operating_cash_flow: Some(120000.0),
+            investing_cash_flow: Some(-50000.0),
+            financing_cash_flow: Some(-20000.0),
+            net_cash_flow: Some(50000.0),
         });
     }
 }
