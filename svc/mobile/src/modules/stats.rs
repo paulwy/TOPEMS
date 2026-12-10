@@ -155,41 +155,73 @@ pub async fn get_dashboard_stats(
         }
     };
 
-    let today_patrols = sqlx::query(
+    let today_patrols = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND created_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("today_patrols 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let today_scans = sqlx::query(
+    let today_scans = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.scan_records WHERE operator = $1 AND scanned_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("today_scans 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let pending_tasks = sqlx::query(
+    let pending_tasks = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.mobile_tasks WHERE (assignee = $1 OR assignee IS NULL) AND status = 'pending'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("pending_tasks 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let completed_tasks = sqlx::query(
+    let completed_tasks = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.mobile_tasks WHERE (assignee = $1 OR assignee IS NULL) AND status = 'completed'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("completed_tasks 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
     let __mobile_response = {
         let stats = DashboardStats {
@@ -255,51 +287,91 @@ pub async fn get_patrol_stats(
         }
     };
 
-    let total_patrols = sqlx::query(only_own_schema_query!(
+    let total_patrols = match sqlx::query(only_own_schema_query!(
         "mobile",
         "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1"
     ))
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("total_patrols 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let completed_patrols = sqlx::query(
+    let completed_patrols = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND status = 'completed'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("completed_patrols 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let in_progress_patrols = sqlx::query(
+    let in_progress_patrols = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND status = 'in_progress'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("in_progress_patrols 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let today_count = sqlx::query(
+    let today_count = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND created_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("today_count 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let weekly_count = sqlx::query(
+    let weekly_count = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND created_at >= CURRENT_DATE - INTERVAL '7 days'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("weekly_count 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
     let __mobile_response = {
         let stats = PatrolStats {
@@ -366,42 +438,74 @@ pub async fn get_task_stats(
         }
     };
 
-    let total_tasks = sqlx::query(only_own_schema_query!(
+    let total_tasks = match sqlx::query(only_own_schema_query!(
         "mobile",
         "SELECT COUNT(*) as count FROM mobile.mobile_tasks WHERE (assignee = $1 OR assignee IS NULL)"
     ))
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("total_tasks 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let pending_tasks = sqlx::query(
+    let pending_tasks = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.mobile_tasks WHERE (assignee = $1 OR assignee IS NULL) AND status = 'pending'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("pending_tasks 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let completed_tasks = sqlx::query(
+    let completed_tasks = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.mobile_tasks WHERE (assignee = $1 OR assignee IS NULL) AND status = 'completed'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("completed_tasks 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let overdue_tasks = sqlx::query(
+    let overdue_tasks = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.mobile_tasks WHERE (assignee = $1 OR assignee IS NULL) AND status != 'completed' AND due_date < CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("overdue_tasks 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
     let __mobile_response = {
         let stats = TaskStats {
@@ -596,32 +700,56 @@ pub async fn get_dashboard_kpis(
         }
     };
 
-    let today_tasks = sqlx::query(
+    let today_tasks = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.mobile_tasks WHERE assignee = $1 AND created_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("today_tasks 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let today_scans = sqlx::query(
+    let today_scans = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.scan_records WHERE operator = $1 AND scanned_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("today_scans 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
-    let today_patrols = sqlx::query(
+    let today_patrols = match sqlx::query(
         only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND created_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r: sqlx::postgres::PgRow| r.get::<Option<i64>, _>("count").unwrap_or(0))
-    .unwrap_or(0);
+    {
+        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("today_patrols 查询失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询统计数据失败"),
+            );
+        }
+    };
 
     let kpis = serde_json::json!({
         "tasks": { "value": today_tasks, "previousValue": 0, "trend": "stable", "trendValue": 0, "label": "今日任务" },
