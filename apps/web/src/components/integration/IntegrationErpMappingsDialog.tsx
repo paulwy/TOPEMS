@@ -336,6 +336,7 @@ export const IntegrationErpMappingsDialog: React.FC<Props> = ({
                     <Tooltip title={i18n.t('integration.erp_mappings_dialog.k12')}>
                       <IconButton
                         size='small'
+                        aria-label={i18n.t('integration.erp_mappings_dialog.k12')}
                         onClick={() => startEdit(row)}
                         disabled={!!form}
                       >
@@ -346,6 +347,7 @@ export const IntegrationErpMappingsDialog: React.FC<Props> = ({
                       <IconButton
                         size='small'
                         color='error'
+                        aria-label={i18n.t('integration.erp_mappings_dialog.k13')}
                         onClick={() => void handleDelete(row.id)}
                         disabled={!!form}
                       >
