@@ -420,11 +420,15 @@ git push -u origin feat/your-feature-name
 **合并必须过闸门**，不要直接 `gh pr merge`：
 
 ```bash
-scripts/pr-merge.sh <PR号>            # 检查「至少一个 APPROVED、无未解决 CHANGES_REQUESTED、非作者自批」后 squash 合并
-scripts/pr-merge.sh <PR号> --check-only   # 只看结论，不合并
+scripts/pr-merge.sh <PR号>              # 审批闸 + CI 闸都过才 squash 合并
+scripts/pr-merge.sh <PR号> --check-only # 只看结论，不合并
+scripts/pr-merge.sh <PR号> --require-ci # 不接受本地替代：CI 没跑完就拒绝
 ```
 
-- 闸门拒绝的条件：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；唯一审批人就是作者本人（自审自合）。
+- 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；唯一审批人就是作者本人（自审自合）。
+- CI 闸：head 上出现失败检查 → 拒绝；检查全部完成且为 success/skipped/neutral → 放行；仍停在 queued/pending（runner 掉线）→ 跑「本地等价门禁」，全过才放行，并在 PR 上留一条「合并前门禁」评论作为证据。不允许在没有结论的情况下裸合。
+- 本地等价门禁的覆盖面是有边界的：只对 `docs/`、`database` 迁移台账、`apps/web/src/i18n/`、`svc|lib` 的 Rust 源码生效。触及业务前端、`packages/`、`scripts/`、`.github/`、`Cargo.toml` 等路径的 PR 一律拒绝替代——这些只有 CI 能给出结论。
+- 本地门禁在 `git worktree add` 出来的干净 head 上执行，不跑评审人的工作区；迁移类门禁需要带 PyYAML 的 python，可用 `TOPEMS_PYTHON` 指定解释器。
 - 确属基础设施阻塞（例如 mac/linux required checks 无 runner 可用）时才允许紧急放行：`TOPEMS_MERGE_BYPASS="原因" scripts/pr-merge.sh <PR号> --admin`。放行会写一行到 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md`，合并后必须提交该文件，否则等于没有留痕。
 - 放行是例外而非常态；同一个原因连续出现三次，先修 runner 或收敛 required checks，不要继续放行。
 
