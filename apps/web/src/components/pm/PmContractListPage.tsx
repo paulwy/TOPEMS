@@ -8,7 +8,6 @@ import { contractSchema } from '@/schemas/pm';
 import { pmApi } from '@/api/pm';
 import type { Contract } from '@/api/pm';
 import { PM_PATHS } from '@/module-configs/pm/config';
-import i18n from '@/i18n';
 import { designTokens } from '@/theme/tokens';
 import i18n from '@/i18n';
 import { formatMoney } from '@/utils/format';
