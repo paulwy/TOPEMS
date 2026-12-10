@@ -1897,3 +1897,8 @@ openapi_json 序列化失败改 500（原返回空 `{}`）。新增「已知局�
 
 新增 `report-silent-write.py` + `docs/quality/silent-write-inventory.md`：写操作静默 271 处 /
 105 文件（丢弃 SQL 结果 123、写事务提交丢弃 148）。只度量，分批处置。
+
+## v307（租户写事务 commit 检查，585/580，PR #1346）
+
+`tenant/handlers.rs` 11 处写事务提交失败改 500（租户增删改、模块开通、成员增删改角色、用量采集落库），
+`collect_tenant_usage` 两处「失败回 200」清除。写操作静默 271/105 → 259/104，本文件归零。
