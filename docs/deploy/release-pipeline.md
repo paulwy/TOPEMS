@@ -79,7 +79,7 @@ bash scripts/release/publish-web.sh --dry-run        # 只打印计划
 - 旧目录默认保留 3 个（`--keep N` 可改），只清理 `topems-web-*`，永远跳过 `current` 指向的那个。
 - 默认拒绝在 `HEAD != origin/main` 或 `apps/web` 有未提交改动时构建（`--allow-non-main` 可越过）。手工发版前先 `git fetch && git status`。
 - 前端回滚：`ln -sfn <旧目录> dist/current` 后 `nginx -s reload`，旧目录在保留窗口内可直接切回。
-- 兜底入口仍是 `scripts/deploy-prod.sh --frontend`（本机模式下与上面做的事重叠），新流程以 `publish-web.sh` 为准。
+- `scripts/deploy-prod.sh --frontend` 在本机模式下**直接转交** `publish-web.sh`（不再自行 sed nginx root）；只有 `PROD_HOST` 非空时才走原来的 ssh + rsync 路径。
 
 ## 5. 迁移面（仅当新版本含迁移）
 
