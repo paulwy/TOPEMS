@@ -180,3 +180,24 @@ python3 scripts/audit-permission-usage.py --json > /tmp/perm-usage.json
 `scripts/ci/rls-grant-path-matrix.sh` 按「依赖哪个 GUC × 哪条执行路径」出矩阵，前三列是注入路径（apply-forward / `migrate-local.sh` 正式入口 / `sqlx-cli`+`PGOPTIONS`），最后一列是进程内 `from_url`（不注入）。
 
 红的 30 个只在进程内 `from_url` 失败。仓库里 `sqlx::migrate!` 为 0 处，所以**不是今天的债**，而是「将来引入进程内迁移前必须先自注入」的约束，静态侧由 `scripts/ci/check-rls-grant-context.cjs` 兜。产物见 `rls-grant-path-matrix-2026-12-09.csv` / `.md`。
+
+## 附：`tenant-context` R2 存量清零（2026-12-11）
+
+`scripts/ci/check-tenant-context.cjs` 的 R2（`svc/*/src/modules/**` 内裸 `state.pool`）在 2026-12-11 归零：基线 `scripts/ci/tenant-context-baseline.json` 的 R1–R4 全部为 0 处 / 0 文件，门禁从此只做「防新增」。累计 7 刀、逐服务分批（每批一个 PR，推前手工跑门禁，基线只下调）：
+
+| PR | 范围 | 处数 | 改法要点 |
+|----|------|------|----------|
+| #1266 | analytics `report` | 28 | handler 改收请求事务（`Extension(txn_arc)` + `txn_guard.take()` + `&mut *tx`）；删 `report/mod.rs` 的 `begin_tenant_txn` |
+| #1274 | analytics `bi` | 25 | 同上；顺带修 `refresh_dashboard_data` 半写 |
+| #1280 | 判据修正（非清存量） | −4 | `AppState.pool` 类型为 `Db`（受守卫句柄）不再判红；按 handler 解析 `State` 类型，解析不出则 fail-closed；`--selftest` 5 态入 `run-gate-selftests.sh` |
+| #1293 | unified-core IAM | 40 | 审计走 `scope_system()` 写 `audit_logs`；`access_log`/`system_audit` 改 `&state.db`；`update_user_permissions` 复用请求事务；`iam/auth.rs` 7 条预认证事务逐条 `// tenant-system:` |
+| #1302 | unified-core doc/治理/迁移 | 33 | 服务层去 `pool` 字段，写方法统一收 `txn: &mut Transaction<'static, Postgres>`；查询用 `txn.as_mut()`（`&mut *txn` 因生命周期不成立）；`governance.rs` 23 个方法透传同一事务 |
+| #1325 | mes | 17 | `check_perm_or_internal` 的 db 参数本就没用 → 改 claims-only；BOM 回落读用 `AppState::without_erp_client`；插件探针走 `scope_read_system` |
+| #1329 | analytics 剩余 + qms + server | 14 | datasource 7 个 handler 复用请求事务并删 5 个显式 commit；三个 `/api/plugins/health` 探针走 `scope_read_system`；server 两个 real_module 的中间件取池改 `ctx.db.clone()`、`db_stats` 改 `state.db.stats()` |
+
+两条踩过的坑，写进判据常识：
+
+- `ScopedTxn` 不可解引用，`&mut *scope` 编译失败，只能用 `&mut scope`（`lib/shared-db/src/scope.rs` 只对 `&mut ScopedTxn` 实现 `Executor`）。
+- `Transaction<'static, Postgres>` 上 `&mut *txn` 同样不成立（`Executor` 的 impl 要求同一生命周期），改 `txn.as_mut()`。
+
+服务侧事务口径（`lib/shared-auth/src/middleware/tenant.rs`）：`tenant_middleware` 已开请求事务并在事务内设好 `app.tenant_id` / `app.rls_system` / `statement_timeout`，2xx commit、非 2xx rollback。所以 handler 里自开 `pool.begin()` + `set_config` 是第二条连接 + 第二份事务，改复用请求事务既省连接也避免半写；需要系统通道的读写用 `Db::scope_system` / `scope_read_system`，不受「禁止请求内再开租户作用域」守卫拦截。
