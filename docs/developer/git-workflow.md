@@ -553,6 +553,15 @@ git push origin develop
 - [ ] README 或相关文档已更新
 - [ ] 变更日志已更新（如需要）
 
+### CODEOWNERS 归属约定
+
+`main` 保护同时开了 `Require review from Code Owners` 与 `Require approval of the most recent reviewable push`，因此**每条 CODEOWNERS pattern 至少要有 2 个不同 owner**：
+
+- 作者本人的 approve 既不算 `required_approving_review_count`，也不算 code-owner 复审。某条路径只有 1 个 owner 时，一旦该作者就是 PR 作者，这条 PR 结构上永远合不进去（#1234、#1236 都撞在这里）。
+- 新增或收窄路径前先读 `.github/CODEOWNERS`，确认目标 pattern 已有 ≥2 个 handle；不足就同一条 PR 里把对侧账号补上，再提交。
+- 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
+- 推送身份与作者一致：`paulwy` 作者的分支以 `paulwy` 身份推送（`topems-push-as-author <branch>`），否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
+
 ### 审查意见格式
 
 审查意见应清晰、具体、有建设性：
