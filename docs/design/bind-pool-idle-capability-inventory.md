@@ -1936,3 +1936,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v315（通知分组写语句收口，585/580，PR #1354）
 
 `notification_group.rs` 6 处写 SQL 丢弃改 500。写静默存量 198/98。
+
+## v316（写静默口径收紧到生产代码，585/580，PR #1355）
+
+巡检跳过 `#[cfg(test)]` 模块，剔除 10 处测试内丢弃。存量 188/96。

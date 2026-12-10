@@ -7,9 +7,10 @@
 - A 类（丢弃 SQL 结果）：`let _ = sqlx::query...` —— 语句失败时调用方完全不知情；
 - B 类（写事务提交丢弃）：`let _ = <expr>.commit()`，且同一函数体内有写语句（`INSERT INTO` / `UPDATE ... SET` / `DELETE FROM` / `MERGE INTO` 或 `.execute(`）；
 - 只读函数里丢弃 commit 不计（回滚与提交对只读事务等价）；
-- 不区分主数据与附属记账，逐条处置时按 handler 语义判断。
+- 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
+- 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：198 处 / 98 个文件（A 类 109，B 类 89）
+## 现状：188 处 / 96 个文件（A 类 99，B 类 89）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +19,6 @@
 | 处数 | 文件 |
 |---:|---|
 | 7 | `svc/ai/src/handlers/business_copilot_handlers.rs` |
-| 6 | `svc/finance/src/event_handlers/mod.rs` |
 | 5 | `svc/ai/src/handlers/prompt_handlers.rs` |
 | 5 | `svc/communication/src/mail.rs` |
 | 5 | `svc/search/src/handlers.rs` |
@@ -28,7 +28,6 @@
 | 4 | `svc/scm/src/modules/po_health_followup.rs` |
 | 4 | `svc/scm/src/modules/po_health_receipt_escalation.rs` |
 | 4 | `svc/scm/src/modules/supplier_material_seed.rs` |
-| 4 | `lib/shared-bootstrap/src/lib.rs` |
 | 3 | `svc/communication/src/notification_digest.rs` |
 | 3 | `svc/erp/src/modules/master_data_conflict.rs` |
 | 3 | `svc/lims/src/modules/proficiency_testing.rs` |
@@ -57,6 +56,8 @@
 | 2 | `svc/lims/src/modules/sample.rs` |
 | 2 | `svc/lims/src/modules/sample_barcode.rs` |
 | 2 | `svc/lims/src/modules/test_method.rs` |
+| 2 | `svc/mes/src/modules/material_bom/bom_handlers.rs` |
+| 2 | `svc/mes/src/modules/material_bom/return_handlers.rs` |
 
 ## 明细（A 类）
 
@@ -93,12 +94,6 @@
 | `svc/erp/src/modules/master_data_lifecycle.rs:81` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/erp/src/modules/master_data_quality_rules.rs:717` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/erp/src/modules/master_data_version.rs:346` | `let _ = sqlx::query(` |
-| `svc/finance/src/event_handlers/mod.rs:1815` | `let _ = sqlx::query("DELETE FROM finance.core_finance_ledger WHERE tenant_id = $1")` |
-| `svc/finance/src/event_handlers/mod.rs:1824` | `let _ = sqlx::query("DELETE FROM finance.core_finance_vouchers WHERE tenant_id = $1")` |
-| `svc/finance/src/event_handlers/mod.rs:1828` | `let _ = sqlx::query("DELETE FROM finance.core_finance_accounts WHERE tenant_id = $1")` |
-| `svc/finance/src/event_handlers/mod.rs:1832` | `let _ = sqlx::query("DELETE FROM finance.core_finance_periods WHERE tenant_id = $1")` |
-| `svc/finance/src/event_handlers/mod.rs:1836` | `let _ = sqlx::query("DELETE FROM hrm.companies WHERE tenant_id = $1")` |
-| `svc/finance/src/event_handlers/mod.rs:1840` | `let _ = sqlx::query("DELETE FROM public.core_tenants WHERE id = $1")` |
 | `svc/finance/src/modules/mod.rs:8917` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/finance/src/services/finance/voucher_generation.rs:545` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/finance/src/services/finance/voucher_generation.rs:563` | `let _ = sqlx::query(only_own_schema_query!(` |
@@ -167,10 +162,6 @@
 | `svc/unified-core/src/modules/iam/auth.rs:1945` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/auth.rs:2073` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/role.rs:326` | `let _ = sqlx::query(` |
-| `lib/shared-bootstrap/src/lib.rs:2917` | `let _ = sqlx::query(sqlx::AssertSqlSafe(format!(` |
-| `lib/shared-bootstrap/src/lib.rs:2957` | `let _ = sqlx::query(sqlx::AssertSqlSafe(format!(` |
-| `lib/shared-bootstrap/src/lib.rs:3027` | `let _ = sqlx::query(sqlx::AssertSqlSafe(format!(` |
-| `lib/shared-bootstrap/src/lib.rs:3056` | `let _ = sqlx::query(sqlx::AssertSqlSafe(format!(` |
 
 ## 明细（B 类）
 
