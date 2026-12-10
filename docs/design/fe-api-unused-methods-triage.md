@@ -2532,6 +2532,22 @@ definition_extra/runtime 7、form/form_instance 33、instance_extra/task_extra 2
 「本地 helper + `Json<Value>` 恒 200 信封」形态至此清零（第 72 批起累计 4 批：
 communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
+## 第七十八批：Web Push 五个 handler——错误码透出与三处静默（v304，PR #1335）
+
+### 处理
+
+- `svc/communication/src/web_push.rs`：`err()` 与 get_push_config / subscribe_push /
+  unsubscribe_push / list_push_subscriptions / test_push 改 `Response`。
+- 静默点：退订的 `.unwrap_or(0)` 改 `match` → 500；投递后记账三层吞错改显式降级 + warn。
+- 新语义：`test_push` 全部设备投递失败 → 502（部分成功仍 200）；无订阅 → 真实 409。
+
+- `docs/api/openapi.json`：`push-config/test` 补 409 / 502。
+
+### 本批结论（第七十八批）
+
+0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v304 585/580；
+`report-silent-db-default` 0 处 / 0 文件；`nextest -p topems-communication` 396 项全通过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

@@ -11,7 +11,12 @@
 //! - 投递层：`send_web_push` —— 只负责 HTTP 头与状态码语义（404/410 = 订阅失效）；
 //! - HTTP 层：`pub async fn ...` 若干 handler —— 只做鉴权、RLS 事务与 JSON 封装。
 
-use axum::{extract::State, http::HeaderMap, Extension, Json};
+use axum::{
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    Extension, Json,
+};
 use base64::Engine as _;
 use hmac::{Hmac, KeyInit, Mac};
 use openssl::bn::{BigNum, BigNumContext};
@@ -516,8 +521,13 @@ fn user_of(claims: &Claims) -> Option<Uuid> {
     Uuid::parse_str(claims.sub.trim()).ok()
 }
 
-fn err(code: u16, message: &str) -> Json<serde_json::Value> {
-    Json(json!({"success": false, "message": message, "data": null, "code": code}))
+fn err(code: u16, message: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({"success": false, "message": message, "data": null, "code": code})),
+    )
+        .into_response()
 }
 
 /// 读取或惰性生成租户 VAPID 密钥。必须在已建立的 RLS 事务内调用。
@@ -585,7 +595,7 @@ pub async fn get_push_config(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let (Some(tenant_id), Some(user_id)) = (tenant_of(&claims), user_of(&claims)) else {
         return err(400, "缺少租户或用户上下文：无法读取推送配置");
     };
@@ -627,6 +637,7 @@ pub async fn get_push_config(
         },
         "code": 200
     }))
+    .into_response()
 }
 
 /// `POST /notification/push-config/subscriptions`：登记浏览器订阅（endpoint 唯一，重复即续期）。
@@ -646,7 +657,7 @@ pub async fn subscribe_push(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Json(req): Json<SubscribeRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let (Some(tenant_id), Some(user_id)) = (tenant_of(&claims), user_of(&claims)) else {
         return err(400, "缺少租户或用户上下文：无法登记推送订阅");
     };
@@ -705,7 +716,8 @@ pub async fn subscribe_push(
                 "endpoint_origin": endpoint_audience(&req.endpoint).unwrap_or_default()
             },
             "code": 200
-        })),
+        }))
+        .into_response(),
         Err(e) => err(500, &format!("登记订阅失败: {e}")),
     }
 }
@@ -726,7 +738,7 @@ pub async fn unsubscribe_push(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<UnsubscribeRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let (Some(tenant_id), Some(user_id)) = (tenant_of(&claims), user_of(&claims)) else {
         return err(400, "缺少租户或用户上下文：无法退订");
     };
@@ -738,7 +750,7 @@ pub async fn unsubscribe_push(
         Ok(s) => s,
         Err(e) => return err(500, &format!("建立 RLS 事务作用域失败: {e}")),
     };
-    let deleted = sqlx::query(
+    let deleted = match sqlx::query(
         "DELETE FROM communication.notification_push_subscriptions \
          WHERE tenant_id = $1 AND user_id = $2 AND endpoint = $3",
     )
@@ -747,8 +759,10 @@ pub async fn unsubscribe_push(
     .bind(&req.endpoint)
     .execute(&mut scope)
     .await
-    .map(|r| r.rows_affected())
-    .unwrap_or(0);
+    {
+        Ok(r) => r.rows_affected(),
+        Err(e) => return err(500, &format!("退订推送失败: {e}")),
+    };
 
     Json(json!({
         "success": true,
@@ -756,6 +770,7 @@ pub async fn unsubscribe_push(
         "data": {"removed": deleted},
         "code": 200
     }))
+    .into_response()
 }
 
 /// `GET /notification/push-config/subscriptions`：本人订阅列表（endpoint 只回 origin）。
@@ -773,7 +788,7 @@ pub async fn list_push_subscriptions(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let (Some(tenant_id), Some(user_id)) = (tenant_of(&claims), user_of(&claims)) else {
         return err(400, "缺少租户或用户上下文：无法读取订阅");
     };
@@ -823,6 +838,7 @@ pub async fn list_push_subscriptions(
         "data": {"items": items, "total": items.len()},
         "code": 200
     }))
+    .into_response()
 }
 
 /// `POST /notification/push-config/test`：真投递一条。默认发给自己；
@@ -844,7 +860,7 @@ pub async fn test_push(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<TestPushRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let (Some(tenant_id), Some(self_user)) = (tenant_of(&claims), user_of(&claims)) else {
         return err(400, "缺少租户或用户上下文：无法发送测试推送");
     };
@@ -907,13 +923,18 @@ pub async fn test_push(
     };
 
     if targets.is_empty() {
-        return Json(json!({
-            "success": false,
-            "message": "该用户没有可用的浏览器推送订阅：先在前端完成「开启浏览器通知」",
-            "data": {"channel_type": req.channel_type.unwrap_or_else(|| "web".into()),
-                     "delivered": 0, "failed": 0, "removed": 0, "results": []},
-            "code": 409
-        }));
+        // 无可用订阅属于业务冲突（前端需要先开启浏览器通知），不能以 200 掩盖
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({
+                "success": false,
+                "message": "该用户没有可用的浏览器推送订阅：先在前端完成「开启浏览器通知」",
+                "data": {"channel_type": req.channel_type.unwrap_or_else(|| "web".into()),
+                         "delivered": 0, "failed": 0, "removed": 0, "results": []},
+                "code": 409
+            })),
+        )
+            .into_response();
     }
 
     let title = req
@@ -972,37 +993,49 @@ pub async fn test_push(
         }
     }
 
-    // 第二段事务：失效订阅删除、失败计数累加。
+    // 第二段事务：失效订阅删除、失败计数累加。投递已发生，记账失败只降级（记日志），
+    // 不改写本次投递结果。
     {
         let mut guard = txn_arc.lock().await;
         if let Some(txn) = guard.as_mut() {
-            if let Ok(mut scope) = db.scope_with(txn).await {
-                for id in &gone_ids {
-                    let _ = sqlx::query(
-                        "DELETE FROM communication.notification_push_subscriptions WHERE id = $1 AND tenant_id = $2",
-                    )
-                    .bind(id)
-                    .bind(tenant_id)
-                    .execute(&mut scope)
-                    .await;
+            match db.scope_with(txn).await {
+                Ok(mut scope) => {
+                    for id in &gone_ids {
+                        if let Err(e) = sqlx::query(
+                            "DELETE FROM communication.notification_push_subscriptions WHERE id = $1 AND tenant_id = $2",
+                        )
+                        .bind(id)
+                        .bind(tenant_id)
+                        .execute(&mut scope)
+                        .await
+                        {
+                            tracing::warn!("清理失效推送订阅失败（id={id}）: {e}");
+                        }
+                    }
+                    for (id, detail) in &failed_ids {
+                        if let Err(e) = sqlx::query(
+                            "UPDATE communication.notification_push_subscriptions \
+                             SET failure_count = failure_count + 1, last_error = $3 \
+                             WHERE id = $1 AND tenant_id = $2",
+                        )
+                        .bind(id)
+                        .bind(tenant_id)
+                        .bind(detail.chars().take(200).collect::<String>())
+                        .execute(&mut scope)
+                        .await
+                        {
+                            tracing::warn!("累加推送失败计数失败（id={id}）: {e}");
+                        }
+                    }
                 }
-                for (id, detail) in &failed_ids {
-                    let _ = sqlx::query(
-                        "UPDATE communication.notification_push_subscriptions \
-                         SET failure_count = failure_count + 1, last_error = $3 \
-                         WHERE id = $1 AND tenant_id = $2",
-                    )
-                    .bind(id)
-                    .bind(tenant_id)
-                    .bind(detail.chars().take(200).collect::<String>())
-                    .execute(&mut scope)
-                    .await;
-                }
+                Err(e) => tracing::warn!("web_push 投递后记账跳过：建立事务作用域失败: {e}"),
             }
+        } else {
+            tracing::warn!("web_push 投递后记账跳过：数据库事务不可用");
         }
     }
 
-    Json(json!({
+    let body = json!({
         "success": delivered > 0,
         "message": format!("已投递 {delivered} 台设备，失败 {failed}，清理失效订阅 {removed}"),
         "data": {
@@ -1013,8 +1046,13 @@ pub async fn test_push(
             "removed": removed,
             "results": results
         },
-        "code": 200
-    }))
+        "code": if delivered > 0 { 200 } else { 502 }
+    });
+    // 一台都没投递成功、但有失败 → 上游推送服务整体不可用，按 502 上报（部分成功仍 200）
+    if delivered == 0 && failed > 0 {
+        return (StatusCode::BAD_GATEWAY, Json(body)).into_response();
+    }
+    Json(body).into_response()
 }
 
 #[cfg(test)]
