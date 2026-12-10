@@ -5,6 +5,8 @@
 
 use axum::{
     extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse, Response},
     Extension, Json,
 };
 use serde::Deserialize;
@@ -18,15 +20,24 @@ use uuid::Uuid;
 
 use crate::notification::NotificationPriority;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "success": false, "message": msg, "data": null, "code": code }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "success": false, "message": msg, "data": null, "code": code })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "success": true, "message": "", "data": data, "code": 0 }))
+fn ok(data: Value) -> Response {
+    (
+        StatusCode::OK,
+        Json(json!({ "success": true, "message": "", "data": data, "code": 0 })),
+    )
+        .into_response()
 }
 
-fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
+fn tenant_uuid(claims: &Claims) -> Result<Uuid, Response> {
     claims
         .tenant_id
         .as_deref()
@@ -34,11 +45,11 @@ fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
         .ok_or_else(|| fail(400, "缺少租户上下文"))
 }
 
-fn user_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
+fn user_uuid(claims: &Claims) -> Result<Uuid, Response> {
     Uuid::parse_str(&claims.sub).map_err(|_| fail(400, "无效的用户ID"))
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -163,14 +174,17 @@ fn scheduled_row(row: &sqlx::postgres::PgRow) -> Value {
     security(("BearerAuth" = ["communication:read"])),
     path = "/api/communication/notification/digests",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_digests(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     scoped!(db, txn_arc, claims, |tenant_id, scope| {
         let page = params.page.unwrap_or(1).max(1);
         let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
@@ -192,7 +206,7 @@ pub async fn list_digests(
                 return fail(500, "查询摘要失败");
             }
         };
-        let total: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        let total: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "public",
             "SELECT COUNT(*) FROM public.core_notification_digests WHERE tenant_id = $1 AND deleted_at IS NULL AND ($2::boolean IS NULL OR enabled = $2)"
         ))
@@ -200,7 +214,13 @@ pub async fn list_digests(
         .bind(params.enabled)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("摘要列表统计查询失败: {}", e);
+            return fail(500, "摘要列表统计查询失败");
+        }
+    };
         ok(json!({
             "items": rows.iter().map(digest_row).collect::<Vec<_>>(),
             "total": total,
@@ -221,7 +241,7 @@ pub async fn summary_digests(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     scoped!(db, txn_arc, claims, |tenant_id, scope| {
         let total: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "public",
@@ -265,14 +285,18 @@ pub async fn summary_digests(
     security(("BearerAuth" = ["communication:write"])),
     path = "/api/communication/notification/digests",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn create_digest(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateDigestBody>,
-) -> Json<Value> {
+) -> Response {
     scoped!(db, txn_arc, claims, |tenant_id, scope| {
         let name = body.name.trim();
         if name.is_empty() {
@@ -318,14 +342,18 @@ pub async fn create_digest(
     path = "/api/communication/notification/digests/{id}",
     params(("id" = String, Path, description = "摘要 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_digest(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let did = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -356,7 +384,11 @@ pub async fn get_digest(
     path = "/api/communication/notification/digests/{id}",
     params(("id" = String, Path, description = "摘要 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn update_digest(
     State(db): State<Db>,
@@ -364,7 +396,7 @@ pub async fn update_digest(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<UpdateDigestBody>,
-) -> Json<Value> {
+) -> Response {
     let did = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -410,14 +442,18 @@ pub async fn update_digest(
     path = "/api/communication/notification/digests/{id}",
     params(("id" = String, Path, description = "摘要 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn delete_digest(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let did = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -448,14 +484,18 @@ pub async fn delete_digest(
     path = "/api/communication/notification/digests/{id}/history",
     params(("id" = String, Path, description = "摘要 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn digest_history(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let did = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -515,14 +555,18 @@ pub async fn digest_history(
     path = "/api/communication/notification/digests/{id}/send",
     params(("id" = String, Path, description = "摘要 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn send_digest(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let did = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -621,14 +665,17 @@ pub async fn send_digest(
     security(("BearerAuth" = ["communication:read"])),
     path = "/api/communication/notification/scheduled",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_scheduled(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     scoped!(db, txn_arc, claims, |tenant_id, scope| {
         let page = params.page.unwrap_or(1).max(1);
         let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
@@ -650,7 +697,7 @@ pub async fn list_scheduled(
                 return fail(500, "查询定时通知失败");
             }
         };
-        let total: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        let total: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "public",
             "SELECT COUNT(*) FROM public.core_notification_scheduled WHERE tenant_id = $1 AND deleted_at IS NULL AND ($2::text IS NULL OR status = $2)"
         ))
@@ -658,7 +705,13 @@ pub async fn list_scheduled(
         .bind(params.status.as_deref())
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("定时通知列表统计查询失败: {}", e);
+            return fail(500, "定时通知列表统计查询失败");
+        }
+    };
         ok(json!({
             "items": rows.iter().map(scheduled_row).collect::<Vec<_>>(),
             "total": total,
@@ -673,13 +726,16 @@ pub async fn list_scheduled(
     security(("BearerAuth" = ["communication:read"])),
     path = "/api/communication/notification/my-scheduled",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn my_scheduled(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let user_id = match user_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -708,14 +764,18 @@ pub async fn my_scheduled(
     security(("BearerAuth" = ["communication:write"])),
     path = "/api/communication/notification/scheduled",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn create_scheduled(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateScheduledBody>,
-) -> Json<Value> {
+) -> Response {
     let title = body.title.trim().to_string();
     if title.is_empty() {
         return fail(400, "标题不能为空");
@@ -757,14 +817,18 @@ pub async fn create_scheduled(
     path = "/api/communication/notification/scheduled/{id}",
     params(("id" = String, Path, description = "定时通知 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_scheduled(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let sid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -795,7 +859,12 @@ pub async fn get_scheduled(
     path = "/api/communication/notification/scheduled/{id}",
     params(("id" = String, Path, description = "定时通知 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn update_scheduled(
     State(db): State<Db>,
@@ -803,7 +872,7 @@ pub async fn update_scheduled(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<UpdateScheduledBody>,
-) -> Json<Value> {
+) -> Response {
     let sid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -848,14 +917,18 @@ pub async fn update_scheduled(
     path = "/api/communication/notification/scheduled/{id}",
     params(("id" = String, Path, description = "定时通知 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn delete_scheduled(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let sid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -886,14 +959,18 @@ pub async fn delete_scheduled(
     path = "/api/communication/notification/scheduled/{id}/cancel",
     params(("id" = String, Path, description = "定时通知 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 409, description = "状态冲突"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn cancel_scheduled(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let sid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -924,14 +1001,19 @@ pub async fn cancel_scheduled(
     path = "/api/communication/notification/scheduled/{id}/send",
     params(("id" = String, Path, description = "定时通知 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 409, description = "状态冲突"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn send_scheduled(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let sid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,

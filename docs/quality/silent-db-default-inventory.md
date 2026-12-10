@@ -8,7 +8,7 @@
 - 排除：unwrap 表达式内带 `tracing::` 的（属有意降级，至少留下日志）；
 - 未区分主数据与附属指标，逐条处置时按 handler 语义判断。
 
-## 现状：89 处 / 69 个文件
+## 现状：75 处 / 63 个文件
 
 处置口径：主数据（列表、详情、统计主值）失败必须返回真实 5xx，不允许按默认值假装成功；附属指标（趋势、排行、次要计数）若保留降级，必须留下 `tracing::warn` 并按「指标不可用」呈现，不能与真实的 0 混同。
 
@@ -16,12 +16,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 3 | `svc/pdm/src/event_handlers/mod.rs` |
-| 3 | `lib/shared-event/src/event/commit_retry.rs` |
-| 2 | `svc/analytics/src/modules/bi/dataset.rs` |
-| 2 | `svc/communication/src/notification_digest.rs` |
-| 2 | `svc/ehs/src/modules/hazardous_material.rs` |
-| 2 | `svc/ehs/src/modules/occupational_health.rs` |
 | 2 | `svc/erp/src/modules/customer.rs` |
 | 2 | `svc/erp/src/modules/sales_order.rs` |
 | 2 | `svc/finance/src/modules/voucher_template.rs` |
@@ -56,6 +50,12 @@
 | 1 | `svc/pdm/src/modules/dashboard.rs` |
 | 1 | `svc/pdm/src/modules/document.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs` |
+| 1 | `svc/pm/src/modules/analytics.rs` |
+| 1 | `svc/qms/src/modules/inspection_standard.rs` |
+| 1 | `svc/rd/src/modules/rd_ci_cd.rs` |
+| 1 | `svc/scm/src/modules/contract_coverage.rs` |
+| 1 | `svc/scm/src/modules/mrp_plan.rs` |
+| 1 | `svc/scm/src/modules/po_price_board.rs` |
 
 ## 分批建议
 

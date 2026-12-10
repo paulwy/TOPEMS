@@ -1298,14 +1298,20 @@ pub async fn create_exam_record(
         }
     };
     if let Some(pid) = plan_uuid {
-        let exists: i64 = sqlx::query_scalar(
+        let exists: i64 = match sqlx::query_scalar(
             "SELECT COUNT(*) FROM ehs.qa_ehs_health_exam_plans \
              WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(pid)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("体检计划存在性检查失败: {}", e);
+                return ApiResponse::server_error("查询体检计划失败");
+            }
+        };
         if exists == 0 {
             return ApiResponse::bad_request("所属体检计划不存在");
         }
@@ -1490,14 +1496,20 @@ pub async fn update_exam_record(
         }
     };
     if let Some(pid) = plan_uuid {
-        let exists: i64 = sqlx::query_scalar(
+        let exists: i64 = match sqlx::query_scalar(
             "SELECT COUNT(*) FROM ehs.qa_ehs_health_exam_plans \
              WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(pid)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("体检计划存在性检查失败: {}", e);
+                return ApiResponse::server_error("查询体检计划失败");
+            }
+        };
         if exists == 0 {
             return ApiResponse::bad_request("所属体检计划不存在");
         }

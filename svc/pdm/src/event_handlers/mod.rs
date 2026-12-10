@@ -79,7 +79,10 @@ impl PdmEventHandlers {
                 )
                 .fetch_one(&mut scope)
                 .await
-                .unwrap_or(0);
+                .unwrap_or_else(|e| {
+                    tracing::warn!("[pdm] 事件统计查询失败，按默认值处理: {}", e);
+                    Default::default()
+                });
                 if let Err(e) = scope.commit().await {
                     tracing::warn!("[pdm] 事件查询事务提交失败: {}", e);
                 }
@@ -128,7 +131,10 @@ impl PdmEventHandlers {
                     .bind(product_id)
                     .fetch_one(&mut scope)
                     .await
-                    .unwrap_or(0);
+                    .unwrap_or_else(|e| {
+                        tracing::warn!("[pdm] 事件统计查询失败，按默认值处理: {}", e);
+                        Default::default()
+                    });
                     if let Err(e) = scope.commit().await {
                         tracing::warn!("[pdm] 事件查询事务提交失败: {}", e);
                     }
@@ -180,7 +186,10 @@ impl PdmEventHandlers {
                 let count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pdm.pdm_materials")
                     .fetch_one(&mut scope)
                     .await
-                    .unwrap_or(0);
+                    .unwrap_or_else(|e| {
+                        tracing::warn!("[pdm] 事件统计查询失败，按默认值处理: {}", e);
+                        Default::default()
+                    });
                 if let Err(e) = scope.commit().await {
                     tracing::warn!("[pdm] 事件查询事务提交失败: {}", e);
                 }

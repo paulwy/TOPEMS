@@ -2197,6 +2197,38 @@ finance 单测 2733 条：DB 用例全数因 PG `28P01`（本机测试库口令�
 `check-empty-handlers` / `check-silent-fallback` / `check-route-annotation-paths` / 状态词表全 PASS；
 spec 递归 diff 只落上述 6 个 op；池 v290 585/580，P0 0 / P1 2。
 
+## 第六十五批：DB 静默第四刀 + 通告摘要「恒 200」helper（v291，PR #NNNN）
+
+本批 14 处，分两类处置：
+
+### 处理
+
+- **HTTP 端点：失败即 500**
+  - `svc/analytics/src/modules/bi/dataset.rs` `list_datasets` 的 COUNT 改 500（原先 total=0）；
+  - `svc/ehs/src/modules/hazardous_material.rs` 2 处：创建库存记录时查关联危险品
+    （失败原判 `bad_request("关联的危险品不存在")`）、删除分类时查分类名（失败原判 404）；
+  - `svc/ehs/src/modules/occupational_health.rs` 2 处：新增/修改体检记录时校验所属体检计划
+    （失败原判 `bad_request("所属体检计划不存在")`）。这三类原先都把 DB 故障说成「不存在」。
+- **后台任务/安全阀：保留降级但补日志**（符合清单口径「降级必须留 tracing」）
+  - `svc/pdm/src/event_handlers/mod.rs` 3 处事件处理器里的物料/配置计数，只用于日志输出，
+    `.unwrap_or(0)` → `unwrap_or_else(|e| tracing::warn!(..); 0)`；
+  - `lib/shared-event/src/event/commit_retry.rs` 3 处 Redis 重试队列操作
+    （`ZRANGEBYSCORE` 取待重试、两处 `ZREM`）改带 `tracing::warn!` 的降级：
+    读队列失败按「本轮无待重试」、删除失败按忽略，均留日志供 backfill 排查；
+  - `svc/analytics/src/modules/bi/dataset.rs` 的已注册表查询（BI SQL 白名单安全阀）失败时
+    按「无已注册表」处理（fail-closed，更严格方向），同样补 `tracing::warn!`。
+- **`svc/communication/src/notification_digest.rs`（18 handler / 16 op）**：
+  与上一批 `notification_group.rs` 同源的 `fail() -> Json<Value>` 恒 200 形态，一并改造——
+  `fail()`/`ok()` 返回 `Response` 按 `code` 出状态，`tenant_uuid`/`user_uuid` 的 `Err` 改 `Response`，
+  18 个 handler 返回类型改 `Response`；2 处列表 total 失败改 `fail(500, ..)`；15 个 op 补 4xx/5xx。
+- `docs/api/openapi.json`：digest 15 个 op 补 29 项、BI/EHS 5 个 op 补 500，共 34 项；规模仍 `4255/5781`。
+- `docs/quality/silent-db-default-inventory.md`：89 处 / 69 文件 → **75 处 / 63 文件**。
+
+### 本批结论（第六十五批）
+
+`cargo check`：`topems-analytics` / `topems-ehs` / `topems-pdm` / `topems-shared-event` /
+`topems-communication` 0 error / 0 warning；全仓 fmt PASS；四个门禁全 PASS；池 v291 585/580，P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
