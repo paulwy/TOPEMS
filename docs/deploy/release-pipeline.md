@@ -53,31 +53,50 @@ file topems-server                    # 应 arm64
 shasum -a 256 topems-server           # 与 airdeair 侧核对（可选）
 # ② 备份当前二进制（回滚锚点）
 cp ~/topems/bin/topems-server ~/topems/bin/topems-server.prev
-# ③ 替换 + 重启
+# ③ 替换 + 重启（重启必须持发布锁，别直接 kickstart）
 cp topems-server ~/topems/bin/topems-server
-launchctl kickstart -k gui/$(id -u)/com.topems.server
+bash ~/topems/scripts/ops/restart-prod.sh --reason "安装 <pkg>"
 # ④ 探针
 sleep 2
 curl -fsS http://127.0.0.1:8099/health && echo " BFF OK"
 curl -fsS https://localhost/health --insecure && echo " nginx OK"
 ```
 
-## 4. 迁移面（仅当新版本含迁移）
+## 4. 前端发布（`publish-web.sh`）
+
+前端不随二进制包走，单独发。入口只有一条：
+
+```bash
+cd ~/topems
+bash scripts/release/publish-web.sh                 # 从 HEAD 构建并发布
+bash scripts/release/publish-web.sh --prebuilt <dir> # 用现成产物
+bash scripts/release/publish-web.sh --dry-run        # 只打印计划
+```
+
+- 目录固定 `dist/topems-web-<9位sha>-<YYYYMMDD-HHMMSS>/web`，`dist/current` 指向上面的目录，nginx 的 `root` 是 `dist/current/web`。
+- 与 `install-release.sh` / `restart-prod.sh` 共用 `~/.topems-release.lock`；拿不到锁 `exit 3`，不排队。
+- 发布后自动核对：站点 200 且线上 `index.html` 与落盘逐字节一致，不一致回滚 `current` 并 `exit 1`。
+- 旧目录默认保留 3 个（`--keep N` 可改），只清理 `topems-web-*`，永远跳过 `current` 指向的那个。
+- 默认拒绝在 `HEAD != origin/main` 或 `apps/web` 有未提交改动时构建（`--allow-non-main` 可越过）。手工发版前先 `git fetch && git status`。
+- 前端回滚：`ln -sfn <旧目录> dist/current` 后 `nginx -s reload`，旧目录在保留窗口内可直接切回。
+- 兜底入口仍是 `scripts/deploy-prod.sh --frontend`（本机模式下与上面做的事重叠），新流程以 `publish-web.sh` 为准。
+
+## 5. 迁移面（仅当新版本含迁移）
 
 - **生产禁 sqlx migrate run**（治理定案：迁移由迁移链逐条执行 + checksum 登记）。
 - 流程：将新增迁移文件（`database/migrations/<新文件>.sql`）随包或另行交付 → 在 xingzhai 上按迁移链顺序手工执行 → 校验 `validate.sh` 0 errors → 再启动新二进制（启动会检查迁移版本）。
 - 含回滚性变更（删列/改类型）时：先 `pg_dump`（见 macos-production-ops.md §2 备份）再执行。
 
-## 5. 回滚
+## 6. 回滚
 
 ```bash
 # 二进制回滚（迁移未执行时）
 cp ~/topems/bin/topems-server.prev ~/topems/bin/topems-server
-launchctl kickstart -k gui/$(id -u)/com.topems.server
+bash ~/topems/scripts/ops/restart-prod.sh --reason "回滚到 .prev"
 # DB 变更不可逆时：先恢复备份再回滚二进制（顺序不可反）
 ```
 
-## 6. 回报模板（xingzhai → airdeair）
+## 7. 回报模板（xingzhai → airdeair）
 
 ```markdown
 ## 版本升级回报（<日期>）
@@ -89,7 +108,7 @@ launchctl kickstart -k gui/$(id -u)/com.topems.server
 - 异常：<无 / 描述>
 ```
 
-## 7. 与既有文档关系
+## 8. 与既有文档关系
 
 - 日常运维/备份/证书/外网：`docs/deploy/macos-production-ops.md`
 - 首装部署（一次性）：`docs/deploy/xingzhai-ai-runbook.md` + `docs/deploy/macos-deployment.md`
