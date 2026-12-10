@@ -69,7 +69,7 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 改路由或改模块归属后，先跑这一步，再提交。否则 `openapi-gate`、`manifest-drift`、`module-service-map` 三处会一起红。
 
-**main 的必过 check 只有 `ci-fast`**（`ci.yml` 最后一个汇总 job）：它只汇总 `changes` / `shellcheck` / `config-registry-gate` / `changelog-gate` / 前端 lint·i18n·令牌 / axum·错误处理·静默兜底·status-provenance / `gate-selftest` / `environment-check` 这些分钟级门禁，外加 `migration validate --check` 与 `gen-manifest.sh --check`（派生漂移在合并前就拦）。重活（cargo-check/test/coverage、db-tests、前端 build、migration drill）照常在 PR 与 main 上跑，但**不进 required**——单池排队把它们设成必过，等于把合并卡成小时级。改这个 job 的名字要同步改分支保护（`gh api -X PATCH repos/paulwy/TOPEMS/branches/main/protection/required_status_checks`）。
+**main 的必过 check 只有 `ci-fast`**（`ci.yml` 最后一个汇总 job）：它只汇总 `changes` / `shellcheck` / `config-registry-gate` / `changelog-gate` / 前端 lint·i18n·令牌 / axum·错误处理·静默兜底·status-provenance / `gate-selftest` / `environment-check` 这些分钟级门禁，外加 `migration validate --check` 与 `gen-manifest.sh --check`（派生漂移在合并前就拦）。重活（cargo-check/test/coverage、db-tests、前端 build、migration drill）照常在 PR 与 main 上跑，但**不进 required**——单池排队把它们设成必过，等于把合并卡成小时级。改这个 job 的名字要同步改分支保护（`gh api -X PATCH repos/paulwy/TOPEMS/branches/main/protection/required_status_checks`）。**改动顺序固定**：先把带该 job 的 PR 合进 main，再 `gh api -X PATCH` 设 required；反序会让所有 PR 卡在「这条 check 在 main 上还从未出现」的窗口里。
 
 ## 迁移变更五步
 

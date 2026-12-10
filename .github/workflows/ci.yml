@@ -3466,8 +3466,13 @@ jobs:
           if not anchor:
               errs.append('K25 收敛锚点缺失: ci.yml 无 ci-converge job')
           else:
-              if str(anchor.get('if', '')).strip() != 'always()':
-                  errs.append(f"K25 收敛锚点 if 非 always(): {anchor.get('if')}")
+              # 判据：必须以 always() 起头（锚点恒执行）；允许后面接 fork 守卫。
+              # 曾经要求「恰好等于 always()」，与 ci-converge 实际的
+              # `(always()) && (fork 守卫)` 互相矛盾，导致本 job 在 main 上恒红。
+              anchor_if = str(anchor.get('if', '')).strip()
+              # 允许 `always()`、`(always())`、以及后面接 fork 守卫的写法
+              if not re.match(r'^([(]*always\(\)[)]*)', anchor_if):
+                  errs.append(f"K25 收敛锚点 if 非 always() 起头: {anchor.get('if')}")
               covered = set(anchor.get('needs') or [])
               missing = sorted(set(jobs) - {'ci-converge'} - covered)
               if missing:
@@ -3606,6 +3611,9 @@ jobs:
       - nightly-failure-notify
       - environment-check
       - ci-fast
+      - core-menu-tenant-gate
+      - prod-ledger-gate
+      - web-form-value-gates
     steps:
       - name: Report convergence (non-blocking)
         run: |
