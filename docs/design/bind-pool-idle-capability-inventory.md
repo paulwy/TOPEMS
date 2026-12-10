@@ -1924,3 +1924,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v312（审批增强静默收口，585/580，PR #1351）
 
 `mobile/approval_enhanced.rs` 10 处：7 处 500、3 处 warn。写静默存量 225/102。
+
+## v313（设备/任务模块静默收口，585/580，PR #1352）
+
+`mobile/device.rs`+`task.rs` 24 处：14 处 500、10 处 warn。写静默存量 211/100。
