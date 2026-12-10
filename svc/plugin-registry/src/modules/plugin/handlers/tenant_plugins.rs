@@ -110,35 +110,44 @@ fn is_platform_name_conflict(err: &sqlx::Error) -> bool {
 }
 
 /// Get tenant's installed plugins
+/// 错误分支必须带回真实 HTTP 状态：CoreResponse 自身不带状态码，外面套 Json 恒为 200。
+fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    let body = CoreResponse::<serde_json::Value>::error(message);
+    (status, Json(body)).into_response()
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["admin:plugin:read"])),
     path = "/api/plugin/tenant/{tenant_id}/plugins",
     params(("tenant_id" = String, Path, description = "租户 ID")),
     tag = "plugin",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误"))
 )]
 pub async fn list_tenant_plugins(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(tenant_id): Path<Uuid>,
     headers: HeaderMap,
-) -> Json<CoreResponse<Vec<TenantPluginWithDetails>>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Listing plugins for tenant: {}", tenant_id);
 
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
     let installations: Vec<TenantPluginWithDetails> = sqlx::query_as(
@@ -168,10 +177,14 @@ pub async fn list_tenant_plugins(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(
-        installations,
-        "Tenant plugins retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            installations,
+            "Tenant plugins retrieved",
+        )),
+    )
+        .into_response()
 }
 
 /// Get current user's tenant installed plugins
@@ -188,7 +201,7 @@ pub async fn list_my_plugins(
     Extension(ctx): Extension<TenantContext>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<CoreResponse<Vec<TenantPluginWithDetails>>> {
+) -> axum::response::Response {
     let tenant_id: Option<Uuid> = if claims.is_superuser {
         None
     } else {
@@ -203,16 +216,19 @@ pub async fn list_my_plugins(
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
     let installations: Vec<TenantPluginWithDetails> = sqlx::query_as(
@@ -239,7 +255,11 @@ pub async fn list_my_plugins(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(installations, "My plugins retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(installations, "My plugins retrieved")),
+    )
+        .into_response()
 }
 
 async fn install_plugin_inner(
@@ -248,7 +268,7 @@ async fn install_plugin_inner(
     plugin_code: String,
     headers: &HeaderMap,
     txn_arc: &RlsTxnCell,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Installing plugin {} for tenant: {}",
         plugin_code,
@@ -258,16 +278,19 @@ async fn install_plugin_inner(
     let locale = Locale::from_headers(headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to install plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to install plugin: {}", e),
+            );
         }
     };
     let plugin: Option<Plugin> =
@@ -285,7 +308,7 @@ async fn install_plugin_inner(
         Some(p) => p,
         None => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error("Plugin not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Plugin not found");
         }
     };
 
@@ -329,10 +352,10 @@ async fn install_plugin_inner(
                         "查询依赖插件安装状态失败，拒绝安装以免误判缺依赖"
                     );
                     let _ = scope.rollback().await;
-                    return Json(CoreResponse::error(&format!(
+                    return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &format!(
                         "Dependency status check failed for [{}]. Please retry.",
                         dep_code
-                    )));
+                    ));
                 }
             };
 
@@ -343,14 +366,17 @@ async fn install_plugin_inner(
 
         if !missing_deps.is_empty() {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error(&format!(
-                "Missing dependencies: [{}]. Please install and activate them first.",
-                missing_deps.join(", ")
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!(
+                    "Missing dependencies: [{}]. Please install and activate them first.",
+                    missing_deps.join(", ")
+                ),
+            );
         }
     }
 
-    let installation_result = sqlx::query_as(
+    let installation_result = sqlx::query_as::<_, TenantPlugin>(
         r#"
         INSERT INTO iam.core_tenant_plugins (tenant_id, plugin_id, is_active, license_type)
         VALUES ($1, $2, true, $3)
@@ -382,10 +408,10 @@ async fn install_plugin_inner(
                     e
                 );
                 let _ = scope.rollback().await;
-                return Json(CoreResponse::error(&format!(
-                    "Failed to install plugin: {}",
-                    e
-                )));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Failed to install plugin: {}", e),
+                );
             }
             sqlx::query(
                 "UPDATE core.core_plugins SET install_count = install_count + 1 \
@@ -398,20 +424,24 @@ async fn install_plugin_inner(
             .ok();
             if let Err(e) = scope.commit().await {
                 tracing::error!("[Plugin] Failed to commit install: {}", e);
-                return Json(CoreResponse::error(&format!(
-                    "Failed to install plugin: {}",
-                    e
-                )));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Failed to install plugin: {}", e),
+                );
             }
-            Json(CoreResponse::success(installation, "Plugin installed"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(installation, "Plugin installed")),
+            )
+                .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to install plugin: {}", e);
             let _ = scope.rollback().await;
-            Json(CoreResponse::error(&format!(
-                "Failed to install plugin: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to install plugin: {}", e),
+            )
         }
     }
 }
@@ -433,7 +463,7 @@ pub async fn install_plugin(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((tenant_id, plugin_code)): Path<(Uuid, String)>,
     headers: HeaderMap,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     install_plugin_inner(state, tenant_id, plugin_code, &headers, &txn_arc).await
 }
 
@@ -454,18 +484,21 @@ pub async fn install_my_plugin(
     Extension(claims): Extension<Claims>,
     Path(plugin_code): Path<String>,
     headers: HeaderMap,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     let tenant_id = match claims.tenant_id {
         Some(id) => match Uuid::parse_str(&id) {
             Ok(id) => id,
             Err(e) => {
                 tracing::error!("[Plugin] Invalid tenant ID in claims: {}", e);
-                return Json(CoreResponse::error("Invalid tenant ID"));
+                return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid tenant ID");
             }
         },
         None => {
             tracing::error!("[Plugin] No tenant ID in claims");
-            return Json(CoreResponse::error("Tenant ID not found in token"));
+            return core_err(
+                axum::http::StatusCode::NOT_FOUND,
+                "Tenant ID not found in token",
+            );
         }
     };
 
@@ -485,7 +518,7 @@ async fn uninstall_plugin_inner(
     req: UninstallRequest,
     headers: &HeaderMap,
     txn_arc: &RlsTxnCell,
-) -> Json<CoreResponse<UninstallResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Uninstalling plugin {} for tenant: {} with tier: {:?}",
         plugin_code,
@@ -495,28 +528,35 @@ async fn uninstall_plugin_inner(
 
     if req.uninstall_tier == UninstallTier::Delete {
         if !req.confirmed.unwrap_or(false) {
-            return Json(CoreResponse::error(
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 "Deletion requires confirmation set to true",
-            ));
+            );
         }
         if req.reason.is_none() || req.reason.as_ref().map(|s| s.is_empty()).unwrap_or(true) {
-            return Json(CoreResponse::error("Deletion requires a reason"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Deletion requires a reason",
+            );
         }
     }
 
     let locale = Locale::from_headers(headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to uninstall plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to uninstall plugin: {}", e),
+            );
         }
     };
     let plugin: Option<Plugin> = sqlx::query_as("SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE code = $1 AND (is_published = true OR tenant_id = $3)")
@@ -534,7 +574,7 @@ async fn uninstall_plugin_inner(
         Some(p) => p,
         None => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error("Plugin not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Plugin not found");
         }
     };
 
@@ -559,10 +599,10 @@ async fn uninstall_plugin_inner(
 
     if !dependent_plugins.is_empty() && req.uninstall_tier != UninstallTier::Disable {
         let _ = scope.rollback().await;
-        return Json(CoreResponse::error(&format!(
+        return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &format!(
             "Cannot uninstall: [{}] depend(s) on this plugin. Please uninstall them first or use disable tier.",
             dependent_plugins.join(", ")
-        )));
+        ));
     }
 
     let result = match req.uninstall_tier {
@@ -602,7 +642,10 @@ async fn uninstall_plugin_inner(
                 }
                 None => {
                     let _ = scope.rollback().await;
-                    return Json(CoreResponse::error("Plugin not installed for this tenant"));
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        "Plugin not installed for this tenant",
+                    );
                 }
             }
         }
@@ -638,16 +681,19 @@ async fn uninstall_plugin_inner(
                         }
                     } else {
                         let _ = scope.rollback().await;
-                        return Json(CoreResponse::error("Plugin not installed for this tenant"));
+                        return core_err(
+                            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            "Plugin not installed for this tenant",
+                        );
                     }
                 }
                 Err(e) => {
                     tracing::error!("[Plugin] Failed to uninstall plugin: {}", e);
                     let _ = scope.rollback().await;
-                    return Json(CoreResponse::error(&format!(
-                        "Failed to uninstall plugin: {}",
-                        e
-                    )));
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        &format!("Failed to uninstall plugin: {}", e),
+                    );
                 }
             }
         }
@@ -682,7 +728,10 @@ async fn uninstall_plugin_inner(
                 Ok(r) => {
                     if r.rows_affected() == 0 {
                         let _ = scope.rollback().await;
-                        return Json(CoreResponse::error("Plugin not installed for this tenant"));
+                        return core_err(
+                            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                            "Plugin not installed for this tenant",
+                        );
                     }
                     tracing::info!(
                         "[Plugin] Plugin {} completely deleted for tenant {}",
@@ -704,10 +753,10 @@ async fn uninstall_plugin_inner(
                 Err(e) => {
                     tracing::error!("[Plugin] Failed to delete plugin: {}", e);
                     let _ = scope.rollback().await;
-                    return Json(CoreResponse::error(&format!(
-                        "Failed to delete plugin: {}",
-                        e
-                    )));
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        &format!("Failed to delete plugin: {}", e),
+                    );
                 }
             }
         }
@@ -728,10 +777,10 @@ async fn uninstall_plugin_inner(
                 e
             );
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error(&format!(
-                "Failed to uninstall plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to uninstall plugin: {}", e),
+            );
         }
         sqlx::query(
             "UPDATE core.core_plugins SET install_count = GREATEST(install_count - 1, 0) \
@@ -746,7 +795,11 @@ async fn uninstall_plugin_inner(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(result, "Plugin uninstalled"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(result, "Plugin uninstalled")),
+    )
+        .into_response()
 }
 
 /// Uninstall plugin for tenant (with three-tier strategy)
@@ -770,7 +823,7 @@ pub async fn uninstall_plugin(
     Path((tenant_id, plugin_code)): Path<(Uuid, String)>,
     headers: HeaderMap,
     Json(req): Json<UninstallRequest>,
-) -> Json<CoreResponse<UninstallResult>> {
+) -> axum::response::Response {
     uninstall_plugin_inner(state, tenant_id, plugin_code, req, &headers, &txn_arc).await
 }
 
@@ -795,18 +848,21 @@ pub async fn uninstall_my_plugin(
     Path(plugin_code): Path<String>,
     headers: HeaderMap,
     Json(req): Json<UninstallRequest>,
-) -> Json<CoreResponse<UninstallResult>> {
+) -> axum::response::Response {
     let tenant_id = match claims.tenant_id {
         Some(id) => match Uuid::parse_str(&id) {
             Ok(id) => id,
             Err(e) => {
                 tracing::error!("[Plugin] Invalid tenant ID in claims: {}", e);
-                return Json(CoreResponse::error("Invalid tenant ID"));
+                return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid tenant ID");
             }
         },
         None => {
             tracing::error!("[Plugin] No tenant ID in claims");
-            return Json(CoreResponse::error("Tenant ID not found in token"));
+            return core_err(
+                axum::http::StatusCode::NOT_FOUND,
+                "Tenant ID not found in token",
+            );
         }
     };
 
@@ -825,7 +881,7 @@ async fn activate_plugin_inner(
     tenant_id: Uuid,
     plugin_code: String,
     txn_arc: &RlsTxnCell,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Activating plugin {} for tenant: {}",
         plugin_code,
@@ -834,16 +890,19 @@ async fn activate_plugin_inner(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to activate plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to activate plugin: {}", e),
+            );
         }
     };
 
@@ -867,11 +926,18 @@ async fn activate_plugin_inner(
     match installation {
         Some(tp) => {
             let _ = scope.commit().await;
-            Json(CoreResponse::success(tp, "Plugin activated"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(tp, "Plugin activated")),
+            )
+                .into_response()
         }
         None => {
             let _ = scope.rollback().await;
-            Json(CoreResponse::error("Plugin not installed"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Plugin not installed",
+            )
         }
     }
 }
@@ -895,7 +961,7 @@ pub async fn activate_plugin(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((tenant_id, plugin_code)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     activate_plugin_inner(state, tenant_id, plugin_code, &txn_arc).await
 }
 
@@ -918,18 +984,21 @@ pub async fn activate_my_plugin(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(plugin_code): Path<String>,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     let tenant_id = match claims.tenant_id {
         Some(id) => match Uuid::parse_str(&id) {
             Ok(id) => id,
             Err(e) => {
                 tracing::error!("[Plugin] Invalid tenant ID in claims: {}", e);
-                return Json(CoreResponse::error("Invalid tenant ID"));
+                return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid tenant ID");
             }
         },
         None => {
             tracing::error!("[Plugin] No tenant ID in claims");
-            return Json(CoreResponse::error("Tenant ID not found in token"));
+            return core_err(
+                axum::http::StatusCode::NOT_FOUND,
+                "Tenant ID not found in token",
+            );
         }
     };
 
@@ -947,7 +1016,7 @@ async fn deactivate_plugin_inner(
     tenant_id: Uuid,
     plugin_code: String,
     txn_arc: &RlsTxnCell,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Deactivating plugin {} for tenant: {}",
         plugin_code,
@@ -956,16 +1025,19 @@ async fn deactivate_plugin_inner(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to deactivate plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to deactivate plugin: {}", e),
+            );
         }
     };
 
@@ -989,11 +1061,18 @@ async fn deactivate_plugin_inner(
     match installation {
         Some(tp) => {
             let _ = scope.commit().await;
-            Json(CoreResponse::success(tp, "Plugin deactivated"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(tp, "Plugin deactivated")),
+            )
+                .into_response()
         }
         None => {
             let _ = scope.rollback().await;
-            Json(CoreResponse::error("Plugin not installed"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Plugin not installed",
+            )
         }
     }
 }
@@ -1017,7 +1096,7 @@ pub async fn deactivate_plugin(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((tenant_id, plugin_code)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     deactivate_plugin_inner(state, tenant_id, plugin_code, &txn_arc).await
 }
 
@@ -1040,18 +1119,21 @@ pub async fn deactivate_my_plugin(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(plugin_code): Path<String>,
-) -> Json<CoreResponse<TenantPlugin>> {
+) -> axum::response::Response {
     let tenant_id = match claims.tenant_id {
         Some(id) => match Uuid::parse_str(&id) {
             Ok(id) => id,
             Err(e) => {
                 tracing::error!("[Plugin] Invalid tenant ID in claims: {}", e);
-                return Json(CoreResponse::error("Invalid tenant ID"));
+                return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid tenant ID");
             }
         },
         None => {
             tracing::error!("[Plugin] No tenant ID in claims");
-            return Json(CoreResponse::error("Tenant ID not found in token"));
+            return core_err(
+                axum::http::StatusCode::NOT_FOUND,
+                "Tenant ID not found in token",
+            );
         }
     };
 
@@ -1096,7 +1178,7 @@ pub async fn get_available_plugins(
     Path(tenant_id): Path<Uuid>,
     Query(filters): Query<PluginFilters>,
     headers: HeaderMap,
-) -> Json<CoreResponse<Vec<PluginWithStatus>>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Getting available plugins for tenant: {}",
         tenant_id
@@ -1116,16 +1198,19 @@ pub async fn get_available_plugins(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
 
@@ -1166,7 +1251,11 @@ pub async fn get_available_plugins(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(result, "Available plugins retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(result, "Available plugins retrieved")),
+    )
+        .into_response()
 }
 
 /// Upload a new plugin (developer submission)
@@ -1185,21 +1274,24 @@ pub async fn upload_plugin(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<UploadPluginRequest>,
-) -> Json<CoreResponse<Plugin>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Uploading new plugin: {}", req.name);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to upload plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to upload plugin: {}", e),
+            );
         }
     };
 
@@ -1211,7 +1303,7 @@ pub async fn upload_plugin(
         "core.core_plugins",
     ) {
         Ok(scope) => scope.create_tenant_id(),
-        Err((_, msg)) => return Json(CoreResponse::error(&msg)),
+        Err((_, msg)) => return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &msg),
     };
 
     let plugin_result: Result<Plugin, sqlx::Error> = sqlx::query_as(
@@ -1253,18 +1345,22 @@ pub async fn upload_plugin(
         Ok(plugin) => {
             let _ = scope.commit().await;
             tracing::info!("[Plugin] Plugin uploaded successfully: {}", plugin.code);
-            Json(CoreResponse::success(
-                plugin,
-                "Plugin uploaded successfully",
-            ))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    plugin,
+                    "Plugin uploaded successfully",
+                )),
+            )
+                .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to upload plugin: {}", e);
             let _ = scope.rollback().await;
-            Json(CoreResponse::error(&format!(
-                "Failed to upload plugin: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to upload plugin: {}", e),
+            )
         }
     }
 }
@@ -1290,7 +1386,7 @@ pub async fn upload_plugin_version(
     Path(plugin_code): Path<String>,
     headers: HeaderMap,
     Json(req): Json<UploadVersionRequest>,
-) -> Json<CoreResponse<PluginVersion>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Uploading new version {} for plugin: {}",
         req.version,
@@ -1301,16 +1397,19 @@ pub async fn upload_plugin_version(
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to upload plugin version: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to upload plugin version: {}", e),
+            );
         }
     };
     let plugin: Option<Plugin> = sqlx::query_as("SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE code = $1")
@@ -1327,7 +1426,7 @@ pub async fn upload_plugin_version(
         Some(p) => p,
         None => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error("Plugin not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Plugin not found");
         }
     };
 
@@ -1336,11 +1435,11 @@ pub async fn upload_plugin_version(
         Ok(s) => s.create_tenant_id(),
         Err((_, msg)) => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error(&msg));
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &msg);
         }
     };
 
-    let version_result = sqlx::query_as(
+    let version_result = sqlx::query_as::<_, PluginVersion>(
         r#"
         INSERT INTO core.core_plugin_versions (
             plugin_id, version, release_notes, is_stable, is_latest,
@@ -1374,10 +1473,10 @@ pub async fn upload_plugin_version(
                     e
                 );
                 let _ = scope.rollback().await;
-                return Json(CoreResponse::error(&format!(
-                    "Failed to upload plugin version: {}",
-                    e
-                )));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Failed to upload plugin version: {}", e),
+                );
             }
             let bumped = sqlx::query(
                 "UPDATE core.core_plugins SET version = $1 \
@@ -1394,38 +1493,45 @@ pub async fn upload_plugin_version(
                 Ok(r) if r.rows_affected() == 1 => {}
                 Ok(_) => {
                     let _ = scope.rollback().await;
-                    return Json(CoreResponse::error("插件不存在或不属于当前租户"));
+                    return core_err(
+                        axum::http::StatusCode::NOT_FOUND,
+                        "插件不存在或不属于当前租户",
+                    );
                 }
                 Err(e) => {
                     tracing::error!("[Plugin] Failed to bump plugin version: {}", e);
                     let _ = scope.rollback().await;
-                    return Json(CoreResponse::error(&format!(
-                        "Failed to upload plugin version: {}",
-                        e
-                    )));
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        &format!("Failed to upload plugin version: {}", e),
+                    );
                 }
             }
             if let Err(e) = scope.commit().await {
                 tracing::error!("[Plugin] Failed to commit version upload: {}", e);
-                return Json(CoreResponse::error(&format!(
-                    "Failed to upload plugin version: {}",
-                    e
-                )));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Failed to upload plugin version: {}", e),
+                );
             }
             tracing::info!(
                 "[Plugin] Version {} uploaded for plugin: {}",
                 req.version,
                 plugin_code
             );
-            Json(CoreResponse::success(version, "Plugin version uploaded"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(version, "Plugin version uploaded")),
+            )
+                .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to upload plugin version: {}", e);
             let _ = scope.rollback().await;
-            Json(CoreResponse::error(&format!(
-                "Failed to upload plugin version: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to upload plugin version: {}", e),
+            )
         }
     }
 }
@@ -1456,9 +1562,10 @@ pub async fn publish_plugin(
     let Some(txn) = guard.as_mut() else {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(CoreResponse::<Plugin>::error(
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 "数据库事务上下文缺失：请求事务未注入",
-            )),
+            ),
         )
             .into_response();
     };
@@ -1468,10 +1575,10 @@ pub async fn publish_plugin(
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(CoreResponse::<Plugin>::error(&format!(
-                    "Failed to publish plugin: {}",
-                    e
-                ))),
+                core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Failed to publish plugin: {}", e),
+                ),
             )
                 .into_response();
         }
@@ -1483,7 +1590,11 @@ pub async fn publish_plugin(
         Err((code, msg)) => {
             let _ = scope.rollback().await;
             let status = StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST);
-            return (status, Json(CoreResponse::<Plugin>::error(&msg))).into_response();
+            return (
+                status,
+                core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &msg),
+            )
+                .into_response();
         }
     };
 
@@ -1496,10 +1607,10 @@ pub async fn publish_plugin(
         let _ = scope.rollback().await;
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(CoreResponse::<Plugin>::error(&format!(
-                "Failed to publish plugin: {}",
-                e
-            ))),
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to publish plugin: {}", e),
+            ),
         )
             .into_response();
     }
@@ -1529,13 +1640,21 @@ pub async fn publish_plugin(
         Ok(Some(p)) => {
             let _ = scope.commit().await;
             tracing::info!("[Plugin] Plugin published: {}", plugin_code);
-            Json(CoreResponse::success(p, "Plugin published")).into_response()
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(p, "Plugin published")),
+            )
+                .into_response()
+                .into_response()
         }
         Ok(None) => {
             let _ = scope.rollback().await;
             (
                 StatusCode::NOT_FOUND,
-                Json(CoreResponse::<Plugin>::error("插件不存在或不属于当前租户")),
+                core_err(
+                    axum::http::StatusCode::NOT_FOUND,
+                    "插件不存在或不属于当前租户",
+                ),
             )
                 .into_response()
         }
@@ -1543,9 +1662,10 @@ pub async fn publish_plugin(
             let _ = scope.rollback().await;
             (
                 StatusCode::CONFLICT,
-                Json(CoreResponse::<Plugin>::error(
+                core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                     "平台已有同名插件，请为名称加前缀后重试",
-                )),
+                ),
             )
                 .into_response()
         }
@@ -1554,10 +1674,10 @@ pub async fn publish_plugin(
             let _ = scope.rollback().await;
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(CoreResponse::<Plugin>::error(&format!(
-                    "Failed to publish plugin: {}",
-                    e
-                ))),
+                core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Failed to publish plugin: {}", e),
+                ),
             )
                 .into_response()
         }
@@ -1590,9 +1710,10 @@ pub async fn unpublish_plugin(
     let Some(txn) = guard.as_mut() else {
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(CoreResponse::<Plugin>::error(
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 "数据库事务上下文缺失：请求事务未注入",
-            )),
+            ),
         )
             .into_response();
     };
@@ -1602,10 +1723,10 @@ pub async fn unpublish_plugin(
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(CoreResponse::<Plugin>::error(&format!(
-                    "Failed to unpublish plugin: {}",
-                    e
-                ))),
+                core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Failed to unpublish plugin: {}", e),
+                ),
             )
                 .into_response();
         }
@@ -1616,7 +1737,11 @@ pub async fn unpublish_plugin(
         Err((code, msg)) => {
             let _ = scope.rollback().await;
             let status = StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST);
-            return (status, Json(CoreResponse::<Plugin>::error(&msg))).into_response();
+            return (
+                status,
+                core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &msg),
+            )
+                .into_response();
         }
     };
 
@@ -1632,10 +1757,10 @@ pub async fn unpublish_plugin(
         let _ = scope.rollback().await;
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
-            Json(CoreResponse::<Plugin>::error(&format!(
-                "Failed to unpublish plugin: {}",
-                e
-            ))),
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to unpublish plugin: {}", e),
+            ),
         )
             .into_response();
     }
@@ -1666,15 +1791,21 @@ pub async fn unpublish_plugin(
         Ok(Some(p)) => {
             let _ = scope.commit().await;
             tracing::info!("[Plugin] Plugin unpublished: {}", plugin_code);
-            Json(CoreResponse::success(p, "Plugin unpublished")).into_response()
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(p, "Plugin unpublished")),
+            )
+                .into_response()
+                .into_response()
         }
         Ok(None) => {
             let _ = scope.rollback().await;
             (
                 StatusCode::NOT_FOUND,
-                Json(CoreResponse::<Plugin>::error(
+                core_err(
+                    axum::http::StatusCode::NOT_FOUND,
                     "插件不存在、未发布，或发布方不是当前租户",
-                )),
+                ),
             )
                 .into_response()
         }
@@ -1683,10 +1814,10 @@ pub async fn unpublish_plugin(
             let _ = scope.rollback().await;
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
-                Json(CoreResponse::<Plugin>::error(&format!(
-                    "Failed to unpublish plugin: {}",
-                    e
-                ))),
+                core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Failed to unpublish plugin: {}", e),
+                ),
             )
                 .into_response()
         }
@@ -1713,21 +1844,24 @@ pub async fn update_plugin(
     Extension(claims): Extension<Claims>,
     Path(plugin_code): Path<String>,
     Json(req): Json<UpdatePluginRequest>,
-) -> Json<CoreResponse<Plugin>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Updating plugin: {}", plugin_code);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::<Plugin>::error(&format!(
-                "Failed to update plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to update plugin: {}", e),
+            );
         }
     };
 
@@ -1736,7 +1870,7 @@ pub async fn update_plugin(
         Ok(s) => s.create_tenant_id(),
         Err((_, msg)) => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error(&msg));
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &msg);
         }
     };
 
@@ -1787,11 +1921,18 @@ pub async fn update_plugin(
         Some(p) => {
             let _ = scope.commit().await;
             tracing::info!("[Plugin] Plugin updated: {}", plugin_code);
-            Json(CoreResponse::success(p, "Plugin updated"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(p, "Plugin updated")),
+            )
+                .into_response()
         }
         None => {
             let _ = scope.rollback().await;
-            Json(CoreResponse::error("插件不存在或不是当前租户的草稿"))
+            core_err(
+                axum::http::StatusCode::NOT_FOUND,
+                "插件不存在或不是当前租户的草稿",
+            )
         }
     }
 }

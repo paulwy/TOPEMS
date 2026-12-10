@@ -2044,6 +2044,33 @@ handler 返回 `Response` 或 `Json<Value>`。本批碰到第三类同样「失�
 unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 已知，与本批无关）；
 池 v285：585 候选 / 580 下线候选（少 1 条因 spec 新增错误响应后判定变化），P0 0 / P1 2 不变。
 
+## 第六十批：插件注册中心 `CoreResponse` 恒 200 失真治理（v286，PR #1230）
+
+第五十九批把 Core 租户域的 `Json<CoreResponse<T>>` 形态改回真实状态后，同类形态在插件注册中心
+和 Core 迁移域还留着：`Json(CoreResponse::error(..))` 外层 `Json` 恒 200，`CoreResponse` 无 code 字段。
+
+### 处理
+
+- 49 个 handler（`tenant_plugins.rs` 18、`simple_api.rs` 7、`runtime.rs` 6、`versioning.rs` 4、
+  `marketplace.rs` 7、`upgrade_workflow.rs` 4、`unified-core/migration/handlers.rs` 3）返回类型
+  `Json<CoreResponse<T>>` → `Response`，落在各 crate 的 `core_err(status, message)`；
+- 134 处 `CoreResponse::error(..)`（含 `CoreResponse::<T>::error(..)` 显式泛型写法）按语义落状态：
+  500×105（事务/作用域/读写失败）、404×19（not found / 不存在）、400×10（参数校验 / 缺少字段）；
+- 45 处成功分支显式 `(StatusCode::OK, Json(CoreResponse::success(..))).into_response()`；
+- 4 处 `let x = sqlx::query_as(..)` 补显式行类型（`TenantPlugin` / `PluginVersion` / `PluginReview`），
+  原来靠 handler 返回类型反推泛型，改成 `Response` 后推断断裂，直接标注比补别处约束更稳；
+- 10 个含 400/404 分支的 handler 补 utoipa `responses`；`docs/api/openapi.json` 补 33 个响应项
+  （逐 leaf diff 确认只落 `/api/plugin/**` 与 `/api/plugins/**`，paths/ops 仍 4255/5781）；
+- `docs/quality/silent-db-default-inventory.md` 重生：存量由 133 处 / 77 文件降至 119 处 / 76 文件
+  （本批 pipeline 内 6 处 `.unwrap_or*` 经核实均为图遍历 / `env::var` / `serde_json::to_value`，非 DB 静默）。
+
+### 本批结论（第六十批）
+
+`cargo check -p topems-plugin-registry -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；
+`check-empty-handlers` / `check-silent-fallback`（`db_hits=0 new=0 stale=0`）/ `check-route-annotation-paths` /
+`audit-status-vocabulary` 全 PASS；plugin-registry 单测 452 passed；池 v286：585 候选 / 580 下线候选，
+P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

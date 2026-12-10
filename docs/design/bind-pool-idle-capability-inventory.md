@@ -1771,3 +1771,9 @@ spec 4 个 op 补 404。池不变：585 候选 / 581 下线候选。至此全仓
 `tenant_billing_default` 改 `Result<Value, Response>`；spec 补 28 个错误响应项。
 池：585 候选 / 580 下线候选（`/api/core/tenant/{id}/get` 补 404 后判定变化 1 条）。
 
+## v286（插件注册中心 CoreResponse 恒 200 失真治理，585/580，PR #1230）
+
+插件注册中心 6 个 handler 文件 + `unified-core/migration/handlers.rs` 共 49 个 handler 改返回 `Response`，
+134 处 `CoreResponse::error(..)` 按语义落 400/404/500，spec 补 33 个错误响应项；
+DB 静默存量清单 133/77 → 119/76。池：585 候选 / 580 下线候选，P0 0 / P1 2。
+

@@ -8,7 +8,7 @@
 - 排除：unwrap 表达式内带 `tracing::` 的（属有意降级，至少留下日志）；
 - 未区分主数据与附属指标，逐条处置时按 handler 语义判断。
 
-## 现状：133 处 / 77 个文件
+## 现状：119 处 / 76 个文件
 
 处置口径：主数据（列表、详情、统计主值）失败必须返回真实 5xx，不允许按默认值假装成功；附属指标（趋势、排行、次要计数）若保留降级，必须留下 `tracing::warn` 并按「指标不可用」呈现，不能与真实的 0 混同。
 
@@ -16,7 +16,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 14 | `svc/unified-core/src/modules/tenant/handlers.rs` |
 | 7 | `svc/tms/src/modules/analytics.rs` |
 | 4 | `svc/communication/src/notification_group.rs` |
 | 4 | `svc/crm/src/modules/opportunity.rs` |
@@ -56,6 +55,7 @@
 | 1 | `svc/master-data/src/modules/disaster_v56.rs` |
 | 1 | `svc/master-data/src/modules/lineage_v52.rs` |
 | 1 | `svc/master-data/src/modules/metadata_v60.rs` |
+| 1 | `svc/master-data/src/modules/supplier_sync.rs` |
 
 ## 分批建议
 

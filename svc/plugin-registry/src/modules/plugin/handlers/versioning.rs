@@ -1,3 +1,4 @@
+use axum::response::IntoResponse;
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
@@ -53,6 +54,12 @@ pub fn is_breaking_change(old_major: u32, new_major: u32) -> bool {
 }
 
 /// Compare two plugin versions
+/// 错误分支必须带回真实 HTTP 状态：CoreResponse 自身不带状态码，外面套 Json 恒为 200。
+fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    let body = CoreResponse::<serde_json::Value>::error(message);
+    (status, Json(body)).into_response()
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["plugin-registry:plugin:read"])),
@@ -71,7 +78,7 @@ pub fn is_breaking_change(old_major: u32, new_major: u32) -> bool {
 pub async fn compare_plugin_versions(
     State(_state): State<AppState>,
     Path((plugin_code, from_version, to_version)): Path<(String, String, String)>,
-) -> Json<CoreResponse<VersionCompareResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Comparing versions {} -> {} for plugin: {}",
         from_version,
@@ -87,10 +94,14 @@ pub async fn compare_plugin_versions(
         changes,
     };
 
-    Json(CoreResponse::success(
-        result,
-        "Version comparison completed",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            result,
+            "Version comparison completed",
+        )),
+    )
+        .into_response()
 }
 
 fn parse_release_notes(from_version: String, to_version: String) -> Vec<VersionChange> {
@@ -157,22 +168,25 @@ pub async fn check_plugin_updates(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(plugin_code): Path<String>,
     headers: HeaderMap,
-) -> Json<CoreResponse<UpgradeCheckResult>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Checking updates for plugin: {}", plugin_code);
 
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
     let plugin: Option<Plugin> = sqlx::query_as("SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE code = $1")
@@ -189,7 +203,7 @@ pub async fn check_plugin_updates(
         Some(p) => p,
         None => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error("Plugin not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Plugin not found");
         }
     };
 
@@ -233,7 +247,11 @@ pub async fn check_plugin_updates(
         update_available_at: latest_version_info.map(|v| v.created_at),
     };
 
-    Json(CoreResponse::success(result, "Update check completed"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(result, "Update check completed")),
+    )
+        .into_response()
 }
 
 fn compare_version_levels(current: &str, latest: &str) -> (bool, bool) {
@@ -272,7 +290,7 @@ pub async fn rollback_plugin_version(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((plugin_code, target_version)): Path<(String, String)>,
     headers: HeaderMap,
-) -> Json<CoreResponse<RollbackResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Rolling back plugin {} to version: {}",
         plugin_code,
@@ -282,16 +300,19 @@ pub async fn rollback_plugin_version(
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to rollback version: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to rollback version: {}", e),
+            );
         }
     };
     let plugin: Option<Plugin> = sqlx::query_as("SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE code = $1")
@@ -308,7 +329,7 @@ pub async fn rollback_plugin_version(
         Some(p) => p,
         None => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error("Plugin not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Plugin not found");
         }
     };
 
@@ -328,7 +349,10 @@ pub async fn rollback_plugin_version(
 
     if target_version_info.is_none() {
         let _ = scope.rollback().await;
-        return Json(CoreResponse::error("Target version not found"));
+        return core_err(
+            axum::http::StatusCode::NOT_FOUND,
+            "Target version not found",
+        );
     }
 
     // 已发布条目的目录行在哨兵命名空间，版本回退需系统通道。
@@ -341,7 +365,10 @@ pub async fn rollback_plugin_version(
             e
         );
         let _ = scope.rollback().await;
-        return Json(CoreResponse::error(&format!("Rollback failed: {}", e)));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("Rollback failed: {}", e),
+        );
     }
 
     let result = sqlx::query("UPDATE core.core_plugins SET version = $1 WHERE id = $2")
@@ -360,10 +387,14 @@ pub async fn rollback_plugin_version(
                 backup_created: Some(true),
                 message: "Plugin version rolled back successfully".to_string(),
             };
-            Json(CoreResponse::success(
-                rollback_result,
-                "Version rolled back",
-            ))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    rollback_result,
+                    "Version rolled back",
+                )),
+            )
+                .into_response()
         }
         Err(e) => {
             tracing::error!("[Plugin] Failed to rollback version: {}", e);
@@ -375,7 +406,11 @@ pub async fn rollback_plugin_version(
                 backup_created: None,
                 message: "Failed to rollback version".to_string(),
             };
-            Json(CoreResponse::success(rollback_result, "Rollback failed"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(rollback_result, "Rollback failed")),
+            )
+                .into_response()
         }
     }
 }
@@ -395,22 +430,25 @@ pub async fn check_all_updates(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     headers: HeaderMap,
-) -> Json<CoreResponse<Vec<UpgradeCheckResult>>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Checking updates for all plugins");
 
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
     let plugins: Vec<Plugin> = match sqlx::query_as("SELECT id, code, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE is_published = true")
@@ -469,7 +507,11 @@ pub async fn check_all_updates(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(results, "All updates checked"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(results, "All updates checked")),
+    )
+        .into_response()
 }
 
 #[cfg(test)]
