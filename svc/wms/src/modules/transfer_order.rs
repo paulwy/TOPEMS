@@ -112,7 +112,7 @@ pub async fn list_transfers(
 
     match result {
         Ok(transfers) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.transfer_orders
@@ -130,7 +130,13 @@ pub async fn list_transfers(
             .bind(&canonical_statuses)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("获取调拨单总数失败: {}", e);
+                    return ApiResponse::server_error("获取调拨单总数失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({

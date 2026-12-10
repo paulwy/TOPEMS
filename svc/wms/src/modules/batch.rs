@@ -115,7 +115,7 @@ pub async fn list_batches(
 
     match result {
         Ok(batches) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.batches
@@ -140,7 +140,13 @@ pub async fn list_batches(
             .bind(tenant)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("获取批次总数失败: {}", e);
+                    return ApiResponse::server_error("获取批次总数失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({

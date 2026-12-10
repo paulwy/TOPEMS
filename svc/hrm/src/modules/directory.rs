@@ -133,7 +133,7 @@ pub async fn list_directory(
     .fetch_all(&mut **txn)
     .await;
 
-    let total = sqlx::query_scalar::<_, i64>(
+    let total = match sqlx::query_scalar::<_, i64>(
         r#"
         SELECT COUNT(*)
         FROM hrm.employees e
@@ -153,7 +153,13 @@ pub async fn list_directory(
     .bind(q.user_id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("获取企业通讯录总数失败: {}", e);
+            return ApiResponse::server_error("获取企业通讯录总数失败");
+        }
+    };
 
     match rows {
         Ok(items) => ApiResponse::success(
