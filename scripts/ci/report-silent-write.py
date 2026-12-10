@@ -12,6 +12,9 @@
      （`INSERT` / `UPDATE` / `DELETE` / `MERGE` 大写关键字，或 `.execute(`）。
      只读函数里丢弃 commit 无实质影响，不计。
 
+口径补充：跳过 `**/tests/**` 目录，以及文件内 `#[cfg(test)]` 模块区间 ——
+测试清理与夹具里的丢弃不是线上 handler，统计只对生产代码计数。
+
 用法：
   python3 scripts/ci/report-silent-write.py            # 打印汇总
   python3 scripts/ci/report-silent-write.py --write    # 同时写 docs/quality/silent-write-inventory.md
@@ -123,6 +126,36 @@ def functions(s):
     return spans
 
 
+def test_module_spans(s):
+    """返回文件内 `#[cfg(test)]` mod 的花括号区间（1-based，含端点）。"""
+    lines = s.split('\n')
+    masked = strip_code_lines(lines)
+    spans = []
+    for i, line in enumerate(lines):
+        if not re.match(r'\s*#\[cfg\(test\)\]', line):
+            continue
+        j = i + 1
+        while j < len(lines) and not re.search(r'\bmod\s+\w+\s*\{', lines[j]):
+            j += 1
+        if j >= len(lines):
+            continue
+        depth = 0
+        seen_open = False
+        k = j
+        while k < len(lines):
+            for ch in masked[k]:
+                if ch == '{':
+                    depth += 1
+                    seen_open = True
+                elif ch == '}':
+                    depth -= 1
+            if seen_open and depth <= 0:
+                break
+            k += 1
+        spans.append((j + 1, min(k + 1, len(lines))))
+    return spans
+
+
 def fn_of(spans, line):
     for a, b in spans:
         if a <= line <= b:
@@ -139,7 +172,10 @@ def scan():
             s = open(f).read()
             lines = s.split('\n')
             spans = functions(s)
+            test_spans = test_module_spans(s)
             for idx, line in enumerate(lines, 1):
+                if any(a <= idx <= b for a, b in test_spans):
+                    continue
                 if DISCARD_SQL.search(line):
                     kind = 'A_丢弃SQL结果'
                 elif DISCARD_COMMIT.search(line):
@@ -179,7 +215,8 @@ def main():
         '- B 类（写事务提交丢弃）：`let _ = <expr>.commit()`，且同一函数体内有写语句'
         '（`INSERT INTO` / `UPDATE ... SET` / `DELETE FROM` / `MERGE INTO` 或 `.execute(`）；',
         '- 只读函数里丢弃 commit 不计（回滚与提交对只读事务等价）；',
-        '- 不区分主数据与附属记账，逐条处置时按 handler 语义判断。',
+        '- 不区分主数据与附属记账，逐条处置时按 handler 语义判断；',
+        '- 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。',
         '',
         f'## 现状：{total} 处 / {files} 个文件（A 类 {kind_sql}，B 类 {kind_commit}）',
         '',
