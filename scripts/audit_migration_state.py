@@ -19,6 +19,7 @@ gate 语义（与菜单门禁一致）:
 """
 
 import argparse
+import datetime
 import glob
 import hashlib
 import json
@@ -123,6 +124,35 @@ def sha384(path):
 
 
 EXEMPTIONS_FILE = os.path.join(ROOT, 'database', 'migration-exemptions.json')
+DRIFT_ALLOW_FILE = os.path.join(ROOT, 'scripts', 'ci', 'migration-checksum-drift-allow.json')
+
+
+def load_drift_allow():
+    """{版本号: ticket}，取 check-migration-immutability.py 的漂移登记表。
+
+    为什么读它：同一个事实（账本 checksum 与磁盘字节不一致）此前有两套口径——
+    MIG-IMMUTABLE 认 migration-checksum-drift-allow.json、本门禁只认
+    migration-exemptions.json，于是同一条漂移在一条门禁是 WARN、在另一条是 FAIL，
+    逼人往其中一边"补登记"换绿。按 AGENTS.md「同一条红由两条门禁互相矛盾产生时
+    先假定判据本身错了，修口径不挑边」，这里统一到同一份登记表。
+
+    过期语义保持与 MIG-IMMUTABLE 一致：expires 早于今天即不再豁免，重新判红。
+    """
+    out = {}
+    try:
+        with open(DRIFT_ALLOW_FILE, encoding='utf-8') as f:
+            doc = json.load(f)
+    except Exception:  # noqa: BLE001
+        return out
+    today = datetime.date.today().isoformat()
+    for k, v in (doc.get('entries') or {}).items():
+        if not isinstance(v, dict):
+            continue
+        exp = str(v.get('expires') or '').strip()
+        if exp and exp < today:
+            continue
+        out[int(k)] = str(v.get('ticket') or '(未填写 ticket)')
+    return out
 
 
 def load_exemptions():
@@ -310,6 +340,7 @@ def audit(dsn=None, mig_dir=None):
         return report
 
     exempt = load_exemptions()
+    drift_allow = load_drift_allow()
     for v in sorted(set(files) & set(applied)):
         p = files[v][0]
         cur = sha384(p)
@@ -323,7 +354,7 @@ def audit(dsn=None, mig_dir=None):
             'git_match': hit,
             'effect': probe(open(p, encoding='utf-8', errors='replace').read(), cat),
         }
-        ex = exempt.get(item['file'])
+        ex = exempt.get(item['file']) or drift_allow.get(v)
         if ex:
             item['exemption'] = ex
             report['exempt_drift'].append(item)
