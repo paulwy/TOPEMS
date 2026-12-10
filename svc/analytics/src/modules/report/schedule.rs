@@ -1,7 +1,7 @@
 //! Report Schedule handlers
 
 use axum::{
-    extract::{Path, State},
+    extract::Path,
     response::{IntoResponse, Response},
     routing::{get, post},
     Extension, Json, Router,
@@ -11,11 +11,12 @@ use sqlx::Row;
 use std::fmt;
 use std::str::FromStr;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::error::TopemsError;
 use tracing::info;
 use uuid::Uuid;
 
-use super::{begin_tenant_txn, tenant_uuid};
+use super::tenant_uuid;
 use crate::shared::AppState;
 
 pub fn create_routes() -> Router<AppState> {
@@ -184,15 +185,13 @@ fn err_json(code: u16, message: &str) -> Response {
         (status = 500, description = "服务内部错误"),
     ),
 )]
-pub async fn list_schedules(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Response {
+pub async fn list_schedules(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing schedules");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let schedules = sqlx::query(
@@ -259,7 +258,7 @@ pub async fn list_schedules(
     ),
 )]
 pub async fn create_schedule(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateScheduleRequest>,
 ) -> Response {
@@ -268,9 +267,10 @@ pub async fn create_schedule(
     let id = Uuid::new_v4();
     let now = chrono::Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
@@ -324,15 +324,15 @@ pub async fn create_schedule(
     ),
 )]
 pub async fn get_schedule(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting schedule: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let schedule = sqlx::query(
@@ -398,16 +398,16 @@ pub async fn get_schedule(
     ),
 )]
 pub async fn update_schedule(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateScheduleRequest>,
 ) -> Response {
     info!("Updating schedule: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
@@ -461,15 +461,15 @@ pub async fn update_schedule(
     ),
 )]
 pub async fn delete_schedule(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Deleting schedule: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -511,17 +511,17 @@ pub async fn delete_schedule(
     ),
 )]
 pub async fn execute_schedule(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Executing schedule: {}", id);
 
     let now = chrono::Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
@@ -565,15 +565,15 @@ pub async fn execute_schedule(
     ),
 )]
 pub async fn get_execution_history(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting execution history for schedule: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let records = sqlx::query(
@@ -635,15 +635,15 @@ pub async fn get_execution_history(
     tag = "Report"
 )]
 pub async fn toggle_schedule(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Toggling schedule: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(

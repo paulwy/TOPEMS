@@ -1,7 +1,7 @@
 //! Report Template handlers
 
 use axum::{
-    extract::{Path, State},
+    extract::Path,
     response::{IntoResponse, Response},
     routing::get,
     Extension, Json, Router,
@@ -9,10 +9,11 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Row};
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::info;
 use uuid::Uuid;
 
-use super::{begin_tenant_txn, tenant_uuid};
+use super::tenant_uuid;
 use crate::shared::AppState;
 
 pub fn create_routes() -> Router<AppState> {
@@ -159,15 +160,13 @@ fn err_json(code: u16, message: &str) -> Response {
         (status = 500, description = "服务内部错误"),
     ),
 )]
-pub async fn list_templates(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Response {
+pub async fn list_templates(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing templates");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let templates = sqlx::query(
@@ -220,7 +219,7 @@ pub async fn list_templates(
     ),
 )]
 pub async fn create_template(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateTemplateRequest>,
 ) -> Response {
@@ -229,9 +228,10 @@ pub async fn create_template(
     let id = Uuid::new_v4();
     let now = chrono::Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
@@ -287,15 +287,15 @@ pub async fn create_template(
     ),
 )]
 pub async fn get_template(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting template: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let template = sqlx::query(
@@ -366,16 +366,16 @@ pub async fn get_template(
     ),
 )]
 pub async fn update_template(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateTemplateRequest>,
 ) -> Response {
     info!("Updating template: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
@@ -438,15 +438,15 @@ pub async fn update_template(
     ),
 )]
 pub async fn delete_template(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Deleting template: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
