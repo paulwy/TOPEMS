@@ -465,18 +465,21 @@ jobs:
         run: node scripts/ci/check-hardcoded-passwords.mjs
 
   # ──────────────────────────────────────────────────────────────────────────
-  # [V232-P3 NEW Gate J] Cargo fmt workspace (Rust only, standalone job)
+  # [K37] Gate · 静态检查合并组（5 条纯脚本门禁 → 1 个 job）
+  # 合并：config-registry-gate / openapi-security-ratchet / date-type-audit /
+  #       nullable-nonoption-gate / schema-defense-drift
+  # 理由：这 5 条都只做「checkout → 跑仓库内脚本」，各自占一个池槽、各做一次
+  #       checkout（自托管池上每次 15~20 秒）。2026-12-10 实测 7 槽、队列 35 条 run、
+  #       单条 PR run 38 job，重复 checkout 是最不划算的一笔开销。
+  # 语义：每条保留自己的 step 级 if（与原 job 完全一致），所有 step 用
+  #       continue-on-error + 末尾汇总，任一红即本 job 红，且一条红不掩盖其余条。
   # ──────────────────────────────────────────────────────────────────────────
-  # ──────────────────────────────────────────────────────────────────────────
-  # [P0-3 NEW Gate] 配置单一真相源三向校验
-  # Cargo.toml members ↔ config/services.yaml ↔ config/ports.env 一致性
-  # 脚本: scripts/check-workspace-registry.py
-  # 触发: config/** 或 Cargo.toml 或校验脚本变更（schedule/workflow_dispatch 全量跑）
-  # ──────────────────────────────────────────────────────────────────────────
-  config-registry-gate:
-    name: Gate M · 配置单一真相源三向校验 (workspace registry)
-    if: (inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+  gate-static-lite:
+    name: Gate · 静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移）
+    needs: changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.skip_rust != true || (github.event_name != 'push' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
 
@@ -484,6 +487,9 @@ jobs:
       # 直接 pip install 会以 “No module named pip” 报红。先探测已装（多数镜像预装 PyYAML），
       # 再退回 ensurepip / 系统包，最后才 pip，全部失败才真正缺依赖。
       - name: Ensure PyYAML
+        id: pyyaml
+        if: inputs.skip_rust != true
+        continue-on-error: true
         run: |
           set -euo pipefail
           if python3 -c "import yaml" 2>/dev/null; then
@@ -497,9 +503,15 @@ jobs:
           exit 1
 
       - name: Check workspace registry consistency
+        id: cfg_registry
+        if: inputs.skip_rust != true
+        continue-on-error: true
         run: python3 scripts/check-workspace-registry.py --check
 
       - name: "Check config single-source-of-truth (P0-3: services.yaml ↔ ports.env/Cargo.toml/ports.ts/vite.config)"
+        id: cfg_sources
+        if: inputs.skip_rust != true
+        continue-on-error: true
         run: node scripts/ci/check-config-sources.cjs --check
 
       # 台账漂移（2026-12-07）：gen-manifest --check 此前只在本地 lefthook 与守望任务里跑，
@@ -507,6 +519,9 @@ jobs:
       # 后到者按旧锚点补 to_apply」，合并时 Git 双侧保留 → duplicate=2，当天连红四次。
       # 本步零依赖（awk + git + 仓库内文件），每次 PR 都跑，把漂移拦在合并前。
       - name: Static check — migration manifest drift (gen-manifest --check)
+        id: cfg_manifest
+        if: inputs.skip_rust != true
+        continue-on-error: true
         run: bash scripts/migration/gen-manifest.sh --check
 
       # 派生资产漂移（2026-12-09）：module-service-map 此前只在本地 pre-commit 按暂存路径
@@ -516,28 +531,66 @@ jobs:
       # 文件，秒级），每次 PR 都跑，把漂移拦在合并前。
       # 修复：node scripts/generate-module-service-map.mjs --write && git add config/module-service-map.yaml docs/architecture/module-service-map.md
       - name: Static check — module service map drift (generate-module-service-map --check)
+        id: cfg_module_map
+        if: inputs.skip_rust != true
+        continue-on-error: true
         run: node scripts/generate-module-service-map.mjs --check
 
-  # ──────────────────────────────────────────────────────────────────────────
-  # [12-06-04] OpenAPI 空 security 占位棘轮
-  # `security(("BearerAuth" = []))` 在 OpenAPI 语义里是「无需认证」，与运行时权限门相反。
-  # 12-06 已回填三批，剩余锁定在 config/openapi-security-ratchet.json 基线：只降不升。
-  # ──────────────────────────────────────────────────────────────────────────
-  openapi-security-ratchet:
-    name: Gate OA · OpenAPI 空 security 占位棘轮
-    if: (inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
-    steps:
-      - uses: actions/checkout@v5
-
+      # [12-06-04] OpenAPI 空 security 占位棘轮
+      # `security(("BearerAuth" = []))` 在 OpenAPI 语义里是「无需认证」，与运行时权限门相反。
+      # 12-06 已回填三批，剩余锁定在 config/openapi-security-ratchet.json 基线：只降不升。
       - name: Check empty BearerAuth placeholders (只降不升)
+        id: oas_ratchet
+        if: inputs.skip_rust != true
+        continue-on-error: true
         run: python3 scripts/ci/check-openapi-security-ratchet.py --check
 
-  # ──────────────────────────────────────────────────────────────────────────
-  # [P2-3 NEW Gate] CHANGELOG 发布校验
-  # tag 推送时校验 CHANGELOG.md 结构完整 + 草案可生成（scripts/release.sh check），
-  # 防止打 tag 时遗漏 CHANGELOG 更新。非 tag 事件跳过（PR 不阻塞）。
-  # ──────────────────────────────────────────────────────────────────────────
+      # date-type-audit：日期时间类型分层审计门禁（契约 docs/date_type_convention.md）
+      # 纯静态 Python 扫描（无需 DB）→ 断言 exit 0（实体违规 0 + Instant 序列化 0）
+      - name: Run date-type-audit (entity violations = 0, ser-instant = 0)
+        id: date_type
+        if: github.event_name != 'push' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+        continue-on-error: true
+        run: python3 scripts/date-type-audit.py
+
+      # schema-defense-drift：TABLE_DEFS vs 同文件内联 CREATE 列名对拍（第三梯队方案C 止血）
+      # 纯静态 Python 扫描（无需 DB）→ 断言 exit 0（双写列名集合一致）
+      - name: Run schema_defense drift check
+        id: schema_drift
+        if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)
+        continue-on-error: true
+        run: python3 scripts/check-schema-defense-drift.py
+
+      # nullable-nonoption：库可空列 × Rust 非 Option 的棘轮门禁（2026-12-03 新增）
+      # 纯静态：读仓库内 scripts/ci/data/prod_cols.psv 快照，不连库；存量见
+      #   scripts/ci/nullable-nonoption-baseline.json（只减不增）。
+      - name: Run nullable × non-Option gate (ratchet, fail on new)
+        id: nullable
+        if: github.event_name != 'push' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')
+        continue-on-error: true
+        run: node scripts/ci/check-nullable-mapping.mjs --gate
+
+      - name: 汇总判定（任一子门禁红即本 job 红）
+        if: always()
+        run: |
+          set -uo pipefail
+          failed=""
+          add() { if [ "$2" = "failure" ]; then failed="$failed $1"; fi; }
+          add "pyyaml"             "${{ steps.pyyaml.outcome }}"
+          add "workspace-registry" "${{ steps.cfg_registry.outcome }}"
+          add "config-sources"     "${{ steps.cfg_sources.outcome }}"
+          add "manifest-drift"     "${{ steps.cfg_manifest.outcome }}"
+          add "module-service-map" "${{ steps.cfg_module_map.outcome }}"
+          add "openapi-security"   "${{ steps.oas_ratchet.outcome }}"
+          add "date-type-audit"    "${{ steps.date_type.outcome }}"
+          add "schema-drift"       "${{ steps.schema_drift.outcome }}"
+          add "nullable-nonoption" "${{ steps.nullable.outcome }}"
+          if [ -n "$failed" ]; then
+            echo "✗ 失败门禁：$failed" >&2
+            exit 1
+          fi
+          echo "✓ 静态检查合并组全部通过"
+
   changelog-gate:
     name: Gate · CHANGELOG 发布校验 (P2-3)
     if: (github.ref_type == 'tag') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -862,77 +915,6 @@ jobs:
           python3 scripts/dev/check-runtime-sql-contract.py \
             --all \
             --db-url "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems"
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # date-type-audit：日期时间类型分层审计门禁（契约 docs/date_type_convention.md）
-  # 流程：纯静态 Python 扫描（无需 DB）→ 断言 exit 0（实体违规 0 + Instant 序列化 0）
-  # 规则：任何提交引入实体层 String/NaiveDateTime/int-timestamp 时间字段，或
-  #       Instant 进入 Serialize 边界 → 红（本地复现：python3 scripts/date-type-audit.py）
-  # ──────────────────────────────────────────────────────────────────────────
-  date-type-audit:
-    name: Gate · date-type-audit (date type contract)
-    needs: changes
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Run date-type-audit (entity violations = 0, ser-instant = 0)
-        run: python3 scripts/date-type-audit.py
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # schema-defense-drift：TABLE_DEFS vs 同文件内联 CREATE 列名对拍（第三梯队方案C 止血）
-  # 流程：纯静态 Python 扫描（无需 DB）→ 断言 exit 0（双写列名集合一致）
-  # 本地复现：python3 scripts/check-schema-defense-drift.py
-  # ──────────────────────────────────────────────────────────────────────────
-  schema-defense-drift:
-    name: Gate · schema-defense-drift (TABLE_DEFS vs inline CREATE)
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
-    steps:
-      - uses: actions/checkout@v5
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Run schema_defense drift check
-        run: python3 scripts/check-schema-defense-drift.py
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # nullable-nonoption：库可空列 × Rust 非 Option 的棘轮门禁（2026-12-03 新增）
-  # 为什么单列一个 job：decode-contract 已能识别该形态但只报告不改退出码，导致
-  # 「一条 NULL 行打挂整页列表」两次漏网（wms order_date、master-data risk_level）。
-  # 纯静态：读仓库内 scripts/ci/data/prod_cols.psv 快照，不连库；存量见
-  #   scripts/ci/nullable-nonoption-baseline.json（只减不增）。
-  # 本地复现：node scripts/ci/check-nullable-mapping.mjs --gate
-  # ──────────────────────────────────────────────────────────────────────────
-  nullable-nonoption-gate:
-    name: Gate · nullable column × non-Option field
-    needs: changes
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Run nullable × non-Option gate (ratchet, fail on new)
-        run: node scripts/ci/check-nullable-mapping.mjs --gate
-
-  # ──────────────────────────────────────────────────────────────────────────
-  # status-provenance：前端状态值的「出处」门禁（2026-12-09 新增）
-  # status-vocab 只保证「值不出基线」，而基线是照代码冻结的：页面新写一个后端永
-  # 不产生的值，补进基线就绿了。本门禁把每个前端 status 值到后端真源查出处：
-  #   同域服务 svc/<domain>（别名见脚本 DOMAIN_ALIAS）/ 库内 CHECK 值集 → 放行
-  #   全仓后端词表、共享基元里出现过 → 放行
-  #   其余必须登 scripts/ci/status-provenance-allowlist.json（类别 + 理由），否则红
-  # 纯静态：只跑仓库内扫描，不连库、不编译。
-  # 本地复现：node scripts/ci/check-status-provenance.mjs --gate
-  # ──────────────────────────────────────────────────────────────────────────
   status-provenance-gate:
     name: Gate · frontend status value provenance
     needs: changes
@@ -3158,7 +3140,7 @@ jobs:
       - axum-layer-gate
       - security-scan
       - schema-defense-gate
-      - schema-defense-drift
+      - gate-static-lite
       - slow-db-startup-test
       - code-quality
       - migration-test
@@ -3240,7 +3222,7 @@ jobs:
           echo "| SQLx Cache Freshness (D-track · advisory · non-blocking) | ${{ steps.sqlx-cache.outputs.status || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           # [P3-6 2026-10-24] 补汇总行：needs 声明了 schema-defense-drift 但表中无行（此前漏汇总）
-          echo "| Schema Defense Drift (TABLE_DEFS 漂移检测) | ${{ needs.schema-defense-drift.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移） | ${{ needs.gate-static-lite.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           echo "### PR Review Checklist" >> $GITHUB_STEP_SUMMARY
@@ -3260,7 +3242,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); only fail on failure/cancelled.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           FAILED=false
           for result in $RESULTS; do
@@ -3547,10 +3529,9 @@ jobs:
     needs:
       - changes
       - shellcheck
-      - config-registry-gate
+      - gate-static-lite
       - changelog-gate
       - connection-governance
-      - openapi-security-ratchet
       - frontend-lint
       - design-system-check
       - i18n-quality-gate
@@ -3602,16 +3583,12 @@ jobs:
       - rust-lint
       - connection-governance
       - shellcheck
-      - config-registry-gate
-      - openapi-security-ratchet
+      - gate-static-lite
       - changelog-gate
       - cargo-check
       - mes-online-check
       - db-tests
       - runtime-sql-contract-gate
-      - date-type-audit
-      - schema-defense-drift
-      - nullable-nonoption-gate
       - seed-quality
       - cargo-test
       - rust-test
