@@ -5143,6 +5143,13 @@ backfilled_legacy_versions:
     effect: "BI 图表注释表落地：bi schema 下 analytics_chart_annotations（图表维度/指标注释，供前端图表说明与语义层展示），CREATE TABLE IF NOT EXISTS + 索引/约束 IF NOT EXISTS，RLS 开启并 FORCE，grant topems_app 读写。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、GRANT。"
     note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
+  - version: "20261210140000"
+    file: "database/migrations/20261210140000_erp_internal_cash_transfer.sql"
+    status: to_apply
+    ledger_evidence: "未应用：version 20261210140000 > prod 账本 max，随 PR 合并后 apply-forward --only 落地，落地后回填 success 行 sha384。"
+    effect: "erp.internal_transactions 加一列 cash_flow_item varchar(16)，两条 CHECK：取值收在 operating/investing/financing 封闭集合；transaction_type=cash_transfer 时该列必填。加列可空、约束幂等（DO $$ 判 pg_constraint），不重建表、不回填数据。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS、ADD CONSTRAINT（幂等包裹）与 COMMENT ON COLUMN。"
+    note: "内部资金划转在合并层面必须从现金流量三项里双向冲回，冲哪一项无法由金额推导，故由台账显式声明；资产负债表侧不产生额外抵消（现金等额、往来已由 current_account 处理）。回滚脚本见 database/rollback 同名文件。"
   - version: "20261210130000"
     file: "database/migrations/20261210130000_finance_cash_flow_tagging.sql"
     status: to_apply
