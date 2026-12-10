@@ -116,7 +116,7 @@ impl FinanceRealModule {
         // 5. 构建完整业务路由（应用 api_prefix + 租户事务中间件 + 权限中间件，与独立部署一致）
         let protected_routes = topems_finance::modules::create_routes()
             .layer(axum::middleware::from_fn_with_state(
-                state.pool.clone(),
+                ctx.db.clone(),
                 tenant_middleware(),
             ))
             // 模块门只回答「能否进入财务模块」：持有任一 `finance:` 前缀码即可；
@@ -135,8 +135,7 @@ impl FinanceRealModule {
                 topems_shared_auth::auth::auth_middleware,
             ));
 
-        let db_stats =
-            topems_shared_db::scope::Db::new(state.pool.clone(), "public, shared").stats();
+        let db_stats = state.db.stats();
         tracing::info!(
             "✅ 真实 finance 模块已接入统一入口（db={}，prefix={}）",
             db_stats.size,

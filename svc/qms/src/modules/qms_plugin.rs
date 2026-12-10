@@ -106,10 +106,14 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
     tag = "qms_plugin"
 )]
 pub async fn plugin_health_check(State(state): State<AppState>) -> ApiResponse<PluginHealth> {
-    let db_status = sqlx::query(only_own_schema_query!("qms", "SELECT 1"))
-        .fetch_one(&state.pool)
-        .await
-        .is_ok();
+    // 探针只验连通性，不读租户数据；走受守卫句柄的显式系统作用域，不借裸池。
+    let db_status = match state.db.scope_read_system().await {
+        Ok(mut scope) => sqlx::query(only_own_schema_query!("qms", "SELECT 1"))
+            .fetch_one(&mut scope)
+            .await
+            .is_ok(),
+        Err(_) => false,
+    };
 
     let health = PluginHealth {
         status: if db_status {

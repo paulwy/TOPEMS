@@ -86,7 +86,7 @@ impl QmsRealModule {
         let tier_gate_config = Arc::new(TierGateConfig::new("qms", PlanTier::Basic));
         let protected_routes = topems_qms::modules::create_routes()
             .layer(axum::middleware::from_fn_with_state(
-                state.pool.clone(),
+                ctx.db.clone(),
                 tenant_middleware(),
             ))
             .layer(axum::middleware::from_fn(require_module_write("qms")))
@@ -120,8 +120,7 @@ impl QmsRealModule {
                 topems_shared_auth::auth::auth_middleware,
             ));
 
-        let db_stats =
-            topems_shared_db::scope::Db::new(state.pool.clone(), "public, shared").stats();
+        let db_stats = state.db.stats();
         tracing::info!(
             "✅ 真实 qms 模块已接入统一入口（db={}，prefix={}）",
             db_stats.size,
