@@ -25,21 +25,17 @@ use topems_shared_core::TopemsError;
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn generate(Json(req): Json<AIGenerateRequest>) -> Json<ApiResponse<AIGenerateResponse>> {
+pub async fn generate(Json(req): Json<AIGenerateRequest>) -> ApiResponse<AIGenerateResponse> {
     let config = match CONFIG.get() {
         Some(c) => c,
         None => {
-            return Json(ApiResponse::<AIGenerateResponse>::server_error(
-                "AI service not initialized",
-            ))
+            return ApiResponse::<AIGenerateResponse>::server_error("AI service not initialized")
         }
     };
     let client = match CLIENT.get() {
         Some(c) => c,
         None => {
-            return Json(ApiResponse::<AIGenerateResponse>::server_error(
-                "AI client not initialized",
-            ))
+            return ApiResponse::<AIGenerateResponse>::server_error("AI client not initialized")
         }
     };
 
@@ -89,10 +85,7 @@ pub async fn generate(Json(req): Json<AIGenerateRequest>) -> Json<ApiResponse<AI
         "欢迎使用 TOPEMS 智能生成功能！\n\n当前 AI 功能尚未配置。请参考聊天功能的配置说明，设置 AI 服务后即可体验智能内容生成。".to_string()
     };
 
-    Json(ApiResponse::success(
-        AIGenerateResponse { content, format },
-        "Success",
-    ))
+    ApiResponse::success(AIGenerateResponse { content, format }, "Success")
 }
 
 #[utoipa::path(
@@ -105,22 +98,14 @@ pub async fn generate(Json(req): Json<AIGenerateRequest>) -> Json<ApiResponse<AI
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn validate(Json(req): Json<ValidateRequest>) -> Json<ApiResponse<ValidateResponse>> {
+pub async fn validate(Json(req): Json<ValidateRequest>) -> ApiResponse<ValidateResponse> {
     let config = match CONFIG.get() {
         Some(c) => c,
-        None => {
-            return Json(ApiResponse::<ValidateResponse>::server_error(
-                "AI service not initialized",
-            ))
-        }
+        None => return ApiResponse::<ValidateResponse>::server_error("AI service not initialized"),
     };
     let client = match CLIENT.get() {
         Some(c) => c,
-        None => {
-            return Json(ApiResponse::<ValidateResponse>::server_error(
-                "AI client not initialized",
-            ))
-        }
+        None => return ApiResponse::<ValidateResponse>::server_error("AI client not initialized"),
     };
 
     let context_info = if let Some(ctx) = &req.context {
@@ -258,7 +243,7 @@ pub async fn validate(Json(req): Json<ValidateRequest>) -> Json<ApiResponse<Vali
         issues
     };
 
-    Json(ApiResponse::success(ValidateResponse { issues }, "Success"))
+    ApiResponse::success(ValidateResponse { issues }, "Success")
 }
 
 #[utoipa::path(
@@ -271,22 +256,14 @@ pub async fn validate(Json(req): Json<ValidateRequest>) -> Json<ApiResponse<Vali
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn complete(Json(req): Json<CompleteRequest>) -> Json<ApiResponse<CompleteResponse>> {
+pub async fn complete(Json(req): Json<CompleteRequest>) -> ApiResponse<CompleteResponse> {
     let config = match CONFIG.get() {
         Some(c) => c,
-        None => {
-            return Json(ApiResponse::<CompleteResponse>::server_error(
-                "AI service not initialized",
-            ))
-        }
+        None => return ApiResponse::<CompleteResponse>::server_error("AI service not initialized"),
     };
     let client = match CLIENT.get() {
         Some(c) => c,
-        None => {
-            return Json(ApiResponse::<CompleteResponse>::server_error(
-                "AI client not initialized",
-            ))
-        }
+        None => return ApiResponse::<CompleteResponse>::server_error("AI client not initialized"),
     };
 
     let existing_data = req
@@ -386,10 +363,7 @@ pub async fn complete(Json(req): Json<CompleteRequest>) -> Json<ApiResponse<Comp
         vec![]
     };
 
-    Json(ApiResponse::success(
-        CompleteResponse { suggestions },
-        "Success",
-    ))
+    ApiResponse::success(CompleteResponse { suggestions }, "Success")
 }
 
 #[utoipa::path(
@@ -402,22 +376,16 @@ pub async fn complete(Json(req): Json<CompleteRequest>) -> Json<ApiResponse<Comp
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn summarize(Json(req): Json<SummarizeRequest>) -> Json<ApiResponse<SummarizeResponse>> {
+pub async fn summarize(Json(req): Json<SummarizeRequest>) -> ApiResponse<SummarizeResponse> {
     let config = match CONFIG.get() {
         Some(c) => c,
         None => {
-            return Json(ApiResponse::<SummarizeResponse>::server_error(
-                "AI service not initialized",
-            ))
+            return ApiResponse::<SummarizeResponse>::server_error("AI service not initialized")
         }
     };
     let client = match CLIENT.get() {
         Some(c) => c,
-        None => {
-            return Json(ApiResponse::<SummarizeResponse>::server_error(
-                "AI client not initialized",
-            ))
-        }
+        None => return ApiResponse::<SummarizeResponse>::server_error("AI client not initialized"),
     };
 
     let prompt = format!("请为以下内容生成摘要：\n\n{}", req.text);
@@ -460,10 +428,7 @@ pub async fn summarize(Json(req): Json<SummarizeRequest>) -> Json<ApiResponse<Su
         format!("（AI 功能未配置，显示文本预览）\n\n{}...", preview)
     };
 
-    Json(ApiResponse::success(
-        SummarizeResponse { summary },
-        "Success",
-    ))
+    ApiResponse::success(SummarizeResponse { summary }, "Success")
 }
 
 #[utoipa::path(
@@ -475,7 +440,7 @@ pub async fn summarize(Json(req): Json<SummarizeRequest>) -> Json<ApiResponse<Su
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn list_templates() -> Json<ApiResponse<Vec<AITemplate>>> {
+pub async fn list_templates() -> ApiResponse<Vec<AITemplate>> {
     let templates = vec![
         AITemplate {
             id: "meeting-minutes".to_string(),
@@ -515,7 +480,7 @@ pub async fn list_templates() -> Json<ApiResponse<Vec<AITemplate>>> {
             prompt_template: "请生成一个关于该职位的描述：".to_string(),
         },
     ];
-    Json(ApiResponse::success(templates, "Success"))
+    ApiResponse::success(templates, "Success")
 }
 
 #[utoipa::path(
@@ -528,7 +493,7 @@ pub async fn list_templates() -> Json<ApiResponse<Vec<AITemplate>>> {
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn chat(Json(req): Json<ChatRequest>) -> Json<ApiResponse<ChatResponse>> {
+pub async fn chat(Json(req): Json<ChatRequest>) -> ApiResponse<ChatResponse> {
     let search_results = vector_search(&req.query, 5).await;
 
     let context = search_results
@@ -551,19 +516,11 @@ pub async fn chat(Json(req): Json<ChatRequest>) -> Json<ApiResponse<ChatResponse
 
     let config = match CONFIG.get() {
         Some(c) => c,
-        None => {
-            return Json(ApiResponse::<ChatResponse>::server_error(
-                "AI service not initialized",
-            ))
-        }
+        None => return ApiResponse::<ChatResponse>::server_error("AI service not initialized"),
     };
     let client = match CLIENT.get() {
         Some(c) => c,
-        None => {
-            return Json(ApiResponse::<ChatResponse>::server_error(
-                "AI client not initialized",
-            ))
-        }
+        None => return ApiResponse::<ChatResponse>::server_error("AI client not initialized"),
     };
 
     let answer = if config.use_ollama || config.api_key.is_some() {
@@ -635,10 +592,7 @@ pub async fn chat(Json(req): Json<ChatRequest>) -> Json<ApiResponse<ChatResponse
         })
         .collect();
 
-    Json(ApiResponse::success(
-        ChatResponse { answer, sources },
-        "Success",
-    ))
+    ApiResponse::success(ChatResponse { answer, sources }, "Success")
 }
 
 #[utoipa::path(
@@ -652,7 +606,7 @@ pub async fn chat(Json(req): Json<ChatRequest>) -> Json<ApiResponse<ChatResponse
     ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
-pub async fn ai_search(Json(req): Json<AiSearchRequest>) -> Json<ApiResponse<AiSearchResponse>> {
+pub async fn ai_search(Json(req): Json<AiSearchRequest>) -> ApiResponse<AiSearchResponse> {
     let start_time = std::time::Instant::now();
 
     let limit = req.limit.unwrap_or(10);
@@ -665,9 +619,7 @@ pub async fn ai_search(Json(req): Json<AiSearchRequest>) -> Json<ApiResponse<AiS
             Ok(d) => d,
             Err(e) => {
                 tracing::error!("Failed to lock documents: {}", e);
-                return Json(ApiResponse::<AiSearchResponse>::server_error(
-                    "Internal server error",
-                ));
+                return ApiResponse::<AiSearchResponse>::server_error("Internal server error");
             }
         };
 
@@ -697,14 +649,14 @@ pub async fn ai_search(Json(req): Json<AiSearchRequest>) -> Json<ApiResponse<AiS
     let query_time_ms = start_time.elapsed().as_millis() as u64;
     let total = documents.len();
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         AiSearchResponse {
             documents,
             total,
             query_time_ms,
         },
         "Success",
-    ))
+    )
 }
 
 /// 将文档记录的 `file_path` 映射为对外可见形态，**不返回绝对路径**：
@@ -854,7 +806,7 @@ async fn call_ai_api(
 )]
 pub async fn report_assistant(
     Json(req): Json<ReportAssistantRequest>,
-) -> Json<ApiResponse<ReportAssistantResponse>> {
+) -> ApiResponse<ReportAssistantResponse> {
     tracing::info!("🤖 报表助手请求: {}", req.query);
 
     let data = vec![
@@ -895,7 +847,7 @@ pub async fn report_assistant(
         ]),
     };
 
-    Json(ApiResponse::success(response, "Success"))
+    ApiResponse::success(response, "Success")
 }
 
 #[utoipa::path(
@@ -910,7 +862,7 @@ pub async fn report_assistant(
 )]
 pub async fn flow_assistant(
     Json(req): Json<FlowAssistantRequest>,
-) -> Json<ApiResponse<FlowAssistantResponse>> {
+) -> ApiResponse<FlowAssistantResponse> {
     tracing::info!("🤖 流程助手请求: {}", req.query);
 
     let response = FlowAssistantResponse {
@@ -960,7 +912,7 @@ pub async fn flow_assistant(
         ]),
     };
 
-    Json(ApiResponse::success(response, "Success"))
+    ApiResponse::success(response, "Success")
 }
 
 #[utoipa::path(
@@ -980,7 +932,7 @@ pub async fn flow_assistant(
 )]
 pub async fn anomaly_predict(
     Json(req): Json<AnomalyPredictRequest>,
-) -> Json<ApiResponse<AnomalyPredictResponse>> {
+) -> ApiResponse<AnomalyPredictResponse> {
     tracing::info!("🤖 异常预测请求: {}", req.metric);
 
     let anomalies = vec![
@@ -1015,7 +967,7 @@ pub async fn anomaly_predict(
         ]),
     };
 
-    Json(ApiResponse::success(response, "Success"))
+    ApiResponse::success(response, "Success")
 }
 
 #[utoipa::path(
@@ -1030,7 +982,7 @@ pub async fn anomaly_predict(
 )]
 pub async fn knowledge_ask(
     Json(req): Json<KnowledgeAskRequest>,
-) -> Json<ApiResponse<KnowledgeAskResponse>> {
+) -> ApiResponse<KnowledgeAskResponse> {
     tracing::info!("🤖 知识库问答请求: {}", req.question);
 
     let response = KnowledgeAskResponse {
@@ -1055,5 +1007,5 @@ pub async fn knowledge_ask(
         ]),
     };
 
-    Json(ApiResponse::success(response, "Success"))
+    ApiResponse::success(response, "Success")
 }

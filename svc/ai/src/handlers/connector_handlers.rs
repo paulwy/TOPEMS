@@ -22,24 +22,18 @@ use crate::shared::AppState;
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn list_connectors() -> Json<ApiResponse<Vec<DataConnector>>> {
+pub async fn list_connectors() -> ApiResponse<Vec<DataConnector>> {
     if let Some(connectors) = CONNECTORS.get() {
         let connectors = match connectors.lock() {
             Ok(c) => c,
             Err(e) => {
                 tracing::error!("Failed to lock connectors: {}", e);
-                return Json(ApiResponse::<Vec<DataConnector>>::error(
-                    500,
-                    "Internal server error",
-                ));
+                return ApiResponse::<Vec<DataConnector>>::error(500, "Internal server error");
             }
         };
-        Json(ApiResponse::success(connectors.clone(), "Success"))
+        ApiResponse::success(connectors.clone(), "Success")
     } else {
-        Json(ApiResponse::<Vec<DataConnector>>::error(
-            500,
-            "Connectors not initialized",
-        ))
+        ApiResponse::<Vec<DataConnector>>::error(500, "Connectors not initialized")
     }
 }
 
@@ -52,30 +46,22 @@ pub async fn list_connectors() -> Json<ApiResponse<Vec<DataConnector>>> {
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn get_connector(
-    Query(params): Query<ConnectorQuery>,
-) -> Json<ApiResponse<DataConnector>> {
+pub async fn get_connector(Query(params): Query<ConnectorQuery>) -> ApiResponse<DataConnector> {
     if let Some(connectors) = CONNECTORS.get() {
         let connectors = match connectors.lock() {
             Ok(c) => c,
             Err(e) => {
                 tracing::error!("Failed to lock connectors: {}", e);
-                return Json(ApiResponse::<DataConnector>::server_error(
-                    "Internal server error",
-                ));
+                return ApiResponse::<DataConnector>::server_error("Internal server error");
             }
         };
         if let Some(connector) = connectors.iter().find(|c| c.id == params.id) {
-            Json(ApiResponse::success(connector.clone(), "Success"))
+            ApiResponse::success(connector.clone(), "Success")
         } else {
-            Json(ApiResponse::<DataConnector>::not_found(
-                "Connector not found",
-            ))
+            ApiResponse::<DataConnector>::not_found("Connector not found")
         }
     } else {
-        Json(ApiResponse::<DataConnector>::server_error(
-            "Connectors not initialized",
-        ))
+        ApiResponse::<DataConnector>::server_error("Connectors not initialized")
     }
 }
 
@@ -93,7 +79,7 @@ pub async fn create_connector(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateConnectorRequest>,
-) -> Json<ApiResponse<DataConnector>> {
+) -> ApiResponse<DataConnector> {
     let user_id = Some(claims.sub.as_str());
     let details = Some(
         serde_json::json!({"name": req.name, "connector_type": req.connector_type, "database_type": req.database_type}),
@@ -143,10 +129,7 @@ pub async fn create_connector(
                 {
                     tracing::warn!("ai audit failed: {e}");
                 }
-                Json(ApiResponse::success(
-                    new_connector,
-                    "Connector created successfully",
-                ))
+                ApiResponse::success(new_connector, "Connector created successfully")
             }
             Err(()) => {
                 let err_msg = "Internal server error";
@@ -164,7 +147,7 @@ pub async fn create_connector(
                 {
                     tracing::warn!("ai audit failed: {audit_err}");
                 }
-                Json(ApiResponse::<DataConnector>::server_error(err_msg))
+                ApiResponse::<DataConnector>::server_error(err_msg)
             }
         }
     } else {
@@ -183,7 +166,7 @@ pub async fn create_connector(
         {
             tracing::warn!("ai audit failed: {e}");
         }
-        Json(ApiResponse::<DataConnector>::server_error(err_msg))
+        ApiResponse::<DataConnector>::server_error(err_msg)
     }
 }
 
@@ -202,7 +185,7 @@ pub async fn update_connector(
     Extension(claims): Extension<Claims>,
     Query(params): Query<ConnectorQuery>,
     Json(req): Json<UpdateConnectorRequest>,
-) -> Json<ApiResponse<DataConnector>> {
+) -> ApiResponse<DataConnector> {
     let user_id = Some(claims.sub.as_str());
     let details = Some(serde_json::json!({"connector_id": params.id, "is_active": req.is_active}));
     let entity_id_str = params.id.to_string();
@@ -252,10 +235,7 @@ pub async fn update_connector(
                 {
                     tracing::warn!("ai audit failed: {e}");
                 }
-                Json(ApiResponse::success(
-                    connector,
-                    "Connector updated successfully",
-                ))
+                ApiResponse::success(connector, "Connector updated successfully")
             }
             Ok(None) => {
                 if let Err(e) = state
@@ -272,9 +252,7 @@ pub async fn update_connector(
                 {
                     tracing::warn!("ai audit failed: {e}");
                 }
-                Json(ApiResponse::<DataConnector>::not_found(
-                    "Connector not found",
-                ))
+                ApiResponse::<DataConnector>::not_found("Connector not found")
             }
             Err(()) => {
                 let err_msg = "Internal server error";
@@ -292,7 +270,7 @@ pub async fn update_connector(
                 {
                     tracing::warn!("ai audit failed: {audit_err}");
                 }
-                Json(ApiResponse::<DataConnector>::server_error(err_msg))
+                ApiResponse::<DataConnector>::server_error(err_msg)
             }
         }
     } else {
@@ -311,7 +289,7 @@ pub async fn update_connector(
         {
             tracing::warn!("ai audit failed: {e}");
         }
-        Json(ApiResponse::<DataConnector>::server_error(err_msg))
+        ApiResponse::<DataConnector>::server_error(err_msg)
     }
 }
 
@@ -328,7 +306,7 @@ pub async fn delete_connector(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ConnectorQuery>,
-) -> Json<ApiResponse<String>> {
+) -> ApiResponse<String> {
     let user_id = Some(claims.sub.as_str());
     let details = Some(serde_json::json!({"connector_id": params.id}));
     let entity_id_str = params.id.to_string();
@@ -367,10 +345,7 @@ pub async fn delete_connector(
                 {
                     tracing::warn!("ai audit failed: {e}");
                 }
-                Json(ApiResponse::success(
-                    "Connector deleted successfully".to_string(),
-                    "Success",
-                ))
+                ApiResponse::success("Connector deleted successfully".to_string(), "Success")
             }
             Ok(false) => {
                 if let Err(e) = state
@@ -387,7 +362,7 @@ pub async fn delete_connector(
                 {
                     tracing::warn!("ai audit failed: {e}");
                 }
-                Json(ApiResponse::<String>::not_found("Connector not found"))
+                ApiResponse::<String>::not_found("Connector not found")
             }
             Err(()) => {
                 let err_msg = "Internal server error";
@@ -405,7 +380,7 @@ pub async fn delete_connector(
                 {
                     tracing::warn!("ai audit failed: {audit_err}");
                 }
-                Json(ApiResponse::<String>::server_error(err_msg))
+                ApiResponse::<String>::server_error(err_msg)
             }
         }
     } else {
@@ -424,7 +399,7 @@ pub async fn delete_connector(
         {
             tracing::warn!("ai audit failed: {e}");
         }
-        Json(ApiResponse::<String>::server_error(err_msg))
+        ApiResponse::<String>::server_error(err_msg)
     }
 }
 
@@ -437,17 +412,13 @@ pub async fn delete_connector(
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn test_connector(
-    Query(params): Query<ConnectorQuery>,
-) -> Json<ApiResponse<ConnectorStatus>> {
+pub async fn test_connector(Query(params): Query<ConnectorQuery>) -> ApiResponse<ConnectorStatus> {
     if let Some(connectors) = CONNECTORS.get() {
         let connectors = match connectors.lock() {
             Ok(c) => c,
             Err(e) => {
                 tracing::error!("Failed to lock connectors: {}", e);
-                return Json(ApiResponse::<ConnectorStatus>::server_error(
-                    "Internal server error",
-                ));
+                return ApiResponse::<ConnectorStatus>::server_error("Internal server error");
             }
         };
         if let Some(connector) = connectors.iter().find(|c| c.id == params.id) {
@@ -458,7 +429,7 @@ pub async fn test_connector(
                 _ => (true, None),
             };
 
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 ConnectorStatus {
                     connector_id: connector.id,
                     name: connector.name.clone(),
@@ -466,16 +437,12 @@ pub async fn test_connector(
                     error,
                 },
                 "Connection test completed",
-            ))
+            )
         } else {
-            Json(ApiResponse::<ConnectorStatus>::not_found(
-                "Connector not found",
-            ))
+            ApiResponse::<ConnectorStatus>::not_found("Connector not found")
         }
     } else {
-        Json(ApiResponse::<ConnectorStatus>::server_error(
-            "Connectors not initialized",
-        ))
+        ApiResponse::<ConnectorStatus>::server_error("Connectors not initialized")
     }
 }
 
@@ -489,35 +456,29 @@ pub async fn test_connector(
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn query_data(Json(req): Json<DataQueryRequest>) -> Json<ApiResponse<DataQueryResponse>> {
+pub async fn query_data(Json(req): Json<DataQueryRequest>) -> ApiResponse<DataQueryResponse> {
     if let Some(connectors) = CONNECTORS.get() {
         let connectors = match connectors.lock() {
             Ok(c) => c,
             Err(e) => {
                 tracing::error!("Failed to lock connectors: {}", e);
-                return Json(ApiResponse::<DataQueryResponse>::server_error(
-                    "Internal server error",
-                ));
+                return ApiResponse::<DataQueryResponse>::server_error("Internal server error");
             }
         };
         if let Some(_connector) = connectors.iter().find(|c| c.id == req.connector_id) {
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 DataQueryResponse {
                     columns: vec![],
                     rows: vec![],
                     row_count: 0,
                 },
                 "Query executed successfully",
-            ))
+            )
         } else {
-            Json(ApiResponse::<DataQueryResponse>::not_found(
-                "Connector not found",
-            ))
+            ApiResponse::<DataQueryResponse>::not_found("Connector not found")
         }
     } else {
-        Json(ApiResponse::<DataQueryResponse>::server_error(
-            "Connectors not initialized",
-        ))
+        ApiResponse::<DataQueryResponse>::server_error("Connectors not initialized")
     }
 }
 

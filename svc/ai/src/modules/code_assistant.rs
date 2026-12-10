@@ -315,7 +315,7 @@ mod tests {
             framework: None,
         };
         let resp = generate(Extension(sample_claims()), Json(req)).await;
-        let body = resp.0.data.expect("response data");
+        let body = resp.data.expect("response data");
         assert_eq!(body.language, "rust");
         assert_eq!(body.framework, "none");
         assert!(body.code.contains("hello"));
@@ -328,7 +328,7 @@ mod tests {
             language: Some("rust".into()),
         };
         let resp = explain(Extension(sample_claims()), Json(req)).await;
-        let body = resp.0.data.expect("response data");
+        let body = resp.data.expect("response data");
         assert!(body.key_points[0].contains("3 行"));
     }
 
@@ -340,7 +340,7 @@ mod tests {
             issue_description: None,
         };
         let resp = fix(Extension(sample_claims()), Json(req)).await;
-        let body = resp.0.data.expect("response data");
+        let body = resp.data.expect("response data");
         assert_eq!(body.fixed_code, "fn main() {}");
         assert!(!body.fixes.is_empty());
     }
@@ -352,7 +352,7 @@ mod tests {
             language: None,
         };
         let resp = optimize(Extension(sample_claims()), Json(req)).await;
-        let body = resp.0.data.expect("response data");
+        let body = resp.data.expect("response data");
         assert!(body.after_size.unwrap() > body.before_size.unwrap());
     }
 
@@ -363,7 +363,7 @@ mod tests {
             language: None,
         };
         let resp = review(Extension(sample_claims()), Json(req)).await;
-        let body = resp.0.data.expect("response data");
+        let body = resp.data.expect("response data");
         assert_eq!(body.score, 80);
         assert!(!body.issues.is_empty());
     }
@@ -379,7 +379,7 @@ mod tests {
 pub async fn generate(
     Extension(_claims): Extension<Claims>,
     Json(req): Json<CodeGenerateRequest>,
-) -> Json<ApiResponse<CodeGenerateResponse>> {
+) -> ApiResponse<CodeGenerateResponse> {
     let language = req.language.unwrap_or_else(|| "typescript".to_string());
     let framework = req.framework.unwrap_or_else(|| "none".to_string());
 
@@ -387,14 +387,14 @@ pub async fn generate(
     // 扩展点：可通过环境变量 AI_CODE_GENERATION_ENABLED=true 启用 LLM 调用
     let code = generate_code_template(&language, &framework, &req.prompt);
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         CodeGenerateResponse {
             code,
             language,
             framework,
         },
         "代码生成成功（模板模式，未来可集成 LLM）",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -410,7 +410,7 @@ pub async fn generate(
 pub async fn explain(
     Extension(_claims): Extension<Claims>,
     Json(req): Json<CodeExplainRequest>,
-) -> Json<ApiResponse<CodeExplainResponse>> {
+) -> ApiResponse<CodeExplainResponse> {
     let language = req.language.unwrap_or_else(|| "unknown".to_string());
 
     let lines: Vec<&str> = req.code.lines().collect();
@@ -431,14 +431,14 @@ pub async fn explain(
         key_points.join("、")
     );
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         CodeExplainResponse {
             explanation,
             language,
             key_points,
         },
         "Success",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -454,7 +454,7 @@ pub async fn explain(
 pub async fn fix(
     Extension(_claims): Extension<Claims>,
     Json(req): Json<CodeFixRequest>,
-) -> Json<ApiResponse<CodeFixResponse>> {
+) -> ApiResponse<CodeFixResponse> {
     let fixes = vec![
         "添加了类型定义".to_string(),
         "修复了潜在的空值问题".to_string(),
@@ -463,14 +463,14 @@ pub async fn fix(
 
     let explanation = "修复了代码中的潜在问题，包括类型安全、空值处理和错误捕获。";
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         CodeFixResponse {
             fixed_code: req.code,
             fixes,
             explanation: explanation.to_string(),
         },
         "Success",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -486,7 +486,7 @@ pub async fn fix(
 pub async fn optimize(
     Extension(_claims): Extension<Claims>,
     Json(req): Json<CodeOptimizeRequest>,
-) -> Json<ApiResponse<CodeOptimizeResponse>> {
+) -> ApiResponse<CodeOptimizeResponse> {
     let optimizations = vec![
         "使用更高效的数据结构".to_string(),
         "减少不必要的重复计算".to_string(),
@@ -498,7 +498,7 @@ pub async fn optimize(
     let optimized_code = format!("// Optimized code\n{}", req.code);
     let after_size = optimized_code.len();
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         CodeOptimizeResponse {
             optimized_code,
             optimizations,
@@ -506,7 +506,7 @@ pub async fn optimize(
             after_size: Some(after_size),
         },
         "Success",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -522,7 +522,7 @@ pub async fn optimize(
 pub async fn review(
     Extension(_claims): Extension<Claims>,
     Json(_req): Json<CodeReviewRequest>,
-) -> Json<ApiResponse<CodeReviewResponse>> {
+) -> ApiResponse<CodeReviewResponse> {
     let issues = vec![
         CodeReviewIssue {
             severity: "warning".to_string(),
@@ -544,12 +544,12 @@ pub async fn review(
         "添加文档注释".to_string(),
     ];
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         CodeReviewResponse {
             score: 80,
             issues,
             suggestions,
         },
         "Success",
-    ))
+    )
 }

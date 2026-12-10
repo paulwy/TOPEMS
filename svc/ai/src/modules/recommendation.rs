@@ -24,12 +24,10 @@ pub async fn recommend(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Json(req): Json<RecommendationRequest>,
-) -> Json<ApiResponse<RecommendationResponse>> {
+) -> ApiResponse<RecommendationResponse> {
     match state.recommendation_service.recommend(req, &txn_arc).await {
-        Ok(response) => Json(ApiResponse::success(response, "推荐成功")),
-        Err(e) => Json(ApiResponse::<RecommendationResponse>::from(
-            TopemsError::internal("推荐失败", e),
-        )),
+        Ok(response) => ApiResponse::success(response, "推荐成功"),
+        Err(e) => ApiResponse::<RecommendationResponse>::from(TopemsError::internal("推荐失败", e)),
     }
 }
 
@@ -47,7 +45,7 @@ pub async fn get_user_profile(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<UserProfile>> {
+) -> ApiResponse<UserProfile> {
     let user_id_str = req
         .get("user_id")
         .and_then(|v| v.as_str())
@@ -55,12 +53,12 @@ pub async fn get_user_profile(
     // 空/非法 user_id 属入参错误：此前走 TopemsError::internal → 500「内部错误」，
     // 探测时 POST {} 直接打出 500 并暴露内部错误文案。
     if user_id_str.is_empty() {
-        return Json(ApiResponse::<UserProfile>::bad_request("user_id 不能为空"));
+        return ApiResponse::<UserProfile>::bad_request("user_id 不能为空");
     }
     let user_id = match Uuid::parse_str(user_id_str) {
         Ok(id) => id,
         Err(_) => {
-            return Json(ApiResponse::<UserProfile>::bad_request("user_id 格式非法"));
+            return ApiResponse::<UserProfile>::bad_request("user_id 格式非法");
         }
     };
 
@@ -69,11 +67,8 @@ pub async fn get_user_profile(
         .get_user_profile(user_id, &txn_arc)
         .await
     {
-        Ok(response) => Json(ApiResponse::success(response, "获取用户画像成功")),
-        Err(e) => Json(ApiResponse::<UserProfile>::from(TopemsError::internal(
-            "获取用户画像失败",
-            e,
-        ))),
+        Ok(response) => ApiResponse::success(response, "获取用户画像成功"),
+        Err(e) => ApiResponse::<UserProfile>::from(TopemsError::internal("获取用户画像失败", e)),
     }
 }
 
@@ -91,18 +86,18 @@ pub async fn update_user_profile(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<UserProfile>> {
+) -> ApiResponse<UserProfile> {
     let user_id_str = req
         .get("user_id")
         .and_then(|v| v.as_str())
         .unwrap_or_default();
     if user_id_str.is_empty() {
-        return Json(ApiResponse::<UserProfile>::bad_request("user_id 不能为空"));
+        return ApiResponse::<UserProfile>::bad_request("user_id 不能为空");
     }
     let user_id = match Uuid::parse_str(user_id_str) {
         Ok(id) => id,
         Err(_) => {
-            return Json(ApiResponse::<UserProfile>::bad_request("user_id 格式非法"));
+            return ApiResponse::<UserProfile>::bad_request("user_id 格式非法");
         }
     };
 
@@ -111,11 +106,8 @@ pub async fn update_user_profile(
         .update_user_profile(user_id, req, &txn_arc)
         .await
     {
-        Ok(response) => Json(ApiResponse::success(response, "更新用户画像成功")),
-        Err(e) => Json(ApiResponse::<UserProfile>::from(TopemsError::internal(
-            "更新用户画像失败",
-            e,
-        ))),
+        Ok(response) => ApiResponse::success(response, "更新用户画像成功"),
+        Err(e) => ApiResponse::<UserProfile>::from(TopemsError::internal("更新用户画像失败", e)),
     }
 }
 
@@ -134,7 +126,7 @@ pub async fn recommend_documents(
     State(state): State<AppState>,
     Extension(claims): Extension<topems_shared_auth::auth::Claims>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<RecommendationResponse>> {
+) -> ApiResponse<RecommendationResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let request = RecommendationRequest {
         user_id: None,
@@ -149,14 +141,14 @@ pub async fn recommend_documents(
         .recommend(request, &txn_arc)
         .await
     {
-        Ok(response) => Json(ApiResponse::success(response, "文档推荐成功")),
+        Ok(response) => ApiResponse::success(response, "文档推荐成功"),
         Err(e) => {
             // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
             // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
             tracing::warn!("文档推荐失败: {}", e);
-            Json(ApiResponse::<RecommendationResponse>::unavailable(
+            ApiResponse::<RecommendationResponse>::unavailable(
                 "推荐服务暂不可用（上游 AI 依赖未就绪）",
-            ))
+            )
         }
     }
 }
@@ -176,7 +168,7 @@ pub async fn recommend_opportunities(
     State(state): State<AppState>,
     Extension(claims): Extension<topems_shared_auth::auth::Claims>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<RecommendationResponse>> {
+) -> ApiResponse<RecommendationResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let request = RecommendationRequest {
         user_id: None,
@@ -191,14 +183,14 @@ pub async fn recommend_opportunities(
         .recommend(request, &txn_arc)
         .await
     {
-        Ok(response) => Json(ApiResponse::success(response, "商机推荐成功")),
+        Ok(response) => ApiResponse::success(response, "商机推荐成功"),
         Err(e) => {
             // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
             // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
             tracing::warn!("商机推荐失败: {}", e);
-            Json(ApiResponse::<RecommendationResponse>::unavailable(
+            ApiResponse::<RecommendationResponse>::unavailable(
                 "推荐服务暂不可用（上游 AI 依赖未就绪）",
-            ))
+            )
         }
     }
 }
@@ -218,7 +210,7 @@ pub async fn recommend_knowledge(
     State(state): State<AppState>,
     Extension(claims): Extension<topems_shared_auth::auth::Claims>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<RecommendationResponse>> {
+) -> ApiResponse<RecommendationResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let request = RecommendationRequest {
         user_id: None,
@@ -233,14 +225,14 @@ pub async fn recommend_knowledge(
         .recommend(request, &txn_arc)
         .await
     {
-        Ok(response) => Json(ApiResponse::success(response, "知识推荐成功")),
+        Ok(response) => ApiResponse::success(response, "知识推荐成功"),
         Err(e) => {
             // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
             // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
             tracing::warn!("知识推荐失败: {}", e);
-            Json(ApiResponse::<RecommendationResponse>::unavailable(
+            ApiResponse::<RecommendationResponse>::unavailable(
                 "推荐服务暂不可用（上游 AI 依赖未就绪）",
-            ))
+            )
         }
     }
 }
@@ -262,11 +254,11 @@ pub async fn recommendations(
     State(_state): State<AppState>,
     Extension(_claims): Extension<topems_shared_auth::auth::Claims>,
     Json(_req): Json<serde_json::Value>,
-) -> Json<ApiResponse<serde_json::Value>> {
-    Json(ApiResponse::success(
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::success(
         serde_json::json!({ "recommendations": [], "_note": "待上游支持" }),
         "Success",
-    ))
+    )
 }
 
 /// GET /api/ai/recommendations/personalized - 个性化推荐（待上游支持，返回空 items）
@@ -280,11 +272,11 @@ pub async fn recommendations(
 pub async fn personalized(
     State(_state): State<AppState>,
     Extension(_claims): Extension<topems_shared_auth::auth::Claims>,
-) -> Json<ApiResponse<serde_json::Value>> {
-    Json(ApiResponse::success(
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::success(
         serde_json::json!({ "items": [], "_note": "待上游支持" }),
         "Success",
-    ))
+    )
 }
 
 /// POST /api/ai/recommendations/feedback - 推荐反馈回执（待上游支持）
@@ -299,9 +291,9 @@ pub async fn feedback(
     State(_state): State<AppState>,
     Extension(_claims): Extension<topems_shared_auth::auth::Claims>,
     Json(_req): Json<serde_json::Value>,
-) -> Json<ApiResponse<serde_json::Value>> {
-    Json(ApiResponse::success(
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::success(
         serde_json::json!({ "success": true, "_note": "待上游支持" }),
         "Success",
-    ))
+    )
 }

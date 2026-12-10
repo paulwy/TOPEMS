@@ -141,7 +141,7 @@ pub async fn list_prompt_templates(
     Query(params): Query<PromptTemplateListQuery>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<ApiResponse<PromptTemplateList>> {
+) -> ApiResponse<PromptTemplateList> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
@@ -169,15 +169,14 @@ pub async fn list_prompt_templates(
     let total: i64 = {
         let mut guard = txn_arc.lock().await;
         let Some(txn) = guard.as_mut() else {
-            return Json(ApiResponse::<PromptTemplateList>::server_error(
-                "RLS 事务中间件未注入",
-            ));
+            return ApiResponse::<PromptTemplateList>::server_error("RLS 事务中间件未注入");
         };
         let mut scope = match state.db.scope_with(txn).await {
             Ok(s) => s,
             Err(e) => {
-                return Json(ApiResponse::<PromptTemplateList>::from(
-                    TopemsError::internal("获取提示词模板列表失败", e),
+                return ApiResponse::<PromptTemplateList>::from(TopemsError::internal(
+                    "获取提示词模板列表失败",
+                    e,
                 ))
             }
         };
@@ -191,8 +190,9 @@ pub async fn list_prompt_templates(
         {
             Ok(row) => row.get(0),
             Err(e) => {
-                return Json(ApiResponse::<PromptTemplateList>::from(
-                    TopemsError::internal("获取提示词模板列表失败", e),
+                return ApiResponse::<PromptTemplateList>::from(TopemsError::internal(
+                    "获取提示词模板列表失败",
+                    e,
                 ))
             }
         }
@@ -201,15 +201,14 @@ pub async fn list_prompt_templates(
     let mut items = {
         let mut guard = txn_arc.lock().await;
         let Some(txn) = guard.as_mut() else {
-            return Json(ApiResponse::<PromptTemplateList>::server_error(
-                "RLS 事务中间件未注入",
-            ));
+            return ApiResponse::<PromptTemplateList>::server_error("RLS 事务中间件未注入");
         };
         let mut scope = match state.db.scope_with(txn).await {
             Ok(s) => s,
             Err(e) => {
-                return Json(ApiResponse::<PromptTemplateList>::from(
-                    TopemsError::internal("获取提示词模板列表失败", e),
+                return ApiResponse::<PromptTemplateList>::from(TopemsError::internal(
+                    "获取提示词模板列表失败",
+                    e,
                 ))
             }
         };
@@ -230,8 +229,9 @@ pub async fn list_prompt_templates(
                     match to_out(&row) {
                         Ok(item) => out.push(item),
                         Err(e) => {
-                            return Json(ApiResponse::<PromptTemplateList>::from(
-                                TopemsError::internal("获取提示词模板列表失败", e),
+                            return ApiResponse::<PromptTemplateList>::from(TopemsError::internal(
+                                "获取提示词模板列表失败",
+                                e,
                             ))
                         }
                     }
@@ -239,8 +239,9 @@ pub async fn list_prompt_templates(
                 out
             }
             Err(e) => {
-                return Json(ApiResponse::<PromptTemplateList>::from(
-                    TopemsError::internal("获取提示词模板列表失败", e),
+                return ApiResponse::<PromptTemplateList>::from(TopemsError::internal(
+                    "获取提示词模板列表失败",
+                    e,
                 ))
             }
         }
@@ -257,8 +258,9 @@ pub async fn list_prompt_templates(
         let mut pscope = match state.db.scope_read_platform().await {
             Ok(s) => s,
             Err(e) => {
-                return Json(ApiResponse::<PromptTemplateList>::from(
-                    TopemsError::internal("获取提示词模板列表失败", e),
+                return ApiResponse::<PromptTemplateList>::from(TopemsError::internal(
+                    "获取提示词模板列表失败",
+                    e,
                 ))
             }
         };
@@ -278,8 +280,9 @@ pub async fn list_prompt_templates(
                     match to_out(&row) {
                         Ok(item) => out.push(item),
                         Err(e) => {
-                            return Json(ApiResponse::<PromptTemplateList>::from(
-                                TopemsError::internal("获取提示词模板列表失败", e),
+                            return ApiResponse::<PromptTemplateList>::from(TopemsError::internal(
+                                "获取提示词模板列表失败",
+                                e,
                             ))
                         }
                     }
@@ -287,8 +290,9 @@ pub async fn list_prompt_templates(
                 out
             }
             Err(e) => {
-                return Json(ApiResponse::<PromptTemplateList>::from(
-                    TopemsError::internal("获取提示词模板列表失败", e),
+                return ApiResponse::<PromptTemplateList>::from(TopemsError::internal(
+                    "获取提示词模板列表失败",
+                    e,
                 ))
             }
         }
@@ -303,7 +307,7 @@ pub async fn list_prompt_templates(
         .saturating_sub(items.len());
     items.extend(platform_items.into_iter().skip(skip).take(remaining));
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         PromptTemplateList {
             items,
             total,
@@ -316,7 +320,7 @@ pub async fn list_prompt_templates(
             },
         },
         "Success",
-    ))
+    )
 }
 
 /// GET /prompts/templates/{id}
@@ -339,20 +343,19 @@ pub async fn get_prompt_template(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<ApiResponse<PromptTemplateOut>> {
+) -> ApiResponse<PromptTemplateOut> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<PromptTemplateOut>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<PromptTemplateOut>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<PromptTemplateOut>::from(
-                TopemsError::internal("获取提示词模板失败", e),
+            return ApiResponse::<PromptTemplateOut>::from(TopemsError::internal(
+                "获取提示词模板失败",
+                e,
             ))
         }
     };
@@ -370,9 +373,9 @@ pub async fn get_prompt_template(
     {
         Ok(v) => v,
         Err(e) => {
-            return Json(ApiResponse::<PromptTemplateOut>::from(
+            return ApiResponse::<PromptTemplateOut>::from(
                 TopemsError::internal("获取提示词模板失败", e),
-            ))
+            )
         }
     };
 
@@ -383,8 +386,9 @@ pub async fn get_prompt_template(
             let mut pscope = match state.db.scope_read_platform().await {
                 Ok(s) => s,
                 Err(e) => {
-                    return Json(ApiResponse::<PromptTemplateOut>::from(
-                        TopemsError::internal("获取提示词模板失败", e),
+                    return ApiResponse::<PromptTemplateOut>::from(TopemsError::internal(
+                        "获取提示词模板失败",
+                        e,
                     ))
                 }
             };
@@ -403,8 +407,9 @@ pub async fn get_prompt_template(
             match result {
                 Ok(v) => v,
                 Err(e) => {
-                    return Json(ApiResponse::<PromptTemplateOut>::from(
-                        TopemsError::internal("获取提示词模板失败", e),
+                    return ApiResponse::<PromptTemplateOut>::from(TopemsError::internal(
+                        "获取提示词模板失败",
+                        e,
                     ))
                 }
             }
@@ -413,12 +418,13 @@ pub async fn get_prompt_template(
 
     match row {
         Some(row) => match to_out(&row) {
-            Ok(item) => Json(ApiResponse::success(item, "Success")),
-            Err(e) => Json(ApiResponse::<PromptTemplateOut>::from(
-                TopemsError::internal("获取提示词模板失败", e),
+            Ok(item) => ApiResponse::success(item, "Success"),
+            Err(e) => ApiResponse::<PromptTemplateOut>::from(TopemsError::internal(
+                "获取提示词模板失败",
+                e,
             )),
         },
-        None => Json(ApiResponse::<PromptTemplateOut>::not_found("模板不存在")),
+        None => ApiResponse::<PromptTemplateOut>::not_found("模板不存在"),
     }
 }
 
@@ -435,19 +441,18 @@ pub async fn create_prompt_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<PromptTemplatePayload>,
-) -> Json<ApiResponse<PromptTemplateOut>> {
+) -> ApiResponse<PromptTemplateOut> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<PromptTemplateOut>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<PromptTemplateOut>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<PromptTemplateOut>::from(
-                TopemsError::internal("创建提示词模板失败", e),
+            return ApiResponse::<PromptTemplateOut>::from(TopemsError::internal(
+                "创建提示词模板失败",
+                e,
             ))
         }
     };
@@ -467,14 +472,15 @@ pub async fn create_prompt_template(
     let _ = scope.commit().await;
     match result {
         Ok(row) => match to_out(&row) {
-            Ok(item) => Json(ApiResponse::success(item, "Created")),
-            Err(e) => Json(ApiResponse::<PromptTemplateOut>::from(
-                TopemsError::internal("创建提示词模板失败", e),
+            Ok(item) => ApiResponse::success(item, "Created"),
+            Err(e) => ApiResponse::<PromptTemplateOut>::from(TopemsError::internal(
+                "创建提示词模板失败",
+                e,
             )),
         },
-        Err(e) => Json(ApiResponse::<PromptTemplateOut>::from(
-            TopemsError::internal("创建提示词模板失败", e),
-        )),
+        Err(e) => {
+            ApiResponse::<PromptTemplateOut>::from(TopemsError::internal("创建提示词模板失败", e))
+        }
     }
 }
 
@@ -492,19 +498,18 @@ pub async fn update_prompt_template(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<PromptTemplatePayload>,
-) -> Json<ApiResponse<PromptTemplateOut>> {
+) -> ApiResponse<PromptTemplateOut> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<PromptTemplateOut>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<PromptTemplateOut>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<PromptTemplateOut>::from(
-                TopemsError::internal("更新提示词模板失败", e),
+            return ApiResponse::<PromptTemplateOut>::from(TopemsError::internal(
+                "更新提示词模板失败",
+                e,
             ))
         }
     };
@@ -526,15 +531,16 @@ pub async fn update_prompt_template(
     let _ = scope.commit().await;
     match result {
         Ok(Some(row)) => match to_out(&row) {
-            Ok(item) => Json(ApiResponse::success(item, "Success")),
-            Err(e) => Json(ApiResponse::<PromptTemplateOut>::from(
-                TopemsError::internal("更新提示词模板失败", e),
+            Ok(item) => ApiResponse::success(item, "Success"),
+            Err(e) => ApiResponse::<PromptTemplateOut>::from(TopemsError::internal(
+                "更新提示词模板失败",
+                e,
             )),
         },
-        Ok(None) => Json(ApiResponse::<PromptTemplateOut>::not_found("模板不存在")),
-        Err(e) => Json(ApiResponse::<PromptTemplateOut>::from(
-            TopemsError::internal("更新提示词模板失败", e),
-        )),
+        Ok(None) => ApiResponse::<PromptTemplateOut>::not_found("模板不存在"),
+        Err(e) => {
+            ApiResponse::<PromptTemplateOut>::from(TopemsError::internal("更新提示词模板失败", e))
+        }
     }
 }
 
@@ -551,19 +557,16 @@ pub async fn delete_prompt_template(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<String>> {
+) -> ApiResponse<String> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<String>::server_error("RLS 事务中间件未注入"));
+        return ApiResponse::<String>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<String>::from(TopemsError::internal(
-                "删除提示词模板失败",
-                e,
-            )))
+            return ApiResponse::<String>::from(TopemsError::internal("删除提示词模板失败", e))
         }
     };
     let result = sqlx::query("DELETE FROM ai.ai_prompt_templates WHERE id = $1 AND tenant_id = $2")
@@ -573,12 +576,9 @@ pub async fn delete_prompt_template(
         .await;
     let _ = scope.commit().await;
     match result {
-        Ok(r) if r.rows_affected() > 0 => Json(ApiResponse::success(id.to_string(), "Success")),
-        Ok(_) => Json(ApiResponse::<String>::not_found("模板不存在")),
-        Err(e) => Json(ApiResponse::<String>::from(TopemsError::internal(
-            "删除提示词模板失败",
-            e,
-        ))),
+        Ok(r) if r.rows_affected() > 0 => ApiResponse::success(id.to_string(), "Success"),
+        Ok(_) => ApiResponse::<String>::not_found("模板不存在"),
+        Err(e) => ApiResponse::<String>::from(TopemsError::internal("删除提示词模板失败", e)),
     }
 }
 
@@ -602,21 +602,19 @@ pub async fn toggle_prompt_favorite(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<FavoriteResult>> {
+) -> ApiResponse<FavoriteResult> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<FavoriteResult>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<FavoriteResult>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<FavoriteResult>::from(TopemsError::internal(
+            return ApiResponse::<FavoriteResult>::from(TopemsError::internal(
                 "切换提示词收藏失败",
                 e,
-            )))
+            ))
         }
     };
     let result = sqlx::query(
@@ -630,18 +628,17 @@ pub async fn toggle_prompt_favorite(
     .await;
     let _ = scope.commit().await;
     match result {
-        Ok(Some(row)) => Json(ApiResponse::success(
+        Ok(Some(row)) => ApiResponse::success(
             FavoriteResult {
                 id: row.try_get("id").unwrap_or(id),
                 is_favorite: row.try_get("is_favorite").unwrap_or(false),
             },
             "Success",
-        )),
-        Ok(None) => Json(ApiResponse::<FavoriteResult>::not_found("模板不存在")),
-        Err(e) => Json(ApiResponse::<FavoriteResult>::from(TopemsError::internal(
-            "切换提示词收藏失败",
-            e,
-        ))),
+        ),
+        Ok(None) => ApiResponse::<FavoriteResult>::not_found("模板不存在"),
+        Err(e) => {
+            ApiResponse::<FavoriteResult>::from(TopemsError::internal("切换提示词收藏失败", e))
+        }
     }
 }
 
@@ -660,19 +657,18 @@ pub async fn get_prompt_categories(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<Vec<PromptCategory>>> {
+) -> ApiResponse<Vec<PromptCategory>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<Vec<PromptCategory>>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<Vec<PromptCategory>>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<Vec<PromptCategory>>::from(
-                TopemsError::internal("获取提示词分类失败", e),
+            return ApiResponse::<Vec<PromptCategory>>::from(TopemsError::internal(
+                "获取提示词分类失败",
+                e,
             ))
         }
     };
@@ -686,8 +682,9 @@ pub async fn get_prompt_categories(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(ApiResponse::<Vec<PromptCategory>>::from(
-                TopemsError::internal("获取提示词分类失败", e),
+            return ApiResponse::<Vec<PromptCategory>>::from(TopemsError::internal(
+                "获取提示词分类失败",
+                e,
             ))
         }
     };
@@ -697,8 +694,9 @@ pub async fn get_prompt_categories(
         let mut pscope = match state.db.scope_read_platform().await {
             Ok(s) => s,
             Err(e) => {
-                return Json(ApiResponse::<Vec<PromptCategory>>::from(
-                    TopemsError::internal("获取提示词分类失败", e),
+                return ApiResponse::<Vec<PromptCategory>>::from(TopemsError::internal(
+                    "获取提示词分类失败",
+                    e,
                 ))
             }
         };
@@ -710,8 +708,9 @@ pub async fn get_prompt_categories(
         match result {
             Ok(rows) => rows,
             Err(e) => {
-                return Json(ApiResponse::<Vec<PromptCategory>>::from(
-                    TopemsError::internal("获取提示词分类失败", e),
+                return ApiResponse::<Vec<PromptCategory>>::from(TopemsError::internal(
+                    "获取提示词分类失败",
+                    e,
                 ))
             }
         }
@@ -732,7 +731,7 @@ pub async fn get_prompt_categories(
         })
         .collect();
     items.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.id.cmp(&b.id)));
-    Json(ApiResponse::success(items, "Success"))
+    ApiResponse::success(items, "Success")
 }
 
 /// POST /prompts/templates/{id}/use — 模板渲染（变量替换），usage_count+1
@@ -756,21 +755,19 @@ pub async fn use_prompt_template(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<UsePromptRequest>,
-) -> Json<ApiResponse<UsePromptResult>> {
+) -> ApiResponse<UsePromptResult> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<UsePromptResult>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<UsePromptResult>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<UsePromptResult>::from(TopemsError::internal(
+            return ApiResponse::<UsePromptResult>::from(TopemsError::internal(
                 "使用提示词模板失败",
                 e,
-            )))
+            ))
         }
     };
     let template = match sqlx::query(
@@ -791,10 +788,10 @@ pub async fn use_prompt_template(
             let mut pscope = match state.db.scope_read_platform().await {
                 Ok(s) => s,
                 Err(e) => {
-                    return Json(ApiResponse::<UsePromptResult>::from(TopemsError::internal(
+                    return ApiResponse::<UsePromptResult>::from(TopemsError::internal(
                         "使用提示词模板失败",
                         e,
-                    )))
+                    ))
                 }
             };
             let result = sqlx::query(
@@ -810,20 +807,20 @@ pub async fn use_prompt_template(
                 Ok(Some(row)) => row
                     .try_get::<String, _>("prompt_template")
                     .unwrap_or_default(),
-                Ok(None) => return Json(ApiResponse::<UsePromptResult>::not_found("模板不存在")),
+                Ok(None) => return ApiResponse::<UsePromptResult>::not_found("模板不存在"),
                 Err(e) => {
-                    return Json(ApiResponse::<UsePromptResult>::from(TopemsError::internal(
+                    return ApiResponse::<UsePromptResult>::from(TopemsError::internal(
                         "使用提示词模板失败",
                         e,
-                    )))
+                    ))
                 }
             }
         }
         Err(e) => {
-            return Json(ApiResponse::<UsePromptResult>::from(TopemsError::internal(
+            return ApiResponse::<UsePromptResult>::from(TopemsError::internal(
                 "使用提示词模板失败",
                 e,
-            )))
+            ))
         }
     };
     let _ = scope.commit().await;
@@ -839,12 +836,12 @@ pub async fn use_prompt_template(
         formatted = formatted.replace(&format!("{{{key}}}"), &replacement);
     }
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         UsePromptResult {
             formatted_prompt: formatted.clone(),
             // 仅模板渲染，不假装 LLM 输出
             result: formatted,
         },
         "Success",
-    ))
+    )
 }
