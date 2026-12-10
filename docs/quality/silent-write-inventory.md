@@ -9,7 +9,7 @@
 - 只读函数里丢弃 commit 不计（回滚与提交对只读事务等价）；
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断。
 
-## 现状：243 处 / 104 个文件（A 类 123，B 类 120）
+## 现状：233 处 / 103 个文件（A 类 116，B 类 117）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -17,7 +17,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 10 | `svc/ai/src/modules/ai_knowledge/service.rs` |
 | 8 | `svc/mobile/src/modules/approval_enhanced.rs` |
 | 7 | `svc/ai/src/handlers/business_copilot_handlers.rs` |
 | 7 | `svc/mobile/src/modules/device.rs` |
@@ -57,18 +56,12 @@
 | 2 | `svc/crm/src/modules/rfm.rs` |
 | 2 | `svc/finance/src/services/finance/voucher_generation.rs` |
 | 2 | `svc/gis/src/modules/spatial.rs` |
+| 2 | `svc/hrm/src/services/employee_service.rs` |
 
 ## 明细（A 类）
 
 | 文件:行 | 语句 |
 |---|---|
-| `svc/ai/src/modules/ai_knowledge/service.rs:475` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:490` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:504` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:564` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:733` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:818` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:841` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/ai/src/services/recommendation.rs:488` | `let _ = sqlx::query(` |
 | `svc/analytics/src/modules/bi/comparison_analysis.rs:802` | `let _ = sqlx::query!(` |
 | `svc/analytics/src/modules/bi/comparison_analysis.rs:819` | `let _ = sqlx::query!(` |
@@ -203,9 +196,6 @@
 | `svc/ai/src/handlers/prompt_handlers.rs:577` | `let _ = scope.commit().await;` |
 | `svc/ai/src/handlers/prompt_handlers.rs:629` | `let _ = scope.commit().await;` |
 | `svc/ai/src/handlers/prompt_handlers.rs:826` | `let _ = scope.commit().await;` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:684` | `let _ = scope.commit().await;` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:831` | `let _ = scope.commit().await;` |
-| `svc/ai/src/modules/ai_knowledge/service.rs:855` | `let _ = scope.commit().await;` |
 | `svc/ai/src/modules/chat_conversations.rs:205` | `let _ = scope.commit().await;` |
 | `svc/ai/src/modules/chat_conversations.rs:261` | `let _ = scope.commit().await;` |
 | `svc/analytics/src/modules/report/subscription.rs:506` | `let _ = tx.commit().await;` |

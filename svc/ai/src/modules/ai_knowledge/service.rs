@@ -472,7 +472,7 @@ pub async fn update_document(
     .await?;
 
     if content_changed {
-        let _ = sqlx::query(only_own_schema_query!(
+        sqlx::query(only_own_schema_query!(
             "ai",
             r#"UPDATE core.knowledge_chunks SET deleted_at = NOW()
                WHERE document_id = $1 AND tenant_id = $2"#,
@@ -481,13 +481,13 @@ pub async fn update_document(
         .bind(document_id)
         .bind(tenant_id)
         .execute(&mut scope)
-        .await;
+        .await?;
     }
 
     if let Some(new_kb_id) = req.kb_id {
         let old_kb_id = existing.as_ref().map(|e| e.document.kb_id);
         if old_kb_id != Some(new_kb_id) {
-            let _ = sqlx::query(only_own_schema_query!(
+            sqlx::query(only_own_schema_query!(
                 "ai",
                 r#"UPDATE core.knowledge_bases
                    SET document_count = (
@@ -499,9 +499,9 @@ pub async fn update_document(
             ))
             .bind(old_kb_id)
             .execute(&mut scope)
-            .await;
+            .await?;
 
-            let _ = sqlx::query(only_own_schema_query!(
+            sqlx::query(only_own_schema_query!(
                 "ai",
                 r#"UPDATE core.knowledge_bases
                    SET document_count = (
@@ -513,7 +513,7 @@ pub async fn update_document(
             ))
             .bind(new_kb_id)
             .execute(&mut scope)
-            .await;
+            .await?;
         }
     }
     scope.commit().await?;
@@ -561,7 +561,7 @@ pub async fn delete_document(
 
     if result.rows_affected() > 0 {
         // 更新知识库的 document_count
-        let _ = sqlx::query(only_own_schema_query!(
+        sqlx::query(only_own_schema_query!(
             "ai",
             r#"UPDATE core.knowledge_bases
                SET document_count = (
@@ -573,7 +573,7 @@ pub async fn delete_document(
         ))
         .bind(kb_id)
         .execute(&mut scope)
-        .await;
+        .await?;
     }
     scope.commit().await?;
 
@@ -681,7 +681,9 @@ pub async fn process_document(
         .fetch_optional(&mut scope)
         .await
         .map_err(|e| ProcessorError::ParseError(format!("读取文档失败: {}", e)))?;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "AI 读取文档事务提交失败");
+    }
 
     let Some((kb_id, title, content_opt, _doc_type)) = doc else {
         return Err(ProcessorError::InvalidInput("文档不存在".to_string()));
@@ -730,7 +732,7 @@ pub async fn process_document(
         .scope_for_tenant(tenant_id)
         .await
         .map_err(|e| ProcessorError::EmbeddingError(format!("开启事务失败: {}", e)))?;
-    let _ = sqlx::query(only_own_schema_query!(
+    sqlx::query(only_own_schema_query!(
         "ai",
         r#"UPDATE core.knowledge_chunks SET deleted_at = NOW()
            WHERE document_id = $1 AND tenant_id = $2"#,
@@ -739,7 +741,8 @@ pub async fn process_document(
     .bind(document_id)
     .bind(tenant_id)
     .execute(&mut scope)
-    .await;
+    .await
+    .map_err(|e| ProcessorError::EmbeddingError(format!("清理旧分块失败: {}", e)))?;
     scope
         .commit()
         .await
@@ -815,7 +818,7 @@ pub async fn process_document(
         .scope_for_tenant(tenant_id)
         .await
         .map_err(|e| ProcessorError::EmbeddingError(format!("开启事务失败: {}", e)))?;
-    let _ = sqlx::query(only_own_schema_query!(
+    sqlx::query(only_own_schema_query!(
         "ai",
         r#"UPDATE core.knowledge_bases
            SET document_count = (
@@ -827,8 +830,12 @@ pub async fn process_document(
     ))
     .bind(kb_id)
     .execute(&mut scope)
-    .await;
-    let _ = scope.commit().await;
+    .await
+    .map_err(|e| ProcessorError::EmbeddingError(format!("更新知识库文档计数失败: {}", e)))?;
+    scope
+        .commit()
+        .await
+        .map_err(|e| ProcessorError::EmbeddingError(format!("提交事务失败: {}", e)))?;
 
     Ok(())
 }
@@ -838,7 +845,7 @@ async fn mark_document_failed(db: &Db, tenant_id: Uuid, document_id: Uuid, error
     let Ok(mut scope) = db.scope_for_tenant(tenant_id).await else {
         return;
     };
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "ai",
         r#"UPDATE core.knowledge_documents
            SET status = $3, error_message = $4, updated_at = NOW()
@@ -851,8 +858,13 @@ async fn mark_document_failed(db: &Db, tenant_id: Uuid, document_id: Uuid, error
     .bind(error_msg)
     .bind(KnowledgeDocumentStatus::Processing.as_db_str())
     .execute(&mut scope)
-    .await;
-    let _ = scope.commit().await;
+    .await
+    {
+        tracing::warn!(error = %e, "标记文档失败状态写入失败");
+    }
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "标记文档失败状态提交失败");
+    }
 }
 
 // ============================================================

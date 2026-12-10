@@ -2682,6 +2682,19 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 写静默存量 259/104 → **243/104**（B 类 136 → 120）。spec 无 `/mobile` 路径，无契约改动。
 
+## 第八十五批：知识库服务 10 处静默改真实处理（v311，PR #1350）
+
+### 处理
+
+`svc/ai/src/modules/ai_knowledge/service.rs`：
+
+- SQL 结果丢弃 7 处 → 6 处改 `?`/`map_err` 传播（`update_document` 3、`delete_document` 1、`process_document` 2），1 处（`mark_document_failed` 写 failed 状态）改 warn 不覆盖原始错误。
+- 事务提交丢弃 3 处 → `process_document` 第 8 步改传播，读事务提交与 `mark_document_failed` 提交改 warn。
+
+### 本批结论（第八十五批）
+
+写静默存量 243/104 → **233/103**（A 116 / B 117）。服务层无 HTTP 出口，无 spec 改动。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
