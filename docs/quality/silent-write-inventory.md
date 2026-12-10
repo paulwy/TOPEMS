@@ -9,7 +9,7 @@
 - 只读函数里丢弃 commit 不计（回滚与提交对只读事务等价）；
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断。
 
-## 现状：233 处 / 103 个文件（A 类 116，B 类 117）
+## 现状：225 处 / 102 个文件（A 类 115，B 类 110）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -17,7 +17,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 8 | `svc/mobile/src/modules/approval_enhanced.rs` |
 | 7 | `svc/ai/src/handlers/business_copilot_handlers.rs` |
 | 7 | `svc/mobile/src/modules/device.rs` |
 | 7 | `svc/mobile/src/modules/task.rs` |
@@ -57,6 +56,7 @@
 | 2 | `svc/finance/src/services/finance/voucher_generation.rs` |
 | 2 | `svc/gis/src/modules/spatial.rs` |
 | 2 | `svc/hrm/src/services/employee_service.rs` |
+| 2 | `svc/integration/src/external_erp.rs` |
 
 ## 明细（A 类）
 
@@ -138,7 +138,6 @@
 | `svc/mes/src/modules/team.rs:541` | `let _ = sqlx::query(` |
 | `svc/mes/src/modules/team.rs:961` | `let _ = sqlx::query(` |
 | `svc/mes/src/modules/team.rs:1066` | `let _ = sqlx::query(` |
-| `svc/mobile/src/modules/approval_enhanced.rs:794` | `let _ = sqlx::query(` |
 | `svc/mobile/src/modules/oa.rs:1934` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/pm/src/modules/document.rs:427` | `let _ = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file` |
 | `svc/portal/src/modules/help/faq.rs:207` | `let _ = sqlx::query!(` |
@@ -200,13 +199,6 @@
 | `svc/ai/src/modules/chat_conversations.rs:261` | `let _ = scope.commit().await;` |
 | `svc/analytics/src/modules/report/subscription.rs:506` | `let _ = tx.commit().await;` |
 | `svc/mobile/src/modules/app_settings.rs:283` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/approval_enhanced.rs:419` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/approval_enhanced.rs:614` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/approval_enhanced.rs:670` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/approval_enhanced.rs:848` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/approval_enhanced.rs:1022` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/approval_enhanced.rs:1170` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/approval_enhanced.rs:1234` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/barcode_scanner.rs:658` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/device.rs:224` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/device.rs:255` | `let _ = scope.commit().await;` |

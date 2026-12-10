@@ -2695,6 +2695,20 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 写静默存量 243/104 → **233/103**（A 116 / B 117）。服务层无 HTTP 出口，无 spec 改动。
 
+## 第八十六批：审批增强模块 10 处静默改真实处理（v312，PR #1351）
+
+### 处理
+
+`svc/mobile/src/modules/approval_enhanced.rs`：
+
+- 写 handler commit 丢弃 7 处 → 500（`server_error("事务提交失败")`）。
+- 只读 handler commit 丢弃 2 处 → warn。
+- 过期委托维护写 1 处 → warn（GET 路径不因维护写失败中断）。
+
+### 本批结论（第八十六批）
+
+写静默存量 233/103 → **225/102**（A 115 / B 110）。无 spec 改动。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
