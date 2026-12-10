@@ -109,8 +109,7 @@ pub async fn list_documents(
             ));
         }
     };
-    // tenant-system: 业务读走已开启的 ScopedTxn，pool 仅供服务内部审计通道
-    let service = DocumentService::new(state.pool.clone());
+    let service = DocumentService::new(state.db.clone());
     match service.list_documents(&mut scope).await {
         Ok(documents) => ApiResponse::success(documents, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_documents", e)),
@@ -298,8 +297,7 @@ pub async fn get_document(
             ));
         }
     };
-    // tenant-system: 业务读走已开启的 ScopedTxn，pool 仅供服务内部审计通道
-    let service = DocumentService::new(state.pool.clone());
+    let service = DocumentService::new(state.db.clone());
     match service.get_document(&mut scope, document_id).await {
         Ok(document) => ApiResponse::success(document, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("get_document", e)),
@@ -319,13 +317,21 @@ pub async fn get_document(
 )]
 pub async fn create_document(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateDocumentRequest>,
 ) -> ApiResponse<Document> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     let created_by = claims.username.clone();
-    match service.create_document(tenant_id, req, &created_by).await {
+    match service
+        .create_document(txn, tenant_id, req, &created_by)
+        .await
+    {
         Ok(document) => ApiResponse::success(document, "创建成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("create_document", e)),
     }
@@ -347,15 +353,20 @@ pub async fn create_document(
 )]
 pub async fn update_document(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
     Json(req): Json<UpdateDocumentRequest>,
 ) -> ApiResponse<Option<Document>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     let updated_by = claims.username.clone();
     match service
-        .update_document(tenant_id, document_id, req, &updated_by)
+        .update_document(txn, tenant_id, document_id, req, &updated_by)
         .await
     {
         Ok(Some(document)) => ApiResponse::success(Some(document), "更新成功"),
@@ -379,12 +390,17 @@ pub async fn update_document(
 )]
 pub async fn delete_document(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
 ) -> ApiResponse<bool> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = DocumentService::new(state.pool.clone());
-    match service.delete_document(tenant_id, document_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.delete_document(txn, tenant_id, document_id).await {
         Ok(deleted) => ApiResponse::success(deleted, "删除成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("delete_document", e)),
     }
@@ -417,7 +433,7 @@ pub async fn list_templates(
             ));
         }
     };
-    let service = TemplateService::new(state.pool.clone());
+    let service = TemplateService::new();
     match service.list_templates(&mut scope).await {
         Ok(templates) => ApiResponse::success(templates, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_templates", e)),
@@ -451,7 +467,7 @@ pub async fn list_template_categories(
             ));
         }
     };
-    let service = TemplateService::new(state.pool.clone());
+    let service = TemplateService::new();
     match service.list_categories(&mut scope).await {
         Ok(categories) => ApiResponse::success(categories, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_template_categories", e)),
@@ -489,7 +505,7 @@ pub async fn get_template(
             ));
         }
     };
-    let service = TemplateService::new(state.pool.clone());
+    let service = TemplateService::new();
     match service.get_template(&mut scope, template_id).await {
         Ok(template) => ApiResponse::success(template, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("get_template", e)),
@@ -508,14 +524,22 @@ pub async fn get_template(
     ),
 )]
 pub async fn create_template(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateTemplateRequest>,
 ) -> ApiResponse<Template> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = TemplateService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = TemplateService::new();
     let created_by = claims.username.clone();
-    match service.create_template(tenant_id, req, &created_by).await {
+    match service
+        .create_template(txn, tenant_id, req, &created_by)
+        .await
+    {
         Ok(template) => ApiResponse::success(template, "创建成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("create_template", e)),
     }
@@ -536,14 +560,22 @@ pub async fn create_template(
     ),
 )]
 pub async fn update_template(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(req): Json<UpdateTemplateRequest>,
 ) -> ApiResponse<Option<Template>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = TemplateService::new(state.pool.clone());
-    match service.update_template(tenant_id, template_id, req).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = TemplateService::new();
+    match service
+        .update_template(txn, tenant_id, template_id, req)
+        .await
+    {
         Ok(Some(template)) => ApiResponse::success(Some(template), "更新成功"),
         Ok(None) => ApiResponse::not_found("模板不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("update_template", e)),
@@ -564,13 +596,18 @@ pub async fn update_template(
     ),
 )]
 pub async fn delete_template(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<bool> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = TemplateService::new(state.pool.clone());
-    match service.delete_template(tenant_id, template_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = TemplateService::new();
+    match service.delete_template(txn, tenant_id, template_id).await {
         Ok(deleted) => ApiResponse::success(deleted, "删除成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("delete_template", e)),
     }
@@ -603,7 +640,7 @@ pub async fn list_folders(
             ));
         }
     };
-    let service = FolderService::new(state.pool.clone());
+    let service = FolderService::new();
     match service.list_folders(&mut scope).await {
         Ok(folders) => ApiResponse::success(folders, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_folders", e)),
@@ -641,7 +678,7 @@ pub async fn get_folder(
             ));
         }
     };
-    let service = FolderService::new(state.pool.clone());
+    let service = FolderService::new();
     match service.get_folder(&mut scope, folder_id).await {
         Ok(folder) => ApiResponse::success(folder, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("get_folder", e)),
@@ -660,14 +697,22 @@ pub async fn get_folder(
     ),
 )]
 pub async fn create_folder(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateFolderRequest>,
 ) -> ApiResponse<Folder> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = FolderService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = FolderService::new();
     let created_by = claims.username.clone();
-    match service.create_folder(tenant_id, req, &created_by).await {
+    match service
+        .create_folder(txn, tenant_id, req, &created_by)
+        .await
+    {
         Ok(folder) => ApiResponse::success(folder, "创建成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("create_folder", e)),
     }
@@ -688,14 +733,19 @@ pub async fn create_folder(
     ),
 )]
 pub async fn update_folder(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(folder_id): Path<Uuid>,
     Json(req): Json<UpdateFolderRequest>,
 ) -> ApiResponse<Option<Folder>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = FolderService::new(state.pool.clone());
-    match service.update_folder(tenant_id, folder_id, req).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = FolderService::new();
+    match service.update_folder(txn, tenant_id, folder_id, req).await {
         Ok(Some(folder)) => ApiResponse::success(Some(folder), "更新成功"),
         Ok(None) => ApiResponse::not_found("文件夹不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("update_folder", e)),
@@ -716,13 +766,18 @@ pub async fn update_folder(
     ),
 )]
 pub async fn delete_folder(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(folder_id): Path<Uuid>,
 ) -> ApiResponse<bool> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = FolderService::new(state.pool.clone());
-    match service.delete_folder(tenant_id, folder_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = FolderService::new();
+    match service.delete_folder(txn, tenant_id, folder_id).await {
         Ok(deleted) => ApiResponse::success(deleted, "删除成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("delete_folder", e)),
     }
@@ -1230,6 +1285,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
 )]
 pub async fn list_document_versions(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
 ) -> ApiResponse<Vec<DocumentVersion>> {
@@ -1244,8 +1300,12 @@ pub async fn list_document_versions(
         Err((_, message)) => return ApiResponse::from(TopemsError::ValidationFailed(message)),
     };
 
-    let service = DocumentService::new(state.pool.clone());
-    match service.list_versions(&scope, document_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.list_versions(txn, &scope, document_id).await {
         Ok(versions) => ApiResponse::success(versions, "查询成功"),
         Err(e) => {
             tracing::error!("查询文档版本失败: {}", e);
@@ -1271,6 +1331,7 @@ pub async fn list_document_versions(
 )]
 pub async fn get_document_version(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((document_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<DocumentVersion> {
@@ -1283,8 +1344,12 @@ pub async fn get_document_version(
         Err((_, message)) => return ApiResponse::from(TopemsError::ValidationFailed(message)),
     };
 
-    let service = DocumentService::new(state.pool.clone());
-    match service.get_version(&scope, document_id, version).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.get_version(txn, &scope, document_id, version).await {
         Ok(Some(v)) => ApiResponse::success(v, "查询成功"),
         Ok(None) => ApiResponse::not_found("文档版本不存在"),
         Err(e) => {
@@ -1311,6 +1376,7 @@ pub async fn get_document_version(
 )]
 pub async fn restore_document_version(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((document_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<Document> {
@@ -1327,9 +1393,14 @@ pub async fn restore_document_version(
         Err((_, message)) => return ApiResponse::from(TopemsError::ValidationFailed(message)),
     };
 
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
         .restore_version(
+            txn,
             tenant_id,
             document_id,
             version,
@@ -1387,12 +1458,20 @@ pub async fn doc_health() -> ApiResponse<String> {
 )]
 pub async fn list_collaborators(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
 ) -> ApiResponse<Vec<serde_json::Value>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = DocumentService::new(state.pool.clone());
-    match service.list_collaborators(tenant_id, document_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service
+        .list_collaborators(txn, tenant_id, document_id)
+        .await
+    {
         Ok(items) => ApiResponse::success(items, "查询成功"),
         Err(e) => {
             tracing::error!("查询协作者失败: {}", e);
@@ -1423,6 +1502,7 @@ pub async fn list_collaborators(
 )]
 pub async fn add_collaborators(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -1450,11 +1530,16 @@ pub async fn add_collaborators(
             "user_ids 不能为空".to_string(),
         ));
     }
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     let mut added = Vec::with_capacity(user_ids.len());
     for user_id in user_ids {
         match service
             .upsert_collaborator(
+                txn,
                 tenant_id,
                 document_id,
                 user_id,
@@ -1497,6 +1582,7 @@ pub async fn add_collaborators(
 )]
 pub async fn update_collaborator(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((document_id, user_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<serde_json::Value>,
@@ -1516,9 +1602,14 @@ pub async fn update_collaborator(
         .or_else(|| body.get("username"))
         .and_then(|v| v.as_str())
         .map(|v| v.to_string());
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
         .upsert_collaborator(
+            txn,
             tenant_id,
             document_id,
             user_id,
@@ -1577,6 +1668,7 @@ pub async fn list_comments_stub() -> ApiResponse<PaginatedResponse<serde_json::V
 )]
 pub async fn create_comment(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -1601,9 +1693,14 @@ pub async fn create_comment(
         .and_then(|v| v.as_str())
         .unwrap_or(&claims.username)
         .to_string();
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
         .create_comment(
+            txn,
             tenant_id,
             document_id,
             author_id,
@@ -1638,6 +1735,7 @@ pub async fn create_comment(
 )]
 pub async fn update_comment(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((document_id, comment_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<serde_json::Value>,
@@ -1648,9 +1746,13 @@ pub async fn update_comment(
         .and_then(|v| v.as_str())
         .map(|v| v.to_string());
     let resolved = body.get("resolved").and_then(|v| v.as_bool());
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
-        .update_comment(tenant_id, document_id, comment_id, content, resolved)
+        .update_comment(txn, tenant_id, document_id, comment_id, content, resolved)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "更新成功"),
@@ -1704,6 +1806,7 @@ pub async fn list_activities_stub() -> ApiResponse<PaginatedResponse<serde_json:
 )]
 pub async fn create_share(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -1728,9 +1831,14 @@ pub async fn create_share(
         .and_then(|v| v.as_i64())
         .map(|days| chrono::Utc::now() + chrono::Duration::days(days.clamp(1, 365)));
     let token = Uuid::new_v4().simple().to_string();
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
         .create_share(
+            txn,
             tenant_id,
             document_id,
             &claims.username,
@@ -1792,13 +1900,18 @@ pub async fn delete_share_stub() -> ApiResponse<()> {
 )]
 pub async fn publish_version(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((document_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
-        .publish_version(tenant_id, document_id, version, &claims.username)
+        .publish_version(txn, tenant_id, document_id, version, &claims.username)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "发布成功"),
@@ -1825,13 +1938,18 @@ pub async fn publish_version(
 )]
 pub async fn unpublish_version(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((document_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
-        .unpublish_version(tenant_id, document_id, version)
+        .unpublish_version(txn, tenant_id, document_id, version)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "取消发布成功"),
@@ -1859,13 +1977,18 @@ pub async fn unpublish_version(
 )]
 pub async fn diff_versions(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((document_id, version_a, version_b)): Path<(Uuid, i32, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
-        .diff_versions(tenant_id, document_id, version_a, version_b)
+        .diff_versions(txn, tenant_id, document_id, version_a, version_b)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "对比成功"),
@@ -1903,6 +2026,7 @@ pub async fn get_lock_stub() -> ApiResponse<Option<serde_json::Value>> {
 )]
 pub async fn acquire_lock(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -1912,9 +2036,13 @@ pub async fn acquire_lock(
         .get("ttl_minutes")
         .and_then(|v| v.as_i64())
         .unwrap_or(15);
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
-        .acquire_lock(tenant_id, document_id, &claims.username, ttl_minutes)
+        .acquire_lock(txn, tenant_id, document_id, &claims.username, ttl_minutes)
         .await
     {
         Ok(LockOutcome::Granted(value)) => ApiResponse::success(value, "加锁成功"),
@@ -1958,6 +2086,7 @@ pub async fn release_lock_stub() -> ApiResponse<()> {
 )]
 pub async fn checkout_document(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -1974,9 +2103,20 @@ pub async fn checkout_document(
         .get("expires_in_days")
         .and_then(|v| v.as_i64())
         .map(|days| chrono::Utc::now() + chrono::Duration::days(days.clamp(1, 365)));
-    let service = DocumentService::new(state.pool.clone());
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
     match service
-        .checkout_document(tenant_id, document_id, checked_out_by, note, expires_at)
+        .checkout_document(
+            txn,
+            tenant_id,
+            document_id,
+            checked_out_by,
+            note,
+            expires_at,
+        )
         .await
     {
         Ok(CheckoutOutcome::CheckedOut(value)) => ApiResponse::success(value, "签出成功"),
@@ -2004,12 +2144,17 @@ pub async fn checkout_document(
 )]
 pub async fn release_checkout(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = DocumentService::new(state.pool.clone());
-    match service.release_checkout(tenant_id, document_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.release_checkout(txn, tenant_id, document_id).await {
         Ok(CheckoutOutcome::CheckedOut(value)) => ApiResponse::success(value, "已释放签出"),
         Ok(CheckoutOutcome::NotCheckedOut) => ApiResponse::not_found("无有效签出"),
         Ok(CheckoutOutcome::DocumentNotFound) => ApiResponse::not_found("文档不存在"),

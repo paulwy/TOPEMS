@@ -7,16 +7,18 @@ use axum::{
     extract::{Path, State},
     Extension, Json,
 };
+use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use super::services::{DecideOutcome, DocGovernanceService};
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 
-fn service(state: &AppState) -> DocGovernanceService {
-    DocGovernanceService::new(state.pool.clone())
+fn service() -> DocGovernanceService {
+    DocGovernanceService::new()
 }
 
 fn str_field(body: &serde_json::Value, key: &str) -> Option<String> {
@@ -39,11 +41,16 @@ fn str_field(body: &serde_json::Value, key: &str) -> Option<String> {
     ),
 )]
 pub async fn list_workspaces(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<serde_json::Value>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state).list_workspaces(tenant_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service().list_workspaces(txn, tenant_id).await {
         Ok(rows) => ApiResponse::success(rows, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.list_workspaces", e)),
     }
@@ -62,7 +69,8 @@ pub async fn list_workspaces(
     ),
 )]
 pub async fn create_workspace(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
@@ -70,8 +78,13 @@ pub async fn create_workspace(
     let Some(name) = str_field(&body, "name") else {
         return ApiResponse::bad_request("工作区名称不能为空");
     };
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .create_workspace(
+            txn,
             tenant_id,
             &name,
             str_field(&body, "description"),
@@ -98,12 +111,17 @@ pub async fn create_workspace(
     ),
 )]
 pub async fn get_workspace(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(workspace_id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state).get_workspace(tenant_id, workspace_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service().get_workspace(txn, tenant_id, workspace_id).await {
         Ok(Some(value)) => ApiResponse::success(value, "查询成功"),
         Ok(None) => ApiResponse::not_found("工作区不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.get_workspace", e)),
@@ -124,14 +142,20 @@ pub async fn get_workspace(
     ),
 )]
 pub async fn update_workspace(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(workspace_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .update_workspace(
+            txn,
             tenant_id,
             workspace_id,
             str_field(&body, "name"),
@@ -162,13 +186,18 @@ pub async fn update_workspace(
     ),
 )]
 pub async fn restore_from_trash(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((workspace_id, item_id)): Path<(Uuid, Uuid)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
-        .restore_workspace_item(tenant_id, workspace_id, item_id)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .restore_workspace_item(txn, tenant_id, workspace_id, item_id)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "恢复成功"),
@@ -192,13 +221,18 @@ pub async fn restore_from_trash(
     ),
 )]
 pub async fn list_template_versions(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<Vec<serde_json::Value>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
-        .list_template_versions(tenant_id, template_id)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .list_template_versions(txn, tenant_id, template_id)
         .await
     {
         Ok(Some(rows)) => ApiResponse::success(rows, "查询成功"),
@@ -221,14 +255,20 @@ pub async fn list_template_versions(
     ),
 )]
 pub async fn create_template_version(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .create_template_version(
+            txn,
             tenant_id,
             template_id,
             str_field(&body, "content"),
@@ -262,13 +302,18 @@ pub async fn create_template_version(
     ),
 )]
 pub async fn get_template_version(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((template_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
-        .get_template_version(tenant_id, template_id, version)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .get_template_version(txn, tenant_id, template_id, version)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "查询成功"),
@@ -295,14 +340,20 @@ pub async fn get_template_version(
     ),
 )]
 pub async fn update_template_version(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((template_id, version)): Path<(Uuid, i32)>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .update_template_version(
+            txn,
             tenant_id,
             template_id,
             version,
@@ -335,13 +386,18 @@ pub async fn update_template_version(
     ),
 )]
 pub async fn activate_template_version(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((template_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
-        .activate_template_version(tenant_id, template_id, version)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .activate_template_version(txn, tenant_id, template_id, version)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "激活成功"),
@@ -366,13 +422,18 @@ pub async fn activate_template_version(
     ),
 )]
 pub async fn rollback_template_version(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((template_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
-        .activate_template_version(tenant_id, template_id, version)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .activate_template_version(txn, tenant_id, template_id, version)
         .await
     {
         Ok(Some(mut value)) => {
@@ -403,14 +464,20 @@ pub async fn rollback_template_version(
     ),
 )]
 pub async fn fork_template_version(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((template_id, version)): Path<(Uuid, i32)>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .fork_template_version(
+            txn,
             tenant_id,
             template_id,
             version,
@@ -442,15 +509,20 @@ pub async fn fork_template_version(
     ),
 )]
 pub async fn diff_template_version(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((template_id, version)): Path<(Uuid, i32)>,
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let against = params.get("against").and_then(|v| v.parse::<i32>().ok());
-    match service(&state)
-        .diff_template_versions(tenant_id, template_id, version, against)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .diff_template_versions(txn, tenant_id, template_id, version, against)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "对比成功"),
@@ -474,7 +546,8 @@ pub async fn diff_template_version(
     ),
 )]
 pub async fn compare_template_versions(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -488,8 +561,12 @@ pub async fn compare_template_versions(
     let (Ok(a), Ok(b)) = (i32::try_from(a), i32::try_from(b)) else {
         return ApiResponse::bad_request("版本号超出范围");
     };
-    match service(&state)
-        .diff_template_versions(tenant_id, template_id, b, Some(a))
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .diff_template_versions(txn, tenant_id, template_id, b, Some(a))
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "对比成功"),
@@ -515,7 +592,8 @@ pub async fn compare_template_versions(
     ),
 )]
 pub async fn create_approval(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -528,8 +606,13 @@ pub async fn create_approval(
         },
         None => None,
     };
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .create_approval(
+            txn,
             tenant_id,
             template_id,
             version,
@@ -562,12 +645,14 @@ pub async fn create_approval(
 )]
 pub async fn submit_template(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     create_approval(
         State(state),
+        Extension(txn_arc),
         Extension(claims),
         Path(template_id),
         Json(body),
@@ -588,12 +673,17 @@ pub async fn submit_template(
     ),
 )]
 pub async fn get_approval(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(approval_id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state).get_approval(tenant_id, approval_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service().get_approval(txn, tenant_id, approval_id).await {
         Ok(Some(value)) => ApiResponse::success(value, "查询成功"),
         Ok(None) => ApiResponse::not_found("审批单不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.get_approval", e)),
@@ -601,15 +691,17 @@ pub async fn get_approval(
 }
 
 async fn decide(
-    state: AppState,
+    _state: AppState,
     claims: Claims,
+    txn: &mut Transaction<'static, Postgres>,
     approval_id: Uuid,
     approve: bool,
     comment: Option<String>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
+    match service()
         .decide_approval(
+            txn,
             tenant_id,
             approval_id,
             approve,
@@ -648,13 +740,19 @@ async fn decide(
 )]
 pub async fn approve_approval(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(approval_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
     decide(
         state,
         claims,
+        txn,
         approval_id,
         true,
         str_field(&body, "comment"),
@@ -679,13 +777,19 @@ pub async fn approve_approval(
 )]
 pub async fn reject_approval(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(approval_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
     decide(
         state,
         claims,
+        txn,
         approval_id,
         false,
         str_field(&body, "comment"),
@@ -708,13 +812,18 @@ pub async fn reject_approval(
     ),
 )]
 pub async fn cancel_approval(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(approval_id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
-        .cancel_approval(tenant_id, approval_id, &claims.username)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .cancel_approval(txn, tenant_id, approval_id, &claims.username)
         .await
     {
         Ok(DecideOutcome::Decided(value)) => ApiResponse::success(value, "已撤销"),
@@ -743,7 +852,8 @@ pub async fn cancel_approval(
     ),
 )]
 pub async fn create_assignment(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -752,8 +862,13 @@ pub async fn create_assignment(
     let assignee_type = str_field(&body, "assignee_type").unwrap_or_else(|| "user".to_string());
     let assignee_id = str_field(&body, "assignee_id").or_else(|| str_field(&body, "user_id"));
     let role = str_field(&body, "role").unwrap_or_else(|| "user".to_string());
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .create_assignment(
+            txn,
             tenant_id,
             template_id,
             &assignee_type,
@@ -783,12 +898,17 @@ pub async fn create_assignment(
     ),
 )]
 pub async fn get_template_usage(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state).template_usage(tenant_id, template_id).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service().template_usage(txn, tenant_id, template_id).await {
         Ok(Some(value)) => ApiResponse::success(value, "查询成功"),
         Ok(None) => ApiResponse::not_found("模板不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.get_template_usage", e)),
@@ -811,14 +931,20 @@ pub async fn get_template_usage(
     ),
 )]
 pub async fn clone_template(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .clone_template(
+            txn,
             tenant_id,
             template_id,
             str_field(&body, "name"),
@@ -846,14 +972,20 @@ pub async fn clone_template(
     ),
 )]
 pub async fn duplicate_template(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .clone_template(
+            txn,
             tenant_id,
             template_id,
             str_field(&body, "name"),
@@ -880,15 +1012,17 @@ pub async fn duplicate_template(
     ),
 )]
 pub async fn export_template(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state)
-        .export_template(tenant_id, template_id)
-        .await
-    {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service().export_template(txn, tenant_id, template_id).await {
         Ok(Some(value)) => ApiResponse::success(value, "导出成功"),
         Ok(None) => ApiResponse::not_found("模板不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.export_template", e)),
@@ -909,7 +1043,8 @@ pub async fn export_template(
     ),
 )]
 pub async fn render_template(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -920,8 +1055,12 @@ pub async fn render_template(
         .and_then(|v| v.as_object())
         .cloned()
         .unwrap_or_default();
-    match service(&state)
-        .render_template(tenant_id, template_id, data)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .render_template(txn, tenant_id, template_id, data)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "渲染成功"),
@@ -945,7 +1084,8 @@ pub async fn render_template(
     ),
 )]
 pub async fn add_dependency(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
@@ -959,8 +1099,13 @@ pub async fn add_dependency(
     };
     let dependency_type =
         str_field(&body, "dependency_type").unwrap_or_else(|| "requires".to_string());
-    match service(&state)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
         .add_dependency(
+            txn,
             tenant_id,
             template_id,
             dep,
@@ -990,15 +1135,20 @@ pub async fn add_dependency(
     ),
 )]
 pub async fn toggle_template_status(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let is_enabled = body.get("is_enabled").and_then(|v| v.as_bool());
-    match service(&state)
-        .toggle_template_status(tenant_id, template_id, is_enabled)
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .toggle_template_status(txn, tenant_id, template_id, is_enabled)
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "状态已切换"),
