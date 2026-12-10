@@ -613,7 +613,8 @@ pub async fn update_datasource(
             return err_json(code, &message);
         }
     };
-    let tenant_id = tenant_scope.create_tenant_id();
+    // GUC 由 tenant_middleware 在请求事务内写入；此值不再绑定进 SQL，只保留 `from_claims` 的 400 守卫
+    let _tenant_id = tenant_scope.create_tenant_id();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return err_json(500, "数据库事务上下文缺失");
@@ -736,7 +737,8 @@ pub async fn delete_datasource(
             return err_json(code, &message);
         }
     };
-    let tenant_id = tenant_scope.create_tenant_id();
+    // GUC 由 tenant_middleware 在请求事务内写入；此值不再绑定进 SQL，只保留 `from_claims` 的 400 守卫
+    let _tenant_id = tenant_scope.create_tenant_id();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return err_json(500, "数据库事务上下文缺失");
@@ -925,7 +927,8 @@ pub async fn refresh_datasource(
             return err_json(code, &message);
         }
     };
-    let tenant_id = tenant_scope.create_tenant_id();
+    // GUC 由 tenant_middleware 在请求事务内写入；此值不再绑定进 SQL，只保留 `from_claims` 的 400 守卫
+    let _tenant_id = tenant_scope.create_tenant_id();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return err_json(500, "数据库事务上下文缺失");
