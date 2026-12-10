@@ -5171,17 +5171,24 @@ backfilled_legacy_versions:
     effect: "两张表各先跑一段 DO 块前置断言（tenant_id IS NULL 行数 > 0 就 RAISE EXCEPTION，避免 FORCE RLS 后存量行对全租户不可见），再 ENABLE + FORCE ROW LEVEL SECURITY，建单策略 rls_tenant_isolation（ALL；USING/WITH CHECK 允许 app.rls_system=on 系统通道，否则按 app.tenant_id 精确匹配）。生产当前两表 0 行。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；两个只读 count 前置断言（DO $$，异常时才 RAISE）、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS + CREATE POLICY（幂等）。无显式事务块。"
     note: "2026-12-09 audit-rls-coverage --gate 检出两张有 tenant_id 却 relrowsecurity=f 的表，按 W7 严格模板收紧，不登记例外。"
+  - version: "20261210170000"
+    file: "database/migrations/20261210170000_core_workflow_instances_status_notnull.sql"
+    status: to_apply
+    ledger_evidence: "待应用：version 20261210170000 > prod 账本 max 20261210160000（2026-12-10 13:45:49 本窗口刚应用完前两条）；本地 topems 已验证：事务内试跑输出 UPDATE 0 / ALTER COLUMN ×2，ROLLBACK 后无残留。"
+    effect: "把 public.core_workflow_instances.status 的约束收回数据库：先把存量 NULL 回填为列默认值 'pending'（幂等，WHERE status IS NULL），再 SET DEFAULT 'pending' 与 SET NOT NULL。生产该表 0 行、0 个 NULL，回填为 no-op；收益是未来写 NULL 直接报错，不再依赖应用侧 COALESCE(status,'pending') 兜底。"
+    destructive_scan: "1 条 UPDATE（status IS NULL 回填），带 destructive-gate: allow、kind=UPDATE、max-rows=10000、expires=2027-03-31、backup 与 note；其余为 DO 块前置断言（表/列存在性，缺失即 RAISE）、SET DEFAULT、SET NOT NULL。"
+    note: "本表 FORCE ROW LEVEL SECURITY + tenant 隔离策略，不带 app.rls_system 时 UPDATE 会静默命中 0 行，故迁移开头 set_config('app.rls_system','on', true)（事务内局部）。回滚只 DROP NOT NULL，不回滚数据：'pending' 是合法状态，改回 NULL 会重新引入 COALESCE 兜底。"
   - version: "20261210150000"
     file: "database/migrations/20261210150000_platform_code_prefixes.sql"
-    status: to_apply
-    ledger_evidence: "待应用：version 20261210150000 > prod 账本 max 20261210130000（2026-12-10 00:46:04 已应用 erp 科目映射迁移）；本地 topems_sqlcheck 已验证函数与种子可执行"
+    status: applied
+    ledger_evidence: "2026-12-10 13:45:48.490173+08 生产 topems_prod success（_sqlx_migrations installed_on；窗口 CHG=PROD_CHANGE_TICKET:IAM-PERM-20261209，apply-forward --proof 通过）；账本 sha384=30950c3e931fb423a60eced4020af3063e65db93299637cbc9c0e7550a4b9a1597a16683cee21cbb7bd272e6ff1bfa83，与投递到 /Users/xingzhai/tp-window-20261210/migrations 的文件一致。应用后只读复核：core_platform_code_prefixes 7 行、两个函数存在。"
     effect: "建 public.core_platform_code_prefixes（prefix 主键 + note + reviewed_at，种子 iam/admin/system/migration/plugin/subscription/tenant 七行），建 fn_platform_code_excluded(TEXT) 与 fn_tenant_admin_default_codes() 两个 STABLE SECURITY INVOKER 函数，REVOKE PUBLIC 后显式授 topems_app / topems_readonly。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS、INSERT … ON CONFLICT DO NOTHING、CREATE OR REPLACE FUNCTION、REVOKE/GRANT。"
     note: "版本演进：20261209220000（与 upstream bi_widget_drilldown_config 撞号）→ 20261209240000 → 20261210100000（prod 账本已被 20261210093000 推进，2026-12-09 重排越过后者的 max）→ 20261210130000 → 20261210140000（01:0x 上游 #1196 的 finance_cash_flow_tagging 占了 20261210130000，再次撞号，2026-12-10 重排到 140000/150000）→ 20261210150000/20261210160000（#1246 的 erp_internal_cash_transfer 先占了 20261210140000，2026-12-10 再次后移）；六次均只改文件名与注释，SQL 语义不变。"
   - version: "20261210160000"
     file: "database/migrations/20261210160000_tenant_admin_default_codes_backfill.sql"
-    status: to_apply
-    ledger_evidence: "待应用：version 20261210160000 > prod 账本 max 20261210130000；本地 topems_sqlcheck 验证加法补 7 条、减法回收 13 条后平台码残留 0"
+    status: applied
+    ledger_evidence: "2026-12-10 13:45:49.239053+08 生产 topems_prod success（同一窗口 IAM-PERM-20261209，--allow-destructive=20261210160000，预演 DELETE 13 行=上限后放行）；账本 sha384=3109dfe3a45b31cadba80fbe26fb2ff06cd47b20d32af388254d7e0ecef6075be95746aa7eac7dcefcbad0773ba0fbb2。应用前后只读复核（窗口前 pg_dump：~/backups/window-20261210-iam-20261210-134521.sql）：core_role_permissions 4654→4684，tenant_admin 对数 1539→1569（+43 补、-13 回收），平台码残留 0。"
     effect: "tenant_admin 补全默认码集（INSERT … SELECT … WHERE NOT EXISTS，按 r.name='tenant_admin'），再回收已逐条核过页面归属的 13 条平台码（system 10 + iam 3）。"
     destructive_scan: "1 条 DELETE ON public.core_role_permissions，带 destructive-gate: allow、max-rows=13、expires=2026-12-31、backup 与删除清单 note；其余为 INSERT … WHERE NOT EXISTS。"
     note: "加法/减法刻意分两步：加法补齐白名单、减法回收平台码，回滚时可分辨被删项。destructive 清单见 docs/database/tenant-admin-default-codes-rule-2026-12-09.md §8。"
