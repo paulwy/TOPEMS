@@ -2510,6 +2510,28 @@ monitor 四个 handler 直接返回主 handler 的 `Response`。
 definition_extra/runtime 7、form/form_instance 33、instance_extra/task_extra 21）。
 全仓 `-> Json<Value>` 剩 6 处：dashboard_module 3、ai settings 1、integration 测试桩 2（豁免）。
 
+## 第七十七批：AI 配置与 dashboard 进程内调用——信封线收尾（v303，PR #1331）
+
+### 处理
+
+- `svc/ai/src/modules/settings.rs`：`get_settings` 改 `Response`，缺租户 → 400
+  （`missing_tenant_response`，与 PUT 对称），事务/查询/插入/commit 失败 → 500；
+  `update_settings` 的 commit 与查询失败分支改 500，清掉重复 `into_response`。
+- `svc/server/src/modules/dashboard_module.rs`：`financial_summary` 的 `.unwrap_or(0.0)`
+  改 `match` → 500；`account_balance` 的 `Err` 分支 → 500；两个 provider 未注册兜底 → 503。
+
+- `docs/api/openapi.json`：`/api/ai/settings` GET/PUT 各补 400+500；dashboard 两个 op 补 503。
+
+### 本批结论（第七十七批）
+
+`topems-ai` 与 `topems-server` 0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；
+池 v303 585/580；`report-silent-db-default` 0 处 / 0 文件；
+`nextest` 2055 项全部通过。
+
+全仓 `-> Json<Value>` **剩 2 处**，均为 `svc/integration/tests/mes_erp_sync_stub.rs` 测试桩（豁免）。
+「本地 helper + `Json<Value>` 恒 200 信封」形态至此清零（第 72 批起累计 4 批：
+communication IM 38、通知中心 34、flow 61、ai/server 3）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
