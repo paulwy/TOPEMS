@@ -3495,6 +3495,60 @@ jobs:
   #     （`python3` 解析 ci.yml，缺一个即红）。
   # 本地校验：见 environment-check 的 "K25 收敛锚点覆盖" 检查项。
   # ==========================================================================
+  # 轻量必过汇总：只汇总「不编译、不连库、分钟级」的门禁，作为合并必过 check。
+  # 重活（cargo-check / test / coverage / e2e / migration drill）留在 PR 上照常跑，
+  # 但不进 required，避免单池排队把合并卡成小时级；它们仍会在 main 与 nightly 上做权威判定。
+  # 命名（= check context）被分支保护引用，改动需同步 gh api 分支保护设置。
+  ci-fast:
+    name: ci-fast
+    if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    needs:
+      - changes
+      - shellcheck
+      - config-registry-gate
+      - changelog-gate
+      - connection-governance
+      - openapi-security-ratchet
+      - frontend-lint
+      - design-system-check
+      - i18n-quality-gate
+      - axum-layer-gate
+      - error-handling-gate
+      - silent-fallback-gate
+      - status-provenance-gate
+      - gate-selftest
+      - environment-check
+    runs-on: [self-hosted, linux, x64, topems-ci]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 汇总上游轻量门禁结论
+        run: |
+          set -e
+          echo '${{ toJSON(needs) }}' > /tmp/ci-fast-needs.json
+          python3 - <<'PYEOF'
+          import json, sys
+          needs = json.load(open('/tmp/ci-fast-needs.json'))
+          bad = []
+          for name, info in needs.items():
+              r = (info or {}).get('result')
+              if r in ('failure', 'cancelled'):
+                  bad.append(f'{name}={r}')
+          for name, info in needs.items():
+              r = (info or {}).get('result')
+              print(f'  {name}: {r}')
+          if bad:
+              print('FAIL：轻量门禁有红 -> ' + ', '.join(bad))
+              sys.exit(1)
+          print('PASS：轻量门禁汇总全绿（skipped 视作未触发，不算红）')
+          PYEOF
+
+      - name: 迁移台账与 checksums 无漂移（只读）
+        run: |
+          bash scripts/migration/validate.sh --check
+          bash scripts/migration/gen-manifest.sh --check
+
   ci-converge:
     name: CI Converge · run 收敛锚点（K25）
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
@@ -3551,6 +3605,7 @@ jobs:
       - slow-db-startup-test
       - nightly-failure-notify
       - environment-check
+      - ci-fast
     steps:
       - name: Report convergence (non-blocking)
         run: |

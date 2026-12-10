@@ -52,6 +52,8 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 ## 门禁红了怎么办：先判口径，再判代码
 
+- **同一条红只开一个 PR（占用协议）**：动手前先 `gh pr list --state open --limit 200 --json number,title,headRefName,files --jq '.[] | select(.title|test("<门禁名>"))'`，再看最近 10 次合并提交是否已修同一处（`git log --oneline -10 -- <文件>`）。已被别人在改的，就去评论/等，不要平行开分支——2026-12-09 一次 clippy+基线修复开了两个同内容 PR，白跑一轮 CI 还占了一个合并号。同一条红重复开分支同理。
+- **改动之前先跑 `bash scripts/dev/preflight.sh`**：按改动面挑「分钟级、只读、不连库」的门禁（`--rust` 加 fmt/clippy，`--web` 加 typecheck，`--full` 加迁移漂移）。红在本地，比红在 CI 便宜一个数量级。
 - **同一条红由两条门禁互相矛盾产生**（例如 `perm-codegen` 说「文件少一条」、`perm-3way` 说「前端多一条」），先假定判据本身错了：修生成器/口径，不许挑一边迁就，更不许改基线或 allowlist 换绿。
 - **生成器不许按「形态」猜结构**：解析 `core_permissions` 这类 INSERT 认列清单，按列名取 `code` 列，不依赖列序；解析不出列清单或 `VALUES` 必须回退旧逻辑，并在 `--selftest` 里反证至少三条：列序变化仍取对列、字面量含逗号/转义引号不串列、解析失败必须回退而不是静默漏项。
 - **缺库不等于放行**：有合规非生产库就跑真门禁；确实没有时，`LEFTHOOK_EXCLUDE` 只排「脚本自身拒绝对生产库运行」（如 `check-rls-permissions.cjs`）或「本机确无该库」的条目，并在 PR 正文逐条给等价证据：只读事务试跑（`BEGIN; \i <file>; ROLLBACK;`，回滚后确认数据未变）、对应静态门禁结果、CI 里真正跑它的 job。这不是 `--no-verify`。
@@ -67,7 +69,11 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 改路由或改模块归属后，先跑这一步，再提交。否则 `openapi-gate`、`manifest-drift`、`module-service-map` 三处会一起红。
 
+**main 的必过 check 只有 `ci-fast`**（`ci.yml` 最后一个汇总 job）：它只汇总 `changes` / `shellcheck` / `config-registry-gate` / `changelog-gate` / 前端 lint·i18n·令牌 / axum·错误处理·静默兜底·status-provenance / `gate-selftest` / `environment-check` 这些分钟级门禁，外加 `migration validate --check` 与 `gen-manifest.sh --check`（派生漂移在合并前就拦）。重活（cargo-check/test/coverage、db-tests、前端 build、migration drill）照常在 PR 与 main 上跑，但**不进 required**——单池排队把它们设成必过，等于把合并卡成小时级。改这个 job 的名字要同步改分支保护（`gh api -X PATCH repos/paulwy/TOPEMS/branches/main/protection/required_status_checks`）。
+
 ## 迁移变更五步
+
+**先分配版本号，不要手排时间戳**：`bash scripts/migration/new.sh <slug>` 取「磁盘最大值 / 当前时间」的较大者并原子占位，直接产出 `database/migrations/<14 位>_<slug>.sql`。手排必撞车——2026-12-09 菜单回填就与 #1124 撞在 `20261209230000`，靠改号 + 重生 checksums 才收场。
 
 1. `bash scripts/migration/validate.sh --check` — 只读判漂移。**不要用默认模式**，它会重写 `checksums.txt` 给当前磁盘内容背书。
 2. 在 `database/migration_manifest.yaml` 人工补条目（`why_deferred` / `evidence` 这类业务语义字段脚本不会生成，`--force --write` 会洗掉它们）。
@@ -97,7 +103,7 @@ sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release 
 
 ## 提交前自检
 
-1. `npm run lint` + `pnpm typecheck`（只跑改动面）。
+1. `bash scripts/dev/preflight.sh`（改动面自动挑门禁；Rust 改动加 `--rust`，前端改动加 `--web`），再 `npm run lint` + `pnpm typecheck`（只跑改动面）。
 2. 与改动相关的 changed-only 门禁。
 3. `python3 scripts/ci/run-gate-board.py --skip-heavy`，红了先修，不要 `--no-verify`。
 4. 迁移或派生资产有改动 → 先 `regen-derived.sh` 复核。
