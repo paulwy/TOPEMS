@@ -3,8 +3,10 @@
 //! 对应前端 `apps/web/src/api/notification/webhook.ts` 的 11 个调用。
 //! 表结构见 `database/migrations/20261208100000_notification_webhooks.sql`。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, Query, State},
+    http::StatusCode,
     Extension, Json,
 };
 use hmac::digest::KeyInit;
@@ -19,15 +21,20 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "success": false, "message": msg, "data": null, "code": code }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "success": false, "message": msg, "data": null, "code": code })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "success": true, "message": "", "data": data, "code": 0 }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "success": true, "message": "", "data": data, "code": 0 })).into_response()
 }
 
-fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
+fn tenant_uuid(claims: &Claims) -> Result<Uuid, Response> {
     claims
         .tenant_id
         .as_deref()
@@ -35,7 +42,7 @@ fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
         .ok_or_else(|| fail(400, "缺少租户上下文"))
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -146,7 +153,7 @@ pub async fn list_webhooks(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     scoped!(db, txn_arc, claims, |tenant_id, scope| {
         let page = params.page.unwrap_or(1).max(1);
         let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
@@ -204,7 +211,7 @@ pub async fn create_webhook(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateWebhookBody>,
-) -> Json<Value> {
+) -> Response {
     let name = body.name.trim().to_string();
     let url = body.url.trim().to_string();
     if name.is_empty() {
@@ -255,7 +262,7 @@ pub async fn get_webhook(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -294,7 +301,7 @@ pub async fn update_webhook(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<UpdateWebhookBody>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -345,7 +352,7 @@ pub async fn delete_webhook(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -383,7 +390,7 @@ pub async fn enable_webhook(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     toggle_webhook(db, txn_arc, claims, id, true).await
 }
 
@@ -400,7 +407,7 @@ pub async fn disable_webhook(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     toggle_webhook(db, txn_arc, claims, id, false).await
 }
 
@@ -410,7 +417,7 @@ async fn toggle_webhook(
     claims: Claims,
     id: String,
     enabled: bool,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -449,7 +456,7 @@ pub async fn rotate_webhook_secret(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -490,7 +497,7 @@ pub async fn list_webhook_events(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(params): Query<EventListQuery>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -573,7 +580,7 @@ pub async fn list_event_deliveries(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(event_id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let eid = match parse_id(&event_id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -645,7 +652,7 @@ pub async fn test_webhook(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,

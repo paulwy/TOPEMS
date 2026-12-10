@@ -2424,6 +2424,25 @@ body 信封字段、URL、入参、成功 200 全部不变，只让错误分支�
 
 剩余 `-> Json<Value>` 96 处，下一步做 notification_*（webhook/template/push_config 共 36 处）。
 
+## 第七十三批：通知中心五个文件的错误信封——34 个 handler 改 Response（v299，PR #1307）
+
+### 处理
+
+- `notification_webhook.rs` 12 个 handler、`notification_push_config.rs` 8 个、
+  `notification_provider.rs` 6 个、`notification_template_extra.rs` 5 个、`notification_batch.rs` 3 个，
+  返回类型 `-> Json<Value>` 全部改 `-> Response`；
+- 五个文件的 `ok()` 改 `Response`，`fail(code, msg)` 按 code 映射真实 HTTP 状态（非法码兜底 500）；
+  `tenant_uuid()` 错误类型改 `Response`。
+
+body 信封（`success/message/data/code`）、URL、入参、成功 200 不变。
+
+- `docs/api/openapi.json`：补 35 个 op 的 500，全部在 `/api/communication/notification/` 下；规模仍 `4257/5784`。
+
+### 本批结论（第七十三批）
+
+`topems-communication` 0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v299 585/580；
+`nextest` 396 项全通过。`-> Json<Value>` 96 → **79**。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

@@ -3,8 +3,10 @@
 //! 对应前端 `apps/web/src/api/notification/batch.ts` 与 `index.ts` 缺失的 3 个调用。
 //! 批量任务表见 `database/migrations/20261208130000_notification_bulk_tasks.sql`。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -15,15 +17,20 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "success": false, "message": msg, "data": null, "code": code }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "success": false, "message": msg, "data": null, "code": code })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "success": true, "message": "", "data": data, "code": 0 }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "success": true, "message": "", "data": data, "code": 0 })).into_response()
 }
 
-fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
+fn tenant_uuid(claims: &Claims) -> Result<Uuid, Response> {
     claims
         .tenant_id
         .as_deref()
@@ -93,7 +100,7 @@ pub async fn broadcast_with_template(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<BroadcastBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match Uuid::parse_str(&body.template_id) {
         Ok(v) => v,
         Err(_) => return fail(400, "无效的模板 ID"),
@@ -215,7 +222,7 @@ pub async fn bulk_progress(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let task_id = match Uuid::parse_str(&id) {
         Ok(v) => v,
         Err(_) => return fail(400, "无效的任务 ID"),
@@ -263,7 +270,7 @@ pub async fn health_detailed(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = tenant_uuid(&claims).ok();
     scoped!(db, txn_arc, |scope| {
         let db_ok = sqlx::query_scalar::<_, i32>("SELECT 1")
