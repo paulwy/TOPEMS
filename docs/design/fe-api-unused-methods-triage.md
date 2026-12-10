@@ -2669,6 +2669,19 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 `get_tenant_users` 的 9 处（8 个筛选分支 + 总数）未动：该函数是「单 match 八分支、每分支一条 query」，
 批量改写跨分支误伤（实测吞掉分支闭合与下一个 `let`），已回滚；下一批逐分支精确改。
 
+## 第八十四批：OA 模块 29 处事务提交丢弃结果改真实处理（v310，PR #1349）
+
+### 处理
+
+`svc/mobile/src/modules/oa.rs` 的 `let _ = scope.commit().await;` 共 29 处，按 handler 读写属性分别改：
+
+- 16 个写 handler → `if let Err(e) = scope.commit().await { tracing::error!; return ApiResponse::server_error("事务提交失败") }`
+- 13 个只读 handler → `if let Err(e) = ... { tracing::warn!("OA 读事务提交失败") }`，保持 200
+
+### 本批结论（第八十四批）
+
+写静默存量 259/104 → **243/104**（B 类 136 → 120）。spec 无 `/mobile` 路径，无契约改动。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

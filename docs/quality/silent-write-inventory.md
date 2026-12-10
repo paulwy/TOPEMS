@@ -9,7 +9,7 @@
 - 只读函数里丢弃 commit 不计（回滚与提交对只读事务等价）；
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断。
 
-## 现状：259 处 / 104 个文件（A 类 123，B 类 136）
+## 现状：243 处 / 104 个文件（A 类 123，B 类 120）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -17,7 +17,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 17 | `svc/mobile/src/modules/oa.rs` |
 | 10 | `svc/ai/src/modules/ai_knowledge/service.rs` |
 | 8 | `svc/mobile/src/modules/approval_enhanced.rs` |
 | 7 | `svc/ai/src/handlers/business_copilot_handlers.rs` |
@@ -57,6 +56,7 @@
 | 2 | `svc/communication/src/notification_webhook.rs` |
 | 2 | `svc/crm/src/modules/rfm.rs` |
 | 2 | `svc/finance/src/services/finance/voucher_generation.rs` |
+| 2 | `svc/gis/src/modules/spatial.rs` |
 
 ## 明细（A 类）
 
@@ -136,17 +136,17 @@
 | `svc/lims/src/modules/sample_barcode.rs:943` | `let _ = sqlx::query(` |
 | `svc/lims/src/modules/test_method.rs:1274` | `let _ = sqlx::query(` |
 | `svc/lims/src/modules/test_method.rs:1466` | `let _ = sqlx::query(` |
-| `svc/mes/src/modules/material_bom/bom_handlers.rs:647` | `let _ = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)` |
-| `svc/mes/src/modules/material_bom/bom_handlers.rs:668` | `let _ = sqlx::query!(` |
-| `svc/mes/src/modules/material_bom/issue_handlers.rs:134` | `let _ = sqlx::query!(` |
-| `svc/mes/src/modules/material_bom/return_handlers.rs:132` | `let _ = sqlx::query!(` |
-| `svc/mes/src/modules/material_bom/return_handlers.rs:589` | `let _ = sqlx::query!(` |
-| `svc/mes/src/modules/team.rs:527` | `let _ = sqlx::query(` |
-| `svc/mes/src/modules/team.rs:545` | `let _ = sqlx::query(` |
-| `svc/mes/src/modules/team.rs:972` | `let _ = sqlx::query(` |
-| `svc/mes/src/modules/team.rs:1079` | `let _ = sqlx::query(` |
+| `svc/mes/src/modules/material_bom/bom_handlers.rs:641` | `let _ = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)` |
+| `svc/mes/src/modules/material_bom/bom_handlers.rs:662` | `let _ = sqlx::query!(` |
+| `svc/mes/src/modules/material_bom/issue_handlers.rs:132` | `let _ = sqlx::query!(` |
+| `svc/mes/src/modules/material_bom/return_handlers.rs:130` | `let _ = sqlx::query!(` |
+| `svc/mes/src/modules/material_bom/return_handlers.rs:581` | `let _ = sqlx::query!(` |
+| `svc/mes/src/modules/team.rs:523` | `let _ = sqlx::query(` |
+| `svc/mes/src/modules/team.rs:541` | `let _ = sqlx::query(` |
+| `svc/mes/src/modules/team.rs:961` | `let _ = sqlx::query(` |
+| `svc/mes/src/modules/team.rs:1066` | `let _ = sqlx::query(` |
 | `svc/mobile/src/modules/approval_enhanced.rs:794` | `let _ = sqlx::query(` |
-| `svc/mobile/src/modules/oa.rs:1865` | `let _ = sqlx::query(only_own_schema_query!(` |
+| `svc/mobile/src/modules/oa.rs:1934` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/pm/src/modules/document.rs:427` | `let _ = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file` |
 | `svc/portal/src/modules/help/faq.rs:207` | `let _ = sqlx::query!(` |
 | `svc/portal/src/modules/help/guide.rs:420` | `let _ = sqlx::query!(` |
@@ -232,22 +232,6 @@
 | `svc/mobile/src/modules/media.rs:513` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/missing_endpoints.rs:343` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/missing_endpoints.rs:448` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:347` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:420` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:473` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:528` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:583` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1024` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1077` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1129` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1200` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1269` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1322` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1518` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1591` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1644` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1699` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/oa.rs:1876` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/offline.rs:191` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/offline_records.rs:138` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/offline_records.rs:269` | `let _ = scope.commit().await;` |
