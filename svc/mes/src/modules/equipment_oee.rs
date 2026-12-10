@@ -59,9 +59,7 @@ async fn stub_efficiency_detail(
     Extension(claims): Extension<Claims>,
     Path((equipment_id, _rid)): Path<(String, String)>,
 ) -> ApiResponse<Vec<serde_json::Value>> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::EquipmentOeeRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentOeeRead).await {
         return e;
     }
 
@@ -300,9 +298,7 @@ pub async fn list_oee_records(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListOeeRecordsQuery>,
 ) -> ApiResponse<ListOeeRecordsResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::EquipmentOeeRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentOeeRead).await {
         return e;
     }
 
@@ -489,9 +485,7 @@ pub async fn create_oee_record(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateOeeRecordRequest>,
 ) -> ApiResponse<OeeRecordResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::EquipmentOeeWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentOeeWrite).await {
         return e;
     }
 
@@ -633,9 +627,7 @@ pub async fn get_oee_record(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<OeeRecordResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::EquipmentOeeRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentOeeRead).await {
         return e;
     }
 
@@ -757,9 +749,7 @@ pub async fn update_oee_record(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateOeeRecordRequest>,
 ) -> ApiResponse<OeeRecordResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::EquipmentOeeWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentOeeWrite).await {
         return e;
     }
 
@@ -926,9 +916,7 @@ pub async fn delete_oee_record(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::EquipmentOeeWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentOeeWrite).await {
         return e;
     }
 
@@ -999,9 +987,7 @@ pub async fn get_oee_statistics(
     Extension(claims): Extension<Claims>,
     Query(req): Query<OeeStatisticsQuery>,
 ) -> ApiResponse<OeeStatisticsResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::EquipmentOeeRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentOeeRead).await {
         return e;
     }
 
@@ -1226,9 +1212,7 @@ pub async fn get_equipment_efficiency_analysis(
     Extension(claims): Extension<Claims>,
     Path(equipment_id): Path<String>,
 ) -> ApiResponse<Vec<EquipmentEfficiencyAnalysis>> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::EquipmentOeeRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentOeeRead).await {
         return e;
     }
 

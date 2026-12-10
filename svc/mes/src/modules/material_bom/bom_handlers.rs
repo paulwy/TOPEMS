@@ -49,8 +49,7 @@ pub async fn list_material_boms(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListMaterialBomsQuery>,
 ) -> ApiResponse<ListMaterialBomsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::MaterialBomRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomRead).await {
         return e;
     }
 
@@ -203,9 +202,7 @@ pub async fn create_material_bom(
     headers: HeaderMap,
     Json(req): Json<CreateMaterialBomRequest>,
 ) -> ApiResponse<BomDetailResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomWrite).await {
         return e;
     }
 
@@ -451,8 +448,7 @@ pub async fn get_material_bom(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<BomDetailResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::MaterialBomRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomRead).await {
         return e;
     }
 
@@ -573,9 +569,7 @@ pub async fn update_material_bom(
     headers: HeaderMap,
     Json(req): Json<UpdateMaterialBomRequest>,
 ) -> ApiResponse<BomDetailResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomWrite).await {
         return e;
     }
 
@@ -727,9 +721,7 @@ pub async fn delete_material_bom(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomWrite).await {
         return e;
     }
 

@@ -302,8 +302,7 @@ pub async fn list_work_stations(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -367,8 +366,7 @@ pub async fn list_work_orders(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListWorkOrdersQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -693,8 +691,7 @@ pub async fn get_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -771,9 +768,7 @@ pub async fn create_work_order(
     headers: HeaderMap,
     Json(body): Json<CreateWorkOrderRequest>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -946,9 +941,7 @@ pub async fn update_work_order(
     Path(id): Path<String>,
     Json(body): Json<UpdateWorkOrderRequest>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1104,9 +1097,7 @@ pub async fn delete_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1192,9 +1183,7 @@ pub async fn start_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1290,9 +1279,7 @@ pub async fn complete_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1388,9 +1375,7 @@ pub async fn cancel_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1486,9 +1471,7 @@ pub async fn pause_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1584,9 +1567,7 @@ pub async fn resume_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 

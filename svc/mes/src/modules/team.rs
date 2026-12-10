@@ -188,8 +188,7 @@ pub async fn list_teams(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListTeamsQuery>,
 ) -> ApiResponse<ListTeamsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -361,8 +360,7 @@ pub async fn get_team(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<TeamResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -444,9 +442,7 @@ pub async fn create_team(
     headers: HeaderMap,
     Json(req): Json<CreateTeamRequest>,
 ) -> ApiResponse<TeamResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -597,9 +593,7 @@ pub async fn update_team(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateTeamRequest>,
 ) -> ApiResponse<TeamResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -722,9 +716,7 @@ pub async fn delete_team(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -802,8 +794,7 @@ pub async fn get_team_members(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ListTeamMembersResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -884,9 +875,7 @@ pub async fn add_team_member(
     headers: HeaderMap,
     Json(req): Json<TeamMemberCreateRequest>,
 ) -> ApiResponse<TeamMemberResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1024,9 +1013,7 @@ pub async fn remove_team_member(
     Extension(claims): Extension<Claims>,
     Path((id, member_id)): Path<(Uuid, Uuid)>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 

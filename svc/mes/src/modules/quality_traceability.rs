@@ -143,13 +143,7 @@ pub async fn forward_traceability(
     Extension(claims): Extension<Claims>,
     Path(order_id): Path<Uuid>,
 ) -> ApiResponse<TraceChainResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::QualityTraceabilityRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::QualityTraceabilityRead).await {
         return e;
     }
 
@@ -328,13 +322,7 @@ pub async fn backward_traceability(
     Extension(claims): Extension<Claims>,
     Path(batch_no): Path<String>,
 ) -> ApiResponse<TraceChainResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::QualityTraceabilityRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::QualityTraceabilityRead).await {
         return e;
     }
 
@@ -502,13 +490,7 @@ pub async fn get_trace_chain(
     Extension(claims): Extension<Claims>,
     Query(query): Query<TraceChainQuery>,
 ) -> ApiResponse<TraceChainResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::QualityTraceabilityRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::QualityTraceabilityRead).await {
         return e;
     }
 
@@ -612,13 +594,7 @@ pub async fn list_quality_records(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListQualityRecordsQuery>,
 ) -> ApiResponse<ListQualityRecordsResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::QualityTraceabilityRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::QualityTraceabilityRead).await {
         return e;
     }
 

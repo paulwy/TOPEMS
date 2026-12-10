@@ -73,7 +73,7 @@ async fn stub_wip_transfer_detail(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<Vec<serde_json::Value>> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 
@@ -301,7 +301,7 @@ pub async fn list_wips(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListWipsQuery>,
 ) -> ApiResponse<ListWipResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 
@@ -485,7 +485,7 @@ pub async fn create_wip(
     headers: HeaderMap,
     Json(req): Json<CreateWipRequest>,
 ) -> ApiResponse<WipResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipWrite).await {
         return e;
     }
 
@@ -682,7 +682,7 @@ pub async fn get_wip(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WipResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 
@@ -779,7 +779,7 @@ pub async fn update_wip(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateWipRequest>,
 ) -> ApiResponse<WipResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipWrite).await {
         return e;
     }
 
@@ -951,7 +951,7 @@ pub async fn delete_wip(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipWrite).await {
         return e;
     }
 
@@ -1028,7 +1028,7 @@ pub async fn transfer_wip(
     headers: HeaderMap,
     Json(req): Json<CreateWipTransferRequest>,
 ) -> ApiResponse<WipTransferResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipTransfer).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipTransfer).await {
         return e;
     }
     // 写路径必须有确定租户：先于父行查询判定，服务身份缺租户头一律 400。
@@ -1333,7 +1333,7 @@ pub async fn list_all_wip_transfers(
     Query(q): Query<WipTransferListQuery>,
 ) -> ApiResponse<serde_json::Value> {
     // tenant-system: 权限校验读 core 权限表（系统通道），不涉及业务租户数据
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
     let page = q.page.unwrap_or(1).max(1);
@@ -1459,7 +1459,7 @@ pub async fn list_wip_transfers(
     Extension(claims): Extension<Claims>,
     Path(wip_id): Path<Uuid>,
 ) -> ApiResponse<Vec<WipTransferResponse>> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 
@@ -1551,7 +1551,7 @@ pub async fn get_wip_statistics(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<WipStatisticsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 

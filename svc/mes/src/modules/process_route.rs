@@ -151,8 +151,7 @@ pub async fn list_process_routes(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListProcessRoutesQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -341,8 +340,7 @@ pub async fn get_process_route(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<ProcessRouteResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -446,9 +444,7 @@ pub async fn create_process_route(
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateProcessRouteRequest>,
 ) -> ApiResponse<ProcessRouteResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -561,9 +557,7 @@ pub async fn update_process_route(
     Path(id): Path<String>,
     Json(body): Json<UpdateProcessRouteRequest>,
 ) -> ApiResponse<ProcessRouteResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -678,9 +672,7 @@ pub async fn delete_process_route(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -774,8 +766,7 @@ pub async fn get_route_steps(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -867,9 +858,7 @@ pub async fn add_route_step(
     Path(id): Path<String>,
     Json(body): Json<AddProcessRouteStepRequest>,
 ) -> ApiResponse<ProcessRouteStepResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1014,9 +1003,7 @@ pub async fn update_route_step(
     Path((_id, step_id)): Path<(String, String)>,
     Json(body): Json<UpdateProcessRouteStepRequest>,
 ) -> ApiResponse<ProcessRouteStepResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1134,9 +1121,7 @@ pub async fn remove_route_step(
     Extension(claims): Extension<Claims>,
     Path((_id, step_id)): Path<(String, String)>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1210,9 +1195,7 @@ pub async fn reorder_route_steps(
     Path(id): Path<String>,
     Json(body): Json<ReorderStepsRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 

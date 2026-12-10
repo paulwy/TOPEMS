@@ -178,8 +178,7 @@ pub async fn list_material_requirements(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListMaterialRequirementsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -359,8 +358,7 @@ pub async fn get_material_requirement(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<MaterialRequirementResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -448,9 +446,7 @@ pub async fn create_material_requirement(
     headers: HeaderMap,
     Json(body): Json<CreateMaterialRequirementRequest>,
 ) -> ApiResponse<MaterialRequirementResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -585,9 +581,7 @@ pub async fn update_material_requirement(
     Path(id): Path<String>,
     Json(body): Json<UpdateMaterialRequirementRequest>,
 ) -> ApiResponse<MaterialRequirementResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -722,9 +716,7 @@ pub async fn delete_material_requirement(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -798,9 +790,7 @@ pub async fn calculate_requirements(
     headers: HeaderMap,
     Json(body): Json<CalculateRequirementsRequest>,
 ) -> ApiResponse<Vec<MaterialRequirementResponse>> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     // 写路径必须有确定租户：先于订单查询判定，服务身份缺租户头一律 400。
@@ -966,9 +956,7 @@ pub async fn confirm_requirement(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<MaterialRequirementResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1080,9 +1068,7 @@ pub async fn release_requirement(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<MaterialRequirementResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
