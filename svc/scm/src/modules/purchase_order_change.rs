@@ -754,7 +754,7 @@ pub async fn terminate_order(
         }
     };
 
-    let line_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let line_count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.purchase_order_items \
          WHERE order_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
@@ -763,7 +763,13 @@ pub async fn terminate_order(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计订单行数失败: {}", e);
+            return ApiResponse::server_error("统计订单行数失败");
+        }
+    };
 
     if let Err(e) = sqlx::query(only_own_schema_query!(
         "scm",

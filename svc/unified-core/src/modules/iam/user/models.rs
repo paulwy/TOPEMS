@@ -247,11 +247,18 @@ pub(crate) async fn superuser_permission_codes(db: &Db) -> Vec<String> {
             return Vec::new();
         }
     };
-    let codes =
-        sqlx::query_scalar::<_, String>("SELECT code FROM public.core_permissions ORDER BY code")
-            .fetch_all(&mut scope)
-            .await
-            .unwrap_or_default();
+    let codes = match sqlx::query_scalar::<_, String>(
+        "SELECT code FROM public.core_permissions ORDER BY code",
+    )
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("解析超管权限目录失败（查询权限码）: {}", e);
+            return Vec::new();
+        }
+    };
     let _ = scope.commit().await;
     if !codes.is_empty() {
         *cache.write().await = Some((Instant::now(), codes.clone()));
@@ -286,12 +293,18 @@ pub(crate) async fn superuser_role_names(db: &Db) -> Vec<String> {
             return Vec::new();
         }
     };
-    let names = sqlx::query_scalar::<_, String>(
+    let names = match sqlx::query_scalar::<_, String>(
         "SELECT name FROM public.core_roles WHERE deleted_at IS NULL ORDER BY name",
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("解析超管角色目录失败（查询角色名）: {}", e);
+            return Vec::new();
+        }
+    };
     let _ = scope.commit().await;
     if !names.is_empty() {
         *cache.write().await = Some((Instant::now(), names.clone()));

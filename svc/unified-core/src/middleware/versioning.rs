@@ -911,11 +911,16 @@ async fn reload_version_config(state: &AppState) {
         return;
     }
 
-    let current: Option<String> =
-        sqlx::query_scalar("SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL AND is_current = true")
+    let current: Option<String> = match sqlx::query_scalar("SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL AND is_current = true")
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("[Versioning] 读取当前版本失败，沿用默认配置: {}", e);
+            None
+        }
+    };
 
     let default: Option<String> =
         sqlx::query_scalar("SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL AND is_default = true")

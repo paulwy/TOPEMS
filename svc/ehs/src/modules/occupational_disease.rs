@@ -782,7 +782,7 @@ pub async fn delete_hazard_factor(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let used: i64 = sqlx::query_scalar(
+    let used: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM ehs.qa_ehs_detection_records \
          WHERE factor_id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -790,7 +790,13 @@ pub async fn delete_hazard_factor(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计危害因素引用记录失败: {}", e);
+            return ApiResponse::server_error("读取危害因素引用记录失败");
+        }
+    };
     if used > 0 {
         return ApiResponse::bad_request("该危害因素已有检测记录，请先删除相关检测记录");
     }

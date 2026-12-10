@@ -414,7 +414,7 @@ pub async fn get_contract(
 
     match result {
         Ok(Some(contract)) => {
-            let renewals = sqlx::query_as::<_, ContractRenewal>(only_own_schema_query!(
+            let renewals = match sqlx::query_as::<_, ContractRenewal>(only_own_schema_query!(
                 "hrm",
                 r#"
                 SELECT id, tenant_id, contract_id, previous_contract_id, renewal_type, renewal_reason,
@@ -428,7 +428,13 @@ pub async fn get_contract(
             .bind(id)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default();
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("查询合同续签记录失败: {}", e);
+                    return ApiResponse::server_error("获取合同详情失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({

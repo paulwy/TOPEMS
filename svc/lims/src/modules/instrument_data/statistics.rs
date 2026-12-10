@@ -135,7 +135,7 @@ pub async fn get_instrument_data_statistics(
         }
     };
 
-    let protocol_rows = sqlx::query(
+    let protocol_rows = match sqlx::query(
         r#"
         SELECT protocol, COUNT(*) as count 
         FROM lims.qa_lims_instrument_data 
@@ -145,7 +145,13 @@ pub async fn get_instrument_data_statistics(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询仪器数据协议分布失败: {}", e);
+            return ApiResponse::server_error("获取统计数据失败，请重试");
+        }
+    };
 
     let protocol_distribution: Vec<ProtocolStat> = protocol_rows
         .into_iter()

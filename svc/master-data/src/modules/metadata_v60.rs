@@ -1940,13 +1940,19 @@ pub async fn get_policy(
             return ApiResponse::from(TopemsError::Internal("数据库上下文初始化失败".to_string()));
         }
     };
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let row = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {POLICY_COLS} FROM master_data.mdm_lifecycle_policies WHERE id = $1 LIMIT 1"
     )))
     .bind(&id)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询生命周期策略失败: {}", e);
+            return ApiResponse::server_error("获取生命周期策略失败");
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(lifecycle_policy_from_row(&r), "生命周期策略"),

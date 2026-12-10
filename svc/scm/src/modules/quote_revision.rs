@@ -511,7 +511,7 @@ pub async fn withdraw_quote(
         return ApiResponse::from(TopemsError::internal("撤回报价失败", e));
     }
 
-    let line_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let line_count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.supplier_quote_items \
          WHERE quote_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
@@ -520,7 +520,13 @@ pub async fn withdraw_quote(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计报价明细行数失败: {}", e);
+            return ApiResponse::server_error("撤回报价失败");
+        }
+    };
 
     drop(scope);
     if let Some(t) = guard.take() {

@@ -164,7 +164,7 @@ pub async fn sync_supplier_from_scm(
         }
     };
 
-    let existing_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let existing_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "srm",
         "SELECT COUNT(*) FROM srm.suppliers WHERE id = $1",
         "srm"
@@ -172,7 +172,13 @@ pub async fn sync_supplier_from_scm(
     .bind(id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询供应商是否存在失败: {}", e);
+            return ApiResponse::server_error("同步供应商失败");
+        }
+    };
 
     let now = Utc::now();
     let action = if existing_count > 0 {

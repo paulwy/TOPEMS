@@ -238,7 +238,7 @@ pub async fn get_plan(
 
     match result {
         Ok(Some(plan)) => {
-            let courses = sqlx::query_as::<_, TrainingCourse>(only_own_schema_query!(
+            let courses = match sqlx::query_as::<_, TrainingCourse>(only_own_schema_query!(
                 "hrm",
                 r#"
                 SELECT id, tenant_id, plan_id, name, code, category, level, description, duration_hours,
@@ -251,7 +251,13 @@ pub async fn get_plan(
             .bind(id)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default();
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("查询培训课程失败: {}", e);
+                    return ApiResponse::server_error("获取培训计划详情失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
