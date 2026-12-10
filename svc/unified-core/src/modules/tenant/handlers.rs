@@ -2,6 +2,7 @@
 
 use axum::{
     extract::{Extension, Path, Query, State},
+    response::IntoResponse,
     Json,
 };
 use sqlx::Row;
@@ -26,6 +27,15 @@ fn require_company_context(action: &str) -> Result<Uuid, String> {
 }
 
 /// List all tenants with pagination and filtering (super admin only)
+/// 错误分支必须带回真实 HTTP 状态：CoreResponse 自身不带状态码，外面套 Json 恒为 200。
+fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    (
+        status,
+        Json(CoreResponse::<serde_json::Value>::error(message)),
+    )
+        .into_response()
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["iam:tenant:read"])),
@@ -37,7 +47,7 @@ pub async fn list_tenants(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Query(params): Query<ListTenantsQuery>,
-) -> Json<CoreResponse<ListTenantsResponse>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Listing all tenants");
 
     let page = params.page.unwrap_or(1);
@@ -48,13 +58,19 @@ pub async fn list_tenants(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户列表读作用域失败: {}", e);
-            return Json(CoreResponse::error("创建租户列表读作用域失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "创建租户列表读作用域失败",
+            );
         }
     };
     let tenants_result: Result<Vec<Tenant>, sqlx::Error> = match (params.search, params.status, params.plan) {
@@ -148,7 +164,10 @@ pub async fn list_tenants(
         Ok(rows) => rows,
         Err(e) => {
             tracing::error!("[Tenant] 查询租户列表失败: {}", e);
-            return Json(CoreResponse::error("查询租户列表失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "查询租户列表失败",
+            );
         }
     };
 
@@ -169,7 +188,10 @@ pub async fn list_tenants(
         Ok(n) => n,
         Err(e) => {
             tracing::error!("[Tenant] 统计租户总数失败: {}", e);
-            return Json(CoreResponse::error("统计租户总数失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "统计租户总数失败",
+            );
         }
     };
 
@@ -182,7 +204,11 @@ pub async fn list_tenants(
         page_size,
     };
 
-    Json(CoreResponse::success(response, "Tenants retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(response, "Tenants retrieved")),
+    )
+        .into_response()
 }
 
 /// Get tenant by ID
@@ -194,38 +220,50 @@ pub async fn list_tenants(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 id GET"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 id GET"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn get_tenant(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<Tenant>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户读作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
-    let tenant: Option<Tenant> = sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at FROM public.core_tenants WHERE deleted_at IS NULL AND id = $1")
+    let tenant: Option<Tenant> = match  sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at FROM public.core_tenants WHERE deleted_at IS NULL AND id = $1")
         .bind(id)
         .fetch_optional(&mut scope)
-        .await
-        .unwrap_or(None);
+        .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户详情失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取租户详情失败");
+        }
+    };
 
     let _ = scope.commit().await;
 
     match tenant {
-        Some(t) => Json(CoreResponse::success(t, "Tenant retrieved")),
-        None => Json(CoreResponse::error("Tenant not found")),
+        Some(t) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(t, "Tenant retrieved")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -238,38 +276,50 @@ pub async fn get_tenant(
     params(
         ("code" = String, Path, description = "租户代码"),
     ),
-    responses((status = 200, description = "租户 code GET"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 code GET"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn get_tenant_by_code(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(code): Path<String>,
-) -> Json<CoreResponse<Tenant>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting tenant by code: {}", code);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户读作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
-    let tenant: Option<Tenant> = sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at  FROM public.core_tenants WHERE deleted_at IS NULL AND code = $1")
+    let tenant: Option<Tenant> = match  sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at  FROM public.core_tenants WHERE deleted_at IS NULL AND code = $1")
         .bind(&code)
         .fetch_optional(&mut scope)
-        .await
-        .unwrap_or(None);
+        .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户详情失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取租户详情失败");
+        }
+    };
 
     let _ = scope.commit().await;
 
     match tenant {
-        Some(t) => Json(CoreResponse::success(t, "Tenant retrieved")),
-        None => Json(CoreResponse::error("Tenant not found")),
+        Some(t) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(t, "Tenant retrieved")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -285,22 +335,25 @@ pub async fn create_tenant(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Json(req): Json<CreateTenantRequest>,
-) -> Json<CoreResponse<Tenant>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Creating tenant: {}", req.name);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to create tenant: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to create tenant: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to create tenant: {}", e),
+            );
         }
     };
 
@@ -343,11 +396,11 @@ pub async fn create_tenant(
                 sync_result.permissions_synced,
                 sync_result.modules_enabled.len()
             );
-            Json(CoreResponse::success(tenant, "Tenant created"))
+            (axum::http::StatusCode::OK, Json(CoreResponse::success(tenant, "Tenant created"))).into_response()
         }
         Err(e) => {
             tracing::error!("Failed to create tenant: {}", e);
-            Json(CoreResponse::error(&format!("Failed to create tenant: {}", e)))
+            core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &format!("Failed to create tenant: {}", e))
         }
     }
 }
@@ -696,33 +749,42 @@ pub async fn onboard_tenant(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Json(req): Json<OnboardTenantRequest>,
-) -> Json<CoreResponse<OnboardTenantResponse>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Onboarding tenant: {}", req.name);
 
     if req.name.trim().is_empty() || req.code.trim().is_empty() {
-        return Json(CoreResponse::error("Tenant name and code are required"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Tenant name and code are required",
+        );
     }
     if req.admin_username.trim().is_empty() || req.admin_email.trim().is_empty() {
-        return Json(CoreResponse::error("Admin username and email are required"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Admin username and email are required",
+        );
     }
     if let Err(message) = validate_password_strength(&req.admin_password) {
-        return Json(CoreResponse::error(&message));
+        return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &message);
     }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     // SAVEPOINT：失败路径的 rollback 回滚到保存点，避免把半成品写入随请求事务一起提交。
     let mut tx = match state.db.scope_savepoint_system(txn).await {
         Ok(tx) => tx,
         Err(e) => {
             tracing::error!("Failed to begin onboarding transaction: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to start transaction: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to start transaction: {}", e),
+            );
         }
     };
 
@@ -750,10 +812,10 @@ pub async fn onboard_tenant(
         Err(e) => {
             let _ = tx.rollback().await;
             tracing::error!("Failed to create tenant during onboarding: {}", e);
-            return Json(CoreResponse::error(&format!(
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &format!(
                 "Failed to create tenant: {}",
                 e
-            )));
+            ));
         }
     };
 
@@ -774,7 +836,10 @@ pub async fn onboard_tenant(
         Err(e) => {
             let _ = tx.rollback().await;
             tracing::error!("Failed to seed tenant defaults: {}", e);
-            return Json(CoreResponse::error(&e.to_string()));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &e.to_string(),
+            );
         }
     };
 
@@ -784,15 +849,18 @@ pub async fn onboard_tenant(
     if let Err(e) = activate_basic_modules(&mut tx, tenant.id).await {
         let _ = tx.rollback().await;
         tracing::error!("Failed to activate basic modules: {}", e);
-        return Json(CoreResponse::error(&e.to_string()));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            &e.to_string(),
+        );
     }
 
     if let Err(e) = tx.commit().await {
         tracing::error!("Failed to commit onboarding: {}", e);
-        return Json(CoreResponse::error(&format!(
-            "Failed to commit onboarding: {}",
-            e
-        )));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("Failed to commit onboarding: {}", e),
+        );
     }
 
     tracing::info!(
@@ -801,15 +869,19 @@ pub async fn onboard_tenant(
         req.admin_username
     );
 
-    Json(CoreResponse::success(
-        OnboardTenantResponse {
-            tenant,
-            admin_user_id,
-            admin_username: req.admin_username,
-            admin_email: req.admin_email,
-        },
-        "Tenant onboarded",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            OnboardTenantResponse {
+                tenant,
+                admin_user_id,
+                admin_username: req.admin_username,
+                admin_email: req.admin_email,
+            },
+            "Tenant onboarded",
+        )),
+    )
+        .into_response()
 }
 
 /// Update tenant
@@ -821,26 +893,29 @@ pub async fn onboard_tenant(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 id PUT"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 id PUT"), (status = 500, description = "服务内部错误"), (status = 400, description = "请求参数错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn update_tenant(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateTenantRequest>,
-) -> Json<CoreResponse<Tenant>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Updating tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户写作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
     let status = match req.status.as_deref() {
@@ -848,9 +923,10 @@ pub async fn update_tenant(
         Some(raw) => match TenantStatus::from_db_str(raw) {
             Some(parsed) => Some(parsed.as_db_str()),
             None => {
-                return Json(CoreResponse::error(
+                return core_err(
+                    axum::http::StatusCode::BAD_REQUEST,
                     "invalid tenant status, allowed: active/suspended/trial/deleted",
-                ))
+                )
             }
         },
     };
@@ -885,7 +961,10 @@ pub async fn update_tenant(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, tenant = %id, "租户更新返回行查询失败");
-            return Json(CoreResponse::error("租户更新失败，请重试"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户更新失败，请重试",
+            );
         }
     };
 
@@ -908,9 +987,13 @@ pub async fn update_tenant(
                     sync_result.permissions_synced
                 );
             }
-            Json(CoreResponse::success(t, "Tenant updated"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(t, "Tenant updated")),
+            )
+                .into_response()
         }
-        None => Json(CoreResponse::error("Tenant not found")),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -923,28 +1006,31 @@ pub async fn update_tenant(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 activate POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 activate POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn activate_tenant(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<Tenant>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Activating tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户写作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
-    let tenant: Option<Tenant> = sqlx::query_as(
+    let tenant: Option<Tenant> = match sqlx::query_as(
         r#"
         UPDATE public.core_tenants
         SET status = 'active', activated_at = NOW(), updated_at = NOW()
@@ -955,13 +1041,26 @@ pub async fn activate_tenant(
     .bind(id)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 更新租户状态失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "更新租户状态失败",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
     match tenant {
-        Some(t) => Json(CoreResponse::success(t, "Tenant activated")),
-        None => Json(CoreResponse::error("Tenant not found")),
+        Some(t) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(t, "Tenant activated")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -974,28 +1073,31 @@ pub async fn activate_tenant(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 suspend POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 suspend POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn suspend_tenant(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<Tenant>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Suspending tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户写作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
-    let tenant: Option<Tenant> = sqlx::query_as(
+    let tenant: Option<Tenant> = match sqlx::query_as(
         r#"
         UPDATE public.core_tenants
         SET status = 'suspended', suspended_at = NOW(), updated_at = NOW()
@@ -1006,13 +1108,26 @@ pub async fn suspend_tenant(
     .bind(id)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 更新租户状态失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "更新租户状态失败",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
     match tenant {
-        Some(t) => Json(CoreResponse::success(t, "Tenant suspended")),
-        None => Json(CoreResponse::error("Tenant not found")),
+        Some(t) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(t, "Tenant suspended")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -1026,32 +1141,40 @@ pub async fn suspend_tenant(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 quota GET"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 quota GET"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn get_tenant_quota(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<TenantQuotaResponse>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting quota for tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户读作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
-    let tenant: Option<Tenant> = sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at FROM public.core_tenants WHERE deleted_at IS NULL AND id = $1")
+    let tenant: Option<Tenant> = match  sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at FROM public.core_tenants WHERE deleted_at IS NULL AND id = $1")
         .bind(id)
         .fetch_optional(&mut scope)
-        .await
-        .unwrap_or(None);
+        .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户配额失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取租户配额失败");
+        }
+    };
 
     match tenant {
         Some(t) => {
@@ -1111,9 +1234,13 @@ pub async fn get_tenant_quota(
                 },
             };
 
-            Json(CoreResponse::success(quota, "Quota retrieved"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(quota, "Quota retrieved")),
+            )
+                .into_response()
         }
-        None => Json(CoreResponse::error("Tenant not found")),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -1132,35 +1259,54 @@ pub async fn list_tenant_modules(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<Vec<TenantModule>>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Listing modules for tenant: {}", tenant_id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户模块读作用域失败: {}", e);
-            return Json(CoreResponse::success(Vec::new(), "Modules retrieved"));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    Vec::<TenantModule>::new(),
+                    "Modules retrieved",
+                )),
+            )
+                .into_response();
         }
     };
     // W12-A1：可见性由 RLS 策略裁决——母版行（company_id IS NULL）租户内所有公司可见；
     // 公司行仅本司可见；母公司经 erp.company_readable 可读子公司。handler 只做租户边界过滤，
     // 不在此重复公司谓词，避免与策略口径漂移。返回 company_id 供调用方区分母版/公司行。
-    let modules: Vec<TenantModule> = sqlx::query_as(
+    let modules: Vec<TenantModule> = match  sqlx::query_as(
         "SELECT id, tenant_id, company_id, module_code, module_name, tier, is_active, activated_at, expires_at  FROM public.core_tenant_modules WHERE ($1::uuid IS NULL OR tenant_id = $1) ORDER BY activated_at DESC",
     )
     .bind(tenant_id)
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户模块失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取租户模块失败");
+        }
+    };
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(modules, "Modules retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(modules, "Modules retrieved")),
+    )
+        .into_response()
 }
 
 /// Activate module for tenant
@@ -1179,7 +1325,7 @@ pub async fn activate_module(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path((tenant_id, module_code)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<TenantModule>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Tenant] Activating module {} for tenant: {}",
         module_code,
@@ -1190,22 +1336,25 @@ pub async fn activate_module(
     // 缺少公司上下文直接失败，不再退回「租户级」写入（那会落到母版行或他司行上）。
     let company_id = match require_company_context("开通模块") {
         Ok(id) => id,
-        Err(message) => return Json(CoreResponse::error(&message)),
+        Err(message) => return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &message),
     };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to activate module: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to activate module: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to activate module: {}", e),
+            );
         }
     };
 
@@ -1226,14 +1375,18 @@ pub async fn activate_module(
     {
         Ok(module) => {
             let _ = scope.commit().await;
-            Json(CoreResponse::success(module, "Module activated"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(module, "Module activated")),
+            )
+                .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to activate module: {}", e);
-            Json(CoreResponse::error(&format!(
-                "Failed to activate module: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to activate module: {}", e),
+            )
         }
     }
 }
@@ -1248,13 +1401,13 @@ pub async fn activate_module(
         ("tenant_id" = String, Path, description = "路径参数"),
         ("module_code" = String, Path, description = "模块代码"),
     ),
-    responses((status = 200, description = "租户 deactivate POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 deactivate POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn deactivate_module(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path((tenant_id, module_code)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<TenantModule>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Tenant] Deactivating module {} for tenant: {}",
         module_code,
@@ -1265,19 +1418,22 @@ pub async fn deactivate_module(
     // 这条 UPDATE 命中。缺少公司上下文或找不到公司行都显式失败，不静默返回成功。
     let company_id = match require_company_context("停用模块") {
         Ok(id) => id,
-        Err(message) => return Json(CoreResponse::error(&message)),
+        Err(message) => return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, &message),
     };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建模块写作用域失败: {}", e);
-            return Json(CoreResponse::error("Module not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Module not found");
         }
     };
     let updated: Result<Option<TenantModule>, sqlx::Error> = sqlx::query_as(
@@ -1297,16 +1453,21 @@ pub async fn deactivate_module(
     let _ = scope.commit().await;
 
     match updated {
-        Ok(Some(m)) => Json(CoreResponse::success(m, "Module deactivated")),
-        Ok(None) => Json(CoreResponse::error(
+        Ok(Some(m)) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(m, "Module deactivated")),
+        )
+            .into_response(),
+        Ok(None) => core_err(
+            axum::http::StatusCode::NOT_FOUND,
             "模块开通记录不存在或不属于当前公司（母版行不可停用）",
-        )),
+        ),
         Err(e) => {
             tracing::error!("Failed to deactivate module: {}", e);
-            Json(CoreResponse::error(&format!(
-                "Failed to deactivate module: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to deactivate module: {}", e),
+            )
         }
     }
 }
@@ -1326,19 +1487,22 @@ pub async fn delete_tenant(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<String>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Deleting tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户写作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
     let result = sqlx::query("UPDATE public.core_tenants SET deleted_at = NOW() WHERE id = $1")
@@ -1349,10 +1513,12 @@ pub async fn delete_tenant(
     let _ = scope.commit().await;
 
     match result {
-        Ok(r) if r.rows_affected() > 0 => {
-            Json(CoreResponse::success(id.to_string(), "Tenant deleted"))
-        }
-        _ => Json(CoreResponse::error("Tenant not found")),
+        Ok(r) if r.rows_affected() > 0 => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(id.to_string(), "Tenant deleted")),
+        )
+            .into_response(),
+        _ => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -1372,7 +1538,7 @@ pub async fn get_tenant_users(
     State(state): State<AppState>,
     Path(tenant_id): Path<Uuid>,
     Query(params): Query<ListTenantUsersQuery>,
-) -> Json<CoreResponse<ListTenantUsersResponse>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting users for tenant: {}", tenant_id);
 
     let page = params.page.unwrap_or(1);
@@ -1382,21 +1548,28 @@ pub async fn get_tenant_users(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户成员读作用域失败: {}", e);
-            return Json(CoreResponse::success(
-                ListTenantUsersResponse {
-                    items: Vec::new(),
-                    total: 0,
-                    page,
-                    page_size,
-                },
-                "Tenant users retrieved",
-            ));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    ListTenantUsersResponse {
+                        items: Vec::new(),
+                        total: 0,
+                        page,
+                        page_size,
+                    },
+                    "Tenant users retrieved",
+                )),
+            )
+                .into_response();
         }
     };
     let users: Vec<TenantUser> = match (params.search, params.role, params.status) {
@@ -1546,7 +1719,11 @@ pub async fn get_tenant_users(
         page_size,
     };
 
-    Json(CoreResponse::success(response, "Tenant users retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(response, "Tenant users retrieved")),
+    )
+        .into_response()
 }
 
 /// Invite member to tenant
@@ -1565,7 +1742,7 @@ pub async fn invite_member(
     State(state): State<AppState>,
     Path(tenant_id): Path<Uuid>,
     Json(req): Json<InviteMemberRequest>,
-) -> Json<CoreResponse<TenantUser>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Tenant] Inviting member {} to tenant: {}",
         req.email,
@@ -1586,16 +1763,19 @@ pub async fn invite_member(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to invite member: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to invite member: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to invite member: {}", e),
+            );
         }
     };
 
@@ -1618,13 +1798,17 @@ pub async fn invite_member(
     let _ = scope.commit().await;
 
     match result {
-        Ok(_) => Json(CoreResponse::success(tenant_user, "Member invited")),
+        Ok(_) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(tenant_user, "Member invited")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("Failed to invite member: {}", e);
-            Json(CoreResponse::error(&format!(
-                "Failed to invite member: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to invite member: {}", e),
+            )
         }
     }
 }
@@ -1639,13 +1823,13 @@ pub async fn invite_member(
         ("id" = String, Path, description = "租户 ID"),
         ("user_id" = String, Path, description = "路径参数"),
     ),
-    responses((status = 200, description = "租户 user_id DELETE"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 user_id DELETE"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn remove_member(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path((tenant_id, user_id)): Path<(Uuid, Uuid)>,
-) -> Json<CoreResponse<String>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Tenant] Removing user {} from tenant: {}",
         user_id,
@@ -1655,13 +1839,16 @@ pub async fn remove_member(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户成员写作用域失败: {}", e);
-            return Json(CoreResponse::error("Member not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Member not found");
         }
     };
     let result = sqlx::query(
@@ -1675,10 +1862,12 @@ pub async fn remove_member(
     let _ = scope.commit().await;
 
     match result {
-        Ok(r) if r.rows_affected() > 0 => {
-            Json(CoreResponse::success(user_id.to_string(), "Member removed"))
-        }
-        _ => Json(CoreResponse::error("Member not found")),
+        Ok(r) if r.rows_affected() > 0 => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(user_id.to_string(), "Member removed")),
+        )
+            .into_response(),
+        _ => core_err(axum::http::StatusCode::NOT_FOUND, "Member not found"),
     }
 }
 
@@ -1692,14 +1881,14 @@ pub async fn remove_member(
         ("id" = String, Path, description = "租户 ID"),
         ("user_id" = String, Path, description = "路径参数"),
     ),
-    responses((status = 200, description = "租户 role PUT"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 role PUT"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn update_member_role(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path((tenant_id, user_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateMemberRoleRequest>,
-) -> Json<CoreResponse<TenantUser>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Tenant] Updating role for user {} in tenant: {}",
         user_id,
@@ -1709,16 +1898,19 @@ pub async fn update_member_role(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户成员写作用域失败: {}", e);
-            return Json(CoreResponse::error("Member not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Member not found");
         }
     };
-    let user: Option<TenantUser> = sqlx::query_as(
+    let user: Option<TenantUser> = match sqlx::query_as(
         r#"
         UPDATE public.core_tenant_users
         SET role = $1, status = $2
@@ -1732,13 +1924,26 @@ pub async fn update_member_role(
     .bind(user_id)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 更新成员角色失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "更新成员角色失败",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
     match user {
-        Some(u) => Json(CoreResponse::success(u, "Member role updated")),
-        None => Json(CoreResponse::error("Member not found")),
+        Some(u) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(u, "Member role updated")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Member not found"),
     }
 }
 
@@ -1757,29 +1962,36 @@ pub async fn get_tenant_stats(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<TenantStats>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting stats for tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户统计读作用域失败: {}", e);
-            return Json(CoreResponse::success(
-                TenantStats {
-                    total_users: 0,
-                    active_users: 0,
-                    storage_used_gb: 0.0,
-                    api_requests_today: 0,
-                    monthly_active_users: 0,
-                    last_30d_logins: 0,
-                },
-                "Tenant stats retrieved",
-            ));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    TenantStats {
+                        total_users: 0,
+                        active_users: 0,
+                        storage_used_gb: 0.0,
+                        api_requests_today: 0,
+                        monthly_active_users: 0,
+                        last_30d_logins: 0,
+                    },
+                    "Tenant stats retrieved",
+                )),
+            )
+                .into_response();
         }
     };
     let total_users: i32 = sqlx::query_scalar(
@@ -1845,7 +2057,11 @@ pub async fn get_tenant_stats(
         last_30d_logins: active_users * 5,
     };
 
-    Json(CoreResponse::success(stats, "Tenant stats retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(stats, "Tenant stats retrieved")),
+    )
+        .into_response()
 }
 
 /// Get usage metrics
@@ -1857,34 +2073,41 @@ pub async fn get_tenant_stats(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 usage GET"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 usage GET"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn get_usage_metrics(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<UsageMetrics>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting usage metrics for tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户用量读作用域失败: {}", e);
-            return Json(CoreResponse::success(
-                UsageMetrics {
-                    tenant_id: id,
-                    users_count: 0,
-                    storage_used_gb: 0.0,
-                    api_requests_today: 0,
-                    updated_at: chrono::Utc::now(),
-                },
-                "Usage metrics retrieved",
-            ));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    UsageMetrics {
+                        tenant_id: id,
+                        users_count: 0,
+                        storage_used_gb: 0.0,
+                        api_requests_today: 0,
+                        updated_at: chrono::Utc::now(),
+                    },
+                    "Usage metrics retrieved",
+                )),
+            )
+                .into_response();
         }
     };
     let users_count: i32 = sqlx::query_scalar(
@@ -1938,7 +2161,11 @@ pub async fn get_usage_metrics(
         updated_at: chrono::Utc::now(),
     };
 
-    Json(CoreResponse::success(metrics, "Usage metrics retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(metrics, "Usage metrics retrieved")),
+    )
+        .into_response()
 }
 
 /// Get billing info
@@ -1950,34 +2177,46 @@ pub async fn get_usage_metrics(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 billing GET"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 billing GET"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn get_billing_info(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<TenantBillingInfo>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting billing info for tenant: {}", id);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户计费读作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
-    let row = sqlx::query(
+    let row = match sqlx::query(
         "SELECT plan, status FROM public.core_tenants WHERE deleted_at IS NULL AND id = $1",
     )
     .bind(id)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户账单失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户账单失败",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
@@ -2000,12 +2239,16 @@ pub async fn get_billing_info(
                 next_billing_date: chrono::Utc::now() + chrono::Duration::days(30),
                 status,
             };
-            Json(CoreResponse::success(
-                billing_info,
-                "Billing info retrieved",
-            ))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    billing_info,
+                    "Billing info retrieved",
+                )),
+            )
+                .into_response()
         }
-        None => Json(CoreResponse::error("Tenant not found")),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -2018,16 +2261,20 @@ pub async fn get_billing_info(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 invoices GET"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 invoices GET"), (status = 500, description = "服务内部错误"), (status = 400, description = "请求参数错误"))
 )]
 pub async fn get_invoices(
     State(_state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> Json<CoreResponse<Vec<TenantInvoice>>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting invoices for tenant: {}", id);
 
     let invoices: Vec<TenantInvoice> = Vec::new();
-    Json(CoreResponse::success(invoices, "Invoices retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(invoices, "Invoices retrieved")),
+    )
+        .into_response()
 }
 
 /// Get current tenant context
@@ -2042,7 +2289,7 @@ pub async fn get_current_tenant_context(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<CoreResponse<TenantContext>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Tenant] Getting current tenant context for user: {}",
         claims.sub
@@ -2050,7 +2297,7 @@ pub async fn get_current_tenant_context(
 
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
-        Err(_) => return Json(CoreResponse::error("Invalid user ID")),
+        Err(_) => return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid user ID"),
     };
 
     // Get tenant_id from JWT or look up user's first tenant
@@ -2058,7 +2305,10 @@ pub async fn get_current_tenant_context(
         match Uuid::parse_str(tid) {
             Ok(id) => id,
             Err(_) => {
-                return Json(CoreResponse::error("Invalid tenant ID in token"));
+                return core_err(
+                    axum::http::StatusCode::BAD_REQUEST,
+                    "Invalid tenant ID in token",
+                );
             }
         }
     } else {
@@ -2066,13 +2316,19 @@ pub async fn get_current_tenant_context(
         let mut guard = txn_arc.lock().await;
         let Some(txn) = guard.as_mut() else {
             tracing::error!("rls txn missing: RLS 事务中间件未注入");
-            return Json(CoreResponse::error("数据库事务上下文缺失"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "数据库事务上下文缺失",
+            );
         };
         let mut scope = match state.db.scope_with(txn).await {
             Ok(scope) => scope,
             Err(e) => {
                 tracing::error!("[Tenant] DB query error: {}", e);
-                return Json(CoreResponse::error(&format!("DB error: {}", e)));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("DB error: {}", e),
+                );
             }
         };
         let membership = sqlx::query_scalar::<_, Uuid>(
@@ -2086,11 +2342,17 @@ pub async fn get_current_tenant_context(
             Ok(Some(tid)) => tid,
             Ok(None) => {
                 tracing::warn!("[Tenant] No tenant found for user: {}", user_id);
-                return Json(CoreResponse::error("No tenant membership found"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "No tenant membership found",
+                );
             }
             Err(e) => {
                 tracing::error!("[Tenant] DB query error: {}", e);
-                return Json(CoreResponse::error(&format!("DB error: {}", e)));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("DB error: {}", e),
+                );
             }
         }
     };
@@ -2105,7 +2367,11 @@ pub async fn get_current_tenant_context(
         permissions,
     };
 
-    Json(CoreResponse::success(context, "Tenant context retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(context, "Tenant context retrieved")),
+    )
+        .into_response()
 }
 
 /// Get my tenants
@@ -2120,12 +2386,12 @@ pub async fn get_my_tenants(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<CoreResponse<Vec<Tenant>>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting my tenants for user: {}", claims.sub);
 
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
-        Err(_) => return Json(CoreResponse::error("Invalid user ID")),
+        Err(_) => return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid user ID"),
     };
 
     let opt_tenant_id: Option<Uuid> = if claims.is_superuser {
@@ -2139,16 +2405,26 @@ pub async fn get_my_tenants(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建我的租户读作用域失败: {}", e);
-            return Json(CoreResponse::success(Vec::new(), "My tenants retrieved"));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    Vec::<Tenant>::new(),
+                    "My tenants retrieved",
+                )),
+            )
+                .into_response();
         }
     };
-    let tenants: Vec<Tenant> = sqlx::query_as(
+    let tenants: Vec<Tenant> = match  sqlx::query_as(
         "SELECT t.* FROM public.core_tenants t
          INNER JOIN public.core_tenant_users tu ON t.id = tu.tenant_id
          WHERE t.deleted_at IS NULL AND tu.user_id = $1 AND tu.status = 'active' AND ($2::uuid IS NULL OR t.tenant_id = $2)
@@ -2157,12 +2433,21 @@ pub async fn get_my_tenants(
     .bind(user_id)
     .bind(opt_tenant_id)
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取我的租户列表失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取我的租户列表失败");
+        }
+    };
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(tenants, "My tenants retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(tenants, "My tenants retrieved")),
+    )
+        .into_response()
 }
 
 /// Switch tenant response with new token
@@ -2185,14 +2470,14 @@ pub struct SwitchTenantResponse {
     security(("BearerAuth" = ["admin:iam:tenant:write"])),
     path = "/tenant/switch",
     tag = "Core-Tenant",
-    responses((status = 200, description = "租户 switch POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 switch POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn switch_tenant(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<SwitchTenantRequest>,
-) -> Json<CoreResponse<SwitchTenantResponse>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Tenant] Switching to tenant: {} for user: {}",
         req.tenant_id,
@@ -2201,40 +2486,56 @@ pub async fn switch_tenant(
 
     let tenant_id = match Uuid::parse_str(&req.tenant_id) {
         Ok(id) => id,
-        Err(_) => return Json(CoreResponse::error("Invalid tenant ID")),
+        Err(_) => return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid tenant ID"),
     };
 
     let user_id = match Uuid::parse_str(&claims.sub) {
         Ok(id) => id,
-        Err(_) => return Json(CoreResponse::error("Invalid user ID")),
+        Err(_) => return core_err(axum::http::StatusCode::BAD_REQUEST, "Invalid user ID"),
     };
 
     // 验证用户是否属于该租户
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户切换读作用域失败: {}", e);
-            return Json(CoreResponse::error("用户不属于该租户或租户已禁用"));
+            return core_err(
+                axum::http::StatusCode::FORBIDDEN,
+                "用户不属于该租户或租户已禁用",
+            );
         }
     };
-    let tenant_member: Option<(Uuid, String)> = sqlx::query_as(
+    let tenant_member: Option<(Uuid, String)> = match  sqlx::query_as(
         "SELECT tenant_id, role FROM public.core_tenant_users
          WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND user_id = $2 AND status = 'active'",
     )
     .bind(tenant_id)
     .bind(user_id)
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户成员关系失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取租户成员关系失败");
+        }
+    };
 
     let (_member_tenant_id, _member_role) = match tenant_member {
         Some(m) => m,
-        None => return Json(CoreResponse::error("用户不属于该租户或租户已禁用")),
+        None => {
+            return core_err(
+                axum::http::StatusCode::FORBIDDEN,
+                "用户不属于该租户或租户已禁用",
+            )
+        }
     };
 
     // 获取租户信息
@@ -2246,7 +2547,7 @@ pub async fn switch_tenant(
             Ok(v) => v,
             Err(e) => {
                 tracing::error!(error = %e, tenant = %tenant_id, "切换租户时的租户信息查询失败");
-                return Json(CoreResponse::error("租户信息查询失败，请重试"));
+                return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "租户信息查询失败，请重试");
             }
         };
 
@@ -2254,7 +2555,7 @@ pub async fn switch_tenant(
 
     let tenant = match tenant {
         Some(t) => t,
-        None => return Json(CoreResponse::error("Tenant not found")),
+        None => return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     };
 
     // 生成新的 JWT token（带新的 tenant_id）
@@ -2284,7 +2585,10 @@ pub async fn switch_tenant(
         Ok(token) => token,
         Err(e) => {
             tracing::error!("JWT 编码失败: {:?}", e);
-            return Json(CoreResponse::error("Token 生成失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Token 生成失败",
+            );
         }
     };
 
@@ -2295,7 +2599,11 @@ pub async fn switch_tenant(
         tenant,
     };
 
-    Json(CoreResponse::success(response, "Tenant switched"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(response, "Tenant switched")),
+    )
+        .into_response()
 }
 
 /// Get tenant by slug (alias for code)
@@ -2313,32 +2621,44 @@ pub async fn get_tenant_by_slug(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(slug): Path<String>,
-) -> Json<CoreResponse<Tenant>> {
+) -> axum::response::Response {
     tracing::info!("[Tenant] Getting tenant by slug: {}", slug);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户读作用域失败: {}", e);
-            return Json(CoreResponse::error("Tenant not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found");
         }
     };
-    let tenant: Option<Tenant> = sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at  FROM public.core_tenants WHERE deleted_at IS NULL AND code = $1")
+    let tenant: Option<Tenant> = match  sqlx::query_as("SELECT id, name, code, tenant_type, plan, license_type, license_expires_at, database_host, database_port, database_name, quota_users, quota_storage_gb, quota_api_calls, quota_plugins, features, status, trial_expires_at, created_at, updated_at, activated_at, suspended_at  FROM public.core_tenants WHERE deleted_at IS NULL AND code = $1")
         .bind(&slug)
         .fetch_optional(&mut scope)
-        .await
-        .unwrap_or(None);
+        .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户详情失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取租户详情失败");
+        }
+    };
 
     let _ = scope.commit().await;
 
     match tenant {
-        Some(t) => Json(CoreResponse::success(t, "Tenant retrieved")),
-        None => Json(CoreResponse::error("Tenant not found")),
+        Some(t) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(t, "Tenant retrieved")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Tenant not found"),
     }
 }
 
@@ -2447,12 +2767,19 @@ pub async fn get_tenant_settings(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_get(&state, &tenant_id, TENANT_SETTINGS_PREFIX, &txn_arc).await {
-        Ok(v) => Json(CoreResponse::success(v, "Tenant settings retrieved")),
+        Ok(v) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(v, "Tenant settings retrieved")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] get settings failed: {}", e);
-            Json(CoreResponse::error("读取租户配置失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户配置失败",
+            )
         }
     }
 }
@@ -2474,7 +2801,7 @@ pub async fn update_tenant_settings(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_put(
         &state,
         &tenant_id,
@@ -2484,10 +2811,17 @@ pub async fn update_tenant_settings(
     )
     .await
     {
-        Ok(()) => Json(CoreResponse::success(payload, "Tenant settings updated")),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(payload, "Tenant settings updated")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] update settings failed: {}", e);
-            Json(CoreResponse::error("写入租户配置失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "写入租户配置失败",
+            )
         }
     }
 }
@@ -2508,12 +2842,19 @@ pub async fn get_tenant_branding(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_get(&state, &tenant_id, TENANT_BRANDING_PREFIX, &txn_arc).await {
-        Ok(v) => Json(CoreResponse::success(v, "Tenant branding retrieved")),
+        Ok(v) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(v, "Tenant branding retrieved")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] get branding failed: {}", e);
-            Json(CoreResponse::error("读取租户品牌配置失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户品牌配置失败",
+            )
         }
     }
 }
@@ -2535,7 +2876,7 @@ pub async fn update_tenant_branding(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_put(
         &state,
         &tenant_id,
@@ -2545,10 +2886,17 @@ pub async fn update_tenant_branding(
     )
     .await
     {
-        Ok(()) => Json(CoreResponse::success(payload, "Tenant branding updated")),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(payload, "Tenant branding updated")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] update branding failed: {}", e);
-            Json(CoreResponse::error("写入租户品牌配置失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "写入租户品牌配置失败",
+            )
         }
     }
 }
@@ -2654,15 +3002,22 @@ pub async fn get_tenant_features(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_features_read(&state, &tenant_id, &txn_arc).await {
-        Ok(m) => Json(CoreResponse::success(
-            tenant_features_to_array(&m),
-            "Tenant features retrieved",
-        )),
+        Ok(m) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                tenant_features_to_array(&m),
+                "Tenant features retrieved",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] get features failed: {}", e);
-            Json(CoreResponse::error("读取租户特性失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户特性失败",
+            )
         }
     }
 }
@@ -2684,21 +3039,28 @@ pub async fn update_tenant_features(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let map = match payload.get("features").and_then(|v| v.as_object()) {
         Some(m) => m.clone(),
         None => {
-            return Json(CoreResponse::error("缺少 features 字段"));
+            return core_err(axum::http::StatusCode::BAD_REQUEST, "缺少 features 字段");
         }
     };
     match tenant_features_write(&state, &tenant_id, &map, &txn_arc).await {
-        Ok(()) => Json(CoreResponse::success(
-            tenant_features_to_array(&map),
-            "Tenant features updated",
-        )),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                tenant_features_to_array(&map),
+                "Tenant features updated",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] update features failed: {}", e);
-            Json(CoreResponse::error("写入租户特性失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "写入租户特性失败",
+            )
         }
     }
 }
@@ -2733,12 +3095,19 @@ pub async fn enable_tenant_feature(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, feature)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_features_set(&state, &tenant_id, &feature, true, &txn_arc).await {
-        Ok(v) => Json(CoreResponse::success(v, "Feature enabled")),
+        Ok(v) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(v, "Feature enabled")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] enable feature failed: {}", e);
-            Json(CoreResponse::error("启用租户特性失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "启用租户特性失败",
+            )
         }
     }
 }
@@ -2760,12 +3129,19 @@ pub async fn disable_tenant_feature(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, feature)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_features_set(&state, &tenant_id, &feature, false, &txn_arc).await {
-        Ok(v) => Json(CoreResponse::success(v, "Feature disabled")),
+        Ok(v) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(v, "Feature disabled")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] disable feature failed: {}", e);
-            Json(CoreResponse::error("禁用租户特性失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "禁用租户特性失败",
+            )
         }
     }
 }
@@ -2834,15 +3210,22 @@ pub async fn get_tenant_domains(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_array(&state, &tenant_id, TENANT_DOMAINS_PREFIX, &txn_arc).await {
-        Ok(a) => Json(CoreResponse::success(
-            serde_json::Value::Array(a),
-            "Tenant domains retrieved",
-        )),
+        Ok(a) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::Value::Array(a),
+                "Tenant domains retrieved",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] get domains failed: {}", e);
-            Json(CoreResponse::error("读取租户域名失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户域名失败",
+            )
         }
     }
 }
@@ -2864,24 +3247,27 @@ pub async fn add_tenant_domain(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let domain = payload.get("domain").and_then(|v| v.as_str()).unwrap_or("");
     if domain.is_empty() {
-        return Json(CoreResponse::error("缺少 domain 字段"));
+        return core_err(axum::http::StatusCode::BAD_REQUEST, "缺少 domain 字段");
     }
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_DOMAINS_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] add domain read failed: {}", e);
-                return Json(CoreResponse::error("读取租户域名失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户域名失败",
+                );
             }
         };
     if arr
         .iter()
         .any(|d| d.get("domain").and_then(|v| v.as_str()) == Some(domain))
     {
-        return Json(CoreResponse::error("域名已存在"));
+        return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "域名已存在");
     }
     let entry = serde_json::json!({
         "domain": domain,
@@ -2893,9 +3279,16 @@ pub async fn add_tenant_domain(
         tenant_coll_write(&state, &tenant_id, TENANT_DOMAINS_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] add domain write failed: {}", e);
-        return Json(CoreResponse::error("写入租户域名失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户域名失败",
+        );
     }
-    Json(CoreResponse::success(entry, "Domain added"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(entry, "Domain added")),
+    )
+        .into_response()
 }
 
 /// `DELETE /tenant/{id}/domains/{domain}`
@@ -2915,13 +3308,16 @@ pub async fn remove_tenant_domain(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, domain)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<String>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_DOMAINS_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] remove domain read failed: {}", e);
-                return Json(CoreResponse::error("读取租户域名失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户域名失败",
+                );
             }
         };
     arr.retain(|d| d.get("domain").and_then(|v| v.as_str()) != Some(domain.as_str()));
@@ -2929,9 +3325,16 @@ pub async fn remove_tenant_domain(
         tenant_coll_write(&state, &tenant_id, TENANT_DOMAINS_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] remove domain write failed: {}", e);
-        return Json(CoreResponse::error("写入租户域名失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户域名失败",
+        );
     }
-    Json(CoreResponse::success(domain, "Domain removed"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(domain, "Domain removed")),
+    )
+        .into_response()
 }
 
 /// `GET /tenant/{id}/email-config`
@@ -2950,12 +3353,19 @@ pub async fn get_tenant_email_config(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_get(&state, &tenant_id, TENANT_EMAIL_PREFIX, &txn_arc).await {
-        Ok(v) => Json(CoreResponse::success(v, "Tenant email config retrieved")),
+        Ok(v) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(v, "Tenant email config retrieved")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] get email config failed: {}", e);
-            Json(CoreResponse::error("读取租户邮件配置失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户邮件配置失败",
+            )
         }
     }
 }
@@ -2977,15 +3387,22 @@ pub async fn update_tenant_email_config(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_put(&state, &tenant_id, TENANT_EMAIL_PREFIX, &payload, &txn_arc).await {
-        Ok(()) => Json(CoreResponse::success(
-            payload,
-            "Tenant email config updated",
-        )),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                payload,
+                "Tenant email config updated",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] update email config failed: {}", e);
-            Json(CoreResponse::error("写入租户邮件配置失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "写入租户邮件配置失败",
+            )
         }
     }
 }
@@ -3089,15 +3506,22 @@ pub async fn list_tenant_integrations(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_array(&state, &tenant_id, TENANT_INTEGRATIONS_PREFIX, &txn_arc).await {
-        Ok(a) => Json(CoreResponse::success(
-            serde_json::Value::Array(a),
-            "Integrations retrieved",
-        )),
+        Ok(a) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::Value::Array(a),
+                "Integrations retrieved",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] list integrations failed: {}", e);
-            Json(CoreResponse::error("读取租户集成失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户集成失败",
+            )
         }
     }
 }
@@ -3111,7 +3535,7 @@ pub async fn list_tenant_integrations(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 integrations POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 integrations POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn create_tenant_integration(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -3119,7 +3543,7 @@ pub async fn create_tenant_integration(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut arr = match tenant_setting_array(
         &state,
         &tenant_id,
@@ -3131,7 +3555,10 @@ pub async fn create_tenant_integration(
         Ok(a) => a,
         Err(e) => {
             tracing::error!("[Tenant] create integration read failed: {}", e);
-            return Json(CoreResponse::error("读取租户集成失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户集成失败",
+            );
         }
     };
     let mut entry = payload;
@@ -3159,9 +3586,16 @@ pub async fn create_tenant_integration(
     .await
     {
         tracing::error!("[Tenant] create integration write failed: {}", e);
-        return Json(CoreResponse::error("写入租户集成失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户集成失败",
+        );
     }
-    Json(CoreResponse::success(entry, "Integration created"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(entry, "Integration created")),
+    )
+        .into_response()
 }
 
 /// `PUT /tenant/{id}/integrations/{integration_id}`
@@ -3182,7 +3616,7 @@ pub async fn update_tenant_integration(
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, integration_id)): Path<(Uuid, String)>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut arr = match tenant_setting_array(
         &state,
         &tenant_id,
@@ -3194,14 +3628,17 @@ pub async fn update_tenant_integration(
         Ok(a) => a,
         Err(e) => {
             tracing::error!("[Tenant] update integration read failed: {}", e);
-            return Json(CoreResponse::error("读取租户集成失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户集成失败",
+            );
         }
     };
     let Some(entry) = arr
         .iter_mut()
         .find(|d| d.get("id").and_then(|v| v.as_str()) == Some(integration_id.as_str()))
     else {
-        return Json(CoreResponse::error("集成不存在"));
+        return core_err(axum::http::StatusCode::NOT_FOUND, "集成不存在");
     };
     if let Some(obj) = payload.as_object() {
         if let Some(e) = entry.as_object_mut() {
@@ -3221,9 +3658,16 @@ pub async fn update_tenant_integration(
     .await
     {
         tracing::error!("[Tenant] update integration write failed: {}", e);
-        return Json(CoreResponse::error("写入租户集成失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户集成失败",
+        );
     }
-    Json(CoreResponse::success(entry, "Integration updated"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(entry, "Integration updated")),
+    )
+        .into_response()
 }
 
 /// `DELETE /tenant/{id}/integrations/{integration_id}`
@@ -3243,7 +3687,7 @@ pub async fn delete_tenant_integration(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, integration_id)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<String>> {
+) -> axum::response::Response {
     let mut arr = match tenant_setting_array(
         &state,
         &tenant_id,
@@ -3255,7 +3699,10 @@ pub async fn delete_tenant_integration(
         Ok(a) => a,
         Err(e) => {
             tracing::error!("[Tenant] delete integration read failed: {}", e);
-            return Json(CoreResponse::error("读取租户集成失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户集成失败",
+            );
         }
     };
     arr.retain(|d| d.get("id").and_then(|v| v.as_str()) != Some(integration_id.as_str()));
@@ -3269,9 +3716,16 @@ pub async fn delete_tenant_integration(
     .await
     {
         tracing::error!("[Tenant] delete integration write failed: {}", e);
-        return Json(CoreResponse::error("写入租户集成失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户集成失败",
+        );
     }
-    Json(CoreResponse::success(integration_id, "Integration deleted"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(integration_id, "Integration deleted")),
+    )
+        .into_response()
 }
 
 /// `GET /tenant/{id}/webhooks`
@@ -3290,15 +3744,22 @@ pub async fn list_tenant_webhooks(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_array(&state, &tenant_id, TENANT_WEBHOOKS_PREFIX, &txn_arc).await {
-        Ok(a) => Json(CoreResponse::success(
-            serde_json::Value::Array(a),
-            "Webhooks retrieved",
-        )),
+        Ok(a) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::Value::Array(a),
+                "Webhooks retrieved",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] list webhooks failed: {}", e);
-            Json(CoreResponse::error("读取租户 Webhook 失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户 Webhook 失败",
+            )
         }
     }
 }
@@ -3312,7 +3773,7 @@ pub async fn list_tenant_webhooks(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 webhooks POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 webhooks POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn create_tenant_webhook(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -3320,13 +3781,16 @@ pub async fn create_tenant_webhook(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_WEBHOOKS_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] create webhook read failed: {}", e);
-                return Json(CoreResponse::error("读取租户 Webhook 失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户 Webhook 失败",
+                );
             }
         };
     let mut entry = payload;
@@ -3348,9 +3812,16 @@ pub async fn create_tenant_webhook(
         tenant_coll_write(&state, &tenant_id, TENANT_WEBHOOKS_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] create webhook write failed: {}", e);
-        return Json(CoreResponse::error("写入租户 Webhook 失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户 Webhook 失败",
+        );
     }
-    Json(CoreResponse::success(entry, "Webhook created"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(entry, "Webhook created")),
+    )
+        .into_response()
 }
 
 /// `PUT /tenant/{id}/webhooks/{webhook_id}`
@@ -3371,20 +3842,23 @@ pub async fn update_tenant_webhook(
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, webhook_id)): Path<(Uuid, String)>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_WEBHOOKS_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] update webhook read failed: {}", e);
-                return Json(CoreResponse::error("读取租户 Webhook 失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户 Webhook 失败",
+                );
             }
         };
     let Some(entry) = arr
         .iter_mut()
         .find(|d| d.get("id").and_then(|v| v.as_str()) == Some(webhook_id.as_str()))
     else {
-        return Json(CoreResponse::error("Webhook 不存在"));
+        return core_err(axum::http::StatusCode::NOT_FOUND, "Webhook 不存在");
     };
     if let Some(obj) = payload.as_object() {
         if let Some(e) = entry.as_object_mut() {
@@ -3398,9 +3872,16 @@ pub async fn update_tenant_webhook(
         tenant_coll_write(&state, &tenant_id, TENANT_WEBHOOKS_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] update webhook write failed: {}", e);
-        return Json(CoreResponse::error("写入租户 Webhook 失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户 Webhook 失败",
+        );
     }
-    Json(CoreResponse::success(entry, "Webhook updated"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(entry, "Webhook updated")),
+    )
+        .into_response()
 }
 
 /// `DELETE /tenant/{id}/webhooks/{webhook_id}`
@@ -3413,20 +3894,23 @@ pub async fn update_tenant_webhook(
         ("id" = String, Path, description = "租户 ID"),
         ("webhook_id" = String, Path, description = "路径参数"),
     ),
-    responses((status = 200, description = "租户 webhook_id DELETE"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 webhook_id DELETE"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn delete_tenant_webhook(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, webhook_id)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<String>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_WEBHOOKS_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] delete webhook read failed: {}", e);
-                return Json(CoreResponse::error("读取租户 Webhook 失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户 Webhook 失败",
+                );
             }
         };
     arr.retain(|d| d.get("id").and_then(|v| v.as_str()) != Some(webhook_id.as_str()));
@@ -3434,9 +3918,16 @@ pub async fn delete_tenant_webhook(
         tenant_coll_write(&state, &tenant_id, TENANT_WEBHOOKS_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] delete webhook write failed: {}", e);
-        return Json(CoreResponse::error("写入租户 Webhook 失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户 Webhook 失败",
+        );
     }
-    Json(CoreResponse::success(webhook_id, "Webhook deleted"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(webhook_id, "Webhook deleted")),
+    )
+        .into_response()
 }
 
 /// `POST /tenant/{id}/webhooks/{webhook_id}/test`
@@ -3456,31 +3947,38 @@ pub async fn test_tenant_webhook(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, webhook_id)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let arr = match tenant_setting_array(&state, &tenant_id, TENANT_WEBHOOKS_PREFIX, &txn_arc).await
     {
         Ok(a) => a,
         Err(e) => {
             tracing::error!("[Tenant] test webhook read failed: {}", e);
-            return Json(CoreResponse::error("读取租户 Webhook 失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户 Webhook 失败",
+            );
         }
     };
     if !arr
         .iter()
         .any(|d| d.get("id").and_then(|v| v.as_str()) == Some(webhook_id.as_str()))
     {
-        return Json(CoreResponse::error("Webhook 不存在"));
+        return core_err(axum::http::StatusCode::NOT_FOUND, "Webhook 不存在");
     }
     // 模拟送达探测：真实 HTTP 回调不在租户配置域内执行，返回探测结果
-    Json(CoreResponse::success(
-        serde_json::json!({
-            "id": webhook_id,
-            "status": "ok",
-            "delivered": true,
-            "tested_at": chrono::Utc::now().to_rfc3339(),
-        }),
-        "Webhook test delivered",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::json!({
+                "id": webhook_id,
+                "status": "ok",
+                "delivered": true,
+                "tested_at": chrono::Utc::now().to_rfc3339(),
+            }),
+            "Webhook test delivered",
+        )),
+    )
+        .into_response()
 }
 
 /// 租户安全设置存储（core_tenant_settings 复用）
@@ -3503,12 +4001,19 @@ pub async fn get_tenant_security(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_get(&state, &tenant_id, TENANT_SEC_PREFIX, &txn_arc).await {
-        Ok(v) => Json(CoreResponse::success(v, "Tenant security retrieved")),
+        Ok(v) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(v, "Tenant security retrieved")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] get security failed: {}", e);
-            Json(CoreResponse::error("读取租户安全设置失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户安全设置失败",
+            )
         }
     }
 }
@@ -3530,12 +4035,19 @@ pub async fn update_tenant_security(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_put(&state, &tenant_id, TENANT_SEC_PREFIX, &payload, &txn_arc).await {
-        Ok(()) => Json(CoreResponse::success(payload, "Tenant security updated")),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(payload, "Tenant security updated")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] update security failed: {}", e);
-            Json(CoreResponse::error("写入租户安全设置失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "写入租户安全设置失败",
+            )
         }
     }
 }
@@ -3556,12 +4068,19 @@ pub async fn get_tenant_password_policy(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_get(&state, &tenant_id, "tenant_security_ppolicy_", &txn_arc).await {
-        Ok(v) => Json(CoreResponse::success(v, "Tenant password policy retrieved")),
+        Ok(v) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(v, "Tenant password policy retrieved")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] get password policy failed: {}", e);
-            Json(CoreResponse::error("读取租户密码策略失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户密码策略失败",
+            )
         }
     }
 }
@@ -3583,7 +4102,7 @@ pub async fn update_tenant_password_policy(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_put(
         &state,
         &tenant_id,
@@ -3593,13 +4112,20 @@ pub async fn update_tenant_password_policy(
     )
     .await
     {
-        Ok(()) => Json(CoreResponse::success(
-            payload,
-            "Tenant password policy updated",
-        )),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                payload,
+                "Tenant password policy updated",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] update password policy failed: {}", e);
-            Json(CoreResponse::error("写入租户密码策略失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "写入租户密码策略失败",
+            )
         }
     }
 }
@@ -3620,25 +4146,35 @@ pub async fn enable_tenant_2fa(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut v = match tenant_setting_get(&state, &tenant_id, TENANT_SEC_PREFIX, &txn_arc).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("[Tenant] enable 2fa read failed: {}", e);
-            return Json(CoreResponse::error("读取租户安全设置失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户安全设置失败",
+            );
         }
     };
     if let Some(obj) = v.as_object_mut() {
         obj.insert("two_factor_enabled".to_string(), serde_json::json!(true));
     }
     match tenant_setting_put(&state, &tenant_id, TENANT_SEC_PREFIX, &v, &txn_arc).await {
-        Ok(()) => Json(CoreResponse::success(
-            serde_json::json!({"enabled": true}),
-            "2FA enabled",
-        )),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::json!({"enabled": true}),
+                "2FA enabled",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] enable 2fa write failed: {}", e);
-            Json(CoreResponse::error("启用 2FA 失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "启用 2FA 失败",
+            )
         }
     }
 }
@@ -3659,25 +4195,35 @@ pub async fn disable_tenant_2fa(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut v = match tenant_setting_get(&state, &tenant_id, TENANT_SEC_PREFIX, &txn_arc).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("[Tenant] disable 2fa read failed: {}", e);
-            return Json(CoreResponse::error("读取租户安全设置失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户安全设置失败",
+            );
         }
     };
     if let Some(obj) = v.as_object_mut() {
         obj.insert("two_factor_enabled".to_string(), serde_json::json!(false));
     }
     match tenant_setting_put(&state, &tenant_id, TENANT_SEC_PREFIX, &v, &txn_arc).await {
-        Ok(()) => Json(CoreResponse::success(
-            serde_json::json!({"enabled": false}),
-            "2FA disabled",
-        )),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::json!({"enabled": false}),
+                "2FA disabled",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] disable 2fa write failed: {}", e);
-            Json(CoreResponse::error("禁用 2FA 失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "禁用 2FA 失败",
+            )
         }
     }
 }
@@ -3698,15 +4244,22 @@ pub async fn list_tenant_api_keys(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_array(&state, &tenant_id, TENANT_SEC_KEYS_PREFIX, &txn_arc).await {
-        Ok(a) => Json(CoreResponse::success(
-            serde_json::Value::Array(a),
-            "API keys retrieved",
-        )),
+        Ok(a) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::Value::Array(a),
+                "API keys retrieved",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] list api keys failed: {}", e);
-            Json(CoreResponse::error("读取租户 API Key 失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户 API Key 失败",
+            )
         }
     }
 }
@@ -3720,7 +4273,7 @@ pub async fn list_tenant_api_keys(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 generate-api-key POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 generate-api-key POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn generate_tenant_api_key(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -3728,13 +4281,16 @@ pub async fn generate_tenant_api_key(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_SEC_KEYS_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] generate api key read failed: {}", e);
-                return Json(CoreResponse::error("读取租户 API Key 失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户 API Key 失败",
+                );
             }
         };
     let name = payload
@@ -3755,9 +4311,16 @@ pub async fn generate_tenant_api_key(
         tenant_coll_write(&state, &tenant_id, TENANT_SEC_KEYS_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] generate api key write failed: {}", e);
-        return Json(CoreResponse::error("写入租户 API Key 失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户 API Key 失败",
+        );
     }
-    Json(CoreResponse::success(entry, "API key generated"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(entry, "API key generated")),
+    )
+        .into_response()
 }
 
 /// `POST /tenant/{id}/security/rotate-api-key/{key_id}`
@@ -3777,20 +4340,23 @@ pub async fn rotate_tenant_api_key(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, key_id)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_SEC_KEYS_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] rotate api key read failed: {}", e);
-                return Json(CoreResponse::error("读取租户 API Key 失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户 API Key 失败",
+                );
             }
         };
     let Some(entry) = arr
         .iter_mut()
         .find(|d| d.get("id").and_then(|v| v.as_str()) == Some(key_id.as_str()))
     else {
-        return Json(CoreResponse::error("API Key 不存在"));
+        return core_err(axum::http::StatusCode::NOT_FOUND, "API Key 不存在");
     };
     let new_key = format!("tk_{}", Uuid::new_v4().to_string().replace('-', ""));
     if let Some(obj) = entry.as_object_mut() {
@@ -3805,9 +4371,16 @@ pub async fn rotate_tenant_api_key(
         tenant_coll_write(&state, &tenant_id, TENANT_SEC_KEYS_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] rotate api key write failed: {}", e);
-        return Json(CoreResponse::error("写入租户 API Key 失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户 API Key 失败",
+        );
     }
-    Json(CoreResponse::success(result, "API key rotated"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(result, "API key rotated")),
+    )
+        .into_response()
 }
 
 /// `DELETE /tenant/{id}/security/api-keys/{key_id}`
@@ -3827,13 +4400,16 @@ pub async fn delete_tenant_api_key(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, key_id)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<String>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_SEC_KEYS_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] delete api key read failed: {}", e);
-                return Json(CoreResponse::error("读取租户 API Key 失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户 API Key 失败",
+                );
             }
         };
     arr.retain(|d| d.get("id").and_then(|v| v.as_str()) != Some(key_id.as_str()));
@@ -3841,9 +4417,16 @@ pub async fn delete_tenant_api_key(
         tenant_coll_write(&state, &tenant_id, TENANT_SEC_KEYS_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] delete api key write failed: {}", e);
-        return Json(CoreResponse::error("写入租户 API Key 失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户 API Key 失败",
+        );
     }
-    Json(CoreResponse::success(key_id, "API key deleted"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(key_id, "API key deleted")),
+    )
+        .into_response()
 }
 
 const TENANT_SEC_AUDIT_PREFIX: &str = "tenant_security_auditlogs_";
@@ -3866,15 +4449,22 @@ pub async fn list_tenant_audit_logs(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_array(&state, &tenant_id, TENANT_SEC_AUDIT_PREFIX, &txn_arc).await {
-        Ok(a) => Json(CoreResponse::success(
-            serde_json::Value::Array(a),
-            "Audit logs retrieved",
-        )),
+        Ok(a) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::Value::Array(a),
+                "Audit logs retrieved",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] list audit logs failed: {}", e);
-            Json(CoreResponse::error("读取租户审计日志失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户审计日志失败",
+            )
         }
     }
 }
@@ -3895,20 +4485,27 @@ pub async fn export_tenant_audit_logs(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_array(&state, &tenant_id, TENANT_SEC_AUDIT_PREFIX, &txn_arc).await {
-        Ok(a) => Json(CoreResponse::success(
-            serde_json::json!({
-                "format": "json",
-                "count": a.len(),
-                "records": serde_json::Value::Array(a),
-                "exported_at": chrono::Utc::now().to_rfc3339(),
-            }),
-            "Audit logs exported",
-        )),
+        Ok(a) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::json!({
+                    "format": "json",
+                    "count": a.len(),
+                    "records": serde_json::Value::Array(a),
+                    "exported_at": chrono::Utc::now().to_rfc3339(),
+                }),
+                "Audit logs exported",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] export audit logs failed: {}", e);
-            Json(CoreResponse::error("导出租户审计日志失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "导出租户审计日志失败",
+            )
         }
     }
 }
@@ -3923,28 +4520,35 @@ pub async fn export_tenant_audit_logs(
         ("id" = String, Path, description = "租户 ID"),
         ("log_id" = String, Path, description = "审计日志 ID"),
     ),
-    responses((status = 200, description = "租户 log_id GET"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 log_id GET"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn get_tenant_audit_log(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, log_id)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_SEC_AUDIT_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] get audit log read failed: {}", e);
-                return Json(CoreResponse::error("读取租户审计日志失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户审计日志失败",
+                );
             }
         };
     match arr
         .iter()
         .find(|d| d.get("id").and_then(|v| v.as_str()) == Some(log_id.as_str()))
     {
-        Some(entry) => Json(CoreResponse::success(entry.clone(), "Audit log retrieved")),
-        None => Json(CoreResponse::error("审计日志不存在")),
+        Some(entry) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(entry.clone(), "Audit log retrieved")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "审计日志不存在"),
     }
 }
 
@@ -3964,15 +4568,22 @@ pub async fn list_tenant_sessions(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_array(&state, &tenant_id, TENANT_SEC_SESSIONS_PREFIX, &txn_arc).await {
-        Ok(a) => Json(CoreResponse::success(
-            serde_json::Value::Array(a),
-            "Sessions retrieved",
-        )),
+        Ok(a) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                serde_json::Value::Array(a),
+                "Sessions retrieved",
+            )),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] list sessions failed: {}", e);
-            Json(CoreResponse::error("读取租户会话失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户会话失败",
+            )
         }
     }
 }
@@ -3993,14 +4604,17 @@ pub async fn revoke_all_tenant_sessions(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let arr = match tenant_setting_array(&state, &tenant_id, TENANT_SEC_SESSIONS_PREFIX, &txn_arc)
         .await
     {
         Ok(a) => a,
         Err(e) => {
             tracing::error!("[Tenant] revoke-all read failed: {}", e);
-            return Json(CoreResponse::error("读取租户会话失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户会话失败",
+            );
         }
     };
     let count = arr.len();
@@ -4014,12 +4628,19 @@ pub async fn revoke_all_tenant_sessions(
     .await
     {
         tracing::error!("[Tenant] revoke-all write failed: {}", e);
-        return Json(CoreResponse::error("撤销租户会话失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "撤销租户会话失败",
+        );
     }
-    Json(CoreResponse::success(
-        serde_json::json!({"revoked": count}),
-        "All sessions revoked",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::json!({"revoked": count}),
+            "All sessions revoked",
+        )),
+    )
+        .into_response()
 }
 
 /// `POST /tenant/{id}/security/sessions/{session_id}/revoke`
@@ -4039,7 +4660,7 @@ pub async fn revoke_tenant_session(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, session_id)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut arr = match tenant_setting_array(
         &state,
         &tenant_id,
@@ -4051,13 +4672,16 @@ pub async fn revoke_tenant_session(
         Ok(a) => a,
         Err(e) => {
             tracing::error!("[Tenant] revoke session read failed: {}", e);
-            return Json(CoreResponse::error("读取租户会话失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户会话失败",
+            );
         }
     };
     let before = arr.len();
     arr.retain(|d| d.get("id").and_then(|v| v.as_str()) != Some(session_id.as_str()));
     if arr.len() == before {
-        return Json(CoreResponse::error("会话不存在"));
+        return core_err(axum::http::StatusCode::NOT_FOUND, "会话不存在");
     }
     if let Err(e) = tenant_coll_write(
         &state,
@@ -4069,12 +4693,19 @@ pub async fn revoke_tenant_session(
     .await
     {
         tracing::error!("[Tenant] revoke session write failed: {}", e);
-        return Json(CoreResponse::error("撤销租户会话失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "撤销租户会话失败",
+        );
     }
-    Json(CoreResponse::success(
-        serde_json::json!({"id": session_id, "revoked": true}),
-        "Session revoked",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::json!({"id": session_id, "revoked": true}),
+            "Session revoked",
+        )),
+    )
+        .into_response()
 }
 
 /// `POST /tenant/{id}/security/ip-whitelist`
@@ -4094,13 +4725,16 @@ pub async fn add_tenant_ip_whitelist(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_SEC_IPLIST_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] add ip read failed: {}", e);
-                return Json(CoreResponse::error("读取租户 IP 白名单失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户 IP 白名单失败",
+                );
             }
         };
     let mut entry = payload;
@@ -4122,9 +4756,16 @@ pub async fn add_tenant_ip_whitelist(
         tenant_coll_write(&state, &tenant_id, TENANT_SEC_IPLIST_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] add ip write failed: {}", e);
-        return Json(CoreResponse::error("写入租户 IP 白名单失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户 IP 白名单失败",
+        );
     }
-    Json(CoreResponse::success(entry, "IP whitelist entry added"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(entry, "IP whitelist entry added")),
+    )
+        .into_response()
 }
 
 /// `DELETE /tenant/{id}/security/ip-whitelist/{ip_id}`
@@ -4144,13 +4785,16 @@ pub async fn remove_tenant_ip_whitelist(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path((tenant_id, ip_id)): Path<(Uuid, String)>,
-) -> Json<CoreResponse<String>> {
+) -> axum::response::Response {
     let mut arr =
         match tenant_setting_array(&state, &tenant_id, TENANT_SEC_IPLIST_PREFIX, &txn_arc).await {
             Ok(a) => a,
             Err(e) => {
                 tracing::error!("[Tenant] remove ip read failed: {}", e);
-                return Json(CoreResponse::error("读取租户 IP 白名单失败"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "读取租户 IP 白名单失败",
+                );
             }
         };
     arr.retain(|d| d.get("id").and_then(|v| v.as_str()) != Some(ip_id.as_str()));
@@ -4158,9 +4802,16 @@ pub async fn remove_tenant_ip_whitelist(
         tenant_coll_write(&state, &tenant_id, TENANT_SEC_IPLIST_PREFIX, &arr, &txn_arc).await
     {
         tracing::error!("[Tenant] remove ip write failed: {}", e);
-        return Json(CoreResponse::error("写入租户 IP 白名单失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户 IP 白名单失败",
+        );
     }
-    Json(CoreResponse::success(ip_id, "IP whitelist entry removed"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(ip_id, "IP whitelist entry removed")),
+    )
+        .into_response()
 }
 
 /// 租户计费/分析（subscription/plan/card 存 settings；usage 读 core_tenant_usage 真聚合）
@@ -4171,17 +4822,23 @@ async fn tenant_billing_default(
     state: &AppState,
     tenant_id: &Uuid,
     txn_arc: &RlsTxnCell,
-) -> serde_json::Value {
+) -> Result<serde_json::Value, axum::response::Response> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return serde_json::json!({"plan": "free", "status": "inactive"});
+        return Err(core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        ));
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户计费读作用域失败: {}", e);
-            return serde_json::json!({"plan": "free", "status": "inactive"});
+            return Err(core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户计费信息失败",
+            ));
         }
     };
     let row = sqlx::query(
@@ -4189,10 +4846,19 @@ async fn tenant_billing_default(
     )
     .bind(tenant_id)
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
+    .await;
+    let row = match row {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户计费信息失败: {}", e);
+            return Err(core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户计费信息失败",
+            ));
+        }
+    };
     let _ = scope.commit().await;
-    match row {
+    Ok(match row {
         Some(r) => {
             let plan: String = r
                 .try_get::<Option<String>, _>("plan")
@@ -4212,7 +4878,7 @@ async fn tenant_billing_default(
             })
         }
         None => serde_json::json!({"plan": "free", "status": "inactive"}),
-    }
+    })
 }
 
 /// `GET /tenant/{id}/billing/subscription`
@@ -4231,20 +4897,30 @@ pub async fn get_tenant_subscription(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_get(&state, &tenant_id, TENANT_BILL_SUB_PREFIX, &txn_arc).await {
         Ok(v) => {
             // 未配置=从 core_tenants 派生
             let v = if v.is_null() || v.as_object().map(|o| o.is_empty()).unwrap_or(false) {
-                tenant_billing_default(&state, &tenant_id, &txn_arc).await
+                match tenant_billing_default(&state, &tenant_id, &txn_arc).await {
+                    Ok(v) => v,
+                    Err(resp) => return resp,
+                }
             } else {
                 v
             };
-            Json(CoreResponse::success(v, "Subscription retrieved"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(v, "Subscription retrieved")),
+            )
+                .into_response()
         }
         Err(e) => {
             tracing::error!("[Tenant] get subscription failed: {}", e);
-            Json(CoreResponse::error("读取租户订阅失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "读取租户订阅失败",
+            )
         }
     }
 }
@@ -4266,7 +4942,7 @@ pub async fn update_tenant_plan(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     match tenant_setting_put(
         &state,
         &tenant_id,
@@ -4276,10 +4952,17 @@ pub async fn update_tenant_plan(
     )
     .await
     {
-        Ok(()) => Json(CoreResponse::success(payload, "Plan updated")),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(payload, "Plan updated")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] update plan failed: {}", e);
-            Json(CoreResponse::error("更新租户套餐失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "更新租户套餐失败",
+            )
         }
     }
 }
@@ -4300,8 +4983,11 @@ pub async fn cancel_tenant_subscription(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
-    let mut v = tenant_billing_default(&state, &tenant_id, &txn_arc).await;
+) -> axum::response::Response {
+    let mut v = match tenant_billing_default(&state, &tenant_id, &txn_arc).await {
+        Ok(v) => v,
+        Err(resp) => return resp,
+    };
     if let Some(obj) = v.as_object_mut() {
         obj.insert("status".to_string(), serde_json::json!("canceled"));
         obj.insert(
@@ -4310,10 +4996,17 @@ pub async fn cancel_tenant_subscription(
         );
     }
     match tenant_setting_put(&state, &tenant_id, TENANT_BILL_SUB_PREFIX, &v, &txn_arc).await {
-        Ok(()) => Json(CoreResponse::success(v, "Subscription canceled")),
+        Ok(()) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(v, "Subscription canceled")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!("[Tenant] cancel subscription failed: {}", e);
-            Json(CoreResponse::error("取消租户订阅失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "取消租户订阅失败",
+            )
         }
     }
 }
@@ -4335,7 +5028,7 @@ pub async fn add_tenant_card(
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut entry = payload;
     if let Some(obj) = entry.as_object_mut() {
         obj.insert(
@@ -4357,9 +5050,16 @@ pub async fn add_tenant_card(
     .await
     {
         tracing::error!("[Tenant] add card write failed: {}", e);
-        return Json(CoreResponse::error("写入租户支付方式失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户支付方式失败",
+        );
     }
-    Json(CoreResponse::success(entry, "Payment method added"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(entry, "Payment method added")),
+    )
+        .into_response()
 }
 
 /// `DELETE /tenant/{id}/billing/card`
@@ -4371,24 +5071,31 @@ pub async fn add_tenant_card(
     params(
         ("id" = String, Path, description = "租户 ID"),
     ),
-    responses((status = 200, description = "租户 card DELETE"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 card DELETE"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn remove_tenant_card(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<String>> {
+) -> axum::response::Response {
     if let Err(e) =
         tenant_coll_write(&state, &tenant_id, TENANT_BILL_CARD_PREFIX, &[], &txn_arc).await
     {
         tracing::error!("[Tenant] remove card write failed: {}", e);
-        return Json(CoreResponse::error("写入租户支付方式失败"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "写入租户支付方式失败",
+        );
     }
-    Json(CoreResponse::success(
-        "removed".to_string(),
-        "Payment method removed",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            "removed".to_string(),
+            "Payment method removed",
+        )),
+    )
+        .into_response()
 }
 
 /// `GET /tenant/{id}/billing/invoices/{invoice_id}`（无发票表=真实不存在）
@@ -4401,14 +5108,14 @@ pub async fn remove_tenant_card(
         ("id" = String, Path, description = "租户 ID"),
         ("invoice_id" = String, Path, description = "账单 ID"),
     ),
-    responses((status = 200, description = "租户 invoice_id GET"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 invoice_id GET"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn get_tenant_invoice(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(_): Path<(Uuid, String)>,
-) -> Json<CoreResponse<serde_json::Value>> {
-    Json(CoreResponse::error("发票不存在"))
+) -> axum::response::Response {
+    core_err(axum::http::StatusCode::NOT_FOUND, "发票不存在")
 }
 
 /// `POST /tenant/{id}/billing/invoices/{invoice_id}/pay`（无发票表=真实不存在）
@@ -4421,14 +5128,14 @@ pub async fn get_tenant_invoice(
         ("id" = String, Path, description = "租户 ID"),
         ("invoice_id" = String, Path, description = "账单 ID"),
     ),
-    responses((status = 200, description = "租户 pay POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "租户 pay POST"), (status = 500, description = "服务内部错误"), (status = 404, description = "资源不存在"))
 )]
 pub async fn pay_tenant_invoice(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(_): Path<(Uuid, String)>,
-) -> Json<CoreResponse<serde_json::Value>> {
-    Json(CoreResponse::error("发票不存在"))
+) -> axum::response::Response {
+    core_err(axum::http::StatusCode::NOT_FOUND, "发票不存在")
 }
 
 // ===== analytics（core_tenant_usage/core_tenant_users 真聚合）=====
@@ -4449,25 +5156,32 @@ pub async fn get_tenant_analytics_overview(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户分析读作用域失败: {}", e);
-            return Json(CoreResponse::success(
-                serde_json::json!({
-                    "members": 0,
-                    "active_modules": 0,
-                    "usage": {"users": 0, "storage_mb": 0, "api_calls": 0},
-                    "period": "latest",
-                }),
-                "Analytics overview retrieved",
-            ));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    serde_json::json!({
+                        "members": 0,
+                        "active_modules": 0,
+                        "usage": {"users": 0, "storage_mb": 0, "api_calls": 0},
+                        "period": "latest",
+                    }),
+                    "Analytics overview retrieved",
+                )),
+            )
+                .into_response();
         }
     };
     let usage: serde_json::Value = sqlx::query(
@@ -4503,15 +5217,19 @@ pub async fn get_tenant_analytics_overview(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(
-        serde_json::json!({
-            "members": members,
-            "active_modules": modules,
-            "usage": usage,
-            "period": "latest",
-        }),
-        "Analytics overview retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::json!({
+                "members": members,
+                "active_modules": modules,
+                "usage": usage,
+                "period": "latest",
+            }),
+            "Analytics overview retrieved",
+        )),
+    )
+        .into_response()
 }
 
 /// `GET /tenant/{id}/analytics/usage`
@@ -4530,20 +5248,27 @@ pub async fn get_tenant_usage(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户用量读作用域失败: {}", e);
-            return Json(CoreResponse::success(
-                serde_json::Value::Array(Vec::new()),
-                "Usage retrieved",
-            ));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    serde_json::Value::Array(Vec::new()),
+                    "Usage retrieved",
+                )),
+            )
+                .into_response();
         }
     };
     let rows: Vec<serde_json::Value> = sqlx::query(
@@ -4567,10 +5292,14 @@ pub async fn get_tenant_usage(
     }))
     .collect();
     let _ = scope.commit().await;
-    Json(CoreResponse::success(
-        serde_json::Value::Array(rows),
-        "Usage retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::Value::Array(rows),
+            "Usage retrieved",
+        )),
+    )
+        .into_response()
 }
 
 /// `GET /tenant/{id}/analytics/api-usage`
@@ -4589,18 +5318,24 @@ pub async fn get_tenant_api_usage(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     // 真实数据源：public.audit_logs（请求审计中间件写入）按租户成员反查聚合
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Json(CoreResponse::error("租户 API 用量查询失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户 API 用量查询失败",
+            );
         }
     };
     let total: i64 = sqlx::query(
@@ -4630,10 +5365,10 @@ pub async fn get_tenant_api_usage(
     .map(|r| serde_json::json!({"action": r.get::<String, _>("action"), "count": r.get::<i64, _>("cnt")}))
     .collect();
     let _ = scope.commit().await;
-    Json(CoreResponse::success(
+    (axum::http::StatusCode::OK, Json(CoreResponse::success(
         serde_json::json!({"total_api_calls": total, "breakdown": serde_json::Value::Array(breakdown)}),
         "API usage retrieved",
-    ))
+    ))).into_response()
 }
 
 /// `GET /tenant/{id}/analytics/activity`（无活动记录表=真实空）
@@ -4652,21 +5387,27 @@ pub async fn get_tenant_activity(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     // 真实数据源：public.audit_logs 近 7 天按日聚合
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Json(CoreResponse::error("租户活动查询失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户活动查询失败",
+            );
         }
     };
-    let days: Vec<serde_json::Value> = sqlx::query(
+    let days: Vec<serde_json::Value> = (match  sqlx::query(
         "SELECT to_char(date_trunc('day', a.created_at), 'YYYY-MM-DD') AS day, COUNT(*)::bigint AS cnt
          FROM public.audit_logs a JOIN public.core_tenant_users u ON a.user_id = u.user_id AND u.tenant_id = $1
          WHERE a.created_at >= now() - interval '7 days'
@@ -4674,16 +5415,25 @@ pub async fn get_tenant_activity(
     )
     .bind(tenant_id)
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default()
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户活跃度失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取租户活跃度失败");
+        }
+    })
     .into_iter()
     .map(|r| serde_json::json!({"date": r.get::<String, _>("day"), "count": r.get::<i64, _>("cnt")}))
     .collect();
     let _ = scope.commit().await;
-    Json(CoreResponse::success(
-        serde_json::Value::Array(days),
-        "Activity retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::Value::Array(days),
+            "Activity retrieved",
+        )),
+    )
+        .into_response()
 }
 
 /// `GET /tenant/{id}/analytics/top-endpoints`（无端点统计表=真实空）
@@ -4702,21 +5452,27 @@ pub async fn get_tenant_top_endpoints(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     // 真实数据源：public.audit_logs 近 7 天按资源类型聚合 TOP 10（中间件无完整 path，entity_type 为资源段）
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Json(CoreResponse::error("租户端点统计查询失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户端点统计查询失败",
+            );
         }
     };
-    let eps: Vec<serde_json::Value> = sqlx::query(
+    let eps: Vec<serde_json::Value> = (match  sqlx::query(
         "SELECT entity_type, COUNT(*)::bigint AS cnt FROM public.audit_logs a
          JOIN public.core_tenant_users u ON a.user_id = u.user_id AND u.tenant_id = $1
          WHERE a.created_at >= now() - interval '7 days'
@@ -4724,16 +5480,25 @@ pub async fn get_tenant_top_endpoints(
     )
     .bind(tenant_id)
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default()
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[Tenant] 读取租户端点统计失败: {}", e);
+            return core_err(axum::http::StatusCode::INTERNAL_SERVER_ERROR, "读取租户端点统计失败");
+        }
+    })
     .into_iter()
     .map(|r| serde_json::json!({"endpoint": r.get::<String, _>("entity_type"), "count": r.get::<i64, _>("cnt")}))
     .collect();
     let _ = scope.commit().await;
-    Json(CoreResponse::success(
-        serde_json::Value::Array(eps),
-        "Top endpoints retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::Value::Array(eps),
+            "Top endpoints retrieved",
+        )),
+    )
+        .into_response()
 }
 
 /// `GET /tenant/{id}/analytics/user-stats`
@@ -4752,20 +5517,27 @@ pub async fn get_tenant_user_stats(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户用户统计读作用域失败: {}", e);
-            return Json(CoreResponse::success(
-                serde_json::json!({"total": 0, "by_role": []}),
-                "User stats retrieved",
-            ));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    serde_json::json!({"total": 0, "by_role": []}),
+                    "User stats retrieved",
+                )),
+            )
+                .into_response();
         }
     };
     let by_role: Vec<serde_json::Value> = sqlx::query(
@@ -4782,10 +5554,10 @@ pub async fn get_tenant_user_stats(
     .map(|r| serde_json::json!({"role": r.try_get::<Option<String>,_>("role").ok().flatten().unwrap_or_else(|| "unknown".to_string()), "count": r.get::<i64,_>("cnt")}))
     .collect();
     let _ = scope.commit().await;
-    Json(CoreResponse::success(
+    (axum::http::StatusCode::OK, Json(CoreResponse::success(
         serde_json::json!({"total": by_role.iter().map(|v| v["count"].as_i64().unwrap_or(0)).sum::<i64>(), "by_role": serde_json::Value::Array(by_role)}),
         "User stats retrieved",
-    ))
+    ))).into_response()
 }
 
 /// `GET /tenant/{id}/analytics/real-time`
@@ -4804,17 +5576,23 @@ pub async fn get_tenant_real_time(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(tenant_id): Path<Uuid>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户实时指标读作用域失败: {}", e);
-            return Json(CoreResponse::error("租户实时指标查询失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户实时指标查询失败",
+            );
         }
     };
     let active: i64 = sqlx::query(
@@ -4836,15 +5614,19 @@ pub async fn get_tenant_real_time(
     .map(|r| r.get::<i64, _>("cnt"))
     .unwrap_or(0);
     let _ = scope.commit().await;
-    Json(CoreResponse::success(
-        serde_json::json!({
-            "active_users": active,
-            "online_now": active,
-            "requests_last_minute": requests_last_minute,
-            "timestamp": chrono::Utc::now().to_rfc3339(),
-        }),
-        "Real-time metrics retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::json!({
+                "active_users": active,
+                "online_now": active,
+                "requests_last_minute": requests_last_minute,
+                "timestamp": chrono::Utc::now().to_rfc3339(),
+            }),
+            "Real-time metrics retrieved",
+        )),
+    )
+        .into_response()
 }
 
 /// `GET /governance/trends`（治理面板趋势：读 core_tenant_usage 近 6 期，真实数据）
@@ -4859,20 +5641,27 @@ pub async fn get_governance_trends(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建治理趋势读作用域失败: {}", e);
-            return Json(CoreResponse::success(
-                serde_json::Value::Array(Vec::new()),
-                "Governance trends retrieved",
-            ));
+            return (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(
+                    serde_json::Value::Array(Vec::new()),
+                    "Governance trends retrieved",
+                )),
+            )
+                .into_response();
         }
     };
     let rows: Vec<serde_json::Value> = sqlx::query(
@@ -4895,10 +5684,14 @@ pub async fn get_governance_trends(
     }))
     .collect();
     let _ = scope.commit().await;
-    Json(CoreResponse::success(
-        serde_json::Value::Array(rows),
-        "Governance trends retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::Value::Array(rows),
+            "Governance trends retrieved",
+        )),
+    )
+        .into_response()
 }
 
 /// `POST /governance/refresh`（触发治理面板刷新）
@@ -4912,11 +5705,15 @@ pub async fn get_governance_trends(
 pub async fn refresh_governance(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> Json<CoreResponse<serde_json::Value>> {
-    Json(CoreResponse::success(
-        serde_json::json!({"refreshed": true, "at": chrono::Utc::now().to_rfc3339()}),
-        "Governance data refreshed",
-    ))
+) -> axum::response::Response {
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::json!({"refreshed": true, "at": chrono::Utc::now().to_rfc3339()}),
+            "Governance data refreshed",
+        )),
+    )
+        .into_response()
 }
 
 /// `POST /internal/usage/collect`（系统完善：core_tenant_usage 幂等聚合采集——当前月快照）
@@ -4932,18 +5729,24 @@ pub async fn collect_tenant_usage(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     // INSERT 内含 public.audit_logs 聚合子查询；写事务才能同时满足读 RLS 与写入。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(CoreResponse::error("数据库事务上下文缺失"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
     };
     let mut scope = match state.db.scope_with_system(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Json(CoreResponse::error("租户用量采集失败"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用量采集失败",
+            );
         }
     };
     let result = sqlx::query(
@@ -4973,16 +5776,19 @@ pub async fn collect_tenant_usage(
             let mut guard = txn_arc.lock().await;
             let Some(txn) = guard.as_mut() else {
                 tracing::error!("rls txn missing: RLS 事务中间件未注入");
-                return Json(CoreResponse::error("数据库事务上下文缺失"));
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "数据库事务上下文缺失",
+                );
             };
             let mut scope = match state.db.scope_with_system(txn).await {
                 Ok(scope) => scope,
                 Err(e) => {
                     tracing::error!("[Tenant] 创建用量读作用域失败: {}", e);
-                    return Json(CoreResponse::success(
+                    return (axum::http::StatusCode::OK, Json(CoreResponse::success(
                         serde_json::json!({"collected_tenants": rows, "total_users_this_period": 0, "period_start": "current_month"}),
                         "Usage snapshot collected",
-                    ));
+                    ))).into_response();
                 }
             };
             let total_users: i64 = sqlx::query(
@@ -4993,14 +5799,17 @@ pub async fn collect_tenant_usage(
             .map(|row| row.get("coalesce"))
             .unwrap_or(0);
             let _ = scope.commit().await;
-            Json(CoreResponse::success(
+            (axum::http::StatusCode::OK, Json(CoreResponse::success(
                 serde_json::json!({"collected_tenants": rows, "total_users_this_period": total_users, "period_start": "current_month"}),
                 "Usage snapshot collected",
-            ))
+            ))).into_response()
         }
         Err(e) => {
             tracing::error!("[Tenant] usage collect failed: {}", e);
-            Json(CoreResponse::error("租户用量采集失败"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用量采集失败",
+            )
         }
     }
 }

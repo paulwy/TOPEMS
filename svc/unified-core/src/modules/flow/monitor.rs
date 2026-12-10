@@ -378,10 +378,18 @@ pub async fn get_monitor_statistics(
         }
     };
     let total_instances: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_instances")
+        match sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_instances")
             .fetch_one(&mut db_scope)
             .await
-            .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("total_instances 查询失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal(
+                    "total_instances 查询失败".to_string(),
+                ));
+            }
+        };
 
     let running_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status IN ('running','pending')",
@@ -653,7 +661,7 @@ pub async fn get_node_statistics(
             ));
         }
     };
-    let nodes: Vec<NodeStat> = sqlx::query_as(
+    let nodes: Vec<NodeStat> = match sqlx::query_as(
         r#"SELECT t.node_id, NULL as node_name, COUNT(DISTINCT t.instance_id) as instance_count,
                   COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(t.completed_at, NOW()) - t.created_at))), 0) as avg_duration_seconds,
                   COUNT(*) FILTER (WHERE t.status = 'error') as error_count
@@ -665,7 +673,15 @@ pub async fn get_node_statistics(
     .bind(workflow_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("nodes 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "nodes 查询失败".to_string(),
+            ));
+        }
+    };
 
     ApiResponse::success(nodes, "查询成功")
 }
@@ -696,7 +712,7 @@ pub async fn get_bottleneck_analysis(
             ));
         }
     };
-    let nodes: Vec<NodeStat> = sqlx::query_as(
+    let nodes: Vec<NodeStat> = match sqlx::query_as(
         r#"SELECT t.node_id, NULL as node_name, COUNT(DISTINCT t.instance_id) as instance_count,
                   COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(t.completed_at, NOW()) - t.created_at))), 0) as avg_duration_seconds,
                   COUNT(*) FILTER (WHERE t.status = 'error') as error_count
@@ -709,7 +725,15 @@ pub async fn get_bottleneck_analysis(
     .bind(workflow_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("nodes 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "nodes 查询失败".to_string(),
+            ));
+        }
+    };
 
     let bottlenecks: Vec<Bottleneck> = nodes
         .into_iter()
@@ -756,12 +780,18 @@ pub async fn get_efficiency_analysis(
             ));
         }
     };
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE completed_at IS NOT NULL",
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("total 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("total 查询失败".to_string()));
+        }
+    };
 
     let avg_duration: f64 = sqlx::query_scalar(
         r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
@@ -872,7 +902,7 @@ pub async fn get_trend_data(
             ));
         }
     };
-    let trends: Vec<TrendData> = sqlx::query_as(
+    let trends: Vec<TrendData> = match sqlx::query_as(
         r#"SELECT d.date as date,
                   COALESCE(s.count, 0) as instances_started,
                   COALESCE(c.count, 0) as instances_completed,
@@ -895,7 +925,15 @@ pub async fn get_trend_data(
     )
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("trends 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "trends 查询失败".to_string(),
+            ));
+        }
+    };
 
     ApiResponse::success(trends, "查询成功")
 }
@@ -942,7 +980,7 @@ pub async fn get_user_stats(
             ));
         }
     };
-    let stats: Vec<UserWorkflowStat> = sqlx::query_as(
+    let stats: Vec<UserWorkflowStat> = match sqlx::query_as(
         r#"SELECT i.initiator_id::text as user_id, NULL as user_name,
                   COUNT(*) as initiated_count,
                   COUNT(*) FILTER (WHERE i.status = 'completed') as completed_count,
@@ -952,7 +990,15 @@ pub async fn get_user_stats(
     )
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("stats 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "stats 查询失败".to_string(),
+            ));
+        }
+    };
 
     ApiResponse::success(stats, "查询成功")
 }

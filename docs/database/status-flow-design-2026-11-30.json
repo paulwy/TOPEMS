@@ -192,13 +192,13 @@
     {
      "from": "*",
      "to": "running",
-     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:182",
+     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:193",
      "fn": "register_plugin"
     },
     {
      "from": "*",
      "to": "stopped",
-     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:390",
+     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:425",
      "fn": "unregister_plugin"
     },
     {

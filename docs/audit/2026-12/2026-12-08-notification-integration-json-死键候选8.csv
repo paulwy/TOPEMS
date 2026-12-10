@@ -1,0 +1,9 @@
+﻿module,category,leaf,path,zh,en,判定,证据与现行替代
+notification_archive_page,DEAD_STRONG,k12,notification.notification_archive_page.k12,归档设置,Archive Settings,建议删除（加严审计通过）,NS完整/末两段/动态/父对象均无引用；页面实际引用 k0-k11、k13-k30，独缺 k12；无 k${} 动态拼接/变量 t()；apps/web/src、svc、e2e 零引用；旧 nginx 打包产物与未跟踪 scripts/i18n 翻译批次 JSON 为历史残留，非运行时引用。
+integration_connections_page,DEAD_STRONG,k4,integration.integration_connections_page.k4,测试成功,Test Success,建议删除（加严审计通过）,NS完整/末两段/动态/父对象均无引用；页面实际引用 k0-k3、k5/k6、k13-k26，缺 k4；无动态拼接；svc 无对应中文（“测试成功”仅见于无关模块注释）。
+integration_connections_page,DEAD_STRONG,k7,integration.integration_connections_page.k7,成功,Success,建议删除（加严审计通过）,NS完整/末两段/动态/父对象均无引用；旧通用“成功”toast，已被 k17/k18（按操作类型二选一）等取代；页面无引用、无动态索引。
+integration_connections_page,DEAD_STRONG,k8,integration.integration_connections_page.k8,连接创建成功,Connection created successfully,建议删除（加严审计通过）,NS完整/末两段/动态/父对象均无引用；旧“连接创建成功”toast，已被 k17/k18 取代；页面无引用；svc 无该中文。
+integration_connections_page,DEAD_STRONG,k9,integration.integration_connections_page.k9,成功,Success,建议删除（加严审计通过）,NS完整/末两段/动态/父对象均无引用；旧通用“成功”toast，已被 k17/k18 取代；无引用。
+integration_connections_page,DEAD_STRONG,k10,integration.integration_connections_page.k10,连接更新成功,Connection updated successfully,建议删除（加严审计通过）,NS完整/末两段/动态/父对象均无引用；旧“连接更新成功”toast，已被 k17/k18 取代；无引用；svc 无该中文。
+integration_connections_page,DEAD_STRONG,k11,integration.integration_connections_page.k11,成功,Success,建议删除（加严审计通过）,NS完整/末两段/动态/父对象均无引用；旧通用“成功”toast，已被 k23 等取代；无引用。
+integration_connections_page,DEAD_STRONG,k12,integration.integration_connections_page.k12,连接删除成功,Connection deleted successfully,建议删除（加严审计通过）,NS完整/末两段/动态/父对象均无引用；旧“连接删除成功”toast，已被 k23 等取代；无引用；svc 无该中文。

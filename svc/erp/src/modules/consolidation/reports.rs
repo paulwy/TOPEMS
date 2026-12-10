@@ -163,10 +163,10 @@ pub async fn generate_report(
     let report_type = req.report_type.trim();
     if !matches!(
         report_type,
-        "balance_sheet" | "income_statement" | "combined"
+        "balance_sheet" | "income_statement" | "cash_flow_statement" | "combined"
     ) {
         return ApiResponse::bad_request(
-            "report_type 仅支持 balance_sheet / income_statement / combined；现金流量表尚未接入",
+            "report_type 仅支持 balance_sheet / income_statement / cash_flow_statement / combined",
         );
     }
 
@@ -285,6 +285,29 @@ pub async fn generate_report(
     // 3) 内部交易抵消（本期）。eliminated 状态说明凭证已入账、账里已经净过，
     //    再扣一次就是重复抵消，所以只取 confirmed。
     let scope_ids: Vec<Uuid> = companies.iter().map(|(id, ..)| *id).collect();
+
+    // 现金流量：三项与净额共用同一完整性判定——任一主体缺一项，整张现金流量表不出数。
+    // 这里不做内部现金往来抵消（集团内划转在合并层面应当抵消，但需要交易号级依据，
+    // 属下一期；本期只保证「单体打标 → 合并按主体加总」这一步不错）。
+    let mut cash = CashFlowTotals::default();
+    for (data, _, _) in &per_company {
+        cash.add(data);
+    }
+    if report_type == "cash_flow_statement" && !cash.complete {
+        let (total_rows, untagged) =
+            match count_cash_rows(&mut **txn, &scope_ids, &year_from, &period_ledger).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
+        let reason = if total_rows == 0 {
+            "本期合并范围内没有现金类科目凭证行，无法证明现金流量完整性".to_string()
+        } else {
+            format!("存在 {untagged} 笔现金类科目凭证行未打现金流量项目标记（共 {total_rows} 笔）")
+        };
+        return ApiResponse::from(TopemsError::BusinessLogic(format!(
+            "现金流量数据不完整：{reason}；请补齐凭证的现金流量项目标记后再生成现金流量表"
+        )));
+    }
     let current_elim =
         match query_eliminations(&mut **txn, &period_month, &period_ledger, &scope_ids).await {
             Ok(v) => v,
@@ -452,7 +475,7 @@ pub async fn generate_report(
         )
     };
     let mut lines: Vec<(&str, &str, Decimal, serde_json::Value)> = Vec::new();
-    if report_type != "income_statement" {
+    if matches!(report_type, "balance_sheet" | "combined") {
         lines.push((
             "BS001",
             "资产总额",
@@ -496,7 +519,7 @@ pub async fn generate_report(
             breakdown(&|d| d.total_equity),
         ));
     }
-    if report_type != "balance_sheet" {
+    if matches!(report_type, "income_statement" | "combined") {
         lines.push(("IS001", "营业收入", revenue, breakdown(&|d| d.revenue)));
         lines.push((
             "IS002",
@@ -537,6 +560,35 @@ pub async fn generate_report(
         ));
     }
 
+    // 现金流量行：只在数据完整时写行项目。缺失时整表不出（cash_flow_statement 直接报错，
+    // combined 保留 BS/IS 但不写 CF 行），绝不写 0 冒充「无流量」。
+    if matches!(report_type, "cash_flow_statement" | "combined") && cash.complete {
+        lines.push((
+            "CF001",
+            "经营活动现金流量净额",
+            cash.operating,
+            breakdown(&|d| d.operating_cash_flow.unwrap_or(0.0)),
+        ));
+        lines.push((
+            "CF002",
+            "投资活动现金流量净额",
+            cash.investing,
+            breakdown(&|d| d.investing_cash_flow.unwrap_or(0.0)),
+        ));
+        lines.push((
+            "CF003",
+            "筹资活动现金流量净额",
+            cash.financing,
+            breakdown(&|d| d.financing_cash_flow.unwrap_or(0.0)),
+        ));
+        lines.push((
+            "CF004",
+            "现金及现金等价物净增加额",
+            cash.operating + cash.investing + cash.financing,
+            serde_json::json!([]),
+        ));
+    }
+
     // 抵消明细挂到被扣减的行上，审计时能逐笔追到是哪几笔内部交易抵掉的。
     let elimination_detail = |code: &str| -> serde_json::Value {
         let (bucket, applied, items) = match code {
@@ -562,6 +614,12 @@ pub async fn generate_report(
     // 不写 0 —— 「没有上期」和「上期是 0」必须能区分。
     let prior_value = |code: &str| -> Option<Decimal> {
         let p = prior.as_ref()?;
+        // 上期现金流量同样按完整性判定：上期缺标记就留 NULL，不与本期数据拼读。
+        if matches!(code, "CF001" | "CF002" | "CF003" | "CF004")
+            && (p.cash_companies == 0 || p.cash_incomplete)
+        {
+            return None;
+        }
         Some(match code {
             "BS001" => p.total_assets,
             "BS002" => p.current_assets,
@@ -578,6 +636,10 @@ pub async fn generate_report(
             "IS006" => p.net_profit,
             "IS007" => p.minority_interest,
             "IS008" => p.net_profit - p.minority_interest,
+            "CF001" => p.cash_operating,
+            "CF002" => p.cash_investing,
+            "CF003" => p.cash_financing,
+            "CF004" => p.cash_operating + p.cash_investing + p.cash_financing,
             _ => return None,
         })
     };
@@ -637,6 +699,38 @@ struct EliminationEffect {
     income_items: Vec<serde_json::Value>,
     balance_items: Vec<serde_json::Value>,
     pairs: std::collections::BTreeSet<(Uuid, Uuid)>,
+}
+
+/// 现金流量表的「缺失显式」：出错时要说清是「没有现金行」还是「几笔没打标」，
+/// 否则用户只看到一个 null，不知道该补哪张凭证。
+async fn count_cash_rows(
+    txn: &mut sqlx::PgConnection,
+    scope_ids: &[Uuid],
+    year_from: &str,
+    period: &str,
+) -> Result<(i64, i64), TopemsError> {
+    let row: (i64, i64) = sqlx::query_as(only_own_schema_query!(
+        "erp",
+        r#"
+        SELECT COUNT(*), COUNT(*) FILTER (WHERE l.cash_flow_item IS NULL)
+        FROM finance.core_finance_ledger l
+        WHERE l.company_id = ANY($1)
+          AND l.deleted_at IS NULL
+          AND l.period >= $2
+          AND l.period <= $3
+          AND (l.account_code LIKE '1001%'
+               OR l.account_code LIKE '1002%'
+               OR l.account_code LIKE '1012%')
+        "#,
+        "finance"
+    ))
+    .bind(scope_ids)
+    .bind(year_from)
+    .bind(period)
+    .fetch_one(&mut *txn)
+    .await
+    .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
+    Ok(row)
 }
 
 async fn query_eliminations(
@@ -699,6 +793,40 @@ async fn query_eliminations(
     Ok(effect)
 }
 
+/// 合并现金流量的三项加总。完整性是「与」：任一主体缺一项就整张表不出。
+#[derive(Default)]
+struct CashFlowTotals {
+    operating: Decimal,
+    investing: Decimal,
+    financing: Decimal,
+    /// 参与过加总的主体数；0 表示没有主体，视同不完整。
+    companies: usize,
+    /// 首个主体进场即置 true，遇到缺失项才落回 false。
+    complete: bool,
+}
+
+impl CashFlowTotals {
+    fn add(&mut self, d: &CompanyFinancialData) {
+        if self.companies == 0 {
+            self.complete = true;
+        }
+        self.companies += 1;
+        match (
+            d.operating_cash_flow,
+            d.investing_cash_flow,
+            d.financing_cash_flow,
+        ) {
+            (Some(o), Some(i), Some(f)) => {
+                let to_decimal = |v: f64| Decimal::from_f64_retain(v).unwrap_or(Decimal::ZERO);
+                self.operating += to_decimal(o);
+                self.investing += to_decimal(i);
+                self.financing += to_decimal(f);
+            }
+            _ => self.complete = false,
+        }
+    }
+}
+
 /// 上期比较数：与本期同口径加总，再按同一抵消规则扣减。
 #[derive(Default)]
 struct PriorTotals {
@@ -716,6 +844,12 @@ struct PriorTotals {
     profit_before_tax: Decimal,
     net_profit: Decimal,
     minority_interest: Decimal,
+    /// 上期现金流量三项；`cash_companies == 0` 或 `cash_incomplete` 时比较数留 NULL。
+    cash_operating: Decimal,
+    cash_investing: Decimal,
+    cash_financing: Decimal,
+    cash_companies: usize,
+    cash_incomplete: bool,
 }
 
 impl PriorTotals {
@@ -734,6 +868,21 @@ impl PriorTotals {
         self.operating_profit += f(d.operating_profit);
         self.profit_before_tax += f(d.profit_before_tax);
         self.net_profit += f(d.net_profit);
+
+        // 上期现金流同样按完整性累计：任一主体缺项，整列比较数都不出。
+        self.cash_companies += 1;
+        match (
+            d.operating_cash_flow,
+            d.investing_cash_flow,
+            d.financing_cash_flow,
+        ) {
+            (Some(o), Some(i), Some(fi)) => {
+                self.cash_operating += f(o);
+                self.cash_investing += f(i);
+                self.cash_financing += f(fi);
+            }
+            _ => self.cash_incomplete = true,
+        }
     }
 
     fn eliminate(&mut self, effect: &EliminationEffect) {
@@ -1247,6 +1396,78 @@ mod p0_tests {
         // 大小写/别名都不放过：写入侧只允许这两个规范值，其他一律显式报错。
         assert_eq!(EliminationBucket::of("SALE_PURCHASE"), None);
         assert_eq!(EliminationBucket::of("loan"), None);
+    }
+
+    fn company_with_cash(
+        name: &str,
+        cash: (Option<f64>, Option<f64>, Option<f64>),
+    ) -> CompanyFinancialData {
+        CompanyFinancialData {
+            company_id: Uuid::nil(),
+            company_name: name.to_string(),
+            period: "202610".to_string(),
+            current_assets: 0.0,
+            non_current_assets: 0.0,
+            total_assets: 0.0,
+            current_liabilities: 0.0,
+            non_current_liabilities: 0.0,
+            total_liabilities: 0.0,
+            paid_in_capital: 0.0,
+            capital_reserve: 0.0,
+            surplus_reserve: 0.0,
+            undistributed_profit: 0.0,
+            total_equity: 0.0,
+            revenue: 0.0,
+            cost_of_goods_sold: 0.0,
+            gross_profit: 0.0,
+            operating_profit: 0.0,
+            profit_before_tax: 0.0,
+            net_profit: 0.0,
+            operating_cash_flow: cash.0,
+            investing_cash_flow: cash.1,
+            financing_cash_flow: cash.2,
+            net_cash_flow: match cash {
+                (Some(o), Some(i), Some(f)) => Some(o + i + f),
+                _ => None,
+            },
+        }
+    }
+
+    #[test]
+    fn cash_flow_totals_sum_only_when_every_company_is_tagged() {
+        let mut t = CashFlowTotals::default();
+        t.add(&company_with_cash("A", (Some(10.0), Some(-4.0), Some(3.0))));
+        t.add(&company_with_cash("B", (Some(5.0), Some(-1.0), Some(0.0))));
+        assert!(t.complete);
+        assert_eq!(t.operating, Decimal::from(15u32));
+        assert_eq!(t.investing, Decimal::from(-5i32));
+        assert_eq!(t.financing, Decimal::from(3u32));
+    }
+
+    #[test]
+    fn one_untagged_company_voids_the_whole_statement() {
+        let mut t = CashFlowTotals::default();
+        t.add(&company_with_cash("A", (Some(10.0), Some(-4.0), Some(3.0))));
+        t.add(&company_with_cash("B", (Some(5.0), None, Some(0.0))));
+        // 缺一项即整表不出：不保留打标那部分的合计。
+        assert!(!t.complete);
+    }
+
+    #[test]
+    fn no_company_means_incomplete_not_zero() {
+        let t = CashFlowTotals::default();
+        assert!(!t.complete);
+        assert_eq!(t.companies, 0);
+    }
+
+    #[test]
+    fn prior_cash_flow_flags_incomplete_company() {
+        let mut p = PriorTotals::default();
+        p.add(&company_with_cash("A", (Some(1.0), Some(2.0), Some(3.0))));
+        p.add(&company_with_cash("B", (None, Some(0.0), Some(0.0))));
+        assert!(p.cash_incomplete);
+        assert_eq!(p.cash_companies, 2);
+        assert_eq!(p.cash_operating, Decimal::from(1u32));
     }
 
     #[test]

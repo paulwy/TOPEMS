@@ -1,0 +1,6 @@
+﻿module,category,leaf,path,zh,en,判定,证据与现行替代
+"add_role","(root)","add_role","add_role","新增角色","Add Role","候选删除(待拍板)","前端零引用；现行 RoleManagementPage 用 iam.role_management_page.*；Rust add_role_permission 为后端函数/路由，与 locale 无关"
+"add_user","(root)","add_user","add_user","新增用户","Add User","候选删除(待拍板)","前端零引用；现行 UserManagementPage 用 iam.user_management_page.*；FormDialog/PageHeader 测试里的“新增用户”是夹具/注释，非本 key"
+"permission_management","(root)","permission_management","permission_management","权限管理","Permission Management","候选删除(待拍板)","前端 t()/titleKey/菜单/路由/module-config 零引用；现行 PermissionManagementPage 用 iam.permission_management_page.* 与 pages.permission_management_page.*；后端 SQL 菜单种子无此 i18n key（测试中的“权限管理”为页面渲染断言，走 iam/pages 译文）"
+"field","(root)","operation","system.field.operation","操作","Actions","候选删除(待拍板)","精确词边界零引用；AuditLogPage 实际用 system.field.operation_type（LIVE，operation 仅为其前缀误匹配）；en system.field 其余 7 键（user/entity_type/status/time/ip_address/detail 等）保留，删后不空父"
+"total_roles","(root)","total_roles","total_roles","角色总数","Total Roles","候选删除(待拍板)","前端零引用；svc/analytics 与 svc/ai 的 total_roles 是 SQL 统计别名/Rust 字段/JSON totalRoles，非 i18n key"

@@ -4,12 +4,13 @@
 > 本目录只保留**当前仍然有效**的质量规范、指南与数据快照。
 > 一次性报告（文件名带日期）已按月份归档到 [../audit/](../audit/)，按时间线检索请走那边的索引。
 
-## 活文档（5）
+## 活文档（6）
 
 - [environment-provisioning](./environment-provisioning.md)
 - [git-collab-guide](./git-collab-guide.md)
 - [initial-baseline-standard](./initial-baseline-standard.md)
 - [runtime-ddl-shadow-audit](./runtime-ddl-shadow-audit.md)
+- [silent-db-default-inventory](./silent-db-default-inventory.md)
 - [trae-identity-isolation](./trae-identity-isolation.md)
 
 ## 子目录

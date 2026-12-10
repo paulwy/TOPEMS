@@ -1,3 +1,4 @@
+use axum::response::IntoResponse;
 use axum::{
     extract::{Path, Query, State},
     http::HeaderMap,
@@ -50,17 +51,23 @@ pub fn paginate(page: Option<u32>, page_size: Option<u32>) -> (u32, u32, u32) {
 /// 市场是公开路由（`is_public_path` 放行，不注入请求事务/租户 GUC），因此这里保持
 /// 系统通道，并用显式哨兵 + `is_published` + `deleted_at IS NULL` 限定可见集合；
 /// 可见结果与「租户 scope 读哨兵行 + 本租户行 + 发布过滤」等价，不会暴露任何租户草稿。
+/// 错误分支必须带回真实 HTTP 状态：CoreResponse 自身不带状态码，外面套 Json 恒为 200。
+fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    let body = CoreResponse::<serde_json::Value>::error(message);
+    (status, Json(body)).into_response()
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["plugin-registry:read"])),
     path = "/api/plugin/marketplace",
     tag = "plugin",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误"))
 )]
 pub async fn get_marketplace_summary(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> Json<CoreResponse<MarketplaceSummary>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Getting marketplace summary");
 
     let locale = Locale::from_headers(&headers).as_sql();
@@ -69,10 +76,10 @@ pub async fn get_marketplace_summary(
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
 
@@ -138,10 +145,14 @@ pub async fn get_marketplace_summary(
         top_rated,
     };
 
-    Json(CoreResponse::success(
-        summary,
-        "Marketplace summary retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            summary,
+            "Marketplace summary retrieved",
+        )),
+    )
+        .into_response()
 }
 
 /// List plugin categories
@@ -150,21 +161,19 @@ pub async fn get_marketplace_summary(
     security(("BearerAuth" = ["plugin-registry:read"])),
     path = "/api/plugin/marketplace/categories",
     tag = "plugin",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误"))
 )]
-pub async fn list_categories(
-    State(state): State<AppState>,
-) -> Json<CoreResponse<Vec<PluginCategory>>> {
+pub async fn list_categories(State(state): State<AppState>) -> axum::response::Response {
     tracing::info!("[Plugin] Listing categories");
 
     let mut scope = match state.db.scope_read_system().await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
 
@@ -180,7 +189,11 @@ pub async fn list_categories(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(categories, "Categories retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(categories, "Categories retrieved")),
+    )
+        .into_response()
 }
 
 const PLUGIN_CATEGORIES: [&str; 9] = [
@@ -206,13 +219,13 @@ const PLUGIN_CATEGORIES: [&str; 9] = [
     security(("BearerAuth" = ["plugin-registry:read"])),
     path = "/api/plugin/marketplace/list",
     tag = "plugin",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误"))
 )]
 pub async fn list_plugins(
     State(state): State<AppState>,
     Query(filters): Query<PluginFilters>,
     headers: HeaderMap,
-) -> Json<CoreResponse<PluginListResponse>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Listing plugins with filters: {:?}", filters);
 
     let page = filters.page.unwrap_or(1).max(1);
@@ -235,10 +248,10 @@ pub async fn list_plugins(
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
 
@@ -285,10 +298,10 @@ pub async fn list_plugins(
         Err(e) => {
             tracing::error!("[Plugin] Failed to fetch plugins: {:?}", e);
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error(&format!(
-                "Failed to fetch plugins: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to fetch plugins: {}", e),
+            );
         }
     };
 
@@ -302,7 +315,11 @@ pub async fn list_plugins(
         total_pages: topems_shared_core::response::total_pages_of(total.0, page_size as i64) as u32,
     };
 
-    Json(CoreResponse::success(response, "Plugins retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(response, "Plugins retrieved")),
+    )
+        .into_response()
 }
 
 /// Get plugin by code
@@ -312,13 +329,13 @@ pub async fn list_plugins(
     path = "/api/plugin/plugins/{code}",
     params(("code" = String, Path, description = "plugin code")),
     tag = "plugin",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 404, description = "资源不存在"), (status = 500, description = "服务内部错误"))
 )]
 pub async fn get_plugin(
     State(state): State<AppState>,
     Path(code): Path<String>,
     headers: HeaderMap,
-) -> Json<CoreResponse<Plugin>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Getting plugin: {}", code);
 
     let locale = Locale::from_headers(&headers).as_sql();
@@ -326,10 +343,10 @@ pub async fn get_plugin(
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
     let plugin: Option<Plugin> = sqlx::query_as("SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE code = $1 AND tenant_id = '00000000-0000-0000-0000-000000000000' AND is_published = true AND deleted_at IS NULL")
@@ -345,8 +362,12 @@ pub async fn get_plugin(
     let _ = scope.commit().await;
 
     match plugin {
-        Some(p) => Json(CoreResponse::success(p, "Plugin retrieved")),
-        None => Json(CoreResponse::error("Plugin not found")),
+        Some(p) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(p, "Plugin retrieved")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Plugin not found"),
     }
 }
 
@@ -364,17 +385,17 @@ pub async fn get_plugin(
 pub async fn get_plugin_versions(
     State(state): State<AppState>,
     Path(plugin_id): Path<Uuid>,
-) -> Json<CoreResponse<Vec<PluginVersion>>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Getting versions for plugin: {}", plugin_id);
 
     let mut scope = match state.db.scope_read_system().await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
 
@@ -391,7 +412,11 @@ pub async fn get_plugin_versions(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(versions, "Versions retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(versions, "Versions retrieved")),
+    )
+        .into_response()
 }
 
 /// Get plugin reviews
@@ -411,17 +436,17 @@ pub async fn get_plugin_versions(
 pub async fn get_plugin_reviews(
     State(state): State<AppState>,
     Path(plugin_id): Path<Uuid>,
-) -> Json<CoreResponse<Vec<PluginReview>>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Getting reviews for plugin: {}", plugin_id);
 
     let mut scope = match state.db.scope_read_system().await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
 
@@ -438,7 +463,11 @@ pub async fn get_plugin_reviews(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(reviews, "Reviews retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(reviews, "Reviews retrieved")),
+    )
+        .into_response()
 }
 
 /// Create plugin review
@@ -460,7 +489,7 @@ pub async fn create_review(
     Path(plugin_id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateReviewRequest>,
-) -> Json<CoreResponse<PluginReview>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Creating review for plugin: {} by user: {}",
         plugin_id,
@@ -474,14 +503,14 @@ pub async fn create_review(
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to create review: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to create review: {}", e),
+            );
         }
     };
 
-    let review_result = sqlx::query_as(
+    let review_result = sqlx::query_as::<_, PluginReview>(
         r#"
         INSERT INTO core.core_plugin_reviews (plugin_id, user_id, user_name, rating, title, content)
         VALUES ($1, $2, $3, $4, $5, $6)
@@ -500,15 +529,19 @@ pub async fn create_review(
     match review_result {
         Ok(review) => {
             let _ = scope.commit().await;
-            Json(CoreResponse::success(review, "Review created"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(review, "Review created")),
+            )
+                .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to create review: {}", e);
             let _ = scope.rollback().await;
-            Json(CoreResponse::error(&format!(
-                "Failed to create review: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to create review: {}", e),
+            )
         }
     }
 }
