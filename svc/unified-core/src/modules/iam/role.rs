@@ -948,7 +948,7 @@ pub async fn get_role_permissions(
     };
 
     // 集合类：角色不存在时返回空列表（HTTP 200），不裸 404
-    let permissions: Vec<String> = sqlx::query_scalar(
+    let permissions: Vec<String> = match sqlx::query_scalar(
         r#"
         SELECT p.code FROM public.core_permissions p
         INNER JOIN public.core_role_permissions rp ON p.id = rp.permission_id
@@ -959,7 +959,13 @@ pub async fn get_role_permissions(
     .bind(role_uuid)
     .fetch_all(&mut rls_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询角色权限失败: {}", e);
+            return json_error(500, "查询角色权限失败");
+        }
+    };
 
     Json(serde_json::json!({
         "success": true,

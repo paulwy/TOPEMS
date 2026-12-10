@@ -8,7 +8,7 @@
 - 排除：unwrap 表达式内带 `tracing::` 的（属有意降级，至少留下日志）；
 - 未区分主数据与附属指标，逐条处置时按 handler 语义判断。
 
-## 现状：44 处 / 39 个文件
+## 现状：36 处 / 32 个文件
 
 处置口径：主数据（列表、详情、统计主值）失败必须返回真实 5xx，不允许按默认值假装成功；附属指标（趋势、排行、次要计数）若保留降级，必须留下 `tracing::warn` 并按「指标不可用」呈现，不能与真实的 0 混同。
 
@@ -19,7 +19,6 @@
 | 2 | `svc/mes/src/modules/quality_management/patrol.rs` |
 | 2 | `svc/scm/src/modules/draft_line_fill.rs` |
 | 2 | `svc/unified-core/src/modules/iam/user/models.rs` |
-| 2 | `svc/unified-core/src/modules/system_audit/mod.rs` |
 | 2 | `svc/wms/src/modules/sync_records.rs` |
 | 1 | `svc/ehs/src/modules/occupational_disease.rs` |
 | 1 | `svc/hrm/src/modules/contract.rs` |
@@ -47,12 +46,6 @@
 | 1 | `svc/scm/src/modules/sync_records.rs` |
 | 1 | `svc/srm/src/modules/data_sync.rs` |
 | 1 | `svc/unified-core/src/middleware/versioning.rs` |
-| 1 | `svc/unified-core/src/modules/flow/form.rs` |
-| 1 | `svc/unified-core/src/modules/flow/form_instance.rs` |
-| 1 | `svc/unified-core/src/modules/flow/instance_extra.rs` |
-| 1 | `svc/unified-core/src/modules/flow/statistics.rs` |
-| 1 | `svc/unified-core/src/modules/iam/role.rs` |
-| 1 | `svc/unified-core/src/modules/iam/user/crud.rs` |
 | 1 | `svc/wms/src/modules/warehouse.rs` |
 | 1 | `svc/wms/src/modules/wave_pick.rs` |
 

@@ -166,7 +166,7 @@ pub async fn list_instances(
         .bind(offset)
         .fetch_all(&mut scope)
         .await;
-        let total: i64 = sqlx::query_scalar(
+        let total: i64 = match sqlx::query_scalar(
             "SELECT COUNT(*) FROM public.core_form_instances WHERE deleted_at IS NULL \
                AND (tenant_id = $1 OR ($1::uuid IS NULL AND tenant_id IS NULL)) \
                AND ($2::text IS NULL OR status = $2) \
@@ -192,7 +192,13 @@ pub async fn list_instances(
         .bind(me)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询表单实例总数失败: {}", e);
+                return fail(500, "查询表单实例总数失败");
+            }
+        };
         match rows {
             Ok(rows) => ok(json!({
                 "items": rows.iter().map(instance_row).collect::<Vec<_>>(),
