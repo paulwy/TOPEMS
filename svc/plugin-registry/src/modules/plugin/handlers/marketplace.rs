@@ -83,14 +83,23 @@ pub async fn get_marketplace_summary(
         }
     };
 
-    let total: (i64,) = sqlx::query_as(
+    let total: (i64,) = match sqlx::query_as(
         "SELECT COUNT(*) FROM core.core_plugins \
          WHERE tenant_id = '00000000-0000-0000-0000-000000000000' \
            AND is_published = true AND deleted_at IS NULL",
     )
     .fetch_one(&mut scope)
     .await
-    .unwrap_or((0,));
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计插件总数失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to count plugins",
+            );
+        }
+    };
 
     let categories: Vec<PluginCategory> = sqlx::query_as(
         "SELECT id, name, description, sort_order, is_active, created_at FROM core.core_plugin_categories WHERE is_active = true ORDER BY sort_order",

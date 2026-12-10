@@ -2342,6 +2342,34 @@ lims / qms / scm / wms 单测全通过；integration 4 项与 master-data 17 项
 `topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；四门禁全 PASS；池 v295 585/580。
 `nextest` 1174 项 1171 通过，3 项失败已在 main 复核为既有失败。
 
+## 第七十批：MES/WMS/PDM/插件市场/PM/RD 分页与归属校验——15 处改真实 500（v296，PR #1294）
+
+### 处理
+
+- `svc/mes/src/modules/aps_scheduling.rs` 优化报告生产订单总数 → `ApiResponse::server_error`；
+- `svc/mes/src/modules/material_plan.rs` 材料计划列表 total → `Err(internal_error(..))`；
+- `svc/mes/src/modules/quality_management/inspection.rs` 检验记录租户归属 COUNT
+  （失败此前落 0，直接变成 404「检验记录不存在」）；
+- `svc/mes/src/modules/quality_management/patrol.rs` 巡检详情归属、巡检明细父记录归属两处；
+- `svc/mes/src/modules/wip.rs` WIP 调拨流水列表 total；
+- `svc/wms/src/modules/sync_records.rs` 同步记录列表、同步明细列表两处 total；
+- `svc/wms/src/modules/wave_pick.rs` 波次拣货列表 total（失败会让 `total_pages_of` 算出 0 页）；
+- `svc/wms/src/modules/warehouse.rs` 删除仓库前主数据快照（失败会让下游事件缺引用信息）；
+- `svc/pdm/src/modules/dashboard.rs` 仪表盘 BOM 总数（同函数 `active_boms` 已是 500）；
+- `svc/pdm/src/modules/document.rs` 文档搜索分页 total；
+- `svc/plugin-registry/.../marketplace.rs` 插件市场总数 → `core_err(500, ..)`；
+- `svc/pm/src/modules/analytics.rs` 项目创建 7 天趋势（失败此前返回空数组，图表空白）；
+- `svc/rd/src/modules/rd_ci_cd.rs` 部署列表 total → `Err(internal_error(..))`。
+
+- `docs/api/openapi.json`：补 5 个 op 的 500（`wms/sync-records`、`wms/sync-records/{id}/items`、
+  `wms/wave-picks`、`pdm/dashboard`、`pdm/documents/search`）；规模仍 `4257/5784`。
+- `docs/quality/silent-db-default-inventory.md`：36 处 / 32 文件 → **21 处 / 19 文件**。
+
+### 本批结论（第七十批）
+
+6 个 crate 均 0 error / 0 warning；全仓 fmt PASS；四门禁全 PASS；池 v296 585/580。
+`nextest` 4358 项 4352 通过，6 项失败为 `TEST_DATABASE_URL` 账号 `28P01` 环境性失败。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
