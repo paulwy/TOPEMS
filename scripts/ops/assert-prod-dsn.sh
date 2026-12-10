@@ -118,8 +118,14 @@ if [ "$mode" = "keychain" ]; then
       live="$(psql "$kc_dsn" -XtAc \
         "select count(*) from pg_stat_activity where usename='topems_app' and datname='$EXPECT'" 2>/dev/null || echo 0)"
       [ "${live:-0}" -ge 1 ] || { status=1; msg="$msg 进程未连到 $EXPECT(连接数=${live:-0});"; }
+      # dev 单元（com.topems.server.dev，8101）用同一角色连 topems_dev，属已知合法连接，不计入串库。
+      # 它只在单元被显式加载（有 pid）时才豁免；未加载却出现 dev 连接，说明有别的进程在连，仍要报。
+      dev_exempt=""
+      if launchctl print "gui/$(id -u)/com.topems.server.dev" 2>/dev/null | grep -q "pid = "; then
+        dev_exempt=" and datname<>'topems_dev'"
+      fi
       leak="$(psql "$kc_dsn" -XtAc \
-        "select string_agg(datname||'='||n, ',') from (select datname, count(*) n from pg_stat_activity where usename='topems_app' and datname<>'$EXPECT' group by 1) t" 2>/dev/null || true)"
+        "select string_agg(datname||'='||n, ',') from (select datname, count(*) n from pg_stat_activity where usename='topems_app' and datname<>'$EXPECT'$dev_exempt group by 1) t" 2>/dev/null || true)"
       [ -z "$leak" ] || { status=1; msg="$msg 进程存在非目标库连接($leak);"; }
     fi
     # 旧 plist 残留的 job env 若还在，顺带比对，暴露「改了没重载」
