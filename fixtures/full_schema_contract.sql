@@ -1,6 +1,6 @@
 --
 -- TOPEMS schema contract fixture（由 scripts/db/refresh-schema-fixture.sh 生成，勿手改）
--- 生成时间: 2026-12-07 10:27:17 +0800
+-- 生成时间: 2026-12-10 20:42:30 +0800
 -- 来源: pg_dump (PostgreSQL) 18.4 (Homebrew)
 -- 口径: schema-only / 无属主 / 无权限 / 无注释 / 排除 archive 与 _sqlx_test
 --
@@ -58,6 +58,10 @@ CREATE SCHEMA ehs;
 
 CREATE SCHEMA erp;
 
+-- Name: file; Type: SCHEMA; Schema: -; Owner: -
+
+CREATE SCHEMA file;
+
 -- Name: finance; Type: SCHEMA; Schema: -; Owner: -
 
 CREATE SCHEMA finance;
@@ -77,6 +81,10 @@ CREATE SCHEMA hrm;
 -- Name: iam; Type: SCHEMA; Schema: -; Owner: -
 
 CREATE SCHEMA iam;
+
+-- Name: im; Type: SCHEMA; Schema: -; Owner: -
+
+CREATE SCHEMA im;
 
 -- Name: integration; Type: SCHEMA; Schema: -; Owner: -
 
@@ -632,78 +640,33 @@ BEGIN
 END;
 $$;
 
--- Name: iam_refresh_token_lookup(text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: fn_platform_code_excluded(text); Type: FUNCTION; Schema: public; Owner: -
 
-CREATE FUNCTION public.iam_refresh_token_lookup(p_token_hash text) RETURNS TABLE(id uuid, tenant_id uuid, user_id uuid, token_hash text, expires_at timestamp with time zone, revoked_at timestamp with time zone, username text, email text, is_active boolean, is_superuser boolean, must_change_password boolean, roles text[], permissions text[])
-    LANGUAGE plpgsql SECURITY DEFINER
+CREATE FUNCTION public.fn_platform_code_excluded(p_code text) RETURNS boolean
+    LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog', 'public'
     AS $$
-BEGIN
-    -- 校验：NULL / 空白 / 超过 token_hash varchar(255) 的长度一律不命中
-    IF p_token_hash IS NULL
-       OR btrim(p_token_hash) = ''
-       OR length(p_token_hash) > 255 THEN
-        RETURN;
-    END IF;
-
-    RETURN QUERY
-    SELECT
-        rt.id,
-        rt.tenant_id,
-        rt.user_id,
-        rt.token_hash::text,
-        rt.expires_at,
-        rt.revoked_at,
-        u.username::text,
-        u.email::text,
-        (u.status = 'active') AS is_active,
-        u.is_superuser,
-        COALESCE(u.must_change_password, false) AS must_change_password,
-        COALESCE((
-            SELECT array_agg(DISTINCT r.name::text)
-            FROM public.core_user_roles ur
-            JOIN public.core_roles r ON r.id = ur.role_id
-            WHERE ur.user_id = u.id
-        ), '{}'::text[]) AS roles,
-        COALESCE((
-            SELECT array_agg(DISTINCT p.code::text)
-            FROM public.core_user_roles ur
-            JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
-            JOIN public.core_permissions p ON p.id = rp.permission_id
-            WHERE ur.user_id = u.id
-        ), '{}'::text[]) AS permissions
-    FROM public.core_refresh_tokens rt
-    JOIN iam.users u ON rt.user_id = u.id
-    WHERE rt.token_hash = p_token_hash
-      AND rt.expires_at > NOW()
-      AND rt.revoked_at IS NULL;
-END;
+    SELECT CASE
+        WHEN p_code IS NULL THEN FALSE
+        WHEN p_code LIKE 'tenant:%' THEN p_code NOT LIKE 'tenant:iam:%'
+        ELSE EXISTS (
+            SELECT 1 FROM public.core_platform_code_prefixes x
+             WHERE x.prefix <> 'tenant:'
+               AND p_code LIKE x.prefix || '%'
+        )
+    END
 $$;
 
--- Name: iam_refresh_token_revoke(text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: fn_tenant_admin_default_codes(); Type: FUNCTION; Schema: public; Owner: -
 
-CREATE FUNCTION public.iam_refresh_token_revoke(p_token_hash text) RETURNS boolean
-    LANGUAGE plpgsql SECURITY DEFINER
+CREATE FUNCTION public.fn_tenant_admin_default_codes() RETURNS SETOF text
+    LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog', 'public'
     AS $$
-DECLARE
-    v_rows integer;
-BEGIN
-    IF p_token_hash IS NULL
-       OR btrim(p_token_hash) = ''
-       OR length(p_token_hash) > 255 THEN
-        RETURN false;
-    END IF;
-
-    UPDATE public.core_refresh_tokens
-       SET revoked_at = NOW(),
-           revoked_reason = 'logout'
-     WHERE token_hash = p_token_hash
-       AND revoked_at IS NULL;
-
-    GET DIAGNOSTICS v_rows = ROW_COUNT;
-    RETURN v_rows > 0;
-END;
+    SELECT c.code
+      FROM public.core_permissions c
+     WHERE NOT public.fn_platform_code_excluded(c.code)
+     ORDER BY c.code
 $$;
 
 -- Name: monitor_settings_enforce_override_policy(); Type: FUNCTION; Schema: public; Owner: -
@@ -1052,6 +1015,25 @@ CREATE TABLE analytics.report_execution_records (
 
 ALTER TABLE ONLY analytics.report_execution_records FORCE ROW LEVEL SECURITY;
 
+-- Name: analytics_chart_annotations; Type: TABLE; Schema: bi; Owner: -
+
+CREATE TABLE bi.analytics_chart_annotations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    widget_id uuid NOT NULL,
+    tenant_id uuid NOT NULL,
+    annotation_type character varying(16) NOT NULL,
+    "position" jsonb NOT NULL,
+    content text NOT NULL,
+    color character varying(16),
+    created_by character varying(64) NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT analytics_chart_annotations_content_not_blank CHECK ((length(btrim(content)) > 0))
+);
+
+ALTER TABLE ONLY bi.analytics_chart_annotations FORCE ROW LEVEL SECURITY;
+
 -- Name: analytics_comparison_analyses; Type: TABLE; Schema: bi; Owner: -
 
 CREATE TABLE bi.analytics_comparison_analyses (
@@ -1138,7 +1120,8 @@ CREATE TABLE bi.analytics_dashboards (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    tenant_id uuid DEFAULT '00000000-0000-0000-0000-000000000001'::uuid NOT NULL
+    tenant_id uuid DEFAULT '00000000-0000-0000-0000-000000000001'::uuid NOT NULL,
+    chart_link_config jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 ALTER TABLE ONLY bi.analytics_dashboards FORCE ROW LEVEL SECURITY;
@@ -1312,7 +1295,8 @@ CREATE TABLE bi.analytics_widgets (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    tenant_id uuid DEFAULT '00000000-0000-0000-0000-000000000001'::uuid NOT NULL
+    tenant_id uuid DEFAULT '00000000-0000-0000-0000-000000000001'::uuid NOT NULL,
+    drilldown_config jsonb DEFAULT '{}'::jsonb NOT NULL
 );
 
 ALTER TABLE ONLY bi.analytics_widgets FORCE ROW LEVEL SECURITY;
@@ -1649,6 +1633,70 @@ CREATE TABLE communication.core_notification_subscriptions (
 );
 
 ALTER TABLE ONLY communication.core_notification_subscriptions FORCE ROW LEVEL SECURITY;
+
+-- Name: im_contact_group_members; Type: TABLE; Schema: communication; Owner: -
+
+CREATE TABLE communication.im_contact_group_members (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    group_id uuid NOT NULL,
+    friend_user_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_im_contact_group_members_not_self CHECK ((friend_user_id <> user_id))
+);
+
+ALTER TABLE ONLY communication.im_contact_group_members FORCE ROW LEVEL SECURITY;
+
+-- Name: im_contact_groups; Type: TABLE; Schema: communication; Owner: -
+
+CREATE TABLE communication.im_contact_groups (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    name character varying(50) NOT NULL,
+    sort integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT chk_im_contact_groups_name_nonempty CHECK ((btrim((name)::text) <> ''::text))
+);
+
+ALTER TABLE ONLY communication.im_contact_groups FORCE ROW LEVEL SECURITY;
+
+-- Name: im_friend_requests; Type: TABLE; Schema: communication; Owner: -
+
+CREATE TABLE communication.im_friend_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    from_user_id uuid NOT NULL,
+    to_user_id uuid NOT NULL,
+    message character varying(200),
+    status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    responded_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT chk_im_friend_requests_self CHECK ((from_user_id <> to_user_id)),
+    CONSTRAINT chk_im_friend_requests_status CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'accepted'::character varying, 'rejected'::character varying, 'cancelled'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY communication.im_friend_requests FORCE ROW LEVEL SECURITY;
+
+-- Name: im_friends; Type: TABLE; Schema: communication; Owner: -
+
+CREATE TABLE communication.im_friends (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    friend_user_id uuid NOT NULL,
+    remark character varying(100),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT chk_im_friends_self CHECK ((user_id <> friend_user_id))
+);
+
+ALTER TABLE ONLY communication.im_friends FORCE ROW LEVEL SECURITY;
 
 -- Name: im_messages; Type: TABLE; Schema: communication; Owner: -
 
@@ -3124,7 +3172,7 @@ CREATE TABLE ehs.qa_ehs_environment_monitors (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     monitor_no character varying(64),
     name character varying(256) DEFAULT '未命名监测点'::character varying NOT NULL,
-    monitor_type character varying(64) DEFAULT '废气'::character varying NOT NULL,
+    monitor_type character varying(64) DEFAULT 'air'::character varying NOT NULL,
     location character varying(256),
     status character varying(32) DEFAULT 'active'::character varying NOT NULL,
     description text,
@@ -3268,7 +3316,10 @@ CREATE TABLE ehs.qa_ehs_hazardous_materials (
     description text,
     hazards jsonb,
     storage_requirements text,
-    handling_requirements text
+    handling_requirements text,
+    CONSTRAINT ck_ehs_materials_category_codes CHECK (((category IS NULL) OR ((category)::text = ANY ((ARRAY['flammable'::character varying, 'explosive'::character varying, 'toxic'::character varying, 'corrosive'::character varying, 'oxidizing'::character varying, 'radioactive'::character varying])::text[])))),
+    CONSTRAINT ck_ehs_materials_hazard_level_codes CHECK (((hazard_level IS NULL) OR ((hazard_level)::text = ANY ((ARRAY['level_1'::character varying, 'level_2'::character varying, 'level_3'::character varying, 'level_4'::character varying])::text[])))),
+    CONSTRAINT ck_ehs_materials_unit_codes CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['kg'::character varying, 'L'::character varying, 'bottle'::character varying, 'drum'::character varying, 'box'::character varying, 'bag'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY ehs.qa_ehs_hazardous_materials FORCE ROW LEVEL SECURITY;
@@ -4181,6 +4232,25 @@ CREATE TABLE erp.company_relations (
 
 ALTER TABLE ONLY erp.company_relations FORCE ROW LEVEL SECURITY;
 
+-- Name: consolidation_account_mapping; Type: TABLE; Schema: erp; Owner: -
+
+CREATE TABLE erp.consolidation_account_mapping (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    account_prefix character varying(8) NOT NULL,
+    report_field character varying(40) NOT NULL,
+    balance_side character varying(16) NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone,
+    CONSTRAINT ck_cam_prefix CHECK (((account_prefix)::text ~ '^[0-9]{2,8}$'::text)),
+    CONSTRAINT ck_cam_side CHECK (((balance_side)::text = ANY ((ARRAY['debit'::character varying, 'credit'::character varying, 'contra_debit'::character varying])::text[])))
+);
+
+ALTER TABLE ONLY erp.consolidation_account_mapping FORCE ROW LEVEL SECURITY;
+
 -- Name: consolidation_report_lines; Type: TABLE; Schema: erp; Owner: -
 
 CREATE TABLE erp.consolidation_report_lines (
@@ -4288,15 +4358,6 @@ CREATE TABLE erp.consolidation_scopes (
 
 ALTER TABLE ONLY erp.consolidation_scopes FORCE ROW LEVEL SECURITY;
 
--- Name: core_erp_materials; Type: TABLE; Schema: erp; Owner: -
-
-CREATE TABLE erp.core_erp_materials (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    deleted_at timestamp with time zone
-);
-
-ALTER TABLE ONLY erp.core_erp_materials FORCE ROW LEVEL SECURITY;
-
 -- Name: customers; Type: TABLE; Schema: erp; Owner: -
 
 CREATE TABLE erp.customers (
@@ -4323,7 +4384,9 @@ CREATE TABLE erp.customers (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     is_group_company boolean DEFAULT false NOT NULL,
     group_company_id uuid,
-    CONSTRAINT ck_customers_group_company_consistency CHECK (((NOT is_group_company) OR (group_company_id IS NOT NULL)))
+    CONSTRAINT ck_customers_customer_type_codes CHECK (((customer_type IS NULL) OR ((customer_type)::text = ANY ((ARRAY['large_enterprise'::character varying, 'medium_enterprise'::character varying, 'small_enterprise'::character varying, 'government'::character varying, 'individual'::character varying])::text[])))),
+    CONSTRAINT ck_customers_group_company_consistency CHECK (((NOT is_group_company) OR (group_company_id IS NOT NULL))),
+    CONSTRAINT ck_customers_industry_codes CHECK (((industry IS NULL) OR ((industry)::text = ANY ((ARRAY['electronics'::character varying, 'machinery'::character varying, 'chemical'::character varying, 'finance'::character varying, 'internet'::character varying, 'healthcare'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY erp.customers FORCE ROW LEVEL SECURITY;
@@ -4414,7 +4477,7 @@ CREATE TABLE erp.elimination_candidates (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT ck_elimination_candidates_amount CHECK ((amount > (0)::numeric)),
     CONSTRAINT ck_elimination_candidates_pair CHECK ((from_company_id <> to_company_id)),
-    CONSTRAINT ck_elimination_candidates_status CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'accepted'::character varying, 'rejected'::character varying])::text[])))
+    CONSTRAINT ck_elimination_candidates_status CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('accepted'::character varying)::text, ('rejected'::character varying)::text])))
 );
 
 ALTER TABLE ONLY erp.elimination_candidates FORCE ROW LEVEL SECURITY;
@@ -4722,8 +4785,11 @@ CREATE TABLE erp.internal_transactions (
     disputed_at timestamp with time zone,
     disputed_by character varying(100),
     disputed_reason text,
+    cash_flow_item character varying(16),
     CONSTRAINT ck_internal_transactions_amount_conservation CHECK (((eliminated_amount >= (0)::numeric) AND (remaining_amount >= (0)::numeric) AND (remaining_amount = (amount - eliminated_amount)))),
-    CONSTRAINT ck_internal_transactions_elimination_status CHECK (((elimination_status)::text = ANY ((ARRAY['unmatched'::character varying, 'confirmed'::character varying, 'eliminated'::character varying, 'disputed'::character varying])::text[])))
+    CONSTRAINT ck_internal_transactions_cash_flow_item CHECK (((cash_flow_item IS NULL) OR ((cash_flow_item)::text = ANY ((ARRAY['operating'::character varying, 'investing'::character varying, 'financing'::character varying])::text[])))),
+    CONSTRAINT ck_internal_transactions_cash_transfer_tag CHECK ((((transaction_type)::text <> 'cash_transfer'::text) OR (cash_flow_item IS NOT NULL))),
+    CONSTRAINT ck_internal_transactions_elimination_status CHECK (((elimination_status)::text = ANY (ARRAY[('unmatched'::character varying)::text, ('confirmed'::character varying)::text, ('eliminated'::character varying)::text, ('disputed'::character varying)::text])))
 );
 
 ALTER TABLE ONLY erp.internal_transactions FORCE ROW LEVEL SECURITY;
@@ -5300,7 +5366,9 @@ CREATE TABLE finance.core_finance_ledger (
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp with time zone,
     aux_id uuid,
-    company_id uuid NOT NULL
+    company_id uuid NOT NULL,
+    cash_flow_item character varying(20),
+    CONSTRAINT ck_ledger_cash_flow_item CHECK (((cash_flow_item IS NULL) OR ((cash_flow_item)::text = ANY ((ARRAY['operating'::character varying, 'investing'::character varying, 'financing'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY finance.core_finance_ledger FORCE ROW LEVEL SECURITY;
@@ -5342,7 +5410,7 @@ CREATE TABLE finance.core_finance_payment_items (
     payment_amount numeric DEFAULT 0,
     write_off_amount numeric DEFAULT 0,
     write_off_status text,
-    write_off_date timestamp with time zone,
+    write_off_date date,
     write_off_by uuid,
     remaining_amount numeric DEFAULT 0,
     remark text,
@@ -5390,8 +5458,8 @@ CREATE TABLE finance.core_finance_payments (
     total_amount numeric DEFAULT 0,
     currency text DEFAULT 'CNY'::text,
     exchange_rate numeric DEFAULT 1,
-    payment_date timestamp with time zone,
-    actual_payment_date timestamp with time zone,
+    payment_date date,
+    actual_payment_date date,
     bank_transaction_no text,
     executed_by uuid,
     executed_at timestamp with time zone,
@@ -5498,10 +5566,10 @@ CREATE TABLE finance.core_finance_report_line_map (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     section character varying(16) NOT NULL,
     include_unclosed_pl boolean DEFAULT false NOT NULL,
-    CONSTRAINT ck_report_line_map_direction CHECK (((direction)::text = ANY ((ARRAY['debit'::character varying, 'credit'::character varying])::text[]))),
-    CONSTRAINT ck_report_line_map_match_type CHECK (((match_type)::text = ANY ((ARRAY['prefix'::character varying, 'exact'::character varying])::text[]))),
-    CONSTRAINT ck_report_line_map_report_type CHECK (((report_type)::text = ANY ((ARRAY['balance_sheet'::character varying, 'income_statement'::character varying])::text[]))),
-    CONSTRAINT ck_report_line_map_section CHECK (((section)::text = ANY ((ARRAY['asset'::character varying, 'liability'::character varying, 'equity'::character varying, 'income'::character varying, 'expense'::character varying])::text[])))
+    CONSTRAINT ck_report_line_map_direction CHECK (((direction)::text = ANY (ARRAY[('debit'::character varying)::text, ('credit'::character varying)::text]))),
+    CONSTRAINT ck_report_line_map_match_type CHECK (((match_type)::text = ANY (ARRAY[('prefix'::character varying)::text, ('exact'::character varying)::text]))),
+    CONSTRAINT ck_report_line_map_report_type CHECK (((report_type)::text = ANY (ARRAY[('balance_sheet'::character varying)::text, ('income_statement'::character varying)::text]))),
+    CONSTRAINT ck_report_line_map_section CHECK (((section)::text = ANY (ARRAY[('asset'::character varying)::text, ('liability'::character varying)::text, ('equity'::character varying)::text, ('income'::character varying)::text, ('expense'::character varying)::text])))
 );
 
 ALTER TABLE ONLY finance.core_finance_report_line_map FORCE ROW LEVEL SECURITY;
@@ -5525,7 +5593,9 @@ CREATE TABLE finance.core_finance_voucher_lines (
     aux_type text,
     aux_id uuid,
     tenant_id uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
-    company_id uuid NOT NULL
+    company_id uuid NOT NULL,
+    cash_flow_item character varying(20),
+    CONSTRAINT ck_voucher_lines_cash_flow_item CHECK (((cash_flow_item IS NULL) OR ((cash_flow_item)::text = ANY ((ARRAY['operating'::character varying, 'investing'::character varying, 'financing'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY finance.core_finance_voucher_lines FORCE ROW LEVEL SECURITY;
@@ -5724,22 +5794,27 @@ CREATE TABLE finance.erp_payables (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     deleted_at timestamp with time zone,
     payable_no text,
-    invoice_date timestamp with time zone,
+    invoice_date date,
     currency text,
     category text,
     tenant_id uuid,
     supplier_id uuid,
     supplier_name text,
     invoice_no text,
-    amount numeric DEFAULT 0,
-    due_date timestamp with time zone,
+    amount numeric DEFAULT 0 NOT NULL,
+    due_date date,
     status text DEFAULT 'pending'::text,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     paid_at timestamp with time zone,
-    paid_amount numeric DEFAULT 0,
-    description text
+    paid_amount numeric DEFAULT 0 NOT NULL,
+    description text,
+    project_id uuid,
+    contract_id uuid,
+    project_name text,
+    payment_schedule text,
+    settlement_status text DEFAULT 'unpaid'::text NOT NULL
 );
 
 ALTER TABLE ONLY finance.erp_payables FORCE ROW LEVEL SECURITY;
@@ -5755,13 +5830,13 @@ CREATE TABLE finance.erp_payment_records (
     supplier_name text,
     invoice_no character varying(100),
     amount numeric(15,2) DEFAULT 0,
-    payment_date timestamp with time zone,
-    due_date timestamp with time zone,
+    payment_date date,
+    due_date date,
     status text DEFAULT 'active'::text NOT NULL,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    invoice_date timestamp with time zone,
+    invoice_date date,
     paid_amount numeric DEFAULT 0,
     currency text DEFAULT 'CNY'::text,
     payment_method text,
@@ -5797,17 +5872,21 @@ CREATE TABLE finance.erp_receivables (
     customer_id uuid,
     customer_name text,
     invoice_no text,
-    invoice_date timestamp with time zone,
-    due_date timestamp with time zone,
-    amount numeric DEFAULT 0,
+    invoice_date date,
+    due_date date,
+    amount numeric DEFAULT 0 NOT NULL,
     currency text DEFAULT 'CNY'::text,
-    received_amount numeric DEFAULT 0,
+    received_amount numeric DEFAULT 0 NOT NULL,
     status text DEFAULT 'pending'::text,
     description text,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     settlement_status text DEFAULT 'unpaid'::text NOT NULL,
+    project_id uuid,
+    contract_id uuid,
+    project_name text,
+    payment_schedule text,
     CONSTRAINT ck_erp_receivables_received_amount_range CHECK ((((received_amount IS NULL) OR (received_amount >= (0)::numeric)) AND ((received_amount IS NULL) OR (amount IS NULL) OR (received_amount <= amount)))),
     CONSTRAINT ck_erp_receivables_settlement_status CHECK ((settlement_status = ANY (ARRAY['unpaid'::text, 'partial'::text, 'paid'::text, 'written_off'::text])))
 );
@@ -7149,6 +7228,63 @@ CREATE TABLE finance.financial_reports (
 
 ALTER TABLE ONLY finance.financial_reports FORCE ROW LEVEL SECURITY;
 
+-- Name: loan_repayments; Type: TABLE; Schema: finance; Owner: -
+
+CREATE TABLE finance.loan_repayments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    loan_id uuid NOT NULL,
+    repayment_date date NOT NULL,
+    amount numeric(18,2) NOT NULL,
+    method character varying(16) DEFAULT 'bank'::character varying NOT NULL,
+    voucher_no character varying(128),
+    note text,
+    created_by character varying(128),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT ck_loan_repayment_method CHECK (((method)::text = ANY ((ARRAY['cash'::character varying, 'bank'::character varying, 'payroll'::character varying, 'other'::character varying])::text[]))),
+    CONSTRAINT loan_repayments_amount_check CHECK ((amount > (0)::numeric))
+);
+
+ALTER TABLE ONLY finance.loan_repayments FORCE ROW LEVEL SECURITY;
+
+-- Name: loan_requests; Type: TABLE; Schema: finance; Owner: -
+
+CREATE TABLE finance.loan_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    loan_no character varying(64) NOT NULL,
+    employee_id uuid NOT NULL,
+    employee_name character varying(128),
+    department character varying(128),
+    amount numeric(18,2) NOT NULL,
+    repaid_amount numeric(18,2) DEFAULT 0 NOT NULL,
+    purpose text,
+    expected_repayment_date date,
+    status character varying(32) DEFAULT 'draft'::character varying NOT NULL,
+    applied_at timestamp with time zone,
+    approved_at timestamp with time zone,
+    approved_by character varying(128),
+    disbursed_at timestamp with time zone,
+    disbursed_by character varying(128),
+    disburse_date date,
+    closed_at timestamp with time zone,
+    reject_reason text,
+    voucher_no character varying(128),
+    note text,
+    created_by character varying(128),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT ck_loan_repaid_le_amount CHECK ((repaid_amount <= amount)),
+    CONSTRAINT ck_loan_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'pending'::character varying, 'approved'::character varying, 'disbursed'::character varying, 'repaying'::character varying, 'closed'::character varying, 'rejected'::character varying, 'cancelled'::character varying])::text[]))),
+    CONSTRAINT loan_requests_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT loan_requests_repaid_amount_check CHECK ((repaid_amount >= (0)::numeric))
+);
+
+ALTER TABLE ONLY finance.loan_requests FORCE ROW LEVEL SECURITY;
+
 -- Name: mv_receivable_aging; Type: TABLE; Schema: finance; Owner: -
 
 CREATE TABLE finance.mv_receivable_aging (
@@ -7231,16 +7367,20 @@ CREATE TABLE finance.payables (
     contract_id uuid,
     category text,
     amount_paid numeric(15,2) DEFAULT 0,
-    due_date timestamp with time zone,
+    due_date date,
     status text DEFAULT 'unpaid'::text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    invoice_date timestamp with time zone,
+    invoice_date date,
     paid_amount numeric(15,2) DEFAULT 0,
     remaining_amount numeric(15,2) DEFAULT 0,
     payment_schedule text,
     approved_at timestamp with time zone,
-    approver_id uuid
+    approver_id uuid,
+    payable_no text,
+    supplier_id uuid,
+    currency text DEFAULT 'CNY'::text,
+    settlement_status text
 );
 
 ALTER TABLE ONLY finance.payables FORCE ROW LEVEL SECURITY;
@@ -7258,7 +7398,7 @@ CREATE TABLE finance.receivables (
     contract_id uuid,
     project_name text,
     amount_received numeric(15,2) DEFAULT 0,
-    due_date timestamp with time zone,
+    due_date date,
     status text DEFAULT 'unpaid'::text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -7268,7 +7408,11 @@ CREATE TABLE finance.receivables (
     payment_schedule text,
     approved_at timestamp with time zone,
     approver_id uuid,
-    invoice_date timestamp with time zone
+    invoice_date date,
+    receivable_no text,
+    customer_id uuid,
+    currency text DEFAULT 'CNY'::text,
+    settlement_status text
 );
 
 ALTER TABLE ONLY finance.receivables FORCE ROW LEVEL SECURITY;
@@ -7420,7 +7564,7 @@ CREATE TABLE finance.sales_invoices (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    CONSTRAINT sales_invoices_invoice_type_check CHECK (((invoice_type)::text = ANY (ARRAY[('tax'::character varying)::text, ('普通发票'::character varying)::text, ('专用发票'::character varying)::text]))),
+    CONSTRAINT sales_invoices_invoice_type_check CHECK (((invoice_type)::text = ANY ((ARRAY['tax'::character varying, 'vat_general'::character varying, 'vat_special'::character varying])::text[]))),
     CONSTRAINT sales_invoices_status_check CHECK (((status)::text = ANY (ARRAY[('draft'::character varying)::text, ('issued'::character varying)::text, ('paid'::character varying)::text, ('overdue'::character varying)::text, ('cancelled'::character varying)::text])))
 );
 
@@ -8779,6 +8923,17 @@ CREATE TABLE hrm.training_records (
 
 ALTER TABLE ONLY hrm.training_records FORCE ROW LEVEL SECURITY;
 
+-- Name: _sqlx_migrations; Type: TABLE; Schema: iam; Owner: -
+
+CREATE TABLE iam._sqlx_migrations (
+    version bigint NOT NULL,
+    description text NOT NULL,
+    installed_on timestamp with time zone DEFAULT now() NOT NULL,
+    success boolean NOT NULL,
+    checksum bytea NOT NULL,
+    execution_time bigint NOT NULL
+);
+
 -- Name: core_permissions; Type: TABLE; Schema: iam; Owner: -
 
 CREATE TABLE iam.core_permissions (
@@ -9820,7 +9975,8 @@ CREATE TABLE lims.qa_lab_instruments (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
     name_en character varying(255),
-    organization_id uuid
+    organization_id uuid,
+    CONSTRAINT ck_qa_lab_instruments_status_sc CHECK (((status)::text = ANY ((ARRAY['normal'::character varying, 'calibrated'::character varying, 'calibrating'::character varying, 'maintenance'::character varying, 'disabled'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY lims.qa_lab_instruments FORCE ROW LEVEL SECURITY;
@@ -14045,7 +14201,9 @@ CREATE TABLE pdm.pdm_configurations (
     created_by character varying(128),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
+    deleted_at timestamp with time zone,
+    CONSTRAINT ck_pdm_configurations_items_codes CHECK (((config_items IS NULL) OR ((jsonb_typeof(config_items) = 'array'::text) AND (config_items <@ '["express_shipping", "free_delivery", "quality_warranty", "dedicated_support"]'::jsonb)))),
+    CONSTRAINT ck_pdm_configurations_status_codes CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['draft'::character varying, 'active'::character varying, 'archived'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY pdm.pdm_configurations FORCE ROW LEVEL SECURITY;
@@ -17002,20 +17160,6 @@ CREATE TABLE public._archive_core_workflow_versions (
 
 ALTER TABLE ONLY public._archive_core_workflow_versions FORCE ROW LEVEL SECURITY;
 
--- Name: _archive_ctu_20261125_163913; Type: TABLE; Schema: public; Owner: -
-
-CREATE TABLE public._archive_ctu_20261125_163913 (
-    id uuid,
-    tenant_id uuid,
-    user_id uuid,
-    email text,
-    role character varying(32),
-    status character varying(32),
-    created_at timestamp with time zone,
-    last_login timestamp with time zone,
-    deleted_at timestamp with time zone
-);
-
 -- Name: _deprecated_qa_ehs_hazards_20261130; Type: TABLE; Schema: public; Owner: -
 
 CREATE TABLE public._deprecated_qa_ehs_hazards_20261130 (
@@ -17034,17 +17178,6 @@ CREATE TABLE public._deprecated_qa_ehs_hazards_20261130 (
     created_at timestamp with time zone DEFAULT now() CONSTRAINT qa_ehs_hazards_created_at_not_null NOT NULL,
     updated_at timestamp with time zone DEFAULT now() CONSTRAINT qa_ehs_hazards_updated_at_not_null NOT NULL,
     deleted_at timestamp with time zone
-);
-
--- Name: _migration_checksum_audit; Type: TABLE; Schema: public; Owner: -
-
-CREATE TABLE public._migration_checksum_audit (
-    version bigint NOT NULL,
-    old_checksum bytea NOT NULL,
-    new_checksum bytea NOT NULL,
-    aligned_by text DEFAULT CURRENT_USER NOT NULL,
-    aligned_at timestamp with time zone DEFAULT now() NOT NULL,
-    reason text
 );
 
 -- Name: _sqlx_migrations; Type: TABLE; Schema: public; Owner: -
@@ -17591,6 +17724,21 @@ CREATE TABLE public.core_emails (
 
 ALTER TABLE ONLY public.core_emails FORCE ROW LEVEL SECURITY;
 
+-- Name: core_file_attachments; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_file_attachments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    file_id uuid NOT NULL,
+    entity_type character varying(64) NOT NULL,
+    entity_id character varying(128) NOT NULL,
+    tenant_id uuid,
+    uploader_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_file_attachments FORCE ROW LEVEL SECURITY;
+
 -- Name: core_file_permissions; Type: TABLE; Schema: public; Owner: -
 
 CREATE TABLE public.core_file_permissions (
@@ -17807,6 +17955,78 @@ CREATE TABLE public.core_flow_variables (
 
 ALTER TABLE ONLY public.core_flow_variables FORCE ROW LEVEL SECURITY;
 
+-- Name: core_form_definition_versions; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_form_definition_versions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    form_id uuid NOT NULL,
+    version text NOT NULL,
+    name text,
+    fields jsonb DEFAULT '[]'::jsonb NOT NULL,
+    layout jsonb,
+    status text DEFAULT 'draft'::text NOT NULL,
+    isactive boolean DEFAULT false NOT NULL,
+    change_note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- Name: core_form_definitions; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_form_definitions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid,
+    name text NOT NULL,
+    description text,
+    category text,
+    fields jsonb DEFAULT '[]'::jsonb NOT NULL,
+    layout jsonb,
+    isactive boolean DEFAULT true NOT NULL,
+    status text DEFAULT 'draft'::text NOT NULL,
+    version text DEFAULT '1.0.0'::text NOT NULL,
+    workflow_id uuid,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_form_definitions FORCE ROW LEVEL SECURITY;
+
+-- Name: core_form_instance_history; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_form_instance_history (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    instance_id uuid NOT NULL,
+    action text NOT NULL,
+    status_before text,
+    status_after text,
+    snapshot jsonb,
+    operator uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- Name: core_form_instances; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_form_instances (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid,
+    form_definition_id uuid NOT NULL,
+    form_definition_name text,
+    workflow_instance_id uuid,
+    workflow_task_id uuid,
+    status text DEFAULT 'draft'::text NOT NULL,
+    data jsonb DEFAULT '{}'::jsonb NOT NULL,
+    submitted_by uuid,
+    submitted_at timestamp with time zone,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_form_instances FORCE ROW LEVEL SECURITY;
+
 -- Name: core_geofences; Type: TABLE; Schema: public; Owner: -
 
 CREATE TABLE public.core_geofences (
@@ -17961,6 +18181,15 @@ CREATE TABLE public.core_menus (
 
 ALTER TABLE ONLY public.core_menus FORCE ROW LEVEL SECURITY;
 
+-- Name: core_mf_registry_modules; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_mf_registry_modules (
+    module_id text NOT NULL,
+    payload jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 -- Name: core_migration_history; Type: TABLE; Schema: public; Owner: -
 
 CREATE TABLE public.core_migration_history (
@@ -17980,6 +18209,145 @@ CREATE TABLE public.core_migration_history (
 
 ALTER TABLE ONLY public.core_migration_history FORCE ROW LEVEL SECURITY;
 
+-- Name: core_notification_bulk_tasks; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_bulk_tasks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    template_id uuid,
+    status text DEFAULT 'pending'::text NOT NULL,
+    total_count integer DEFAULT 0 NOT NULL,
+    processed_count integer DEFAULT 0 NOT NULL,
+    failed_count integer DEFAULT 0 NOT NULL,
+    started_at timestamp with time zone,
+    completed_at timestamp with time zone,
+    error_message text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY public.core_notification_bulk_tasks FORCE ROW LEVEL SECURITY;
+
+-- Name: core_notification_digest_history; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_digest_history (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    digest_id uuid NOT NULL,
+    sent_at timestamp with time zone DEFAULT now() NOT NULL,
+    item_count integer DEFAULT 0 NOT NULL,
+    recipient_count integer DEFAULT 0 NOT NULL,
+    status text DEFAULT 'sent'::text NOT NULL,
+    error_message text
+);
+
+-- Name: core_notification_digests; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_digests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    scheduled_at timestamp with time zone DEFAULT now() NOT NULL,
+    channels text[] DEFAULT '{}'::text[] NOT NULL,
+    event_types text[] DEFAULT '{}'::text[] NOT NULL,
+    group_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    include_read boolean DEFAULT false NOT NULL,
+    max_items integer DEFAULT 50 NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    last_sent_at timestamp with time zone,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_notification_digests FORCE ROW LEVEL SECURITY;
+
+-- Name: core_notification_group_members; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_group_members (
+    group_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    user_name text,
+    member_role text DEFAULT 'member'::text NOT NULL,
+    joined_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- Name: core_notification_groups; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_groups (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    group_type text DEFAULT 'custom'::text NOT NULL,
+    is_private boolean DEFAULT false NOT NULL,
+    member_count integer DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_notification_groups FORCE ROW LEVEL SECURITY;
+
+-- Name: core_notification_providers; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_providers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    provider_type text NOT NULL,
+    status text DEFAULT 'unconfigured'::text NOT NULL,
+    config jsonb,
+    is_predefined boolean DEFAULT false NOT NULL,
+    description text,
+    last_tested_at timestamp with time zone,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_notification_providers FORCE ROW LEVEL SECURITY;
+
+-- Name: core_notification_scheduled; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_scheduled (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    title text NOT NULL,
+    content text DEFAULT ''::text NOT NULL,
+    notification_type text DEFAULT 'scheduled'::text NOT NULL,
+    scheduled_at timestamp with time zone NOT NULL,
+    recipients uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    channels text[] DEFAULT '{}'::text[] NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    sent_at timestamp with time zone,
+    error_message text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_notification_scheduled FORCE ROW LEVEL SECURITY;
+
+-- Name: core_notification_template_versions; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_template_versions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    template_id uuid NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    name text,
+    title_template text,
+    content_template text,
+    status text DEFAULT 'active'::text NOT NULL,
+    change_note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 -- Name: core_notification_templates; Type: TABLE; Schema: public; Owner: -
 
 CREATE TABLE public.core_notification_templates (
@@ -17995,10 +18363,90 @@ CREATE TABLE public.core_notification_templates (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
     priority integer,
-    data jsonb
+    data jsonb,
+    status text DEFAULT 'active'::text NOT NULL,
+    variables text[] DEFAULT '{}'::text[] NOT NULL
 );
 
 ALTER TABLE ONLY public.core_notification_templates FORCE ROW LEVEL SECURITY;
+
+-- Name: core_notification_topic_subscriptions; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_topic_subscriptions (
+    topic_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    subscribed_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- Name: core_notification_topics; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_topics (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    group_id uuid,
+    event_type text DEFAULT 'custom'::text NOT NULL,
+    subscriber_count integer DEFAULT 0 NOT NULL,
+    status text DEFAULT 'active'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_notification_topics FORCE ROW LEVEL SECURITY;
+
+-- Name: core_notification_webhook_deliveries; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_webhook_deliveries (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    webhook_id uuid NOT NULL,
+    event_id uuid,
+    request_url text NOT NULL,
+    response_status integer,
+    response_body text,
+    duration_ms integer DEFAULT 0 NOT NULL,
+    retry_count integer DEFAULT 0 NOT NULL,
+    delivered_at timestamp with time zone,
+    failed_at timestamp with time zone,
+    error_message text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- Name: core_notification_webhook_events; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_webhook_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    webhook_id uuid NOT NULL,
+    event_type text NOT NULL,
+    payload jsonb,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- Name: core_notification_webhooks; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_notification_webhooks (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid NOT NULL,
+    name text NOT NULL,
+    url text NOT NULL,
+    description text,
+    secret text,
+    event_types text[] DEFAULT '{}'::text[] NOT NULL,
+    headers jsonb,
+    is_enabled boolean DEFAULT true NOT NULL,
+    max_retries integer DEFAULT 3 NOT NULL,
+    retry_count integer DEFAULT 0 NOT NULL,
+    timeout_seconds integer DEFAULT 10 NOT NULL,
+    last_delivery_at timestamp with time zone,
+    last_error text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_notification_webhooks FORCE ROW LEVEL SECURITY;
 
 -- Name: core_notifications; Type: TABLE; Schema: public; Owner: -
 
@@ -18057,6 +18505,14 @@ CREATE TABLE public.core_permissions (
     level integer
 );
 
+-- Name: core_platform_code_prefixes; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_platform_code_prefixes (
+    prefix text NOT NULL,
+    note text NOT NULL,
+    reviewed_at date DEFAULT CURRENT_DATE NOT NULL
+);
+
 -- Name: core_refresh_tokens; Type: TABLE; Schema: public; Owner: -
 
 CREATE TABLE public.core_refresh_tokens (
@@ -18075,6 +18531,24 @@ CREATE TABLE public.core_refresh_tokens (
 );
 
 ALTER TABLE ONLY public.core_refresh_tokens FORCE ROW LEVEL SECURITY;
+
+-- Name: core_reports; Type: TABLE; Schema: public; Owner: -
+
+CREATE TABLE public.core_reports (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid,
+    name character varying(128) NOT NULL,
+    description text,
+    type character varying(32),
+    category character varying(64),
+    last_generated_at timestamp with time zone,
+    owner_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE ONLY public.core_reports FORCE ROW LEVEL SECURITY;
 
 -- Name: core_role_permissions; Type: TABLE; Schema: public; Owner: -
 
@@ -18291,7 +18765,7 @@ CREATE TABLE public.core_user_company_scopes (
     created_by uuid,
     updated_by uuid,
     is_default boolean DEFAULT false NOT NULL,
-    CONSTRAINT ck_user_company_scopes_access_level CHECK (((access_level)::text = ANY ((ARRAY['read'::character varying, 'write'::character varying, 'consolidate'::character varying])::text[])))
+    CONSTRAINT ck_user_company_scopes_access_level CHECK (((access_level)::text = ANY (ARRAY[('read'::character varying)::text, ('write'::character varying)::text, ('consolidate'::character varying)::text])))
 );
 
 ALTER TABLE ONLY public.core_user_company_scopes FORCE ROW LEVEL SECURITY;
@@ -18312,7 +18786,7 @@ CREATE TABLE public.core_workflow_instances (
     title text,
     initiator_id uuid,
     current_node_id text,
-    status text DEFAULT 'pending'::text,
+    status text DEFAULT 'pending'::text NOT NULL,
     variables jsonb DEFAULT '{}'::jsonb,
     started_at timestamp with time zone,
     completed_at timestamp with time zone,
@@ -18562,7 +19036,8 @@ CREATE TABLE public.qa_lab_records (
     recorded_by character varying(64) NOT NULL,
     recorded_at timestamp with time zone DEFAULT now(),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
+    deleted_at timestamp with time zone,
+    CONSTRAINT qa_lab_records_conclusion_check CHECK (((conclusion IS NULL) OR ((conclusion)::text = ''::text) OR ((conclusion)::text = ANY ((ARRAY['qualified'::character varying, 'unqualified'::character varying, 'pending'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY public.qa_lab_records FORCE ROW LEVEL SECURITY;
@@ -18601,7 +19076,8 @@ CREATE TABLE public.qa_lab_samples (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    tenant_id uuid
+    tenant_id uuid,
+    CONSTRAINT qa_lab_samples_status_check CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['received'::character varying, 'registered'::character varying, 'testing'::character varying, 'completed'::character varying, 'stored'::character varying, 'retrieved'::character varying, 'disposed'::character varying, 'destroyed'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY public.qa_lab_samples FORCE ROW LEVEL SECURITY;
@@ -18626,7 +19102,8 @@ CREATE TABLE public.qa_lab_tasks (
     recorded_by character varying(64),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
+    deleted_at timestamp with time zone,
+    CONSTRAINT qa_lab_tasks_conclusion_check CHECK (((conclusion IS NULL) OR ((conclusion)::text = ''::text) OR ((conclusion)::text = ANY ((ARRAY['qualified'::character varying, 'unqualified'::character varying, 'pending'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY public.qa_lab_tasks FORCE ROW LEVEL SECURITY;
@@ -19691,7 +20168,7 @@ CREATE TABLE rd.test_cases (
     case_name text NOT NULL,
     case_type text DEFAULT 'function'::text NOT NULL,
     priority text DEFAULT 'medium'::text NOT NULL,
-    status text DEFAULT 'active'::text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
     related_requirement text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -23971,6 +24448,11 @@ ALTER TABLE ONLY ai.vectors
 ALTER TABLE ONLY analytics.report_execution_records
     ADD CONSTRAINT report_execution_records_pkey PRIMARY KEY (id);
 
+-- Name: analytics_chart_annotations analytics_chart_annotations_pkey; Type: CONSTRAINT; Schema: bi; Owner: -
+
+ALTER TABLE ONLY bi.analytics_chart_annotations
+    ADD CONSTRAINT analytics_chart_annotations_pkey PRIMARY KEY (id);
+
 -- Name: analytics_comparison_analyses analytics_comparison_analyses_pkey; Type: CONSTRAINT; Schema: bi; Owner: -
 
 ALTER TABLE ONLY bi.analytics_comparison_analyses
@@ -24085,6 +24567,26 @@ ALTER TABLE ONLY communication.core_notification_preferences
 
 ALTER TABLE ONLY communication.core_notification_subscriptions
     ADD CONSTRAINT core_notification_subscriptions_pkey PRIMARY KEY (id);
+
+-- Name: im_contact_group_members im_contact_group_members_pkey; Type: CONSTRAINT; Schema: communication; Owner: -
+
+ALTER TABLE ONLY communication.im_contact_group_members
+    ADD CONSTRAINT im_contact_group_members_pkey PRIMARY KEY (id);
+
+-- Name: im_contact_groups im_contact_groups_pkey; Type: CONSTRAINT; Schema: communication; Owner: -
+
+ALTER TABLE ONLY communication.im_contact_groups
+    ADD CONSTRAINT im_contact_groups_pkey PRIMARY KEY (id);
+
+-- Name: im_friend_requests im_friend_requests_pkey; Type: CONSTRAINT; Schema: communication; Owner: -
+
+ALTER TABLE ONLY communication.im_friend_requests
+    ADD CONSTRAINT im_friend_requests_pkey PRIMARY KEY (id);
+
+-- Name: im_friends im_friends_pkey; Type: CONSTRAINT; Schema: communication; Owner: -
+
+ALTER TABLE ONLY communication.im_friends
+    ADD CONSTRAINT im_friends_pkey PRIMARY KEY (id);
 
 -- Name: im_messages im_messages_pkey; Type: CONSTRAINT; Schema: communication; Owner: -
 
@@ -24355,6 +24857,21 @@ ALTER TABLE ONLY crm.schema_defense_ledger
 
 ALTER TABLE ONLY crm.tags
     ADD CONSTRAINT tags_pkey PRIMARY KEY (id);
+
+-- Name: qa_ehs_accidents ck_ehs_accidents_severity_codes; Type: CHECK CONSTRAINT; Schema: ehs; Owner: -
+
+ALTER TABLE ehs.qa_ehs_accidents
+    ADD CONSTRAINT ck_ehs_accidents_severity_codes CHECK (((severity IS NULL) OR ((severity)::text = ANY ((ARRAY['general'::character varying, 'larger'::character varying, 'major'::character varying, 'particularly_major'::character varying])::text[])))) NOT VALID;
+
+-- Name: qa_ehs_accidents ck_ehs_accidents_type_codes; Type: CHECK CONSTRAINT; Schema: ehs; Owner: -
+
+ALTER TABLE ehs.qa_ehs_accidents
+    ADD CONSTRAINT ck_ehs_accidents_type_codes CHECK (((accident_type IS NULL) OR ((accident_type)::text = ANY ((ARRAY['safety'::character varying, 'environment'::character varying, 'health'::character varying, 'property'::character varying])::text[])))) NOT VALID;
+
+-- Name: qa_ehs_environment_monitors ck_qa_ehs_environment_monitors_monitor_type_codes; Type: CHECK CONSTRAINT; Schema: ehs; Owner: -
+
+ALTER TABLE ehs.qa_ehs_environment_monitors
+    ADD CONSTRAINT ck_qa_ehs_environment_monitors_monitor_type_codes CHECK (((monitor_type)::text = ANY ((ARRAY['air'::character varying, 'water'::character varying, 'noise'::character varying, 'soil'::character varying])::text[]))) NOT VALID;
 
 -- Name: hazard_control_measures hazard_control_measures_pkey; Type: CONSTRAINT; Schema: ehs; Owner: -
 
@@ -24831,10 +25348,25 @@ ALTER TABLE ONLY erp.audit_logs
 ALTER TABLE ONLY erp.bank_accounts
     ADD CONSTRAINT bank_accounts_pkey PRIMARY KEY (id);
 
+-- Name: assets ck_assets_category_codes; Type: CHECK CONSTRAINT; Schema: erp; Owner: -
+
+ALTER TABLE erp.assets
+    ADD CONSTRAINT ck_assets_category_codes CHECK (((category IS NULL) OR ((category)::text = ANY ((ARRAY['production_equipment'::character varying, 'inspection_equipment'::character varying, 'logistics_equipment'::character varying, 'it_equipment'::character varying, 'office_equipment'::character varying, 'furniture'::character varying, 'other'::character varying])::text[])))) NOT VALID;
+
+-- Name: materials ck_materials_category_codes; Type: CHECK CONSTRAINT; Schema: erp; Owner: -
+
+ALTER TABLE erp.materials
+    ADD CONSTRAINT ck_materials_category_codes CHECK (((category IS NULL) OR ((category)::text = ANY ((ARRAY['consumable'::character varying, 'standard_part'::character varying, 'electrical'::character varying, 'cable'::character varying, 'structural'::character varying])::text[])))) NOT VALID;
+
 -- Name: company_relations company_relations_pkey; Type: CONSTRAINT; Schema: erp; Owner: -
 
 ALTER TABLE ONLY erp.company_relations
     ADD CONSTRAINT company_relations_pkey PRIMARY KEY (id);
+
+-- Name: consolidation_account_mapping consolidation_account_mapping_pkey; Type: CONSTRAINT; Schema: erp; Owner: -
+
+ALTER TABLE ONLY erp.consolidation_account_mapping
+    ADD CONSTRAINT consolidation_account_mapping_pkey PRIMARY KEY (id);
 
 -- Name: consolidation_report_lines consolidation_report_lines_pkey; Type: CONSTRAINT; Schema: erp; Owner: -
 
@@ -24855,11 +25387,6 @@ ALTER TABLE ONLY erp.consolidation_scope_companies
 
 ALTER TABLE ONLY erp.consolidation_scopes
     ADD CONSTRAINT consolidation_scopes_pkey PRIMARY KEY (id);
-
--- Name: core_erp_materials core_erp_materials_pkey; Type: CONSTRAINT; Schema: erp; Owner: -
-
-ALTER TABLE ONLY erp.core_erp_materials
-    ADD CONSTRAINT core_erp_materials_pkey PRIMARY KEY (id);
 
 -- Name: customers customers_pkey; Type: CONSTRAINT; Schema: erp; Owner: -
 
@@ -25616,6 +26143,16 @@ ALTER TABLE ONLY finance.financial_reports
 ALTER TABLE ONLY finance.financial_reports
     ADD CONSTRAINT financial_reports_report_type_org_id_period_currency_code_key UNIQUE (report_type, org_id, period, currency_code);
 
+-- Name: loan_repayments loan_repayments_pkey; Type: CONSTRAINT; Schema: finance; Owner: -
+
+ALTER TABLE ONLY finance.loan_repayments
+    ADD CONSTRAINT loan_repayments_pkey PRIMARY KEY (id);
+
+-- Name: loan_requests loan_requests_pkey; Type: CONSTRAINT; Schema: finance; Owner: -
+
+ALTER TABLE ONLY finance.loan_requests
+    ADD CONSTRAINT loan_requests_pkey PRIMARY KEY (id);
+
 -- Name: mv_receivable_aging mv_receivable_aging_pkey; Type: CONSTRAINT; Schema: finance; Owner: -
 
 ALTER TABLE ONLY finance.mv_receivable_aging
@@ -26086,6 +26623,11 @@ ALTER TABLE ONLY hrm.training_records
 ALTER TABLE ONLY hrm.companies
     ADD CONSTRAINT uq_companies_tenant_id_id UNIQUE (tenant_id, id);
 
+-- Name: _sqlx_migrations _sqlx_migrations_pkey; Type: CONSTRAINT; Schema: iam; Owner: -
+
+ALTER TABLE ONLY iam._sqlx_migrations
+    ADD CONSTRAINT _sqlx_migrations_pkey PRIMARY KEY (version);
+
 -- Name: core_permissions core_permissions_code_key; Type: CONSTRAINT; Schema: iam; Owner: -
 
 ALTER TABLE ONLY iam.core_permissions
@@ -26320,6 +26862,16 @@ ALTER TABLE lims.qa_lab_processes
 
 ALTER TABLE lims.qa_lims_analytes
     ADD CONSTRAINT ck_qa_lims_analytes_status_frozen CHECK (((status)::text = 'active'::text)) NOT VALID;
+
+-- Name: qa_lims_uncertainty_projects ck_qa_lims_uncertainty_projects_status_codes; Type: CHECK CONSTRAINT; Schema: lims; Owner: -
+
+ALTER TABLE lims.qa_lims_uncertainty_projects
+    ADD CONSTRAINT ck_qa_lims_uncertainty_projects_status_codes CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'calculating'::character varying, 'completed'::character varying])::text[]))) NOT VALID;
+
+-- Name: qa_lims_sample_barcodes ck_sample_barcodes_status_codes; Type: CHECK CONSTRAINT; Schema: lims; Owner: -
+
+ALTER TABLE lims.qa_lims_sample_barcodes
+    ADD CONSTRAINT ck_sample_barcodes_status_codes CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'disabled'::character varying])::text[])))) NOT VALID;
 
 -- Name: _deprecated_document_relations_20261130 document_relations_pkey; Type: CONSTRAINT; Schema: lims; Owner: -
 
@@ -27136,6 +27688,11 @@ ALTER TABLE ONLY mes.bom_items
 ALTER TABLE ONLY mes.capacities
     ADD CONSTRAINT capacities_pkey PRIMARY KEY (id);
 
+-- Name: process_flows ck_process_flows_unit_codes; Type: CHECK CONSTRAINT; Schema: mes; Owner: -
+
+ALTER TABLE mes.process_flows
+    ADD CONSTRAINT ck_process_flows_unit_codes CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['pcs_per_hour'::character varying, 'units_per_hour'::character varying, 'sets_per_hour'::character varying])::text[])))) NOT VALID;
+
 -- Name: demand_forecasts demand_forecasts_pkey; Type: CONSTRAINT; Schema: mes; Owner: -
 
 ALTER TABLE ONLY mes.demand_forecasts
@@ -27655,6 +28212,16 @@ ALTER TABLE ONLY monitor.slo_violations
 
 ALTER TABLE ONLY monitor.slos
     ADD CONSTRAINT slos_pkey PRIMARY KEY (id);
+
+-- Name: pdm_bom_items ck_pdm_bom_items_unit_codes; Type: CHECK CONSTRAINT; Schema: pdm; Owner: -
+
+ALTER TABLE pdm.pdm_bom_items
+    ADD CONSTRAINT ck_pdm_bom_items_unit_codes CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['kg'::character varying, 'pcs'::character varying, 'm'::character varying, 'l'::character varying])::text[])))) NOT VALID;
+
+-- Name: pdm_production_batches ck_pdm_production_batches_unit_codes; Type: CHECK CONSTRAINT; Schema: pdm; Owner: -
+
+ALTER TABLE pdm.pdm_production_batches
+    ADD CONSTRAINT ck_pdm_production_batches_unit_codes CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['kg'::character varying, 'pcs'::character varying, 'box'::character varying, 'bottle'::character varying])::text[])))) NOT VALID;
 
 -- Name: module_settings module_settings_pkey; Type: CONSTRAINT; Schema: pdm; Owner: -
 
@@ -28576,11 +29143,6 @@ ALTER TABLE ONLY portal.portal_version_vectors
 ALTER TABLE ONLY portal.user_preferences
     ADD CONSTRAINT user_preferences_pkey PRIMARY KEY (id);
 
--- Name: _migration_checksum_audit _migration_checksum_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
-
-ALTER TABLE ONLY public._migration_checksum_audit
-    ADD CONSTRAINT _migration_checksum_audit_pkey PRIMARY KEY (version, aligned_at);
-
 -- Name: _sqlx_migrations _sqlx_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 
 ALTER TABLE ONLY public._sqlx_migrations
@@ -28771,6 +29333,11 @@ ALTER TABLE ONLY public.core_email_queue
 ALTER TABLE ONLY public.core_emails
     ADD CONSTRAINT core_emails_pkey PRIMARY KEY (id);
 
+-- Name: core_file_attachments core_file_attachments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_file_attachments
+    ADD CONSTRAINT core_file_attachments_pkey PRIMARY KEY (id);
+
 -- Name: core_file_permissions core_file_permissions_file_id_user_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 
 ALTER TABLE ONLY public.core_file_permissions
@@ -28836,6 +29403,26 @@ ALTER TABLE ONLY public.core_flow_variable_history
 ALTER TABLE ONLY public.core_flow_variables
     ADD CONSTRAINT core_flow_variables_pkey PRIMARY KEY (id);
 
+-- Name: core_form_definition_versions core_form_definition_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_form_definition_versions
+    ADD CONSTRAINT core_form_definition_versions_pkey PRIMARY KEY (id);
+
+-- Name: core_form_definitions core_form_definitions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_form_definitions
+    ADD CONSTRAINT core_form_definitions_pkey PRIMARY KEY (id);
+
+-- Name: core_form_instance_history core_form_instance_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_form_instance_history
+    ADD CONSTRAINT core_form_instance_history_pkey PRIMARY KEY (id);
+
+-- Name: core_form_instances core_form_instances_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_form_instances
+    ADD CONSTRAINT core_form_instances_pkey PRIMARY KEY (id);
+
 -- Name: core_geofences core_geofences_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 
 ALTER TABLE ONLY public.core_geofences
@@ -28891,6 +29478,11 @@ ALTER TABLE ONLY public.core_menus
 ALTER TABLE ONLY public.core_menus
     ADD CONSTRAINT core_menus_tenant_id_code_key UNIQUE (tenant_id, code);
 
+-- Name: core_mf_registry_modules core_mf_registry_modules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_mf_registry_modules
+    ADD CONSTRAINT core_mf_registry_modules_pkey PRIMARY KEY (module_id);
+
 -- Name: core_migration_history core_migration_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 
 ALTER TABLE ONLY public.core_migration_history
@@ -28901,10 +29493,75 @@ ALTER TABLE ONLY public.core_migration_history
 ALTER TABLE ONLY public.core_migration_history
     ADD CONSTRAINT core_migration_history_plugin_name_version_key UNIQUE (plugin_name, version);
 
+-- Name: core_notification_bulk_tasks core_notification_bulk_tasks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_bulk_tasks
+    ADD CONSTRAINT core_notification_bulk_tasks_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_digest_history core_notification_digest_history_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_digest_history
+    ADD CONSTRAINT core_notification_digest_history_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_digests core_notification_digests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_digests
+    ADD CONSTRAINT core_notification_digests_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_group_members core_notification_group_members_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_group_members
+    ADD CONSTRAINT core_notification_group_members_pkey PRIMARY KEY (group_id, user_id);
+
+-- Name: core_notification_groups core_notification_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_groups
+    ADD CONSTRAINT core_notification_groups_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_providers core_notification_providers_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_providers
+    ADD CONSTRAINT core_notification_providers_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_scheduled core_notification_scheduled_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_scheduled
+    ADD CONSTRAINT core_notification_scheduled_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_template_versions core_notification_template_versions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_template_versions
+    ADD CONSTRAINT core_notification_template_versions_pkey PRIMARY KEY (id);
+
 -- Name: core_notification_templates core_notification_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 
 ALTER TABLE ONLY public.core_notification_templates
     ADD CONSTRAINT core_notification_templates_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_topic_subscriptions core_notification_topic_subscriptions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_topic_subscriptions
+    ADD CONSTRAINT core_notification_topic_subscriptions_pkey PRIMARY KEY (topic_id, user_id);
+
+-- Name: core_notification_topics core_notification_topics_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_topics
+    ADD CONSTRAINT core_notification_topics_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_webhook_deliveries core_notification_webhook_deliveries_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_webhook_deliveries
+    ADD CONSTRAINT core_notification_webhook_deliveries_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_webhook_events core_notification_webhook_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_webhook_events
+    ADD CONSTRAINT core_notification_webhook_events_pkey PRIMARY KEY (id);
+
+-- Name: core_notification_webhooks core_notification_webhooks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_webhooks
+    ADD CONSTRAINT core_notification_webhooks_pkey PRIMARY KEY (id);
 
 -- Name: core_notifications core_notifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 
@@ -28926,10 +29583,20 @@ ALTER TABLE ONLY public.core_permissions
 ALTER TABLE ONLY public.core_permissions
     ADD CONSTRAINT core_permissions_pkey PRIMARY KEY (id);
 
+-- Name: core_platform_code_prefixes core_platform_code_prefixes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_platform_code_prefixes
+    ADD CONSTRAINT core_platform_code_prefixes_pkey PRIMARY KEY (prefix);
+
 -- Name: core_refresh_tokens core_refresh_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 
 ALTER TABLE ONLY public.core_refresh_tokens
     ADD CONSTRAINT core_refresh_tokens_pkey PRIMARY KEY (id);
+
+-- Name: core_reports core_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_reports
+    ADD CONSTRAINT core_reports_pkey PRIMARY KEY (id);
 
 -- Name: core_role_permissions core_role_permissions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 
@@ -29486,10 +30153,15 @@ ALTER TABLE ONLY rd.builds
 ALTER TABLE ONLY rd.builds
     ADD CONSTRAINT builds_pkey PRIMARY KEY (id);
 
--- Name: test_cases ck_test_cases_status_frozen; Type: CHECK CONSTRAINT; Schema: rd; Owner: -
+-- Name: test_cases ck_test_cases_case_type_codes; Type: CHECK CONSTRAINT; Schema: rd; Owner: -
 
 ALTER TABLE rd.test_cases
-    ADD CONSTRAINT ck_test_cases_status_frozen CHECK ((status = 'active'::text)) NOT VALID;
+    ADD CONSTRAINT ck_test_cases_case_type_codes CHECK (((case_type IS NULL) OR (case_type = ANY (ARRAY['function'::text, 'performance'::text, 'stress'::text, 'ui'::text, 'security'::text])))) NOT VALID;
+
+-- Name: test_cases ck_test_cases_status_codes; Type: CHECK CONSTRAINT; Schema: rd; Owner: -
+
+ALTER TABLE rd.test_cases
+    ADD CONSTRAINT ck_test_cases_status_codes CHECK (((status IS NULL) OR (status = ANY (ARRAY['pending'::text, 'passed'::text, 'failed'::text])))) NOT VALID;
 
 -- Name: deploys deploys_deploy_no_key; Type: CONSTRAINT; Schema: rd; Owner: -
 
@@ -29535,6 +30207,11 @@ ALTER TABLE ONLY rs.change_requests
 
 ALTER TABLE rs.change_orders
     ADD CONSTRAINT ck_change_orders_status_standard CHECK ((status = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'cancelled'::text]))) NOT VALID;
+
+-- Name: rs_experiments ck_rs_experiments_status_codes; Type: CHECK CONSTRAINT; Schema: rs; Owner: -
+
+ALTER TABLE rs.rs_experiments
+    ADD CONSTRAINT ck_rs_experiments_status_codes CHECK ((status = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'paused'::text, 'failed'::text]))) NOT VALID;
 
 -- Name: document_relations document_relations_pkey; Type: CONSTRAINT; Schema: rs; Owner: -
 
@@ -29650,6 +30327,11 @@ ALTER TABLE ONLY rs.schema_defense_ledger
 
 ALTER TABLE ONLY scm.audit_logs
     ADD CONSTRAINT audit_logs_pkey PRIMARY KEY (id);
+
+-- Name: supplier_delivery_appointments ck_supplier_delivery_appointments_delivery_method_codes; Type: CHECK CONSTRAINT; Schema: scm; Owner: -
+
+ALTER TABLE scm.supplier_delivery_appointments
+    ADD CONSTRAINT ck_supplier_delivery_appointments_delivery_method_codes CHECK (((delivery_method)::text = ANY ((ARRAY['road'::character varying, 'rail'::character varying, 'sea'::character varying, 'air'::character varying, 'express'::character varying, 'self_pickup'::character varying, 'other'::character varying])::text[]))) NOT VALID;
 
 -- Name: demand_forecast demand_forecast_pkey; Type: CONSTRAINT; Schema: scm; Owner: -
 
@@ -30070,6 +30752,26 @@ ALTER TABLE ONLY srm.biddings
 
 ALTER TABLE ONLY srm.bids
     ADD CONSTRAINT bids_pkey PRIMARY KEY (id);
+
+-- Name: supplier_contracts ck_supplier_contracts_contract_type_codes; Type: CHECK CONSTRAINT; Schema: srm; Owner: -
+
+ALTER TABLE srm.supplier_contracts
+    ADD CONSTRAINT ck_supplier_contracts_contract_type_codes CHECK (((contract_type)::text = ANY ((ARRAY['purchase'::character varying, 'sales'::character varying, 'service'::character varying, 'framework'::character varying, 'other'::character varying])::text[]))) NOT VALID;
+
+-- Name: supplier_products ck_supplier_products_category_codes; Type: CHECK CONSTRAINT; Schema: srm; Owner: -
+
+ALTER TABLE srm.supplier_products
+    ADD CONSTRAINT ck_supplier_products_category_codes CHECK (((category IS NULL) OR ((category)::text = ANY ((ARRAY['raw'::character varying, 'component'::character varying, 'equipment_part'::character varying, 'chemical'::character varying, 'electronics'::character varying, 'packaging'::character varying, 'service'::character varying, 'other'::character varying])::text[])))) NOT VALID;
+
+-- Name: supplier_products ck_supplier_products_currency_codes; Type: CHECK CONSTRAINT; Schema: srm; Owner: -
+
+ALTER TABLE srm.supplier_products
+    ADD CONSTRAINT ck_supplier_products_currency_codes CHECK (((currency)::text = ANY ((ARRAY['CNY'::character varying, 'USD'::character varying, 'EUR'::character varying, 'HKD'::character varying])::text[]))) NOT VALID;
+
+-- Name: supplier_products ck_supplier_products_status_codes; Type: CHECK CONSTRAINT; Schema: srm; Owner: -
+
+ALTER TABLE srm.supplier_products
+    ADD CONSTRAINT ck_supplier_products_status_codes CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying, 'pending'::character varying])::text[]))) NOT VALID;
 
 -- Name: contract_terms contract_terms_pkey; Type: CONSTRAINT; Schema: srm; Owner: -
 
@@ -30582,6 +31284,14 @@ CREATE UNIQUE INDEX uq_ai_training_samples_source ON ai.ai_training_samples USIN
 
 CREATE INDEX idx_report_execution_records_tenant_id ON analytics.report_execution_records USING btree (tenant_id);
 
+-- Name: idx_analytics_chart_annotations_tenant_id; Type: INDEX; Schema: bi; Owner: -
+
+CREATE INDEX idx_analytics_chart_annotations_tenant_id ON bi.analytics_chart_annotations USING btree (tenant_id);
+
+-- Name: idx_analytics_chart_annotations_widget_id; Type: INDEX; Schema: bi; Owner: -
+
+CREATE INDEX idx_analytics_chart_annotations_widget_id ON bi.analytics_chart_annotations USING btree (widget_id) WHERE (deleted_at IS NULL);
+
 -- Name: idx_analytics_comparison_analyses_tenant_id; Type: INDEX; Schema: bi; Owner: -
 
 CREATE INDEX idx_analytics_comparison_analyses_tenant_id ON bi.analytics_comparison_analyses USING btree (tenant_id);
@@ -30798,6 +31508,34 @@ CREATE UNIQUE INDEX uq_bi_org_stats_refreshed_at ON bi.org_stats USING btree (re
 
 CREATE INDEX idx_core_location_messages_chat ON communication.core_location_messages USING btree (chat_id);
 
+-- Name: idx_im_contact_group_members_friend; Type: INDEX; Schema: communication; Owner: -
+
+CREATE INDEX idx_im_contact_group_members_friend ON communication.im_contact_group_members USING btree (tenant_id, user_id, friend_user_id);
+
+-- Name: idx_im_contact_group_members_group; Type: INDEX; Schema: communication; Owner: -
+
+CREATE INDEX idx_im_contact_group_members_group ON communication.im_contact_group_members USING btree (tenant_id, group_id);
+
+-- Name: idx_im_contact_groups_user; Type: INDEX; Schema: communication; Owner: -
+
+CREATE INDEX idx_im_contact_groups_user ON communication.im_contact_groups USING btree (tenant_id, user_id, sort, created_at) WHERE (deleted_at IS NULL);
+
+-- Name: idx_im_friend_requests_incoming; Type: INDEX; Schema: communication; Owner: -
+
+CREATE INDEX idx_im_friend_requests_incoming ON communication.im_friend_requests USING btree (tenant_id, to_user_id, status, created_at DESC);
+
+-- Name: idx_im_friend_requests_outgoing; Type: INDEX; Schema: communication; Owner: -
+
+CREATE INDEX idx_im_friend_requests_outgoing ON communication.im_friend_requests USING btree (tenant_id, from_user_id, status, created_at DESC);
+
+-- Name: idx_im_friends_friend; Type: INDEX; Schema: communication; Owner: -
+
+CREATE INDEX idx_im_friends_friend ON communication.im_friends USING btree (tenant_id, friend_user_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_im_friends_user_active; Type: INDEX; Schema: communication; Owner: -
+
+CREATE INDEX idx_im_friends_user_active ON communication.im_friends USING btree (tenant_id, user_id, created_at DESC) WHERE (deleted_at IS NULL);
+
 -- Name: idx_im_messages_room_time; Type: INDEX; Schema: communication; Owner: -
 
 CREATE INDEX idx_im_messages_room_time ON communication.im_messages USING btree (room_id, created_at DESC) WHERE (deleted_at IS NULL);
@@ -30849,6 +31587,22 @@ CREATE INDEX idx_notification_subscriptions_user ON communication.core_notificat
 -- Name: idx_push_subscriptions_user; Type: INDEX; Schema: communication; Owner: -
 
 CREATE INDEX idx_push_subscriptions_user ON communication.notification_push_subscriptions USING btree (tenant_id, user_id) WHERE enabled;
+
+-- Name: uq_im_contact_group_members_group_friend; Type: INDEX; Schema: communication; Owner: -
+
+CREATE UNIQUE INDEX uq_im_contact_group_members_group_friend ON communication.im_contact_group_members USING btree (tenant_id, group_id, friend_user_id);
+
+-- Name: uq_im_contact_groups_name_active; Type: INDEX; Schema: communication; Owner: -
+
+CREATE UNIQUE INDEX uq_im_contact_groups_name_active ON communication.im_contact_groups USING btree (tenant_id, user_id, name) WHERE (deleted_at IS NULL);
+
+-- Name: uq_im_friend_requests_pending; Type: INDEX; Schema: communication; Owner: -
+
+CREATE UNIQUE INDEX uq_im_friend_requests_pending ON communication.im_friend_requests USING btree (tenant_id, from_user_id, to_user_id) WHERE ((status)::text = 'pending'::text);
+
+-- Name: uq_im_friends_active; Type: INDEX; Schema: communication; Owner: -
+
+CREATE UNIQUE INDEX uq_im_friends_active ON communication.im_friends USING btree (tenant_id, user_id, friend_user_id) WHERE (deleted_at IS NULL);
 
 -- Name: core_plugins_platform_name_key; Type: INDEX; Schema: core; Owner: -
 
@@ -31650,6 +32404,10 @@ CREATE UNIQUE INDEX payables_invoice_number_key ON erp.payables USING btree (inv
 
 CREATE UNIQUE INDEX receivables_invoice_number_key ON erp.receivables USING btree (invoice_number);
 
+-- Name: uq_cam_tenant_prefix; Type: INDEX; Schema: erp; Owner: -
+
+CREATE UNIQUE INDEX uq_cam_tenant_prefix ON erp.consolidation_account_mapping USING btree (tenant_id, account_prefix) WHERE (deleted_at IS NULL);
+
 -- Name: uq_finance_voucher_tenant_period_no; Type: INDEX; Schema: erp; Owner: -
 
 CREATE UNIQUE INDEX uq_finance_voucher_tenant_period_no ON erp.financial_vouchers USING btree (tenant_id, period, voucher_number) WHERE (deleted_at IS NULL);
@@ -31765,6 +32523,10 @@ CREATE INDEX idx_erp_customer_prepayments_tenant_customer ON finance.erp_custome
 -- Name: idx_erp_customer_prepayments_tenant_status; Type: INDEX; Schema: finance; Owner: -
 
 CREATE INDEX idx_erp_customer_prepayments_tenant_status ON finance.erp_customer_prepayments USING btree (tenant_id, status);
+
+-- Name: idx_erp_payables_tenant_invoice; Type: INDEX; Schema: finance; Owner: -
+
+CREATE INDEX idx_erp_payables_tenant_invoice ON finance.erp_payables USING btree (tenant_id, invoice_no) WHERE (deleted_at IS NULL);
 
 -- Name: idx_erp_prepayment_applications_tenant_prepayment; Type: INDEX; Schema: finance; Owner: -
 
@@ -32113,6 +32875,18 @@ CREATE INDEX idx_ledger_tenant_company ON finance.core_finance_ledger USING btre
 -- Name: idx_ledger_tenant_id; Type: INDEX; Schema: finance; Owner: -
 
 CREATE INDEX idx_ledger_tenant_id ON finance.core_finance_ledger USING btree (tenant_id);
+
+-- Name: idx_loan_repayments_loan; Type: INDEX; Schema: finance; Owner: -
+
+CREATE INDEX idx_loan_repayments_loan ON finance.loan_repayments USING btree (tenant_id, loan_id, repayment_date) WHERE (deleted_at IS NULL);
+
+-- Name: idx_loan_requests_employee; Type: INDEX; Schema: finance; Owner: -
+
+CREATE INDEX idx_loan_requests_employee ON finance.loan_requests USING btree (tenant_id, employee_id, created_at DESC) WHERE (deleted_at IS NULL);
+
+-- Name: idx_loan_requests_list; Type: INDEX; Schema: finance; Owner: -
+
+CREATE INDEX idx_loan_requests_list ON finance.loan_requests USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
 
 -- Name: idx_opening_balances_account; Type: INDEX; Schema: finance; Owner: -
 
@@ -32754,9 +33528,17 @@ CREATE UNIQUE INDEX uq_expense_limits_scope ON finance.expense_limits USING btre
 
 CREATE UNIQUE INDEX uq_finance_detection_configs_v52_tenant_type ON finance.finance_detection_configs_v52 USING btree (tenant_id, detection_type);
 
+-- Name: uq_finance_payables_tenant_invoice; Type: INDEX; Schema: finance; Owner: -
+
+CREATE UNIQUE INDEX uq_finance_payables_tenant_invoice ON finance.payables USING btree (tenant_id, invoice_number) WHERE (deleted_at IS NULL);
+
 -- Name: uq_finance_prediction_models_v53_model_type; Type: INDEX; Schema: finance; Owner: -
 
 CREATE UNIQUE INDEX uq_finance_prediction_models_v53_model_type ON finance.finance_prediction_models_v53 USING btree (model_type);
+
+-- Name: uq_finance_receivables_tenant_invoice; Type: INDEX; Schema: finance; Owner: -
+
+CREATE UNIQUE INDEX uq_finance_receivables_tenant_invoice ON finance.receivables USING btree (tenant_id, invoice_number) WHERE (deleted_at IS NULL);
 
 -- Name: uq_finance_source_amount_snapshots_type_id; Type: INDEX; Schema: finance; Owner: -
 
@@ -32765,6 +33547,10 @@ CREATE UNIQUE INDEX uq_finance_source_amount_snapshots_type_id ON finance.source
 -- Name: uq_finance_voucher_tenant_source; Type: INDEX; Schema: finance; Owner: -
 
 CREATE UNIQUE INDEX uq_finance_voucher_tenant_source ON finance.core_finance_vouchers USING btree (tenant_id, source_module, source_id) WHERE ((source_id IS NOT NULL) AND (deleted_at IS NULL));
+
+-- Name: uq_loan_requests_no; Type: INDEX; Schema: finance; Owner: -
+
+CREATE UNIQUE INDEX uq_loan_requests_no ON finance.loan_requests USING btree (tenant_id, loan_no) WHERE (deleted_at IS NULL);
 
 -- Name: uq_opening_balance_company_period_subject; Type: INDEX; Schema: finance; Owner: -
 
@@ -34170,6 +34956,14 @@ CREATE INDEX idx_work_calendars_shift_id ON mes.work_calendars USING btree (shif
 
 CREATE INDEX idx_work_orders_order_id ON mes.work_orders USING btree (order_id);
 
+-- Name: idx_work_orders_tenant_created_id; Type: INDEX; Schema: mes; Owner: -
+
+CREATE INDEX idx_work_orders_tenant_created_id ON mes.work_orders USING btree (tenant_id, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
+
+-- Name: idx_work_orders_tenant_plan_start; Type: INDEX; Schema: mes; Owner: -
+
+CREATE INDEX idx_work_orders_tenant_plan_start ON mes.work_orders USING btree (tenant_id, plan_start_date, created_at DESC) INCLUDE (status) WHERE (deleted_at IS NULL);
+
 -- Name: idx_work_stations_equipment_id; Type: INDEX; Schema: mes; Owner: -
 
 CREATE INDEX idx_work_stations_equipment_id ON mes.work_stations USING btree (equipment_id);
@@ -34894,6 +35688,14 @@ CREATE INDEX idx_core_emails_tenant ON public.core_emails USING btree (tenant_id
 
 CREATE INDEX idx_core_emails_to ON public.core_emails USING btree (to_email);
 
+-- Name: idx_core_file_attachments_entity; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_file_attachments_entity ON public.core_file_attachments USING btree (entity_type, entity_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_file_attachments_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_file_attachments_tenant ON public.core_file_attachments USING btree (tenant_id);
+
 -- Name: idx_core_file_permissions_file; Type: INDEX; Schema: public; Owner: -
 
 CREATE INDEX idx_core_file_permissions_file ON public.core_file_permissions USING btree (file_id);
@@ -34946,6 +35748,38 @@ CREATE INDEX idx_core_flow_variable_history_variable_id ON public.core_flow_vari
 
 CREATE INDEX idx_core_flow_variables_instance ON public.core_flow_variables USING btree (instance_id);
 
+-- Name: idx_core_form_definition_versions_form; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_form_definition_versions_form ON public.core_form_definition_versions USING btree (form_id, created_at DESC);
+
+-- Name: idx_core_form_definitions_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_form_definitions_tenant ON public.core_form_definitions USING btree (tenant_id, created_at DESC) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_form_definitions_workflow; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_form_definitions_workflow ON public.core_form_definitions USING btree (workflow_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_form_instance_history_inst; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_form_instance_history_inst ON public.core_form_instance_history USING btree (instance_id, created_at DESC);
+
+-- Name: idx_core_form_instances_def; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_form_instances_def ON public.core_form_instances USING btree (form_definition_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_form_instances_owner; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_form_instances_owner ON public.core_form_instances USING btree (created_by) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_form_instances_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_form_instances_tenant ON public.core_form_instances USING btree (tenant_id, created_at DESC) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_form_instances_wf; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_form_instances_wf ON public.core_form_instances USING btree (workflow_instance_id) WHERE (deleted_at IS NULL);
+
 -- Name: idx_core_instances_tenant; Type: INDEX; Schema: public; Owner: -
 
 CREATE INDEX idx_core_instances_tenant ON public._archive_core_workflow_instances USING btree (tenant_id);
@@ -34986,6 +35820,46 @@ CREATE INDEX idx_core_migration_history_plugin ON public.core_migration_history 
 
 CREATE INDEX idx_core_migration_history_tenant ON public.core_migration_history USING btree (tenant_id);
 
+-- Name: idx_core_notification_bulk_tasks_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_bulk_tasks_tenant ON public.core_notification_bulk_tasks USING btree (tenant_id, created_at DESC);
+
+-- Name: idx_core_notification_digests_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_digests_tenant ON public.core_notification_digests USING btree (tenant_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_notification_groups_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_groups_tenant ON public.core_notification_groups USING btree (tenant_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_notification_providers_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_providers_tenant ON public.core_notification_providers USING btree (tenant_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_notification_scheduled_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_scheduled_tenant ON public.core_notification_scheduled USING btree (tenant_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_notification_template_versions_tpl; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_template_versions_tpl ON public.core_notification_template_versions USING btree (template_id, version DESC);
+
+-- Name: idx_core_notification_topics_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_topics_tenant ON public.core_notification_topics USING btree (tenant_id) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_notification_webhook_deliveries_event; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_webhook_deliveries_event ON public.core_notification_webhook_deliveries USING btree (event_id);
+
+-- Name: idx_core_notification_webhook_events_hook; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_webhook_events_hook ON public.core_notification_webhook_events USING btree (webhook_id, created_at DESC);
+
+-- Name: idx_core_notification_webhooks_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_notification_webhooks_tenant ON public.core_notification_webhooks USING btree (tenant_id) WHERE (deleted_at IS NULL);
+
 -- Name: idx_core_notifications_tenant; Type: INDEX; Schema: public; Owner: -
 
 CREATE INDEX idx_core_notifications_tenant ON public.core_notifications USING btree (tenant_id);
@@ -35009,6 +35883,14 @@ CREATE INDEX idx_core_refresh_tokens_tenant_token ON public.core_refresh_tokens 
 -- Name: idx_core_refresh_tokens_user_id; Type: INDEX; Schema: public; Owner: -
 
 CREATE INDEX idx_core_refresh_tokens_user_id ON public.core_refresh_tokens USING btree (user_id);
+
+-- Name: idx_core_reports_category; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_reports_category ON public.core_reports USING btree (category) WHERE (deleted_at IS NULL);
+
+-- Name: idx_core_reports_tenant; Type: INDEX; Schema: public; Owner: -
+
+CREATE INDEX idx_core_reports_tenant ON public.core_reports USING btree (tenant_id);
 
 -- Name: idx_core_role_permissions_permission_id; Type: INDEX; Schema: public; Owner: -
 
@@ -35325,6 +36207,10 @@ CREATE UNIQUE INDEX uq_automation_variables_tenant_key ON public.automation_vari
 -- Name: uq_core_doc_checkouts_active; Type: INDEX; Schema: public; Owner: -
 
 CREATE UNIQUE INDEX uq_core_doc_checkouts_active ON public.core_doc_document_checkouts USING btree (document_id) WHERE ((released_at IS NULL) AND (deleted_at IS NULL));
+
+-- Name: uq_core_file_attachments_file_entity; Type: INDEX; Schema: public; Owner: -
+
+CREATE UNIQUE INDEX uq_core_file_attachments_file_entity ON public.core_file_attachments USING btree (file_id, entity_type, entity_id) WHERE (deleted_at IS NULL);
 
 -- Name: uq_core_flow_variables_scope_key; Type: INDEX; Schema: public; Owner: -
 
@@ -36466,6 +37352,11 @@ CREATE TRIGGER trigger_schema_registry_updated_at BEFORE UPDATE ON public.schema
 
 CREATE TRIGGER update_public_alerts_updated_at BEFORE UPDATE ON public.alerts FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
+-- Name: analytics_chart_annotations analytics_chart_annotations_widget_id_fkey; Type: FK CONSTRAINT; Schema: bi; Owner: -
+
+ALTER TABLE ONLY bi.analytics_chart_annotations
+    ADD CONSTRAINT analytics_chart_annotations_widget_id_fkey FOREIGN KEY (widget_id) REFERENCES bi.analytics_widgets(id) ON DELETE CASCADE;
+
 -- Name: analytics_comparison_results analytics_comparison_results_comparison_id_fkey; Type: FK CONSTRAINT; Schema: bi; Owner: -
 
 ALTER TABLE ONLY bi.analytics_comparison_results
@@ -37021,6 +37912,11 @@ ALTER TABLE ONLY finance.finance_v60_schedule_tasks
 ALTER TABLE ONLY finance.erp_collection_records
     ADD CONSTRAINT fk_erp_collection_records_receivable_id FOREIGN KEY (receivable_id) REFERENCES finance.erp_receivables(id) ON DELETE SET NULL;
 
+-- Name: loan_repayments loan_repayments_loan_id_fkey; Type: FK CONSTRAINT; Schema: finance; Owner: -
+
+ALTER TABLE ONLY finance.loan_repayments
+    ADD CONSTRAINT loan_repayments_loan_id_fkey FOREIGN KEY (loan_id) REFERENCES finance.loan_requests(id) ON DELETE RESTRICT;
+
 -- Name: reconcile_items reconcile_items_order_id_fkey; Type: FK CONSTRAINT; Schema: finance; Owner: -
 
 ALTER TABLE ONLY finance.reconcile_items
@@ -37476,6 +38372,11 @@ ALTER TABLE ONLY public.core_doc_template_versions
 ALTER TABLE ONLY public.core_doc_workspace_items
     ADD CONSTRAINT core_doc_workspace_items_workspace_id_fkey FOREIGN KEY (workspace_id) REFERENCES public.core_doc_workspaces(id) ON DELETE CASCADE;
 
+-- Name: core_file_attachments core_file_attachments_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_file_attachments
+    ADD CONSTRAINT core_file_attachments_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.core_files(id) ON DELETE CASCADE;
+
 -- Name: core_flow_task_attachments core_flow_task_attachments_task_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 
 ALTER TABLE ONLY public.core_flow_task_attachments
@@ -37496,6 +38397,21 @@ ALTER TABLE ONLY public.core_flow_task_events
 ALTER TABLE ONLY public.core_flow_variable_history
     ADD CONSTRAINT core_flow_variable_history_variable_id_fkey FOREIGN KEY (variable_id) REFERENCES public.core_flow_variables(id);
 
+-- Name: core_form_definition_versions core_form_definition_versions_form_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_form_definition_versions
+    ADD CONSTRAINT core_form_definition_versions_form_id_fkey FOREIGN KEY (form_id) REFERENCES public.core_form_definitions(id) ON DELETE CASCADE;
+
+-- Name: core_form_instance_history core_form_instance_history_instance_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_form_instance_history
+    ADD CONSTRAINT core_form_instance_history_instance_id_fkey FOREIGN KEY (instance_id) REFERENCES public.core_form_instances(id) ON DELETE CASCADE;
+
+-- Name: core_form_instances core_form_instances_form_definition_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_form_instances
+    ADD CONSTRAINT core_form_instances_form_definition_id_fkey FOREIGN KEY (form_definition_id) REFERENCES public.core_form_definitions(id) ON DELETE RESTRICT;
+
 -- Name: core_menus core_menus_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 
 ALTER TABLE ONLY public.core_menus
@@ -37505,6 +38421,46 @@ ALTER TABLE ONLY public.core_menus
 
 ALTER TABLE ONLY public.core_menus
     ADD CONSTRAINT core_menus_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.core_menus(id) ON DELETE SET NULL;
+
+-- Name: core_notification_digest_history core_notification_digest_history_digest_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_digest_history
+    ADD CONSTRAINT core_notification_digest_history_digest_id_fkey FOREIGN KEY (digest_id) REFERENCES public.core_notification_digests(id) ON DELETE CASCADE;
+
+-- Name: core_notification_group_members core_notification_group_members_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_group_members
+    ADD CONSTRAINT core_notification_group_members_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.core_notification_groups(id) ON DELETE CASCADE;
+
+-- Name: core_notification_template_versions core_notification_template_versions_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_template_versions
+    ADD CONSTRAINT core_notification_template_versions_template_id_fkey FOREIGN KEY (template_id) REFERENCES public.core_notification_templates(id) ON DELETE CASCADE;
+
+-- Name: core_notification_topic_subscriptions core_notification_topic_subscriptions_topic_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_topic_subscriptions
+    ADD CONSTRAINT core_notification_topic_subscriptions_topic_id_fkey FOREIGN KEY (topic_id) REFERENCES public.core_notification_topics(id) ON DELETE CASCADE;
+
+-- Name: core_notification_topics core_notification_topics_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_topics
+    ADD CONSTRAINT core_notification_topics_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.core_notification_groups(id) ON DELETE SET NULL;
+
+-- Name: core_notification_webhook_deliveries core_notification_webhook_deliveries_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_webhook_deliveries
+    ADD CONSTRAINT core_notification_webhook_deliveries_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.core_notification_webhook_events(id) ON DELETE SET NULL;
+
+-- Name: core_notification_webhook_deliveries core_notification_webhook_deliveries_webhook_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_webhook_deliveries
+    ADD CONSTRAINT core_notification_webhook_deliveries_webhook_id_fkey FOREIGN KEY (webhook_id) REFERENCES public.core_notification_webhooks(id) ON DELETE CASCADE;
+
+-- Name: core_notification_webhook_events core_notification_webhook_events_webhook_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+
+ALTER TABLE ONLY public.core_notification_webhook_events
+    ADD CONSTRAINT core_notification_webhook_events_webhook_id_fkey FOREIGN KEY (webhook_id) REFERENCES public.core_notification_webhooks(id) ON DELETE CASCADE;
 
 -- Name: core_role_permissions core_role_permissions_permission_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 
@@ -37809,6 +38765,10 @@ ALTER TABLE analytics.report_execution_records ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY rls_tenant_isolation ON analytics.report_execution_records USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
+-- Name: analytics_chart_annotations; Type: ROW SECURITY; Schema: bi; Owner: -
+
+ALTER TABLE bi.analytics_chart_annotations ENABLE ROW LEVEL SECURITY;
+
 -- Name: analytics_comparison_analyses; Type: ROW SECURITY; Schema: bi; Owner: -
 
 ALTER TABLE bi.analytics_comparison_analyses ENABLE ROW LEVEL SECURITY;
@@ -37872,6 +38832,10 @@ ALTER TABLE bi.report_templates ENABLE ROW LEVEL SECURITY;
 -- Name: reports; Type: ROW SECURITY; Schema: bi; Owner: -
 
 ALTER TABLE bi.reports ENABLE ROW LEVEL SECURITY;
+
+-- Name: analytics_chart_annotations rls_tenant_isolation; Type: POLICY; Schema: bi; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON bi.analytics_chart_annotations USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 -- Name: analytics_comparison_analyses rls_tenant_isolation; Type: POLICY; Schema: bi; Owner: -
 
@@ -37949,6 +38913,22 @@ ALTER TABLE communication.core_notification_preferences ENABLE ROW LEVEL SECURIT
 
 ALTER TABLE communication.core_notification_subscriptions ENABLE ROW LEVEL SECURITY;
 
+-- Name: im_contact_group_members; Type: ROW SECURITY; Schema: communication; Owner: -
+
+ALTER TABLE communication.im_contact_group_members ENABLE ROW LEVEL SECURITY;
+
+-- Name: im_contact_groups; Type: ROW SECURITY; Schema: communication; Owner: -
+
+ALTER TABLE communication.im_contact_groups ENABLE ROW LEVEL SECURITY;
+
+-- Name: im_friend_requests; Type: ROW SECURITY; Schema: communication; Owner: -
+
+ALTER TABLE communication.im_friend_requests ENABLE ROW LEVEL SECURITY;
+
+-- Name: im_friends; Type: ROW SECURITY; Schema: communication; Owner: -
+
+ALTER TABLE communication.im_friends ENABLE ROW LEVEL SECURITY;
+
 -- Name: im_messages; Type: ROW SECURITY; Schema: communication; Owner: -
 
 ALTER TABLE communication.im_messages ENABLE ROW LEVEL SECURITY;
@@ -37984,6 +38964,22 @@ CREATE POLICY rls_tenant_isolation ON communication.core_notification_preference
 -- Name: core_notification_subscriptions rls_tenant_isolation; Type: POLICY; Schema: communication; Owner: -
 
 CREATE POLICY rls_tenant_isolation ON communication.core_notification_subscriptions USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+-- Name: im_contact_group_members rls_tenant_isolation; Type: POLICY; Schema: communication; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON communication.im_contact_group_members USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+-- Name: im_contact_groups rls_tenant_isolation; Type: POLICY; Schema: communication; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON communication.im_contact_groups USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+-- Name: im_friend_requests rls_tenant_isolation; Type: POLICY; Schema: communication; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON communication.im_friend_requests USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+-- Name: im_friends rls_tenant_isolation; Type: POLICY; Schema: communication; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON communication.im_friends USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 -- Name: im_messages rls_tenant_isolation; Type: POLICY; Schema: communication; Owner: -
 
@@ -38761,6 +39757,26 @@ CREATE POLICY company_relations_company_select ON erp.company_relations FOR SELE
 
 CREATE POLICY company_relations_company_update ON erp.company_relations FOR UPDATE USING (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (parent_company_id = erp.current_company_id()))) WITH CHECK (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (parent_company_id = erp.current_company_id())));
 
+-- Name: consolidation_account_mapping; Type: ROW SECURITY; Schema: erp; Owner: -
+
+ALTER TABLE erp.consolidation_account_mapping ENABLE ROW LEVEL SECURITY;
+
+-- Name: consolidation_account_mapping consolidation_account_mapping_tenant_delete; Type: POLICY; Schema: erp; Owner: -
+
+CREATE POLICY consolidation_account_mapping_tenant_delete ON erp.consolidation_account_mapping FOR DELETE USING (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)));
+
+-- Name: consolidation_account_mapping consolidation_account_mapping_tenant_insert; Type: POLICY; Schema: erp; Owner: -
+
+CREATE POLICY consolidation_account_mapping_tenant_insert ON erp.consolidation_account_mapping FOR INSERT WITH CHECK (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)));
+
+-- Name: consolidation_account_mapping consolidation_account_mapping_tenant_select; Type: POLICY; Schema: erp; Owner: -
+
+CREATE POLICY consolidation_account_mapping_tenant_select ON erp.consolidation_account_mapping FOR SELECT USING (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)));
+
+-- Name: consolidation_account_mapping consolidation_account_mapping_tenant_update; Type: POLICY; Schema: erp; Owner: -
+
+CREATE POLICY consolidation_account_mapping_tenant_update ON erp.consolidation_account_mapping FOR UPDATE USING (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))) WITH CHECK (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)));
+
 -- Name: consolidation_report_lines; Type: ROW SECURITY; Schema: erp; Owner: -
 
 ALTER TABLE erp.consolidation_report_lines ENABLE ROW LEVEL SECURITY;
@@ -38841,10 +39857,6 @@ CREATE POLICY consolidation_scopes_company_select ON erp.consolidation_scopes FO
 
 CREATE POLICY consolidation_scopes_company_update ON erp.consolidation_scopes FOR UPDATE USING (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))) WITH CHECK (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id())));
 
--- Name: core_erp_materials; Type: ROW SECURITY; Schema: erp; Owner: -
-
-ALTER TABLE erp.core_erp_materials ENABLE ROW LEVEL SECURITY;
-
 -- Name: customers; Type: ROW SECURITY; Schema: erp; Owner: -
 
 ALTER TABLE erp.customers ENABLE ROW LEVEL SECURITY;
@@ -38900,10 +39912,6 @@ CREATE POLICY elimination_rules_company_select ON erp.elimination_rules FOR SELE
 -- Name: elimination_rules elimination_rules_company_update; Type: POLICY; Schema: erp; Owner: -
 
 CREATE POLICY elimination_rules_company_update ON erp.elimination_rules FOR UPDATE USING (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id()))) WITH CHECK (((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) AND (company_id = erp.current_company_id())));
-
--- Name: core_erp_materials erp_allow_all_core_erp_materials; Type: POLICY; Schema: erp; Owner: -
-
-CREATE POLICY erp_allow_all_core_erp_materials ON erp.core_erp_materials USING (true) WITH CHECK (true);
 
 -- Name: erp_master_data_refs; Type: ROW SECURITY; Schema: erp; Owner: -
 
@@ -39577,6 +40585,14 @@ ALTER TABLE finance.finance_voucher_templates ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE finance.financial_reports ENABLE ROW LEVEL SECURITY;
 
+-- Name: loan_repayments; Type: ROW SECURITY; Schema: finance; Owner: -
+
+ALTER TABLE finance.loan_repayments ENABLE ROW LEVEL SECURITY;
+
+-- Name: loan_requests; Type: ROW SECURITY; Schema: finance; Owner: -
+
+ALTER TABLE finance.loan_requests ENABLE ROW LEVEL SECURITY;
+
 -- Name: mv_receivable_aging; Type: ROW SECURITY; Schema: finance; Owner: -
 
 ALTER TABLE finance.mv_receivable_aging ENABLE ROW LEVEL SECURITY;
@@ -40033,6 +41049,14 @@ CREATE POLICY rls_tenant_isolation ON finance.finance_voucher_templates USING ((
 
 CREATE POLICY rls_tenant_isolation ON finance.financial_reports USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
+-- Name: loan_repayments rls_tenant_isolation; Type: POLICY; Schema: finance; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON finance.loan_repayments USING ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
+-- Name: loan_requests rls_tenant_isolation; Type: POLICY; Schema: finance; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON finance.loan_requests USING ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) WITH CHECK ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid));
+
 -- Name: mv_receivable_aging rls_tenant_isolation; Type: POLICY; Schema: finance; Owner: -
 
 CREATE POLICY rls_tenant_isolation ON finance.mv_receivable_aging USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
@@ -40293,10 +41317,6 @@ CREATE POLICY rls_tenant_isolation ON gis.warehouse_locations USING (((COALESCE(
 
 ALTER TABLE gis.spatial_analysis ENABLE ROW LEVEL SECURITY;
 
--- Name: track_positions; Type: ROW SECURITY; Schema: gis; Owner: -
-
-ALTER TABLE gis.track_positions ENABLE ROW LEVEL SECURITY;
-
 -- Name: track_records; Type: ROW SECURITY; Schema: gis; Owner: -
 
 ALTER TABLE gis.track_records ENABLE ROW LEVEL SECURITY;
@@ -40555,7 +41575,7 @@ ALTER TABLE iam.roles ENABLE ROW LEVEL SECURITY;
 
 -- Name: tenant_permissions tenant_isolation_tenant_permissions; Type: POLICY; Schema: iam; Owner: -
 
-CREATE POLICY tenant_isolation_tenant_permissions ON iam.tenant_permissions USING (((NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = ''::text) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY tenant_isolation_tenant_permissions ON iam.tenant_permissions USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
 
 -- Name: tenant_permissions; Type: ROW SECURITY; Schema: iam; Owner: -
 
@@ -41716,14 +42736,6 @@ CREATE POLICY rls_tenant_isolation ON master_data.uoms USING (((COALESCE(current
 -- Name: samples; Type: ROW SECURITY; Schema: master_data; Owner: -
 
 ALTER TABLE master_data.samples ENABLE ROW LEVEL SECURITY;
-
--- Name: mdm_suppliers tenant_isolation_mdm_suppliers; Type: POLICY; Schema: master_data; Owner: -
-
-CREATE POLICY tenant_isolation_mdm_suppliers ON master_data.mdm_suppliers USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
-
--- Name: mdm_sync_dead_letter tenant_isolation_mdm_sync_dead_letter; Type: POLICY; Schema: master_data; Owner: -
-
-CREATE POLICY tenant_isolation_mdm_sync_dead_letter ON master_data.mdm_sync_dead_letter USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 -- Name: uoms; Type: ROW SECURITY; Schema: master_data; Owner: -
 
@@ -43069,6 +44081,10 @@ ALTER TABLE public.core_email_queue ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE public.core_emails ENABLE ROW LEVEL SECURITY;
 
+-- Name: core_file_attachments; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_file_attachments ENABLE ROW LEVEL SECURITY;
+
 -- Name: core_file_permissions; Type: ROW SECURITY; Schema: public; Owner: -
 
 ALTER TABLE public.core_file_permissions ENABLE ROW LEVEL SECURITY;
@@ -43113,6 +44129,14 @@ ALTER TABLE public.core_flow_variable_history ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE public.core_flow_variables ENABLE ROW LEVEL SECURITY;
 
+-- Name: core_form_definitions; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_form_definitions ENABLE ROW LEVEL SECURITY;
+
+-- Name: core_form_instances; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_form_instances ENABLE ROW LEVEL SECURITY;
+
 -- Name: core_login_logs; Type: ROW SECURITY; Schema: public; Owner: -
 
 ALTER TABLE public.core_login_logs ENABLE ROW LEVEL SECURITY;
@@ -43145,9 +44169,37 @@ ALTER TABLE public.core_menus ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE public.core_migration_history ENABLE ROW LEVEL SECURITY;
 
+-- Name: core_notification_bulk_tasks; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_notification_bulk_tasks ENABLE ROW LEVEL SECURITY;
+
+-- Name: core_notification_digests; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_notification_digests ENABLE ROW LEVEL SECURITY;
+
+-- Name: core_notification_groups; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_notification_groups ENABLE ROW LEVEL SECURITY;
+
+-- Name: core_notification_providers; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_notification_providers ENABLE ROW LEVEL SECURITY;
+
+-- Name: core_notification_scheduled; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_notification_scheduled ENABLE ROW LEVEL SECURITY;
+
 -- Name: core_notification_templates; Type: ROW SECURITY; Schema: public; Owner: -
 
 ALTER TABLE public.core_notification_templates ENABLE ROW LEVEL SECURITY;
+
+-- Name: core_notification_topics; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_notification_topics ENABLE ROW LEVEL SECURITY;
+
+-- Name: core_notification_webhooks; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_notification_webhooks ENABLE ROW LEVEL SECURITY;
 
 -- Name: core_notifications; Type: ROW SECURITY; Schema: public; Owner: -
 
@@ -43160,6 +44212,10 @@ ALTER TABLE public.core_operation_logs ENABLE ROW LEVEL SECURITY;
 -- Name: core_refresh_tokens; Type: ROW SECURITY; Schema: public; Owner: -
 
 ALTER TABLE public.core_refresh_tokens ENABLE ROW LEVEL SECURITY;
+
+-- Name: core_reports; Type: ROW SECURITY; Schema: public; Owner: -
+
+ALTER TABLE public.core_reports ENABLE ROW LEVEL SECURITY;
 
 -- Name: core_roles; Type: ROW SECURITY; Schema: public; Owner: -
 
@@ -43461,6 +44517,10 @@ CREATE POLICY rls_tenant_isolation ON public.core_email_queue USING (((COALESCE(
 
 CREATE POLICY rls_tenant_isolation ON public.core_emails USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
+-- Name: core_file_attachments rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON public.core_file_attachments USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
 -- Name: core_file_permissions rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
 CREATE POLICY rls_tenant_isolation ON public.core_file_permissions USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
@@ -43487,15 +44547,15 @@ CREATE POLICY rls_tenant_isolation ON public.core_flow_rules USING (((COALESCE(c
 
 -- Name: core_flow_task_attachments rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
-CREATE POLICY rls_tenant_isolation ON public.core_flow_task_attachments USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON public.core_flow_task_attachments USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
 
 -- Name: core_flow_task_comments rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
-CREATE POLICY rls_tenant_isolation ON public.core_flow_task_comments USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON public.core_flow_task_comments USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
 
 -- Name: core_flow_task_events rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
-CREATE POLICY rls_tenant_isolation ON public.core_flow_task_events USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON public.core_flow_task_events USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
 
 -- Name: core_flow_variable_history rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
@@ -43504,6 +44564,14 @@ CREATE POLICY rls_tenant_isolation ON public.core_flow_variable_history USING ((
 -- Name: core_flow_variables rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
 CREATE POLICY rls_tenant_isolation ON public.core_flow_variables USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+-- Name: core_form_definitions rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON public.core_form_definitions USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+-- Name: core_form_instances rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON public.core_form_instances USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 -- Name: core_master_data_change_log rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
@@ -43540,6 +44608,10 @@ CREATE POLICY rls_tenant_isolation ON public.core_notifications USING (((COALESC
 -- Name: core_operation_logs rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
 CREATE POLICY rls_tenant_isolation ON public.core_operation_logs USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+-- Name: core_reports rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY rls_tenant_isolation ON public.core_reports USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 -- Name: core_roles rls_tenant_isolation; Type: POLICY; Schema: public; Owner: -
 
@@ -43717,6 +44789,34 @@ CREATE POLICY system_settings_company_update ON public.system_settings FOR UPDAT
 
 CREATE POLICY system_settings_platform_maintain ON public.system_settings USING (((tenant_id IS NULL) AND (company_id IS NULL) AND (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))) WITH CHECK (((tenant_id IS NULL) AND (company_id IS NULL) AND (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)));
 
+-- Name: core_notification_bulk_tasks tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY tenant_isolation ON public.core_notification_bulk_tasks USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
+
+-- Name: core_notification_digests tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY tenant_isolation ON public.core_notification_digests USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
+
+-- Name: core_notification_groups tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY tenant_isolation ON public.core_notification_groups USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
+
+-- Name: core_notification_providers tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY tenant_isolation ON public.core_notification_providers USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
+
+-- Name: core_notification_scheduled tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY tenant_isolation ON public.core_notification_scheduled USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
+
+-- Name: core_notification_topics tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY tenant_isolation ON public.core_notification_topics USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
+
+-- Name: core_notification_webhooks tenant_isolation; Type: POLICY; Schema: public; Owner: -
+
+CREATE POLICY tenant_isolation ON public.core_notification_webhooks USING (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)))) WITH CHECK (((current_setting('app.rls_system'::text, true) = 'on'::text) OR ((tenant_id IS NOT NULL) AND (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))));
+
 -- Name: core_mdm_reconciliation_log tenant_isolation_core_mdm_reconciliation_log; Type: POLICY; Schema: public; Owner: -
 
 CREATE POLICY tenant_isolation_core_mdm_reconciliation_log ON public.core_mdm_reconciliation_log USING ((((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-0000-0000-000000000000'::uuid) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK ((((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-0000-0000-000000000000'::uuid) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
@@ -43735,7 +44835,7 @@ CREATE POLICY tenant_isolation_search_entity_tombstones ON public.search_entity_
 
 -- Name: search_recent tenant_isolation_search_recent; Type: POLICY; Schema: public; Owner: -
 
-CREATE POLICY tenant_isolation_search_recent ON public.search_recent USING ((((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)) OR (tenant_id IS NULL) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text)));
+CREATE POLICY tenant_isolation_search_recent ON public.search_recent USING ((((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text)));
 
 -- Name: _deprecated_qa_ehs_hazards_20261130; Type: ROW SECURITY; Schema: qms; Owner: -
 
@@ -44559,15 +45659,15 @@ ALTER TABLE scm.scm_master_data_refs ENABLE ROW LEVEL SECURITY;
 
 -- Name: po_health_followup_escalations scm_po_health_followup_escalations_tenant_isolation; Type: POLICY; Schema: scm; Owner: -
 
-CREATE POLICY scm_po_health_followup_escalations_tenant_isolation ON scm.po_health_followup_escalations USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+CREATE POLICY scm_po_health_followup_escalations_tenant_isolation ON scm.po_health_followup_escalations TO topems_app USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
 
 -- Name: po_health_receipt_escalations scm_po_health_receipt_escalations_tenant_isolation; Type: POLICY; Schema: scm; Owner: -
 
-CREATE POLICY scm_po_health_receipt_escalations_tenant_isolation ON scm.po_health_receipt_escalations USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+CREATE POLICY scm_po_health_receipt_escalations_tenant_isolation ON scm.po_health_receipt_escalations TO topems_app USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
 
 -- Name: po_health_supplier_receipts scm_po_health_supplier_receipts_tenant_isolation; Type: POLICY; Schema: scm; Owner: -
 
-CREATE POLICY scm_po_health_supplier_receipts_tenant_isolation ON scm.po_health_supplier_receipts USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
+CREATE POLICY scm_po_health_supplier_receipts_tenant_isolation ON scm.po_health_supplier_receipts TO topems_app USING ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)) WITH CHECK ((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid));
 
 -- Name: srm_supplier_snapshots; Type: ROW SECURITY; Schema: scm; Owner: -
 
@@ -45263,414 +46363,3 @@ ALTER TABLE wms.wms_approval_events ENABLE ROW LEVEL SECURITY;
 
 -- PostgreSQL database dump complete
 
--- ============================================================
--- Contract backfill for tables introduced after the 2026-10-15 snapshot
--- Generated from source migrations; keeps the fixture in sync with runtime SQL.
--- ============================================================
-
--- contract backfill: finance.loan_requests (source: database/migrations/20261207110000_finance_loan_module.sql)
-CREATE TABLE IF NOT EXISTS finance.loan_requests (
-    id                       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id                uuid NOT NULL,
-    loan_no                  varchar(64) NOT NULL,
-    employee_id              uuid NOT NULL,
-    employee_name            varchar(128),
-    department               varchar(128),
-    amount                   numeric(18,2) NOT NULL CHECK (amount > 0),
-    repaid_amount            numeric(18,2) NOT NULL DEFAULT 0 CHECK (repaid_amount >= 0),
-    purpose                  text,
-    expected_repayment_date  date,
-    status                   varchar(32) NOT NULL DEFAULT 'draft',
-    applied_at               timestamptz,
-    approved_at              timestamptz,
-    approved_by              varchar(128),
-    disbursed_at             timestamptz,
-    disbursed_by             varchar(128),
-    disburse_date            date,
-    closed_at                timestamptz,
-    reject_reason            text,
-    voucher_no               varchar(128),
-    note                     text,
-    created_by               varchar(128),
-    created_at               timestamptz NOT NULL DEFAULT now(),
-    updated_at               timestamptz NOT NULL DEFAULT now(),
-    deleted_at               timestamptz,
-    CONSTRAINT ck_loan_status CHECK (status IN (
-        'draft','pending','approved','disbursed','repaying','closed','rejected','cancelled'
-    )),
-    CONSTRAINT ck_loan_repaid_le_amount CHECK (repaid_amount <= amount)
-);
-
--- contract backfill: finance.loan_repayments (source: database/migrations/20261207110000_finance_loan_module.sql)
-CREATE TABLE IF NOT EXISTS finance.loan_repayments (
-    id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id       uuid NOT NULL,
-    loan_id         uuid NOT NULL REFERENCES finance.loan_requests(id) ON DELETE RESTRICT,
-    repayment_date  date NOT NULL,
-    amount          numeric(18,2) NOT NULL CHECK (amount > 0),
-    method          varchar(16) NOT NULL DEFAULT 'bank',
-    voucher_no      varchar(128),
-    note            text,
-    created_by      varchar(128),
-    created_at      timestamptz NOT NULL DEFAULT now(),
-    updated_at      timestamptz NOT NULL DEFAULT now(),
-    deleted_at      timestamptz,
-    CONSTRAINT ck_loan_repayment_method CHECK (method IN ('cash','bank','payroll','other'))
-);
-
--- contract backfill: public.core_notification_groups (source: database/migrations/20261208080000_notification_groups_topics.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_groups (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    name text NOT NULL,
-    description text,
-    group_type text NOT NULL DEFAULT 'custom',
-    is_private boolean NOT NULL DEFAULT false,
-    member_count integer NOT NULL DEFAULT 0,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz
-);
-
--- contract backfill: public.core_notification_group_members (source: database/migrations/20261208080000_notification_groups_topics.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_group_members (
-    group_id uuid NOT NULL REFERENCES public.core_notification_groups (id) ON DELETE CASCADE,
-    user_id uuid NOT NULL,
-    user_name text,
-    member_role text NOT NULL DEFAULT 'member',
-    joined_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (group_id, user_id)
-);
-
--- contract backfill: public.core_notification_topics (source: database/migrations/20261208080000_notification_groups_topics.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_topics (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    name text NOT NULL,
-    description text,
-    group_id uuid REFERENCES public.core_notification_groups (id) ON DELETE SET NULL,
-    event_type text NOT NULL DEFAULT 'custom',
-    subscriber_count integer NOT NULL DEFAULT 0,
-    status text NOT NULL DEFAULT 'active',
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz
-);
-
--- contract backfill: public.core_notification_topic_subscriptions (source: database/migrations/20261208080000_notification_groups_topics.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_topic_subscriptions (
-    topic_id uuid NOT NULL REFERENCES public.core_notification_topics (id) ON DELETE CASCADE,
-    user_id uuid NOT NULL,
-    subscribed_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (topic_id, user_id)
-);
-
--- contract backfill: public.core_notification_digests (source: database/migrations/20261208090000_notification_digest_scheduled.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_digests (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    name text NOT NULL,
-    description text,
-    scheduled_at timestamptz NOT NULL DEFAULT now(),
-    channels text[] NOT NULL DEFAULT '{}',
-    event_types text[] NOT NULL DEFAULT '{}',
-    group_ids uuid[] NOT NULL DEFAULT '{}',
-    include_read boolean NOT NULL DEFAULT false,
-    max_items integer NOT NULL DEFAULT 50,
-    enabled boolean NOT NULL DEFAULT true,
-    last_sent_at timestamptz,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz
-);
-
--- contract backfill: public.core_notification_digest_history (source: database/migrations/20261208090000_notification_digest_scheduled.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_digest_history (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    digest_id uuid NOT NULL REFERENCES public.core_notification_digests (id) ON DELETE CASCADE,
-    sent_at timestamptz NOT NULL DEFAULT now(),
-    item_count integer NOT NULL DEFAULT 0,
-    recipient_count integer NOT NULL DEFAULT 0,
-    status text NOT NULL DEFAULT 'sent',
-    error_message text
-);
-
--- contract backfill: public.core_notification_scheduled (source: database/migrations/20261208090000_notification_digest_scheduled.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_scheduled (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    title text NOT NULL,
-    content text NOT NULL DEFAULT '',
-    notification_type text NOT NULL DEFAULT 'scheduled',
-    scheduled_at timestamptz NOT NULL,
-    recipients uuid[] NOT NULL DEFAULT '{}',
-    channels text[] NOT NULL DEFAULT '{}',
-    status text NOT NULL DEFAULT 'pending',
-    sent_at timestamptz,
-    error_message text,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz
-);
-
--- contract backfill: public.core_notification_webhooks (source: database/migrations/20261208100000_notification_webhooks.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_webhooks (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    name text NOT NULL,
-    url text NOT NULL,
-    description text,
-    secret text,
-    event_types text[] NOT NULL DEFAULT '{}',
-    headers jsonb,
-    is_enabled boolean NOT NULL DEFAULT true,
-    max_retries integer NOT NULL DEFAULT 3,
-    retry_count integer NOT NULL DEFAULT 0,
-    timeout_seconds integer NOT NULL DEFAULT 10,
-    last_delivery_at timestamptz,
-    last_error text,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz
-);
-
--- contract backfill: public.core_notification_webhook_events (source: database/migrations/20261208100000_notification_webhooks.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_webhook_events (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    webhook_id uuid NOT NULL REFERENCES public.core_notification_webhooks (id) ON DELETE CASCADE,
-    event_type text NOT NULL,
-    payload jsonb,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-
--- contract backfill: public.core_notification_webhook_deliveries (source: database/migrations/20261208100000_notification_webhooks.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_webhook_deliveries (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    webhook_id uuid NOT NULL REFERENCES public.core_notification_webhooks (id) ON DELETE CASCADE,
-    event_id uuid REFERENCES public.core_notification_webhook_events (id) ON DELETE SET NULL,
-    request_url text NOT NULL,
-    response_status integer,
-    response_body text,
-    duration_ms integer NOT NULL DEFAULT 0,
-    retry_count integer NOT NULL DEFAULT 0,
-    delivered_at timestamptz,
-    failed_at timestamptz,
-    error_message text,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-
--- contract backfill: public.core_notification_providers (source: database/migrations/20261208110000_notification_providers.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_providers (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    name text NOT NULL,
-    provider_type text NOT NULL,
-    status text NOT NULL DEFAULT 'unconfigured',
-    config jsonb,
-    is_predefined boolean NOT NULL DEFAULT false,
-    description text,
-    last_tested_at timestamptz,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz
-);
-
--- contract backfill: public.core_notification_template_versions (source: database/migrations/20261208120000_notification_template_versions.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_template_versions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    template_id uuid NOT NULL REFERENCES public.core_notification_templates (id) ON DELETE CASCADE,
-    version integer NOT NULL DEFAULT 1,
-    name text,
-    title_template text,
-    content_template text,
-    status text NOT NULL DEFAULT 'active',
-    change_note text,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-
--- contract backfill: public.core_notification_bulk_tasks (source: database/migrations/20261208130000_notification_bulk_tasks.sql)
-CREATE TABLE IF NOT EXISTS public.core_notification_bulk_tasks (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    template_id uuid,
-    status text NOT NULL DEFAULT 'pending',
-    total_count integer NOT NULL DEFAULT 0,
-    processed_count integer NOT NULL DEFAULT 0,
-    failed_count integer NOT NULL DEFAULT 0,
-    started_at timestamptz,
-    completed_at timestamptz,
-    error_message text,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-
--- contract backfill: public.core_form_definitions (source: database/migrations/20261208140000_flow_form_definitions.sql)
-CREATE TABLE IF NOT EXISTS public.core_form_definitions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid,
-    name text NOT NULL,
-    description text,
-    category text,
-    fields jsonb NOT NULL DEFAULT '[]'::jsonb,
-    layout jsonb,
-    isactive boolean NOT NULL DEFAULT true,
-    status text NOT NULL DEFAULT 'draft',
-    version text NOT NULL DEFAULT '1.0.0',
-    workflow_id uuid,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz
-);
-
--- contract backfill: public.core_form_definition_versions (source: database/migrations/20261208140000_flow_form_definitions.sql)
-CREATE TABLE IF NOT EXISTS public.core_form_definition_versions (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    form_id uuid NOT NULL REFERENCES public.core_form_definitions (id) ON DELETE CASCADE,
-    version text NOT NULL,
-    name text,
-    fields jsonb NOT NULL DEFAULT '[]'::jsonb,
-    layout jsonb,
-    status text NOT NULL DEFAULT 'draft',
-    isactive boolean NOT NULL DEFAULT false,
-    change_note text,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-
--- contract backfill: public.core_form_instances (source: database/migrations/20261208150000_flow_form_instances.sql)
-CREATE TABLE IF NOT EXISTS public.core_form_instances (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid,
-    form_definition_id uuid NOT NULL REFERENCES public.core_form_definitions (id) ON DELETE RESTRICT,
-    form_definition_name text,
-    workflow_instance_id uuid,
-    workflow_task_id uuid,
-    status text NOT NULL DEFAULT 'draft',
-    data jsonb NOT NULL DEFAULT '{}'::jsonb,
-    submitted_by uuid,
-    submitted_at timestamptz,
-    created_by uuid,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz
-);
-
--- contract backfill: public.core_form_instance_history (source: database/migrations/20261208150000_flow_form_instances.sql)
-CREATE TABLE IF NOT EXISTS public.core_form_instance_history (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    instance_id uuid NOT NULL REFERENCES public.core_form_instances (id) ON DELETE CASCADE,
-    action text NOT NULL,
-    status_before text,
-    status_after text,
-    snapshot jsonb,
-    operator uuid,
-    created_at timestamptz NOT NULL DEFAULT now()
-);
-
--- contract backfill: public.core_mf_registry_modules (source: database/migrations/20261208170000_mf_registry_reports.sql)
-CREATE TABLE IF NOT EXISTS public.core_mf_registry_modules (
-    module_id  text PRIMARY KEY,
-    payload    jsonb NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now()
-);
-
--- contract backfill: public.core_reports (source: database/migrations/20261208170000_mf_registry_reports.sql)
-CREATE TABLE IF NOT EXISTS public.core_reports (
-    id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id         uuid,
-    name              varchar(128) NOT NULL,
-    description       text,
-    type              varchar(32),
-    category          varchar(64),
-    last_generated_at timestamptz,
-    owner_id          uuid,
-    created_at        timestamptz NOT NULL DEFAULT now(),
-    updated_at        timestamptz NOT NULL DEFAULT now(),
-    deleted_at        timestamptz
-);
-
--- contract backfill: public.core_file_attachments (source: database/migrations/20261208180000_file_attachments.sql)
-CREATE TABLE IF NOT EXISTS public.core_file_attachments (
-    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    file_id     uuid NOT NULL REFERENCES public.core_files(id) ON DELETE CASCADE,
-    entity_type varchar(64)  NOT NULL,
-    entity_id   varchar(128) NOT NULL,
-    tenant_id   uuid,
-    uploader_id uuid,
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    deleted_at  timestamptz
-);
-
--- contract backfill: communication.im_friend_requests (source: database/migrations/20261208290000_communication_im_friends.sql)
-CREATE TABLE IF NOT EXISTS communication.im_friend_requests (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    from_user_id uuid NOT NULL,
-    to_user_id uuid NOT NULL,
-    message varchar(200),
-    status varchar(16) NOT NULL DEFAULT 'pending',
-    responded_at timestamptz,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT chk_im_friend_requests_self CHECK (from_user_id <> to_user_id),
-    CONSTRAINT chk_im_friend_requests_status
-        CHECK (status IN ('pending', 'accepted', 'rejected', 'cancelled'))
-);
-
--- contract backfill: communication.im_friends (source: database/migrations/20261208290000_communication_im_friends.sql)
-CREATE TABLE IF NOT EXISTS communication.im_friends (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    user_id uuid NOT NULL,
-    friend_user_id uuid NOT NULL,
-    remark varchar(100),
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz,
-    CONSTRAINT chk_im_friends_self CHECK (user_id <> friend_user_id)
-);
-
--- contract backfill: communication.im_contact_groups (source: database/migrations/20261208360000_communication_im_contact_groups.sql)
-CREATE TABLE IF NOT EXISTS communication.im_contact_groups (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    user_id uuid NOT NULL,
-    name varchar(50) NOT NULL,
-    sort integer NOT NULL DEFAULT 0,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    updated_at timestamptz NOT NULL DEFAULT now(),
-    deleted_at timestamptz,
-    CONSTRAINT chk_im_contact_groups_name_nonempty CHECK (btrim(name) <> '')
-);
-
--- contract backfill: communication.im_contact_group_members (source: database/migrations/20261208360000_communication_im_contact_groups.sql)
-CREATE TABLE IF NOT EXISTS communication.im_contact_group_members (
-    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id uuid NOT NULL,
-    user_id uuid NOT NULL,
-    group_id uuid NOT NULL,
-    friend_user_id uuid NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT chk_im_contact_group_members_not_self CHECK (friend_user_id <> user_id)
-);
-
--- Contract columns added after the snapshot
-ALTER TABLE public.core_notification_templates ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'active';
-ALTER TABLE public.core_notification_templates ADD COLUMN IF NOT EXISTS variables text[] NOT NULL DEFAULT '{}';
-ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS project_id uuid;
-ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS contract_id uuid;
-ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS project_name text;
-ALTER TABLE finance.erp_receivables ADD COLUMN IF NOT EXISTS payment_schedule text;
-ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS project_id uuid;
-ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS contract_id uuid;
-ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS project_name text;
-ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS payment_schedule text;
-ALTER TABLE finance.erp_payables ADD COLUMN IF NOT EXISTS settlement_status text NOT NULL DEFAULT 'unpaid';
