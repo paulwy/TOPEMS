@@ -83,18 +83,6 @@
     "manage": "Contract Management",
     "cancel": "Cancel"
   },
-  "pm_contract_detail_page": {
-    "": "Contract",
-    "medium": "Executing",
-    "cancel": "Cancelled",
-    "purchase": "Purchase Contract",
-    "in_progress_medium": "In Progress",
-    "plan": "Payment Plan",
-    "date": "Signing Date",
-    "detail": "Contract Detail",
-    "home": "Home",
-    "project_manage": "Project Management"
-  },
   "pm_contract_list_page": {
     "create_fail": "Failed to create contract",
     "fail": "Failed to update contract",
@@ -296,9 +284,6 @@
     "project_task": "Track project milestones, tasks, and meetings"
   },
   "pm": {
-    "pm_contract_detail_page.k57": "Contract No.",
-    "pm_contract_detail_page.k54": "No payment plan data",
-    "pm_contract_detail_page.k59": "Pending Payment",
     "pm_contract_detail_page": {
       "k26": "Remarks",
       "k30": "Contract Overview",
@@ -342,20 +327,7 @@
       "k39": "Home",
       "k40": "Project Management",
       "k41": "Contract",
-      "k42": "Contract Detail",
-      "basic_info": "Basic Info",
-      "k68": "Text 57af7d",
-      "k64": "Text 16b8dd",
-      "k65": "Text 2d36ed",
-      "k62": "Text 0ca46b",
-      "k72": "Text 6a31af",
-      "k61": "Text 0a6f88",
-      "k69": "Text 5a30f5",
-      "k73": "Text 7ed314",
-      "k67": "Text 4cf24a",
-      "status": "Status",
-      "k75": "Text 8d02a5",
-      "k70": "Text 5d8559"
+      "k42": "Contract Detail"
     },
     "pm_report_page": {
       "k28": "No data",
@@ -855,10 +827,6 @@
       "project_management": "Project"
     }
   },
-  "pm.pm_contract_detail_page.k51": "Contract Type",
-  "pm.pm_contract_detail_page.k55": "Party B",
-  "pm.pm_contract_detail_page.k52": "Payment Plan",
-  "pm.pm_contract_detail_page.k56": "Payment Date",
   "pm.pm_report_page.title_3ea3ec": "Total Projects",
   "pm.pm_report_page.title_fad522": "Completed",
   "pm.pm_report_page.title_dcd3c8": "Budget Utilization",
@@ -896,8 +864,6 @@
   "pm.pm_report_page.label_04ab9d": "This Year",
   "pm.pm_report_page.attr_4fcf74": "Export Report",
   "pm.pm_resource_page.k15": "Select Project",
-  "pm.pm_contract_detail_page.k58": "Paid",
-  "pm.pm_contract_detail_page.k53": "Overdue",
   "pm.pm_report_page.load_failed": "Failed to load report data",
   "pm.pm_report_page.detail_subtitle": "Project Detail Report",
   "pm.pm_report_page.project_data_analysis": "Project Data Analysis",

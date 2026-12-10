@@ -30,18 +30,6 @@
     "manage": "合同管理",
     "cancel": "取消"
   },
-  "pm_contract_detail_page": {
-    "": "合同",
-    "medium": "执行中",
-    "cancel": "已取消",
-    "purchase": "采购合同",
-    "in_progress_medium": "进行中",
-    "plan": "付款计划",
-    "date": "签署日期",
-    "detail": "合同详情",
-    "home": "首页",
-    "project_manage": "项目管理"
-  },
   "pm_contract_list_page": {
     "create_fail": "创建合同失败",
     "fail": "更新合同失败",
@@ -249,17 +237,6 @@
     "pm_report_page.name_fad522": "已完成",
     "pm_report_page.name_2111cc": "已取消",
     "pm_contract_detail_page": {
-      "k68": "Text 57af7d",
-      "k64": "Text 16b8dd",
-      "k65": "Text 2d36ed",
-      "k62": "Text 0ca46b",
-      "k72": "Text 6a31af",
-      "k61": "Text 0a6f88",
-      "k69": "Text 5a30f5",
-      "k73": "Text 7ed314",
-      "k67": "Text 4cf24a",
-      "k75": "Text 8d02a5",
-      "k70": "Text 5d8559"
     },
     "pm_resource_page": {
       "k16": "Text 9fe862"
@@ -895,18 +872,7 @@
   "pm.project_type_config.saveFailed": "保存失败",
   "pm.project_type_config.deleteSuccess": "删除成功",
   "pm.project_type_config.deleteFailed": "删除失败",
-  "pm.pm_contract_detail_page.k51": "Text 57af7d",
-  "pm.pm_contract_detail_page.k55": "Text 6a31af",
-  "pm.pm_contract_detail_page.k52": "Text 5a30f5",
-  "pm.pm_contract_detail_page.k56": "Text 7ed314",
   "pm.pm_resource_page.k15": "Text 9fe862",
-  "pm.pm_contract_detail_page.k58": "Text 8d02a5",
-  "pm.pm_contract_detail_page.k53": "Text 5d8559",
-  "pm.pm_contract_detail_page.basic_info": "基本信息",
-  "pm.pm_contract_detail_page.k57": "合同编号",
-  "pm.pm_contract_detail_page.status": "状态",
-  "pm.pm_contract_detail_page.k54": "暂无付款计划数据",
-  "pm.pm_contract_detail_page.k59": "待付款",
   "pm.project_task_kanban_page.create_missing": "请选择项目并填写任务标题",
   "pm.project_task_kanban_page.create_failed": "创建任务失败",
   "pm.project_task_kanban_page.create_success": "任务已创建",
