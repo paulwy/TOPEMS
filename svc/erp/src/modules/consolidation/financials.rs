@@ -174,31 +174,9 @@ pub async fn compute(
     .await
     .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
 
-    let mapping_rows: Vec<(String, String, String)> = sqlx::query_as(
-        r#"
-        SELECT account_prefix, report_field, balance_side
-        FROM erp.consolidation_account_mapping
-        WHERE deleted_at IS NULL
-          AND enabled
-        ORDER BY account_prefix
-        "#,
-    )
-    .fetch_all(&mut *txn)
-    .await
-    .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
-
-    let (rules, invalid_rules) = account_mapping::rules_from_rows(&mapping_rows);
-    if !invalid_rules.is_empty() {
-        return Err(TopemsError::BusinessLogic(format!(
-            "合并报表科目映射配置存在非法行：{}",
-            invalid_rules.join("；")
-        )));
-    }
-    let rules = if rules.is_empty() {
-        account_mapping::default_rules()
-    } else {
-        rules
-    };
+    let rules = account_mapping::load_rules(&mut *txn).await?;
+    // 现金科目集合与资产负债表同源：配置里标 cash 的前缀，缺省回落 1001/1002/1012。
+    let cash_patterns = account_mapping::cash_patterns(&rules);
 
     let to_rows = |rows: &[(String, Decimal, Decimal)]| -> Vec<account_mapping::LedgerRow> {
         rows.iter()
@@ -234,9 +212,7 @@ pub async fn compute(
           AND l.deleted_at IS NULL
           AND l.period >= $2
           AND l.period <= $3
-          AND (l.account_code LIKE '1001%'
-               OR l.account_code LIKE '1002%'
-               OR l.account_code LIKE '1012%')
+          AND l.account_code LIKE ANY($4::text[])
         GROUP BY l.cash_flow_item
         "#,
         "finance"
@@ -244,6 +220,7 @@ pub async fn compute(
     .bind(company_id)
     .bind(year_from)
     .bind(period)
+    .bind(&cash_patterns)
     .fetch_all(&mut *txn)
     .await?;
 

@@ -13,6 +13,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::PaginatedResponse;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 
+use super::account_mapping;
 use super::common::{
     call_finance_core_approval, log_audit, require_action_permission, ConsolidationListParams,
 };
@@ -294,11 +295,23 @@ pub async fn generate_report(
         cash.add(data);
     }
     if report_type == "cash_flow_statement" && !cash.complete {
-        let (total_rows, untagged) =
-            match count_cash_rows(&mut **txn, &scope_ids, &year_from, &period_ledger).await {
-                Ok(v) => v,
-                Err(e) => return ApiResponse::from(e),
-            };
+        // 现金科目集合与资产负债表同源：这里是给错误消息用的计数，不另立一套前缀。
+        let cash_patterns = match account_mapping::load_rules(&mut **txn).await {
+            Ok(rules) => account_mapping::cash_patterns(&rules),
+            Err(e) => return ApiResponse::from(e),
+        };
+        let (total_rows, untagged) = match count_cash_rows(
+            &mut **txn,
+            &scope_ids,
+            &cash_patterns,
+            &year_from,
+            &period_ledger,
+        )
+        .await
+        {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(e),
+        };
         let reason = if total_rows == 0 {
             "本期合并范围内没有现金类科目凭证行，无法证明现金流量完整性".to_string()
         } else {
@@ -706,6 +719,7 @@ struct EliminationEffect {
 async fn count_cash_rows(
     txn: &mut sqlx::PgConnection,
     scope_ids: &[Uuid],
+    cash_patterns: &[String],
     year_from: &str,
     period: &str,
 ) -> Result<(i64, i64), TopemsError> {
@@ -718,15 +732,14 @@ async fn count_cash_rows(
           AND l.deleted_at IS NULL
           AND l.period >= $2
           AND l.period <= $3
-          AND (l.account_code LIKE '1001%'
-               OR l.account_code LIKE '1002%'
-               OR l.account_code LIKE '1012%')
+          AND l.account_code LIKE ANY($4::text[])
         "#,
         "finance"
     ))
     .bind(scope_ids)
     .bind(year_from)
     .bind(period)
+    .bind(cash_patterns)
     .fetch_one(&mut *txn)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;

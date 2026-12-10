@@ -18,10 +18,13 @@
 
 use rust_decimal::Decimal;
 use std::collections::BTreeSet;
+use topems_shared_core::TopemsError;
 
 /// 报表项目：与 `CompanyFinancialData` 的字段一一对应（现金流量三项除外）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FinField {
+    /// 现金及现金等价物（流动资产子集，同时充当现金流量取数的科目集合来源）。
+    Cash,
     CurrentAssets,
     NonCurrentAssets,
     CurrentLiabilities,
@@ -47,6 +50,7 @@ impl FinField {
     /// 配置表里存的字段名（snake_case），与 `CompanyFinancialData` 字段同名。
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::Cash => "cash",
             Self::CurrentAssets => "current_assets",
             Self::NonCurrentAssets => "non_current_assets",
             Self::CurrentLiabilities => "current_liabilities",
@@ -71,6 +75,7 @@ impl FinField {
 
     pub fn from_code(value: &str) -> Option<Self> {
         Some(match value {
+            "cash" => Self::Cash,
             "current_assets" => Self::CurrentAssets,
             "non_current_assets" => Self::NonCurrentAssets,
             "current_liabilities" => Self::CurrentLiabilities,
@@ -150,26 +155,26 @@ pub fn default_rules() -> Vec<Rule> {
     use FinField::*;
     vec![
         // —— 资产·流动（10xx–14xx）——
-        Rule::new("1001", CurrentAssets, Debit), // 库存现金
-        Rule::new("1002", CurrentAssets, Debit), // 银行存款
-        Rule::new("1012", CurrentAssets, Debit), // 其他货币资金
-        Rule::new("1101", CurrentAssets, Debit), // 交易性金融资产
-        Rule::new("1121", CurrentAssets, Debit), // 应收票据
-        Rule::new("1122", CurrentAssets, Debit), // 应收账款
-        Rule::new("1123", CurrentAssets, Debit), // 预付账款
-        Rule::new("1131", CurrentAssets, Debit), // 应收股利
-        Rule::new("1132", CurrentAssets, Debit), // 应收利息
-        Rule::new("1221", CurrentAssets, Debit), // 其他应收款
+        Rule::new("1001", Cash, Debit),                // 库存现金
+        Rule::new("1002", Cash, Debit),                // 银行存款
+        Rule::new("1012", Cash, Debit),                // 其他货币资金
+        Rule::new("1101", CurrentAssets, Debit),       // 交易性金融资产
+        Rule::new("1121", CurrentAssets, Debit),       // 应收票据
+        Rule::new("1122", CurrentAssets, Debit),       // 应收账款
+        Rule::new("1123", CurrentAssets, Debit),       // 预付账款
+        Rule::new("1131", CurrentAssets, Debit),       // 应收股利
+        Rule::new("1132", CurrentAssets, Debit),       // 应收利息
+        Rule::new("1221", CurrentAssets, Debit),       // 其他应收款
         Rule::new("1231", CurrentAssets, ContraDebit), // 坏账准备
-        Rule::new("1401", CurrentAssets, Debit), // 材料采购
-        Rule::new("1402", CurrentAssets, Debit), // 在途物资
-        Rule::new("1403", CurrentAssets, Debit), // 原材料
-        Rule::new("1404", CurrentAssets, Debit), // 材料成本差异
-        Rule::new("1405", CurrentAssets, Debit), // 库存商品
-        Rule::new("1406", CurrentAssets, Debit), // 发出商品
-        Rule::new("1407", CurrentAssets, Debit), // 商品进销差价
-        Rule::new("1408", CurrentAssets, Debit), // 委托加工物资
-        Rule::new("1411", CurrentAssets, Debit), // 周转材料
+        Rule::new("1401", CurrentAssets, Debit),       // 材料采购
+        Rule::new("1402", CurrentAssets, Debit),       // 在途物资
+        Rule::new("1403", CurrentAssets, Debit),       // 原材料
+        Rule::new("1404", CurrentAssets, Debit),       // 材料成本差异
+        Rule::new("1405", CurrentAssets, Debit),       // 库存商品
+        Rule::new("1406", CurrentAssets, Debit),       // 发出商品
+        Rule::new("1407", CurrentAssets, Debit),       // 商品进销差价
+        Rule::new("1408", CurrentAssets, Debit),       // 委托加工物资
+        Rule::new("1411", CurrentAssets, Debit),       // 周转材料
         Rule::new("1471", CurrentAssets, ContraDebit), // 存货跌价准备
         // —— 资产·非流动（15xx–18xx）——
         Rule::new("1501", NonCurrentAssets, Debit), // 持有至到期投资
@@ -356,7 +361,8 @@ pub struct Statements {
 }
 
 pub fn derive(agg: &Aggregate) -> Statements {
-    let current_assets = agg.get(FinField::CurrentAssets);
+    // 现金及现金等价物是流动资产的子集：科目可单独标 cash，但仍要计入流动资产。
+    let current_assets = agg.get(FinField::CurrentAssets) + agg.get(FinField::Cash);
     let non_current_assets = agg.get(FinField::NonCurrentAssets);
     let total_assets = current_assets + non_current_assets;
 
@@ -519,5 +525,95 @@ mod tests {
         assert!(rules.is_empty());
         assert_eq!(invalid.len(), 2);
         assert!(invalid[0].contains("unknown_field"));
+    }
+}
+
+/// 读取租户科目映射（配置优先，空表回落准则默认表）。
+///
+/// 同一份规则既用于利润/资产负债归类，也用于现金流量取数的科目集合，
+/// 避免「资产负债表按配置走、现金流量还写死 1001/1002」的两套口径。
+pub async fn load_rules(conn: &mut sqlx::PgConnection) -> Result<Vec<Rule>, TopemsError> {
+    let mapping_rows: Vec<(String, String, String)> = sqlx::query_as(
+        r#"
+        SELECT account_prefix, report_field, balance_side
+        FROM erp.consolidation_account_mapping
+        WHERE deleted_at IS NULL
+          AND enabled
+        ORDER BY account_prefix
+        "#,
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
+
+    let (rules, invalid_rules) = rules_from_rows(&mapping_rows);
+    if !invalid_rules.is_empty() {
+        return Err(TopemsError::BusinessLogic(format!(
+            "合并报表科目映射配置存在非法行：{}",
+            invalid_rules.join("；")
+        )));
+    }
+    Ok(if rules.is_empty() {
+        default_rules()
+    } else {
+        rules
+    })
+}
+
+/// 现金流量取数用的科目前缀（`LIKE` 模式）。
+///
+/// 租户一条 cash 规则都没配时回落到准则默认的三个现金科目——否则老租户会在
+/// 升级后突然「没有现金行」，合并现金流量表永久不可用。
+pub fn cash_patterns(rules: &[Rule]) -> Vec<String> {
+    let configured: Vec<String> = rules
+        .iter()
+        .filter(|r| r.field == FinField::Cash)
+        .map(|r| format!("{}%", r.prefix))
+        .collect();
+    if configured.is_empty() {
+        return vec![
+            "1001%".to_string(),
+            "1002%".to_string(),
+            "1012%".to_string(),
+        ];
+    }
+    configured
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod cash_pattern_tests {
+    use super::{cash_patterns, default_rules, BalanceSide, FinField, Rule};
+
+    #[test]
+    fn default_rules_yield_three_cash_prefixes() {
+        let patterns = cash_patterns(&default_rules());
+        assert_eq!(patterns, vec!["1001%", "1002%", "1012%"]);
+    }
+
+    #[test]
+    fn tenant_override_replaces_defaults() {
+        let rules = vec![Rule {
+            prefix: "1009".to_string(),
+            field: FinField::Cash,
+            side: BalanceSide::Debit,
+        }];
+        assert_eq!(cash_patterns(&rules), vec!["1009%"]);
+    }
+
+    #[test]
+    fn no_cash_rule_falls_back_to_defaults() {
+        let rules = vec![Rule {
+            prefix: "1122".to_string(),
+            field: FinField::CurrentAssets,
+            side: BalanceSide::Debit,
+        }];
+        assert_eq!(cash_patterns(&rules), vec!["1001%", "1002%", "1012%"]);
+    }
+
+    #[test]
+    fn cash_field_parses_from_config() {
+        assert_eq!(FinField::from_code("cash"), Some(FinField::Cash));
+        assert_eq!(FinField::Cash.as_str(), "cash");
     }
 }
