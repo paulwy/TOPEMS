@@ -81,6 +81,20 @@ runs:
       if: ${{ inputs.enable-sccache == 'true' }}
       uses: mozilla-actions/sccache-action@v0.0.9
 
+    - name: Share sccache across lanes (self-hosted)
+      # 工作区里的 ${{ github.workspace }}/.sccache 活不过一个 job：actions/checkout
+      # 默认 clean=true 会在 job 开头执行 `git clean -ffdx`，把这份缓存整目录删掉，
+      # 于是每条 lane、每个 job 的 Rust 编译都从零开始跑（43 个 crate 的全量编译）。
+      # self-hosted 三台机的 runner 用户都是 tykj，改指家目录下的固定路径，
+      # 同一台机器的所有 lane 共用一份编译产物缓存，跨 job 累积命中。
+      if: ${{ inputs.enable-sccache == 'true' && runner.environment == 'self-hosted' }}
+      shell: bash
+      run: |
+        dir="${HOME}/.cache/sccache"
+        mkdir -p "$dir"
+        echo "SCCACHE_DIR=$dir" >> "$GITHUB_ENV"
+        echo "sccache 共享目录: $dir"
+
     - name: Cache Rust dependencies
       # self-hosted lane：Swatinem/rust-cache 依赖 codeload 拉元数据，出口不通会卡住
       if: ${{ inputs.enable-cache == 'true' && runner.environment != 'self-hosted' }}
