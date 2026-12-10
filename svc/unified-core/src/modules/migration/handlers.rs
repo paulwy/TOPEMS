@@ -1,9 +1,16 @@
 use axum::extract::{Json, Path, State};
+use axum::response::IntoResponse;
 use std::time::Instant;
 
 use super::models::*;
 use super::service::MigrationServiceLayer;
 use crate::{AppState, CoreResponse};
+
+/// 错误分支必须带回真实 HTTP 状态：CoreResponse 自身不带状态码，外面套 Json 恒为 200。
+fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    let body = CoreResponse::<serde_json::Value>::error(message);
+    (status, Json(body)).into_response()
+}
 
 #[utoipa::path(
     get,
@@ -15,9 +22,7 @@ use crate::{AppState, CoreResponse};
     ),
     tag = "Migration"
 )]
-pub async fn list_services(
-    State(state): State<AppState>,
-) -> Json<CoreResponse<Vec<MigrationService>>> {
+pub async fn list_services(State(state): State<AppState>) -> axum::response::Response {
     let start_time = Instant::now();
     tracing::info!("[Migration] list_services START");
 
@@ -31,7 +36,11 @@ pub async fn list_services(
                 services.len(),
                 elapsed
             );
-            Json(CoreResponse::success(services, "Services retrieved"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(services, "Services retrieved")),
+            )
+                .into_response()
         }
         Err(e) => {
             let elapsed = start_time.elapsed();
@@ -40,10 +49,10 @@ pub async fn list_services(
                 elapsed,
                 e
             );
-            Json(CoreResponse::error(&format!(
-                "Failed to list services: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to list services: {}", e),
+            )
         }
     };
 
@@ -67,7 +76,7 @@ pub async fn apply_migration(
     State(state): State<AppState>,
     Path(service_name): Path<String>,
     Json(req): Json<ApplyMigrationRequest>,
-) -> Json<CoreResponse<MigrationApplyResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Migration] Applying migration for service: {}, type: {}",
         service_name,
@@ -81,17 +90,21 @@ pub async fn apply_migration(
         .apply_migration(&service_name, migration_type)
         .await
     {
-        Ok(result) => Json(CoreResponse::success(result, "Migration applied")),
+        Ok(result) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(result, "Migration applied")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!(
                 "[Migration] Failed to apply migration for {}: {}",
                 service_name,
                 e
             );
-            Json(CoreResponse::error(&format!(
-                "Failed to apply migration: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to apply migration: {}", e),
+            )
         }
     }
 }
@@ -113,7 +126,7 @@ pub async fn rollback_migration(
     State(state): State<AppState>,
     Path(service_name): Path<String>,
     Json(req): Json<RollbackMigrationRequest>,
-) -> Json<CoreResponse<RollbackResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Migration] Rolling back migration for service: {}, version: {:?}",
         service_name,
@@ -126,17 +139,21 @@ pub async fn rollback_migration(
         .rollback_migration(&service_name, req.version.as_deref())
         .await
     {
-        Ok(result) => Json(CoreResponse::success(result, "Rollback completed")),
+        Ok(result) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(result, "Rollback completed")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!(
                 "[Migration] Failed to rollback migration for {}: {}",
                 service_name,
                 e
             );
-            Json(CoreResponse::error(&format!(
-                "Failed to rollback migration: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to rollback migration: {}", e),
+            )
         }
     }
 }

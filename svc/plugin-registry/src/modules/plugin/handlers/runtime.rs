@@ -1,3 +1,4 @@
+use axum::response::IntoResponse;
 use axum::Extension;
 use axum::{
     extract::{Path, State},
@@ -76,6 +77,12 @@ fn verify_registration_token(headers: &HeaderMap) -> bool {
 }
 
 /// 注册插件（开发者接口）
+/// 错误分支必须带回真实 HTTP 状态：CoreResponse 自身不带状态码，外面套 Json 恒为 200。
+fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    let body = CoreResponse::<serde_json::Value>::error(message);
+    (status, Json(body)).into_response()
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
@@ -93,14 +100,15 @@ pub async fn register_plugin(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<RegisterPluginRequest>,
-) -> Json<CoreResponse<Plugin>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Registering plugin: {}", req.code);
 
     // 安全验证：检查插件注册令牌
     if !verify_registration_token(&headers) {
-        return Json(CoreResponse::error(
+        return core_err(
+            axum::http::StatusCode::BAD_REQUEST,
             "Registration denied: invalid or missing plugin registration token",
-        ));
+        );
     }
 
     // 1. 创建或更新插件记录（含依赖和导航配置）
@@ -113,10 +121,10 @@ pub async fn register_plugin(
         Ok(t) => t,
         Err(e) => {
             tracing::error!("[Plugin] Failed to begin scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to create plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to create plugin: {}", e),
+            );
         }
     };
 
@@ -142,15 +150,18 @@ pub async fn register_plugin(
         Ok(Some(p)) => p,
         Ok(None) => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error("Failed to create plugin - no result"));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to create plugin - no result",
+            );
         }
         Err(e) => {
             tracing::error!("[Plugin] Failed to insert plugin: {}", e);
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error(&format!(
-                "Failed to create plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to create plugin: {}", e),
+            );
         }
     };
 
@@ -212,14 +223,18 @@ pub async fn register_plugin(
 
     if let Err(e) = scope.commit().await {
         tracing::error!("[Plugin] Failed to commit scope: {}", e);
-        return Json(CoreResponse::error(&format!(
-            "Failed to create plugin: {}",
-            e
-        )));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("Failed to create plugin: {}", e),
+        );
     }
 
     tracing::info!("[Plugin] Plugin registered successfully: {}", req.code);
-    Json(CoreResponse::success(plugin, "Plugin registered"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(plugin, "Plugin registered")),
+    )
+        .into_response()
 }
 
 /// 更新插件运行时状态（心跳）
@@ -241,7 +256,7 @@ pub async fn update_plugin_status(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(plugin_code): Path<String>,
     Json(req): Json<PluginHeartbeatRequest>,
-) -> Json<CoreResponse<()>> {
+) -> axum::response::Response {
     tracing::debug!(
         "[Plugin] Updating status for plugin: {}, status: {}",
         plugin_code,
@@ -250,7 +265,10 @@ pub async fn update_plugin_status(
 
     let mut guard = txn_arc.lock().await;
     let Some(_txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     // 插件心跳是平台级服务间写入（X-Plugin-Token/无请求租户上下文），
     // 走系统通道作用域，避免 RLS 因缺租户上下文拒绝写库。
@@ -258,10 +276,10 @@ pub async fn update_plugin_status(
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to update plugin status: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to update plugin status: {}", e),
+            );
         }
     };
 
@@ -280,12 +298,19 @@ pub async fn update_plugin_status(
     match result {
         Ok(_) => {
             let _ = scope.commit().await;
-            Json(CoreResponse::success((), "Plugin status updated"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success((), "Plugin status updated")),
+            )
+                .into_response()
         }
         Err(e) => {
             tracing::error!("[Plugin] Failed to update plugin status: {}", e);
             let _ = scope.rollback().await;
-            Json(CoreResponse::error("Failed to update plugin status"))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to update plugin status",
+            )
         }
     }
 }
@@ -308,21 +333,24 @@ pub async fn get_plugin_status(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(plugin_code): Path<String>,
-) -> Json<CoreResponse<PluginInstance>> {
+) -> axum::response::Response {
     tracing::debug!("[Plugin] Getting status for plugin: {}", plugin_code);
 
     let mut guard = txn_arc.lock().await;
     let Some(_txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_read_system().await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
 
@@ -344,8 +372,12 @@ pub async fn get_plugin_status(
     let _ = scope.commit().await;
 
     match instance {
-        Some(i) => Json(CoreResponse::success(i, "Plugin status retrieved")),
-        None => Json(CoreResponse::error("Plugin not found")),
+        Some(i) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(i, "Plugin status retrieved")),
+        )
+            .into_response(),
+        None => core_err(axum::http::StatusCode::NOT_FOUND, "Plugin not found"),
     }
 }
 
@@ -367,21 +399,24 @@ pub async fn unregister_plugin(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(plugin_code): Path<String>,
-) -> Json<CoreResponse<()>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Unregistering plugin: {}", plugin_code);
 
     let mut guard = txn_arc.lock().await;
     let Some(_txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_system().await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open write scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to unregister plugin: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to unregister plugin: {}", e),
+            );
         }
     };
 
@@ -400,7 +435,11 @@ pub async fn unregister_plugin(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success((), "Plugin unregistered"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success((), "Plugin unregistered")),
+    )
+        .into_response()
 }
 
 /// 获取插件列表（包含运行时状态）
@@ -417,21 +456,24 @@ pub async fn unregister_plugin(
 pub async fn list_plugins_with_status(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-) -> Json<CoreResponse<Vec<PluginWithRuntimeStatus>>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Listing plugins with runtime status");
 
     let mut guard = txn_arc.lock().await;
     let Some(_txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_read_system().await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
 
@@ -455,7 +497,11 @@ pub async fn list_plugins_with_status(
 
     let _ = scope.commit().await;
 
-    Json(CoreResponse::success(plugins, "Plugins retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(plugins, "Plugins retrieved")),
+    )
+        .into_response()
 }
 
 /// 获取所有已激活插件的导航配置（供前端动态加载菜单）
@@ -473,7 +519,7 @@ pub async fn get_navigation_config(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<CoreResponse<serde_json::Value>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Fetching navigation config for tenant: {:?}",
         claims.tenant_id
@@ -489,16 +535,19 @@ pub async fn get_navigation_config(
     let use_tenant_filter = !claims.is_superuser && tenant_uuid.is_some();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
     let rows: Vec<(String, String, Option<String>, Option<String>, bool, bool)> =
@@ -602,10 +651,14 @@ pub async fn get_navigation_config(
         }));
     }
 
-    Json(CoreResponse::success(
-        serde_json::json!({ "modules": modules }),
-        "Navigation config retrieved",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            serde_json::json!({ "modules": modules }),
+            "Navigation config retrieved",
+        )),
+    )
+        .into_response()
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+use axum::response::IntoResponse;
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
@@ -64,6 +65,12 @@ pub fn is_safe_upgrade(current: &str, target: &str) -> bool {
 }
 
 /// Start plugin upgrade
+/// 错误分支必须带回真实 HTTP 状态：CoreResponse 自身不带状态码，外面套 Json 恒为 200。
+fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    let body = CoreResponse::<serde_json::Value>::error(message);
+    (status, Json(body)).into_response()
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
@@ -83,7 +90,7 @@ pub async fn start_plugin_upgrade(
     Path(plugin_code): Path<String>,
     headers: HeaderMap,
     Json(req): Json<UpgradeRequest>,
-) -> Json<CoreResponse<UpgradeResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Starting upgrade for plugin {} to version: {}",
         plugin_code,
@@ -93,16 +100,19 @@ pub async fn start_plugin_upgrade(
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
     let plugin: Option<Plugin> = sqlx::query_as("SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE code = $1")
@@ -119,14 +129,17 @@ pub async fn start_plugin_upgrade(
         Some(p) => p,
         None => {
             let _ = scope.rollback().await;
-            return Json(CoreResponse::error("Plugin not found"));
+            return core_err(axum::http::StatusCode::NOT_FOUND, "Plugin not found");
         }
     };
 
     let current_version = plugin.version.clone();
 
     if current_version == req.target_version {
-        return Json(CoreResponse::error("Already at target version"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Already at target version",
+        );
     }
 
     let target_version_info: Option<PluginVersion> = sqlx::query_as(
@@ -143,7 +156,10 @@ pub async fn start_plugin_upgrade(
 
     if target_version_info.is_none() {
         let _ = scope.rollback().await;
-        return Json(CoreResponse::error("Target version not found"));
+        return core_err(
+            axum::http::StatusCode::NOT_FOUND,
+            "Target version not found",
+        );
     }
 
     let _ = scope.commit().await;
@@ -162,7 +178,11 @@ pub async fn start_plugin_upgrade(
     )
     .await;
 
-    Json(CoreResponse::success(upgrade_result, "Upgrade completed"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(upgrade_result, "Upgrade completed")),
+    )
+        .into_response()
 }
 
 async fn execute_upgrade(
@@ -304,7 +324,7 @@ pub async fn verify_plugin_version(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((plugin_code, version)): Path<(String, String)>,
     headers: HeaderMap,
-) -> Json<CoreResponse<VerificationResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Plugin] Verifying plugin {} version: {}",
         plugin_code,
@@ -314,16 +334,19 @@ pub async fn verify_plugin_version(
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(CoreResponse::error("数据库事务上下文缺失：请求事务未注入"));
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失：请求事务未注入",
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("[Plugin] Failed to open read scope: {}", e);
-            return Json(CoreResponse::error(&format!(
-                "Failed to open database scope: {}",
-                e
-            )));
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to open database scope: {}", e),
+            );
         }
     };
     let plugin: Option<Plugin> = sqlx::query_as("SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE code = $1")
@@ -343,14 +366,18 @@ pub async fn verify_plugin_version(
             passed: false,
             message: "Plugin not found".to_string(),
         }];
-        return Json(CoreResponse::success(
-            VerificationResult {
-                success: false,
-                checks,
-                message: "Verification failed".to_string(),
-            },
-            "Verification completed",
-        ));
+        return (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(
+                VerificationResult {
+                    success: false,
+                    checks,
+                    message: "Verification failed".to_string(),
+                },
+                "Verification completed",
+            )),
+        )
+            .into_response();
     }
 
     let mut checks: Vec<VerificationCheck> = Vec::new();
@@ -403,19 +430,23 @@ pub async fn verify_plugin_version(
 
     let all_passed = checks.iter().all(|c| c.passed);
 
-    Json(CoreResponse::success(
-        VerificationResult {
-            success: all_passed,
-            checks,
-            message: if all_passed {
-                "All checks passed"
-            } else {
-                "Some checks failed"
-            }
-            .to_string(),
-        },
-        "Verification completed",
-    ))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(
+            VerificationResult {
+                success: all_passed,
+                checks,
+                message: if all_passed {
+                    "All checks passed"
+                } else {
+                    "Some checks failed"
+                }
+                .to_string(),
+            },
+            "Verification completed",
+        )),
+    )
+        .into_response()
 }
 
 /// Get upgrade task status
@@ -435,7 +466,7 @@ pub async fn verify_plugin_version(
 pub async fn get_upgrade_task_status(
     State(_state): State<AppState>,
     Path(task_id): Path<uuid::Uuid>,
-) -> Json<CoreResponse<UpgradeTask>> {
+) -> axum::response::Response {
     tracing::info!("[Plugin] Getting upgrade task status: {}", task_id);
 
     let task = UpgradeTask {
@@ -455,7 +486,11 @@ pub async fn get_upgrade_task_status(
         completed_at: Some(chrono::Utc::now()),
     };
 
-    Json(CoreResponse::success(task, "Task status retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(task, "Task status retrieved")),
+    )
+        .into_response()
 }
 
 /// List upgrade tasks
@@ -469,9 +504,7 @@ pub async fn get_upgrade_task_status(
     ),
     tag = "plugin"
 )]
-pub async fn list_upgrade_tasks(
-    State(_state): State<AppState>,
-) -> Json<CoreResponse<Vec<UpgradeTask>>> {
+pub async fn list_upgrade_tasks(State(_state): State<AppState>) -> axum::response::Response {
     tracing::info!("[Plugin] Listing upgrade tasks");
 
     let tasks = vec![
@@ -509,7 +542,11 @@ pub async fn list_upgrade_tasks(
         },
     ];
 
-    Json(CoreResponse::success(tasks, "Tasks retrieved"))
+    (
+        axum::http::StatusCode::OK,
+        Json(CoreResponse::success(tasks, "Tasks retrieved")),
+    )
+        .into_response()
 }
 
 #[cfg(test)]
