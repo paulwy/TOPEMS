@@ -165,7 +165,7 @@ pub async fn list_material_plans(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM mes.material_plans \
          WHERE status IN ('pending','requisitioned','sourced','satisfied','shortage','cancelled') \
            AND ($1::text IS NULL OR status = $1) \
@@ -181,7 +181,13 @@ pub async fn list_material_plans(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询材料计划总数失败: {}", e);
+            return Err(internal_error("查询材料计划失败"));
+        }
+    };
 
     let rows = sqlx::query(
         "SELECT id, plan_no, plan_id, material_id, material_code, material_name, \

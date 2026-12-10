@@ -290,7 +290,7 @@ pub async fn search_documents(
 
     match result {
         Ok(documents) => {
-            let count_result = sqlx::query_scalar::<_, i64>(
+            let count_result = match sqlx::query_scalar::<_, i64>(
                 r#"
                 SELECT COUNT(*) FROM pdm.pdm_documents
                 WHERE tenant_id = $1
@@ -309,7 +309,13 @@ pub async fn search_documents(
             .bind(&query.date_to)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计文档总数失败: {}", e);
+                    return ApiResponse::server_error("搜索文档失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({

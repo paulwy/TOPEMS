@@ -65,7 +65,7 @@ pub async fn get_project_trend(
 
     tracing::info!("获取PM项目创建趋势数据");
 
-    let rows: Vec<(Option<String>, Option<i64>)> = sqlx::query_as(
+    let rows: Vec<(Option<String>, Option<i64>)> = match sqlx::query_as(
         "SELECT 
             dates.date::text as date,
             COALESCE(p.count, 0) as count
@@ -82,7 +82,13 @@ pub async fn get_project_trend(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询项目创建趋势失败: {}", e);
+            return ApiResponse::server_error("获取项目创建趋势失败");
+        }
+    };
 
     let items: Vec<ProjectTrendItem> = rows
         .into_iter()
