@@ -2036,29 +2036,39 @@ pub async fn get_tenant_stats(
             );
         }
     };
-    let total_users: i32 = sqlx::query_scalar(
+    let total_users: i32 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
     )
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "total_users", "租户按 0 计");
-        0
-    });
-
-    let active_users: i32 = sqlx::query_scalar(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户统计读取失败",
+            );
+        }
+    };
+    let active_users: i32 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND status = 'active'",
     )
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "active_users", "租户按 0 计");
-        0
-    });
-
-    let storage_used_gb: f64 = sqlx::query_scalar(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户统计读取失败",
+            );
+        }
+    };
+    let storage_used_gb: f64 = match sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(storage_used_mb), 0) / 1024.0 
         FROM public.core_tenant_usage 
@@ -2068,12 +2078,17 @@ pub async fn get_tenant_stats(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "storage_used_gb", "租户按 0 计");
-        0.0
-    });
-
-    let api_requests_today: i64 = sqlx::query_scalar(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户统计读取失败",
+            );
+        }
+    };
+    let api_requests_today: i64 = match sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(api_calls_count), 0) 
         FROM public.core_tenant_usage 
@@ -2083,11 +2098,16 @@ pub async fn get_tenant_stats(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "api_requests_today", "租户按 0 计");
-        0
-    });
-
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户统计读取失败",
+            );
+        }
+    };
     let _ = scope.commit().await;
 
     let stats = TenantStats {
@@ -2142,18 +2162,23 @@ pub async fn get_usage_metrics(
             );
         }
     };
-    let users_count: i32 = sqlx::query_scalar(
+    let users_count: i32 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
     )
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "users_count", "租户按 0 计");
-        0
-    });
-
-    let storage_used_gb: f64 = sqlx::query_scalar(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户用量指标读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用量指标读取失败",
+            );
+        }
+    };
+    let storage_used_gb: f64 = match sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(storage_used_mb), 0) / 1024.0 
         FROM public.core_tenant_usage 
@@ -2163,12 +2188,17 @@ pub async fn get_usage_metrics(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "storage_used_gb", "租户按 0 计");
-        0.0
-    });
-
-    let api_requests_today: i64 = sqlx::query_scalar(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户用量指标读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用量指标读取失败",
+            );
+        }
+    };
+    let api_requests_today: i64 = match sqlx::query_scalar(
         r#"
         SELECT COALESCE(SUM(api_calls_count), 0) 
         FROM public.core_tenant_usage 
@@ -2178,11 +2208,16 @@ pub async fn get_usage_metrics(
     .bind(id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "api_requests_today", "租户按 0 计");
-        0
-    });
-
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户用量指标读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用量指标读取失败",
+            );
+        }
+    };
     let _ = scope.commit().await;
 
     let metrics = UsageMetrics {
@@ -5203,37 +5238,59 @@ pub async fn get_tenant_analytics_overview(
             );
         }
     };
-    let usage: serde_json::Value = sqlx::query(
+    let usage: serde_json::Value = match sqlx::query(
         "SELECT COALESCE(users_count,0) AS users, COALESCE(storage_used_mb,0) AS storage_mb, COALESCE(api_calls_count,0) AS api_calls FROM public.core_tenant_usage WHERE tenant_id = $1 ORDER BY period_start DESC LIMIT 1",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r| serde_json::json!({
-        "users": r.get::<i32,_>("users"),
-        "storage_mb": r.get::<i64,_>("storage_mb"),
-        "api_calls": r.get::<i64,_>("api_calls"),
-    }))
-    .unwrap_or(serde_json::json!({"users": 0, "storage_mb": 0, "api_calls": 0}));
-    let members: i64 = sqlx::query(
+    {
+        Ok(r) => serde_json::json!({
+            "users": r.get::<i32, _>("users"),
+            "storage_mb": r.get::<i64, _>("storage_mb"),
+            "api_calls": r.get::<i64, _>("api_calls"),
+        }),
+        Err(e) => {
+            tracing::error!(error = %e, "租户分析用量读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户分析用量读取失败",
+            );
+        }
+    };
+    let members: i64 = match sqlx::query(
         "SELECT COUNT(*) FROM public.core_tenant_users WHERE tenant_id = $1 AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r| r.get::<i64, _>("count"))
-    .unwrap_or(0);
-    // W12-A1：母版行与公司行可能同时存在同一 module_code，按 module_code 去重，
+    {
+        Ok(r) => r.get("count"),
+        Err(e) => {
+            tracing::error!(error = %e, "租户成员统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户成员统计读取失败",
+            );
+        }
+    };
     // 避免「母版目录 + 公司开通」被重复计数。
-    let modules: i64 = sqlx::query(
+    let modules: i64 = match sqlx::query(
         "SELECT COUNT(DISTINCT module_code) FROM public.core_tenant_modules WHERE tenant_id = $1 AND is_active = TRUE",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r| r.get::<i64, _>("count"))
-    .unwrap_or(0);
-
+    {
+        Ok(r) => r.get("count"),
+        Err(e) => {
+            tracing::error!(error = %e, "租户模块统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户模块统计读取失败",
+            );
+        }
+    };
     let _ = scope.commit().await;
 
     (
@@ -5286,16 +5343,22 @@ pub async fn get_tenant_usage(
             );
         }
     };
-    let rows: Vec<serde_json::Value> = sqlx::query(
+    let rows: Vec<serde_json::Value> = match sqlx::query(
         "SELECT period_start::text, period_end::text, users_count, storage_used_mb, api_calls_count, base_cost::text FROM public.core_tenant_usage WHERE tenant_id = $1 ORDER BY period_start DESC LIMIT 12",
     )
     .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "rows", "租户按空列表返回");
-        Vec::new()
-    })
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户用量明细读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用量明细读取失败",
+            );
+        }
+    }
     .into_iter()
     .map(|r| serde_json::json!({
         "period_start": r.get::<String,_>("period_start"),
@@ -5353,7 +5416,7 @@ pub async fn get_tenant_api_usage(
             );
         }
     };
-    let total: i64 = sqlx::query(
+    let total: i64 = match sqlx::query(
         "SELECT COUNT(*)::bigint AS total FROM public.audit_logs a
          JOIN public.core_tenant_users u ON a.user_id = u.user_id AND u.tenant_id = $1
          WHERE a.created_at >= date_trunc('month', now())",
@@ -5361,9 +5424,17 @@ pub async fn get_tenant_api_usage(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r| r.get::<i64, _>("total"))
-    .unwrap_or(0);
-    let breakdown: Vec<serde_json::Value> = sqlx::query(
+    {
+        Ok(r) => r.get("total"),
+        Err(e) => {
+            tracing::error!(error = %e, "租户 API 用量统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户 API 用量统计读取失败",
+            );
+        }
+    };
+    let breakdown: Vec<serde_json::Value> = match sqlx::query(
         "SELECT action, COUNT(*)::bigint AS cnt FROM public.audit_logs a
          JOIN public.core_tenant_users u ON a.user_id = u.user_id AND u.tenant_id = $1
          WHERE a.created_at >= date_trunc('month', now())
@@ -5372,10 +5443,16 @@ pub async fn get_tenant_api_usage(
     .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "breakdown", "租户按空列表返回");
-        Vec::new()
-    })
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户 API 用量统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户 API 用量统计读取失败",
+            );
+        }
+    }
     .into_iter()
     .map(|r| serde_json::json!({"action": r.get::<String, _>("action"), "count": r.get::<i64, _>("cnt")}))
     .collect();
@@ -5551,16 +5628,22 @@ pub async fn get_tenant_user_stats(
             );
         }
     };
-    let by_role: Vec<serde_json::Value> = sqlx::query(
+    let by_role: Vec<serde_json::Value> = match sqlx::query(
         "SELECT role, COUNT(*) AS cnt FROM public.core_tenant_users WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY role",
     )
     .bind(tenant_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "by_role", "租户按空列表返回");
-        Vec::new()
-    })
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "租户用户统计读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用户统计读取失败",
+            );
+        }
+    }
     .into_iter()
     .map(|r| serde_json::json!({"role": r.try_get::<Option<String>,_>("role").ok().flatten().unwrap_or_else(|| "unknown".to_string()), "count": r.get::<i64,_>("cnt")}))
     .collect();
@@ -5606,15 +5689,23 @@ pub async fn get_tenant_real_time(
             );
         }
     };
-    let active: i64 = sqlx::query(
+    let active: i64 = match sqlx::query(
         "SELECT COUNT(*) FROM public.core_tenant_users WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'active'",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r| r.get::<i64,_>("count"))
-    .unwrap_or(0);
-    let requests_last_minute: i64 = sqlx::query(
+    {
+        Ok(r) => r.get("count"),
+        Err(e) => {
+            tracing::error!(error = %e, "租户实时活跃用户读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户实时活跃用户读取失败",
+            );
+        }
+    };
+    let requests_last_minute: i64 = match sqlx::query(
         "SELECT COUNT(*)::bigint AS cnt FROM public.audit_logs a
          JOIN public.core_tenant_users u ON a.user_id = u.user_id AND u.tenant_id = $1
          WHERE a.created_at >= now() - interval '60 seconds'",
@@ -5622,9 +5713,16 @@ pub async fn get_tenant_real_time(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .map(|r| r.get::<i64, _>("cnt"))
-    .unwrap_or(0);
-    let _ = scope.commit().await;
+    {
+        Ok(r) => r.get("cnt"),
+        Err(e) => {
+            tracing::error!(error = %e, "租户实时请求量读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户实时请求量读取失败",
+            );
+        }
+    };
     (
         axum::http::StatusCode::OK,
         Json(CoreResponse::success(
@@ -5671,15 +5769,21 @@ pub async fn get_governance_trends(
             );
         }
     };
-    let rows: Vec<serde_json::Value> = sqlx::query(
+    let rows: Vec<serde_json::Value> = match sqlx::query(
         "SELECT period_start::text, period_end::text, COALESCE(SUM(users_count),0)::bigint AS users_count, COALESCE(SUM(storage_used_mb),0)::bigint AS storage_used_mb, COALESCE(SUM(api_calls_count),0)::bigint AS api_calls_count, COALESCE(SUM(base_cost),0)::text AS base_cost FROM public.core_tenant_usage GROUP BY period_start, period_end ORDER BY period_start DESC LIMIT 6",
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "rows", "租户按空列表返回");
-        Vec::new()
-    })
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "治理趋势读取失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "治理趋势读取失败",
+            );
+        }
+    }
     .into_iter()
     .map(|r| serde_json::json!({
         "period_start": r.get::<String,_>("period_start"),

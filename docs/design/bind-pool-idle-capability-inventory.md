@@ -1907,3 +1907,8 @@ openapi_json 序列化失败改 500（原返回空 `{}`）。新增「已知局�
 
 九个只读端点读作用域失败回 200 空数据 → 500；`get_tenant_quota` 当期用量查询失败 → 500。
 同文件剩 26 处查询降级留待下一批（多分支结构，逐处改）。
+
+## v309（租户统计端点查询降级，585/580，PR #1348）
+
+17 处「查询失败回全 0/空列表」改 500（stats 4、usage_metrics 3、analytics 3、api_usage 2、
+real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留待下一批逐分支改。
