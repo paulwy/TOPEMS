@@ -385,3 +385,11 @@
 - **修复方向 B（清扫）**：定时（或 push 后）扫描「run `queued` 且 `queued job >= 1` 超过 N 分钟」的 run，对已被新 sha 取代的旧 run 直接 cancel，释放并发组。
 - **修复方向 C（容量）**：把 `lane-2` 的重活从 required 语义里摘出（已由 `ci-fast` 承担必过口径），并按实测给 `lane-2` 增加 runner 或给重活设独立 lane，避免一个 job 卡住整个 ref。
 - **状态**：方向 A 已落地（2026-12-10，PR #1236）：`concurrency.group` 改为 `ci-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}-${{ github.event_name }}`，pull_request 按 head sha 成组、旧 queued run 不再挡住新 commit；push/schedule 仍按 ref 串行，避免 main 每次合并都多跑一整轮 55 个 job。B（旧 run 清扫）已落地（2026-12-10）：`scripts/ci/sweep-stale-runs.py` + `.github/workflows/sweep-stale-runs.yml`，每 15 分钟扫一次，保守口径为「同 workflow + 同 head_branch 已有更晚创建且 head sha 不同的 run 才取消，每个分支的最新 run 永不杀，创建不足 10 分钟不动，默认 dry-run」。首轮线上执行取消 4 条（含 main 的 `48464735698`、本分支的 `48451789432`），队列由 40 条降到 37 条。C（lane-2 扩容/独立 lane）仍 OPEN。
+
+## K36 清扫器与业务池共用工位，导致「要清扫的队列把清扫器自己也排住」 —— RESOLVED（2026-12-11 登记并修复）
+
+- **现象（2026-12-11 实测）**：`gh api .../actions/runs?status=queued` 共 86 条（CI 55 / Secret Scan 15 / Glossary Gate 13 / Sweep 1），`in_progress` 只有 3 条；main 分支最近 100 条 CI run **没有一条有 conclusion**，全部 `queued`（`48651334184` / `48647960468` / `48643706996` 依次排队）。
+- **根因**：`sweep-stale-runs.yml` 的 `runs-on` 写的是 `[self-hosted, linux, x64, topems-ci]`，而它要处理的正是这批把该池占满的 run。K31 方向 B 上线后自身也变成 `queued`，清扫从未真正执行；K32 又把 main 的 push 改成「按 sha 分组成组、push 不取消」，于每条合并各留一条 38~55 job 的全量 run，队列单调增长（35 条 main run 单是 job 槽位需求就 ≈ 1700 个）。
+- **判定法**：清点 `status=queued` 的 workflow 里有几条是 `Sweep Stale Runs` 自己；只要有，方向 B 处于死锁态，与「脚本口径对不对」无关。
+- **处置**：`sweep-stale-runs.yml` 改 `runs-on: ubuntu-latest`（公开仓库托管 runner 免费、单 job 秒级），checkout 改 sparse-checkout 只取 `scripts/ci/sweep-stale-runs.py`。清扫与业务池解耦后，每 15 分钟可把「同分支被更新 sha 取代」的旧 queued run 清掉（每分支最新一条永不杀）。
+- **边界**：不做 `main` 并发组回退（K32 的代价由清扫吸收，而不是恢复「按 ref 分组 + pending 不自启动」的旧死锁）；不动 `lane-2` 容量（K31 方向 C 仍 OPEN）。
