@@ -28,6 +28,22 @@ pub struct AppState {
     pub dict_cache: Arc<AsyncL2Cache<serde_json::Value>>,
 }
 
+impl AppState {
+    /// 同一份句柄、去掉 `erp_client` 的副本：供 handler 内部转发给下游读 handler 使用
+    /// （BOM 写入提交后回落读，不该再带 ERP 客户端）。
+    pub fn without_erp_client(&self) -> Self {
+        Self {
+            auth_state: self.auth_state.clone(),
+            pool: self.pool.clone(),
+            db: self.db.clone(),
+            health_config: self.health_config.clone(),
+            event_publisher: self.event_publisher.clone(),
+            erp_client: None,
+            dict_cache: self.dict_cache.clone(),
+        }
+    }
+}
+
 impl FromRef<AppState> for AuthState {
     fn from_ref(state: &AppState) -> Self {
         state.auth_state.clone()
