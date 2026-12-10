@@ -121,7 +121,7 @@
 值集：`published`
 
 迁移边：
-- 任意 → `published` ← `svc/analytics/src/modules/bi/dataset.rs:569` · `publish_dataset()`
+- 任意 → `published` ← `svc/analytics/src/modules/bi/dataset.rs:575` · `publish_dataset()`
 
 ### `bi.analytics_datasources.status`
 
