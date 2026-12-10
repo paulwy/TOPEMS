@@ -2129,6 +2129,42 @@ finance 单测 2733 条：DB 用例全数因 PG `28P01`（本机测试库口令�
 （`financial_reports.rs` 只剩「批量导出尚未实现…」一条标记，「单报表导出…」在 #1138/#1141 改造后缺失，
 与本批无关）；池 v288 585/580，P0 0 / P1 2。
 
+## 第六十三批：DB 静默第二刀 + 通告中心「恒 200」helper（v289，PR #1241）
+
+`docs/quality/silent-db-default-inventory.md` 现存 119 处 / 76 文件。本批挑 Top 三个文件，把**统计主值**
+的静默默认值改为真实 500；同时发现通告中心（`notification_group.rs`）所有错误都走本地 `fail()`，
+返回 `Json<Value>` + `success:false`，HTTP 恒 200——不修 helper 的话，DB 失败改 `fail(500, ..)` 仍是 200。
+
+### 处理
+
+- `svc/tms/src/modules/analytics.rs` 7 处（运输趋势、车辆排行、承运商表现、路线效率、司机表现、
+  增强趋势、运费成本趋势）：`.fetch_all(..).await.unwrap_or_default()` 改 `match`，`Err` 记 `tracing::error!`
+  并 `ApiResponse::from(TopemsError::Internal(..))`（500）。这些端点的唯一产出就是统计结果，降级成空数组
+  等于把「查不到」伪装成「没有数据」。
+- `svc/communication/src/notification_group.rs`：
+  - `fail(code, msg)` 返回类型 `Json<Value>` → `Response`，按 `code` 出真实状态（越界兜 500）；`ok()` 同步改
+    `Response`；`tenant_uuid` / `user_uuid` / `parse_id` 的 `Err` 类型随之改 `Response`；
+  - 19 个 handler 返回类型 `Json<Value>` → `Response`，响应体 `{success,message,data,code}` 保持原样；
+  - 4 处 DB 静默改 500：分组列表 total、分组存在性检查、话题列表 total、话题存在性检查
+    （存在性查询失败原先会落到 `fail(404, "分组不存在")`，把 DB 故障说成「不存在」）；
+  - 19 个 op 的 `utoipa` responses 补 400/404/500（原先只有 200）。
+- `svc/crm/src/modules/opportunity.rs` 8 处：
+  - 列表 total（`count_result.unwrap_or(0)`）→ 500；
+  - `get_opportunity_stats` 的 7 个统计值：`total_count` / `won_count` / `lost_count` 原为
+    `unwrap_or_else(..tracing::warn!..)` 降级 0，`total_value` / `weighted_value` / `won_value` /
+    `lost_value` 为 `unwrap_or(Some(0.0))` 无日志；统一改 `match` + 500。该端点整体是一张统计卡，
+    任一数字查询失败都给不出可信结果，不能只让 4 个值报错、3 个值悄悄归零。
+- `docs/api/openapi.json`：19 个 comm op 补 36 个响应项；规模不变 `4255/5781`。
+- `docs/quality/silent-db-default-inventory.md`：`--write` 重生，119 处 / 76 文件 → **104 处 / 73 文件**
+  （清单口径排除带 `tracing::` 的 3 处 crm count，故本批实际处置 18 处）。
+
+### 本批结论（第六十三批）
+
+`cargo check`：`topems-tms` / `topems-communication` / `topems-crm` 均 0 error / 0 warning；全仓 fmt PASS；
+`check-empty-handlers` PASS、`check-silent-fallback`（`db_hits=0 new=0 stale=0`）、
+`check-route-annotation-paths` `[OK]`、状态词表 532/703 未超；spec 递归 diff 只落 19 个 comm op；
+池 v289 585/580，P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
