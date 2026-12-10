@@ -2630,6 +2630,25 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 遗留：同文件 12 处租户分析类只读端点（`get_tenant_stats` / `get_tenant_api_usage` / `get_tenant_real_time` 等）
 仍是 `fetch_one(...).map(...).unwrap_or(0)`，失败回 200 带 0 —— 下一批处理。
 
+## 第八十二批：租户九个只读端点读作用域失败改 500（v308，PR #1347）
+
+### 处理
+
+`svc/unified-core/src/modules/tenant/handlers.rs` 九个只读端点建读作用域失败时原返回
+`(200, success(空数据))`，改为 500：`list_tenant_modules` / `get_tenant_users` /
+`get_tenant_stats` / `get_usage_metrics` / `get_my_tenants` / `get_tenant_analytics_overview` /
+`get_tenant_usage` / `get_tenant_user_stats` / `get_governance_trends`。
+`get_tenant_quota` 的 `core_tenant_usage` 查询失败原按全 0 用量返回，改为 500；
+「无当期用量记录」仍按空用量（业务默认不变）。
+
+### 本批结论（第八十二批）
+
+同文件仍有 26 处查询降级（6 处无日志 `.unwrap_or`、20 处 `unwrap_or_else` + warn），
+分布 `get_tenant_users`(9) / `get_tenant_stats`(4) / `get_usage_metrics`(3) /
+`get_tenant_analytics_overview`(3) / `get_tenant_api_usage`(2) / `get_tenant_real_time`(2) /
+`get_tenant_user_stats`(1) / `get_governance_trends`(1)。多为单 match 多分支各自 fetch，
+改写需逐分支处理，批量替换曾吞行，已回滚重做 → 单列下一批。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

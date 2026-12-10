@@ -1203,7 +1203,7 @@ pub async fn get_tenant_quota(
     match tenant {
         Some(t) => {
             // Get current usage
-            let usage: TenantUsage = sqlx::query_as(
+            let usage: TenantUsage = match sqlx::query_as(
                 r#"
                 SELECT COALESCE(users_count, 0) as users_count,
                        COALESCE(storage_used_mb, 0) as storage_used_mb,
@@ -1217,10 +1217,16 @@ pub async fn get_tenant_quota(
             .bind(id)
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "租户当前周期用量查询失败，按空用量返回");
-                None
-            })
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "租户当前周期用量查询失败");
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        "租户当前周期用量读取失败",
+                    );
+                }
+            }
             .unwrap_or(TenantUsage {
                 id: Uuid::new_v4(),
                 tenant_id: id,
@@ -1298,14 +1304,10 @@ pub async fn list_tenant_modules(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户模块读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    Vec::<TenantModule>::new(),
-                    "Modules retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户模块列表读取失败",
+            );
         }
     };
     // W12-A1：可见性由 RLS 策略裁决——母版行（company_id IS NULL）租户内所有公司可见；
@@ -1599,19 +1601,10 @@ pub async fn get_tenant_users(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户成员读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    ListTenantUsersResponse {
-                        items: Vec::new(),
-                        total: 0,
-                        page,
-                        page_size,
-                    },
-                    "Tenant users retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户成员列表读取失败",
+            );
         }
     };
     let users: Vec<TenantUser> = match (params.search, params.role, params.status) {
@@ -2037,21 +2030,10 @@ pub async fn get_tenant_stats(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户统计读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    TenantStats {
-                        total_users: 0,
-                        active_users: 0,
-                        storage_used_gb: 0.0,
-                        api_requests_today: 0,
-                        monthly_active_users: 0,
-                        last_30d_logins: 0,
-                    },
-                    "Tenant stats retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户统计读取失败",
+            );
         }
     };
     let total_users: i32 = sqlx::query_scalar(
@@ -2154,20 +2136,10 @@ pub async fn get_usage_metrics(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户用量读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    UsageMetrics {
-                        tenant_id: id,
-                        users_count: 0,
-                        storage_used_gb: 0.0,
-                        api_requests_today: 0,
-                        updated_at: chrono::Utc::now(),
-                    },
-                    "Usage metrics retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用量指标读取失败",
+            );
         }
     };
     let users_count: i32 = sqlx::query_scalar(
@@ -2474,14 +2446,10 @@ pub async fn get_my_tenants(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建我的租户读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    Vec::<Tenant>::new(),
-                    "My tenants retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "我的租户列表读取失败",
+            );
         }
     };
     let tenants: Vec<Tenant> = match  sqlx::query_as(
@@ -5229,19 +5197,10 @@ pub async fn get_tenant_analytics_overview(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户分析读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    serde_json::json!({
-                        "members": 0,
-                        "active_modules": 0,
-                        "usage": {"users": 0, "storage_mb": 0, "api_calls": 0},
-                        "period": "latest",
-                    }),
-                    "Analytics overview retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户分析概览读取失败",
+            );
         }
     };
     let usage: serde_json::Value = sqlx::query(
@@ -5321,14 +5280,10 @@ pub async fn get_tenant_usage(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户用量读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    serde_json::Value::Array(Vec::new()),
-                    "Usage retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用量明细读取失败",
+            );
         }
     };
     let rows: Vec<serde_json::Value> = sqlx::query(
@@ -5590,14 +5545,10 @@ pub async fn get_tenant_user_stats(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建租户用户统计读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    serde_json::json!({"total": 0, "by_role": []}),
-                    "User stats retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户用户统计读取失败",
+            );
         }
     };
     let by_role: Vec<serde_json::Value> = sqlx::query(
@@ -5714,14 +5665,10 @@ pub async fn get_governance_trends(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("[Tenant] 创建治理趋势读作用域失败: {}", e);
-            return (
-                axum::http::StatusCode::OK,
-                Json(CoreResponse::success(
-                    serde_json::Value::Array(Vec::new()),
-                    "Governance trends retrieved",
-                )),
-            )
-                .into_response();
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "治理趋势读取失败",
+            );
         }
     };
     let rows: Vec<serde_json::Value> = sqlx::query(
