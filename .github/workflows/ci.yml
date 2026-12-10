@@ -92,7 +92,10 @@ on:
 # 1 条 pending 冷冻 15 分钟，main 的 CI 一次都没跑起来。按 sha 分组后每条提交独立排队，
 # cancel-in-progress 对 push 仍为 false，互不取消；代价是 main 每提交多跑一轮。
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}-${{ github.event_name }}
+  # [K35] PR 按「仓库 + 分支」分组：同一 PR 再 push 时取消上一次的 run，避免一个分支
+  # 同时挂着多条 38-job 的 run 把池吃满（2026-12-10 实测 18 条在跑的 PR run 里有 10 条
+  # 是同分支的历史 sha，全部在等槽）。main/develop 的 push 仍按 sha 分组，互不取消。
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.head.repo.full_name, github.event.pull_request.head.ref) || format('push-{0}', github.sha) }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
