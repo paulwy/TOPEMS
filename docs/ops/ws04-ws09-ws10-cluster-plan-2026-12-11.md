@@ -9,15 +9,15 @@
 
 ### 1.1 已确认的硬件
 
-| 主机 | IP | 硬件 | 系统 | 备注 |
+| 主机 | 内网名 | 硬件 | 系统 | 备注 |
 |---|---|---|---|---|
-| **WS04** | 192.168.110.127 | i9-7920X 12C/24T（Skylake-X，44 lane）、**128 GB DDR4-2133（8×16G）**、RTX 2080 Ti **11 GB**（驱动 610.88，CUDA cc 7.5）、Intel 750 745 GB NVMe（C 194G/D 550G）、ST2000DM008 2 TB HDD（E 1863G，剩 657G）、TUF X299 MARK 2 | Win10 Pro 19045 + WSL2 Ubuntu | 跑 5 个 GitHub runner（win-01~05）；C 盘只剩 66 GB |
-| **WS09** | 192.168.110.153 | **待核**（MAC `88:88:88:88:87:88` 是典型虚拟/重装镜像网卡地址，需现场确认是不是物理机） | Windows（SMB+SSH 开着，无 RDP） | 目前 SSH 密钥未授权，进不去 |
-| **WS10** | 192.168.110.38 | **待核** | Windows（SMB+SSH+**RDP 3389** 都开着） | 三台里唯一开 RDP 的，最适合当"应用宿主" |
-| xingzhai | 192.168.110.61 | Mac mini M4 10 核、24 GB 统一内存、**1 GbE**、228 GB SSD（剩 45 GB） | macOS 27.2.1 | 控制面 |
+| **WS04** | ws04.lan | i9-7920X 12C/24T（Skylake-X，44 lane）、**128 GB DDR4-2133（8×16G）**、RTX 2080 Ti **11 GB**（驱动 610.88，CUDA cc 7.5）、Intel 750 745 GB NVMe（C 194G/D 550G）、ST2000DM008 2 TB HDD（E 1863G，剩 657G）、TUF X299 MARK 2 | Win10 Pro 19045 + WSL2 Ubuntu | 跑 5 个 GitHub runner（win-01~05）；C 盘只剩 66 GB |
+| **WS09** | ws09.lan | **待核**（MAC `88:88:88:88:87:88` 是典型虚拟/重装镜像网卡地址，需现场确认是不是物理机） | Windows（SMB+SSH 开着，无 RDP） | 目前 SSH 密钥未授权，进不去 |
+| **WS10** | ws10.lan | **待核** | Windows（SMB+SSH+**RDP 3389** 都开着） | 三台里唯一开 RDP 的，最适合当"应用宿主" |
+| xingzhai | xingzhai.lan | Mac mini M4 10 核、24 GB 统一内存、**1 GbE**、228 GB SSD（剩 45 GB） | macOS 27.2.1 | 控制面 |
 | air | 待固定 | MacBook Air | macOS | 移动端 |
-| hbtykj | 192.168.110.41 | Linux（SSH 在，无权限） | — | 可做镜像/Redis 备机 |
-| 文件服务 | 192.168.110.200 | SMB1，共享 `TC` / `ACASIS` | — | 只配做冷归档，不能做在线存储 |
+| hbtykj | hbtykj.lan | Linux（SSH 在，无权限） | — | 可做镜像/Redis 备机 |
+| 文件服务 | filesrv.lan | SMB1，共享 `TC` / `ACASIS` | — | 只配做冷归档，不能做在线存储 |
 
 ### 1.2 三个先决问题（按严重度）
 
@@ -93,17 +93,19 @@ Set-NetAdapterAdvancedProperty -Name "以太网" -DisplayName "Speed & Duplex" -
 ### 3.3 地址与命名规划（写进各机 hosts，别依赖 DHCP）
 
 ```
-192.168.110.127  ws04     算力/CI/推理
-192.168.110.38   ws10     应用宿主
-192.168.110.153  ws09     测试/备份
-192.168.110.61   xingzhai 控制面
-192.168.110.62   air      建议申请固定（现在是 DHCP）
-192.168.110.41   hbtykj   备用
-192.168.110.200  filesrv  冷归档
+ws04.lan     算力/CI/推理
+ws10.lan     应用宿主
+ws09.lan     测试/备份
+xingzhai.lan 控制面
+air.lan      移动端（现在是 DHCP，建议申请固定）
+hbtykj.lan   备用
+filesrv.lan  冷归档
 ```
 
+> 具体网段与实际地址只落在路由器 / 各机 hosts 里，**不进这个公开仓库**；本文档只保留名字与角色，改动前请遵守同一约定。
+
 - 路由器里给 MAC 做静态绑定；三台 Windows 的 `hosts` 与 Mac 的 `/etc/hosts` 保持同一份清单（脚本生成，避免手改漂移）。
-- NTP：全部指向 `192.168.110.1` 或 `ntp.aliyun.com`。时间漂移会让 CI 的 token 和日志排查变玄学。
+- NTP：全部指向 `router.lan` 或 `ntp.aliyun.com`。时间漂移会让 CI 的 token 和日志排查变玄学。
 - 关门：WS04 的 5 个 runner 只应该有出网能力，不需要入站。防火墙默认拒绝入站，只放行你需要的那几个端口（见 §6 端口表）。
 
 ### 3.4 异地接入
@@ -157,7 +159,7 @@ Host ws09
 
 ### 4.3 内网 DNS（Mac mini 上，dnsmasq）
 
-路由器大多不能加自定义记录。在 Mac mini 装 dnsmasq，把上述名字解析固定，然后把路由器的 DHCP 下发的 DNS 指向 `192.168.110.61`。这样手机、平板、新机器都能直接用 `ws04.lan`。
+路由器大多不能加自定义记录。在 Mac mini 装 dnsmasq，把上述名字解析固定，然后把路由器的 DHCP 下发的 DNS 指向 `xingzhai.lan`。这样手机、平板、新机器都能直接用 `ws04.lan`。
 
 ### 4.4 监控（先有数，再谈优化）
 
