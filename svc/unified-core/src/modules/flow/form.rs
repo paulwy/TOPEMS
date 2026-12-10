@@ -4,8 +4,10 @@
 //! 对应前端 `apps/web/src/api/workflow/form.ts` 的 19 个 `flow/form-definitions/*`
 //! 调用。表结构见 `database/migrations/20261208140000_flow_form_definitions.sql`。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, Query, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -17,12 +19,17 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "code": code, "message": msg, "data": null }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "code": code, "message": msg, "data": null })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "code": 0, "message": "", "data": data }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "code": 0, "message": "", "data": data })).into_response()
 }
 
 fn tenant_of(claims: &Claims) -> Option<Uuid> {
@@ -32,7 +39,7 @@ fn tenant_of(claims: &Claims) -> Option<Uuid> {
         .and_then(|t| Uuid::parse_str(t).ok())
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -144,7 +151,7 @@ pub async fn list_form_definitions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     let tenant = tenant_of(&claims);
     with_scope!(state, txn_arc, |scope| {
         let page = params.page.unwrap_or(1).max(1);
@@ -228,7 +235,7 @@ pub async fn form_categories(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let tenant = tenant_of(&claims);
     with_scope!(state, txn_arc, |scope| {
         let rows = sqlx::query(
@@ -269,7 +276,7 @@ pub async fn forms_by_workflow(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(workflow_id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&workflow_id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -309,7 +316,7 @@ pub async fn create_form_definition(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateBody>,
-) -> Json<Value> {
+) -> Response {
     let name = body.name.trim().to_string();
     if name.is_empty() {
         return fail(400, "名称不能为空");
@@ -362,7 +369,7 @@ pub async fn get_form_definition(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -403,7 +410,7 @@ pub async fn update_form_definition(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<UpdateBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -462,7 +469,7 @@ pub async fn delete_form_definition(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -495,7 +502,7 @@ async fn toggle_active(
     claims: Claims,
     id: String,
     active: bool,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -537,7 +544,7 @@ pub async fn activate_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     toggle_active(state, txn_arc, claims, id, true).await
 }
 
@@ -554,7 +561,7 @@ pub async fn deactivate_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     toggle_active(state, txn_arc, claims, id, false).await
 }
 
@@ -571,7 +578,7 @@ pub async fn publish_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -644,7 +651,7 @@ pub async fn copy_form(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<CopyBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -720,7 +727,7 @@ pub async fn list_versions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -789,7 +796,7 @@ pub async fn get_version(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((id, version_id)): Path<(String, String)>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -858,7 +865,7 @@ pub async fn rollback_version(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((id, version_id)): Path<(String, String)>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -953,7 +960,7 @@ pub async fn preview_form(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<DataBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1009,7 +1016,7 @@ pub async fn validate_form(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<DataBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1084,7 +1091,7 @@ pub async fn export_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1134,7 +1141,7 @@ pub async fn import_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<ImportBody>,
-) -> Json<Value> {
+) -> Response {
     let name = body.name.trim().to_string();
     if name.is_empty() {
         return fail(400, "名称不能为空");
