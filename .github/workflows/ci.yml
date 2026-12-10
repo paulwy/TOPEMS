@@ -3,7 +3,8 @@ name: CI
 # ────────────────────────────────────────────────────────────────────────────
 # 触发规则
 #
-# 1. push 到 main/develop 分支          → 阻塞子集（20 job，见下方 push 子集说明）
+# 1. push 到 main/develop 分支          → 阻塞子集（14 job：ci-fast 的 needs 在 push 上的可用子集
+  #                                       + quality-gate / ci-converge 两个汇总锚点）
 # 2. PR 目标为 main/develop             → 全量 CI（含路径过滤跳过无关变更）
 # 3. push v* 标签                       → 发布前验证（CI 全量 + 不取消）
 # 4. 每日 02:00 UTC (10:00 北京时间)     → 夜间全量回归
@@ -70,6 +71,13 @@ on:
 #     只在 PR / 夜间 / dispatch 跑；push v* 标签（ref_type == 'tag'）不受影响，仍全量。
 #   - e2e.yml / e2e-web.yml 撤下 push 触发，只留 PR（带 ci/e2e label）与夜间。
 # quality-gate 的判定对 skipped 宽容，push 子集里任一红灯仍会整体判红。
+#
+# push 子集边界（2026-12-10，K36）：只保留「能让 ci-fast 判红」的那些。
+# 已有 5 条 20~280 秒的静态检查（表单值门禁 / Frontend Type Check / date-type-audit /
+# nullable-nonoption-gate / Schema Boundary Static Gate）在 push 上关掉，改由 PR 与
+# 夜间 schedule 承担——它们不参与 ci-fast 判定，main 上跑只占槽不产生「阻止合并」价值。
+# 实测（run 48496866579）：这 5 条合计 20+21+22+279+… 秒，同一份 main 回归一轮要占
+# 5 个池槽；关掉后 main 每 push 从 16 个 job 降到 14 个。
 #
 # 历史（2026-12-04/05 裸豁免 main 的代价，仍适用为上限约束）：
 #
@@ -370,7 +378,7 @@ jobs:
   web-form-value-gates:
     name: 表单值门禁（译名当值 / schema 棘轮）
     needs: changes
-    if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'push' && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
@@ -872,7 +880,7 @@ jobs:
   date-type-audit:
     name: Gate · date-type-audit (date type contract)
     needs: changes
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'push' && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
@@ -915,7 +923,7 @@ jobs:
   nullable-nonoption-gate:
     name: Gate · nullable column × non-Option field
     needs: changes
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'push' && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
@@ -2141,7 +2149,7 @@ jobs:
   frontend-typecheck:
     name: Frontend Type Check
     needs: changes
-    if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'push' && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 25
     steps:
@@ -3313,7 +3321,7 @@ jobs:
   schema-boundary-gate:
     name: Gate M · Schema Boundary Static Gate (cross-schema SQL lint)
     needs: changes
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name != 'push' && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 10
     steps:
