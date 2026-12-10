@@ -9,7 +9,7 @@
 - 只读函数里丢弃 commit 不计（回滚与提交对只读事务等价）；
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断。
 
-## 现状：211 处 / 100 个文件（A 类 115，B 类 96）
+## 现状：204 处 / 99 个文件（A 类 115，B 类 89）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 | 处数 | 文件 |
 |---:|---|
 | 7 | `svc/ai/src/handlers/business_copilot_handlers.rs` |
-| 7 | `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs` |
 | 6 | `svc/communication/src/notification_group.rs` |
 | 6 | `svc/finance/src/event_handlers/mod.rs` |
 | 5 | `svc/ai/src/handlers/prompt_handlers.rs` |
@@ -57,6 +56,7 @@
 | 2 | `svc/integration/src/external_erp.rs` |
 | 2 | `svc/integration/src/handlers/conversion_rules.rs` |
 | 2 | `svc/lims/src/modules/sample.rs` |
+| 2 | `svc/lims/src/modules/sample_barcode.rs` |
 
 ## 明细（A 类）
 
@@ -227,13 +227,6 @@
 | `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs:541` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs:713` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs:807` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs:796` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs:928` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs:1063` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs:1346` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs:1641` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs:1792` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs:1922` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs:276` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs:382` | `let _ = scope.commit().await;` |
 | `svc/scm/src/modules/contract_quota_guard.rs:592` | `let _ = t.commit().await;` |

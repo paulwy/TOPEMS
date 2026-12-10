@@ -175,7 +175,9 @@ pub async fn list_tenant_plugins(
         Vec::new()
     });
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "插件读事务提交失败");
+    }
 
     (
         axum::http::StatusCode::OK,
@@ -253,7 +255,9 @@ pub async fn list_my_plugins(
         Vec::new()
     });
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "插件读事务提交失败");
+    }
 
     (
         axum::http::StatusCode::OK,
@@ -793,7 +797,13 @@ async fn uninstall_plugin_inner(
         .ok();
     }
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "插件事务提交失败");
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "事务提交失败",
+        );
+    }
 
     (
         axum::http::StatusCode::OK,
@@ -925,7 +935,13 @@ async fn activate_plugin_inner(
 
     match installation {
         Some(tp) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "插件事务提交失败");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "事务提交失败",
+                );
+            }
             (
                 axum::http::StatusCode::OK,
                 Json(CoreResponse::success(tp, "Plugin activated")),
@@ -1060,7 +1076,13 @@ async fn deactivate_plugin_inner(
 
     match installation {
         Some(tp) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "插件事务提交失败");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "事务提交失败",
+                );
+            }
             (
                 axum::http::StatusCode::OK,
                 Json(CoreResponse::success(tp, "Plugin deactivated")),
@@ -1249,7 +1271,9 @@ pub async fn get_available_plugins(
         });
     }
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "插件读事务提交失败");
+    }
 
     (
         axum::http::StatusCode::OK,
@@ -1343,7 +1367,13 @@ pub async fn upload_plugin(
 
     match plugin_result {
         Ok(plugin) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "插件事务提交失败");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "事务提交失败",
+                );
+            }
             tracing::info!("[Plugin] Plugin uploaded successfully: {}", plugin.code);
             (
                 axum::http::StatusCode::OK,
@@ -1638,7 +1668,13 @@ pub async fn publish_plugin(
 
     match plugin {
         Ok(Some(p)) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "插件事务提交失败");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "事务提交失败",
+                );
+            }
             tracing::info!("[Plugin] Plugin published: {}", plugin_code);
             (
                 axum::http::StatusCode::OK,
@@ -1789,7 +1825,13 @@ pub async fn unpublish_plugin(
 
     match plugin {
         Ok(Some(p)) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "插件事务提交失败");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "事务提交失败",
+                );
+            }
             tracing::info!("[Plugin] Plugin unpublished: {}", plugin_code);
             (
                 axum::http::StatusCode::OK,
@@ -1919,7 +1961,13 @@ pub async fn update_plugin(
 
     match plugin {
         Some(p) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "插件事务提交失败");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "事务提交失败",
+                );
+            }
             tracing::info!("[Plugin] Plugin updated: {}", plugin_code);
             (
                 axum::http::StatusCode::OK,
