@@ -2649,6 +2649,26 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 `get_tenant_user_stats`(1) / `get_governance_trends`(1)。多为单 match 多分支各自 fetch，
 改写需逐分支处理，批量替换曾吞行，已回滚重做 → 单列下一批。
 
+## 第八十三批：租户统计类端点 17 处查询降级改 500（v309，PR #1348）
+
+### 处理
+
+`tenant/handlers.rs` 的查询降级（失败 → 全 0 / 空列表 + 200）改 match + 500，共 17 处：
+
+- `get_tenant_stats` 4（total_users / active_users / storage_used_gb / api_requests_today）
+- `get_usage_metrics` 3
+- `get_tenant_analytics_overview` 3（members / active_modules / usage 汇总 JSON）
+- `get_tenant_api_usage` 2（total / breakdown）
+- `get_tenant_real_time` 2（active / requests_last_minute）
+- `get_tenant_usage` 1（rows）、`get_tenant_user_stats` 1（by_role）、`get_governance_trends` 1（rows）
+
+保留 `fetch_all` 后的 `.into_iter().map().collect()` 链；`Ok` 分支取值，`Err` 记 `tracing::error!` 并 `return core_err(500)`。
+
+### 本批结论（第八十三批）
+
+`get_tenant_users` 的 9 处（8 个筛选分支 + 总数）未动：该函数是「单 match 八分支、每分支一条 query」，
+批量改写跨分支误伤（实测吞掉分支闭合与下一个 `let`），已回滚；下一批逐分支精确改。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
