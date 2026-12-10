@@ -9,7 +9,7 @@
 - 只读函数里丢弃 commit 不计（回滚与提交对只读事务等价）；
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断。
 
-## 现状：225 处 / 102 个文件（A 类 115，B 类 110）
+## 现状：211 处 / 100 个文件（A 类 115，B 类 96）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,8 +18,6 @@
 | 处数 | 文件 |
 |---:|---|
 | 7 | `svc/ai/src/handlers/business_copilot_handlers.rs` |
-| 7 | `svc/mobile/src/modules/device.rs` |
-| 7 | `svc/mobile/src/modules/task.rs` |
 | 7 | `svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs` |
 | 6 | `svc/communication/src/notification_group.rs` |
 | 6 | `svc/finance/src/event_handlers/mod.rs` |
@@ -57,6 +55,8 @@
 | 2 | `svc/gis/src/modules/spatial.rs` |
 | 2 | `svc/hrm/src/services/employee_service.rs` |
 | 2 | `svc/integration/src/external_erp.rs` |
+| 2 | `svc/integration/src/handlers/conversion_rules.rs` |
+| 2 | `svc/lims/src/modules/sample.rs` |
 
 ## 明细（A 类）
 
@@ -200,13 +200,6 @@
 | `svc/analytics/src/modules/report/subscription.rs:506` | `let _ = tx.commit().await;` |
 | `svc/mobile/src/modules/app_settings.rs:283` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/barcode_scanner.rs:658` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/device.rs:224` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/device.rs:255` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/device.rs:345` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/device.rs:598` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/device.rs:675` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/device.rs:752` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/device.rs:829` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/document.rs:478` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/document.rs:565` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/document.rs:657` | `let _ = scope.commit().await;` |
@@ -224,13 +217,6 @@
 | `svc/mobile/src/modules/patrol.rs:543` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/photo_upload.rs:776` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/shortcut.rs:275` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/task.rs:421` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/task.rs:541` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/task.rs:680` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/task.rs:759` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/task.rs:1090` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/task.rs:1170` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/task.rs:1379` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/user.rs:305` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/user.rs:474` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/user.rs:1429` | `let _ = scope.commit().await;` |

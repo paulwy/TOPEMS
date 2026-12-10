@@ -230,7 +230,9 @@ pub async fn get_all_tasks(
             ApiResponse::success(tasks, "获取任务列表成功"),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -304,7 +306,9 @@ pub async fn get_task(
     };
 
     let __mobile_response = { (StatusCode::OK, ApiResponse::success(task, "获取任务成功")) };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -418,7 +422,13 @@ pub async fn create_task(
             ApiResponse::success(task, "创建任务成功"),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -538,7 +548,13 @@ pub async fn update_task(
     }
 
     let __mobile_response = { (StatusCode::OK, ApiResponse::success((), "更新成功")) };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -677,7 +693,13 @@ pub async fn update_task_status(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -756,7 +778,13 @@ pub async fn delete_task(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -841,7 +869,9 @@ pub async fn get_my_tasks(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -924,7 +954,9 @@ pub async fn get_pending_tasks(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1007,7 +1039,9 @@ pub async fn get_overdue_tasks(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1087,7 +1121,13 @@ pub async fn complete_task(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -1167,7 +1207,13 @@ pub async fn reopen_task(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -1253,7 +1299,9 @@ pub async fn search_tasks(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1376,7 +1424,13 @@ pub async fn batch_update_status(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
