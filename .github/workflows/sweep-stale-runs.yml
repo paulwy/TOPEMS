@@ -17,9 +17,11 @@ permissions:
   actions: write
   contents: read
 
-concurrency:
-  group: sweep-stale-runs
-  cancel-in-progress: false
+# [K37] 不开 workflow 级 concurrency：2026-12-11 实测，`group: sweep-stale-runs` +
+# `cancel-in-progress: false` 会让「组里那条旧 queued run」把新 run 挡成 pending，
+# 而 cancel API 对 queued run 要几分钟才落状态，等于清扫器又被自己挡住一次。
+# 清扫脚本本身幂等（同一批 run 重复提交 cancel 只会拿到 409/404，脚本已容错），
+# 多轮并发执行无副作用，故直接去掉并发组，宁可重叠也不要排队。
 
 jobs:
   sweep:
