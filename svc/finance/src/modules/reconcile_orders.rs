@@ -667,7 +667,7 @@ pub async fn confirm_reconcile_order(
     {
         Ok(Some(row)) => row,
         Ok(None) => {
-            let exists = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+            let exists = match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
                 "finance",
                 "SELECT EXISTS(SELECT 1 FROM finance.reconcile_orders WHERE id = $1 AND tenant_id = $2::uuid)"
             ))
@@ -675,7 +675,13 @@ pub async fn confirm_reconcile_order(
             .bind(tenant_id)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(false);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("确认时对账订单存在性检查失败: {}", e);
+            return Err(internal_error("确认对账订单失败"));
+        }
+    };
             if exists {
                 return Err(conflict("对账订单当前状态不允许确认"));
             }
@@ -748,7 +754,7 @@ pub async fn dispute_reconcile_order(
     {
         Ok(Some(row)) => row,
         Ok(None) => {
-            let exists = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+            let exists = match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
                 "finance",
                 "SELECT EXISTS(SELECT 1 FROM finance.reconcile_orders WHERE id = $1 AND tenant_id = $2::uuid)"
             ))
@@ -756,7 +762,13 @@ pub async fn dispute_reconcile_order(
             .bind(tenant_id)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(false);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("标记争议时对账订单存在性检查失败: {}", e);
+            return Err(internal_error("争议对账订单失败"));
+        }
+    };
             if exists {
                 return Err(conflict("对账订单当前状态不允许标记争议"));
             }
@@ -936,7 +948,7 @@ pub async fn update_reconcile_item(
     {
         Ok(Some(row)) => row,
         Ok(None) => {
-            let item_exists = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+            let item_exists = match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
                 "finance",
                 "SELECT EXISTS(SELECT 1 FROM finance.reconcile_items i JOIN finance.reconcile_orders o ON o.id = i.order_id WHERE i.id = $1 AND i.order_id = $2 AND o.tenant_id = $3::uuid)"
             ))
@@ -945,7 +957,13 @@ pub async fn update_reconcile_item(
             .bind(tenant_id)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(false);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("更新时对账明细存在性检查失败: {}", e);
+            return Err(internal_error("更新对账明细失败"));
+        }
+    };
             if item_exists {
                 return Err(conflict("所属对账订单已确认或取消，明细不可修改"));
             }

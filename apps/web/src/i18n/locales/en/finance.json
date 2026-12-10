@@ -1438,7 +1438,13 @@
       "k44": "Failed to create internal transaction",
       "k46": "Invalid period format, expected YYYYMM",
       "k47": "From and to companies must differ",
-      "k48": "Amount must be greater than 0"
+      "k48": "Amount must be greater than 0",
+      "k49": "Cash Transfer",
+      "k50": "Cash Flow Item",
+      "k51": "Operating",
+      "k52": "Investing",
+      "k53": "Financing",
+      "k54": "Cash transfers must pick a cash flow item, otherwise the consolidated statement cannot offset it."
     },
     "risk_v59": {},
     "tax_v56": {},

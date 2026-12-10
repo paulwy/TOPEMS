@@ -13,6 +13,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::PaginatedResponse;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 
+use super::account_mapping;
 use super::common::{
     call_finance_core_approval, log_audit, require_action_permission, ConsolidationListParams,
 };
@@ -290,15 +291,37 @@ pub async fn generate_report(
     // 这里不做内部现金往来抵消（集团内划转在合并层面应当抵消，但需要交易号级依据，
     // 属下一期；本期只保证「单体打标 → 合并按主体加总」这一步不错）。
     let mut cash = CashFlowTotals::default();
+    let mut cash_buckets: std::collections::BTreeMap<Uuid, [Decimal; 3]> =
+        std::collections::BTreeMap::new();
     for (data, _, _) in &per_company {
         cash.add(data);
+        if let (Some(o), Some(i), Some(fi)) = (
+            data.operating_cash_flow,
+            data.investing_cash_flow,
+            data.financing_cash_flow,
+        ) {
+            let f = |v: f64| Decimal::from_f64_retain(v).unwrap_or(Decimal::ZERO);
+            cash_buckets.insert(data.company_id, [f(o), f(i), f(fi)]);
+        }
     }
     if report_type == "cash_flow_statement" && !cash.complete {
-        let (total_rows, untagged) =
-            match count_cash_rows(&mut **txn, &scope_ids, &year_from, &period_ledger).await {
-                Ok(v) => v,
-                Err(e) => return ApiResponse::from(e),
-            };
+        // 现金科目集合与资产负债表同源：这里是给错误消息用的计数，不另立一套前缀。
+        let cash_patterns = match account_mapping::load_rules(&mut **txn).await {
+            Ok(rules) => account_mapping::cash_patterns(&rules),
+            Err(e) => return ApiResponse::from(e),
+        };
+        let (total_rows, untagged) = match count_cash_rows(
+            &mut **txn,
+            &scope_ids,
+            &cash_patterns,
+            &year_from,
+            &period_ledger,
+        )
+        .await
+        {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(e),
+        };
         let reason = if total_rows == 0 {
             "本期合并范围内没有现金类科目凭证行，无法证明现金流量完整性".to_string()
         } else {
@@ -313,6 +336,14 @@ pub async fn generate_report(
             Ok(v) => v,
             Err(e) => return ApiResponse::from(e),
         };
+    if cash.complete && !current_elim.cash_transfers.is_empty() {
+        let mut sums = [cash.operating, cash.investing, cash.financing];
+        apply_cash_transfers(&current_elim.cash_transfers, &cash_buckets, &mut sums);
+        cash.operating = sums[0];
+        cash.investing = sums[1];
+        cash.financing = sums[2];
+    }
+
     let applied_income = current_elim.income.min(revenue).min(cogs);
     let applied_balance = current_elim
         .current
@@ -699,6 +730,66 @@ struct EliminationEffect {
     income_items: Vec<serde_json::Value>,
     balance_items: Vec<serde_json::Value>,
     pairs: std::collections::BTreeSet<(Uuid, Uuid)>,
+    /// 资金划转：只影响合并现金流量表，不碰资产负债表与损益表。
+    cash_transfers: Vec<CashTransfer>,
+}
+
+/// 现金流量三项的下标固定，避免用字符串到处 match。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CashActivity {
+    Operating,
+    Investing,
+    Financing,
+}
+
+impl CashActivity {
+    fn index(self) -> usize {
+        match self {
+            Self::Operating => 0,
+            Self::Investing => 1,
+            Self::Financing => 2,
+        }
+    }
+
+    fn from_tag(value: &str) -> Option<Self> {
+        match value {
+            "operating" => Some(Self::Operating),
+            "investing" => Some(Self::Investing),
+            "financing" => Some(Self::Financing),
+            _ => None,
+        }
+    }
+}
+
+/// 一笔已确认的内部资金划转。
+#[derive(Debug, Clone)]
+struct CashTransfer {
+    from: Uuid,
+    to: Uuid,
+    amount: Decimal,
+    activity: CashActivity,
+}
+
+/// 内部资金划转在合并层面要双向冲回：付款方少一笔流出、收款方少一笔流入。
+///
+/// 单边封顶，避免「内部划转金额大于该主体该活动净流量」时把合并数冲成反向流量：
+/// 真实的净流量最多只有那么多，多出来的部分本来就不是划转造成的。
+fn apply_cash_transfers(
+    transfers: &[CashTransfer],
+    buckets: &std::collections::BTreeMap<Uuid, [Decimal; 3]>,
+    sums: &mut [Decimal; 3],
+) {
+    for t in transfers {
+        let idx = t.activity.index();
+        if let Some(from_bucket) = buckets.get(&t.from) {
+            let outflow = (-from_bucket[idx]).max(Decimal::ZERO);
+            sums[idx] += outflow.min(t.amount);
+        }
+        if let Some(to_bucket) = buckets.get(&t.to) {
+            let inflow = to_bucket[idx].max(Decimal::ZERO);
+            sums[idx] -= inflow.min(t.amount);
+        }
+    }
 }
 
 /// 现金流量表的「缺失显式」：出错时要说清是「没有现金行」还是「几笔没打标」，
@@ -706,6 +797,7 @@ struct EliminationEffect {
 async fn count_cash_rows(
     txn: &mut sqlx::PgConnection,
     scope_ids: &[Uuid],
+    cash_patterns: &[String],
     year_from: &str,
     period: &str,
 ) -> Result<(i64, i64), TopemsError> {
@@ -718,15 +810,14 @@ async fn count_cash_rows(
           AND l.deleted_at IS NULL
           AND l.period >= $2
           AND l.period <= $3
-          AND (l.account_code LIKE '1001%'
-               OR l.account_code LIKE '1002%'
-               OR l.account_code LIKE '1012%')
+          AND l.account_code LIKE ANY($4::text[])
         "#,
         "finance"
     ))
     .bind(scope_ids)
     .bind(year_from)
     .bind(period)
+    .bind(cash_patterns)
     .fetch_one(&mut *txn)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(e.to_string()))?;
@@ -739,9 +830,10 @@ async fn query_eliminations(
     period_ledger: &str,
     scope_ids: &[Uuid],
 ) -> Result<EliminationEffect, TopemsError> {
-    let rows: Vec<(String, String, Decimal, Uuid, Uuid)> = sqlx::query_as(
+    let rows: Vec<(String, String, Decimal, Uuid, Uuid, Option<String>)> = sqlx::query_as(
         r#"
-        SELECT transaction_no, transaction_type, amount, from_company_id, to_company_id
+        SELECT transaction_no, transaction_type, amount, from_company_id, to_company_id,
+               cash_flow_item
         FROM erp.internal_transactions
         WHERE deleted_at IS NULL
           AND elimination_status = 'confirmed'
@@ -762,7 +854,7 @@ async fn query_eliminations(
     })?;
 
     let mut effect = EliminationEffect::default();
-    for (no, ty, amount, from, to) in &rows {
+    for (no, ty, amount, from, to, tag) in &rows {
         let item = serde_json::json!({
             "transaction_no": no,
             "transaction_type": ty,
@@ -778,6 +870,23 @@ async fn query_eliminations(
             Some(EliminationBucket::BalanceSheet) => {
                 effect.current += *amount;
                 effect.balance_items.push(item);
+            }
+            // 资金划转不进资产负债表/损益表，只在现金流量表里对冲。
+            None if ty == "cash_transfer" => {
+                let Some(activity) = tag.as_deref().and_then(CashActivity::from_tag) else {
+                    tracing::error!(transaction_no = %no, "资金划转缺少现金流量项目");
+                    return Err(TopemsError::BusinessLogic(format!(
+                        "内部资金划转 {no} 未指定 cash_flow_item（operating/investing/financing），                         无法在合并现金流量表中抵消"
+                    )));
+                };
+                effect.cash_transfers.push(CashTransfer {
+                    from: *from,
+                    to: *to,
+                    amount: *amount,
+                    activity,
+                });
+                effect.pairs.insert((*from, *to));
+                continue;
             }
             // 类型是封闭集合（内部交易表只允许 current_account / sale_purchase），
             // 出现别的值说明数据被绕过接口写入，必须显式报错而不是猜。
@@ -850,6 +959,8 @@ struct PriorTotals {
     cash_financing: Decimal,
     cash_companies: usize,
     cash_incomplete: bool,
+    /// 上期各主体的现金流量三项，仅用于内部划转抵消的封顶判断。
+    cash_buckets: std::collections::BTreeMap<Uuid, [Decimal; 3]>,
 }
 
 impl PriorTotals {
@@ -880,6 +991,7 @@ impl PriorTotals {
                 self.cash_operating += f(o);
                 self.cash_investing += f(i);
                 self.cash_financing += f(fi);
+                self.cash_buckets.insert(d.company_id, [f(o), f(i), f(fi)]);
             }
             _ => self.cash_incomplete = true,
         }
@@ -897,6 +1009,18 @@ impl PriorTotals {
         self.total_assets -= current;
         self.current_liabilities -= current;
         self.total_liabilities -= current;
+
+        if !self.cash_incomplete && !effect.cash_transfers.is_empty() {
+            let mut sums = [
+                self.cash_operating,
+                self.cash_investing,
+                self.cash_financing,
+            ];
+            apply_cash_transfers(&effect.cash_transfers, &self.cash_buckets, &mut sums);
+            self.cash_operating = sums[0];
+            self.cash_investing = sums[1];
+            self.cash_financing = sums[2];
+        }
     }
 }
 
@@ -1431,6 +1555,126 @@ mod p0_tests {
                 _ => None,
             },
         }
+    }
+
+    #[test]
+    fn cash_transfer_cancels_out_on_both_sides() {
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let mut buckets = std::collections::BTreeMap::new();
+        buckets.insert(
+            a,
+            [
+                Decimal::from(-500i32),
+                Decimal::from(0i32),
+                Decimal::from(0i32),
+            ],
+        );
+        buckets.insert(
+            b,
+            [
+                Decimal::from(500i32),
+                Decimal::from(0i32),
+                Decimal::from(0i32),
+            ],
+        );
+        let transfers = vec![CashTransfer {
+            from: a,
+            to: b,
+            amount: Decimal::from(500i32),
+            activity: CashActivity::Operating,
+        }];
+        let mut sums = [
+            Decimal::from(0i32),
+            Decimal::from(0i32),
+            Decimal::from(0i32),
+        ];
+        apply_cash_transfers(&transfers, &buckets, &mut sums);
+        assert_eq!(
+            sums[0],
+            Decimal::from(0i32),
+            "集团内划转不得留在合并经营流量里"
+        );
+        assert_eq!(sums[1], Decimal::from(0i32));
+    }
+
+    #[test]
+    fn cash_transfer_caps_each_side_independently() {
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let mut buckets = std::collections::BTreeMap::new();
+        buckets.insert(
+            a,
+            [
+                Decimal::from(-100i32),
+                Decimal::from(0i32),
+                Decimal::from(0i32),
+            ],
+        );
+        buckets.insert(
+            b,
+            [
+                Decimal::from(400i32),
+                Decimal::from(0i32),
+                Decimal::from(0i32),
+            ],
+        );
+        let transfers = vec![CashTransfer {
+            from: a,
+            to: b,
+            amount: Decimal::from(300i32),
+            activity: CashActivity::Operating,
+        }];
+        let mut sums = [
+            Decimal::from(300i32),
+            Decimal::from(0i32),
+            Decimal::from(0i32),
+        ];
+        apply_cash_transfers(&transfers, &buckets, &mut sums);
+        // 付款方最多退回它真实流出的 100，收款方冲掉 300。
+        assert_eq!(sums[0], Decimal::from(100i32));
+    }
+
+    #[test]
+    fn cash_transfer_ignores_company_without_buckets() {
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        let mut buckets = std::collections::BTreeMap::new();
+        buckets.insert(
+            b,
+            [
+                Decimal::from(0i32),
+                Decimal::from(200i32),
+                Decimal::from(0i32),
+            ],
+        );
+        let transfers = vec![CashTransfer {
+            from: a,
+            to: b,
+            amount: Decimal::from(200i32),
+            activity: CashActivity::Investing,
+        }];
+        let mut sums = [
+            Decimal::from(0i32),
+            Decimal::from(200i32),
+            Decimal::from(0i32),
+        ];
+        apply_cash_transfers(&transfers, &buckets, &mut sums);
+        assert_eq!(
+            sums[1],
+            Decimal::from(0i32),
+            "缺付款方数据时仍要冲掉收款方流入"
+        );
+        assert_eq!(sums[0], Decimal::from(0i32));
+    }
+
+    #[test]
+    fn cash_transfer_with_unknown_activity_is_not_silently_dropped() {
+        assert!(CashActivity::from_tag("other").is_none());
+        assert_eq!(
+            CashActivity::from_tag("investing"),
+            Some(CashActivity::Investing)
+        );
     }
 
     #[test]

@@ -2165,6 +2165,38 @@ finance 单测 2733 条：DB 用例全数因 PG `28P01`（本机测试库口令�
 `check-route-annotation-paths` `[OK]`、状态词表 532/703 未超；spec 递归 diff 只落 19 个 comm op；
 池 v289 585/580，P0 0 / P1 2。
 
+## 第六十四批：DB 静默第三刀（finance/mobile/wms 15 处，v290，PR #1245）
+
+接上一批，继续按 Top 文件处置。本批 15 处全部是「分页 total」「存在性布尔」「统计主值」三类，
+失败时都会让页面显示一个错误但看起来正常的数字。
+
+### 处理
+
+- `svc/finance/src/modules/operational.rs` 4 处：`list_expenses` / `list_budgets` /
+  `list_receivables` / `list_payables` 的 COUNT 查询改 `match`，失败 `ApiResponse::server_error(..)`。
+  原先失败返回 total=0，前端会以为「一条都没有」。
+- `svc/mobile/src/modules/approval.rs` 4 处：`list_approval_tasks` / `get_approval_history` /
+  `list_my_approvals` / `list_my_requests` 的 total 同改 `server_error(..)`（该文件本地 helper）。
+- `svc/wms/src/modules/analytics.rs` 4 处：`inventory_turnover` 的平均库存、`get_dashboard_summary`
+  的库存总量与库存预警、`get_inventory_types` 的库存类型统计，失败改 `ApiResponse::server_error(..)`。
+- `svc/finance/src/modules/reconcile_orders.rs` 3 处：确认 / 争议 / 更新明细时「记录了但状态不允许」
+  判定的 `EXISTS` 查询。原先 DB 失败会落成 `exists=false`，直接把故障说成「对账订单不存在」（404）。
+  改 `return Err(internal_error(..))`。
+  这三个函数的 `not_found` / `conflict` 仍保持「HTTP 200 + body.code」的 finance 信封契约
+  （源码注释记录：真实 404 曾被 BFF 契约冒烟判定为 route_missing），本批不动该契约，
+  仅让 DB 失败走 500。
+- `docs/api/openapi.json`：补 6 个 500 响应项（`/api/finance/payables`、`/api/finance/receivables`、
+  `/api/mobile/approvals/my-approvals`、`/api/mobile/approvals/my-requests`、
+  `/api/wms/analytics/dashboard-summary`、`/api/wms/analytics/inventory-types` 的 GET）；
+  其余 8 个 op 的 500 已在此前声明。规模仍 `4255/5781`。
+- `docs/quality/silent-db-default-inventory.md`：104 处 / 73 文件 → **89 处 / 69 文件**。
+
+### 本批结论（第六十四批）
+
+`cargo check`：`topems-finance` / `topems-mobile` / `topems-wms` 0 error / 0 warning；全仓 fmt PASS；
+`check-empty-handlers` / `check-silent-fallback` / `check-route-annotation-paths` / 状态词表全 PASS；
+spec 递归 diff 只落上述 6 个 op；池 v290 585/580，P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

@@ -203,13 +203,19 @@ async fn get_inventory_turnover(
     };
 
     // 计算平均库存（简化：用当前库存作为平均库存的近似）
-    let avg_inventory: f64 = sqlx::query_scalar(
+    let avg_inventory: f64 = match sqlx::query_scalar(
         "SELECT COALESCE(AVG(quantity), 0) FROM wms.inventory WHERE tenant_id = $1::uuid",
     )
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0.0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("平均库存统计失败: {}", e);
+            return ApiResponse::server_error("获取库存周转数据失败");
+        }
+    };
 
     let mut data = Vec::new();
     let mut total_turnover = 0.0;
@@ -1159,13 +1165,19 @@ pub async fn get_dashboard_summary(
     });
 
     // 库存总量和SKU数
-    let inventory_row: (Option<f64>, Option<i64>) = sqlx::query_as(
+    let inventory_row: (Option<f64>, Option<i64>) = match sqlx::query_as(
         "SELECT COALESCE(SUM(quantity), 0)::float8 as total, COUNT(DISTINCT material_code) as sku_count FROM wms.inventory WHERE tenant_id = $1::uuid"
     )
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or((Some(0.0), Some(0)));
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("库存总量统计失败: {}", e);
+            return ApiResponse::server_error("获取 Dashboard 数据失败");
+        }
+    };
 
     // 今日入库数
     let inbound_today: i64 = sqlx::query_scalar(
@@ -1192,13 +1204,19 @@ pub async fn get_dashboard_summary(
     });
 
     // 告警数
-    let alert_row: (Option<i64>, Option<i64>) = sqlx::query_as(
+    let alert_row: (Option<i64>, Option<i64>) = match sqlx::query_as(
         "SELECT COUNT(*) as total, COUNT(*) FILTER (WHERE severity = 'critical') as critical FROM wms.alerts WHERE status = 'active' AND deleted_at IS NULL AND tenant_id = $1::uuid"
     )
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or((Some(0), Some(0)));
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("库存预警统计失败: {}", e);
+            return ApiResponse::server_error("获取 Dashboard 数据失败");
+        }
+    };
 
     // 库位利用率（简化：已使用库位/总库位）
     // 失败关闭：库位利用率是看板结论，失败按 0 会显示「库位全空」。
@@ -1361,13 +1379,19 @@ pub async fn get_inventory_types(
         }
     };
 
-    let total: f64 = sqlx::query_scalar(
+    let total: f64 = match sqlx::query_scalar(
         "SELECT COALESCE(SUM(quantity), 0) FROM wms.inventory WHERE deleted_at IS NULL AND tenant_id = $1::uuid",
     )
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0.0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("库存类型统计失败: {}", e);
+            return ApiResponse::server_error("获取库存类型分布失败");
+        }
+    };
 
     let rows: Vec<(Option<String>, Option<f64>)> = sqlx::query_as(
         "SELECT COALESCE(material_type, '未分类') as material_type, 

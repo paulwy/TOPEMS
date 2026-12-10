@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T00:53:59.406Z",
+  "generated_at": "2026-12-10T03:27:06.685Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1009,7 +1009,7 @@
           "samples": [
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
             "apps/web/src/components/erp/components/VoucherTable.tsx:207",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214"
           ]
         },
         {
@@ -1039,7 +1039,7 @@
           "samples": [
             "apps/web/src/components/erp/components/VoucherTable.tsx:195",
             "apps/web/src/components/erp/components/VoucherTable.tsx:219",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:212"
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
           ]
         },
         {
@@ -1095,8 +1095,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:290",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:215",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:291",
             "svc/erp/src/modules/consolidation/elimination_flow.rs:391"
           ]
         },
@@ -1172,8 +1172,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/MaterialManagementPage.tsx:32",
-            "svc/erp/src/models/consolidation.rs:515",
-            "svc/erp/src/models/consolidation.rs:696"
+            "svc/erp/src/models/consolidation.rs:521",
+            "svc/erp/src/models/consolidation.rs:702"
           ]
         },
         {
@@ -1487,7 +1487,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/InternalTransactionsPage.tsx:305"
+            "apps/web/src/components/finance/InternalTransactionsPage.tsx:317"
           ]
         },
         {
@@ -2499,7 +2499,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
-            "svc/mobile/src/modules/approval.rs:842",
+            "svc/mobile/src/modules/approval.rs:866",
             "svc/mobile/src/modules/approval_enhanced.rs:796"
           ]
         },
@@ -5318,7 +5318,7 @@
           "samples": [
             "svc/ai/src/models/document_status.rs:38",
             "svc/ai/src/models/mod.rs:912",
-            "svc/ai/src/modules/document.rs:305"
+            "svc/ai/src/modules/document.rs:297"
           ]
         },
         {
@@ -6280,8 +6280,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/MaterialManagementPage.tsx:32",
-            "svc/erp/src/models/consolidation.rs:515",
-            "svc/erp/src/models/consolidation.rs:696"
+            "svc/erp/src/models/consolidation.rs:521",
+            "svc/erp/src/models/consolidation.rs:702"
           ]
         },
         {
@@ -6291,7 +6291,7 @@
           "samples": [
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
             "apps/web/src/components/erp/components/VoucherTable.tsx:207",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214"
           ]
         },
         {
@@ -6505,8 +6505,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:290",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:215",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:291",
             "svc/erp/src/modules/consolidation/elimination_flow.rs:391"
           ]
         },
@@ -6516,7 +6516,7 @@
           "covered": true,
           "samples": [
             "svc/erp/src/modules/consolidation/elimination_flow.rs:553",
-            "svc/erp/src/modules/consolidation/internal_transactions.rs:599"
+            "svc/erp/src/modules/consolidation/internal_transactions.rs:641"
           ]
         },
         {
@@ -6525,7 +6525,7 @@
           "covered": true,
           "samples": [
             "svc/erp/src/modules/consolidation/elimination_flow.rs:555",
-            "svc/erp/src/modules/consolidation/internal_transactions.rs:392"
+            "svc/erp/src/modules/consolidation/internal_transactions.rs:422"
           ]
         },
         {
@@ -8970,7 +8970,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
-            "svc/mobile/src/modules/approval.rs:842",
+            "svc/mobile/src/modules/approval.rs:866",
             "svc/mobile/src/modules/approval_enhanced.rs:796"
           ]
         },
@@ -8999,7 +8999,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/mobile/src/modules/approval.rs:823",
+            "svc/mobile/src/modules/approval.rs:847",
             "svc/mobile/src/modules/attendance.rs:815",
             "svc/mobile/src/modules/mobile_content_status.rs:35"
           ]
@@ -9029,7 +9029,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/mobile/src/modules/approval.rs:826",
+            "svc/mobile/src/modules/approval.rs:850",
             "svc/mobile/src/modules/mobile_content_status.rs:36"
           ]
         },
@@ -9381,7 +9381,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:186"
+            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:197"
           ]
         },
         {
@@ -9389,7 +9389,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:392"
+            "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:427"
           ]
         },
         {
@@ -11315,9 +11315,9 @@
           "count": 21,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:397",
-            "svc/unified-core/src/modules/flow/monitor.rs:542",
-            "svc/unified-core/src/modules/flow/monitor.rs:786"
+            "svc/unified-core/src/modules/flow/monitor.rs:405",
+            "svc/unified-core/src/modules/flow/monitor.rs:550",
+            "svc/unified-core/src/modules/flow/monitor.rs:816"
           ]
         },
         {
@@ -11346,8 +11346,8 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/flow/instance.rs:788",
-            "svc/unified-core/src/modules/flow/monitor.rs:427",
-            "svc/unified-core/src/modules/flow/monitor.rs:584"
+            "svc/unified-core/src/modules/flow/monitor.rs:435",
+            "svc/unified-core/src/modules/flow/monitor.rs:592"
           ]
         },
         {
@@ -11355,9 +11355,9 @@
           "count": 11,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:407",
-            "svc/unified-core/src/modules/flow/monitor.rs:1719",
-            "svc/unified-core/src/modules/flow/monitor.rs:2102"
+            "svc/unified-core/src/modules/flow/monitor.rs:415",
+            "svc/unified-core/src/modules/flow/monitor.rs:1765",
+            "svc/unified-core/src/modules/flow/monitor.rs:2148"
           ]
         },
         {
@@ -11375,8 +11375,8 @@
           "count": 6,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:417",
-            "svc/unified-core/src/modules/flow/monitor.rs:1730",
+            "svc/unified-core/src/modules/flow/monitor.rs:425",
+            "svc/unified-core/src/modules/flow/monitor.rs:1776",
             "svc/unified-core/src/modules/flow/monitor.rs:341"
           ]
         },
@@ -11436,7 +11436,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/flow/instance_extra.rs:166",
-            "svc/unified-core/src/modules/flow/monitor.rs:2471",
+            "svc/unified-core/src/modules/flow/monitor.rs:2517",
             "svc/unified-core/src/modules/flow/runtime.rs:113"
           ]
         },
@@ -11522,7 +11522,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/tenant/handlers.rs:1581"
+            "svc/unified-core/src/modules/tenant/handlers.rs:1758"
           ]
         },
         {
@@ -11862,7 +11862,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/analytics.rs:1206"
+            "svc/wms/src/modules/analytics.rs:1224"
           ]
         },
         {
