@@ -68,6 +68,24 @@ StartLimitBurst=0
 
 同 runner 上的 job 由 runner 自身串行，因此按 runner 名隔离即可消除竞争，不必给每个 job 一个目录（那会让每次都是冷安装）。`ci.yml` / `ai-tests.yml` / `e2e.yml` / `e2e-web.yml` 共 16 处已全部改完；新增 workflow 或新 job 复制这一段时别退回默认 dest。
 
+### busy 但看不到 job：先确认宿主是否真在干活
+
+`gh api repos/paulwy/TOPEMS/actions/runners` 报 `busy=true`，而 `actions/runs` 的 jobs 里找不到挂在该 runner 上的 `in_progress` 任务时，**不要直接 restart**。两种成因要分开：
+
+- **假象**：job 之间的几秒空档、或 API 采样时刻错位。宿主上能看到 `rustc` / `clippy-driver` / `node` 在跑，`docker ps` 有 pg 容器。此时重启会直接杀掉正在跑的 job。
+- **真幽灵**：job 执行中 runner 被重启/被杀，GitHub 没收到完成回调，名额挂到该 job `timeout-minutes` 到点才释放。宿主上 `pgrep -fc actions-runner-N/bin` 只剩 Listener、没有 Worker 进程。
+
+判定顺序（在 WS04 的 WSL 里）：
+
+```bash
+uptime                                  # load average 高 → 真在编译
+ps -eo pcpu,pmem,etimes,comm --sort=-pcpu | head -8
+docker ps -q | wc -l                    # 有 pg service job 时 >0
+pgrep -fc actions-runner-3/bin          # 只有 2（Listener×2）说明没在干活
+```
+
+确认是「真幽灵」才 `sudo -n systemctl restart <unit>`；一次只重启一个，重启后等 60s 再看 `busy`。`runner-health-guard.sh` 对此只做信息展示（`busy=N`），不做自动处置。
+
 ## 四、巡检与远程重启
 
 ```bash
