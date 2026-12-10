@@ -458,6 +458,10 @@ pub async fn update_formula(
             None => return ApiResponse::server_error("配方状态未标准化，拒绝写入"),
         },
     };
+    // 归档是终态：不再允许任何字段变更（原 SQL 侧 `status <> 'archived'` 保护在占位符重排时丢失）
+    if matches!(current, FormulaStatus::Archived) {
+        return ApiResponse::conflict("配方已归档，不可修改");
+    }
     let status = match req.status.as_deref() {
         None => current,
         Some(raw) => match FormulaStatus::normalize(raw) {
