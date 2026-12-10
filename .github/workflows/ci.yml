@@ -96,6 +96,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # PostgreSQL 宿主端口解耦：self-hosted runner（如 WS04/WSL）宿主常驻开发 PG
+  # 占用默认 5432 时，postgres service 容器会 bind 失败；统一发布到高位宿主端口，
+  # 容器内仍监听 5432，所有 DSN/psql/pg_isready/createdb 均引用 PG_HOST_PORT。
+  PG_HOST_PORT: '55432'
+  # Redis 同理：self-hosted 宿主常驻 redis 占用 6379 时 service 容器绑定失败，
+  # 统一发布到高位宿主端口（容器内仍监听 6379）。
+  REDIS_HOST_PORT: '6380'
   # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
   NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
@@ -623,7 +630,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
-          - 5432:5432
+          - "${{ env.PG_HOST_PORT }}:5432"
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -641,13 +648,13 @@ jobs:
 
       - name: Import mes compile schema snapshot
         run: |
-          psql "postgresql://postgres:postgres@localhost:5432/topems" \
+          psql "postgresql://postgres:postgres@localhost:${{ env.PG_HOST_PORT }}/topems" \
             -v ON_ERROR_STOP=1 -q -f fixtures/mes_compile_schema.sql
 
       - name: Run mes_guard (online compile, 0-error assert)
         run: |
           bash scripts/mes_guard.sh \
-            --db-url "postgresql://postgres:postgres@localhost:5432/topems?options=-csearch_path=mes,public"
+            --db-url "postgresql://postgres:postgres@localhost:${{ env.PG_HOST_PORT }}/topems?options=-csearch_path=mes,public"
 
   # ──────────────────────────────────────────────────────────────────────────
   # db-tests：需要真实 PostgreSQL 的集成测试（显式 opt-in feature）
@@ -670,14 +677,14 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
-          - 5432:5432
+          - "${{ env.PG_HOST_PORT }}:5432"
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ env.PG_HOST_PORT }}/postgres
       DB_TEST_PASSWORD: postgres
     steps:
       - uses: actions/checkout@v5
@@ -712,7 +719,7 @@ jobs:
         # topems_db_test（保留 FORCE RLS 语义；测试经 Db::scope_system() 走系统通道）。
         run: |
           set -euo pipefail
-          ADMIN_DSN="postgres://postgres:${DB_TEST_PASSWORD}@localhost:5432/topems_db_test"
+          ADMIN_DSN="postgres://postgres:${DB_TEST_PASSWORD}@localhost:${{ env.PG_HOST_PORT }}/topems_db_test"
           ANCHOR="$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))")"
           echo "baseline anchor=${ANCHOR}"
           SCHEMA="database/baseline/prod_schema_${ANCHOR}.sql.gz"
@@ -794,7 +801,7 @@ jobs:
       - name: Run db-tests crates
         run: |
           set -euo pipefail
-          RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:5432/topems_db_test"
+          RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:${{ env.PG_HOST_PORT }}/topems_db_test"
           for p in topems-shared-auth topems-crm topems-scm topems-wms topems-mes topems-erp topems-finance topems-unified-core; do
             echo "== $p --lib"
             TEST_DATABASE_URL="$RUNNER_DSN" \
@@ -832,7 +839,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
-          - 5432:5432
+          - "${{ env.PG_HOST_PORT }}:5432"
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -848,14 +855,14 @@ jobs:
 
       - name: Import full schema snapshot
         run: |
-          psql "postgresql://postgres:postgres@localhost:5432/topems" \
+          psql "postgresql://postgres:postgres@localhost:${{ env.PG_HOST_PORT }}/topems" \
             -v ON_ERROR_STOP=1 -q -f fixtures/full_schema_contract.sql
 
       - name: Run runtime SQL contract gate (0 hard-fail assert, --all 29 crates)
         run: |
           python3 scripts/dev/check-runtime-sql-contract.py \
             --all \
-            --db-url "postgresql://postgres:postgres@localhost:5432/topems"
+            --db-url "postgresql://postgres:postgres@localhost:${{ env.PG_HOST_PORT }}/topems"
 
   # ──────────────────────────────────────────────────────────────────────────
   # date-type-audit：日期时间类型分层审计门禁（契约 docs/date_type_convention.md）
@@ -1004,7 +1011,7 @@ jobs:
     # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
     env:
       POSTGRES_VERSION: '16'
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
     services:
       postgres:
         image: postgres:18-alpine
@@ -1013,7 +1020,7 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "${{ env.PG_HOST_PORT }}:5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
@@ -1028,7 +1035,7 @@ jobs:
         # 双保险：service health check 通过后，再显式等待 user/db 就绪
         # 避免 cargo test 启动时 DB 进程在但 user/db 未初始化完成的 race
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ env.PG_HOST_PORT }} -U topems_test; do
             sleep 1
           done
       - name: Run doctests only
@@ -1052,8 +1059,8 @@ jobs:
     env:
       # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
       # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
-      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
-      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
+      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
 
     services:
       postgres:
@@ -1063,7 +1070,7 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "${{ env.PG_HOST_PORT }}:5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
@@ -1073,7 +1080,7 @@ jobs:
       redis:
         image: redis:7-alpine
         ports:
-          - 6379:6379
+          - "${{ env.REDIS_HOST_PORT }}:6379"
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s
@@ -1104,7 +1111,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ env.PG_HOST_PORT }} -U topems_test; do
             sleep 1
           done
 
@@ -1115,7 +1122,7 @@ jobs:
         # 仅校验"有 query! 宏且当前代码可编译"的 package 的 .sqlx 缓存与源码是否一致
         # 失败时提示用户本地执行 `./scripts/dev/sqlx-prepare.sh -p <FAIL_PKGS>` 刷新
         env:
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
         run: ./scripts/dev/sqlx-prepare.sh --check
 
       - name: Quick check (quality gate, SQLX_OFFLINE=true)
@@ -1135,11 +1142,11 @@ jobs:
 
       - name: Run integration tests with nextest (with database)
         env:
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
-          REDIS_URL: redis://localhost:6379/0
+          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
+          REDIS_URL: redis://localhost:${{ env.REDIS_HOST_PORT }}/0
           # master Redis 网络级消费测试：用独立 DB 隔离（该测试会 DEL mat 域 stream，
           # 与并行测试共用的 /0 冲突）
-          TEST_REDIS_URL: redis://localhost:6379/1
+          TEST_REDIS_URL: redis://localhost:${{ env.REDIS_HOST_PORT }}/1
           JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
           APP_ENV: test
         # --no-fail-fast：一次性枚举全部失败，避免每轮 60 分钟编译后只看到第一个失败
@@ -1158,8 +1165,8 @@ jobs:
     env:
       # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
       # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库。
-      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
-      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
+      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
 
     services:
       postgres:
@@ -1169,7 +1176,7 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "${{ env.PG_HOST_PORT }}:5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
@@ -1179,7 +1186,7 @@ jobs:
       redis:
         image: redis:7-alpine
         ports:
-          - 6379:6379
+          - "${{ env.REDIS_HOST_PORT }}:6379"
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s
@@ -1198,7 +1205,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ env.PG_HOST_PORT }} -U topems_test; do
             sleep 1
           done
 
@@ -1208,9 +1215,9 @@ jobs:
       - name: Run coverage (workspace)
         env:
           APP_ENV: test
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
-          REDIS_URL: redis://localhost:6379/0
-          TEST_REDIS_URL: redis://localhost:6379/1
+          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
+          REDIS_URL: redis://localhost:${{ env.REDIS_HOST_PORT }}/0
+          TEST_REDIS_URL: redis://localhost:${{ env.REDIS_HOST_PORT }}/1
           JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
         run: cargo llvm-cov test --workspace --no-fail-fast --html --output-dir target/llvm-cov-report -- --test-threads=4
 
@@ -2619,7 +2626,7 @@ jobs:
       POSTGRES_VERSION: '16'
       # 本作业不启用 sccache；覆盖全局 RUSTC_WRAPPER，避免 cargo install 调不到二进制。
       RUSTC_WRAPPER: ''
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_test
     services:
       postgres:
         # baseline schema 含 CREATE EXTENSION vector；本 job 已改为基线恢复 + 前向，
@@ -2630,7 +2637,7 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "${{ env.PG_HOST_PORT }}:5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
@@ -2703,7 +2710,7 @@ jobs:
         # V278: 双保险 — service health check 通过后，再显式等待 user/db 就绪
         # 避免 psql "DROP SCHEMA" 在 DB user/db 未初始化时执行
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ env.PG_HOST_PORT }} -U topems_test; do
             sleep 1
           done
 
@@ -2723,12 +2730,12 @@ jobs:
           echo "|---------|-----|--------|--------|" >> $GITHUB_STEP_SUMMARY
           for migration_dir in $(find svc -type d -name "migrations" | sort); do
             service=$(echo "$migration_dir" | cut -d'/' -f2)
-            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
-            PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
+            PGPASSWORD=topems_test_secret psql -h localhost -p "${{ env.PG_HOST_PORT }}" -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
+            PGPASSWORD=topems_test_secret psql -h localhost -p "${{ env.PG_HOST_PORT }}" -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
             if sqlx migrate run --source "$migration_dir" --database-url "$DATABASE_URL"; then
               UP="✅"
-              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
-              PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
+              PGPASSWORD=topems_test_secret psql -h localhost -p "${{ env.PG_HOST_PORT }}" -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;" || true
+              PGPASSWORD=topems_test_secret psql -h localhost -p "${{ env.PG_HOST_PORT }}" -U topems_test -d topems_test -c "DROP SCHEMA IF EXISTS $service CASCADE; CREATE SCHEMA $service;" || true
               if sqlx migrate run --source "$migration_dir" --database-url "$DATABASE_URL"; then
                 echo "| $service | $UP | ✅ | ✅ Pass |" >> $GITHUB_STEP_SUMMARY
               else
@@ -2761,9 +2768,9 @@ jobs:
           done
 
           # 基线含多个 schema；重建整库，避免上一步 service 迁移残留造成 CREATE SCHEMA 冲突。
-          PGPASSWORD=topems_test_secret psql -h localhost -U topems_test -d postgres -v ON_ERROR_STOP=1 \
+          PGPASSWORD=topems_test_secret psql -h localhost -p "${{ env.PG_HOST_PORT }}" -U topems_test -d postgres -v ON_ERROR_STOP=1 \
             -c "DROP DATABASE IF EXISTS topems_test WITH (FORCE);"
-          PGPASSWORD=topems_test_secret createdb -h localhost -U topems_test topems_test
+          PGPASSWORD=topems_test_secret createdb -h localhost -p "${{ env.PG_HOST_PORT }}" -U topems_test topems_test
           # 生产服务运行角色在 CI 测试库不存在；部分迁移直接 GRANT 给它，先建 NOLOGIN 角色。
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
             || psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_app NOLOGIN;"
@@ -2830,9 +2837,10 @@ jobs:
       # 本作业不使用 sccache，覆盖全局 RUSTC_WRAPPER，避免 Setup Rust 未安装 sccache 时构建失败。
       RUSTC_WRAPPER: ''
       PGHOST: localhost
+      PGPORT: ${{ env.PG_HOST_PORT }}
       PGUSER: topems_test
       PGPASSWORD: topems_test_secret
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_hrm_smoke_test
+      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ env.PG_HOST_PORT }}/topems_hrm_smoke_test
       HRM_PORT: '18022'
       DEVELOPMENT_MODE: '1'
       APP_ENV: test
@@ -2846,7 +2854,7 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "${{ env.PG_HOST_PORT }}:5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
@@ -2867,7 +2875,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ env.PG_HOST_PORT }} -U topems_test; do
             sleep 1
           done
 
