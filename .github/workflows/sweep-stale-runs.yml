@@ -24,10 +24,19 @@ concurrency:
 jobs:
   sweep:
     name: Sweep · 旧 queued run 清扫
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    # [K36] 清扫器不能排在它要清扫的那条队列里。2026-12-11 实测：sweeper 跑在
+    # self-hosted/topems-ci 上，池被 86 条 queued run 占满后 sweeper 自身也变成 queued
+    # （`Sweep Stale Runs` 1 条），于是「队列需要它 → 它在队列里」自我死锁，main 的 CI
+    # 连续 35 条 queued、一条都没起跑。改用 GitHub 托管 runner（公开仓库免费额度、
+    # 单 job 秒级）后清扫与业务池彻底解耦；脚本只调 REST，不需要内网、数据库或自建工具链。
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+        with:
+          # 只取脚本本体：托管 runner 上没有 node_modules / Rust 工具链，全量 checkout 白白拉几百 MB
+          sparse-checkout: scripts/ci/sweep-stale-runs.py
+          sparse-checkout-cone-mode: false
 
       - name: Sweep superseded queued runs
         env:
