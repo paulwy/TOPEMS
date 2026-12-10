@@ -632,7 +632,6 @@ pub async fn get_widget_data(
             return err_json(500, &format!("Failed to get widget: {}", e));
         }
     };
-    drop(tx);
 
     match row {
         Some(row) => {
@@ -680,7 +679,7 @@ pub async fn get_widget_data(
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string());
 
-            let chart_service = ChartService::new(state.pool.clone());
+            let chart_service = ChartService::new();
             #[allow(deprecated)]
             let chart_query = ChartQuery {
                 chart_type,
@@ -695,7 +694,7 @@ pub async fn get_widget_data(
 
             // 查询失败时不能再以 success:true 回一个带 error 的 payload：
             // 调用方只看 success 就会把空图表当正常结果存下来。
-            let payload = match chart_service.generate_chart(chart_query).await {
+            let payload = match chart_service.generate_chart(&mut *tx, chart_query).await {
                 Ok(chart_result) => serde_json::to_value(&chart_result).unwrap_or_default(),
                 Err(e) => {
                     warn!("Failed to generate chart for widget {}: {}", id, e);
@@ -785,11 +784,10 @@ pub async fn get_widget_data_realtime(
             return err_json(500, &format!("Failed to get widget: {}", e));
         }
     };
-    drop(tx);
 
     match row {
         Some(row) => {
-            let chart_service = ChartService::new(state.pool.clone());
+            let chart_service = ChartService::new();
 
             let chart_type = match row.widget_type.as_str() {
                 "chart-bar" => ChartType::Bar,
@@ -841,7 +839,9 @@ pub async fn get_widget_data_realtime(
                 columns: vec![],
             };
 
-            match chart_service.generate_chart(chart_query).await {
+            let chart_outcome = chart_service.generate_chart(&mut *tx, chart_query).await;
+            let _ = tx.rollback().await;
+            match chart_outcome {
                 Ok(chart_result) => {
                     let payload = serde_json::to_value(&chart_result).unwrap_or_default();
                     let ttl = row.cache_ttl_seconds.unwrap_or(60) as i64;

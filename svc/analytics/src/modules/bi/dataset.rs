@@ -753,6 +753,7 @@ pub async fn get_dataset_preview(
     // 与 /api/bi/datasets/query 同一条执行路径：只读事务 + 15s 超时 + limit，不返回假成功。
     match tokio::time::timeout(
         std::time::Duration::from_secs(15),
+        // tenant-system: BI 用户 SQL 必须独立只读事务执行；execute_bi_sql 在拿到连接后立即 set_config('app.tenant_id', …, is_local=true) 并在出口强制 ROLLBACK，租户绑定不依赖请求事务
         execute_bi_sql(&state.pool, &sql_query, limit, 0, tenant_id),
     )
     .await
@@ -874,6 +875,7 @@ pub async fn query_dataset(
     let started = std::time::Instant::now();
     match tokio::time::timeout(
         std::time::Duration::from_secs(15),
+        // tenant-system: BI 用户 SQL 必须独立只读事务执行；execute_bi_sql 在拿到连接后立即 set_config('app.tenant_id', …, is_local=true) 并在出口强制 ROLLBACK，租户绑定不依赖请求事务
         execute_bi_sql(&state.pool, &sql, limit, offset, tenant_id),
     )
     .await
@@ -1129,6 +1131,7 @@ pub async fn test_sql_query(
     let tenant_id = tenant_id_from_claims(&claims);
     match tokio::time::timeout(
         std::time::Duration::from_secs(15),
+        // tenant-system: BI 用户 SQL 必须独立只读事务执行；execute_bi_sql 在拿到连接后立即 set_config('app.tenant_id', …, is_local=true) 并在出口强制 ROLLBACK，租户绑定不依赖请求事务
         execute_bi_sql(&state.pool, sql, 100, 0, tenant_id),
     )
     .await

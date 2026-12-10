@@ -202,9 +202,7 @@ async fn handle_dashboard_socket(
             vec![]
         }
     };
-    drop(widget_scope);
-
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
     let mut widget_data = Vec::new();
 
     for widget in &widgets {
@@ -262,7 +260,10 @@ async fn handle_dashboard_socket(
                 columns: vec![],
             };
 
-            match chart_service.generate_chart(chart_query).await {
+            match chart_service
+                .generate_chart(&mut widget_scope, chart_query)
+                .await
+            {
                 Ok(chart_result) => {
                     let val = serde_json::to_value(&chart_result).unwrap_or_default();
                     let ttl = widget.cache_ttl_seconds.unwrap_or(60) as i64;
@@ -374,9 +375,7 @@ async fn refresh_widget_data(state: &AppState, dashboard_id: Uuid) -> Vec<serde_
         Ok(rows) => rows,
         Err(_) => return vec![],
     };
-    drop(widget_scope);
-
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
     let mut widget_data = Vec::new();
 
     for widget in widgets {
@@ -433,7 +432,10 @@ async fn refresh_widget_data(state: &AppState, dashboard_id: Uuid) -> Vec<serde_
             columns: vec![],
         };
 
-        let payload = match chart_service.generate_chart(chart_query).await {
+        let payload = match chart_service
+            .generate_chart(&mut widget_scope, chart_query)
+            .await
+        {
             Ok(chart_result) => {
                 let val = serde_json::to_value(&chart_result).unwrap_or_default();
                 let ttl = widget.cache_ttl_seconds.unwrap_or(60) as i64;
