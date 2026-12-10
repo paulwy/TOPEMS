@@ -1,0 +1,64 @@
+# DB 静默归默认值存量清单
+
+由 `python3 scripts/ci/report-silent-db-default.py --write` 生成，勿手改。
+
+## 口径
+
+- 命中：同一语句内是 DB 查询（`fetch_one` / `fetch_all` / `fetch_optional` / `query_scalar` / `query_as` / `fetch(`），`.await` 后直接 `.unwrap_or(...)` / `.unwrap_or_default(...)`；
+- 排除：unwrap 表达式内带 `tracing::` 的（属有意降级，至少留下日志）；
+- 未区分主数据与附属指标，逐条处置时按 handler 语义判断。
+
+## 现状：133 处 / 77 个文件
+
+处置口径：主数据（列表、详情、统计主值）失败必须返回真实 5xx，不允许按默认值假装成功；附属指标（趋势、排行、次要计数）若保留降级，必须留下 `tracing::warn` 并按「指标不可用」呈现，不能与真实的 0 混同。
+
+## 按文件分布（Top 40）
+
+| 处数 | 文件 |
+|---:|---|
+| 14 | `svc/unified-core/src/modules/tenant/handlers.rs` |
+| 7 | `svc/tms/src/modules/analytics.rs` |
+| 4 | `svc/communication/src/notification_group.rs` |
+| 4 | `svc/crm/src/modules/opportunity.rs` |
+| 4 | `svc/finance/src/modules/operational.rs` |
+| 4 | `svc/mobile/src/modules/approval.rs` |
+| 4 | `svc/wms/src/modules/analytics.rs` |
+| 3 | `svc/finance/src/modules/reconcile_orders.rs` |
+| 3 | `svc/pdm/src/event_handlers/mod.rs` |
+| 3 | `lib/shared-event/src/event/commit_retry.rs` |
+| 2 | `svc/analytics/src/modules/bi/dataset.rs` |
+| 2 | `svc/communication/src/notification_digest.rs` |
+| 2 | `svc/ehs/src/modules/hazardous_material.rs` |
+| 2 | `svc/ehs/src/modules/occupational_health.rs` |
+| 2 | `svc/erp/src/modules/customer.rs` |
+| 2 | `svc/erp/src/modules/sales_order.rs` |
+| 2 | `svc/finance/src/modules/voucher_template.rs` |
+| 2 | `svc/finance/src/modules/voucher_template_entries.rs` |
+| 2 | `svc/hrm/src/modules/payroll.rs` |
+| 2 | `svc/hrm/src/services/employee_service.rs` |
+| 2 | `svc/mes/src/modules/quality_management/patrol.rs` |
+| 2 | `svc/scm/src/modules/draft_line_fill.rs` |
+| 2 | `svc/scm/src/modules/purchase_order_integrity.rs` |
+| 2 | `svc/unified-core/src/modules/iam/user/models.rs` |
+| 2 | `svc/unified-core/src/modules/system_audit/mod.rs` |
+| 2 | `svc/wms/src/modules/sync_records.rs` |
+| 1 | `svc/communication/src/notification_provider.rs` |
+| 1 | `svc/communication/src/notification_webhook.rs` |
+| 1 | `svc/crm/src/modules/customer.rs` |
+| 1 | `svc/ehs/src/modules/occupational_disease.rs` |
+| 1 | `svc/hrm/src/modules/contract.rs` |
+| 1 | `svc/hrm/src/modules/directory.rs` |
+| 1 | `svc/hrm/src/modules/training.rs` |
+| 1 | `svc/integration/src/external_erp.rs` |
+| 1 | `svc/lims/src/modules/instrument_data/statistics.rs` |
+| 1 | `svc/lims/src/modules/integration.rs` |
+| 1 | `svc/lims/src/modules/sample_barcode.rs` |
+| 1 | `svc/master-data/src/modules/disaster_v56.rs` |
+| 1 | `svc/master-data/src/modules/lineage_v52.rs` |
+| 1 | `svc/master-data/src/modules/metadata_v60.rs` |
+
+## 分批建议
+
+1. 统计/看板类接口（`*/analytics.rs`、`*stats.rs`、`dashboard_*`）：失败即 5xx，避免「没数据」误判；
+2. 列表接口的分页 `total`：失败即 5xx，避免页数与条目自相矛盾；
+3. 附属指标：保留降级但补 `tracing::warn` + 显式标记，逐步收敛。

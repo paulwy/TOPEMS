@@ -1986,6 +1986,29 @@ unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 �
 `check-i18n.cjs`（7-in-1）PASS；`check-design-tokens` 偏差 0；
 四个后端轻量门禁全绿。池 v283 不变：585 候选 / 581 下线候选。
 
+## 第五十八批：DB 静默归默认值治理第一刀（v284，PR #1226）
+
+状态码失真清零后，剩下同类「失败伪装成功」是 DB 查询错误被 `.unwrap_or(0)` / `.unwrap_or_default()`
+静默吞掉，接口返回 200 与默认值（如「0 条」「0 个实例」），前端误判为「真的没数据」。
+
+### 处理
+
+- 新增只读巡检 `scripts/ci/report-silent-db-default.py`（不进阻断门禁）：判定「DB 调用 + `.await`
+  紧跟 `unwrap_or*`」且 unwrap 表达式内无 `tracing::` 的位置，`--write` 输出
+  `docs/quality/silent-db-default-inventory.md`（当前 133 处 / 77 文件）；
+- `svc/mobile/src/modules/stats.rs`：16 条统计语句（`COUNT(*)` 取 `Option<i64>` 后再
+  `.unwrap_or(0)`）改为 `match` + DB 错误返回 500，覆盖 8 个统计 handler；
+- `svc/unified-core/src/modules/flow/monitor.rs`：6 处（`total_instances`、节点统计、瓶颈节点、
+  效率 `total`、30 天趋势、用户统计）改为 `match` + `ApiResponse::from(TopemsError::Internal(..))`；
+- 同文件里带 `tracing::warn!` 的降级项（如 `running_instances`、`by_status`）保持原样：那是有意降级，
+  至少留下了日志，属第二批（补「指标不可用」标记）处理范围。
+
+### 本批结论（第五十八批）
+
+`cargo check -p topems-mobile` / `-p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；
+mobile 单测 532 passed；unified-core 1173 passed / 1 failed（PG 28P01 已知）；四个轻量门禁全绿；
+池 v284 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
