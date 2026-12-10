@@ -1750,7 +1750,7 @@ pub async fn create_stock_record(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let material: Option<(String, Option<String>)> = sqlx::query_as(
+    let material: Option<(String, Option<String>)> = match sqlx::query_as(
         "SELECT name, unit FROM ehs.qa_ehs_hazardous_materials \
          WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -1758,7 +1758,13 @@ pub async fn create_stock_record(
     .bind(tenant)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("关联危险品查询失败: {}", e);
+            return ApiResponse::server_error("查询关联危险品失败");
+        }
+    };
     let (material_name, material_unit) = match material {
         Some(v) => v,
         None => return ApiResponse::bad_request("关联的危险品不存在"),
@@ -2671,7 +2677,7 @@ pub async fn delete_material_category(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let name: Option<String> = sqlx::query_scalar(
+    let name: Option<String> = match sqlx::query_scalar(
         "SELECT name FROM ehs.qa_ehs_material_categories \
          WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -2679,7 +2685,13 @@ pub async fn delete_material_category(
     .bind(tenant)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("危险品分类查询失败: {}", e);
+            return ApiResponse::server_error("查询危险品分类失败");
+        }
+    };
     let name = match name {
         Some(v) => v,
         None => return ApiResponse::not_found("危险品分类不存在"),

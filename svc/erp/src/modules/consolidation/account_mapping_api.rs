@@ -67,7 +67,7 @@ fn strip_pattern(patterns: &[String]) -> Vec<String> {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/consolidation/account-mappings",
+    path = "/api/erp/consolidation/account-mappings",
     tag = "Consolidation",
     responses((status = 200, description = "科目映射（含现金流量科目前缀）", body = ApiResponse<serde_json::Value>))
 )]
@@ -121,11 +121,14 @@ pub async fn list_account_mappings(
         .collect();
     drop(guard);
 
-    ApiResponse::success(serde_json::json!(AccountMappingView {
-        source: source.to_string(),
-        rules: views,
-        cash_prefixes: strip_pattern(&account_mapping::cash_patterns(&rules)),
-    }), "科目映射")
+    ApiResponse::success(
+        serde_json::json!(AccountMappingView {
+            source: source.to_string(),
+            rules: views,
+            cash_prefixes: strip_pattern(&account_mapping::cash_patterns(&rules)),
+        }),
+        "科目映射",
+    )
 }
 
 fn build_from_rows(rows: &[(String, String, String, Option<String>)]) -> Option<Vec<Rule>> {
@@ -147,7 +150,7 @@ fn build_from_rows(rows: &[(String, String, String, Option<String>)]) -> Option<
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:consolidation-report:write"])),
-    path = "/erp/consolidation/account-mappings",
+    path = "/api/erp/consolidation/account-mappings",
     tag = "Consolidation",
     request_body = serde_json::Value,
     responses((status = 200, description = "新增或更新一条科目映射", body = ApiResponse<serde_json::Value>))
@@ -159,10 +162,9 @@ pub async fn upsert_account_mapping(
     headers: HeaderMap,
     Json(req): Json<UpsertAccountMappingRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = require_action_permission::<serde_json::Value>(
-        &claims,
-        "erp:consolidation-report:write",
-    ) {
+    if let Err(e) =
+        require_action_permission::<serde_json::Value>(&claims, "erp:consolidation-report:write")
+    {
         return e.0;
     }
 
@@ -178,9 +180,7 @@ pub async fn upsert_account_mapping(
         );
     };
     let Some(side) = BalanceSide::from_code(&req.balance_side) else {
-        return ApiResponse::bad_request(
-            "balance_side 仅支持 debit / credit / contra_debit",
-        );
+        return ApiResponse::bad_request("balance_side 仅支持 debit / credit / contra_debit");
     };
 
     let mut guard = txn_arc.lock().await;
@@ -219,7 +219,14 @@ pub async fn upsert_account_mapping(
         }
     };
 
-    log_audit(&state.system_pool, "upsert", "consolidation_account_mapping", None, &headers).await;
+    log_audit(
+        &state.system_pool,
+        "upsert",
+        "consolidation_account_mapping",
+        None,
+        &headers,
+    )
+    .await;
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("事务提交失败: {}", e);
@@ -240,7 +247,7 @@ pub async fn upsert_account_mapping(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:consolidation-report:write"])),
-    path = "/erp/consolidation/account-mappings/{prefix}",
+    path = "/api/erp/consolidation/account-mappings/{prefix}",
     tag = "Consolidation",
     params(("prefix" = String, Path, description = "科目前缀，如 1002")),
     responses((status = 200, description = "删除一条科目映射（软删除）", body = ApiResponse<serde_json::Value>))
@@ -252,10 +259,9 @@ pub async fn delete_account_mapping(
     Path(prefix): Path<String>,
     headers: HeaderMap,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = require_action_permission::<serde_json::Value>(
-        &claims,
-        "erp:consolidation-report:write",
-    ) {
+    if let Err(e) =
+        require_action_permission::<serde_json::Value>(&claims, "erp:consolidation-report:write")
+    {
         return e.0;
     }
 
@@ -287,7 +293,14 @@ pub async fn delete_account_mapping(
         return ApiResponse::not_found("该科目前缀没有配置映射");
     }
 
-    log_audit(&state.system_pool, "delete", "consolidation_account_mapping", None, &headers).await;
+    log_audit(
+        &state.system_pool,
+        "delete",
+        "consolidation_account_mapping",
+        None,
+        &headers,
+    )
+    .await;
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("事务提交失败: {}", e);
@@ -317,7 +330,12 @@ mod tests {
 
     #[test]
     fn build_from_rows_rejects_unknown_field() {
-        let rows = vec![("1002".to_string(), "no_such_field".to_string(), "debit".to_string(), None)];
+        let rows = vec![(
+            "1002".to_string(),
+            "no_such_field".to_string(),
+            "debit".to_string(),
+            None,
+        )];
         assert!(build_from_rows(&rows).is_none());
     }
 

@@ -187,7 +187,7 @@ pub async fn list_datasets(
     match result {
         Ok(datasets) => {
             let count_tenant_pred = tenant_scope.sql_predicate("tenant_id", "$4");
-            let total = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+            let total = match sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
                 "SELECT COUNT(*) FROM bi.analytics_datasets WHERE deleted_at IS NULL AND ($1::text IS NULL OR name ILIKE $1) AND ($2::text IS NULL OR status = $2) AND ($3::uuid IS NULL OR datasource_id = $3) AND {}",
                 count_tenant_pred
             )))
@@ -197,7 +197,13 @@ pub async fn list_datasets(
             .bind_tenant_scope(&tenant_scope)
             .fetch_one(&mut db_scope)
             .await
-            .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("数据集列表统计失败: {}", e);
+            return ApiResponse::server_error("获取数据集列表失败");
+        }
+    };
 
             ApiResponse::success(
                 ListResponse::with_pagination(datasets, total, page, page_size),
@@ -976,7 +982,10 @@ async fn check_bi_sql_allowed(pool: &sqlx::PgPool, sql: &str) -> Result<(), Tope
     )
     .fetch_all(pool)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!("BI 注册表查询失败，按默认值处理: {}", e);
+        Default::default()
+    });
     let missing: Vec<&str> = tables
         .iter()
         .map(|(_, t)| t.as_str())
