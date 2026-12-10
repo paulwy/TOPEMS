@@ -56,11 +56,11 @@ on:
 # push 子集（2026-12-07，A 方案）：取消策略只把「排队爆炸」伪装成「全 cancelled」，
 # 真正约束是托管 runner 并发槽。main 每条 push 原本扇出 6 条 workflow ≈ 60 job，
 # 排队 9+ run / 0 在跑。因此：
-#   - 本 workflow 在 push 上收敛为 20 个阻塞 job：changes、rust-lint、cargo-check、
+#   - 本 workflow 在 push 上收敛为 19 个阻塞 job：changes、rust-lint、cargo-check、
 #     rust-test、frontend-lint/design-system-check/typecheck/test、connection-governance、
 #     config-registry-gate、openapi-security-ratchet、runtime-sql-contract-gate、
 #     date-type-audit、nullable-nonoption-gate、schema-boundary-gate、schema-defense-gate、
-#     axum-layer-gate、error-handling-gate、silent-fallback-gate、quality-gate。
+#     axum-layer-gate、error-silent-gate、quality-gate。
 #     其余 job（rust-smoke、shellcheck、mes-online-check、db-tests、schema-defense-drift、
 #     seed-quality、cargo-test、rust-audit、cargo-deny、frontend-audit、openapi-gate、
 #     i18n-quality-gate、permission-matrix-gate、menu-health-gate、api-audit-gate、
@@ -3019,26 +3019,36 @@ jobs:
             apps/desktop/src-tauri/target/release/topems-desktop*
 
   # ──────────────────────────────────────────────────────────────────────────
-  # Gate T · 统一错误出口（V517）
+  # Gate TS · 统一错误出口 + 查询静默归零（2026-12-10 合并）
   #
-  # 背景：svc 层有 692 处把原始 SQL/IO 错误直接回给客户端的信息泄露形态
-  #       （307 处 format! 拼接 + 385 处 <err>.to_string()），以及 3558 处
-  #       手写错误响应导致错误码语义不可控。
+  # 原来 error-handling-gate（Gate T）与 silent-fallback-gate（Gate SZ）是两个 job，
+  # if / runs-on / 完整历史 checkout / setup-node 逐字相同，各 checkout 一遍仓库、
+  # 各占一个 lane-2 槽。两者都依赖 `fetch-depth: 0`（--changed-only 要拿 origin/main
+  # 定位基线，浅克隆会静默放行 = 假绿），合并后这份深历史只拉一次。
   #
-  # 本门禁只拦「本次改动新增」的违规，存量按基线逐步清退，不阻塞既有 PR。
-  # 决策依据：docs/architecture/unified-error-handling-decision.md
-  # 基线文件：scripts/ci/error-handling-baseline.json
+  # Gate T 背景（V517）：svc 层 692 处把原始 SQL/IO 错误直接回给客户端的信息泄露形态
+  #   （307 处 format! 拼接 + 385 处 <err>.to_string()），以及 3558 处手写错误响应
+  #   导致错误码语义不可控。只拦「本次改动新增」，存量按基线清退。
+  #   决策依据 docs/architecture/unified-error-handling-decision.md
+  #   基线 scripts/ci/error-handling-baseline.json
+  #
+  # Gate SZ 背景：2026-11-19 batch2 把 public.alerts 当死表 DROP，而 svc/monitor 有
+  #   38 处代码仍在读写它；DB 查询结果被 unwrap_or(默认值)/unwrap_or_default()/
+  #   ok().flatten() 压平且窗口内无 warn!/error! → 拦截。存量按基线只减不增。
+  #   基线 scripts/ci/silent-fallback-baseline.json
   #
   # 本地自查等价命令：node scripts/ci/check-error-handling.cjs
+  #                    node scripts/ci/check-silent-fallback.mjs
   # ──────────────────────────────────────────────────────────────────────────
-  error-handling-gate:
-    name: Gate T · 统一错误出口（错误泄露 / 业务层 anyhow）
+  error-silent-gate:
+    name: Gate TS · 统一错误出口 + 查询静默归零
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
         with:
-          # 必须完整历史：--changed-only 依赖 origin/main 定位基线，
+          # 必须完整历史：两条 --changed-only 都依赖 origin/main 定位基线，
           # 浅克隆会让 diff 取不到而静默放行（假绿）。
           fetch-depth: 0
 
@@ -3051,46 +3061,50 @@ jobs:
           package-manager-cache: false
 
       - name: "Run 统一错误出口检查（--changed-only · 仅拦新增）"
+        id: err_handling
+        continue-on-error: true
         run: node scripts/ci/check-error-handling.cjs --changed-only
 
-  # ──────────────────────────────────────────────────────────────────────────
-  # Gate SZ · 查询失败静默归零
-  #
-  # 背景：2026-11-19 batch2 把 public.alerts 当死表 DROP，而 svc/monitor 有 38 处
-  #       代码仍在读写它。告警计数走
-  #         sqlx::query_scalar(..).fetch_one(..).await.unwrap_or(0)
-  #       42P01 被吞成 0，于是「告警数恒为 0」这个信号 13 天没有任何报错，
-  #       直到 /api/monitor/alerts 直接 500 才被发现。
-  #
-  # 规则：DB 查询结果被 unwrap_or(默认值)/unwrap_or_default()/ok().flatten()
-  #       压平，且语句窗口内没有 warn!/error! → 拦截。
-  # 存量按基线放行（只减不增），不阻塞既有 PR。
-  # 基线文件：scripts/ci/silent-fallback-baseline.json
-  # 本地自查等价命令：node scripts/ci/check-silent-fallback.mjs
-  # ──────────────────────────────────────────────────────────────────────────
-  silent-fallback-gate:
-    name: Gate SZ · 查询失败静默归零
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          # 必须完整历史：--changed-only 依赖 origin/main 定位基线
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
-          package-manager-cache: false
-
-      - name: 自检判定规则
+      - name: 自检判定规则（silent-fallback）
+        id: sf_selftest
+        continue-on-error: true
         run: node scripts/ci/check-silent-fallback.mjs --selftest
 
       - name: "Run 查询失败静默归零检查（--changed-only · 仅拦新增）"
+        id: sf_changed
+        continue-on-error: true
         run: node scripts/ci/check-silent-fallback.mjs --changed-only
+
+      - name: 汇总判定（任一检查 failure 即红）
+        if: always()
+        run: |
+          FAILED=0
+          echo "| 检查项 | 结果 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          for pair in \
+            "Gate T · 统一错误出口=${{ steps.err_handling.outcome }}" \
+            "Gate SZ · 自检判定规则=${{ steps.sf_selftest.outcome }}" \
+            "Gate SZ · 查询失败静默归零=${{ steps.sf_changed.outcome }}"; do
+            label=${pair%%=*}
+            outcome=${pair#*=}
+            case "$outcome" in
+              failure|timed_out)
+                echo "| $label | ❌ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+                FAILED=1
+                ;;
+              skipped)
+                echo "| $label | ⏭ skipped |" >> "$GITHUB_STEP_SUMMARY"
+                ;;
+              *)
+                echo "| $label | ✅ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+                ;;
+            esac
+          done
+          if [ "$FAILED" -ne 0 ]; then
+            echo "错误出口 / 静默归零门禁存在失败项，见上表"
+            exit 1
+          fi
+          echo "Gate TS 全部通过"
 
   # ──────────────────────────────────────────────────────────────────────────
   # Gate ST · 门禁自证（selftest）
@@ -3168,8 +3182,7 @@ jobs:
       - hrm-setup-smoke
       - desktop-build
       - changelog-gate
-      - error-handling-gate
-      - silent-fallback-gate
+      - error-silent-gate
       - status-provenance-gate
       - gate-selftest
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
@@ -3237,8 +3250,7 @@ jobs:
           echo "| HRM Setup API Smoke (P3-7 · 六场景) | ${{ needs.hrm-setup-smoke.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Desktop Build | ${{ needs.desktop-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| CHANGELOG 发布校验 (P2-3 · tag only) | ${{ needs.changelog-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gate T · 统一错误出口 (错误泄露 / 业务层 anyhow · V517) | ${{ needs.error-handling-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gate SZ · 查询失败静默归零 (静默 unwrap_or 兜底) | ${{ needs.silent-fallback-gate.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Gate TS · 统一错误出口 + 查询静默归零 (V517 / 静默 unwrap_or 兜底) | ${{ needs.error-silent-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Gate SP · 前端状态值出处 (同域服务/库约束/白名单) | ${{ needs.status-provenance-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| SQLx Cache Freshness (D-track · advisory · non-blocking) | ${{ steps.sqlx-cache.outputs.status || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3263,7 +3275,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); only fail on failure/cancelled.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-silent-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           FAILED=false
           for result in $RESULTS; do
@@ -3558,8 +3570,7 @@ jobs:
       - design-system-check
       - i18n-quality-gate
       - axum-layer-gate
-      - error-handling-gate
-      - silent-fallback-gate
+      - error-silent-gate
       - status-provenance-gate
       - gate-selftest
       - environment-check
@@ -3640,8 +3651,7 @@ jobs:
       - migration-test
       - hrm-setup-smoke
       - desktop-build
-      - error-handling-gate
-      - silent-fallback-gate
+      - error-silent-gate
       - status-provenance-gate
       - gate-selftest
       - quality-gate
