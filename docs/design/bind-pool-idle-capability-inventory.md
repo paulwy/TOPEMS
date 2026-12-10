@@ -1940,3 +1940,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v316（写静默口径收紧到生产代码，585/580，PR #1355）
 
 巡检跳过 `#[cfg(test)]` 模块，剔除 10 处测试内丢弃。存量 188/96。
+
+## v317（业务副驾静默收口，585/580，PR #1356）
+
+`business_copilot_handlers.rs` 10 处：6 处 500、4 处 warn。写静默存量 181/95。

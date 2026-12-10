@@ -2750,6 +2750,17 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 存量 198/98 → **188/96**（A 99 / B 89）。口径收紧而非放宽。
 
+## 第九十一批：业务副驾 10 处静默改真实处理（v317，PR #1356）
+
+### 处理
+
+`ai/handlers/business_copilot_handlers.rs` commit 丢弃 10 处：写 6 处 500，读 4 处 warn。
+`manager.create_session` 返回非 Result，保留并加注释。
+
+### 本批结论（第九十一批）
+
+写静默存量 188/96 → **181/95**（A 99 / B 82）。无 spec 改动。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
