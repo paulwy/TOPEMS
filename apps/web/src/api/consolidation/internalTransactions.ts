@@ -25,6 +25,8 @@ export interface InternalTransaction {
   to_company_id: string;
   to_company_name?: string | null;
   transaction_type: string;
+  /** 仅资金划转（cash_transfer）有值：operating/investing/financing */
+  cash_flow_item?: string | null;
   description?: string | null;
   amount: string | number;
   currency: string;
@@ -62,7 +64,9 @@ export interface CreateInternalTransactionPayload {
   period: string;
   from_company_id: string;
   to_company_id: string;
-  transaction_type: 'current_account' | 'sale_purchase';
+  transaction_type: 'current_account' | 'sale_purchase' | 'cash_transfer';
+  /** 资金划转必填，其余类型后端拒绝填写 */
+  cash_flow_item?: 'operating' | 'investing' | 'financing';
   description?: string;
   amount: number;
   currency?: string;

@@ -57,6 +57,13 @@ const STATUS_META: Record<
 const TYPE_LABELS: Record<string, string> = {
   current_account: i18n.t('finance.internal_transactions_page.k23'),
   sale_purchase: i18n.t('finance.internal_transactions_page.k24'),
+  cash_transfer: i18n.t('finance.internal_transactions_page.k49'),
+};
+
+const CASH_FLOW_LABELS: Record<string, string> = {
+  operating: i18n.t('finance.internal_transactions_page.k51'),
+  investing: i18n.t('finance.internal_transactions_page.k52'),
+  financing: i18n.t('finance.internal_transactions_page.k53'),
 };
 
 const InternalTransactionsPage: React.FC = () => {
@@ -76,7 +83,8 @@ const InternalTransactionsPage: React.FC = () => {
     transactionDate: '',
     fromCompanyId: '',
     toCompanyId: '',
-    transactionType: 'current_account' as 'current_account' | 'sale_purchase',
+    transactionType: 'current_account' as 'current_account' | 'sale_purchase' | 'cash_transfer',
+    cashFlowItem: '' as '' | 'operating' | 'investing' | 'financing',
     amount: '',
     currency: 'CNY',
     description: '',
@@ -127,6 +135,7 @@ const InternalTransactionsPage: React.FC = () => {
         fromCompanyId: '',
         toCompanyId: '',
         transactionType: 'current_account',
+        cashFlowItem: '',
         amount: '',
         currency: 'CNY',
         description: '',
@@ -144,12 +153,14 @@ const InternalTransactionsPage: React.FC = () => {
   const companyConflict = form.fromCompanyId !== '' && form.fromCompanyId === form.toCompanyId;
   const amountValue = Number(form.amount);
   const amountValid = form.amount.trim() !== '' && Number.isFinite(amountValue) && amountValue > 0;
+  const cashFlowRequired = form.transactionType === 'cash_transfer';
   const createValid =
     periodValid &&
     !companyConflict &&
     amountValid &&
     form.fromCompanyId !== '' &&
-    form.toCompanyId !== '';
+    form.toCompanyId !== '' &&
+    (!cashFlowRequired || form.cashFlowItem !== '');
 
   const submitCreate = () => {
     if (!createValid) return;
@@ -160,6 +171,7 @@ const InternalTransactionsPage: React.FC = () => {
       from_company_id: form.fromCompanyId,
       to_company_id: form.toCompanyId,
       transaction_type: form.transactionType,
+      cash_flow_item: form.cashFlowItem === '' ? undefined : form.cashFlowItem,
       amount: amountValue,
       currency: form.currency || 'CNY',
       description: form.description.trim() || undefined,
@@ -323,6 +335,9 @@ const InternalTransactionsPage: React.FC = () => {
                       </TableCell>
                       <TableCell>
                         {TYPE_LABELS[row.transaction_type] ?? row.transaction_type}
+                        {row.cash_flow_item
+                          ? ` · ${CASH_FLOW_LABELS[row.cash_flow_item] ?? row.cash_flow_item}`
+                          : ''}
                       </TableCell>
                       <TableCell align='right'>
                         {String(row.amount)} {row.currency}
@@ -497,13 +512,36 @@ const InternalTransactionsPage: React.FC = () => {
               onChange={(e) =>
                 setForm((prev) => ({
                   ...prev,
-                  transactionType: e.target.value as 'current_account' | 'sale_purchase',
+                  transactionType: e.target.value as
+                    'current_account' | 'sale_purchase' | 'cash_transfer',
+                  // 非资金划转不允许带现金流量项目，切换时立即清空，避免提交被后端拒绝
+                  cashFlowItem: e.target.value === 'cash_transfer' ? prev.cashFlowItem : '',
                 }))
               }
             >
               <MenuItem value='current_account'>{TYPE_LABELS.current_account}</MenuItem>
               <MenuItem value='sale_purchase'>{TYPE_LABELS.sale_purchase}</MenuItem>
+              <MenuItem value='cash_transfer'>{TYPE_LABELS.cash_transfer}</MenuItem>
             </TextField>
+            {cashFlowRequired && (
+              <TextField
+                required
+                select
+                label={i18n.t('finance.internal_transactions_page.k50')}
+                value={form.cashFlowItem}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    cashFlowItem: e.target.value as 'operating' | 'investing' | 'financing',
+                  }))
+                }
+                helperText={i18n.t('finance.internal_transactions_page.k54')}
+              >
+                <MenuItem value='operating'>{CASH_FLOW_LABELS.operating}</MenuItem>
+                <MenuItem value='investing'>{CASH_FLOW_LABELS.investing}</MenuItem>
+                <MenuItem value='financing'>{CASH_FLOW_LABELS.financing}</MenuItem>
+              </TextField>
+            )}
             <Box sx={{ display: 'flex', gap: 2 }}>
               <TextField
                 required
