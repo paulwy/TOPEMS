@@ -347,9 +347,10 @@ mod tests {
             "debit".to_string(),
             Some("银行存款".to_string()),
         )];
-        let rules = build_from_rows(&rows).expect("valid rows");
-        assert_eq!(rules.len(), 1);
-        assert_eq!(rules[0].field, FinField::Cash);
-        assert_eq!(rules[0].side, BalanceSide::Debit);
+        let rules = build_from_rows(&rows);
+        assert_eq!(rules.as_ref().map(|v| v.len()), Some(1));
+        let rule = rules.as_deref().and_then(|v| v.first());
+        assert_eq!(rule.map(|r| r.field), Some(FinField::Cash));
+        assert_eq!(rule.map(|r| r.side), Some(BalanceSide::Debit));
     }
 }
