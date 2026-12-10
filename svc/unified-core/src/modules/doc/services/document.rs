@@ -1,8 +1,8 @@
 use chrono::{DateTime, Utc};
-use sqlx::{PgPool, Postgres, Result, Transaction};
+use sqlx::{Postgres, Result, Transaction};
 use topems_shared_auth::middleware::tenant_scope::{BindTenantScope, TenantScope};
 use topems_shared_db::audit::{AuditLogService, AuditOrigin, CreateAuditLogRequest};
-use topems_shared_db::scope::ScopedTxn;
+use topems_shared_db::scope::{Db, ScopedTxn};
 use uuid::Uuid;
 
 use super::super::models::{
@@ -31,58 +31,19 @@ pub enum RestoreVersionResult {
 }
 
 pub struct DocumentService {
-    pool: PgPool,
+    db: Db,
 }
 
 impl DocumentService {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    /// 只持受守卫句柄 `Db`：数据读写走调用方传入的请求事务，`db` 仅用于审计写入
+    /// （`AuditLogService::from_db` + `scope_with(txn)`）。不再持裸 `PgPool`。
+    pub fn new(db: Db) -> Self {
+        Self { db }
     }
 
-    /// 请求级租户作用域：本事务内 `SET LOCAL app.tenant_id`，事务内所有语句共用同一连接。
-    ///
-    /// 为什么必须是事务级（`set_config(..., true)`）而不是会话级：
-    /// `self.pool` 每次查询会从池里随机借一条连接，会话级 GUC 设在中间件独占的那条连接上，
-    /// 业务查询很可能借到另一条干净连接 → `app.tenant_id` 为空 → RLS 三分支全不成立 → 恒 0 行
-    /// （fail-closed，superadmin 也查不到）。事务级 GUC 随事务绑定连接，查询语句必然继承。
-    ///
-    /// 租户取值：普通用户传真实租户（命中 `tenant_id = current_setting('app.tenant_id')` 分支）；
-    /// superadmin / 无租户传 nil UUID（命中策略里的 `'00000000-0000-0000-0000-000000000000'` 全零旁路）。
-    async fn tenant_txn(&self, tenant_id: Option<Uuid>) -> Result<Transaction<'static, Postgres>> {
-        let mut tx = self.pool.begin().await?;
-        let rls_tenant = tenant_id
-            .map(|t| t.to_string())
-            .unwrap_or_else(|| Uuid::nil().to_string());
-        sqlx::query(
-            "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'off', true)",
-        )
-        .bind(rls_tenant)
-        .execute(&mut *tx)
-        .await?;
-        Ok(tx)
-    }
-
-    /// 按 [`TenantScope`] 开启事务：A/B 类走 `from_claims`（租户 / 超管系统通道 / 服务令牌系统通道），
-    /// C 类走 `require_tenant`。
-    ///
-    /// 系统通道同时置 `app.rls_system='on'`，供 SQL 里的显式系统通道谓词判定；
-    /// 租户通道置 `off` 并绑定真实租户，二者互斥，不存在「绑空就全量」的降级。
-    async fn scoped_txn(&self, scope: &TenantScope) -> Result<Transaction<'static, Postgres>> {
-        let mut tx = self.pool.begin().await?;
-        let rls_tenant = scope
-            .tenant_id()
-            .map(|t| t.to_string())
-            .unwrap_or_else(|| Uuid::nil().to_string());
-        sqlx::query(
-            "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', $2, true)",
-        )
-        .bind(rls_tenant)
-        .bind(if scope.is_system() { "on" } else { "off" })
-        .execute(&mut *tx)
-        .await?;
-        Ok(tx)
-    }
-
+    /// 服务不持连接池：读写一律用调用方传入的请求事务（`RlsTxnCell` 里那条独占连接，
+    /// GUC 由 tenant 中间件在事务内设好）。这样一次请求只占一条连接，写入随请求事务
+    /// 一起提交/回滚，也是 R2（modules 内裸池）清零的一部分。
     pub async fn list_documents(&self, scope: &mut ScopedTxn<'_>) -> Result<Vec<Document>> {
         // 隔离以显式租户条件为主路径，RLS 只作兜底：
         // 1) 显式条件不依赖 RLS 是否启用，测试库/误配置下仍能拦住跨租户读取；
@@ -129,6 +90,7 @@ impl DocumentService {
     /// 因此必须 JOIN 文档表做归属校验，否则任何一个租户都能凭 document_id 读到别人的版本。
     pub async fn list_versions(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         scope: &TenantScope,
         document_id: Uuid,
     ) -> Result<Vec<DocumentVersion>> {
@@ -140,18 +102,17 @@ impl DocumentService {
                WHERE v.document_id = $1 AND {predicate}
                ORDER BY v.version DESC"#
         );
-        let mut tx = self.scoped_txn(scope).await?;
         let mut query =
             sqlx::query_as::<_, DocumentVersion>(sqlx::AssertSqlSafe(sql)).bind(document_id);
         query = query.bind_tenant_scope(scope);
-        let rows = query.fetch_all(&mut *tx).await?;
-        tx.commit().await?;
+        let rows = query.fetch_all(txn.as_mut()).await?;
         Ok(rows)
     }
 
     /// 单版本详情（A/B 类读路径），归属校验同版本列表。
     pub async fn get_version(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         scope: &TenantScope,
         document_id: Uuid,
         version: i32,
@@ -163,24 +124,22 @@ impl DocumentService {
                JOIN public.core_doc_documents d ON d.id = v.document_id
                WHERE v.document_id = $1 AND v.version = $2 AND {predicate}"#
         );
-        let mut tx = self.scoped_txn(scope).await?;
         let mut query = sqlx::query_as::<_, DocumentVersion>(sqlx::AssertSqlSafe(sql))
             .bind(document_id)
             .bind(version);
         query = query.bind_tenant_scope(scope);
-        let row = query.fetch_optional(&mut *tx).await?;
-        tx.commit().await?;
+        let row = query.fetch_optional(txn.as_mut()).await?;
         Ok(row)
     }
 
     pub async fn create_document(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         req: CreateDocumentRequest,
         created_by: &str,
     ) -> Result<Document> {
         let id = Uuid::new_v4();
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let doc = sqlx::query_as::<_, Document>(
             r#"
             INSERT INTO public.core_doc_documents (id, tenant_id, title, folder_id, template_id, content, content_type, status, tags, description, created_by)
@@ -199,13 +158,13 @@ impl DocumentService {
         .bind(req.tags)
         .bind(req.description)
         .bind(Some(created_by.to_string()))
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
 
         // 新建即 v1：版本链从文档诞生的那一刻开始，历史解释无缺口。
         let version = doc.version.unwrap_or(1);
         Self::append_version(
-            &mut tx,
+            txn,
             doc.id,
             version,
             doc.content.as_deref().unwrap_or_default(),
@@ -214,8 +173,6 @@ impl DocumentService {
             None,
         )
         .await?;
-
-        tx.commit().await?;
         Ok(doc)
     }
 
@@ -226,13 +183,12 @@ impl DocumentService {
     /// 再追加本次保存版本，从而保证「上线前的内容」也能在历史里被解释，而不是凭空缺失。
     pub async fn update_document(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         document_id: Uuid,
         req: UpdateDocumentRequest,
         updated_by: &str,
     ) -> Result<Option<Document>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
-
         let snapshot = sqlx::query_as::<_, DocVersionSnapshot>(
             r#"SELECT version, content, created_by, created_at, updated_at
                FROM public.core_doc_documents
@@ -241,11 +197,10 @@ impl DocumentService {
         )
         .bind(tenant_id)
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
 
         let Some(snapshot) = snapshot else {
-            tx.rollback().await?;
             return Ok(None);
         };
 
@@ -253,12 +208,12 @@ impl DocumentService {
             "SELECT EXISTS(SELECT 1 FROM public.core_doc_document_versions WHERE document_id = $1)",
         )
         .bind(document_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
 
         if !has_history {
             Self::append_version(
-                &mut tx,
+                txn,
                 document_id,
                 snapshot.version.unwrap_or(1),
                 snapshot.content.as_deref().unwrap_or_default(),
@@ -288,11 +243,11 @@ impl DocumentService {
         .bind(next_version)
         .bind(tenant_id)
         .bind(document_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
 
         Self::append_version(
-            &mut tx,
+            txn,
             document_id,
             next_version,
             doc.content.as_deref().unwrap_or_default(),
@@ -301,13 +256,15 @@ impl DocumentService {
             None,
         )
         .await?;
-
-        tx.commit().await?;
         Ok(Some(doc))
     }
 
-    pub async fn delete_document(&self, tenant_id: Uuid, document_id: Uuid) -> Result<bool> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+    pub async fn delete_document(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        document_id: Uuid,
+    ) -> Result<bool> {
         // 文档与协作者在同一事务、同一时间戳软删。
         //
         // 此前只软删文档：协作者行留在表里，列表查询靠 join `d.deleted_at IS NULL`
@@ -322,11 +279,10 @@ impl DocumentService {
         )
         .bind(tenant_id)
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         let Some((deleted_at,)) = deleted else {
             // 不存在或已删除：不再重复打时间戳（旧实现会覆盖已删记录的 deleted_at）
-            tx.commit().await?;
             return Ok(false);
         };
         sqlx::query(
@@ -337,9 +293,8 @@ impl DocumentService {
         .bind(document_id)
         .bind(tenant_id)
         .bind(deleted_at)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(true)
     }
 
@@ -350,14 +305,13 @@ impl DocumentService {
     /// 且审计与恢复同事务提交，不会出现「恢复了但没留痕」。
     pub async fn restore_version(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         document_id: Uuid,
         version: i32,
         operator_id: Option<&str>,
         operator_name: &str,
     ) -> Result<RestoreVersionResult> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
-
         let snapshot = sqlx::query_as::<_, DocVersionSnapshot>(
             r#"SELECT version, content, created_by, created_at, updated_at
                FROM public.core_doc_documents
@@ -366,11 +320,10 @@ impl DocumentService {
         )
         .bind(tenant_id)
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
 
         let Some(snapshot) = snapshot else {
-            tx.rollback().await?;
             return Ok(RestoreVersionResult::DocumentNotFound);
         };
 
@@ -379,11 +332,10 @@ impl DocumentService {
         )
         .bind(document_id)
         .bind(version)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
 
         let Some(content) = content else {
-            tx.rollback().await?;
             return Ok(RestoreVersionResult::VersionNotFound);
         };
 
@@ -403,12 +355,12 @@ impl DocumentService {
         .bind(next_version)
         .bind(tenant_id)
         .bind(document_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
 
         // 恢复动作必须自身留痕：新版本 = 被恢复内容，摘要写明来源版本。
         Self::append_version(
-            &mut tx,
+            txn,
             document_id,
             next_version,
             &content,
@@ -434,11 +386,9 @@ impl DocumentService {
             "restored_version": version,
             "new_version": next_version,
         }));
-        AuditLogService::new(self.pool.clone())
-            .create_audit_log_with_txn(&mut tx, &audit_request)
+        AuditLogService::from_db(self.db.clone())
+            .create_audit_log_with_txn(txn, &audit_request)
             .await?;
-
-        tx.commit().await?;
         Ok(RestoreVersionResult::Restored(Box::new(doc)))
     }
 
@@ -499,6 +449,7 @@ impl DocumentService {
     /// 冲突（重复添加 / 改权限）不覆盖首次授权人。
     pub async fn upsert_collaborator(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         document_id: Uuid,
         user_id: Uuid,
@@ -506,7 +457,6 @@ impl DocumentService {
         role: &str,
         created_by: Option<&str>,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let row: Option<(Uuid, Uuid, Uuid, Option<String>, String, Option<String>, DateTime<Utc>, DateTime<Utc>)> =
         sqlx::query_as(
             r#"
@@ -530,9 +480,8 @@ impl DocumentService {
         .bind(user_name)
         .bind(role)
         .bind(created_by)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(
             |(id, doc, uid, name, role, created_by, created_at, updated_at)| {
                 serde_json::json!({
@@ -559,10 +508,10 @@ impl DocumentService {
     /// 写和读对不上，前端只能看到空列表。
     pub async fn list_collaborators(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         document_id: Uuid,
     ) -> Result<Vec<serde_json::Value>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let rows: Vec<(
             Uuid,
             Uuid,
@@ -585,9 +534,8 @@ impl DocumentService {
                 "#,
         )
         .bind(document_id)
-        .fetch_all(&mut *tx)
+        .fetch_all(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(rows
             .into_iter()
             .map(
@@ -611,6 +559,7 @@ impl DocumentService {
     /// 新增评论（支持一层回复：parent_id 指向同文档的另一条评论）。
     pub async fn create_comment(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         document_id: Uuid,
         author_id: Option<Uuid>,
@@ -618,7 +567,6 @@ impl DocumentService {
         parent_id: Option<Uuid>,
         content: &str,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         if let Some(parent) = parent_id {
             let exists: Option<Uuid> = sqlx::query_scalar(
                 "SELECT id FROM public.core_doc_document_comments \
@@ -626,10 +574,9 @@ impl DocumentService {
             )
             .bind(parent)
             .bind(document_id)
-            .fetch_optional(&mut *tx)
+            .fetch_optional(txn.as_mut())
             .await?;
             if exists.is_none() {
-                tx.commit().await?;
                 return Ok(None);
             }
         }
@@ -659,9 +606,8 @@ impl DocumentService {
         .bind(author_id)
         .bind(author_name)
         .bind(content)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(
             |(id, doc, parent, author, name, content, resolved, created_at)| {
                 serde_json::json!({
@@ -681,13 +627,13 @@ impl DocumentService {
     /// 更新评论：只允许改正文与已解决标记，两者都可缺省。
     pub async fn update_comment(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         document_id: Uuid,
         comment_id: Uuid,
         content: Option<String>,
         resolved: Option<bool>,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let row: Option<(Uuid, String, bool, DateTime<Utc>)> = sqlx::query_as(
             r#"
         UPDATE public.core_doc_document_comments
@@ -702,9 +648,8 @@ impl DocumentService {
         .bind(document_id)
         .bind(content)
         .bind(resolved)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(|(id, content, resolved, updated_at)| {
             serde_json::json!({
                 "id": id,
@@ -719,6 +664,7 @@ impl DocumentService {
     /// 创建分享链接：token 由调用方传入（UUID 去横线），落库唯一。
     pub async fn create_share(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         document_id: Uuid,
         created_by: &str,
@@ -728,7 +674,6 @@ impl DocumentService {
         token: &str,
         expires_at: Option<DateTime<Utc>>,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let row: Option<(Uuid, Uuid, String, Option<String>, String, String, Option<DateTime<Utc>>, Option<String>, DateTime<Utc>)> =
         sqlx::query_as(
             r#"
@@ -749,9 +694,8 @@ impl DocumentService {
         .bind(token)
         .bind(expires_at)
         .bind(created_by)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(
             |(
                 id,
@@ -783,20 +727,19 @@ impl DocumentService {
     /// 发布指定版本：同时把文档的 published_at/published_by 指向这次发布。
     pub async fn publish_version(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         document_id: Uuid,
         version: i32,
         username: &str,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let owned: Option<Uuid> = sqlx::query_scalar(
             "SELECT id FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         if owned.is_none() {
-            tx.commit().await?;
             return Ok(None);
         }
         let row: Option<(i32, DateTime<Utc>, Option<String>)> = sqlx::query_as(
@@ -810,7 +753,7 @@ impl DocumentService {
         .bind(document_id)
         .bind(version)
         .bind(username)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         if row.is_some() {
             sqlx::query(
@@ -818,10 +761,9 @@ impl DocumentService {
         )
         .bind(document_id)
         .bind(username)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
         }
-        tx.commit().await?;
         Ok(row.map(|(version, published_at, published_by)| {
             serde_json::json!({
                 "document_id": document_id,
@@ -836,11 +778,11 @@ impl DocumentService {
     /// 取消发布指定版本。
     pub async fn unpublish_version(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         document_id: Uuid,
         version: i32,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let row: Option<i32> = sqlx::query_scalar(
             r#"
         UPDATE public.core_doc_document_versions
@@ -851,17 +793,16 @@ impl DocumentService {
         )
         .bind(document_id)
         .bind(version)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         if row.is_some() {
             sqlx::query(
             "UPDATE public.core_doc_documents SET published_at = NULL, published_by = NULL, updated_at = NOW() WHERE id = $1",
         )
         .bind(document_id)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
         }
-        tx.commit().await?;
         Ok(row.map(|version| {
             serde_json::json!({
                 "document_id": document_id,
@@ -877,20 +818,19 @@ impl DocumentService {
     /// 不做最小编辑脚本（LCS）。对合同、制度类文档的审阅需求足够，且不会因大文档爆内存。
     pub async fn diff_versions(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         document_id: Uuid,
         version_a: i32,
         version_b: i32,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let owned: Option<Uuid> = sqlx::query_scalar(
             "SELECT id FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         if owned.is_none() {
-            tx.commit().await?;
             return Ok(None);
         }
         let rows: Vec<(i32, String)> = sqlx::query_as(
@@ -899,9 +839,8 @@ impl DocumentService {
         )
         .bind(document_id)
         .bind(vec![version_a, version_b])
-        .fetch_all(&mut *tx)
+        .fetch_all(txn.as_mut())
         .await?;
-        tx.commit().await?;
 
         let content_a = rows
             .iter()
@@ -937,12 +876,12 @@ impl DocumentService {
     /// - 他人持锁且未过期 → 返回 `Err` 的 `AlreadyLocked`，由 handler 映射成 409 文案。
     pub async fn acquire_lock(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         document_id: Uuid,
         username: &str,
         ttl_minutes: i64,
     ) -> Result<LockOutcome> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let ttl = ttl_minutes.clamp(1, 24 * 60);
         let row: Option<(Option<String>, Option<DateTime<Utc>>, Option<DateTime<Utc>>)> =
             sqlx::query_as(
@@ -961,7 +900,7 @@ impl DocumentService {
             .bind(document_id)
             .bind(username)
             .bind(ttl)
-            .fetch_optional(&mut *tx)
+            .fetch_optional(txn.as_mut())
             .await?;
 
         if row.is_none() {
@@ -969,9 +908,8 @@ impl DocumentService {
             "SELECT locked_by FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-            tx.commit().await?;
             return Ok(match holder {
                 None => LockOutcome::DocumentNotFound,
                 Some(current) => {
@@ -979,8 +917,6 @@ impl DocumentService {
                 }
             });
         }
-
-        tx.commit().await?;
         let Some((locked_by, locked_at, lock_expires_at)) = row else {
             return Ok(LockOutcome::DocumentNotFound);
         };
@@ -1000,22 +936,20 @@ impl DocumentService {
     /// - 成功 → `CheckedOut`。
     pub async fn checkout_document(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         document_id: Uuid,
         checked_out_by: Uuid,
         note: Option<String>,
         expires_at: Option<DateTime<Utc>>,
     ) -> Result<CheckoutOutcome> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
-
         let doc_exists: Option<bool> = sqlx::query_scalar(
             "SELECT true FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         if doc_exists.is_none() {
-            tx.commit().await?;
             return Ok(CheckoutOutcome::DocumentNotFound);
         }
 
@@ -1026,10 +960,9 @@ impl DocumentService {
                   AND released_at IS NULL AND deleted_at IS NULL"#,
         )
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         if let Some(holder) = active {
-            tx.commit().await?;
             return Ok(CheckoutOutcome::AlreadyCheckedOut(Some(holder)));
         }
 
@@ -1055,9 +988,8 @@ impl DocumentService {
         .bind(checked_out_by)
         .bind(expires_at)
         .bind(note)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(match row {
             Some((id, doc, at, exp, note)) => CheckoutOutcome::CheckedOut(serde_json::json!({
                 "checkout_id": id,
@@ -1075,10 +1007,10 @@ impl DocumentService {
     /// 释放（归还）文档签出。无有效签出 → `NotCheckedOut`。
     pub async fn release_checkout(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         document_id: Uuid,
     ) -> Result<CheckoutOutcome> {
-        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
         let row: Option<(Uuid, Uuid)> = sqlx::query_as(
             r#"
             UPDATE public.core_doc_document_checkouts
@@ -1089,9 +1021,8 @@ impl DocumentService {
             "#,
         )
         .bind(document_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(match row {
             Some((id, doc)) => CheckoutOutcome::CheckedOut(serde_json::json!({
                 "checkout_id": id,
