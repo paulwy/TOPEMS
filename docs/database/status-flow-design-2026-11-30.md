@@ -128,7 +128,7 @@
 值集：`active`
 
 迁移边：
-- 任意 → `active` ← `svc/analytics/src/modules/bi/datasource.rs:1009` · `refresh_datasource()`
+- 任意 → `active` ← `svc/analytics/src/modules/bi/datasource.rs:974` · `refresh_datasource()`
 
 被判断过（说明有分支语义）：`running`
 
@@ -345,18 +345,18 @@
 值集：`unused`、`assigned`
 
 初始值：
-- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1199` · `create_rfid_tag()`
+- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1205` · `create_rfid_tag()`
 
 迁移边：
-- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1297` · `assign_rfid_tag()`
-- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1379` · `unassign_rfid_tag()`
+- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1303` · `assign_rfid_tag()`
+- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1385` · `unassign_rfid_tag()`
 
 ### `lims.qa_lims_sample_barcodes.status`
 
 值集：`active`
 
 初始值：
-- `active` ← `svc/lims/src/modules/sample_barcode.rs:388` · `generate_barcode()`
+- `active` ← `svc/lims/src/modules/sample_barcode.rs:394` · `generate_barcode()`
 
 ### `lims.qa_lims_sync_records.status`
 
