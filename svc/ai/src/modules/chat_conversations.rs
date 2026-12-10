@@ -55,7 +55,7 @@ pub async fn list_conversations(
     State(state): State<AppState>,
     _claims: axum::Extension<Claims>,
     headers: HeaderMap,
-) -> Json<ApiResponse<Vec<ConversationDto>>> {
+) -> ApiResponse<Vec<ConversationDto>> {
     let tenant_id = get_tenant_id_from_claims(&_claims);
     let user_id = headers
         .get("x-username")
@@ -65,13 +65,13 @@ pub async fn list_conversations(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::server_error("数据库事务上下文缺失"));
+        return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("list_conversations failed: {e}");
-            return Json(ApiResponse::server_error("查询会话列表失败"));
+            return ApiResponse::server_error("查询会话列表失败");
         }
     };
     match sqlx::query(only_own_schema_query!(
@@ -88,11 +88,11 @@ pub async fn list_conversations(
     {
         Ok(rows) => {
             let list = rows.iter().map(ConversationDto::from).collect();
-            Json(ApiResponse::success(list, "会话列表"))
+            ApiResponse::success(list, "会话列表")
         }
         Err(e) => {
             tracing::error!("list_conversations failed: {e}");
-            Json(ApiResponse::server_error("查询会话列表失败"))
+            ApiResponse::server_error("查询会话列表失败")
         }
     }
 }
@@ -111,7 +111,7 @@ pub async fn get_conversation(
     _claims: axum::Extension<Claims>,
     headers: HeaderMap,
     Path(id): Path<uuid::Uuid>,
-) -> Json<ApiResponse<Option<ConversationDto>>> {
+) -> ApiResponse<Option<ConversationDto>> {
     let tenant_id = get_tenant_id_from_claims(&_claims);
     let user_id = headers
         .get("x-username")
@@ -121,13 +121,13 @@ pub async fn get_conversation(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::server_error("数据库事务上下文缺失"));
+        return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("get_conversation failed: {e}");
-            return Json(ApiResponse::server_error("查询会话失败"));
+            return ApiResponse::server_error("查询会话失败");
         }
     };
     match sqlx::query(only_own_schema_query!(
@@ -142,14 +142,11 @@ pub async fn get_conversation(
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(row)) => Json(ApiResponse::success(
-            Some(ConversationDto::from(&row)),
-            "会话详情",
-        )),
-        Ok(None) => Json(ApiResponse::not_found("会话不存在")),
+        Ok(Some(row)) => ApiResponse::success(Some(ConversationDto::from(&row)), "会话详情"),
+        Ok(None) => ApiResponse::not_found("会话不存在"),
         Err(e) => {
             tracing::error!("get_conversation failed: {e}");
-            Json(ApiResponse::server_error("查询会话失败"))
+            ApiResponse::server_error("查询会话失败")
         }
     }
 }
@@ -173,7 +170,7 @@ pub async fn create_conversation(
     _claims: axum::Extension<Claims>,
     headers: HeaderMap,
     Json(req): Json<CreateConversationRequest>,
-) -> Json<ApiResponse<ConversationDto>> {
+) -> ApiResponse<ConversationDto> {
     let tenant_id = get_tenant_id_from_claims(&_claims);
     let user_id = headers
         .get("x-username")
@@ -184,13 +181,13 @@ pub async fn create_conversation(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::server_error("数据库事务上下文缺失"));
+        return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("create_conversation failed: {e}");
-            return Json(ApiResponse::server_error("创建会话失败"));
+            return ApiResponse::server_error("创建会话失败");
         }
     };
     let result = sqlx::query(only_own_schema_query!(
@@ -209,11 +206,11 @@ pub async fn create_conversation(
     match result {
         Ok(row) => {
             let dto = ConversationDto::from(&row);
-            Json(ApiResponse::success(dto, "会话已创建"))
+            ApiResponse::success(dto, "会话已创建")
         }
         Err(e) => {
             tracing::error!("create_conversation failed: {e}");
-            Json(ApiResponse::server_error("创建会话失败"))
+            ApiResponse::server_error("创建会话失败")
         }
     }
 }
@@ -232,7 +229,7 @@ pub async fn delete_conversation(
     _claims: axum::Extension<Claims>,
     headers: HeaderMap,
     Path(id): Path<uuid::Uuid>,
-) -> Json<ApiResponse<bool>> {
+) -> ApiResponse<bool> {
     let tenant_id = get_tenant_id_from_claims(&_claims);
     let user_id = headers
         .get("x-username")
@@ -242,13 +239,13 @@ pub async fn delete_conversation(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::server_error("数据库事务上下文缺失"));
+        return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("delete_conversation failed: {e}");
-            return Json(ApiResponse::server_error("删除会话失败"));
+            return ApiResponse::server_error("删除会话失败");
         }
     };
     let result = sqlx::query(only_own_schema_query!(
@@ -263,10 +260,10 @@ pub async fn delete_conversation(
     .await;
     let _ = scope.commit().await;
     match result {
-        Ok(_) => Json(ApiResponse::success(true, "会话已删除")),
+        Ok(_) => ApiResponse::success(true, "会话已删除"),
         Err(e) => {
             tracing::error!("delete_conversation failed: {e}");
-            Json(ApiResponse::server_error("删除会话失败"))
+            ApiResponse::server_error("删除会话失败")
         }
     }
 }
@@ -306,18 +303,18 @@ pub async fn list_messages(
     State(state): State<AppState>,
     _claims: axum::Extension<Claims>,
     Path(id): Path<uuid::Uuid>,
-) -> Json<ApiResponse<Vec<serde_json::Value>>> {
+) -> ApiResponse<Vec<serde_json::Value>> {
     // 会话存在性校验：不存在则内层 404（语义与 get_conversation 一致）
     let tenant_id = get_tenant_id_from_claims(&_claims);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::server_error("数据库事务上下文缺失"));
+        return ApiResponse::server_error("数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("list_messages failed: {e}");
-            return Json(ApiResponse::server_error("查询会话消息失败"));
+            return ApiResponse::server_error("查询会话消息失败");
         }
     };
     match sqlx::query(only_own_schema_query!(
@@ -330,11 +327,11 @@ pub async fn list_messages(
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(_)) => Json(ApiResponse::success(Vec::new(), "消息列表（待上游支持）")),
-        Ok(None) => Json(ApiResponse::not_found("会话不存在")),
+        Ok(Some(_)) => ApiResponse::success(Vec::new(), "消息列表（待上游支持）"),
+        Ok(None) => ApiResponse::not_found("会话不存在"),
         Err(e) => {
             tracing::error!("list_messages failed: {e}");
-            Json(ApiResponse::server_error("查询会话消息失败"))
+            ApiResponse::server_error("查询会话消息失败")
         }
     }
 }
@@ -351,9 +348,7 @@ pub async fn regenerate_message(
     State(_state): State<AppState>,
     _claims: axum::Extension<Claims>,
     Path((_id, _message_id)): Path<(uuid::Uuid, uuid::Uuid)>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     // 待上游支持：消息重算管线未接入，返回内层 404（消息不存在/未实现）
-    Json(ApiResponse::<serde_json::Value>::not_found(
-        "消息重新生成待上游支持",
-    ))
+    ApiResponse::<serde_json::Value>::not_found("消息重新生成待上游支持")
 }

@@ -12,7 +12,7 @@
 
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::Router;
 use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
@@ -49,7 +49,7 @@ fn err_message(e: &impl std::fmt::Debug) -> String {
 pub(crate) async fn list_mdm_dlq(
     State(_state): State<AppState>,
     Query(q): Query<ListMdmDlqQuery>,
-) -> Json<ApiResponse<MdmDeadLetterList>> {
+) -> ApiResponse<MdmDeadLetterList> {
     let page = q.page.unwrap_or(0);
     let page_size = q.page_size.unwrap_or(20).clamp(1, 200);
     match DeadLetterQueue::new() {
@@ -57,14 +57,10 @@ pub(crate) async fn list_mdm_dlq(
             .list_mdm_dead_letters(q.prefix.as_deref(), page, page_size)
             .await
         {
-            Ok(list) => Json(api_success(list)),
-            Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-                "查询 MDM 死信记录失败".to_string(),
-            ))),
+            Ok(list) => api_success(list),
+            Err(_) => ApiResponse::from(TopemsError::Internal("查询 MDM 死信记录失败".to_string())),
         },
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "查询 MDM 死信记录失败".to_string(),
-        ))),
+        Err(_) => ApiResponse::from(TopemsError::Internal("查询 MDM 死信记录失败".to_string())),
     }
 }
 
@@ -84,29 +80,25 @@ pub(crate) async fn list_mdm_dlq(
 pub(crate) async fn replay_mdm_dlq(
     State(_state): State<AppState>,
     Path(event_id): Path<Uuid>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let dlq = match DeadLetterQueue::new() {
         Ok(d) => d,
         Err(_) => {
-            return Json(ApiResponse::from(TopemsError::Internal(
-                "查询 MDM 死信记录失败".to_string(),
-            )))
+            return ApiResponse::from(TopemsError::Internal("查询 MDM 死信记录失败".to_string()))
         }
     };
     match dlq.replay_mdm_dead_letter(event_id).await {
-        Ok(()) => Json(api_success(serde_json::json!({
+        Ok(()) => api_success(serde_json::json!({
             "event_id": event_id.to_string(),
             "replayed": true,
-        }))),
+        })),
         Err(topems_shared_event::EventError::ConfigError(_)) => {
             // 未找到条目
-            Json(ApiResponse::from(TopemsError::ResourceNotFound(
+            ApiResponse::from(TopemsError::ResourceNotFound(
                 "未找到 MDM 事件死信记录".to_string(),
-            )))
+            ))
         }
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "查询 MDM 死信记录失败".to_string(),
-        ))),
+        Err(_) => ApiResponse::from(TopemsError::Internal("查询 MDM 死信记录失败".to_string())),
     }
 }
 
@@ -126,23 +118,19 @@ pub(crate) async fn replay_mdm_dlq(
 pub(crate) async fn get_mdm_dlq(
     State(_state): State<AppState>,
     Path(event_id): Path<Uuid>,
-) -> Json<ApiResponse<MdmDeadLetter>> {
+) -> ApiResponse<MdmDeadLetter> {
     let dlq = match DeadLetterQueue::new() {
         Ok(d) => d,
         Err(_) => {
-            return Json(ApiResponse::from(TopemsError::Internal(
-                "查询 MDM 死信记录失败".to_string(),
-            )))
+            return ApiResponse::from(TopemsError::Internal("查询 MDM 死信记录失败".to_string()))
         }
     };
     match dlq.get_mdm_dead_letter(event_id).await {
-        Ok(Some(dl)) => Json(api_success(dl)),
-        Ok(None) => Json(ApiResponse::from(TopemsError::ResourceNotFound(
+        Ok(Some(dl)) => api_success(dl),
+        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound(
             "未找到 MDM 事件死信记录".to_string(),
-        ))),
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "查询 MDM 死信记录失败".to_string(),
-        ))),
+        )),
+        Err(_) => ApiResponse::from(TopemsError::Internal("查询 MDM 死信记录失败".to_string())),
     }
 }
 

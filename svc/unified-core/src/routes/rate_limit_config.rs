@@ -47,11 +47,9 @@ pub fn rate_limit_config_routes(state: &AppState) -> Router<AppState> {
         (status = 500, description = "服务内部错误")
     ),
 )]
-pub async fn get_rate_limit_config(
-    State(state): State<AppState>,
-) -> Json<ApiResponse<RateLimitConfig>> {
+pub async fn get_rate_limit_config(State(state): State<AppState>) -> ApiResponse<RateLimitConfig> {
     let cfg = state.rate_limit_middleware.config().await;
-    Json(ApiResponse::success(cfg, "查询成功"))
+    ApiResponse::success(cfg, "查询成功")
 }
 
 #[utoipa::path(
@@ -67,7 +65,7 @@ pub async fn get_rate_limit_config(
 pub async fn update_rate_limit_config(
     State(state): State<AppState>,
     Json(mut next): Json<RateLimitConfig>,
-) -> Json<ApiResponse<RateLimitConfig>> {
+) -> ApiResponse<RateLimitConfig> {
     // 合法性兜底：限流参数必须为正
     next.user_default.requests = next.user_default.requests.max(1);
     next.ip_default.requests = next.ip_default.requests.max(1);
@@ -76,7 +74,7 @@ pub async fn update_rate_limit_config(
     next.updated_at = Some(chrono::Utc::now());
     state.rate_limit_middleware.update_config(next).await;
     let cfg = state.rate_limit_middleware.config().await;
-    Json(ApiResponse::success(cfg, "更新成功"))
+    ApiResponse::success(cfg, "更新成功")
 }
 
 #[utoipa::path(
@@ -91,9 +89,9 @@ pub async fn update_rate_limit_config(
 )]
 pub async fn get_anti_replay_config(
     State(state): State<AppState>,
-) -> Json<ApiResponse<AntiReplayConfig>> {
+) -> ApiResponse<AntiReplayConfig> {
     let cfg = state.anti_replay_state.config().await;
-    Json(ApiResponse::success(cfg, "查询成功"))
+    ApiResponse::success(cfg, "查询成功")
 }
 
 #[utoipa::path(
@@ -109,8 +107,8 @@ pub async fn get_anti_replay_config(
 pub async fn update_anti_replay_config(
     State(state): State<AppState>,
     Json(next): Json<AntiReplayConfig>,
-) -> Json<ApiResponse<AntiReplayConfig>> {
+) -> ApiResponse<AntiReplayConfig> {
     state.anti_replay_state.update_config(next).await;
     let cfg = state.anti_replay_state.config().await;
-    Json(ApiResponse::success(cfg, "更新成功"))
+    ApiResponse::success(cfg, "更新成功")
 }

@@ -25,9 +25,9 @@ pub struct UpdateFeatureFlagRequest {
 )]
 pub(crate) async fn list_feature_flags(
     State(state): State<AppState>,
-) -> Json<ApiResponse<Vec<FeatureFlag>>> {
+) -> ApiResponse<Vec<FeatureFlag>> {
     let flags = state.feature_flag_service.list_all();
-    Json(api_success(flags))
+    api_success(flags)
 }
 
 #[utoipa::path(
@@ -46,13 +46,13 @@ pub(crate) async fn list_feature_flags(
 pub(crate) async fn get_feature_flag(
     State(state): State<AppState>,
     Path(key): Path<String>,
-) -> Json<ApiResponse<FeatureFlag>> {
+) -> ApiResponse<FeatureFlag> {
     let flags = state.feature_flag_service.list_all();
     match flags.into_iter().find(|f| f.key == key) {
-        Some(flag) => Json(api_success(flag)),
-        None => Json(ApiResponse::from(TopemsError::ResourceNotFound(
+        Some(flag) => api_success(flag),
+        None => ApiResponse::from(TopemsError::ResourceNotFound(
             "Feature flag 不存在".to_string(),
-        ))),
+        )),
     }
 }
 
@@ -126,7 +126,7 @@ pub(crate) async fn update_feature_flag(
     State(state): State<AppState>,
     Path(key): Path<String>,
     Json(req): Json<UpdateFeatureFlagRequest>,
-) -> Json<ApiResponse<FeatureFlag>> {
+) -> ApiResponse<FeatureFlag> {
     let new_state = if req.enabled {
         FeatureState::Enabled
     } else {
@@ -135,17 +135,15 @@ pub(crate) async fn update_feature_flag(
 
     let updated = state.feature_flag_service.update_state(&key, new_state);
     if !updated {
-        return Json(ApiResponse::from(TopemsError::ResourceNotFound(
+        return ApiResponse::from(TopemsError::ResourceNotFound(
             "Feature flag 不存在".to_string(),
-        )));
+        ));
     }
 
     let flags = state.feature_flag_service.list_all();
     match flags.into_iter().find(|f| f.key == key) {
-        Some(flag) => Json(api_success(flag)),
-        None => Json(ApiResponse::from(TopemsError::Internal(
-            "更新后查找失败".to_string(),
-        ))),
+        Some(flag) => api_success(flag),
+        None => ApiResponse::from(TopemsError::Internal("更新后查找失败".to_string())),
     }
 }
 
@@ -164,15 +162,15 @@ pub(crate) async fn update_feature_flag(
 pub(crate) async fn refresh_feature_flag(
     State(state): State<AppState>,
     Path(key): Path<String>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let flags = state.feature_flag_service.list_all();
     let exists = flags.iter().any(|f| f.key == key);
 
-    Json(api_success(serde_json::json!({
+    api_success(serde_json::json!({
         "key": key,
         "refreshed": true,
         "existed": exists
-    })))
+    }))
 }
 
 pub fn feature_flag_routes(state: &AppState) -> Router<AppState> {

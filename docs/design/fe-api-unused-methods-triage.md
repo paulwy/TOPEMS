@@ -2071,6 +2071,64 @@ unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 �
 `audit-status-vocabulary` 全 PASS；plugin-registry 单测 452 passed；池 v286：585 候选 / 580 下线候选，
 P0 0 / P1 2。
 
+## 第六十一批：AI 域 `Json(ApiResponse<..>)` 恒 200 失真治理（v287，PR #1232）
+
+`ApiResponse` 自身有 `IntoResponse`，状态码取 `code` 字段；但 AI 域 18 个 handler 文件都把它再套一层
+`Json(..)` 返回，外层 `Json` 恒 200，等于把已经算好的 400/404/500 全部压平。另有
+`topems_shared_core::response::api_success(..)`（同样返回 `ApiResponse`）被同法包裹。
+
+### 处理
+
+- 18 个文件 141 个 handler 返回类型 `Json<ApiResponse<T>>` → `ApiResponse<T>`：
+  `document.rs` 16、`ai_knowledge/handlers.rs` 15、`dsh_ai_enhanced_handlers.rs` 15、`vector.rs` 12、
+  `ai_handlers.rs` 11、`recommendation.rs` / `qa.rs` / `ai_form/handlers.rs` 各 9、`prompt_handlers.rs` 8、
+  `model_admin_handlers.rs` / `connector_handlers.rs` 各 7、`chat_conversations.rs` 6、
+  `code_assistant.rs` / `dsh_agent_handlers.rs` 各 5、`ai_plugin.rs` / `agent.rs` / `health.rs` 各 2、`embedding.rs` 1；
+- 419 处 `Json(ApiResponse::..)` / `Json(api_success(..))` 去壳，直接返回 `ApiResponse`，
+  状态由 `code`（`error(400/409/..)`、`not_found`、`bad_request`、`unauthorized`、`from(TopemsError::internal)`）决定；
+- `dsh_ai_enhanced_handlers.rs` 用的是文件内自定义 `ApiResponse<T: Serialize>`（带 `code` 但无 `IntoResponse`），
+  补 `impl IntoResponse`（按 `code` 出真实状态），否则去壳后无法作为 handler 返回值；
+- 11 处单测断言 `resp.0.data` / `resp.0.success` 改 `resp.data` / `resp.success`（返回类型不再是 `Json`);
+- `docs/api/openapi.json` 补 37 个响应项（400/401/404/409/500），逐 leaf diff 确认只落 `/api/ai/**`，
+  paths/ops 仍 4255/5781。
+
+### 本批结论（第六十一批）
+
+`cargo check -p topems-ai` 与 `--tests` 0 error / 0 warning；全仓 fmt PASS；`check-empty-handlers` /
+`check-silent-fallback`（`db_hits=0 new=0 stale=0`）/ `check-route-annotation-paths` / `audit-status-vocabulary`
+全 PASS；ai 单测 2053 passed / 19 skipped；池 v287：585 候选 / 580 下线候选，P0 0 / P1 2。
+
+## 第六十二批：非 AI 域 `Json(ApiResponse<..>)` 收尾（v288，PR #1235）
+
+AI 域清完后，`Json<ApiResponse<T>>` 在 finance、unified-core `routes/`、若干服务 `main.rs` 的健康/配置
+端点上还剩 34 个 handler。这些端点的错误分支本来就构造了 `code`，只是被外层 `Json` 压平。
+
+### 处理
+
+- 34 个 handler 改返回 `ApiResponse<T>`（或各自 crate 的 `ApiResponse`）：`finance/accounting_subjects.rs` 5、
+  `finance/currencies.rs` 4、`unified-core/routes/{rate_limit_config,feature_flag,mdm_dlq,subscription}.rs` 4/4/3/1、
+  `unified-core/src/handlers.rs` 1、`rd/src/main.rs` 3、`gis/src/main.rs` 2、
+  `mobile/src/main.rs` / `qms/src/main.rs` / `ehs/src/main.rs` / `srm/srm_plugin.rs` /
+  `mobile/mobile_plugin.rs` 各 1；
+- 62 处 `Json(ApiResponse::..)` 去壳；finance 两个文件用的是本地 `ApiResponse<T: Serialize>`（有 `code`、
+  无 `IntoResponse`），补 `impl IntoResponse`（按 `code` 出状态，`error(..)` 默认 400）；
+- `lib/shared-bootstrap` 两个健康检查 helper（`build_simple_status_response`、`build_detailed_service_health`）
+  返回类型由 `Json<ApiResponse<..>>` 改 `ApiResponse<..>`——唯一调用方 `rd/src/main.rs` 的 handler 已改返回
+  `ApiResponse`，沿用 `Json` 会类型不匹配；两者均为成功 200，行为不变；
+- 5 处 `Json` 变为未使用，清掉 import（`rd`/`gis`/`mobile`/`qms`/`ehs`、`unified-core/routes/{mdm_dlq,subscription}`）。
+
+### 本批结论（第六十二批）
+
+`cargo check` 覆盖 `topems-finance` / `topems-shared-bootstrap` / `topems-unified-core` / `topems-rd` /
+`topems-gis` / `topems-mobile` / `topems-qms` / `topems-ehs` / `topems-srm`：0 error / 0 warning；
+全仓 fmt PASS；`check-empty-handlers` / `check-silent-fallback`（`db_hits=0 new=0 stale=0`）/
+`check-route-annotation-paths` / `audit-status-vocabulary` 全 PASS；spec 补 2 个响应项
+（`/api/finance/accounting-subjects/{id}` 的 PUT/DELETE 404）；
+finance 单测 2733 条：DB 用例全数因 PG `28P01`（本机测试库口令未配）失败，另有
+`financial_reports_fake_data_ratchet::exports_never_return_fabricated_urls` 基线失败
+（`financial_reports.rs` 只剩「批量导出尚未实现…」一条标记，「单报表导出…」在 #1138/#1141 改造后缺失，
+与本批无关）；池 v288 585/580，P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

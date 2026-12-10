@@ -1777,3 +1777,16 @@ spec 4 个 op 补 404。池不变：585 候选 / 581 下线候选。至此全仓
 134 处 `CoreResponse::error(..)` 按语义落 400/404/500，spec 补 33 个错误响应项；
 DB 静默存量清单 133/77 → 119/76。池：585 候选 / 580 下线候选，P0 0 / P1 2。
 
+## v287（AI 域 Json(ApiResponse) 恒 200 失真治理，585/580，PR #1232）
+
+AI 域 18 个文件 141 个 handler 由 `Json<ApiResponse<T>>` 改回 `ApiResponse<T>`，419 处
+`Json(ApiResponse::..)` / `Json(api_success(..))` 去壳，状态按 `code` 生效；`dsh_ai_enhanced_handlers.rs`
+自定义 `ApiResponse` 补 `IntoResponse`；spec 补 37 个错误响应项；11 处测试断言改 `resp.`。
+池：585 候选 / 580 下线候选，P0 0 / P1 2。
+
+## v288（非 AI 域 Json(ApiResponse) 收尾，585/580，PR #1235）
+
+34 个 handler（finance 9、unified-core routes 13、rd 3、gis 2、其余服务各 1）改返回 `ApiResponse`，
+62 处 `Json(ApiResponse::..)` 去壳；finance 两文件的本地 `ApiResponse` 补 `IntoResponse`；
+`shared-bootstrap` 两个健康检查 helper 同步改返回类型。spec 补 2 个响应项。池：585 候选 / 580 下线候选。
+

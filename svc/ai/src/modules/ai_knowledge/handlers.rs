@@ -81,15 +81,13 @@ pub async fn list_knowledge_bases(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<KbQuery>,
-) -> Json<ApiResponse<Vec<KnowledgeBase>>> {
+) -> ApiResponse<Vec<KnowledgeBase>> {
     let tenant_id = current_tenant_id(&claims);
     match service::list_knowledge_bases(&state.db, &txn_arc, tenant_id, &query).await {
-        Ok(items) => Json(api_success(items)),
+        Ok(items) => api_success(items),
         Err(e) => {
             tracing::error!("[AiKnowledge] list_knowledge_bases 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "获取知识库列表失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("获取知识库列表失败".to_string()))
         }
     }
 }
@@ -110,31 +108,29 @@ pub async fn create_knowledge_base(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateKbRequest>,
-) -> Json<ApiResponse<KnowledgeBase>> {
+) -> ApiResponse<KnowledgeBase> {
     if req.name.trim().is_empty() {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "知识库名称不能为空".to_string(),
-        )));
+        ));
     }
     let valid_types = ["general", "product", "internal", "faq"];
     if !valid_types.contains(&req.kb_type.as_str()) {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "无效的知识库类型".to_string(),
-        )));
+        ));
     }
 
     let tenant_id = current_tenant_id(&claims);
     let Some(creator) = current_user_id(&claims) else {
-        return Json(ApiResponse::from(TopemsError::Unauthorized));
+        return ApiResponse::from(TopemsError::Unauthorized);
     };
 
     match service::create_knowledge_base(&state.db, &txn_arc, tenant_id, &req, creator).await {
-        Ok(item) => Json(api_success(item)),
+        Ok(item) => api_success(item),
         Err(e) => {
             tracing::error!("[AiKnowledge] create_knowledge_base 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "创建知识库失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("创建知识库失败".to_string()))
         }
     }
 }
@@ -158,18 +154,14 @@ pub async fn get_knowledge_base(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     AxumPath(id): AxumPath<Uuid>,
-) -> Json<ApiResponse<KnowledgeBase>> {
+) -> ApiResponse<KnowledgeBase> {
     let tenant_id = current_tenant_id(&claims);
     match service::get_knowledge_base(&state.db, &txn_arc, tenant_id, id).await {
-        Ok(Some(item)) => Json(api_success(item)),
-        Ok(None) => Json(ApiResponse::from(TopemsError::ResourceNotFound(
-            "知识库不存在".to_string(),
-        ))),
+        Ok(Some(item)) => api_success(item),
+        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("知识库不存在".to_string())),
         Err(e) => {
             tracing::error!("[AiKnowledge] get_knowledge_base 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "获取知识库失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("获取知识库失败".to_string()))
         }
     }
 }
@@ -194,34 +186,28 @@ pub async fn update_knowledge_base(
     Extension(claims): Extension<Claims>,
     AxumPath(id): AxumPath<Uuid>,
     Json(req): Json<UpdateKbRequest>,
-) -> Json<ApiResponse<KnowledgeBase>> {
+) -> ApiResponse<KnowledgeBase> {
     // 校验状态值
     if let Some(ref status) = req.status {
         if !["active", "inactive"].contains(&status.as_str()) {
-            return Json(ApiResponse::from(TopemsError::ValidationFailed(
-                "无效的状态值".to_string(),
-            )));
+            return ApiResponse::from(TopemsError::ValidationFailed("无效的状态值".to_string()));
         }
     }
     if let Some(ref kb_type) = req.kb_type {
         if !["general", "product", "internal", "faq"].contains(&kb_type.as_str()) {
-            return Json(ApiResponse::from(TopemsError::ValidationFailed(
+            return ApiResponse::from(TopemsError::ValidationFailed(
                 "无效的知识库类型".to_string(),
-            )));
+            ));
         }
     }
 
     let tenant_id = current_tenant_id(&claims);
     match service::update_knowledge_base(&state.db, &txn_arc, tenant_id, id, &req).await {
-        Ok(Some(item)) => Json(api_success(item)),
-        Ok(None) => Json(ApiResponse::from(TopemsError::ResourceNotFound(
-            "知识库不存在".to_string(),
-        ))),
+        Ok(Some(item)) => api_success(item),
+        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("知识库不存在".to_string())),
         Err(e) => {
             tracing::error!("[AiKnowledge] update_knowledge_base 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "更新知识库失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("更新知识库失败".to_string()))
         }
     }
 }
@@ -245,18 +231,14 @@ pub async fn delete_knowledge_base(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     AxumPath(id): AxumPath<Uuid>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = current_tenant_id(&claims);
     match service::delete_knowledge_base(&state.db, &txn_arc, tenant_id, id).await {
-        Ok(true) => Json(api_success(json!({ "deleted": true }))),
-        Ok(false) => Json(ApiResponse::from(TopemsError::ResourceNotFound(
-            "知识库不存在".to_string(),
-        ))),
+        Ok(true) => api_success(json!({ "deleted": true })),
+        Ok(false) => ApiResponse::from(TopemsError::ResourceNotFound("知识库不存在".to_string())),
         Err(e) => {
             tracing::error!("[AiKnowledge] delete_knowledge_base 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "删除知识库失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("删除知识库失败".to_string()))
         }
     }
 }
@@ -281,25 +263,23 @@ pub async fn list_documents(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Query(mut query): Query<DocumentQuery>,
-) -> Json<ApiResponse<Vec<KnowledgeDocument>>> {
+) -> ApiResponse<Vec<KnowledgeDocument>> {
     if let Some(raw) = query.status.as_deref() {
         match KnowledgeDocumentStatus::from_db_str(raw) {
             Some(v) => query.status = Some(v.as_db_str().to_string()),
             None => {
-                return Json(ApiResponse::bad_request(
+                return ApiResponse::bad_request(
                     "无效的文档状态，允许 pending/processing/ready/failed",
-                ))
+                )
             }
         }
     }
     let tenant_id = current_tenant_id(&claims);
     match service::list_documents(&state.db, &txn_arc, tenant_id, &query).await {
-        Ok(items) => Json(api_success(items)),
+        Ok(items) => api_success(items),
         Err(e) => {
             tracing::error!("[AiKnowledge] list_documents 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "获取文档列表失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("获取文档列表失败".to_string()))
         }
     }
 }
@@ -323,10 +303,10 @@ pub async fn upload_document(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     mut multipart: Multipart,
-) -> Json<ApiResponse<KnowledgeDocument>> {
+) -> ApiResponse<KnowledgeDocument> {
     let tenant_id = current_tenant_id(&claims);
     let Some(user_id) = current_user_id(&claims) else {
-        return Json(ApiResponse::from(TopemsError::Unauthorized));
+        return ApiResponse::from(TopemsError::Unauthorized);
     };
 
     let mut kb_id: Option<Uuid> = None;
@@ -342,14 +322,14 @@ pub async fn upload_document(
             // 外层 timeout Result<_, Elapsed>；内层 multipart Result<Option<Field>, MultipartError>
             Ok(Ok(Some(field))) => Some(field),
             Ok(Ok(None)) | Ok(Err(_)) => {
-                return Json(ApiResponse::from(TopemsError::ValidationFailed(
+                return ApiResponse::from(TopemsError::ValidationFailed(
                     "malformed multipart body: no form field".to_string(),
-                )));
+                ));
             }
             Err(_) => {
-                return Json(ApiResponse::from(TopemsError::ValidationFailed(
+                return ApiResponse::from(TopemsError::ValidationFailed(
                     "multipart handshake timeout: no field within 5s".to_string(),
-                )));
+                ));
             }
         };
 
@@ -378,35 +358,29 @@ pub async fn upload_document(
     }
 
     let Some(kb_id) = kb_id else {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
-            "缺少 kb_id 参数".to_string(),
-        )));
+        return ApiResponse::from(TopemsError::ValidationFailed("缺少 kb_id 参数".to_string()));
     };
     let Some(file_name) = file_name else {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
-            "缺少文件".to_string(),
-        )));
+        return ApiResponse::from(TopemsError::ValidationFailed("缺少文件".to_string()));
     };
     let Some(file_data) = file_data else {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
-            "文件内容为空".to_string(),
-        )));
+        return ApiResponse::from(TopemsError::ValidationFailed("文件内容为空".to_string()));
     };
 
     // 文件大小限制：50MB
     if file_data.len() > 50 * 1024 * 1024 {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "文件大小超过限制（最大 50MB）".to_string(),
-        )));
+        ));
     }
 
     // 推断文档类型
     let doc_type = match infer_doc_type(&file_name) {
         Some(t) => t,
         None => {
-            return Json(ApiResponse::from(TopemsError::ValidationFailed(
+            return ApiResponse::from(TopemsError::ValidationFailed(
                 "不支持的文件类型，仅支持 txt/md/pdf/docx/html".to_string(),
-            )));
+            ));
         }
     };
 
@@ -415,9 +389,7 @@ pub async fn upload_document(
         Ok(text) => text,
         Err(e) => {
             tracing::error!("[AiKnowledge] 文档解析失败: {}", e);
-            return Json(ApiResponse::from(TopemsError::ValidationFailed(
-                "文档解析失败".to_string(),
-            )));
+            return ApiResponse::from(TopemsError::ValidationFailed("文档解析失败".to_string()));
         }
     };
 
@@ -445,15 +417,11 @@ pub async fn upload_document(
     {
         Ok(doc) => doc,
         Err(sqlx::Error::RowNotFound) => {
-            return Json(ApiResponse::from(TopemsError::ResourceNotFound(
-                "知识库不存在".to_string(),
-            )));
+            return ApiResponse::from(TopemsError::ResourceNotFound("知识库不存在".to_string()));
         }
         Err(e) => {
             tracing::error!("[AiKnowledge] 创建文档记录失败: {}", e);
-            return Json(ApiResponse::from(TopemsError::Internal(
-                "创建文档记录失败".to_string(),
-            )));
+            return ApiResponse::from(TopemsError::Internal("创建文档记录失败".to_string()));
         }
     };
 
@@ -477,7 +445,7 @@ pub async fn upload_document(
         }
     });
 
-    Json(api_success(document))
+    api_success(document)
 }
 
 /// GET /api/core/ai-knowledge/documents/{id}
@@ -499,18 +467,14 @@ pub async fn get_document(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     AxumPath(id): AxumPath<Uuid>,
-) -> Json<ApiResponse<DocumentDetail>> {
+) -> ApiResponse<DocumentDetail> {
     let tenant_id = current_tenant_id(&claims);
     match service::get_document_detail(&state.db, &txn_arc, tenant_id, id).await {
-        Ok(Some(detail)) => Json(api_success(detail)),
-        Ok(None) => Json(ApiResponse::from(TopemsError::ResourceNotFound(
-            "文档不存在".to_string(),
-        ))),
+        Ok(Some(detail)) => api_success(detail),
+        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("文档不存在".to_string())),
         Err(e) => {
             tracing::error!("[AiKnowledge] get_document 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "获取文档详情失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("获取文档详情失败".to_string()))
         }
     }
 }
@@ -535,15 +499,15 @@ pub async fn update_document(
     Extension(claims): Extension<Claims>,
     AxumPath(id): AxumPath<Uuid>,
     Json(req): Json<UpdateDocumentRequest>,
-) -> Json<ApiResponse<KnowledgeDocument>> {
+) -> ApiResponse<KnowledgeDocument> {
     let tenant_id = current_tenant_id(&claims);
     let requested_status = match req.status.as_deref() {
         Some(raw) => match KnowledgeDocumentStatus::from_db_str(raw) {
             Some(v) => Some(v),
             None => {
-                return Json(ApiResponse::bad_request(
+                return ApiResponse::bad_request(
                     "无效的文档状态，允许 pending/processing/ready/failed",
-                ))
+                )
             }
         },
         None => None,
@@ -551,10 +515,7 @@ pub async fn update_document(
     if req.content.is_some() {
         if let Some(target) = requested_status {
             if target != KnowledgeDocumentStatus::Pending {
-                return Json(ApiResponse::error(
-                    400,
-                    "内容变更时文档状态只能重置为 pending",
-                ));
+                return ApiResponse::error(400, "内容变更时文档状态只能重置为 pending");
             }
         }
     }
@@ -562,27 +523,23 @@ pub async fn update_document(
         let detail = match service::get_document_detail(&state.db, &txn_arc, tenant_id, id).await {
             Ok(Some(d)) => d,
             Ok(None) => {
-                return Json(ApiResponse::from(TopemsError::ResourceNotFound(
-                    "文档不存在".to_string(),
-                )))
+                return ApiResponse::from(TopemsError::ResourceNotFound("文档不存在".to_string()))
             }
             Err(e) => {
                 tracing::error!("[AiKnowledge] update_document 读取现状失败: {}", e);
-                return Json(ApiResponse::from(TopemsError::Internal(
-                    "查询文档失败".to_string(),
-                )));
+                return ApiResponse::from(TopemsError::Internal("查询文档失败".to_string()));
             }
         };
         let current = match KnowledgeDocumentStatus::from_db_str(&detail.document.status) {
             Some(v) => v,
-            None => return Json(ApiResponse::error(409, "文档当前状态非法，无法变更")),
+            None => return ApiResponse::error(409, "文档当前状态非法，无法变更"),
         };
         let target = if req.content.is_some() {
             KnowledgeDocumentStatus::Pending
         } else {
             match requested_status {
                 Some(v) => v,
-                None => return Json(ApiResponse::bad_request("缺少文档状态")),
+                None => return ApiResponse::bad_request("缺少文档状态"),
             }
         };
         if !current.can_transition_to(target) {
@@ -591,7 +548,7 @@ pub async fn update_document(
                 current.as_db_str(),
                 target.as_db_str()
             );
-            return Json(ApiResponse::error(409, &msg));
+            return ApiResponse::error(409, &msg);
         }
     }
 
@@ -619,16 +576,12 @@ pub async fn update_document(
                 });
             }
 
-            Json(api_success(doc))
+            api_success(doc)
         }
-        Ok(None) => Json(ApiResponse::from(TopemsError::ResourceNotFound(
-            "文档不存在".to_string(),
-        ))),
+        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("文档不存在".to_string())),
         Err(e) => {
             tracing::error!("[AiKnowledge] update_document 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "更新文档失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("更新文档失败".to_string()))
         }
     }
 }
@@ -652,18 +605,14 @@ pub async fn delete_document(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     AxumPath(id): AxumPath<Uuid>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = current_tenant_id(&claims);
     match service::delete_document(&state.db, &txn_arc, tenant_id, id).await {
-        Ok(true) => Json(api_success(json!({ "deleted": true }))),
-        Ok(false) => Json(ApiResponse::from(TopemsError::ResourceNotFound(
-            "文档不存在".to_string(),
-        ))),
+        Ok(true) => api_success(json!({ "deleted": true })),
+        Ok(false) => ApiResponse::from(TopemsError::ResourceNotFound("文档不存在".to_string())),
         Err(e) => {
             tracing::error!("[AiKnowledge] delete_document 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "删除文档失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("删除文档失败".to_string()))
         }
     }
 }
@@ -691,32 +640,28 @@ pub async fn reprocess_document(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     AxumPath(id): AxumPath<Uuid>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = current_tenant_id(&claims);
 
     // 校验文档存在且不在处理中，避免并发重复切块
     let detail = match service::get_document_detail(&state.db, &txn_arc, tenant_id, id).await {
         Ok(Some(d)) => d,
         Ok(None) => {
-            return Json(ApiResponse::from(TopemsError::ResourceNotFound(
-                "文档不存在".to_string(),
-            )))
+            return ApiResponse::from(TopemsError::ResourceNotFound("文档不存在".to_string()))
         }
         Err(e) => {
             tracing::error!("[AiKnowledge] reprocess_document 查询失败: {}", e);
-            return Json(ApiResponse::from(TopemsError::Internal(
-                "查询文档失败".to_string(),
-            )));
+            return ApiResponse::from(TopemsError::Internal("查询文档失败".to_string()));
         }
     };
     match KnowledgeDocumentStatus::from_db_str(&detail.document.status) {
         Some(KnowledgeDocumentStatus::Processing) => {
-            return Json(ApiResponse::error(409, "文档正在处理中，不能重复提交"));
+            return ApiResponse::error(409, "文档正在处理中，不能重复提交");
         }
         Some(KnowledgeDocumentStatus::Pending)
         | Some(KnowledgeDocumentStatus::Failed)
         | Some(KnowledgeDocumentStatus::Ready) => {}
-        None => return Json(ApiResponse::error(409, "文档当前状态非法，无法重新处理")),
+        None => return ApiResponse::error(409, "文档当前状态非法，无法重新处理"),
     }
 
     // 异步处理
@@ -729,9 +674,7 @@ pub async fn reprocess_document(
         }
     });
 
-    Json(api_success(
-        json!({ "reprocessing": true, "document_id": id }),
-    ))
+    api_success(json!({ "reprocessing": true, "document_id": id }))
 }
 
 // ============================================================
@@ -756,36 +699,30 @@ pub async fn ask_question(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<AskRequest>,
-) -> Json<ApiResponse<AskResponse>> {
+) -> ApiResponse<AskResponse> {
     if req.question.trim().is_empty() {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
-            "问题不能为空".to_string(),
-        )));
+        return ApiResponse::from(TopemsError::ValidationFailed("问题不能为空".to_string()));
     }
     if req.top_k < 1 || req.top_k > 20 {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "top_k 必须在 1-20 之间".to_string(),
-        )));
+        ));
     }
 
     let tenant_id = current_tenant_id(&claims);
     let Some(user_id) = current_user_id(&claims) else {
-        return Json(ApiResponse::from(TopemsError::Unauthorized));
+        return ApiResponse::from(TopemsError::Unauthorized);
     };
 
     // 校验知识库存在
     match service::get_knowledge_base(&state.db, &txn_arc, tenant_id, req.kb_id).await {
         Ok(Some(_)) => {}
         Ok(None) => {
-            return Json(ApiResponse::from(TopemsError::ResourceNotFound(
-                "知识库不存在".to_string(),
-            )))
+            return ApiResponse::from(TopemsError::ResourceNotFound("知识库不存在".to_string()))
         }
         Err(e) => {
             tracing::error!("[AiKnowledge] ask_question 校验知识库失败: {}", e);
-            return Json(ApiResponse::from(TopemsError::Internal(
-                "校验知识库失败".to_string(),
-            )));
+            return ApiResponse::from(TopemsError::Internal("校验知识库失败".to_string()));
         }
     }
 
@@ -802,13 +739,11 @@ pub async fn ask_question(
     )
     .await
     {
-        Ok(response) => Json(api_success(response)),
+        Ok(response) => api_success(response),
         Err(e) => {
             tracing::error!("[AiKnowledge] ask_question 失败: {}", e);
             // 降级策略：AI 调用失败时返回明确错误，不阻塞用户
-            Json(ApiResponse::from(TopemsError::Internal(
-                "问答服务暂时不可用".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("问答服务暂时不可用".to_string()))
         }
     }
 }
@@ -829,16 +764,14 @@ pub async fn list_qa_history(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Query(query): Query<QaHistoryQuery>,
-) -> Json<ApiResponse<Vec<QaHistory>>> {
+) -> ApiResponse<Vec<QaHistory>> {
     let tenant_id = current_tenant_id(&claims);
     let user_id = current_user_id(&claims);
     match service::list_qa_history(&state.db, &txn_arc, tenant_id, user_id, &query).await {
-        Ok(items) => Json(api_success(items)),
+        Ok(items) => api_success(items),
         Err(e) => {
             tracing::error!("[AiKnowledge] list_qa_history 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "获取问答历史失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("获取问答历史失败".to_string()))
         }
     }
 }
@@ -863,24 +796,20 @@ pub async fn submit_feedback(
     Extension(claims): Extension<Claims>,
     AxumPath(id): AxumPath<Uuid>,
     Json(req): Json<FeedbackRequest>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     if req.feedback != 1 && req.feedback != -1 {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "feedback 必须为 1（赞）或 -1（踩）".to_string(),
-        )));
+        ));
     }
 
     let tenant_id = current_tenant_id(&claims);
     match service::update_qa_feedback(&state.db, &txn_arc, tenant_id, id, req.feedback).await {
-        Ok(true) => Json(api_success(json!({ "updated": true }))),
-        Ok(false) => Json(ApiResponse::from(TopemsError::ResourceNotFound(
-            "问答记录不存在".to_string(),
-        ))),
+        Ok(true) => api_success(json!({ "updated": true })),
+        Ok(false) => ApiResponse::from(TopemsError::ResourceNotFound("问答记录不存在".to_string())),
         Err(e) => {
             tracing::error!("[AiKnowledge] submit_feedback 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "更新反馈失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("更新反馈失败".to_string()))
         }
     }
 }
@@ -907,16 +836,16 @@ pub async fn semantic_search(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<SearchRequest>,
-) -> Json<ApiResponse<SearchResponse>> {
+) -> ApiResponse<SearchResponse> {
     if req.query.trim().is_empty() {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "检索内容不能为空".to_string(),
-        )));
+        ));
     }
     if req.top_k < 1 || req.top_k > 50 {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "top_k 必须在 1-50 之间".to_string(),
-        )));
+        ));
     }
 
     let tenant_id = current_tenant_id(&claims);
@@ -925,30 +854,24 @@ pub async fn semantic_search(
     match service::get_knowledge_base(&state.db, &txn_arc, tenant_id, req.kb_id).await {
         Ok(Some(_)) => {}
         Ok(None) => {
-            return Json(ApiResponse::from(TopemsError::ResourceNotFound(
-                "知识库不存在".to_string(),
-            )))
+            return ApiResponse::from(TopemsError::ResourceNotFound("知识库不存在".to_string()))
         }
         Err(e) => {
             tracing::error!("[AiKnowledge] semantic_search 校验知识库失败: {}", e);
-            return Json(ApiResponse::from(TopemsError::Internal(
-                "校验知识库失败".to_string(),
-            )));
+            return ApiResponse::from(TopemsError::Internal("校验知识库失败".to_string()));
         }
     }
 
     let ai_client = make_ai_client();
     let query_clone = req.query.clone();
     match service::semantic_search(&state.db, &txn_arc, &ai_client, tenant_id, &req).await {
-        Ok(results) => Json(api_success(SearchResponse {
+        Ok(results) => api_success(SearchResponse {
             query: query_clone,
             results,
-        })),
+        }),
         Err(e) => {
             tracing::error!("[AiKnowledge] semantic_search 失败: {}", e);
-            Json(ApiResponse::from(TopemsError::Internal(
-                "检索失败".to_string(),
-            )))
+            ApiResponse::from(TopemsError::Internal("检索失败".to_string()))
         }
     }
 }

@@ -155,7 +155,7 @@ pub(crate) async fn plugin_health_check() -> Json<ServiceHealth> {
 
 pub(crate) async fn detailed_health(
     State(state): State<AppState>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     use topems_shared_bootstrap::build_detailed_health_response;
     let modules = serde_json::json!({
         "iam": "active",
@@ -173,7 +173,7 @@ pub(crate) async fn detailed_health(
     let resp =
         build_detailed_health_response(&state.pool, "topems-unified-core", modules, "1.0.0", extra)
             .await;
-    Json(ApiResponse::success(resp, "Detailed health check"))
+    ApiResponse::success(resp, "Detailed health check")
 }
 
 // ==================== 中间件包装函数 ====================

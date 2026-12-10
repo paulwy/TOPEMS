@@ -25,10 +25,10 @@ pub async fn agent_run(
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     State(state): State<crate::shared::AppState>,
     Json(req): Json<crate::services::AgentRequest>,
-) -> Json<ApiResponse<crate::services::AgentResponse>> {
+) -> ApiResponse<crate::services::AgentResponse> {
     match state.agent_service.run(req, &txn_arc).await {
-        Ok(response) => Json(ApiResponse::success(response, "Agent 执行成功")),
-        Err(e) => Json(ApiResponse::server_error(&e.classify().1)),
+        Ok(response) => ApiResponse::success(response, "Agent 执行成功"),
+        Err(e) => ApiResponse::server_error(&e.classify().1),
     }
 }
 
@@ -41,7 +41,7 @@ pub async fn agent_run(
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn list_agent_tools() -> Json<ApiResponse<Vec<serde_json::Value>>> {
+pub async fn list_agent_tools() -> ApiResponse<Vec<serde_json::Value>> {
     let tools = vec![
         serde_json::json!({
             "name": "search",
@@ -95,7 +95,7 @@ pub async fn list_agent_tools() -> Json<ApiResponse<Vec<serde_json::Value>>> {
         }),
     ];
 
-    Json(ApiResponse::success(tools, "获取可用工具列表成功"))
+    ApiResponse::success(tools, "获取可用工具列表成功")
 }
 
 #[cfg(test)]
@@ -116,7 +116,7 @@ mod tests {
     #[tokio::test]
     async fn test_list_agent_tools_returns_seven_tools() {
         let resp = list_agent_tools().await;
-        let body = resp.0.data.expect("tools list should be present");
+        let body = resp.data.expect("tools list should be present");
         assert_eq!(body.len(), 7);
         let names: Vec<&str> = body
             .iter()
@@ -134,7 +134,7 @@ mod tests {
     #[tokio::test]
     async fn test_list_agent_tools_search_has_query_param() {
         let resp = list_agent_tools().await;
-        let body = resp.0.data.expect("tools list should be present");
+        let body = resp.data.expect("tools list should be present");
         let search = body
             .iter()
             .find(|v| v.get("name").and_then(|n| n.as_str()) == Some("search"))
@@ -149,7 +149,7 @@ mod tests {
     #[tokio::test]
     async fn test_list_agent_tools_calculator_has_expression_param() {
         let resp = list_agent_tools().await;
-        let body = resp.0.data.expect("tools list should be present");
+        let body = resp.data.expect("tools list should be present");
         let calc = body
             .iter()
             .find(|v| v.get("name").and_then(|n| n.as_str()) == Some("calculator"))
@@ -168,12 +168,12 @@ mod tests {
     #[tokio::test]
     async fn test_list_agent_tools_response_has_success_true() {
         let resp = list_agent_tools().await;
-        assert!(resp.0.success);
+        assert!(resp.success);
     }
 
     #[tokio::test]
     async fn test_list_agent_tools_response_message() {
         let resp = list_agent_tools().await;
-        assert!(!resp.0.message.is_empty());
+        assert!(!resp.message.is_empty());
     }
 }

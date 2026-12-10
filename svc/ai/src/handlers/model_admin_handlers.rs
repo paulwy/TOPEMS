@@ -86,20 +86,18 @@ pub async fn get_dashboard_stats(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> Json<ApiResponse<DashboardStats>> {
+) -> ApiResponse<DashboardStats> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<DashboardStats>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<DashboardStats>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<DashboardStats>::from(TopemsError::internal(
+            return ApiResponse::<DashboardStats>::from(TopemsError::internal(
                 "获取仪表盘统计失败",
                 e,
-            )))
+            ))
         }
     };
 
@@ -118,11 +116,11 @@ pub async fn get_dashboard_stats(
         .await
         {
             Ok(row) => (row.get(0), row.get(1), row.get(2), row.get(3), row.get(4), row.get(5), row.get(6)),
-            Err(e) => return Json(ApiResponse::<DashboardStats>::from(TopemsError::internal("获取仪表盘统计失败", e))),
+            Err(e) => return ApiResponse::<DashboardStats>::from(TopemsError::internal("获取仪表盘统计失败", e)),
         };
     let _ = scope.commit().await;
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         DashboardStats {
             total_conversations: qa_count,
             total_messages: qa_count,
@@ -137,7 +135,7 @@ pub async fn get_dashboard_stats(
             },
         },
         "Success",
-    ))
+    )
 }
 
 /// GET /dashboard/activity-trend?days=7&group_by=day|hour
@@ -156,7 +154,7 @@ pub async fn get_activity_trend(
     State(state): State<AppState>,
     Query(params): Query<ActivityTrendQuery>,
     Extension(_claims): Extension<Claims>,
-) -> Json<ApiResponse<Vec<TrendPoint>>> {
+) -> ApiResponse<Vec<TrendPoint>> {
     let days = params.days.unwrap_or(7).clamp(1, 90);
     let group_by = params.group_by.as_deref().unwrap_or("day");
 
@@ -184,17 +182,15 @@ pub async fn get_activity_trend(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<Vec<TrendPoint>>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<Vec<TrendPoint>>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<Vec<TrendPoint>>::from(TopemsError::internal(
+            return ApiResponse::<Vec<TrendPoint>>::from(TopemsError::internal(
                 "获取活动趋势失败",
                 e,
-            )))
+            ))
         }
     };
 
@@ -221,15 +217,15 @@ pub async fn get_activity_trend(
             }
         }
         Err(e) => {
-            return Json(ApiResponse::<Vec<TrendPoint>>::from(TopemsError::internal(
+            return ApiResponse::<Vec<TrendPoint>>::from(TopemsError::internal(
                 "获取活动趋势失败",
                 e,
-            )))
+            ))
         }
     }
     let _ = scope.commit().await;
 
-    Json(ApiResponse::success(points, "Success"))
+    ApiResponse::success(points, "Success")
 }
 
 /// GET /dashboard/feature-usage
@@ -248,18 +244,17 @@ pub async fn get_feature_usage(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> Json<ApiResponse<Vec<FeatureUsageItem>>> {
+) -> ApiResponse<Vec<FeatureUsageItem>> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<Vec<FeatureUsageItem>>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<Vec<FeatureUsageItem>>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<Vec<FeatureUsageItem>>::from(
-                TopemsError::internal("获取功能使用统计失败", e),
+            return ApiResponse::<Vec<FeatureUsageItem>>::from(TopemsError::internal(
+                "获取功能使用统计失败",
+                e,
             ))
         }
     };
@@ -278,8 +273,9 @@ pub async fn get_feature_usage(
     {
         Ok(rows) => rows.into_iter().collect(),
         Err(e) => {
-            return Json(ApiResponse::<Vec<FeatureUsageItem>>::from(
-                TopemsError::internal("获取功能使用统计失败", e),
+            return ApiResponse::<Vec<FeatureUsageItem>>::from(TopemsError::internal(
+                "获取功能使用统计失败",
+                e,
             ))
         }
     };
@@ -300,7 +296,7 @@ pub async fn get_feature_usage(
         })
         .collect();
 
-    Json(ApiResponse::success(items, "Success"))
+    ApiResponse::success(items, "Success")
 }
 
 // ========== Models ==========
@@ -355,22 +351,20 @@ pub async fn list_models(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<ApiResponse<Vec<ModelItem>>> {
+) -> ApiResponse<Vec<ModelItem>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let locale = Locale::from_headers(&headers).as_sql();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<Vec<ModelItem>>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<Vec<ModelItem>>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<Vec<ModelItem>>::from(TopemsError::internal(
+            return ApiResponse::<Vec<ModelItem>>::from(TopemsError::internal(
                 "获取模型列表失败",
                 e,
-            )))
+            ))
         }
     };
     let model_sql = "SELECT id,
@@ -418,10 +412,10 @@ pub async fn list_models(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(ApiResponse::<Vec<ModelItem>>::from(TopemsError::internal(
+            return ApiResponse::<Vec<ModelItem>>::from(TopemsError::internal(
                 "获取模型列表失败",
                 e,
-            )))
+            ))
         }
     };
 
@@ -430,10 +424,10 @@ pub async fn list_models(
         let mut pscope = match state.db.scope_read_platform().await {
             Ok(s) => s,
             Err(e) => {
-                return Json(ApiResponse::<Vec<ModelItem>>::from(TopemsError::internal(
+                return ApiResponse::<Vec<ModelItem>>::from(TopemsError::internal(
                     "获取模型列表失败",
                     e,
-                )))
+                ))
             }
         };
         let result = sqlx::query_as::<_, ModelRow>(model_sql)
@@ -445,10 +439,10 @@ pub async fn list_models(
         match result {
             Ok(rows) => rows,
             Err(e) => {
-                return Json(ApiResponse::<Vec<ModelItem>>::from(TopemsError::internal(
+                return ApiResponse::<Vec<ModelItem>>::from(TopemsError::internal(
                     "获取模型列表失败",
                     e,
-                )))
+                ))
             }
         }
     };
@@ -458,7 +452,7 @@ pub async fn list_models(
         .chain(platform_rows)
         .map(to_item)
         .collect();
-    Json(ApiResponse::success(items, "Success"))
+    ApiResponse::success(items, "Success")
 }
 
 /// GET /models/{id}/config
@@ -480,20 +474,15 @@ pub async fn get_model_config(
     State(state): State<AppState>,
     Path(model_id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<ModelConfig>> {
+) -> ApiResponse<ModelConfig> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<ModelConfig>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<ModelConfig>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<ModelConfig>::from(TopemsError::internal(
-                "获取模型配置失败",
-                e,
-            )))
+            return ApiResponse::<ModelConfig>::from(TopemsError::internal("获取模型配置失败", e))
         }
     };
     let config_sql =
@@ -515,10 +504,7 @@ pub async fn get_model_config(
     {
         Ok(v) => v,
         Err(e) => {
-            return Json(ApiResponse::<ModelConfig>::from(TopemsError::internal(
-                "获取模型配置失败",
-                e,
-            )))
+            return ApiResponse::<ModelConfig>::from(TopemsError::internal("获取模型配置失败", e))
         }
     };
 
@@ -529,10 +515,10 @@ pub async fn get_model_config(
             let mut pscope = match state.db.scope_read_platform().await {
                 Ok(s) => s,
                 Err(e) => {
-                    return Json(ApiResponse::<ModelConfig>::from(TopemsError::internal(
+                    return ApiResponse::<ModelConfig>::from(TopemsError::internal(
                         "获取模型配置失败",
                         e,
-                    )))
+                    ))
                 }
             };
             let result =
@@ -547,10 +533,10 @@ pub async fn get_model_config(
             match result {
                 Ok(v) => v,
                 Err(e) => {
-                    return Json(ApiResponse::<ModelConfig>::from(TopemsError::internal(
+                    return ApiResponse::<ModelConfig>::from(TopemsError::internal(
                         "获取模型配置失败",
                         e,
-                    )))
+                    ))
                 }
             }
         }
@@ -565,7 +551,7 @@ pub async fn get_model_config(
             frequency_penalty,
             presence_penalty,
             system_prompt,
-        )) => Json(ApiResponse::success(
+        )) => ApiResponse::success(
             ModelConfig {
                 model_id,
                 temperature,
@@ -576,8 +562,8 @@ pub async fn get_model_config(
                 system_prompt,
             },
             "Success",
-        )),
-        None => Json(ApiResponse::<ModelConfig>::not_found("模型不存在")),
+        ),
+        None => ApiResponse::<ModelConfig>::not_found("模型不存在"),
     }
 }
 
@@ -595,18 +581,17 @@ pub async fn update_model_config(
     Path(model_id): Path<Uuid>,
     Extension(_claims): Extension<Claims>,
     Json(payload): Json<ModelConfigUpdate>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<serde_json::Value>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<serde_json::Value>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<serde_json::Value>::from(
-                TopemsError::internal("更新模型配置失败", e),
+            return ApiResponse::<serde_json::Value>::from(TopemsError::internal(
+                "更新模型配置失败",
+                e,
             ))
         }
     };
@@ -633,14 +618,13 @@ pub async fn update_model_config(
     let _ = scope.commit().await;
 
     match result {
-        Ok(r) if r.rows_affected() > 0 => Json(ApiResponse::success(
-            serde_json::json!({ "success": true }),
-            "Success",
-        )),
-        Ok(_) => Json(ApiResponse::<serde_json::Value>::not_found("模型不存在")),
-        Err(e) => Json(ApiResponse::<serde_json::Value>::from(
-            TopemsError::internal("更新模型配置失败", e),
-        )),
+        Ok(r) if r.rows_affected() > 0 => {
+            ApiResponse::success(serde_json::json!({ "success": true }), "Success")
+        }
+        Ok(_) => ApiResponse::<serde_json::Value>::not_found("模型不存在"),
+        Err(e) => {
+            ApiResponse::<serde_json::Value>::from(TopemsError::internal("更新模型配置失败", e))
+        }
     }
 }
 
@@ -686,20 +670,18 @@ pub async fn get_model_usage(
     State(state): State<AppState>,
     Query(params): Query<UsageStatsQuery>,
     Extension(_claims): Extension<Claims>,
-) -> Json<ApiResponse<UsageStats>> {
+) -> ApiResponse<UsageStats> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(ApiResponse::<UsageStats>::server_error(
-            "RLS 事务中间件未注入",
-        ));
+        return ApiResponse::<UsageStats>::server_error("RLS 事务中间件未注入");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            return Json(ApiResponse::<UsageStats>::from(TopemsError::internal(
+            return ApiResponse::<UsageStats>::from(TopemsError::internal(
                 "获取模型使用统计失败",
                 e,
-            )))
+            ))
         }
     };
 
@@ -752,10 +734,10 @@ pub async fn get_model_usage(
             (tt, tr)
         }
         Err(e) => {
-            return Json(ApiResponse::<UsageStats>::from(TopemsError::internal(
+            return ApiResponse::<UsageStats>::from(TopemsError::internal(
                 "获取模型使用统计失败",
                 e,
-            )))
+            ))
         }
     };
 
@@ -809,15 +791,15 @@ pub async fn get_model_usage(
             }
         }
         Err(e) => {
-            return Json(ApiResponse::<UsageStats>::from(TopemsError::internal(
+            return ApiResponse::<UsageStats>::from(TopemsError::internal(
                 "获取模型使用统计失败",
                 e,
-            )))
+            ))
         }
     }
     let _ = scope.commit().await;
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         UsageStats {
             total_tokens,
             total_requests,
@@ -825,5 +807,5 @@ pub async fn get_model_usage(
             breakdown,
         },
         "Success",
-    ))
+    )
 }

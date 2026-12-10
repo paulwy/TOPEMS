@@ -100,6 +100,7 @@ run "rust 审计不变量" python3 scripts/ci/check-rust-audit-invariants.py --s
 run "前端 mock 兜底" node scripts/ci/check-frontend-mock-fallback.mjs --selftest
 run "静默兜底" node scripts/ci/check-silent-fallback.mjs --selftest
 run "stale base" bash scripts/ci/check-stale-base.sh --selftest < /dev/null
+run "本次变更判据（merge 上不把上游当新增）" bash scripts/ci/diff-base.sh --selftest
 run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs --selftest
 run "账本核销（owner/超期/陈旧键）" node scripts/ci/check-ledger-staleness.mjs --selftest
 run "launchd 明文密钥" bash scripts/ci/check-launchd-secrets.sh --selftest

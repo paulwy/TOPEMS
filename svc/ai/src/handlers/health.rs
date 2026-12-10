@@ -2,7 +2,6 @@
 
 use crate::shared::AppState;
 use axum::extract::State;
-use axum::Json;
 use topems_shared_bootstrap::{
     check_iam_health, health_status_str, overall_health_message, rollup_health_status,
 };
@@ -20,13 +19,10 @@ pub async fn home() -> &'static str {
     tag = "Filled",
     responses((status = 200, description = "ok")),
 )]
-pub async fn health() -> Json<ApiResponse<String>> {
+pub async fn health() -> ApiResponse<String> {
     let iam_health = check_iam_health().await;
     let overall_status = rollup_health_status(&[iam_health.status]);
-    Json(ApiResponse::success(
-        health_status_str(&overall_status).to_string(),
-        "健康检查",
-    ))
+    ApiResponse::success(health_status_str(&overall_status).to_string(), "健康检查")
 }
 
 #[utoipa::path(
@@ -36,9 +32,7 @@ pub async fn health() -> Json<ApiResponse<String>> {
     tag = "Filled",
     responses((status = 200, description = "ok")),
 )]
-pub async fn health_check_detailed(
-    State(state): State<AppState>,
-) -> Json<ApiResponse<ServiceHealth>> {
+pub async fn health_check_detailed(State(state): State<AppState>) -> ApiResponse<ServiceHealth> {
     // [P3-4] MCP 工具注册就绪屏障：spawn 注册窗口内报告 Degraded，
     // 避免启动初期探活误判就绪（tools/list 瞬时空）。
     let mcp_dep = if state
@@ -88,7 +82,7 @@ pub async fn health_check_detailed(
     let health =
         ServiceHealth::healthy_with_message("topems-ai", message).with_dependencies(dependencies);
 
-    Json(ApiResponse::success(health, "详细健康检查"))
+    ApiResponse::success(health, "详细健康检查")
 }
 
 async fn check_ai_service_health() -> DependencyHealth {
