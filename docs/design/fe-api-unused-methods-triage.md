@@ -2611,6 +2611,25 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 `report-silent-db-default` 仍 0 处 / 0 文件（两类不重叠）。
 
+## 第八十一批：租户管理写事务提交失败改 500（v307，PR #1346）
+
+### 处理
+
+按清单 B 类（写主数据 commit 丢弃）顺序，先清存量最大的 `svc/unified-core/src/modules/tenant/handlers.rs`（12 处）：
+
+- 11 处 `let _ = scope.commit().await` 改为提交失败即 500（`core_err`）：`create_tenant` / `update_tenant` / `activate_tenant` / `suspend_tenant` / `delete_tenant` / `activate_module` / `deactivate_module` / `invite_member` / `remove_member` / `update_member_role` / `collect_tenant_usage`；
+- 同函数内唯一只读 commit（用量统计读事务）保留忽略语义但补 `tracing::warn`；
+- `collect_tenant_usage` 两处脚本漏判的静默一并修：「汇总读作用域建不起来却返回 200 + `total_users=0`」→ 500；`SUM(users_count)` 查询失败被 `.unwrap_or(0)` 吞 → match + 500。
+
+未改：同文件 `switch_tenant`(2554) 与 `ensure_tenant_exists`(3440) 的 commit 属只读 SELECT 后提交，脚本判定与上下文一致，不计腐债；3 处 `let _ = tx.rollback()` 为失败路径回滚，丢弃无害。
+
+### 本批结论（第八十一批）
+
+`report-silent-write.py --write`：**271 处 / 105 文件 → 259 处 / 104 文件**（A 123 / B 136），
+`tenant/handlers.rs` 归零。spec 无改动（该文件全部受影响 op 早已声明 500，逐 operationId 核对 0 缺）。
+遗留：同文件 12 处租户分析类只读端点（`get_tenant_stats` / `get_tenant_api_usage` / `get_tenant_real_time` 等）
+仍是 `fetch_one(...).map(...).unwrap_or(0)`，失败回 200 带 0 —— 下一批处理。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

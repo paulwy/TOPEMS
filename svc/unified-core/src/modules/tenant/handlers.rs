@@ -382,7 +382,13 @@ pub async fn create_tenant(
     .await
     {
         Ok(tenant) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交创建租户事务失败: {}", e);
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "提交创建租户事务失败",
+                );
+            }
             // P0-3: 租户创建后自动同步默认权限集（基于 plan tier）
             let plan_tier = crate::modules::subscription::PlanTier::from_str(&tenant.plan)
                 .unwrap_or(crate::modules::subscription::PlanTier::Basic);
@@ -968,7 +974,13 @@ pub async fn update_tenant(
         }
     };
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交更新租户事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交更新租户事务失败",
+        );
+    }
 
     match tenant {
         Some(t) => {
@@ -1052,7 +1064,13 @@ pub async fn activate_tenant(
         }
     };
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交激活租户事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交激活租户事务失败",
+        );
+    }
 
     match tenant {
         Some(t) => (
@@ -1119,7 +1137,13 @@ pub async fn suspend_tenant(
         }
     };
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交暂停租户事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交暂停租户事务失败",
+        );
+    }
 
     match tenant {
         Some(t) => (
@@ -1374,7 +1398,13 @@ pub async fn activate_module(
     .await
     {
         Ok(module) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交激活模块事务失败: {}", e);
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "提交激活模块事务失败",
+                );
+            }
             (
                 axum::http::StatusCode::OK,
                 Json(CoreResponse::success(module, "Module activated")),
@@ -1450,7 +1480,13 @@ pub async fn deactivate_module(
     .fetch_optional(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交停用模块事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交停用模块事务失败",
+        );
+    }
 
     match updated {
         Ok(Some(m)) => (
@@ -1510,7 +1546,13 @@ pub async fn delete_tenant(
         .execute(&mut scope)
         .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交删除租户事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交删除租户事务失败",
+        );
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => (
@@ -1795,7 +1837,13 @@ pub async fn invite_member(
     .execute(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交邀请成员事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交邀请成员事务失败",
+        );
+    }
 
     match result {
         Ok(_) => (
@@ -1859,7 +1907,13 @@ pub async fn remove_member(
     .execute(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交移除成员事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交移除成员事务失败",
+        );
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => (
@@ -1935,7 +1989,13 @@ pub async fn update_member_role(
         }
     };
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交修改成员角色事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交修改成员角色事务失败",
+        );
+    }
 
     match user {
         Some(u) => (
@@ -5768,7 +5828,13 @@ pub async fn collect_tenant_usage(
     )
     .execute(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("提交采集租户用量事务失败: {}", e);
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "提交采集租户用量事务失败",
+        );
+    }
     drop(guard);
     match result {
         Ok(r) => {
@@ -5785,20 +5851,31 @@ pub async fn collect_tenant_usage(
                 Ok(scope) => scope,
                 Err(e) => {
                     tracing::error!("[Tenant] 创建用量读作用域失败: {}", e);
-                    return (axum::http::StatusCode::OK, Json(CoreResponse::success(
-                        serde_json::json!({"collected_tenants": rows, "total_users_this_period": 0, "period_start": "current_month"}),
-                        "Usage snapshot collected",
-                    ))).into_response();
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        "用量已落库但汇总读取失败",
+                    );
                 }
             };
-            let total_users: i64 = sqlx::query(
+            let total_users: i64 = match sqlx::query(
                 "SELECT COALESCE(SUM(users_count), 0)::bigint FROM public.core_tenant_usage WHERE period_start = date_trunc('month', CURRENT_DATE)::date",
             )
             .fetch_one(&mut scope)
             .await
-            .map(|row| row.get("coalesce"))
-            .unwrap_or(0);
-            let _ = scope.commit().await;
+            {
+                Ok(row) => row.get("coalesce"),
+                Err(e) => {
+                    tracing::error!("[Tenant] 用量汇总读取失败: {}", e);
+                    return core_err(
+                        axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                        "用量汇总读取失败",
+                    );
+                }
+            };
+            // 只读作用域：提交失败与回滚等价，仅记日志
+            if let Err(e) = scope.commit().await {
+                tracing::warn!("提交租户用量统计读事务失败: {}", e);
+            }
             (axum::http::StatusCode::OK, Json(CoreResponse::success(
                 serde_json::json!({"collected_tenants": rows, "total_users_this_period": total_users, "period_start": "current_month"}),
                 "Usage snapshot collected",

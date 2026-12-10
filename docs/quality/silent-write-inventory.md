@@ -9,7 +9,7 @@
 - 只读函数里丢弃 commit 不计（回滚与提交对只读事务等价）；
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断。
 
-## 现状：271 处 / 105 个文件（A 类 123，B 类 148）
+## 现状：259 处 / 104 个文件（A 类 123，B 类 136）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 | 处数 | 文件 |
 |---:|---|
 | 17 | `svc/mobile/src/modules/oa.rs` |
-| 12 | `svc/unified-core/src/modules/tenant/handlers.rs` |
 | 10 | `svc/ai/src/modules/ai_knowledge/service.rs` |
 | 8 | `svc/mobile/src/modules/approval_enhanced.rs` |
 | 7 | `svc/ai/src/handlers/business_copilot_handlers.rs` |
@@ -57,6 +56,7 @@
 | 2 | `svc/communication/src/notification_batch.rs` |
 | 2 | `svc/communication/src/notification_webhook.rs` |
 | 2 | `svc/crm/src/modules/rfm.rs` |
+| 2 | `svc/finance/src/services/finance/voucher_generation.rs` |
 
 ## 明细（A 类）
 
@@ -326,18 +326,6 @@
 | `svc/unified-core/src/modules/audit/login_log_handlers.rs:383` | `let _ = scope.commit().await;` |
 | `svc/unified-core/src/modules/iam/user/access_log.rs:518` | `let _ = scope.commit().await;` |
 | `svc/unified-core/src/modules/iam/user/models.rs:87` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:385` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:971` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:1055` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:1122` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:1377` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:1453` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:1513` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:1798` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:1862` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:1938` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:5771` | `let _ = scope.commit().await;` |
-| `svc/unified-core/src/modules/tenant/handlers.rs:5801` | `let _ = scope.commit().await;` |
 
 ## 分批建议
 
