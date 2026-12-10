@@ -684,7 +684,7 @@
 > 基线口径订正：ratchet 基线 489（旧文 484/593 为过期值）。本批只改 `svc/*/src/**/openapi.rs` 占位声明的 security，不改运行时鉴权；所补权限码均在 `database/migrations` 种子字典内核对在典，漂移码（如 `core:read/write`、两段式 `mobile:write`、`gis:read`）不沿用。
 > 结果：空占位 **489 → 474**（补码 15，挂起 5）；四个改动 crate `cargo check` 通过。
 > 闭环：分支 `chore/openapi-security-c1-small-modules-20261207`，**PR #261 已 MERGED**（mergeCommit `ead64d18`，并入 main），main ratchet 基线 474 / updated 2026-12-07。
-> 环境注记：本机 3 个死 SMB 挂载（ACASIS×2、/Volumes/TC，`192.168.110.200`）致 `lsof` 不可中断卡死，`mobile-contract-smoke`（MCS）钩子端口预检无法运行；本批按 `LEFTHOOK_EXCLUDE` 单钩排除，其余 pre-commit 全量通过，未放宽任何基线阈值/白名单。挂载恢复后需补跑 mobile 契约 smoke。
+> 环境注记：本机 3 个死 SMB 挂载（ACASIS×2、/Volumes/TC，`filesrv`（文件服务））致 `lsof` 不可中断卡死，`mobile-contract-smoke`（MCS）钩子端口预检无法运行；本批按 `LEFTHOOK_EXCLUDE` 单钩排除，其余 pre-commit 全量通过，未放宽任何基线阈值/白名单。挂载恢复后需补跑 mobile 契约 smoke。
 
 ### 6.1 已补码（15）
 
