@@ -801,6 +801,18 @@ pub async fn register(
     }
 }
 
+/// refresh 换发的账号可用性判定：未软删且 `status = 'active'`。
+///
+/// 与登录查询（`u.status = 'active' AND u.deleted_at IS NULL`）保持同一口径，
+/// 避免软删用户仍持有未过期、未吊销的 refresh token 时继续换新 access token。
+/// 抽成纯函数以便在无数据库的 lib 单测中覆盖软删/禁用组合。
+fn refresh_user_is_allowed(
+    status_active: bool,
+    deleted_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> bool {
+    status_active && deleted_at.is_none()
+}
+
 #[allow(
     clippy::as_conversions,
     clippy::cast_possible_truncation,
@@ -856,6 +868,7 @@ pub async fn refresh_token(
         let r = sqlx::query(
             "SELECT rt.user_id, u.username, u.is_superuser, u.email,
                (u.status = 'active') AS is_active,
+               u.deleted_at AS deleted_at,
                COALESCE(u.must_change_password, false) AS must_change_password,
                COALESCE((SELECT ARRAY_AGG(DISTINCT r.name) FROM public.core_user_roles ur
                          JOIN public.core_roles r ON r.id = ur.role_id WHERE ur.user_id = u.id), '{}') AS roles,
@@ -911,15 +924,24 @@ pub async fn refresh_token(
     let is_superuser: bool = row.get("is_superuser");
     let email: String = row.get("email");
     let is_active: bool = row.get("is_active");
+    let deleted_at: Option<chrono::DateTime<chrono::Utc>> = row.get("deleted_at");
     let must_change_password: bool = row.get("must_change_password");
 
-    if !is_active {
+    if !refresh_user_is_allowed(is_active, deleted_at) {
+        let message = if deleted_at.is_some() {
+            "用户账号已被注销"
+        } else {
+            "用户账号已被禁用"
+        };
+        tracing::warn!(
+            user_id = %user_id,
+            status_active = is_active,
+            deleted = deleted_at.is_some(),
+            "refresh 被拒：账号不可用"
+        );
         return (
             axum::http::StatusCode::UNAUTHORIZED,
-            Json(topems_shared_core::response::error_value(
-                401,
-                "用户账号已被禁用",
-            )),
+            Json(topems_shared_core::response::error_value(401, message)),
         )
             .into_response();
     }
@@ -2437,6 +2459,29 @@ pub fn verify_password(password: &str, password_hash: &str) -> bool {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_refresh_user_allowed_active_not_deleted() {
+        assert!(refresh_user_is_allowed(true, None));
+    }
+
+    #[test]
+    fn test_refresh_user_allowed_soft_deleted_rejected() {
+        // 软删用户即使 status 仍为 active（历史数据口径）也不得换发新 token。
+        let deleted_at = Some(chrono::Utc::now());
+        assert!(!refresh_user_is_allowed(true, deleted_at));
+    }
+
+    #[test]
+    fn test_refresh_user_allowed_disabled_rejected() {
+        assert!(!refresh_user_is_allowed(false, None));
+    }
+
+    #[test]
+    fn test_refresh_user_allowed_disabled_and_deleted_rejected() {
+        let deleted_at = Some(chrono::Utc::now());
+        assert!(!refresh_user_is_allowed(false, deleted_at));
+    }
 
     #[test]
     fn test_hash_token_deterministic() {
