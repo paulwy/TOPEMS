@@ -347,7 +347,15 @@ pub async fn list_opportunities(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("商机列表总数统计失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取销售机会列表失败".to_string(),
+                    ));
+                }
+            };
 
             let data = serde_json::json!({
                 "items": opportunities,
@@ -1082,61 +1090,94 @@ pub async fn get_opportunity_stats(
     }
 
     let total_count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM crm.opportunities WHERE deleted_at IS NULL")
+        match sqlx::query_scalar("SELECT COUNT(*) FROM crm.opportunities WHERE deleted_at IS NULL")
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "total_count 统计失败，按 0 展示");
-                0
-            });
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("商机统计查询失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("商机统计查询失败".to_string()));
+            }
+        };
 
-    let total_value: Option<f64> = sqlx::query_scalar(
+    let total_value: Option<f64> = match sqlx::query_scalar(
         "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND value IS NOT NULL",
     )
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or(Some(0.0));
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("商机统计查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("商机统计查询失败".to_string()));
+        }
+    };
 
-    let weighted_value: Option<f64> = sqlx::query_scalar(
+    let weighted_value: Option<f64> = match sqlx::query_scalar(
         "SELECT COALESCE(SUM(value * probability / 100), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND value IS NOT NULL AND probability IS NOT NULL"
     )
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or(Some(0.0));
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("商机统计查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("商机统计查询失败".to_string()));
+        }
+    };
 
-    let won_count: i64 = sqlx::query_scalar(
+    let won_count: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'won'",
     )
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "won_count 统计失败，按 0 展示");
-        0
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("商机统计查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("商机统计查询失败".to_string()));
+        }
+    };
 
-    let won_value: Option<f64> = sqlx::query_scalar(
+    let won_value: Option<f64> = match sqlx::query_scalar(
         "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'won' AND value IS NOT NULL"
     )
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or(Some(0.0));
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("商机统计查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("商机统计查询失败".to_string()));
+        }
+    };
 
-    let lost_count: i64 = sqlx::query_scalar(
+    let lost_count: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'lost'",
     )
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "lost_count 统计失败，按 0 展示");
-        0
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("商机统计查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("商机统计查询失败".to_string()));
+        }
+    };
 
-    let lost_value: Option<f64> = sqlx::query_scalar(
+    let lost_value: Option<f64> = match sqlx::query_scalar(
         "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'lost' AND value IS NOT NULL"
     )
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or(Some(0.0));
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("商机统计查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("商机统计查询失败".to_string()));
+        }
+    };
 
     let stats = OpportunityStats {
         total_count,

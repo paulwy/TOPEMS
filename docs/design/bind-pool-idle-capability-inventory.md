@@ -1790,3 +1790,9 @@ AI 域 18 个文件 141 个 handler 由 `Json<ApiResponse<T>>` 改回 `ApiRespon
 62 处 `Json(ApiResponse::..)` 去壳；finance 两文件的本地 `ApiResponse` 补 `IntoResponse`；
 `shared-bootstrap` 两个健康检查 helper 同步改返回类型。spec 补 2 个响应项。池：585 候选 / 580 下线候选。
 
+## v289（DB 静默第二刀，585/580，PR #1241）
+
+TMS 分析 7 处、通告中心 4 处、CRM 商机统计 7 处（另 3 处 warn 降级一并升级）改真实 500；
+通告中心 `fail()`/`ok()` helper 由 `Json<Value>` 改 `Response`，19 个 handler 随之改返回类型，
+19 个 op 补 4xx/5xx。DB 静默清单 119/76 → 104/73。
+

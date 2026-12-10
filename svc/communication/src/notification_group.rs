@@ -9,6 +9,8 @@
 
 use axum::{
     extract::{Path, Query, State},
+    http::StatusCode,
+    response::{IntoResponse, Response},
     Extension, Json,
 };
 use serde::Deserialize;
@@ -22,15 +24,24 @@ use uuid::Uuid;
 
 use crate::notification::NotificationPriority;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "success": false, "message": msg, "data": null, "code": code }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "success": false, "message": msg, "data": null, "code": code })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "success": true, "message": "", "data": data, "code": 0 }))
+fn ok(data: Value) -> Response {
+    (
+        StatusCode::OK,
+        Json(json!({ "success": true, "message": "", "data": data, "code": 0 })),
+    )
+        .into_response()
 }
 
-fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
+fn tenant_uuid(claims: &Claims) -> Result<Uuid, Response> {
     claims
         .tenant_id
         .as_deref()
@@ -38,11 +49,11 @@ fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
         .ok_or_else(|| fail(400, "缺少租户上下文"))
 }
 
-fn user_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
+fn user_uuid(claims: &Claims) -> Result<Uuid, Response> {
     Uuid::parse_str(&claims.sub).map_err(|_| fail(400, "无效的用户ID"))
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -156,14 +167,17 @@ const TOPIC_COLUMNS: &str = "id, tenant_id, name, description, group_id, event_t
     security(("BearerAuth" = ["communication:read"])),
     path = "/api/communication/notification/groups",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_groups(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<GroupQuery>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -196,7 +210,7 @@ pub async fn list_groups(
             return fail(500, "查询分组失败");
         }
     };
-    let total: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let total: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "public",
         "SELECT COUNT(*) FROM public.core_notification_groups \
          WHERE tenant_id = $1 AND deleted_at IS NULL \
@@ -208,7 +222,13 @@ pub async fn list_groups(
     .bind(keyword.as_deref())
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("分组列表统计查询失败: {}", e);
+            return fail(500, "分组列表统计查询失败");
+        }
+    };
 
     ok(json!({
         "items": rows.iter().map(group_row).collect::<Vec<_>>(),
@@ -223,14 +243,18 @@ pub async fn list_groups(
     security(("BearerAuth" = ["communication:write"])),
     path = "/api/communication/notification/groups",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn create_group(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateGroupBody>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -300,14 +324,18 @@ pub async fn create_group(
     path = "/api/communication/notification/groups/{id}",
     params(("id" = String, Path, description = "分组 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_group(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -345,7 +373,11 @@ pub async fn get_group(
     path = "/api/communication/notification/groups/{id}",
     params(("id" = String, Path, description = "分组 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn update_group(
     State(db): State<Db>,
@@ -353,7 +385,7 @@ pub async fn update_group(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<UpdateGroupBody>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -394,14 +426,18 @@ pub async fn update_group(
     path = "/api/communication/notification/groups/{id}",
     params(("id" = String, Path, description = "分组 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn delete_group(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -445,14 +481,18 @@ pub async fn delete_group(
     path = "/api/communication/notification/groups/{id}/members",
     params(("id" = String, Path, description = "分组 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_group_members(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -469,7 +509,7 @@ pub async fn list_group_members(
         Ok(s) => s,
         Err(_) => return fail(500, "数据库事务不可用"),
     };
-    let exists: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let exists: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "public",
         "SELECT COUNT(*) FROM public.core_notification_groups \
          WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
@@ -478,7 +518,13 @@ pub async fn list_group_members(
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("分组存在性检查查询失败: {}", e);
+            return fail(500, "分组存在性检查查询失败");
+        }
+    };
     if exists == 0 {
         return fail(404, "分组不存在");
     }
@@ -518,7 +564,11 @@ pub async fn list_group_members(
     path = "/api/communication/notification/groups/{id}/members",
     params(("id" = String, Path, description = "分组 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn add_group_members(
     State(db): State<Db>,
@@ -526,7 +576,7 @@ pub async fn add_group_members(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<MembersBody>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -597,14 +647,18 @@ pub async fn add_group_members(
     path = "/api/communication/notification/groups/{id}/members/{user_id}",
     params(("id" = String, Path, description = "分组 ID"), ("user_id" = String, Path, description = "用户 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn remove_group_member(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((id, user_id)): Path<(String, String)>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -668,7 +722,12 @@ pub async fn remove_group_member(
     path = "/api/communication/notification/groups/{id}/members/{user_id}",
     params(("id" = String, Path, description = "分组 ID"), ("user_id" = String, Path, description = "用户 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn set_group_member_role(
     State(db): State<Db>,
@@ -676,7 +735,7 @@ pub async fn set_group_member_role(
     Extension(claims): Extension<Claims>,
     Path((id, user_id)): Path<(String, String)>,
     Json(body): Json<MemberRoleBody>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -748,7 +807,12 @@ pub async fn set_group_member_role(
     path = "/api/communication/notification/groups/{id}/broadcast",
     params(("id" = String, Path, description = "分组 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn broadcast_to_group(
     State(db): State<Db>,
@@ -756,7 +820,7 @@ pub async fn broadcast_to_group(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<BroadcastBody>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -830,14 +894,17 @@ pub async fn broadcast_to_group(
     security(("BearerAuth" = ["communication:read"])),
     path = "/api/communication/notification/topics",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_topics(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TopicQuery>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -874,7 +941,7 @@ pub async fn list_topics(
             return fail(500, "查询话题失败");
         }
     };
-    let total: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let total: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "public",
         "SELECT COUNT(*) FROM public.core_notification_topics \
          WHERE tenant_id = $1 AND deleted_at IS NULL \
@@ -888,7 +955,13 @@ pub async fn list_topics(
     .bind(params.status.as_deref())
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("话题列表统计查询失败: {}", e);
+            return fail(500, "话题列表统计查询失败");
+        }
+    };
     ok(json!({
         "items": rows.iter().map(topic_row).collect::<Vec<_>>(),
         "total": total,
@@ -903,14 +976,18 @@ pub async fn list_topics(
     path = "/api/communication/notification/topics/{id}",
     params(("id" = String, Path, description = "话题 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_topic(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -947,14 +1024,18 @@ pub async fn get_topic(
     security(("BearerAuth" = ["communication:write"])),
     path = "/api/communication/notification/topics",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn create_topic(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateTopicBody>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -999,7 +1080,11 @@ pub async fn create_topic(
     path = "/api/communication/notification/topics/{id}",
     params(("id" = String, Path, description = "话题 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn update_topic(
     State(db): State<Db>,
@@ -1007,7 +1092,7 @@ pub async fn update_topic(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<UpdateTopicBody>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1053,14 +1138,18 @@ pub async fn update_topic(
     path = "/api/communication/notification/topics/{id}",
     params(("id" = String, Path, description = "话题 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn delete_topic(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1102,14 +1191,18 @@ pub async fn delete_topic(
     path = "/api/communication/notification/topics/{id}/subscribe",
     params(("id" = String, Path, description = "话题 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn subscribe_topic(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let user_id = match user_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1126,14 +1219,20 @@ pub async fn subscribe_topic(
         Ok(s) => s,
         Err(_) => return fail(500, "数据库事务不可用"),
     };
-    let exists: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let exists: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "public",
         "SELECT COUNT(*) FROM public.core_notification_topics WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(tid)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("话题存在性检查查询失败: {}", e);
+            return fail(500, "话题存在性检查查询失败");
+        }
+    };
     if exists == 0 {
         return fail(404, "话题不存在");
     }
@@ -1168,14 +1267,17 @@ pub async fn subscribe_topic(
     path = "/api/communication/notification/topics/{id}/subscribe",
     params(("id" = String, Path, description = "话题 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn unsubscribe_topic(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let user_id = match user_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1217,13 +1319,16 @@ pub async fn unsubscribe_topic(
     security(("BearerAuth" = ["communication:read"])),
     path = "/api/communication/notification/my-topics",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_my_topics(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let user_id = match user_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1255,14 +1360,18 @@ pub async fn list_my_topics(
     path = "/api/communication/notification/groups/{id}/topics",
     params(("id" = String, Path, description = "分组 ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_group_topics(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tenant_id = match tenant_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
