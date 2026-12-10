@@ -77,7 +77,7 @@ bash scripts/release/publish-web.sh --dry-run        # 只打印计划
 - 与 `install-release.sh` / `restart-prod.sh` 共用 `~/.topems-release.lock`；拿不到锁 `exit 3`，不排队。
 - 发布后自动核对：站点 200 且线上 `index.html` 与落盘逐字节一致，不一致回滚 `current` 并 `exit 1`。
 - 旧目录默认保留 3 个（`--keep N` 可改），只清理 `topems-web-*`，永远跳过 `current` 指向的那个。
-- 默认拒绝在 `HEAD != origin/main` 或 `apps/web` 有未提交改动时构建（`--allow-non-main` 可越过）。手工发版前先 `git fetch && git status`。
+- 默认拒绝在 `HEAD != origin/main` 或 `apps/web` 有未提交/已暂存改动（`git status --porcelain -uno` 非空即算）时构建（`--allow-non-main` 可越过）。手工发版前先 `git fetch && git status`。
 - 前端回滚：`ln -sfn <旧目录> dist/current` 后 `nginx -s reload`，旧目录在保留窗口内可直接切回。
 - 兜底入口仍是 `scripts/deploy-prod.sh --frontend`（本机模式下与上面做的事重叠），新流程以 `publish-web.sh` 为准。
 

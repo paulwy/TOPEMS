@@ -95,8 +95,11 @@ if [ "$DO_BUILD" -eq 1 ] && [ "$DRY" -eq 0 ]; then
     err "工作树 HEAD=$head_sha 不是 origin/main=${main_sha}，拒绝构建发布（确认无误后加 --allow-non-main）"
     exit 2
   fi
-  if [ "$ALLOW_NONMAIN" -eq 0 ] && ! git -C "$REPO" diff --quiet -- apps/web; then
-    err "apps/web 有未提交改动，拒绝构建发布（确认无误后加 --allow-non-main）"
+  # 必须连索引一起查：`git diff --quiet` 只比工作区 vs 索引，改动一旦 git add
+  # 进索引就会被判成「干净」，未评审的内容会直接被打进产物。
+  # -uno 只看已跟踪文件，避免 apps/web 下未忽略的临时文件把发版卡死。
+  if [ "$ALLOW_NONMAIN" -eq 0 ] && [ -n "$(git -C "$REPO" status --porcelain -uno -- apps/web)" ]; then
+    err "apps/web 有未提交或已暂存改动，拒绝构建发布（确认无误后加 --allow-non-main）"
     exit 2
   fi
 fi
