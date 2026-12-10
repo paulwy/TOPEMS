@@ -373,3 +373,15 @@
 - **处置**：撤除门禁本体与全部接线 —— 删 `scripts/ci/check-props-alignment.cjs`、`scripts/ci/props-alignment-baseline.json`；移除 `.github/workflows/ci.yml` 的 `Run props field realness ratchet (baseline)` 步骤；移除 `scripts/ci/run-gate-selftests.sh` 自证行；移除 `scripts/ci/mutation-spot-check.py` 的 `case_props_alignment` 与两处登记；同步 `scripts/MAP.md`、`docs/ci/selftest-mutation-spot-check.md`；`gate-selftest-coverage-baseline.json` 以 `--write-baseline` 重生成（pre-push 67→67、CI-only 55→54、mutation 可注入 23→22，均 100% 覆盖）。
 - **边界**：不恢复 Props 泛型（那是 `#438` 的既定方向，回退会重新引入 247 条债），不动其余门禁口径。
 - **状态**：RESOLVED（门禁撤除，覆盖率基线同步收紧）。
+
+## K31 单个 `lane-2` job 长期 queued 把 run 钉在 `queued`，同 ref 的新 run 全 `pending`（并发组死锁） —— OPEN（2026-12-10 登记）
+
+- **现象（2026-12-10，PR #1228 / run `48438237484`）**：run 级 `status=queued`、`conclusion=null` 持续 1 小时以上；`?per_page=100` 拉全量后是 **54 个 job / 53 completed / 0 running / 1 queued**，唯一 queued 的是 `Quality Gate`（`labels=["self-hosted","linux","x64","topems-ci","lane-2"]`，`started_at=00:59:29Z` 即进入队列的时间）。因为这条 job 没跑完，run 永远不落 `completed`，`concurrency` 组 `ci-refs/pull/1228-pull_request` 一直被它占着；同一 PR 之后每次 push 产生的新 run 都是 `pending`、`jobs=0`，一个 job 都起不来。
+- **死锁成因**：`cancel-in-progress: ${{ github.event_name == 'pull_request' }}` 只取消同组里 **`in_progress`** 的 run；旧 run 处于 `queued`（既不是 in_progress，也不是 completed）时，新 run 进组后是 `pending`，而 pending run 不会触发对旧 run 的取消。于是「新 run 等旧 run 结束」+「旧 run 等一个空闲的 `lane-2` runner」形成环，环里没有任何一环在推进。
+- **判定法（区别于 K25 的僵尸 run）**：先 `?per_page=100` 拉全量 job（**默认首屏 30 条会漏掉后 24 条，K25 已就此翻过车**）；若 `queued >= 1` 且那条 job 的 `started_at` 是「进入队列时间」而非「开跑时间」，即为本条（真排队），**不是** K25 的「全部 completed 但 run 不收敛」。我 2026-12-10 初次判定把它当成僵尸 run（当时只看到默认页的 30 条全 completed），用 `gh run cancel` 与 `POST /cancel` 各取消一次（均返回 202），状态一动不动——**killed 的前提就不成立，取消当然无效**，这条更正也作为反例留在记录里。
+- **与 K25 的区别**：K25 是 run 聚合失联（job 全部终态、run 仍 `in_progress`）；K31 是**真有一个 job 排不到 runner**，run 状态如实反映。两者表现相近，处置完全不同：K25 cancel 即可释放，K31 cancel 会丢掉正在排队的那个 job，必须解决「谁占着 runner / 该不该让新 run 先跑」。
+- **风险**：只要有 1 个 job 卡在排队（例如重活全在 `lane-2`、而 `lane-2` 被别的 run 占满），该 ref 的所有后续 push 都拿不到任何 CI 结论；main 上同样成立（`48441763439` 之后的 main run 一律 `pending`），这正是「main 长期没有完整结论」的直接机制之一。
+- **修复方向 A（口径）**：`concurrency.group` 给 pull_request 带上 `github.event.pull_request.head.sha`，让新 commit 进独立组、不被旧 queued run 挡住；代价是同一 PR 的旧 run 不再被自动取消，需要配合 B 的清扫。
+- **修复方向 B（清扫）**：定时（或 push 后）扫描「run `queued` 且 `queued job >= 1` 超过 N 分钟」的 run，对已被新 sha 取代的旧 run 直接 cancel，释放并发组。
+- **修复方向 C（容量）**：把 `lane-2` 的重活从 required 语义里摘出（已由 `ci-fast` 承担必过口径），并按实测给 `lane-2` 增加 runner 或给重活设独立 lane，避免一个 job 卡住整个 ref。
+- **状态**：方向 A 已落地（2026-12-10，PR #1236）：`concurrency.group` 改为 `ci-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}-${{ github.event_name }}`，pull_request 按 head sha 成组、旧 queued run 不再挡住新 commit；push/schedule 仍按 ref 串行，避免 main 每次合并都多跑一整轮 55 个 job。B（旧 run 清扫）已落地（2026-12-10）：`scripts/ci/sweep-stale-runs.py` + `.github/workflows/sweep-stale-runs.yml`，每 15 分钟扫一次，保守口径为「同 workflow + 同 head_branch 已有更晚创建且 head sha 不同的 run 才取消，每个分支的最新 run 永不杀，创建不足 10 分钟不动，默认 dry-run」。首轮线上执行取消 4 条（含 main 的 `48464735698`、本分支的 `48451789432`），队列由 40 条降到 37 条。C（lane-2 扩容/独立 lane）仍 OPEN。
