@@ -304,7 +304,7 @@ pub async fn create_group(
     if !member_ids.is_empty() {
         let gid: Uuid = row.get("id");
         for uid in &member_ids {
-            let _ = sqlx::query(only_own_schema_query!(
+            if let Err(e) = sqlx::query(only_own_schema_query!(
                 "public",
                 "INSERT INTO public.core_notification_group_members (group_id, user_id, member_role) \
                  VALUES ($1, $2, 'member') ON CONFLICT (group_id, user_id) DO NOTHING"
@@ -312,7 +312,11 @@ pub async fn create_group(
             .bind(gid)
             .bind(*uid)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!(error = %e, "批量添加分组成员失败");
+                return fail(500, "批量添加分组成员失败");
+            }
         }
     }
     ok(group_row(&row))
@@ -629,7 +633,7 @@ pub async fn add_group_members(
             added += i64::try_from(r.rows_affected()).unwrap_or(i64::MAX);
         }
     }
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "public",
         "UPDATE public.core_notification_groups SET member_count = ( \
              SELECT COUNT(*)::int FROM public.core_notification_group_members WHERE group_id = $1 \
@@ -637,7 +641,11 @@ pub async fn add_group_members(
     ))
     .bind(gid)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "更新分组成员数失败");
+        return fail(500, "更新分组成员数失败");
+    }
     ok(json!({ "added_count": added }))
 }
 
@@ -704,7 +712,7 @@ pub async fn remove_group_member(
     .execute(&mut scope)
     .await;
     let deleted = matches!(res, Ok(r) if r.rows_affected() > 0);
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "public",
         "UPDATE public.core_notification_groups SET member_count = ( \
              SELECT COUNT(*)::int FROM public.core_notification_group_members WHERE group_id = $1 \
@@ -712,7 +720,11 @@ pub async fn remove_group_member(
     ))
     .bind(gid)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "更新分组成员数失败");
+        return fail(500, "更新分组成员数失败");
+    }
     ok(json!({ "deleted": deleted }))
 }
 
@@ -1249,7 +1261,7 @@ pub async fn subscribe_topic(
         tracing::error!("subscribe_topic 失败: {}", e);
         return fail(500, "订阅失败");
     }
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "public",
         "UPDATE public.core_notification_topics SET subscriber_count = ( \
              SELECT COUNT(*)::int FROM public.core_notification_topic_subscriptions WHERE topic_id = $1 \
@@ -1257,7 +1269,11 @@ pub async fn subscribe_topic(
     ))
     .bind(tid)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "更新话题订阅数失败");
+        return fail(500, "更新话题订阅数失败");
+    }
     ok(json!({ "subscribed": true }))
 }
 
@@ -1294,15 +1310,19 @@ pub async fn unsubscribe_topic(
         Ok(s) => s,
         Err(_) => return fail(500, "数据库事务不可用"),
     };
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "public",
         "DELETE FROM public.core_notification_topic_subscriptions WHERE topic_id = $1 AND user_id = $2"
     ))
     .bind(tid)
     .bind(user_id)
     .execute(&mut scope)
-    .await;
-    let _ = sqlx::query(only_own_schema_query!(
+    .await
+    {
+        tracing::error!(error = %e, "取消话题订阅失败");
+        return fail(500, "取消话题订阅失败");
+    }
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "public",
         "UPDATE public.core_notification_topics SET subscriber_count = ( \
              SELECT COUNT(*)::int FROM public.core_notification_topic_subscriptions WHERE topic_id = $1 \
@@ -1310,7 +1330,11 @@ pub async fn unsubscribe_topic(
     ))
     .bind(tid)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "更新话题订阅数失败");
+        return fail(500, "更新话题订阅数失败");
+    }
     ok(json!({ "unsubscribed": true }))
 }
 

@@ -1932,3 +1932,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v314（租户插件处理器静默收口，585/580，PR #1353）
 
 `tenant_plugins.rs` 10 处：7 处 500、3 处 warn。写静默存量 204/99。
+
+## v315（通知分组写语句收口，585/580，PR #1354）
+
+`notification_group.rs` 6 处写 SQL 丢弃改 500。写静默存量 198/98。
