@@ -1857,3 +1857,10 @@ IM 子模块（im.rs 27、im_friends 5、im_groups 6，共 38 个 handler）由 
 webhook 12、push_config 8、provider 6、template_extra 5、batch 3，共 34 个 handler 由 `Json<Value>`
 改 `Response`，`fail()` 按 code 出真实状态。spec 补 35 个 500（均在 communication/notification 前缀）。
 `-> Json<Value>` 96 → 79。
+
+## v300（flow 定义扩展与运行时，585/580，PR #1312）
+
+compare_versions / copy_workflow / export_workflow / flow_health / flow_performance /
+flow_performance_reset / test_rule 共 7 个 handler 由 `Json<Value>` 改 `Response`，
+fail 按 code 出真实状态。spec 补 7 个 500。`-> Json<Value>` 79 → 68。
+flow 的 history/record 6 个 handler 为桩实现（不查库、恒返回空成功），登记为待接功能，不纳入。

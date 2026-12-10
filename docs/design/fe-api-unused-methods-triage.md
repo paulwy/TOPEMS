@@ -2443,6 +2443,29 @@ body 信封（`success/message/data/code`）、URL、入参、成功 200 不变�
 `topems-communication` 0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v299 585/580；
 `nextest` 396 项全通过。`-> Json<Value>` 96 → **79**。
 
+## 第七十四批：flow 定义扩展与运行时——7 个 handler 改 Response（v300，PR #1312）
+
+### 处理
+
+- `flow/definition_extra.rs`：`compare_versions`、`copy_workflow`、`export_workflow`；
+- `flow/runtime.rs`：`flow_health`、`flow_performance`、`flow_performance_reset`、`test_rule`。
+
+两文件 `ok()` 改 `Response`，`fail(code, msg)` 按 code 映射真实状态（非法码兜底 500），
+`parse_id()` 错误类型改 `Response`，`with_scope!` 宏内 `return fail(..)` 随之出真实状态。
+
+- `docs/api/openapi.json`：补 7 个 op 的 500；规模仍 `4257/5784`。
+
+### 本批结论（第七十四批）
+
+`topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v300 585/580；
+`nextest` 1174 项 1171 通过，3 项既有失败（`tenant_scope`、`master_closed_loop_e2e`）。
+`-> Json<Value>` 79 → **68**。
+
+### 本批排除（桩实现，非错误伪装）
+
+`flow/history.rs`（4 个）与 `flow/record.rs`（2 个）不查库、恒定返回 `success + 空数据`，
+属「功能未接」而非「失败伪装成成功」。本线不伪造实现，登记为待接功能，不纳入改造。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

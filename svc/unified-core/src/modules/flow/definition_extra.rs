@@ -3,8 +3,10 @@
 //! 前端 `apps/web/src/api/workflow/definition.ts` 的 compareVersions、copyWorkflow、
 //! exportWorkflow 三项后端无实现。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, State},
+    http::StatusCode,
     Extension, Json,
 };
 use chrono::Utc;
@@ -16,15 +18,20 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-fn fail(code: u16, msg: impl AsRef<str>) -> Json<Value> {
-    Json(json!({ "code": code, "message": msg.as_ref(), "data": null }))
+fn fail(code: u16, msg: impl AsRef<str>) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "code": code, "message": msg.as_ref(), "data": null })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "code": 0, "message": "", "data": data }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "code": 0, "message": "", "data": data })).into_response()
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -109,7 +116,7 @@ pub async fn compare_versions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path((id, v1, v2)): Path<(String, String, String)>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -237,7 +244,7 @@ pub async fn copy_workflow(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     body: Option<Json<Value>>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -310,7 +317,7 @@ pub async fn export_workflow(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,

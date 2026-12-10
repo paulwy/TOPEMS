@@ -4,8 +4,10 @@
 //! testRule 后端都没有实现。指标全部按库内实时聚合，不维护进程内计数器——
 //! 这样多副本部署时数字一致，reset 也就只需更新时间基准。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, State},
+    http::StatusCode,
     Extension, Json,
 };
 use chrono::Utc;
@@ -18,12 +20,17 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-fn fail(code: u16, msg: impl AsRef<str>) -> Json<Value> {
-    Json(json!({ "code": code, "message": msg.as_ref(), "data": null }))
+fn fail(code: u16, msg: impl AsRef<str>) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "code": code, "message": msg.as_ref(), "data": null })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "code": 0, "message": "", "data": data }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "code": 0, "message": "", "data": data })).into_response()
 }
 
 macro_rules! with_scope {
@@ -51,7 +58,7 @@ pub async fn flow_health(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     with_scope!(state, txn_arc, |scope| {
         let ping = sqlx::query("SELECT 1 AS ok").fetch_one(&mut scope).await;
         let db_ok = ping.is_ok();
@@ -102,7 +109,7 @@ pub async fn flow_performance(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     with_scope!(state, txn_arc, |scope| {
         let row = sqlx::query(
             "SELECT \
@@ -164,7 +171,7 @@ pub async fn flow_performance_reset(
     State(_state): State<AppState>,
     Extension(_txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     // 没有进程内计数器，重置只返回新的统计基准时间；不触碰任何业务数据。
     ok(json!({
         "reset_at": Utc::now(),
@@ -297,7 +304,7 @@ pub async fn test_rule(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<RuleTestBody>,
-) -> Json<Value> {
+) -> Response {
     let rid = match Uuid::parse_str(&id) {
         Ok(v) => v,
         Err(_) => return fail(400, "无效的规则 ID"),
