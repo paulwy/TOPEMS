@@ -1,0 +1,119 @@
+{
+  "core.core_plugins": [
+    "core_allow_all_core_plugins"
+  ],
+  "crm.audit_logs": [
+    "crm_allow_all_audit_logs"
+  ],
+  "ehs.health_records": [
+    "ehs_allow_all_health_records"
+  ],
+  "ehs.qa_ehs_employees": [
+    "ehs_allow_all_qa_ehs_employees"
+  ],
+  "ehs.safety_checks": [
+    "ehs_allow_all_safety_checks"
+  ],
+  "ehs.safety_hazards": [
+    "ehs_allow_all_safety_hazards"
+  ],
+  "ehs.training_programs": [
+    "ehs_allow_all_training_programs"
+  ],
+  "ehs.training_records": [
+    "ehs_allow_all_training_records"
+  ],
+  "erp.audit_logs": [
+    "erp_allow_all_audit_logs"
+  ],
+  "erp.customers": [
+    "erp_allow_all_customers"
+  ],
+  "erp.financial_vouchers": [
+    "erp_allow_all_financial_vouchers"
+  ],
+  "erp.fixed_assets": [
+    "erp_allow_all_fixed_assets"
+  ],
+  "erp.leave_requests": [
+    "erp_allow_all_leave_requests"
+  ],
+  "erp.meeting_bookings": [
+    "erp_allow_all_meeting_bookings"
+  ],
+  "erp.meeting_rooms": [
+    "erp_allow_all_meeting_rooms"
+  ],
+  "erp.payables": [
+    "erp_allow_all_payables"
+  ],
+  "erp.receivables": [
+    "erp_allow_all_receivables"
+  ],
+  "erp.suppliers": [
+    "erp_allow_all_suppliers"
+  ],
+  "erp.vehicle_requests": [
+    "erp_allow_all_vehicle_requests"
+  ],
+  "erp.vehicles": [
+    "erp_allow_all_vehicles"
+  ],
+  "finance.opening_balances": [
+    "erp_allow_all_opening_balances"
+  ],
+  "flow._deprecated_audit_logs": [
+    "flow_allow_all_audit_logs"
+  ],
+  "gis.track_positions": [
+    "gis_allow_all_track_positions"
+  ],
+  "hrm.audit_logs": [
+    "hrm_allow_all_audit_logs"
+  ],
+  "iam.audit_logs": [
+    "iam_allow_all_audit_logs"
+  ],
+  "iam.roles": [
+    "rls_global_read"
+  ],
+  "mes.capacities": [
+    "mes_allow_all_capacities"
+  ],
+  "mes.demand_forecasts": [
+    "mes_allow_all_demand_forecasts"
+  ],
+  "mes.process_flow_steps": [
+    "mes_allow_all_process_flow_steps"
+  ],
+  "mes.process_flows": [
+    "mes_allow_all_process_flows"
+  ],
+  "mes.production_plans": [
+    "mes_allow_all_production_plans"
+  ],
+  "mes.quality_inspections": [
+    "mes_allow_all_quality_inspections"
+  ],
+  "mes.quality_patrol_items": [
+    "mes_allow_all_quality_patrol_items"
+  ],
+  "mes.quality_patrols": [
+    "mes_allow_all_quality_patrols"
+  ],
+  "portal.portal_announcements": [
+    "portal_allow_all_portal_announcements"
+  ],
+  "portal.portal_todos": [
+    "portal_allow_all_portal_todos"
+  ],
+  "public.core_migration_history": [
+    "rls_platform_read"
+  ],
+  "public.core_permissions": [
+    "rls_platform_read"
+  ],
+  "public.core_role_permissions": [
+    "rls_platform_read"
+  ]
+}

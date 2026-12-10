@@ -1,8 +1,15 @@
 {
   "erp.core_erp_materials": "ERP 物料是集团级主数据，表本身无 tenant_id 列；当前 0 行。若将来引入 tenant_id，audit-rls-coverage 会把它算进 L1 单独阻断，届时必须改为租户策略。",
+  "erp.meeting_bookings": "会议室预订单，表无 tenant_id 列（租户维度尚未落到这一层）；会议室是跨租户共享的物理资源，按租户切分会把同一房间的预订拆成互不可见的碎片。当前 0 行。若将来补 tenant_id，本登记自动失效并进 L1 阻断。",
+  "erp.meeting_rooms": "会议室台账，表无 tenant_id 列；属园区/楼层级公共资源，与 erp.meeting_bookings 同源。当前 0 行。引入 tenant_id 后须改为租户策略或先明确共享范围。",
+  "erp.vehicle_requests": "公务用车申请单，表无 tenant_id 列；车辆调度由平台统一排程，跨租户可见才能避免同一台车被重复派单。当前 0 行。引入 tenant_id 后须先补调度侧的可见性设计再切策略。",
+  "erp.vehicles": "车辆台账，表无 tenant_id 列；车辆是平台级固定资产，与 erp.vehicle_requests 同一语义。当前 0 行。",
+  "flow._deprecated_audit_logs": "已弃用表的残留审计日志，表名前缀 _deprecated 即标记待删；当前 0 行。随弃用清单一起物理删除，不做租户隔离改造。",
   "gis.track_positions": "车辆轨迹是设备级全局时序表，无 tenant_id 列；当前 0 行。租户维度落在设备归属表（gis 其它表已挂 rls_tenant_isolation），不在轨迹点本身。",
+  "iam.audit_logs": "IAM 平台审计日志，表无 tenant_id 列（租户信息记在 payload，可由操作主体反查）；查阅入口只在平台运维面，租户侧不暴露。当前 0 行。若要给租户看自己的日志，应先加 tenant_id 列再切策略，而不是保持全局可读。",
   "iam.roles": "角色定义是平台级字典，跨租户复用同一套角色语义，全局只读是产品语义；写入已被 rls_system_write（仅 app.rls_system='on'）限制为系统通道，不存在越权写入。",
-  "public.core_role_permissions": "角色-权限映射是全局授权字典（3231 行），只放行 SELECT、没有写策略；租户间的启用差异靠 core_tenant_plugins 表达，不在这张表。",
-  "public.core_permissions": "权限码字典（1192 行），全平台唯一词表，只放行 SELECT。若按租户拆分会导致权限码无法跨租户复用。",
+  "portal.portal_announcements": "门户公告，跨租户广播语义（平台发一条、所有租户可见），全局只读是产品设计；当前 0 行。若将来要支持租户定向公告，应加 tenant_id 且允许 NULL 表示全局，届时单独设计策略。",
+  "public.core_role_permissions": "角色-权限映射是全局授权字典（4685 行），只放行 SELECT、没有写策略；租户间的启用差异靠 core_tenant_plugins 表达，不在这张表。",
+  "public.core_permissions": "权限码字典（1636 行），全平台唯一词表，只放行 SELECT。若按租户拆分会导致权限码无法跨租户复用。",
   "public.core_migration_history": "插件迁移历史由 tools/migration-sdk 写入，需要平台只读可见以便运维排查；该表另有 rls_tenant_isolation 策略，平台读是叠加的只读通道，当前 0 行。"
 }
