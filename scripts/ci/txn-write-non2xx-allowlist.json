@@ -132,6 +132,46 @@
       "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
     },
     {
+      "file": "svc/finance/src/modules/expense_limits.rs",
+      "function": "delete_expense_limit",
+      "reason": "UPDATE … WHERE id/tenant/deleted_at 命中 0 行（Ok(None)）→ 404：未产生写入"
+    },
+    {
+      "file": "svc/finance/src/modules/expense_limits.rs",
+      "function": "update_expense_limit",
+      "reason": "UPDATE … WHERE id/tenant/deleted_at 命中 0 行（Ok(None)）→ 404：未产生写入"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "cancel_loan",
+      "reason": "UPDATE … WHERE status IN ('draft','pending') 命中 0 行（Ok(None)）→ 409：未产生写入"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "delete_loan",
+      "reason": "UPDATE … WHERE status='draft' 命中 0 行（Ok(None)）→ 409：未产生写入"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "disburse_loan",
+      "reason": "UPDATE … WHERE status='approved' 命中 0 行（Ok(None)）→ 409：未产生写入"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "transition",
+      "reason": "UPDATE … WHERE status=$expected 命中 0 行（Ok(None)）→ 409：未产生写入"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "update_loan",
+      "reason": "UPDATE … WHERE status='draft' 命中 0 行（Ok(None)）→ 409：未产生写入"
+    },
+    {
+      "file": "svc/gis/src/modules/device.rs",
+      "function": "update_device",
+      "reason": "单条 UPDATE ... RETURNING *，fetch_one 返回 RowNotFound（0 行命中，未写入）→ 404；另 scope.commit() 失败分支事务已终结、数据未落库，均非「写入后丢弃」"
+    },
+    {
       "file": "svc/hrm/src/modules/attendance.rs",
       "function": "delete_attendance",
       "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
@@ -200,6 +240,36 @@
       "file": "svc/master-data/src/modules/dict/handlers.rs",
       "function": "update_dict_type",
       "reason": "guard.as_mut() 为 None 时提前返回 500，SQL 未执行，未发生写入"
+    },
+    {
+      "file": "svc/master-data/src/modules/master_data.rs",
+      "function": "delete_material",
+      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/master-data/src/modules/master_data.rs",
+      "function": "delete_sample",
+      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/master-data/src/modules/master_data.rs",
+      "function": "delete_uom",
+      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/master-data/src/modules/supplier_master.rs",
+      "function": "create_supplier",
+      "reason": "INSERT ... RETURNING：Ok(None) 表示未插入，未发生写入，返回 500 属失败分支"
+    },
+    {
+      "file": "svc/master-data/src/modules/supplier_master.rs",
+      "function": "delete_supplier",
+      "reason": "UPDATE ... RETURNING：Ok(None) 表示 0 行命中，未写入，返回 404"
+    },
+    {
+      "file": "svc/master-data/src/modules/supplier_master.rs",
+      "function": "update_supplier",
+      "reason": "UPDATE ... RETURNING：Ok(None) 表示 0 行命中，未写入，返回 500 属失败分支"
     },
     {
       "file": "svc/master-data/src/modules/versioning_v54.rs",
@@ -302,14 +372,204 @@
       "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
     },
     {
+      "file": "svc/mobile/src/modules/user.rs",
+      "function": "upload_avatar",
+      "reason": "预检已确认行存在；UPDATE rows_affected()==0 仅发生在预检后行被并发删除的竞态，DB 未产生写入，且分支内先删刚落盘的文件再返回 404，属合法分支"
+    },
+    {
+      "file": "svc/qms/src/modules/inspection_standard.rs",
+      "function": "update_inspection_plan",
+      "reason": "scope.commit() 失败：事务已终结、数据未落库，返回 500 属正确；commit(mut self) 已消费 scope，无法再 rollback，非「写入后丢弃」"
+    },
+    {
+      "file": "svc/qms/src/modules/inspection_standard.rs",
+      "function": "update_sampling_plan",
+      "reason": "scope.commit() 失败：事务已终结、数据未落库，返回 500 属正确；commit(mut self) 已消费 scope，无法再 rollback，非「写入后丢弃」"
+    },
+    {
+      "file": "svc/scm/src/modules/delivery_receipt.rs",
+      "function": "receive_by_appointment",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/freeze_disposition.rs",
+      "function": "plan_dispositions",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/freeze_disposition.rs",
+      "function": "resolve_disposition",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/freeze_review.rs",
+      "function": "conclude",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/incoming_notice_closure.rs",
+      "function": "assign_warehouse",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/incoming_return_followup.rs",
+      "function": "waive_followup",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "function": "award_inquiry_quote",
+      "reason": "单条 UPDATE（带 awarded_quote_id IS NULL 守卫）rows_affected()==0：0 行命中，未发生写入，返回 400 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "function": "revoke_inquiry_award",
+      "reason": "单条 UPDATE 的 execute Err 分支：语句本身失败，未发生写入，返回 500 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/inspection_disposition.rs",
+      "function": "apply_disposition",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/inspection_inbound.rs",
+      "function": "to_inbound",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "cancel_plan",
+      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "update_plan",
+      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_suggestion_coverage.rs",
+      "function": "coverage_refresh",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_suggestion_coverage.rs",
+      "function": "write_off_suggestion",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/order_fulfillment.rs",
+      "function": "adopt_arrival",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/order_fulfillment.rs",
+      "function": "close_short",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/purchase_order_change.rs",
+      "function": "apply_change",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/purchase_order_change.rs",
+      "function": "terminate_order",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/quote_revision.rs",
+      "function": "replace_quote",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/quote_revision.rs",
+      "function": "withdraw_quote",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/return_followup_closure.rs",
+      "function": "complete_followup",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
       "file": "svc/scm/src/modules/supplier.rs",
       "function": "delete_supplier",
       "reason": "DELETE ... RETURNING：Ok(None) 表示 0 行命中，未写入，仅返回 404"
     },
     {
+      "file": "svc/scm/src/modules/supplier.rs",
+      "function": "update_supplier",
+      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_blacklist.rs",
+      "function": "create_entry",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_blacklist.rs",
+      "function": "release_entry",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_cert_escalation.rs",
+      "function": "escalate",
+      "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_cert_escalation.rs",
+      "function": "remind",
+      "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_certificate.rs",
+      "function": "register",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_certificate_request.rs",
+      "function": "close_request",
+      "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_certificate_request.rs",
+      "function": "create_request",
+      "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
+    },
+    {
       "file": "svc/scm/src/modules/supplier_evaluation.rs",
       "function": "delete_evaluation",
       "reason": "DELETE ... RETURNING：Ok(None) 表示 0 行命中，未写入，仅返回 404"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_exit.rs",
+      "function": "execute_exit",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_freeze.rs",
+      "function": "freeze",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_freeze.rs",
+      "function": "unfreeze",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_quality_alert.rs",
+      "function": "sync_quality_score",
+      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
+    },
+    {
+      "file": "svc/scm/src/modules/switch_execute.rs",
+      "function": "execute",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
+    },
+    {
+      "file": "svc/scm/src/modules/switch_supplier.rs",
+      "function": "shortlist",
+      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
     },
     {
       "file": "svc/scm/src/modules/sync_records.rs",
@@ -437,9 +697,19 @@
       "reason": "RETURNING 空（fetch_optional 返回 None）：未发生写入，返回 404 属合法分支"
     },
     {
+      "file": "svc/unified-core/src/modules/file/attachment.rs",
+      "function": "delete_attachment",
+      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
+    },
+    {
       "file": "svc/unified-core/src/modules/flow/category.rs",
       "function": "delete_category",
       "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/unified-core/src/modules/flow/instance.rs",
+      "function": "start_instance",
+      "reason": "UPDATE … WHERE status IN ('pending','suspended','error') 命中 0 行（RowNotFound）→ 404/422：未产生写入"
     },
     {
       "file": "svc/unified-core/src/modules/flow/workflow.rs",
@@ -482,6 +752,26 @@
       "reason": "UPDATE ... RETURNING：Ok(None) 表示 0 行命中，未写入，仅返回 404"
     },
     {
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "function": "collect_tenant_usage",
+      "reason": "INSERT … ON CONFLICT 后仅 commit 失败返回 500：事务整体回滚，无半写"
+    },
+    {
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "function": "deactivate_module",
+      "reason": "UPDATE … RETURNING 命中 0 行（Ok(None)）→ 404：未产生写入"
+    },
+    {
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "function": "delete_tenant",
+      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "function": "remove_member",
+      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
+    },
+    {
       "file": "svc/wms/src/modules/discrepancy.rs",
       "function": "approve_discrepancy",
       "reason": "RETURNING 空（fetch_optional 返回 None）：未发生写入，返回 404 属合法分支"
@@ -495,231 +785,6 @@
       "file": "svc/wms/src/modules/sync_records.rs",
       "function": "create_sync_record",
       "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
-    },
-    {
-      "file": "svc/master-data/src/modules/master_data.rs",
-      "function": "delete_material",
-      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
-    },
-    {
-      "file": "svc/master-data/src/modules/master_data.rs",
-      "function": "delete_uom",
-      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
-    },
-    {
-      "file": "svc/master-data/src/modules/master_data.rs",
-      "function": "delete_sample",
-      "reason": "rows_affected()==0：0 行命中，未发生写入，返回 404 属合法分支"
-    },
-    {
-      "file": "svc/master-data/src/modules/supplier_master.rs",
-      "function": "create_supplier",
-      "reason": "INSERT ... RETURNING：Ok(None) 表示未插入，未发生写入，返回 500 属失败分支"
-    },
-    {
-      "file": "svc/master-data/src/modules/supplier_master.rs",
-      "function": "update_supplier",
-      "reason": "UPDATE ... RETURNING：Ok(None) 表示 0 行命中，未写入，返回 500 属失败分支"
-    },
-    {
-      "file": "svc/master-data/src/modules/supplier_master.rs",
-      "function": "delete_supplier",
-      "reason": "UPDATE ... RETURNING：Ok(None) 表示 0 行命中，未写入，返回 404"
-    },
-    {
-      "file": "svc/qms/src/modules/inspection_standard.rs",
-      "function": "update_sampling_plan",
-      "reason": "scope.commit() 失败：事务已终结、数据未落库，返回 500 属正确；commit(mut self) 已消费 scope，无法再 rollback，非「写入后丢弃」"
-    },
-    {
-      "file": "svc/qms/src/modules/inspection_standard.rs",
-      "function": "update_inspection_plan",
-      "reason": "scope.commit() 失败：事务已终结、数据未落库，返回 500 属正确；commit(mut self) 已消费 scope，无法再 rollback，非「写入后丢弃」"
-    },
-    {
-      "file": "svc/mobile/src/modules/user.rs",
-      "function": "upload_avatar",
-      "reason": "预检已确认行存在；UPDATE rows_affected()==0 仅发生在预检后行被并发删除的竞态，DB 未产生写入，且分支内先删刚落盘的文件再返回 404，属合法分支"
-    },
-    {
-      "file": "svc/gis/src/modules/device.rs",
-      "function": "update_device",
-      "reason": "单条 UPDATE ... RETURNING *，fetch_one 返回 RowNotFound（0 行命中，未写入）→ 404；另 scope.commit() 失败分支事务已终结、数据未落库，均非「写入后丢弃」"
-    },
-    {
-      "file": "svc/scm/src/modules/inquiry_award.rs",
-      "function": "award_inquiry_quote",
-      "reason": "单条 UPDATE（带 awarded_quote_id IS NULL 守卫）rows_affected()==0：0 行命中，未发生写入，返回 400 属合法分支"
-    },
-    {
-      "file": "svc/scm/src/modules/inquiry_award.rs",
-      "function": "revoke_inquiry_award",
-      "reason": "单条 UPDATE 的 execute Err 分支：语句本身失败，未发生写入，返回 500 属合法分支"
-    },
-    {
-      "file": "svc/scm/src/modules/mrp_plan.rs",
-      "function": "update_plan",
-      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
-    },
-    {
-      "file": "svc/scm/src/modules/mrp_plan.rs",
-      "function": "cancel_plan",
-      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier.rs",
-      "function": "update_supplier",
-      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
-    },
-    {
-      "file": "svc/scm/src/modules/delivery_receipt.rs",
-      "function": "receive_by_appointment",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/incoming_notice_closure.rs",
-      "function": "assign_warehouse",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/incoming_return_followup.rs",
-      "function": "waive_followup",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/inspection_disposition.rs",
-      "function": "apply_disposition",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/inspection_inbound.rs",
-      "function": "to_inbound",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/mrp_suggestion_coverage.rs",
-      "function": "coverage_refresh",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/mrp_suggestion_coverage.rs",
-      "function": "write_off_suggestion",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/order_fulfillment.rs",
-      "function": "close_short",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/order_fulfillment.rs",
-      "function": "adopt_arrival",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/purchase_order_change.rs",
-      "function": "apply_change",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/purchase_order_change.rs",
-      "function": "terminate_order",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/quote_revision.rs",
-      "function": "replace_quote",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/quote_revision.rs",
-      "function": "withdraw_quote",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/return_followup_closure.rs",
-      "function": "complete_followup",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_quality_alert.rs",
-      "function": "sync_quality_score",
-      "reason": "main 侧 SCM 新端点（B392 合并带出）：写入后校验失败返回 4xx，请求事务由 RLS 中间件整体回滚、无半提交；修法（写前校验或显式 rollback）挂 B394 统一收口，非本批范围"
-    },
-    {
-      "file": "svc/scm/src/modules/freeze_disposition.rs",
-      "function": "plan_dispositions",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/freeze_disposition.rs",
-      "function": "resolve_disposition",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/freeze_review.rs",
-      "function": "conclude",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_blacklist.rs",
-      "function": "create_entry",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_blacklist.rs",
-      "function": "release_entry",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_certificate.rs",
-      "function": "register",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_exit.rs",
-      "function": "execute_exit",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_freeze.rs",
-      "function": "freeze",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_freeze.rs",
-      "function": "unfreeze",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/switch_execute.rs",
-      "function": "execute",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/switch_supplier.rs",
-      "function": "shortlist",
-      "reason": "多步写入中途 DB 失败（同请求事务内已 INSERT/UPDATE 若干行）→ 返回 500 让请求整体原子回滚，语义正确、无「写入后静默丢弃」；显式 rollback 由请求事务中间件在非 2xx 时执行（B392 复查确认，同批 scope_with 改造见 B394）"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_cert_escalation.rs",
-      "function": "remind",
-      "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_cert_escalation.rs",
-      "function": "escalate",
-      "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_certificate_request.rs",
-      "function": "create_request",
-      "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
-    },
-    {
-      "file": "svc/scm/src/modules/supplier_certificate_request.rs",
-      "function": "close_request",
-      "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
     }
   ]
 }
