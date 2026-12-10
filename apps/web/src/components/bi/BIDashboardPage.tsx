@@ -893,7 +893,7 @@ const BIDashboardPage = () => {
             minRows={8}
             size='small'
             label={i18n.t('bi.bi_dashboard_page.import_json_label')}
-            placeholder='{"name":"月度经营看板","owner_id":"...","layout":{"widgets":[]}}'
+            placeholder={i18n.t('bi.bi_dashboard_page.import_json_placeholder')}
             value={importDialog.json}
             onChange={(e) =>
               setImportDialog((prev) => ({ ...prev, json: e.target.value, error: null }))

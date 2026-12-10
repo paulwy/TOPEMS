@@ -969,6 +969,7 @@
   "bi.bi_dashboard_page.import_title": "Import dashboard",
   "bi.bi_dashboard_page.import_json_label": "Dashboard JSON",
   "bi.bi_dashboard_page.import_json_hint": "Requires name, owner_id and layout (description and is_public are optional); a new dashboard is created on import",
+  "bi.bi_dashboard_page.import_json_placeholder": "{\"name\":\"Monthly operations dashboard\",\"owner_id\":\"...\",\"layout\":{\"widgets\":[]}}",
   "bi.bi_dashboard_page.import_invalid": "Invalid JSON, or name / owner_id / layout is missing",
   "bi.bi_dashboard_page.import_ok": "Dashboard imported",
   "bi.bi_dashboard_page.import_failed": "Failed to import dashboard",

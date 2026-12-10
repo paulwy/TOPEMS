@@ -51,10 +51,12 @@ const POSITION_TEMPLATE = `[
   }
 ]`;
 
-const EVIDENCE_TEMPLATE = `[
+// 示例载荷里的 title/tags 是给用户看的样板文案，随语言切换，必须走 i18n；
+// 其余字段（local_id / 坐标 / 时间戳 / hash）是协议字段，保持恒定。
+const buildEvidenceTemplate = (): string => `[
   {
     "local_id": "dev-0001",
-    "title": "厂区北门巡检",
+    "title": ${JSON.stringify(i18n.t('gis.sync_page.evidence_sample_title'))},
     "evidence_type": "photo",
     "position": { "longitude": 116.391, "latitude": 39.907 },
     "file_url": "https://example.com/evidence/1.jpg",
@@ -62,7 +64,10 @@ const EVIDENCE_TEMPLATE = `[
     "file_hash": "sha256:...",
     "recorded_by": "00000000-0000-0000-0000-000000000000",
     "recorded_at": "2026-12-09T10:00:00Z",
-    "tags": ["巡检", "北门"]
+    "tags": [
+      ${JSON.stringify(i18n.t('gis.sync_page.evidence_sample_tag_type'))},
+      ${JSON.stringify(i18n.t('gis.sync_page.evidence_sample_tag_location'))}
+    ]
   }
 ]`;
 
@@ -272,7 +277,7 @@ const GisSyncPage: React.FC = () => {
             minRows={8}
             fullWidth
             value={evidenceText}
-            placeholder={EVIDENCE_TEMPLATE}
+            placeholder={buildEvidenceTemplate()}
             onChange={(e) => setEvidenceText(e.target.value)}
             sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 13 } }}
           />
@@ -294,7 +299,7 @@ const GisSyncPage: React.FC = () => {
             </Button>
             <Button
               size='small'
-              onClick={() => setEvidenceText(EVIDENCE_TEMPLATE)}
+              onClick={() => setEvidenceText(buildEvidenceTemplate())}
             >
               {i18n.t('gis.sync_page.fill_template')}
             </Button>
