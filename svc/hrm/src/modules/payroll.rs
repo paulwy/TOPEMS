@@ -372,13 +372,19 @@ pub async fn get_payroll_run(
 
     match result {
         Ok(Some(run)) => {
-            let items = sqlx::query_as::<_, PayrollItem>(
+            let items = match sqlx::query_as::<_, PayrollItem>(
                 only_own_schema_query!("hrm", "SELECT id, payroll_run_id, employee_id, gross_amount, net_amount, deductions, taxes, status, bank_account, paid_at, created_at, updated_at FROM hrm.payroll_items WHERE payroll_run_id = $1")
             )
             .bind(id)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询工资批次明细失败: {}", e);
+                return ApiResponse::server_error("查询工资批次明细失败");
+            }
+        };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -862,13 +868,19 @@ pub async fn get_payroll_item(
 
     match result {
         Ok(Some(item)) => {
-            let details = sqlx::query_as::<_, PayrollDetail>(
+            let details = match sqlx::query_as::<_, PayrollDetail>(
                 only_own_schema_query!("hrm", "SELECT id, payroll_item_id, item_type, category, description, amount, created_at FROM hrm.payroll_details WHERE payroll_item_id = $1")
             )
             .bind(id)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询工资明细失败: {}", e);
+                return ApiResponse::server_error("查询工资明细失败");
+            }
+        };
 
             ApiResponse::success(
                 serde_json::json!({

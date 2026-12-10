@@ -1090,7 +1090,14 @@ pub async fn get_customer_stats(
         tracing::warn!(error = %e, "blacklisted 统计失败，按 0 展示");
         0
     });
-    let by_category: Vec<CategoryCount> = sqlx::query_as(only_own_schema_query!("erp", "SELECT customer_type AS category, COUNT(*) AS count FROM erp.customers WHERE deleted_at IS NULL GROUP BY customer_type ORDER BY count DESC")).fetch_all(&mut **txn).await.unwrap_or_default();
+    let by_category: Vec<CategoryCount> = match sqlx::query_as(only_own_schema_query!("erp", "SELECT customer_type AS category, COUNT(*) AS count FROM erp.customers WHERE deleted_at IS NULL GROUP BY customer_type ORDER BY count DESC")).fetch_all(&mut **txn).await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取客户分类统计失败: {}", e);
+                return ApiResponse::server_error("获取客户分类统计失败");
+            }
+        };
     ApiResponse::success(
         CustomerStatsResponse {
             total,
@@ -1128,7 +1135,14 @@ pub async fn list_recent_customers(
         return e.0;
     }
     let limit = params.limit.unwrap_or(20).clamp(1, 100);
-    let customers: Vec<Customer> = sqlx::query_as(only_own_schema_query!("erp", "SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, short_name, contact_person, contact_phone, email, address, province, city, district, customer_type, industry, scale, COALESCE(credit_limit, 0) AS credit_limit, status, code AS customer_code, name AS customer_name, email AS contact_email, created_at, updated_at FROM erp.customers WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT $1")).bind(limit).bind(Locale::from_headers(&headers).as_sql()).fetch_all(&mut **txn).await.unwrap_or_default();
+    let customers: Vec<Customer> = match sqlx::query_as(only_own_schema_query!("erp", "SELECT id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, short_name, contact_person, contact_phone, email, address, province, city, district, customer_type, industry, scale, COALESCE(credit_limit, 0) AS credit_limit, status, code AS customer_code, name AS customer_name, email AS contact_email, created_at, updated_at FROM erp.customers WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT $1")).bind(limit).bind(Locale::from_headers(&headers).as_sql()).fetch_all(&mut **txn).await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取最近客户列表失败: {}", e);
+                return ApiResponse::server_error("获取最近客户列表失败");
+            }
+        };
     let total: i64 = sqlx::query_scalar(only_own_schema_query!(
         "erp",
         "SELECT COUNT(*) FROM erp.customers WHERE deleted_at IS NULL"
