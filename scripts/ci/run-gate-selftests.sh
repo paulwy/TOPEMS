@@ -40,6 +40,7 @@ run() {
 
 run "自证覆盖率基线（不得回退）" python3 scripts/ci/gate-selftest-coverage.py --check
 run "请求事务内写入后返回非 2xx（日志文案/注释不算写、别名 UPDATE 算写）" python3 scripts/ci/check-txn-write-non2xx.py --selftest
+run "租户上下文 R2（受守卫 Db 池豁免 / 裸池仍判红）" node scripts/ci/check-tenant-context.cjs --selftest
 run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
 run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
