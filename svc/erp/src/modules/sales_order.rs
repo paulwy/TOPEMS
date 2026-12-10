@@ -1390,8 +1390,22 @@ pub async fn get_sales_order_stats(
         tracing::warn!(error = %e, "total 统计失败，按 0 展示");
         0
     });
-    let by_status: Vec<StatusCount> = sqlx::query_as(only_own_schema_query!("erp", "SELECT status, COUNT(*) AS count FROM erp.sales_orders WHERE deleted_at IS NULL AND status IN ('draft','pending','approved','shipped','completed','cancelled') GROUP BY 1 ORDER BY count DESC")).fetch_all(&mut **txn).await.unwrap_or_default();
-    let by_customer: Vec<CustomerOrderCount> = sqlx::query_as(only_own_schema_query!("erp", "SELECT customer_id, customer_name, COUNT(*) AS total FROM erp.sales_orders WHERE deleted_at IS NULL GROUP BY customer_id, customer_name ORDER BY total DESC LIMIT 10")).fetch_all(&mut **txn).await.unwrap_or_default();
+    let by_status: Vec<StatusCount> = match sqlx::query_as(only_own_schema_query!("erp", "SELECT status, COUNT(*) AS count FROM erp.sales_orders WHERE deleted_at IS NULL AND status IN ('draft','pending','approved','shipped','completed','cancelled') GROUP BY 1 ORDER BY count DESC")).fetch_all(&mut **txn).await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取订单状态统计失败: {}", e);
+                return ApiResponse::server_error("获取订单状态统计失败");
+            }
+        };
+    let by_customer: Vec<CustomerOrderCount> = match sqlx::query_as(only_own_schema_query!("erp", "SELECT customer_id, customer_name, COUNT(*) AS total FROM erp.sales_orders WHERE deleted_at IS NULL GROUP BY customer_id, customer_name ORDER BY total DESC LIMIT 10")).fetch_all(&mut **txn).await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取客户订单统计失败: {}", e);
+                return ApiResponse::server_error("获取客户订单统计失败");
+            }
+        };
     // 失败关闭 + 显式 float8：total_amount 为 numeric，SUM 返回 NUMERIC 按 f64 解码会失败，
     // 此前被 unwrap_or(0.0) 掩盖成「金额 0」。
     let pending_total_amount: f64 = match sqlx::query_scalar::<_, f64>(only_own_schema_query!("erp", "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM erp.sales_orders WHERE deleted_at IS NULL AND status = ANY($1)"))

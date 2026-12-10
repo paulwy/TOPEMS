@@ -2197,7 +2197,7 @@ finance 单测 2733 条：DB 用例全数因 PG `28P01`（本机测试库口令�
 `check-empty-handlers` / `check-silent-fallback` / `check-route-annotation-paths` / 状态词表全 PASS；
 spec 递归 diff 只落上述 6 个 op；池 v290 585/580，P0 0 / P1 2。
 
-## 第六十五批：DB 静默第四刀 + 通告摘要「恒 200」helper（v291，PR #NNNN）
+## 第六十五批：DB 静默第四刀 + 通告摘要「恒 200」helper（v291，PR #1257）
 
 本批 14 处，分两类处置：
 
@@ -2228,6 +2228,38 @@ spec 递归 diff 只落上述 6 个 op；池 v290 585/580，P0 0 / P1 2。
 
 `cargo check`：`topems-analytics` / `topems-ehs` / `topems-pdm` / `topems-shared-event` /
 `topems-communication` 0 error / 0 warning；全仓 fmt PASS；四个门禁全 PASS；池 v291 585/580，P0 0 / P1 2。
+
+## 第六十六批：DB 静默第五刀——erp/finance/hrm 12 处失败改真实 500（v292，PR #1272）
+
+### 处理
+
+本批 12 处，全部是「主数据列表 / 统计聚合 / 唯一性校验」，失败一律 `tracing::error!` + 真实 500：
+
+- `svc/erp/src/modules/customer.rs` 2 处：`get_customer_stats` 的分类分布、`list_recent_customers`
+  的最近客户列表（原先 200 + 空列表 / 空饼图）。
+- `svc/erp/src/modules/sales_order.rs` 2 处：`get_sales_order_stats` 的按状态、按客户两个分组。
+- `svc/finance/src/modules/voucher_template.rs` 2 处：模板使用统计 `rule_count`（原先会显示
+  「使用 0 次」这一错误信息）、自动生成规则列表。
+- `svc/finance/src/modules/voucher_template_entries.rs` 2 处：分录列表；单条分录查询
+  （原先失败落 `not_found("模板分录不存在")`，把 DB 故障说成业务不存在）。
+- `svc/hrm/src/modules/payroll.rs` 2 处：工资批次明细、工资明细。
+- `svc/hrm/src/services/employee_service.rs` 2 处：员工列表分页 `total`（原先显示「共 0 人」）；
+  员工编号唯一性校验 `exists`——失败返回 `false` 等于「编号未被占用」，会放行重复工号创建，
+  这是本批语义风险最高的一处。
+- `docs/api/openapi.json`：补 5 个 500（`/api/erp/customers/recent`、`/api/erp/customers/stats`、
+  `/api/erp/sales-orders/stats`、`/api/hrm/employees` 的 GET 与 POST）；规模仍 `4257/5784`（main 侧 #1265 新增 3 个 op 后基线）。
+- `docs/quality/silent-db-default-inventory.md`：75 处 / 63 文件 → **63 处 / 57 文件**。
+
+同函数内相邻的 `total` 等统计此前已是 `tracing::warn!` 降级（不在清单口径内），本批未改动；
+因分组查询先失败即 return，端点不会返回「一半真一半零」的混合结果。
+
+### 本批结论（第六十六批）
+
+`cargo check`：`topems-erp` / `topems-finance` / `topems-hrm` 0 error / 0 warning；全仓 fmt PASS；
+`check-empty-handlers` / `check-silent-fallback` / `check-route-annotation-paths` / 状态词表全 PASS；
+spec 递归 diff 只落上述 5 个 op；池 v292 585/580，P0 0 / P1 2；
+`nextest`：erp 1901 passed、hrm 678 passed，finance 失败 305 项均为 `28P01` 与既有基线
+`financial_reports_fake_data_ratchet`。
 
 ## 与 to_bind 池的联动（重要）
 

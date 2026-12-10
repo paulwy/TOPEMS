@@ -8,7 +8,7 @@
 - 排除：unwrap 表达式内带 `tracing::` 的（属有意降级，至少留下日志）；
 - 未区分主数据与附属指标，逐条处置时按 handler 语义判断。
 
-## 现状：75 处 / 63 个文件
+## 现状：63 处 / 57 个文件
 
 处置口径：主数据（列表、详情、统计主值）失败必须返回真实 5xx，不允许按默认值假装成功；附属指标（趋势、排行、次要计数）若保留降级，必须留下 `tracing::warn` 并按「指标不可用」呈现，不能与真实的 0 混同。
 
@@ -16,12 +16,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 2 | `svc/erp/src/modules/customer.rs` |
-| 2 | `svc/erp/src/modules/sales_order.rs` |
-| 2 | `svc/finance/src/modules/voucher_template.rs` |
-| 2 | `svc/finance/src/modules/voucher_template_entries.rs` |
-| 2 | `svc/hrm/src/modules/payroll.rs` |
-| 2 | `svc/hrm/src/services/employee_service.rs` |
 | 2 | `svc/mes/src/modules/quality_management/patrol.rs` |
 | 2 | `svc/scm/src/modules/draft_line_fill.rs` |
 | 2 | `svc/scm/src/modules/purchase_order_integrity.rs` |
@@ -56,6 +50,12 @@
 | 1 | `svc/scm/src/modules/contract_coverage.rs` |
 | 1 | `svc/scm/src/modules/mrp_plan.rs` |
 | 1 | `svc/scm/src/modules/po_price_board.rs` |
+| 1 | `svc/scm/src/modules/price_comparison.rs` |
+| 1 | `svc/scm/src/modules/purchase_order.rs` |
+| 1 | `svc/scm/src/modules/purchase_order_change.rs` |
+| 1 | `svc/scm/src/modules/purchase_requisition.rs` |
+| 1 | `svc/scm/src/modules/quote_revision.rs` |
+| 1 | `svc/scm/src/modules/supplier_material_seed.rs` |
 
 ## 分批建议
 

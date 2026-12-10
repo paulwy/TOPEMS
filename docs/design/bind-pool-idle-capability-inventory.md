@@ -1801,9 +1801,14 @@ TMS 分析 7 处、通告中心 4 处、CRM 商机统计 7 处（另 3 处 warn 
 finance 列表 4 处、mobile 审批 4 处、wms 分析 4 处、finance 对账存在性 3 处改真实 500；
 spec 补 6 个 500 响应项。DB 静默清单 104/73 → 89/69。
 
-## v291（DB 静默第四刀 + 通告摘要 helper，585/580，PR #NNNN）
+## v291（DB 静默第四刀 + 通告摘要 helper，585/580，PR #1257）
 
 BI 列表 1 处、EHS 4 处改真实 500；PDM 事件计数 3 处、shared-event 重试队列 3 处、BI 白名单 1 处补
 `tracing::warn!` 后保留降级；`notification_digest.rs` 18 handler / 15 op 去掉 `Json<Value>` 恒 200 错误封装。
 DB 静默清单 89/69 → 75/63。
 
+## v292（DB 静默第五刀，585/580，PR #1272）
+
+erp 客户统计与最近客户、销售订单统计两个分组、finance 模板使用统计与生成规则、模板分录列表与单条
+查询、hrm 工资明细与分页 total、员工编号唯一性校验，共 12 处改真实 500；其中 `exists` 失败返回
+`false` 会放行重复工号创建，风险最高。spec 补 5 个 500。DB 静默清单 75/63 → 63/57。
