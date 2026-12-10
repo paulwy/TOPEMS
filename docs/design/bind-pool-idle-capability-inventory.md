@@ -1928,3 +1928,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v313（设备/任务模块静默收口，585/580，PR #1352）
 
 `mobile/device.rs`+`task.rs` 24 处：14 处 500、10 处 warn。写静默存量 211/100。
+
+## v314（租户插件处理器静默收口，585/580，PR #1353）
+
+`tenant_plugins.rs` 10 处：7 处 500、3 处 warn。写静默存量 204/99。
