@@ -680,7 +680,8 @@ jobs:
       DB_TEST_PASSWORD: postgres
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
-        run: echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
+        run: |
+          echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-rust
         with:
@@ -1021,7 +1022,8 @@ jobs:
           --health-retries 5
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
-        run: echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+        run: |
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-rust
         with:
@@ -1081,8 +1083,9 @@ jobs:
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
-        run: echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-        run: echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+        run: |
+          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
@@ -1184,8 +1187,9 @@ jobs:
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
-        run: echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
-        run: echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+        run: |
+          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
@@ -2645,7 +2649,8 @@ jobs:
           --health-retries 5
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
-        run: echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+        run: |
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - name: Static check — migration naming convention
@@ -2862,7 +2867,8 @@ jobs:
           --health-retries 5
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
-        run: echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_hrm_smoke_test" >> "$GITHUB_ENV"
+        run: |
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_hrm_smoke_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
