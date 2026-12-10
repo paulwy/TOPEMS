@@ -17,7 +17,7 @@
 | `void-param-stub` | `=> { void a; void b; }` | 用 `void` 吞掉参数骗过 lint 的占位实现 |
 
 用法：`--gate`（非基线命中即失败）、`--write-baseline`（登记存量）、`--changed-only`（只判本次 diff）、
-`--selftest`（8 条样例自检）。CI 挂在 `frontend-lint` job 末尾（`ci.yml`），基线只降不升。
+`--selftest`（8 条样例自检）。CI 挂在 `frontend-gate` job（`ci.yml`，2026-12-10 起由 `frontend-lint` 与 `design-system-check` 合并）末尾，基线只降不升。
 
 基线 42 条（2026-12-08 首次登记，模板 4 条已在本批修掉后登记）。
 
