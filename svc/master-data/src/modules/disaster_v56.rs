@@ -890,13 +890,19 @@ pub async fn get_recovery_point(
             return ApiResponse::from(TopemsError::Internal("数据库上下文初始化失败".to_string()));
         }
     };
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let row = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {RECOVERY_POINT_COLS} FROM master_data.mdm_recovery_points WHERE id = $1 LIMIT 1"
     )))
     .bind(&id)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询恢复点失败: {}", e);
+            return ApiResponse::server_error("获取恢复点详情失败");
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(recovery_point_from_row(&r), "恢复点详情"),

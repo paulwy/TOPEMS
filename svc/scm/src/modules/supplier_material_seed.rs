@@ -538,7 +538,7 @@ async fn seed_apply(
         }
     }
 
-    let linked_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let linked_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         r#"
         SELECT COUNT(*)::bigint FROM scm.supplier_products
@@ -549,7 +549,13 @@ async fn seed_apply(
     .bind(tenant)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计供应商挂料数失败: {}", e);
+            return ApiResponse::server_error("挂料失败");
+        }
+    };
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

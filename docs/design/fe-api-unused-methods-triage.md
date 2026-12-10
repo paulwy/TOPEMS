@@ -2370,6 +2370,39 @@ lims / qms / scm / wms 单测全通过；integration 4 项与 master-data 17 项
 6 个 crate 均 0 error / 0 warning；全仓 fmt PASS；四门禁全 PASS；池 v296 585/580。
 `nextest` 4358 项 4352 通过，6 项失败为 `TEST_DATABASE_URL` 账号 `28P01` 环境性失败。
 
+## 第七十一批：DB 查询静默回退清零——19 处改真实 500、2 处改显式降级（v297，PR #1300）
+
+### 处理
+
+- `svc/ehs/.../occupational_disease.rs` 删除危害因素前引用计数（失败落 0 会放行删除留下孤儿记录）；
+- `svc/hrm/.../contract.rs` 合同详情续签列表、`training.rs` 培训计划课程列表；
+- `svc/lims/.../instrument_data/statistics.rs` 协议分布、`sample_barcode.rs` 生成条码会话租户；
+- `svc/master-data/.../disaster_v56.rs` 恢复点详情、`metadata_v60.rs` 生命周期策略详情；
+- `svc/scm/.../contract_coverage.rs`、`draft_line_fill.rs`（金额 + 行数）、`price_comparison.rs`
+  提交前明细数、`purchase_order_change.rs` 终止前行数、`purchase_order_integrity.rs` 订单总数、
+  `quote_revision.rs` 撤回前明细行数、`supplier_material_seed.rs` 挂料计数、
+  `sync_records.rs` 列表与明细两处 total；
+- `svc/srm/.../data_sync.rs` 供应商是否存在判断（失败落 0 会把 update 误当 create）。
+
+显式降级（保持设计意图、不再静默）：
+
+- `svc/master-data/.../supplier_sync.rs` `load_category_dict` → `match` + `warn!` + 空字典；
+- `svc/unified-core/.../middleware/versioning.rs` 后台 reload 当前版本 → `match` + `warn!` + 默认配置；
+- `svc/unified-core/.../iam/user/models.rs` 超管权限码/角色名目录 → `match` + `warn!` + 空
+  （鉴权走 `resolve_user_grants`，回显目录可降级）。
+
+- `docs/api/openapi.json`：补 6 个 op 的 500（ehs 危害因素删除、master-data 恢复点与生命周期策略详情、
+  scm 合同覆盖 / add-line / material-seed）；规模仍 `4257/5784`。
+- `docs/quality/silent-db-default-inventory.md`：21 处 / 19 文件 → **0 处 / 0 文件**。
+
+### 本批结论（第七十一批）
+
+7 个 crate 均 0 error / 0 warning；全仓 fmt PASS；四门禁全 PASS；池 v297 585/580。
+`nextest` 5875 项 5855 通过，20 项失败均为既有：master-data `mdm_crud_integration` 库表缺失、
+unified-core `tenant_scope` / `master_closed_loop_e2e` 历史失败。
+
+DB 查询静默清单已清零，后续转入「恒 200 错误信封」（`Json<Value>` 等形态）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

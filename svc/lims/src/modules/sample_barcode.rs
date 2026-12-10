@@ -362,10 +362,16 @@ pub async fn generate_barcode(
     // tenant_id 必须来自当前租户上下文：此前写 gen_random_uuid() 会把条码挂到随机租户，
     // 列表查得到但归属错误、跨租户不可见。
     let tenant_id: Option<Uuid> =
-        sqlx::query_scalar("SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid")
+        match sqlx::query_scalar("SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid")
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(None);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("读取会话租户上下文失败: {}", e);
+                return ApiResponse::server_error("读取租户上下文失败");
+            }
+        };
     let Some(tenant_id) = tenant_id else {
         tracing::error!("[lims] 生成条码失败：会话内缺少 app.tenant_id");
         return ApiResponse::bad_request("缺少租户上下文，拒绝生成条码");
