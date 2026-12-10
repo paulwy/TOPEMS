@@ -1916,3 +1916,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v310（OA 事务提交结果处理，585/580，PR #1349）
 
 `mobile/oa.rs` 29 处 `let _ = commit` 改：写 16 处失败 500，读 13 处失败 warn。写静默存量 259/104 → 243/104。
+
+## v311（知识库服务静默收口，585/580，PR #1350）
+
+`ai/ai_knowledge/service.rs` 10 处 `let _ =`：6 处传播、4 处 warn。写静默存量 233/103。
