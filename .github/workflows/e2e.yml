@@ -48,6 +48,8 @@ env:
   NODE_VERSION: '20'
   PNPM_VERSION: '9'
   # Defaults for the in-CI backend
+  # 注意：带 postgres 服务的 job 各自在 job env 覆盖 DATABASE_URL 为随机映射端口
+  # (${{ job.services.postgres.ports['5432'] }})；本行仅作非 pg job 的占位。
   DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:5432/topems_e2e_baseline
   REDIS_URL: redis://localhost:6379/0
   JWT_SECRET: e2e-jwt-secret-key-for-testing-only-32chars
@@ -80,7 +82,7 @@ jobs:
           POSTGRES_PASSWORD: topems_e2e_secret
           POSTGRES_DB: topems_e2e
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -97,6 +99,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+    env:
+      DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline
     steps:
       - uses: actions/checkout@v5
 
@@ -137,7 +141,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_e2e; do
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_e2e; do
             sleep 1
           done
 
@@ -162,7 +166,7 @@ jobs:
       - name: Bootstrap database from baseline
         env:
           PGHOST: localhost
-          PGPORT: "5432"
+          PGPORT: "${{ job.services.postgres.ports['5432'] }}"
           PGUSER: topems_e2e
           PGPASSWORD: topems_e2e_secret
           APP_ROLE: topems_app
@@ -275,7 +279,7 @@ jobs:
           POSTGRES_PASSWORD: topems_e2e_secret
           POSTGRES_DB: topems_e2e
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -292,6 +296,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+    env:
+      DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline
     steps:
       - uses: actions/checkout@v5
 
@@ -340,7 +346,7 @@ jobs:
       - name: Bootstrap database from baseline
         env:
           PGHOST: localhost
-          PGPORT: "5432"
+          PGPORT: "${{ job.services.postgres.ports['5432'] }}"
           PGUSER: topems_e2e
           PGPASSWORD: topems_e2e_secret
           APP_ROLE: topems_app
@@ -449,7 +455,7 @@ jobs:
           POSTGRES_PASSWORD: topems_e2e_secret
           POSTGRES_DB: topems_e2e
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -466,6 +472,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+    env:
+      DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline
     steps:
       - uses: actions/checkout@v5
 
@@ -503,7 +511,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_e2e; do
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_e2e; do
             sleep 1
           done
 
@@ -515,7 +523,7 @@ jobs:
       - name: Bootstrap database from baseline
         env:
           PGHOST: localhost
-          PGPORT: "5432"
+          PGPORT: "${{ job.services.postgres.ports['5432'] }}"
           PGUSER: topems_e2e
           PGPASSWORD: topems_e2e_secret
           APP_ROLE: topems_app

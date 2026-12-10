@@ -86,6 +86,8 @@ env:
   # [P3-1 2026-10-24] 与 rust-toolchain.toml / ci.yml 全仓门禁对齐：nightly-2026-07-01
   RUST_TOOLCHAIN: 'nightly-2026-07-01'
   # Defaults for the in-CI backend
+  # 注意：带 postgres 服务的 job 各自在 job env 覆盖 DATABASE_URL 为随机映射端口
+  # (${{ job.services.postgres.ports['5432'] }})；本行仅作非 pg job 的占位。
   DATABASE_URL: postgres://topems_ai:topems_ai_secret@localhost:5432/topems_ai
   REDIS_URL: redis://localhost:6379/0
   JWT_SECRET: ai-test-jwt-secret-key-for-testing-only-32chars
@@ -114,7 +116,7 @@ jobs:
           POSTGRES_PASSWORD: topems_ai_secret
           POSTGRES_DB: topems_ai
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -131,6 +133,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+    env:
+      DATABASE_URL: postgres://topems_ai:topems_ai_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_ai
     steps:
       - uses: actions/checkout@v5
 
@@ -145,13 +149,13 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_ai; do
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_ai; do
             sleep 1
           done
 
       - name: Run AI module unit tests
         env:
-          DATABASE_URL: ${{ env.DATABASE_URL }}
+          DATABASE_URL: postgres://topems_ai:topems_ai_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_ai
           REDIS_URL: ${{ env.REDIS_URL }}
           JWT_SECRET: ${{ env.JWT_SECRET }}
           AI_PROVIDER: ${{ env.AI_PROVIDER }}
@@ -194,7 +198,7 @@ jobs:
           POSTGRES_PASSWORD: topems_ai_secret
           POSTGRES_DB: topems_ai
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -211,6 +215,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+    env:
+      DATABASE_URL: postgres://topems_ai:topems_ai_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_ai
     steps:
       - uses: actions/checkout@v5
 
@@ -309,7 +315,7 @@ jobs:
           POSTGRES_PASSWORD: topems_ai_secret
           POSTGRES_DB: topems_ai
         ports:
-          - 5432:5432
+          - 5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -326,6 +332,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+    env:
+      DATABASE_URL: postgres://topems_ai:topems_ai_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_ai
     steps:
       - uses: actions/checkout@v5
 
@@ -344,7 +352,7 @@ jobs:
 
       - name: Build AI service (release)
         env:
-          DATABASE_URL: ${{ env.DATABASE_URL }}
+          DATABASE_URL: postgres://topems_ai:topems_ai_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_ai
           REDIS_URL: ${{ env.REDIS_URL }}
           JWT_SECRET: ${{ env.JWT_SECRET }}
           AI_PROVIDER: ${{ env.AI_PROVIDER }}
@@ -354,7 +362,7 @@ jobs:
 
       - name: Start AI service
         env:
-          DATABASE_URL: ${{ env.DATABASE_URL }}
+          DATABASE_URL: postgres://topems_ai:topems_ai_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_ai
           REDIS_URL: ${{ env.REDIS_URL }}
           JWT_SECRET: ${{ env.JWT_SECRET }}
           AI_PROVIDER: ${{ env.AI_PROVIDER }}
