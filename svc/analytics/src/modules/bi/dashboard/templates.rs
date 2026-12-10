@@ -10,7 +10,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::TenantScope;
 use tracing::info;
 
-use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
+use crate::modules::bi::tenant_uuid;
 use crate::shared::AppState;
 
 use super::models::{
@@ -135,7 +135,7 @@ pub async fn list_dashboard_templates(
     )
 )]
 pub async fn create_dashboard_template(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateDashboardTemplateRequest>,
 ) -> Response {
@@ -144,11 +144,10 @@ pub async fn create_dashboard_template(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -468,18 +467,17 @@ pub async fn delete_dashboard_template(
     )
 )]
 pub async fn create_dashboard_from_template(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(template_id): Path<Uuid>,
     Json(req): Json<CreateDashboardRequest>,
 ) -> Response {
     info!("Creating dashboard from template: {}", template_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
