@@ -3895,7 +3895,13 @@
       "k5": "平衡",
       "m1": "借方合计",
       "e1": "借方合计 {v1}，贷方合计 {v2}，差额",
-      "e2": "已平衡，合计 {v1}"
+      "e2": "已平衡，合计 {v1}",
+      "cash_flow_item": "现金流量项目",
+      "cash_flow_placeholder": "现金流量项目",
+      "cash_flow_operating": "经营活动",
+      "cash_flow_investing": "投资活动",
+      "cash_flow_financing": "筹资活动",
+      "cash_flow_missing": "有现金科目行未选现金流量项目，合并现金流量表将无法生成（凭证仍可保存）"
     },
     "budget_management_page": {
       "fail": "加载数据失败",

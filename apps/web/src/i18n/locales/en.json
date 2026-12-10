@@ -3889,7 +3889,13 @@
       "k5": "Balanced",
       "m1": "Total Debit",
       "e1": "Debit total {v1}, Credit total {v2}, difference",
-      "e2": "Balanced, total {v1}"
+      "e2": "Balanced, total {v1}",
+      "cash_flow_item": "Cash Flow Item",
+      "cash_flow_placeholder": "Cash flow item",
+      "cash_flow_operating": "Operating",
+      "cash_flow_investing": "Investing",
+      "cash_flow_financing": "Financing",
+      "cash_flow_missing": "Some cash-account lines have no cash flow item; the consolidated cash flow statement cannot be generated (the voucher can still be saved)."
     },
     "budget_management_page": {
       "fail": "Failed to load data",

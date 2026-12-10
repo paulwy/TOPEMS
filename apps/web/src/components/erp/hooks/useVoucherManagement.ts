@@ -8,6 +8,7 @@ import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { isCashAccount } from '@/utils/finance/cashFlow';
 
 export interface NewVoucherState {
   voucher_number: string;
@@ -348,6 +349,7 @@ export const useVoucherManagement = () => {
       summary: '',
       debit_amount: 0,
       credit_amount: 0,
+      cash_flow_item: '',
     };
     setNewVoucher((prev) => ({ ...prev, items: [...prev.items, newItem] }));
   };
@@ -358,6 +360,10 @@ export const useVoucherManagement = () => {
       const subject = subjects.find((s) => s.code === value);
       if (subject) {
         items[index].subject_name = subject.name;
+      }
+      // 非现金科目不持有现金流量项目标记，切换时清掉，避免脏标记跟着走。
+      if (!isCashAccount(String(value))) {
+        items[index].cash_flow_item = '';
       }
     }
     setNewVoucher((prev) => ({ ...prev, items }));
