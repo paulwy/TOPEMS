@@ -73,6 +73,13 @@ pub struct ApiResponse<T: Serialize> {
     pub data: Option<T>,
     pub message: String,
 }
+impl<T: Serialize> axum::response::IntoResponse for ApiResponse<T> {
+    fn into_response(self) -> axum::response::Response {
+        let status = axum::http::StatusCode::from_u16(self.code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+        (status, axum::Json(self)).into_response()
+    }
+}
 
 impl<T: Serialize> ApiResponse<T> {
     pub fn success(data: T) -> Self {
@@ -120,7 +127,7 @@ pub async fn list_currencies(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<CurrencyQuery>,
-) -> Json<ApiResponse<PaginatedCurrencies>> {
+) -> ApiResponse<PaginatedCurrencies> {
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
@@ -140,14 +147,14 @@ pub async fn list_currencies(
         Some(txn) => txn,
         None => {
             tracing::error!("创建币种查询作用域失败: 请求事务缺失");
-            return Json(ApiResponse::error("查询失败"));
+            return ApiResponse::error("查询失败");
         }
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("创建币种查询作用域失败: {}", e);
-            return Json(ApiResponse::error("查询失败"));
+            return ApiResponse::error("查询失败");
         }
     };
     let total: i64 = match sqlx::query_scalar::<_, i64>(count_sql)
@@ -159,7 +166,7 @@ pub async fn list_currencies(
         Ok(v) => v,
         Err(e) => {
             tracing::error!("查询币种总数失败: {}", e);
-            return Json(ApiResponse::error("查询失败"));
+            return ApiResponse::error("查询失败");
         }
     };
 
@@ -176,15 +183,15 @@ pub async fn list_currencies(
         Ok(items) => items,
         Err(e) => {
             tracing::error!("查询币种列表失败: {}", e);
-            return Json(ApiResponse::error("查询失败"));
+            return ApiResponse::error("查询失败");
         }
     };
-    Json(ApiResponse::success(PaginatedCurrencies {
+    ApiResponse::success(PaginatedCurrencies {
         items,
         total,
         page,
         page_size,
-    }))
+    })
 }
 
 /// 新增币种
@@ -199,14 +206,14 @@ pub async fn create_currency(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateCurrencyRequest>,
-) -> Json<ApiResponse<Currency>> {
+) -> ApiResponse<Currency> {
     let code = req.code.trim().to_uppercase();
     if code.is_empty() {
-        return Json(ApiResponse::error("币种代码不能为空"));
+        return ApiResponse::error("币种代码不能为空");
     }
     let name = req.name.trim().to_string();
     if name.is_empty() {
-        return Json(ApiResponse::error("币种名称不能为空"));
+        return ApiResponse::error("币种名称不能为空");
     }
 
     // 平台币种语料归属全零哨兵租户（不再写 SQL NULL）：读取由 rls_platform_read
@@ -221,14 +228,14 @@ pub async fn create_currency(
         Some(txn) => txn,
         None => {
             tracing::error!("创建币种写入作用域失败: 请求事务缺失");
-            return Json(ApiResponse::error("创建失败"));
+            return ApiResponse::error("创建失败");
         }
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("创建币种写入作用域失败: {}", e);
-            return Json(ApiResponse::error("创建失败"));
+            return ApiResponse::error("创建失败");
         }
     };
     let result = sqlx::query_as::<_, Currency>(sqlx::AssertSqlSafe(sql))
@@ -241,18 +248,15 @@ pub async fn create_currency(
         .fetch_one(&mut scope)
         .await;
     match result {
-        Ok(c) => Json(ApiResponse::success(c)),
+        Ok(c) => ApiResponse::success(c),
         Err(e) => {
             tracing::error!("创建币种失败: {}", e);
             if e.to_string()
                 .contains("uk_core_finance_currencies_tenant_code")
             {
-                Json(ApiResponse::error_with_code(
-                    409,
-                    &format!("币种代码 {} 已存在", code),
-                ))
+                ApiResponse::error_with_code(409, &format!("币种代码 {} 已存在", code))
             } else {
-                Json(ApiResponse::error("创建失败"))
+                ApiResponse::error("创建失败")
             }
         }
     }
@@ -272,7 +276,7 @@ pub async fn update_currency(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateCurrencyRequest>,
-) -> Json<ApiResponse<Currency>> {
+) -> ApiResponse<Currency> {
     let sql = format!(
         "UPDATE {} SET \
          name = COALESCE($2, name), \
@@ -289,14 +293,14 @@ pub async fn update_currency(
         Some(txn) => txn,
         None => {
             tracing::error!("创建币种写入作用域失败: 请求事务缺失");
-            return Json(ApiResponse::error("更新失败"));
+            return ApiResponse::error("更新失败");
         }
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("创建币种写入作用域失败: {}", e);
-            return Json(ApiResponse::error("更新失败"));
+            return ApiResponse::error("更新失败");
         }
     };
     let result = sqlx::query_as::<_, Currency>(sqlx::AssertSqlSafe(sql))
@@ -308,11 +312,11 @@ pub async fn update_currency(
         .fetch_optional(&mut scope)
         .await;
     match result {
-        Ok(Some(c)) => Json(ApiResponse::success(c)),
-        Ok(None) => Json(ApiResponse::error_with_code(404, "币种不存在")),
+        Ok(Some(c)) => ApiResponse::success(c),
+        Ok(None) => ApiResponse::error_with_code(404, "币种不存在"),
         Err(e) => {
             tracing::error!("更新币种失败: {}", e);
-            Json(ApiResponse::error("更新失败"))
+            ApiResponse::error("更新失败")
         }
     }
 }
@@ -330,21 +334,21 @@ pub async fn delete_currency(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<ApiResponse<()>> {
+) -> ApiResponse<()> {
     let sql = format!("DELETE FROM {} WHERE id = $1", TABLE);
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => {
             tracing::error!("创建币种写入作用域失败: 请求事务缺失");
-            return Json(ApiResponse::error("删除失败"));
+            return ApiResponse::error("删除失败");
         }
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("创建币种写入作用域失败: {}", e);
-            return Json(ApiResponse::error("删除失败"));
+            return ApiResponse::error("删除失败");
         }
     };
     let result = sqlx::query(sqlx::AssertSqlSafe(sql))
@@ -352,11 +356,11 @@ pub async fn delete_currency(
         .execute(&mut scope)
         .await;
     match result {
-        Ok(r) if r.rows_affected() > 0 => Json(ApiResponse::success(())),
-        Ok(_) => Json(ApiResponse::error("币种不存在")),
+        Ok(r) if r.rows_affected() > 0 => ApiResponse::success(()),
+        Ok(_) => ApiResponse::error("币种不存在"),
         Err(e) => {
             tracing::error!("删除币种失败: {}", e);
-            Json(ApiResponse::error("删除失败"))
+            ApiResponse::error("删除失败")
         }
     }
 }
