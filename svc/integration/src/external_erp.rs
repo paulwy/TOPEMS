@@ -2283,14 +2283,20 @@ pub async fn cancel_sync(
         }
     };
 
-    let exists: Option<(Uuid,)> = sqlx::query_as(only_own_schema_query!(
+    let exists: Option<(Uuid,)> = match sqlx::query_as(only_own_schema_query!(
         "integration",
         "SELECT id FROM integration.external_erp_sync_logs WHERE id = $1"
     ))
     .bind(uuid)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询同步日志失败: {}", e);
+            return ApiResponse::server_error("查询同步日志失败");
+        }
+    };
     match exists {
         Some(_) => ApiResponse::success(serde_json::json!({"status": "cancelled"}), "同步已取消"),
         None => ApiResponse::not_found("同步日志不存在"),

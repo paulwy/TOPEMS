@@ -2,6 +2,7 @@ import apiClient from '../client';
 import type { ApiResponse } from '../client';
 import type {
   Employee,
+  EmployeeStats,
   Role,
   Position,
   ListParams,
@@ -38,7 +39,9 @@ function createCrudApi<T>(endpoint: string): CrudOperations<T> {
   };
 }
 
-export const employeeApi: CrudOperations<Employee> = {
+export const employeeApi: CrudOperations<Employee> & {
+  stats: () => Promise<ApiResponse<EmployeeStats>>;
+} = {
   /**
    * A4 绑定样板：list_employees operation（openapi: GET /hrm/employees）
    * openapi schema 已修正为 ListResponse<Employee>（2026-09-07），与实际分页返回一致。
@@ -46,6 +49,14 @@ export const employeeApi: CrudOperations<Employee> = {
   list: async (params?: ListParams): Promise<ApiResponse<PaginatedResult<Employee>>> => {
     const queryString = buildQueryString(params);
     return await apiClient.hrm.get(`/employees${queryString}`);
+  },
+
+  /**
+   * 员工统计：总人数、在职、试用期、离职、月度薪资合计。
+   * 统计在服务端按当前租户聚合，避免前端只统计当前分页。
+   */
+  stats: (): Promise<ApiResponse<EmployeeStats>> => {
+    return apiClient.hrm.get('/employees/stats');
   },
 
   /**

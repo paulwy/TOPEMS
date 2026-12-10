@@ -32,7 +32,7 @@ import { accountApi } from '@/api/finance/account';
 import { auxAccountApi } from '@/api/finance/auxAccount';
 import type { Account } from '@/types/finance';
 import type { VoucherItemRequest, AuxAccount, CashFlowItem } from '@/api/finance';
-import { isCashAccount } from '@/utils/finance/cashFlow';
+import { initCashAccountPrefixes, isCashAccount } from '@/utils/finance/cashFlow';
 import { localizedName } from '@/utils/i18n';
 import { useNotificationStore } from '@/store';
 
@@ -45,6 +45,11 @@ const VoucherCreatePage: React.FC = () => {
   const queryClient = useQueryClient();
 
   const [submitting, setSubmitting] = useState(false);
+
+  // 现金类科目前缀以科目映射配置为准，进页面拉一次（失败沿用默认兜底）
+  useEffect(() => {
+    void initCashAccountPrefixes();
+  }, []);
 
   const [formData, setFormData] = useState({
     voucher_number: '',

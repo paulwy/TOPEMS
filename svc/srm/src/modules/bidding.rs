@@ -123,13 +123,19 @@ pub async fn list_biddings(
                 "#,
             );
 
-            let total = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_query))
+            let total = match sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(count_query))
                 .bind(&search_pattern)
                 .bind(&status_filter)
                 .bind(&category_filter)
                 .fetch_one(&mut **txn)
                 .await
-                .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("获取招标总数失败: {}", e);
+                    return ApiResponse::server_error("获取招标总数失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({

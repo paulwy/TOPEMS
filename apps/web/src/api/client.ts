@@ -119,13 +119,28 @@ const calculateRetryDelay = (retries: number): number => {
   return Math.min(delay + jitter, API_RETRY_CONFIG.MAX_DELAY);
 };
 
-const shouldRetry = (error: TimeoutError, retries: number, startTime: number): boolean => {
+/**
+ * 幂等方法白名单：只有这些方法在 5xx / 网络错误后自动重试是安全的。
+ * POST 不重试——服务端可能已经落库再返回 500，重试会造出两条记录
+ *（合同/客户等新建接口实测就是这么重复提交的）。
+ */
+const IDEMPOTENT_METHODS = new Set(['get', 'head', 'options', 'put', 'delete']);
+
+const shouldRetry = (
+  error: TimeoutError,
+  retries: number,
+  startTime: number,
+  method?: string
+): boolean => {
   if (retries >= API_RETRY_CONFIG.MAX_RETRIES) return false;
 
   const elapsed = Date.now() - startTime;
   if (elapsed >= API_RETRY_CONFIG.MAX_TOTAL_WAIT) return false;
 
   if (isServiceUnavailable(error)) return false;
+
+  // 写请求可能已生效，自动重试会造成重复数据；失败直接交给页面提示。
+  if (!IDEMPOTENT_METHODS.has((method || 'get').toLowerCase())) return false;
 
   return (
     isTimeoutError(error) ||
@@ -324,6 +339,13 @@ function extractValidationMessage(data: unknown): string | undefined {
     }
   }
   return undefined;
+}
+
+/**
+ * 是否为 axum/serde 的反序列化错误串（英文技术细节，不能直接展示给用户）。
+ */
+function isDeserializationError(message: string): boolean {
+  return /failed to deserialize|missing field|invalid type|unknown variant/i.test(message);
 }
 
 interface CreateAxiosClientOptions {
@@ -702,6 +724,16 @@ const createAxiosClient = ({
           }
           handleAuthError();
         }
+
+        // 401 可读化：登录/注册等公开接口的 401 是业务失败（如「用户名或密码错误」），
+        // 这里透出后端 message，页面就不会再显示 "Request failed with status code 401"。
+        const unauthorizedBody = error.response?.data as { message?: string } | undefined;
+        const unauthorizedMsg = String(unauthorizedBody?.message || '').trim();
+        if (unauthorizedMsg) {
+          (error as unknown as { originalMessage?: string }).originalMessage =
+            (error as unknown as { originalMessage?: string }).originalMessage || error.message;
+          error.message = unauthorizedMsg;
+        }
         return Promise.reject(error);
       }
 
@@ -712,7 +744,12 @@ const createAxiosClient = ({
         const detail = extractValidationMessage(error.response.data);
         if (detail) {
           (error as unknown as { originalMessage?: string }).originalMessage = error.message;
-          error.message = detail;
+          // axum 反序列化失败是整段英文技术串（"Failed to deserialize the JSON body into
+          // the target type: missing field `project_id` ..."），不能直接给用户看。
+          // 这类错误一律换成中文可读文案，原文只留在 originalMessage 与日志里排查。
+          error.message = isDeserializationError(detail)
+            ? '提交的数据不完整或格式不正确，请检查必填项后重试'
+            : detail;
         }
         apiLogger.warn(`[API 422] ${fullUrl} validation failed: ${detail || error.message}`);
       }
@@ -764,7 +801,7 @@ const createAxiosClient = ({
 
       const startTime = Number(error.config?.headers?.['X-Request-Start']) || Date.now();
 
-      if (shouldRetry(error, retries, startTime)) {
+      if (shouldRetry(error, retries, startTime, error.config?.method)) {
         const delay = calculateRetryDelay(retries);
         logger.info(
           `Retrying request (${retries + 1}/${API_RETRY_CONFIG.MAX_RETRIES}): ${fullUrl}, delay: ${Math.round(delay)}ms`

@@ -166,7 +166,7 @@ pub async fn list_providers(
                 return fail(500, "查询渠道服务商失败");
             }
         };
-        let total: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        let total: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "public",
             "SELECT COUNT(*) FROM public.core_notification_providers WHERE tenant_id = $1 AND deleted_at IS NULL AND ($2::text IS NULL OR provider_type = $2) AND ($3::text IS NULL OR status = $3)"
         ))
@@ -175,7 +175,13 @@ pub async fn list_providers(
         .bind(params.status.as_deref())
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询渠道服务商数量失败: {}", e);
+                return fail(500, "查询渠道服务商数量失败");
+            }
+        };
         ok(json!({
             "items": rows.iter().map(provider_row).collect::<Vec<_>>(),
             "total": total,

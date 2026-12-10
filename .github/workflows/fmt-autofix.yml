@@ -45,9 +45,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout PR head
+        # [K32] 用 head.sha 而不是 head.ref：PR 合并后源分支即被删除，仍在排队/刚拿到机器的
+        # run 去 checkout 分支名必然失败（2026-12-09 实测 19 次 `branch could not be found`，
+        # 占当天 21 条 failure 的 90%，全是 fix/*-http-status 系列合并后的残跑）。
+        # sha 指向的 commit 在对象库里仍可达，同仓分支场景下可正常检出。
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0

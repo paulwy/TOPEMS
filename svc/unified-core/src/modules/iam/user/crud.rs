@@ -707,13 +707,25 @@ pub async fn get_user(
     match user {
         Some(u) => {
             // BE-09 P1-4：单用户详情同样查真实角色名。
-            let real_roles: Vec<String> = sqlx::query_scalar::<_, String>(
+            let real_roles: Vec<String> = match sqlx::query_scalar::<_, String>(
                 "SELECT r.name FROM public.core_user_roles ur JOIN public.core_roles r ON r.id = ur.role_id WHERE ur.user_id = $1 AND r.deleted_at IS NULL ORDER BY r.name",
             )
             .bind(u.id)
             .fetch_all(&mut rls_scope)
             .await
-            .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询用户角色失败: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(topems_shared_core::response::error_value(
+                        500,
+                        "查询用户角色失败",
+                    )),
+                );
+            }
+        };
 
             // 对称查真实权限码（关联表规范化授权），替代非超管硬编码占位方言码。
             let real_permissions: Vec<String> = sqlx::query_scalar::<_, String>(

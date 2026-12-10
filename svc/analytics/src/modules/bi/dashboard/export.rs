@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Extension, Path, Query, State},
+    extract::{Extension, Path, Query},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -7,11 +7,8 @@ use axum::{
 use chrono::Utc;
 use lopdf::{Dictionary, Document, Object, Stream};
 use sqlx::types::Uuid;
-use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::{info, warn};
-
-use crate::modules::bi::begin_tenant_txn;
-use crate::shared::AppState;
 
 use super::models::ExportFormatQuery;
 
@@ -47,18 +44,16 @@ fn err_json(code: u16, message: &str) -> Response {
     ),
 )]
 pub async fn export_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Query(query): Query<ExportFormatQuery>,
 ) -> Response {
     info!("Exporting dashboard: {} format: {:?}", id, query.format);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -126,18 +121,15 @@ pub async fn export_dashboard(
     responses((status = 200, description = "OK")),
 )]
 pub async fn export_dashboard_pdf(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, StatusCode> {
     info!("Exporting dashboard as PDF: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            warn!("Failed to open tenant txn for PDF export: {}", e);
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return Err(StatusCode::INTERNAL_SERVER_ERROR),
     };
 
     let row = match sqlx::query!(
@@ -303,8 +295,7 @@ fn escape_pdf_string(s: &str) -> String {
     responses((status = 200, description = "OK")),
 )]
 pub async fn export_dashboard_excel(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, StatusCode> {
     info!(
@@ -312,12 +303,10 @@ pub async fn export_dashboard_excel(
         id
     );
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            warn!("Failed to open tenant txn for Excel export: {}", e);
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return Err(StatusCode::INTERNAL_SERVER_ERROR),
     };
 
     let row = match sqlx::query!(

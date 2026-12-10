@@ -223,13 +223,19 @@ pub async fn get_usage_stats(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let rule_count: i64 = sqlx::query_scalar(
+    let rule_count: i64 = match sqlx::query_scalar(
         only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_voucher_generation_rules WHERE mapping_config::jsonb->>'template_id' = $1"),
     )
     .bind(template_id.to_string())
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取模板使用统计失败: {}", e);
+                return ApiResponse::server_error("获取模板使用统计失败");
+            }
+        };
     if let Err(e) = scope.commit().await {
         tracing::error!("get_usage_stats 提交事务失败: {}", e);
         return ApiResponse::server_error("提交事务失败");
@@ -816,13 +822,19 @@ pub async fn auto_generate(
             Ok(s) => s,
             Err(e) => return crate::shared::err_resp(e),
         };
-        let rules: Vec<VoucherGenerationRule> = sqlx::query_as(
+        let rules: Vec<VoucherGenerationRule> = match sqlx::query_as(
             only_own_schema_query!("finance", "SELECT id, tenant_id, name, source_type, source_filter, mapping_config, output_voucher_type, status, priority, description, created_at, updated_at, created_by FROM finance.finance_voucher_generation_rules WHERE tenant_id = $1 AND status = 'active' ORDER BY priority ASC"),
         )
         .bind(tenant_id)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取凭证生成规则失败: {}", e);
+                return ApiResponse::server_error("获取凭证生成规则失败");
+            }
+        };
         if let Err(e) = scope.commit().await {
             tracing::error!("auto_generate 提交事务失败: {}", e);
             return ApiResponse::server_error("提交事务失败");

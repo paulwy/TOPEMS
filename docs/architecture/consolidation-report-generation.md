@@ -198,8 +198,9 @@
 企业若有理财专户、第三方支付备付金等，需要在映射配置里补 `cash` 行，否则其凭证行
 不会进入现金流量表。
 
-前端 `utils/finance/cashFlow.ts` 仍按默认三前缀决定「是否展示现金流量下拉」，属于录入提示；
-取数以服务端配置为准。等科目映射配置有了查询接口，再把提示前缀改成读配置。
+前端 `utils/finance/cashFlow.ts` 的「是否展示现金流量下拉」也改成读配置（见 §10）：
+进凭证页拉一次 `/consolidation/account-mappings`，同步缓存 `cash_prefixes` 供渲染使用，
+请求失败或未加载时沿用默认三前缀兜底。
 
 ## 9 内部资金划转在合并现金流量表中抵消
 
@@ -225,3 +226,31 @@
 
 **仍不做**：直接法/间接法调整项、汇率变动对现金的影响；内部划转暂不生成抵消凭证
 （资产负债侧无需凭证，现金流量表是报表层面测算）。
+
+## 10 科目映射配置接口与前端取前缀
+
+映射表不只是资产负债表归类依据，也是现金流量「哪些科目算现金」的唯一来源
+（`cash_patterns`）。配置能写不能查时，租户补了 `cash` 行前端看不见、改了也验不了证，
+所以补三条路由（`svc/erp/src/modules/consolidation/account_mapping_api.rs`）：
+
+- `GET /erp/consolidation/account-mappings`（`erp:read`）— 返回生效规则
+  `{source, rules[], cash_prefixes[]}`。`source = 'config'` 表示来自租户配置，
+  `'default'` 表示配置表为空、回落准则默认表（与报表生成 `load_rules` 同一判定）；
+  `cash_prefixes` 是去通配符后的 `cash` 前缀，前端直接可用。
+- `POST /erp/consolidation/account-mappings`（`erp:consolidation-report:write`）—
+  upsert 单条 `{account_prefix, report_field, balance_side, note}`。前缀只允许 1–8 位数字；
+  `report_field` 必过 `FinField::from_code`，`balance_side` 必过 `debit/credit/contra_debit`，
+  写库前就把非法值挡掉（库里 `report_field` 无 CHECK，不能让脏值进表再等报表生成报错）。
+- `DELETE /erp/consolidation/account-mappings/{prefix}`（同上权限）— 软删除
+  （`deleted_at` + `updated_at`），没有该行返回 404，不静默成功。
+
+读接口遇到非法行不替用户修数据：直接回落默认表并标 `source = 'default'`
+（写接口与报表生成才是暴露问题的地方）。写接口成功后 `log_audit`。
+
+前端：`api/consolidation/accountMappings.ts` 三个客户端函数；
+`utils/finance/cashFlow.ts` 由常量改为模块级缓存——`isCashAccount` 仍同步读缓存，
+`initCashAccountPrefixes()` 在凭证新建页与凭证表单弹窗挂载时各调一次（并发复用同一请求），
+失败保持默认兜底不阻塞录入。
+
+**仍不做**：映射配置的独立设置页、批量导入导出；前缀重叠时的可视化冲突提示
+（后端最长前缀匹配已定义优先级）。

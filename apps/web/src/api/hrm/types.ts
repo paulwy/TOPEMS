@@ -65,6 +65,15 @@ export interface Employee {
   created_at: string;
   updated_at: string;
   tenant_id: string;
+  salary?: number;
+}
+
+export interface EmployeeStats {
+  total: number;
+  active: number;
+  probation: number;
+  resigned: number;
+  monthly_salary_total: number;
 }
 
 export interface Role {

@@ -86,9 +86,13 @@ on:
 # [K31] pull_request 的组按 head_sha 分组：旧 run 卡在 queued（某个 job 排不到 runner）时
 # 会一直占着组，同 ref 的新 run 只能 pending、一个 job 都起不来。按 sha 分组后新 commit
 # 进独立组，可立即开跑；代价是同 PR 旧 commit 的 run 不再被自动取消（见 K31 方向 B 的清扫）。
-# push/schedule 仍按 ref 分组（main 串行，避免每次合并都多跑一整轮 55 个 job）。
+# [K32] push/schedule 改按 sha 分组。按 ref 分组时同组只容 1 running + 1 pending，
+# 新到的 run 会取消那条 pending，而 pending 在组释放后不会自启动——main 连续推送时
+# 每条提交都把自己的上一条顶掉，实测（2026-12-10）28 次提交 → 30 条 cancelled、
+# 1 条 pending 冷冻 15 分钟，main 的 CI 一次都没跑起来。按 sha 分组后每条提交独立排队，
+# cancel-in-progress 对 push 仍为 false，互不取消；代价是 main 每提交多跑一轮。
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -125,7 +129,11 @@ jobs:
   changes:
     name: Detect Changes
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    # [K34] 纯 git diff + paths-filter，托管 3~5 秒跑完，零语义变化。放在自托管池上是
+    # 每个 run 的全局串行瓶颈：它是绝大多数 job 的 needs，抢不到 lane-2 槽时整条 run
+    # 连一个 job 都物化不出来（2026-12-10 实测 main 上 4 条 run 同时 queued、首 job
+    # `Detect Changes` 全部待分配，而池里 6 台 lane-2 都 busy）。
+    runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.decide.outputs.rust }}
       frontend: ${{ steps.decide.outputs.frontend }}
@@ -331,7 +339,7 @@ jobs:
   rust-lint:
     name: Rust Lint
     needs: changes
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 30
     steps:
@@ -586,7 +594,7 @@ jobs:
   cargo-check:
     name: Gate L · cargo check --workspace --all-targets -D warnings
     needs: changes
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 45
     steps:
@@ -608,7 +616,7 @@ jobs:
   mes-online-check:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 40
     services:
@@ -619,7 +627,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
-          - 5432:5432
+          - "5432"
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -637,13 +645,13 @@ jobs:
 
       - name: Import mes compile schema snapshot
         run: |
-          psql "postgresql://postgres:postgres@localhost:5432/topems" \
+          psql "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems" \
             -v ON_ERROR_STOP=1 -q -f fixtures/mes_compile_schema.sql
 
       - name: Run mes_guard (online compile, 0-error assert)
         run: |
           bash scripts/mes_guard.sh \
-            --db-url "postgresql://postgres:postgres@localhost:5432/topems?options=-csearch_path=mes,public"
+            --db-url "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems?options=-csearch_path=mes,public"
 
   # ──────────────────────────────────────────────────────────────────────────
   # db-tests：需要真实 PostgreSQL 的集成测试（显式 opt-in feature）
@@ -654,7 +662,7 @@ jobs:
   db-tests:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 45
     services:
@@ -666,16 +674,18 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
-          - 5432:5432
+          - "5432"
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       DB_TEST_PASSWORD: postgres
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: |
+          echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-rust
         with:
@@ -708,7 +718,7 @@ jobs:
         # topems_db_test（保留 FORCE RLS 语义；测试经 Db::scope_system() 走系统通道）。
         run: |
           set -euo pipefail
-          ADMIN_DSN="postgres://postgres:${DB_TEST_PASSWORD}@localhost:5432/topems_db_test"
+          ADMIN_DSN="postgres://postgres:${DB_TEST_PASSWORD}@localhost:${{ job.services.postgres.ports['5432'] }}/topems_db_test"
           ANCHOR="$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))")"
           echo "baseline anchor=${ANCHOR}"
           SCHEMA="database/baseline/prod_schema_${ANCHOR}.sql.gz"
@@ -790,7 +800,7 @@ jobs:
       - name: Run db-tests crates
         run: |
           set -euo pipefail
-          RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:5432/topems_db_test"
+          RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:${{ job.services.postgres.ports['5432'] }}/topems_db_test"
           for p in topems-shared-auth topems-crm topems-scm topems-wms topems-mes topems-erp topems-finance topems-unified-core; do
             echo "== $p --lib"
             TEST_DATABASE_URL="$RUNNER_DSN" \
@@ -817,7 +827,7 @@ jobs:
   runtime-sql-contract-gate:
     name: Gate · runtime SQL contract (all 29 crates)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 45
     services:
@@ -828,7 +838,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
-          - 5432:5432
+          - "5432"
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -844,14 +854,14 @@ jobs:
 
       - name: Import full schema snapshot
         run: |
-          psql "postgresql://postgres:postgres@localhost:5432/topems" \
+          psql "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems" \
             -v ON_ERROR_STOP=1 -q -f fixtures/full_schema_contract.sql
 
       - name: Run runtime SQL contract gate (0 hard-fail assert, --all 29 crates)
         run: |
           python3 scripts/dev/check-runtime-sql-contract.py \
             --all \
-            --db-url "postgresql://postgres:postgres@localhost:5432/topems"
+            --db-url "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems"
 
   # ──────────────────────────────────────────────────────────────────────────
   # date-type-audit：日期时间类型分层审计门禁（契约 docs/date_type_convention.md）
@@ -947,7 +957,7 @@ jobs:
   seed-quality:
     name: Gate · seed-quality (transaction/idempotency/prod-guard)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
@@ -971,7 +981,7 @@ jobs:
   core-menu-tenant-gate:
     name: Gate · core-menu global tenant (IS NULL)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
@@ -1000,7 +1010,6 @@ jobs:
     # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
     env:
       POSTGRES_VERSION: '16'
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
     services:
       postgres:
         image: postgres:18-alpine
@@ -1009,13 +1018,16 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: |
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-rust
         with:
@@ -1024,7 +1036,7 @@ jobs:
         # 双保险：service health check 通过后，再显式等待 user/db 就绪
         # 避免 cargo test 启动时 DB 进程在但 user/db 未初始化完成的 race
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
             sleep 1
           done
       - name: Run doctests only
@@ -1042,15 +1054,12 @@ jobs:
   rust-test:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 60
-    env:
-      # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
-      # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
-      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
-      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
-
+    # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
+    # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
+    # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
     services:
       postgres:
         image: postgres:18-alpine
@@ -1059,7 +1068,7 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
@@ -1077,6 +1086,10 @@ jobs:
           --health-retries 5
 
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: |
+          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
@@ -1100,7 +1113,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
             sleep 1
           done
 
@@ -1111,7 +1124,7 @@ jobs:
         # 仅校验"有 query! 宏且当前代码可编译"的 package 的 .sqlx 缓存与源码是否一致
         # 失败时提示用户本地执行 `./scripts/dev/sqlx-prepare.sh -p <FAIL_PKGS>` 刷新
         env:
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
         run: ./scripts/dev/sqlx-prepare.sh --check
 
       - name: Quick check (quality gate, SQLX_OFFLINE=true)
@@ -1131,7 +1144,7 @@ jobs:
 
       - name: Run integration tests with nextest (with database)
         env:
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
           REDIS_URL: redis://localhost:6379/0
           # master Redis 网络级消费测试：用独立 DB 隔离（该测试会 DEL mat 域 stream，
           # 与并行测试共用的 /0 冲突）
@@ -1148,15 +1161,9 @@ jobs:
     needs: [changes, rust-lint, cargo-check]
     # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
     # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && ((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && ((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 110
-    env:
-      # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
-      # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库。
-      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
-      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
-
     services:
       postgres:
         image: postgres:18-alpine
@@ -1165,7 +1172,7 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
@@ -1183,6 +1190,10 @@ jobs:
           --health-retries 5
 
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: |
+          echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
@@ -1194,7 +1205,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
             sleep 1
           done
 
@@ -1204,7 +1215,7 @@ jobs:
       - name: Run coverage (workspace)
         env:
           APP_ENV: test
-          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
+          DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
           REDIS_URL: redis://localhost:6379/0
           TEST_REDIS_URL: redis://localhost:6379/1
           JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
@@ -1357,6 +1368,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -1402,6 +1414,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -1431,7 +1444,7 @@ jobs:
   frontend-audit:
     name: Frontend Audit (V64)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
@@ -1569,6 +1582,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2136,6 +2150,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2191,7 +2206,7 @@ jobs:
   frontend-test:
     name: Frontend Tests (${{ matrix.name }})
     needs: [changes, frontend-lint, frontend-typecheck, design-system-check]
-    if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     env:
       TZ: Asia/Shanghai
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
@@ -2219,6 +2234,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2247,7 +2263,7 @@ jobs:
   frontend-coverage:
     name: Frontend Coverage
     needs: [changes, frontend-lint, frontend-typecheck]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
@@ -2259,6 +2275,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2364,7 +2381,7 @@ jobs:
   frontend-build:
     name: Frontend Build & Bundle Check
     needs: [changes, frontend-lint, frontend-typecheck]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 10
 
@@ -2374,6 +2391,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2456,7 +2474,7 @@ jobs:
   lighthouse:
     name: Lighthouse Performance Audit
     needs: [changes, frontend-build]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 15
 
@@ -2466,6 +2484,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2536,6 +2555,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2583,10 +2603,10 @@ jobs:
           python-version: '3.11'
 
       - name: Check API path uniqueness
-        run: python scripts/tools/check_api_duplicates_ci.py --ci
+        run: python3 scripts/tools/check_api_duplicates_ci.py --ci
 
       - name: Check component naming conventions
-        run: python scripts/tools/check_component_naming.py --ci
+        run: python3 scripts/tools/check_component_naming.py --ci
 
       - name: Check for console.log statements
         run: |
@@ -2608,14 +2628,13 @@ jobs:
   migration-test:
     name: Migration Up-Down-Up Test
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 30
     env:
       POSTGRES_VERSION: '16'
       # 本作业不启用 sccache；覆盖全局 RUSTC_WRAPPER，避免 cargo install 调不到二进制。
       RUSTC_WRAPPER: ''
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_test
     services:
       postgres:
         # baseline schema 含 CREATE EXTENSION vector；本 job 已改为基线恢复 + 前向，
@@ -2626,13 +2645,16 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: |
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - name: Static check — migration naming convention
@@ -2699,7 +2721,7 @@ jobs:
         # V278: 双保险 — service health check 通过后，再显式等待 user/db 就绪
         # 避免 psql "DROP SCHEMA" 在 DB user/db 未初始化时执行
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
             sleep 1
           done
 
@@ -2819,7 +2841,7 @@ jobs:
   hrm-setup-smoke:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 30
     env:
@@ -2828,7 +2850,6 @@ jobs:
       PGHOST: localhost
       PGUSER: topems_test
       PGPASSWORD: topems_test_secret
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:5432/topems_hrm_smoke_test
       HRM_PORT: '18022'
       DEVELOPMENT_MODE: '1'
       APP_ENV: test
@@ -2842,13 +2863,16 @@ jobs:
           POSTGRES_PASSWORD: topems_test_secret
           POSTGRES_DB: topems_test
         ports:
-          - 5432:5432
+          - "5432"
         options: >-
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: |
+          echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_hrm_smoke_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
@@ -2863,7 +2887,7 @@ jobs:
 
       - name: Wait for PostgreSQL
         run: |
-          until pg_isready -h localhost -p 5432 -U topems_test; do
+          until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
             sleep 1
           done
 
@@ -2937,6 +2961,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Install Node.js
@@ -3093,6 +3118,8 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
 
       # Props 自证会以临时 web 树真实跑一遍 AST 扫描，必须能 require('typescript')；
       # 只装依赖，不跑生命周期脚本。
@@ -3312,7 +3339,7 @@ jobs:
   schema-defense-gate:
     name: Schema Defense Gate（运行期 DDL 零新增）
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 10
     steps:
@@ -3340,7 +3367,7 @@ jobs:
   slow-db-startup-test:
     name: Slow DB Startup Test (regression)
     needs: [changes, schema-defense-gate]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (always() && needs.changes.result == 'success' && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (always() && needs.changes.result == 'success' && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 5
     steps:

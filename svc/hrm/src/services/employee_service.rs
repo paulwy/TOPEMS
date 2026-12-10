@@ -76,7 +76,7 @@ impl EmployeeService {
 
         match employees {
             Ok(mut employees) => {
-                let total = sqlx::query_scalar::<_, i64>(
+                let total = match sqlx::query_scalar::<_, i64>(
                     r#"
                     SELECT COUNT(*) FROM hrm.employees AS e
                     WHERE deleted_at IS NULL AND ($5::uuid = '00000000-0000-0000-0000-000000000000' OR e.tenant_id = $5::uuid)
@@ -93,7 +93,13 @@ impl EmployeeService {
                 .bind(self.tenant_id)
                 .fetch_one(&mut *conn)
                 .await
-                .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取员工列表失败: {}", e);
+                return ApiResponse::server_error("获取员工列表失败");
+            }
+        };
 
                 for emp in employees.iter_mut() {
                     if let Err(e) = emp.decrypt_fields(&self.encryption) {
@@ -205,14 +211,20 @@ impl EmployeeService {
             }
         }
 
-        let exists = sqlx::query_scalar::<_, bool>(
+        let exists = match sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS(SELECT 1 FROM hrm.employees WHERE deleted_at IS NULL AND employee_number = $1 AND tenant_id = $2)",
         )
         .bind(&req.employee_number)
         .bind(self.tenant_id)
         .fetch_one(&mut *conn)
         .await
-        .unwrap_or(false);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("员工编号唯一性校验失败: {}", e);
+                return ApiResponse::server_error("员工编号唯一性校验失败");
+            }
+        };
 
         if exists {
             return ApiResponse::from(TopemsError::ResourceAlreadyExists(

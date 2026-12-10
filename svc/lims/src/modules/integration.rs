@@ -128,13 +128,19 @@ pub async fn create_integration_task(
             return ApiResponse::server_error("集成任务创建失败");
         }
     };
-    let sample_id: Option<Uuid> = sqlx::query_scalar(
+    let sample_id: Option<Uuid> = match sqlx::query_scalar(
         "SELECT id FROM public.qa_lab_samples WHERE sample_no = $1 AND deleted_at IS NULL",
     )
     .bind(&req.sample_no)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询关联样本失败: {}", e);
+            return ApiResponse::server_error("查询关联样本失败");
+        }
+    };
 
     let Some(sample_id) = sample_id else {
         return ApiResponse::not_found("关联样本不存在，无法创建集成任务");

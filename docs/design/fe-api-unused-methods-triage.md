@@ -2197,7 +2197,7 @@ finance 单测 2733 条：DB 用例全数因 PG `28P01`（本机测试库口令�
 `check-empty-handlers` / `check-silent-fallback` / `check-route-annotation-paths` / 状态词表全 PASS；
 spec 递归 diff 只落上述 6 个 op；池 v290 585/580，P0 0 / P1 2。
 
-## 第六十五批：DB 静默第四刀 + 通告摘要「恒 200」helper（v291，PR #NNNN）
+## 第六十五批：DB 静默第四刀 + 通告摘要「恒 200」helper（v291，PR #1257）
 
 本批 14 处，分两类处置：
 
@@ -2228,6 +2228,119 @@ spec 递归 diff 只落上述 6 个 op；池 v290 585/580，P0 0 / P1 2。
 
 `cargo check`：`topems-analytics` / `topems-ehs` / `topems-pdm` / `topems-shared-event` /
 `topems-communication` 0 error / 0 warning；全仓 fmt PASS；四个门禁全 PASS；池 v291 585/580，P0 0 / P1 2。
+
+## 第六十六批：DB 静默第五刀——erp/finance/hrm 12 处失败改真实 500（v292，PR #1272）
+
+### 处理
+
+本批 12 处，全部是「主数据列表 / 统计聚合 / 唯一性校验」，失败一律 `tracing::error!` + 真实 500：
+
+- `svc/erp/src/modules/customer.rs` 2 处：`get_customer_stats` 的分类分布、`list_recent_customers`
+  的最近客户列表（原先 200 + 空列表 / 空饼图）。
+- `svc/erp/src/modules/sales_order.rs` 2 处：`get_sales_order_stats` 的按状态、按客户两个分组。
+- `svc/finance/src/modules/voucher_template.rs` 2 处：模板使用统计 `rule_count`（原先会显示
+  「使用 0 次」这一错误信息）、自动生成规则列表。
+- `svc/finance/src/modules/voucher_template_entries.rs` 2 处：分录列表；单条分录查询
+  （原先失败落 `not_found("模板分录不存在")`，把 DB 故障说成业务不存在）。
+- `svc/hrm/src/modules/payroll.rs` 2 处：工资批次明细、工资明细。
+- `svc/hrm/src/services/employee_service.rs` 2 处：员工列表分页 `total`（原先显示「共 0 人」）；
+  员工编号唯一性校验 `exists`——失败返回 `false` 等于「编号未被占用」，会放行重复工号创建，
+  这是本批语义风险最高的一处。
+- `docs/api/openapi.json`：补 5 个 500（`/api/erp/customers/recent`、`/api/erp/customers/stats`、
+  `/api/erp/sales-orders/stats`、`/api/hrm/employees` 的 GET 与 POST）；规模仍 `4257/5784`（main 侧 #1265 新增 3 个 op 后基线）。
+- `docs/quality/silent-db-default-inventory.md`：75 处 / 63 文件 → **63 处 / 57 文件**。
+
+同函数内相邻的 `total` 等统计此前已是 `tracing::warn!` 降级（不在清单口径内），本批未改动；
+因分组查询先失败即 return，端点不会返回「一半真一半零」的混合结果。
+
+### 本批结论（第六十六批）
+
+`cargo check`：`topems-erp` / `topems-finance` / `topems-hrm` 0 error / 0 warning；全仓 fmt PASS；
+`check-empty-handlers` / `check-silent-fallback` / `check-route-annotation-paths` / 状态词表全 PASS；
+spec 递归 diff 只落上述 5 个 op；池 v292 585/580，P0 0 / P1 2；
+`nextest`：erp 1901 passed、hrm 678 passed，finance 失败 305 项均为 `28P01` 与既有基线
+`financial_reports_fake_data_ratchet`。
+
+## 第六十七批：分页 total 静默——7 个模块 10 处失败改真实 500（v293，PR #1278）
+
+### 处理
+
+10 处形态完全一致：列表先查 items、再单独查 `COUNT(*)` 作分页 total，后者 `.unwrap_or(0)`。
+失败时接口 200 + 「共 0 条」，用户以为是没数据。统一改 `tracing::error!` + 真实 500：
+
+- `svc/communication/src/notification_provider.rs` `list_providers`、`notification_webhook.rs` `list_webhooks`
+  （两者已用 `fail()` helper，改 `fail(500, ..)`）；
+- `svc/crm/src/modules/customer.rs` `list_customers`；
+- `svc/hrm/src/modules/directory.rs` `list_directory`（企业通讯录）；
+- `svc/scm/src/modules/mrp_plan.rs` `list_plans`；
+- `svc/srm/src/modules/bidding.rs` `list_biddings`、`inquiry.rs` `list_inquiries`；
+- `svc/wms/src/modules/batch.rs`、`serial_number.rs`、`transfer_order.rs` 三个列表。
+
+同函数连带：`crm/customer.rs` 的列表主体查询原先 `Err(e) => vec![]`（失败返回空列表，
+而 total 仍可能是真值，前端会看到「共 N 条但一条都没有」），一并改 500。
+
+- `docs/api/openapi.json`：补 9 个 op 的 500（biddings 此前已声明）；规模仍 `4257/5784`。
+- `docs/quality/silent-db-default-inventory.md`：63 处 / 57 文件 → **53 处 / 47 文件**。
+
+### 本批结论（第六十七批）
+
+六个 crate `cargo check` 全 0 error / 0 warning；全仓 fmt PASS；五个门禁全 PASS；
+池 v293 585/580，P0 0 / P1 2；`nextest` 396 / 1070 / 678 / 1087 / 1105 / 1220 项全部通过。
+
+## 第六十八批：存在性校验与写入金额静默——6 个模块 9 处改真实 500（v294，PR #1285）
+
+### 处理
+
+**存在性 / 归属校验失败被当成「不存在」（6 处）**
+
+- `svc/integration/src/external_erp.rs` 取消同步：查同步日志失败原落 `not_found("同步日志不存在")`；
+- `svc/master-data/src/modules/lineage_v52.rs` 按 id 刷新血缘：`SELECT EXISTS` 失败原落 `false`
+  → `not_found("未找到血缘节点")`；
+- `svc/lims/src/modules/integration.rs` 创建集成任务：解析 `sample_id` 失败原落
+  `not_found("关联样本不存在")`（`/api/internal/lims/**` 内部端点，不在公开 spec）；
+- `svc/wms/src/modules/policy_settings.rs` 上架策略：`warehouse_available` 失败原落 `false`；
+- `svc/qms/src/modules/inspection_standard.rs` 添加检验项：方案归属 `COUNT(*)` 失败原落 `0` → 404；
+- `svc/scm/src/modules/purchase_order.rs` 新增订单行：`MAX(line_no)+1` 失败原落 `1`，会撞号。
+
+**写入过程中的金额 / 编号计算静默回退（3 处）**
+
+- `svc/scm/src/modules/po_price_board.rs`：`MAX(change_no)+1` 失败原落 `1` → 变更单号重号，改 `fail_item`；
+- `svc/scm/src/modules/purchase_requisition.rs` 申请转订单：`UPDATE ... RETURNING total_amount`
+  失败原落旧值，接口仍报成功，改 `OrderInsertError::Failed`；
+- `svc/scm/src/modules/purchase_order_integrity.rs` 重算订单总额：同样改 500。
+
+- `docs/api/openapi.json`：补 3 个 op 的 500（`lineage/refresh/{id}`、`wms/settings/slotting`、
+  `scm/purchase-orders/{id}/items`）；规模仍 `4257/5784`。
+- `docs/quality/silent-db-default-inventory.md`：53 处 / 47 文件 → **44 处 / 39 文件**。
+
+### 本批结论（第六十八批）
+
+六 crate `cargo check` 全 0 error / 0 warning；全仓 fmt PASS；四个门禁全 PASS；池 v294 585/580。
+lims / qms / scm / wms 单测全通过；integration 4 项与 master-data 17 项失败已在 main 复核为既有失败
+（`mdm_crud_integration` 期望 200 实得 500、内部端点 404），与本批无关。
+
+## 第六十九批：平台级 flow/审计/IAM 计数与集合——8 处改真实 500（v295，PR #1289）
+
+### 处理
+
+- `svc/unified-core/src/modules/flow/form.rs` 表单定义列表 total → `fail(500, ..)`；
+- `svc/unified-core/src/modules/flow/form_instance.rs` 表单实例列表 total → `fail(500, ..)`；
+- `svc/unified-core/src/modules/flow/instance_extra.rs` 实例历史任务查询 → `fail(500, ..)`
+  （原先失败返回空数组，时间线只剩「实例创建」一条事件）；
+- `svc/unified-core/src/modules/flow/statistics.rs` 流程总数 → `ApiResponse::server_error`；
+- `svc/unified-core/src/modules/system_audit/mod.rs` 两处：审计日志分页 total、审计统计 total；
+- `svc/unified-core/src/modules/iam/role.rs` 角色权限集合 → `json_error(500, ..)`；
+- `svc/unified-core/src/modules/iam/user/crud.rs` 用户真实角色集合 → 500（相邻权限码集合为 warn 降级，
+  不一致会显示「有权限但没角色」）。
+
+- `docs/api/openapi.json`：补 3 个 op 的 500（`flow/form-definitions`、`flow/form-instances`、
+  `flow/instances/{id}/history`）；规模仍 `4257/5784`。
+- `docs/quality/silent-db-default-inventory.md`：44 处 / 39 文件 → **36 处 / 32 文件**。
+
+### 本批结论（第六十九批）
+
+`topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；四门禁全 PASS；池 v295 585/580。
+`nextest` 1174 项 1171 通过，3 项失败已在 main 复核为既有失败。
 
 ## 与 to_bind 池的联动（重要）
 

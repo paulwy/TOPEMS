@@ -1496,14 +1496,20 @@ pub(crate) async fn add_plan_item(
     };
     // 校验方案与检验项归属（非超管按租户隔离）
     if let Some(t) = filter {
-        let ok = sqlx::query_scalar::<_, i64>(
+        let ok = match sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM qms.qa_inspection_plans WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
         )
         .bind(id)
         .bind(t)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询检验方案失败: {}", e);
+            return ApiResponse::server_error("查询检验方案失败");
+        }
+    };
         if ok == 0 {
             return ApiResponse::not_found("检验方案不存在");
         }

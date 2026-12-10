@@ -13,6 +13,11 @@
  *   R2 modules 裸池回归
  *      `svc/<svc>/src/modules/**.rs` 里直接使用 `state.pool`（绕过 `Db::scope*`，
  *      查询拿不到 `app.tenant_id`）。存量按文件计数冻结，新增即失败。
+ *      例外（2026-12-10）：`state.pool` 字段类型本身是 `Db`（pm / mobile / gis 的）
+ *      —— 那是受守卫的数据库句柄，`.scope_with(txn)` 走的是 Db 既有 API，不存在
+ *      「绕过 Db 直连池」。判据按 handler 的 `State(state): State<X>` 解析 X 的
+ *      `pool` 字段类型，只有 `Db` 豁免；解析不出类型时 fail-closed 照旧判红，
+ *      `--selftest` 五态反证（见文件末尾 selftest()）。
  *
  *   R3 event_handlers 吞错
  *      `let _ = self...` 或旧 `subscribe_master_data`，错误被日志吞掉后仍 ACK；
@@ -68,6 +73,82 @@ const changedOnly = args.has('--changed-only');
 const updateBaseline = args.has('--update-baseline');
 const asJson = args.has('--json');
 
+/** 判据自证：受守卫 Db 池豁免必须只对 `pool: Db` 生效，且解析不出类型时仍判红。 */
+function selftest() {
+  const rel = 'svc/selftest-a/src/modules/demo.rs';
+  const handler = (stateTy, body) => `
+async fn handler_${stateTy.toLowerCase()}(
+    State(state): State<${stateTy}>,
+    Extension(txn): Extension<RlsTxnCell>,
+) -> Response {
+${body}
+}
+`;
+  const cases = [
+    {
+      name: '① state.pool 是 Db（受守卫句柄）→ 不判 R2',
+      text: `pub struct DemoState {
+    pub pool: Db,
+    pub event_publisher: Option<Arc<X>>,
+}
+${handler('DemoState', '    let mut scope = match state.pool.scope_with(txn).await {\n        Ok(s) => s,\n        Err(_) => return e(),\n    };')}`,
+      expect: 0,
+    },
+    {
+      name: '② state.pool 是 PgPool（裸池）→ 判 R2',
+      text: `pub struct DemoState {
+    pub pool: PgPool,
+}
+${handler('DemoState', '    let cnt = sqlx::query("x").fetch_all(&state.pool).await;')}`,
+      expect: 1,
+    },
+    {
+      name: '③ 同文件两个 state：Db 的不计、PgPool 的计（按 handler 解析，非文件级）',
+      text: `pub struct DbState {
+    pub pool: Db,
+}
+pub struct RawState {
+    pub pool: PgPool,
+}
+${handler('DbState', '    let mut s = state.pool.scope_with(txn).await;')}
+${handler('RawState', '    let n = sqlx::query("x").fetch_all(&state.pool).await;')}`,
+      expect: 1,
+    },
+    {
+      name: '④ State 类型解析不出 → fail-closed 判 R2',
+      text: handler('Unknown', '    let n = sqlx::query("x").fetch_all(&state.pool).await;'),
+      expect: 1,
+    },
+    {
+      name: '⑤ 有 // tenant-system: 登记 → 不判 R2',
+      text: `pub struct DemoState {
+    pub pool: PgPool,
+}
+${handler(
+  'DemoState',
+  '    // tenant-system: 后台任务按租户显式开事务\n    let n = sqlx::query("x").fetch_all(&state.pool).await;',
+)}`,
+      expect: 0,
+    },
+  ];
+  let failed = 0;
+  for (const c of cases) {
+    const r = scanText(rel, c.text);
+    const got = r.r2.length;
+    const ok = got === c.expect;
+    if (!ok) failed++;
+    console.log(`  ${ok ? 'OK' : 'FAIL'} ${c.name} → R2=${got}（期望 ${c.expect}）`);
+  }
+  if (failed) {
+    console.error(`SELFTEST FAIL（${failed}/${cases.length}）`);
+    process.exit(1);
+  }
+  console.log(`SELFTEST PASS（${cases.length} 态）`);
+  process.exit(0);
+}
+
+if (args.has('--selftest')) selftest();
+
 function gitList(filesArgs) {
   return execSync(`git ls-files ${filesArgs}`, { cwd: ROOT, encoding: 'utf8' })
     .split('\n')
@@ -118,15 +199,90 @@ function hasEventHandlerAnnotation(lines, idx) {
   return idx > 0 && EVENT_HANDLER_ANNOTATION.test(lines[idx - 1]);
 }
 
+/**
+ * 解析一段源码里 `struct X { … }` 的 `pool` 字段类型（`Db` / `PgPool` / 其它）。
+ * 只认本文件内定义的结构体；跨文件的那一层交给 `poolKindForStruct`。
+ */
+function collectStructPoolKinds(text) {
+  const kinds = new Map();
+  const re = /(?:pub\s+)?struct\s+([A-Za-z0-9_]+)\s*\{/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const name = m[1];
+    const start = text.indexOf('{', m.index);
+    let depth = 0;
+    let end = -1;
+    for (let i = start; i < text.length; i++) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}') {
+        depth--;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+    if (end < 0) continue;
+    const body = text.slice(start + 1, end);
+    const fm = /(?:pub\s+)?pool\s*:\s*([A-Za-z0-9_:<> ]+)/.exec(body);
+    if (fm) kinds.set(name, fm[1].trim());
+    re.lastIndex = end + 1;
+  }
+  return kinds;
+}
+
+const serviceKindsCache = new Map();
+/** 服务级 state 结构体（`svc/<svc>/src/shared*`）里的 pool 字段类型。 */
+function serviceStructPoolKinds(svc) {
+  if (serviceKindsCache.has(svc)) return serviceKindsCache.get(svc);
+  const candidates = [
+    `svc/${svc}/src/shared/mod.rs`,
+    `svc/${svc}/src/shared.rs`,
+    `svc/${svc}/src/app_state.rs`,
+    `svc/${svc}/src/main.rs`,
+  ];
+  const kinds = new Map();
+  for (const rel of candidates) {
+    try {
+      const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+      for (const [k, v] of collectStructPoolKinds(text)) {
+        if (!kinds.has(k)) kinds.set(k, v);
+      }
+    } catch {
+      /* 文件不存在：忽略 */
+    }
+  }
+  serviceKindsCache.set(svc, kinds);
+  return kinds;
+}
+
 function scanFile(rel) {
-  const abs = path.join(ROOT, rel);
   let text;
   try {
-    text = fs.readFileSync(abs, 'utf8');
+    text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   } catch {
     return null;
   }
+  return scanText(rel, text);
+}
+
+function scanText(rel, text) {
   const lines = text.split('\n');
+  const localKinds = collectStructPoolKinds(text);
+  // handler 级解析：`State(state): State<X>` 里 X 的 pool 字段若是 `Db`（受守卫的
+  // 数据库句柄，pm/mobile/gis 的 AppState 就是这种形态），`state.pool` 本身就是 Db，
+  // `.scope_with(txn)` 走的是 Db 既有 API，不存在「绕过 Db 直连池」。
+  // 解析不出类型时 fail-closed：照旧计入 R2。
+  const guardedDbPool = (stateTy) => {
+    if (!stateTy) return false;
+    const name = stateTy.split('::').pop();
+    if (localKinds.has(name)) return localKinds.get(name) === 'Db';
+    const svc = serviceOf(rel);
+    if (svc === '(other)' || rel.startsWith('svc/selftest-')) return false;
+    const svcKinds = serviceStructPoolKinds(svc);
+    return svcKinds.has(name) && svcKinds.get(name) === 'Db';
+  };
+  let stateTy = null;
   // 文件内置了会 set_config('app.tenant_id') 的事务 helper 时，`begin(&state.pool, &scope)`
   // 这类调用已经把租户写进事务级 GUC，属已作用域化，不计 R2（2026-12-03）。
   const hasScopedTxHelper = /set_config\(\s*'app\.tenant_id'/.test(text);
@@ -150,6 +306,10 @@ function scanFile(rel) {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     const code = stripLineComment(raw);
+    // 换到新函数就重置 State 类型，避免跨 handler 串类型。
+    if (/^\s*(?:pub\s+)?(?:async\s+)?fn\s/.test(raw)) stateTy = null;
+    const sm = /State\(\w+\)\s*:\s*State<\s*([A-Za-z0-9_:]+)\s*>/.exec(code);
+    if (sm) stateTy = sm[1];
     if (isEventHandler && /\.scope(?:_read)?_system\s*\(/.test(code) && !hasAnnotation(lines, i)) {
       r1.push({ line: i + 1, text: raw.trim() });
     }
@@ -157,7 +317,7 @@ function scanFile(rel) {
       const key = `${rel}:${i + 1}`;
       if (SCOPED_CONSTRUCTION_WHITELIST.includes(key) && isScopedConstruction(lines, i)) {
         scopedHits.push(key);
-      } else if (!isScopedTxCall(i) && !isPermissionCheckPool(i)) {
+      } else if (!isScopedTxCall(i) && !isPermissionCheckPool(i) && !guardedDbPool(stateTy)) {
         r2.push({ line: i + 1, text: raw.trim() });
       }
     }

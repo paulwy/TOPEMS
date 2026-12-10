@@ -391,14 +391,20 @@ pub async fn get_instance_history(
                 return fail(500, "查询实例历史失败");
             }
         };
-        let rows = sqlx::query(
+        let rows = match sqlx::query(
             "SELECT id, node_id, assignee_id, COALESCE(status, '') AS status, created_at, completed_at, comment \
              FROM public.core_workflow_tasks WHERE instance_id = $1 AND deleted_at IS NULL",
         )
         .bind(iid)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询实例任务历史失败: {}", e);
+                return fail(500, "查询实例任务历史失败");
+            }
+        };
         let mut events: Vec<Value> = vec![json!({
             "at": head.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
             "event": "instance_created", "source": "core_workflow_instances",

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './UserManagementPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { formatDateTime } from '@/utils/format';
 import {
   Briefcase,
   Building2,
@@ -31,6 +32,7 @@ import {
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { authApi, userApi } from '@/api/iam';
 import type { User } from '@/api/iam';
+import { getUserDisplayName } from '@topems/shared-types';
 import { IAM_PATHS } from '@/module-configs/iam/config';
 import i18n from '@/i18n';
 import CompanyScopeDialog from './CompanyScopeDialog';
@@ -41,17 +43,6 @@ import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
 
 const QUERY_KEY = ['iam', 'users'];
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  try {
-    const d = new Date(value);
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  } catch {
-    return value;
-  }
-};
 
 const UserManagementPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -197,7 +188,7 @@ const UserManagementPage: React.FC = () => {
         render: (row) => (
           <div className={styles.il1}>
             <Avatar
-              name={row.full_name || row.username}
+              name={getUserDisplayName(row)}
               size='sm'
               status={row.isactive ? 'online' : 'offline'}
             />

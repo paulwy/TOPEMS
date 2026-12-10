@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { formatDateTime } from '@/utils/format';
 import { RefreshCw, Search, ShieldCheck } from 'lucide-react';
 
 import {
@@ -14,6 +15,7 @@ import {
 } from '@/components/ui';
 import type { DataTableColumn } from '@/components/ui';
 import { authApi, resourceAclApi } from '@/api/iam';
+import { getUserDisplayName } from '@topems/shared-types';
 import type {
   ResourceAclEffect,
   ResourceAclItem,
@@ -62,14 +64,6 @@ const styles: Record<string, React.CSSProperties> = {
   subjectCell: { display: 'flex', alignItems: 'center', gap: 'var(--space-2)' },
   muted: { color: 'var(--text-secondary)' },
   pagination: { display: 'flex', justifyContent: 'flex-end', paddingTop: 'var(--space-4)' },
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return value;
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 const toListQuery = (filters: AclFilters, page: number, pageSize: number): ResourceAclListQuery => {
@@ -147,7 +141,7 @@ const ResourceAclPage: React.FC = () => {
       { value: '', label: i18n.t('iam.resource_acl_page.all') },
       ...(users ?? []).map((user) => ({
         value: user.id,
-        label: user.full_name || user.username,
+        label: getUserDisplayName(user),
       })),
     ],
     [users]

@@ -172,7 +172,7 @@ pub async fn list_form_definitions(
         .bind(offset)
         .fetch_all(&mut scope)
         .await;
-        let total: i64 = sqlx::query_scalar(
+        let total: i64 = match sqlx::query_scalar(
             "SELECT COUNT(*) FROM public.core_form_definitions \
              WHERE deleted_at IS NULL \
                AND (tenant_id = $1 OR ($1::uuid IS NULL AND tenant_id IS NULL)) \
@@ -195,7 +195,13 @@ pub async fn list_form_definitions(
         )
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询表单定义总数失败: {}", e);
+                return fail(500, "查询表单定义总数失败");
+            }
+        };
         match rows {
             Ok(rows) => ok(json!({
                 "items": rows.iter().map(form_row).collect::<Vec<_>>(),

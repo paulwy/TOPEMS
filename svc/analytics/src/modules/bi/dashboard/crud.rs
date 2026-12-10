@@ -1,16 +1,16 @@
 use axum::{
-    extract::{Extension, Path, State},
+    extract::{Extension, Path},
     response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
 use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::info;
 
+use crate::modules::bi::tenant_uuid;
 use crate::modules::bi::widget::WIDGET_CACHE;
-use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
-use crate::shared::AppState;
 
 use super::models::{
     CreateDashboardRequest, DashboardListResponse, DashboardResponse, ImportDashboardRequest,
@@ -60,17 +60,13 @@ fn err_json(code: u16, message: &str) -> Response {
     )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
-pub async fn list_dashboards(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Response {
+pub async fn list_dashboards(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing dashboards");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -134,7 +130,7 @@ pub async fn list_dashboards(
     )
 )]
 pub async fn create_dashboard(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateDashboardRequest>,
 ) -> Response {
@@ -143,11 +139,10 @@ pub async fn create_dashboard(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -209,17 +204,15 @@ now,
     )
 )]
 pub async fn get_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting dashboard: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -280,8 +273,7 @@ pub async fn get_dashboard(
     )
 )]
 pub async fn update_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateDashboardRequest>,
 ) -> Response {
@@ -289,11 +281,10 @@ pub async fn update_dashboard(
 
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -360,17 +351,15 @@ pub async fn update_dashboard(
 )]
 
 pub async fn delete_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Deleting dashboard: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     // 先取该看板的组件 id（同一事务、真实行），提交后逐个失效进程内缓存；
@@ -427,17 +416,13 @@ pub async fn delete_dashboard(
     )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
-pub async fn get_public_dashboards(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Response {
+pub async fn get_public_dashboards(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing public dashboards");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -498,17 +483,15 @@ pub async fn get_public_dashboards(
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_user_dashboards(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(owner_id): Path<String>,
 ) -> Response {
     info!("Listing dashboards for user: {}", owner_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -570,17 +553,16 @@ pub async fn get_user_dashboards(
     )
 )]
 pub async fn clone_dashboard(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Cloning dashboard: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -694,7 +676,7 @@ now,
     ),
 )]
 pub async fn import_dashboard(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<ImportDashboardRequest>,
 ) -> Response {
@@ -703,11 +685,10 @@ pub async fn import_dashboard(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
