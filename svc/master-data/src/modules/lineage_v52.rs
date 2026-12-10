@@ -1682,13 +1682,19 @@ pub async fn refresh_lineage_by_id(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let exists = sqlx::query_scalar::<_, bool>(
+    let exists = match sqlx::query_scalar::<_, bool>(
         "SELECT EXISTS (SELECT 1 FROM master_data.mdm_lineage_nodes WHERE id = $1)",
     )
     .bind(&id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(false);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询血缘节点失败: {}", e);
+            return ApiResponse::server_error("查询血缘节点失败");
+        }
+    };
     if !exists {
         return ApiResponse::not_found("未找到血缘节点");
     }

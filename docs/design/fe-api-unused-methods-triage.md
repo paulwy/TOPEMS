@@ -2287,6 +2287,38 @@ spec 递归 diff 只落上述 5 个 op；池 v292 585/580，P0 0 / P1 2；
 六个 crate `cargo check` 全 0 error / 0 warning；全仓 fmt PASS；五个门禁全 PASS；
 池 v293 585/580，P0 0 / P1 2；`nextest` 396 / 1070 / 678 / 1087 / 1105 / 1220 项全部通过。
 
+## 第六十八批：存在性校验与写入金额静默——6 个模块 9 处改真实 500（v294，PR #1285）
+
+### 处理
+
+**存在性 / 归属校验失败被当成「不存在」（6 处）**
+
+- `svc/integration/src/external_erp.rs` 取消同步：查同步日志失败原落 `not_found("同步日志不存在")`；
+- `svc/master-data/src/modules/lineage_v52.rs` 按 id 刷新血缘：`SELECT EXISTS` 失败原落 `false`
+  → `not_found("未找到血缘节点")`；
+- `svc/lims/src/modules/integration.rs` 创建集成任务：解析 `sample_id` 失败原落
+  `not_found("关联样本不存在")`（`/api/internal/lims/**` 内部端点，不在公开 spec）；
+- `svc/wms/src/modules/policy_settings.rs` 上架策略：`warehouse_available` 失败原落 `false`；
+- `svc/qms/src/modules/inspection_standard.rs` 添加检验项：方案归属 `COUNT(*)` 失败原落 `0` → 404；
+- `svc/scm/src/modules/purchase_order.rs` 新增订单行：`MAX(line_no)+1` 失败原落 `1`，会撞号。
+
+**写入过程中的金额 / 编号计算静默回退（3 处）**
+
+- `svc/scm/src/modules/po_price_board.rs`：`MAX(change_no)+1` 失败原落 `1` → 变更单号重号，改 `fail_item`；
+- `svc/scm/src/modules/purchase_requisition.rs` 申请转订单：`UPDATE ... RETURNING total_amount`
+  失败原落旧值，接口仍报成功，改 `OrderInsertError::Failed`；
+- `svc/scm/src/modules/purchase_order_integrity.rs` 重算订单总额：同样改 500。
+
+- `docs/api/openapi.json`：补 3 个 op 的 500（`lineage/refresh/{id}`、`wms/settings/slotting`、
+  `scm/purchase-orders/{id}/items`）；规模仍 `4257/5784`。
+- `docs/quality/silent-db-default-inventory.md`：53 处 / 47 文件 → **44 处 / 39 文件**。
+
+### 本批结论（第六十八批）
+
+六 crate `cargo check` 全 0 error / 0 warning；全仓 fmt PASS；四个门禁全 PASS；池 v294 585/580。
+lims / qms / scm / wms 单测全通过；integration 4 项与 master-data 17 项失败已在 main 复核为既有失败
+（`mdm_crud_integration` 期望 200 实得 500、内部端点 404），与本批无关。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

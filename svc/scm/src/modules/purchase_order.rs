@@ -938,7 +938,7 @@ pub async fn create_order_item(
         }
     };
 
-    let next_line = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
+    let next_line = match sqlx::query_scalar::<_, i32>(only_own_schema_query!(
         "scm",
         "SELECT COALESCE(MAX(line_no), 0) + 1 FROM scm.purchase_order_items \
          WHERE order_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
@@ -947,7 +947,13 @@ pub async fn create_order_item(
     .bind(tenant_bind)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(1);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("计算采购订单行号失败: {}", e);
+            return ApiResponse::server_error("计算采购订单行号失败");
+        }
+    };
 
     let total = order_item_total(req.quantity, req.unit_price);
     let inserted = sqlx::query_as::<_, OrderItemRow>(only_own_schema_query!(

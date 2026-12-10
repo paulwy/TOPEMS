@@ -573,14 +573,20 @@ pub async fn get_slotting_policy(
             return ApiResponse::server_error("建立事务作用域失败");
         }
     };
-    let warehouse_available: bool = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+    let warehouse_available: bool = match sqlx::query_scalar::<_, bool>(only_own_schema_query!(
         "wms",
         "SELECT EXISTS (SELECT 1 FROM wms.warehouses WHERE tenant_id = $1::uuid AND deleted_at IS NULL)"
     ))
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(false);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询仓库是否存在失败: {}", e);
+            return ApiResponse::server_error("查询仓库是否存在失败");
+        }
+    };
     let row = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
