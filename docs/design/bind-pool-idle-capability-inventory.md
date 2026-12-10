@@ -1886,3 +1886,9 @@ spec 补 ai settings 的 400/500 与 dashboard 两 op 的 503。全仓 `-> Json<
 
 web_push 5 个 handler 改 `Response`；退订 `.unwrap_or(0)`、投递后记账 `let _ =` 三处静默清理；
 test_push 全失败 → 502、无订阅 → 409。spec 补 409/502。
+
+## v305（OpenAPI 端点兜底 + 已知局限登记，585/580，PR #1338）
+
+openapi_json 序列化失败改 500（原返回空 `{}`）。新增「已知局限与豁免清单」：flow history/record
+6 个桩实现、iam 密码策略与安全设置 2 处硬编码、feature_flag/server_modules/all_tools_health
+3 处无错误路径、集成测试桩 2 处。
