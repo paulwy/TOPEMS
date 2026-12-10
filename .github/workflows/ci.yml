@@ -1361,6 +1361,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -1406,6 +1407,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -1573,6 +1575,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2140,6 +2143,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2223,6 +2227,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2263,6 +2268,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2378,6 +2384,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2470,6 +2477,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2540,6 +2548,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Setup Node.js
@@ -2941,6 +2950,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
         with:
+          dest: ~/setup-pnpm-${{ runner.name }}
           run_install: false
 
       - name: Install Node.js
@@ -3097,6 +3107,8 @@ jobs:
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
 
       # Props 自证会以临时 web 树真实跑一遍 AST 扫描，必须能 require('typescript')；
       # 只装依赖，不跑生命周期脚本。
