@@ -2559,13 +2559,14 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 | 位置 | 数量 | 性质 | 处置 |
 |---|---|---|---|
-| `flow/history.rs` | 4 handler | 桩实现：不查库，恒 `success + 空数据` | 待接真实查询，另开批；本线不伪造 |
-| `flow/record.rs` | 2 handler | 同上（审批记录） | 同上 |
-| `iam/auth.rs::get_password_policy` | 1 | 硬编码静态值（8/64/90 天等） | 待接策略存储 |
-| `iam/auth.rs::get_security_settings` | 1 | 硬编码静态值（120 分钟等） | 待接安全配置存储 |
-| `routes/feature_flag.rs::check_feature_flag` | 1 | 扁平 `{enabled}` 契约，内存查表无失败路径 | 不改造 |
-| `server/platform_module.rs::server_modules` | 1 | 注册表聚合读，无错误路径 | 不改造 |
-| `routes/business_tools/mod.rs::all_tools_health` | 1 | healthy/unhealthy 为正常语义 | 不改造 |
+| `svc/unified-core/src/modules/flow/history.rs` | 4 handler | 桩实现：不查库，恒 `success + 空数据` | 待接真实查询，另开批；本线不伪造 |
+| `svc/unified-core/src/modules/flow/record.rs` | 2 handler | 同上（审批记录） | 同上 |
+| `svc/unified-core/src/modules/iam/auth.rs::get_password_policy` | 1 | 硬编码静态值（8/64/90 天等） | 待接策略存储 |
+| `svc/unified-core/src/modules/iam/auth.rs::get_security_settings` | 1 | 硬编码静态值（120 分钟等） | 待接安全配置存储 |
+| `svc/unified-core/src/routes/feature_flag.rs::check_feature_flag` | 1 | 扁平 `{enabled}` 契约，内存查表无失败路径 | 不改造 |
+| `svc/server/src/platform_module.rs::server_modules` | 1 | 注册表聚合读，无错误路径 | 不改造 |
+| `svc/server/src/modules/dashboard_module.rs::dashboard_info` | 1 | 静态模块元数据，无失败路径（挂 `GET /api/dashboard/info`） | 不改造 |
+| `svc/unified-core/src/routes/business_tools/mod.rs::all_tools_health` | 1 | healthy/unhealthy 为正常语义 | 不改造 |
 | `svc/integration/tests/mes_erp_sync_stub.rs` | 2 | 测试桩，无真实路由 | 豁免 |
 
 ### 本批结论（第七十九批）
@@ -2573,8 +2574,22 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v305 585/580；
 `report-silent-db-default` 0 处 / 0 文件；`nextest -p topems-unified-core` 1182 项 1179 通过（3 项既有失败）。
 
-三条线现状：`-> Json<Value>` 全仓 0（测试桩除外）；`-> Json<serde_json::Value>` 剩 10 处且
+三条线现状（口径 `svc + lib`，2026-12-11 更正）：`-> Json<Value>` 剩 3 处
+（`dashboard_info` 1 + 集成测试桩 2，后者豁免）；`-> Json<serde_json::Value>` 剩 11 处且
 全部登记在上表；DB 静默 0 处。
+
+### 更正（2026-12-11，PR #1339 后续）
+
+第七十九批首次落账时两处计数口径有误，已在此更正，豁免表同步补行：
+
+- 上文第七十八批「全仓 `-> Json<Value>` 剩 2 处，均为测试桩」漏了
+  `svc/server/src/modules/dashboard_module.rs::dashboard_info`（挂 `GET /api/dashboard/info`，
+  返回静态模块元数据、无失败路径）。故「本地 helper + `Json<Value>` 恒 200 信封形态至此清零」
+  应改为「剩 `dashboard_info` 1 处，属无错误路径项，不改造」。
+- `-> Json<serde_json::Value>` 实为 11 处（口径 `svc + lib`），不是 10：
+  `history.rs` 4、`record.rs` 2、`iam/auth.rs` 2、`feature_flag.rs` 1、`business_tools/mod.rs` 1、
+  `platform_module.rs` 1。复核命令：
+  `grep -rn --include=*.rs -- "-> Json<serde_json::Value>" svc lib | wc -l`。
 
 ## 第八十批：写操作静默巡检脚本与存量清单（v306，PR #1342）
 
