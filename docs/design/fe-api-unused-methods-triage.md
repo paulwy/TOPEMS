@@ -2009,6 +2009,41 @@ unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 �
 mobile 单测 532 passed；unified-core 1173 passed / 1 failed（PG 28P01 已知）；四个轻量门禁全绿；
 池 v284 不变：585 候选 / 581 下线候选。
 
+## 第五十九批：Core 租户域 `CoreResponse` 恒 200 失真治理（v285，PR #1229）
+
+前五十六批清掉的失真都是「裸 `Json(error_value(..))` / `Json(json!{code>=400})`」形态，判决口径是
+handler 返回 `Response` 或 `Json<Value>`。本批碰到第三类同样「失败伪装成功」的形态：
+
+租户域 82 个 handler 返回 `Json<CoreResponse<T>>`，错误分支写 `Json(CoreResponse::error("..."))`。
+`CoreResponse` 只带 `success / data / message / timestamp`，**没有 code 字段、没有 `IntoResponse`**，
+外面再套一层 `Json`，状态码恒 200——前端只能靠 body 里 `success=false` 猜，`fetch` 层面无法区分成功与失败。
+
+### 处理
+
+- `svc/unified-core/src/modules/tenant/handlers.rs`：新增 `core_err(status, message)` 辅助函数，
+  返回 `(StatusCode, Json(CoreResponse::error(..))).into_response()`；82 个 handler 返回类型
+  `Json<CoreResponse<T>>` → `Response`，90 处成功分支改 `(StatusCode::OK, Json(CoreResponse::success(..))).into_response()`；
+- 172 处 `CoreResponse::error(..)` 按真实语义落状态：`数据库事务上下文缺失` / `读取/写入/…失败` → 500（129 处），
+  `Tenant not found` / `Member not found` / `Webhook 不存在` / `发票不存在` → 404（33 处），
+  `Invalid user ID` 等参数校验 → 400（8 处），`用户不属于该租户或租户已禁用` → 403（2 处）；
+- 13 处 DB 静默回退（`tenant` / `modules` / `tenants` / `days` / `eps` / `tenant_member` 的
+  `.unwrap_or(None)` / `.unwrap_or_default()`）改 `match` + `tracing::error!` + 500，
+  覆盖 `get_tenant`、`get_tenant_by_code`、`activate_tenant`、`suspend_tenant`、`get_tenant_quota`、
+  `list_tenant_modules`、`update_member_role`、`get_billing_info`、`get_my_tenants`、`switch_tenant`、
+  `get_tenant_by_slug`、`get_tenant_activity`、`get_tenant_top_endpoints`；
+- 私有 helper `tenant_billing_default` 由 `-> serde_json::Value` 改
+  `-> Result<serde_json::Value, Response>`，事务上下文缺失 / 作用域创建失败 / 查询失败三处不再返回
+  `{"plan":"free"}` 默认值，两处调用方（`get_tenant_subscription`、`cancel_tenant_subscription`）相应透传错误；
+- 21 个含 400/403/404 分支的 handler 补 utoipa `responses`，`docs/api/openapi.json` 补 28 个响应项
+  （逐 leaf diff 确认只落 `/api/core/tenant/**`，paths/ops 仍 4255/5781）。
+
+### 本批结论（第五十九批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；`check-empty-handlers` / `check-silent-fallback`
+（`db_hits=0 new=0 stale=0`）/ `check-route-annotation-paths` / `audit-status-vocabulary` 全 PASS；
+unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 已知，与本批无关）；
+池 v285：585 候选 / 580 下线候选（少 1 条因 spec 新增错误响应后判定变化），P0 0 / P1 2 不变。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

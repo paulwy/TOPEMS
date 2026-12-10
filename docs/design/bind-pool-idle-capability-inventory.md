@@ -1763,3 +1763,11 @@ spec 4 个 op 补 404。池不变：585 候选 / 581 下线候选。至此全仓
 新增 `scripts/ci/report-silent-db-default.py` 与 `docs/quality/silent-db-default-inventory.md`
 （存量 133 处 / 77 文件）；`mobile/stats.rs` 16 条统计语句、`flow/monitor.rs` 6 处
 改 DB 错误即 500。池不变：585 候选 / 581 下线候选。
+
+## v285（Core 租户域 CoreResponse 恒 200 失真治理，585/580，PR #1229）
+
+`svc/unified-core/src/modules/tenant/handlers.rs` 82 个 `Json<CoreResponse<T>>` handler 改返回 `Response`，
+172 处 `CoreResponse::error(..)` 按语义落 400/403/404/500，13 处 DB 静默回退改 500，
+`tenant_billing_default` 改 `Result<Value, Response>`；spec 补 28 个错误响应项。
+池：585 候选 / 580 下线候选（`/api/core/tenant/{id}/get` 补 404 后判定变化 1 条）。
+
