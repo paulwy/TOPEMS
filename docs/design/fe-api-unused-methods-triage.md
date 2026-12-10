@@ -2576,6 +2576,26 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 三条线现状：`-> Json<Value>` 全仓 0（测试桩除外）；`-> Json<serde_json::Value>` 剩 10 处且
 全部登记在上表；DB 静默 0 处。
 
+## 第八十批：写操作静默巡检脚本与存量清单（v306，PR #1342）
+
+### 处理
+
+- 新增 `scripts/ci/report-silent-write.py`（只读，`--write` 重生清单）：
+  - A 类 `let _ = sqlx::query...` —— 123 处；
+  - B 类 `let _ = <expr>.commit()` 且同函数有写语句 —— 148 处；
+  - 只读函数丢弃 commit 不计；跳过 `**/tests/**`；
+  - 函数区间按花括号配平（先屏蔽字符串/字符字面量与注释里的括号）。
+- 清单：`docs/quality/silent-write-inventory.md`（按文件分布 + 逐条 file:line + 语句原文）。
+
+### 本批结论（第八十批）
+
+写操作静默首次显形：**271 处 / 105 文件**（A 123 / B 148）。本批只度量不改代码，
+分批顺序写进清单：先 B 类写主数据 → A 类写语句 → 可接受丢弃的补 `tracing::warn` →
+只读丢弃补注释。抽查 `tenant/handlers.rs` 971/1055/1377 落在 update/activate 写 handler，
+只读 `list_tenants` 未误计。
+
+`report-silent-db-default` 仍 0 处 / 0 文件（两类不重叠）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

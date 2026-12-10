@@ -1892,3 +1892,8 @@ test_push 全失败 → 502、无订阅 → 409。spec 补 409/502。
 openapi_json 序列化失败改 500（原返回空 `{}`）。新增「已知局限与豁免清单」：flow history/record
 6 个桩实现、iam 密码策略与安全设置 2 处硬编码、feature_flag/server_modules/all_tools_health
 3 处无错误路径、集成测试桩 2 处。
+
+## v306（写操作静默巡检，585/580，PR #1342）
+
+新增 `report-silent-write.py` + `docs/quality/silent-write-inventory.md`：写操作静默 271 处 /
+105 文件（丢弃 SQL 结果 123、写事务提交丢弃 148）。只度量，分批处置。
