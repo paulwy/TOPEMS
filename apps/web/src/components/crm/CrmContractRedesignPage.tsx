@@ -31,6 +31,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { apiClient } from '@/api/client';
 
 import '@/theme/redesign-tokens.css';
@@ -116,11 +117,6 @@ const mapApiContracts = (apiContracts: RawApiContract[]): Contract[] => {
     type: (c.type as Contract['type']) || 'sales',
     created_at: c.created_at || new Date().toISOString(),
   }));
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
 };
 
 const CrmContractRedesignPage: React.FC = () => {

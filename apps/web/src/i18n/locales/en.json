@@ -350,6 +350,8 @@
     "dash_retry": "Retry",
     "dash_loading": "Loading...",
     "dash_service_online": "{{svc}} service {{active}}/{{total}} instances online",
+    "dash_service_down": "{{svc}} service unavailable",
+    "dash_service_heartbeat_missing": "{{svc}} service reports no instance heartbeat ({{total}} expected)",
     "dash_alerts_subtitle_hist": "System exceptions and warning history"
   },
   "hrm": {

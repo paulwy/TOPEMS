@@ -34,7 +34,8 @@ import {
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { employeeApi } from '@/api/hrm/employee';
 import { departmentApi } from '@/api/hrm/department';
-import type { Employee as ApiEmployee, Department } from '@/api/hrm/types';
+import { formatDateTime } from '@/utils/format';
+import type { Employee as ApiEmployee, EmployeeStats, Department } from '@/api/hrm/types';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -90,6 +91,7 @@ type RawApiEmployee = {
   name?: string;
   employee_name?: string;
   department?: string;
+  department_name?: string;
   department_id?: string;
   position?: string;
   level?: string;
@@ -125,7 +127,9 @@ const mapApiEmployees = (
     emp_no: e.emp_no || e.employee_no || `EMP${String(index + 1).padStart(3, '0')}`,
     name: e.name || e.employee_name || '-',
     department: normalizeDepartment(
-      e.department || (e.department_id ? departmentNames.get(e.department_id) : undefined)
+      e.department_name ||
+        e.department ||
+        (e.department_id ? departmentNames.get(e.department_id) : undefined)
     ),
     department_id: e.department_id,
     position: e.position || '-',
@@ -158,11 +162,6 @@ const statusConfig: Record<
   resigned: { label: i18n.t('hrm.employee_redesign_page.k18'), variant: 'default' },
 };
 
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
-};
-
 const formatSalary = (value: number) => {
   return `¥${value.toLocaleString('zh-CN')}`;
 };
@@ -186,9 +185,9 @@ const HrmEmployeeRedesignPage: React.FC = () => {
 
   // 部门选项必须来自当前租户，不能再用演示常量（技术部/产品部/设计部/市场部）
   const { data: departments = [] } = useQuery<Department[]>({
-    queryKey: ['hrm', 'departments', 'employee-form'],
+    queryKey: ['hrm', 'departments', 'employee-options'],
     queryFn: async () => {
-      const res = await departmentApi.list({ page_size: 200 });
+      const res = await departmentApi.list({ page_size: 100 });
       return res.code === 200 && res.data ? res.data.items || [] : [];
     },
     staleTime: 60_000,
@@ -206,20 +205,30 @@ const HrmEmployeeRedesignPage: React.FC = () => {
       pageSize,
       debouncedSearch,
       deptFilter,
+      activeTab,
       departments.length,
     ],
     queryFn: async () => {
       try {
         // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; department?: string } = {
+        const params: {
+          page: number;
+          page_size: number;
+          search?: string;
+          status?: string;
+          department_id?: string;
+        } = {
           page: currentPage,
-          pageSize,
+          page_size: pageSize,
         };
         if (debouncedSearch) {
           params.search = debouncedSearch;
         }
+        if (activeTab !== 'all') {
+          params.status = activeTab;
+        }
         if (deptFilter !== 'all') {
-          params.department = deptFilter;
+          params.department_id = deptFilter;
         }
         const res = await employeeApi.list(params);
         const resData = res as unknown as {
@@ -257,6 +266,24 @@ const HrmEmployeeRedesignPage: React.FC = () => {
   });
 
   const employees = data?.employees || [];
+
+  const { data: employeeStats } = useQuery<EmployeeStats>({
+    queryKey: [...QUERY_KEY, 'stats'],
+    queryFn: async () => {
+      const res = await employeeApi.stats();
+      if (res.code === 200 && res.data) {
+        return res.data;
+      }
+      return {
+        total: 0,
+        active: 0,
+        probation: 0,
+        resigned: 0,
+        monthly_salary_total: 0,
+      };
+    },
+    staleTime: 60_000,
+  });
 
   const pushToast = (type: Toast['variant'], message: string) => {
     const id = Date.now().toString();
@@ -334,25 +361,27 @@ const HrmEmployeeRedesignPage: React.FC = () => {
     },
   });
 
-  // 服务端分页：直接使用 API 返回的数据，不再本地筛选和分页
+  // 服务端分页：直接使用 API 返回的数据；再按 pageSize 兜底切片，
+  // 避免后端分页参数漂移时把整页数据全渲染出来（表格行数 > 工具栏“X 条/页”）。
   const filteredEmployees = employees;
   const totalItems = data?.total || 0;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-  const pagedEmployees = filteredEmployees;
+  const pagedEmployees = filteredEmployees.slice(0, pageSize);
 
   useEffect(() => {
     setCurrentPage(1);
   }, [activeTab, deptFilter, debouncedSearch]);
 
-  const stats = useMemo(() => {
-    const total = employees.length;
-    const active = employees.filter((e) => e.status === 'active').length;
-    const probation = employees.filter((e) => e.status === 'probation').length;
-    const totalSalary = employees
-      .filter((e) => e.status !== 'resigned')
-      .reduce((sum, e) => sum + e.salary, 0);
-    return { total, active, probation, totalSalary };
-  }, [employees]);
+  const stats = useMemo(
+    () => ({
+      total: employeeStats?.total ?? 0,
+      active: employeeStats?.active ?? 0,
+      probation: employeeStats?.probation ?? 0,
+      resigned: employeeStats?.resigned ?? 0,
+      totalSalary: Number(employeeStats?.monthly_salary_total ?? 0),
+    }),
+    [employeeStats]
+  );
 
   const tabsConfig = useMemo(
     () => [
@@ -362,10 +391,10 @@ const HrmEmployeeRedesignPage: React.FC = () => {
       {
         id: 'resigned',
         label: t('hrm.employee_redesign_page.k18'),
-        badge: employees.filter((e) => e.status === 'resigned').length,
+        badge: stats.resigned,
       },
     ],
-    [stats, employees, t]
+    [stats, t]
   );
 
   const columns: DataTableColumn<Employee>[] = useMemo(
@@ -477,6 +506,14 @@ const HrmEmployeeRedesignPage: React.FC = () => {
     [setSelectedEmployee, setDetailDrawerOpen, setCreateModalOpen, setDeleteTarget, t]
   );
 
+  const departmentOptions = useMemo(
+    () => [
+      { value: 'all', label: t('hrm.employee_redesign_page.k5') },
+      ...departments.map((dept) => ({ value: dept.id, label: dept.name })),
+    ],
+    [departments, t]
+  );
+
   return (
     <>
       <ListPageTemplate<Employee>
@@ -502,13 +539,7 @@ const HrmEmployeeRedesignPage: React.FC = () => {
               <Select
                 value={deptFilter}
                 onChange={(e) => setDeptFilter(e.target.value)}
-                options={[
-                  { value: 'all', label: t('hrm.employee_redesign_page.k5') },
-                  { value: t('hrm.demo.dept_tech'), label: t('hrm.demo.dept_tech') },
-                  { value: t('hrm.demo.dept_product'), label: t('hrm.demo.dept_product') },
-                  { value: t('hrm.demo.dept_design'), label: t('hrm.demo.dept_design') },
-                  { value: t('hrm.demo.dept_market'), label: t('hrm.demo.dept_market') },
-                ]}
+                options={departmentOptions}
                 className={styles.il11}
               />
             </div>
@@ -725,7 +756,10 @@ const HrmEmployeeRedesignPage: React.FC = () => {
           </>
         }
       >
-        <div style={colGap4}>
+        <div
+          key={selectedEmployee?.id ?? 'create'}
+          style={colGap4}
+        >
           <div className={styles.il22}>
             <div>
               <label

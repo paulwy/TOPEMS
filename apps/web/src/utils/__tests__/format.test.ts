@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   formatDate,
+  formatDateTime,
   formatNumber,
   formatCurrency,
   formatDuration,
@@ -82,6 +83,33 @@ describe('formatDate', () => {
     const first = formatDate('2024-01-01T00:00:00Z');
     const second = formatDate('2024-01-01T00:00:00Z');
     expect(first).toBe(second);
+  });
+});
+
+describe('formatDateTime', () => {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const asLocalMinute = (d: Date) =>
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
+  it('should placeholders for null/undefined/empty', () => {
+    expect(formatDateTime(null)).toBe('-');
+    expect(formatDateTime(undefined)).toBe('-');
+    expect(formatDateTime('')).toBe('-');
+  });
+
+  it('should render RFC3339 microsecond timestamp as local minute precision', () => {
+    const raw = '2026-12-10T05:21:21.387066Z';
+    expect(formatDateTime(raw)).toBe(asLocalMinute(new Date(raw)));
+    expect(formatDateTime(raw)).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  });
+
+  it('should accept a Date instance', () => {
+    const d = new Date(2026, 0, 5, 9, 7, 30);
+    expect(formatDateTime(d)).toBe('2026-01-05 09:07');
+  });
+
+  it('should return the original string when unparsable', () => {
+    expect(formatDateTime('not-a-date')).toBe('not-a-date');
   });
 });
 

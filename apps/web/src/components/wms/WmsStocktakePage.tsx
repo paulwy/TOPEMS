@@ -32,6 +32,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { WMS_PATHS } from '@/module-configs/wms/config';
 import { stockTakeApi } from '@/api/wms/stocktake';
 import type { StockTake as ApiStockTake, CreateStockTakeRequest } from '@/api/wms/types';
@@ -158,11 +159,6 @@ const buildTypeConfig = (t: (k: string) => string) => ({
   partial: { label: t('wms.stocktake_page.type_partial'), variant: 'info' as const },
   cycle: { label: t('wms.stocktake_page.type_cycle'), variant: 'default' as const },
 });
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
-};
 
 const WmsStocktakePage: React.FC = () => {
   const { t } = useTranslation();

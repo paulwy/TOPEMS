@@ -34,7 +34,9 @@ const chatRoute: RouteConfigV2 = {
   path: IM_PATHS.chat,
   element: lazyWithRetry(() => import('@/components/im/ChatPage'), 'ChatPage'),
   module: 'im',
-  title: i18n.t('im.nav.im-chat'),
+  get title() {
+    return i18n.t('im.nav.im-chat');
+  },
   titleKey: 'im.nav.im-chat',
   code: 'im-chat',
   requiredPermissions: ['im:read'],
@@ -137,7 +139,9 @@ export const imNavConfig: ModuleNavConfig = {
     },
     {
       code: 'im-chat',
-      label: i18n.t('im.nav.im-chat'),
+      get label() {
+        return i18n.t('im.nav.im-chat');
+      },
       labelKey: 'im.nav.im-chat',
       icon: 'MessagesSquare',
       path: IM_PATHS.chat,
@@ -145,7 +149,9 @@ export const imNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('im.nav.im-chat_desc'),
+      get description() {
+        return i18n.t('im.nav.im-chat_desc');
+      },
     },
     {
       code: 'im-contacts',

@@ -32,6 +32,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { inspectionApi } from '@/api/qms/inspection';
 import type {
   QualityCheck as ApiQualityCheck,
@@ -120,11 +121,6 @@ const mapApiInspections = (apiChecks: ApiQualityCheckCompat[]): Inspection[] => 
     result: (c.result as Inspection['result']) || 'pending',
     created_at: c.created_at || new Date().toISOString(),
   }));
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
 };
 
 const QmsInspectionPage: React.FC = () => {
