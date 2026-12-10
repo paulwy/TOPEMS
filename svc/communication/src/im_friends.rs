@@ -14,10 +14,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::response::Response;
 use axum::{
     extract::{Extension, Path, Query, State},
     http::HeaderMap,
-    Json,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -919,7 +919,7 @@ pub async fn list_friends(
     Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
     headers: HeaderMap,
     Query(query): Query<FriendListQuery>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -994,7 +994,7 @@ pub async fn list_friend_requests(
     Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
     headers: HeaderMap,
     Query(query): Query<RequestListQuery>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1077,7 +1077,7 @@ pub async fn pending_request_count(
     State(_db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1113,7 +1113,7 @@ pub async fn accept_friend_request(
     Extension(claims): Extension<Claims>,
     Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1182,7 +1182,7 @@ pub async fn reject_friend_request(
     Extension(claims): Extension<Claims>,
     Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),

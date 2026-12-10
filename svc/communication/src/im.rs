@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Extension, Path, Query, State},
-    http::HeaderMap,
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
 use serde::Deserialize;
@@ -21,7 +22,7 @@ use crate::im_directory::{self, ContactListQuery};
 use crate::im_service as svc;
 
 /// 统一成功信封（沿用原 `Json<serde_json::Value>` 返回形态，不改契约）
-pub(crate) fn ok(data: serde_json::Value, message: &str) -> Json<serde_json::Value> {
+pub(crate) fn ok(data: serde_json::Value, message: &str) -> Response {
     Json(serde_json::json!({
         "code": 200,
         "success": true,
@@ -29,18 +30,22 @@ pub(crate) fn ok(data: serde_json::Value, message: &str) -> Json<serde_json::Val
         "data": data,
         "timestamp": chrono::Utc::now().to_rfc3339(),
     }))
+    .into_response()
 }
-
 /// 统一失败信封
-pub(crate) fn fail((code, message): (u16, String)) -> Json<serde_json::Value> {
-    Json(serde_json::json!({
-        "code": code,
-        "success": false,
-        "message": message,
-        "data": null,
-    }))
+pub(crate) fn fail((code, message): (u16, String)) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(serde_json::json!({
+            "code": code,
+            "success": false,
+            "message": message,
+            "data": null,
+        })),
+    )
+        .into_response()
 }
-
 /// 请求身份（IM 全部端点都需要）
 pub(crate) struct ImCtx {
     pub(crate) user_id: Uuid,
@@ -154,7 +159,7 @@ pub async fn list_rooms(
     State(_db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -186,7 +191,7 @@ pub async fn create_room(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -262,7 +267,7 @@ pub async fn get_room(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -304,7 +309,7 @@ pub async fn get_messages(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(q): Query<MsgQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -348,7 +353,7 @@ pub async fn send_message(
     Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -429,7 +434,7 @@ pub async fn internal_room_access(
     headers: HeaderMap,
     Path(room_id_raw): Path<String>,
     Query(q): Query<InternalAccessQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     if !verify_internal_token(&headers) {
         tracing::warn!("[communication] 内部访问校验拒绝：缺少或错误的 X-Internal-Token");
         return fail((401, "内部接口要求有效的 X-Internal-Token".to_string()));
@@ -504,7 +509,7 @@ pub async fn list_contacts(
     Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
     headers: HeaderMap,
     Query(query): Query<ContactListQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let Some(client) = hrm else {
         return fail((503, "通讯录服务暂不可用".to_string()));
     };
@@ -548,7 +553,7 @@ pub async fn add_contact(
     Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     headers: HeaderMap,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -609,10 +614,7 @@ pub async fn add_contact(
     ),
     responses((status = 200, description = "get /im/online-status/{id}"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn get_online_status(
-    State(_db): State<Db>,
-    Path(_user_id): Path<String>,
-) -> Json<serde_json::Value> {
+pub async fn get_online_status(State(_db): State<Db>, Path(_user_id): Path<String>) -> Response {
     fail((
         501,
         "在线状态尚未接入：无实时在线心跳存储，不能凭猜测返回在线/离线".to_string(),
@@ -638,7 +640,7 @@ pub async fn update_room(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -692,7 +694,7 @@ pub async fn delete_room(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -736,7 +738,7 @@ pub async fn add_member(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -796,7 +798,7 @@ pub async fn remove_member(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -851,7 +853,7 @@ pub async fn list_members(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -890,7 +892,7 @@ pub async fn update_message(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -933,7 +935,7 @@ pub async fn delete_message(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -969,7 +971,7 @@ pub async fn mark_messages_read(
     Extension(claims): Extension<Claims>,
     Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1022,7 +1024,7 @@ pub async fn mark_messages_read(
 pub async fn list_im_notifications(
     State(_db): State<Db>,
     Path(_user_id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     fail((
         501,
         "IM 通知尚未接入：应改用 /api/communication/notification/* 真实通知端点".to_string(),
@@ -1036,7 +1038,7 @@ pub async fn list_im_notifications(
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /im/project-groups"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn list_project_groups(State(_db): State<Db>) -> Json<serde_json::Value> {
+pub async fn list_project_groups(State(_db): State<Db>) -> Response {
     fail((
         501,
         "项目群组尚未接入：待与项目主数据联动后实现".to_string(),
@@ -1053,7 +1055,7 @@ pub async fn list_project_groups(State(_db): State<Db>) -> Json<serde_json::Valu
 pub async fn create_project_group(
     State(_db): State<Db>,
     Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     fail((
         501,
         "项目群组尚未接入：待与项目主数据联动后实现".to_string(),
@@ -1076,7 +1078,7 @@ pub async fn mute_room(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1119,7 +1121,7 @@ pub async fn pin_message(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let _c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1158,7 +1160,7 @@ pub async fn search_rooms(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(q): Query<RoomSearchQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1191,7 +1193,7 @@ pub async fn search_messages(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(q): Query<RoomSearchQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1237,7 +1239,7 @@ pub async fn get_contact(
     Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
     headers: HeaderMap,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let user_id = match svc::parse_uuid("联系人 ID", &id) {
         Ok(value) => value,
         Err(err) => return fail(err),
@@ -1272,7 +1274,7 @@ pub async fn remove_contact(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1314,7 +1316,7 @@ pub async fn update_contact(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
