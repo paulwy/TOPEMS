@@ -50,7 +50,7 @@ fn generate_embedding(text: &str, dimension: usize) -> Vec<f32> {
 pub async fn generate(
     State(_state): State<AppState>,
     Json(req): Json<EmbeddingRequest>,
-) -> Json<ApiResponse<EmbeddingResponse>> {
+) -> ApiResponse<EmbeddingResponse> {
     let model = req
         .model
         .unwrap_or_else(|| "text-embedding-3-small".to_string());
@@ -63,14 +63,14 @@ pub async fn generate(
         embeddings.push(embedding);
     }
 
-    Json(ApiResponse::success(
+    ApiResponse::success(
         EmbeddingResponse {
             embeddings,
             model,
             dimension,
         },
         "Success",
-    ))
+    )
 }
 
 #[cfg(test)]

@@ -63,16 +63,12 @@ pub fn parse_action(
 pub async fn ai_form_assist(
     State(_state): State<AppState>,
     Json(req): Json<AiFormAssistRequest>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let assistant = default_assistant();
 
     let action = match parse_action(&req.action, &req.current_data) {
         Ok(a) => a,
-        Err(msg) => {
-            return Json(ApiResponse::from(TopemsError::ValidationFailed(
-                msg.to_string(),
-            )))
-        }
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg.to_string())),
     };
 
     let assistant_request = crate::modules::form_assistant::AiFormAssistantRequest {
@@ -91,18 +87,16 @@ pub async fn ai_form_assist(
                 "validation_results": response.validation_results,
                 "translated_text": response.translated_text,
             });
-            Json(api_success(json_response))
+            api_success(json_response)
         }
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "AI 服务调用失败".to_string(),
-        ))),
+        Err(_) => ApiResponse::from(TopemsError::Internal("AI 服务调用失败".to_string())),
     }
 }
 
 pub async fn ai_form_suggest(
     State(_state): State<AppState>,
     Json(req): Json<AiFormSuggestRequest>,
-) -> Json<ApiResponse<AiFormSuggestResponse>> {
+) -> ApiResponse<AiFormSuggestResponse> {
     let assistant = default_assistant();
 
     match suggest_fields(
@@ -117,42 +111,38 @@ pub async fn ai_form_suggest(
         Ok(suggestions) => {
             let converted: Vec<FieldSuggestion> =
                 suggestions.into_iter().map(FieldSuggestion::from).collect();
-            Json(api_success(AiFormSuggestResponse {
+            api_success(AiFormSuggestResponse {
                 suggestions: converted,
-            }))
+            })
         }
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "AI 服务调用失败".to_string(),
-        ))),
+        Err(_) => ApiResponse::from(TopemsError::Internal("AI 服务调用失败".to_string())),
     }
 }
 
 pub async fn ai_form_enhance(
     State(_state): State<AppState>,
     Json(req): Json<AiFormEnhanceRequest>,
-) -> Json<ApiResponse<AiFormEnhanceResponse>> {
+) -> ApiResponse<AiFormEnhanceResponse> {
     if req.text.is_empty() {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "文本内容不能为空".to_string(),
-        )));
+        ));
     }
 
     let assistant = default_assistant();
 
     match enhance_text(&assistant, &req.text, &req.enhancement_type).await {
-        Ok(enhanced) => Json(api_success(AiFormEnhanceResponse {
+        Ok(enhanced) => api_success(AiFormEnhanceResponse {
             enhanced_text: enhanced,
-        })),
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "AI 服务调用失败".to_string(),
-        ))),
+        }),
+        Err(_) => ApiResponse::from(TopemsError::Internal("AI 服务调用失败".to_string())),
     }
 }
 
 pub async fn ai_form_validate(
     State(_state): State<AppState>,
     Json(req): Json<AiFormValidateRequest>,
-) -> Json<ApiResponse<AiFormValidateResponse>> {
+) -> ApiResponse<AiFormValidateResponse> {
     let assistant = default_assistant();
 
     match validate_form(
@@ -167,42 +157,36 @@ pub async fn ai_form_validate(
             let converted: Vec<ValidationResult> =
                 results.into_iter().map(ValidationResult::from).collect();
             let is_valid = converted.iter().all(|r| r.is_valid);
-            Json(api_success(AiFormValidateResponse {
+            api_success(AiFormValidateResponse {
                 validations: converted,
                 is_valid,
-            }))
+            })
         }
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "AI 服务调用失败".to_string(),
-        ))),
+        Err(_) => ApiResponse::from(TopemsError::Internal("AI 服务调用失败".to_string())),
     }
 }
 
 pub async fn ai_form_translate(
     State(_state): State<AppState>,
     Json(req): Json<AiFormTranslateRequest>,
-) -> Json<ApiResponse<AiFormTranslateResponse>> {
+) -> ApiResponse<AiFormTranslateResponse> {
     if req.term.is_empty() {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
-            "术语不能为空".to_string(),
-        )));
+        return ApiResponse::from(TopemsError::ValidationFailed("术语不能为空".to_string()));
     }
 
     let assistant = default_assistant();
 
     match translate_term(&assistant, &req.term, &req.form_type).await {
-        Ok(translated) => Json(api_success(AiFormTranslateResponse {
+        Ok(translated) => api_success(AiFormTranslateResponse {
             translated_text: translated,
-        })),
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "AI 服务调用失败".to_string(),
-        ))),
+        }),
+        Err(_) => ApiResponse::from(TopemsError::Internal("AI 服务调用失败".to_string())),
     }
 }
 
 // ==================== 表单注册表 API ====================
 
-pub async fn list_forms(State(_state): State<AppState>) -> Json<ApiResponse<AiFormListResponse>> {
+pub async fn list_forms(State(_state): State<AppState>) -> ApiResponse<AiFormListResponse> {
     let registry = crate::modules::form_assistant::default_registry();
     let forms: Vec<FormSummary> = registry.list().into_iter().map(FormSummary::from).collect();
     let domains: Vec<String> = registry
@@ -211,23 +195,23 @@ pub async fn list_forms(State(_state): State<AppState>) -> Json<ApiResponse<AiFo
         .map(|d| d.display_name().to_string())
         .collect();
 
-    Json(api_success(AiFormListResponse {
+    api_success(AiFormListResponse {
         total: forms.len(),
         forms,
         domains,
-    }))
+    })
 }
 
 pub async fn get_form(
     State(_state): State<AppState>,
     Path(form_type): Path<String>,
-) -> Json<ApiResponse<AiFormConfigResponse>> {
+) -> ApiResponse<AiFormConfigResponse> {
     let registry = crate::modules::form_assistant::default_registry();
     match registry.get(&form_type) {
-        Some(cfg) => Json(api_success(AiFormConfigResponse::from(cfg))),
-        None => Json(ApiResponse::from(TopemsError::ResourceNotFound(
+        Some(cfg) => api_success(AiFormConfigResponse::from(cfg)),
+        None => ApiResponse::from(TopemsError::ResourceNotFound(
             "未找到表单类型，请调用 GET /api/core/ai-form/forms 查看支持的表单列表".to_string(),
-        ))),
+        )),
     }
 }
 
@@ -235,25 +219,25 @@ pub async fn suggest_for_form(
     State(_state): State<AppState>,
     Path(form_type): Path<String>,
     Json(req): Json<AiFormSuggestForFormRequest>,
-) -> Json<ApiResponse<AiFormSuggestResponse>> {
+) -> ApiResponse<AiFormSuggestResponse> {
     let registry = crate::modules::form_assistant::default_registry();
     if !registry.contains(&form_type) {
-        return Json(ApiResponse::from(TopemsError::ResourceNotFound(
+        return ApiResponse::from(TopemsError::ResourceNotFound(
             "未找到表单类型，请调用 GET /api/core/ai-form/forms 查看支持的表单列表".to_string(),
-        )));
+        ));
     }
     let cfg = match registry.get(&form_type) {
         Some(cfg) => cfg,
         None => {
-            return Json(ApiResponse::from(TopemsError::ResourceNotFound(
+            return ApiResponse::from(TopemsError::ResourceNotFound(
                 "未找到表单类型，请调用 GET /api/core/ai-form/forms 查看支持的表单列表".to_string(),
-            )));
+            ));
         }
     };
     if !cfg.supports("suggest") {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "表单未启用字段建议功能".to_string(),
-        )));
+        ));
     }
 
     let assistant = default_assistant();
@@ -270,13 +254,11 @@ pub async fn suggest_for_form(
         Ok(suggestions) => {
             let converted: Vec<FieldSuggestion> =
                 suggestions.into_iter().map(FieldSuggestion::from).collect();
-            Json(api_success(AiFormSuggestResponse {
+            api_success(AiFormSuggestResponse {
                 suggestions: converted,
-            }))
+            })
         }
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "AI 服务调用失败".to_string(),
-        ))),
+        Err(_) => ApiResponse::from(TopemsError::Internal("AI 服务调用失败".to_string())),
     }
 }
 
@@ -284,42 +266,40 @@ pub async fn enhance_for_form(
     State(_state): State<AppState>,
     Path(form_type): Path<String>,
     Json(req): Json<AiFormEnhanceForFormRequest>,
-) -> Json<ApiResponse<AiFormEnhanceResponse>> {
+) -> ApiResponse<AiFormEnhanceResponse> {
     if req.text.is_empty() {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "文本内容不能为空".to_string(),
-        )));
+        ));
     }
 
     let registry = crate::modules::form_assistant::default_registry();
     if !registry.contains(&form_type) {
-        return Json(ApiResponse::from(TopemsError::ResourceNotFound(
+        return ApiResponse::from(TopemsError::ResourceNotFound(
             "未找到表单类型，请调用 GET /api/core/ai-form/forms 查看支持的表单列表".to_string(),
-        )));
+        ));
     }
     let cfg = match registry.get(&form_type) {
         Some(cfg) => cfg,
         None => {
-            return Json(ApiResponse::from(TopemsError::ResourceNotFound(
+            return ApiResponse::from(TopemsError::ResourceNotFound(
                 "未找到表单类型，请调用 GET /api/core/ai-form/forms 查看支持的表单列表".to_string(),
-            )));
+            ));
         }
     };
     if !cfg.supports("enhance") {
-        return Json(ApiResponse::from(TopemsError::ValidationFailed(
+        return ApiResponse::from(TopemsError::ValidationFailed(
             "表单未启用文本增强功能".to_string(),
-        )));
+        ));
     }
 
     let assistant = default_assistant();
 
     match enhance_text_for_form(&assistant, &req.text, &req.enhancement_type, &form_type).await {
-        Ok(enhanced) => Json(api_success(AiFormEnhanceResponse {
+        Ok(enhanced) => api_success(AiFormEnhanceResponse {
             enhanced_text: enhanced,
-        })),
-        Err(_) => Json(ApiResponse::from(TopemsError::Internal(
-            "AI 服务调用失败".to_string(),
-        ))),
+        }),
+        Err(_) => ApiResponse::from(TopemsError::Internal("AI 服务调用失败".to_string())),
     }
 }
 

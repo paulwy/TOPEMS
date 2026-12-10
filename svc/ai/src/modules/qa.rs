@@ -346,7 +346,7 @@ pub async fn ask(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Json(req): Json<AskRequest>,
-) -> Json<ApiResponse<AskResponse>> {
+) -> ApiResponse<AskResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     // user_id 优先取 x-username（显示名/调用方标识），缺失回退 token sub（真实身份）
     let user_id = headers
@@ -408,7 +408,7 @@ pub async fn ask(
             {
                 tracing::warn!("ai audit failed: {e}");
             }
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 AskResponse {
                     answer,
                     sources,
@@ -416,7 +416,7 @@ pub async fn ask(
                     confidence,
                 },
                 "Success",
-            ))
+            )
         }
         Err(e) => {
             let err_msg = e.to_string();
@@ -434,10 +434,7 @@ pub async fn ask(
             {
                 tracing::warn!("ai audit failed: {audit_err}");
             }
-            Json(ApiResponse::<AskResponse>::from(TopemsError::internal(
-                "问答失败",
-                e,
-            )))
+            ApiResponse::<AskResponse>::from(TopemsError::internal("问答失败", e))
         }
     }
 }
@@ -459,7 +456,7 @@ pub async fn ask_with_context(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Json(req): Json<AskWithContextRequest>,
-) -> Json<ApiResponse<AskResponse>> {
+) -> ApiResponse<AskResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     // user_id 优先取 x-username（显示名/调用方标识），缺失回退 token sub（真实身份）
     let user_id = headers
@@ -505,7 +502,7 @@ pub async fn ask_with_context(
         )
         .await
     {
-        Ok((answer, sources, qa_id, confidence)) => Json(ApiResponse::success(
+        Ok((answer, sources, qa_id, confidence)) => ApiResponse::success(
             AskResponse {
                 answer,
                 sources,
@@ -513,11 +510,8 @@ pub async fn ask_with_context(
                 confidence,
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<AskResponse>::from(TopemsError::internal(
-            "上下文问答失败",
-            e,
-        ))),
+        ),
+        Err(e) => ApiResponse::<AskResponse>::from(TopemsError::internal("上下文问答失败", e)),
     }
 }
 
@@ -537,7 +531,7 @@ pub async fn ask_structured(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<AskStructuredRequest>,
-) -> Json<ApiResponse<AskStructuredResponse>> {
+) -> ApiResponse<AskStructuredResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let top_k = req.top_k.unwrap_or(5);
 
@@ -572,7 +566,7 @@ pub async fn ask_structured(
         .ask_structured(&req.question, &context_chunks, tenant_id)
         .await
     {
-        Ok(result) => Json(ApiResponse::success(
+        Ok(result) => ApiResponse::success(
             AskStructuredResponse {
                 answer: result.answer,
                 question_type: format!("{:?}", result.question_type),
@@ -581,10 +575,10 @@ pub async fn ask_structured(
                 follow_up_questions: result.follow_up_questions,
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<AskStructuredResponse>::from(
-            TopemsError::internal("结构化问答失败", e),
-        )),
+        ),
+        Err(e) => {
+            ApiResponse::<AskStructuredResponse>::from(TopemsError::internal("结构化问答失败", e))
+        }
     }
 }
 
@@ -604,7 +598,7 @@ pub async fn ask_conversation(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<AskWithConversationRequest>,
-) -> Json<ApiResponse<AskResponse>> {
+) -> ApiResponse<AskResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let top_k = req.top_k.unwrap_or(5);
 
@@ -653,7 +647,7 @@ pub async fn ask_conversation(
         )
         .await
     {
-        Ok((answer, sources, qa_id, confidence)) => Json(ApiResponse::success(
+        Ok((answer, sources, qa_id, confidence)) => ApiResponse::success(
             AskResponse {
                 answer,
                 sources,
@@ -661,11 +655,8 @@ pub async fn ask_conversation(
                 confidence,
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<AskResponse>::from(TopemsError::internal(
-            "对话问答失败",
-            e,
-        ))),
+        ),
+        Err(e) => ApiResponse::<AskResponse>::from(TopemsError::internal("对话问答失败", e)),
     }
 }
 
@@ -680,17 +671,15 @@ pub async fn ask_conversation(
 pub async fn classify(
     State(state): State<AppState>,
     Json(req): Json<ClassifyRequest>,
-) -> Json<ApiResponse<ClassifyResponse>> {
+) -> ApiResponse<ClassifyResponse> {
     match state.qa_service.classify_question(&req.question).await {
-        Ok(question_type) => Json(ApiResponse::success(
+        Ok(question_type) => ApiResponse::success(
             ClassifyResponse {
                 question_type: format!("{:?}", question_type),
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<ClassifyResponse>::from(
-            TopemsError::internal("问题分类失败", e),
-        )),
+        ),
+        Err(e) => ApiResponse::<ClassifyResponse>::from(TopemsError::internal("问题分类失败", e)),
     }
 }
 
@@ -709,7 +698,7 @@ pub async fn history(
     State(state): State<AppState>,
     Query(params): Query<QaHistoryQuery>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<QAHistoryResponse>> {
+) -> ApiResponse<QAHistoryResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let actor_id = actor_id_of(&claims);
     let page = params.page.unwrap_or(1);
@@ -729,14 +718,16 @@ pub async fn history(
             {
                 Ok(total) => (history, total as i32),
                 Err(e) => {
-                    return Json(ApiResponse::<QAHistoryResponse>::from(
-                        TopemsError::internal("获取问答历史失败", e),
+                    return ApiResponse::<QAHistoryResponse>::from(TopemsError::internal(
+                        "获取问答历史失败",
+                        e,
                     ))
                 }
             },
             Err(e) => {
-                return Json(ApiResponse::<QAHistoryResponse>::from(
-                    TopemsError::internal("获取问答历史失败", e),
+                return ApiResponse::<QAHistoryResponse>::from(TopemsError::internal(
+                    "获取问答历史失败",
+                    e,
                 ))
             }
         }
@@ -753,23 +744,22 @@ pub async fn history(
             {
                 Ok(total) => (history, total as i32),
                 Err(e) => {
-                    return Json(ApiResponse::<QAHistoryResponse>::from(
-                        TopemsError::internal("获取问答历史失败", e),
+                    return ApiResponse::<QAHistoryResponse>::from(TopemsError::internal(
+                        "获取问答历史失败",
+                        e,
                     ))
                 }
             },
             Err(e) => {
-                return Json(ApiResponse::<QAHistoryResponse>::from(
-                    TopemsError::internal("获取问答历史失败", e),
+                return ApiResponse::<QAHistoryResponse>::from(TopemsError::internal(
+                    "获取问答历史失败",
+                    e,
                 ))
             }
         }
     };
 
-    Json(ApiResponse::success(
-        QAHistoryResponse { history, total },
-        "Success",
-    ))
+    ApiResponse::success(QAHistoryResponse { history, total }, "Success")
 }
 
 /// DELETE /api/qa/history/{id} - 删除单条问答历史
@@ -792,7 +782,7 @@ pub async fn delete_history(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<String>> {
+) -> ApiResponse<String> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let actor_id = actor_id_of(&claims);
     match state
@@ -800,12 +790,9 @@ pub async fn delete_history(
         .delete_qa_history(id, tenant_id, actor_id, &txn_arc)
         .await
     {
-        Ok(true) => Json(ApiResponse::success("删除成功".to_string(), "Success")),
-        Ok(false) => Json(ApiResponse::<String>::not_found("记录不存在")),
-        Err(e) => Json(ApiResponse::<String>::from(TopemsError::internal(
-            "删除问答历史失败",
-            e,
-        ))),
+        Ok(true) => ApiResponse::success("删除成功".to_string(), "Success"),
+        Ok(false) => ApiResponse::<String>::not_found("记录不存在"),
+        Err(e) => ApiResponse::<String>::from(TopemsError::internal("删除问答历史失败", e)),
     }
 }
 
@@ -827,7 +814,7 @@ pub async fn batch_delete_history(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<BatchDeleteRequest>,
-) -> Json<ApiResponse<BatchDeleteResponse>> {
+) -> ApiResponse<BatchDeleteResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let actor_id = actor_id_of(&claims);
     match state
@@ -835,15 +822,16 @@ pub async fn batch_delete_history(
         .batch_delete_qa_history(&req.ids, tenant_id, actor_id, &txn_arc)
         .await
     {
-        Ok(count) => Json(ApiResponse::success(
+        Ok(count) => ApiResponse::success(
             BatchDeleteResponse {
                 deleted_count: count as i32,
                 message: format!("成功删除 {} 条记录", count),
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<BatchDeleteResponse>::from(
-            TopemsError::internal("批量删除问答历史失败", e),
+        ),
+        Err(e) => ApiResponse::<BatchDeleteResponse>::from(TopemsError::internal(
+            "批量删除问答历史失败",
+            e,
         )),
     }
 }
@@ -862,7 +850,7 @@ pub async fn feedback(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<FeedbackRequest>,
-) -> Json<ApiResponse<FeedbackResponse>> {
+) -> ApiResponse<FeedbackResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let actor_id = actor_id_of(&claims);
     match state
@@ -877,15 +865,13 @@ pub async fn feedback(
         )
         .await
     {
-        Ok(_) => Json(ApiResponse::success(
+        Ok(_) => ApiResponse::success(
             FeedbackResponse {
                 qa_id: req.qa_id,
                 message: "反馈已提交".to_string(),
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<FeedbackResponse>::from(
-            TopemsError::internal("提交反馈失败", e),
-        )),
+        ),
+        Err(e) => ApiResponse::<FeedbackResponse>::from(TopemsError::internal("提交反馈失败", e)),
     }
 }

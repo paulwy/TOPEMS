@@ -2071,6 +2071,33 @@ unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 �
 `audit-status-vocabulary` 全 PASS；plugin-registry 单测 452 passed；池 v286：585 候选 / 580 下线候选，
 P0 0 / P1 2。
 
+## 第六十一批：AI 域 `Json(ApiResponse<..>)` 恒 200 失真治理（v287，PR #1232）
+
+`ApiResponse` 自身有 `IntoResponse`，状态码取 `code` 字段；但 AI 域 18 个 handler 文件都把它再套一层
+`Json(..)` 返回，外层 `Json` 恒 200，等于把已经算好的 400/404/500 全部压平。另有
+`topems_shared_core::response::api_success(..)`（同样返回 `ApiResponse`）被同法包裹。
+
+### 处理
+
+- 18 个文件 141 个 handler 返回类型 `Json<ApiResponse<T>>` → `ApiResponse<T>`：
+  `document.rs` 16、`ai_knowledge/handlers.rs` 15、`dsh_ai_enhanced_handlers.rs` 15、`vector.rs` 12、
+  `ai_handlers.rs` 11、`recommendation.rs` / `qa.rs` / `ai_form/handlers.rs` 各 9、`prompt_handlers.rs` 8、
+  `model_admin_handlers.rs` / `connector_handlers.rs` 各 7、`chat_conversations.rs` 6、
+  `code_assistant.rs` / `dsh_agent_handlers.rs` 各 5、`ai_plugin.rs` / `agent.rs` / `health.rs` 各 2、`embedding.rs` 1；
+- 419 处 `Json(ApiResponse::..)` / `Json(api_success(..))` 去壳，直接返回 `ApiResponse`，
+  状态由 `code`（`error(400/409/..)`、`not_found`、`bad_request`、`unauthorized`、`from(TopemsError::internal)`）决定；
+- `dsh_ai_enhanced_handlers.rs` 用的是文件内自定义 `ApiResponse<T: Serialize>`（带 `code` 但无 `IntoResponse`），
+  补 `impl IntoResponse`（按 `code` 出真实状态），否则去壳后无法作为 handler 返回值；
+- 11 处单测断言 `resp.0.data` / `resp.0.success` 改 `resp.data` / `resp.success`（返回类型不再是 `Json`);
+- `docs/api/openapi.json` 补 37 个响应项（400/401/404/409/500），逐 leaf diff 确认只落 `/api/ai/**`，
+  paths/ops 仍 4255/5781。
+
+### 本批结论（第六十一批）
+
+`cargo check -p topems-ai` 与 `--tests` 0 error / 0 warning；全仓 fmt PASS；`check-empty-handlers` /
+`check-silent-fallback`（`db_hits=0 new=0 stale=0`）/ `check-route-annotation-paths` / `audit-status-vocabulary`
+全 PASS；ai 单测 2053 passed / 19 skipped；池 v287：585 候选 / 580 下线候选，P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
