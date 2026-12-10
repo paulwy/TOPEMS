@@ -98,7 +98,9 @@ pre-commit:
     menu-consistency:
       tags: database frontend menu
       run: |
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)
+        # merge commit 上暂存区含整批上游文件，会把上游菜单改动当本次新增。
+        # 口径见 scripts/ci/diff-base.sh：有 MERGE_HEAD 时只取本分支自有改动。
+        STAGED=$(bash scripts/ci/diff-base.sh | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)
         [ -z "$STAGED" ] && exit 0
         python3 scripts/audit_menu_consistency.py --gate
 
@@ -185,7 +187,8 @@ pre-commit:
         #    的 exit 0 吞掉，等于每次白跑 5 分钟却从不阻断。现在显式 `|| exit 1`。
         # 2) 触发面从「任意 svc/*.rs」收紧到「路由挂载/注解/spec/工具」：live 路由只随
         #    挂载点变化，普通 handler 改动不再每次都付 route-graph AST 的 5 分钟。
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/openapi|^scripts/openapi/|^scripts/ci/check-openapi|^scripts/dev/extract-live-routes\.py$|^tools/route-graph/' || true)
+        # 同上：merge commit 只按本分支自有改动触发（上游路由漂移属基线债，见 commit 正文）。
+        STAGED=$(bash scripts/ci/diff-base.sh | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/openapi|^scripts/openapi/|^scripts/ci/check-openapi|^scripts/dev/extract-live-routes\.py$|^tools/route-graph/' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-openapi-coverage.cjs || exit 1
         node scripts/ci/check-openapi-aggregated.cjs --allow-missing || exit 1

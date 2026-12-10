@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T02:27:56.315Z",
+  "generated_at": "2026-12-10T03:27:06.685Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1009,7 +1009,7 @@
           "samples": [
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
             "apps/web/src/components/erp/components/VoucherTable.tsx:207",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214"
           ]
         },
         {
@@ -1039,7 +1039,7 @@
           "samples": [
             "apps/web/src/components/erp/components/VoucherTable.tsx:195",
             "apps/web/src/components/erp/components/VoucherTable.tsx:219",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:212"
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
           ]
         },
         {
@@ -1095,8 +1095,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:290",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:215",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:291",
             "svc/erp/src/modules/consolidation/elimination_flow.rs:391"
           ]
         },
@@ -1487,7 +1487,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/finance/InternalTransactionsPage.tsx:305"
+            "apps/web/src/components/finance/InternalTransactionsPage.tsx:317"
           ]
         },
         {
@@ -2499,7 +2499,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
-            "svc/mobile/src/modules/approval.rs:842",
+            "svc/mobile/src/modules/approval.rs:866",
             "svc/mobile/src/modules/approval_enhanced.rs:796"
           ]
         },
@@ -6291,7 +6291,7 @@
           "samples": [
             "apps/web/src/components/erp/PurchaseOrderPage.tsx:629",
             "apps/web/src/components/erp/components/VoucherTable.tsx:207",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:213"
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214"
           ]
         },
         {
@@ -6505,8 +6505,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:214",
-            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:290",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:215",
+            "apps/web/src/components/erp/hooks/useVoucherManagement.ts:291",
             "svc/erp/src/modules/consolidation/elimination_flow.rs:391"
           ]
         },
@@ -8970,7 +8970,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
-            "svc/mobile/src/modules/approval.rs:842",
+            "svc/mobile/src/modules/approval.rs:866",
             "svc/mobile/src/modules/approval_enhanced.rs:796"
           ]
         },
@@ -8999,7 +8999,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/mobile/src/modules/approval.rs:823",
+            "svc/mobile/src/modules/approval.rs:847",
             "svc/mobile/src/modules/attendance.rs:815",
             "svc/mobile/src/modules/mobile_content_status.rs:35"
           ]
@@ -9029,7 +9029,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/mobile/src/modules/approval.rs:826",
+            "svc/mobile/src/modules/approval.rs:850",
             "svc/mobile/src/modules/mobile_content_status.rs:36"
           ]
         },
@@ -11522,7 +11522,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/tenant/handlers.rs:1681"
+            "svc/unified-core/src/modules/tenant/handlers.rs:1758"
           ]
         },
         {
@@ -11862,7 +11862,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/analytics.rs:1206"
+            "svc/wms/src/modules/analytics.rs:1224"
           ]
         },
         {

@@ -49,7 +49,7 @@
 
 ### contract api openapi（2 条）
 
-- `openapi-gate` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\`
+- `openapi-gate` — `STAGED=$(bash scripts/ci/diff-base.sh | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/open`
 - `route-annotation-gate` — `if [ ! -x target/release/route-graph ] && [ ! -x target/debug/route-graph ]; then`
 
 ### contract backend（1 条）
@@ -73,7 +73,7 @@
 
 ### database frontend menu（1 条）
 
-- `menu-consistency` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)`
+- `menu-consistency` — `STAGED=$(bash scripts/ci/diff-base.sh | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)`
 
 ### database frontend status（1 条）
 

@@ -300,6 +300,13 @@ async fn main() -> anyhow::Result<()> {
         "📦 Contains: IAM + Flow + File + Communication + Tenant + Billing + Plugin + Sync"
     );
 
+    // 平台码前缀唯一来源（public.core_platform_code_prefixes）。加载失败或表为空即拒绝启动：
+    // fail-open 会让所有码都变成可授给租户，比读不到更危险。
+    if let Err(e) = modules::iam::tenant_scope::load_platform_prefixes(&ctx.db).await {
+        tracing::error!("平台码前缀加载失败，拒绝启动: {e}");
+        return Err(e);
+    }
+
     // Initialize databases for all modules
     // V68.1 A2.2: plugin init 迁移到 svc/plugin-registry main.rs（后续在其 bootstrap 后调用）
     // try_init("plugin", || modules::plugin::init_database(&ctx.db)).await;

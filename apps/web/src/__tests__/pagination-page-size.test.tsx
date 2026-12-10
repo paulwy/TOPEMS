@@ -72,9 +72,7 @@ describe('每页条数契约', () => {
 
     const combobox = screen.getByRole('combobox');
     fireEvent.mouseDown(combobox);
-    const option = screen
-      .getAllByRole('option')
-      .find((el) => /50/.test(el.textContent ?? ''));
+    const option = screen.getAllByRole('option').find((el) => /50/.test(el.textContent ?? ''));
     expect(option).toBeDefined();
     fireEvent.click(option as HTMLElement);
 

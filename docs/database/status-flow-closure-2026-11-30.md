@@ -38,7 +38,7 @@
 | 列 | 已知值集 | 参数化写入 |
 | --- | --- | --- |
 | `bi.analytics_datasources.status` | `active`, `running` | `svc/analytics/src/modules/bi/datasource.rs:894 SET status = <运行期值>` |
-| `core.core_plugin_instances.runtime_status` | `offline`, `running`, `stopped` | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:271 SET runtime_status = <运行期值>` |
+| `core.core_plugin_instances.runtime_status` | `offline`, `running`, `stopped` | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:289 SET runtime_status = <运行期值>` |
 | `lims.qa_lims_instrument_data.status` | `collected`, `pending` | `svc/lims/src/modules/instrument_data/instrument_data_crud.rs:380 SET status = <运行期值>` |
 
 **这 2 列的实参都直接来自请求体，不是内部分支**，所以不是「再扫一遍」能定的：

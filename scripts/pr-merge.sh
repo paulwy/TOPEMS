@@ -25,7 +25,7 @@ HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
 PR_STATE=$(gh api "repos/$REPO/pulls/$PR" --jq .state)
 
 if [[ "$PR_STATE" != "open" ]]; then
-  echo "PR #$PR 状态为 $PR_STATE，无需合并" >&2
+  echo "PR #$PR 状态为 ${PR_STATE}，无需合并" >&2
   exit 0
 fi
 
@@ -44,11 +44,11 @@ else
   echo "✓ 审批人: $APPROVERS"
 fi
 if [[ -n "$BLOCKERS" ]]; then
-  echo "✗ 存在未解决的 CHANGES_REQUESTED: $BLOCKERS（需作者推送新提交或评审人再次 APPROVE）" >&2; FAIL=1
+  echo "✗ 存在未解决的 CHANGES_REQUESTED: ${BLOCKERS}（需作者推送新提交或评审人再次 APPROVE）" >&2; FAIL=1
 fi
 SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
 if [[ -n "$SELF_APPROVE" ]]; then
-  echo "✗ 仅作者本人审批（$AUTHOR），不得自审自合" >&2; FAIL=1
+  echo "✗ 仅作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
 fi
 
 if [[ "$FAIL" -ne 0 ]]; then
@@ -58,7 +58,7 @@ if [[ "$FAIL" -ne 0 ]]; then
     LEDGER="docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md"
     [[ -f "$LEDGER" ]] || { echo "# 合并放行留痕（2026-12）" > "$LEDGER"; echo "" >> "$LEDGER"; echo "| 时间 | PR | 身份 | 原因 | 合并 commit |" >> "$LEDGER"; echo "| --- | --- | --- | --- | --- |" >> "$LEDGER"; }
     echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | $REASON | 待补 |" >> "$LEDGER"
-    echo "→ 已写入 $LEDGER，合完请补 commit 并提交该文件" >&2
+    echo "→ 已写入 ${LEDGER}，合完请补 commit 并提交该文件" >&2
     gh pr merge "$PR" "$METHOD" --admin --delete-branch=false ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
     exit $?
   fi

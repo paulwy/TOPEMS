@@ -75,7 +75,16 @@ function gitList(filesArgs) {
     .filter(Boolean);
 }
 function stagedFiles() {
-  return execSync('git diff --cached --name-only --diff-filter=ACM', {
+  // merge commit 上「暂存区」含整批上游文件，会把上游代码当本次新增。
+  // 口径交给 scripts/ci/diff-base.sh：有 MERGE_HEAD 时只取本分支自有改动。
+  let cmd = 'git diff --cached --name-only --diff-filter=ACM';
+  try {
+    execSync('test -f "$(git rev-parse --git-dir)/MERGE_HEAD"', { cwd: ROOT, shell: '/bin/bash' });
+    cmd = 'bash scripts/ci/diff-base.sh';
+  } catch (e) {
+    // 非 merge：维持原口径
+  }
+  return execSync(cmd, {
     cwd: ROOT,
     encoding: 'utf8',
   })

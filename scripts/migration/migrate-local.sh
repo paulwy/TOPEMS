@@ -50,8 +50,15 @@ done
 [[ -z "$DB" ]] && { echo "错误: 需要 --db <库名>" >&2; exit 1; }
 command -v psql >/dev/null || { echo "错误: 未找到 psql" >&2; exit 2; }
 
-ERRLOG="$(mktemp -t migrate-local.XXXXXX)"
-trap 'rm -f "$ERRLOG"' EXIT
+ERRLOG="${MIGRATE_ERRLOG:-}"
+if [[ -z "$ERRLOG" ]]; then
+  ERRLOG="$(mktemp -t migrate-local.XXXXXX)"
+  trap 'rm -f "$ERRLOG"' EXIT
+else
+  : > "$ERRLOG"
+fi
+# 允许替换迁移目录（负控时用被改写的副本）
+MIG_DIR="${MIGRATE_DIR:-$ROOT/database/migrations}"
 
 echo "== 直连重放 =="
 echo "  库: $DB   角色: $ROLE   RLS 上下文: $([[ $WITH_CONTEXT == 1 ]] && echo '注入' || echo '不注入（对照）')"
@@ -61,14 +68,41 @@ fi
 
 runfile() {
   local f="$1"
-  local args=(-q -v "ON_ERROR_STOP=$STOP_ON_ERROR" -d "$DB" -c "SET ROLE $ROLE;")
-  args+=(-c "SET app.tenant_id = '$TENANT';")
+  local txn_args=()
+  # 语义对齐：sqlx 与 apply-forward 都是「一个文件一个事务」，因此文件内
+  # set_config(..., true)（is_local）的作用域覆盖整个文件，回填这类迁移能落库。
+  # 裸 psql 默认逐语句自动提交，会让 set_config(true) 在语句结束时失效，
+  # 于是 A/B 对照里的 A 侧少一大截——那不是「依赖外部注入」，是重放语义差。
+  #
+  # 但只有「自己写了 set_config(..., true)」的文件才套事务：存量链里有 341 条
+  # 可容忍的 ERROR（如 public.vector 扩展未装），套上外层事务后第一条错误就会
+  # 把该文件剩余语句全部作废（transaction is aborted），把 1636 个码打成 642。
+  # 自带 BEGIN/COMMIT 的文件（三条存量告警）也不能套，否则文件内 COMMIT 会提前
+  # 结掉外层事务。
+  if head -20 "$f" | grep -qE '^[[:space:]]*BEGIN[[:space:]]*;'; then
+    txn_args=()
+  elif grep -qE "set_config\(.*,[[:space:]]*true[[:space:]]*\)" "$f"; then
+    txn_args=(--single-transaction)
+  fi
+  # 注意 set -u 下空数组展开会报 unbound，必须用 ${arr[@]+...} 形式。
+  local args=(${txn_args[@]+"${txn_args[@]}"} -q -v "ON_ERROR_STOP=$STOP_ON_ERROR" -d "$DB" -c "SET ROLE $ROLE;")
+  # MIGRATE_NO_TENANT=1：完全不给 tenant 上下文（用于「硬依赖外部 tenant_id」的分类统计）
+  [[ "${MIGRATE_NO_TENANT:-0}" == "1" ]] || args+=(-c "SET app.tenant_id = '$TENANT';")
   [[ "$WITH_CONTEXT" == 1 ]] && args+=(-c "SET app.rls_system = 'on';")
+  # MIGRATE_TRACE=1：逐文件记录 core_role_permissions 的增量，用于「授权落在哪个文件」的路径矩阵
+  if [[ -n "${MIGRATE_TRACE:-}" ]]; then
+    local before after
+    before="$(psql -q -d "$DB" -t -A -c "SELECT CASE WHEN to_regclass('public.core_role_permissions') IS NULL THEN 0 ELSE (SELECT count(*) FROM core_role_permissions) END" 2>/dev/null || echo 0)"
+    psql "${args[@]}" -f "$f" >/dev/null 2>>"$ERRLOG"
+    after="$(psql -q -d "$DB" -t -A -c "SELECT CASE WHEN to_regclass('public.core_role_permissions') IS NULL THEN 0 ELSE (SELECT count(*) FROM core_role_permissions) END" 2>/dev/null || echo 0)"
+    printf '%s %s %s\n' "$(basename "$f")" "${before:-0}" "${after:-0}" >> "$MIGRATE_TRACE"
+    return 0
+  fi
   psql "${args[@]}" -f "$f" >/dev/null 2>>"$ERRLOG"
 }
 
 count=0
-for f in "$ROOT"/database/migrations/*.sql; do
+for f in "$MIG_DIR"/*.sql; do
   runfile "$f"
   count=$((count + 1))
 done

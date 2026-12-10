@@ -1,0 +1,13 @@
+﻿module,category,leaf,path,zh,en
+"list_page_template","(root)","csv_11","list_page_template.csv_11","CSV 格式","CSV Format"
+"list_page_template","(root)","csv_15","list_page_template.csv_15","CSV 格式","CSV Format"
+"list_page_template","(root)","excel_13","list_page_template.excel_13","Excel 格式","Excel Format"
+"list_page_template","(root)","excel_9","list_page_template.excel_9","Excel 格式","Excel Format"
+"list_page_template","(root)","json_10","list_page_template.json_10","JSON 格式","JSON Format"
+"list_page_template","(root)","json_14","list_page_template.json_14","JSON 格式","JSON Format"
+"list_page_template","(root)","k59","list_page_template.k59","];   }, [exportScopes, crud]);    // 导出列（crud 模式下从 formFields 自动生成）   const resolvedExportColumns = useMemo(() => {{v0}}","]; }, [export Scopes, crud]); // Export columns (auto-generated from form Fields in crud mode)   const resolved Export Columns = use Memo(() => {{v0}}"
+"list_page_template","(root)","k77","list_page_template.k77"," }}>-</span>;          // 日期/时间格式化         if (fieldType === ","}}>-</span>; // Date/Time formatting      if (field Type ==="
+"list_page_template","(root)","k79","list_page_template.k79",") continue; // 已处理            if (rule.type === ",") continue; // processed        if (rule.type === "
+"list_page_template","(root)","k88","list_page_template.k88",";     }> = [];      // 总数卡片     cards.push({{v0}}","; }> = []; // Total cards    cards.push({{v0}}"
+"list_page_template","(root)","v0_1","list_page_template.v0_1","             确认{{v0}}           ","        Confirm{{v0}}      "
+"list_page_template","(root)","v0_5","list_page_template.v0_5","确认{{v0}}","Confirm{{v0}}"

@@ -174,15 +174,15 @@
 值集：`running`、`stopped`、`offline`
 
 初始值：
-- `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:182` · `register_plugin()`
+- `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:193` · `register_plugin()`
 
 迁移边：
-- 任意 → `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:182` · `register_plugin()`
-- 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:390` · `unregister_plugin()`
+- 任意 → `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:193` · `register_plugin()`
+- 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:425` · `unregister_plugin()`
 - running → `offline` ← `svc/unified-core/src/embedded.rs:400` · `evaluate_stale_plugin_heartbeats()`
 - running → `offline` ← `svc/unified-core/src/embedded.rs:413` · `evaluate_stale_plugin_heartbeats()`
-- running → `offline` ← `svc/unified-core/src/main.rs:633` · `main()`
-- running → `offline` ← `svc/unified-core/src/main.rs:654` · `main()`
+- running → `offline` ← `svc/unified-core/src/main.rs:640` · `main()`
+- running → `offline` ← `svc/unified-core/src/main.rs:661` · `main()`
 
 ### `core.knowledge_bases.status`
 

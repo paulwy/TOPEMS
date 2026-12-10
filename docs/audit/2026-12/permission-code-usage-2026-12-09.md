@@ -149,3 +149,34 @@ python3 scripts/audit-permission-usage.py --json > /tmp/perm-usage.json
 ### 口径说明
 
 `scripts/audit-permission-usage.py` 没有基线比对逻辑（`grep baseline` 无命中），本文即人读基线。要看漂移只能拿本文件对比，或用 `--json` 做结构化 diff；别指望脚本自己报警。
+
+## 附：`tenant_admin` 默认码集的度量与门禁改判（2026-12-10）
+
+这一节记的是三件在复核过程中被推翻/重建的口径，避免后来人拿旧的数字办事。
+
+### 1. A/B 指标作废：那些差值是假读数
+
+首轮用「逐语句 autocommit 回填」对拍，得 `3209 / 4656 / 差 1447`；二轮把整份文件塞进 `--single-transaction`，链路中途崩在 642。两种跑法都不是迁移的真实语义。
+
+真实语义是**一个文件一个事务、`set_config(..., true)` 覆盖整个文件**（`is_local=true` 在事务结束时复位）。按这个语义在空库重建：A=B=4656、差 0；`A′`（不设 `tenant_id`）同样 4656。
+
+根因：`core_role_permissions` 没有 RLS，取「角色 → 权限」的语句发生在自注入的那个事务里，所以「有没有注入 tenant」「注入几条」都不会改变结果。
+
+结论：**438 / 442 / 1447 全部作废，不要再作为差异基线引用**。
+
+### 2. 门禁从「注入了没有」改判成「授权有没有真的落库」
+
+原判据只看迁移里有没有 `set_config`，注入写了但赋值错、角色取空、重复插入都能过。现在 `scripts/ci/check-rls-grant-replay.sh` 单次无上下文重放后断言四件事：
+
+- 非平台码条数 == `count(fn_tenant_admin_default_codes())`
+- 平台码残留 0
+- `(role_id, permission_id)` 无重复
+- 每个角色至少 1 条
+
+外加两条迁移**各自单独**重放验幂等（4578 → 4578）。正面读数：`tenant_admin` 1569 / 默认 1569、总 4578、重复 0。负控（拔掉全部 `set_config(...,true)`）：1569 → 122、4656 → 2247，四项断言红。硬依赖 GUC 的 87 个文件 / 241 处登记在 `scripts/ci/rls-tenant-guc-baseline.txt`，基线外新增即拦。
+
+### 3. 路径矩阵：63 个文件，红 30 / 绿 31 / 灰 2
+
+`scripts/ci/rls-grant-path-matrix.sh` 按「依赖哪个 GUC × 哪条执行路径」出矩阵，前三列是注入路径（apply-forward / `migrate-local.sh` 正式入口 / `sqlx-cli`+`PGOPTIONS`），最后一列是进程内 `from_url`（不注入）。
+
+红的 30 个只在进程内 `from_url` 失败。仓库里 `sqlx::migrate!` 为 0 处，所以**不是今天的债**，而是「将来引入进程内迁移前必须先自注入」的约束，静态侧由 `scripts/ci/check-rls-grant-context.cjs` 兜。产物见 `rls-grant-path-matrix-2026-12-09.csv` / `.md`。

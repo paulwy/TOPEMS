@@ -1,0 +1,372 @@
+﻿batch,file,line,kind,difficulty,content
+B5 finance 财务,components/finance/FinanceInvoicePage.tsx,40,字符串字面量/枚举,易,invoice_type: ((data.invoice_type as string | undefined) || '普通发票') as
+B5 finance 财务,components/finance/FinanceInvoicePage.tsx,41,字符串字面量/枚举,易,"'tax' | '普通发票' | '专用发票',"
+B5 finance 财务,components/finance/FinanceInvoicePage.tsx,53,插值/混排文案,难(类型字面量),"invoice_type: (data.invoice_type as 'tax' | '普通发票' | '专用发票' | undefined) || undefined,"
+B2 scm-订单/询价对话框,components/scm/AwardReadinessDialog.tsx,437,插值/混排文案,难(插值/混排),{r.submittedQuotes} / {r.submittedSuppliers} 家
+B3 scm-供应商/质检/冻结,components/scm/FreezeDispositionDialog.tsx,70,字符串字面量/枚举,易,"const [owner, setOwner] = useState('李采购');"
+B3 scm-供应商/质检/冻结,components/scm/FreezeReviewDialog.tsx,66,字符串字面量/枚举,易,"const [owner, setOwner] = useState('李采购');"
+B3 scm-供应商/质检/冻结,components/scm/FreezeReviewDialog.tsx,134,插值/混排文案,难(插值/混排),"before: (s) => `${s.avgOverdueDays.toFixed(1)} 天`,"
+B3 scm-供应商/质检/冻结,components/scm/FreezeReviewDialog.tsx,135,插值/混排文案,难(插值/混排),"after: (s) => `${s.avgOverdueDays.toFixed(1)} 天`,"
+B3 scm-供应商/质检/冻结,components/scm/InboundTransferDialog.tsx,347,插值/混排文案,难(插值/混排),{r.ok && r.quantity > 0 ? ` · ${r.quantity} 件` : ''}
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,174,字符串字面量/枚举,易,throw new Error(res.message || '撤回报价失败');
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,177,表单/对象字段,易,"title: '报价已撤回',"
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,178,插值/混排文案,难(插值/混排),"message: `${withdrawTarget.supplierName || withdrawTarget.quoteNo} 的报价已撤回，可修改后重新提交`,"
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,192,表单/对象字段,易,"title: '撤回报价失败',"
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,193,字符串字面量/枚举,易,"message: (err as { message?: string })?.message || '撤回报价失败',"
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,300,插值/混排文案,难(插值/混排),{minSuppliers != null ? ` · 最低要求 ${minSuppliers} 家` : ''}
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,306,插值/混排文案,难(插值/混排),已提交报价的供应商只有 {data.submittedQuoteCount} 家，低于寻源策略的最低要求{' '}
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,307,插值/混排文案,难(插值/混排),{minSuppliers} 家：直接定标会被拒绝，确需破例请在定标确认处填写不少于 4 个字的理由。
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,318,插值/混排文案,难(插值/混排),受邀供应商 {gap.invited.length} 家 · 已提交 {gap.submittedSuppliers} 家
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,319,插值/混排文案,难(插值/混排),{gap.missing > 0 ? ` · 还差 ${gap.missing} 家` : ' · 已达标'}
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,327,插值/混排文案,中,补邀供应商
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,341,插值/混排文案,难(插值/混排),label={`${row.supplierName}${row.submitted ? ' · 已报价' : ' · 未报价'}`}
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,349,插值/混排文案,中,录入报价
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,443,插值/混排文案,中,label='破例理由（报价供应商不足最低要求时必填，不少于 4 个字）'
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,524,插值/混排文案,中,取消
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,534,插值/混排文案,中,确认撤回
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,539,插值/混排文案,难(插值/混排),撤回报价后，{withdrawTarget.supplierName || withdrawTarget.quoteNo}{' '}
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,540,插值/混排文案,中,将不再计入「已提交」，报价转为草稿，可修改后重新提交。
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,733,插值/混排文案,中,改价
+B2 scm-订单/询价对话框,components/scm/InquiryQuoteComparisonDialog.tsx,741,插值/混排文案,中,撤回
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,62,字符串字面量/枚举,易,setError(response.message || '体检失败');
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,65,字符串字面量/枚举,易,setError('体检失败，请稍后重试');
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,87,插值/混排文案,难(插值/混排),? `${item.inspectionNumber}：不合格 ${qty(detail.beforeFailed)} → ${qty(
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,89,插值/混排文案,难(插值/混排),)}，状态 ${detail.beforeStatus} → ${detail.afterStatus}`
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,90,插值/混排文案,难(插值/混排),": `${item.inspectionNumber} 已修复`,"
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,95,字符串字面量/枚举,易,"addNotification({ type: 'error', message: response.message || '修复失败' });"
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,98,字符串字面量/枚举,易,"addNotification({ type: 'error', message: '修复失败，请稍后重试' });"
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,116,插值/混排文案,中,检验单一致性体检
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,117,插值/混排文案,难(插值/混排),{summary && summary.issueCount === 0 ? '（全部正常）' : ''}
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,132,插值/混排文案,难(插值/混排),共 {summary.totalInspections} 张检验单，
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,134,插值/混排文案,中,? '未发现数量、状态、处置、入库单互相矛盾的情况。'
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,135,插值/混排文案,难(插值/混排),: `${summary.issueInspections} 张存在问题（${summary.issueCount} 条），其中 ${
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,137,插值/混排文案,难(插值/混排),} 条影响库存、${summary.fixable} 条可自动修复。`}
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,148,JSX 直出文本,中,<TableCell>检验单号</TableCell>
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,149,JSX 直出文本,中,<TableCell>物料</TableCell>
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,150,JSX 直出文本,中,<TableCell align='right'>检验 / 合格 / 不合格</TableCell>
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,151,JSX 直出文本,中,<TableCell>问题</TableCell>
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,152,JSX 直出文本,中,<TableCell>处置 / 入库单</TableCell>
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,153,JSX 直出文本,中,<TableCell align='right'>操作</TableCell>
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,192,插值/混排文案,难(插值/混排),label={item.severity === 'high' ? '影响库存' : '待核对'}
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,207,插值/混排文案,难(插值/混排),{item.dispositionType || '未处置'}
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,219,插值/混排文案,中,: '无入库单'}
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,230,插值/混排文案,中,修复
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,237,插值/混排文案,中,需人工核对
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,255,插值/混排文案,中,重新体检
+B3 scm-供应商/质检/冻结,components/scm/InspectionConsistencyDialog.tsx,261,插值/混排文案,中,关闭
+B2 scm-订单/询价对话框,components/scm/OrderDelayDialog.tsx,72,字符串字面量/枚举,易,"const [owner, setOwner] = useState('李催办');"
+B4 scm-PoHealth/页面,components/scm/PoHealthClosureBatchDialog.tsx,103,插值/混排文案,难(插值/混排),a.download = `采购订单闭环复核批次_${stamp}.csv`;
+B4 scm-PoHealth/页面,components/scm/PoHealthOwnerClosureDialog.tsx,186,插值/混排文案,中,const unassigned = r.owner === '未指派' || r.owner === 'Unassigned';
+B4 scm-PoHealth/页面,components/scm/PoHealthRecurrenceDialog.tsx,325,插值/混排文案,难(插值/混排),label={`${r.score} 分`}
+B4 scm-PoHealth/页面,components/scm/PoHealthWeeklyReportDialog.tsx,273,插值/混排文案,难(插值/混排),label={`${r.score} 分`}
+B2 scm-订单/询价对话框,components/scm/PoPriceBoardDialog.tsx,201,插值/混排文案,中,<MenuItem value={90}>90 天</MenuItem>
+B2 scm-订单/询价对话框,components/scm/PoPriceBoardDialog.tsx,202,插值/混排文案,中,<MenuItem value={180}>180 天</MenuItem>
+B2 scm-订单/询价对话框,components/scm/PoPriceBoardDialog.tsx,203,插值/混排文案,中,<MenuItem value={365}>365 天</MenuItem>
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,65,字符串字面量/枚举,易,throw new Error(res.message || '读取订单失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,80,字符串字面量/枚举,易,setError((err as { message?: string })?.message || '读取订单失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,143,字符串字面量/枚举,易,throw new Error(res.message || '变更失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,146,表单/对象字段,易,"title: '订单已变更',"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,147,插值/混排文案,难(插值/混排),message: `${res.data.poNo} · 第 ${res.data.changeNo} 次变更 · ${fmt(
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,154,字符串字面量/枚举,易,setError((err as { message?: string })?.message || '变更失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,171,插值/混排文案,难(插值/混排),合同 {preview.contractNo}
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,173,插值/混排文案,难(插值/混排),? `（还有 ${preview.contractDaysLeft} 天到期）`
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,175,插值/混排文案,难(插值/混排),：剩余可下单额度 {fmt(preview.contractRemainingAmount)}，变更后订单 {fmt(newTotal)}
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,176,插值/混排文案,难(插值/混排),{overQuota ? `，将超出 ${fmt(over)}，提交会被拦下` : '，额度内可提交'}
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,189,插值/混排文案,难(插值/混排),变更订单{orderNo ? ` · ${orderNo}` : ''}
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,190,插值/混排文案,难(插值/混排),{preview && preview.changeCount > 0 ? `（已变更 ${preview.changeCount} 次）` : ''}
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,198,插值/混排文案,难(插值/混排),<Alert severity='error'>{error || '读取订单失败'}</Alert>
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,200,插值/混排文案,难(插值/混排),<Alert severity='warning'>{preview.blockReason || '该订单当前不可变更'}</Alert>
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,204,插值/混排文案,中,已审批订单的变更会留痕：记录第几次变更、逐行前后值、金额差额与原因。
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,205,插值/混排文案,中,已有收货记录的订单不允许变更，请改用「终止剩余」。
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,215,JSX 直出文本,中,"<TableCell sx={{ width: '34%', whiteSpace: 'nowrap' }}>物料</TableCell>"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,220,插值/混排文案,中,原数量 × 单价
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,226,插值/混排文案,中,新数量
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,232,插值/混排文案,中,新单价
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,238,插值/混排文案,中,小计
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,307,插值/混排文案,中,label='期望交期'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,315,插值/混排文案,难(插值/混排),原合计 {fmt(preview.totalAmount)} → 新合计 <strong>{fmt(newTotal)}</strong>
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,321,插值/混排文案,中,label='变更原因（不少于 2 个字，会记入变更记录）'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,332,插值/混排文案,中,改动数量、单价或交期后即可提交。
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,339,插值/混排文案,难(插值/混排),本次改动 {changedCount} 行{dateChanged ? '、交期' : ''}。
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,351,插值/混排文案,中,取消
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderChangeDialog.tsx,361,插值/混排文案,中,提交变更
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,67,字符串字面量/枚举,易,throw new Error(res.message || '读取体检结果失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,72,字符串字面量/枚举,易,setError((err as Error)?.message || '读取体检结果失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,98,字符串字面量/枚举,易,throw new Error(res.message || '重算失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,101,表单/对象字段,易,"title: '金额已对齐',"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,108,字符串字面量/枚举,易,setError((err as Error)?.message || '重算失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,120,字符串字面量/枚举,易,throw new Error(res.message || '生成占位明细失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,123,表单/对象字段,易,"title: '已生成占位明细',"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,124,插值/混排文案,难(插值/混排),"message: `${res.data.poNo}：1 × ${formatNumber(res.data.unitPrice)}，请补全物料信息`,"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,131,字符串字面量/枚举,易,setError((err as Error)?.message || '生成占位明细失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,152,字符串字面量/枚举,易,throw new Error(res.message || '清理空草稿单失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,155,表单/对象字段,易,"title: '已清理空草稿单',"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,156,插值/混排文案,难(插值/混排),"message: `软删 ${res.data.purged} 张没有明细、没有金额的草稿订单`,"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,163,字符串字面量/枚举,易,setError((err as Error)?.message || '清理空草稿单失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,175,字符串字面量/枚举,易,throw new Error(res.message || '批量生成占位明细失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,179,表单/对象字段,易,"title: '已批量生成占位明细',"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,180,插值/混排文案,难(插值/混排),message: `处理 ${res.data.processed} 张订单${
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,181,插值/混排文案,难(插值/混排),skipped > 0 ? `，跳过 ${skipped} 张（表头金额为 0，需直接补明细）` : ''
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,189,字符串字面量/枚举,易,setError((err as Error)?.message || '批量生成占位明细失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,203,JSX 直出文本,中,<DialogTitle>订单明细体检</DialogTitle>
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,212,插值/混排文案,难(插值/混排),共 {data?.summary.totalOrders ?? 0} 张采购订单：{shell} 张没有明细行、{mismatch}{' '}
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,213,插值/混排文案,中,张明细合计与表头金额不一致。
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,215,插值/混排文案,中,? ' 空壳订单转入库单会被拦下，可补明细或按表头生成占位明细；金额不一致可按明细重算对齐。'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,224,插值/混排文案,中,没有需要处理的订单。
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,235,JSX 直出文本,中,"<TableCell sx={{ width: '24%', whiteSpace: 'nowrap' }}>订单号</TableCell>"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,236,JSX 直出文本,中,"<TableCell sx={{ width: '11%', whiteSpace: 'nowrap' }}>问题</TableCell>"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,241,插值/混排文案,中,明细行
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,247,插值/混排文案,中,表头金额
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,253,插值/混排文案,中,明细合计
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,259,插值/混排文案,中,差额
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,265,插值/混排文案,中,操作
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,286,插值/混排文案,难(插值/混排),? ` · 已收货 ${item.receivedInbounds} 单`
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,293,插值/混排文案,难(插值/混排),label={item.issue === 'shell' ? '无明细' : '金额不一致'}
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,312,aria-label,易,aria-label='补明细'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,320,插值/混排文案,中,<Tooltip title='确认生成占位明细'>
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,325,aria-label,易,aria-label='确认生成占位明细'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,337,插值/混排文案,中,? '按表头金额生成占位明细'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,338,插值/混排文案,中,: '表头金额为 0，无法生成占位明细，请先补明细行'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,344,aria-label,易,aria-label='生成占位明细'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,354,插值/混排文案,中,<Tooltip title='按明细合计重算表头金额'>
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,358,aria-label,易,aria-label='按明细重算'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,385,插值/混排文案,难(插值/混排),将软删 {draftShell.length} 张「草稿 + 无明细 + 金额为
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,386,插值/混排文案,中,0」的订单，列表里不再出现；已删除的单据可回溯恢复
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,394,插值/混排文案,中,确认清理
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,400,插值/混排文案,中,取消
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,410,插值/混排文案,难(插值/混排),将为 {payableShell.length} 张订单按表头金额生成占位明细
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,411,插值/混排文案,难(插值/混排),{zeroShell > 0 ? `；${zeroShell} 张表头金额为 0 会跳过，需直接补明细` : ''}
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,419,插值/混排文案,中,确认批量生成
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,425,插值/混排文案,中,取消
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,436,插值/混排文案,难(插值/混排),批量生成占位（{payableShell.length}）
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,444,插值/混排文案,难(插值/混排),清理空草稿（{draftShell.length}）
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,450,插值/混排文案,中,刷新
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderIntegrityDialog.tsx,456,插值/混排文案,中,关闭
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,55,字符串字面量/枚举,易,throw new Error(res.message || '终止失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,58,表单/对象字段,易,"title: '订单已终止',"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,59,插值/混排文案,难(插值/混排),"message: `${res.data.poNo} · ${res.data.cancelledLines} 行剩余已终止`,"
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,64,字符串字面量/枚举,易,setError((err as { message?: string })?.message || '终止失败');
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,77,JSX 直出文本,难(插值/混排),<DialogTitle>终止剩余{orderNo ? ` · ${orderNo}` : ''}</DialogTitle>
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,83,插值/混排文案,中,终止后订单状态变为已关闭，剩余未收货数量不再执行；已收货物不受影响。
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,84,插值/混排文案,中,这个动作会被记录，包含终止原因与操作时间。
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,89,插值/混排文案,中,label='终止原因（不少于 2 个字）'
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,109,插值/混排文案,中,取消
+B2 scm-订单/询价对话框,components/scm/PurchaseOrderTerminateDialog.tsx,118,插值/混排文案,中,确认终止
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,74,字符串字面量/枚举,易,throw new Error(linesRes.message || '读取询价明细失败');
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,104,字符串字面量/枚举,易,setError((err as { message?: string })?.message || '读取询价明细失败');
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,161,字符串字面量/枚举,易,throw new Error(res.message || (editing ? '修改报价失败' : '录入报价失败'));
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,164,字符串字面量/枚举,易,"title: editing ? '报价已更新' : '报价已录入',"
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,165,插值/混排文案,难(插值/混排),"message: `${supplierName} · ${res.data.quoteNo} · 合计 ${fmt(res.data.totalAmount)}`,"
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,171,字符串字面量/枚举,易,(err as { message?: string })?.message || (editing ? '修改报价失败' : '录入报价失败')
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,186,插值/混排文案,难(插值/混排),{editing ? '修改报价' : '录入报价'}
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,196,JSX 直出文本,中,<Alert severity='info'>这张询价单没有明细行，无法录入报价。</Alert>
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,201,插值/混排文案,中,? '这是该供应商已提交的报价，改完直接保存即覆盖原报价；定标之后不能再改。'
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,202,插值/混排文案,中,: '单价按目标价预填，按实际情况修改后提交。提交后该供应商立即计入「已提交」，可回到比价弹窗定标。'}
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,208,JSX 直出文本,中,<TableCell>物料</TableCell>
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,209,JSX 直出文本,中,<TableCell align='right'>数量</TableCell>
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,210,JSX 直出文本,中,<TableCell align='right'>目标价</TableCell>
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,215,插值/混排文案,中,报价单价
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,217,JSX 直出文本,中,<TableCell align='right'>小计</TableCell>
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,269,插值/混排文案,中,label='交期（天）'
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,277,插值/混排文案,难(插值/混排),合计：<strong>{fmt(total)}</strong>
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,285,JSX 直出文本,难(插值/混排),<Button onClick={onClose}>取消</Button>
+B2 scm-订单/询价对话框,components/scm/QuickQuoteDialog.tsx,292,插值/混排文案,难(插值/混排),{editing ? '保存修改' : '提交报价'}
+B2 scm-订单/询价对话框,components/scm/ReceiptBoardDialog.tsx,353,插值/混排文案,难(插值/混排),{r.ok && r.quantity > 0 ? ` · ${r.quantity} 件` : ''}
+B2 scm-订单/询价对话框,components/scm/ReturnSettlementDialog.tsx,227,插值/混排文案,难(插值/混排),label={`${s.supplierName} 待结 ${s.returns} 单 / ${s.quantity}`}
+B3 scm-供应商/质检/冻结,components/scm/ScmIncomingInspectionPage.tsx,287,插值/混排文案,难(插值/混排),检验单一致性体检：{consistency.summary.issueInspections} 张数量与状态对不上（
+B3 scm-供应商/质检/冻结,components/scm/ScmIncomingInspectionPage.tsx,288,插值/混排文案,难(插值/混排),{consistency.summary.highSeverity} 条影响库存、{consistency.summary.fixable}{' '}
+B3 scm-供应商/质检/冻结,components/scm/ScmIncomingInspectionPage.tsx,289,插值/混排文案,中,条可自动修复）。 已入库的单据改数量会被拦下，点击查看并修复。
+B4 scm-PoHealth/页面,components/scm/ScmIncomingReturnPage.tsx,290,插值/混排文案,难(插值/混排),message: `${order.return_number}：${response.data.changed ? '已' : '已是'}${
+B4 scm-PoHealth/页面,components/scm/ScmIncomingReturnPage.tsx,351,插值/混排文案,难(插值/混排),const suffix = res.data.noticeNumber ? `，已生成到货通知 ${res.data.noticeNumber}` : '';
+B4 scm-PoHealth/页面,components/scm/ScmIncomingReturnPage.tsx,354,插值/混排文案,难(插值/混排),message: `${followupTarget.return_number}：${res.data.created ? '已登记' : '已有'}${
+B2 scm-订单/询价对话框,components/scm/ScmPurchaseOrderPage.tsx,309,表单/对象字段,易,"label: '变更',"
+B2 scm-订单/询价对话框,components/scm/ScmPurchaseOrderPage.tsx,321,表单/对象字段,易,"label: '终止剩余',"
+B2 scm-订单/询价对话框,components/scm/ScmPurchaseOrderPage.tsx,365,插值/混排文案,难(插值/混排),订单明细体检：{integrity.summary.shellOrders} 张没有明细行、
+B2 scm-订单/询价对话框,components/scm/ScmPurchaseOrderPage.tsx,367,插值/混排文案,中,张金额对不上。空壳订单转入库单会被拦下，点击查看并补齐。
+B3 scm-供应商/质检/冻结,components/scm/SupplierBlacklistDialog.tsx,74,字符串字面量/枚举,易,"const [owner, setOwner] = useState('李采购');"
+B3 scm-供应商/质检/冻结,components/scm/SupplierBlacklistDialog.tsx,77,字符串字面量/枚举,易,"const [releaseOwner, setReleaseOwner] = useState('李采购');"
+B3 scm-供应商/质检/冻结,components/scm/SupplierCertificateDialog.tsx,78,字符串字面量/枚举,易,"owner: '李采购',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierCertificateDialog.tsx,91,字符串字面量/枚举,易,"owner: '李采购',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierCertificateDialog.tsx,159,字符串字面量/枚举,易,"owner: row.owner ?? '李采购',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierCertificateDialog.tsx,215,字符串字面量/枚举,易,"certName: supplier.certName ?? '营业执照',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierCertificateDialog.tsx,226,字符串字面量/枚举,易,"owner: '李采购',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierCertificateDialog.tsx,703,字符串字面量/枚举,易,"certName: '营业执照',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierCertificateDialog.tsx,706,字符串字面量/枚举,易,"setRequestForm({ owner: '李采购', dueDate: '', note: '' });"
+B3 scm-供应商/质检/冻结,components/scm/SupplierExitDialog.tsx,53,字符串字面量/枚举,易,"const [owner, setOwner] = useState('李采购');"
+B3 scm-供应商/质检/冻结,components/scm/SupplierFreezeDialog.tsx,93,字符串字面量/枚举,易,"const [owner, setOwner] = useState('李采购');"
+B3 scm-供应商/质检/冻结,components/scm/SupplierFreezeDialog.tsx,205,字符串字面量/枚举,易,setOwner('李采购');
+B3 scm-供应商/质检/冻结,components/scm/SupplierFreezeDialog.tsx,214,字符串字面量/枚举,易,setOwner(row.owner ?? '李采购');
+B3 scm-供应商/质检/冻结,components/scm/SupplierOnboardingDialog.tsx,43,字符串字面量/枚举,易,"draft: '草稿',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierOnboardingDialog.tsx,44,字符串字面量/枚举,易,"pending: '待审批',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierOnboardingDialog.tsx,45,字符串字面量/枚举,易,"approved: '已审批',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierOnboardingDialog.tsx,46,字符串字面量/枚举,易,"rejected: '已驳回',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierOnboardingDialog.tsx,47,字符串字面量/枚举,易,"active: '已激活',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierOnboardingDialog.tsx,51,表单/对象字段,易,"same_name: '同名',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierOnboardingDialog.tsx,52,字符串字面量/枚举,易,"same_tax_id: '同税号',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierRiskProfileDialog.tsx,37,字符串字面量/枚举,易,"no_contract: '未挂合同',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierRiskProfileDialog.tsx,38,字符串字面量/枚举,易,"contract_invalid: '合同失效',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierRiskProfileDialog.tsx,39,字符串字面量/枚举,易,"price_above_contract: '高于合同价',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierRiskProfileDialog.tsx,40,字符串字面量/枚举,易,"no_requisition: '无请购来源',"
+B3 scm-供应商/质检/冻结,components/scm/SupplierRiskProfileDialog.tsx,41,字符串字面量/枚举,易,"supplier_missing: '主数据未登记',"
+B3 scm-供应商/质检/冻结,components/scm/SwitchExecuteDialog.tsx,43,字符串字面量/枚举,易,"draft: '草稿',"
+B3 scm-供应商/质检/冻结,components/scm/SwitchExecuteDialog.tsx,44,字符串字面量/枚举,易,"pending: '待审批',"
+B3 scm-供应商/质检/冻结,components/scm/SwitchExecuteDialog.tsx,45,字符串字面量/枚举,易,"approved: '已批准',"
+B3 scm-供应商/质检/冻结,components/scm/SwitchExecuteDialog.tsx,46,字符串字面量/枚举,易,"confirmed: '已确认',"
+B3 scm-供应商/质检/冻结,components/scm/SwitchExecuteDialog.tsx,71,字符串字面量/枚举,易,"const [owner, setOwner] = useState('李采购');"
+B3 scm-供应商/质检/冻结,components/scm/SwitchSupplierDialog.tsx,40,字符串字面量/枚举,易,"caution: '观察',"
+B3 scm-供应商/质检/冻结,components/scm/SwitchSupplierDialog.tsx,41,字符串字面量/枚举,易,"suspended: '暂停下单',"
+B3 scm-供应商/质检/冻结,components/scm/SwitchSupplierDialog.tsx,42,字符串字面量/枚举,易,"blacklist: '已拉黑',"
+B3 scm-供应商/质检/冻结,components/scm/SwitchSupplierDialog.tsx,67,字符串字面量/枚举,易,"const [owner, setOwner] = useState('李采购');"
+B3 scm-供应商/质检/冻结,components/scm/SwitchSupplierDialog.tsx,353,插值/混排文案,难(插值/混排),{c.avgLeadDays ? `${c.avgLeadDays.toFixed(0)} 天` : '-'}
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,67,字符串字面量/枚举,易,setError(res.message || '读取询价报价达标情况失败');
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,70,字符串字面量/枚举,易,if (alive) setError((e as { message?: string })?.message || '读取询价报价达标情况失败');
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,96,插值/混排文案,难(插值/混排),最低要求 {data.minSuppliersForRfq} 家报价：待定标的 {s.inquiriesTotal} 张询价单中{' '}
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,97,插值/混排文案,难(插值/混排),{s.sufficient} 张达标、{s.insufficient}{' '}
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,98,插值/混排文案,中,张不足。报价不足的询价单在定标时会被拦下（可凭破例理由放行）。
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,103,插值/混排文案,中,label='询价单'
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,107,插值/混排文案,中,label='报价达标'
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,112,插值/混排文案,中,label='报价不足'
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,117,插值/混排文案,中,label='还差报价家数'
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,127,JSX 直出文本,中,<TableCell>询价单号</TableCell>
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,128,JSX 直出文本,中,<TableCell>标题</TableCell>
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,129,JSX 直出文本,中,<TableCell>状态</TableCell>
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,130,JSX 直出文本,中,<TableCell align='right'>已报价供应商</TableCell>
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,131,JSX 直出文本,中,<TableCell align='right'>最低要求</TableCell>
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,132,JSX 直出文本,中,<TableCell>达标</TableCell>
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,150,插值/混排文案,中,label='已定标'
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,156,插值/混排文案,中,label='达标'
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,162,插值/混排文案,难(插值/混排),label={`还差 ${row.minSuppliers - row.quoteSuppliers} 家`}
+B1 scm-设置面板组,components/scm/setting/InquiryQuotePanel.tsx,175,插值/混排文案,中,暂无询价单
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,26,JSX 直出文本,中,return <Alert severity='info'>影响面统计加载中…</Alert>;
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,36,表单/对象字段,易,"label: '需先审批的订单',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,38,插值/混排文案,难(插值/混排),"sub: `金额 ≥ ${fmtMoney(need)}，共 ${fmtMoney(impact.ordersAboveAmount)}`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,42,表单/对象字段,易,"label: '可直接确认',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,44,插值/混排文案,难(插值/混排),"sub: `金额 ≤ ${fmtMoney(auto)}，无需审批`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,48,表单/对象字段,易,"label: '待审批且超阈值',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,50,字符串字面量/枚举,易,"sub: '这些订单现在点「确认」会被拦下',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,54,表单/对象字段,易,"label: '订单总数',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,56,字符串字面量/枚举,易,"sub: '当前租户采购订单',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,62,表单/对象字段,易,"label: 'A 级供应商',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,64,插值/混排文案,难(插值/混排),"sub: `综合分 ≥ ${values.tier_a_score_min ?? '-'}`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,68,表单/对象字段,易,"label: 'B 级供应商',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,70,插值/混排文案,难(插值/混排),"sub: `综合分 ≥ ${values.tier_b_score_min ?? '-'}`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,74,表单/对象字段,易,"label: 'C 级 / D 级',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,76,插值/混排文案,难(插值/混排),"sub: `C 线 ${values.tier_c_score_min ?? '-'}，低于 C 线为 D`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,80,表单/对象字段,易,"label: '未评级',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,82,插值/混排文案,难(插值/混排),"sub: `供应商共 ${fmtNum(impact.suppliersTotal)} 家`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,89,表单/对象字段,易,"label: '询价单',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,91,插值/混排文案,难(插值/混排),"sub: `默认寻源方式 ${values.default_sourcing_method ?? '-'}`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,94,表单/对象字段,易,"label: '报价不足的询价单',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,96,插值/混排文案,难(插值/混排),"sub: `报价供应商 < ${min} 家`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,100,表单/对象字段,易,"label: '最少供应商数',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,102,字符串字面量/枚举,易,"sub: '低于此数的询价单会被标出',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,105,表单/对象字段,易,"label: '报价默认有效期',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,106,插值/混排文案,难(插值/混排),"value: `${values.default_quote_validity_days ?? '-'} 天`,"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,107,字符串字面量/枚举,易,"sub: '新建报价时按此预填',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,113,表单/对象字段,易,"label: '供应商物料关系',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,115,字符串字面量/枚举,易,"sub: '配额模板作用的范围',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,118,表单/对象字段,易,"label: '默认分配方式',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,120,字符串字面量/枚举,易,"sub: '比例 / 固定 / 手工 / 按产能',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,123,表单/对象字段,易,"label: '最低配额比例',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,125,字符串字面量/枚举,易,"sub: '单家供应商保底份额',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,128,表单/对象字段,易,"label: '自动平衡配额',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,129,字符串字面量/枚举,易,"value: values.auto_balance_quota === 'true' ? '开启' : '关闭',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,130,字符串字面量/枚举,易,"sub: '超出 100% 时自动摊平',"
+B1 scm-设置面板组,components/scm/setting/PolicyImpactPanel.tsx,143,插值/混排文案,中,影响面（按当前填写值估算）
+B1 scm-设置面板组,components/scm/setting/PurchaseThresholdPage.tsx,54,表单/对象字段,易,"title: '影响面',"
+B1 scm-设置面板组,components/scm/setting/QuotaTemplatePage.tsx,53,表单/对象字段,易,"title: '影响面',"
+B1 scm-设置面板组,components/scm/setting/QuotaTemplatePage.tsx,64,表单/对象字段,易,"title: '物料配额',"
+B1 scm-设置面板组,components/scm/setting/QuotaTemplatePage.tsx,65,字符串字面量/枚举,易,"description: '同一物料的多家供应商按配额分配采购份额，合计需为 100%。',"
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,68,字符串字面量/枚举,易,setError(res.message || '读取自动转单预检失败');
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,71,字符串字面量/枚举,易,if (alive) setError((e as { message?: string })?.message || '读取自动转单预检失败');
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,96,插值/混排文案,难(插值/混排),? `自动转单已开启：审批通过后供应商齐全的申请会直接生成 draft 采购订单，当前 ${s.convertible} 张会立即转单。`
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,97,插值/混排文案,中,: '自动转单当前关闭：审批通过只改状态，需要手动「转采购订单」。打开上方开关后新审批的申请会自动转单。'}
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,102,插值/混排文案,中,label='可自动转单'
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,107,插值/混排文案,中,label='缺供应商'
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,112,插值/混排文案,中,label='已转过单'
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,121,JSX 直出文本,中,<TableCell>申请单号</TableCell>
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,122,JSX 直出文本,中,<TableCell>标题</TableCell>
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,123,JSX 直出文本,中,<TableCell align='right'>金额</TableCell>
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,124,JSX 直出文本,中,<TableCell>自动转单</TableCell>
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,140,插值/混排文案,中,label='已转过单'
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,146,插值/混排文案,难(插值/混排),label={row.reason || '缺供应商'}
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,152,插值/混排文案,中,label='开关开启即转单'
+B1 scm-设置面板组,components/scm/setting/RequisitionAutoConvertPanel.tsx,165,插值/混排文案,中,暂无已审批的采购申请
+B1 scm-设置面板组,components/scm/setting/SourcingStrategyPage.tsx,61,表单/对象字段,易,"title: '影响面',"
+B1 scm-设置面板组,components/scm/setting/SourcingStrategyPage.tsx,72,表单/对象字段,易,"title: '询价报价达标',"
+B1 scm-设置面板组,components/scm/setting/SourcingStrategyPage.tsx,77,表单/对象字段,易,"title: '自动转单预检',"
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,48,字符串字面量/枚举,易,setError(res?.message || '读取评估概况失败');
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,70,字符串字面量/枚举,易,setError(res?.message || '执行评估失败');
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,86,插值/混排文案,难(插值/混排),if (!overview) return <Alert severity='error'>{error || '读取评估概况失败'}</Alert>;
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,96,插值/混排文案,中,label='评估周期'
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,97,插值/混排文案,难(插值/混排),value={`${overview.evaluationPeriodDays} 天`}
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,100,插值/混排文案,中,label='待评估'
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,105,插值/混排文案,中,label='已评估'
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,109,插值/混排文案,中,label='从未评估'
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,114,插值/混排文案,中,label='平均分'
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,131,插值/混排文案,难(插值/混排),label={overview.autoEvaluate ? '自动评估：开启' : '自动评估：关闭'}
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,138,插值/混排文案,难(插值/混排),A {overview.tierA} · B {overview.tierB} · C {overview.tierC} · D {overview.tierD} · 未评级{' '}
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,148,插值/混排文案,中,强制执行
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,156,插值/混排文案,中,评估到期供应商
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,175,插值/混排文案,中,自动评估已在「供应商分层」里关闭；要按周期评估请先打开开关，或使用「强制执行」跑一轮。
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,185,插值/混排文案,难(插值/混排),本轮评估 {result.evaluated} 家，跳过 {result.skipped} 家
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,188,插值/混排文案,难(插值/混排),: `，平均分 ${result.avgScore.toFixed(1)}`}
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,193,JSX 直出文本,中,<TableCell>供应商</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,194,JSX 直出文本,中,<TableCell align='right'>总分</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,195,JSX 直出文本,中,<TableCell align='right'>质量</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,196,JSX 直出文本,中,<TableCell align='right'>交付</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,197,JSX 直出文本,中,<TableCell align='right'>价格</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,198,JSX 直出文本,中,<TableCell align='right'>服务</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,199,JSX 直出文本,中,<TableCell>档位</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,200,JSX 直出文本,中,<TableCell>评分依据</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,237,插值/混排文案,中,评分口径：质量 40%（来料检验合格率）· 交付 30%（准时到货率）· 价格
+B1 scm-设置面板组,components/scm/setting/SupplierEvalPanel.tsx,238,插值/混排文案,中,20%（对比同物料均价）· 服务 10%（近周期订单数）；无样本的维度按中性分 70 计。
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,43,字符串字面量/枚举,易,setError(res?.message || '读取物料配额失败');
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,120,字符串字面量/枚举,易,setNotice(res.message || '配额已保存');
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,123,字符串字面量/枚举,易,setError(res?.message || '保存配额失败');
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,140,字符串字面量/枚举,易,setNotice(res.message || '已自动平衡');
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,143,字符串字面量/枚举,易,setError(res?.message || '自动平衡失败');
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,163,插值/混排文案,中,暂无可分配配额的物料：只有同一物料存在多家供应商报价时才需要分配配额。
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,176,插值/混排文案,中,label='参与分配物料'
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,180,插值/混排文案,中,label='多家供应商'
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,184,插值/混排文案,中,label='已分配满 100%'
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,189,插值/混排文案,中,label='未分配'
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,194,插值/混排文案,中,label='低于最低比例'
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,208,插值/混排文案,中,label='物料'
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,218,插值/混排文案,难(插值/混排),{m.materialCode} · {m.supplierCount} 家供应商
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,219,插值/混排文案,难(插值/混排),{m.unallocated ? ' · 未分配' : ''}
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,226,插值/混排文案,难(插值/混排),label={`最低配额 ${minPct}%`}
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,232,插值/混排文案,难(插值/混排),label={autoBalanceOn ? '自动平衡：开启' : '自动平衡：关闭'}
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,242,插值/混排文案,中,按单价/优先级平衡
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,250,插值/混排文案,中,保存配额
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,277,插值/混排文案,难(插值/混排),存在低于最低配额比例（{minPct}%）的供应商；合计≠100% 时
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,278,插值/混排文案,难(插值/混排),{autoBalanceOn ? '保存会按比例自动补齐。' : '请手工调整到 100% 再保存。'}
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,285,JSX 直出文本,中,<TableCell>供应商</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,286,JSX 直出文本,中,<TableCell>编码</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,287,JSX 直出文本,中,<TableCell align='right'>单价</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,288,JSX 直出文本,中,<TableCell align='right'>优先级</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,293,插值/混排文案,中,配额（%）
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,322,插值/混排文案,中,合计
+B1 scm-设置面板组,components/scm/setting/SupplierQuotaPanel.tsx,343,插值/混排文案,中,同一物料的多家供应商配额合计需为 100%；给 0 表示本物料不向该供应商采购。
+B1 scm-设置面板组,components/scm/setting/SupplierTierPage.tsx,63,表单/对象字段,易,"title: '影响面',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierPage.tsx,74,表单/对象字段,易,"title: '自动评估',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierPage.tsx,75,字符串字面量/枚举,易,"description: '按评估周期对到期供应商打分，结果直接决定档位。',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierPage.tsx,80,表单/对象字段,易,"title: '分级结果',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierPage.tsx,81,字符串字面量/枚举,易,"description: '按当前分数线对供应商归档，改分数线保存后立即重算。',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,27,字符串字面量/枚举,易,"A: 'A 级',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,28,字符串字面量/枚举,易,"B: 'B 级',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,29,字符串字面量/枚举,易,"C: 'C 级',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,30,字符串字面量/枚举,易,"D: 'D 级',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,31,字符串字面量/枚举,易,"unrated: '未评级',"
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,54,字符串字面量/枚举,易,setError(res?.message || '读取供应商分级失败');
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,76,JSX 直出文本,中,if (!rows.length) return <Alert severity='info'>暂无供应商数据</Alert>;
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,108,JSX 直出文本,中,<TableCell>供应商</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,109,JSX 直出文本,中,<TableCell>编码</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,110,JSX 直出文本,中,<TableCell align='right'>综合分</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,111,JSX 直出文本,中,<TableCell>档位</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,112,JSX 直出文本,中,<TableCell>最近评估</TableCell>
+B1 scm-设置面板组,components/scm/setting/SupplierTierTable.tsx,143,插值/混排文案,难(插值/混排),共 {rows.length} 家供应商，按最新评估综合分归档；无评估记录记为未评级。
+B1 scm-设置面板组,components/scm/setting/usePolicyForm.ts,80,字符串字面量/枚举,易,setError(res?.message || '读取配置失败');
+B1 scm-设置面板组,components/scm/setting/usePolicyForm.ts,107,字符串字面量/枚举,易,setSuccess(res.message || '已保存并生效');
+B1 scm-设置面板组,components/scm/setting/usePolicyForm.ts,111,字符串字面量/枚举,易,setError(res?.message || '保存失败');
+B5 finance 财务,schemas/finance/invoice.ts,58,表单/对象字段,易,"defaultValue: '普通发票',"
