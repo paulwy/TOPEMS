@@ -176,7 +176,7 @@ pub async fn list_expenses(
     match rows {
         Ok(rows) => {
             let items: Vec<Value> = rows.iter().map(row_to_expense_json).collect();
-            let total: i64 = sqlx::query_scalar(only_own_schema_query!(
+            let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
                 "finance",
                 r#"SELECT COUNT(*) FROM finance.expenses
                    WHERE deleted_at IS NULL AND tenant_id = $4::uuid
@@ -189,7 +189,13 @@ pub async fn list_expenses(
             .bind(tenant_id)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("费用报销列表总数统计失败: {}", e);
+                    return ApiResponse::server_error("获取费用报销列表失败");
+                }
+            };
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
                 "获取费用报销列表成功",
@@ -804,13 +810,19 @@ pub async fn list_budgets(
     match rows {
         Ok(rows) => {
             let items: Vec<Value> = rows.iter().map(row_to_budget_json).collect();
-            let total: i64 = sqlx::query_scalar(only_own_schema_query!(
+            let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
                 "finance",
                 "SELECT COUNT(*) FROM finance.budgets WHERE deleted_at IS NULL"
             ))
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("预算列表总数统计失败: {}", e);
+                    return ApiResponse::server_error("获取预算列表失败");
+                }
+            };
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
                 "获取预算列表成功",
@@ -1320,7 +1332,7 @@ pub async fn list_receivables(
     match rows {
         Ok(rows) => {
             let items: Vec<Value> = rows.iter().map(row_to_receivable_json).collect();
-            let total: i64 = sqlx::query_scalar(
+            let total: i64 = match sqlx::query_scalar(
                 only_own_schema_query!("finance", r#"SELECT COUNT(*) FROM finance.erp_receivables
                    WHERE deleted_at IS NULL AND ($1::text IS NULL OR invoice_no ILIKE $1 OR customer_name ILIKE $1)
                      AND ($2::text IS NULL OR status = $2)"#),
@@ -1329,7 +1341,13 @@ pub async fn list_receivables(
             .bind(&status_filter)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("应收列表总数统计失败: {}", e);
+            return ApiResponse::server_error("获取应收列表失败");
+        }
+    };
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
                 "获取应收列表成功",
@@ -1819,7 +1837,7 @@ pub async fn list_payables(
     match rows {
         Ok(rows) => {
             let items: Vec<Value> = rows.iter().map(row_to_payable_json).collect();
-            let total: i64 = sqlx::query_scalar(
+            let total: i64 = match sqlx::query_scalar(
                 only_own_schema_query!("finance", r#"SELECT COUNT(*) FROM finance.erp_payables
                    WHERE deleted_at IS NULL AND ($1::text IS NULL OR invoice_no ILIKE $1 OR supplier_name ILIKE $1)
                      AND ($2::text IS NULL OR status = $2)"#),
@@ -1828,7 +1846,13 @@ pub async fn list_payables(
             .bind(&status_filter)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("应付列表总数统计失败: {}", e);
+            return ApiResponse::server_error("获取应付列表失败");
+        }
+    };
             ApiResponse::success(
                 PaginatedResponse::new(items, total, page, page_size),
                 "获取应付列表成功",

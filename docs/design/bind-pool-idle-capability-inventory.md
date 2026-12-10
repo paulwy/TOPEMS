@@ -1796,3 +1796,8 @@ TMS 分析 7 处、通告中心 4 处、CRM 商机统计 7 处（另 3 处 warn 
 通告中心 `fail()`/`ok()` helper 由 `Json<Value>` 改 `Response`，19 个 handler 随之改返回类型，
 19 个 op 补 4xx/5xx。DB 静默清单 119/76 → 104/73。
 
+## v290（DB 静默第三刀，585/580，PR #1245）
+
+finance 列表 4 处、mobile 审批 4 处、wms 分析 4 处、finance 对账存在性 3 处改真实 500；
+spec 补 6 个 500 响应项。DB 静默清单 104/73 → 89/69。
+
