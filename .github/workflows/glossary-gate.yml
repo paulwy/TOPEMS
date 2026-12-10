@@ -20,10 +20,12 @@ on:
     branches: [main, develop]
   workflow_dispatch:
 
-# 同一 ref 上新的推送取消旧的一次（门禁只关心最新提交）
+# PR 上同一分支新的推送取消旧的一次（门禁只关心最新提交）；
+# [K32] push 改按 sha 分组且不取消——按 ref 分组时 main 每次推送都会把上一条在跑的
+# 门禁取消（2026-12-10 实测 30 条 cancelled），main 上这条门禁长期没有结论。
 concurrency:
-  group: glossary-gate-${{ github.ref }}
-  cancel-in-progress: true
+  group: glossary-gate-${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

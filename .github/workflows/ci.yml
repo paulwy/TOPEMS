@@ -86,9 +86,13 @@ on:
 # [K31] pull_request 的组按 head_sha 分组：旧 run 卡在 queued（某个 job 排不到 runner）时
 # 会一直占着组，同 ref 的新 run 只能 pending、一个 job 都起不来。按 sha 分组后新 commit
 # 进独立组，可立即开跑；代价是同 PR 旧 commit 的 run 不再被自动取消（见 K31 方向 B 的清扫）。
-# push/schedule 仍按 ref 分组（main 串行，避免每次合并都多跑一整轮 55 个 job）。
+# [K32] push/schedule 改按 sha 分组。按 ref 分组时同组只容 1 running + 1 pending，
+# 新到的 run 会取消那条 pending，而 pending 在组释放后不会自启动——main 连续推送时
+# 每条提交都把自己的上一条顶掉，实测（2026-12-10）28 次提交 → 30 条 cancelled、
+# 1 条 pending 冷冻 15 分钟，main 的 CI 一次都没跑起来。按 sha 分组后每条提交独立排队，
+# cancel-in-progress 对 push 仍为 false，互不取消；代价是 main 每提交多跑一轮。
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
