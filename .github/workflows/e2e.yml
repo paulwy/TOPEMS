@@ -99,9 +99,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    env:
-      DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "DATABASE_URL=postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
@@ -297,9 +297,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    env:
-      DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "DATABASE_URL=postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
@@ -474,9 +474,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    env:
-      DATABASE_URL: postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "DATABASE_URL=postgres://topems_e2e:topems_e2e_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_e2e_baseline" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到

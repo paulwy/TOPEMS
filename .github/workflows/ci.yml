@@ -1004,7 +1004,6 @@ jobs:
     # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
     env:
       POSTGRES_VERSION: '16'
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
     services:
       postgres:
         image: postgres:18-alpine
@@ -1020,6 +1019,8 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-rust
         with:
@@ -2628,7 +2629,6 @@ jobs:
       POSTGRES_VERSION: '16'
       # 本作业不启用 sccache；覆盖全局 RUSTC_WRAPPER，避免 cargo install 调不到二进制。
       RUSTC_WRAPPER: ''
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
     services:
       postgres:
         # baseline schema 含 CREATE EXTENSION vector；本 job 已改为基线恢复 + 前向，
@@ -2646,6 +2646,8 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - name: Static check — migration naming convention
@@ -2841,7 +2843,6 @@ jobs:
       PGHOST: localhost
       PGUSER: topems_test
       PGPASSWORD: topems_test_secret
-      DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_hrm_smoke_test
       HRM_PORT: '18022'
       DEVELOPMENT_MODE: '1'
       APP_ENV: test
@@ -2862,6 +2863,8 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_hrm_smoke_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
