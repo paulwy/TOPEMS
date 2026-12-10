@@ -29,24 +29,37 @@ const getPhases = () => [
 const scaleUnits = ['g', 'kg', 't', 'mL', 'L'];
 const requiredMsg = (field: string) => i18n.t('rd.form_validation.required', { field });
 const experimentSchema = z.object({
-  name: z.string().trim().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k26'))),
-  code: z.string().trim().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k28'))),
+  name: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k26'))),
+  code: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k28'))),
   project_id: z.string().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k30'))),
   formula_id: z.string().optional(),
   experiment_type: z.string().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k33'))),
   phase: z.string().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k34'))),
-  objective: z.string().trim().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k37'))),
-  method: z.string().trim().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k39'))),
-  experimenter: z.string().trim().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k43'))),
-  batch_number: z.string().optional(),
-  scale: z
+  objective: z
     .string()
-    .refine(
-      (val) => !val || parseFloat(val) >= 0,
-      i18n.t('rd.form_validation.non_negative', {
-        field: i18n.t('rd.rs_experiment_create_page.k46'),
-      })
-    ),
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k37'))),
+  method: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k39'))),
+  experimenter: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k43'))),
+  batch_number: z.string().optional(),
+  scale: z.string().refine(
+    (val) => !val || parseFloat(val) >= 0,
+    i18n.t('rd.form_validation.non_negative', {
+      field: i18n.t('rd.rs_experiment_create_page.k46'),
+    })
+  ),
   scale_unit: z.string().optional(),
 });
 const RsExperimentCreatePage: React.FC = () => {

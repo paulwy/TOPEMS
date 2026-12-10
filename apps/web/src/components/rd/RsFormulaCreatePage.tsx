@@ -35,8 +35,14 @@ const statuses = [
 ];
 const requiredMsg = (field: string) => i18n.t('rd.form_validation.required', { field });
 const formulaSchema = z.object({
-  name: z.string().trim().min(1, requiredMsg(i18n.t('rd.rs_formula_create_page.k17'))),
-  code: z.string().trim().min(1, requiredMsg(i18n.t('rd.rs_formula_create_page.k19'))),
+  name: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_formula_create_page.k17'))),
+  code: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_formula_create_page.k19'))),
   version: z.string().optional(),
   project_id: z.string().min(1, requiredMsg(i18n.t('rd.rs_formula_create_page.k21'))),
   status: z.string().optional(),

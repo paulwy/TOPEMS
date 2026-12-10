@@ -26,21 +26,28 @@ const toApiRiskLevel = (raw?: string): string => {
 };
 const requiredMsg = (field: string) => i18n.t('rd.form_validation.required', { field });
 const projectSchema = z.object({
-  name: z.string().trim().min(1, requiredMsg(i18n.t('rd.project_create_page.field.name'))),
-  code: z.string().trim().min(1, requiredMsg(i18n.t('rd.project_create_page.field.code'))),
+  name: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.project_create_page.field.name'))),
+  code: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.project_create_page.field.code'))),
   project_type: z.enum(['RD', 'PRODUCTION', 'DESIGN', 'CONSTRUCTION', 'SERVICE']),
   description: z.string().optional(),
-  leader: z.string().trim().min(1, requiredMsg(i18n.t('rd.project_create_page.field.leader'))),
+  leader: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.project_create_page.field.leader'))),
   start_date: z.string().min(1, requiredMsg(i18n.t('rd.project_create_page.field.start_date'))),
   end_date: z.string().optional(),
-  budget: z
-    .string()
-    .refine(
-      (val) => !val || parseFloat(val) >= 0,
-      i18n.t('rd.form_validation.non_negative', {
-        field: i18n.t('rd.project_create_page.field.budget'),
-      })
-    ),
+  budget: z.string().refine(
+    (val) => !val || parseFloat(val) >= 0,
+    i18n.t('rd.form_validation.non_negative', {
+      field: i18n.t('rd.project_create_page.field.budget'),
+    })
+  ),
   risklevel: z.string().optional(),
   priority: z.union([z.string(), z.number()]).optional(),
 });

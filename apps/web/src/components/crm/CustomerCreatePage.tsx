@@ -104,9 +104,7 @@ const CustomerCreatePage: React.FC = () => {
     onError: (err: unknown) => {
       logger.error('Failed to create customer:', err);
       error(
-        err instanceof Error && err.message
-          ? err.message
-          : t('crm.customerCreate.msg_create_error')
+        err instanceof Error && err.message ? err.message : t('crm.customerCreate.msg_create_error')
       );
     },
   });
