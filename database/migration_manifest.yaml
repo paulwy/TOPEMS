@@ -5145,22 +5145,22 @@ backfilled_legacy_versions:
     note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
   - version: "20261210140000"
     file: "database/migrations/20261210140000_erp_internal_cash_transfer.sql"
-    status: to_apply
-    ledger_evidence: "未应用：version 20261210140000 > prod 账本 max，随 PR 合并后 apply-forward --only 落地，落地后回填 success 行 sha384。"
+    status: applied
+    ledger_evidence: "2026-12-10 10:50:50 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=c329bc3b20e6a41c616038f19bf21899c5c26c9576713466cd325de773aa7c7dbbe14b76d115aa1504bbd063720024de。复核：erp.internal_transactions.cash_flow_item 列与两条 CHECK 在位。"
     effect: "erp.internal_transactions 加一列 cash_flow_item varchar(16)，两条 CHECK：取值收在 operating/investing/financing 封闭集合；transaction_type=cash_transfer 时该列必填。加列可空、约束幂等（DO $$ 判 pg_constraint），不重建表、不回填数据。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS、ADD CONSTRAINT（幂等包裹）与 COMMENT ON COLUMN。"
     note: "内部资金划转在合并层面必须从现金流量三项里双向冲回，冲哪一项无法由金额推导，故由台账显式声明；资产负债表侧不产生额外抵消（现金等额、往来已由 current_account 处理）。回滚脚本见 database/rollback 同名文件。"
   - version: "20261210130000"
     file: "database/migrations/20261210130000_finance_cash_flow_tagging.sql"
-    status: to_apply
-    ledger_evidence: "未应用：version 20261210130000 > prod 账本 max，随 PR 合并后 apply-forward --only 落地，落地后回填 success 行 sha384。"
+    status: applied
+    ledger_evidence: "2026-12-10 03:05:55 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=08c6d912052e2b2c9a8a44a007f2c829134b2977526f017a799b8d854a75cb914b360d8482144f0453a49344637fc3a1。复核：finance.core_finance_voucher_lines / core_finance_ledger 各含 cash_flow_item 列与三条取值 CHECK。"
     effect: "finance.core_finance_voucher_lines 与 finance.core_finance_ledger 各加一列 cash_flow_item varchar(20)（录入侧在现金类科目行上打现金流量项目标记，过账时带到 ledger），两条 CHECK 约束把可取值收在 operating/investing/financing 封闭集合，加列与约束均 IF NOT EXISTS / 先删后建之外不重建表，列可空以兼容存量凭证。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS、ADD CONSTRAINT（新增列可空，存量行不受影响）与 COMMENT ON COLUMN。无数据回填。"
     note: "合并报表现金流量三项长期返回 null 的根因是凭证行没有现金流量项目标记；本迁移只补数据载体，录入侧打标与取数汇总在同 PR 代码侧完成。合并现金流量表本身（三张主表 + 内部现金抵消）不在本迁移范围。"
   - version: "20261210120000"
     file: "database/migrations/20261210120000_erp_consolidation_account_mapping.sql"
-    status: to_apply
-    ledger_evidence: "未应用：version 20261210120000 > prod 账本 max 20261210093000，随 PR 合并后 apply-forward --only 落地，落地后回填 success 行 sha384。"
+    status: applied
+    ledger_evidence: "2026-12-10 00:46:04 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=ba83e5d5a985c9abeaa640ed67a691c93f0180af2c05dc1b3d340e7333cadf9a7afe6afe9a85f2db55a81e450b741393。复核：erp.consolidation_account_mapping 已建，ENABLE+FORCE RLS 四条策略在位；空表=使用代码内置准则默认映射。"
     effect: "建 erp.consolidation_account_mapping（租户级科目→报表项目映射：account_prefix / report_field / balance_side / enabled），唯一索引按 (tenant_id, account_prefix) 且仅未删除行；ENABLE + FORCE RLS，四条策略复用具身表同口径的 erp.group_tenant_of(app.tenant_id) 与 app.rls_system 旁路。空表语义为「使用代码内置准则默认映射」。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；CREATE TABLE/INDEX IF NOT EXISTS、COMMENT、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS + CREATE POLICY（幂等）。无显式事务块。"
     note: "合并报表 P1 收口：映射从 Rust 常量改为租户配置表，避免单一租户口径被写死；代码保留准则默认表兜底，未登记科目仍显式报错。2026-12-10 版本号 20261209223000 → 20261210120000：prod 账本已被 20261210093000 推到更高位，原号成为插队（apply-forward 正常模式永不扫描），仅改文件名与注释、SQL 语义不变。"
@@ -5173,8 +5173,8 @@ backfilled_legacy_versions:
     note: "2026-12-09 audit-rls-coverage --gate 检出两张有 tenant_id 却 relrowsecurity=f 的表，按 W7 严格模板收紧，不登记例外。"
   - version: "20261210170000"
     file: "database/migrations/20261210170000_core_workflow_instances_status_notnull.sql"
-    status: to_apply
-    ledger_evidence: "待应用：version 20261210170000 > prod 账本 max 20261210160000（2026-12-10 13:45:49 本窗口刚应用完前两条）；本地 topems 已验证：事务内试跑输出 UPDATE 0 / ALTER COLUMN ×2，ROLLBACK 后无残留。"
+    status: applied
+    ledger_evidence: "2026-12-11 02:13:08 生产 topems_prod success（apply-forward --ssh-host --prod --anchor 20261210160000 --only 20261210170000 --defer 20261203000000 --allow-destructive=20261210170000，票据 CHG-2026-1210-STATUS-NOTNULL）；账本 sha384=7cf4aed1f2c13f45abc2b8c3f26a923d9da81d7a7536465211dde669de008f6d878b1d69bcd7ccbfd664adfaf4539faa。预演 UPDATE 0 行（上限 10000）；施工前 pg_dump -t public.core_workflow_instances 存档（0 行）；复核 information_schema：status is_nullable=NO。"
     effect: "把 public.core_workflow_instances.status 的约束收回数据库：先把存量 NULL 回填为列默认值 'pending'（幂等，WHERE status IS NULL），再 SET DEFAULT 'pending' 与 SET NOT NULL。生产该表 0 行、0 个 NULL，回填为 no-op；收益是未来写 NULL 直接报错，不再依赖应用侧 COALESCE(status,'pending') 兜底。"
     destructive_scan: "1 条 UPDATE（status IS NULL 回填），带 destructive-gate: allow、kind=UPDATE、max-rows=10000、expires=2027-03-31、backup 与 note；其余为 DO 块前置断言（表/列存在性，缺失即 RAISE）、SET DEFAULT、SET NOT NULL。"
     note: "本表 FORCE ROW LEVEL SECURITY + tenant 隔离策略，不带 app.rls_system 时 UPDATE 会静默命中 0 行，故迁移开头 set_config('app.rls_system','on', true)（事务内局部）。回滚只 DROP NOT NULL，不回滚数据：'pending' 是合法状态，改回 NULL 会重新引入 COALESCE 兜底。"
