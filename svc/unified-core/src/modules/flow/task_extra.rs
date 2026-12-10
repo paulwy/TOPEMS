@@ -5,8 +5,10 @@
 //! 设计原则：只做「当前引擎能表达的动作」——加签/会签就是在同节点追加待办任务，
 //! 退回/跳转就是在新节点生成待办任务；不伪造流程引擎的节点流转。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -18,15 +20,20 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "code": code, "message": msg, "data": null }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "code": code, "message": msg, "data": null })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "code": 0, "message": "", "data": data }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "code": 0, "message": "", "data": data })).into_response()
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -108,7 +115,7 @@ struct TaskCtx {
 async fn load_task(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     task_id: Uuid,
-) -> Result<TaskCtx, Json<Value>> {
+) -> Result<TaskCtx, Response> {
     match sqlx::query(
         "SELECT instance_id, node_id, assignee_id, status FROM public.core_workflow_tasks WHERE id = $1 AND deleted_at IS NULL",
     )
@@ -172,7 +179,7 @@ pub async fn add_sign(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<AddSignBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -250,7 +257,7 @@ pub async fn counter_sign(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<CounterSignBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -323,7 +330,7 @@ pub async fn reassign(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<ReassignBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -382,7 +389,7 @@ pub async fn transfer(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<TransferBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -443,7 +450,7 @@ pub async fn withdraw(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<WithdrawBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -502,7 +509,7 @@ pub async fn return_task(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<ReturnBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -598,7 +605,7 @@ pub async fn jump(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<JumpBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -667,7 +674,7 @@ pub async fn task_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -720,7 +727,7 @@ pub async fn save_task_form(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<FormBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
