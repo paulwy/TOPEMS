@@ -677,9 +677,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres
       DB_TEST_PASSWORD: postgres
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-rust
         with:
@@ -1050,12 +1051,9 @@ jobs:
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 60
-    env:
-      # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
-      # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
-      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-
+    # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
+    # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
+    # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
     services:
       postgres:
         image: postgres:18-alpine
@@ -1082,6 +1080,9 @@ jobs:
           --health-retries 5
 
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+        run: echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
@@ -1156,12 +1157,6 @@ jobs:
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && ((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 110
-    env:
-      # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
-      # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库。
-      TEST_DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-      TOPEMS_TEST_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-
     services:
       postgres:
         image: postgres:18-alpine
@@ -1188,6 +1183,9 @@ jobs:
           --health-retries 5
 
     steps:
+      - name: Resolve postgres DSN（宿主随机端口）
+        run: echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+        run: echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
