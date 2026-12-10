@@ -1,0 +1,40 @@
+name: Sweep Stale Runs
+
+# K31 方向 B：清扫「已被同分支更新 run 取代」的 queued / pending run。
+# 这些 run 不是 K25 的僵尸（它们是如实排队），但会一直占队头与并发组，
+# 让同 ref 的新 run 只能 pending。口径与守卫全在 scripts/ci/sweep-stale-runs.py。
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只打印计划，不真取消'
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: sweep-stale-runs
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Sweep · 旧 queued run 清扫
+    runs-on: [self-hosted, linux, x64, topems-ci]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Sweep superseded queued runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 scripts/ci/sweep-stale-runs.py -v
+          else
+            python3 scripts/ci/sweep-stale-runs.py --apply -v
+          fi

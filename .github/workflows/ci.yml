@@ -83,8 +83,12 @@ on:
 # 2026-12-07 再调：push 不取消（每条合入都要有跑完的结论），PR 仍取消自己的过期 run；
 # 完整结果仍由 schedule 02:00 UTC 夜间全量与手动 workflow_dispatch（skip_rust=false）
 # 兜底，且这两条路径永不取消。
+# [K31] pull_request 的组按 head_sha 分组：旧 run 卡在 queued（某个 job 排不到 runner）时
+# 会一直占着组，同 ref 的新 run 只能 pending、一个 job 都起不来。按 sha 分组后新 commit
+# 进独立组，可立即开跑；代价是同 PR 旧 commit 的 run 不再被自动取消（见 K31 方向 B 的清扫）。
+# push/schedule 仍按 ref 分组（main 串行，避免每次合并都多跑一整轮 55 个 job）。
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
