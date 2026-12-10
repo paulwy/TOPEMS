@@ -464,7 +464,7 @@ else
       rsync -a --delete "$WT/apps/web/dist/" "$web_dir/web/"
       tar czf "$DIR/webpkg/${web_name}.tar.gz" -C "$DIR/webpkg" "$web_name"
       if scp -q "$DIR/webpkg/${web_name}.tar.gz" "$PROD:/tmp/${web_name}.tar.gz" \
-         && ssh -o BatchMode=yes "$PROD" "set -e; mkdir -p ~/TOPEMS/dist; rm -rf ~/TOPEMS/dist/${web_name}; tar xzf /tmp/${web_name}.tar.gz -C ~/TOPEMS/dist; cd ~/TOPEMS/dist && ln -sfn ${web_name} current; rm -f /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
+         && ssh -o BatchMode=yes "$PROD" "set -e; mkdir -p ~/TOPEMS/dist; rm -rf ~/TOPEMS/dist/${web_name}; tar xzf /tmp/${web_name}.tar.gz -C ~/TOPEMS/dist; cd ~/TOPEMS/dist && ln -sfn ${web_name} .current.new && mv -fh .current.new current; rm -f /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
         if [ "$(ssh -o BatchMode=yes "$PROD" "curl -sk -o /dev/null -w '%{http_code}' --max-time 8 https://localhost/" 2>/dev/null)" = "200" ]; then
           printf '%s\n' "$MAIN_SHORT" > "$DIR/last_web_sha"
           ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO && bash scripts/ops/deploy-record.sh --kind web --target ${web_name} --note '快车道自动发布（前端静态 ${MAIN_SHORT}）'" >/dev/null 2>&1 || true
