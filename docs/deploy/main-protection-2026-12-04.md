@@ -47,3 +47,11 @@ gh api repos/paulwy/TOPEMS/codeowners/errors
 gh api --method DELETE repos/paulwy/TOPEMS/rulesets/28758341
 ```
 回滚后 main 恢复直推能力，CODEOWNERS 留存无副作用。
+
+## 2026-12-11 补记：bypass_actors 曾被清空并恢复为 RepositoryRole admin
+
+- 实测 `GET /repos/paulwy/TOPEMS/rulesets/28758341` 返回 `bypass_actors = []`，与上文 §已落地配置 / §决策记录第 2 条记录的 `paulwy … always` 不一致。
+- 后果：`gh pr merge --admin`、REST `PUT /pulls/:n/merge` 均返回 `Waiting on code owner review from topmap163`（405）。`enforce_admins=false` 在这里不起作用——ruleset 的 `bypass_actors` 为空时对所有人同等生效，包括 admin。
+- 处理：把 `bypass_actors` 恢复为 `{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}`（`RepositoryRole` 5 = admin）。规则本体未动：`deletion`、`non_fast_forward`、`pull_request`（1 approval + require_code_owner_review + require_last_push_approval + required_review_thread_resolution）。
+- 口径：日常仍走 PR + 评审；admin 绕过只用于「评审人离线且必须立刻落 main」的窗口，用过之后必须在本文件补记一条。
+- 遗留风险：`paulwy` 与 `topmap163` 同属一人，code-owner review 实质是「换个身份点一下」，不是第三方复核。真正的第三方评审尚未引入，这条在引入前一直成立。
