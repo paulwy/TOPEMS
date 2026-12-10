@@ -1875,3 +1875,9 @@ form.rs 18 个 + form_instance.rs 14 个 handler 由 `Json<Value>` 改 `Response
 instance_extra 12 个 + task_extra 9 个 handler 由 `Json<Value>` 改 `Response`，
 spec 补 20 个 500。flow 模块 `-> Json<Value>` 清零；全仓剩 6 处（dashboard_module 3、
 ai settings 1、integration 测试桩 2）。
+
+## v303（AI 配置与 dashboard，585/580，PR #1331）
+
+get_settings / financial_summary / account_balance 改 `Response`，缺租户 400、DB 与事务失败 500、
+provider 未注册 503；顺手清掉 `let _ = commit` 与 `.unwrap_or(0.0)` 两处静默。
+spec 补 ai settings 的 400/500 与 dashboard 两 op 的 503。全仓 `-> Json<Value>` 仅剩集成测试桩 2 处。

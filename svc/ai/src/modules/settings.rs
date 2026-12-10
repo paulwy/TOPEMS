@@ -5,7 +5,7 @@ use axum::{
     Json,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::json;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
 
@@ -38,48 +38,45 @@ pub struct UpdateAiSettingsRequest {
     path = "/api/ai/settings",
     tag = "AI",
     responses(
-        (status = 200, description = "获取成功", body = Value)
+        (status = 200, description = "获取成功", body = serde_json::Value)
     )
 )]
 pub async fn get_settings(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
-) -> Json<Value> {
-    // 从请求头获取租户ID
+) -> Response {
+    // 从请求头获取租户ID（缺失即请求错误，不能以 200 + 默认配置冒充成功）
     let tenant_id = match get_tenant_id_from_header(&state).await {
         Some(id) => id,
-        None => {
-            // 如果没有租户ID，返回默认配置
-            return Json(json!({
-                "success": true,
-                "data": {
-                    "default_model": "gpt-3.5-turbo",
-                    "max_tokens": 4096,
-                    "temperature": 0.7,
-                    "enable_streaming": true,
-                    "enable_function_calling": true,
-                    "available_models": ["gpt-3.5-turbo", "gpt-4", "claude-3-opus", "claude-3-sonnet"]
-                }
-            }));
-        }
+        None => return missing_tenant_response(),
     };
 
     // 从数据库查询配置
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(json!({
-            "success": false,
-            "message": "数据库事务上下文缺失"
-        }));
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({
+                "success": false,
+                "code": 500,
+                "message": "数据库事务上下文缺失"
+            })),
+        )
+            .into_response();
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("获取AI配置失败: {}", e);
-            return Json(json!({
-                "success": false,
-                "message": format!("获取AI配置失败: {}", e)
-            }));
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "success": false,
+                    "code": 500,
+                    "message": "获取AI配置失败"
+                })),
+            )
+                .into_response();
         }
     };
     let result = sqlx::query!(
@@ -91,7 +88,18 @@ pub async fn get_settings(
 
     match result {
         Ok(Some(row)) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交AI配置读事务失败: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({
+                        "success": false,
+                        "code": 500,
+                        "message": "提交AI配置读事务失败"
+                    })),
+                )
+                    .into_response();
+            }
             let available_models: Vec<String> =
                 serde_json::from_value(row.available_models).unwrap_or_default();
             Json(json!({
@@ -105,16 +113,40 @@ pub async fn get_settings(
                     "available_models": available_models
                 }
             }))
+            .into_response()
         }
         Ok(None) => {
-            // 如果没有配置，插入默认配置
-            let _ = sqlx::query!(
+            // 如果没有配置，插入默认配置；插入或提交失败即真实故障，不得回退成"默认配置"掩盖
+            if let Err(e) = sqlx::query!(
                 "INSERT INTO ai.ai_settings (tenant_id) VALUES ($1) ON CONFLICT (tenant_id) DO NOTHING",
                 tenant_id
             )
             .execute(&mut scope)
-            .await;
-            let _ = scope.commit().await;
+            .await
+            {
+                tracing::error!("初始化AI默认配置失败: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({
+                        "success": false,
+                        "code": 500,
+                        "message": "初始化AI默认配置失败"
+                    })),
+                )
+                    .into_response();
+            }
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交AI默认配置事务失败: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({
+                        "success": false,
+                        "code": 500,
+                        "message": "提交AI默认配置事务失败"
+                    })),
+                )
+                    .into_response();
+            }
 
             // 返回默认配置
             Json(json!({
@@ -128,13 +160,19 @@ pub async fn get_settings(
                     "available_models": ["gpt-3.5-turbo", "gpt-4", "claude-3-opus", "claude-3-sonnet"]
                 }
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("获取AI配置失败: {}", e);
-            Json(json!({
-                "success": false,
-                "message": format!("获取AI配置失败: {}", e)
-            }))
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "success": false,
+                    "code": 500,
+                    "message": "获取AI配置失败"
+                })),
+            )
+                .into_response()
         }
     }
 }
@@ -147,7 +185,7 @@ pub async fn get_settings(
     tag = "AI",
     request_body = UpdateAiSettingsRequest,
     responses(
-        (status = 200, description = "更新成功", body = Value)
+        (status = 200, description = "更新成功", body = serde_json::Value)
     )
 )]
 pub async fn update_settings(
@@ -214,10 +252,21 @@ pub async fn update_settings(
     )
     .fetch_one(&mut scope)
     .await;
-    let _ = scope.commit().await;
 
     match result {
         Ok(row) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交AI配置更新事务失败: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({
+                        "success": false,
+                        "code": 500,
+                        "message": "提交AI配置更新事务失败"
+                    })),
+                )
+                    .into_response();
+            }
             let available_models: Vec<String> =
                 serde_json::from_value(row.available_models).unwrap_or_default();
             Json(json!({
@@ -235,11 +284,15 @@ pub async fn update_settings(
         }
         Err(e) => {
             tracing::error!("更新AI配置失败: {}", e);
-            Json(json!({
-                "success": false,
-                "message": format!("更新AI配置失败: {}", e)
-            }))
-            .into_response()
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "success": false,
+                    "code": 500,
+                    "message": "更新AI配置失败"
+                })),
+            )
+                .into_response()
         }
     }
 }
