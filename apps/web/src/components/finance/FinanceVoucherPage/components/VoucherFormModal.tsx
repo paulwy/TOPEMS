@@ -5,6 +5,7 @@ import { Plus, X } from 'lucide-react';
 import { ActionButton, FormField, FormSelect, Dialog, CurrencyField } from '@/components/common';
 import type { VoucherItemRequest, AccountingSubject } from '@/api/finance';
 import { localizedName } from '@/utils/i18n';
+import { isCashAccount } from '@/utils/finance/cashFlow';
 
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
@@ -244,6 +245,30 @@ const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
                   placeholder={t(
                     'finance.finance_voucher_page_components__voucher_form_modal.name'
                   )}
+                />
+                <FormSelect
+                  name={`cash_flow_item_${index}`}
+                  label=''
+                  value={item.cash_flow_item || ''}
+                  disabled={!isCashAccount(item.subject_code)}
+                  placeholder={t('finance.voucher_create_page.cash_flow_item')}
+                  onChange={(value) =>
+                    updateVoucherItem(index, 'cash_flow_item', String(value ?? ''))
+                  }
+                  options={[
+                    {
+                      value: 'operating',
+                      label: t('finance.voucher_create_page.cash_flow_operating'),
+                    },
+                    {
+                      value: 'investing',
+                      label: t('finance.voucher_create_page.cash_flow_investing'),
+                    },
+                    {
+                      value: 'financing',
+                      label: t('finance.voucher_create_page.cash_flow_financing'),
+                    },
+                  ]}
                 />
                 <CurrencyField
                   name={`debit_amount_${index}`}
