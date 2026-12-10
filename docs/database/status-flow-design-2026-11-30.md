@@ -102,33 +102,33 @@
 值集：`draft`、`running`、`failed`、`completed`
 
 初始值：
-- `draft` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:405` · `create_comparison()`
+- `draft` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:408` · `create_comparison()`
 
 迁移边：
-- 任意 → `running` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:771` · `run_comparison()`
-- 任意 → `failed` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:836` · `run_comparison()`
-- 任意 → `completed` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:856` · `run_comparison()`
+- 任意 → `running` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:738` · `run_comparison()`
+- 任意 → `failed` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:803` · `run_comparison()`
+- 任意 → `completed` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:820` · `run_comparison()`
 
 ### `bi.analytics_comparison_results.status`
 
 值集：`success`
 
 初始值：
-- `success` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:818` · `run_comparison()`
+- `success` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:785` · `run_comparison()`
 
 ### `bi.analytics_datasets.status`
 
 值集：`published`
 
 迁移边：
-- 任意 → `published` ← `svc/analytics/src/modules/bi/dataset.rs:598` · `publish_dataset()`
+- 任意 → `published` ← `svc/analytics/src/modules/bi/dataset.rs:569` · `publish_dataset()`
 
 ### `bi.analytics_datasources.status`
 
 值集：`active`
 
 迁移边：
-- 任意 → `active` ← `svc/analytics/src/modules/bi/datasource.rs:1063` · `refresh_datasource()`
+- 任意 → `active` ← `svc/analytics/src/modules/bi/datasource.rs:1009` · `refresh_datasource()`
 
 被判断过（说明有分支语义）：`running`
 
@@ -153,16 +153,16 @@
 值集：`pending`
 
 迁移边：
-- 任意 → `pending` ← `svc/communication/src/notification.rs:6215` · `retry_delivery()`
-- failed → `pending` ← `svc/communication/src/notification.rs:6574` · `retry_all_failed()`
+- 任意 → `pending` ← `svc/communication/src/notification.rs:7036` · `retry_delivery()`
+- failed → `pending` ← `svc/communication/src/notification.rs:7440` · `retry_all_failed()`
 
 ### `communication.core_notification_subscriptions.status`
 
 值集：`paused`、`active`
 
 迁移边：
-- 任意 → `paused` ← `svc/communication/src/notification.rs:5506` · `pause_subscription()`
-- 任意 → `active` ← `svc/communication/src/notification.rs:5578` · `resume_subscription()`
+- 任意 → `paused` ← `svc/communication/src/notification.rs:6235` · `pause_subscription()`
+- 任意 → `active` ← `svc/communication/src/notification.rs:6322` · `resume_subscription()`
 
 ### `communication.notification_channels.status`
 
