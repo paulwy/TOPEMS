@@ -2261,6 +2261,32 @@ spec 递归 diff 只落上述 5 个 op；池 v292 585/580，P0 0 / P1 2；
 `nextest`：erp 1901 passed、hrm 678 passed，finance 失败 305 项均为 `28P01` 与既有基线
 `financial_reports_fake_data_ratchet`。
 
+## 第六十七批：分页 total 静默——7 个模块 10 处失败改真实 500（v293，PR #1278）
+
+### 处理
+
+10 处形态完全一致：列表先查 items、再单独查 `COUNT(*)` 作分页 total，后者 `.unwrap_or(0)`。
+失败时接口 200 + 「共 0 条」，用户以为是没数据。统一改 `tracing::error!` + 真实 500：
+
+- `svc/communication/src/notification_provider.rs` `list_providers`、`notification_webhook.rs` `list_webhooks`
+  （两者已用 `fail()` helper，改 `fail(500, ..)`）；
+- `svc/crm/src/modules/customer.rs` `list_customers`；
+- `svc/hrm/src/modules/directory.rs` `list_directory`（企业通讯录）；
+- `svc/scm/src/modules/mrp_plan.rs` `list_plans`；
+- `svc/srm/src/modules/bidding.rs` `list_biddings`、`inquiry.rs` `list_inquiries`；
+- `svc/wms/src/modules/batch.rs`、`serial_number.rs`、`transfer_order.rs` 三个列表。
+
+同函数连带：`crm/customer.rs` 的列表主体查询原先 `Err(e) => vec![]`（失败返回空列表，
+而 total 仍可能是真值，前端会看到「共 N 条但一条都没有」），一并改 500。
+
+- `docs/api/openapi.json`：补 9 个 op 的 500（biddings 此前已声明）；规模仍 `4257/5784`。
+- `docs/quality/silent-db-default-inventory.md`：63 处 / 57 文件 → **53 处 / 47 文件**。
+
+### 本批结论（第六十七批）
+
+六个 crate `cargo check` 全 0 error / 0 warning；全仓 fmt PASS；五个门禁全 PASS；
+池 v293 585/580，P0 0 / P1 2；`nextest` 396 / 1070 / 678 / 1087 / 1105 / 1220 项全部通过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

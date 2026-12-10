@@ -275,12 +275,18 @@ pub async fn list_customers(
     .bind(page_size)
     .bind(offset);
 
-    let total: i64 = count_qb.fetch_one(&mut **txn).await.unwrap_or(0);
+    let total: i64 = match count_qb.fetch_one(&mut **txn).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询客户总数失败: {}", e);
+            return ApiResponse::server_error("查询客户总数失败");
+        }
+    };
     let items: Vec<Customer> = match list_qb.fetch_all(&mut **txn).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!(?e, "crm list_customers decode failed");
-            vec![]
+            return ApiResponse::server_error("查询客户列表失败");
         }
     };
 

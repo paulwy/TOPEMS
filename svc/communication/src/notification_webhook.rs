@@ -168,7 +168,7 @@ pub async fn list_webhooks(
                 return fail(500, "查询 Webhook 失败");
             }
         };
-        let total: i64 = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        let total: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
             "public",
             "SELECT COUNT(*) FROM public.core_notification_webhooks WHERE tenant_id = $1 AND deleted_at IS NULL AND ($2::boolean IS NULL OR is_enabled = $2)"
         ))
@@ -176,7 +176,13 @@ pub async fn list_webhooks(
         .bind(params.enabled)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询 Webhook 总数失败: {}", e);
+                return fail(500, "查询 Webhook 总数失败");
+            }
+        };
         ok(json!({
             "items": rows.iter().map(webhook_row).collect::<Vec<_>>(),
             "total": total,
