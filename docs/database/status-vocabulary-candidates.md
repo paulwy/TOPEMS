@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-10T03:27:06.685Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-10T09:01:41.233Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、532 个不同值
+- 前端：41 个域、530 个不同值
 - 后端：29 个服务、703 个不同值
-- 代码用到但库内无任何约束覆盖的值：886 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：884 个（前端+后端合计）
 
 ## 前端词表
 
@@ -30,7 +30,7 @@
 | erp | 28 | 63 | 21 |
 | finance | 27 | 83 | 14 |
 | gis | 1 | 11 | 0 |
-| hrm | 19 | 52 | 9 |
+| hrm | 17 | 48 | 7 |
 | iam | 1 | 2 | 0 |
 | im | 4 | 4 | 4（该 schema 无任何 status 约束） |
 | integration | 7 | 22 | 4 |
@@ -118,7 +118,7 @@ active(11)
 
 ### hrm
 
-active(15)、pending(8)、**normal**(3)、inactive(3)、**draft**(3)、completed(3)、**resigned**(2)、**calculated**(2)、**paid**(2)、in_progress(2)、**leave**(1)、archived(1)、**probation**(1)、approved(1)、rejected(1)、**success**(1)、**in_review**(1)、registered(1)、failed(1)
+active(14)、pending(8)、**normal**(3)、inactive(3)、**draft**(3)、completed(3)、**calculated**(2)、**paid**(2)、in_progress(2)、**leave**(1)、archived(1)、approved(1)、rejected(1)、**success**(1)、**in_review**(1)、registered(1)、failed(1)
 
 ### iam
 
