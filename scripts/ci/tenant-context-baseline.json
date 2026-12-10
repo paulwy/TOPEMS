@@ -1,5 +1,5 @@
 {
-  "_comment": "存量基线（按文件计数）。只允许下降；新增违规必须改代码或加 // tenant-system: 说明。 2026-12-10 手工下调 24 处：pm/mobile/gis 的 state.pool 字段类型是 Db（受守卫句柄），R2 判据已按 handler 的 State 类型解析后豁免（selftest 5 态自证），条目一并删除以收紧棘轮。",
+  "_comment": "存量基线（按文件计数）。只允许下降；新增违规必须改代码或加 // tenant-system: 说明。 2026-12-10 手工下调 24 处：pm/mobile/gis 的 state.pool 字段类型是 Db（受守卫句柄），R2 判据已按 handler 的 State 类型解析后豁免（selftest 5 态自证），条目一并删除以收紧棘轮。 2026-12-10 手工下调 40 处：unified-core 的 IAM 审计/会话/权限路径改走受守卫 Db 与请求事务（audit_logs 走 scope_system；access_log/system_audit 复用 state.db；update_user_permissions 复用请求 txn；auth 的 7 处预认证事务逐条 // tenant-system 登记），条目一并删除以收紧棘轮。",
   "generated_at": "2026-12-07T13:37:11.805Z",
   "rules": {
     "r1": "event_handlers 内使用 scope_system / scope_read_system（无登记注释）",
@@ -32,16 +32,7 @@
     "svc/server/src/modules/qms_real_module.rs": 2,
     "svc/unified-core/src/modules/doc/governance_handlers.rs": 1,
     "svc/unified-core/src/modules/doc/handlers.rs": 29,
-    "svc/unified-core/src/modules/iam/auth.rs": 7,
-    "svc/unified-core/src/modules/iam/user/access_log.rs": 5,
-    "svc/unified-core/src/modules/iam/user/batch.rs": 2,
-    "svc/unified-core/src/modules/iam/user/crud.rs": 7,
-    "svc/unified-core/src/modules/iam/user/profile_ext.rs": 6,
-    "svc/unified-core/src/modules/iam/user/roles.rs": 4,
-    "svc/unified-core/src/modules/iam/user/status.rs": 4,
-    "svc/unified-core/src/modules/iam/user_permission.rs": 1,
-    "svc/unified-core/src/modules/migration/handlers.rs": 3,
-    "svc/unified-core/src/modules/system_audit/mod.rs": 4
+    "svc/unified-core/src/modules/migration/handlers.rs": 3
   },
   "r3": {},
   "r4": {}

@@ -266,22 +266,16 @@ pub async fn update_user_permissions(
         return err_json(404, "用户不存在");
     }
 
-    // 事务：删除现有角色关联，添加新角色关联
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
-        Err(e) => {
-            tracing::error!("开始事务失败: {}", e);
-            return err_json(500, &format!("开始事务失败: {}", e));
-        }
-    };
-
-    // 删除现有用户角色关联
+    // 删除现有角色关联 + 添加新角色关联，复用本请求已开启的 RLS 事务（`rls_scope`）。
+    //
+    // 此前这里在请求事务仍被 `guard` 持有时又 `state.pool.begin()` 开第二条事务：
+    // 一个请求占两条连接，且外层请求事务回滚覆盖不到这条写入（§17.2）。
+    // 失败分支返回 5xx，由 tenant 中间件统一回滚本请求事务。
     if let Err(e) = sqlx::query("DELETE FROM public.core_user_roles WHERE user_id = $1")
         .bind(user_uuid)
-        .execute(&mut *tx)
+        .execute(&mut rls_scope)
         .await
     {
-        let _ = tx.rollback().await;
         tracing::error!("删除用户角色关联失败: {}", e);
         return err_json(500, &format!("删除用户角色关联失败: {}", e));
     }
@@ -294,22 +288,15 @@ pub async fn update_user_permissions(
         )
         .bind(user_uuid)
         .bind(role_uuid)
-        .execute(&mut *tx)
+        .execute(&mut rls_scope)
         .await
         {
-            let _ = tx.rollback().await;
             tracing::error!("添加用户角色关联失败: {}", e);
             return err_json(
                 500,
                 &format!("添加用户角色关联失败: {}", e),
             );
         }
-    }
-
-    // 提交事务
-    if let Err(e) = tx.commit().await {
-        tracing::error!("提交事务失败: {}", e);
-        return err_json(500, &format!("提交事务失败: {}", e));
     }
 
     topems_shared_auth::invalidate_user_permission_cache(user_uuid);

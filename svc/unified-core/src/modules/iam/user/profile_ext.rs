@@ -375,7 +375,7 @@ pub async fn update_current_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update",
                 "user",
@@ -394,7 +394,7 @@ pub async fn update_current_user(
                 topems_shared_core::response::error_value(500, &format!("更新当前用户失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update",
                 "user",
@@ -579,7 +579,7 @@ pub async fn change_my_password(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "change_password",
                 "user",
@@ -598,7 +598,7 @@ pub async fn change_my_password(
                 topems_shared_core::response::error_value(500, &format!("修改密码失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "change_password",
                 "user",
@@ -744,7 +744,7 @@ pub async fn update_my_avatar(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update_avatar",
                 "user",
@@ -763,7 +763,7 @@ pub async fn update_my_avatar(
                 topems_shared_core::response::error_value(500, &format!("更新头像失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update_avatar",
                 "user",

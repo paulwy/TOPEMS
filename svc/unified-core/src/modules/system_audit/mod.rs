@@ -13,7 +13,6 @@ use uuid::Uuid;
 
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginatedResponse;
-use topems_shared_db::scope::Db;
 
 // ─── Models ──────────────────────────────────────────────────────────────────
 
@@ -112,7 +111,9 @@ pub async fn list_audit_logs(
         .and_then(|s| Uuid::parse_str(&s).ok());
     let search = params.search.clone().unwrap_or_default();
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -207,7 +208,9 @@ pub async fn get_audit_log(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<AuditLog> {
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -269,7 +272,9 @@ pub async fn export_audit_logs(
         .and_then(|s| Uuid::parse_str(&s).ok());
     let search = params.search.clone().unwrap_or_default();
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -360,7 +365,9 @@ pub async fn get_audit_stats(
         .clone()
         .unwrap_or_else(|| "action".to_string());
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
