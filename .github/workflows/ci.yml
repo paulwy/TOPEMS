@@ -129,7 +129,11 @@ jobs:
   changes:
     name: Detect Changes
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
+    # [K34] 纯 git diff + paths-filter，托管 3~5 秒跑完，零语义变化。放在自托管池上是
+    # 每个 run 的全局串行瓶颈：它是绝大多数 job 的 needs，抢不到 lane-2 槽时整条 run
+    # 连一个 job 都物化不出来（2026-12-10 实测 main 上 4 条 run 同时 queued、首 job
+    # `Detect Changes` 全部待分配，而池里 6 台 lane-2 都 busy）。
+    runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.decide.outputs.rust }}
       frontend: ${{ steps.decide.outputs.frontend }}
