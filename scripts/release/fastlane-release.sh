@@ -38,6 +38,9 @@ TIP_AGE_SEC="${TOPEMS_FASTLANE_TIP_AGE:-0}"               # 默认不冷却：�
 MAX_PER_HOUR="${TOPEMS_FASTLANE_MAX_PER_HOUR:-6}"
 MIN_FREE_GB="${TOPEMS_FASTLANE_MIN_FREE_GB:-20}"
 KEEP_LOCAL_PKGS="${TOPEMS_FASTLANE_KEEP_PKGS:-3}"
+SMOKE_PORT="${TOPEMS_FASTLANE_SMOKE_PORT:-18199}"
+SMOKE_DB="${TOPEMS_FASTLANE_SMOKE_DB:-topems_smoke}"
+WEB_ENABLED="${TOPEMS_FASTLANE_WEB:-1}"
 
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH:-}"
 export SQLX_OFFLINE="${SQLX_OFFLINE:-true}"
@@ -60,6 +63,13 @@ RELEASES_LOG="$DIR/releases.log"
 
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
 stage() { log "== $*"; }
+
+# 记录本次运行的脚本指纹；仓库内副本与运行副本不一致时告警（多为其他会话把旧内容写回）
+SELF_SHA="$(shasum -a 256 "$0" 2>/dev/null | cut -c1-12)"
+repo_script="$REPO/scripts/release/fastlane-release.sh"
+if [ -f "$repo_script" ] && [ "$(shasum -a 256 "$repo_script" 2>/dev/null | cut -c1-12)" != "$SELF_SHA" ]; then
+  log "注意：仓库内脚本（$(shasum -a 256 "$repo_script" 2>/dev/null | cut -c1-12)）与运行副本（${SELF_SHA}）不一致，以运行副本为准"
+fi
 
 write_status() { # $1=action $2=reason
   FL_TS="$(date '+%F %T')"
@@ -120,14 +130,14 @@ MAIN_SHA=""; PROD_COMMIT=""; REASON=""; RESULT="skip"; PKG_NAME=""; BUILD_SECS=0
 [ -f "$DIR/PAUSE" ] && die_skip paused "存在 PAUSE 开关（$DIR/PAUSE），暂停自动发布"
 
 # ---------- 1 取主干 ----------
-stage "1/8 同步 origin/main"
+stage "1/10 同步 origin/main"
 git -C "$REPO" fetch -q origin main || die_skip fetch_failed "git fetch 失败"
 MAIN_SHA="$(git -C "$REPO" rev-parse origin/main)" || die_skip rev_parse_failed "解析 origin/main 失败"
 MAIN_SHORT="$(printf '%s' "$MAIN_SHA" | cut -c1-9)"
 log "主干 ${MAIN_SHORT} $(git -C "$REPO" log -1 --format='%s' origin/main | cut -c1-60)"
 
 # ---------- 2 生产当前版本 ----------
-stage "2/8 读取生产版本"
+stage "2/10 读取生产版本"
 PROD_COMMIT="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" \
   "tail -1 $PROD_REPO/ops/release-ledger.jsonl" 2>/dev/null \
   | python3 -c 'import json,sys
@@ -147,12 +157,17 @@ PROD_SHORT="$(printf '%s' "$PROD_COMMIT" | cut -c1-9)"
 if git -C "$REPO" cat-file -e "${PROD_COMMIT}^{commit}" 2>/dev/null; then
   git -C "$REPO" merge-base --is-ancestor "$PROD_COMMIT" "$MAIN_SHA" 2>/dev/null \
     || die_skip prod_diverged "生产版本 ${PROD_COMMIT} 不是主干祖先（分叉/回滚态），需人工确认"
+  # 反向：生产装了主干之外的更新提交（另一路发布/未合入），本轮会把生产往回带
+  if git -C "$REPO" merge-base --is-ancestor "$MAIN_SHA" "$PROD_COMMIT" 2>/dev/null \
+     && [ "${TOPEMS_FASTLANE_ALLOW_DOWNGRADE:-0}" != "1" ]; then
+    die_skip prod_ahead "生产 ${PROD_COMMIT} 领先主干（含未合入提交），拒绝回退；确需降级设 TOPEMS_FASTLANE_ALLOW_DOWNGRADE=1"
+  fi
 else
   die_skip prod_unknown "生产版本 ${PROD_COMMIT} 本机仓库不存在，需人工确认"
 fi
 
 # ---------- 3 合批与限速 ----------
-stage "3/8 合批与限速"
+stage "3/10 合批与限速"
 tip_ts="$(git -C "$REPO" log -1 --format=%ct origin/main)"
 age=$(( $(date +%s) - tip_ts ))
 if [ "$TIP_AGE_SEC" -gt 0 ] && [ "$age" -lt "$TIP_AGE_SEC" ]; then
@@ -180,7 +195,7 @@ free_gb="$(df -g "$HOME" | awk 'NR==2{print $4}')"
 [ "${free_gb:-0}" -lt "$MIN_FREE_GB" ] && die_skip low_disk "磁盘可用 ${free_gb}G < ${MIN_FREE_GB}G"
 
 # ---------- 6 更新构建工作树 ----------
-stage "4/8 更新构建工作树 $WT"
+stage "4/10 更新构建工作树 $WT"
 if [ ! -e "$WT/.git" ]; then
   mkdir -p "$(dirname "$WT")"
   git -C "$REPO" worktree add --detach "$WT" origin/main >/dev/null 2>&1 \
@@ -195,7 +210,7 @@ if [ ! -f "$WT/.env" ] && [ -f "$REPO/.env" ]; then cp "$REPO/.env" "$WT/.env"; 
 log "工作树就绪：$(git -C "$WT" rev-parse --short HEAD)"
 
 # ---------- 7 迁移闸门 ----------
-stage "5/8 迁移闸门"
+stage "5/10 迁移闸门"
 prod_max="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" \
   "$PSQL_PROD \"postgres:///topems_prod?host=/tmp\" -tAc 'select max(version) from public._sqlx_migrations where success'" 2>/dev/null \
   | tr -d '[:space:]')"
@@ -262,7 +277,7 @@ if [ "$MODE" = "check" ]; then
   die_skip check_mode "可发布：主干 ${MAIN_SHORT}（check 模式不构建）"
 fi
 
-stage "6/8 构建 topems-server（release）"
+stage "6/10 构建 topems-server（release）"
 build_start="$(date +%s)"
 ( cd "$WT" && CARGO_TARGET_DIR="$HOME/cargo-target/topems" cargo build --release --locked -p topems-server ) >>"$LOG" 2>&1
 rc=$?
@@ -277,8 +292,80 @@ if [ "$rc" -ne 0 ]; then
 fi
 log "构建完成（${BUILD_SECS}s）"
 
+# ---------- 7 启动冒烟（本机空库 + 备用端口，挡住启动期 panic）----------
+stage "7/10 启动冒烟"
+# 不用固定端口：从 SMOKE_PORT 起找第一个空闲口，找不到就算环境不可用（不拉黑代码）
+smoke_port=""
+for _p in $(seq 0 20); do
+  cand=$((SMOKE_PORT + _p))
+  if ! lsof -nP -iTCP:"$cand" -sTCP:LISTEN >/dev/null 2>&1; then smoke_port="$cand"; break; fi
+done
+if [ -z "$smoke_port" ]; then
+  log "冒烟环境不可用：端口 ${SMOKE_PORT}..$((SMOKE_PORT + 20)) 全部被占用，本轮不发布（不拉黑）"
+  write_status "blocked" "smoke_port_busy"; notify "冒烟端口全被占用，本轮未发布"
+  exit 1
+fi
+smoke_dir="$DIR/smoke"
+mkdir -p "$smoke_dir"
+[ -f "$smoke_dir/.env" ] || cp "$REPO/.env" "$smoke_dir/.env" 2>/dev/null || true
+smoke_src="$HOME/cargo-target/topems/release/topems-server"
+[ -f "$smoke_src" ] || smoke_src="$WT/target/release/topems-server"
+smoke_bin="$smoke_dir/topems-smoke-${MAIN_SHORT}"
+cp "$smoke_src" "$smoke_bin"; chmod +x "$smoke_bin"
+# 每个 sha 用独立空库：避免两轮/两路冒烟抢同一库的迁移锁，导致启动挂住
+smoke_db="${SMOKE_DB}_${MAIN_SHORT}"
+/opt/homebrew/bin/psql "postgres:///postgres?host=/tmp" -c 'select 1' >/dev/null 2>&1 \
+  || log "注意：本机 postgres 不可达，冒烟大概率失败"
+if ! /opt/homebrew/bin/psql "postgres:///$smoke_db?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
+  /opt/homebrew/bin/dropdb --if-exists "$smoke_db" >/dev/null 2>&1 || true
+  /opt/homebrew/bin/createdb "$smoke_db" >/dev/null 2>&1 || true
+fi
+if ! /opt/homebrew/bin/psql "postgres:///$smoke_db?host=/tmp" -c 'select 1' >/dev/null 2>&1; then
+  log "冒烟环境不可用：冒烟库 ${smoke_db} 无法连接，本轮不发布（不拉黑）"
+  write_status "blocked" "smoke_db_unavailable"; notify "冒烟库不可用，本轮未发布"
+  exit 1
+fi
+( cd "$smoke_dir" && DATABASE_URL="postgres:///$smoke_db?host=/tmp" SERVER_PORT="$smoke_port" BIND_ADDR=127.0.0.1 MIGRATE_URL="" "./$(basename "$smoke_bin")" >smoke.out 2>smoke.err & echo $! > smoke.pid )
+smoke_pid="$(cat "$smoke_dir/smoke.pid" 2>/dev/null || true)"
+smoke_ok=0
+for _i in $(seq 1 90); do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:${smoke_port}/api/server/health" 2>/dev/null)" = "200" ] && { smoke_ok=1; break; }
+  # 进程已经退出就不用再等：属于启动崩溃，不是慢启动
+  if [ -n "$smoke_pid" ] && ! kill -0 "$smoke_pid" 2>/dev/null; then break; fi
+  sleep 2
+done
+smoke_alive=0
+[ -n "$smoke_pid" ] && kill -0 "$smoke_pid" 2>/dev/null && smoke_alive=1
+if [ -n "$smoke_pid" ]; then kill "$smoke_pid" 2>/dev/null || true; fi
+sleep 1
+# 兜底按端口回收：冒烟进程若没被 pid 杀掉，会长期占住冒烟口，连带把后续轮次误判为「端口被占」
+port_pids="$(lsof -nP -tiTCP:"$smoke_port" -sTCP:LISTEN 2>/dev/null | tr '\n' ' ')"
+# shellcheck disable=SC2086
+[ -n "$port_pids" ] && kill -9 $port_pids 2>/dev/null || true
+if [ -n "$smoke_pid" ]; then kill -9 "$smoke_pid" 2>/dev/null || true; fi
+if [ "$smoke_ok" != "1" ]; then
+  # 归档本轮的 stderr，便于事后区分「panic」与「环境/慢启动」
+  cp "$smoke_dir/smoke.err" "$DIR/smoke/${MAIN_SHORT}.err" 2>/dev/null || true
+  smoke_err_head="$(head -c 400 "$smoke_dir/smoke.err" 2>/dev/null | tr '\n' ' ')"
+  /opt/homebrew/bin/dropdb --if-exists "$smoke_db" >/dev/null 2>&1 || true
+  if [ "$smoke_alive" = "1" ]; then
+    # 进程活着但 120s 没就绪：慢启动/环境抖动，不拉黑代码，本轮不发布
+    RESULT="fail"; REASON="smoke_timeout"
+    log "启动冒烟超时（${smoke_db}@${smoke_port}，180s 未就绪，进程仍在运行），本轮不发布、不拉黑"
+    write_status "blocked" "smoke_timeout"; notify "启动冒烟超时 ${MAIN_SHORT}，生产保持上一版"
+  else
+    RESULT="fail"; REASON="smoke_failed"
+    echo "$MAIN_SHORT" >> "$BAD"
+    log "启动冒烟失败（${smoke_db}@${smoke_port}，进程已退出），不进入生产：${smoke_err_head:-（stderr 为空）}"
+    write_status "blocked" "smoke_failed"; notify "启动冒烟失败 ${MAIN_SHORT}，生产保持上一版"
+  fi
+  exit 1
+fi
+log "冒烟通过：${smoke_db}@${smoke_port} 上 /api/server/health=200"
+/opt/homebrew/bin/dropdb --if-exists "$smoke_db" >/dev/null 2>&1 || true
+
 # ---------- 9 打包 ----------
-stage "7/8 打包并上传"
+stage "8/10 打包并上传"
 stamp="$(date +%Y%m%d-%H%M%S)"
 PKG_NAME="topems-server-${MAIN_SHORT}-${stamp}"
 stage_dir="/tmp/${PKG_NAME}"
@@ -316,7 +403,7 @@ log "包 $(basename "$pkg_path") $(du -h "$pkg_path" | awk '{print $1}')"
 scp -q "$pkg_path" "$pkg_path.sha256" "$PROD:$PROD_REPO/releases/" || die_skip scp_failed "包上传失败"
 
 # ---------- 10 安装（唯一入口，自带回滚）----------
-stage "8/8 安装到生产"
+stage "9/10 安装到生产"
 ssh -o BatchMode=yes "$PROD" "bash $PROD_REPO/scripts/release/install-release.sh $PROD_REPO/releases/$(basename "$pkg_path")" >>"$LOG" 2>&1
 rc=$?
 if [ "$rc" -ne 0 ]; then
@@ -332,6 +419,67 @@ if [ "$rc" -ne 0 ]; then
   write_status "blocked" "install_failed"
   notify "安装失败并回滚 ${MAIN_SHORT}，生产仍是上一版"
   exit 1
+fi
+# 装完回读账本：若生产 commit 不是本轮目标，说明有另一路发布插进来（并发/回滚）
+prod_after="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" \
+  "tail -1 $PROD_REPO/ops/release-ledger.jsonl" 2>/dev/null \
+  | python3 -c 'import json,sys
+try:
+    print(json.loads(sys.stdin.readline()).get("commit","")[:9])
+except Exception:
+    print("")' 2>/dev/null || true)"
+if [ -n "$prod_after" ] && [ "$prod_after" != "$MAIN_SHORT" ]; then
+  log "警告：安装后生产 commit=${prod_after}，与本轮目标 ${MAIN_SHORT} 不一致（可能有另一路发布写入了生产）"
+  notify "生产版本与本轮目标不一致：${prod_after}（目标 ${MAIN_SHORT}），请检查是否有并行发布"
+fi
+
+# ---------- 10 前端静态（仅当 web 相关路径有变更，失败不影响后端）----------
+stage "10/10 前端静态"
+if [ "$WEB_ENABLED" != "1" ]; then
+  log "前端静态：已关闭（TOPEMS_FASTLANE_WEB=0）"
+else
+  last_web="$(cat "$DIR/last_web_sha" 2>/dev/null || true)"
+  web_needed=1
+  if [ -n "$last_web" ] && git -C "$REPO" cat-file -e "${last_web}^{commit}" 2>/dev/null; then
+    if git -C "$WT" diff --name-only "$last_web" "$MAIN_SHA" 2>/dev/null \
+       | grep -qE '^(apps/web/|packages/|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)'; then
+      web_needed=1
+    else
+      web_needed=0
+    fi
+  fi
+  if [ "$web_needed" = "0" ]; then
+    log "前端静态：自 ${last_web} 起无 web 相关变更，跳过"
+  else
+    log "前端静态：开始构建（pnpm --filter topems-portal build）"
+    if ! ( cd "$WT" && pnpm install --frozen-lockfile --prefer-offline ) >>"$LOG" 2>&1; then
+      log "警告：pnpm install 失败，跳过前端（后端已发布）"
+    elif ! ( cd "$WT" && pnpm --filter topems-portal build ) >>"$LOG" 2>&1 || [ ! -f "$WT/apps/web/dist/index.html" ]; then
+      log "警告：前端构建失败，current 保持上一版（后端已发布）"
+      notify "前端构建失败，静态保持上一版"
+    else
+      web_name="topems-web-${MAIN_SHORT}-$(date +%Y%m%d-%H%M%S)"
+      web_dir="$DIR/webpkg/$web_name"
+      rm -rf "$web_dir"; mkdir -p "$web_dir/web"
+      rsync -a --delete "$WT/apps/web/dist/" "$web_dir/web/"
+      tar czf "$DIR/webpkg/${web_name}.tar.gz" -C "$DIR/webpkg" "$web_name"
+      if scp -q "$DIR/webpkg/${web_name}.tar.gz" "$PROD:/tmp/${web_name}.tar.gz" \
+         && ssh -o BatchMode=yes "$PROD" "set -e; mkdir -p ~/TOPEMS/dist; rm -rf ~/TOPEMS/dist/${web_name}; tar xzf /tmp/${web_name}.tar.gz -C ~/TOPEMS/dist; cd ~/TOPEMS/dist && ln -sfn ${web_name} current; rm -f /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
+        if [ "$(ssh -o BatchMode=yes "$PROD" "curl -sk -o /dev/null -w '%{http_code}' --max-time 8 https://localhost/" 2>/dev/null)" = "200" ]; then
+          printf '%s\n' "$MAIN_SHORT" > "$DIR/last_web_sha"
+          ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO && bash scripts/ops/deploy-record.sh --kind web --target ${web_name} --note '快车道自动发布（前端静态 ${MAIN_SHORT}）'" >/dev/null 2>&1 || true
+          ssh -o BatchMode=yes "$PROD" "cd ~/TOPEMS/dist && ls -1dt topems-web-* 2>/dev/null | tail -n +4 | while read -r d; do rm -rf \"\$d\"; done" >/dev/null 2>&1 || true
+          log "前端静态已切换：current → ${web_name}"
+        else
+          log "警告：前端切换后 https://localhost/ 非 200，保留现场待查"
+          notify "前端切换后首页非 200，请检查 nginx"
+        fi
+      else
+        log "警告：前端产物上传/解包失败，current 保持上一版"
+      fi
+      rm -rf "$web_dir" "$DIR/webpkg/${web_name}.tar.gz"
+    fi
+  fi
 fi
 
 # ---------- 11 留痕与清理 ----------
