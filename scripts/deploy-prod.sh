@@ -9,7 +9,8 @@
 #       192.168.110.115 / 192.168.3.129 不再内置为本机目标。
 # 用法:
 #   ./scripts/deploy-prod.sh              # 部署后端（编译+上传+重启+健康检查）
-#   ./scripts/deploy-prod.sh --frontend   # 同时部署前端（编译 dist + rsync）
+#   ./scripts/deploy-prod.sh --frontend   # 同时部署前端（本机模式转交 publish-web.sh）
+#   ./scripts/deploy-prod.sh --frontend --allow-non-main  # 允许在非 origin/main 上构建前端
 #   ./scripts/deploy-prod.sh --rollback   # 回滚到上一个备份
 #   ./scripts/deploy-prod.sh --status     # 只看状态
 #   ./scripts/deploy-prod.sh --skip-build  # 跳过本地编译（用现有二进制；缺失时自动回退最近 release 包）
@@ -81,6 +82,7 @@ error() { echo -e "${RED}[ERROR]${NC} $*"; exit 1; }
 # ── 参数解析 ──
 DO_BUILD=true
 DO_FRONTEND=false
+ALLOW_NONMAIN=false
 DO_ROLLBACK=false
 DO_STATUS=false
 DO_RESET_DB=false
@@ -94,6 +96,7 @@ FORCE=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --frontend)        DO_FRONTEND=true ;;
+    --allow-non-main)  ALLOW_NONMAIN=true ;;
     --rollback)        DO_ROLLBACK=true ;;
     --skip-build)      DO_BUILD=false ;;
     --status)          DO_STATUS=true ;;
@@ -460,24 +463,32 @@ done
 # ── 前端部署（可选）──
 if [ "$DO_FRONTEND" = true ]; then
   info "=== 部署前端 ==="
-  cd apps/web && pnpm build 2>&1 | tail -5
-  DIST_DIR="./dist"
-  PROD_DIST_NAME="topems-${COMMIT}-$(date +%Y%m%d)"
-  run_prod "mkdir -p $PROD_REPO_DIR/dist/$PROD_DIST_NAME"
-  sync_prod "$DIST_DIR" "$PROD_REPO_DIR/dist/$PROD_DIST_NAME/web"
-  # 更新 nginx root 软链接
-  run_prod "
-    cd $PROD_REPO_DIR/dist
-    ln -sfn $PROD_DIST_NAME/web current
-    # 更新 nginx 配置里的 root 路径（HTTP 与 HTTPS 同步到同一版本目录）
-    for conf in /opt/homebrew/etc/nginx/servers/topems.conf /opt/homebrew/etc/nginx/servers/topems-ssl.conf; do
-      sed -i '' \"s|root .*dist/.*web;|root $PROD_REPO_DIR/dist/current;|\" \"\$conf\"
-    done
-  "
-  # 门禁：nginx -t 必须语法通过且零 [warn]（stdout+stderr 都捕获），通过后才 reload
-  pipe_prod "$LOCAL_REPO/scripts/verify-nginx-config.sh" --require
-  run_prod '/opt/homebrew/bin/nginx -s reload'
-  info "前端部署完成: $PROD_DIST_NAME"
+  if [ -z "$PROD_HOST" ]; then
+    # 本机模式：统一走 publish-web.sh（持发布锁、原子切 current、自动核对并清理旧目录）
+    # 这里不再自行 sed nginx root：配置已经指向 dist/current，由 publish-web.sh 校验后 reload。
+    PUBLISH_WEB="$LOCAL_REPO/scripts/release/publish-web.sh"
+    [ -x "$PUBLISH_WEB" ] || error "缺少前端发布入口脚本: $PUBLISH_WEB"
+    info "转交 $PUBLISH_WEB"
+    if [ "$ALLOW_NONMAIN" = true ]; then
+      bash "$PUBLISH_WEB" --allow-non-main || error "前端发布失败"
+    else
+      bash "$PUBLISH_WEB" || error "前端发布失败（HEAD 非 origin/main 时需 --allow-non-main）"
+    fi
+  else
+    # 远端模式（PROD_HOST 非空）：目标机上没有本仓库，保留原有 ssh + rsync 路径
+    cd apps/web && pnpm build 2>&1 | tail -5
+    DIST_DIR="./dist"
+    PROD_DIST_NAME="topems-${COMMIT}-$(date +%Y%m%d)"
+    run_prod "mkdir -p $PROD_REPO_DIR/dist/$PROD_DIST_NAME"
+    sync_prod "$DIST_DIR" "$PROD_REPO_DIR/dist/$PROD_DIST_NAME/web"
+    run_prod "
+      cd $PROD_REPO_DIR/dist
+      ln -sfn $PROD_DIST_NAME/web current
+    "
+    pipe_prod "$LOCAL_REPO/scripts/verify-nginx-config.sh" --require
+    run_prod '/opt/homebrew/bin/nginx -s reload'
+  fi
+  info "前端部署完成"
 fi
 
 # ── 完成 ──
