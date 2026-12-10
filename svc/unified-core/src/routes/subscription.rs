@@ -5,7 +5,7 @@
 
 use axum::extract::State;
 use axum::routing::get;
-use axum::{Json, Router};
+use axum::Router;
 use serde::Serialize;
 
 use crate::modules::subscription::{PlanTier, TierFeatureMatrix};
@@ -29,7 +29,7 @@ pub struct PlanInfo {
         (status = 200, description = "列出全部订阅计划及模块覆盖")
     )
 )]
-pub(crate) async fn list_plans(State(_state): State<AppState>) -> Json<ApiResponse<Vec<PlanInfo>>> {
+pub(crate) async fn list_plans(State(_state): State<AppState>) -> ApiResponse<Vec<PlanInfo>> {
     let tiers = [PlanTier::Free, PlanTier::Basic, PlanTier::Advanced];
     let plans: Vec<PlanInfo> = tiers
         .iter()
@@ -43,7 +43,7 @@ pub(crate) async fn list_plans(State(_state): State<AppState>) -> Json<ApiRespon
             }
         })
         .collect();
-    Json(api_success(plans))
+    api_success(plans)
 }
 
 pub fn subscription_routes(state: &AppState) -> Router<AppState> {

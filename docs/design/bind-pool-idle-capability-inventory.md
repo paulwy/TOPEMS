@@ -1784,3 +1784,9 @@ AI 域 18 个文件 141 个 handler 由 `Json<ApiResponse<T>>` 改回 `ApiRespon
 自定义 `ApiResponse` 补 `IntoResponse`；spec 补 37 个错误响应项；11 处测试断言改 `resp.`。
 池：585 候选 / 580 下线候选，P0 0 / P1 2。
 
+## v288（非 AI 域 Json(ApiResponse) 收尾，585/580，PR #1235）
+
+34 个 handler（finance 9、unified-core routes 13、rd 3、gis 2、其余服务各 1）改返回 `ApiResponse`，
+62 处 `Json(ApiResponse::..)` 去壳；finance 两文件的本地 `ApiResponse` 补 `IntoResponse`；
+`shared-bootstrap` 两个健康检查 helper 同步改返回类型。spec 补 2 个响应项。池：585 候选 / 580 下线候选。
+
