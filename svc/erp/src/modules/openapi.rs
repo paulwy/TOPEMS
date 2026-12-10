@@ -588,6 +588,9 @@ pub struct VehicleRequest {
         crate::modules::consolidation::company_relations::delete_company_relation,
         crate::modules::consolidation::company_relations::get_company_financial_data,
         crate::modules::consolidation::company_relations::get_company_tree,
+        crate::modules::consolidation::account_mapping_api::list_account_mappings,
+        crate::modules::consolidation::account_mapping_api::upsert_account_mapping,
+        crate::modules::consolidation::account_mapping_api::delete_account_mapping,
         // Leave Request
         // Procurement E2E
         crate::modules::procurement_e2e::validate_chain_handler,
