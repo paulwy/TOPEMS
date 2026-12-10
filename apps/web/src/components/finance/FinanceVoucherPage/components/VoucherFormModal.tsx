@@ -1,11 +1,11 @@
 import { designTokens } from '@topems/tokens';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Typography, Box } from '@mui/material';
 import { Plus, X } from 'lucide-react';
 import { ActionButton, FormField, FormSelect, Dialog, CurrencyField } from '@/components/common';
 import type { VoucherItemRequest, AccountingSubject } from '@/api/finance';
 import { localizedName } from '@/utils/i18n';
-import { isCashAccount } from '@/utils/finance/cashFlow';
+import { initCashAccountPrefixes, isCashAccount } from '@/utils/finance/cashFlow';
 
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
@@ -52,6 +52,12 @@ const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
   formatCurrency,
 }) => {
   const { t } = useTranslation();
+
+  // 与凭证新建页同源：现金类科目前缀取科目映射配置
+  useEffect(() => {
+    void initCashAccountPrefixes();
+  }, []);
+
   return (
     <Dialog
       open={open}
