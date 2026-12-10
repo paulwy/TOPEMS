@@ -218,7 +218,7 @@ pub async fn list_equipment(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListEquipmentQuery>,
 ) -> ApiResponse<ListEquipmentResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
 
@@ -347,8 +347,7 @@ pub async fn create_equipment(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateEquipmentRequest>,
 ) -> ApiResponse<EquipmentResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentWrite).await {
         return e;
     }
 
@@ -474,7 +473,7 @@ pub async fn get_equipment(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<EquipmentResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
 
@@ -544,8 +543,7 @@ pub async fn update_equipment(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateEquipmentRequest>,
 ) -> ApiResponse<EquipmentResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentWrite).await {
         return e;
     }
 
@@ -690,8 +688,7 @@ pub async fn delete_equipment(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentWrite).await {
         return e;
     }
 
@@ -768,8 +765,7 @@ pub async fn maintenance_equipment(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<EquipmentResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentWrite).await {
         return e;
     }
 
@@ -863,7 +859,7 @@ pub async fn get_equipment_statistics(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
 
@@ -994,7 +990,7 @@ pub async fn list_maintenances(
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListMaintenancesParams>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
 
@@ -1105,8 +1101,7 @@ pub async fn create_maintenance(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateMaintenanceRecord>,
 ) -> ApiResponse<MaintenanceRecord> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentWrite).await {
         return e;
     }
 
@@ -1278,8 +1273,7 @@ pub async fn update_maintenance_status(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateMaintenanceStatus>,
 ) -> ApiResponse<MaintenanceRecord> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentWrite).await {
         return e;
     }
 
@@ -1483,7 +1477,7 @@ pub async fn list_inspections(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListInspectionsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
 
@@ -1628,8 +1622,7 @@ pub async fn create_inspection(
     headers: HeaderMap,
     Json(body): Json<CreateInspectionRequest>,
 ) -> ApiResponse<InspectionResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentWrite).await {
         return e;
     }
 

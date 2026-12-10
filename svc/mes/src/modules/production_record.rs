@@ -157,7 +157,7 @@ pub async fn list_records(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListRecordsQuery>,
 ) -> ApiResponse<ListRecordsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::RecordRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::RecordRead).await {
         return e;
     }
 
@@ -327,7 +327,7 @@ pub async fn create_record(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateRecordRequest>,
 ) -> ApiResponse<ProductionRecordResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::RecordWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::RecordWrite).await {
         return e;
     }
 
@@ -448,7 +448,7 @@ pub async fn get_record(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionRecordResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::RecordRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::RecordRead).await {
         return e;
     }
 
@@ -531,7 +531,7 @@ pub async fn update_record(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateRecordRequest>,
 ) -> ApiResponse<ProductionRecordResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::RecordWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::RecordWrite).await {
         return e;
     }
 
@@ -676,7 +676,7 @@ pub async fn delete_record(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::RecordWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::RecordWrite).await {
         return e;
     }
 
@@ -751,7 +751,7 @@ pub async fn complete_record(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionRecordResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::RecordWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::RecordWrite).await {
         return e;
     }
 

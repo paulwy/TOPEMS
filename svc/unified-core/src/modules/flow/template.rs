@@ -20,7 +20,7 @@ use crate::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant_scope::TenantScope;
 use topems_shared_auth::permission::{
-    check_module_permission, ModuleCode, ModulePermission, PermissionAction,
+    check_module_permission_claims, ModuleCode, ModulePermission, PermissionAction,
 };
 use topems_shared_core::response::ApiResponse;
 
@@ -200,8 +200,7 @@ pub async fn create_template(
     Extension(claims): Extension<Claims>,
     Json(payload): Json<Value>,
 ) -> ApiResponse<Value> {
-    if let Err(e) = check_module_permission::<Value>(
-        &state.pool,
+    if let Err(e) = check_module_permission_claims::<Value>(
         &claims,
         &ModulePermission::new(ModuleCode::Workflow, PermissionAction::Write),
     )
@@ -364,8 +363,7 @@ pub async fn update_template(
     Path(id): Path<String>,
     Json(payload): Json<Value>,
 ) -> ApiResponse<Value> {
-    if let Err(e) = check_module_permission::<Value>(
-        &state.pool,
+    if let Err(e) = check_module_permission_claims::<Value>(
         &claims,
         &ModulePermission::new(ModuleCode::Workflow, PermissionAction::Write),
     )

@@ -1856,9 +1856,7 @@ pub async fn start_anomaly_handling_approval(
     Path(id): Path<String>,
     Json(req): Json<AnomalyHandlingApprovalStartRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MesAnomalyApprove).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesAnomalyApprove).await {
         return e;
     }
     // 校验当前 status=acknowledged，创建 approval 记录并写入 audit log
@@ -1907,9 +1905,7 @@ pub async fn approve_anomaly_handling(
     Path(id): Path<String>,
     Json(req): Json<AnomalyHandlingApprovalDecisionRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MesAnomalyApprove).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesAnomalyApprove).await {
         return e;
     }
     // 校验 approval_id 与版本，执行 acknowledged→handling 转换并写入 audit log
@@ -1955,9 +1951,7 @@ pub async fn reject_anomaly_handling(
     Path(id): Path<String>,
     Json(req): Json<AnomalyHandlingApprovalDecisionRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MesAnomalyApprove).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesAnomalyApprove).await {
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log

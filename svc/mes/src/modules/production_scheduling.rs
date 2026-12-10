@@ -260,13 +260,7 @@ pub async fn list_production_schedules(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListProductionSchedulesQuery>,
 ) -> ApiResponse<ListProductionSchedulesResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -481,13 +475,7 @@ pub async fn create_production_schedule(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateProductionScheduleRequest>,
 ) -> ApiResponse<ProductionScheduleResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -678,13 +666,7 @@ pub async fn get_production_schedule(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionScheduleResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -799,13 +781,7 @@ pub async fn update_production_schedule(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateProductionScheduleRequest>,
 ) -> ApiResponse<ProductionScheduleResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -981,13 +957,7 @@ pub async fn delete_production_schedule(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -1064,13 +1034,7 @@ pub async fn adjust_schedule(
     Path(_id): Path<String>,
     Json(req): Json<AdjustScheduleRequest>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingAdjust,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingAdjust).await {
         return e;
     }
 
@@ -1167,13 +1131,7 @@ pub async fn get_gantt_data(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<GanttDataResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -1417,13 +1375,7 @@ async fn transition_schedule(
     to_status: &str,
     comment: Option<String>,
 ) -> ApiResponse<ScheduleActionResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 

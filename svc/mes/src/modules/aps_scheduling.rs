@@ -1004,13 +1004,7 @@ pub async fn execute_aps_schedule(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ApsScheduleRequest>,
 ) -> ApiResponse<ApsScheduleResult> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -1069,13 +1063,7 @@ pub async fn simulate_aps_schedule(
     Extension(claims): Extension<Claims>,
     Json(req): Json<SimulateRequest>,
 ) -> ApiResponse<SimulateResult> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -1167,13 +1155,7 @@ pub async fn check_schedule_constraints(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ConstraintCheckRequest>,
 ) -> ApiResponse<Vec<ConstraintCheckResult>> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -1470,13 +1452,7 @@ pub async fn get_optimization_report(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<OptimizationReport> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -1769,13 +1745,7 @@ pub async fn get_bottleneck_analysis(
     Extension(claims): Extension<Claims>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<BottleneckAnalysis> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -2022,13 +1992,7 @@ pub async fn check_order_feasibility(
     Extension(claims): Extension<Claims>,
     Path(order_id): Path<Uuid>,
 ) -> ApiResponse<ConstraintCheckResult> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 

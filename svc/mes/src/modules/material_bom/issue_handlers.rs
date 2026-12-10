@@ -47,9 +47,7 @@ pub async fn create_material_issue(
     headers: HeaderMap,
     Json(req): Json<CreateMaterialIssueRequest>,
 ) -> ApiResponse<MaterialIssueResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomIssue).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomIssue).await {
         return e;
     }
 
@@ -203,8 +201,7 @@ pub async fn list_material_issues(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListMaterialIssuesQuery>,
 ) -> ApiResponse<ListMaterialIssuesResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::MaterialBomRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomRead).await {
         return e;
     }
 
@@ -367,8 +364,7 @@ pub async fn get_material_issue(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::MaterialBomRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomRead).await {
         return e;
     }
 
@@ -473,9 +469,7 @@ pub async fn update_material_issue(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateMaterialIssueRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomIssue).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomIssue).await {
         return e;
     }
 
@@ -589,9 +583,7 @@ pub async fn delete_material_issue(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomIssue).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomIssue).await {
         return e;
     }
 

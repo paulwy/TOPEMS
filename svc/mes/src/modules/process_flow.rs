@@ -242,8 +242,7 @@ pub async fn list_process_flows(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListProcessFlowsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -401,8 +400,7 @@ pub async fn get_process_flow(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<ProcessFlowResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -485,9 +483,7 @@ pub async fn create_process_flow(
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateProcessFlowRequest>,
 ) -> ApiResponse<ProcessFlowResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -611,9 +607,7 @@ pub async fn update_process_flow(
     Path(id): Path<String>,
     Json(body): Json<UpdateProcessFlowRequest>,
 ) -> ApiResponse<ProcessFlowResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -774,9 +768,7 @@ pub async fn delete_process_flow(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -851,8 +843,7 @@ pub async fn get_flow_steps(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -952,9 +943,7 @@ pub async fn add_flow_step(
     Path(id): Path<String>,
     Json(body): Json<AddProcessFlowStepRequest>,
 ) -> ApiResponse<ProcessFlowStepResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1111,9 +1100,7 @@ pub async fn update_flow_step(
     Path((_id, step_id)): Path<(String, String)>,
     Json(body): Json<UpdateProcessFlowStepRequest>,
 ) -> ApiResponse<ProcessFlowStepResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1253,9 +1240,7 @@ pub async fn remove_flow_step(
     Extension(claims): Extension<Claims>,
     Path((_id, step_id)): Path<(String, String)>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1329,9 +1314,7 @@ pub async fn reorder_flow_steps(
     Path(id): Path<String>,
     Json(body): Json<ReorderFlowStepsRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1479,8 +1462,7 @@ pub async fn analyze_capacity(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<CapacityAnalysisResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 

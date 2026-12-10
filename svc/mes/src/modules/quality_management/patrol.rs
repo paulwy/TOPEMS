@@ -80,8 +80,7 @@ pub async fn list_patrols(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<ListPatrolsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -251,8 +250,7 @@ pub async fn get_patrol(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<PatrolResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -363,9 +361,7 @@ pub async fn create_patrol(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(body): Json<CreatePatrolRequest>,
 ) -> ApiResponse<PatrolResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -499,9 +495,7 @@ pub async fn update_patrol(
     Path(id): Path<String>,
     Json(body): Json<UpdatePatrolRequest>,
 ) -> ApiResponse<PatrolResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -638,9 +632,7 @@ pub async fn delete_patrol(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -725,8 +717,7 @@ pub async fn list_patrol_items(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(patrol_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -837,9 +828,7 @@ pub async fn add_patrol_item(
     Path(patrol_id): Path<String>,
     Json(body): Json<AddPatrolItemRequest>,
 ) -> ApiResponse<PatrolItemResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -968,9 +957,7 @@ pub async fn update_patrol_item(
     Path(id): Path<String>,
     Json(body): Json<UpdatePatrolItemRequest>,
 ) -> ApiResponse<PatrolItemResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -1094,9 +1081,7 @@ pub async fn delete_patrol_item(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;

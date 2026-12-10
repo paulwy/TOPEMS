@@ -17,7 +17,11 @@
  *      —— 那是受守卫的数据库句柄，`.scope_with(txn)` 走的是 Db 既有 API，不存在
  *      「绕过 Db 直连池」。判据按 handler 的 `State(state): State<X>` 解析 X 的
  *      `pool` 字段类型，只有 `Db` 豁免；解析不出类型时 fail-closed 照旧判红，
- *      `--selftest` 五态反证（见文件末尾 selftest()）。
+ *      `--selftest` 六态反证（见文件末尾 selftest()）。
+ *      2026-12-11 判据收紧：删掉「权限校验传池不计 R2」的豁免（`check_permission` /
+ *      `check_module_permission` 的 db 参数本就未被使用，权限判定是 claims-only），
+ *      mes 205 处与 unified-core 2 处随之改为不传池；此后任何 `state.pool` 进入
+ *      modules 都得走 `Db::scope*` 或显式登记。
  *
  *   R3 event_handlers 吞错
  *      `let _ = self...` 或旧 `subscribe_master_data`，错误被日志吞掉后仍 ACK；
@@ -73,7 +77,7 @@ const changedOnly = args.has('--changed-only');
 const updateBaseline = args.has('--update-baseline');
 const asJson = args.has('--json');
 
-/** 判据自证：受守卫 Db 池豁免必须只对 `pool: Db` 生效，且解析不出类型时仍判红。 */
+/** 判据自证：受守卫 Db 池豁免必须只对 `pool: Db` 生效，解析不出类型时仍判红，权限校验传池不再豁免。 */
 function selftest() {
   const rel = 'svc/selftest-a/src/modules/demo.rs';
   const handler = (stateTy, body) => `
@@ -129,6 +133,17 @@ ${handler(
   '    // tenant-system: 后台任务按租户显式开事务\n    let n = sqlx::query("x").fetch_all(&state.pool).await;',
 )}`,
       expect: 0,
+    },
+    {
+      name: '⑥ 权限校验把裸池传进去 → 仍判 R2（不再豁免 check_permission/&state.pool）',
+      text: `pub struct DemoState {
+    pub pool: PgPool,
+}
+${handler(
+  'DemoState',
+  '    if let Err(e) = check_permission(&state.pool, &claims, &perm).await {\n        return e;\n    }',
+)}`,
+      expect: 1,
     },
   ];
   let failed = 0;
@@ -291,11 +306,6 @@ function scanText(rel, text) {
     const snippet = lines.slice(Math.max(0, idx - 4), Math.min(lines.length, idx + 5)).join('\n');
     return /\bbegin\s*\(/.test(snippet) && /&\s*scope\b/.test(snippet);
   };
-  // 权限校验只读系统权限表（不进业务租户数据），传池属预期用法，不计 R2。
-  const isPermissionCheckPool = (idx) => {
-    const snippet = lines.slice(Math.max(0, idx - 6), Math.min(lines.length, idx + 7)).join('\n');
-    return /\bcheck_(?:module_)?permission\s*(?:::|[<(])/.test(snippet);
-  };
   const isEventHandler = /^svc\/[^/]+\/src\/.*\/?event_handlers\//.test(rel);
   const isModule = /^svc\/[^/]+\/src\/modules\//.test(rel);
   const r1 = [];
@@ -317,7 +327,7 @@ function scanText(rel, text) {
       const key = `${rel}:${i + 1}`;
       if (SCOPED_CONSTRUCTION_WHITELIST.includes(key) && isScopedConstruction(lines, i)) {
         scopedHits.push(key);
-      } else if (!isScopedTxCall(i) && !isPermissionCheckPool(i) && !guardedDbPool(stateTy)) {
+      } else if (!isScopedTxCall(i) && !guardedDbPool(stateTy)) {
         r2.push({ line: i + 1, text: raw.trim() });
       }
     }

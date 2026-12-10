@@ -2,10 +2,9 @@
 //!
 //! 权限检查模块，用于验证用户对MES资源的访问权限
 
-use sqlx::PgPool;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::permission::{
-    check_module_permission, ModuleCode, ModulePermission as SharedModulePermission,
+    check_module_permission_claims, ModuleCode, ModulePermission as SharedModulePermission,
     PermissionAction,
 };
 use topems_shared_core::response::ApiResponse;
@@ -189,13 +188,14 @@ impl std::fmt::Display for MesPermission {
 
 pub type ModulePermission = MesPermission;
 
+/// MES 权限入口。权限判定是 claims-only（`check_module_permission` 的 `_db` 从未使用），
+/// 这里不再接收连接池：handler 拿不到裸池，R2 判据也不再为它开豁免口子。
 pub async fn check_permission<T>(
-    db: &PgPool,
     claims: &Claims,
     permission: &MesPermission,
 ) -> Result<(), ApiResponse<T>> {
     let shared_perm = permission.to_shared();
-    check_module_permission(db, claims, &shared_perm)
+    check_module_permission_claims(claims, &shared_perm)
         .await
         .map_err(|e| e.0)
 }
