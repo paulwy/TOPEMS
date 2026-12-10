@@ -88,18 +88,6 @@ pub async fn get_settings(
 
     match result {
         Ok(Some(row)) => {
-            if let Err(e) = scope.commit().await {
-                tracing::error!("提交AI配置读事务失败: {}", e);
-                return (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(json!({
-                        "success": false,
-                        "code": 500,
-                        "message": "提交AI配置读事务失败"
-                    })),
-                )
-                    .into_response();
-            }
             let available_models: Vec<String> =
                 serde_json::from_value(row.available_models).unwrap_or_default();
             Json(json!({
@@ -125,24 +113,16 @@ pub async fn get_settings(
             .await
             {
                 tracing::error!("初始化AI默认配置失败: {}", e);
+                // 就地中止：把请求事务从 guard 里取回并丢弃（drop 立即回滚），
+                // 不让它被 5xx 带到中间件的 ROLLBACK 分支里"看起来像写了又回滚"。
+                drop(scope);
+                guard.take();
                 return (
                     StatusCode::INTERNAL_SERVER_ERROR,
                     Json(json!({
                         "success": false,
                         "code": 500,
                         "message": "初始化AI默认配置失败"
-                    })),
-                )
-                    .into_response();
-            }
-            if let Err(e) = scope.commit().await {
-                tracing::error!("提交AI默认配置事务失败: {}", e);
-                return (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(json!({
-                        "success": false,
-                        "code": 500,
-                        "message": "提交AI默认配置事务失败"
                     })),
                 )
                     .into_response();
