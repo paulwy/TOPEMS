@@ -24,21 +24,26 @@ use crate::modules::approval_common::{
     create_approval_and_log_db, execute_transition_and_log_db, reject_and_log_db,
 };
 use crate::modules::production_order_status::ProductionOrderStatus;
-use crate::shared::permission::{check_permission, ModulePermission};
+use crate::shared::permission::ModulePermission;
 use crate::AppState;
+use topems_shared_auth::permission::check_module_permission_claims;
 use topems_shared_core::response::ApiResponse;
 
 /// v1.85 内部调用放行：无认证（claims.sub 为空，如 mobile service client 直连）
 /// 的请求跳过权限检查，有 token 的请求仍走 check_permission（Web 端防线保留）。
 async fn check_perm_or_internal<T>(
-    db: &sqlx::PgPool,
     claims: &Claims,
     permission: &ModulePermission,
 ) -> Result<(), ApiResponse<T>> {
     if claims.sub.is_empty() {
         return Ok(());
     }
-    check_permission(db, claims, permission).await
+    // 权限判定是 claims-only（共享层 `check_module_permission` 的 `_db` 参数从未使用），
+    // 不再为此借一条池连接。
+    let shared = permission.to_shared();
+    check_module_permission_claims(claims, &shared)
+        .await
+        .map_err(|e| e.0)
 }
 
 pub fn create_routes() -> Router<AppState> {
@@ -272,9 +277,7 @@ pub async fn list_production_orders(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListProductionOrdersQuery>,
 ) -> ApiResponse<ListProductionOrdersResponse> {
-    if let Err(e) =
-        check_perm_or_internal(&state.pool, &claims, &ModulePermission::ProductionOrderRead).await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderRead).await {
         return e;
     }
 
@@ -464,13 +467,7 @@ pub async fn create_production_order(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateProductionOrderRequest>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderWrite).await {
         return e;
     }
 
@@ -652,13 +649,7 @@ pub async fn create_order_from_erp(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateFromErpRequest>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderWrite).await {
         return e;
     }
 
@@ -816,9 +807,7 @@ pub async fn get_production_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) =
-        check_perm_or_internal(&state.pool, &claims, &ModulePermission::ProductionOrderRead).await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderRead).await {
         return e;
     }
 
@@ -953,13 +942,7 @@ pub async fn update_production_order(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateProductionOrderRequest>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderWrite).await {
         return e;
     }
 
@@ -1099,13 +1082,7 @@ pub async fn delete_production_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderWrite).await {
         return e;
     }
 
@@ -1181,13 +1158,7 @@ pub async fn start_production_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderStart,
-    )
-    .await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderStart).await {
         return e;
     }
 
@@ -1300,13 +1271,7 @@ pub async fn pause_production_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderStart,
-    )
-    .await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderStart).await {
         return e;
     }
 
@@ -1415,13 +1380,7 @@ pub async fn resume_production_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderStart,
-    )
-    .await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderStart).await {
         return e;
     }
 
@@ -1529,12 +1488,8 @@ pub async fn complete_production_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderComplete,
-    )
-    .await
+    if let Err(e) =
+        check_perm_or_internal(&claims, &ModulePermission::ProductionOrderComplete).await
     {
         return e;
     }
@@ -1647,12 +1602,7 @@ pub async fn cancel_production_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderCancel,
-    )
-    .await
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderCancel).await
     {
         return e;
     }
@@ -1762,13 +1712,7 @@ pub async fn release_production_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderResponse> {
-    if let Err(e) = check_perm_or_internal(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionOrderWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::ProductionOrderWrite).await {
         return e;
     }
 
@@ -1896,9 +1840,7 @@ pub async fn start_order_approval(
     Path(id): Path<Uuid>,
     Json(req): Json<ApprovalStartRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_perm_or_internal(&state.pool, &claims, &ModulePermission::MesOrderApprove).await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::MesOrderApprove).await {
         return e;
     }
     // 校验当前 status + 创建 approval 记录并写入 audit log
@@ -1946,9 +1888,7 @@ pub async fn approve_order(
     Path(id): Path<Uuid>,
     Json(req): Json<ApprovalDecisionRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_perm_or_internal(&state.pool, &claims, &ModulePermission::MesOrderApprove).await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::MesOrderApprove).await {
         return e;
     }
     // 校验 approval_id 与版本，执行状态转换并写入 audit log
@@ -1990,9 +1930,7 @@ pub async fn reject_order(
     Path(id): Path<Uuid>,
     Json(req): Json<ApprovalDecisionRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_perm_or_internal(&state.pool, &claims, &ModulePermission::MesOrderApprove).await
-    {
+    if let Err(e) = check_perm_or_internal(&claims, &ModulePermission::MesOrderApprove).await {
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log
