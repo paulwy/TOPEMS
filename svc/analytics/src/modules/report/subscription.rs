@@ -1,7 +1,7 @@
 //! Report Subscription handlers
 
 use axum::{
-    extract::{Path, State},
+    extract::Path,
     response::{IntoResponse, Response},
     routing::{get, post},
     Extension, Json, Router,
@@ -10,10 +10,11 @@ use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Row};
 use std::fmt;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::info;
 use uuid::Uuid;
 
-use super::{begin_tenant_txn, tenant_uuid};
+use super::tenant_uuid;
 use crate::shared::AppState;
 
 pub fn create_routes() -> Router<AppState> {
@@ -120,15 +121,15 @@ fn err_json(code: u16, message: &str) -> Response {
     ),
 )]
 pub async fn get_subscription(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting subscription: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let subscription = sqlx::query(
@@ -177,15 +178,13 @@ pub async fn get_subscription(
         (status = 500, description = "服务内部错误"),
     ),
 )]
-pub async fn list_subscriptions(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Response {
+pub async fn list_subscriptions(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing subscriptions");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let subscriptions = sqlx::query(
@@ -240,15 +239,15 @@ pub async fn list_subscriptions(
     ),
 )]
 pub async fn get_user_subscriptions(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(user_id): Path<String>,
 ) -> Response {
     info!("Listing subscriptions for user: {}", user_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let subscriptions = sqlx::query(
@@ -308,7 +307,7 @@ pub async fn get_user_subscriptions(
     ),
 )]
 pub async fn create_subscription(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateSubscriptionRequest>,
 ) -> Response {
@@ -316,9 +315,10 @@ pub async fn create_subscription(
 
     let id = Uuid::new_v4();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
@@ -365,16 +365,16 @@ pub async fn create_subscription(
     ),
 )]
 pub async fn update_subscription(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateSubscriptionRequest>,
 ) -> Response {
     info!("Updating subscription: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -424,15 +424,15 @@ pub async fn update_subscription(
     ),
 )]
 pub async fn delete_subscription(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Deleting subscription: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -476,15 +476,15 @@ pub async fn delete_subscription(
     ),
 )]
 pub async fn toggle_subscription(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Toggling subscription: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(

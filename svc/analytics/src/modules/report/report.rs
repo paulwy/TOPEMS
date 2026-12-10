@@ -1,7 +1,7 @@
 //! Report handlers
 
 use axum::{
-    extract::{Path, State},
+    extract::Path,
     response::{IntoResponse, Response},
     routing::{get, post},
     Extension, Json, Router,
@@ -9,10 +9,11 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::info;
 use uuid::Uuid;
 
-use super::{begin_tenant_txn, tenant_uuid};
+use super::tenant_uuid;
 use topems_shared_core::response::ApiResponse;
 
 use crate::shared::AppState;
@@ -78,16 +79,14 @@ fn err_json(code: u16, message: &str) -> Response {
         (status = 500, description = "服务内部错误"),
     ),
 )]
-pub async fn list_reports(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Response {
+pub async fn list_reports(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing reports");
 
     // RLS：事务内设置 app.tenant_id，确保 GUC 与 SELECT 落在同一连接
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let reports = sqlx::query(
@@ -141,7 +140,7 @@ pub async fn list_reports(
     ),
 )]
 pub async fn create_report(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateReportRequest>,
 ) -> Response {
@@ -150,9 +149,10 @@ pub async fn create_report(
     let id = Uuid::new_v4();
     let now = chrono::Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
@@ -203,15 +203,16 @@ pub async fn create_report(
     ),
 )]
 pub async fn create_report_from_template(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateReportFromTemplateRequest>,
 ) -> Response {
     info!("Creating report from template: {}", req.template_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let template = sqlx::query(
@@ -309,15 +310,15 @@ pub async fn create_report_from_template(
     ),
 )]
 pub async fn get_report(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting report: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let report = sqlx::query(
@@ -367,8 +368,7 @@ pub async fn get_report(
     ),
 )]
 pub async fn update_report(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<serde_json::Value>,
 ) -> Response {
@@ -379,9 +379,10 @@ pub async fn update_report(
     let status = req.get("status").and_then(|v| v.as_str());
     let config = req.get("config");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
@@ -430,15 +431,15 @@ pub async fn update_report(
     ),
 )]
 pub async fn delete_report(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Deleting report: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -479,15 +480,15 @@ pub async fn delete_report(
     ),
 )]
 pub async fn export_report(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Exporting report: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let report = sqlx::query(
@@ -531,10 +532,7 @@ pub async fn export_report(
     tag = "bi",
     responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权"))
 )]
-pub async fn list_export_jobs(
-    State(_state): State<AppState>,
-    Path(_report_id): Path<Uuid>,
-) -> ApiResponse<serde_json::Value> {
+pub async fn list_export_jobs(Path(_report_id): Path<Uuid>) -> ApiResponse<serde_json::Value> {
     info!("Listing export jobs");
     // 导出任务表与文件存储均未接入：不能返回「空列表 = 没有任务」冒充成功列表。
     ApiResponse::not_implemented("导出任务列表未接入：导出任务执行与文件存储尚未实现")
@@ -547,10 +545,7 @@ pub async fn list_export_jobs(
     tag = "bi",
     responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权"))
 )]
-pub async fn get_export_job(
-    State(_state): State<AppState>,
-    Path(_job_id): Path<Uuid>,
-) -> ApiResponse<serde_json::Value> {
+pub async fn get_export_job(Path(_job_id): Path<Uuid>) -> ApiResponse<serde_json::Value> {
     info!("Getting export job: {}", _job_id);
     // 原来对任意 job_id 都编造 status=completed + 占位下载地址，属假成功。
     ApiResponse::not_implemented("导出任务查询未接入：导出任务执行与文件存储尚未实现")
@@ -566,10 +561,7 @@ pub async fn get_export_job(
     responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 401, description = "未授权")),
     tag = "Report"
 )]
-pub async fn download_export(
-    State(_state): State<AppState>,
-    Path(_job_id): Path<Uuid>,
-) -> ApiResponse<serde_json::Value> {
+pub async fn download_export(Path(_job_id): Path<Uuid>) -> ApiResponse<serde_json::Value> {
     info!("Downloading export: {}", _job_id);
     // 原来对任意 job_id 都回 success 但没有任何文件内容，属假成功。
     ApiResponse::not_implemented("导出文件下载未接入：导出任务执行与文件存储尚未实现")
@@ -589,15 +581,15 @@ pub async fn download_export(
     ),
 )]
 pub async fn run_report(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Running report: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query(
