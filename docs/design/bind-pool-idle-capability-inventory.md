@@ -1864,3 +1864,8 @@ compare_versions / copy_workflow / export_workflow / flow_health / flow_performa
 flow_performance_reset / test_rule 共 7 个 handler 由 `Json<Value>` 改 `Response`，
 fail 按 code 出真实状态。spec 补 7 个 500。`-> Json<Value>` 79 → 68。
 flow 的 history/record 6 个 handler 为桩实现（不查库、恒返回空成功），登记为待接功能，不纳入。
+
+## v301（flow 表单定义与表单实例，585/580，PR #1319）
+
+form.rs 18 个 + form_instance.rs 14 个 handler 由 `Json<Value>` 改 `Response`，
+`fail` 的 400/404/409/500 直接透出真实状态。spec 补 30 个 500。`-> Json<Value>` 68 → 35。

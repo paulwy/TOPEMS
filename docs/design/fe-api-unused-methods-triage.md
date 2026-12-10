@@ -2466,6 +2466,28 @@ body 信封（`success/message/data/code`）、URL、入参、成功 200 不变�
 `flow/history.rs`（4 个）与 `flow/record.rs`（2 个）不查库、恒定返回 `success + 空数据`，
 属「功能未接」而非「失败伪装成成功」。本线不伪造实现，登记为待接功能，不纳入改造。
 
+## 第七十五批：flow 表单定义与表单实例——33 个 handler 改 Response（v301，PR #1319）
+
+### 处理
+
+- `flow/form.rs` 18 个 handler（list / categories / forms_by_workflow / create / get / update /
+  delete / activate / deactivate / publish / copy / list_versions / get_version / rollback /
+  preview / validate / export / import），`toggle_active` 内部 helper 随之改；
+- `flow/form_instance.rs` 14 个 handler（list / create / get / update / delete /
+  instances_by_definition / instances_by_workflow / my_instances / my_drafts /
+  get_instance_data / put_instance_data / save_draft / instance_history / submit_instance），
+  `write_history` helper 随之改。
+
+`ok()` 改 `Response`；`fail(code, msg)` 按 code 映射真实状态（400/404/409/500 均为 HTTP 语义码）；
+`parse_id()` 错误类型改 `Response`。
+
+- `docs/api/openapi.json`：form-definitions / form-instances 全部补 500（30 个 op）；规模仍 `4257/5784`。
+
+### 本批结论（第七十五批）
+
+0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v301 585/580；
+`nextest` 1182 项 1179 通过，3 项既有失败。`-> Json<Value>` 68 → **35**。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
