@@ -31,6 +31,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { eightDApi } from '@/api/qms/eightD';
 import type { EightDReport as ApiEightDReport, CreateEightDReportRequest } from '@/api/qms/types';
 
@@ -121,11 +122,6 @@ const mapApiEightDReports = (apiReports: ApiEightDReportCompat[]): EightDReport[
     due_date: r.due_date || r.dueDate || '-',
     created_at: r.created_at || new Date().toISOString(),
   }));
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
 };
 
 const QmsEightDRedesignPage: React.FC = () => {

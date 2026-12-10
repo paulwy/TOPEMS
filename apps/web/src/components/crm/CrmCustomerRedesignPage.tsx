@@ -30,6 +30,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { customerApi } from '@/api/crm/customer';
 import type { Customer as ApiCustomer, CustomerQueryParams } from '@/api/crm/types';
 import { localizedName } from '@/utils/i18n';
@@ -126,11 +127,6 @@ const mapApiCustomers = (apiCustomers: ApiCustomer[]): Customer[] => {
     owner: '-',
     created_at: c.created_at,
   }));
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
 };
 
 const formatAmount = (value: number, t: (key: string) => string) => {

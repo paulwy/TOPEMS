@@ -3201,6 +3201,7 @@
   "shared.nav_group.setting": "系统配置",
   "shared.nav_group.other": "其他",
   "shared.contract.k41": "已驳回",
+  "shared.contract.k42": "所属项目",
   "shared.logs.k39": "追踪 ID",
   "shared.alert.batch_ack_success": "已批量确认告警",
   "shared.alert.batch_resolve_success": "已批量解决告警",

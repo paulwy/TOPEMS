@@ -18,7 +18,12 @@
     "formula_optimization": "配方优化",
     "technical_breakthrough": "技术攻关",
     "equipment_modification": "设备改造",
-    "other": "其他"
+    "other": "其他",
+    "backend_rd": "研发项目",
+    "backend_production": "生产项目",
+    "backend_design": "设计项目",
+    "backend_construction": "建设项目",
+    "backend_service": "服务项目"
   },
   "common": {
     "all": "全部",
@@ -1093,7 +1098,7 @@
   "rd.project_create_page.notification.submit_failed_title": "提交失败",
   "rd.project_create_page.notification.submit_failed_message": "消息",
   "rd.project_create_page.section.basic_title": "基本信息",
-  "rd.project_create_page.section.basic_description": "描述",
+  "rd.project_create_page.section.basic_description": "项目名称、编号、类型与负责人",
   "rd.project_create_page.field.name": "名称",
   "rd.project_create_page.field.name_placeholder": "请输入...",
   "rd.project_create_page.field.code": "编码",
@@ -1105,14 +1110,14 @@
   "rd.project_create_page.field.description": "描述",
   "rd.project_create_page.field.description_placeholder": "请输入...",
   "rd.project_create_page.section.timing_title": "时间信息",
-  "rd.project_create_page.section.timing_description": "描述",
+  "rd.project_create_page.section.timing_description": "开始日期、计划结束日期与预算",
   "rd.project_create_page.field.start_date": "开始日期",
   "rd.project_create_page.field.end_date": "结束日期",
   "rd.project_create_page.field.budget": "预算",
   "rd.project_create_page.field.budget_placeholder": "预算",
   "rd.project_create_page.field.budget_helper": "预算",
   "rd.project_create_page.section.risk_title": "风险信息",
-  "rd.project_create_page.section.risk_description": "描述",
+  "rd.project_create_page.section.risk_description": "风险等级、优先级与关联标签",
   "rd.project_create_page.field.risklevel": "风险等级",
   "rd.project_create_page.field.priority": "优先级",
   "rd.project_create_page.title_edit": "编辑",
@@ -1336,5 +1341,7 @@
   "rd.ai_analysis_page.load_failed": "加载 AI 分析列表失败",
   "rd.ai_analysis_page.detail_title": "分析详情",
   "rd.ai_analysis_page.meta": "发起人 {{by}} · {{at}}",
-  "rd.ai_analysis_page.close": "关闭"
+  "rd.ai_analysis_page.close": "关闭",
+  "rd.form_validation.required": "{{field}}不能为空",
+  "rd.form_validation.non_negative": "{{field}}不能为负数"
 }

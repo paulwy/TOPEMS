@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './TenantManagementPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { formatDateTime } from '@/utils/format';
 import {
   Building2,
   CheckCircle,
@@ -49,17 +50,6 @@ const formLabel: React.CSSProperties = {
   marginBottom: 'var(--space-1)',
   fontSize: 'var(--text-base)',
   fontWeight: 500,
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  try {
-    const d = new Date(value);
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  } catch {
-    return value;
-  }
 };
 
 const statusConfig: Record<

@@ -13,6 +13,7 @@ import {
 } from '@/store/notificationBadgeStore';
 import { getUnreadCount } from '@/api/notification';
 import { navigationRegistryV2 } from '@/lib/navigation';
+import { logger } from '@/utils/logger';
 import { lucideIcons } from '@/lib/iconMapping';
 import { DOMAIN_GROUPS } from '@/config/moduleTiers';
 import { NOTIFICATION_PATHS } from '@/module-configs/notification/config';
@@ -23,6 +24,7 @@ import { useTenantModules } from '@/hooks/useTenantModules';
 import { useImFriendRequestBadge } from '@/hooks/useImFriendRequestBadge';
 import { aggregateNavBadges, resolveNavBadge, useNavBadges } from '@/store/navBadgeStore';
 import i18n, { ensureNamespacesLoaded, subscribeResourceVersion, getResourceVersion } from '@/i18n';
+import { resolveNavLabel } from '@/lib/navigation/navLabel';
 
 /**
  * GlobalLayoutV3 — Industrial OS 全局布局
@@ -86,54 +88,10 @@ const MODULE_ORDER: readonly string[] = [
 const MODULE_ORDER_INDEX = new Map(MODULE_ORDER.map((code, index) => [code, index]));
 
 /**
- * 模块名前缀 → 兜底文案（A-05/A-07）。
- * 各模块文案按需异步加载（i18n 命名空间是独立 chunk），导航首屏在 chunk 到位前
- * 会把 `srm.nav.module_name`、`master.moduleName` 这类原始 key 直接渲染出来（实测闪现约 5s）。
- * 这里给一级模块名一个静态兜底，key 未就绪时显示可读名称，不再露出原始 key。
+ * 模块名兜底与文案解析已统一收口到 `@/lib/navigation/navLabel`（A-05/A-07）：
+ * 导航、面包屑、Tab 共用同一套「译文 → 静态名 → 模块兜底 → key 末段」策略，
+ * 保证 i18n 命名空间未就绪时也不会把 `im.nav.im-contacts` 这类原始 key 渲染到界面。
  */
-const MODULE_NAME_FALLBACK: Record<string, { zh: string; en: string }> = {
-  aps: { zh: '高级排程', en: 'Advanced Planning' },
-  scm: { zh: '供应链管理', en: 'Supply Chain' },
-  srm: { zh: '供应商关系', en: 'Supplier Relations' },
-  tms: { zh: '运输管理', en: 'Transportation' },
-  crm: { zh: '客户管理', en: 'Customers' },
-  qms: { zh: '质量管理', en: 'Quality' },
-  erp: { zh: '企业资源', en: 'ERP' },
-  mes: { zh: '制造执行', en: 'MES' },
-  wms: { zh: '仓储管理', en: 'WMS' },
-  ehs: { zh: '安全环保', en: 'EHS' },
-  lims: { zh: '实验室管理', en: 'LIMS' },
-  rd: { zh: '研发管理', en: 'R&D' },
-  pm: { zh: '项目管理', en: 'Projects' },
-  oa: { zh: 'OA 办公', en: 'Office' },
-  master: { zh: '主数据治理', en: 'Master Data' },
-  automation: { zh: '自动化', en: 'Automation' },
-  finance: { zh: '财务', en: 'Finance' },
-  hrm: { zh: '人力资源', en: 'HR' },
-  bi: { zh: '数据分析', en: 'Analytics' },
-  pdm: { zh: '产品数据', en: 'Product Data' },
-  iam: { zh: '组织权限', en: 'IAM' },
-  workflow: { zh: '流程', en: 'Workflow' },
-  ticket: { zh: '工单', en: 'Tickets' },
-  report: { zh: '报表', en: 'Reports' },
-  integration: { zh: '集成', en: 'Integrations' },
-  monitor: { zh: '监控', en: 'Monitoring' },
-  doc: { zh: '文档', en: 'Documents' },
-  notification: { zh: '消息', en: 'Notifications' },
-};
-
-/** 翻译 key 已就绪则用译文；否则先用调用方给的静态名称；再退到模块前缀兜底；最后回退原始 key */
-function resolveNavLabel(labelKey?: string, fallback?: string): string {
-  if (labelKey && i18n.exists(labelKey)) return i18n.t(labelKey);
-  // 调用方给的静态名称优先：子项 label 是“供应商管理”这类具体名称，
-  // 若先走模块前缀兜底，三级子项会被错写成一级模块名（如 SAP 下所有子项都变“供应链管理”）
-  if (fallback && fallback !== labelKey) return fallback;
-  if (labelKey) {
-    const entry = MODULE_NAME_FALLBACK[labelKey.split('.')[0]];
-    if (entry) return (i18n.language || 'zh').startsWith('zh') ? entry.zh : entry.en;
-  }
-  return labelKey ?? '';
-}
 
 /** 图标名 → Lucide 组件；未知图标统一回退为 LayoutGrid，避免渲染崩溃 */
 function resolveIcon(iconName?: string): LucideIcon {
@@ -302,19 +260,43 @@ export const GlobalLayoutV3: React.FC<GlobalLayoutV3Props> = ({ children, fullWi
   useImFriendRequestBadge();
 
   // 侧边栏会一次性展示全部模块，预先加载其导航文案命名空间，避免未访问模块
-  // 的菜单名显示成原始 i18n key（如 mes.nav.module_name）
+  // 的菜单名显示成原始 i18n key（如 mes.nav.module_name）。
+  // 切语言后新语言的业务 NS 同样是空的，所以 languageChanged 时要再跑一次。
   useEffect(() => {
-    const namespaces = new Set<string>();
-    // 批 29：一级域组名走独立 domain-group 命名空间，与模块命名空间一并预加载
-    namespaces.add('domain-group');
-    navigationRegistryV2.getAllModules().forEach((module) => {
-      const keys = [module.nameKey, ...module.navItems.map((item) => item.labelKey)];
-      keys.forEach((key) => {
-        const namespace = key?.split('.')[0];
-        if (namespace) namespaces.add(namespace);
+    const collectNavNamespaces = (): string[] => {
+      const namespaces = new Set<string>();
+      // 批 29：一级域组名走独立 domain-group 命名空间，与模块命名空间一并预加载
+      namespaces.add('domain-group');
+      navigationRegistryV2.getAllModules().forEach((module) => {
+        const keys = [module.nameKey, ...module.navItems.map((item) => item.labelKey)];
+        keys.forEach((key) => {
+          const namespace = key?.split('.')[0];
+          if (namespace) namespaces.add(namespace);
+        });
       });
-    });
-    void ensureNamespacesLoaded([...namespaces]).catch(() => undefined);
+      return [...namespaces];
+    };
+
+    // 单个 NS 的 chunk 拉取失败（网络抖动 / 发布期缓存失效）会让菜单永久停在
+    // 兜底文案上，所以失败后补一次重试；仍失败就交给 resolveNavLabel 的人读兜底。
+    const preloadNavNamespaces = async (retry = 1): Promise<void> => {
+      try {
+        await ensureNamespacesLoaded(collectNavNamespaces());
+      } catch (error) {
+        if (retry > 0) {
+          setTimeout(() => void preloadNavNamespaces(retry - 1), 3000);
+        } else {
+          logger.warn('[nav] 导航文案命名空间加载失败，菜单使用兜底文案', error);
+        }
+      }
+    };
+
+    void preloadNavNamespaces();
+    const handleLanguageChanged = () => void preloadNavNamespaces();
+    i18n.on('languageChanged', handleLanguageChanged);
+    return () => {
+      i18n.off('languageChanged', handleLanguageChanged);
+    };
   }, []);
 
   useEffect(() => {

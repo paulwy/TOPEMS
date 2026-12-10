@@ -916,6 +916,8 @@ vi.mock('@/i18n', () => ({
   loadTranslationsForLang: vi.fn().mockResolvedValue(undefined),
   subscribeResourceVersion: vi.fn(() => () => {}),
   getResourceVersion: () => 0,
+  // readableKeyTail / readableKeyLabel 是纯函数，测试里请直接从 '@/i18n/keyTail' 引用，
+  // 不要在这里复刻一份实现（会与真实逻辑漂移）。
 }));
 
 // ─── Mock raw i18next (used by @topems/shared-components) ──────────────────

@@ -5,6 +5,7 @@
 import React, { useMemo, useState } from 'react';
 import css from './RoleManagementPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { formatDateTime } from '@/utils/format';
 import { Edit2, Key, Plus, RefreshCw, Search, Shield, Trash2 } from 'lucide-react';
 
 import {
@@ -34,17 +35,6 @@ const PERMISSIONS_QUERY_KEY = ['iam', 'role-permissions'];
 const styles: Record<string, React.CSSProperties> = {
   columnStack: { display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' },
   inlineRow: { display: 'flex', alignItems: 'center', gap: 'var(--space-2)' },
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  try {
-    const d = new Date(value);
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  } catch {
-    return value;
-  }
 };
 
 const RoleManagementPage: React.FC = () => {
