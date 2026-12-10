@@ -2761,6 +2761,16 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 写静默存量 188/96 → **181/95**（A 99 / B 82）。无 spec 改动。
 
+## 第九十二批：提示词模板 5 处静默改 500（v318，PR #1359）
+
+### 处理
+
+`ai/handlers/prompt_handlers.rs` 5 处（create/update/delete/favorite/use）commit 丢弃 → 500（`server_error`）。
+
+### 本批结论（第九十二批）
+
+写静默存量 181/95 → **176/94**（A 99 / B 77）。无 spec 改动。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

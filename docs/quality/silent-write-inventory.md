@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：181 处 / 95 个文件（A 类 99，B 类 82）
+## 现状：176 处 / 94 个文件（A 类 99，B 类 77）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 5 | `svc/ai/src/handlers/prompt_handlers.rs` |
 | 5 | `svc/communication/src/mail.rs` |
 | 5 | `svc/search/src/handlers.rs` |
 | 5 | `svc/unified-core/src/modules/flow/task_extra.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/mes/src/modules/material_bom/bom_handlers.rs` |
 | 2 | `svc/mes/src/modules/material_bom/return_handlers.rs` |
 | 2 | `svc/mobile/src/modules/media.rs` |
+| 2 | `svc/mobile/src/modules/missing_endpoints.rs` |
 
 ## 明细（A 类）
 
@@ -168,11 +168,6 @@
 | 文件:行 | 语句 |
 |---|---|
 | `svc/ai/src/handlers/model_admin_handlers.rs:618` | `let _ = scope.commit().await;` |
-| `svc/ai/src/handlers/prompt_handlers.rs:472` | `let _ = scope.commit().await;` |
-| `svc/ai/src/handlers/prompt_handlers.rs:531` | `let _ = scope.commit().await;` |
-| `svc/ai/src/handlers/prompt_handlers.rs:577` | `let _ = scope.commit().await;` |
-| `svc/ai/src/handlers/prompt_handlers.rs:629` | `let _ = scope.commit().await;` |
-| `svc/ai/src/handlers/prompt_handlers.rs:826` | `let _ = scope.commit().await;` |
 | `svc/ai/src/modules/chat_conversations.rs:205` | `let _ = scope.commit().await;` |
 | `svc/ai/src/modules/chat_conversations.rs:261` | `let _ = scope.commit().await;` |
 | `svc/analytics/src/modules/report/subscription.rs:506` | `let _ = tx.commit().await;` |

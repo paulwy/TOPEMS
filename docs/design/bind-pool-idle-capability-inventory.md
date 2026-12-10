@@ -1944,3 +1944,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v317（业务副驾静默收口，585/580，PR #1356）
 
 `business_copilot_handlers.rs` 10 处：6 处 500、4 处 warn。写静默存量 181/95。
+
+## v318（提示词模板静默收口，585/580，PR #1359）
+
+`prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。

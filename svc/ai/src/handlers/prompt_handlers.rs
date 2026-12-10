@@ -469,7 +469,10 @@ pub async fn create_prompt_template(
     .bind(&payload.prompt_template)
     .fetch_one(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "提示词事务提交失败");
+        return ApiResponse::<PromptTemplateOut>::server_error("事务提交失败");
+    }
     match result {
         Ok(row) => match to_out(&row) {
             Ok(item) => ApiResponse::success(item, "Created"),
@@ -528,7 +531,10 @@ pub async fn update_prompt_template(
     .bind(&payload.prompt_template)
     .fetch_optional(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "提示词事务提交失败");
+        return ApiResponse::<PromptTemplateOut>::server_error("事务提交失败");
+    }
     match result {
         Ok(Some(row)) => match to_out(&row) {
             Ok(item) => ApiResponse::success(item, "Success"),
@@ -574,7 +580,10 @@ pub async fn delete_prompt_template(
         .bind(tenant_id)
         .execute(&mut scope)
         .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "提示词事务提交失败");
+        return ApiResponse::<String>::server_error("事务提交失败");
+    }
     match result {
         Ok(r) if r.rows_affected() > 0 => ApiResponse::success(id.to_string(), "Success"),
         Ok(_) => ApiResponse::<String>::not_found("模板不存在"),
@@ -626,7 +635,10 @@ pub async fn toggle_prompt_favorite(
     .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "提示词事务提交失败");
+        return ApiResponse::<FavoriteResult>::server_error("事务提交失败");
+    }
     match result {
         Ok(Some(row)) => ApiResponse::success(
             FavoriteResult {
@@ -823,7 +835,10 @@ pub async fn use_prompt_template(
             ))
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "提示词事务提交失败");
+        return ApiResponse::<UsePromptResult>::server_error("事务提交失败");
+    }
 
     // 变量替换：{name} 与 {{name}} 两种占位形式
     let mut formatted = template;
