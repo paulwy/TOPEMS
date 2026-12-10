@@ -13,7 +13,7 @@
       postgres:
         image: postgres:18
         ports:
-          - 5432          # 不写宿主机端口，随机映射
+          - "5432"        # 不写宿主机端口，随机映射；必须带引号，裸 5432 是整数，GitHub 会判 workflow 无效
     env:
       DATABASE_URL: postgres://user:pw@localhost:${{ job.services.postgres.ports['5432'] }}/db
 ```

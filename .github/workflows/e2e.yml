@@ -82,7 +82,7 @@ jobs:
           POSTGRES_PASSWORD: topems_e2e_secret
           POSTGRES_DB: topems_e2e
         ports:
-          - 5432
+          - "5432"
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -280,7 +280,7 @@ jobs:
           POSTGRES_PASSWORD: topems_e2e_secret
           POSTGRES_DB: topems_e2e
         ports:
-          - 5432
+          - "5432"
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -457,7 +457,7 @@ jobs:
           POSTGRES_PASSWORD: topems_e2e_secret
           POSTGRES_DB: topems_e2e
         ports:
-          - 5432
+          - "5432"
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
