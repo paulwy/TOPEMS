@@ -3,6 +3,8 @@
 use crate::AppState;
 use axum::{
     extract::{Path, State},
+    response::IntoResponse,
+    response::Response,
     Extension, Json,
 };
 use serde::{Deserialize, Serialize};
@@ -12,8 +14,13 @@ use uuid::Uuid;
 
 use crate::modules::iam::tenant_scope::{self, IamScope, RoleTarget};
 
-fn json_error(code: u16, message: &str) -> Json<serde_json::Value> {
-    Json(topems_shared_core::response::error_value(code, message))
+fn json_error(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
 }
 
 /// 唯一约束冲突（SQLSTATE 23505）。
@@ -32,7 +39,7 @@ async fn resolve_permission_ids(
     scope: &mut topems_shared_db::ScopedTxn<'_>,
     claims: &Claims,
     raw_ids: &[String],
-) -> Result<Vec<Uuid>, Json<serde_json::Value>> {
+) -> Result<Vec<Uuid>, Response> {
     let mut unique: Vec<Uuid> = Vec::new();
     for raw in raw_ids {
         match Uuid::parse_str(raw) {
@@ -96,6 +103,7 @@ struct RoleResponse {
     tag = "IAM-Roles",
     responses(
         (status = 200, description = "角色列表（含权限数）"),
+        (status = 403, description = "缺少租户上下文"),
         (status = 500, description = "服务内部错误"),
     )
 )]
@@ -103,7 +111,7 @@ pub async fn list_roles(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!("IAM role list_roles called");
 
     let scope_kind = match tenant_scope::iam_read_scope(&claims) {
@@ -177,6 +185,7 @@ pub async fn list_roles(
         "message": "获取角色列表成功",
         "data": role_responses
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -184,23 +193,26 @@ pub async fn list_roles(
     security(("BearerAuth" = ["iam:write"])),
     path = "/iam/roles",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /iam/roles"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "角色已创建"),
+        (status = 400, description = "参数错误或权限ID非法"),
+        (status = 403, description = "缺少租户上下文、不能创建系统内置角色或超出自身权限集"),
+        (status = 409, description = "角色名已存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_role(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!("IAM role create_role called with: {:?}", payload);
 
     let name = match payload.get("name").and_then(|v| v.as_str()) {
         Some(n) => n.to_string(),
         None => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "角色名称不能为空",
-            ));
+            return json_error(400, "角色名称不能为空");
         }
     };
 
@@ -254,10 +266,7 @@ pub async fn create_role(
         Ok(tx) => tx,
         Err(e) => {
             tracing::error!("开始角色写事务失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("创建角色失败: {}", e),
-            ));
+            return json_error(500, &format!("创建角色失败: {}", e));
         }
     };
 
@@ -283,19 +292,13 @@ pub async fn create_role(
         Err(e) => {
             let _ = tx.rollback().await;
             tracing::error!("检查角色名失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("创建角色失败: {}", e),
-            ));
+            return json_error(500, &format!("创建角色失败: {}", e));
         }
     };
 
     if exists {
         let _ = tx.rollback().await;
-        return Json(topems_shared_core::response::error_value(
-            409,
-            "角色名已存在",
-        ));
+        return json_error(409, "角色名已存在");
     }
 
     // 创建角色
@@ -312,10 +315,10 @@ pub async fn create_role(
         let _ = tx.rollback().await;
         if is_unique_violation(&e) {
             tracing::warn!("创建角色名称冲突: {}", e);
-            return Json(topems_shared_core::response::error_value(409, "角色名已存在"));
+            return json_error(409, "角色名已存在");
         }
         tracing::error!("创建角色失败: {}", e);
-        return Json(topems_shared_core::response::error_value(500, &format!("创建角色失败: {}", e)));
+        return json_error(500, &format!("创建角色失败: {}", e));
     }
 
     // 添加权限关联
@@ -331,10 +334,7 @@ pub async fn create_role(
 
     if let Err(e) = tx.commit().await {
         tracing::error!("提交事务失败: {}", e);
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("创建角色失败: {}", e),
-        ));
+        return json_error(500, &format!("创建角色失败: {}", e));
     }
 
     topems_shared_auth::invalidate_all_permission_caches();
@@ -349,6 +349,7 @@ pub async fn create_role(
             "description": description
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -360,7 +361,9 @@ pub async fn create_role(
     responses(
         (status = 200, description = "角色详情"),
         (status = 400, description = "无效的角色ID格式"),
+        (status = 403, description = "缺少租户上下文"),
         (status = 404, description = "角色不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn get_role(
@@ -368,16 +371,13 @@ pub async fn get_role(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!("IAM role get_role called with id: {}", id);
 
     let role_uuid = match Uuid::parse_str(&id) {
         Ok(uuid) => uuid,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的角色ID格式",
-            ));
+            return json_error(400, "无效的角色ID格式");
         }
     };
 
@@ -452,14 +452,12 @@ pub async fn get_role(
                     "permissions": permissions
                 }
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(404, "角色不存在")),
+        Ok(None) => json_error(404, "角色不存在"),
         Err(e) => {
             tracing::error!("获取角色失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                &format!("获取角色失败: {}", e),
-            ))
+            json_error(500, &format!("获取角色失败: {}", e))
         }
     }
 }
@@ -472,7 +470,14 @@ pub async fn get_role(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "put /iam/roles/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "角色已更新"),
+        (status = 400, description = "权限ID格式错误"),
+        (status = 403, description = "缺少租户上下文、无权修改全局角色或超出自身权限集"),
+        (status = 404, description = "角色不存在"),
+        (status = 409, description = "角色名已存在或角色已被删除/状态变更"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_role(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -480,7 +485,7 @@ pub async fn update_role(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "IAM role update_role called with id: {} and payload: {:?}",
         id,
@@ -490,10 +495,7 @@ pub async fn update_role(
     let role_uuid = match Uuid::parse_str(&id) {
         Ok(uuid) => uuid,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的角色ID格式",
-            ));
+            return json_error(400, "无效的角色ID格式");
         }
     };
 
@@ -707,6 +709,7 @@ pub async fn update_role(
         "message": "更新角色成功",
         "data": null
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -717,23 +720,27 @@ pub async fn update_role(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /iam/roles/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "角色已删除"),
+        (status = 400, description = "无效的角色ID格式"),
+        (status = 403, description = "缺少租户上下文或不能删除系统内置角色"),
+        (status = 404, description = "角色不存在"),
+        (status = 409, description = "角色已被删除或状态已变更"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn delete_role(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!("IAM role delete_role called with id: {}", id);
 
     let role_uuid = match Uuid::parse_str(&id) {
         Ok(uuid) => uuid,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的角色ID格式",
-            ));
+            return json_error(400, "无效的角色ID格式");
         }
     };
 
@@ -874,6 +881,7 @@ pub async fn delete_role(
         "message": "删除角色成功",
         "data": null
     }))
+    .into_response()
 }
 
 /// GET /roles/{id}/permissions — 列出角色已授权的权限 code 列表
@@ -885,21 +893,23 @@ pub async fn delete_role(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /iam/roles/{id}/permissions"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "角色权限列表"),
+        (status = 400, description = "无效的角色ID格式"),
+        (status = 403, description = "缺少租户上下文"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_role_permissions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let role_uuid = match Uuid::parse_str(&id) {
         Ok(u) => u,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的角色ID格式",
-            ));
+            return json_error(400, "无效的角色ID格式");
         }
     };
 
@@ -916,7 +926,8 @@ pub async fn get_role_permissions(
                 "success": true,
                 "message": "获取角色权限成功",
                 "data": []
-            }));
+            }))
+            .into_response();
         }
         Err(e) => {
             tracing::error!("Failed to check role target scope: {}", e);
@@ -955,6 +966,7 @@ pub async fn get_role_permissions(
         "message": "获取角色权限成功",
         "data": permissions
     }))
+    .into_response()
 }
 
 /// POST /roles/{id}/permissions — 为角色授权权限
@@ -967,7 +979,13 @@ pub async fn get_role_permissions(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "post /iam/roles/{id}/permissions"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "角色权限授权成功"),
+        (status = 400, description = "权限ID格式错误"),
+        (status = 403, description = "缺少租户上下文、不能授予平台层权限或超出自身权限集"),
+        (status = 404, description = "角色不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn add_role_permission(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -975,14 +993,11 @@ pub async fn add_role_permission(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let role_uuid = match Uuid::parse_str(&id) {
         Ok(u) => u,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的角色ID格式",
-            ));
+            return json_error(400, "无效的角色ID格式");
         }
     };
 
@@ -1098,6 +1113,7 @@ pub async fn add_role_permission(
         "message": "角色权限授权成功",
         "data": null
     }))
+    .into_response()
 }
 
 /// DELETE /roles/{id}/permissions/{permission_id} — 移除角色的权限授权
@@ -1110,30 +1126,30 @@ pub async fn add_role_permission(
         ("id" = String, Path, description = "id"),
         ("permission_id" = String, Path, description = "permission_id"),
     ),
-    responses((status = 200, description = "delete /iam/roles/{id}/permissions/{permission_id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "角色权限已移除"),
+        (status = 400, description = "无效的角色ID或权限ID格式"),
+        (status = 403, description = "缺少租户上下文"),
+        (status = 404, description = "角色不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn remove_role_permission(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path((id, permission_id)): Path<(String, String)>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let role_uuid = match Uuid::parse_str(&id) {
         Ok(u) => u,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的角色ID格式",
-            ));
+            return json_error(400, "无效的角色ID格式");
         }
     };
     let perm_uuid = match Uuid::parse_str(&permission_id) {
         Ok(u) => u,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的权限ID格式",
-            ));
+            return json_error(400, "无效的权限ID格式");
         }
     };
 
@@ -1185,13 +1201,11 @@ pub async fn remove_role_permission(
                 "message": "角色权限移除成功",
                 "data": null
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("角色权限移除失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                &format!("角色权限移除失败: {}", e),
-            ))
+            json_error(500, &format!("角色权限移除失败: {}", e))
         }
     }
 }

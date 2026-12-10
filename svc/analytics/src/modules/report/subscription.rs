@@ -2,6 +2,7 @@
 
 use axum::{
     extract::{Path, State},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Extension, Json, Router,
 };
@@ -88,29 +89,46 @@ pub struct SubscriptionRow {
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:read"])),
     path = "/subscriptions/{id}",
     tag = "Subscriptions",
     operation_id = "get_subscription",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_subscription(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting subscription: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let subscription = sqlx::query(
@@ -140,15 +158,10 @@ pub async fn get_subscription(
                 "enabled": s.get::<Option<bool>, _>("enabled"),
                 "created_at": s.get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at"),
             }
-        })),
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Subscription not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to get subscription: {}", e),
-        )),
+        }))
+        .into_response(),
+        Ok(None) => err_json(404, "Subscription not found"),
+        Err(e) => err_json(500, &format!("Failed to get subscription: {}", e)),
     }
 }
 
@@ -158,22 +171,21 @@ pub async fn get_subscription(
     path = "/subscriptions",
     tag = "Subscriptions",
     operation_id = "list_subscriptions",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn list_subscriptions(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing subscriptions");
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let subscriptions = sqlx::query(
@@ -189,12 +201,7 @@ pub async fn list_subscriptions(
 
     let subscriptions = match subscriptions {
         Ok(rows) => rows,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list subscriptions: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to list subscriptions: {}", e)),
     };
 
     let result: Vec<serde_json::Value> = subscriptions
@@ -217,6 +224,7 @@ pub async fn list_subscriptions(
         "data": result,
         "total": result.len()
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -225,23 +233,22 @@ pub async fn list_subscriptions(
     path = "/subscriptions/user/{user_id}",
     tag = "Subscriptions",
     operation_id = "get_user_subscriptions",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_user_subscriptions(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(user_id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing subscriptions for user: {}", user_id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let subscriptions = sqlx::query(
@@ -261,12 +268,7 @@ pub async fn get_user_subscriptions(
 
     let subscriptions = match subscriptions {
         Ok(rows) => rows,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list user subscriptions: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to list user subscriptions: {}", e)),
     };
 
     let result: Vec<serde_json::Value> = subscriptions
@@ -290,6 +292,7 @@ pub async fn get_user_subscriptions(
         "data": result,
         "total": result.len()
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -298,25 +301,24 @@ pub async fn get_user_subscriptions(
     path = "/subscriptions",
     tag = "Subscriptions",
     operation_id = "create_subscription",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_subscription(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateSubscriptionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating subscription for user: {}", req.user_id);
 
     let id = Uuid::new_v4();
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query(
@@ -341,16 +343,11 @@ pub async fn create_subscription(
                 "success": true,
                 "message": "Subscription created",
                 "data": id
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit subscription: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit subscription: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create subscription: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create subscription: {}", e)),
     }
 }
 
@@ -360,24 +357,24 @@ pub async fn create_subscription(
     path = "/subscriptions/{id}",
     tag = "Subscriptions",
     operation_id = "update_subscription",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_subscription(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateSubscriptionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating subscription: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query!(
@@ -398,24 +395,18 @@ pub async fn update_subscription(
     .await;
 
     match result {
-        Ok(r) if r.rows_affected() == 0 => Json(topems_shared_core::response::error_value(
-            404,
-            "Subscription not found or already deleted",
-        )),
+        Ok(r) if r.rows_affected() == 0 => {
+            err_json(404, "Subscription not found or already deleted")
+        }
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
                 "message": "Subscription updated"
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit subscription: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit subscription: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update subscription: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to update subscription: {}", e)),
     }
 }
 
@@ -425,23 +416,23 @@ pub async fn update_subscription(
     path = "/subscriptions/{id}",
     tag = "Subscriptions",
     operation_id = "delete_subscription",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn delete_subscription(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting subscription: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query!(
@@ -456,24 +447,18 @@ pub async fn delete_subscription(
     .await;
 
     match result {
-        Ok(r) if r.rows_affected() == 0 => Json(topems_shared_core::response::error_value(
-            404,
-            "Subscription not found or already deleted",
-        )),
+        Ok(r) if r.rows_affected() == 0 => {
+            err_json(404, "Subscription not found or already deleted")
+        }
         Ok(_) => match tx.commit().await {
             Ok(()) => Json(serde_json::json!({
                 "success": true,
                 "message": "Subscription deleted"
-            })),
-            Err(e) => Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to commit subscription: {}", e),
-            )),
+            }))
+            .into_response(),
+            Err(e) => err_json(500, &format!("Failed to commit subscription: {}", e)),
         },
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete subscription: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to delete subscription: {}", e)),
     }
 }
 
@@ -483,23 +468,23 @@ pub async fn delete_subscription(
     path = "/subscriptions/{id}/toggle",
     tag = "Subscriptions",
     operation_id = "toggle_subscription",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn toggle_subscription(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Toggling subscription: {}", id);
 
     let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
         Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ))
-        }
+        Err(e) => return err_json(500, &format!("Failed to begin RLS txn: {}", e)),
     };
 
     let result = sqlx::query!(
@@ -527,15 +512,10 @@ pub async fn toggle_subscription(
                     "enabled": enabled
                 }
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Subscription not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to toggle subscription: {}", e),
-        )),
+        Ok(None) => err_json(404, "Subscription not found"),
+        Err(e) => err_json(500, &format!("Failed to toggle subscription: {}", e)),
     }
 }
 

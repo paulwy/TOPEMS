@@ -1,15 +1,4 @@
 {
-  "note": "非 UI 中文白名单：接口枚举值 / 历史值兼容映射 / demo 初始值 / 导出文件名等，翻译会改变数据语义，故不翻译。只按文件+内容片段精确匹配。2026-12-08：invoice_type 改码值后摘除 schema 默认值与证照名两条；SCM 责任人未指派改用码值 + 展示层映射后摘除该条；发票历史值映射改由后端统一归一（svc/finance/src/modules/sales_invoice.rs），前端不再留中文，名单清空。",
-  "entries": [
-    {
-      "file": "components/bi/BIDashboardPage.tsx",
-      "contains": "月度经营看板",
-      "reason": "JSON 编辑器 placeholder 的示例 payload，非 UI 文案（用户输入的是结构示例，翻译会误导）"
-    },
-    {
-      "file": "components/gis/GisSyncPage.tsx",
-      "contains": "厂区北门巡检",
-      "reason": "同步预览的示例 payload 字段值，属于演示数据而非界面文案"
-    }
-  ]
+  "note": "非 UI 中文白名单：接口枚举值 / 历史值兼容映射 / demo 初始值 / 导出文件名等，翻译会改变数据语义，故不翻译。只按文件+内容片段精确匹配。2026-12-08：invoice_type 改码值后摘除 schema 默认值与证照名两条；SCM 责任人未指派改用码值 + 展示层映射后摘除该条；发票历史值映射改由后端统一归一（svc/finance/src/modules/sales_invoice.rs），前端不再留中文，名单清空。 2026-12-10：BI 看板 / GIS 同步页删掉示例 payload 后两条白名单成为僵尸，按 gate 提示摘除。",
+  "entries": []
 }

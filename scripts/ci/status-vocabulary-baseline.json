@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-09T15:34:38.068Z",
+  "generated_at": "2026-12-10T00:00:00.551Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1452,7 +1452,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:194",
-            "svc/finance/src/services/finance/voucher.rs:375"
+            "svc/finance/src/services/finance/voucher.rs:376"
           ]
         },
         {
@@ -5457,9 +5457,9 @@
           "count": 5,
           "covered": true,
           "samples": [
-            "svc/analytics/src/modules/bi/datasource.rs:1065",
-            "svc/analytics/src/modules/report/schedule.rs:676",
-            "svc/analytics/src/modules/report/schedule.rs:82"
+            "svc/analytics/src/modules/bi/datasource.rs:1011",
+            "svc/analytics/src/modules/report/schedule.rs:652",
+            "svc/analytics/src/modules/report/schedule.rs:83"
           ]
         },
         {
@@ -5467,8 +5467,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:838",
-            "svc/analytics/src/modules/report/schedule.rs:85"
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:805",
+            "svc/analytics/src/modules/report/schedule.rs:86"
           ]
         },
         {
@@ -5476,8 +5476,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:858",
-            "svc/analytics/src/modules/report/schedule.rs:84"
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:822",
+            "svc/analytics/src/modules/report/schedule.rs:85"
           ]
         },
         {
@@ -5485,8 +5485,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:884",
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:1151"
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:845",
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:1098"
           ]
         },
         {
@@ -5494,7 +5494,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/analytics/src/modules/bi/dataset.rs:598",
+            "svc/analytics/src/modules/bi/dataset.rs:569",
             "svc/analytics/tests/integration_tests.rs:115"
           ]
         },
@@ -5503,7 +5503,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:773"
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:740"
           ]
         },
         {
@@ -5511,7 +5511,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/analytics/src/modules/bi/sync_records.rs:740"
+            "svc/analytics/src/modules/bi/sync_records.rs:721"
           ]
         },
         {
@@ -5519,7 +5519,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/analytics/src/modules/report/schedule.rs:83"
+            "svc/analytics/src/modules/report/schedule.rs:84"
           ]
         }
       ],
@@ -5547,7 +5547,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:460",
             "svc/communication/src/im_location.rs:667",
-            "svc/communication/src/notification.rs:6380"
+            "svc/communication/src/notification.rs:7227"
           ]
         },
         {
@@ -5592,7 +5592,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1218",
+            "svc/communication/src/mail.rs:1345",
             "svc/communication/src/notification_digest.rs:985"
           ]
         },
@@ -5609,7 +5609,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1200"
+            "svc/communication/src/mail.rs:1327"
           ]
         },
         {
@@ -5617,7 +5617,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:5506"
+            "svc/communication/src/notification.rs:6235"
           ]
         },
         {
@@ -5625,7 +5625,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:6379"
+            "svc/communication/src/notification.rs:7226"
           ]
         },
         {
@@ -5633,7 +5633,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:6381"
+            "svc/communication/src/notification.rs:7228"
           ]
         },
         {
@@ -6242,7 +6242,7 @@
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 246,
+      "occurrences": 247,
       "values": [
         {
           "value": "active",
@@ -6295,6 +6295,16 @@
           ]
         },
         {
+          "value": "confirmed",
+          "count": 8,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
+            "svc/erp/src/models/material.rs:910",
+            "svc/erp/src/models/meeting_room.rs:175"
+          ]
+        },
+        {
           "value": "cancelled",
           "count": 8,
           "covered": true,
@@ -6312,16 +6322,6 @@
             "apps/web/src/components/erp/VehiclePage.tsx:28",
             "svc/erp/src/models/asset.rs:161",
             "svc/erp/src/models/asset.rs:304"
-          ]
-        },
-        {
-          "value": "confirmed",
-          "count": 7,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
-            "svc/erp/src/models/material.rs:910",
-            "svc/erp/src/models/meeting_room.rs:175"
           ]
         },
         {
@@ -7279,7 +7279,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:194",
-            "svc/finance/src/services/finance/voucher.rs:375"
+            "svc/finance/src/services/finance/voucher.rs:376"
           ]
         }
       ],
@@ -11397,7 +11397,7 @@
           "samples": [
             "svc/unified-core/src/modules/audit/login_status.rs:17",
             "svc/unified-core/src/modules/automation/mod.rs:1808",
-            "svc/unified-core/src/modules/iam/auth.rs:113"
+            "svc/unified-core/src/modules/iam/auth.rs:125"
           ]
         },
         {

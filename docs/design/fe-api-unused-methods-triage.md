@@ -1570,6 +1570,422 @@ route-annotation / status-vocab 全绿。池 v263 不变：585 候选 / 581 下�
 至此 `iam/auth.rs` 内已无「HTTP 200 + body 错误码」：错误分支要么是 `(StatusCode, Json)` tuple，
 要么走 `err_json`。
 
+## 第三十八批：IAM 岗位端点真实 HTTP 状态（v264，PR #1197）
+
+`svc/unified-core/src/modules/iam/position.rs`（471 行）5 个 handler 全部 `-> Json<serde_json::Value>`，
+21 处错误返回是 `Json(error_value(...))`，HTTP 恒 200（第三十四～三十七批同一病根）。
+
+### 处理
+
+- 文件内新增 `err_json(code, msg) -> Response` helper；
+- 21 处 `Json(error_value(...))` 改 `err_json(...)`：`list_positions` 500，`create_position` 500，
+  `get_position` / `update_position` / `delete_position` 404+500；
+- 5 个 handler 签名 `-> Response`，4 处成功 `Json(json!{...})` 补 `.into_response()`；
+- `get_position` / `update_position` / `delete_position` 三段 utoipa responses 补 404；
+  spec 中 `/api/core/iam/positions/{id}` 的 get/put/delete 三个 op responses 同步。
+
+### 本批结论（第三十八批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 本机测试库密码问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v264 不变：585 候选 / 581 下线候选。
+
+## 第三十九批：IAM 角色与角色权限端点真实 HTTP 状态（v265，PR #1200）
+
+`svc/unified-core/src/modules/iam/role.rs`（1197 行）原本就有一个 `json_error(code, msg)` helper，
+但它返回 `Json<serde_json::Value>` —— 73 处错误返回、8 个 handler 全是 HTTP 200。
+其中若干处还被权限校验函数以 `Result<_, Json<Value>>` 的 `Err` 承载（第 35 行）。
+
+### 处理
+
+- `json_error` 返回类型改 `Response`（`StatusCode::from_u16(code)` + `error_value` body + `into_response`）；
+- 权限校验函数签名 `Result<Vec<Uuid>, Json<serde_json::Value>>` 改 `Result<Vec<Uuid>, Response>`；
+- 18 处裸 `Json(error_value(...))`（未走 helper）统一改 `json_error(...)`；
+- 8 个 handler 签名 `-> Response`，9 处成功 `Json(json!{...})` 补 `.into_response()`；
+- 8 段 utoipa responses 按各 handler 实际错误码补齐：
+  list 403/500、create 400/403/409/500、get 400/403/404/500、
+  update 400/403/404/409/500、delete 400/403/404/409/500、
+  get_permissions 400/403/500、add_permission 400/403/404/500、
+  remove_permission 400/403/404/500；spec 8 个 op responses 同步。
+
+### 本批结论（第三十九批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v265 不变：585 候选 / 581 下线候选。
+
+期间并行会话的 #1194/#1195/#1196 又在 `erp/consolidation/reports.rs` 引入 4 处 rustfmt 违规，
+已用独立 fmt PR #1198（`c18c89759`）修掉。
+
+## 第四十批：IAM 用户权限与用户岗位端点真实 HTTP 状态（v266，PR #1202）
+
+`svc/unified-core/src/modules/iam/user_permission.rs`（394 行，2 handler，17 处错误返回）与
+`user_position.rs`（469 行，5 handler，16 处错误返回）同样全裸 `Json(error_value(...))` → HTTP 200。
+
+### 处理
+
+- 两文件各新增 `err_json(code, msg) -> Response` helper；
+- user_permission：17 处改 `err_json`，`get`/`update` 均 400/404/500；
+- user_position：16 处改 `err_json`，get/assign/batch 为 500，unassign 为 404+500，
+  `get_position_users` 500；内部 `user_positions_response(rows)` 辅助函数返回类型改 `Response`
+  并在末尾补 `.into_response()`；
+- 7 个 handler 签名 `-> Response`，6 处成功 `Json(json!{...})` 补 `.into_response()`；
+- 7 段 utoipa responses 补齐（user-permissions 400/404/500、unassign 404/500），
+  spec 3 个 op（`user-permissions/{user_id}` get/put、`users/{user_id}/positions/{position_id}` delete）同步。
+
+### 本批结论（第四十批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v266 不变：585 候选 / 581 下线候选。
+
+## 第四十一批：IAM 权限校验与权限管理端点真实 HTTP 状态（v267，PR #1205）
+
+`svc/unified-core/src/modules/iam/permission_verify.rs`（608 行，4 handler，12 处错误返回）与
+`permission.rs`（306 行，5 handler，9 处）继续是 `Json(error_value(...))` → HTTP 200。
+其中 `permission.rs` 的 create/update/delete 三个写端点是「未实现」，此前返回 200+501 body。
+
+### 处理
+
+- 两文件各新增 `err_json(code, msg) -> Response` helper；
+- `verify_permission` / `verify_multiple_permissions` 400/403/500；`check_resource_permission` 400；
+  `get_my_permissions` 400/500；`list_permissions` / `list_grantable_permissions` 500；
+- `create/update/delete_permission` 的未实现回执由「200+body 501」改为真实 501；
+  两个 list handler 的成功分支补 `.into_response()`，共 7 个 handler 签名 `-> Response`；
+- 7 段 utoipa responses 收敛：permission 三个写 op 只声明 501，校验类 op 补 400/403；
+  spec 7 个 op（permissions post、permissions/{id} put/delete、verify、verify-multiple、
+  check-resource、users/me/permissions）同步。
+
+### 本批结论（第四十一批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v267 不变：585 候选 / 581 下线候选。
+
+## 第四十二批：IAM 用户资料与偏好端点真实 HTTP 状态（v268，PR #1207）
+
+`svc/unified-core/src/modules/iam/user/profile.rs`（3 handler，10 处错误返回）全裸
+`Json(error_value(...))`；`profile_ext.rs` 里 `update_current_user` 早已是
+`(StatusCode, Json)` tuple，但 `get_my_permissions` 仍是裸 `Json`（4 处）。
+
+### 处理
+
+- profile.rs 新增 `err_json` helper；`get_preferences` 500、`update_preferences` 400/500、
+  `get_current_user` 400/404/500；3 个签名 `-> Response`，3 处成功分支补 `.into_response()`；
+- profile_ext.rs 只改 `get_my_permissions`（400/404/500，返回类型 `-> Response`，成功分支补
+  `.into_response()`），复用已有 `StatusCode` import，另加 `Response`/`IntoResponse` 与 `err_json`；
+- 4 段 utoipa responses 补齐；spec 4 个 op（`users/me/preferences` get/put、`users/me` get、
+  `permissions/my-permissions` get）同步。
+- `profile_ext.rs` 的 `PUT /iam/users/me` 实现已返回真实 409/400/500，但 spec 该 op 只声明 200/500，
+  属既有契约失真，本批未动，记入后续待办。
+
+### 本批结论（第四十二批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 1173 passed /
+1 failed / 172 skipped（唯一失败仍是 `master_closed_loop_e2e` 的 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v268 不变：585 候选 / 581 下线候选。
+
+## 第四十三批：文件上传与文件管理端点真实 HTTP 状态（v269，PR #1208）
+
+`file/upload.rs`（6 处裸 `error_value` + 2 处循环内 `Json(json!{code:500/400})` + 2 段汇总
+body 的 `code:400`）与 `file/manage.rs`（12 个 handler、84 处 `Json(json!{code:...})` 错误分支 +
+1 处裸 `error_value`）此前全部以 200 返回错误。
+
+### 处理
+
+- upload.rs 加 `err_json` helper；`upload_file`/`upload_multiple` 的 tenant 缺失 400、
+  事务缺失 500、scope 失败 500 改 `err_json`；循环内「创建存储目录失败」「无效的用户ID」
+  改 `(StatusCode, Json)`；两段「全部文件上传失败」的汇总 body 保留明细但状态改 400；
+  签名 `-> Response`，成功分支补 `.into_response()`；utoipa 补 400。
+- manage.rs 加 `err_body(status, body)` 与 `err_json(code, msg)`；84 处错误分支按自身 code
+  改真实状态（400/403/404/500），17 处成功分支补 `.into_response()`，7 处已带
+  `.into_response()` 的 `forbidden_response` 路径保持；12 个 handler 签名 `-> Response`；
+  12 段 utoipa responses 按各 handler 实际 code 集合重建。
+- `list_files`/`get_file`/`get_file_stats` 等原先已有 `forbidden_response`（真实 403），未回退。
+
+### 本批结论（第四十三批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；nextest 结果见下方
+固定口径（1173 passed / 1 failed / 172 skipped，失败项为 PG `28P01` 环境问题）；
+empty-handlers / silent-fallback / route-annotation / status-vocab 全绿。池 v269 不变：585 候选 / 581 下线候选。
+
+## 第四十四批：IAM 资源级 ACL 端点真实 HTTP 状态（v270，PR #1209）
+
+`iam/resource_permission.rs` 的 `json_error(code, msg)` 直接返回 `Json(error_value)`，7 个 handler
+（角色授予/撤销、用户例外设置/移除、三个读列表）的错误分支全部以 200 返回。
+
+### 处理
+
+- `json_error` 返回类型由 `Json<serde_json::Value>` 改为 `Response`（内部按 code 生成状态码）；
+- `parse_batch` / `parse_effect` / `parse_query_i64` / `parse_acl_list_query` 的 `Err` 类型
+  同步改为 `Response`（校验函数被 handler 以 `Err(resp) => return resp` 转发，改成 Response 才能接住）；
+- 7 个 handler 签名 `-> Response`，5 处成功分支补 `.into_response()`；
+- 7 段 utoipa responses 按实际 code 集合重建（补 500；`list_resource_permissions` 经
+  `run_acl_list` 的 500 也补上）；
+- spec 7 个 op 的 responses 补 500。
+
+### 本批结论（第四十四批）
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS（首轮改写引入了 utoipa
+块前导空行导致的 trailing whitespace，已修）；nextest 固定口径；四个轻量门禁全绿。池 v270 不变：
+585 候选 / 581 下线候选。
+
+## 第四十五批：BI 可视化端点真实 HTTP 状态（v271，PR #1210）
+
+`analytics/bi/visualization.rs` 里 10 个 `-> Json<serde_json::Value>` 的 handler 共 55 处
+`Json(error_value(...))` 错误返回全为 200；同一文件的 `list_visualizations`/
+`create_visualization`/`export_chart`/`execute_drilldown`/`get_fullscreen_chart` 已用
+`ApiResponse::not_implemented`（真实 501），本批未动。
+
+### 处理
+
+- 文件内新增 `err_body`/`err_json`；55 处 `Json(error_value)` 改为 `err_json`，12 处成功分支补
+  `.into_response()`；10 个 handler 签名 `-> Response`；
+- 10 段 utoipa responses 按各 handler 实际 code 重建（500/404/400）；
+- spec 11 个 op（`/api/bi/visualization/{line,bar,pie,gauge}`、`dashboards/{id}/links` get+put、
+  `annotations/{id}` delete、`widgets/{id}/drilldown` get+put、`widgets/{id}/annotations` get+post）
+  同步 responses。注意该文件 utoipa path 混用：部分带 `/api/bi` 前缀、部分不带，spec key 一律
+  `/api/bi/...`。
+
+### 本批结论（第四十五批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测与四个轻量
+门禁结果见批末固定口径。池 v271 不变：585 候选 / 581 下线候选。
+
+## 第四十六批：BI 对比分析与下钻路径端点真实 HTTP 状态（v272，PR #1212）
+
+`analytics/bi/comparison_analysis.rs`（7 handler / 45 处）与 `bi/data_drilldown.rs`（8 handler /
+44 处）的错误返回全为 `Json(error_value)`，HTTP 恒 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，89 处错误返回改真实状态（400/404/500），16 处成功分支补
+  `.into_response()`，15 个 handler 签名 `-> Response`；
+- 15 段 utoipa responses 按实际 code 重建；
+- spec 15 个 op 同步：`/api/bi/comparison-analysis`（集合 get/post、{id} get/put/delete、
+  {id}/run、{id}/result）与 `/api/bi/drilldown`（path get/post、path/{id} get/put/delete、
+  drill-down、roll-up、history）。注意 `data_drilldown.rs` 的 utoipa path 不带 `/api/bi` 前缀，
+  spec key 需补前缀。
+
+### 本批结论（第四十六批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v272 不变：585 候选 / 581 下线候选。
+
+## 第四十七批：BI 数据集与多维分析端点真实 HTTP 状态（v273，PR #1214）
+
+`analytics/bi/dataset.rs`（43 处）+ `bi/multidimensional_analysis.rs`（43 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，86 处错误返回改真实状态；24 处成功分支补
+  `.into_response()`（dataset.rs 内 19 处含聚合明细 body）；13 个 handler 签名 `-> Response`；
+- 13 段 utoipa responses 按实际 code 重建；
+- spec 11 个 op 新增错误码（`/api/bi/datasets/{id}` get/delete/preview/publish/refresh、
+  `/api/bi/datasets/query`、`/api/bi/multidim/{cube,dice,pivot,rank,slice}`）；另外 4 个 op
+  原本已声明 400/500，无变化。
+
+### 本批结论（第四十七批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v273 不变：585 候选 / 581 下线候选。
+
+## 第四十八批：BI 自助报表与数据源端点真实 HTTP 状态（v274，PR #1215）
+
+`analytics/bi/self_service_report.rs`（39 处）+ `bi/datasource.rs`（39 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，78 处错误返回改真实状态；23 处成功分支补
+  `.into_response()`；13 个 handler 签名 `-> Response`；
+- 11 段 utoipa responses 按实际 code 重建；
+- spec 8 个 op 新增错误码（`/api/bi/data-sources` get、`{id}` get/refresh/test、
+  `/api/bi/report` get、`{id}` get/delete/query）。`self_service_report.rs` 的 import 原本是
+  `response::IntoResponse`，补齐 `Response` 后与原 `use axum::{...}` 块合并，避免重复导入。
+
+### 本批结论（第四十八批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning（首轮改写因 import 重复报 E0252，
+已修并复验）；全仓 fmt PASS；analytics 单测 208 passed；四个轻量门禁全绿。池 v274 不变。
+
+## 第四十九批：BI 同步记录与行级权限端点真实 HTTP 状态（v275，PR #1216）
+
+`analytics/bi/sync_records.rs`（37 处）+ `bi/row_level_permission.rs`（34 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，71 处错误返回改真实状态；13 处成功分支补
+  `.into_response()`；19 个 handler 签名 `-> Response`；
+- 19 段 utoipa responses 按实际 code 重建；
+- `sync_records.rs` 里有 3 处 handler 间组合调用（create/update/retry 后回读记录）依赖
+  原 `Json<Value>` 返回值，`get_sync_record` 改 `-> Response` 后这三处无法再解包；新增
+  `async fn response_json(resp: Response) -> serde_json::Value`（用 `axum::body::to_bytes`
+  读 body），三处改为读 body 后再包装，行为与原来一致；
+- spec 7 个 op 新增错误码（`/api/bi/sync-records` get/post、`{id}` get/put/delete/retry、
+  `/api/bi/permission/user/{user_id}` get）。
+
+### 本批结论（第四十九批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v275 不变：585 候选 / 581 下线候选。
+
+## 第五十批：BI 仪表盘 CRUD 与模板端点真实 HTTP 状态（v276，PR #1217）
+
+`analytics/bi/dashboard/crud.rs`（29 处）+ `bi/dashboard/templates.rs`（29 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，58 处错误返回改真实状态；15 处成功分支补
+  `.into_response()`；15 个 handler 签名 `-> Response`；
+- 14 段 utoipa responses 按实际 code 重建；
+- spec 9 个 op 新增错误码（`/api/bi/dashboard` get、`/import`、`/public`、`/template` get、
+  `/template/{id}` get/delete、`/template/{template_id}/create`、`/user/{owner_id}`、
+  `/{id}/clone`）。
+
+### 本批结论（第五十批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v276 不变：585 候选 / 581 下线候选。
+
+## 第五十一批：BI 图表组件与仪表盘分享端点真实 HTTP 状态（v277，PR #1218）
+
+`analytics/bi/widget.rs`（26 处）+ `bi/dashboard/share.rs`（22 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，48 处错误返回改真实状态；13 处成功分支补
+  `.into_response()`；12 个 handler 签名 `-> Response`；
+- 11 段 utoipa responses 按实际 code 重建；
+- spec 8 个 op 新增错误码（widget 4 个：`/widget/dashboard/{dashboard_id}`、
+  `/widget/{id}`、`/widget/{id}/data`、`/widget/{id}/data/realtime`；dashboard share 4 个：
+  `/dashboard/{id}/share`、`/dashboard/{id}/shares`、`/dashboard/share/{share_id}` get/delete）。
+
+### 本批结论（第五十一批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v277 不变：585 候选 / 581 下线候选。
+
+## 第五十二批：BI 报表与调度端点真实 HTTP 状态（v278，PR #1219）
+
+`analytics/report/report.rs`（24 处）+ `report/schedule.rs`（26 处）错误返回全为 200。
+
+### 处理
+
+- 两文件各新增 `err_body`/`err_json`，50 处错误返回改真实状态；16 处成功分支补
+  `.into_response()`；16 个 handler 签名 `-> Response`；
+- 16 段 utoipa responses 按实际 code 重建；
+- spec 16 个 op 新增错误码（reports 8 个全集 + schedules 8 个全集）；
+- 同文件 3 处已用 `ApiResponse::not_implemented` 的 501 handler（导出任务）未动。
+
+### 本批结论（第五十二批）
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v278 不变：585 候选 / 581 下线候选。
+
+## 第五十三批：BI 订阅/实时刷新/报表模板/仪表盘导出端点真实 HTTP 状态（v279，PR #1220，analytics 域清零）
+
+`report/subscription.rs`（21 处）+ `bi/dashboard/realtime.rs`（14 处）+
+`report/template.rs`（13 处）+ `bi/dashboard/export.rs`（4 处），错误返回全为 200。
+
+### 处理
+
+- 四文件各新增 `err_body`/`err_json`，52 处错误返回改真实状态；16 处成功分支补
+  `.into_response()`；
+- 16 段 utoipa responses 按实际 code 重建；
+- spec 16 个 op 新增错误码（subscriptions 7、realtime 3、templates 5、dashboard export 1）；
+  导出 PDF/Excel 两个 handler 原本就用 `Result<impl IntoResponse, StatusCode>`，已返回真实状态，
+  且无 utoipa 注释，不在 spec 中。
+
+### 本批结论（第五十三批）
+
+至此 `svc/analytics` 域内 `Json(error_value(..))` 与 `Json(json!{"code":4xx})` 形态的失真返回
+**全量为 0**（脚本扫描 `svc/analytics/src/**/*.rs` 实测 total 0）。
+
+`cargo check -p topems-analytics` 0 error / 0 warning；全仓 fmt PASS；analytics 单测 208 passed；
+四个轻量门禁全绿。池 v279 不变：585 候选 / 581 下线候选。
+
+## 第五十四批：邮件端点真实 HTTP 状态（v280，PR #1221）
+
+`svc/communication/src/mail.rs`（42 处 `Json(json!{"code":4xx/5xx})`）错误返回全为 200。
+
+### 处理
+
+- 新增 `err_body`/`err_json`，42 处错误返回改真实状态；9 处成功分支补 `.into_response()`；
+- 8 段 utoipa responses 按实际 code 重建；
+- spec 6 个 op 新增错误码（`/api/communication/mail/emails` get/post、`/emails/resend`、
+  `/emails/{id}` get/delete、`/emails/{id}/read`）。
+
+### 本批结论（第五十四批）
+
+`cargo check -p topems-communication` 0 error / 0 warning；全仓 fmt PASS；
+communication 单测 396 passed / 2 skipped；四个轻量门禁全绿。池 v280 不变：585 候选 / 581 下线候选。
+
+## 第五十五批：通知中心端点真实 HTTP 状态（v281，PR #1222，communication 域清零）
+
+`svc/communication/src/notification.rs` 186 处 `Json(json!{"code":4xx/5xx})` 错误返回恒为 200，
+覆盖 75 个 handler。
+
+### 处理
+
+- 新增 `err_body`/`err_json`，186 处错误返回改真实状态；153 处成功分支补 `.into_response()`；
+  75 个 handler 签名 `-> Response`；
+- `resolve_user_id` 由返回 `Result<Uuid, serde_json::Value>` 改 `Result<Uuid, Response>`，
+  27 处 `Err(v) => return Json(v)` 改为直接返回真实状态响应（原来即使 body code=400 也是 200）；
+- `list_channels` 的 `COUNT(*)` 原 `.unwrap_or(0)` 静默吞 DB 错误后仍返回 success，
+  改为 `match` + 错误分支 500（`check-silent-fallback` 报 new，已真修而非登记基线）；
+- 单元测试 6 处 `res.0` 解包改走已有 `response_json(res).await`；
+- 75 段 utoipa responses 按实际 code 重建；spec 37 个 op 新增错误码（45 处 responses 变更）。
+
+### 本批结论（第五十五批）
+
+至此 `svc/communication` 域（mail + notification）失真返回全量为 0。
+
+`cargo check -p topems-communication` 0 error / 0 warning；全仓 fmt PASS；
+communication 单测 396 passed / 2 skipped；四个轻量门禁全绿。池 v281 不变：585 候选 / 581 下线候选。
+
+## 第五十六批：文件下载/预览/缩略图端点真实 HTTP 状态（v282，PR #1223，全仓清零）
+
+`svc/unified-core/src/modules/file/download.rs` 三个 handler 的「文件不存在」分支写成
+`Err((StatusCode::OK, Json({"code": 404})))`，body 说 404、HTTP 实际 200。
+
+### 处理
+
+- `download_file`、`preview_file`、`get_thumbnail` 三处 `StatusCode::OK` 改 `NOT_FOUND`；
+- 三处 handler 与 `thumbnail_compat` 的 utoipa responses 补 404；
+- spec 4 个 op 补 404（`/api/core/file/download/{id}`、`/preview/{id}`、
+  `/thumbnail/{id}`、`/thumbnail/{id}/{size}`）；
+- `thumbnail_compat` 直接转发 `get_thumbnail`，错误随之变为真实 404，已在 responses 同步。
+
+### 本批结论（第五十六批）
+
+至此全仓 `svc/**` 与 `lib/**` 中「HTTP 200 + body code=4xx/5xx」的错误返回实测为 0
+（`fix_http.py --dry` 全量扫描 fixable_total 0；另扫 `(StatusCode::OK, json!{code:4xx})`
+与 `.status(StatusCode::OK)` 邻近 4xx/5xx 的形态，仅剩 3 处为文件流成功响应，非失真）。
+
+`cargo check -p topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；
+unified-core 单测 1173 passed / 1 failed（`master_closed_loop_e2e` PG 28P01 本机凭据已知问题，与改动无关）；
+四个轻量门禁全绿。池 v282 不变：585 候选 / 581 下线候选。
+
+## 第五十七批：前端 5xx 错误可读化（v283，PR #1224）
+
+后端错误分支改真实状态后，400/403/404/409/422 已在 `client.ts` 做到「取后端 message + 中文兜底」，
+但 5xx 仍把 axios 原文或后端 DB 细节抛给页面。
+
+### 处理
+
+- `apps/web/src/api/client.ts` 响应拦截器新增 5xx 分支：
+  - 500/502/504 等（503 由 `handleServiceUnavailable` 单独提示）统一给
+    `shared.error_handler.k8`「服务暂时不可用，请稍后重试」，原始 message 存入 `originalMessage` 与日志，
+    避免把「查询失败: <PG 错误>」这类实现细节渲染给用户；
+  - 501 例外：后端 501 的 message 是「未接入/未实现」这类可读文案，直接透出。
+- 未新增 i18n key，复用 `shared.error_handler.k8`（已有 zh 文案，en 缺省走 fallback）。
+
+### 本批结论（第五十七批）
+
+`pnpm --filter topems-portal typecheck` 通过；`eslint src/api/client.ts` 无告警；
+`check-i18n.cjs`（7-in-1）PASS；`check-design-tokens` 偏差 0；
+四个后端轻量门禁全绿。池 v283 不变：585 候选 / 581 下线候选。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

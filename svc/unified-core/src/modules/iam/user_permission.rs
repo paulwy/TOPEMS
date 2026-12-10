@@ -1,6 +1,7 @@
 //! User Permission submodule - User permission management handlers
 
 use crate::AppState;
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, State},
     Extension, Json,
@@ -9,6 +10,15 @@ use serde::{Deserialize, Serialize};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
+
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 struct UserPermissionRow {
@@ -37,29 +47,28 @@ struct UserPermissionResponse {
     params(
         ("user_id" = String, Path, description = "user_id"),
     ),
-    responses((status = 200, description = "Core user-permissions/{user_id} GET"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "用户直接分配的权限"),
+        (status = 400, description = "无效的用户ID格式"),
+        (status = 404, description = "用户不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_user_permissions(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(user_id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut rls_scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("打开 IAM 权限作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("查询权限失败: {}", e),
-            ));
+            return err_json(500, &format!("查询权限失败: {}", e));
         }
     };
 
@@ -71,10 +80,7 @@ pub async fn get_user_permissions(
     let user_uuid = match Uuid::parse_str(&user_id) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID格式",
-            ));
+            return err_json(400, "无效的用户ID格式");
         }
     };
 
@@ -88,14 +94,11 @@ pub async fn get_user_permissions(
     {
         Ok(Some(v)) => v,
         Ok(None) => {
-            return Json(topems_shared_core::response::error_value(404, "用户不存在"));
+            return err_json(404, "用户不存在");
         }
         Err(e) => {
             tracing::error!("查询用户超级管理员状态失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("查询失败: {}", e),
-            ));
+            return err_json(500, &format!("查询失败: {}", e));
         }
     };
 
@@ -110,7 +113,7 @@ pub async fn get_user_permissions(
             Ok(perms) => perms,
             Err(e) => {
                 tracing::error!("获取所有权限失败: {}", e);
-                return Json(topems_shared_core::response::error_value(500, &format!("获取权限失败: {}", e)));
+                return err_json(500, &format!("获取权限失败: {}", e));
             }
         };
 
@@ -132,7 +135,8 @@ pub async fn get_user_permissions(
             "success": true,
             "message": "获取用户权限成功（超级管理员）",
             "data": permission_responses
-        }));
+        }))
+        .into_response();
     }
 
     // 普通用户：从用户角色获取权限
@@ -171,13 +175,11 @@ pub async fn get_user_permissions(
                 "message": "获取用户权限成功",
                 "data": permission_responses
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("获取用户权限失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                &format!("获取用户权限失败: {}", e),
-            ))
+            err_json(500, &format!("获取用户权限失败: {}", e))
         }
     }
 }
@@ -190,7 +192,12 @@ pub async fn get_user_permissions(
     params(
         ("user_id" = String, Path, description = "user_id"),
     ),
-    responses((status = 200, description = "Core user-permissions/{user_id} PUT"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "用户权限已更新"),
+        (status = 400, description = "无效的用户ID或权限ID格式"),
+        (status = 404, description = "用户不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_user_permissions(
     State(state): State<AppState>,
@@ -198,22 +205,16 @@ pub async fn update_user_permissions(
     Extension(_claims): Extension<Claims>,
     Path(user_id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut rls_scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("打开 IAM 权限作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("查询权限失败: {}", e),
-            ));
+            return err_json(500, &format!("查询权限失败: {}", e));
         }
     };
 
@@ -226,10 +227,7 @@ pub async fn update_user_permissions(
     let user_uuid = match Uuid::parse_str(&user_id) {
         Ok(id) => id,
         Err(_) => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID格式",
-            ));
+            return err_json(400, "无效的用户ID格式");
         }
     };
 
@@ -245,10 +243,7 @@ pub async fn update_user_permissions(
     // 验证所有角色ID都是有效的 UUID
     for role_id in &role_ids {
         if Uuid::parse_str(role_id).is_err() {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                &format!("无效的角色ID格式: {}", role_id),
-            ));
+            return err_json(400, &format!("无效的角色ID格式: {}", role_id));
         }
     }
 
@@ -263,15 +258,12 @@ pub async fn update_user_permissions(
         Ok(exists) => exists,
         Err(e) => {
             tracing::error!("检查用户存在性失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("检查用户失败: {}", e),
-            ));
+            return err_json(500, &format!("检查用户失败: {}", e));
         }
     };
 
     if !user_exists {
-        return Json(topems_shared_core::response::error_value(404, "用户不存在"));
+        return err_json(404, "用户不存在");
     }
 
     // 事务：删除现有角色关联，添加新角色关联
@@ -279,10 +271,7 @@ pub async fn update_user_permissions(
         Ok(tx) => tx,
         Err(e) => {
             tracing::error!("开始事务失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("开始事务失败: {}", e),
-            ));
+            return err_json(500, &format!("开始事务失败: {}", e));
         }
     };
 
@@ -294,10 +283,7 @@ pub async fn update_user_permissions(
     {
         let _ = tx.rollback().await;
         tracing::error!("删除用户角色关联失败: {}", e);
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("删除用户角色关联失败: {}", e),
-        ));
+        return err_json(500, &format!("删除用户角色关联失败: {}", e));
     }
 
     // 添加新的角色关联
@@ -313,20 +299,17 @@ pub async fn update_user_permissions(
         {
             let _ = tx.rollback().await;
             tracing::error!("添加用户角色关联失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
+            return err_json(
                 500,
                 &format!("添加用户角色关联失败: {}", e),
-            ));
+            );
         }
     }
 
     // 提交事务
     if let Err(e) = tx.commit().await {
         tracing::error!("提交事务失败: {}", e);
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("提交事务失败: {}", e),
-        ));
+        return err_json(500, &format!("提交事务失败: {}", e));
     }
 
     topems_shared_auth::invalidate_user_permission_cache(user_uuid);
@@ -340,6 +323,7 @@ pub async fn update_user_permissions(
             "role_ids": role_ids
         }
     }))
+    .into_response()
 }
 
 /// 从权限 code 中提取 category（例如 "iam:users_read" -> "iam"）

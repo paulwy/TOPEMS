@@ -1647,3 +1647,113 @@ helper 返回真实状态（400/403/409/500/503），不再「200 + body 错误�
 `Json(json!{"code":N})` 改 `err_json`（真实 400/404/401/500），`login` 与 `logout` 两处只加了
 `.into_response()` 却没配 `StatusCode` 的 500 分支一并修正。三个 sessions op 的契约 responses 同步。
 至此该文件内已无「200 + body 错误码」。池不变：585 候选 / 581 下线候选。
+
+## v264（IAM 岗位端点真实 HTTP 状态，585/581 不变，#1197）
+
+`unified-core/iam/position.rs` 5 个 handler 的 21 处 `Json(error_value(...))` 改 `err_json`，
+get/update/delete 的 404 由 body 错误码变为真实 404；契约 3 个 op responses 同步。
+池不变：585 候选 / 581 下线候选。
+
+## v265（IAM 角色与角色权限端点真实 HTTP 状态，585/581 不变，#1200）
+
+`unified-core/iam/role.rs` 的 `json_error` helper 由 `Json<Value>` 改 `Response` 后，73 处错误返回
+（含 18 处裸 `Json(error_value)`）全部变为真实 400/403/404/409/500；8 个 handler 签名与成功分支
+同步，契约 8 个 op responses 补齐。池不变：585 候选 / 581 下线候选。
+
+## v266（IAM 用户权限与用户岗位端点真实 HTTP 状态，585/581 不变，#1202）
+
+`unified-core/iam/user_permission.rs`（33 处中的 17 处错误返回）与 `user_position.rs`（16 处）
+改为 `err_json` 真实状态；`user_positions_response` 辅助函数返回 `Response`；契约 3 个 op 同步。
+池不变：585 候选 / 581 下线候选。
+
+## v267（IAM 权限校验与权限管理端点真实 HTTP 状态，585/581 不变，#1205）
+
+`unified-core/iam/permission_verify.rs`（12 处）与 `permission.rs`（9 处）改 `err_json`；
+`create/update/delete_permission` 由「200 + body 501」变真实 501；契约 7 个 op 同步。
+池不变：585 候选 / 581 下线候选。
+
+## v268（IAM 用户资料与偏好端点真实 HTTP 状态，585/581 不变，PR #1207）
+
+`unified-core/iam/user/profile.rs`（10 处）与 `profile_ext.rs::get_my_permissions`（4 处）改
+`err_json`；契约 4 个 op 同步。`PUT /iam/users/me` 的 409/400 契约失真留作后续。
+池不变：585 候选 / 581 下线候选。
+
+## v269（文件上传与文件管理端点真实 HTTP 状态，585/581 不变，PR #1208）
+
+`file/upload.rs`（8 处）与 `file/manage.rs`（12 个 handler、85 处）错误分支改真实状态；
+spec 13 个 op responses 同步（`files/stats` 原本已声明 500，无变化）。池不变：585 候选 / 581 下线候选。
+
+## v270（IAM 资源级 ACL 端点真实 HTTP 状态，585/581 不变，PR #1209）
+
+`iam/resource_permission.rs` 的 `json_error` 改为返回 `Response`，连带 `parse_batch`/`parse_effect`/
+`parse_acl_list_query` 的 `Err` 类型；7 个 handler 改真实状态，spec 7 个 op 补 500。
+至此 unified-core 的裸 `Json(error_value)` 已清零。池不变：585 候选 / 581 下线候选。
+
+## v271（BI 可视化端点真实 HTTP 状态，585/581 不变，PR #1210）
+
+`analytics/bi/visualization.rs` 10 个 handler、55 处错误返回改真实状态（新增 err_body/err_json，
+签名统一 Response），spec 11 个 op 同步。已是 ApiResponse 501 的 5 个 handler 未动。
+池不变：585 候选 / 581 下线候选。
+
+## v272（BI 对比分析与下钻路径端点真实 HTTP 状态，585/581 不变，PR #1212）
+
+`bi/comparison_analysis.rs`（45 处）与 `bi/data_drilldown.rs`（44 处）错误返回改真实状态；
+spec 15 个 op 同步。池不变：585 候选 / 581 下线候选。
+
+## v273（BI 数据集与多维分析端点真实 HTTP 状态，585/581 不变，PR #1214）
+
+`bi/dataset.rs`（43 处）与 `bi/multidimensional_analysis.rs`（43 处）错误返回改真实状态；
+spec 11 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
+
+## v274（BI 自助报表与数据源端点真实 HTTP 状态，585/581 不变，PR #1215）
+
+`bi/self_service_report.rs`（39 处）与 `bi/datasource.rs`（39 处）错误返回改真实状态；
+spec 8 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
+
+## v275（BI 同步记录与行级权限端点真实 HTTP 状态，585/581 不变，PR #1216）
+
+`bi/sync_records.rs`（37 处）与 `bi/row_level_permission.rs`（34 处）错误返回改真实状态；
+新增 `response_json` 读取 Response body 供 3 处 handler 间组合调用复用；spec 7 个 op 同步。
+池不变：585 候选 / 581 下线候选。
+
+## v276（BI 仪表盘 CRUD 与模板端点真实 HTTP 状态，585/581 不变，PR #1217）
+
+`bi/dashboard/crud.rs`（29 处）与 `bi/dashboard/templates.rs`（29 处）错误返回改真实状态；
+spec 9 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
+
+## v277（BI 图表组件与仪表盘分享端点真实 HTTP 状态，585/581 不变，PR #1218）
+
+`bi/widget.rs`（26 处）与 `bi/dashboard/share.rs`（22 处）错误返回改真实状态；
+spec 8 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
+
+## v278（BI 报表与调度端点真实 HTTP 状态，585/581 不变，PR #1219）
+
+`report/report.rs`（24 处）与 `report/schedule.rs`（26 处）错误返回改真实状态；
+spec 16 个 op 新增错误码。池不变：585 候选 / 581 下线候选。
+
+## v279（BI 订阅/实时刷新/报表模板/仪表盘导出端点真实 HTTP 状态，585/581 不变，analytics 域清零，PR #1220）
+
+`report/subscription.rs`（21）、`bi/dashboard/realtime.rs`（14）、`report/template.rs`（13）、
+`bi/dashboard/export.rs`（4）错误返回改真实状态；spec 16 个 op 新增错误码。
+池不变：585 候选 / 581 下线候选。至此 analytics 域失真返回全量为 0。
+
+## v280（邮件端点真实 HTTP 状态，585/581 不变，PR #1221）
+
+`communication/mail.rs`（42 处）错误返回改真实状态；spec 6 个 op 新增错误码。
+池不变：585 候选 / 581 下线候选。
+
+## v281（通知中心端点真实 HTTP 状态，585/581 不变，communication 域清零，PR #1222）
+
+`communication/notification.rs`（186 处、75 个 handler）错误返回改真实状态；
+同步修 `resolve_user_id` 返回类型与 `list_channels` 计数静默回退；spec 37 个 op 新增错误码。
+池不变：585 候选 / 581 下线候选。至此 communication 域失真返回全量为 0。
+
+## v282（文件下载/预览/缩略图端点真实 HTTP 状态，585/581 不变，全仓清零，PR #1223）
+
+`unified-core/file/download.rs` 三处 `Err((StatusCode::OK, json!{"code":404}))` 改真实 404；
+spec 4 个 op 补 404。池不变：585 候选 / 581 下线候选。至此全仓失真返回实测为 0。
+
+## v283（前端 5xx 错误可读化，585/581 不变，PR #1224）
+
+`apps/web/src/api/client.ts` 响应拦截器补 5xx 分支：500/502/504 统一可读兜底、501 透出后端文案；
+原始 message 留 `originalMessage`。池不变：585 候选 / 581 下线候选。
