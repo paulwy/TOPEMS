@@ -1845,3 +1845,9 @@ EHRS/HRM/LIMS/master-data/SCM/SRM 共 19 处 DB 查询失败改真实 500：危�
 报价提交前明细数、终止前行数、完整性报告总数、撤回前明细、挂料计数、同步记录与明细 total、
 SRM 供应商存在判断。另 3 处（类别字典、版本配置重载、超管目录回显）改为 `match` + `warn!` 显式降级。
 spec 补 6 个 500。DB 静默清单 21/19 → **0/0**。
+
+## v298（communication IM 错误信封，585/580，PR #1303）
+
+IM 子模块（im.rs 27、im_friends 5、im_groups 6，共 38 个 handler）由 `Json<Value>` 改 `Response`，
+`ok()/fail()` 按业务码出真实 HTTP 状态。body 信封与 URL/入参不变。spec 补 3 个 500。
+剩余 `-> Json<Value>` 96 处。

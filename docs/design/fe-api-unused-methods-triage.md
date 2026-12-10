@@ -2403,6 +2403,27 @@ unified-core `tenant_scope` / `master_closed_loop_e2e` 历史失败。
 
 DB 查询静默清单已清零，后续转入「恒 200 错误信封」（`Json<Value>` 等形态）。
 
+## 第七十二批：communication IM 错误信封去掉恒 200——38 个 handler 改 Response（v298，PR #1303）
+
+### 处理
+
+- `svc/communication/src/im.rs`：`ok()/fail()` 由 `Json<Value>` 改 `Response`，`fail` 按业务码
+  映射真实 HTTP 状态（非法码兜底 500）；本文件 27 个 handler 返回类型改 `Response`；
+- `svc/communication/src/im_friends.rs` 5 个 handler、`im_groups.rs` 6 个 handler 同上；
+  `tenant_or_400()` 返回 `Option<Response>`，缺租户时真回 400。
+
+body 信封字段、URL、入参、成功 200 全部不变，只让错误分支不再 200。
+
+- `docs/api/openapi.json`：补 3 个 op 的 500（IM contacts/{id}、rooms/{id}/mute、rooms/{id}/pin）；
+  规模仍 `4257/5784`。
+
+### 本批结论（第七十二批）
+
+`topems-communication` 0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v298 585/580。
+`nextest` 396 项全通过。
+
+剩余 `-> Json<Value>` 96 处，下一步做 notification_*（webhook/template/push_config 共 36 处）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

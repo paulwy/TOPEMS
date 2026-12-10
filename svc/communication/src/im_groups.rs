@@ -10,6 +10,7 @@
 
 use std::collections::HashSet;
 
+use axum::response::Response;
 use axum::{
     extract::{Extension, Path, State},
     Json,
@@ -528,7 +529,7 @@ pub async fn remove_member_db(
 
 // ============================ Handlers ============================
 
-fn tenant_or_400(ctx: &crate::im::ImCtx) -> Option<Json<Value>> {
+fn tenant_or_400(ctx: &crate::im::ImCtx) -> Option<Response> {
     if ctx.tenant_id.is_nil() {
         Some(fail((400, "缺少租户上下文".to_string())))
     } else {
@@ -551,7 +552,7 @@ pub async fn list_groups(
     State(_db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -589,7 +590,7 @@ pub async fn create_group(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<Value>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -647,7 +648,7 @@ pub async fn update_group(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<Value>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -708,7 +709,7 @@ pub async fn delete_group(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -752,7 +753,7 @@ pub async fn add_group_members(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<Value>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -800,7 +801,7 @@ pub async fn remove_group_member(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((id, friend_user_id)): Path<(String, String)>,
-) -> Json<Value> {
+) -> Response {
     let ctx = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
