@@ -37,7 +37,15 @@ def api(path):
 
 
 def cancel(run_id):
-    gh("api", "-X", "POST", f"repos/{REPO}/actions/runs/{run_id}/cancel")
+    """提交取消。409（已 completed/已在取消）与 404（已不存在）不算失败：
+    排队抢占期间 run 自己跑完或被别处取消都是常态，整轮清扫不该因此中断。"""
+    try:
+        gh("api", "-X", "POST", f"repos/{REPO}/actions/runs/{run_id}/cancel")
+        return "ok"
+    except RuntimeError as e:
+        if "HTTP 409" in str(e) or "HTTP 404" in str(e):
+            return "raced"
+        raise
 
 
 def age_min(ts):
@@ -83,9 +91,14 @@ for run, newer_sha in plan:
 if not APPLY:
     print("（dry-run，不动手）")
 else:
+    done = raced = 0
     for run, _ in plan:
-        cancel(run["id"])
-    print(f"已提交取消 {len(plan)} 条")
+        rc = cancel(run["id"])
+        if rc == "ok":
+            done += 1
+        else:
+            raced += 1
+    print(f"已提交取消 {done} 条" + (f"，{raced} 条在提交时已结束/已取消（不计失败）" if raced else ""))
 
 if skipped and "-v" in sys.argv:
     print("\n未动：")
