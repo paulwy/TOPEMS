@@ -1851,3 +1851,9 @@ spec 补 6 个 500。DB 静默清单 21/19 → **0/0**。
 IM 子模块（im.rs 27、im_friends 5、im_groups 6，共 38 个 handler）由 `Json<Value>` 改 `Response`，
 `ok()/fail()` 按业务码出真实 HTTP 状态。body 信封与 URL/入参不变。spec 补 3 个 500。
 剩余 `-> Json<Value>` 96 处。
+
+## v299（通知中心错误信封，585/580，PR #1307）
+
+webhook 12、push_config 8、provider 6、template_extra 5、batch 3，共 34 个 handler 由 `Json<Value>`
+改 `Response`，`fail()` 按 code 出真实状态。spec 补 35 个 500（均在 communication/notification 前缀）。
+`-> Json<Value>` 96 → 79。
