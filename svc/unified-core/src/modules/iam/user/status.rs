@@ -112,7 +112,7 @@ pub async fn disable_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "disable",
                 "user",
@@ -131,7 +131,7 @@ pub async fn disable_user(
                 topems_shared_core::response::error_value(500, &format!("禁用用户失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "disable",
                 "user",
@@ -246,7 +246,7 @@ pub async fn enable_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "enable",
                 "user",
@@ -265,7 +265,7 @@ pub async fn enable_user(
                 topems_shared_core::response::error_value(500, &format!("启用用户失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "enable",
                 "user",

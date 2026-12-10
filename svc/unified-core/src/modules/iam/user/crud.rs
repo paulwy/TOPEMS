@@ -561,7 +561,7 @@ pub async fn create_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "create",
                 "user",
@@ -580,7 +580,7 @@ pub async fn create_user(
                     tracing::warn!("Create user failed: unique constraint violation");
                     let response_body = topems_shared_core::response::error_value(409, "数据重复");
                     record_audit_log(
-                        &state.pool,
+                        &state.db,
                         operator_id,
                         "create",
                         "user",
@@ -597,7 +597,7 @@ pub async fn create_user(
             let response_body =
                 topems_shared_core::response::error_value(500, &format!("创建用户失败: {}", e));
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "create",
                 "user",
@@ -965,7 +965,7 @@ pub async fn update_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update",
                 "user",
@@ -984,7 +984,7 @@ pub async fn update_user(
                 topems_shared_core::response::error_value(500, &format!("更新用户失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update",
                 "user",
@@ -1109,7 +1109,7 @@ pub async fn delete_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "delete",
                 "user",
@@ -1128,7 +1128,7 @@ pub async fn delete_user(
                 topems_shared_core::response::error_value(500, &format!("删除用户失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "delete",
                 "user",
