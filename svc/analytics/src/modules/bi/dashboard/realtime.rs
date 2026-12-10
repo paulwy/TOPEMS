@@ -95,9 +95,7 @@ pub async fn query_dashboard_realtime_data(
             return err_json(500, &format!("Failed to get widgets: {}", e));
         }
     };
-    drop(tx);
-
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
     let mut widget_data = Vec::new();
 
     for widget in widgets {
@@ -151,7 +149,7 @@ pub async fn query_dashboard_realtime_data(
             columns: vec![],
         };
 
-        let payload = match chart_service.generate_chart(chart_query).await {
+        let payload = match chart_service.generate_chart(&mut *tx, chart_query).await {
             Ok(chart_result) => serde_json::to_value(&chart_result).unwrap_or_default(),
             Err(e) => {
                 warn!("Failed to generate chart for widget {}: {}", widget.id, e);

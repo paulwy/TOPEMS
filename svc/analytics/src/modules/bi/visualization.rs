@@ -13,8 +13,10 @@ use uuid::Uuid;
 
 use topems_shared_core::response::ApiResponse;
 
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
+
 use crate::modules::bi::chart_service::ChartService;
-use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
+use crate::modules::bi::tenant_uuid;
 use crate::shared::AppState;
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -106,10 +108,10 @@ pub async fn create_visualization(
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn get_chart_types(State(state): State<AppState>) -> Response {
+pub async fn get_chart_types() -> Response {
     info!("Getting chart types");
 
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
     let chart_types = chart_service.get_available_chart_types().await;
 
     Json(serde_json::json!({
@@ -133,17 +135,30 @@ pub async fn get_chart_types(State(state): State<AppState>) -> Response {
     ),
 )]
 pub async fn generate_line_chart(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<GenerateChartRequest>,
 ) -> Response {
     info!("Generating line chart");
 
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
+    };
 
-    match chart_service
-        .generate_line_chart(&req.data_source, &req.x_column, &req.y_columns, req.title)
-        .await
-    {
+    let chart = chart_service
+        .generate_line_chart(
+            &mut *tx,
+            &req.data_source,
+            &req.x_column,
+            &req.y_columns,
+            req.title,
+        )
+        .await;
+    let _ = tx.rollback().await;
+
+    match chart {
         Ok(chart) => Json(serde_json::json!({
             "success": true,
             "message": "Generate line chart",
@@ -167,17 +182,30 @@ pub async fn generate_line_chart(
     ),
 )]
 pub async fn generate_bar_chart(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<GenerateChartRequest>,
 ) -> Response {
     info!("Generating bar chart");
 
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
+    };
 
-    match chart_service
-        .generate_bar_chart(&req.data_source, &req.x_column, &req.y_columns, req.title)
-        .await
-    {
+    let chart = chart_service
+        .generate_bar_chart(
+            &mut *tx,
+            &req.data_source,
+            &req.x_column,
+            &req.y_columns,
+            req.title,
+        )
+        .await;
+    let _ = tx.rollback().await;
+
+    match chart {
         Ok(chart) => Json(serde_json::json!({
             "success": true,
             "message": "Generate bar chart",
@@ -201,22 +229,30 @@ pub async fn generate_bar_chart(
     ),
 )]
 pub async fn generate_pie_chart(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<GeneratePieChartRequest>,
 ) -> Response {
     info!("Generating pie chart");
 
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
+    };
 
-    match chart_service
+    let chart = chart_service
         .generate_pie_chart(
+            &mut *tx,
             &req.data_source,
             &req.label_column,
             &req.value_column,
             req.title,
         )
-        .await
-    {
+        .await;
+    let _ = tx.rollback().await;
+
+    match chart {
         Ok(chart) => Json(serde_json::json!({
             "success": true,
             "message": "Generate pie chart",
@@ -239,13 +275,10 @@ pub async fn generate_pie_chart(
         (status = 500, description = "服务内部错误"),
     ),
 )]
-pub async fn generate_gauge_chart(
-    State(state): State<AppState>,
-    Json(req): Json<GenerateGaugeChartRequest>,
-) -> Response {
+pub async fn generate_gauge_chart(Json(req): Json<GenerateGaugeChartRequest>) -> Response {
     info!("Generating gauge chart");
 
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
 
     match chart_service
         .generate_gauge_chart(req.value, req.min, req.max, req.title)
@@ -275,16 +308,19 @@ pub async fn generate_gauge_chart(
     ),
 )]
 pub async fn get_chart_link_config(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    State(_state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Extension(_claims): Extension<Claims>,
     Path(dashboard_id): Path<Uuid>,
 ) -> Response {
     info!("Getting chart link config for dashboard: {}", dashboard_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
+    // 复用中间件为本请求开启的 RLS 事务（已设好 app.tenant_id），不再自开池事务。
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => {
+            return err_json(500, "请求级 RLS 事务不可用");
         }
     };
 
@@ -339,8 +375,9 @@ pub async fn get_chart_link_config(
     )
 )]
 pub async fn update_chart_link_config(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    State(_state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Extension(_claims): Extension<Claims>,
     Path(dashboard_id): Path<Uuid>,
     Json(config): Json<serde_json::Value>,
 ) -> Response {
@@ -428,10 +465,12 @@ pub async fn update_chart_link_config(
         }));
     }
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
+    // 复用中间件为本请求开启的 RLS 事务（已设好 app.tenant_id），不再自开池事务。
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => {
+            return err_json(500, "请求级 RLS 事务不可用");
         }
     };
 
@@ -483,16 +522,19 @@ pub async fn update_chart_link_config(
     )
 )]
 pub async fn delete_chart_annotation(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    State(_state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Extension(_claims): Extension<Claims>,
     Path(annotation_id): Path<Uuid>,
 ) -> Response {
     info!("Deleting annotation: {}", annotation_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
+    // 复用中间件为本请求开启的 RLS 事务（已设好 app.tenant_id），不再自开池事务。
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => {
+            return err_json(500, "请求级 RLS 事务不可用");
         }
     };
 
@@ -563,16 +605,19 @@ pub async fn export_chart(
     )
 )]
 pub async fn get_drilldown_config(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    State(_state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Extension(_claims): Extension<Claims>,
     Path(widget_id): Path<Uuid>,
 ) -> Response {
     info!("Getting drilldown config for widget: {}", widget_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
+    // 复用中间件为本请求开启的 RLS 事务（已设好 app.tenant_id），不再自开池事务。
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => {
+            return err_json(500, "请求级 RLS 事务不可用");
         }
     };
 
@@ -634,8 +679,9 @@ pub async fn get_drilldown_config(
     )
 )]
 pub async fn update_drilldown_config(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    State(_state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Extension(_claims): Extension<Claims>,
     Path(widget_id): Path<Uuid>,
     Json(config): Json<serde_json::Value>,
 ) -> Response {
@@ -712,10 +758,12 @@ pub async fn update_drilldown_config(
         "levels": normalized_levels,
     });
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
+    // 复用中间件为本请求开启的 RLS 事务（已设好 app.tenant_id），不再自开池事务。
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => {
+            return err_json(500, "请求级 RLS 事务不可用");
         }
     };
 
@@ -786,16 +834,19 @@ pub async fn execute_drilldown(
     )
 )]
 pub async fn get_chart_annotations(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    State(_state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Extension(_claims): Extension<Claims>,
     Path(widget_id): Path<Uuid>,
 ) -> Response {
     info!("Getting annotations for widget: {}", widget_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
+    // 复用中间件为本请求开启的 RLS 事务（已设好 app.tenant_id），不再自开池事务。
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => {
+            return err_json(500, "请求级 RLS 事务不可用");
         }
     };
 
@@ -851,7 +902,8 @@ pub async fn get_chart_annotations(
     )
 )]
 pub async fn create_chart_annotation(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(widget_id): Path<Uuid>,
     Json(req): Json<AnnotationRequest>,
@@ -882,10 +934,12 @@ pub async fn create_chart_annotation(
         }
     }
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
+    // 复用中间件为本请求开启的 RLS 事务（已设好 app.tenant_id），不再自开池事务。
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => {
+            return err_json(500, "请求级 RLS 事务不可用");
         }
     };
 
