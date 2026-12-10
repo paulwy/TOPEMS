@@ -1912,3 +1912,7 @@ openapi_json 序列化失败改 500（原返回空 `{}`）。新增「已知局�
 
 17 处「查询失败回全 0/空列表」改 500（stats 4、usage_metrics 3、analytics 3、api_usage 2、
 real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留待下一批逐分支改。
+
+## v310（OA 事务提交结果处理，585/580，PR #1349）
+
+`mobile/oa.rs` 29 处 `let _ = commit` 改：写 16 处失败 500，读 13 处失败 warn。写静默存量 259/104 → 243/104。
