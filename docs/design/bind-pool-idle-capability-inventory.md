@@ -1881,3 +1881,8 @@ ai settings 1、integration 测试桩 2）。
 get_settings / financial_summary / account_balance 改 `Response`，缺租户 400、DB 与事务失败 500、
 provider 未注册 503；顺手清掉 `let _ = commit` 与 `.unwrap_or(0.0)` 两处静默。
 spec 补 ai settings 的 400/500 与 dashboard 两 op 的 503。全仓 `-> Json<Value>` 仅剩集成测试桩 2 处。
+
+## v304（Web Push 错误信封，585/580，PR #1335）
+
+web_push 5 个 handler 改 `Response`；退订 `.unwrap_or(0)`、投递后记账 `let _ =` 三处静默清理；
+test_push 全失败 → 502、无订阅 → 409。spec 补 409/502。
