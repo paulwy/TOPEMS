@@ -184,15 +184,18 @@ jobs:
   # ===========================================================================
   ai-e2e-tests:
     name: AI E2E Tests (Playwright)
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    needs: ai-unit-tests
 
-    if: ${{ github.event.inputs.test_scope == 'all' || github.event.inputs.test_scope == 'e2e' || github.event_name != 'workflow_dispatch' }}
+    # PR 上只在打 `ci/ai-e2e` label 时跑：这套用例要真实后端 + 前端 + 基线库，
+    # 成本与 e2e.yml 同级，不适合每个 PR 都跑；push/nightly/dispatch 照常。
+    if: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci/ai-e2e')) && (github.event.inputs.test_scope == 'all' || github.event.inputs.test_scope == 'e2e' || github.event_name != 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: ai-unit-tests
 
     services:
       postgres:
-        image: postgres:18-alpine
+        # 基线快照含 vector 扩展，必须用 pgvector 镜像（与 e2e.yml 同源）
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_ai
           POSTGRES_PASSWORD: topems_ai_secret
@@ -254,6 +257,86 @@ jobs:
           else
             npx playwright install --with-deps ${{ github.event.inputs.browser || 'chromium' }}
           fi
+
+      # ── 后端栈补齐（2026-12-10）──
+      # 此前该 job 只起 Playwright，global-setup 登录打 :8080 直接 ECONNREFUSED，
+      # 于 main 上长期红（#1213）。口径与 e2e.yml 完全一致：setup-rust → 基线恢复起库
+      # → 补 admin → cargo build topems-server → 起 :8080 → 健康轮询 →（前端由
+      # playwright.config 的 webServer 自动起在 :8063）。
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Setup Rust toolchain
+        uses: ./.github/actions/setup-rust
+        with:
+          cache-prefix: "ai-e2e-nightly-2026-07-01"
+
+      - name: Bootstrap database from baseline
+        env:
+          PGHOST: localhost
+          PGPORT: "${{ job.services.postgres.ports['5432'] }}"
+          PGUSER: topems_ai
+          PGPASSWORD: topems_ai_secret
+          APP_ROLE: topems_app
+        run: bash scripts/migration/rebuild-from-baseline.sh --db topems_ai
+
+      - name: Seed e2e admin
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/dev/seed-e2e-admin.sql
+
+      - name: Build backend (topems-server monolith)
+        run: SQLX_OFFLINE=true cargo build -p topems-server
+
+      - name: Start backend on :8080
+        env:
+          SERVER_PORT: "8080"
+          DB_MAX_CONNECTIONS: "8"
+          SEARCH_PATH: "flow, mobile, rs, erp, public, iam, shared"
+          MONOLITH_SERVICE_URL: http://localhost:8080
+          CRM_SERVICE_URL: http://localhost:8080
+          ERP_SERVICE_URL: http://localhost:8080
+          FEEDBACK_SERVICE_URL: http://localhost:8080
+          FILE_SERVICE_URL: http://localhost:8080
+          FINANCE_SERVICE_URL: http://localhost:8080
+          HRM_SERVICE_URL: http://localhost:8080
+          IAM_SERVICE_URL: http://localhost:8080
+          AI_SERVICE_URL: http://localhost:8080
+          BI_SERVICE_URL: http://localhost:8080
+          COMMUNICATION_SERVICE_URL: http://localhost:8080
+          EHS_SERVICE_URL: http://localhost:8080
+          GIS_SERVICE_URL: http://localhost:8080
+          INTEGRATION_SERVICE_URL: http://localhost:8080
+          LIMS_SERVICE_URL: http://localhost:8080
+          MASTER_DATA_SERVICE_URL: http://localhost:8080
+          MES_SERVICE_URL: http://localhost:8080
+          MOBILE_SERVICE_URL: http://localhost:8080
+          PDM_SERVICE_URL: http://localhost:8080
+          PM_SERVICE_URL: http://localhost:8080
+          PORTAL_SERVICE_URL: http://localhost:8080
+          RD_SERVICE_URL: http://localhost:8080
+          SCM_SERVICE_URL: http://localhost:8080
+          SRM_SERVICE_URL: http://localhost:8080
+          DOC_SERVICE_URL: http://localhost:8080
+          MONITOR_SERVICE_URL: http://localhost:8080
+          NOTIFICATION_SERVICE_URL: http://localhost:8080
+          QMS_SERVICE_URL: http://localhost:8080
+          SEARCH_SERVICE_URL: http://localhost:8080
+          TICKET_SERVICE_URL: http://localhost:8080
+          WMS_SERVICE_URL: http://localhost:8080
+          WORKFLOW_SERVICE_URL: http://localhost:8080
+        run: nohup ./target/debug/topems-server > /tmp/topems-server.log 2>&1 &
+
+      - name: Wait for backend health
+        run: |
+          for i in $(seq 1 72); do
+            if curl -sf http://localhost:8080/api/server/health >/dev/null; then
+              echo "✅ backend healthy after ~$((i * 5))s"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "❌ backend not healthy in 360s; log tail:"
+          tail -120 /tmp/topems-server.log
+          exit 1
 
       - name: Run AI E2E tests
         working-directory: tests/e2e
