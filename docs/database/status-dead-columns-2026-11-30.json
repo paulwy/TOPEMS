@@ -13,11 +13,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/bi/dataset.rs:598 SET(param)"
+        "svc/analytics/src/modules/bi/dataset.rs:575 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/bi/dataset.rs:156 SELECT"
+        "svc/analytics/src/modules/bi/dataset.rs:174 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -34,11 +34,13 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/bi/datasource.rs:662 SET(param)"
+        "svc/analytics/src/modules/bi/datasource.rs:649 SET(param)",
+        "svc/analytics/src/modules/bi/sync_records.rs:720 SET(literal)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/bi/datasource.rs:281 SELECT"
+        "svc/analytics/src/modules/bi/datasource.rs:297 SELECT",
+        "svc/analytics/src/modules/bi/sync_records.rs:406 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -55,11 +57,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/report/report.rs:393 SET(param)"
+        "svc/analytics/src/modules/report/report.rs:391 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/report/report.rs:77 SELECT"
+        "svc/analytics/src/modules/report/report.rs:95 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -117,13 +119,13 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 14,
+      "rows": 0,
       "nonnull": 0,
       "writes": [],
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "table_live_column_empty"
+      "verdict": "table_wired_column_unused"
     },
     {
       "key": "hrm.salary_adjustments.approval_status",
@@ -195,7 +197,7 @@
         "svc/lims/src/modules/instrument.rs:144 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "lims.qa_lab_processes.status",
@@ -305,8 +307,8 @@
       "ui": "apps/web/src/schemas/lims/ptPlan.ts",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 1,
-      "nonnull": 1,
+      "rows": 0,
+      "nonnull": 0,
       "writes": [
         "svc/lims/src/modules/proficiency_testing.rs:940 SET(param)"
       ],
@@ -367,11 +369,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/finance/src/modules/accounting_subjects.rs:409 SET(param)"
+        "svc/finance/src/modules/accounting_subjects.rs:416 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/finance/src/modules/accounting_subjects.rs:184 SELECT"
+        "svc/finance/src/modules/accounting_subjects.rs:191 SELECT"
       ],
       "enum": null,
       "verdict": "code_ready_param"
@@ -385,7 +387,7 @@
       "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
       "ui_column_shown": false,
       "owner": "wms",
-      "rows": 4,
+      "rows": 0,
       "nonnull": 0,
       "writes": [],
       "fe": [
@@ -395,7 +397,7 @@
         "svc/wms/src/modules/inbound_order.rs:182 SELECT"
       ],
       "enum": null,
-      "verdict": "table_live_column_empty"
+      "verdict": "fe_only"
     }
   ]
 }

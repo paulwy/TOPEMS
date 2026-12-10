@@ -27,12 +27,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+DSN = os.environ.get('TOPEMS_AUDIT_DSN', 'dbname=topems_prod')
 CAND_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql'
 CLOSURE = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
 
@@ -74,7 +76,7 @@ ENUM_SQL = (
 
 
 def psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+    r = subprocess.run(['psql', '-d', DSN, '-tAc', sql],
                        capture_output=True, text=True)
     if r.returncode != 0:
         raise SystemExit(f'psql 失败：{r.stderr.strip()}\n{sql}')
@@ -331,7 +333,7 @@ def render_migration(cols: list[dict], batch: str) -> str:
 
 
 def live_tables() -> set[str]:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc',
+    r = subprocess.run(['psql', '-d', DSN, '-tAc',
                         "select n.nspname||'.'||c.relname from pg_class c "
                         "join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p')"],
                        capture_output=True, text=True)
@@ -344,7 +346,7 @@ def applied() -> set[str]:
            "join pg_class c on c.oid=con.conrelid "
            "join pg_attribute a on a.attrelid=c.oid and a.attnum=con.conkey[1] "
            "where con.conname like '%\\_sc' and con.convalidated")
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql], capture_output=True, text=True)
+    r = subprocess.run(['psql', '-d', DSN, '-tAc', sql], capture_output=True, text=True)
     return {l.strip() for l in r.stdout.splitlines() if l.strip()}
 
 
@@ -465,7 +467,7 @@ def main() -> int:
 
     if a.apply:
         anchor = a.anchor or BATCHES[a.batch]['version']
-        r = subprocess.run(['bash', 'scripts/migration/apply-forward.sh', '--dsn', 'dbname=topems_prod',
+        r = subprocess.run(['bash', 'scripts/migration/apply-forward.sh', '--dsn', DSN,
                             '--anchor', anchor, '--only', BATCHES[a.batch]['version']],
                            capture_output=True, text=True)
         print(r.stdout[-2000:])

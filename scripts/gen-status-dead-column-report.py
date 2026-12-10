@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -35,12 +36,12 @@ ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
 OUT_MD = ROOT / 'docs/database/status-dead-columns-2026-11-30.md'
 OUT_JSON = ROOT / 'docs/database/status-dead-columns-2026-11-30.json'
-DSN = 'dbname=topems_prod'
+DSN = os.environ.get('TOPEMS_AUDIT_DSN', 'dbname=topems_prod')
 WEB = ROOT / 'apps/web/src'
 
 
 def psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql], capture_output=True, text=True)
+    r = subprocess.run(['psql', '-d', DSN, '-tAc', sql], capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr.strip())
     return r.stdout.strip()

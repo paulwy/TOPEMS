@@ -33,6 +33,7 @@ FLOW = ROOT / 'docs/database/status-flow-design-2026-11-30.json'
 EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
 OUT_JSON = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
 OUT_MD = ROOT / 'docs/database/status-flow-closure-2026-11-30.md'
+DSN = os.environ.get('TOPEMS_AUDIT_DSN', 'dbname=topems_prod')
 
 # 历史残留 `plugin_*` schema → 真身服务 schema 的显式白名单归一（与 evidence/dead-column 同口径）。
 # 只列已核实真身的映射；规则推导可能误伤 plugin_code / plugin_crm 等其他 plugin_ 前缀。
@@ -91,7 +92,7 @@ ENUM_SQL = (
 
 
 def _psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+    r = subprocess.run(['psql', '-d', DSN, '-tAc', sql],
                        capture_output=True, text=True)
     return r.stdout
 
@@ -111,7 +112,7 @@ def pg_enums() -> dict[str, dict]:
     静态扫描只能看到 tests 里的 draft/published，于是被判成「值集只来自测试」——
     可库里 `bi.report_status` 明明是六值枚举，写入端还强制过类型转换。
     """
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', ENUM_SQL],
+    r = subprocess.run(['psql', '-d', DSN, '-tAc', ENUM_SQL],
                        capture_output=True, text=True)
     out = {}
     for line in r.stdout.splitlines():
@@ -438,7 +439,7 @@ def selftest() -> int:
     # Gate ST 的 CI job 不带 Postgres；没有库时 `--check` 拿不到 enum 值集，
     # 同步分支必然红，属于环境缺失而不是判据失灵。显式 SKIP，避免把「没库」
     # 误报成「自证失败」。
-    probe = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', 'select 1'],
+    probe = subprocess.run(['psql', '-d', DSN, '-tAc', 'select 1'],
                            capture_output=True, text=True)
     if probe.returncode != 0:
         print('[selftest] SKIP：本机无 topems_prod 连接（Gate ST 无数据库服务）')

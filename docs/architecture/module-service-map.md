@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表
 
-> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-09）。
+> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-10）。
 > 校验：`node scripts/generate-module-service-map.mjs --check`（模块/服务/前缀/schema 任一新增未登记即失败）。
 
 ## 1. 模块 → 服务 → schema
