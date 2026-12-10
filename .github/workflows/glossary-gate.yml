@@ -11,13 +11,19 @@ name: Glossary Gate
 #
 # 注意：刻意不加 paths-ignore / paths 过滤 —— required 检查必须在每个 PR 上
 # 都产出结论，被路径过滤跳过就会出现"永远 pending"的死锁。
+#
+# [K37] 2026-12-11：main/develop 的 push 不再触发。这是 required 检查，PR 上
+# 已经产出结论（分支保护要求 PR 绿才可合），main 再跑一遍只占槽不产生「阻止
+# 合并」价值——实测队列里 10 条 main 上的 Glossary Gate 在排队，最老的排了
+# 数小时。PR 侧行为完全不变；标签 push（v*）仍跑，发布前保留独立校验。
+# tips：改这里不影响分支保护里登记的 context 名（仍由 PR 运行提供）。
 # ────────────────────────────────────────────────────────────────────────────
 
 on:
   pull_request:
     branches: [main, develop]
   push:
-    branches: [main, develop]
+    tags: ['v*']
   workflow_dispatch:
 
 # PR 上同一分支新的推送取消旧的一次（门禁只关心最新提交）；
