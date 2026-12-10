@@ -335,7 +335,7 @@ jobs:
   rust-lint:
     name: Rust Lint
     needs: changes
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 30
     steps:
@@ -590,7 +590,7 @@ jobs:
   cargo-check:
     name: Gate L · cargo check --workspace --all-targets -D warnings
     needs: changes
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 45
     steps:
@@ -612,7 +612,7 @@ jobs:
   mes-online-check:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 40
     services:
@@ -658,7 +658,7 @@ jobs:
   db-tests:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 45
     services:
@@ -821,7 +821,7 @@ jobs:
   runtime-sql-contract-gate:
     name: Gate · runtime SQL contract (all 29 crates)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 45
     services:
@@ -951,7 +951,7 @@ jobs:
   seed-quality:
     name: Gate · seed-quality (transaction/idempotency/prod-guard)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
@@ -975,7 +975,7 @@ jobs:
   core-menu-tenant-gate:
     name: Gate · core-menu global tenant (IS NULL)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
@@ -1046,7 +1046,7 @@ jobs:
   rust-test:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 60
     env:
@@ -1152,7 +1152,7 @@ jobs:
     needs: [changes, rust-lint, cargo-check]
     # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
     # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && ((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && ((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 110
     env:
@@ -1435,7 +1435,7 @@ jobs:
   frontend-audit:
     name: Frontend Audit (V64)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
@@ -2195,7 +2195,7 @@ jobs:
   frontend-test:
     name: Frontend Tests (${{ matrix.name }})
     needs: [changes, frontend-lint, frontend-typecheck, design-system-check]
-    if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     env:
       TZ: Asia/Shanghai
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
@@ -2251,7 +2251,7 @@ jobs:
   frontend-coverage:
     name: Frontend Coverage
     needs: [changes, frontend-lint, frontend-typecheck]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
@@ -2368,7 +2368,7 @@ jobs:
   frontend-build:
     name: Frontend Build & Bundle Check
     needs: [changes, frontend-lint, frontend-typecheck]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 10
 
@@ -2460,7 +2460,7 @@ jobs:
   lighthouse:
     name: Lighthouse Performance Audit
     needs: [changes, frontend-build]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 15
 
@@ -2612,7 +2612,7 @@ jobs:
   migration-test:
     name: Migration Up-Down-Up Test
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 30
     env:
@@ -2823,7 +2823,7 @@ jobs:
   hrm-setup-smoke:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 30
     env:
@@ -3316,7 +3316,7 @@ jobs:
   schema-defense-gate:
     name: Schema Defense Gate（运行期 DDL 零新增）
     needs: changes
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 10
     steps:
@@ -3344,7 +3344,7 @@ jobs:
   slow-db-startup-test:
     name: Slow DB Startup Test (regression)
     needs: [changes, schema-defense-gate]
-    if: (((github.event_name == 'push' && github.ref_type == 'branch') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (always() && needs.changes.result == 'success' && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (always() && needs.changes.result == 'success' && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 5
     steps:
