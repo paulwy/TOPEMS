@@ -2488,6 +2488,28 @@ body 信封（`success/message/data/code`）、URL、入参、成功 200 不变�
 0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v301 585/580；
 `nextest` 1182 项 1179 通过，3 项既有失败。`-> Json<Value>` 68 → **35**。
 
+## 第七十六批：flow 实例与任务扩展动作——21 个 handler 改 Response（v302，PR #1323）
+
+### 处理
+
+- `flow/instance_extra.rs` 12 个 handler（activate / terminate / variables 读写 / tasks /
+  history / logs / diagram 与 monitor 侧四个复用）＋ `instance_status` helper；
+- `flow/task_extra.rs` 9 个 handler（add-sign / counter-sign / reassign / transfer / withdraw /
+  return / jump / task_form 读写）＋ `load_task`、`spawn_task` helper。
+
+`fail(code, msg)` 按 code 出真实状态；`parse_id` 与两个 helper 改 `Result<_, Response>`；
+monitor 四个 handler 直接返回主 handler 的 `Response`。
+
+- `docs/api/openapi.json`：20 个 op 补 500；规模仍 `4257/5784`。
+
+### 本批结论（第七十六批）
+
+0 error / 0 warning；全仓 fmt PASS；四门禁 PASS；池 v302 585/580；
+`nextest` 1182 项 1179 通过，3 项既有失败。
+`svc/unified-core/src/modules/flow/` 的 `-> Json<Value>` **全部清零**（79 → 0，跨三批：
+definition_extra/runtime 7、form/form_instance 33、instance_extra/task_extra 21）。
+全仓 `-> Json<Value>` 剩 6 处：dashboard_module 3、ai settings 1、integration 测试桩 2（豁免）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

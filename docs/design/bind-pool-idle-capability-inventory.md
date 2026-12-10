@@ -1869,3 +1869,9 @@ flow 的 history/record 6 个 handler 为桩实现（不查库、恒返回空成
 
 form.rs 18 个 + form_instance.rs 14 个 handler 由 `Json<Value>` 改 `Response`，
 `fail` 的 400/404/409/500 直接透出真实状态。spec 补 30 个 500。`-> Json<Value>` 68 → 35。
+
+## v302（flow 实例与任务扩展动作，585/580，PR #1323）
+
+instance_extra 12 个 + task_extra 9 个 handler 由 `Json<Value>` 改 `Response`，
+spec 补 20 个 500。flow 模块 `-> Json<Value>` 清零；全仓剩 6 处（dashboard_module 3、
+ai settings 1、integration 测试桩 2）。
