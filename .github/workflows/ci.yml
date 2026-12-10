@@ -56,8 +56,8 @@ on:
 # push 子集（2026-12-07，A 方案）：取消策略只把「排队爆炸」伪装成「全 cancelled」，
 # 真正约束是托管 runner 并发槽。main 每条 push 原本扇出 6 条 workflow ≈ 60 job，
 # 排队 9+ run / 0 在跑。因此：
-#   - 本 workflow 在 push 上收敛为 20 个阻塞 job：changes、rust-lint、cargo-check、
-#     rust-test、frontend-lint/design-system-check/typecheck/test、connection-governance、
+#   - 本 workflow 在 push 上收敛为 19 个阻塞 job：changes、rust-lint、cargo-check、
+#     rust-test、frontend-gate/typecheck/test、connection-governance、
 #     config-registry-gate、openapi-security-ratchet、runtime-sql-contract-gate、
 #     date-type-audit、nullable-nonoption-gate、schema-boundary-gate、schema-defense-gate、
 #     axum-layer-gate、error-handling-gate、silent-fallback-gate、quality-gate。
@@ -1359,8 +1359,16 @@ jobs:
           fi
           echo "| cargo-deny | ✅ All 4 checks passed |" >> $GITHUB_STEP_SUMMARY
 
-  frontend-lint:
-    name: Frontend Lint
+  # ──────────────────────────────────────────────────────────────────────────
+  # Frontend Gate — lint 与设计令牌检查合并为一个 job（2026-12-10）
+  #
+  # 原 frontend-lint / design-system-check 两个 job 的 runs-on、if、前置步骤
+  # （checkout → Install pnpm → Setup Node(hosted) → pnpm install）逐字相同，
+  # 却各自 checkout 一遍仓库、各占一个自托管槽。合并后共享一次安装，
+  # 6 项检查仍逐条执行、逐条判定（continue-on-error + 末尾汇总）。
+  # ──────────────────────────────────────────────────────────────────────────
+  frontend-gate:
+    name: Frontend Gate (lint + design tokens)
     needs: changes
     if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
@@ -1386,56 +1394,80 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run ESLint
+        id: eslint
+        continue-on-error: true
         # [P3-7 2026-10-24] 全工作区 lint（apps/mobile + packages 一并纳入），
         # 此前仅 `--filter topems-portal`，mobile/packages 未进 CI 门禁。
         # 根 lint = `eslint apps/ packages/ --max-warnings 100`（P1-25 清理后基线 3 warnings）。
         run: pnpm lint
 
       - name: Run a11y lint (V65)
+        id: a11y
+        continue-on-error: true
         run: pnpm --filter topems-portal lint:a11y
 
       - name: Run dependency security audit (V515)
+        id: dep_audit
+        continue-on-error: true
         run: node scripts/ci/check-dependency-audit.cjs
 
       - name: Run API boundary gate (⑨, 2026-09-09)
+        id: api_boundary
+        continue-on-error: true
         run: node scripts/ci/check-api-boundary.cjs
 
       # 空实现处理器门禁（2026-12-08）：前端「按钮点了没反应」类缺陷不进绑定池
       # （池只认 api 层有没有该路径+方法的调用），故单列一条棘轮门禁。
       - name: Run empty handler gate (no new placeholder handlers)
+        id: empty_handlers
+        continue-on-error: true
         run: node scripts/ci/check-empty-handlers.mjs --gate
 
-  design-system-check:
-    name: Design System Token Check
-    needs: changes
-    if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
       - name: Build tokens package
+        id: tokens_build
+        continue-on-error: true
         run: pnpm --filter @topems/tokens build
 
       - name: Check token deviation
+        id: tokens_check
+        continue-on-error: true
+        if: steps.tokens_build.outcome == 'success'
         run: node scripts/check-design-tokens.mjs
+
+      - name: 汇总判定（任一检查 failure 即红）
+        if: always()
+        run: |
+          FAILED=0
+          echo "| 检查项 | 结果 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          for pair in \
+            "ESLint=${{ steps.eslint.outcome }}" \
+            "a11y V65=${{ steps.a11y.outcome }}" \
+            "Dependency audit V515=${{ steps.dep_audit.outcome }}" \
+            "API boundary gate=${{ steps.api_boundary.outcome }}" \
+            "Empty handler gate=${{ steps.empty_handlers.outcome }}" \
+            "Build tokens package=${{ steps.tokens_build.outcome }}" \
+            "Token deviation=${{ steps.tokens_check.outcome }}"; do
+            label=${pair%%=*}
+            outcome=${pair#*=}
+            case "$outcome" in
+              failure|timed_out)
+                echo "| $label | ❌ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+                FAILED=1
+                ;;
+              skipped)
+                echo "| $label | ⏭ skipped（前置失败或条件不满足） |" >> "$GITHUB_STEP_SUMMARY"
+                ;;
+              *)
+                echo "| $label | ✅ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+                ;;
+            esac
+          done
+          if [ "$FAILED" -ne 0 ]; then
+            echo "前端门禁存在失败项，见上表"
+            exit 1
+          fi
+          echo "前端门禁全部通过"
 
   # ──────────────────────────────────────────────────────────────────────────
   # Frontend Audit (V64) — 5 个 CI 审计脚本，守护导航/页面标准化/图标/API 一致性
@@ -2208,7 +2240,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   frontend-test:
     name: Frontend Tests (${{ matrix.name }})
-    needs: [changes, frontend-lint, frontend-typecheck, design-system-check]
+    needs: [changes, frontend-gate, frontend-typecheck]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     env:
       TZ: Asia/Shanghai
@@ -2265,7 +2297,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   frontend-coverage:
     name: Frontend Coverage
-    needs: [changes, frontend-lint, frontend-typecheck]
+    needs: [changes, frontend-gate, frontend-typecheck]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
@@ -2383,7 +2415,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   frontend-build:
     name: Frontend Build & Bundle Check
-    needs: [changes, frontend-lint, frontend-typecheck]
+    needs: [changes, frontend-gate, frontend-typecheck]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 10
@@ -3147,13 +3179,12 @@ jobs:
       - rust-coverage
       - rust-audit
       - cargo-deny
-      - frontend-lint
+      - frontend-gate
       - frontend-typecheck
       - frontend-test
       - frontend-coverage
       - frontend-build
       - lighthouse
-      - design-system-check
       - frontend-audit
       - i18n-quality-gate
       - permission-matrix-gate
@@ -3219,13 +3250,12 @@ jobs:
           echo "| Cargo Deny (License + Security + Bans) | ${{ needs.cargo-deny.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Slow DB Startup Test (regression · V278) | ${{ needs.slow-db-startup-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Lint | ${{ needs.frontend-lint.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Gate (lint + design tokens) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Type Check | ${{ needs.frontend-typecheck.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Tests (9 shards) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Design System Check | ${{ needs.design-system-check.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Audit (V64) | ${{ needs.frontend-audit.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| i18n Quality Gate (R12 · 7-in-1: fake-en / key-align / mixed-structure / glossary / hardcoded / EN-missing / styleguide) | ${{ needs.i18n-quality-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Permission Matrix 3-Way Gate (R1/R2/R3 FAIL × backend×frontend×const) | ${{ needs.permission-matrix-gate.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3263,7 +3293,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); only fail on failure/cancelled.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           FAILED=false
           for result in $RESULTS; do
@@ -3554,8 +3584,7 @@ jobs:
       - changelog-gate
       - connection-governance
       - openapi-security-ratchet
-      - frontend-lint
-      - design-system-check
+      - frontend-gate
       - i18n-quality-gate
       - axum-layer-gate
       - error-handling-gate
@@ -3621,8 +3650,7 @@ jobs:
       - rust-coverage
       - rust-audit
       - cargo-deny
-      - frontend-lint
-      - design-system-check
+      - frontend-gate
       - frontend-audit
       - openapi-gate
       - i18n-quality-gate

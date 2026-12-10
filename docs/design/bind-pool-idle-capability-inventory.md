@@ -240,7 +240,7 @@ v107 池 P1 65 → 64。
 **空实现处理器门禁落地（2026-12-08）**：上一条「口径洞察」里提的「api 有、页面空函数需要另一套扫描」已做成门禁：
 
 - 新脚本 `scripts/ci/check-empty-handlers.mjs`，四条规则（`onXxx={ () => {} }` / `onXxx: () => {}` / `const handleXxx = () => {}` / `=> { void a; void b; }`），
-  基线 `scripts/ci/empty-handlers-baseline.json` 42 条，CI 挂 `frontend-lint` job 末尾，`--gate` 只降不升，`--selftest` 8 条样例自检通过。
+  基线 `scripts/ci/empty-handlers-baseline.json` 42 条，CI 挂 `frontend-gate` job（原 `frontend-lint`，2026-12-10 合并）末尾，`--gate` 只降不升，`--selftest` 8 条样例自检通过。
 - 首批修掉模板级 4 条（影响 27 个使用方）：`FormPageTemplate` 的「编辑」按钮与 error/success 关闭按钮、
   `SettingsPageTemplate` 的 success 关闭按钮，原来都是空 `onClick`。修法是新增可选 `onEdit` / `onDismissAlert`，
   **不传就不渲染**（`mode`、`error`、`success` 都是受控 prop，模板自己切不了态也清不了提示），避免把死按钮换成另一个假按钮。
