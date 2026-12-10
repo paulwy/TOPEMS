@@ -1,17 +1,15 @@
 use axum::{
-    extract::{Extension, Path, State},
+    extract::{Extension, Path},
     response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
 use sqlx::types::Uuid;
-use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::{info, warn};
 
-use crate::modules::bi::begin_tenant_txn;
 use crate::modules::bi::chart_service::{ChartQuery, ChartService, ChartType};
 use crate::modules::bi::widget::WIDGET_CACHE;
-use crate::shared::AppState;
 
 use super::models::SetAutoRefreshRequest;
 
@@ -47,17 +45,15 @@ fn err_json(code: u16, message: &str) -> Response {
 )]
 #[allow(clippy::as_conversions)]
 pub async fn query_dashboard_realtime_data(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Querying real-time data for dashboard: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let dashboard = match sqlx::query!(
@@ -195,19 +191,17 @@ pub async fn query_dashboard_realtime_data(
     ),
 )]
 pub async fn refresh_dashboard_data(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Refreshing dashboard data: {}", id);
 
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -225,23 +219,14 @@ pub async fn refresh_dashboard_data(
 
     match result {
         Ok(Some(row)) => {
-            if let Err(e) = tx.commit().await {
-                return err_json(500, &format!("Failed to commit dashboard refresh: {}", e));
-            }
-            // 打不开事务就直接失败：没刷新任何组件缓存却回 success 是假成功。
-            let mut wtx = match begin_tenant_txn(&state.pool, &claims).await {
-                Ok(wtx) => wtx,
-                Err(e) => {
-                    warn!("Failed to open tenant txn for widget invalidation: {}", e);
-                    return err_json(500, &format!("Failed to refresh dashboard widgets: {}", e));
-                }
-            };
+            // 组件清单与主更新落在同一请求事务内：原来先 commit 再另开一条事务查组件，
+            // 请求事务化后第二次 take 必然为空，故改为读完再提交（查询失败整体回滚）。
             // 查询失败同样不能吞掉：原来 vec![] 后仍回 widgets_refreshed:true，等于谎报刷新。
             let widgets = match sqlx::query!(
                 r#"SELECT id FROM bi.analytics_widgets WHERE dashboard_id = $1"#,
                 id,
             )
-            .fetch_all(&mut *wtx)
+            .fetch_all(&mut *tx)
             .await
             {
                 Ok(rows) => rows,
@@ -250,7 +235,9 @@ pub async fn refresh_dashboard_data(
                     return err_json(500, &format!("Failed to list dashboard widgets: {}", e));
                 }
             };
-            drop(wtx);
+            if let Err(e) = tx.commit().await {
+                return err_json(500, &format!("Failed to commit dashboard refresh: {}", e));
+            }
 
             for widget in widgets {
                 WIDGET_CACHE.invalidate(&widget.id);
@@ -287,8 +274,7 @@ pub async fn refresh_dashboard_data(
     ),
 )]
 pub async fn set_auto_refresh(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<SetAutoRefreshRequest>,
 ) -> Response {
@@ -296,11 +282,10 @@ pub async fn set_auto_refresh(
 
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(

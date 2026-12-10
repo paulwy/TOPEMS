@@ -1,16 +1,16 @@
 use axum::response::{IntoResponse, Response};
-use axum::{extract::Extension, extract::Path, extract::State, Json};
+use axum::{extract::Extension, extract::Path, Json};
 use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::{info, warn};
 use utoipa::ToSchema;
 
 use crate::modules::bi::chart_service::{ChartQuery, ChartService, ChartType};
-use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
-use crate::shared::AppState;
+use crate::modules::bi::tenant_uuid;
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateWidgetRequest {
@@ -150,17 +150,13 @@ fn err_json(code: u16, message: &str) -> Response {
     )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
-pub async fn list_widgets(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Response {
+pub async fn list_widgets(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing widgets");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -221,17 +217,15 @@ pub async fn list_widgets(
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_widgets_by_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(dashboard_id): Path<Uuid>,
 ) -> Response {
     info!("Listing widgets for dashboard: {}", dashboard_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -299,7 +293,7 @@ pub async fn get_widgets_by_dashboard(
     )
 )]
 pub async fn create_widget(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateWidgetRequest>,
 ) -> Response {
@@ -311,11 +305,10 @@ pub async fn create_widget(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -384,17 +377,15 @@ now,
     )
 )]
 pub async fn get_widget(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting widget: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -458,8 +449,7 @@ pub async fn get_widget(
     )
 )]
 pub async fn update_widget(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateWidgetRequest>,
 ) -> Response {
@@ -467,11 +457,10 @@ pub async fn update_widget(
 
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -548,17 +537,15 @@ now,
     )
 )]
 pub async fn delete_widget(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Deleting widget: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -603,17 +590,15 @@ pub async fn delete_widget(
 )]
 #[allow(clippy::as_conversions)]
 pub async fn get_widget_data(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting widget data: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -739,8 +724,7 @@ pub async fn get_widget_data(
 #[allow(clippy::as_conversions)]
 /// Query real-time data for a widget using ChartService with caching
 pub async fn get_widget_data_realtime(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Response {
     info!("Getting real-time widget data: {}", id);
@@ -761,11 +745,10 @@ pub async fn get_widget_data_realtime(
         .into_response();
     }
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return err_json(500, &format!("Failed to open tenant txn: {}", e));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
