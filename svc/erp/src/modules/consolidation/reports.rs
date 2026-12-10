@@ -781,13 +781,18 @@ fn apply_cash_transfers(
 ) {
     for t in transfers {
         let idx = t.activity.index();
+        // index() 由枚举映射到 0..=2，但 clippy 无法证明数组长度，用 get 避免直接下标 panic。
         if let Some(from_bucket) = buckets.get(&t.from) {
-            let outflow = (-from_bucket[idx]).max(Decimal::ZERO);
-            sums[idx] += outflow.min(t.amount);
+            if let (Some(&outflow_src), Some(sum)) = (from_bucket.get(idx), sums.get_mut(idx)) {
+                let outflow = (-outflow_src).max(Decimal::ZERO);
+                *sum += outflow.min(t.amount);
+            }
         }
         if let Some(to_bucket) = buckets.get(&t.to) {
-            let inflow = to_bucket[idx].max(Decimal::ZERO);
-            sums[idx] -= inflow.min(t.amount);
+            if let (Some(&inflow_src), Some(sum)) = (to_bucket.get(idx), sums.get_mut(idx)) {
+                let inflow = inflow_src.max(Decimal::ZERO);
+                *sum -= inflow.min(t.amount);
+            }
         }
     }
 }
