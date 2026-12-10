@@ -347,14 +347,20 @@ pub async fn get_inspection(
                 return ApiResponse::server_error("获取检验记录失败");
             }
         };
-        let own = sqlx::query_scalar::<_, i64>(
+        let own = match sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM mes.quality_inspections WHERE id = $1 AND tenant_id = $2::uuid",
         )
         .bind(uuid)
         .bind(get_tenant_id(&claims))
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询检验记录归属失败: {}", e);
+                return ApiResponse::server_error("获取检验记录失败");
+            }
+        };
         if own == 0 {
             return ApiResponse::not_found("检验记录不存在");
         }

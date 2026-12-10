@@ -287,14 +287,20 @@ pub async fn get_patrol(
                 return ApiResponse::server_error("获取巡检记录失败");
             }
         };
-        let own = sqlx::query_scalar::<_, i64>(
+        let own = match sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM mes.quality_patrols WHERE id = $1 AND tenant_id = $2::uuid",
         )
         .bind(uuid)
         .bind(get_tenant_id(&claims))
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询巡检记录归属失败: {}", e);
+                return ApiResponse::server_error("获取巡检记录失败");
+            }
+        };
         if own == 0 {
             return ApiResponse::not_found("巡检记录不存在");
         }
@@ -755,14 +761,20 @@ pub async fn list_patrol_items(
                 return ApiResponse::server_error("获取巡检明细失败");
             }
         };
-        let own = sqlx::query_scalar::<_, i64>(
+        let own = match sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM mes.quality_patrols WHERE id = $1 AND tenant_id = $2::uuid",
         )
         .bind(patrol_uuid)
         .bind(get_tenant_id(&claims))
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询巡检记录归属失败: {}", e);
+                return ApiResponse::server_error("获取巡检明细失败");
+            }
+        };
         if own == 0 {
             return ApiResponse::not_found("巡检记录不存在");
         }

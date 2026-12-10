@@ -1497,12 +1497,19 @@ pub async fn get_optimization_report(
         }
     };
 
-    let total_orders: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM mes.production_orders WHERE tenant_id = $1::uuid")
-            .bind(tenant_id)
-            .fetch_one(&mut scope)
-            .await
-            .unwrap_or(0);
+    let total_orders: i64 = match sqlx::query_scalar(
+        "SELECT COUNT(*) FROM mes.production_orders WHERE tenant_id = $1::uuid",
+    )
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计生产订单总数失败: {}", e);
+            return ApiResponse::server_error("获取优化报告失败");
+        }
+    };
 
     let scheduled_orders: i64 = match sqlx::query_scalar(
         "SELECT COUNT(DISTINCT order_id) FROM mes.production_schedules WHERE status <> $2 AND tenant_id = $1::uuid",

@@ -9,7 +9,6 @@ use serde::Deserialize;
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
-use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
 use super::models::record_audit_log;
@@ -182,7 +181,9 @@ pub async fn list_access_logs(
     let limit = query.limit.unwrap_or(10).clamp(1, 100);
     let offset = query.offset.unwrap_or(0).max(0);
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -305,7 +306,9 @@ pub async fn get_user_access_logs(
     let limit = query.limit.unwrap_or(10).clamp(1, 100);
     let offset = query.offset.unwrap_or(0).max(0);
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -470,7 +473,9 @@ pub async fn create_access_log(
         }
     };
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let scope_result = if let Some(txn) = guard.as_mut() {
         db.scope_with(txn).await
@@ -540,7 +545,7 @@ pub async fn create_access_log(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "create",
                 "access_log",
@@ -559,7 +564,7 @@ pub async fn create_access_log(
                 topems_shared_core::response::error_value(500, &format!("创建访问日志失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "create",
                 "access_log",

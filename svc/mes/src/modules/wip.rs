@@ -1390,7 +1390,7 @@ pub async fn list_all_wip_transfers(
         }
     };
 
-    let total = sqlx::query_scalar::<_, i64>(
+    let total = match sqlx::query_scalar::<_, i64>(
         r#"
         SELECT COUNT(*) FROM mes.wip_transfers wt
         WHERE wt.deleted_at IS NULL
@@ -1402,7 +1402,13 @@ pub async fn list_all_wip_transfers(
     .bind(q.transfer_type.as_deref())
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计WIP调拨流水总数失败: {}", e);
+            return ApiResponse::server_error("获取WIP调拨流水失败");
+        }
+    };
 
     let items: Vec<WipTransferResponse> = rows
         .into_iter()

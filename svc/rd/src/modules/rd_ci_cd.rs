@@ -699,7 +699,7 @@ pub async fn list_deploys(
             return Err(internal_error("查询部署列表失败"));
         }
     };
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         r#"
         SELECT COUNT(*) FROM rd.deploys d
         WHERE ($1::text IS NULL OR d.status = $1)
@@ -713,7 +713,13 @@ pub async fn list_deploys(
     .bind(&params.search)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计部署总数失败: {}", e);
+            return Err(internal_error("查询部署列表总数失败"));
+        }
+    };
     let items: Vec<serde_json::Value> = rows.iter().map(deploy_to_json).collect();
     Ok(ApiResponse::success(
         serde_json::json!({ "items": items, "total": total, "page": page, "page_size": page_size }),

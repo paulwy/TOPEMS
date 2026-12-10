@@ -481,6 +481,7 @@ pub async fn login(
     // "session 已建但审计缺失" 或 "审计已记但会话缺失" 的同源断裂
     // （此前 `let _ =` 吞错，导致 11-06 审计断档无法从响应/日志察觉）。
     let credentials_result: Result<(), sqlx::Error> = async {
+        // tenant-system: login 无 JWT，先按 core_tenant_users 解析租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，会话+刷新令牌+审计+last_login_at 同事务提交
         let mut tx = state.pool.begin().await?;
 
         // 真实租户上下文 + 系统通道开关：会话/刷新令牌落真实租户，
@@ -1009,6 +1010,7 @@ pub async fn refresh_token(
 
     let old_refresh_token_id: Uuid = row.get("refresh_token_id");
 
+    // tenant-system: refresh 在换发令牌前解析租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，吊销旧刷新令牌与写新令牌同事务
     let tx_result = state.pool.begin().await;
     let mut tx = match tx_result {
         Ok(tx) => tx,
@@ -1302,6 +1304,7 @@ pub async fn logout(
     };
 
     // 删除用户会话和刷新令牌
+    // tenant-system: logout 无 JWT，先按 core_tenant_users 解析租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，删会话+吊销刷新令牌同事务
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
@@ -1851,6 +1854,7 @@ pub async fn list_sessions(
         .clone()
         .unwrap_or_else(|| "00000000-0000-0000-0000-000000000001".to_string());
     let rows = {
+        // tenant-system: 会话列表从 JWT claims 取租户（缺省回退默认租户）；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，只读
         let mut ctx_tx = match state.pool.begin().await {
             Ok(tx) => tx,
             Err(e) => {
@@ -1911,6 +1915,7 @@ pub async fn list_sessions(
         match token {
             Some(t) => {
                 let hash = hash_token(&t);
+                // tenant-system: 注销单个会话从 JWT claims 取租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，删会话+埋点同事务
                 let mut tx = match state.pool.begin().await {
                     Ok(tx) => tx,
                     Err(_) => return err_json(500, "获取会话列表失败"),
@@ -2000,6 +2005,7 @@ pub async fn delete_session(
         .clone()
         .unwrap_or_else(|| "00000000-0000-0000-0000-000000000001".to_string());
     let result = {
+        // tenant-system: 吊销全部会话从 JWT claims 取租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，批量删会话同事务
         let mut ctx_tx = match state.pool.begin().await {
             Ok(tx) => tx,
             Err(e) => {
@@ -2117,6 +2123,7 @@ pub async fn revoke_all_sessions(
         .unwrap_or_else(|| DEFAULT_TENANT_ID.to_string());
 
     let result: Result<(Option<Uuid>, u64, u64), sqlx::Error> = async {
+        // tenant-system: 同 revoke_all_sessions：本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC 后再写核心会话表
         let mut tx = state.pool.begin().await?;
         sqlx::query(
             "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",

@@ -1078,7 +1078,7 @@ jobs:
       redis:
         image: redis:7-alpine
         ports:
-          - 6379:6379
+          - "6379"
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s
@@ -1145,10 +1145,10 @@ jobs:
       - name: Run integration tests with nextest (with database)
         env:
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-          REDIS_URL: redis://localhost:6379/0
+          REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/0
           # master Redis 网络级消费测试：用独立 DB 隔离（该测试会 DEL mat 域 stream，
           # 与并行测试共用的 /0 冲突）
-          TEST_REDIS_URL: redis://localhost:6379/1
+          TEST_REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/1
           JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
           APP_ENV: test
         # --no-fail-fast：一次性枚举全部失败，避免每轮 60 分钟编译后只看到第一个失败
@@ -1182,7 +1182,7 @@ jobs:
       redis:
         image: redis:7-alpine
         ports:
-          - 6379:6379
+          - "6379"
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s
@@ -1216,8 +1216,8 @@ jobs:
         env:
           APP_ENV: test
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-          REDIS_URL: redis://localhost:6379/0
-          TEST_REDIS_URL: redis://localhost:6379/1
+          REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/0
+          TEST_REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/1
           JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
         run: cargo llvm-cov test --workspace --no-fail-fast --html --output-dir target/llvm-cov-report -- --test-threads=4
 
@@ -2655,6 +2655,9 @@ jobs:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |
           echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
+          # 下方 up-down-up 清 schema 与 DROP/CREATE DATABASE 的裸 psql/createdb 不读
+          # DATABASE_URL；导出 PGPORT，让 libpq 默认端口也指向随机宿主端口（#1270 遗漏）。
+          echo "PGPORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - name: Static check — migration naming convention
@@ -2873,6 +2876,9 @@ jobs:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |
           echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_hrm_smoke_test" >> "$GITHUB_ENV"
+          # rebuild-from-baseline.sh 用 `psql -h "$PGHOST"` 且不读 DATABASE_URL，
+          # 必须显式导出 PGPORT，否则基线重建会连到宿主默认 5432（#1270 遗漏）。
+          echo "PGPORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
 
       - uses: ./.github/actions/setup-rust
