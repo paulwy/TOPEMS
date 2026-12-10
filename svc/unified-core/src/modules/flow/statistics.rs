@@ -30,10 +30,17 @@ pub async fn get_statistics(State(state): State<AppState>) -> ApiResponse<Statis
         }
     };
 
-    let total_workflows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflows")
-        .fetch_one(&mut scope)
-        .await
-        .unwrap_or(0);
+    let total_workflows: i64 =
+        match sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflows")
+            .fetch_one(&mut scope)
+            .await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询流程总数失败: {}", e);
+                return ApiResponse::server_error("查询流程统计失败");
+            }
+        };
 
     let active_workflows: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflows WHERE status = 'active'")

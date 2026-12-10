@@ -2319,6 +2319,29 @@ spec 递归 diff 只落上述 5 个 op；池 v292 585/580，P0 0 / P1 2；
 lims / qms / scm / wms 单测全通过；integration 4 项与 master-data 17 项失败已在 main 复核为既有失败
 （`mdm_crud_integration` 期望 200 实得 500、内部端点 404），与本批无关。
 
+## 第六十九批：平台级 flow/审计/IAM 计数与集合——8 处改真实 500（v295，PR #1289）
+
+### 处理
+
+- `svc/unified-core/src/modules/flow/form.rs` 表单定义列表 total → `fail(500, ..)`；
+- `svc/unified-core/src/modules/flow/form_instance.rs` 表单实例列表 total → `fail(500, ..)`；
+- `svc/unified-core/src/modules/flow/instance_extra.rs` 实例历史任务查询 → `fail(500, ..)`
+  （原先失败返回空数组，时间线只剩「实例创建」一条事件）；
+- `svc/unified-core/src/modules/flow/statistics.rs` 流程总数 → `ApiResponse::server_error`；
+- `svc/unified-core/src/modules/system_audit/mod.rs` 两处：审计日志分页 total、审计统计 total；
+- `svc/unified-core/src/modules/iam/role.rs` 角色权限集合 → `json_error(500, ..)`；
+- `svc/unified-core/src/modules/iam/user/crud.rs` 用户真实角色集合 → 500（相邻权限码集合为 warn 降级，
+  不一致会显示「有权限但没角色」）。
+
+- `docs/api/openapi.json`：补 3 个 op 的 500（`flow/form-definitions`、`flow/form-instances`、
+  `flow/instances/{id}/history`）；规模仍 `4257/5784`。
+- `docs/quality/silent-db-default-inventory.md`：44 处 / 39 文件 → **36 处 / 32 文件**。
+
+### 本批结论（第六十九批）
+
+`topems-unified-core` 0 error / 0 warning；全仓 fmt PASS；四门禁全 PASS；池 v295 585/580。
+`nextest` 1174 项 1171 通过，3 项失败已在 main 复核为既有失败。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
