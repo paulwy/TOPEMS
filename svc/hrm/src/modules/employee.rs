@@ -28,6 +28,8 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/employees", get(list_employees).post(create_employee))
         .route("/employees/stats", get(get_employee_stats))
+        // 必须注册在 "/employees/{id}" 之前/同级：axum 0.8 静态段优先，
+        // 但缺这条路由时请求会被 {id} 捕获并报 UUID 解析 400。
         .route(
             "/employees/{id}",
             get(get_employee)
