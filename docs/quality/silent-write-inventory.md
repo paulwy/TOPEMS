@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：28 处 / 22 个文件（A 类 18，B 类 10）
+## 现状：19 处 / 15 个文件（A 类 14，B 类 5）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -19,7 +19,6 @@
 | 处数 | 文件 |
 |---:|---|
 | 2 | `svc/integration/src/handlers/conversion_rules.rs` |
-| 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
 | 2 | `svc/search/src/projection.rs` |
 | 2 | `svc/unified-core/src/modules/file/upload.rs` |
 | 2 | `svc/unified-core/src/modules/iam/auth.rs` |
@@ -27,9 +26,6 @@
 | 1 | `svc/analytics/src/modules/report/subscription.rs` |
 | 1 | `svc/finance/src/modules/mod.rs` |
 | 1 | `svc/hrm/src/modules/contract.rs` |
-| 1 | `svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs` |
-| 1 | `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs` |
-| 1 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs` |
 | 1 | `svc/pm/src/modules/document.rs` |
 | 1 | `svc/srm/src/modules/supplier.rs` |
 | 1 | `svc/unified-core/src/modules/audit/audit_query.rs` |
@@ -63,11 +59,6 @@
 |---|---|
 | `svc/ai/src/handlers/model_admin_handlers.rs:618` | `let _ = scope.commit().await;` |
 | `svc/analytics/src/modules/report/subscription.rs:506` | `let _ = tx.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs:540` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:300` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:436` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs:276` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs:382` | `let _ = scope.commit().await;` |
 | `svc/search/src/projection.rs:838` | `let _ = scope.commit().await;` |
 | `svc/unified-core/src/modules/iam/user/access_log.rs:518` | `let _ = scope.commit().await;` |
 | `svc/unified-core/src/modules/iam/user/models.rs:87` | `let _ = scope.commit().await;` |

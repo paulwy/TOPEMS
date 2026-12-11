@@ -273,7 +273,18 @@ async fn execute_upgrade(
 
     match update_result {
         Ok(_) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("[Plugin] Failed to commit upgrade: {}", e);
+                return UpgradeResult {
+                    task_id,
+                    from_version: from_version.to_string(),
+                    to_version: to_version.to_string(),
+                    success: false,
+                    message: "Upgrade failed: commit failed".to_string(),
+                    backup_created: Some(backup_created),
+                    rollback_available: backup_created,
+                };
+            }
             tracing::info!(
                 "[Plugin] Upgrade completed successfully for: {}",
                 plugin.code

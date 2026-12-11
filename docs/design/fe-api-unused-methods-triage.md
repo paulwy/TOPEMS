@@ -3467,6 +3467,26 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - AI 模块写静默归零。
 - spec 未改；池 v359 585 / 580；`topems-ai` 2053 组测全过（19 skipped）。
 
+## 第一百三十四批：插件注册中心五处提交静默收口（v360，PR #1442）
+
+### 处理
+
+| 文件 | 动作 | 失败时用户看到 |
+|---|---|---|
+| `handlers/runtime.rs::update_plugin_status` | 改 runtime_status / last_heartbeat | 「Plugin status updated」，实际未落库 |
+| `handlers/runtime.rs::unregister_plugin` | 停止实例 + 注销（UPDATE 链尾 `.ok()` + commit 丢弃） | 「Plugin unregistered」，插件仍在运行 |
+| `handlers/marketplace.rs::create_review` | 评价 INSERT 后提交 | 200 + 评价内容，市场页无此评价 |
+| `handlers/upgrade_workflow.rs::execute_upgrade` | `core_plugins.version` 更新后提交 | `success: true`，版本号没变 |
+| `handlers/versioning.rs::rollback_plugin_version` | 版本回退 UPDATE 后提交 | 「Version rolled back」，回退未生效 |
+
+统一 `if let Err(e) = scope.commit().await { error!; 失败响应 }`。`unregister_plugin` 另把 UPDATE 的 `.ok()` 改为检查。`execute_upgrade` 返回 `UpgradeResult`，失败路径回 `success: false` + `"Upgrade failed: commit failed"`。
+
+### 本批结论（第一百三十四批）
+
+- 写静默清单：24 处 / 19 文件（A 14 / B 10）→ **19 处 / 15 文件（A 14 / B 5）**。
+- plugin-registry 写静默归零（这是第三次清零：第 96/97 批清 tenant_plugins/simple_api，本批清 handlers 五个文件）。
+- spec 未改；池 v360 585 / 580；`topems-plugin-registry` 452 组测全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

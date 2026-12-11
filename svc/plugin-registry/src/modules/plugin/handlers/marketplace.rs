@@ -537,7 +537,13 @@ pub async fn create_review(
 
     match review_result {
         Ok(review) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("Failed to commit review: {}", e);
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "Failed to create review",
+                );
+            }
             (
                 axum::http::StatusCode::OK,
                 Json(CoreResponse::success(review, "Review created")),
