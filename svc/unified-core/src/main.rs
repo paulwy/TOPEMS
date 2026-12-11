@@ -304,7 +304,7 @@ async fn main() -> anyhow::Result<()> {
     // fail-open 会让所有码都变成可授给租户，比读不到更危险。
     if let Err(e) = modules::iam::tenant_scope::load_platform_prefixes(&ctx.db).await {
         tracing::error!("平台码前缀加载失败，拒绝启动: {e}");
-        return Err(e);
+        return Err(e.into());
     }
 
     // Initialize databases for all modules
