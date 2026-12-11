@@ -423,10 +423,14 @@ git push -u origin feat/your-feature-name
 scripts/pr-merge.sh <PR号>              # 审批闸 + CI 闸都过才 squash 合并
 scripts/pr-merge.sh <PR号> --check-only # 只看结论，不合并
 scripts/pr-merge.sh <PR号> --require-ci # 不接受本地替代：CI 没跑完就拒绝
+scripts/pr-merge.sh <PR号> --ci-state   # 只输出 CI 判定：state=green|red|pending|cancelled|empty
+scripts/pr-merge.sh 0 --selftest        # 判据自证：6 条夹具（含 cancelled 不等红的反证）
 ```
 
 - 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；唯一审批人就是作者本人（自审自合）。
 - CI 闸：head 上出现失败检查 → 拒绝；检查全部完成且为 success/skipped/neutral → 放行；仍停在 queued/pending（runner 掉线）→ 跑「本地等价门禁」，全过才放行，并在 PR 上留一条「合并前门禁」评论作为证据。不允许在没有结论的情况下裸合。
+- **`cancelled` 是「未判定」，不是「红」**：runner 掉线/重启、或并发组掐掉整轮时，该轮全部 job 都记成 `cancelled`，`gh pr checks` 把它显示成 `fail`。按红处理会把同一 head sha 永久钉在「已判不合入」，重试也没用（2026-12-11 #1364 就这么躺了 6 小时）。自动化不要解析 `gh pr checks` 文本，直接读 `--ci-state` 的 `state=` 字段；`cancelled` 与 `pending` 同级处理——跑本地等价门禁，能过就放行，并留证据评论。
+- 只有 `state=red` 才允许记「不合入」结论；`cancelled`/`pending`/`empty` 属环境未判定，不得进入「同 sha 不重复处理」的去重，下一轮必须重判。
 - 本地等价门禁的覆盖面是有边界的：只对 `docs/`、`database` 迁移台账、`apps/web/src/i18n/`、`svc|lib` 的 Rust 源码生效。触及业务前端、`packages/`、`scripts/`、`.github/`、`Cargo.toml` 等路径的 PR 一律拒绝替代——这些只有 CI 能给出结论。
 - 本地门禁在 `git worktree add` 出来的干净 head 上执行，不跑评审人的工作区；迁移类门禁需要带 PyYAML 的 python，可用 `TOPEMS_PYTHON` 指定解释器。
 - 确属基础设施阻塞（例如 mac/linux required checks 无 runner 可用）时才允许紧急放行：`TOPEMS_MERGE_BYPASS="原因" scripts/pr-merge.sh <PR号> --admin`。放行会写一行到 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md`，合并后必须提交该文件，否则等于没有留痕。
