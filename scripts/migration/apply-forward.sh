@@ -117,6 +117,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# CI 里多个 runner 共享宿主 /tmp（不同 uid），固定路径会 EACCES；优先用 TMPDIR/RUNNER_TEMP。
+TMP_ROOT="${TMPDIR:-${RUNNER_TEMP:-/tmp}}"
+TMP_ROOT="${TMP_ROOT%/}"
 MIG_DIR="$ROOT/database/migrations"
 MANIFEST="$ROOT/database/migration_manifest.yaml"
 DSN=""
@@ -552,11 +555,11 @@ while IFS= read -r f; do
     fi
     # 防线 2：破坏性语句；始终执行，--only / --allow-pending 不得绕过
     if command -v node >/dev/null 2>&1; then
-      guard_log="/tmp/topems_guard_${v}.log"
+      guard_log="${TMP_ROOT}/topems_guard_${v}.log"
       if ! node "$ROOT/scripts/ci/check-destructive-sql.mjs" --check-file "$f" --strict >"$guard_log" 2>&1; then
         # 仅当该版本被逐版本批准、且 ticket 与标记一致时，才进入预演
         if [[ -n "$ALLOW_DESTRUCTIVE" && "$v" == "$ALLOW_DESTRUCTIVE" ]]; then
-          dg_plan="/tmp/topems_dg_plan_${v}.json"
+          dg_plan="${TMP_ROOT}/topems_dg_plan_${v}.json"
           if node "$ROOT/scripts/ci/check-destructive-sql.mjs" --check-file "$f" --strict \
               --approve-ticket="${PROD_CHANGE_TICKET:-}" --plan-file="$dg_plan" >>"$guard_log" 2>&1; then
             PENDING_DG+=("$v")
@@ -587,10 +590,10 @@ while IFS= read -r f; do
     # 隔离库允许自动批准文件自身声明的 ticket；无标记的破坏性语句无法生成计划
     # （没有 destructive-max-rows），prod 侧会直接拒绝，这里只提示并保持演练可重放。
     if command -v node >/dev/null 2>&1; then
-      guard_log="/tmp/topems_guard_${v}.log"
+      guard_log="${TMP_ROOT}/topems_guard_${v}.log"
       if ! node "$ROOT/scripts/ci/check-destructive-sql.mjs" --check-file "$f" --strict >"$guard_log" 2>&1; then
         tickets="$(sed -n 's/^--[[:space:]]*destructive-ticket:[[:space:]]*//p' "$f" | paste -sd, -)"
-        dg_plan="/tmp/topems_dg_plan_${v}.json"
+        dg_plan="${TMP_ROOT}/topems_dg_plan_${v}.json"
         if [[ -n "$tickets" ]] && node "$ROOT/scripts/ci/check-destructive-sql.mjs" --check-file "$f" --strict \
             --approve-ticket="$tickets" --plan-file="$dg_plan" >>"$guard_log" 2>&1; then
           PENDING_DG+=("$v")
@@ -670,7 +673,7 @@ run_preflight() {
   local v="$1" mig_file="$2"
   local dg_plan preflight_sql node_gen_js preflight_body prelude dg_rows pline
   local dg_line dg_kind dg_max dg_n
-  dg_plan="/tmp/topems_dg_plan_${v}.json"
+  dg_plan="${TMP_ROOT}/topems_dg_plan_${v}.json"
   if [[ ! -f "$dg_plan" ]]; then
     # [2026-12-06] 计划文件只是 /tmp 里的缓存：drill 的 step2 与 step4 是两次独立
     #   进程，系统清理或并发演练都可能让它丢失，从而把「缓存缺失」误报成
@@ -687,7 +690,7 @@ run_preflight() {
     echo "== 拒绝：版本 $v 缺少破坏性预演计划 $dg_plan" >&2
     return 1
   fi
-  preflight_sql="/tmp/topems_dg_preflight_${v}.sql"
+  preflight_sql="${TMP_ROOT}/topems_dg_preflight_${v}.sql"
   # 预演要点（2026-11-09）：
   #   1) DML 必须用 `WITH __dg AS (<DML> RETURNING 1) SELECT count(*)`；
   #      原先写成 `SELECT ... FROM (<UPDATE ...>)`，PostgreSQL 不允子查询里出现 UPDATE，
@@ -695,7 +698,7 @@ run_preflight() {
   #   2) 预演需在同一只读事务内先执行「该语句之前的 DDL」，
   #      否则「先 ADD COLUMN、后 UPDATE」的迁移会因列不存在而误判失败。
   #      每段用独立 BEGIN/ROLLBACK 包裹，整段必然 ROLLBACK（不落任何写入）。
-  node_gen_js="/tmp/topems_dg_gen_${v}.mjs"
+  node_gen_js="${TMP_ROOT}/topems_dg_gen_${v}.mjs"
   cat > "$node_gen_js" <<'DG_GEN_JS'
     import fs from "node:fs";
     const plan = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
@@ -762,7 +765,7 @@ run_preflight() {
       console.log("ROLLBACK;");
     }
 DG_GEN_JS
-  preflight_body="/tmp/topems_dg_preflight_${v}.body.sql"
+  preflight_body="${TMP_ROOT}/topems_dg_preflight_${v}.body.sql"
   if ! node "$node_gen_js" "$dg_plan" "$mig_file" > "$preflight_body"; then
     rm -f "$node_gen_js" "$preflight_body"
     echo "== 拒绝：版本 $v 预演包含不可回滚语句，已中止（该版本未应用）" >&2
@@ -871,7 +874,7 @@ for f in "${PENDING[@]}"; do
     fi
   fi
   hex="$(shasum -a 384 "$f" | awk '{print $1}')"
-  tmp="$(mktemp /tmp/topems_forward_XXXXXX)"
+  tmp="$(mktemp "${TMP_ROOT}/topems_forward_XXXXXX")"
   if [[ $SSH_MODE -eq 1 ]]; then
     remote_path="$REMOTE_MIG_DIR/$b"
     local_sha="$(shasum -a 256 "$f" | awk '{print $1}')"
@@ -888,9 +891,9 @@ for f in "${PENDING[@]}"; do
       printf '\\i %s\n' "$remote_path"
       printf "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (%s, '%s', NOW(), true, decode('%s','hex'), 0);\n" "$v" "$desc" "$hex"
     } > "$tmp"
-    if ! psql_exec --single-transaction -v ON_ERROR_STOP=1 -f - < "$tmp" > /tmp/topems_forward_last.log 2>&1; then
+    if ! psql_exec --single-transaction -v ON_ERROR_STOP=1 -f - < "$tmp" > "${TMP_ROOT}/topems_forward_last.log" 2>&1; then
       echo "   FAILED" >&2
-      tail -5 /tmp/topems_forward_last.log >&2
+      tail -5 "${TMP_ROOT}/topems_forward_last.log" >&2
       rm -f "$tmp"
       echo "== 中止：${b} 失败，后续迁移未执行" >&2
       exit 1
@@ -904,9 +907,9 @@ for f in "${PENDING[@]}"; do
       printf '\\i %s\n' "$f"
       printf "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (%s, '%s', NOW(), true, decode('%s','hex'), 0);\n" "$v" "$desc" "$hex"
     } > "$tmp"
-    if ! psql_exec --single-transaction -v ON_ERROR_STOP=1 -f "$tmp" > /tmp/topems_forward_last.log 2>&1; then
+    if ! psql_exec --single-transaction -v ON_ERROR_STOP=1 -f "$tmp" > "${TMP_ROOT}/topems_forward_last.log" 2>&1; then
       echo "   FAILED" >&2
-      tail -5 /tmp/topems_forward_last.log >&2
+      tail -5 "${TMP_ROOT}/topems_forward_last.log" >&2
       rm -f "$tmp"
       echo "== 中止：${b} 失败，后续迁移未执行" >&2
       exit 1
