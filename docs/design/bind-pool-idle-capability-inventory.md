@@ -2089,3 +2089,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `services/finance/voucher_generation.rs` 两处失败回删凭证的 DELETE 改 warn + 写入批次 errors，避免「报已回滚、实际留孤儿凭证」。
 - 写静默总量 89/65 → 87/64（A 51 / B 36）。
+
+## v346（GIS 空间分析记录写入收口，585/580，PR #1408）
+
+- `modules/spatial.rs` intersect / union 两处写 `gis.spatial_analysis` 审计记录改真实 500；注解与 spec 各补 500。
+- 写静默总量 87/64 → 85/63（A 49 / B 36）。
