@@ -444,3 +444,12 @@
 - **处置**：① 脚本加规则 B —— 分支**没有 open PR** 且不属 `main`/`release/**`/`hotfix/**`/`revert-*` 时，其 queued/pending 一律取消（仍受 `MIN_AGE_MIN=10` 保护，避免和刚触发的派发抢）；② workflow 去掉 `branches: [main]` 限定（任意 CI 收敛都能带起清扫），并新增 `pull_request: [opened, synchronize, reopened, ready_for_review]` —— 新 push 正是队列增长的时刻，不依赖任何 CI 收敛；③ checkout 固定 `ref: main` 且 fork PR 直接跳过：本 job 持 `actions: write`，绝不能按触发 sha 检出外部提交的脚本来跑。
 - **实测效果**：手工按新口径执行一轮，97 → 58（取消 79 条，0 失败；其中 later 一轮 69→58 再清 45 条），`in_progress` 从 5 升到 14，main 的 CI 与 PR 的 `Secret Scan` / `Glossary Gate` 才开始真正起跑。
 - **边界**：规则 B 只作用于 queued/pending，不碰 in_progress（与 K39「不取消在跑的重活」一致）；受保护分支名单写死在脚本顶部，加白需改代码走评审，不做运行时开关。
+
+## K44 PR 事件的 `refs/pull/<n>/merge` 在局域网镜像里不存在，fetch-depth: 0 的门禁必然 checkout 失败 —— RESOLVED（2026-12-11 登记并修复）
+
+- **现象**：`error-silent-gate`（Gate TS）与 `gate-selftest`（Gate ST）在 PR 上连续红，日志是 `fatal: remote error: upload-pack: not our ref <sha>`，紧接着回退代理又 `Proxy CONNECT aborted`。
+- **根因**：`pull_request` 事件下 `actions/checkout` 默认检出 GitHub 现场生成的 **`refs/pull/<n>/merge`**（head 与 base 的合成提交）。这个对象只存在于 GitHub 侧，局域网镜像不可能有；`fetch-depth: 0` 又是按 sha 直接取，于是先撞 `not our ref`，再回退到外网代理 —— 实测外网 ~16KB/s，108MB 的 depth-1 clone 都拉不完，回退等于必然失败。
+- **判定法**：看失败日志里那个 sha 是不是 `refs/pull/*/merge`（`gh api repos/.../pulls/<n> --jq .merge_commit_sha` 对得上即可）。对上就说明不是镜像坏了，而是「镜子里根本不该有这个对象」。
+- **处置**：这两个 job 的 checkout 固定 `ref: ${{ github.event.pull_request.head.sha || github.ref }}` —— 检出真实分支上的 head 提交（镜像里一定有）。语义上从「测 merged 结果」变成「测本分支」，与它们本身 `--changed-only` 的口径一致（它们只关心本分支改了哪些文件）。
+- **代价**：不再验证「与 main 合并后是否还能过」。这一条本来就由 `ci-fast` 之外的 `cargo check`/`cargo test`（用 merge 校验）承担；本条的取舍是「宁可少测一次合成状态，也不要让两条 gates 每次 PR 必红」。
+- **边界**：只改这两处（全历史 + PR 上必跑的两条）。其余 47 处 checkout 保持默认 ref，它们 depth-1 取 `refs/pull/*/merge` 时镜像缺 ref会回退代理 —— 这条另有旗标（见 K43 的宿主 shim 回退），本轮不动。
