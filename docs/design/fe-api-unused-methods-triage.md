@@ -3546,6 +3546,21 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `topems-srm` 1105 测全过。
 - spec 未改；池 v363 585 / 580 / P0 0 / P1 2。
 
+## 第一百三十八批：finance 期初余额旧行软删按 500 收口（v364，PR #1451）
+
+`finance/src/modules/mod.rs::set_opening_balance` 是覆盖式更新：先软删同科目同期旧行、再插新行。软删那句 `let _ =` 失败被丢弃后仍插新行，导致同一科目同一期间存在两条有效期初余额，重复计入余额与报表。
+
+### 处理
+
+- 软删 `UPDATE finance.opening_balances SET deleted_at = NOW()` → 检查结果，失败 `tracing::error!` + `ApiResponse::from(TopemsError::internal("设置失败：清理旧期初余额失败", e))` 直接返回，不再插新行。
+- 该 op responses 已含 500，spec 未改。
+
+### 本批结论（第 138 批）
+
+- 写静默清单：7 处 / 6 文件（A 5 / B 2）→ **6 处 / 5 文件（A 4 / B 2）**。
+- `topems-finance` 的 DB 用例因测试库凭据错误（PG 28P01）集体失败，属既有环境问题；编译级验证 0 error / 0 warning。
+- spec 未改；池 v364 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

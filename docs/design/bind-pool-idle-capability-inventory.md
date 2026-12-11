@@ -2190,3 +2190,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `srm/src/modules/supplier.rs`：srm→mdm 同步失败后写 `mdm_sync_dead_letter` 的 `let _ =` → 检查 + `tracing::warn!`（死信自身失败要可见）。
 - 写静默清单 8 处 / 7 文件 → 7 处 / 6 文件（A 5 / B 2）；srm 清零。池 585 / 580 / P0 0 / P1 2。
+
+## v364（finance 期初余额旧行软删按 500 收口，585/580，PR #1451）
+
+- `finance/src/modules/mod.rs::set_opening_balance`：覆盖写前软删旧期初余额的 `let _ =` → 失败即 500 中止，避免旧行残留与新行重复计入。
+- 写静默清单 7 处 / 6 文件 → 6 处 / 5 文件（A 4 / B 2）。池 585 / 580 / P0 0 / P1 2。

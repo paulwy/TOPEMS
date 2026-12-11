@@ -8913,8 +8913,8 @@ pub async fn set_opening_balance(
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
 
-    // 覆盖式更新：先软删旧行，再插入新行
-    let _ = sqlx::query(only_own_schema_query!(
+    // 覆盖式更新：先软删旧行，再插入新行；软删失败必须中止，否则旧行仍在会与新行重复计入期初
+    let del_res = sqlx::query(only_own_schema_query!(
         "finance",
         r#"UPDATE finance.opening_balances SET deleted_at = NOW()
            WHERE tenant_id = $1 AND subject_code = $2 AND period = $3 AND company_id = $4"#
@@ -8925,6 +8925,10 @@ pub async fn set_opening_balance(
     .bind(company_id)
     .execute(&mut scope)
     .await;
+    if let Err(e) = del_res {
+        tracing::error!("Failed to clear previous opening balance: {}", e);
+        return ApiResponse::from(TopemsError::internal("设置失败：清理旧期初余额失败", e));
+    }
 
     let id = Uuid::new_v4();
     let now = Utc::now();
