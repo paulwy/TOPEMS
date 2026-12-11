@@ -20,13 +20,22 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
-lefthook install
-
 HOOKS_DIR="$(git rev-parse --git-path hooks)"
 case "$HOOKS_DIR" in
   /*) ;;
   *) HOOKS_DIR="$ROOT/$HOOKS_DIR" ;;
 esac
+
+# lefthook install 在钩子已存在时会先备份成 <hook>.old；<hook>.old 已存在则直接报
+# `could not replace the hook: can't rename pre-push to pre-push.old - file already exists`
+# 并终止。这一段在 workspace 的 `prepare` 里跑，于是 `pnpm install` 每次重装都会失败——
+# 表现为装完第一次成功、之后永久失败（2026-12-12 实测：快车道的前端构建连续多轮因此被
+# 跳过，后端照发、前端停在旧产物）。备份文件本身没有价值，安装前统一清掉，保证幂等。
+if [ -d "$HOOKS_DIR" ]; then
+  find "$HOOKS_DIR" -maxdepth 1 -name '*.old' -type f -print -delete
+fi
+
+lefthook install
 
 python3 - "$HOOKS_DIR" <<'PY'
 import pathlib
