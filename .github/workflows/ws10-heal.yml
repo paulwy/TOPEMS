@@ -1,0 +1,76 @@
+name: WS10 runner heal (一次性维护)
+
+# 目的：WS10 的 8 个 runner 的 _actions 目录属主是 501/root，tykj 写不进去，
+# 每个 job 都死在 "Prepare all required actions"；同时宿主外网 ~20KB/s，
+# 每次从 codeload 拉 action 必超时。本 workflow 只做两件事：
+#   1) 把不可写的 _actions 目录改名让 runner 重建（或 root 时直接 chown）；
+#   2) 把 setup-node@v5 / pnpm-action-setup@v4 / Swatinem-rust-cache 按 SHA 播种进缓存。
+# 不进 main，只在维护分支上 dispatch。
+
+on:
+  workflow_dispatch:
+
+jobs:
+  heal:
+    runs-on: [self-hosted, linux, x64, topems-ci, ws10]
+    timeout-minutes: 40
+    steps:
+      - name: 诊断
+        shell: bash
+        run: |
+          echo "host=$(hostname) user=$(id -un) uid=$(id -u) group=$(id -gn)"
+          for w in /opt/gh/runner-*/_work-* /home/tykj/_work-* /home/tykj/actions-runner-*/_work-*; do
+            [ -d "$w" ] || continue
+            ls -ld "$w" "$w/_actions" 2>/dev/null || echo "no _actions: $w"
+          done
+
+      - name: 修 _actions 可写
+        shell: bash
+        run: |
+          set -u
+          for w in /opt/gh/runner-*/_work-* /home/tykj/_work-* /home/tykj/actions-runner-*/_work-*; do
+            [ -d "$w" ] || continue
+            a="$w/_actions"
+            if [ -d "$a" ] && [ ! -w "$a" ]; then
+              chown -R "$(id -un):$(id -gn)" "$a" 2>/dev/null || true
+              if [ ! -w "$a" ]; then
+                mv "$a" "$a.bak.$(date +%s)" 2>/dev/null && echo "renamed $a" || echo "RENAME_FAILED $a"
+              fi
+            fi
+            mkdir -p "$a" 2>/dev/null || true
+            echo "writable=$([ -w "$a" ] && echo yes || echo no) $a"
+          done
+
+      - name: 播种 action 缓存
+        shell: bash
+        run: |
+          set -u
+          seed() {
+            repo="$1"; sha="$2"; tag="$3"; d="/tmp/seed/$(echo "$repo" | tr '/' '_')"
+            mkdir -p "$d"
+            [ -s "$d.tgz" ] || curl -sL --max-time 600 -o "$d.tgz" "https://codeload.github.com/$repo/tar.gz/$sha" || { echo "DL_FAIL $repo"; return 0; }
+            tar xzf "$d.tgz" -C "$d" --strip-components=1 2>/dev/null || { echo "TAR_FAIL $repo"; return 0; }
+            for w in /opt/gh/runner-*/_work-* /home/tykj/_work-* /home/tykj/actions-runner-*/_work-*; do
+              [ -d "$w" ] || continue
+              base="$w/_actions/$repo"
+              mkdir -p "$base/$sha" "$base/$tag" 2>/dev/null || { echo "MKDIR_FAIL $base"; continue; }
+              cp -a "$d/." "$base/$sha/" 2>/dev/null || echo "CP_FAIL $base/$sha"
+              cp -a "$d/." "$base/$tag/" 2>/dev/null || echo "CP_FAIL $base/$tag"
+              echo ok > "$base/$sha.completed" 2>/dev/null || true
+              echo "$tag" > "$base/$tag.completed" 2>/dev/null || true
+            done
+            echo "seeded $repo@${sha:0:8}"
+          }
+          seed actions/setup-node a0853c24544627f65ddf259abe73b1d18a591444 v5
+          seed pnpm/action-setup b906affcce14559ad1aafd4ab0e942779e9f58b1 v4
+          seed Swatinem/rust-cache d1527c8f67ef9af357290475d4af4b0fab8f12e0 v2
+
+      - name: 复核
+        shell: bash
+        run: |
+          for w in /opt/gh/runner-*/_work-* /home/tykj/_work-* /home/tykj/actions-runner-*/_work-*; do
+            [ -d "$w" ] || continue
+            echo "== $w"
+            ls -ld "$w/_actions" 2>/dev/null
+            ls "$w/_actions/actions" "$w/_actions/pnpm" "$w/_actions/Swatinem" 2>/dev/null
+          done
