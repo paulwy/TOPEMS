@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：59 处 / 47 个文件（A 类 37，B 类 22）
+## 现状：56 处 / 44 个文件（A 类 34，B 类 22）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -33,9 +33,6 @@
 | 1 | `svc/ai/src/handlers/model_admin_handlers.rs` |
 | 1 | `svc/ai/src/services/recommendation.rs` |
 | 1 | `svc/analytics/src/modules/report/subscription.rs` |
-| 1 | `svc/erp/src/modules/master_data_lifecycle.rs` |
-| 1 | `svc/erp/src/modules/master_data_quality_rules.rs` |
-| 1 | `svc/erp/src/modules/master_data_version.rs` |
 | 1 | `svc/finance/src/modules/mod.rs` |
 | 1 | `svc/hrm/src/modules/contract.rs` |
 | 1 | `svc/lims/src/modules/instrument.rs` |
@@ -58,15 +55,15 @@
 | 1 | `svc/scm/src/modules/delivery_receipt.rs` |
 | 1 | `svc/scm/src/modules/purchase_inquiry.rs` |
 | 1 | `svc/srm/src/modules/supplier.rs` |
+| 1 | `svc/unified-core/src/modules/audit/audit_query.rs` |
+| 1 | `svc/unified-core/src/modules/automation/mod.rs` |
+| 1 | `svc/unified-core/src/modules/flow/form_instance.rs` |
 
 ## 明细（A 类）
 
 | 文件:行 | 语句 |
 |---|---|
 | `svc/ai/src/services/recommendation.rs:488` | `let _ = sqlx::query(` |
-| `svc/erp/src/modules/master_data_lifecycle.rs:81` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/erp/src/modules/master_data_quality_rules.rs:717` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/erp/src/modules/master_data_version.rs:346` | `let _ = sqlx::query(` |
 | `svc/finance/src/modules/mod.rs:8917` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/hrm/src/modules/contract.rs:1252` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/integration/src/handlers/conversion_rules.rs:399` | `let _ = sqlx::query(` |

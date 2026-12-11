@@ -2131,3 +2131,10 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `po_health_actions.rs`：commit 从 `outcome` 判定之前移到之后，并检查提交结果 → `error!` + 500；写失败时不再对已 aborted 的事务 commit。
 - 写静默清单 65 处 / 53 文件 → 59 处 / 47 文件（A 37 / B 22）；池 585 候选 / 580 下线候选 / P0 0 / P1 2。
 
+## v353（ERP 主数据三处配套写入失败收口，585/580，PR #1418）
+
+- `master_data_lifecycle.rs::record_lifecycle_audit` → `Result<(), TopemsError>`，5 个调用点 `error!` + 500。
+- `master_data_quality_rules.rs::run_quality_check` 报告 INSERT → 500。
+- `master_data_version.rs::rollback_to_version` 版本快照 INSERT 与 `MAX(version_number)` 统计 → 500。
+- 写静默清单 59 处 / 47 文件 → 56 处 / 44 文件（A 34 / B 22）；池 585 / 580 / P0 0 / P1 2。
+
