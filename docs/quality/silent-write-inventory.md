@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：171 处 / 93 个文件（A 类 94，B 类 77）
+## 现状：166 处 / 92 个文件（A 类 91，B 类 75）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 5 | `svc/search/src/handlers.rs` |
 | 5 | `svc/unified-core/src/modules/flow/task_extra.rs` |
 | 4 | `svc/mes/src/modules/team.rs` |
 | 4 | `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/mobile/src/modules/media.rs` |
 | 2 | `svc/mobile/src/modules/missing_endpoints.rs` |
 | 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
+| 2 | `svc/scm/src/modules/mrp_suggestion_order.rs` |
 
 ## 明细（A 类）
 
@@ -136,9 +136,6 @@
 | `svc/scm/src/modules/supplier_material_seed.rs:486` | `let _ = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")` |
 | `svc/scm/src/modules/supplier_material_seed.rs:526` | `let _ = sqlx::query("RELEASE SAVEPOINT sp_seed_item")` |
 | `svc/scm/src/modules/supplier_material_seed.rs:533` | `let _ = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")` |
-| `svc/search/src/handlers.rs:671` | `let _ = sqlx::query(` |
-| `svc/search/src/handlers.rs:682` | `let _ = sqlx::query(` |
-| `svc/search/src/handlers.rs:876` | `let _ = sqlx::query("DELETE FROM public.search_recent WHERE user_id = $1")` |
 | `svc/search/src/projection.rs:832` | `let _ = sqlx::query(` |
 | `svc/srm/src/modules/supplier.rs:294` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/unified-core/src/modules/audit/audit_query.rs:183` | `let _ = sqlx::query(sqlx::AssertSqlSafe(format!("RELEASE SAVEPOINT {name}")))` |
@@ -228,8 +225,6 @@
 | `svc/scm/src/modules/po_health_supplier_scorecard.rs:866` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_supplier_scorecard.rs:1008` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_trend.rs:286` | `let _ = t.commit().await;` |
-| `svc/search/src/handlers.rs:693` | `let _ = scope.commit().await;` |
-| `svc/search/src/handlers.rs:880` | `let _ = scope.commit().await;` |
 | `svc/search/src/projection.rs:838` | `let _ = scope.commit().await;` |
 | `svc/ticket/src/feedback_compat.rs:195` | `let _ = scope.commit().await;` |
 | `svc/ticket/src/feedback_compat.rs:437` | `let _ = scope.commit().await;` |

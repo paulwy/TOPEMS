@@ -1949,6 +1949,11 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（邮件模块写结果收口，585/580，PR #1361）
+## v319（## v320（搜索模块后台写入与清空最近搜索收口，585/580，PR #1362）
+
+- `svc/search/src/handlers.rs` 5 处写静默收口：后台 fire-and-forget 3 处 warn 化，`clear_recent` 4 处假成功改真实 500。
+- 写静默总量 171/93 → 166/92（A 91 / B 75）。
+
+邮件模块写结果收口，585/580，PR #1361）
 
 `mail.rs` 5 处：4 处 error 日志（含 continue 跳过）、1 处计入 failed。写静默存量 171/93。
