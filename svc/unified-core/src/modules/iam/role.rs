@@ -323,13 +323,18 @@ pub async fn create_role(
 
     // 添加权限关联
     for perm_uuid in &resolved_permission_ids {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "INSERT INTO public.core_role_permissions (role_id, permission_id) VALUES ($1, $2) ON CONFLICT DO NOTHING"
         )
         .bind(role_id)
         .bind(perm_uuid)
         .execute(&mut tx)
-        .await;
+        .await
+        {
+            tracing::error!("添加角色权限失败: {}", e);
+            let _ = tx.rollback().await;
+            return json_error(500, &format!("添加角色权限失败: {}", e));
+        }
     }
 
     if let Err(e) = tx.commit().await {

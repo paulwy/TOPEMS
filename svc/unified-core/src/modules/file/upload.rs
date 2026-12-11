@@ -232,9 +232,12 @@ pub async fn upload_file(
             }
             Err(e) => {
                 tracing::error!("Failed to save file metadata: {}", e);
-                let _ = sqlx::query("ROLLBACK TO SAVEPOINT file_upload")
+                if let Err(e) = sqlx::query("ROLLBACK TO SAVEPOINT file_upload")
                     .execute(&mut scope)
-                    .await;
+                    .await
+                {
+                    tracing::warn!(error = %e, "元数据保存失败后回滚 savepoint 也失败");
+                }
                 // 清理已保存的文件
                 let _ = fs::remove_file(&storage_path);
                 failed.push(format!("{}: 数据库保存失败", file_name));
@@ -441,9 +444,12 @@ pub async fn upload_multiple(
             }
             Err(e) => {
                 tracing::error!("Failed to save file metadata: {}", e);
-                let _ = sqlx::query("ROLLBACK TO SAVEPOINT file_upload")
+                if let Err(e) = sqlx::query("ROLLBACK TO SAVEPOINT file_upload")
                     .execute(&mut scope)
-                    .await;
+                    .await
+                {
+                    tracing::warn!(error = %e, "元数据保存失败后回滚 savepoint 也失败");
+                }
                 let _ = fs::remove_file(&storage_path);
                 failed.push(format!("{}: 数据库保存失败", file_name));
             }

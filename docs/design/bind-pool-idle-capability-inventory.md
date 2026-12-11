@@ -2175,3 +2175,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `handlers/runtime.rs`（状态更新、注销）、`handlers/marketplace.rs`（评价创建）、`handlers/upgrade_workflow.rs`（升级提交）、`handlers/versioning.rs`（版本回退提交）：`let _ = scope.commit().await` → 失败响应；注销处的 `.ok()` 一并改为检查。
 - 写静默清单 24 处 / 19 文件 → 19 处 / 15 文件（A 14 / B 5）；池 585 / 580 / P0 0 / P1 2。
 
+## v361（unified-core 九处写入按语义分流收口，585/580，PR #1444）
+
+- 500：`iam/auth.rs` 级联吊销 refresh token、`iam/role.rs` 角色权限逐条插入、`iam/user/access_log.rs` 日志提交。
+- warn：`iam/auth.rs` is_current 探测的 set_config、`automation/mod.rs` run_count、`iam/user/models.rs` 审计提交、`file/upload.rs` 两处 savepoint 回滚、`audit/audit_query.rs` savepoint 释放。
+- 写静默清单 19 处 / 15 文件 → 10 处 / 8 文件（A 7 / B 3）；池 585 / 580 / P0 0 / P1 2。
+

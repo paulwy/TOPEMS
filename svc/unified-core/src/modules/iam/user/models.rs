@@ -84,10 +84,15 @@ pub(crate) async fn record_audit_log(
     .execute(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
-
-    if let Err(e) = result {
-        tracing::error!("Failed to record audit log: {}", e);
+    match scope.commit().await {
+        Ok(()) => {
+            if let Err(e) = result {
+                tracing::error!("Failed to record audit log: {}", e);
+            }
+        }
+        Err(e) => {
+            tracing::error!("Failed to commit audit log transaction: {}", e);
+        }
     }
 }
 
