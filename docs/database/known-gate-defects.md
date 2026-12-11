@@ -435,3 +435,12 @@
 - **判定法**：在 ws09 的 WSL 里 `journalctl -u actions.runner.paulwy-TOPEMS.<runner>` 看 `Running job` / `completed with result` 时间戳，即可把「幽灵 busy」与「真长作业」区分开；再用 `runs/{id}/jobs?filter=latest&per_page=100` 按 `started_at/completed_at` 算单作业时长。
 - **处置**：`rust-coverage` 的 `if` 去掉 `pull_request`（只在夜间 schedule 与手动 dispatch 跑）；`concurrency.cancel-in-progress` 改为 `false`（PR 也不再取消在跑的 run），过期排队交给 `scripts/ci/sweep-stale-runs.py`（只清 queued/pending，不碰 in_progress）。
 - **边界**：不削弱 PR 的正确性门禁（cargo-check / Rust Tests / db-tests / 迁移演练仍在 PR 上）；不恢复 K35 的自动取消；覆盖率回归口径改为「夜间 + 手动」。
+
+## K41 清扫器的两处盲区：只杀「被取代」、且触发依赖被判满的 main CI —— RESOLVED（2026-12-11 登记并修复）
+
+- **现象（2026-12-11 15:40Z 实测）**：`actions/runs?status=queued` = **97** 条，`in_progress` 只有 5 条，21 个自托管 runner 全 busy。按 `head_branch` 拆开：`main` 占 19 条（同 19 个历史 sha，每个 workflow 各留一条）、12 个已合并/关闭分支各占 3 条、其余是 open PR 的旧 sha。
+- **盲区一（口径）**：脚本只杀「同 workflow + 同分支上已有更晚创建 run」的旧 run。可 PR 一旦合并/关闭，分支上那几条 queued run（CI / Glossary Gate / Secret Scan 各一条）既没有同 sha 的新 run、也不会再有更新 run 出现，于是**永远**留在队头。实测 97 条里这类占 **60 条**，是占比最大的一块。
+- **盲区二（触发自锁）**：`on.workflow_run.branches: [main]` 意味着「等 main 的 CI 收敛再清扫」。但池被判满时 main 的 CI 自己也在排队（那 19 条就是它），于是清扫器恰好在最需要它的时候**永不触发**；`on.schedule` 从 2026-10 起就没有投递（K40），两条自动入口同时失效。
+- **处置**：① 脚本加规则 B —— 分支**没有 open PR** 且不属 `main`/`release/**`/`hotfix/**`/`revert-*` 时，其 queued/pending 一律取消（仍受 `MIN_AGE_MIN=10` 保护，避免和刚触发的派发抢）；② workflow 去掉 `branches: [main]` 限定（任意 CI 收敛都能带起清扫），并新增 `pull_request: [opened, synchronize, reopened, ready_for_review]` —— 新 push 正是队列增长的时刻，不依赖任何 CI 收敛；③ checkout 固定 `ref: main` 且 fork PR 直接跳过：本 job 持 `actions: write`，绝不能按触发 sha 检出外部提交的脚本来跑。
+- **实测效果**：手工按新口径执行一轮，97 → 58（取消 79 条，0 失败；其中 later 一轮 69→58 再清 45 条），`in_progress` 从 5 升到 14，main 的 CI 与 PR 的 `Secret Scan` / `Glossary Gate` 才开始真正起跑。
+- **边界**：规则 B 只作用于 queued/pending，不碰 in_progress（与 K39「不取消在跑的重活」一致）；受保护分支名单写死在脚本顶部，加白需改代码走评审，不做运行时开关。
