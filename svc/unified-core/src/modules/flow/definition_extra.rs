@@ -151,8 +151,13 @@ pub async fn compare_versions(
                 }
             }
         }
-        let a = nodes_of(&defs[0].1);
-        let b = nodes_of(&defs[1].1);
+        // 循环恰好 push 2 条（提前返回的分支已结束），用定长数组承接以消除下标访问。
+        let [(lv1, dv1), (lv2, dv2)] = match <[(String, Value); 2]>::try_from(defs) {
+            Ok(arr) => arr,
+            Err(_) => return fail(500, "版本数量异常"),
+        };
+        let a = nodes_of(&dv1);
+        let b = nodes_of(&dv2);
         let mut added = Vec::new();
         let mut removed = Vec::new();
         let mut changed = Vec::new();
@@ -168,8 +173,8 @@ pub async fn compare_versions(
                 removed.push(k.clone());
             }
         }
-        let ea = edges_of(&defs[0].1);
-        let eb = edges_of(&defs[1].1);
+        let ea = edges_of(&dv1);
+        let eb = edges_of(&dv2);
         let mut edge_added = Vec::new();
         let mut edge_removed = Vec::new();
         for k in eb.keys() {
@@ -183,7 +188,7 @@ pub async fn compare_versions(
             }
         }
         let mut top_changed: Vec<String> = Vec::new();
-        if let (Some(ma), Some(mb)) = (defs[0].1.as_object(), defs[1].1.as_object()) {
+        if let (Some(ma), Some(mb)) = (dv1.as_object(), dv2.as_object()) {
             for (k, v) in mb {
                 if k == "nodes" || k == "edges" || k == "flow" {
                     continue;
@@ -200,8 +205,8 @@ pub async fn compare_versions(
         }
         ok(json!({
             "workflow_id": wid,
-            "v1": defs[0].0,
-            "v2": defs[1].0,
+            "v1": lv1,
+            "v2": lv2,
             "summary": {
                 "nodes_added": added.len(),
                 "nodes_removed": removed.len(),

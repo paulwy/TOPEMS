@@ -266,7 +266,7 @@ pub async fn create_group(
         .bind(body.description.as_deref())
         .bind(group_type)
         .bind(body.is_private.unwrap_or(false))
-        .bind(member_ids.len() as i32)
+        .bind(i32::try_from(member_ids.len()).unwrap_or(i32::MAX))
         .bind(user_id)
         .fetch_one(&mut scope)
         .await
@@ -576,7 +576,7 @@ pub async fn add_group_members(
         .execute(&mut scope)
         .await;
         if let Ok(r) = res {
-            added += r.rows_affected() as i64;
+            added += i64::try_from(r.rows_affected()).unwrap_or(i64::MAX);
         }
     }
     let _ = sqlx::query(only_own_schema_query!(
@@ -815,7 +815,7 @@ pub async fn broadcast_to_group(
     .execute(&mut scope)
     .await;
     match res {
-        Ok(r) => ok(json!({ "sent_count": r.rows_affected() as i64 })),
+        Ok(r) => ok(json!({ "sent_count": i64::try_from(r.rows_affected()).unwrap_or(i64::MAX) })),
         Err(e) => {
             tracing::error!("broadcast_to_group 失败: {}", e);
             fail(500, "群发失败")

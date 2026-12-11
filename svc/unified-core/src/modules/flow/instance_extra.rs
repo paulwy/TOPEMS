@@ -470,12 +470,11 @@ pub async fn get_instance_logs(
             Vec::<sqlx::postgres::PgRow>::new()
         });
         let events = task_events(&rows);
-        let total = events.len() as i64;
-        let items: Vec<Value> = events
-            .into_iter()
-            .skip(offset as usize)
-            .take(limit as usize)
-            .collect();
+        // bounds() 已把 limit 夹到 [1,500]、offset 夹到 >=0，转换不会失真
+        let total = i64::try_from(events.len()).unwrap_or(i64::MAX);
+        let skip = usize::try_from(offset).unwrap_or(0);
+        let take = usize::try_from(limit).unwrap_or(usize::MAX);
+        let items: Vec<Value> = events.into_iter().skip(skip).take(take).collect();
         ok(
             json!({ "items": items, "total": total, "limit": limit, "offset": offset,
                    "note": "日志由任务表派生" }),

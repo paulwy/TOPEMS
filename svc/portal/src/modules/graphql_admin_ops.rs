@@ -788,20 +788,20 @@ pub async fn graphql_ops_auto_approval_policy_put(body: axum::Json<serde_json::V
             min_calls_for_auto: body
                 .get("min_calls_for_auto")
                 .and_then(|v| v.as_i64())
-                .map(|v| v as i32),
+                .map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })),
             max_depth_for_auto: body
                 .get("max_depth_for_auto")
                 .and_then(|v| v.as_i64())
-                .map(|v| v as i32),
+                .map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })),
             max_complexity_for_auto: body.get("max_complexity_for_auto").and_then(|v| v.as_f64()),
             unique_sources_min: body
                 .get("unique_sources_min")
                 .and_then(|v| v.as_i64())
-                .map(|v| v as i32),
+                .map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })),
             min_age_hours: body
                 .get("min_age_hours")
                 .and_then(|v| v.as_i64())
-                .map(|v| v as i32),
+                .map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })),
         };
         let success = crate::modules::graphql_schema::update_auto_approval_policy(input);
         let policy = crate::modules::graphql_schema::get_auto_approval_policy();
