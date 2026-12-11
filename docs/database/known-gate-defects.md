@@ -427,3 +427,11 @@
 - **处置（本 PR）**：`on` 增 `workflow_run: {workflows: ["CI"], types: [completed], branches: [main]}` 兜底，保留 `schedule` 与 `workflow_dispatch`。选 CI 是因为 main 每次合并都会起一条全新全量 run，就是「旧 queued run 被更新 sha 取代」的源头；脚本幂等（重复 cancel 只拿 409/404），多扫无副作用。`workflow_run` 触发时 `github.ref=refs/heads/main`、`github.sha` 为该 head commit，checkout 默认即 main 上该提交。
 - **仍存不确定性**：GitHub 侧为何不投递 `*/15` 的 schedule 事件，本仓无从改；兜底后即使 cron 永不恢复，清扫仍随每轮 main CI 收敛自动执行。
 - **边界**：不改清扫口径（`MIN_AGE_MIN`、最新 run 永不杀）、不加 workflow 级 `concurrency`（K37）。
+
+## K39 最贵作业放在最易重复消费的位置：Coverage 每 PR 跑 83 分钟，PR 又被取消策略反复砍半 —— RESOLVED（2026-12-11 登记并修复）
+
+- **现象（2026-12-11 实测）**：队列 42 条 run / 149 个作业，17 个自托管槽全忙；`ci-fast` 与 `Quality Gate` 各有 15 条在队尾排队（它们是每条 run 的收敛锚点，必然最后执行）。ws09 WSL 里 8 个 runner 的日志显示作业在持续执行（非幽灵 busy），但 `Rust Coverage` 单次 03:58→05:21 = **83 分钟**，`DB integration tests` 24 分钟。
+- **根因**：两点叠加 —— ① `rust-coverage` 的 `if` 含 `pull_request`，即每条 Rust PR 都跑一次 83 分钟的全量插桩；② `concurrency.cancel-in-progress: true`（仅 pull_request），同分支新 push 会把已跑 10~20 分钟重活的 run 取消，槽位白烧后同分支再从零重跑，形成「越跑越退」。
+- **判定法**：在 ws09 的 WSL 里 `journalctl -u actions.runner.paulwy-TOPEMS.<runner>` 看 `Running job` / `completed with result` 时间戳，即可把「幽灵 busy」与「真长作业」区分开；再用 `runs/{id}/jobs?filter=latest&per_page=100` 按 `started_at/completed_at` 算单作业时长。
+- **处置**：`rust-coverage` 的 `if` 去掉 `pull_request`（只在夜间 schedule 与手动 dispatch 跑）；`concurrency.cancel-in-progress` 改为 `false`（PR 也不再取消在跑的 run），过期排队交给 `scripts/ci/sweep-stale-runs.py`（只清 queued/pending，不碰 in_progress）。
+- **边界**：不削弱 PR 的正确性门禁（cargo-check / Rust Tests / db-tests / 迁移演练仍在 PR 上）；不恢复 K35 的自动取消；覆盖率回归口径改为「夜间 + 手动」。
