@@ -47,6 +47,28 @@ runner 下 action 包走 `codeload.github.com`，**不走 git**，shim 管不到
 - **必须清掉 macOS 的 `._*` 资源叉**：runner 清理 `_actions` 时会因 `Access denied` 直接崩；
 - 目录 owner 必须等于该 runner 的运行用户，否则同样 `Access denied`。
 
+## merge 提交被 GitHub 重算（shim v7 的替换兜底）
+
+PR 事件下 `GITHUB_SHA` 指向 GitHub 现场合成的 merge 提交。**队列一长，GitHub 会重算该 PR 的
+merge 提交**（base 一动就换 sha），先前那个 sha 变成不可达：镜像抓不到，外网也拉不动。
+
+实测证据：`#1468` 的一条 job 报 `not our ref 9c743e45`，而 GitHub 当前
+`merge_commit_sha` 已是 `3274003630`；两个提交的 parents 完全相同（`3356ae0` + `1a92b0b`），
+只是提交对象不同 —— 说明它是被重算掉的旧合成提交。
+
+shim v7 的处置：镜像报 `not our ref <sha>` 时，向内网端点取该 sha 的 parents，
+挑一个「镜像里存在的分支头或 PR head」替换后重试，并打一行 WARN：
+
+```
+topems-git-shim: WARN merge sha 9c743e45 镜像不可达，替换为 parent 1a92b0b4 重试（本 job 测 head 而非 merge）
+```
+
+- parents 查询走 prod 的内网端点 `http://192.168.110.61:8891/parents/<sha>`（`ci-proxy/commitinfo.py`）：
+  GitHub 未认证 API 是 60/hr，会被 runner 共享出口 IP 打满，所以 **token 只留在 prod**，宿主侧不落凭据。
+- 替换只对 40 位完整 sha 生效；优先 PR head，退而取非 `main` 的分支头；找不到就回退直连。
+- 语义代价写进 WARN：**本 job 测的是 head，不是 merge 结果**。这是可接受的取舍——合成状态在队列正常时由
+  GitHub 自己的 merge 提交覆盖，队列异常时宁可少测一次，也不要整条 PR 红。
+
 ## 排障顺序（避免把仓库真问题误判成网络）
 
 1. 日志有没有 `Failed to download action` / `not our ref` / `Proxy CONNECT`？
