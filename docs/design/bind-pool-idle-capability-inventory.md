@@ -2206,3 +2206,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `hrm/src/modules/contract.rs::execute_renewal`：续签记录置为 executed 的 `let _ =` → 失败即 500（RLS 事务回滚，避免续签单可重复执行）。
 - 写静默清单 5 处 / 4 文件 → 4 处 / 3 文件（A 2 / B 2）；hrm 清零。池 585 / 580 / P0 0 / P1 2。
+
+## v367（ai 模型配置更新先判结果再提交，585/580，PR #1460）
+
+- `ai/src/handlers/model_admin_handlers.rs::update_model_config`：commit 移入 `Ok` 分支并检查，提交失败 500；补该 op 的 500 注释并写回 spec。
+- 写静默清单 4 处 / 3 文件 → 3 处 / 2 文件（A 2 / B 1）；ai 清零。池 585 / 580 / P0 0 / P1 2。
