@@ -460,7 +460,10 @@ pub(crate) async fn send(
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("供应商回执提交失败: {}", e);
+                    return ApiResponse::from(TopemsError::internal("供应商回执提交失败", e));
+                }
             }
             ApiResponse::success(b, "已发起回执")
         }
@@ -547,7 +550,10 @@ pub(crate) async fn ack(
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("供应商回执确认提交失败: {}", e);
+                    return ApiResponse::from(TopemsError::internal("供应商回执确认提交失败", e));
+                }
             }
             ApiResponse::success(b, "已登记响应")
         }

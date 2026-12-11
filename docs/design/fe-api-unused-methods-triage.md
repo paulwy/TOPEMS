@@ -3301,6 +3301,22 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 75 处/58 文件 → **71 处/56 文件**（A 类 39 → 37 / B 类 36 → 34）。spec 补 1 个 op 的 500，规模仍 `paths/ops = 4257/5784`。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v350 585/580、nextest topems-scm 1087 全过。
 
+## 第一百二十五批：SCM 采购健康度三条链路的提交收口（v351，PR #1414）
+
+### 处理
+
+三文件 6 处 `let _ = t.commit().await`，按「是不是真有写」分开处置：
+
+- `po_health_due_request.rs`：改期申请创建（`:532`）与审批（`:532` 之外同函数路径）提交失败被吞 → 返回「已提交/已审批」但库中 status 未变，审批人看板与承诺日仍是旧的。改 `error!` + 500。早退分支「已有待审批申请」里的 `:358` 只关闭事务、无写入，改 `warn!` 即可。
+- `po_health_escalation_notice.rs`：`raise` 批量写升级记录后提交失败（`:550`）与 `ack` 确认后提交失败（`:772`）均被吞 → 「已升级 N 张 / 已确认收到」是假的。两处改 `error!` + 500。
+- `po_health_supplier_receipt.rs`：发起回执（INSERT 后 `:463`）与回执确认（UPDATE 后 `:550`）在 `load_board` Ok 分支里提交失败被吞 → 回执未落库却报「已发起/已确认」。两处改 `error!` + 500。
+
+相关 op（`health-due-requests` create/decide、`escalation-notices` raise/ack、`health-supplier-receipts` send/ack）的 500 均已在注解与 spec 中，本批未改契约。
+
+### 本批结论（第 125 批）
+
+写操作静默 71 处/56 文件 → **65 处/53 文件**（A 类 37 不变 / B 类 34 → 28）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v351 585/580、nextest topems-scm 1087 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

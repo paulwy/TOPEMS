@@ -355,7 +355,9 @@ pub(crate) async fn create(
     };
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::warn!("重复检查后关闭事务失败: {}", e);
+        }
     }
 
     ApiResponse::success(
@@ -529,7 +531,10 @@ pub(crate) async fn decide(
     };
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("改期申请提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("改期申请提交失败", e));
+        }
     }
 
     ApiResponse::success(
