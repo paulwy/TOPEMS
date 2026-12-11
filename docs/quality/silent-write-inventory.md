@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：37 处 / 29 个文件（A 类 25，B 类 12）
+## 现状：35 处 / 27 个文件（A 类 23，B 类 12）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -35,8 +35,6 @@
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs` |
 | 1 | `svc/pm/src/modules/document.rs` |
-| 1 | `svc/portal/src/modules/help/faq.rs` |
-| 1 | `svc/portal/src/modules/help/guide.rs` |
 | 1 | `svc/scm/src/modules/delivery_receipt.rs` |
 | 1 | `svc/scm/src/modules/purchase_inquiry.rs` |
 | 1 | `svc/srm/src/modules/supplier.rs` |
@@ -58,8 +56,6 @@
 | `svc/integration/src/handlers/conversion_rules.rs:399` | `let _ = sqlx::query(` |
 | `svc/integration/src/handlers/conversion_rules.rs:423` | `let _ = sqlx::query(` |
 | `svc/pm/src/modules/document.rs:427` | `let _ = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file` |
-| `svc/portal/src/modules/help/faq.rs:207` | `let _ = sqlx::query!(` |
-| `svc/portal/src/modules/help/guide.rs:420` | `let _ = sqlx::query!(` |
 | `svc/scm/src/modules/delivery_receipt.rs:998` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/scm/src/modules/price_comparison.rs:1045` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/scm/src/modules/price_comparison.rs:1285` | `let _ = sqlx::query(only_own_schema_query!(` |
