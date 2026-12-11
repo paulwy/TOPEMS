@@ -162,32 +162,37 @@ async fn apply_conflicts(
             conflict.resolved_by = Some(format!("auto:{}", strategy_str));
             auto_resolved += 1;
 
-            // 持久化冲突记录到数据库
-            if let Err(e) = sqlx::query(only_own_schema_query!(
-                "erp",
-                r#"INSERT INTO erp.erp_master_data_conflicts
-                   (id, master_data_id, domain, conflict_type, field_name,
-                    local_value, remote_value, remote_service, status,
-                    merge_strategy, resolved_value, detected_at, resolved_at, resolved_by)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)"#
-            ))
-            .bind(uuid::Uuid::parse_str(&conflict.id).unwrap_or_else(|_| uuid::Uuid::new_v4()))
-            .bind(&conflict.master_data_id)
-            .bind(&conflict.domain)
-            .bind(&conflict.conflict_type)
-            .bind(&conflict.field_name)
-            .bind(&conflict.local_value)
-            .bind(&conflict.remote_value)
-            .bind(&conflict.remote_service)
-            .bind(&conflict.status)
-            .bind(&conflict.merge_strategy)
-            .bind(&conflict.resolved_value)
-            .bind(now)
-            .bind(now)
-            .bind(&conflict.resolved_by)
-            .execute(&mut **txn)
-            .await
-            {
+            // 持久化冲突记录到数据库（复用请求事务，并用 scope_with 固定模块 search_path）
+            let persisted: Result<(), sqlx::Error> = async {
+                let mut scope = state.db.scope_with(txn).await?;
+                sqlx::query(only_own_schema_query!(
+                    "erp",
+                    r#"INSERT INTO erp.erp_master_data_conflicts
+                       (id, master_data_id, domain, conflict_type, field_name,
+                        local_value, remote_value, remote_service, status,
+                        merge_strategy, resolved_value, detected_at, resolved_at, resolved_by)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)"#
+                ))
+                .bind(uuid::Uuid::parse_str(&conflict.id).unwrap_or_else(|_| uuid::Uuid::new_v4()))
+                .bind(&conflict.master_data_id)
+                .bind(&conflict.domain)
+                .bind(&conflict.conflict_type)
+                .bind(&conflict.field_name)
+                .bind(&conflict.local_value)
+                .bind(&conflict.remote_value)
+                .bind(&conflict.remote_service)
+                .bind(&conflict.status)
+                .bind(&conflict.merge_strategy)
+                .bind(&conflict.resolved_value)
+                .bind(now)
+                .bind(now)
+                .bind(&conflict.resolved_by)
+                .execute(&mut scope)
+                .await?;
+                Ok(())
+            }
+            .await;
+            if let Err(e) = persisted {
                 tracing::error!(error = %e, "持久化自动解决冲突失败");
                 return Err("持久化自动解决冲突失败");
             }
@@ -209,46 +214,57 @@ async fn apply_conflicts(
             conflict.status = "pending_review".into();
             manual_review_required += 1;
 
-            // 持久化待审查冲突
-            if let Err(e) = sqlx::query(only_own_schema_query!(
-                "erp",
-                r#"INSERT INTO erp.erp_master_data_conflicts
-                   (id, master_data_id, domain, conflict_type, field_name,
-                    local_value, remote_value, remote_service, status,
-                    merge_strategy, resolved_value, detected_at, resolved_at, resolved_by)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, $11, NULL, NULL)"#
-            ))
-            .bind(uuid::Uuid::parse_str(&conflict.id).unwrap_or_else(|_| uuid::Uuid::new_v4()))
-            .bind(&conflict.master_data_id)
-            .bind(&conflict.domain)
-            .bind(&conflict.conflict_type)
-            .bind(&conflict.field_name)
-            .bind(&conflict.local_value)
-            .bind(&conflict.remote_value)
-            .bind(&conflict.remote_service)
-            .bind(&conflict.status)
-            .bind(&conflict.merge_strategy)
-            .bind(now)
-            .execute(&mut **txn)
-            .await
-            {
+            // 持久化待审查冲突（复用请求事务，并用 scope_with 固定模块 search_path）
+            let persisted: Result<(), sqlx::Error> = async {
+                let mut scope = state.db.scope_with(txn).await?;
+                sqlx::query(only_own_schema_query!(
+                    "erp",
+                    r#"INSERT INTO erp.erp_master_data_conflicts
+                       (id, master_data_id, domain, conflict_type, field_name,
+                        local_value, remote_value, remote_service, status,
+                        merge_strategy, resolved_value, detected_at, resolved_at, resolved_by)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, $11, NULL, NULL)"#
+                ))
+                .bind(uuid::Uuid::parse_str(&conflict.id).unwrap_or_else(|_| uuid::Uuid::new_v4()))
+                .bind(&conflict.master_data_id)
+                .bind(&conflict.domain)
+                .bind(&conflict.conflict_type)
+                .bind(&conflict.field_name)
+                .bind(&conflict.local_value)
+                .bind(&conflict.remote_value)
+                .bind(&conflict.remote_service)
+                .bind(&conflict.status)
+                .bind(&conflict.merge_strategy)
+                .bind(now)
+                .execute(&mut scope)
+                .await?;
+                Ok(())
+            }
+            .await;
+            if let Err(e) = persisted {
                 tracing::error!(error = %e, "持久化待审查冲突失败");
                 return Err("持久化待审查冲突失败");
             }
         }
     }
 
-    // 4. 如果有自动解决的冲突，更新本地数据的 last_synced_at
+    // 4. 如果有自动解决的冲突，更新本地数据的 last_synced_at（同样走 scope_with）
     if auto_resolved > 0 {
-        if let Err(e) = sqlx::query(only_own_schema_query!(
-            "erp",
-            r#"UPDATE erp.erp_master_data_refs SET last_synced_at = $1, updated_at = $1
-               WHERE master_data_id = $2 AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)"#
-        ))
-        .bind(now)
-        .bind(master_data_id)
-        .execute(&mut **txn)
-        .await {
+        let refreshed: Result<(), sqlx::Error> = async {
+            let mut scope = state.db.scope_with(txn).await?;
+            sqlx::query(only_own_schema_query!(
+                "erp",
+                r#"UPDATE erp.erp_master_data_refs SET last_synced_at = $1, updated_at = $1
+                   WHERE master_data_id = $2 AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)"#
+            ))
+            .bind(now)
+            .bind(master_data_id)
+            .execute(&mut scope)
+            .await?;
+            Ok(())
+        }
+        .await;
+        if let Err(e) = refreshed {
             tracing::error!(error = %e, "更新主数据引用同步时间失败");
             return Err("更新主数据引用同步时间失败");
         }
