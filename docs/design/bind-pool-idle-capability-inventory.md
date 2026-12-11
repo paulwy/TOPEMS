@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（flow 任务扩展动作写结果收口，585/580，PR #1363）
+## v319（## v320（## v321（## v322（mes 班组与成员写结果收口，585/580，PR #1373）
+
+- `svc/mes/src/modules/team.rs` 4 处丢弃 SQL 改真实 500（成员批量插入、三处 `member_count` 回填）。
+- 写静默总量 161/91 → 157/90（A 82 / B 75）。
+
+flow 任务扩展动作写结果收口，585/580，PR #1363）
 
 - `svc/unified-core/src/modules/flow/task_extra.rs` 5 处丢弃 SQL 改真实 500（加签/会签备注、退回/跳转状态、任务表单历史）。
 - 写静默总量 166/92 → 161/91（A 86 / B 75）。

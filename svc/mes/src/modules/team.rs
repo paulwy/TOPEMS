@@ -433,7 +433,10 @@ pub async fn get_team(
     post,
     path = "/teams",
     tag = "mes",
-    responses((status = 200, description = "OK"))
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "写入失败（成员/计数回填/提交异常）"),
+    )
 )]
 pub async fn create_team(
     State(state): State<AppState>,
@@ -520,7 +523,7 @@ pub async fn create_team(
         for member in members {
             let emp_uuid = Uuid::parse_str(&member.employee_id).ok();
             let emp_uuid_arg = emp_uuid.as_ref().map(|u| u.to_string());
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 r#"
                     INSERT INTO mes.team_members (
                         team_id, employee_id, employee_name, employee_code, position, join_date, tenant_id
@@ -535,10 +538,14 @@ pub async fn create_team(
             .bind(now)
             .bind(tenant_id)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!(error = %e, "创建班组成员失败");
+                return ApiResponse::server_error("创建班组成员失败");
+            }
         }
 
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             r#"
             UPDATE mes.teams SET member_count = (
                 SELECT COUNT(*) FROM mes.team_members WHERE team_id = $1
@@ -550,7 +557,11 @@ pub async fn create_team(
         .bind(now)
         .bind(tenant_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "创建班组失败");
+            return ApiResponse::server_error("创建班组失败");
+        }
     }
 
     if let Err(e) = scope.commit().await {
@@ -865,7 +876,10 @@ pub async fn get_team_members(
     post,
     path = "/teams/{id}/members",
     tag = "mes",
-    responses((status = 200, description = "OK"))
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "写入失败（成员/计数回填/提交异常）"),
+    )
 )]
 pub async fn add_team_member(
     State(state): State<AppState>,
@@ -958,7 +972,7 @@ pub async fn add_team_member(
         }
     };
 
-    let _ = sqlx::query(
+    if let Err(e) = sqlx::query(
         r#"
         UPDATE mes.teams SET member_count = (
             SELECT COUNT(*) FROM mes.team_members WHERE team_id = $1 AND status = 'active'
@@ -970,7 +984,11 @@ pub async fn add_team_member(
     .bind(Utc::now())
     .bind(tenant_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "添加班组成员失败");
+        return ApiResponse::server_error("添加班组成员失败");
+    }
 
     if let Err(e) = scope.commit().await {
         tracing::error!("Failed to commit team member: {}", e);
@@ -1063,7 +1081,7 @@ pub async fn remove_team_member(
     };
 
     if result.rows_affected() > 0 {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             r#"
             UPDATE mes.teams SET member_count = (
                 SELECT COUNT(*) FROM mes.team_members WHERE team_id = $1 AND status = 'active'
@@ -1075,7 +1093,11 @@ pub async fn remove_team_member(
         .bind(Utc::now())
         .bind(tenant_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "移除班组成员失败");
+            return ApiResponse::server_error("移除班组成员失败");
+        }
 
         if let Err(e) = scope.commit().await {
             tracing::error!("Failed to commit team member removal: {}", e);

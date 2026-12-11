@@ -2818,6 +2818,25 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 写操作静默 166 处/92 文件 → **161 处/91 文件**（A 类 86 / B 类 75）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v321 585/580（P0 0 / P1 2）、nextest topems-unified-core 1179/1182（3 项为既有失败：tenant_scope 测试 bin+lib 各 1、master_closed_loop_e2e 1）。
 
+## 第九十六批：mes 班组与成员写结果静默收口（v322，PR #1373）
+
+### 处理
+
+`svc/mes/src/modules/team.rs` 4 处：
+
+1. `create_team` 批量插入 `mes.team_members`（`for` 循环内）失败 → `if let Err` + `tracing::error!` + `server_error("创建班组成员失败")`。
+2. `create_team` 创建后 `UPDATE mes.teams SET member_count = (SELECT COUNT(*) …)` 失败 → 「创建班组失败」。
+3. `add_team_member` 同款计数回填失败 → 「添加班组成员失败」。
+4. `remove_team_member`（`rows_affected > 0` 分支）同款计数回填失败 → 「移除班组成员失败」。
+
+`member_count` 是冗余计数列，失败被吞会让列表页人数与成员表长期不一致，排班/绩效分配依据失真；成员插入失败更会返回「创建成功」但班组没有成员。两处写入都在 handler 自身 `commit` 之前，故错误分支直接 500，由租户中间件按状态回滚。
+
+utoipa：`create_team`（POST /api/mes/teams）、`add_team_member`（POST /api/mes/teams/{id}/members）此前只声明 200，补 500；`remove_team_member` 已有 500。`docs/api/openapi.json` 同步补两处，递归比对仅新增这两个 `500` 键，规模 4257/5784 不变。
+
+### 本批结论（第 96 批）
+
+写操作静默 161 处/91 文件 → **157 处/90 文件**（A 类 82 / B 类 75）。该文件仍余 8 处 `let _ = scope.rollback().await`，属失败清理路径（丢弃 rollback 错误不影响主错误语义），不计入 A/B 类口径。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v322 585/580（P0 0 / P1 2）、nextest topems-mes 528 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
