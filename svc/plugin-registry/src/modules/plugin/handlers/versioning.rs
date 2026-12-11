@@ -379,7 +379,13 @@ pub async fn rollback_plugin_version(
 
     match result {
         Ok(_) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("[Plugin] Failed to commit version rollback: {}", e);
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("Rollback failed: {}", e),
+                );
+            }
             let rollback_result = RollbackResult {
                 previous_version: current_version,
                 target_version,
