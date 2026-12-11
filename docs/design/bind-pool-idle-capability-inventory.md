@@ -2222,3 +2222,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `unified-core/src/modules/tenant/handlers.rs::get_tenant_users`：8 个筛选分支 + 总数共 9 处 `unwrap_or_else(empty/0)` → 失败 500；`let _ = scope.commit()` 同步改显式检查。
 - 写静默清单保持 2 处 / 1 文件（该形态不在脚本口径，仅 integration 假实现豁免）；DB 静默 0 处 / 0 文件。池 585 / 580 / P0 0 / P1 2。
+
+## v370（hrm 员工敏感字段解密失败按语义分流，585/580，PR #1475）
+
+- `hrm/src/services/employee_service.rs`：4 处 decrypt 静默 → `get_employee` 500、其余三处 `warn!`；补 `get_employee` 的 500 注释并写回 spec。
+- 池 585 / 580 / P0 0 / P1 2；写静默清单保持 2 处 / 1 文件（integration 假实现豁免）。

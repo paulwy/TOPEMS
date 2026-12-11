@@ -185,7 +185,12 @@ impl EmployeeService {
 
         match result {
             Ok(Some(mut employee)) => {
-                let _ = employee.decrypt_fields(&self.encryption);
+                if let Err(e) = employee.decrypt_fields(&self.encryption) {
+                    tracing::error!(employee_id = %employee.id, "员工敏感字段解密失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "获取员工失败：敏感字段解密失败".to_string(),
+                    ));
+                }
                 ApiResponse::success(employee, "获取员工成功")
             }
             Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("员工不存在".to_string())),
@@ -417,7 +422,9 @@ impl EmployeeService {
                     }
                     employee.salary = Some(salary);
                 }
-                let _ = employee.decrypt_fields(&self.encryption);
+                if let Err(e) = employee.decrypt_fields(&self.encryption) {
+                    tracing::warn!(employee_id = %employee.id, "员工创建后解密敏感字段失败: {}", e);
+                }
                 ApiResponse::success(employee, "员工创建成功")
             }
             Err(e) => {
@@ -462,7 +469,9 @@ impl EmployeeService {
             Err(_) => return ApiResponse::from(TopemsError::Internal("查询员工失败".to_string())),
         };
 
-        let _ = existing.decrypt_fields(&self.encryption);
+        if let Err(e) = existing.decrypt_fields(&self.encryption) {
+            tracing::warn!(employee_id = %existing.id, "更新前读取员工敏感字段解密失败: {}", e);
+        }
 
         let org_id = req.org_id.or(existing.org_id);
         let department_id = req.department_id.or(existing.department_id);
@@ -650,7 +659,9 @@ impl EmployeeService {
                     }
                     employee.salary = Some(salary);
                 }
-                let _ = employee.decrypt_fields(&self.encryption);
+                if let Err(e) = employee.decrypt_fields(&self.encryption) {
+                    tracing::warn!(employee_id = %employee.id, "员工更新后解密敏感字段失败: {}", e);
+                }
                 ApiResponse::success(employee, "员工更新成功")
             }
             Err(e) => {

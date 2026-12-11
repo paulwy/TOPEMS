@@ -234,7 +234,8 @@ pub async fn get_employee_stats(
         (status = 200, description = "获取员工成功", body = Employee),
         (status = 401, description = "未授权"),
         (status = 403, description = "权限不足"),
-        (status = 404, description = "员工不存在")
+        (status = 404, description = "员工不存在"),
+        (status = 500, description = "服务内部错误")
     )
 )]
 pub async fn get_employee(
