@@ -5231,6 +5231,12 @@ backfilled_legacy_versions:
     effect: "补 9 条全局菜单行（tenant_id NULL）：finance-report-subscriptions、gis-sync、monitor-suppression、pm-report-templates、qms-quality-tasks、qms-alerts、rd-ai-analysis、ticket-automation-rules、ticket-knowledge-articles；按 code JOIN core_menu_groups 取 group_id，sort_order 取组内 max + 序号，permissions 引已在库的 11 个权限码。单条 INSERT ... SELECT，按 code NOT EXISTS 幂等。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 INSERT ... SELECT（NOT EXISTS 幂等）。无显式事务块。"
     note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"
+  - version: "20261210180000"
+    file: "database/migrations/20261210180000_drop_dead_plugin_registry_codes.sql"
+    status: pending
+    effect: "删除三条死码 plugin-registry:plugin:{create,delete,update}：先按 permission_id 回收其上的历史授权，再删 core_permissions 三行；同族的 read 有 17 处 security 注解在用，保留。"
+    destructive_scan: "2 条 DELETE ON public.core_role_permissions（max-rows 200）与 public.core_permissions（max-rows 3），均带 destructive-gate/ticket/expires/backup 注释；无 TRUNCATE/DROP；文件内先 set_config 注入 RLS 上下文（FORCE RLS）。"
+    note: "证据（2026-12-11, main 4c572df831）：svc/** 无 security 注解引用这三个码，前端仅 apps/web/src/config/permissions.ts 静态清单；字典来源是 20261202000005 由 plugin:plugin:* 改名。应用需 --allow-destructive=20261210180000 且 PROD_CHANGE_TICKET=IAM-PERM-20261211。"
   - version: "20261212051240"
     file: "database/migrations/20261212051240_drop_plugin_finance_accounting_subjects.sql"
     status: applied
