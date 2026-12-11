@@ -202,7 +202,9 @@ pub async fn get_profile(
             ApiResponse::success(profile, "获取用户信息成功"),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("个人资料读事务提交失败: {}", e);
+    }
     __mobile_response
 }
 
@@ -215,7 +217,8 @@ pub async fn get_profile(
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),
-        (status = 404, description = "Not found")
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
     )
 )]
 pub async fn update_profile(
@@ -302,7 +305,13 @@ pub async fn update_profile(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新个人资料事务提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("更新个人资料事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -471,7 +480,13 @@ pub async fn upload_avatar(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新头像地址事务提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("更新头像地址事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -672,7 +687,9 @@ pub async fn get_user_by_id(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("用户详情读事务提交失败: {}", e);
+    }
     __mobile_response
 }
 
@@ -782,7 +799,9 @@ pub async fn list_users(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("用户列表读事务提交失败: {}", e);
+    }
     __mobile_response
 }
 
@@ -866,7 +885,9 @@ pub async fn get_department_members(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("部门成员读事务提交失败: {}", e);
+    }
     __mobile_response
 }
 
@@ -949,7 +970,9 @@ pub async fn update_user_status(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("用户状态占位更新事务提交失败: {}", e);
+    }
     __mobile_response
 }
 
@@ -1222,7 +1245,9 @@ pub async fn get_user_settings(
         }
     };
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("用户设置读事务提交失败: {}", e);
+    }
     (StatusCode::OK, ApiResponse::success(view, "用户设置"))
 }
 
@@ -1231,7 +1256,7 @@ pub async fn get_user_settings(
     security(("BearerAuth" = ["mobile:user:write"])),
     path = "/user/settings",
     request_body = UpdateUserSettingsRequest,
-    responses((status = 200, description = "OK", body = serde_json::Value)),
+    responses((status = 200, description = "OK", body = serde_json::Value), (status = 500, description = "Internal server error")),
     tag = "user"
 )]
 pub async fn update_user_settings(
@@ -1426,6 +1451,12 @@ pub async fn update_user_settings(
         }
     };
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新用户设置事务提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("更新用户设置事务提交失败"),
+        );
+    }
     (StatusCode::OK, ApiResponse::success(view, "设置已保存"))
 }
