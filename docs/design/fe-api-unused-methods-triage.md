@@ -3069,6 +3069,20 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 117 处/78 文件 → **114 处/77 文件**（A 类 69 / B 类 45）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v335 585/580、nextest topems-scm 1087 全过。
 
+## 第一百一十批：scm 供应商评分考核链路提交收口（v336，PR #1389）
+
+### 处理
+
+`svc/scm/src/modules/po_health_supplier_scorecard.rs` 5 处 `guard.take()` 后 commit：
+
+1. 写路径 3 处 —— `to_actions`（低分一键生成整改动作待办）、`relapse_followups`（批量生成复评待办）、`review`（供应商定级；其销号 UPDATE 失败原本 `error!` 后按 0 行继续返回成功，等于双重静默）。全部改 `error!` + `TopemsError::internal` → 500。
+2. 读路径 2 处 —— `scorecard`（评分看板聚合）、`review_history`：改 `warn!`。
+3. 五个 op 注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 110 批）
+
+写操作静默 114 处/77 文件 → **111 处/76 文件**（A 类 69 / B 类 42）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v336 585/580、nextest topems-scm 1087 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
