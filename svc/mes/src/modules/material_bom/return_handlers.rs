@@ -127,7 +127,7 @@ pub async fn create_material_return(
     };
 
     for item in &req.items {
-        let _ = sqlx::query!(
+        if let Err(e) = sqlx::query!(
             r#"
             INSERT INTO mes.material_return_items (
                 return_id, material_id, material_code, material_name,
@@ -150,7 +150,11 @@ pub async fn create_material_return(
             tenant_id,
         )
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("保存物料退库明细失败: {}", e);
+            return ApiResponse::server_error("保存物料退库明细失败");
+        }
     }
 
     if let Err(e) = scope.commit().await {
@@ -578,12 +582,16 @@ pub async fn delete_material_return(
         }
     };
 
-    let _ = sqlx::query!(
+    if let Err(e) = sqlx::query!(
         "DELETE FROM mes.material_return_items WHERE return_id = $1",
         id
     )
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("清空物料退库明细失败: {}", e);
+        return ApiResponse::server_error("清空物料退库明细失败");
+    }
 
     let result = sqlx::query!(
         "UPDATE mes.material_returns SET deleted_at = NOW() WHERE id = $1 AND status = 'pending'",

@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：42 处 / 32 个文件（A 类 30，B 类 12）
+## 现状：37 处 / 29 个文件（A 类 25，B 类 12）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -20,8 +20,6 @@
 |---:|---|
 | 2 | `svc/ai/src/modules/chat_conversations.rs` |
 | 2 | `svc/integration/src/handlers/conversion_rules.rs` |
-| 2 | `svc/mes/src/modules/material_bom/bom_handlers.rs` |
-| 2 | `svc/mes/src/modules/material_bom/return_handlers.rs` |
 | 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
 | 2 | `svc/scm/src/modules/price_comparison.rs` |
 | 2 | `svc/search/src/projection.rs` |
@@ -33,7 +31,6 @@
 | 1 | `svc/analytics/src/modules/report/subscription.rs` |
 | 1 | `svc/finance/src/modules/mod.rs` |
 | 1 | `svc/hrm/src/modules/contract.rs` |
-| 1 | `svc/mes/src/modules/material_bom/issue_handlers.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs` |
@@ -60,11 +57,6 @@
 | `svc/hrm/src/modules/contract.rs:1252` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/integration/src/handlers/conversion_rules.rs:399` | `let _ = sqlx::query(` |
 | `svc/integration/src/handlers/conversion_rules.rs:423` | `let _ = sqlx::query(` |
-| `svc/mes/src/modules/material_bom/bom_handlers.rs:641` | `let _ = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)` |
-| `svc/mes/src/modules/material_bom/bom_handlers.rs:662` | `let _ = sqlx::query!(` |
-| `svc/mes/src/modules/material_bom/issue_handlers.rs:132` | `let _ = sqlx::query!(` |
-| `svc/mes/src/modules/material_bom/return_handlers.rs:130` | `let _ = sqlx::query!(` |
-| `svc/mes/src/modules/material_bom/return_handlers.rs:581` | `let _ = sqlx::query!(` |
 | `svc/pm/src/modules/document.rs:427` | `let _ = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file` |
 | `svc/portal/src/modules/help/faq.rs:207` | `let _ = sqlx::query!(` |
 | `svc/portal/src/modules/help/guide.rs:420` | `let _ = sqlx::query!(` |

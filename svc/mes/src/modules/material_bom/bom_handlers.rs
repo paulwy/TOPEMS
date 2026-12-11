@@ -638,9 +638,13 @@ pub async fn update_material_bom(
     };
 
     if let Some(items) = req.items {
-        let _ = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)
+        if let Err(e) = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)
             .execute(&mut scope)
-            .await;
+            .await
+        {
+            tracing::error!("清空物料BOM明细失败: {}", e);
+            return ApiResponse::server_error("清空物料BOM明细失败");
+        }
 
         // 子表从父行继承租户：以父行当前租户为准（服务身份更新他人租户行时也不会写出 nil 子行）。
         let parent_tenant_row = sqlx::query_scalar::<_, Option<Uuid>>(
@@ -659,7 +663,7 @@ pub async fn update_material_bom(
         let item_tenant = parent_tenant.or(Some(tenant_id));
 
         for (idx, item) in items.iter().enumerate() {
-            let _ = sqlx::query!(
+            if let Err(e) = sqlx::query!(
                 r#"
                 INSERT INTO mes.bom_items (
                     bom_id, material_id, material_code, material_name,
@@ -688,7 +692,11 @@ pub async fn update_material_bom(
                 item_tenant,
             )
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("保存物料BOM明细失败: {}", e);
+                return ApiResponse::server_error("保存物料BOM明细失败");
+            }
         }
     }
 
