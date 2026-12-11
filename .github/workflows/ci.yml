@@ -172,7 +172,7 @@ env:
   SWAGGER_UI_DOWNLOAD_URL: file://${{ github.workspace }}/vendor/swagger-ui-v5.32.6.zip
   TOPEMS_SWAGGER_UI_REQUIRED: "1"
   # Prevent OOM in Node.js test / coverage processes
-  NODE_OPTIONS: '--max-old-space-size=4096'
+  NODE_OPTIONS: '--max-old-space-size=6144'
 
 jobs:
   changes:
@@ -2482,8 +2482,9 @@ jobs:
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
+      NODE_OPTIONS: '--max-old-space-size=8192'
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v5
