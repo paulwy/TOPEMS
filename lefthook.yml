@@ -1260,7 +1260,10 @@ pre-push:
         fi
         DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
         if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
-        python3 scripts/audit-rls-coverage.py --dsn "${DSN:-dbname=topems_prod}" --gate
+        # --no-report：本机 DSN 常指向 dev，跑门禁不应顺手重写标着 prod 的
+        # docs/database/rls-coverage-2026-11-30.md（曾把 dev 数字写进 prod 快照）。
+        # 快照要更新就手工：python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod"
+        python3 scripts/audit-rls-coverage.py --dsn "${DSN:-dbname=topems_prod}" --gate --no-report
 
     # [Gate DOCKER-CTX] Docker 构建上下文 vs Cargo patch 路径（<0.1s）
     # 事故：Cargo.toml [patch.crates-io] rsa = { path = "vendor/rsa" }（Marvin 私有补丁）
