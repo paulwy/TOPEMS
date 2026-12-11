@@ -30,7 +30,8 @@ on:
 # [K32] push 改按 sha 分组且不取消——按 ref 分组时 main 每次推送都会把上一条在跑的
 # 门禁取消（2026-12-10 实测 30 条 cancelled），main 上这条门禁长期没有结论。
 concurrency:
-  group: glossary-gate-${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.sha }}
+  # [K42] 2026-12-11：push 从按 sha 改为按 ref，同 ref 只留最新（顶掉排队中的那条，不掐 running）。
+  group: glossary-gate-${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
