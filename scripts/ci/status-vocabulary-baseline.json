@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T11:58:50.174Z",
+  "generated_at": "2026-12-11T22:27:52.376Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -4407,7 +4407,7 @@
     },
     "web-shared": {
       "value_count": 64,
-      "occurrences": 419,
+      "occurrences": 425,
       "values": [
         {
           "value": "online",
@@ -4421,7 +4421,7 @@
         },
         {
           "value": "pending",
-          "count": 61,
+          "count": 63,
           "covered": false,
           "samples": [
             "apps/web/src/__tests__/setup-mocks.ts:369",
@@ -4441,7 +4441,7 @@
         },
         {
           "value": "running",
-          "count": 34,
+          "count": 36,
           "covered": false,
           "samples": [
             "apps/web/src/api/plugin/registry.ts:226",
@@ -4461,7 +4461,7 @@
         },
         {
           "value": "success",
-          "count": 16,
+          "count": 17,
           "covered": false,
           "samples": [
             "apps/web/src/__tests__/setup-mocks.ts:368",
@@ -4760,6 +4760,15 @@
           ]
         },
         {
+          "value": "idle",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/microfrontend/devex/smart-debugger.ts:118",
+            "apps/web/src/utils/zerocode/dataflowOrchestrator.ts:103"
+          ]
+        },
+        {
           "value": "deploying",
           "count": 2,
           "covered": false,
@@ -4926,14 +4935,6 @@
           "covered": false,
           "samples": [
             "apps/web/src/microfrontend/devex/performance-analyzer.ts:224"
-          ]
-        },
-        {
-          "value": "idle",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/microfrontend/devex/smart-debugger.ts:118"
           ]
         },
         {
@@ -7002,8 +7003,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/financial_report_status.rs:39",
-            "svc/finance/src/modules/financial_reports.rs:3126",
-            "svc/finance/src/modules/financial_reports.rs:3186"
+            "svc/finance/src/modules/financial_reports.rs:3128",
+            "svc/finance/src/modules/financial_reports.rs:3188"
           ]
         },
         {
@@ -7032,7 +7033,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:9",
-            "svc/finance/src/modules/financial_reports.rs:1819"
+            "svc/finance/src/modules/financial_reports.rs:1821"
           ]
         },
         {
@@ -7041,7 +7042,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:10",
-            "svc/finance/src/modules/financial_reports.rs:1895"
+            "svc/finance/src/modules/financial_reports.rs:1897"
           ]
         },
         {
@@ -7419,7 +7420,7 @@
           "covered": false,
           "samples": [
             "svc/hrm/src/models/attendance.rs:167",
-            "svc/hrm/src/modules/attendance.rs:1209",
+            "svc/hrm/src/modules/attendance.rs:1210",
             "svc/hrm/src/modules/attendance_status.rs:52"
           ]
         },
@@ -7467,7 +7468,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/attendance.rs:1210",
+            "svc/hrm/src/modules/attendance.rs:1211",
             "svc/hrm/src/modules/attendance_status.rs:53"
           ]
         },
@@ -7730,7 +7731,7 @@
           "covered": true,
           "samples": [
             "svc/integration/src/erp_status.rs:18",
-            "svc/integration/src/handlers/conversion_rules.rs:516",
+            "svc/integration/src/handlers/conversion_rules.rs:526",
             "svc/integration/src/models.rs:625"
           ]
         },
