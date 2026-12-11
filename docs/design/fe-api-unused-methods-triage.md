@@ -3593,6 +3593,20 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 剩余 A 2 处即 `integration/handlers/conversion_rules.rs` 已登记假实现（不改）；另有 B 2 处（ai、analytics）。
 - `topems-hrm` 678 测全过；池 v366 585 / 580 / P0 0 / P1 2。
 
+## 第一百四十一批：ai 模型配置更新先判结果再提交（v367，PR #1460）
+
+`ai/src/handlers/model_admin_handlers.rs::update_model_config` 原为 `let result = UPDATE …; let _ = scope.commit().await; match result`：commit 在判定 result 之前且失败被丢弃。更新语句报错时仍对半截事务 commit；更新成功但 commit 失败时写入丢失却返回 200「Success」。
+
+### 处理
+
+- 改为先判 `result`：`Ok(r)` 内 `scope.commit()` 失败 → `tracing::error!` + 500「更新模型配置提交失败」；`rows_affected()==0` 仍 404；`Err(e)` 仍 500「更新模型配置失败」。
+- 契约同步：该 op 原只声明 200，补 `(status = 500, description = "服务内部错误")` 并写回 `docs/api/openapi.json`（paths/ops 仍 4257/5784）。
+
+### 本批结论（第 141 批）
+
+- 写静默清单：4 处 / 3 文件（A 2 / B 2）→ **3 处 / 2 文件（A 2 / B 1）**，ai 清零。
+- `topems-ai` 2053 过 / 19 skipped；池 v367 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

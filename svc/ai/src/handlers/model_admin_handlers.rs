@@ -573,7 +573,7 @@ pub async fn get_model_config(
     put,
     path = "/api/ai/models/{id}/config",
     tag = "Filled",
-    responses((status = 200, description = "ok")),
+    responses((status = 200, description = "ok"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn update_model_config(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -615,13 +615,23 @@ pub async fn update_model_config(
     .bind(model_id)
     .execute(&mut scope)
     .await;
-    let _ = scope.commit().await;
 
     match result {
-        Ok(r) if r.rows_affected() > 0 => {
-            ApiResponse::success(serde_json::json!({ "success": true }), "Success")
+        Ok(r) => {
+            // 先判结果再提交：提交失败必须 500，否则写入丢失却回报成功
+            if let Err(e) = scope.commit().await {
+                tracing::error!("更新模型配置提交失败: {}", e);
+                return ApiResponse::<serde_json::Value>::from(TopemsError::internal(
+                    "更新模型配置提交失败",
+                    e,
+                ));
+            }
+            if r.rows_affected() > 0 {
+                ApiResponse::success(serde_json::json!({ "success": true }), "Success")
+            } else {
+                ApiResponse::<serde_json::Value>::not_found("模型不存在")
+            }
         }
-        Ok(_) => ApiResponse::<serde_json::Value>::not_found("模型不存在"),
         Err(e) => {
             ApiResponse::<serde_json::Value>::from(TopemsError::internal("更新模型配置失败", e))
         }
