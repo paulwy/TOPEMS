@@ -138,14 +138,13 @@ env:
   NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
   # NODE_MIRROR 环境变量自 setup-node v4 起已不再读取，别再用。
-  # self-hosted lane 分流：github.com 直连不稳，统一走只读镜像（public 仓）
-  # 后果不是慢，是全挂：checkout 重试 3 次共 ~7 分钟后失败，Secret Scan 的
-  # Gitleaks Scan 就是这样红的，所有 self-hosted job 在这段时间里都没真正跑起来。
-  # 现用 ghproxy.net（WS10 200/2.96s、WS04 200/2.70s）。备选实测：github.com 直连
-  # WS10 200/1.06s 但 WS04 超时；gh-proxy.com 对 WS04 返 429。
-  # 换镜像只需全局替换这个主机名，别把链路改复杂。
-  GIT_CONFIG_COUNT: "1"
-  GIT_CONFIG_KEY_0: url.https://ghproxy.net/https://github.com/.insteadOf
+  # self-hosted lane 分流：github.com 直连不稳，历史上靠 url.<mirror>.insteadOf 把
+  # https://github.com/ 重写到只读镜像（ghfast.top 已下线，ghproxy.net 可用）。但三台宿主
+  # （WS04/WS09/WS10）到镜像的 TCP 同样不通，checkout 死在 133s 超时。
+  # 2026-12-11 起镜像/代理归宿主环境（各宿主已配 CONNECT 代理，git ls-remote 1s 通过），
+  # workflow 里 git 走 canonical URL。
+  # 不要再在 env 里加 GIT_CONFIG_COUNT/KEY_n/GIT_CONFIG_VALUE_n：git 按 COUNT 成对读取，
+  # 缺 VALUE 会 `fatal: unable to parse command-line config`，比超时更彻底地把所有 job 打死。
   CARGO_TERM_COLOR: always
   # 钉精确版本：自托管 runner toolcache 已有 22.23.5，写 '22' 会触发 manifest 探测 + 冷缓存下载
   NODE_VERSION: '22.23.5'
