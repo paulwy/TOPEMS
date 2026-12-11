@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：166 处 / 92 个文件（A 类 91，B 类 75）
+## 现状：161 处 / 91 个文件（A 类 86，B 类 75）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 5 | `svc/unified-core/src/modules/flow/task_extra.rs` |
 | 4 | `svc/mes/src/modules/team.rs` |
 | 4 | `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs` |
 | 4 | `svc/scm/src/modules/po_health_followup.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/mobile/src/modules/missing_endpoints.rs` |
 | 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
 | 2 | `svc/scm/src/modules/mrp_suggestion_order.rs` |
+| 2 | `svc/scm/src/modules/po_health_alerts.rs` |
 
 ## 明细（A 类）
 
@@ -145,11 +145,6 @@
 | `svc/unified-core/src/modules/flow/form.rs:611` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/flow/form.rs:916` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/flow/form_instance.rs:121` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/task_extra.rs:235` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/task_extra.rs:308` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/task_extra.rs:567` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/task_extra.rs:637` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/task_extra.rs:772` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/flow/variable.rs:141` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/auth.rs:1945` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/auth.rs:2073` | `let _ = sqlx::query(` |

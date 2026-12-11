@@ -2800,6 +2800,24 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 写操作静默 171 处/93 文件 → **166 处/92 文件**（A 类 91 / B 类 75）。`svc/search` 本模块写静默归零；`list_recent` 的 `unwrap_or_else` 保留（源码注释明确「最近搜索为 best-effort 读」，属有意降级且带 `tracing::error!`）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v320 585/580（P0 0 / P1 2）、nextest topems-search 295 全过。
 
+## 第九十五批：flow 任务扩展动作写结果静默收口（v321，PR #1363）
+
+### 处理
+
+`svc/unified-core/src/modules/flow/task_extra.rs` 5 处 `let _ = sqlx::query(...)`：
+
+1. `add_sign` 追加任务备注（`comment` 拼接）失败 → `if let Err` + `tracing::error!` + `fail(500, "加签备注写入失败")`。
+2. `counter_sign` 同上 → 「会签备注写入失败」。
+3. `return_task` 置 `status='rejected'` 失败 → 「退回任务状态更新失败」。
+4. `jump` 置 `status='completed'` 失败 → 「跳转任务状态更新失败」。
+5. `save_task_form` 插入 `core_form_instance_history` 失败 → 「任务表单历史写入失败」。
+
+该模块 handler 内无 `commit`：请求级事务由 `lib/shared-auth/src/middleware/tenant.rs` 的 `finish_response` 按响应状态统一提交/回滚（成功才 commit），因此本批只涉及 A 类丢弃 SQL，B 类不变。utoipa 中 add_sign / counter_sign / return_task / jump / save_task_form 均已声明 500，spec 无需改动。
+
+### 本批结论（第 95 批）
+
+写操作静默 166 处/92 文件 → **161 处/91 文件**（A 类 86 / B 类 75）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v321 585/580（P0 0 / P1 2）、nextest topems-unified-core 1179/1182（3 项为既有失败：tenant_scope 测试 bin+lib 各 1、master_closed_loop_e2e 1）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

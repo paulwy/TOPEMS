@@ -232,13 +232,17 @@ pub async fn add_sign(
                 .map(|c| format!("：{c}"))
                 .unwrap_or_default()
         );
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_workflow_tasks SET comment = COALESCE(comment || ' | ', '') || $2, updated_at = now() WHERE id = $1",
         )
         .bind(tid)
         .bind(&note)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "加签备注写入失败");
+            return fail(500, "加签备注写入失败");
+        }
         ok(json!({ "created_task_ids": created, "sign_type": sign_type }))
     })
 }
@@ -305,13 +309,17 @@ pub async fn counter_sign(
                 .map(|c| format!("：{c}"))
                 .unwrap_or_default()
         );
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_workflow_tasks SET comment = COALESCE(comment || ' | ', '') || $2, updated_at = now() WHERE id = $1",
         )
         .bind(tid)
         .bind(&note)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "会签备注写入失败");
+            return fail(500, "会签备注写入失败");
+        }
         ok(json!({ "created_task_ids": created }))
     })
 }
@@ -564,14 +572,18 @@ pub async fn return_task(
                 .map(|c| format!("：{c}"))
                 .unwrap_or_default()
         );
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_workflow_tasks SET status = 'rejected', completed_at = now(), \
                     comment = COALESCE(comment || ' | ', '') || $2, updated_at = now() WHERE id = $1",
         )
         .bind(tid)
         .bind(&note)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "退回任务状态更新失败");
+            return fail(500, "退回任务状态更新失败");
+        }
         match spawn_task(
             &mut scope,
             task.instance_id,
@@ -634,14 +646,18 @@ pub async fn jump(
                 .map(|c| format!("：{c}"))
                 .unwrap_or_default()
         );
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_workflow_tasks SET status = 'completed', completed_at = now(), \
                     comment = COALESCE(comment || ' | ', '') || $2, updated_at = now() WHERE id = $1",
         )
         .bind(tid)
         .bind(&note)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "跳转任务状态更新失败");
+            return fail(500, "跳转任务状态更新失败");
+        }
         match spawn_task(
             &mut scope,
             task.instance_id,
@@ -769,7 +785,7 @@ pub async fn save_task_form(
         .await;
         match res {
             Ok(_) => {
-                let _ = sqlx::query(
+                if let Err(e) = sqlx::query(
                     "INSERT INTO public.core_form_instance_history (instance_id, action, snapshot, operator) \
                      VALUES ($1, 'task_save', $2, $3)",
                 )
@@ -777,7 +793,11 @@ pub async fn save_task_form(
                 .bind(&data)
                 .bind(me)
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::error!(error = %e, "任务表单历史写入失败");
+                    return fail(500, "任务表单历史写入失败");
+                }
                 ok(json!({ "form_instance_id": instance_id, "data": data }))
             }
             Err(e) => {
