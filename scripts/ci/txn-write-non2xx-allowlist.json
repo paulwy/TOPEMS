@@ -720,6 +720,51 @@
       "file": "svc/scm/src/modules/supplier_certificate_request.rs",
       "function": "close_request",
       "reason": "B392/T102-T104 沿用：多步写中途失败返回非 2xx 时由请求事务中间件整请求回滚（原子语义正确，写入不会被静默保留）；改造为显式 rollback 需整批换 ScopedTxn 签名，挂 B394"
+    },
+    {
+      "file": "svc/finance/src/modules/expense_limits.rs",
+      "function": "update_expense_limit",
+      "reason": "UPDATE ... RETURNING + fetch_optional：Ok(None) 表示 WHERE 未命中 0 行，未发生任何写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/finance/src/modules/expense_limits.rs",
+      "function": "delete_expense_limit",
+      "reason": "软删 UPDATE ... RETURNING + fetch_optional：Ok(None) 表示 0 行命中，未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "update_loan",
+      "reason": "UPDATE ... WHERE status='draft' RETURNING + fetch_optional：Ok(None) 表示状态不符 0 行命中，未发生写入，返回 409 属合法分支"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "delete_loan",
+      "reason": "软删 UPDATE ... WHERE status='draft' RETURNING + fetch_optional：Ok(None) 表示 0 行命中，未发生写入，返回 409 属合法分支"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "transition",
+      "reason": "状态机 UPDATE ... WHERE status=$expected RETURNING + fetch_optional：Ok(None) 表示乐观锁未命中 0 行，未发生写入，返回 409 属合法分支"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "cancel_loan",
+      "reason": "UPDATE ... WHERE status IN ('draft','pending') RETURNING + fetch_optional：Ok(None) 表示 0 行命中，未发生写入，返回 409 属合法分支"
+    },
+    {
+      "file": "svc/finance/src/modules/loans.rs",
+      "function": "disburse_loan",
+      "reason": "UPDATE ... WHERE status='approved' RETURNING + fetch_optional：Ok(None) 表示 0 行命中，未发生写入，返回 409 属合法分支"
+    },
+    {
+      "file": "svc/unified-core/src/modules/file/attachment.rs",
+      "function": "delete_attachment",
+      "reason": "软删 UPDATE + execute：rows_affected()==0 走 ResourceNotFound，0 行命中未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/unified-core/src/routes/host.rs",
+      "function": "refresh_report",
+      "reason": "UPDATE last_generated_at ... RETURNING + fetch_optional：Ok(None) 表示报表不存在 0 行命中，未发生写入，返回 404 属合法分支"
     }
   ]
 }

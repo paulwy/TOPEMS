@@ -381,8 +381,11 @@ jobs:
       - name: Repo tenant nil bind gate (repositories only, fail-closed)
         run: node scripts/ci/check-repo-tenant-nil-bind.cjs
 
-      - name: Gate ledger staleness (owner / expiry / stale keys)
-        run: node scripts/ci/check-ledger-staleness.mjs
+      - name: Gate ledger staleness (owner / expiry / stale keys / unregistered)
+        # --strict-unregistered：除"文件/函数是否还存在"外，还要把扫描命中里
+        # 未登记的真实缺口判红。默认模式只查允许清单失效（陈旧键），新出现的
+        # 写入后返回非 2xx 路径会静默放过（2026-12-11 前实际漏掉 9 处）。
+        run: node scripts/ci/check-ledger-staleness.mjs --strict-unregistered
 
   # ──────────────────────────────────────────────────────────────────────────
   # [Gate SC] Shellcheck 回归防线（P1-1 清零 195→0 后固化）
