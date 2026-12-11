@@ -25,19 +25,19 @@
     {
      "from": "*",
      "to": "running",
-     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs:738",
+     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs",
      "fn": "run_comparison"
     },
     {
      "from": "*",
      "to": "failed",
-     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs:803",
+     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs",
      "fn": "run_comparison"
     },
     {
      "from": "*",
      "to": "completed",
-     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs:820",
+     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs",
      "fn": "run_comparison"
     }
    ],
@@ -66,7 +66,7 @@
     {
      "from": "*",
      "to": "published",
-     "where": "svc/analytics/src/modules/bi/dataset.rs:575",
+     "where": "svc/analytics/src/modules/bi/dataset.rs",
      "fn": "publish_dataset"
     }
    ],
@@ -83,7 +83,7 @@
     {
      "from": "*",
      "to": "active",
-     "where": "svc/analytics/src/modules/bi/datasource.rs:974",
+     "where": "svc/analytics/src/modules/bi/datasource.rs",
      "fn": "refresh_datasource"
     }
    ],
@@ -116,7 +116,7 @@
     {
      "from": "*",
      "to": "published",
-     "where": "svc/analytics/tests/integration_tests.rs:115",
+     "where": "svc/analytics/tests/integration_tests.rs",
      "fn": "test_report_crud"
     }
    ],
@@ -133,13 +133,13 @@
     {
      "from": "*",
      "to": "pending",
-     "where": "svc/communication/src/notification.rs:7036",
+     "where": "svc/communication/src/notification.rs",
      "fn": "retry_delivery"
     },
     {
      "from": "failed",
      "to": "pending",
-     "where": "svc/communication/src/notification.rs:7440",
+     "where": "svc/communication/src/notification.rs",
      "fn": "retry_all_failed"
     }
    ],
@@ -157,13 +157,13 @@
     {
      "from": "*",
      "to": "paused",
-     "where": "svc/communication/src/notification.rs:6235",
+     "where": "svc/communication/src/notification.rs",
      "fn": "pause_subscription"
     },
     {
      "from": "*",
      "to": "active",
-     "where": "svc/communication/src/notification.rs:6322",
+     "where": "svc/communication/src/notification.rs",
      "fn": "resume_subscription"
     }
    ],
@@ -192,37 +192,37 @@
     {
      "from": "*",
      "to": "running",
-     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:193",
+     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs",
      "fn": "register_plugin"
     },
     {
      "from": "*",
      "to": "stopped",
-     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:425",
+     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs",
      "fn": "unregister_plugin"
     },
     {
      "from": "running",
      "to": "offline",
-     "where": "svc/unified-core/src/embedded.rs:400",
+     "where": "svc/unified-core/src/embedded.rs",
      "fn": "evaluate_stale_plugin_heartbeats"
     },
     {
      "from": "running",
      "to": "offline",
-     "where": "svc/unified-core/src/embedded.rs:413",
+     "where": "svc/unified-core/src/embedded.rs",
      "fn": "evaluate_stale_plugin_heartbeats"
     },
     {
      "from": "running",
      "to": "offline",
-     "where": "svc/unified-core/src/main.rs:640",
+     "where": "svc/unified-core/src/main.rs",
      "fn": "main"
     },
     {
      "from": "running",
      "to": "offline",
-     "where": "svc/unified-core/src/main.rs:661",
+     "where": "svc/unified-core/src/main.rs",
      "fn": "main"
     }
    ],
@@ -377,7 +377,7 @@
     {
      "from": "*",
      "to": "calibrated",
-     "where": "svc/lims/src/modules/instrument.rs:536",
+     "where": "svc/lims/src/modules/instrument.rs",
      "fn": "calibrate"
     }
    ],
@@ -477,19 +477,19 @@
     {
      "from": "*",
      "to": "sample_received",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:940",
+     "where": "svc/lims/src/modules/proficiency_testing.rs",
      "fn": "receive_sample"
     },
     {
      "from": "*",
      "to": "testing",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:1190",
+     "where": "svc/lims/src/modules/proficiency_testing.rs",
      "fn": "submit_result"
     },
     {
      "from": "*",
      "to": "evaluated",
-     "where": "svc/lims/src/modules/proficiency_testing.rs:1441",
+     "where": "svc/lims/src/modules/proficiency_testing.rs",
      "fn": "evaluate_result"
     }
    ],
@@ -521,13 +521,13 @@
     {
      "from": "*",
      "to": "assigned",
-     "where": "svc/lims/src/modules/sample_barcode.rs:1303",
+     "where": "svc/lims/src/modules/sample_barcode.rs",
      "fn": "assign_rfid_tag"
     },
     {
      "from": "*",
      "to": "unused",
-     "where": "svc/lims/src/modules/sample_barcode.rs:1385",
+     "where": "svc/lims/src/modules/sample_barcode.rs",
      "fn": "unassign_rfid_tag"
     }
    ],
@@ -556,7 +556,7 @@
     {
      "from": "*",
      "to": "pending",
-     "where": "svc/lims/src/modules/data_sync.rs:323",
+     "where": "svc/lims/src/modules/data_sync.rs",
      "fn": "retry_sync"
     }
    ],
@@ -588,7 +588,7 @@
     {
      "from": "*",
      "to": "abnormal",
-     "where": "svc/mes/tests/integration_tests.rs:1950",
+     "where": "svc/mes/tests/integration_tests.rs",
      "fn": "test_equipment_inspection_record_crud"
     }
    ],
@@ -608,7 +608,7 @@
     {
      "from": "*",
      "to": "fail",
-     "where": "svc/mes/tests/integration_tests.rs:1787",
+     "where": "svc/mes/tests/integration_tests.rs",
      "fn": "test_quality_record_crud"
     }
    ],

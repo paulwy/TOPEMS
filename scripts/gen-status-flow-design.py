@@ -13,6 +13,10 @@ WHERE status='A'` 这种语句就是一条现成的迁移边。本脚本把这�
   初始值    INSERT INTO 里该列的字面量（按列名定位，不靠位置猜）
   迁移边    UPDATE ... SET col='B' 的窗口内，WHERE 里同一列的 col='A'  → A→B
   判断点    代码里 `col == "x"` / `col = 'x'` 的比较处，说明该值有分支语义
+
+引用只写「文件 + 函数名」，不写行号：行号会随任意一次编辑漂移，`--check` 逐字比对
+会让这份生成文档在每次批量改动后都假红一次（2026-12 的 90+ 批收口期间反复触发）。
+`fn()` 名足够 grep 到落点。
   孤立值    enum 里声明了，但既没有写入边、也没被判断过
 
 孤立值最值得看：声明了却从来没被写、也没被读的值，多半是设计期的遗留。
@@ -372,12 +376,12 @@ def build() -> tuple[str, dict]:
         if sc['insert']:
             L += ['', '初始值：']
             for p, ln, fn, v in sc['insert']:
-                L.append(f'- `{v}` ← `{p}:{ln}` · `{fn}()`')
+                L.append(f'- `{v}` ← `{p}` · `{fn}()`')
         if sc['edges']:
             L += ['', '迁移边：']
             for p, ln, fn, a, b in sc['edges']:
                 arrow = '任意 →' if a == '*' else f'{a} →'
-                L.append(f'- {arrow} `{b}` ← `{p}:{ln}` · `{fn}()`')
+                L.append(f'- {arrow} `{b}` ← `{p}` · `{fn}()`')
         if sc['checks']:
             vs = list(dict.fromkeys(v for _, _, _, v in sc['checks']))
             L += ['', '被判断过（说明有分支语义）：' + '、'.join(f'`{v}`' for v in vs)]
@@ -399,7 +403,7 @@ def build() -> tuple[str, dict]:
         'columns': [
             {'key': r['key'], 'tier': r['tier'], 'values': r['values'],
              'insert_values': [v for _, _, _, v in r['scan']['insert']],
-             'edges': [{'from': a, 'to': b, 'where': f'{p}:{ln}', 'fn': fn}
+             'edges': [{'from': a, 'to': b, 'where': p, 'fn': fn}
                        for p, ln, fn, a, b in r['scan']['edges']],
              'read_values': sorted({v for _, _, _, v in r['scan']['checks']})}
             for r in rows

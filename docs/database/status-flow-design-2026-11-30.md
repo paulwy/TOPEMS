@@ -102,33 +102,33 @@
 值集：`draft`、`running`、`failed`、`completed`
 
 初始值：
-- `draft` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:408` · `create_comparison()`
+- `draft` ← `svc/analytics/src/modules/bi/comparison_analysis.rs` · `create_comparison()`
 
 迁移边：
-- 任意 → `running` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:738` · `run_comparison()`
-- 任意 → `failed` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:803` · `run_comparison()`
-- 任意 → `completed` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:820` · `run_comparison()`
+- 任意 → `running` ← `svc/analytics/src/modules/bi/comparison_analysis.rs` · `run_comparison()`
+- 任意 → `failed` ← `svc/analytics/src/modules/bi/comparison_analysis.rs` · `run_comparison()`
+- 任意 → `completed` ← `svc/analytics/src/modules/bi/comparison_analysis.rs` · `run_comparison()`
 
 ### `bi.analytics_comparison_results.status`
 
 值集：`success`
 
 初始值：
-- `success` ← `svc/analytics/src/modules/bi/comparison_analysis.rs:785` · `run_comparison()`
+- `success` ← `svc/analytics/src/modules/bi/comparison_analysis.rs` · `run_comparison()`
 
 ### `bi.analytics_datasets.status`
 
 值集：`published`
 
 迁移边：
-- 任意 → `published` ← `svc/analytics/src/modules/bi/dataset.rs:575` · `publish_dataset()`
+- 任意 → `published` ← `svc/analytics/src/modules/bi/dataset.rs` · `publish_dataset()`
 
 ### `bi.analytics_datasources.status`
 
 值集：`active`
 
 迁移边：
-- 任意 → `active` ← `svc/analytics/src/modules/bi/datasource.rs:974` · `refresh_datasource()`
+- 任意 → `active` ← `svc/analytics/src/modules/bi/datasource.rs` · `refresh_datasource()`
 
 被判断过（说明有分支语义）：`running`
 
@@ -142,27 +142,27 @@
 值集：`draft`、`published`
 
 初始值：
-- `draft` ← `svc/analytics/tests/integration_tests.rs:101` · `test_report_crud()`
-- `published` ← `svc/analytics/tests/integration_tests.rs:137` · `test_report_schedule_crud()`
+- `draft` ← `svc/analytics/tests/integration_tests.rs` · `test_report_crud()`
+- `published` ← `svc/analytics/tests/integration_tests.rs` · `test_report_schedule_crud()`
 
 迁移边：
-- 任意 → `published` ← `svc/analytics/tests/integration_tests.rs:115` · `test_report_crud()`
+- 任意 → `published` ← `svc/analytics/tests/integration_tests.rs` · `test_report_crud()`
 
 ### `communication.core_notification_deliveries.status`
 
 值集：`pending`
 
 迁移边：
-- 任意 → `pending` ← `svc/communication/src/notification.rs:7036` · `retry_delivery()`
-- failed → `pending` ← `svc/communication/src/notification.rs:7440` · `retry_all_failed()`
+- 任意 → `pending` ← `svc/communication/src/notification.rs` · `retry_delivery()`
+- failed → `pending` ← `svc/communication/src/notification.rs` · `retry_all_failed()`
 
 ### `communication.core_notification_subscriptions.status`
 
 值集：`paused`、`active`
 
 迁移边：
-- 任意 → `paused` ← `svc/communication/src/notification.rs:6235` · `pause_subscription()`
-- 任意 → `active` ← `svc/communication/src/notification.rs:6322` · `resume_subscription()`
+- 任意 → `paused` ← `svc/communication/src/notification.rs` · `pause_subscription()`
+- 任意 → `active` ← `svc/communication/src/notification.rs` · `resume_subscription()`
 
 ### `communication.notification_channels.status`
 
@@ -174,22 +174,22 @@
 值集：`running`、`stopped`、`offline`
 
 初始值：
-- `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:193` · `register_plugin()`
+- `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` · `register_plugin()`
 
 迁移边：
-- 任意 → `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:193` · `register_plugin()`
-- 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:425` · `unregister_plugin()`
-- running → `offline` ← `svc/unified-core/src/embedded.rs:400` · `evaluate_stale_plugin_heartbeats()`
-- running → `offline` ← `svc/unified-core/src/embedded.rs:413` · `evaluate_stale_plugin_heartbeats()`
-- running → `offline` ← `svc/unified-core/src/main.rs:640` · `main()`
-- running → `offline` ← `svc/unified-core/src/main.rs:661` · `main()`
+- 任意 → `running` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` · `register_plugin()`
+- 任意 → `stopped` ← `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` · `unregister_plugin()`
+- running → `offline` ← `svc/unified-core/src/embedded.rs` · `evaluate_stale_plugin_heartbeats()`
+- running → `offline` ← `svc/unified-core/src/embedded.rs` · `evaluate_stale_plugin_heartbeats()`
+- running → `offline` ← `svc/unified-core/src/main.rs` · `main()`
+- running → `offline` ← `svc/unified-core/src/main.rs` · `main()`
 
 ### `core.knowledge_bases.status`
 
 值集：`active`
 
 初始值：
-- `active` ← `svc/ai/src/modules/ai_knowledge/service.rs:136` · `create_knowledge_base()`
+- `active` ← `svc/ai/src/modules/ai_knowledge/service.rs` · `create_knowledge_base()`
 
 ### `ehs.qa_ehs_disease_cases.compensation_status`
 
@@ -261,7 +261,7 @@
 值集：`completed`
 
 初始值：
-- `completed` ← `svc/lims/src/event_handlers/mod.rs:70` · `handle_qms_inspection_completed()`
+- `completed` ← `svc/lims/src/event_handlers/mod.rs` · `handle_qms_inspection_completed()`
 
 ### `lims.maintenance_records.status`
 
@@ -273,7 +273,7 @@
 值集：`calibrated`
 
 迁移边：
-- 任意 → `calibrated` ← `svc/lims/src/modules/instrument.rs:536` · `calibrate()`
+- 任意 → `calibrated` ← `svc/lims/src/modules/instrument.rs` · `calibrate()`
 
 ### `lims.qa_lab_processes.status`
 
@@ -285,7 +285,7 @@
 值集：`normal`
 
 初始值：
-- `normal` ← `svc/lims/src/modules/reagent.rs:384` · `create_reagent()`
+- `normal` ← `svc/lims/src/modules/reagent.rs` · `create_reagent()`
 
 ### `lims.qa_lims_analytes.status`
 
@@ -297,100 +297,100 @@
 值集：`active`
 
 初始值：
-- `active` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs:450` · `create_collection_task()`
+- `active` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs` · `create_collection_task()`
 
 ### `lims.qa_lims_instrument_data.status`
 
 值集：`collected`、`pending`
 
 初始值：
-- `collected` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs:118` · `trigger_collection()`
-- `pending` ← `svc/lims/src/modules/instrument_data/instrument_data_crud.rs:272` · `create_instrument_data()`
+- `collected` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs` · `trigger_collection()`
+- `pending` ← `svc/lims/src/modules/instrument_data/instrument_data_crud.rs` · `create_instrument_data()`
 
 ### `lims.qa_lims_parse_rules.status`
 
 值集：`active`
 
 初始值：
-- `active` ← `svc/lims/src/modules/instrument_data/parse_rules.rs:249` · `create_parse_rule()`
+- `active` ← `svc/lims/src/modules/instrument_data/parse_rules.rs` · `create_parse_rule()`
 
 ### `lims.qa_lims_pt_corrective_actions.status`
 
 值集：`pending`
 
 初始值：
-- `pending` ← `svc/lims/src/modules/proficiency_testing.rs:1630` · `create_corrective_action()`
+- `pending` ← `svc/lims/src/modules/proficiency_testing.rs` · `create_corrective_action()`
 
 ### `lims.qa_lims_pt_plans.status`
 
 值集：`planning`、`sample_received`、`testing`、`evaluated`
 
 初始值：
-- `planning` ← `svc/lims/src/modules/proficiency_testing.rs:513` · `create_plan()`
+- `planning` ← `svc/lims/src/modules/proficiency_testing.rs` · `create_plan()`
 
 迁移边：
-- 任意 → `sample_received` ← `svc/lims/src/modules/proficiency_testing.rs:940` · `receive_sample()`
-- 任意 → `testing` ← `svc/lims/src/modules/proficiency_testing.rs:1190` · `submit_result()`
-- 任意 → `evaluated` ← `svc/lims/src/modules/proficiency_testing.rs:1441` · `evaluate_result()`
+- 任意 → `sample_received` ← `svc/lims/src/modules/proficiency_testing.rs` · `receive_sample()`
+- 任意 → `testing` ← `svc/lims/src/modules/proficiency_testing.rs` · `submit_result()`
+- 任意 → `evaluated` ← `svc/lims/src/modules/proficiency_testing.rs` · `evaluate_result()`
 
 ### `lims.qa_lims_pt_samples.sample_status`
 
 值集：`received`
 
 初始值：
-- `received` ← `svc/lims/src/modules/proficiency_testing.rs:916` · `receive_sample()`
+- `received` ← `svc/lims/src/modules/proficiency_testing.rs` · `receive_sample()`
 
 ### `lims.qa_lims_rfid_tags.status`
 
 值集：`unused`、`assigned`
 
 初始值：
-- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1205` · `create_rfid_tag()`
+- `unused` ← `svc/lims/src/modules/sample_barcode.rs` · `create_rfid_tag()`
 
 迁移边：
-- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1303` · `assign_rfid_tag()`
-- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1385` · `unassign_rfid_tag()`
+- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs` · `assign_rfid_tag()`
+- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs` · `unassign_rfid_tag()`
 
 ### `lims.qa_lims_sample_barcodes.status`
 
 值集：`active`
 
 初始值：
-- `active` ← `svc/lims/src/modules/sample_barcode.rs:394` · `generate_barcode()`
+- `active` ← `svc/lims/src/modules/sample_barcode.rs` · `generate_barcode()`
 
 ### `lims.qa_lims_sync_records.status`
 
 值集：`pending`
 
 迁移边：
-- 任意 → `pending` ← `svc/lims/src/modules/data_sync.rs:323` · `retry_sync()`
+- 任意 → `pending` ← `svc/lims/src/modules/data_sync.rs` · `retry_sync()`
 
 ### `lims.qa_lims_uncertainty_projects.status`
 
 值集：`draft`
 
 初始值：
-- `draft` ← `svc/lims/src/modules/uncertainty.rs:411` · `create_project()`
+- `draft` ← `svc/lims/src/modules/uncertainty.rs` · `create_project()`
 
 ### `mes.equipment_inspection_records.overall_status`
 
 值集：`normal`、`abnormal`
 
 初始值：
-- `normal` ← `svc/mes/tests/integration_tests.rs:1938` · `test_equipment_inspection_record_crud()`
+- `normal` ← `svc/mes/tests/integration_tests.rs` · `test_equipment_inspection_record_crud()`
 
 迁移边：
-- 任意 → `abnormal` ← `svc/mes/tests/integration_tests.rs:1950` · `test_equipment_inspection_record_crud()`
+- 任意 → `abnormal` ← `svc/mes/tests/integration_tests.rs` · `test_equipment_inspection_record_crud()`
 
 ### `mes.quality_records.quality_status`
 
 值集：`pass`、`fail`
 
 初始值：
-- `pass` ← `svc/mes/tests/integration_tests.rs:1771` · `test_quality_record_crud()`
+- `pass` ← `svc/mes/tests/integration_tests.rs` · `test_quality_record_crud()`
 
 迁移边：
-- 任意 → `fail` ← `svc/mes/tests/integration_tests.rs:1787` · `test_quality_record_crud()`
+- 任意 → `fail` ← `svc/mes/tests/integration_tests.rs` · `test_quality_record_crud()`
 
 ### `mobile.offline_operations.sync_status`
 
@@ -442,7 +442,7 @@
 值集：`pending`
 
 初始值：
-- `pending` ← `svc/wms/src/event_handlers/mod.rs:228` · `handle_inbound_order_requested()`
+- `pending` ← `svc/wms/src/event_handlers/mod.rs` · `handle_inbound_order_requested()`
 
 被判断过（说明有分支语义）：`qualified`
 
