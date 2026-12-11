@@ -515,10 +515,19 @@ pub async fn create_access_log(
     .fetch_one(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
-
     match result {
         Ok(row) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交访问日志事务失败: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({
+                        "success": false,
+                        "message": "创建访问日志失败",
+                        "code": 500
+                    })),
+                );
+            }
             let log_id: Uuid = row.get("id");
             let created_at: chrono::DateTime<chrono::Utc> = row.get("created_at");
             tracing::info!("Access log created successfully: {}", log_id);

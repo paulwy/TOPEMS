@@ -3487,6 +3487,34 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - plugin-registry 写静默归零（这是第三次清零：第 96/97 批清 tenant_plugins/simple_api，本批清 handlers 五个文件）。
 - spec 未改；池 v360 585 / 580；`topems-plugin-registry` 452 组测全过。
 
+## 第一百三十五批：unified-core 九处写入按语义分流收口（v361，PR #1444）
+
+### 处理
+
+安全相关 → 500：
+
+| 位置 | 问题 |
+|---|---|
+| `iam/auth.rs::delete_session` 级联吊销 `core_refresh_tokens` | 会话软删、refresh 未吊销 ⇒ 可用 refresh 换回 access token，注销失效 |
+| `iam/role.rs::create_role` 逐条插 `core_role_permissions` | 失败进 aborted 态，最终只报「提交事务失败」，权限丢失无来源可见 |
+| `iam/user/access_log.rs::create_access_log` | 先 commit 再判 result，提交失败仍回「创建成功」 |
+
+可观测性 → warn：
+
+| 位置 | 理由 |
+|---|---|
+| `iam/auth.rs::get_sessions` 的 `set_config`（is_current 探测） | 只影响展示标记，本来就是 best-effort |
+| `automation/mod.rs` 的 `run_count + 1` | 本次触发已成功（runs 行已写），计数只影响列表数字 |
+| `iam/user/models.rs::record_audit_log` 提交 | 审计最佳努力；commit 改为显式 match 单独 warn |
+| `file/upload.rs` 两处 `ROLLBACK TO SAVEPOINT`、`audit_query.rs::sp_finish` 的 `RELEASE SAVEPOINT` | 错误清理语句本身，失败也要可见（否则 savepoint 泄漏无声） |
+
+### 本批结论（第一百三十五批）
+
+- 写静默清单：19 处 / 15 文件（A 14 / B 5）→ **10 处 / 8 文件（A 7 / B 3）**。
+- unified-core 写静默归零（本批同时清掉 file/upload、audit、automation、iam 五个子模块）。
+- `topems-unified-core` 1182 组测：1179 过 / 3 既有失败（`tenant_scope` bin+lib、`master_closed_loop_e2e`）。
+- spec 未改；池 v361 585 / 580。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

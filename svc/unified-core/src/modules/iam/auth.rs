@@ -1942,12 +1942,15 @@ pub async fn list_sessions(
                     Ok(tx) => tx,
                     Err(_) => return err_json(500, "获取会话列表失败"),
                 };
-                let _ = sqlx::query(
+                if let Err(e) = sqlx::query(
                     "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",
                 )
                 .bind(&tenant_ctx)
                 .execute(&mut *tx)
-                .await;
+                .await
+                {
+                    tracing::warn!(error = %e, "当前会话探测设置租户上下文失败，is_current 可能不准");
+                }
                 let r = match sqlx::query_scalar::<_, Uuid>(
                     "SELECT id FROM public.core_sessions \
                      WHERE token_hash = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL",
@@ -2070,14 +2073,19 @@ pub async fn delete_session(
         .await;
 
         // 级联：该会话签发的 refresh token 一并吊销，避免换发新 access token 复活
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_refresh_tokens SET revoked_at = NOW(), revoked_reason = 'session_revoked' \
              WHERE user_id = $1 AND session_id = $2 AND revoked_at IS NULL",
         )
         .bind(user_id)
         .bind(id)
         .execute(&mut *ctx_tx)
-        .await;
+        .await
+        {
+            tracing::error!("级联吊销 refresh token 失败: {}", e);
+            let _ = ctx_tx.rollback().await;
+            return err_json(500, "注销会话失败");
+        }
 
         if let Some(hash) = token_hash.as_deref() {
             topems_shared_auth::auth::invalidate_session_cache(hash);
