@@ -301,7 +301,7 @@ pub async fn update_plugin_status(
                 tracing::error!("[Plugin] Failed to commit plugin status update: {}", e);
                 return core_err(
                     axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                    "Failed to update plugin status",
+                    &format!("Failed to update plugin status: {}", e),
                 );
             }
             (
@@ -427,7 +427,7 @@ pub async fn unregister_plugin(
     };
 
     // 更新运行时状态为 stopped
-    let stop_result = sqlx::query(
+    if let Err(e) = sqlx::query(
         r#"
         UPDATE core.core_plugin_instances
         SET runtime_status = 'stopped', stopped_at = NOW()
@@ -436,21 +436,24 @@ pub async fn unregister_plugin(
     )
     .bind(&plugin_code)
     .execute(&mut scope)
-    .await;
-
-    if let Err(e) = stop_result {
-        tracing::error!("[Plugin] Failed to mark plugin stopped: {}", e);
+    .await
+    {
+        tracing::error!(
+            "[Plugin] Failed to update runtime status on unregister: {}",
+            e
+        );
+        let _ = scope.rollback().await;
         return core_err(
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            "Failed to unregister plugin",
+            &format!("Failed to unregister plugin: {}", e),
         );
     }
 
     if let Err(e) = scope.commit().await {
-        tracing::error!("[Plugin] Failed to commit plugin unregister: {}", e);
+        tracing::error!("[Plugin] Failed to commit unregister: {}", e);
         return core_err(
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            "Failed to unregister plugin",
+            &format!("Failed to unregister plugin: {}", e),
         );
     }
 

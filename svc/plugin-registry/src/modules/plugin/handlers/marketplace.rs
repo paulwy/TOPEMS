@@ -541,7 +541,7 @@ pub async fn create_review(
                 tracing::error!("Failed to commit review: {}", e);
                 return core_err(
                     axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                    "Failed to create review",
+                    &format!("Failed to save review: {}", e),
                 );
             }
             (
