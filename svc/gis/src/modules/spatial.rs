@@ -247,6 +247,7 @@ pub async fn intersect_analysis(
     .await
     {
         tracing::error!("记录空间分析失败: {}", e);
+        let _ = scope.rollback().await;
         return ApiResponse::from(TopemsError::internal("记录空间分析失败", e));
     }
 
@@ -365,6 +366,7 @@ pub async fn union_analysis(
     .await
     {
         tracing::error!("记录空间分析失败: {}", e);
+        let _ = scope.rollback().await;
         return ApiResponse::from(TopemsError::internal("记录空间分析失败", e));
     }
 

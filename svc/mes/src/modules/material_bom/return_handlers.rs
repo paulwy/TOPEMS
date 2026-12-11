@@ -590,6 +590,7 @@ pub async fn delete_material_return(
     .await
     {
         tracing::error!("清空物料退库明细失败: {}", e);
+        let _ = scope.rollback().await;
         return ApiResponse::server_error("清空物料退库明细失败");
     }
 
