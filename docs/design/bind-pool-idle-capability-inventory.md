@@ -1949,125 +1949,132 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（## v339（## v340（## v341（## v342（communication 地理围栏 GIS 回写收口，585/580，PR #1400）
+## v342（communication 地理围栏 GIS 回写收口，585/580，PR #1400）
 
 - `svc/communication/src/im_location.rs::create_geofence` 回写 gis_fence_id 改真实 500。
 - 登记：create_geofence 无 utoipa 注解、spec 缺 POST geofences（既有覆盖缺口）。
 - 写静默总量 99/71 → 98/70（A 62 / B 36）。
 
-communication webhook 测试投递台账收口，585/580，PR #1397）
+## v341（communication webhook 测试投递台账收口，585/580，PR #1397）
 
 - `svc/communication/src/notification_webhook.rs::test_webhook` 3 处（事件/投递台账 INSERT + 最近状态 UPDATE）改真实 500；注解补 500。
 - 写静默总量 101/72 → 99/71（A 63 / B 36）。
 
-communication 模板批量通知收口，585/580，PR #1396）
+## v340（communication 模板批量通知收口，585/580，PR #1396）
 
 - `svc/communication/src/notification_batch.rs` 2 处批任务建档/状态回写改真实 500；注解补 500。
 - 写静默总量 103/73 → 101/72（A 65 / B 36）。
 
-communication 通知渠道默认位与邮件通道收口，585/580，PR #1394）
+## v339（communication 通知渠道默认位与邮件通道收口，585/580，PR #1394）
 
 - `svc/communication/src/notification.rs` 2 处默认位清理改真实 500，邮件发送改显式 warn。
 - 登记：通知渠道创建/更新两个 handler 无 utoipa 注解、未进 spec（既有覆盖缺口）。
 - 写静默总量 105/74 → 103/73（A 67 / B 36）。
 
-审计登录日志收口，585/580，PR #1392）
+## v338（审计登录日志收口，585/580，PR #1392）
 
 - `svc/unified-core/src/modules/audit/login_log_handlers.rs` 3 处写路径改真实 500（其中删除/批量删除的 commit 置于 rows 判定之前，失败后原判断失效）。
 - 写静默总量 108/75 → 105/74（A 69 / B 36）。
 
-ticket 反馈兼容端点收口，585/580，PR #1391）
+## v337（ticket 反馈兼容端点收口，585/580，PR #1391）
 
 - `svc/ticket/src/feedback_compat.rs` 3 处写路径改真实 500、2 处读路径改 warn。
 - 写静默总量 111/76 → 108/75（A 69 / B 39）。
 
-scm 供应商评分考核链路收口，585/580，PR #1389）
+## v336（scm 供应商评分考核链路收口，585/580，PR #1389）
 
 - `svc/scm/src/modules/po_health_supplier_scorecard.rs` 3 处写路径改真实 500、2 处读路径改 warn。
 - 写静默总量 114/77 → 111/76（A 69 / B 42）。
 
-scm 采购健康度定向提醒收口，585/580，PR #1388）
+## v335（scm 采购健康度定向提醒收口，585/580，PR #1388）
 
 - `svc/scm/src/modules/po_health_owner_ping.rs` 2 处写路径改真实 500、1 处读路径改 warn。
 - 写静默总量 117/78 → 114/77（A 69 / B 45）。
 
-scm 采购健康度升级台账收口，585/580，PR #1387）
+## v334（scm 采购健康度升级台账收口，585/580，PR #1387）
 
 - `svc/scm/src/modules/po_health_followup_escalation.rs` 2 处写路径改真实 500、1 处读路径改 warn。
 - 写静默总量 120/79 → 117/78（A 69 / B 48）。
 
-mobile 用户资料/设置收口，585/580，PR #1385）
+## v333（mobile 用户资料/设置收口，585/580，PR #1385）
 
 - `svc/mobile/src/modules/user.rs` 3 处写路径改真实 500、6 处读路径改 warn；spec 补 PUT /api/mobile/user/profile、PUT /api/mobile/user/settings 500。
 - 发现 `update_user_status` 为占位实现（只判存在即回「用户状态已更新」），登记待 IAM 状态字段接入。
 - 写静默总量 123/80 → 120/79（A 69 / B 51）。
 
-mobile 巡逻记录收口，585/580，PR #1384）
+## v332（mobile 巡逻记录收口，585/580，PR #1384）
 
 - `svc/mobile/src/modules/patrol.rs` 3 处写路径改真实 500、2 处读路径改 warn；spec 补 PUT/DELETE /api/mobile/patrol-records/{id} 500。
 - 写静默总量 126/81 → 123/80（A 69 / B 54）。
 
-mobile 离线记录同步链路收口，585/580，PR #1383）
+## v331（mobile 离线记录同步链路收口，585/580，PR #1383）
 
 - `svc/mobile/src/modules/offline_records.rs` 3 处写路径 commit 改真实 500，1 处读路径改 warn；补 3 个写 op 的 500 契约。
 - 写静默总量 129/82 → 126/81（A 69 / B 57）。
 
-mobile 文档模块事务提交收口，585/580，PR #1382）
+## v330（mobile 文档模块事务提交收口，585/580，PR #1382）
 
 - `svc/mobile/src/modules/document.rs` 3 处写路径 commit 改真实 500，3 处读路径改 warn；补 3 个写 op 的 500 契约。
 - 写静默总量 132/83 → 129/82（A 69 / B 60）。
 
-lims 能力验证状态更新收口，585/580，PR #1381）
+## v329（lims 能力验证状态更新收口，585/580，PR #1381）
 
 - `svc/lims/src/modules/proficiency_testing.rs` 3 处写路径状态回写改真实 500；6 处读路径 `commit` 改 warn。
 - 写静默总量 135/84 → 132/83（A 69 / B 63）。
 
-erp 主数据冲突写结果收口，585/580，PR #1380）
+## v328（erp 主数据冲突写结果收口，585/580，PR #1380）
 
 - `svc/erp/src/modules/master_data_conflict.rs` 6 处写失败改真实 500（冲突持久化 2 处、`last_synced_at`、`apply_resolved_value` 3 处）。
 - spec：detect / resolve / auto-merge 三个 op 补 500，规模 4257/5784 不变。
 - 写静默总量 138/85 → 135/84（A 72 / B 63）。
 
-communication 摘要/定时通知写结果收口，585/580，PR #1379）
+## v327（communication 摘要/定时通知写结果收口，585/580，PR #1379）
 
 - `svc/communication/src/notification_digest.rs` 3 处丢弃 SQL 改真实 500（发送历史、last_sent_at、scheduled 置 sent），逐收件人插入改 match + 日志。
 - 写静默总量 141/86 → 138/85（A 75 / B 63）。
 
-scm 供应商挂料保存点语句收口，585/580，PR #1378）
+## v326（scm 供应商挂料保存点语句收口，585/580，PR #1378）
 
 - `svc/scm/src/modules/supplier_material_seed.rs` 4 处 SAVEPOINT 的 RELEASE / ROLLBACK TO 结果丢弃改真实 500。
 - 写静默总量 145/87 → 141/86（A 78 / B 63）。
 
-scm 供应商回执升级台账提交结果收口，585/580，PR #1377）
+## v325（scm 供应商回执升级台账提交结果收口，585/580，PR #1377）
 
 - `svc/scm/src/modules/po_health_receipt_escalation.rs` 6 处成功路径 `commit` 丢弃改真实 500。
 - 写静默总量 149/88 → 145/87（A 82 / B 63）。
 
-scm 采购健康会议待办提交结果收口，585/580，PR #1375）
+## v324（scm 采购健康会议待办提交结果收口，585/580，PR #1375）
 
 - `svc/scm/src/modules/po_health_followup.rs` 6 处 `commit` 结果丢弃：成功路径 4 处改真实 500，提前退出 2 处补日志保留 400。
 - 写静默总量 153/89 → 149/88（A 82 / B 67）。
 
-plugin-registry 简单 API 提交结果收口，585/580，PR #1374）
+## v323（plugin-registry 简单 API 提交结果收口，585/580，PR #1374）
 
 - `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs` 4 处写路径 `commit` 丢弃改真实 500（安装/卸载/启用/停用）。
 - 写静默总量 157/90 → 153/89（A 82 / B 71）。
 
-mes 班组与成员写结果收口，585/580，PR #1373）
+## v322（mes 班组与成员写结果收口，585/580，PR #1373）
 
 - `svc/mes/src/modules/team.rs` 4 处丢弃 SQL 改真实 500（成员批量插入、三处 `member_count` 回填）。
 - 写静默总量 161/91 → 157/90（A 82 / B 75）。
 
-flow 任务扩展动作写结果收口，585/580，PR #1363）
+## v321（flow 任务扩展动作写结果收口，585/580，PR #1363）
 
 - `svc/unified-core/src/modules/flow/task_extra.rs` 5 处丢弃 SQL 改真实 500（加签/会签备注、退回/跳转状态、任务表单历史）。
 - 写静默总量 166/92 → 161/91（A 86 / B 75）。
 
-搜索模块后台写入与清空最近搜索收口，585/580，PR #1362）
+## v320（搜索模块后台写入与清空最近搜索收口，585/580，PR #1362）
 
 - `svc/search/src/handlers.rs` 5 处写静默收口：后台 fire-and-forget 3 处 warn 化，`clear_recent` 4 处假成功改真实 500。
 - 写静默总量 171/93 → 166/92（A 91 / B 75）。
 
-邮件模块写结果收口，585/580，PR #1361）
+## v319（邮件模块写结果收口，585/580，PR #1361）
 
 `mail.rs` 5 处：4 处 error 日志（含 continue 跳过）、1 处计入 failed。写静默存量 171/93。
+
+## v343（analytics BI 对比分析/钻取历史写结果收口，585/580，PR #1403）
+
+- `bi/comparison_analysis.rs` 完成状态回写改真实 500，失败分支状态补偿改 warn；`bi/data_drilldown.rs` drill_down/roll_up 的历史 INSERT 两处改真实 500。
+- `bi/dataset.rs` 两处 `sqlx::query("ROLLBACK")` 判为 A 类误报（只读事务连接复位），改显式 warn 并停止计入。
+- 顺带修复本文件 v319–v342 节标题被挤成一行的结构损坏，按正文块重建独立标题。
+- 写静默总量 98/70 → 92/67（A 56 / B 36）。
