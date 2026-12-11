@@ -205,8 +205,21 @@ const checkPluginHealth = async (
   try {
     const response = await runtimeAxios.get(`/plugin-health/${code}/api/plugins/health`);
     const latency = Date.now() - startTime;
-    if (response.data?.data?.status) {
-      return { healthy: true, status: response.data.data.status, latency };
+    const payload = response.data as unknown;
+    // 网关未把 /plugin-health 转发到后端时，SPA 兜底会返回 index.html（HTTP 200 + text/html）。
+    // 这种响应既不是插件健康数据，也不代表插件可用，必须判为不可用而不是 healthy。
+    if (!payload || typeof payload !== 'object') {
+      apiLogger.warn(
+        `Plugin health for ${code} returned non-JSON payload (likely SPA fallback), treat as unhealthy`
+      );
+      return { healthy: false, status: 'invalid_response', latency };
+    }
+    const envelope = payload as { data?: { status?: string }; status?: string };
+    if (envelope.data?.status) {
+      return { healthy: true, status: envelope.data.status, latency };
+    }
+    if (envelope.status) {
+      return { healthy: true, status: envelope.status, latency };
     }
     return { healthy: true, status: 'running', latency };
   } catch (error: unknown) {
