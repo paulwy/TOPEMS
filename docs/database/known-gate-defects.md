@@ -452,4 +452,5 @@
 - **判定法**：看失败日志里那个 sha 是不是 `refs/pull/*/merge`（`gh api repos/.../pulls/<n> --jq .merge_commit_sha` 对得上即可）。对上就说明不是镜像坏了，而是「镜子里根本不该有这个对象」。
 - **处置**：这两个 job 的 checkout 固定 `ref: ${{ github.event.pull_request.head.sha || github.ref }}` —— 检出真实分支上的 head 提交（镜像里一定有）。语义上从「测 merged 结果」变成「测本分支」，与它们本身 `--changed-only` 的口径一致（它们只关心本分支改了哪些文件）。
 - **代价**：不再验证「与 main 合并后是否还能过」。这一条本来就由 `ci-fast` 之外的 `cargo check`/`cargo test`（用 merge 校验）承担；本条的取舍是「宁可少测一次合成状态，也不要让两条 gates 每次 PR 必红」。
-- **边界**：只改这两处（全历史 + PR 上必跑的两条）。其余 47 处 checkout 保持默认 ref，它们 depth-1 取 `refs/pull/*/merge` 时镜像缺 ref会回退代理 —— 这条另有旗标（见 K43 的宿主 shim 回退），本轮不动。
+- **边界**：同批改了 3 处 —— `error-silent-gate`、`gate-selftest` 与 `secret-scan` 的 gitleaks（后者另加一步 `git fetch --depth=1 origin <base.sha>`，否则 `base..head` 范围取不到）。其余 checkout 保持默认 ref（depth-1 取 merge ref 时靠宿主 shim 回退），本轮不动。
+- **镜像侧配合**：镜像仓开了 `uploadpack.allowReachableSHA1InWant` / `allowTipSHA1InWant`，这样 `git fetch origin <sha>` 能按裸 sha 取到「可达但不在任何 ref 上」的提交（实测 main 裸 sha：12.9s）。
