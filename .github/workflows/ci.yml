@@ -113,11 +113,19 @@ on:
 # 每条提交都把自己的上一条顶掉，实测（2026-12-10）28 次提交 → 30 条 cancelled、
 # 1 条 pending 冷冻 15 分钟，main 的 CI 一次都没跑起来。按 sha 分组后每条提交独立排队，
 # cancel-in-progress 对 push 仍为 false，互不取消；代价是 main 每提交多跑一轮。
+# [K42] 2026-12-11 决策 B（推翻 K32 的分组口径）：push/schedule 的组改回按 ref，同 ref 只留最新。
+# 触发原因：按 sha 时 main 每次推送都排一条 49-job 全量 run，队列只增不减——当日实测
+# 47~48 queued、17/17 lane 全忙、最老一条从 09:34 排到 15:00（5.5 小时）。sweep-stale-runs
+# 每 15 分钟扫一次追不上，且它只清「已被更新 sha 取代」的 queued，同 ref 仍堆着几十条历史。
+# 与 K32 的区别在于 cancel-in-progress 仍是 false：组内 1 running + 1 pending，新 run 顶掉的是
+# **排队中**那条，在跑的那条跑到结束——不会重演 12-07「合入拿不到门禁结论」那种掐 running。
+# 观察项：12-10 的 pending 冷冻若复现，成因是池占满后「running 但无 job 起跑」，与分组无关，
+# 处置见 K39 段落末尾的临场回退（把 cancel-in-progress 对 push 也置 true）。
 concurrency:
   # [K35] PR 按「仓库 + 分支」分组：同一 PR 再 push 时取消上一次的 run，避免一个分支
   # 同时挂着多条 38-job 的 run 把池吃满（2026-12-10 实测 18 条在跑的 PR run 里有 10 条
-  # 是同分支的历史 sha，全部在等槽）。main/develop 的 push 仍按 sha 分组，互不取消。
-  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.head.repo.full_name, github.event.pull_request.head.ref) || format('push-{0}', github.sha) }}-${{ github.event_name }}
+  # 是同分支的历史 sha，全部在等槽）。
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.head.repo.full_name, github.event.pull_request.head.ref) || github.ref }}-${{ github.event_name }}
   # [K39] 一律不自动取消：K35 的「同分支新 push 取消上一条」会把已经跑了
   # 10~20 分钟重活（Rust Tests / db-tests / 迁移演练）的 run 砍掉，槽位白烧，
   # 同一分支再从零重跑。改为只靠 `scripts/ci/sweep-stale-runs.py` 清「已被更新 sha
