@@ -74,16 +74,37 @@ tar xzf "$pkg" -C "$RELEASES"
 file "$stage/topems-server" | grep -q arm64 || fail "架构不是 arm64"
 log "[2/6] 解包: $stage"
 log "      $(grep -E '^(commit|toolchain)=' "$stage/VERSION" | tr '\n' ' ')"
-# ---------- 2.5 包来源校验（2026-12-08 新增）----------
+# ---------- 2.5 包来源校验（2026-12-08 新增，2026-12-11 改为硬校验）----------
 # 目的：拦住「在别的机器/本地分支构建、commit 根本不在 origin/main」的包。
-# 只做提示不阻断：构建端（air）可能在本地 origin/main 尚未 fetch 时出包。
+# 发布端只有 air：包内 built_by 必须是 fastlane@air*；commit 必须在 origin/main 祖先链上。
+# 判不了（本机无该 commit / 无 origin/main / git 不可用）时只告警，避免网络问题挡住发布。
+# 确需装非常规包时显式置 TOPEMS_ALLOW_UNVERIFIED_PKG=1。
+ALLOW_UNVERIFIED_PKG="${TOPEMS_ALLOW_UNVERIFIED_PKG:-0}"
 source_commit="$(grep '^commit=' "$stage/VERSION" 2>/dev/null | cut -d= -f2 || true)"
+source_built_by="$(grep '^built_by=' "$stage/VERSION" 2>/dev/null | cut -d= -f2- || true)"
+git -C "$REPO" fetch -q origin main >/dev/null 2>&1 || true
+if [ -n "$source_built_by" ]; then
+  case "$source_built_by" in
+    fastlane@air*) echo "      包来源校验：built_by=${source_built_by}" ;;
+    *)
+      if [ "$ALLOW_UNVERIFIED_PKG" = "1" ]; then
+        echo "警告：包 built_by=${source_built_by} 不是发布机 air，按 TOPEMS_ALLOW_UNVERIFIED_PKG=1 放行" >&2
+      else
+        fail "拒绝安装：包 built_by=${source_built_by} 不是发布机 air（发布端只有 air）"
+      fi
+      ;;
+  esac
+fi
 if [ -n "$source_commit" ]; then
   if ! git -C "$REPO" rev-parse --verify -q "${source_commit}^{commit}" >/dev/null 2>&1; then
     echo "警告：包 commit ${source_commit} 在本机仓库中不存在（构建端本地提交？）" >&2
   elif git -C "$REPO" rev-parse --verify -q origin/main >/dev/null 2>&1 \
      && ! git -C "$REPO" merge-base --is-ancestor "${source_commit}" origin/main >/dev/null 2>&1; then
-    echo "警告：包 commit ${source_commit} 不在本机 origin/main 上（ref 可能过期，或来自其它仓）" >&2
+    if [ "$ALLOW_UNVERIFIED_PKG" = "1" ]; then
+      echo "警告：包 commit ${source_commit} 不在 origin/main 祖先链上，按 ALLOW 放行" >&2
+    else
+      fail "拒绝安装：包 commit ${source_commit} 不在 origin/main 祖先链上（非主干代码不进生产）"
+    fi
   else
     echo "      包来源校验通过：commit=${source_commit} 在 origin/main 上"
   fi
