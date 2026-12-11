@@ -464,3 +464,11 @@
 - **处置**：① 清掉 9 个 workflow 里的注入（`self-hosted-gate-preflight` 的 job 级 env 随 #1440 删文件一并消失，另 `ci.yml` 只剩两行历史注释，本次一并收敛）；② 新增 `scripts/ci/check-no-git-mirror-env.py`，判据收敛到一句可判死的形态——**workflow/action 里出现任何 `GIT_CONFIG_*` 注入（`COUNT` / `KEY_n` / `VALUE_n` / `PARAMETERS` / `GLOBAL` / `SYSTEM`）即红**，不认域名、不认大小写、不认带引号的键名、不留下 `VALUE` 单删导致的半残 `COUNT`（git 2.56 下 `unable to parse command-line config`，exit 128）；另拦 `url.<非 github host>.insteadOf` 形态，`--selftest` 9 例反证；挂进 `gate-static-lite` 硬门禁与 lefthook pre-commit（`--changed-only`）。
 - **实测**：同口径下线前后 —— 宿主 `ls-remote` 27s/9.5s → **57–115ms**；depth-1 clone 108MB 12s（≈9MB/s），改前 672KB 要 43s（≈16KB/s）。
 - **边界**：`setup-rust` 的 protoc 与 `secret-scan` 的 gitleaks 二进制仍走镜像下载（属宿主 apt/出口受限的独立问题，与 git 传输无关，本次不动）。
+
+## K46 自托管 runner 的 `_work-*/_actions` 缓存损坏，`Set up job` 全域 "Access to the path ... is denied" —— MITIGATED（2026-12-11 登记）
+
+- **现象（2026-12-11 17:50–19:00 CST）**：所有 PR 的 `Glossary Gate` / `Secret Scan` / `CI` 在 `Set up job` 阶段就红，报 `One or more errors occurred. (Access to the path '/opt/gh/runner-2/_work-2/_actions/pnpm/action-setup/<sha>/...' is denied.)`，同一条报错里成批夹着 `._dist`、`._.gitattributes`、`._vendor` 这类 AppleDouble 残留名；ws09 上的三个 runner（`/opt/gh/runner-2`、`/opt/gh/runner-3`、`/home/tykj/actions-runner-9`）同症。
+- **排查（排除项）**：`_actions` 下无一个非 `tykj` 属主的文件、无 immutable、磁盘 344G 用 20%、inode 用 9%、内存 47G 用 5G；runner 进程确以 `tykj` 运行（`systemctl show -p WorkingDirectory` 与目录一一对应）。失败后该 `_actions` 早已被清空——损坏发生在解压 action 缓存那一刻，属进程内状态，不是磁盘权限，也不是整轮 `cancelled`。
+- **处置**：对上述三个 runner 执行 `systemctl stop <unit>` → `rm -rf <work>/_actions` → `systemctl start <unit>`。清缓存后重跑原失败 run：`Glossary Gate` 从 `completed/failure` 变 `completed/success`（attempt 2）；同一个 `Gitleaks Scan` job 的 `Set up job` 也从 failure 变 success。
+- **判定法**：红在 `Set up job`、日志成批出现 `Access to the path .../_actions/... is denied` 且文件名带 `._` 前缀 → 本条，清该 runner 的 `_actions`。**别与 K44 混判**：K44 是 `refs/pull/<n>/merge` 在局域网镜像里不存在导致 checkout 失败；K45 是「GitHub 不可达被当成镜像问题」的误诊。三条现象都是「一行代码没跑就红」，但修法完全不同。
+- **未定论**：`._*` 条目从哪来（action 仓库自带的 macOS 元数据，还是上一轮容器里以 root 写入后残留）没有定论。再犯时先查该 runner 上一轮 job 是否用容器/root 写过 `_actions`，把结论补进本节；在此之前按上面三步处理，不把它当代码问题记「不合入」。
