@@ -3126,6 +3126,22 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 105 处/74 文件 → **103 处/73 文件**（A 类 67 / B 类 36）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v339 585/580、nextest topems-communication 396 全过（2 skipped）。
 
+## 第一百一十四批：communication 模板批量通知批任务收口（v340，PR #1396）
+
+### 处理
+
+`svc/communication/src/notification_batch.rs`（`broadcast_with_template`）2 处 `let _ = sqlx::query(…)`：
+
+1. 建档 INSERT `core_notification_bulk_tasks` 失败被吞：任务无台账，`bulk_progress` 用 batch_id 查不到任何记录，而接口返回 success。
+2. 结尾 UPDATE `status / processed_count / failed_count / completed_at` 失败被吞：任务永远停在 `processing`，前端进度轮询拿不到终态。
+两处改 `error!` + `fail(500, …)`。逐收件人投递的 `Err` 分支已按 failed 计数 + `warn!`，属设计内部分失败，不改。
+
+3. 注解：`broadcast_with_template` 原只声明 200，补 500（spec 已含 500，未动）。
+
+### 本批结论（第 114 批）
+
+写操作静默 103 处/73 文件 → **101 处/72 文件**（A 类 65 / B 类 36）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v340 585/580、nextest topems-communication 396 全过（2 skipped）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
