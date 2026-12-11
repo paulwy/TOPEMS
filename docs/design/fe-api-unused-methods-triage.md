@@ -2916,6 +2916,22 @@ utoipa：`create_team`（POST /api/mes/teams）、`add_team_member`（POST /api/
 
 写操作静默 145 处/87 文件 → **141 处/86 文件**（A 类 78 / B 类 63）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v326 585/580（P0 0 / P1 2）、nextest topems-scm 1087 全过。
 
+## 第一百零一批：communication 摘要/定时通知写结果静默收口（v327，PR #1379）
+
+### 处理
+
+`svc/communication/src/notification_digest.rs`：
+
+1. `send_digest` 成功路径两条写入：`core_notification_digest_history`（status='sent'）、`core_notification_digests SET last_sent_at` → 改 `if let Err` + `tracing::error!` + `fail(500)`。历史丢失等于摘要发送无审计；`last_sent_at` 不更新会让下一次发送判断依据失真。
+2. `send_scheduled` 成功路径置 `core_notification_scheduled.status = 'sent'` → 同上。标记失败会让定时任务按原计划重复发送同一条通知。
+3. 两处逐收件人插入原为 `if let Ok(r) = r { count += … }`（失败即静默跳过且不计入计数）→ 改 `match`：`Ok` 累加、`Err` 记 `tracing::error!` 后继续处理其余收件人。单收件人失败不应中断整批，但也不能无声丢失。
+
+`send_digest` / `send_scheduled` 两个 op 的 utoipa 注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 101 批）
+
+写操作静默 141 处/86 文件 → **138 处/85 文件**（A 类 75 / B 类 63）。本文件 A/B 类归零。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v327 585/580（P0 0 / P1 2）、nextest topems-communication 396 全过（2 skipped）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
