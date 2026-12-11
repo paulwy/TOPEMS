@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：138 处 / 85 个文件（A 类 75，B 类 63）
+## 现状：135 处 / 84 个文件（A 类 72，B 类 63）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 3 | `svc/erp/src/modules/master_data_conflict.rs` |
 | 3 | `svc/lims/src/modules/proficiency_testing.rs` |
 | 3 | `svc/mobile/src/modules/document.rs` |
 | 3 | `svc/mobile/src/modules/offline_records.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/scm/src/modules/price_comparison.rs` |
 | 2 | `svc/search/src/projection.rs` |
 | 2 | `svc/unified-core/src/modules/file/upload.rs` |
+| 2 | `svc/unified-core/src/modules/flow/form.rs` |
 
 ## 明细（A 类）
 
@@ -80,9 +80,6 @@
 | `svc/crm/src/modules/aftersales.rs:147` | `let _ = sqlx::query(` |
 | `svc/crm/src/modules/rfm.rs:403` | `let _ = sqlx::query("DELETE FROM crm.rfm_results WHERE tenant_id = $1")` |
 | `svc/crm/src/modules/rfm.rs:409` | `let _ = sqlx::query(` |
-| `svc/erp/src/modules/master_data_conflict.rs:286` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/erp/src/modules/master_data_conflict.rs:325` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/erp/src/modules/master_data_conflict.rs:351` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/erp/src/modules/master_data_lifecycle.rs:81` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/erp/src/modules/master_data_quality_rules.rs:717` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/erp/src/modules/master_data_version.rs:346` | `let _ = sqlx::query(` |
