@@ -118,7 +118,12 @@ concurrency:
   # 同时挂着多条 38-job 的 run 把池吃满（2026-12-10 实测 18 条在跑的 PR run 里有 10 条
   # 是同分支的历史 sha，全部在等槽）。main/develop 的 push 仍按 sha 分组，互不取消。
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.head.repo.full_name, github.event.pull_request.head.ref) || format('push-{0}', github.sha) }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # [K39] 一律不自动取消：K35 的「同分支新 push 取消上一条」会把已经跑了
+  # 10~20 分钟重活（Rust Tests / db-tests / 迁移演练）的 run 砍掉，槽位白烧，
+  # 同一分支再从零重跑。改为只靠 `scripts/ci/sweep-stale-runs.py` 清「已被更新 sha
+  # 取代的 queued/pending run」（它不碰 in_progress），这样每条跑起来的 run 都能跑完
+  # 并给出结论，过期排队由 15 分钟一次的清扫器收敛。
+  cancel-in-progress: false
 
 env:
   # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
@@ -1181,7 +1186,11 @@ jobs:
     needs: [changes, rust-lint, cargo-check]
     # 2026-12-07：push 上跳过 Coverage（最贵的全量插桩），把 push 的结论锁定在
     # lint / gates / cargo check / Rust Tests；Coverage 由 PR、夜间 schedule、手动 dispatch 覆盖。
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && ((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # [K39] Coverage 从 PR 上撤掉：llvm-cov 全量插桩单次 83 分钟（2026-11 实测
+    # ws09 日志 03:58→05:21），占 17 个槽里的 1 个整整一小时四十分钟；而 PR 每 push
+    # 都会触发一次，等于把最贵的作业放在最容易重复消费的位置。正确性由 cargo-check /
+    # Rust Tests / db-tests 在 PR 上守，覆盖率回归交给夜间 schedule + 手动 dispatch。
+    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     timeout-minutes: 110
     services:
