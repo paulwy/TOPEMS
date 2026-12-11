@@ -138,7 +138,10 @@ pub struct AutoMergeRequest {
     path = "/api/erp/master-data-refs/conflicts/detect",
     tag = "Master Data",
     operation_id = "detect_conflicts",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "内部错误（写库/应用解决值/提交失败）"),
+    ),
 )]
 pub async fn detect_conflicts(
     State(state): State<ApiState>,
@@ -283,7 +286,7 @@ pub async fn detect_conflicts(
             auto_resolved += 1;
 
             // 持久化冲突记录到数据库
-            let _ = sqlx::query(only_own_schema_query!(
+            if let Err(e) = sqlx::query(only_own_schema_query!(
                 "erp",
                 r#"INSERT INTO erp.erp_master_data_conflicts
                    (id, master_data_id, domain, conflict_type, field_name,
@@ -306,23 +309,31 @@ pub async fn detect_conflicts(
             .bind(now)
             .bind(&conflict.resolved_by)
             .execute(&mut **txn)
-            .await;
+            .await
+            {
+                tracing::error!(error = %e, "持久化自动解决冲突失败");
+                return ApiResponse::server_error("持久化自动解决冲突失败");
+            }
 
             // 应用解决值到本地主数据引用
-            let _ = apply_resolved_value(
+            if let Err(e) = apply_resolved_value(
                 txn,
                 &state.db,
                 &conflict.master_data_id,
                 &conflict.field_name,
                 &conflict.remote_value,
             )
-            .await;
+            .await
+            {
+                tracing::error!(error = %e, "应用解决值失败（冲突检测）");
+                return ApiResponse::server_error("应用解决值失败（冲突检测）");
+            }
         } else {
             conflict.status = "pending_review".into();
             manual_review_required += 1;
 
             // 持久化待审查冲突
-            let _ = sqlx::query(only_own_schema_query!(
+            if let Err(e) = sqlx::query(only_own_schema_query!(
                 "erp",
                 r#"INSERT INTO erp.erp_master_data_conflicts
                    (id, master_data_id, domain, conflict_type, field_name,
@@ -342,13 +353,17 @@ pub async fn detect_conflicts(
             .bind(&conflict.merge_strategy)
             .bind(now)
             .execute(&mut **txn)
-            .await;
+            .await
+            {
+                tracing::error!(error = %e, "持久化待审查冲突失败");
+                return ApiResponse::server_error("持久化待审查冲突失败");
+            }
         }
     }
 
     // 4. 如果有自动解决的冲突，更新本地数据的 last_synced_at
     if auto_resolved > 0 {
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "erp",
             r#"UPDATE erp.erp_master_data_refs SET last_synced_at = $1, updated_at = $1
                WHERE master_data_id = $2 AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)"#
@@ -356,7 +371,10 @@ pub async fn detect_conflicts(
         .bind(now)
         .bind(&req.master_data_id)
         .execute(&mut **txn)
-        .await;
+        .await {
+            tracing::error!(error = %e, "更新主数据引用同步时间失败");
+            return ApiResponse::server_error("更新主数据引用同步时间失败");
+        }
     }
 
     if let Some(t) = guard.take() {
@@ -558,7 +576,10 @@ pub async fn get_conflict(
     path = "/api/erp/master-data-refs/conflicts/{conflict_id}/resolve",
     tag = "Master Data",
     operation_id = "resolve_conflict",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "内部错误（写库/应用解决值/提交失败）"),
+    ),
 )]
 pub async fn resolve_conflict(
     State(state): State<ApiState>,
@@ -614,14 +635,18 @@ pub async fn resolve_conflict(
     }
 
     // 3. 应用解决值到本地主数据引用
-    let _ = apply_resolved_value(
+    if let Err(e) = apply_resolved_value(
         txn,
         &state.db,
         &master_data_id,
         &field_name,
         &req.resolved_value,
     )
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "应用解决值失败（手工解决）");
+        return ApiResponse::server_error("应用解决值失败（手工解决）");
+    }
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -651,7 +676,10 @@ pub async fn resolve_conflict(
     path = "/api/erp/master-data-refs/conflicts/{conflict_id}/auto-merge",
     tag = "Master Data",
     operation_id = "auto_merge_conflict",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "内部错误（写库/应用解决值/提交失败）"),
+    ),
 )]
 pub async fn auto_merge_conflict(
     State(state): State<ApiState>,
@@ -739,14 +767,18 @@ pub async fn auto_merge_conflict(
     }
 
     // 4. 应用解决值
-    let _ = apply_resolved_value(
+    if let Err(e) = apply_resolved_value(
         txn,
         &state.db,
         &master_data_id,
         &field_name,
         &resolved_value,
     )
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "应用解决值失败（自动合并）");
+        return ApiResponse::server_error("应用解决值失败（自动合并）");
+    }
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

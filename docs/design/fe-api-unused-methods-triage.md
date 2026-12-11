@@ -2932,6 +2932,27 @@ utoipa：`create_team`（POST /api/mes/teams）、`add_team_member`（POST /api/
 
 写操作静默 141 处/86 文件 → **138 处/85 文件**（A 类 75 / B 类 63）。本文件 A/B 类归零。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v327 585/580（P0 0 / P1 2）、nextest topems-communication 396 全过（2 skipped）。
 
+## 第一百零二批：erp 主数据冲突写结果静默收口（v328，PR #1380）
+
+### 处理
+
+`svc/erp/src/modules/master_data_conflict.rs` 6 处：
+
+1. `detect_conflicts`：
+   - 自动解决分支 INSERT `erp.erp_master_data_conflicts` → 「持久化自动解决冲突失败」+ 500；
+   - `apply_resolved_value` 应用解决值 → 「应用解决值失败（冲突检测）」+ 500；
+   - 待审查分支 INSERT 冲突 → 「持久化待审查冲突失败」+ 500；
+   - `auto_resolved > 0` 时 UPDATE `erp_master_data_refs.last_synced_at` → 「更新主数据引用同步时间失败」+ 500。
+2. `resolve_conflict` / `auto_merge_conflict` 的 `apply_resolved_value` 调用 → 500。
+
+`apply_resolved_value` 签名 `-> Result<(), sqlx::Error>`，内部逐字段 `UPDATE … ?` 传播；原调用写成 `let _ = apply_resolved_value(...)`，等于「冲突状态已推进、本地主数据引用没改」也照样返回成功，两侧数据长期分叉且无任何告警。
+
+utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 op 此前只声明 200，补 500；`docs/api/openapi.json` 同步补，递归比对只新增这三个键，规模 4257/5784 不变。
+
+### 本批结论（第 102 批）
+
+写操作静默 138 处/85 文件 → **135 处/84 文件**（A 类 72 / B 类 63）。本文件 A/B 类归零。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v328 585/580（P0 0 / P1 2）、nextest topems-erp 1901 全过（1 skipped）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
