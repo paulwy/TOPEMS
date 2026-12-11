@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：75 处 / 58 个文件（A 类 39，B 类 36）
+## 现状：71 处 / 56 个文件（A 类 37，B 类 34）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -25,8 +25,6 @@
 | 2 | `svc/mobile/src/modules/media.rs` |
 | 2 | `svc/mobile/src/modules/missing_endpoints.rs` |
 | 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
-| 2 | `svc/scm/src/modules/mrp_suggestion_order.rs` |
-| 2 | `svc/scm/src/modules/po_health_alerts.rs` |
 | 2 | `svc/scm/src/modules/po_health_due_request.rs` |
 | 2 | `svc/scm/src/modules/po_health_escalation_notice.rs` |
 | 2 | `svc/scm/src/modules/po_health_supplier_receipt.rs` |
@@ -58,6 +56,8 @@
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs` |
 | 1 | `svc/pm/src/modules/document.rs` |
+| 1 | `svc/portal/src/modules/help/faq.rs` |
+| 1 | `svc/portal/src/modules/help/guide.rs` |
 
 ## 明细（A 类）
 
@@ -84,8 +84,6 @@
 | `svc/portal/src/modules/help/faq.rs:207` | `let _ = sqlx::query!(` |
 | `svc/portal/src/modules/help/guide.rs:420` | `let _ = sqlx::query!(` |
 | `svc/scm/src/modules/delivery_receipt.rs:998` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/scm/src/modules/mrp_suggestion_order.rs:544` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/scm/src/modules/mrp_suggestion_order.rs:559` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/scm/src/modules/price_comparison.rs:1045` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/scm/src/modules/price_comparison.rs:1285` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/scm/src/modules/purchase_inquiry.rs:1026` | `let _ = sqlx::query(only_own_schema_query!(` |
@@ -128,8 +126,6 @@
 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs:382` | `let _ = scope.commit().await;` |
 | `svc/scm/src/modules/contract_quota_guard.rs:592` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_actions.rs:535` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_alerts.rs:408` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_alerts.rs:483` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_closure_audit.rs:524` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_due_request.rs:358` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_due_request.rs:532` | `let _ = t.commit().await;` |

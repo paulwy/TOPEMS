@@ -405,7 +405,10 @@ pub(crate) async fn save_prefs(
         return ApiResponse::from(TopemsError::internal("整改订阅写入失败", e));
     }
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("整改订阅保存提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改订阅保存失败", e));
+        }
     }
 
     ApiResponse::success(
@@ -480,7 +483,10 @@ pub(crate) async fn ack(
         return ApiResponse::from(TopemsError::internal("标记已读失败", e));
     }
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("整改订阅已读标记提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("整改订阅已读标记失败", e));
+        }
     }
 
     ApiResponse::success(
