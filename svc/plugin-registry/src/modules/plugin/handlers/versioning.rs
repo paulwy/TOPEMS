@@ -383,7 +383,7 @@ pub async fn rollback_plugin_version(
                 tracing::error!("[Plugin] Failed to commit version rollback: {}", e);
                 return core_err(
                     axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                    "Rollback failed",
+                    &format!("Rollback failed: {}", e),
                 );
             }
             let rollback_result = RollbackResult {
