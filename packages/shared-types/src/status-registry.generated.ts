@@ -816,7 +816,6 @@ export const UNCONSTRAINED_STATUS_COLUMNS = [
   'pdm.pdm_versions.status',
   'pdm.pdm_workflow_instances.status',
   'pdm.pdm_workflows.status',
-  'plugin_finance.accounting_subjects.status',
   'pm.acceptance_plans.status',
   'pm.acceptance_records.status',
   'pm.acceptances.status',

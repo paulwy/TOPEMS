@@ -152,5 +152,5 @@ entries:
     rows_at_registration: 0
     code_refs: 0
     status: archived
-    prod_action: none
-    decommission_requires: "同上"
+    prod_action: "dropped-20261212051240"
+    decommission_requires: "已下线：20261212051240 DROP TABLE plugin_finance.accounting_subjects + DROP SCHEMA plugin_finance（票据 PLUGIN-FINANCE-ACCOUNTING-SUBJECTS-DROP；两库 0 行，权威表 finance.accounting_subjects 未动）"

@@ -2528,6 +2528,54 @@
     },
     {
       "schema": "erp",
+      "table": "consolidation_account_mapping",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "consolidation_account_mapping_tenant_delete",
+          "cmd": "DELETE",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))",
+          "with_check": ""
+        },
+        {
+          "name": "consolidation_account_mapping_tenant_insert",
+          "cmd": "INSERT",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "",
+          "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))"
+        },
+        {
+          "name": "consolidation_account_mapping_tenant_select",
+          "cmd": "SELECT",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))",
+          "with_check": ""
+        },
+        {
+          "name": "consolidation_account_mapping_tenant_update",
+          "cmd": "UPDATE",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))",
+          "with_check": "((tenant_id = erp.group_tenant_of((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)) OR (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))"
+        }
+      ]
+    },
+    {
+      "schema": "erp",
       "table": "consolidation_report_lines",
       "rls_enabled": true,
       "force_rls": true,
@@ -11125,24 +11173,6 @@
     {
       "schema": "pdm",
       "table": "pdm_workflows",
-      "rls_enabled": true,
-      "force_rls": true,
-      "policies": [
-        {
-          "name": "rls_tenant_isolation",
-          "cmd": "ALL",
-          "permissive": true,
-          "roles": [
-            "public"
-          ],
-          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
-          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
-        }
-      ]
-    },
-    {
-      "schema": "plugin_finance",
-      "table": "accounting_subjects",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
