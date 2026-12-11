@@ -26,9 +26,9 @@ env:
   NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
   # NODE_MIRROR 环境变量自 setup-node v4 起已不再读取，别再用。
-  # self-hosted lane 分流：github.com 直连不稳，统一走 ghfast.top 只读镜像（public 仓）
+  # self-hosted lane 分流：github.com 直连不稳，统一走 ghproxy.net 只读镜像（public 仓）
   GIT_CONFIG_COUNT: "1"
-  GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
+  GIT_CONFIG_KEY_0: url.https://ghproxy.net/https://github.com/.insteadOf
   GIT_CONFIG_VALUE_0: https://github.com/
 
 jobs:

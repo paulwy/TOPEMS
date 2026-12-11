@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 90
     env:
       GIT_CONFIG_COUNT: 1
-      GIT_CONFIG_KEY_0: url.https://ghfast.top/https://github.com/.insteadOf
+      GIT_CONFIG_KEY_0: url.https://ghproxy.net/https://github.com/.insteadOf
       GIT_CONFIG_VALUE_0: https://github.com/
     steps:
       - name: Preinstall protoc from mirror
@@ -25,7 +25,7 @@ jobs:
             echo "protoc already present: $(protoc --version)"; exit 0
           fi
           curl -fsSL -o "$RUNNER_TEMP/protoc.zip" \
-            https://ghfast.top/https://github.com/protocolbuffers/protobuf/releases/download/v28.3/protoc-28.3-linux-x86_64.zip
+            https://ghproxy.net/https://github.com/protocolbuffers/protobuf/releases/download/v28.3/protoc-28.3-linux-x86_64.zip
           python3 -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/protoc.zip').extractall('$RUNNER_TEMP/protoc')"
           chmod +x "$RUNNER_TEMP/protoc/bin/protoc"
           echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
