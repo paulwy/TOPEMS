@@ -3627,8 +3627,15 @@ jobs:
     # 它们排在长 job 队尾，7 个自托管 lane 被 42 条 main run 占满后永远轮不到，run 无法
     # 终态 → 分支保护拿不到绿 → 继续 push → 队列更长。托管侧单次 1~2 分钟，public 仓不计量。
     # 与 main-guard.yml 的取舍一致：监控池子的东西不能依赖池子可用。
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # [K38 更正 · 2026-12-11] 托管 runner 在本仓不可用：实测同一条 main run
+    # `48691448470`，`Detect Changes` 在托管 runner 上 checkout 花了 **9 分 25 秒**
+    # （01:36:02→01:45:27），而 `ci-fast` 的 checkout 连续 3 次
+    # `error: N bytes of body are still expected / fetch-pack: unexpected disconnect /
+    # fatal: early EOF`（job 149537377345 同类日志），整条 run 因此只有 ci-fast 红。
+    # 仓大 + 托管到 github.com 的链路不稳，托管 checkout 既慢又截断，故回到自托管
+    # （repo 常驻、增量 fetch 秒级）；排队问题已由 K36/K37 的清扫器把队列压下来。
+    runs-on: [self-hosted, linux, x64, topems-ci]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
