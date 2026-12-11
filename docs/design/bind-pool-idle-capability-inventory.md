@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（plugin-registry 简单 API 提交结果收口，585/580，PR #1374）
+## v319（## v320（## v321（## v322（## v323（## v324（scm 采购健康会议待办提交结果收口，585/580，PR #1375）
+
+- `svc/scm/src/modules/po_health_followup.rs` 6 处 `commit` 结果丢弃：成功路径 4 处改真实 500，提前退出 2 处补日志保留 400。
+- 写静默总量 153/89 → 149/88（A 82 / B 67）。
+
+plugin-registry 简单 API 提交结果收口，585/580，PR #1374）
 
 - `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs` 4 处写路径 `commit` 丢弃改真实 500（安装/卸载/启用/停用）。
 - 写静默总量 157/90 → 153/89（A 82 / B 71）。
