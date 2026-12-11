@@ -154,7 +154,20 @@ if [ -f "$BASE/bin/topems-server" ]; then
   fi
 fi
 
-# 8) 脚本变量展开隐患：$VAR 紧跟非 ASCII（中文括号）会被 bash 吞进变量名，
+# 8) 前端发布来源：dist/current 必须是 publish-web.sh 发的（有 VERSION + 发布日志）
+#    2026-12-11 两次手工 ln -sfn 切 current，既无 VERSION 也无日志，线上跑哪份代码查无凭据。
+VERIFY_WEB="$BASE/scripts/release/verify-web-release.sh"
+if [ -x "$VERIFY_WEB" ]; then
+  if WEBOUT="$(bash "$VERIFY_WEB" 2>&1)"; then
+    ok "前端发布来源合规（${WEBOUT#OK }）"
+  else
+    bad "前端 current 不是脚本发布：${WEBOUT#FAIL: }"
+  fi
+else
+  warn "缺 scripts/release/verify-web-release.sh，跳过前端发布来源校验"
+fi
+
+# 9) 脚本变量展开隐患：$VAR 紧跟非 ASCII（中文括号）会被 bash 吞进变量名，
 #    set -u 下报 unbound variable，且只出现在报错分支——真故障时脚本自己先崩
 HITS=$(python3 - "$BASE/scripts" <<'PY'
 import re,sys,glob,os
