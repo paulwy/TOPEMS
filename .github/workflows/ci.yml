@@ -195,6 +195,8 @@ jobs:
       desktop: ${{ steps.decide.outputs.desktop }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Detect changed paths
         uses: dorny/paths-filter@v4
@@ -350,6 +352,8 @@ jobs:
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -391,6 +395,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -450,6 +456,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Translated MenuItem value gate
         run: node scripts/ci/check-translated-form-values.mjs
@@ -472,6 +480,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Schema prefix gate
         run: node scripts/ci/check-schema-prefix.mjs
@@ -525,6 +535,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install shellcheck
         run: command -v shellcheck >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck; }
@@ -558,6 +570,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # 自托管（WS04 WSL2）与托管 runner 的 python3 形态不同：WS04 的 /usr/bin/python3 没有 pip，
       # 直接 pip install 会以 “No module named pip” 报红。先探测已装（多数镜像预装 PyYAML），
@@ -680,6 +694,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0  # 需要 tag 历史供 generate-changelog.py 定位最近 tag
       - name: Run CHANGELOG release check
         run: ./scripts/release.sh check
@@ -708,6 +723,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0  # 需要 tag 对象本体（%(contents) 取 annotation）
 
       - name: Verify ledger attestation from tag annotation
@@ -734,6 +750,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -770,6 +788,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -822,6 +842,8 @@ jobs:
         run: |
           echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: ./.github/actions/setup-rust
         with:
           cache-prefix: "db-tests-2026-11-19"
@@ -981,6 +1003,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install postgresql-client + psycopg2
         run: |
@@ -1008,6 +1032,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Run status provenance gate (fail on values backend never produces)
         run: node scripts/ci/check-status-provenance.mjs --gate
@@ -1029,6 +1055,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -1053,6 +1081,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Run core-menu tenant gate (ratchet, fail on new)
         run: node scripts/ci/check-core-menu-tenant.mjs --gate
@@ -1097,6 +1127,8 @@ jobs:
         run: |
           echo "DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: ./.github/actions/setup-rust
         with:
           enable-sccache: 'false'
@@ -1159,6 +1191,8 @@ jobs:
           echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
           echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -1308,6 +1342,8 @@ jobs:
           echo "TEST_DATABASE_URL=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
           echo "TOPEMS_TEST_DSN=postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -1408,6 +1444,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -1446,6 +1484,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -1485,6 +1525,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -1593,6 +1635,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -1647,6 +1691,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -1723,6 +1769,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -1922,6 +1970,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -2043,6 +2093,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -2142,6 +2194,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -2201,6 +2255,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -2291,6 +2347,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -2375,6 +2433,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -2416,6 +2476,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -2532,6 +2594,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -2625,6 +2689,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -2696,6 +2762,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -2740,6 +2808,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -2804,6 +2874,8 @@ jobs:
           # DATABASE_URL；导出 PGPORT，让 libpq 默认端口也指向随机宿主端口（#1270 遗漏）。
           echo "PGPORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Static check — migration naming convention
         run: node scripts/check-migration-names.mjs --strict
@@ -3025,6 +3097,8 @@ jobs:
           # 必须显式导出 PGPORT，否则基线重建会连到宿主默认 5432（#1270 遗漏）。
           echo "PGPORT=${{ job.services.postgres.ports['5432'] }}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -3108,6 +3182,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -3353,6 +3429,8 @@ jobs:
       # ────────────────────────────────────────────────────────────────────
       - name: Checkout (for SQLx cache freshness check)
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup Node.js (for SQLx cache freshness check)
         uses: actions/setup-node@v5
@@ -3491,6 +3569,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Run schema boundary check (Python · per-service ownership lint)
         run: python3 scripts/check_schema_boundary.py
@@ -3523,6 +3603,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       # W2-D2 已移除各服务启动期 schema_defense/DDL，schema 所有权归迁移；
       # 原 26 服务启动自检全部为 N/A，且冷编译需 45+ 分钟。这里改为静态
@@ -3551,6 +3633,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install postgresql-client (pg_isready + psql)
         run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
@@ -3629,6 +3713,8 @@ jobs:
     runs-on: [self-hosted, linux, x64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install python yaml
         run: python3 -c 'import yaml' 2>/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3-yaml; }
@@ -3749,6 +3835,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: 汇总上游轻量门禁结论
         run: |
