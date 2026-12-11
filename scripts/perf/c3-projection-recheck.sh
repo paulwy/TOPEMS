@@ -42,8 +42,11 @@ if [[ -z "$PSQL" || ! -x "$PSQL" ]]; then
 fi
 
 # 匹配规则按语句开头的规范化文本，而不是 queryid：queryid 会随语句文本/统计代次变化，
-# 而开头签名稳定。不能用更宽的 "含 core_permissions + array_agg + p.id = ANY"：
-# 会话用户信息查询也内嵌了同一条投影子查询，会把那条 159 次 / 11.63ms 的语句误采成投影本身。
+# 而开头签名稳定。**这个 LIKE 前缀是唯一定位手段——前缀一变（例如 SELECT 列表改了、
+# AS permissions 换了别名），采集就静默断流，日志不再增长但 launchd 仍然显示 exit 0**，
+# 所以改动投影 SQL 时必须同步改这里，并跑一次 --check 确认还能命中。
+# 不能用更宽的 "含 core_permissions + array_agg + p.id = ANY"：会话用户信息查询也内嵌了
+# 同一条投影子查询，会把那条 159 次 / 11.63ms 的语句误采成投影本身。
 # 要采的是独立的投影语句：SELECT COALESCE(ARRAY_AGG(DISTINCT p.code), $n) AS permissions
 # FROM public.core_permissions p WHERE p.id = ANY (...)。
 read_stats() {
