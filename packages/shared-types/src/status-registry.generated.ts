@@ -135,6 +135,7 @@ export const STATUS_CONSTRAINTS = {
     'pending_destruction',
     'rejected',
   ],
+  'finance.accounting_subjects.status': ['active', 'disabled'],
   'finance.budgets.status': ['active', 'archived', 'exhausted', 'frozen', 'inactive'],
   'finance.core_finance_accounts.status': [
     'acknowledged',
@@ -652,7 +653,6 @@ export const UNCONSTRAINED_STATUS_COLUMNS = [
   'erp.sales_orders.status',
   'erp.vehicle_requests.status',
   'erp.vehicles.status',
-  'finance.accounting_subjects.status',
   'finance.core_finance_payment_items.write_off_status',
   'finance.core_finance_payment_workflow.status',
   'finance.core_finance_payments.status',

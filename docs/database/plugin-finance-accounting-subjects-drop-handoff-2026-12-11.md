@@ -4,7 +4,7 @@
 
 口径前提：迁移只由 xingzhai 生成、air 只应用；生产只读；`iam` 禁动区。
 
-> **仓库侧状态（2026-12-12）**：第一部分（整表 + 空 schema 下线）已落成迁移 `20261212051240_drop_plugin_finance_accounting_subjects.sql`，并同批改完下文列出的 8 处；分支 `chore/finance-drop-plugin-finance-accounting-subjects` 已推送、PR 待评审（严禁自审自合）。本地 dev 已应用并验收（`to_regclass` 为 NULL、`pg_namespace` 无 `plugin_finance`）。生产落库仍按本文件走 apply-forward 窗口。第二部分（`status` 值集）未纳入本次，仍等业务确认没有第三个值。
+> **仓库侧状态（2026-12-12）**：第一部分（整表 + 空 schema 下线）已落成迁移 `20261212051240_drop_plugin_finance_accounting_subjects.sql`，并同批改完下文列出的 8 处；分支 `chore/finance-drop-plugin-finance-accounting-subjects` 已推送、PR 待评审（严禁自审自合）。本地 dev 已应用并验收（`to_regclass` 为 NULL、`pg_namespace` 无 `plugin_finance`）。生产落库仍按本文件走 apply-forward 窗口。第二部分（`status` 值集）已由 PR #1526（栈在 #1522 之上）落成迁移 `20261212055622`：值集 `active`/`disabled`，判据是前端静态 select、后端默认值、种子数据三方一致，另附历史借用集已撤回的说明；将来若有第三值，先改代码再改约束。
 
 ---
 

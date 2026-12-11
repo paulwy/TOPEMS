@@ -1,6 +1,6 @@
 {
   "description": "状态值集分类：primitive 指可复用的基元枚举名，null 表示该值集是业务专用（不提炼基元）。新增值集必须在此登记，否则 check-status-enums 失败。",
-  "set_count": 104,
+  "set_count": 105,
   "sets": {
     ",|active,inactive,deleted": {
       "primitive": null,
@@ -267,6 +267,12 @@
         "public.core_menus.status",
         "public.core_tenant_users.status",
         "public.core_workflows.status"
+      ]
+    },
+    "active|disabled": {
+      "primitive": null,
+      "tables": [
+        "finance.accounting_subjects.status"
       ]
     },
     "active|error|inactive": {

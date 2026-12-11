@@ -5206,3 +5206,10 @@ backfilled_legacy_versions:
     effect: "DROP TABLE plugin_finance.accounting_subjects（finance.accounting_subjects 的 14 列同构影子副本，dev/prod 均 0 行、无入向外键、无视图/物化视图/函数依赖、运行时零引用）+ DROP SCHEMA plugin_finance（删表后为空；该 schema 下其余 6 张表已在 2026-11-30 那轮归档）。"
     destructive_scan: "1 条 DROP TABLE IF EXISTS（带 destructive-gate: allow、kind=DROP TABLE、rows-at-review=0、expires=2027-05-31、ticket PLUGIN-FINANCE-ACCOUNTING-SUBJECTS-DROP）+ 1 条 DROP SCHEMA IF EXISTS（无 CASCADE，残留对象会报错而非被连带删除）。无 DELETE/UPDATE/TRUNCATE。"
     note: "同 PR 同步：lib/shared-boundary 示例改用 finance.accounting_subjects、scripts/db/rls-app-grants.sql 去掉 7 张已下线 plugin 表与不存在的 unified_core.documents、database/scripts/bootstrap_schemas.sql 去掉 plugin_finance、table_archive_register 该条 prod_action 指向本票据、rls_policy_expected 926/992→925/991。施工单见 docs/database/plugin-finance-accounting-subjects-drop-handoff-2026-12-11.md。"
+  - version: "20261212055622"
+    file: "database/migrations/20261212055622_finance_accounting_subjects_status_check.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）"
+    effect: "给 finance.accounting_subjects.status 挂值集 CHECK（active/disabled）：先 DO 块判表存在、判无第三值、判约束未存在，再 ADD CONSTRAINT ... NOT VALID 并 VALIDATE。0 行表 VALIDATE 即时通过；既有行不受影响，后续写入只允许两值。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD CONSTRAINT ... CHECK (NOT VALID) + VALIDATE CONSTRAINT，不改列类型、不加默认值。"
+    note: "施工单 docs/database/plugin-finance-accounting-subjects-drop-handoff-2026-12-11.md 第二部分：值集由前端静态 select（active/disabled）、后端默认 active、种子全写 active 三方证据推出，非流转状态机（无过程列）。属可回滚约束（DROP CONSTRAINT 即撤销）。"
