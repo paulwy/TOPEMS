@@ -161,11 +161,17 @@ jobs:
   changes:
     name: Detect Changes
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    # [K34] 纯 git diff + paths-filter，托管 3~5 秒跑完，零语义变化。放在自托管池上是
-    # 每个 run 的全局串行瓶颈：它是绝大多数 job 的 needs，抢不到 lane-2 槽时整条 run
-    # 连一个 job 都物化不出来（2026-12-10 实测 main 上 4 条 run 同时 queued、首 job
-    # `Detect Changes` 全部待分配，而池里 6 台 lane-2 都 busy）。
-    runs-on: ubuntu-latest
+    # [K34] 最初的判断是这条放托管跑（3~5 秒），避免它作为全局串行瓶颈去抢 lane-2。
+    # [K39] 2026-12-11 反过来了：托管 runner 本身会卡死。实测同一条 run 的
+    # `Detect Changes` 在 ubuntu-latest 上卡在 actions/checkout 超过 5 分钟不动，
+    # 同期另外 5 条 hosted job（AI Tests ×2、Docker Build ×3）挂在步骤内 8 小时，
+    # ai-unit-tests 明明设了 timeout-minutes: 30 也没被终止——超时只对活着的 runner 生效。
+    # 它是几乎所有 job 的 needs，托管一卡，整条 run 连第一个 job 都物化不出来，
+    # 表现为「main 的 CI 永远不收敛」。
+    # 现在改回自托管，且**不限定 lane**：池里 9 条 lane 谁空谁接，20 秒级的路径过滤
+    # 不会占住任何一条。K34 担心的「抢不到 lane-2」由不限定 lane 直接消掉。
+    runs-on: [self-hosted, linux, x64, topems-ci]
+    timeout-minutes: 10
     outputs:
       rust: ${{ steps.decide.outputs.rust }}
       frontend: ${{ steps.decide.outputs.frontend }}
