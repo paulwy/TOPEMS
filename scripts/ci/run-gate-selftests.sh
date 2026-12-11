@@ -3,7 +3,7 @@
 # 门禁自证统一入口（Gate ST）
 #
 # 「门禁自己静默失效」是这个仓库踩过最多的一类坑（恒 SKIP、假红、空转）。
-# 每条门禁补 --selftest 只解决一半：没人跑就等于没有。本脚本把 6 条自证
+# 每条门禁补 --selftest 只解决一半：没人跑就等于没有。本脚本把各门禁的自证
 # 串成一条命令，CI 与本地共用：
 #
 #   bash scripts/ci/run-gate-selftests.sh
@@ -144,6 +144,10 @@ run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-st
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 run "菜单全局租户键（零 UUID vs NULL）" node scripts/ci/check-core-menu-tenant.mjs --selftest
 
+# 合并判定脚本：它决定「能不能合」，自证必须进 CI。判定只读 state=，退出码不承载结论；
+# 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。
+run "合并脚本 CI 四分类（cancelled≠红 / 读不到算 error）" bash scripts/pr-merge.sh 0 --selftest
+
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 
 run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci/tag-ledger-attestation.sh --selftest
@@ -155,4 +159,4 @@ if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（99 项自证全部通过）"
+echo "GATE_SELFTEST_OK（100 项自证全部通过）"
