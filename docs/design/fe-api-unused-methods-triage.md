@@ -3112,6 +3112,20 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 108 处/75 文件 → **105 处/74 文件**（A 类 69 / B 类 36）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v338 585/580、nextest topems-unified-core 1179/1182（3 项为既有失败：`tenant_scope::tenant_admin_cannot_grant_platform_or_unowned_codes` bin+lib、`master_closed_loop_e2e::master_routes_enforce_system_write_permission`）。
 
+## 第一百一十三批：communication 通知渠道默认位与邮件通道收口（v339，PR #1394）
+
+### 处理
+
+`svc/communication/src/notification.rs`：
+
+1. 渠道创建（`is_default=true` 时先清旧默认）与渠道更新（`is_default` 更新前清其它默认）两处 `let _ = sqlx::query("UPDATE communication.notification_channels SET is_default = false …")`：失败被吞会留下**多条** `is_default = true`，而接口仍返回成功，后续「取默认渠道」行为不确定。改 `error!` + `err_body(500, {success:false, message, code:500})`。
+2. `send_notification` 的邮件通道 `let _ = send_notification_email(…)`：站内通知已落库，邮件失败属可接受降级，但改为显式 `is_err()` + `warn!`，不再无声。
+3. 两个渠道 handler（创建/更新）**没有 utoipa 注解，也未出现在 spec** —— 既有 OpenAPI 覆盖缺口，与本批无关，已登记；本批不改契约。
+
+### 本批结论（第 113 批）
+
+写操作静默 105 处/74 文件 → **103 处/73 文件**（A 类 67 / B 类 36）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v339 585/580、nextest topems-communication 396 全过（2 skipped）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

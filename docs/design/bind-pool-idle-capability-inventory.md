@@ -1949,7 +1949,13 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（审计登录日志收口，585/580，PR #1392）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（## v339（communication 通知渠道默认位与邮件通道收口，585/580，PR #1394）
+
+- `svc/communication/src/notification.rs` 2 处默认位清理改真实 500，邮件发送改显式 warn。
+- 登记：通知渠道创建/更新两个 handler 无 utoipa 注解、未进 spec（既有覆盖缺口）。
+- 写静默总量 105/74 → 103/73（A 67 / B 36）。
+
+审计登录日志收口，585/580，PR #1392）
 
 - `svc/unified-core/src/modules/audit/login_log_handlers.rs` 3 处写路径改真实 500（其中删除/批量删除的 commit 置于 rows 判定之前，失败后原判断失效）。
 - 写静默总量 108/75 → 105/74（A 69 / B 36）。

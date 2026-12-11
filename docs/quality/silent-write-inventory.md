@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：105 处 / 74 个文件（A 类 69，B 类 36）
+## 现状：103 处 / 73 个文件（A 类 67，B 类 36）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -22,7 +22,6 @@
 | 2 | `svc/analytics/src/modules/bi/comparison_analysis.rs` |
 | 2 | `svc/analytics/src/modules/bi/data_drilldown.rs` |
 | 2 | `svc/analytics/src/modules/bi/dataset.rs` |
-| 2 | `svc/communication/src/notification.rs` |
 | 2 | `svc/communication/src/notification_batch.rs` |
 | 2 | `svc/communication/src/notification_webhook.rs` |
 | 2 | `svc/crm/src/modules/rfm.rs` |
@@ -58,6 +57,7 @@
 | 1 | `svc/erp/src/modules/master_data_quality_rules.rs` |
 | 1 | `svc/erp/src/modules/master_data_version.rs` |
 | 1 | `svc/finance/src/modules/mod.rs` |
+| 1 | `svc/hrm/src/modules/contract.rs` |
 
 ## 明细（A 类）
 
@@ -71,8 +71,6 @@
 | `svc/analytics/src/modules/bi/dataset.rs:1070` | `let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;` |
 | `svc/analytics/src/modules/bi/dataset.rs:1102` | `let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;` |
 | `svc/communication/src/im_location.rs:444` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/communication/src/notification.rs:3735` | `let _ = sqlx::query(` |
-| `svc/communication/src/notification.rs:3854` | `let _ = sqlx::query(` |
 | `svc/communication/src/notification_batch.rs:153` | `let _ = sqlx::query(` |
 | `svc/communication/src/notification_batch.rs:194` | `let _ = sqlx::query(` |
 | `svc/communication/src/notification_webhook.rs:747` | `let _ = sqlx::query(only_own_schema_query!(` |

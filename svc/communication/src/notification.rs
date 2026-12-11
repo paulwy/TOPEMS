@@ -266,7 +266,12 @@ pub async fn send_notification(
 
             // 如果需要同时发送邮件
             if send_email {
-                let _ = send_notification_email(&db, &mut scope, &req).await;
+                if send_notification_email(&db, &mut scope, &req)
+                    .await
+                    .is_err()
+                {
+                    tracing::warn!("通知已落库，但邮件通道发送失败（不影响站内通知）");
+                }
             }
 
             Json(serde_json::json!({
@@ -3732,13 +3737,25 @@ pub async fn create_channel(
 
     // 如果设为默认，先取消其他默认
     if is_default {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE communication.notification_channels SET is_default = false, updated_at = NOW() \
              WHERE tenant_id = $1 AND is_default = true",
         )
         .bind(tenant_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("取消其他默认通知渠道失败: {}", e);
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "取消其他默认通知渠道失败",
+                    "data": null,
+                    "code": 500
+                }),
+            );
+        }
     }
 
     match sqlx::query_as::<_, NotificationChannel>(
@@ -3851,14 +3868,26 @@ pub async fn update_channel(
 
     // 如果设为默认，先取消其他默认
     if req.is_default.unwrap_or(false) {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE communication.notification_channels SET is_default = false, updated_at = NOW() \
              WHERE tenant_id = $1 AND is_default = true AND id != $2",
         )
         .bind(tenant_id)
         .bind(id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("取消其他默认通知渠道失败（更新前清理）: {}", e);
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "取消其他默认通知渠道失败（更新前清理）",
+                    "data": null,
+                    "code": 500
+                }),
+            );
+        }
     }
 
     match sqlx::query_as::<_, NotificationChannel>(
