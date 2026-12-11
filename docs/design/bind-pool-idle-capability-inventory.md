@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（erp 主数据冲突写结果收口，585/580，PR #1380）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（lims 能力验证状态更新收口，585/580，PR #1381）
+
+- `svc/lims/src/modules/proficiency_testing.rs` 3 处写路径状态回写改真实 500；6 处读路径 `commit` 改 warn。
+- 写静默总量 135/84 → 132/83（A 69 / B 63）。
+
+erp 主数据冲突写结果收口，585/580，PR #1380）
 
 - `svc/erp/src/modules/master_data_conflict.rs` 6 处写失败改真实 500（冲突持久化 2 处、`last_synced_at`、`apply_resolved_value` 3 处）。
 - spec：detect / resolve / auto-merge 三个 op 补 500，规模 4257/5784 不变。
