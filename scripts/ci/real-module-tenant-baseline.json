@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-11-21",
+  "updated_at": "2026-12-11",
   "description": "real_module 租户中间件门禁的既存例外。仅登记已人工核对的委托/自开事务通道；新增漏挂必须修复，不得追加此表。",
   "exceptions": [
     {
