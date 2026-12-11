@@ -1,13 +1,23 @@
 #!/usr/bin/env bash
 # 合并闸门：拒绝「零审批」「存在未解决 CHANGES_REQUESTED」「CI 红」「CI 未完成且本地等价门禁未过」的 PR 进入 main。
 # 用法：scripts/pr-merge.sh <PR号> [--squash|--merge|--rebase] [--repo owner/name] [--require-ci] [--check-only]
+#       scripts/pr-merge.sh <PR号> --ci-state [--from-file <check-runs.json>]   # 只输出 CI 判定，不做任何合并动作
 # 紧急放行：TOPEMS_MERGE_BYPASS="原因（≥10 字）" scripts/pr-merge.sh <PR号> --admin
 #
-# CI 语义：
-#   - 有失败检查        → 拒绝
-#   - 全部完成且绿      → 放行
-#   - queued/pending    → 跑「本地等价门禁」，全过才放行，并在 PR 上留证据评论
-#   - --require-ci      → 不允许本地替代，CI 没跑完就拒绝
+# CI 语义（四分类，`--ci-state` 打印同一判定，供守望等自动化直接用，不要再用 `gh pr checks` 的文本猜）：
+#   - red       有 completed 且 conclusion ∉ {success, skipped, neutral, cancelled} → 拒绝
+#   - empty     该 head 无任何 check-run → 未验证，走本地等价门禁（--require-ci 时拒绝）
+#   - pending   有 queued/in_progress → 未判定，走本地等价门禁
+#   - cancelled 全部已完成、无红，但存在 conclusion=cancelled → **未判定，不是红**
+#               （runner 掉线/重启/被并发组掐掉整轮时，GitHub 把整轮记成 cancelled，
+#                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
+#   - green     全部完成且绿 → 放行
+#   - error     读不到 check-run（网络/鉴权失败）或返回非 JSON → 状态未知，拒绝；
+#               **不能并进 empty**：empty 是「确实没有检查」，error 是「不知道有没有」
+#   - --require-ci      → 不允许本地替代，CI 没跑完（pending/cancelled/empty）就拒绝
+#   --ci-state 只输出一行 state=/source=/…，退出码恒 0：判定一律读 state 字段，不要看退出码。
+# 本地等价门禁只覆盖能真出结论的面：文档 / 迁移台账 / i18n 资源 / Rust crate。
+# 越界路径（apps/web 业务代码、packages、scripts、.github、Cargo.toml 等）一律拒绝替代。
 # 本地等价门禁只覆盖能真出结论的面：文档 / 迁移台账 / i18n 资源 / Rust crate。
 # 越界路径（apps/web 业务代码、packages、scripts、.github、Cargo.toml 等）一律拒绝替代。
 set -euo pipefail
@@ -18,6 +28,9 @@ REPO_ARGS=()
 ADMIN=0
 CHECK_ONLY=0
 REQUIRE_CI=0
+CI_STATE_ONLY=0
+SELFTEST=0
+CI_FROM_FILE=""
 # 注意：bash 3.2 + set -u 下空数组直接展开会报 unbound，凡用到都写成 ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -25,14 +38,120 @@ while [[ $# -gt 0 ]]; do
     --admin) ADMIN=1; shift ;;
     --check-only) CHECK_ONLY=1; shift ;;
     --require-ci) REQUIRE_CI=1; shift ;;
+    --ci-state) CI_STATE_ONLY=1; shift ;;
+    --selftest) SELFTEST=1; shift ;;
+    --from-file) CI_FROM_FILE="${2:-}"; shift 2 ;;
     --repo) REPO_ARGS=(--repo "$2"); shift 2 ;;
     *) echo "未知参数: $1" >&2; exit 64 ;;
   esac
 done
 
-REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner ${REPO_ARGS[@]+"${REPO_ARGS[@]}"})
-HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
-PR_STATE=$(gh api "repos/$REPO/pulls/$PR" --jq .state)
+if [[ -n "$CI_FROM_FILE" || "$SELFTEST" -eq 1 ]]; then
+  # 离线夹具模式：只做判定，不碰 GitHub（供 --ci-state 自证与回归测试）
+  REPO="fixture"
+  HEAD_SHA="fixture"
+  PR_STATE="fixture"
+else
+  REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner ${REPO_ARGS[@]+"${REPO_ARGS[@]}"})
+  HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+  PR_STATE=$(gh api "repos/$REPO/pulls/$PR" --jq .state)
+fi
+
+# CI 判定：green / red / pending / cancelled / empty / error （口径见文件头）
+CI_STATE=""
+CI_FAILS=""
+CI_TOTAL=0
+CI_PENDING=0
+CI_CANCELLED=0
+CI_SOURCE="api"
+ci_load() {
+  CI_FAILS=""
+  CI_TOTAL=0
+  CI_PENDING=0
+  CI_CANCELLED=0
+  if [[ -n "$CI_FROM_FILE" ]]; then
+    CI_SOURCE="fixture"
+    [[ -f "$CI_FROM_FILE" ]] || { echo "✗ --from-file 不存在: $CI_FROM_FILE" >&2; exit 64; }
+    CI_JSON=$(cat "$CI_FROM_FILE")
+  else
+    CI_SOURCE="api"
+    # 查询失败必须与「真的没有 check-run」区分开：前者是状态未知，不能当成 empty 继续走本地门禁
+    if ! CI_JSON=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+      --jq '[.check_runs[] | {name:.name, status:.status, conclusion:(.conclusion // "")}]' 2>/dev/null); then
+      CI_STATE="error"
+      CI_SOURCE="api-error"
+      return 0
+    fi
+  fi
+  if ! printf '%s' "$CI_JSON" | jq -e 'type == "array"' >/dev/null 2>&1; then
+    CI_STATE="error"
+    CI_SOURCE="${CI_SOURCE}-unparsable"
+    return 0
+  fi
+  CI_TOTAL=$(printf '%s' "$CI_JSON" | jq -r 'length')
+  CI_PENDING=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status != "completed")] | length')
+  CI_CANCELLED=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status == "completed" and .conclusion == "cancelled")] | length')
+  # cancelled 单列，不进 red：整轮被 runner 终止/并发取消时所有 job 都会是 cancelled
+  CI_FAILS=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status == "completed" and (.conclusion | test("^(success|skipped|neutral|cancelled)$") | not)) | "\(.name)[\(.conclusion)]"] | join("，")')
+  if [[ "$CI_TOTAL" -eq 0 ]]; then
+    CI_STATE="empty"
+  elif [[ -n "$CI_FAILS" ]]; then
+    CI_STATE="red"
+  elif [[ "$CI_PENDING" -gt 0 ]]; then
+    CI_STATE="pending"
+  elif [[ "$CI_CANCELLED" -gt 0 ]]; then
+    CI_STATE="cancelled"
+  else
+    CI_STATE="green"
+  fi
+}
+
+if [[ "$SELFTEST" -eq 1 ]]; then
+  # 反证七条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、超时算红、
+  # 空集不算绿、全绿放行、读不到 check-run 算 error 而非 empty
+  st_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pr-merge-selftest-XXXXXX")
+  trap 'rm -rf "$st_tmp"' EXIT
+  ST_FAIL=0
+  st_case() {  # st_case <名称> <期望 state> <check-runs json>
+    printf '%s' "$3" > "$st_tmp/case.json"
+    CI_FROM_FILE="$st_tmp/case.json"
+    ci_load
+    if [[ "$CI_STATE" == "$2" ]]; then
+      printf '  ✓ %-28s → %s\n' "$1" "$CI_STATE"
+    else
+      printf '  ✗ %-28s → %s（期望 %s）\n' "$1" "$CI_STATE" "$2"
+      ST_FAIL=1
+    fi
+  }
+  st_case "整轮被取消（cancelled≠红）" cancelled \
+    '[{"name":"CI","status":"completed","conclusion":"cancelled"},{"name":"Glossary","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"}]'
+  st_case "真红不得被 cancelled 掩盖" red \
+    '[{"name":"Gate ST","status":"completed","conclusion":"cancelled"},{"name":"Lint","status":"completed","conclusion":"failure"}]'
+  st_case "pending 优先于 cancelled" pending \
+    '[{"name":"CI","status":"in_progress","conclusion":""},{"name":"E2E","status":"completed","conclusion":"cancelled"}]'
+  st_case "超时算红" red \
+    '[{"name":"Rust Tests","status":"completed","conclusion":"timed_out"}]'
+  st_case "无 check-run 不算绿" empty \
+    '[]'
+  st_case "全绿" green \
+    '[{"name":"CI","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"},{"name":"Lint","status":"completed","conclusion":"neutral"}]'
+  st_case "读不到/非 JSON 算 error" error \
+    'not-a-json'
+  if [[ "$ST_FAIL" -ne 0 ]]; then
+    echo "SELFTEST FAIL：CI 四分类判据不成立" >&2
+    exit 1
+  fi
+  echo "SELFTEST PASS：7 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / error）"
+  exit 0
+fi
+
+if [[ "$CI_STATE_ONLY" -eq 1 ]]; then
+  ci_load
+  # 只读 state= 字段：退出码恒 0（green/red/pending/cancelled/empty/error 一律 0），不要拿退出码当结论
+  printf 'state=%s source=%s total=%s pending=%s cancelled=%s fails=%s\n' \
+    "$CI_STATE" "$CI_SOURCE" "$CI_TOTAL" "$CI_PENDING" "$CI_CANCELLED" "${CI_FAILS:-none}"
+  exit 0
+fi
 
 if [[ "$PR_STATE" != "open" ]]; then
   echo "PR #$PR 状态为 ${PR_STATE}，无需合并" >&2
@@ -203,31 +322,45 @@ run_local_gates() {
 # ─────────────────────────────────────────────────────────────────────────────
 # CI 状态判定
 # ─────────────────────────────────────────────────────────────────────────────
-CI_JSON=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
-  --jq '[.check_runs[] | {name:.name, status:.status, conclusion:(.conclusion // "")}]' 2>/dev/null || echo '[]')
-CI_TOTAL=$(printf '%s' "$CI_JSON" | jq -r 'length')
-CI_PENDING=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status != "completed")] | length')
-CI_FAILS=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status == "completed" and (.conclusion | test("^(success|skipped|neutral)$") | not)) | "\(.name)[\(.conclusion)]"] | join("，")')
+ci_load
 
-if [[ -n "$CI_FAILS" ]]; then
-  echo "✗ CI 存在失败检查：$CI_FAILS" >&2; FAIL=1
-elif [[ "$CI_TOTAL" -eq 0 ]]; then
-  echo "⚠ 该 head 没有任何 CI 检查记录，按未验证处理" >&2
-  if [[ "$REQUIRE_CI" -eq 1 ]]; then
-    echo "✗ --require-ci：拒绝在没有 CI 证据的情况下合并" >&2; FAIL=1
-  elif ! run_local_gates; then
+case "$CI_STATE" in
+  red)
+    echo "✗ CI 存在失败检查：$CI_FAILS" >&2; FAIL=1
+    ;;
+  empty)
+    echo "⚠ 该 head 没有任何 CI 检查记录，按未验证处理" >&2
+    if [[ "$REQUIRE_CI" -eq 1 ]]; then
+      echo "✗ --require-ci：拒绝在没有 CI 证据的情况下合并" >&2; FAIL=1
+    elif ! run_local_gates; then
+      FAIL=1
+    fi
+    ;;
+  error)
+    echo "✗ 无法读取该 head 的 check-run（$CI_SOURCE）：状态未知，不等于未验证，拒绝合并" >&2
+    echo "  先修网络/鉴权，或显式用 gh 复核该 sha；不要把它当 empty 走本地替代" >&2
     FAIL=1
-  fi
-elif [[ "$CI_PENDING" -gt 0 ]]; then
-  echo "⚠ CI 未完成（$CI_PENDING/$CI_TOTAL 项 queued/pending），改用本地等价门禁" >&2
-  if [[ "$REQUIRE_CI" -eq 1 ]]; then
-    echo "✗ --require-ci：拒绝在 CI 未完成时合并" >&2; FAIL=1
-  elif ! run_local_gates; then
-    FAIL=1
-  fi
-else
-  echo "✓ CI 全绿（$CI_TOTAL 项）"
-fi
+    ;;
+  pending)
+    echo "⚠ CI 未完成（$CI_PENDING/$CI_TOTAL 项 queued/in_progress，另有 ${CI_CANCELLED} 项 cancelled），改用本地等价门禁" >&2
+    if [[ "$REQUIRE_CI" -eq 1 ]]; then
+      echo "✗ --require-ci：拒绝在 CI 未完成时合并" >&2; FAIL=1
+    elif ! run_local_gates; then
+      FAIL=1
+    fi
+    ;;
+  cancelled)
+    echo "⚠ CI 无失败项，但有 $CI_CANCELLED/$CI_TOTAL 项被 cancelled（runner 掉线/重启或并发取消整轮，非代码问题）；按未判定处理，改用本地等价门禁" >&2
+    if [[ "$REQUIRE_CI" -eq 1 ]]; then
+      echo "✗ --require-ci：拒绝在 CI 仅 cancelled 的情况下合并" >&2; FAIL=1
+    elif ! run_local_gates; then
+      FAIL=1
+    fi
+    ;;
+  *)
+    echo "✓ CI 全绿（$CI_TOTAL 项）"
+    ;;
+esac
 
 if [[ "$FAIL" -ne 0 ]]; then
   REASON="${TOPEMS_MERGE_BYPASS:-}"
