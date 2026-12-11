@@ -396,7 +396,7 @@ pub async fn execute_conversion_rule_api(
     let execution_id = Uuid::new_v4();
     let now = Utc::now();
 
-    let _ = sqlx::query(
+    if let Err(e) = sqlx::query(
         only_own_schema_query!("integration", "INSERT INTO integration.conversion_executions (id, rule_id, rule_code, source_record_id, source_data, status, created_at, tenant_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"),
     )
@@ -409,7 +409,12 @@ pub async fn execute_conversion_rule_api(
     .bind(now)
     .bind(rule.tenant_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("写入转换执行记录失败: {}", e);
+        let _ = scope.rollback().await;
+        return ApiResponse::from(TopemsError::internal("写入转换执行记录失败", e));
+    }
 
     let response = ExecuteConversionResponse {
         execution_id,
@@ -420,7 +425,7 @@ pub async fn execute_conversion_rule_api(
         error_message: None,
     };
 
-    let _ = sqlx::query(
+    if let Err(e) = sqlx::query(
         only_own_schema_query!("integration", "UPDATE integration.conversion_executions SET status = $1, completed_at = $2, target_record_id = $3, target_data = $4
          WHERE id = $5 "),
     )
@@ -430,7 +435,12 @@ pub async fn execute_conversion_rule_api(
     .bind(&response.target_data)
     .bind(execution_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("回写转换执行结果失败: {}", e);
+        let _ = scope.rollback().await;
+        return ApiResponse::from(TopemsError::internal("回写转换执行结果失败", e));
+    }
 
     ApiResponse::success(response, "Conversion executed successfully")
 }
