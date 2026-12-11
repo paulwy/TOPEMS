@@ -875,14 +875,18 @@ pub async fn create_calibration_record(
     match row {
         Ok(r) => {
             // Update instrument's calibration dates
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 "UPDATE lims.qa_lab_instruments SET last_calibration_at = $2::timestamptz, next_calibration_at = $3::timestamptz, updated_at = NOW() WHERE id = $1"
             )
             .bind(instrument_id)
             .bind(&calibration_date)
             .bind(&req.next_calibration_date)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("[lims] 回写仪器校准时间失败: {}", e);
+                return ApiResponse::from(TopemsError::internal("回写仪器校准时间失败", e));
+            }
 
             if let Err(e) = scope.commit().await {
                 tracing::error!("[lims] 创建校准记录事务提交失败: {}", e);

@@ -336,12 +336,16 @@ pub async fn generate_report(
     match row {
         Ok(r) => {
             // Update sample status
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 "UPDATE public.qa_lab_samples SET status = 'completed', updated_at = NOW() WHERE id = $1",
             )
             .bind(sample_id)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("[lims] 回写样品状态失败: {}", e);
+                return ApiResponse::from(TopemsError::internal("回写样品状态失败", e));
+            }
 
             if let Err(e) = scope.commit().await {
                 tracing::error!("[lims] 生成检测报告事务提交失败: {}", e);
