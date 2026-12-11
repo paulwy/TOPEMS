@@ -62,6 +62,18 @@ curl -fsS http://127.0.0.1:8099/health && echo " BFF OK"
 curl -fsS https://localhost/health --insecure && echo " nginx OK"
 ```
 
+### 3.1 `releases/` 保留策略
+
+`install-release.sh` 装完会自动调 `scripts/release/prune-releases.sh`：默认留最近 3 份（解包目录 + `tar.gz` + `sha256` 成组删除），并始终保留 `ops/release-ledger.jsonl` 里正在跑的那一份。
+
+```bash
+bash scripts/release/prune-releases.sh --dry-run      # 先看计划
+bash scripts/release/prune-releases.sh --keep 3       # 真删
+TOPEMS_KEEP_RELEASES=5 bash scripts/release/install-release.sh <pkg>   # 改安装时的份数
+```
+
+`RELEASES.md`、`VERSION`、`w7b4_mfg_*` 这类非发布名条目不参与清理。
+
 ## 4. 前端发布（`publish-web.sh`）
 
 前端不随二进制包走，单独发。入口只有一条：

@@ -241,3 +241,15 @@ shasum -a 256 "$BIN" | awk '{print $1"  topems-server"}' > "$REPO/bin/topems-ser
 
 installed=0
 log "[6/6] 发布完成，记录已写入 $RELEASES/RELEASES.md"
+
+# ---------- 7 保留策略 ----------
+# 只装不清会让 releases/ 无限膨胀：2026-12-11 一天装了 5 次，从 810M 涨到 2.0G。
+# 默认留最近 3 份（目录 + tar.gz + sha256 成组），并始终保留账本里正在跑的那份。
+# 保留策略失败不影响本次发布——发布已经成功落地，清理是后续动作。
+KEEP="${TOPEMS_KEEP_RELEASES:-3}"
+if [ -x "$REPO/scripts/release/prune-releases.sh" ]; then
+  TOPEMS_REPO="$REPO" bash "$REPO/scripts/release/prune-releases.sh" --keep "$KEEP" \
+    || echo "警告：releases 保留策略执行失败（保留 $KEEP 份），可手动跑 scripts/release/prune-releases.sh" >&2
+else
+  echo "警告：缺 $REPO/scripts/release/prune-releases.sh，跳过保留策略" >&2
+fi
