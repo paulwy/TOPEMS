@@ -2953,6 +2953,25 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 138 处/85 文件 → **135 处/84 文件**（A 类 72 / B 类 63）。本文件 A/B 类归零。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v328 585/580（P0 0 / P1 2）、nextest topems-erp 1901 全过（1 skipped）。
 
+## 第一百零三批：lims 能力验证状态更新静默收口（v329，PR #1381）
+
+### 处理
+
+`svc/lims/src/modules/proficiency_testing.rs`：
+
+1. 三个写路径的状态回写（都在 `INSERT` 之后、`commit` 之前）：
+   - `receive_sample`：`UPDATE qa_lims_pt_plans SET status = 'sample_received'` → 「更新计划状态（样品接收）失败」+ 500；
+   - `submit_result`：`status = 'testing'` → 「更新计划状态（检测中）失败」+ 500；
+   - `evaluate_result`：`status = 'evaluated'` → 「更新计划状态（评价完成）失败」+ 500。
+   失败被吞时「样品/结果/评价已落库、计划状态没变」，后续节点推进与看板状态筛选会全部失真。
+2. 6 处读路径的 `let _ = scope.commit().await;`（plans 列表/详情、samples、results、evaluations、corrective actions）改为 `if let Err(e)` + `tracing::warn!`：数据已取到，读提交失败不改变响应，但要在日志里留痕。
+
+三个写 op 的 utoipa 注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 103 批）
+
+写操作静默 135 处/84 文件 → **132 处/83 文件**（A 类 69 / B 类 63）。本文件 A/B 类归零，`let _ =` 归零。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v329 585/580（P0 0 / P1 2）、nextest topems-lims 319 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

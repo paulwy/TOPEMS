@@ -449,7 +449,9 @@ pub async fn list_plans(
             .collect()
     });
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "[lims] 读作用域提交失败（不影响已取数据）");
+    }
 
     match plans {
         Ok(data) => ApiResponse::success(data, "获取能力验证计划列表成功"),
@@ -622,7 +624,9 @@ pub async fn get_plan(
     .fetch_one(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "[lims] 读作用域提交失败（不影响已取数据）");
+    }
 
     match row {
         Ok(r) => ApiResponse::success(
@@ -936,12 +940,15 @@ pub async fn receive_sample(
     .fetch_one(&mut scope)
     .await;
 
-    let _ = sqlx::query(
+    if let Err(e) = sqlx::query(
         "UPDATE lims.qa_lims_pt_plans SET status = 'sample_received', updated_at = NOW() WHERE id = $1",
     )
     .bind(plan_id)
     .execute(&mut scope)
-    .await;
+    .await {
+        tracing::error!(error = %e, "更新计划状态（样品接收）失败");
+        return ApiResponse::server_error("更新计划状态（样品接收）失败");
+    }
 
     match row {
         Ok(r) => {
@@ -1026,7 +1033,9 @@ pub async fn list_plan_samples(
     .fetch_all(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "[lims] 读作用域提交失败（不影响已取数据）");
+    }
 
     match rows {
         Ok(rows) => {
@@ -1186,12 +1195,16 @@ pub async fn submit_result(
     .fetch_one(&mut scope)
     .await;
 
-    let _ = sqlx::query(
+    if let Err(e) = sqlx::query(
         "UPDATE lims.qa_lims_pt_plans SET status = 'testing', updated_at = NOW() WHERE id = $1",
     )
     .bind(plan_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "更新计划状态（检测中）失败");
+        return ApiResponse::server_error("更新计划状态（检测中）失败");
+    }
 
     match row {
         Ok(r) => {
@@ -1285,7 +1298,9 @@ pub async fn list_plan_results(
     .fetch_all(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "[lims] 读作用域提交失败（不影响已取数据）");
+    }
 
     match rows {
         Ok(rows) => {
@@ -1437,12 +1452,16 @@ pub async fn evaluate_result(
     .fetch_one(&mut scope)
     .await;
 
-    let _ = sqlx::query(
+    if let Err(e) = sqlx::query(
         "UPDATE lims.qa_lims_pt_plans SET status = 'evaluated', updated_at = NOW() WHERE id = $1",
     )
     .bind(plan_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "更新计划状态（评价完成）失败");
+        return ApiResponse::server_error("更新计划状态（评价完成）失败");
+    }
 
     match row {
         Ok(r) => {
@@ -1535,7 +1554,9 @@ pub async fn list_plan_evaluations(
     .fetch_all(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "[lims] 读作用域提交失败（不影响已取数据）");
+    }
 
     match rows {
         Ok(rows) => {
@@ -1849,7 +1870,9 @@ pub async fn list_plan_corrective_actions(
     .fetch_all(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "[lims] 读作用域提交失败（不影响已取数据）");
+    }
 
     match rows {
         Ok(rows) => {
