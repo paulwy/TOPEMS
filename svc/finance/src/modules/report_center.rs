@@ -948,7 +948,7 @@ pub async fn get_enhanced_income_statement_handler(
     params(
         ("period" = String, Path, description = "period"),
     ),
-    responses((status = 200, description = "get /api/finance/reports/cash-flow/{period}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/finance/reports/cash-flow/{period}"), (status = 500, description = "服务内部错误"), (status = 501, description = "尚未实现：现金流量表增强版缺真实分类数据源")),
 )]
 pub async fn get_enhanced_cash_flow_handler(
     State(_state): State<AppState>,
@@ -1067,6 +1067,7 @@ pub async fn get_financial_analysis_handler(
         (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
         (status = 500, description = "服务内部错误"),
+        (status = 501, description = "尚未实现：多期对比报表缺多期真实汇总数据源"),
     ),
     params(
         ("period" = String, Path, description = "期间"),

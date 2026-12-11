@@ -3656,6 +3656,42 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 登记的「`hrm/employee_service.rs` 4 处 decrypt 静默」已全部消除。
 - `topems-hrm` 678 测全过；写静默清单仍 2 处 / 1 文件（integration 假实现豁免）；池 v370 585 / 580 / P0 0 / P1 2。
 
+## 第一百四十五批：finance 报表导出棘轮口径收口（v371，PR #1490）
+
+第 138 批起本线一直挂着一条「既有失败」：`topems-finance` 的
+`financial_reports_fake_data_ratchet::exports_never_return_fabricated_urls` 恒红。
+本批核到根因：不是实现回归，而是棘轮断言过时——它要求源码同时声明「批量导出尚未实现真实文件生成与存储」与「单报表导出尚未实现真实文件生成与存储」，而 `GET /reports/export` 早已接入真实 CSV 生成器 `build_statutory_report_csv`（数据来自身份表/利润表真实账务查询），「尚未实现」这句已与实现相反。
+
+### 处理
+
+- `svc/finance/src/financial_reports_fake_data_ratchet.rs`：删掉「单报表导出必须声明未实现」的过时断言，改为三条正向断言——批量导出仍须保留「尚未实现」声明；单报表导出必须引用真实生成器 `build_statutory_report_csv`；未实现的导出必须 `ApiResponse::not_implemented`（501），不得用 200 掩盖。文件头的口径说明同步更新。
+- 判据只收紧不放宽：四条禁止串（`/exports/` 假地址、`"status": "completed"`、`"批量导出成功"`、`format!("/exports/…")`）原样保留，新增的两条正向要求比原断言更能防退化。
+
+### 本批结论（第 145 批）
+
+- `exports_never_return_fabricated_urls` 由恒红转绿，同文件 6 项全过；`topems-finance` 该条既有失败从环境失败清单核销。
+- 写静默清单仍 2 处 / 1 文件（integration 假实现豁免）；DB 静默 0 处 / 0 文件；池 v371 585 / 580 / P0 0 / P1 2。
+
+## 第一百四十六批：finance 未实现端点补 501 契约（v372，PR #1490）
+
+第 1 条线（错误分支状态码）在 finance 合并/导出域还剩一层：实现已诚实返回 `ApiResponse::not_implemented`（501），但 `utoipa::path` 的 responses 只声明 200/500，聚合出的 `docs/api/openapi.json` 里这些 op 没有 501，契约与实现不一致——调用方按契约处理时会把 501 当未知状态。
+
+### 处理
+
+- `svc/finance/src/modules/financial_reports.rs` 7 处：`generate_consolidated_report`、`create_consolidation_entity`、`update_consolidation_entity`、`delete_consolidation_entity`、`add_intercompany_elimination`、`export_consolidated_report`、`batch_export_reports`，responses 各补 `(status = 501, description = "尚未实现：…")`。
+- `svc/finance/src/modules/report_center.rs` 2 处：`get_enhanced_cash_flow_handler`（单行 responses 补 501）、`get_comparative_report_handler`（多行块在 500 后补 501）。
+- `docs/api/openapi.json` 同步写回这 9 个 op 的 501 响应（保持原文件的紧凑单行格式；paths/ops 仍 4259/5786，逐 op 比对确认只有 responses key 集合变化，无其它漂移）。
+
+### 说明
+
+- 只补契约、不动实现：这些端点早已是 501，本批让契约把「未实现」写清，避免调用方把 501 当未知异常。
+- `report_center::export_report_handler` 与 `financial_reports::export_report` 已走真实 CSV 生成器，不属于 501 端点，未改。
+
+### 本批结论（第 146 批）
+
+- finance 域「实现 501 / 契约无 501」的 9 个 op 全部对齐；`topems-finance` 编译 0 error / 0 warning，全仓 fmt PASS，`check-api-coverage` / `check-openapi-coverage` / `audit-status-vocabulary` 全 PASS。
+- 写静默 2 处 / 1 文件（integration 豁免）；DB 静默 0 处 / 0 文件；池 v372 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

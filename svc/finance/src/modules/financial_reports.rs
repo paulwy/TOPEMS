@@ -683,6 +683,7 @@ pub async fn get_report_period_over_period(
     responses(
         (status = 200, description = "生成合并报表成功", body = ApiResponse<serde_json::Value>),
         (status = 500, description = "服务器内部错误"),
+        (status = 501, description = "尚未实现：合并报表生成归属 ERP 合并模块"),
     ),
 )]
 pub async fn generate_consolidated_report(
@@ -999,6 +1000,7 @@ pub async fn get_consolidation_entities(
     responses(
         (status = 200, description = "创建合并实体成功", body = ApiResponse<serde_json::Value>),
         (status = 500, description = "服务器内部错误"),
+        (status = 501, description = "尚未实现：合并实体维护归属 ERP 合并模块"),
     ),
 )]
 pub async fn create_consolidation_entity(
@@ -1021,7 +1023,7 @@ pub async fn create_consolidation_entity(
     params(
         ("entity_id" = String, Path, description = "entity_id"),
     ),
-    responses((status = 200, description = "put /api/finance/reports/consolidated/entities/{entity_id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "put /api/finance/reports/consolidated/entities/{entity_id}"), (status = 500, description = "服务内部错误"), (status = 501, description = "尚未实现：合并实体维护归属 ERP 合并模块")),
 )]
 pub async fn update_consolidation_entity(
     State(_state): State<AppState>,
@@ -1042,7 +1044,7 @@ pub async fn update_consolidation_entity(
     params(
         ("entity_id" = String, Path, description = "entity_id"),
     ),
-    responses((status = 200, description = "delete /api/finance/reports/consolidated/entities/{entity_id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "delete /api/finance/reports/consolidated/entities/{entity_id}"), (status = 500, description = "服务内部错误"), (status = 501, description = "尚未实现：合并实体维护归属 ERP 合并模块")),
 )]
 pub async fn delete_consolidation_entity(
     State(_state): State<AppState>,
@@ -1193,7 +1195,7 @@ pub async fn get_intercompany_elims(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/reports/consolidated/elims",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/reports/consolidated/elims"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/reports/consolidated/elims"), (status = 500, description = "服务内部错误"), (status = 501, description = "尚未实现：抵消规则维护归属 ERP 合并模块")),
 )]
 pub async fn add_intercompany_elimination(
     State(_state): State<AppState>,
@@ -1219,7 +1221,7 @@ pub struct ConsolidatedExportQuery {
     path = "/reports/consolidated/{consolidation_id}/export",
     tag = "Financial-Reports",
     operation_id = "export_consolidated_report",
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：合并报表导出无真实文件生成与存储")),
 )]
 pub async fn export_consolidated_report(
     State(_state): State<AppState>,
@@ -1241,7 +1243,7 @@ pub async fn export_consolidated_report(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/reports/export/batch",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/reports/export/batch"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/finance/reports/export/batch"), (status = 500, description = "服务内部错误"), (status = 501, description = "尚未实现：批量导出无真实文件生成与存储")),
 )]
 pub async fn batch_export_reports(
     State(_state): State<AppState>,
