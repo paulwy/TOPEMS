@@ -3183,6 +3183,11 @@ jobs:
           # 必须完整历史：两条 --changed-only 都依赖 origin/main 定位基线，
           # 浅克隆会让 diff 取不到而静默放行（假绿）。
           fetch-depth: 0
+          # [K44] PR 事件默认检出 GitHub 生成的 refs/pull/<n>/merge，那个 sha 只存在于
+          # GitHub 侧；局域网镜像不可能有它 → fetch 报 "not our ref"，回退代理又被带宽打死。
+          # 固定检出 PR head sha（真实分支上的提交，镜像里一定有），语义上是「只测本分支改动」，
+          # 与 --changed-only 的口径一致。
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -3262,6 +3267,9 @@ jobs:
         with:
           # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
           fetch-depth: 0
+          # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
+          # 固定到 PR head sha。
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
