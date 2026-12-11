@@ -368,14 +368,18 @@ impl EmployeeService {
         match result {
             Ok(mut employee) => {
                 if let Some(salary) = new_salary {
-                    let _ = sqlx::query(
+                    if let Err(e) = sqlx::query(
                         "UPDATE hrm.employees SET monthly_salary = $3 WHERE id = $1 AND tenant_id = $2",
                     )
                     .bind(id)
                     .bind(self.tenant_id)
                     .bind(salary)
                     .execute(&mut *conn)
-                    .await;
+                    .await
+                    {
+                        tracing::error!("保存员工薪资失败: {}", e);
+                        return ApiResponse::from(TopemsError::Internal("保存员工薪资失败".to_string()));
+                    }
                     employee.salary = Some(salary);
                 }
                 let _ = employee.decrypt_fields(&self.encryption);
@@ -597,14 +601,18 @@ impl EmployeeService {
         match result {
             Ok(mut employee) => {
                 if let Some(salary) = req.salary {
-                    let _ = sqlx::query(
+                    if let Err(e) = sqlx::query(
                         "UPDATE hrm.employees SET monthly_salary = $3 WHERE id = $1 AND tenant_id = $2",
                     )
                     .bind(id)
                     .bind(self.tenant_id)
                     .bind(salary)
                     .execute(&mut *conn)
-                    .await;
+                    .await
+                    {
+                        tracing::error!("保存员工薪资失败: {}", e);
+                        return ApiResponse::from(TopemsError::Internal("保存员工薪资失败".to_string()));
+                    }
                     employee.salary = Some(salary);
                 }
                 let _ = employee.decrypt_fields(&self.encryption);
