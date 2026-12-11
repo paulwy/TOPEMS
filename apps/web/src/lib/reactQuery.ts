@@ -94,7 +94,8 @@ const queryCache = new QueryCache({
 type MutationToastMeta = { skipGlobalMutationToast?: boolean; skipGlobalErrorToast?: boolean };
 
 const getToastMeta = (mutation: unknown): MutationToastMeta | undefined =>
-  (mutation as { meta?: Record<string, unknown> } | undefined)?.meta as MutationToastMeta | undefined;
+  (mutation as { meta?: Record<string, unknown> } | undefined)?.meta as
+    MutationToastMeta | undefined;
 
 const shouldSkipGlobalToast = (mutation: unknown): boolean =>
   getToastMeta(mutation)?.skipGlobalMutationToast === true;
@@ -108,7 +109,10 @@ const mutationCache = new MutationCache({
       });
 
       // 页面 onError 自己弹了错误提示（如登录页）时不再重复弹全局「操作失败」
-      if (shouldSkipGlobalToast(mutation) || getToastMeta(mutation)?.skipGlobalErrorToast === true) {
+      if (
+        shouldSkipGlobalToast(mutation) ||
+        getToastMeta(mutation)?.skipGlobalErrorToast === true
+      ) {
         return;
       }
 

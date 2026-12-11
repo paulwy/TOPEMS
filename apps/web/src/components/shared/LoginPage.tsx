@@ -106,12 +106,10 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
     onError: (err: unknown) => {
       // 优先展示后端文案（如「用户名或密码错误」），而不是 axios 的
       // "Request failed with status code 401"
-      const serverMessage =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      const serverMessage = (err as { response?: { data?: { message?: string } } })?.response?.data
+        ?.message;
       const message =
-        serverMessage ||
-        (err as { message?: string }).message ||
-        i18n.t('pages.login_page.k9');
+        serverMessage || (err as { message?: string }).message || i18n.t('pages.login_page.k9');
       addNotification({
         title: i18n.t('pages.login_page.k8'),
         message,
