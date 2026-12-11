@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：161 处 / 91 个文件（A 类 86，B 类 75）
+## 现状：157 处 / 90 个文件（A 类 82，B 类 75）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 4 | `svc/mes/src/modules/team.rs` |
 | 4 | `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs` |
 | 4 | `svc/scm/src/modules/po_health_followup.rs` |
 | 4 | `svc/scm/src/modules/po_health_receipt_escalation.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
 | 2 | `svc/scm/src/modules/mrp_suggestion_order.rs` |
 | 2 | `svc/scm/src/modules/po_health_alerts.rs` |
+| 2 | `svc/scm/src/modules/po_health_due_request.rs` |
 
 ## 明细（A 类）
 
@@ -118,10 +118,6 @@
 | `svc/mes/src/modules/material_bom/issue_handlers.rs:132` | `let _ = sqlx::query!(` |
 | `svc/mes/src/modules/material_bom/return_handlers.rs:130` | `let _ = sqlx::query!(` |
 | `svc/mes/src/modules/material_bom/return_handlers.rs:581` | `let _ = sqlx::query!(` |
-| `svc/mes/src/modules/team.rs:523` | `let _ = sqlx::query(` |
-| `svc/mes/src/modules/team.rs:541` | `let _ = sqlx::query(` |
-| `svc/mes/src/modules/team.rs:961` | `let _ = sqlx::query(` |
-| `svc/mes/src/modules/team.rs:1066` | `let _ = sqlx::query(` |
 | `svc/mobile/src/modules/oa.rs:1934` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/pm/src/modules/document.rs:427` | `let _ = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file` |
 | `svc/portal/src/modules/help/faq.rs:207` | `let _ = sqlx::query!(` |
