@@ -340,7 +340,13 @@ pub async fn update_push_config(
         }
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("保存推送配置提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("保存推送配置提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -445,6 +451,12 @@ pub async fn update_push_template(
         }
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新推送模板提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("更新推送模板提交失败"),
+        );
+    }
     __mobile_response
 }

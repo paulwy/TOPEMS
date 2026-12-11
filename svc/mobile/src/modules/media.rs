@@ -427,7 +427,13 @@ pub async fn upload_media(
             ApiResponse::success(media_file, "上传成功"),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("上传媒体文件提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("上传媒体文件提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -510,7 +516,13 @@ pub async fn delete_media(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除媒体文件提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("删除媒体文件提交失败"),
+        );
+    }
     __mobile_response
 }
 

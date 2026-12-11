@@ -272,7 +272,13 @@ pub async fn create_shortcut(
             ApiResponse::success(shortcut, "创建快捷操作成功"),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("创建快捷操作提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("创建快捷操作提交失败"),
+        );
+    }
     __mobile_response
 }
 
