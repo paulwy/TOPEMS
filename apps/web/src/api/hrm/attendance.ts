@@ -1,12 +1,17 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
-import type { AttendanceRecord, ListParams, PaginatedResult } from './types';
+import type { AttendanceRecord, AttendanceSummary, ListParams, PaginatedResult } from './types';
 import { buildQueryString } from './types';
 
 export const attendanceApi = {
   list(params?: ListParams): Promise<ApiResponse<PaginatedResult<AttendanceRecord>>> {
     const queryString = buildQueryString(params);
     return apiClient.hrm.get(`/attendance${queryString}`);
+  },
+
+  /** 租户级统计（统计卡口径），区别于按当前登录员工的 /attendance/stats */
+  summary(): Promise<ApiResponse<AttendanceSummary>> {
+    return apiClient.hrm.get('/attendance/summary');
   },
 
   get: (id: string) => {

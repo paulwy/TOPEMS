@@ -16,7 +16,9 @@ use super::attendance_status::AttendanceStatus;
 use super::ApiState;
 use crate::shared::db_error::classify_write_violation;
 
-use crate::models::{AttendanceRecord, CreateAttendanceRequest, UpdateAttendanceRequest};
+use crate::models::{
+    AttendanceRecord, AttendanceSummary, CreateAttendanceRequest, UpdateAttendanceRequest,
+};
 use crate::modules::audit::log_audit_event;
 use crate::shared::permission::{check_permission, ModulePermission};
 use topems_shared_auth::auth::Claims;
@@ -38,6 +40,7 @@ pub fn create_routes() -> Router<ApiState> {
         .route("/attendance/check-in", post(check_in))
         .route("/attendance/check-out", post(check_out))
         .route("/attendance/stats", get(get_attendance_stats))
+        .route("/attendance/summary", get(get_attendance_summary))
         .route("/attendance/records", get(list_attendance_records))
         .route(
             "/attendance/{id}",
@@ -159,11 +162,17 @@ pub async fn get_today_status(
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct AttendancePaginationParams {
     pub page: Option<i64>,
-    #[serde(alias = "page_size")]
+    /// 前端历史上按 `page_size` 传，保留 snake_case 命名并兼容 `pageSize`
+    #[serde(alias = "pageSize")]
     pub page_size: Option<i64>,
     pub employee_id: Option<Uuid>,
     pub date: Option<String>,
+    /// 单值或逗号分隔多值（`late,early_leave`）；`all`/空 表示不过滤
     pub status: Option<String>,
+    /// 工号或姓名模糊匹配
+    pub search: Option<String>,
+    /// 部门ID（列表页"全部部门"筛选）
+    pub department_id: Option<Uuid>,
 }
 
 #[utoipa::path(
@@ -175,6 +184,9 @@ pub struct AttendancePaginationParams {
         ("page_size" = Option<i64>, Query, description = "每页大小"),
         ("employee_id" = Option<Uuid>, Query, description = "员工ID"),
         ("date" = Option<String>, Query, description = "日期"),
+        ("status" = Option<String>, Query, description = "考勤状态，支持逗号分隔多值"),
+        ("search" = Option<String>, Query, description = "工号或姓名模糊搜索"),
+        ("department_id" = Option<Uuid>, Query, description = "部门ID"),
     ),
     responses(
         (status = 200, description = "获取考勤记录列表成功", body = serde_json::Value),
@@ -202,23 +214,44 @@ pub async fn list_attendance(
 
     let emp_filter = params.employee_id;
     let date_filter = params.date;
-    let status_filter = match AttendanceStatus::parse_filter(params.status.as_deref()) {
-        Ok(v) => v.map(|x| x.as_db_str().to_string()),
+    // 支持逗号分隔的多状态筛选（如 `normal,active`），单个值行为不变。
+    let status_filter = match AttendanceStatus::parse_filter_list(params.status.as_deref()) {
+        Ok(v) => v,
         Err(_) => return ApiResponse::bad_request("非法的考勤状态筛选值"),
     };
+    let search_filter = params
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            format!(
+                "%{}%",
+                s.replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            )
+        });
+    let department_filter = params.department_id;
 
     let result = sqlx::query_as::<_, AttendanceRecord>(only_own_schema_query!(
         "hrm",
         r#"
-        SELECT id, tenant_id, employee_id, date::timestamptz AS date,
-               check_in_time::TEXT AS check_in, check_out_time::TEXT AS check_out,
-               status, work_hours::float8 AS work_hours, notes, created_at, updated_at
-        FROM hrm.attendance_records
-        WHERE deleted_at IS NULL
-          AND ($1::uuid IS NULL OR employee_id = $1)
-          AND ($2::text IS NULL OR date::text = $2)
-          AND ($5::text IS NULL OR status = $5)
-        ORDER BY date DESC
+        SELECT a.id, a.tenant_id, a.employee_id, a.date::timestamptz AS date,
+               a.check_in_time::TEXT AS check_in, a.check_out_time::TEXT AS check_out,
+               a.status, a.work_hours::float8 AS work_hours, a.notes,
+               e.employee_number AS employee_no, e.name AS employee_name, d.name AS department_name,
+               a.created_at, a.updated_at
+        FROM hrm.attendance_records a
+        LEFT JOIN hrm.employees e ON e.id = a.employee_id AND e.deleted_at IS NULL
+        LEFT JOIN hrm.departments d ON d.id = e.department_id AND d.deleted_at IS NULL
+        WHERE a.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR a.employee_id = $1)
+          AND ($2::text IS NULL OR a.date::text = $2)
+          AND ($5::text[] IS NULL OR a.status = ANY($5))
+          AND ($6::text IS NULL OR e.employee_number ILIKE $6 OR e.name ILIKE $6)
+          AND ($7::uuid IS NULL OR e.department_id = $7)
+        ORDER BY a.date DESC
         LIMIT $3 OFFSET $4
         "#
     ))
@@ -227,6 +260,8 @@ pub async fn list_attendance(
     .bind(page_size)
     .bind(offset)
     .bind(&status_filter)
+    .bind(&search_filter)
+    .bind(department_filter)
     .fetch_all(&mut **txn)
     .await;
 
@@ -235,16 +270,22 @@ pub async fn list_attendance(
             let count_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "hrm",
                 r#"
-                SELECT COUNT(*) FROM hrm.attendance_records
-                WHERE deleted_at IS NULL
-                  AND ($1::uuid IS NULL OR employee_id = $1)
-                  AND ($2::text IS NULL OR date::text = $2)
-                  AND ($3::text IS NULL OR status = $3)
+                SELECT COUNT(*)
+                FROM hrm.attendance_records a
+                LEFT JOIN hrm.employees e ON e.id = a.employee_id AND e.deleted_at IS NULL
+                WHERE a.deleted_at IS NULL
+                  AND ($1::uuid IS NULL OR a.employee_id = $1)
+                  AND ($2::text IS NULL OR a.date::text = $2)
+                  AND ($3::text[] IS NULL OR a.status = ANY($3))
+                  AND ($4::text IS NULL OR e.employee_number ILIKE $4 OR e.name ILIKE $4)
+                  AND ($5::uuid IS NULL OR e.department_id = $5)
                 "#
             ))
             .bind(emp_filter)
             .bind(&date_filter)
             .bind(&status_filter)
+            .bind(&search_filter)
+            .bind(department_filter)
             .fetch_one(&mut **txn)
             .await;
 
@@ -265,6 +306,83 @@ pub async fn list_attendance(
             ApiResponse::<serde_json::Value>::server_error("获取考勤记录列表失败")
         }
     }
+}
+
+/// 租户级考勤统计（列表页统计卡）。
+///
+/// 与 `/attendance/stats`（按当前登录员工的月度口径）区分：本接口按租户全量聚合，
+/// 统计卡不再用"当前分页"求和冒充总览。
+#[utoipa::path(
+    get,
+    path = "/attendance/summary",
+    tag = "attendance",
+    responses(
+        (status = 200, description = "获取考勤统计成功", body = AttendanceSummary),
+        (status = 401, description = "未授权"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务器错误")
+    ),
+    security(("bearerAuth" = []))
+)]
+pub async fn get_attendance_summary(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<AttendanceSummary> {
+    let mut guard = txn_arc.lock().await;
+    let txn = guard.as_mut().expect("rls txn missing");
+    match check_permission(&state.db, &claims, &ModulePermission::AttendanceRead).await {
+        Ok(_) => {}
+        Err(e) => return e,
+    }
+
+    let rows = sqlx::query(only_own_schema_query!(
+        "hrm",
+        r#"
+        SELECT COALESCE(status, 'normal') AS status,
+               COUNT(*)::bigint AS cnt,
+               COALESCE(SUM(work_hours), 0)::float8 AS hours
+        FROM hrm.attendance_records
+        WHERE deleted_at IS NULL
+        GROUP BY COALESCE(status, 'normal')
+        "#
+    ))
+    .fetch_all(&mut **txn)
+    .await;
+
+    let rows = match rows {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("获取考勤统计失败: {}", e);
+            return ApiResponse::<AttendanceSummary>::server_error("获取考勤统计失败");
+        }
+    };
+
+    let mut summary = AttendanceSummary {
+        total: 0,
+        normal: 0,
+        late: 0,
+        early_leave: 0,
+        total_work_hours: 0.0,
+    };
+    for row in rows {
+        let raw: String = row
+            .try_get("status")
+            .unwrap_or_else(|_| "normal".to_string());
+        let cnt: i64 = row.try_get("cnt").unwrap_or(0);
+        // work_hours 列可空：SQL 已 COALESCE(sum,0)，这里仍按 Option 解码，避免空值直落 f64。
+        let hours: Option<f64> = row.try_get("hours").unwrap_or(None);
+        summary.total += cnt;
+        summary.total_work_hours += hours.unwrap_or(0.0);
+        // 口径与 normalize_record 一致：未知历史值归入默认态（正常出勤）。
+        match AttendanceStatus::from_db_str(&raw) {
+            Some(AttendanceStatus::Late) => summary.late += cnt,
+            Some(AttendanceStatus::EarlyLeave) => summary.early_leave += cnt,
+            _ => summary.normal += cnt,
+        }
+    }
+
+    ApiResponse::success(summary, "获取考勤统计成功")
 }
 
 #[utoipa::path(

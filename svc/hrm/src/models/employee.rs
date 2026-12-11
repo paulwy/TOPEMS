@@ -202,6 +202,9 @@ impl Employee {
     }
 }
 
+/// 员工聚合统计：供列表页统计卡使用，按当前租户在服务端聚合。
+///
+
 #[allow(dead_code)]
 pub struct EmployeeFinance {
     pub employee_id: Uuid,
