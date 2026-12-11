@@ -931,21 +931,29 @@ pub async fn scan_barcode(
     .await;
 
     if let (Some(sid), "receive") = (sample_id, req.scan_type.as_str()) {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.qa_lab_samples SET status = 'received', updated_at = NOW() WHERE id = $1",
         )
         .bind(sid)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("扫码接收后回写样品状态失败: {}", e);
+            return ApiResponse::server_error("扫码接收后回写样品状态失败");
+        }
     }
 
     if let (Some(sid), "destroy") = (sample_id, req.scan_type.as_str()) {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.qa_lab_samples SET status = 'destroyed', updated_at = NOW() WHERE id = $1",
         )
         .bind(sid)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("扫码销毁后回写样品状态失败: {}", e);
+            return ApiResponse::server_error("扫码销毁后回写样品状态失败");
+        }
     }
 
     match row {
