@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（scm 供应商回执升级台账提交结果收口，585/580，PR #1377）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（scm 供应商挂料保存点语句收口，585/580，PR #1378）
+
+- `svc/scm/src/modules/supplier_material_seed.rs` 4 处 SAVEPOINT 的 RELEASE / ROLLBACK TO 结果丢弃改真实 500。
+- 写静默总量 145/87 → 141/86（A 78 / B 63）。
+
+scm 供应商回执升级台账提交结果收口，585/580，PR #1377）
 
 - `svc/scm/src/modules/po_health_receipt_escalation.rs` 6 处成功路径 `commit` 丢弃改真实 500。
 - 写静默总量 149/88 → 145/87（A 82 / B 63）。
