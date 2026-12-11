@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：111 处 / 76 个文件（A 类 69，B 类 42）
+## 现状：108 处 / 75 个文件（A 类 69，B 类 39）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 3 | `svc/ticket/src/feedback_compat.rs` |
 | 3 | `svc/unified-core/src/modules/audit/login_log_handlers.rs` |
 | 2 | `svc/ai/src/modules/chat_conversations.rs` |
 | 2 | `svc/analytics/src/modules/bi/comparison_analysis.rs` |
@@ -58,6 +57,7 @@
 | 1 | `svc/crm/src/modules/aftersales.rs` |
 | 1 | `svc/erp/src/modules/master_data_lifecycle.rs` |
 | 1 | `svc/erp/src/modules/master_data_quality_rules.rs` |
+| 1 | `svc/erp/src/modules/master_data_version.rs` |
 
 ## 明细（A 类）
 
@@ -171,9 +171,6 @@
 | `svc/scm/src/modules/po_health_supplier_receipt.rs:550` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_trend.rs:286` | `let _ = t.commit().await;` |
 | `svc/search/src/projection.rs:838` | `let _ = scope.commit().await;` |
-| `svc/ticket/src/feedback_compat.rs:195` | `let _ = scope.commit().await;` |
-| `svc/ticket/src/feedback_compat.rs:437` | `let _ = scope.commit().await;` |
-| `svc/ticket/src/feedback_compat.rs:510` | `let _ = scope.commit().await;` |
 | `svc/unified-core/src/modules/audit/login_log_handlers.rs:89` | `let _ = scope.commit().await;` |
 | `svc/unified-core/src/modules/audit/login_log_handlers.rs:312` | `let _ = scope.commit().await;` |
 | `svc/unified-core/src/modules/audit/login_log_handlers.rs:383` | `let _ = scope.commit().await;` |

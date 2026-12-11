@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（scm 供应商评分考核链路收口，585/580，PR #1389）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（ticket 反馈兼容端点收口，585/580，PR #1391）
+
+- `svc/ticket/src/feedback_compat.rs` 3 处写路径改真实 500、2 处读路径改 warn。
+- 写静默总量 111/76 → 108/75（A 69 / B 39）。
+
+scm 供应商评分考核链路收口，585/580，PR #1389）
 
 - `svc/scm/src/modules/po_health_supplier_scorecard.rs` 3 处写路径改真实 500、2 处读路径改 warn。
 - 写静默总量 114/77 → 111/76（A 69 / B 42）。

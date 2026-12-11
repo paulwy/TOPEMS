@@ -192,7 +192,10 @@ pub async fn create_feedback(
 
     match result {
         Ok(ticket) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("创建反馈事务提交失败: {}", e);
+                return ApiResponse::server_error("创建反馈事务提交失败");
+            }
             ApiResponse::success(ticket.into(), "创建反馈成功")
         }
         Err(e) => {
@@ -249,7 +252,9 @@ pub async fn get_feedback(
 
     match result {
         Ok(Some(ticket)) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::warn!("反馈详情读事务提交失败: {}", e);
+            }
             ApiResponse::success(ticket.into(), "获取反馈成功")
         }
         Ok(None) => {
@@ -354,7 +359,9 @@ pub async fn list_feedbacks(
                 tracing::error!(error = %e, "统计反馈总数失败");
                 0
             });
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::warn!("反馈列表读事务提交失败: {}", e);
+            }
             let feedbacks: Vec<FeedbackCompat> = tickets.into_iter().map(Into::into).collect();
 
             ApiResponse::success(
@@ -434,7 +441,10 @@ pub async fn response_feedback(
 
     match result {
         Ok(_) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("回复反馈事务提交失败: {}", e);
+                return ApiResponse::server_error("回复反馈事务提交失败");
+            }
             ApiResponse::success(true, "回复反馈成功")
         }
         Err(e) => {
@@ -507,7 +517,10 @@ pub async fn delete_feedback(
 
             match result {
                 Ok(_) => {
-                    let _ = scope.commit().await;
+                    if let Err(e) = scope.commit().await {
+                        tracing::error!("删除反馈事务提交失败: {}", e);
+                        return ApiResponse::server_error("删除反馈事务提交失败");
+                    }
                     ApiResponse::success(true, "删除反馈成功")
                 }
                 Err(e) => {

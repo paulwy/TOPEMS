@@ -3083,6 +3083,20 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 114 处/77 文件 → **111 处/76 文件**（A 类 69 / B 类 42）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v336 585/580、nextest topems-scm 1087 全过。
 
+## 第一百一十一批：ticket 反馈兼容端点提交收口（v337，PR #1391）
+
+### 处理
+
+`svc/ticket/src/feedback_compat.rs` 5 处 `let _ = scope.commit().await;`：
+
+1. 写路径 3 处 —— `create_feedback`、`response_feedback`（回复反馈）、`delete_feedback`（软删除置 `cancelled`）：改 `error!` + `server_error` → 500。
+2. 读路径 2 处 —— `get_feedback`、`list_feedbacks`：改 `warn!`。
+3. 五个 op 注解与 spec 均已声明 500，契约不变；剩余 rollback 为失败清理路径。
+
+### 本批结论（第 111 批）
+
+写操作静默 111 处/76 文件 → **108 处/75 文件**（A 类 69 / B 类 39）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v337 585/580、nextest topems-ticket 457 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
