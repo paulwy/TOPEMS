@@ -23,7 +23,6 @@
 | 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
 | 2 | `svc/search/src/projection.rs` |
 | 2 | `svc/unified-core/src/modules/file/upload.rs` |
-| 2 | `svc/unified-core/src/modules/flow/form.rs` |
 | 2 | `svc/unified-core/src/modules/iam/auth.rs` |
 | 1 | `svc/ai/src/handlers/model_admin_handlers.rs` |
 | 1 | `svc/ai/src/services/recommendation.rs` |
@@ -37,8 +36,6 @@
 | 1 | `svc/srm/src/modules/supplier.rs` |
 | 1 | `svc/unified-core/src/modules/audit/audit_query.rs` |
 | 1 | `svc/unified-core/src/modules/automation/mod.rs` |
-| 1 | `svc/unified-core/src/modules/flow/form_instance.rs` |
-| 1 | `svc/unified-core/src/modules/flow/variable.rs` |
 | 1 | `svc/unified-core/src/modules/iam/role.rs` |
 | 1 | `svc/unified-core/src/modules/iam/user/access_log.rs` |
 | 1 | `svc/unified-core/src/modules/iam/user/models.rs` |
@@ -59,10 +56,6 @@
 | `svc/unified-core/src/modules/automation/mod.rs:810` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/file/upload.rs:235` | `let _ = sqlx::query("ROLLBACK TO SAVEPOINT file_upload")` |
 | `svc/unified-core/src/modules/file/upload.rs:444` | `let _ = sqlx::query("ROLLBACK TO SAVEPOINT file_upload")` |
-| `svc/unified-core/src/modules/flow/form.rs:611` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/form.rs:916` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/form_instance.rs:121` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/variable.rs:141` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/auth.rs:1945` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/auth.rs:2073` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/role.rs:326` | `let _ = sqlx::query(` |

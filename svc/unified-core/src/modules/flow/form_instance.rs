@@ -117,8 +117,8 @@ async fn write_history(
     status_after: Option<&str>,
     snapshot: &Value,
     operator: Option<Uuid>,
-) {
-    let _ = sqlx::query(
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
         "INSERT INTO public.core_form_instance_history (instance_id, action, status_before, status_after, snapshot, operator) \
          VALUES ($1, $2, $3, $4, $5, $6)",
     )
@@ -129,7 +129,8 @@ async fn write_history(
     .bind(snapshot)
     .bind(operator)
     .execute(&mut *scope)
-    .await;
+    .await
+    .map(|_| ())
 }
 
 #[utoipa::path(
@@ -405,7 +406,7 @@ pub async fn update_instance(
         let status_after: String = row.get("status");
         let snapshot: Value = row.get("data");
         if body.data.is_some() || status_before != status_after {
-            write_history(
+            if let Err(e) = write_history(
                 &mut scope,
                 iid,
                 "update",
@@ -414,7 +415,11 @@ pub async fn update_instance(
                 &snapshot,
                 me,
             )
-            .await;
+            .await
+            {
+                tracing::error!("update_instance 历史写入失败: {}", e);
+                return fail(500, "写入表单实例历史失败");
+            }
         }
         ok(instance_row(&row))
     })
@@ -713,7 +718,12 @@ pub async fn put_instance_data(
         .await;
         match res {
             Ok(r) if r.rows_affected() > 0 => {
-                write_history(&mut scope, iid, "save_data", None, None, &data, me).await;
+                if let Err(e) =
+                    write_history(&mut scope, iid, "save_data", None, None, &data, me).await
+                {
+                    tracing::error!("put_instance_data 历史写入失败: {}", e);
+                    return fail(500, "写入表单实例历史失败");
+                }
                 ok(json!({ "data": data }))
             }
             Ok(_) => fail(404, "表单实例不存在"),
@@ -780,7 +790,11 @@ pub async fn save_draft(
         .await
         {
             Ok(row) => {
-                write_history(&mut scope, iid, "save_draft", Some(&status_before), Some("draft"), &data, me).await;
+                if let Err(e) = write_history(&mut scope, iid, "save_draft", Some(&status_before), Some("draft"), &data, me).await
+                {
+                    tracing::error!("save_draft 历史写入失败: {}", e);
+                    return fail(500, "写入表单实例历史失败");
+                }
                 ok(instance_row(&row))
             }
             Err(e) => {
@@ -914,7 +928,11 @@ pub async fn submit_instance(
         .await
         {
             Ok(row) => {
-                write_history(&mut scope, iid, "submit", Some(&status_before), Some("submitted"), &payload, me).await;
+                if let Err(e) = write_history(&mut scope, iid, "submit", Some(&status_before), Some("submitted"), &payload, me).await
+                {
+                    tracing::error!("submit_instance 历史写入失败: {}", e);
+                    return fail(500, "写入表单实例历史失败");
+                }
                 ok(instance_row(&row))
             }
             Err(e) => {
