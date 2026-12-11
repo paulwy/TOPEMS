@@ -26,6 +26,31 @@ jobs:
             ls -ld "$w" "$w/_actions" 2>/dev/null || echo "no _actions: $w"
           done
 
+      - name: 修 sccache 包装脚本（相对路径 exec 漏洞）
+        shell: bash
+        run: |
+          set -u
+          fixed=0
+          for w in /opt/gh/runner-*/_work-*/_tool/sccache/*/*/sccache /home/tykj/_work-*/_tool/sccache/*/*/sccache; do
+            [ -f "$w" ] || continue
+            head -1 "$w" | grep -q '^#!/bin/sh' || continue
+            grep -q 'sccache.real' "$w" || continue
+            real="$(dirname "$w")/sccache.real"
+            [ -f "$real" ] || { echo "SKIP(no real): $w"; continue; }
+            cat > "$w" <<WRAP
+          #!/bin/sh
+          export SCCACHE_DIR=\${SCCACHE_DIR:-/home/tykj/.cache/sccache}
+          export SCCACHE_CACHE_SIZE=\${SCCACHE_CACHE_SIZE:-50G}
+          exec "\$(dirname "\$0")/sccache.real" "\$@"
+          WRAP
+            chmod 755 "$w"; fixed=$((fixed+1))
+          done
+          echo "wrapper fixed=$fixed"
+          for w in /opt/gh/runner-*/_work-*/_tool/sccache/*/*/sccache /home/tykj/_work-*/_tool/sccache/*/*/sccache; do
+            [ -f "$w" ] || continue
+            ( cd / && "$w" --version >/dev/null 2>&1 && echo "OK   $w" || echo "BAD  $w" )
+          done
+
       - name: 修 _work/_tool/_actions 属主
         shell: bash
         run: |
