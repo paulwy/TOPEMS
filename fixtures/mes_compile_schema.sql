@@ -1,13 +1,13 @@
 -- ============================================================================
 -- mes 编译结构快照（scripts/mes_guard.sh --sync-snapshot 自动生成，勿手改）
--- 基线日期: 2026-11-14
--- 唯一真源: ssh://xingzhai@192.168.3.129/topems_prod（只读导出，未写入任何对象）
+-- 基线日期: 2026-12-11
+-- 唯一真源: db=topems_prod host=/tmp:5432 user=unknown（口令已脱敏）（只读导出，未写入任何对象）
 -- 数据库: topems_prod  服务端: PostgreSQL 18.4(Homebrew)
 -- pg_dump: pg_dump (PostgreSQL) 18.4 (Homebrew)
--- 账本水位: max(version)=20261114160000  行数=673（public._sqlx_migrations）
--- 生成命令: bash scripts/mes_guard.sh --sync-snapshot --snapshot-ssh xingzhai@192.168.3.129 --snapshot-db topems_prod --snapshot-pg-bin /opt/homebrew/bin
--- 生成时间: 2026-11-14T14:06:37Z
--- 内容区 sha256（不含本头部）: 80d89008c4e00d6095d72df6a27fca1751b853a3b11ba3587dba63c617709959
+-- 账本水位: max(version)=20261210170000  行数=1158（public._sqlx_migrations）
+-- 生成命令: bash scripts/mes_guard.sh --sync-snapshot --db-url <PG_DSN，口令已脱敏>  # host=/tmp:5432 db=topems_prod user=unknown
+-- 生成时间: 2026-12-11T21:38:26Z
+-- 内容区 sha256（不含本头部）: 0697f3856dd5d9ac40256daf7a3ee1975bdaeee72b275fecfde9c8d18bc29036
 -- 用途: CI mes-online-check 干净库编译（导入本文件后在线解析）
 -- 规则: 任何 mes schema / public 共享表结构变更后，必须重新执行本脚本同步
 -- ============================================================================
@@ -25,6 +25,7 @@ DO $$ BEGIN EXECUTE format('ALTER DATABASE %I SET app.tenant_id = %L', current_d
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -82,6 +83,29 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 
+CREATE TABLE mes.anomaly_rules (
+    tenant_id uuid NOT NULL,
+    rule_id text NOT NULL,
+    rule_type text DEFAULT 'threshold'::text NOT NULL,
+    metric_name text NOT NULL,
+    warning_threshold numeric NOT NULL,
+    critical_threshold numeric NOT NULL,
+    window_size integer DEFAULT 1 NOT NULL,
+    enabled boolean DEFAULT true NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE ONLY mes.anomaly_rules FORCE ROW LEVEL SECURITY;
+
+
+
+
+COMMENT ON TABLE mes.anomaly_rules IS '异常预警阈值规则（按租户覆盖内置默认，检测器每次扫描读取）';
+
+
+
 CREATE TABLE mes.audit_logs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     tenant_id uuid,
@@ -98,7 +122,8 @@ CREATE TABLE mes.audit_logs (
     ip_address character varying(64),
     user_agent text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
+    deleted_at timestamp with time zone,
+    CONSTRAINT ck_audit_logs_status_sc CHECK (((status IS NULL) OR ((status)::text = ANY (string_to_array('success,failed,error,pending,unknown,not_found'::text, ','::text)))))
 );
 
 ALTER TABLE ONLY mes.audit_logs FORCE ROW LEVEL SECURITY;
@@ -170,20 +195,6 @@ CREATE TABLE mes.capacities (
 );
 
 ALTER TABLE ONLY mes.capacities FORCE ROW LEVEL SECURITY;
-
-
-
-
-CREATE TABLE mes.dashboard_stats (
-    id integer NOT NULL,
-    tenant_id uuid NOT NULL,
-    key character varying(100) NOT NULL,
-    value character varying(255) NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    deleted_at timestamp with time zone
-);
-
-ALTER TABLE ONLY mes.dashboard_stats FORCE ROW LEVEL SECURITY;
 
 
 
@@ -438,27 +449,6 @@ ALTER TABLE ONLY mes.equipment_oee FORCE ROW LEVEL SECURITY;
 
 
 
-CREATE TABLE mes.financial_records (
-    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
-    tenant_id uuid NOT NULL,
-    record_type character varying(50) NOT NULL,
-    category character varying(255) NOT NULL,
-    amount numeric(15,2) NOT NULL,
-    description text,
-    transaction_date date NOT NULL,
-    payment_method character varying(100),
-    status character varying(50) DEFAULT 'pending'::character varying,
-    created_by character varying(255),
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    deleted_at timestamp with time zone
-);
-
-ALTER TABLE ONLY mes.financial_records FORCE ROW LEVEL SECURITY;
-
-
-
-
 CREATE TABLE mes.material_boms (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     bom_no character varying(64) NOT NULL,
@@ -557,17 +547,6 @@ ALTER TABLE ONLY mes.material_plans FORCE ROW LEVEL SECURITY;
 
 
 
-CREATE TABLE mes.material_requirement_items (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    deleted_at timestamp with time zone,
-    tenant_id uuid
-);
-
-ALTER TABLE ONLY mes.material_requirement_items FORCE ROW LEVEL SECURITY;
-
-
-
-
 CREATE TABLE mes.material_requirements (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     mrp_no character varying(64) NOT NULL,
@@ -584,7 +563,7 @@ CREATE TABLE mes.material_requirements (
     shortfall_quantity numeric(12,4) DEFAULT 0,
     required_date character varying(32) NOT NULL,
     priority character varying(32) DEFAULT 'normal'::character varying,
-    status character varying(32) DEFAULT 'pending'::character varying,
+    status character varying(32) DEFAULT 'draft'::character varying NOT NULL,
     source_type character varying(32),
     remark text,
     created_at timestamp with time zone DEFAULT now(),
@@ -797,7 +776,7 @@ CREATE TABLE mes.production_lines (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    tenant_id uuid
+    tenant_id uuid NOT NULL
 );
 
 ALTER TABLE ONLY mes.production_lines FORCE ROW LEVEL SECURITY;
@@ -822,7 +801,7 @@ CREATE TABLE mes.production_orders (
     rejected_quantity integer DEFAULT 0,
     scrapped_quantity integer DEFAULT 0,
     priority character varying(20) DEFAULT 'normal'::character varying,
-    status character varying(20) DEFAULT 'created'::character varying NOT NULL,
+    status character varying(20) DEFAULT 'pending'::character varying NOT NULL,
     progress_percentage integer DEFAULT 0,
     planned_start_date date,
     planned_end_date date,
@@ -850,7 +829,7 @@ CREATE TABLE mes.production_orders (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     created_by uuid,
     updated_by uuid,
-    tenant_id uuid,
+    tenant_id uuid NOT NULL,
     source_order_id uuid,
     source_order_number character varying,
     workshop_id uuid,
@@ -858,7 +837,8 @@ CREATE TABLE mes.production_orders (
     order_no character varying(100) DEFAULT ''::character varying NOT NULL,
     product_id uuid,
     source character varying(32) DEFAULT 'manual'::character varying,
-    qualified_quantity bigint DEFAULT 0
+    qualified_quantity bigint DEFAULT 0,
+    CONSTRAINT ck_production_orders_status_sc CHECK (((status IS NULL) OR ((status)::text = ANY (string_to_array('pending,released,in_progress,paused,completed,closed,cancelled,planned'::text, ','::text)))))
 );
 
 ALTER TABLE ONLY mes.production_orders FORCE ROW LEVEL SECURITY;
@@ -1005,14 +985,15 @@ CREATE TABLE mes.production_schedules (
     planned_end_time timestamp with time zone,
     actual_start_time timestamp with time zone,
     actual_end_time timestamp with time zone,
-    status character varying(32) DEFAULT 'pending'::character varying,
+    status character varying(32) DEFAULT 'pending'::character varying NOT NULL,
     priority integer DEFAULT 0,
     sequence integer DEFAULT 0,
     notes text,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    tenant_id uuid
+    tenant_id uuid,
+    CONSTRAINT ck_mes_production_schedules_status_standard CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'scheduled'::character varying, 'released'::character varying, 'running'::character varying, 'completed'::character varying, 'cancelled'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY mes.production_schedules FORCE ROW LEVEL SECURITY;
@@ -1042,7 +1023,8 @@ CREATE TABLE mes.quality_inspections (
     status character varying(32) DEFAULT 'pending'::character varying,
     unqualified_quantity numeric(12,2),
     updated_at timestamp with time zone DEFAULT now(),
-    tenant_id uuid
+    tenant_id uuid,
+    CONSTRAINT ck_quality_inspections_status_sc CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['pending'::character varying, 'inspecting'::character varying, 'passed'::character varying, 'failed'::character varying, 'rework'::character varying, 'scrapped'::character varying, 'concession_received'::character varying])::text[]))))
 );
 
 ALTER TABLE ONLY mes.quality_inspections FORCE ROW LEVEL SECURITY;
@@ -1185,33 +1167,10 @@ CREATE TABLE mes.shifts (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    tenant_id uuid
+    tenant_id uuid NOT NULL
 );
 
 ALTER TABLE ONLY mes.shifts FORCE ROW LEVEL SECURITY;
-
-
-
-
-CREATE TABLE mes.supply_chain_orders (
-    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
-    tenant_id uuid NOT NULL,
-    order_type character varying(50) NOT NULL,
-    supplier_customer character varying(255) NOT NULL,
-    product_name character varying(255) NOT NULL,
-    quantity integer NOT NULL,
-    unit_price numeric(15,2) NOT NULL,
-    total_amount numeric(15,2) NOT NULL,
-    order_date date NOT NULL,
-    delivery_date date,
-    status character varying(50) DEFAULT 'pending'::character varying,
-    created_by character varying(255),
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    deleted_at timestamp with time zone
-);
-
-ALTER TABLE ONLY mes.supply_chain_orders FORCE ROW LEVEL SECURITY;
 
 
 
@@ -1301,7 +1260,7 @@ CREATE TABLE mes.wips (
     quantity numeric(12,2) NOT NULL,
     current_process_id uuid,
     current_work_station_id uuid,
-    status character varying(32) DEFAULT 'in_progress'::character varying,
+    status character varying(32) DEFAULT 'in_progress'::character varying NOT NULL,
     batch_no character varying(64),
     start_time timestamp with time zone,
     last_transfer_time timestamp with time zone,
@@ -1310,7 +1269,8 @@ CREATE TABLE mes.wips (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    tenant_id uuid
+    tenant_id uuid,
+    CONSTRAINT ck_mes_wips_status_standard CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'in_progress'::character varying, 'completed'::character varying, 'transferred'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY mes.wips FORCE ROW LEVEL SECURITY;
@@ -1330,7 +1290,7 @@ CREATE TABLE mes.work_calendars (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    tenant_id uuid
+    tenant_id uuid NOT NULL
 );
 
 ALTER TABLE ONLY mes.work_calendars FORCE ROW LEVEL SECURITY;
@@ -1355,179 +1315,17 @@ CREATE TABLE mes.work_orders (
     actual_end_date timestamp with time zone,
     team_id uuid,
     operator character varying(64),
-    status character varying(32) DEFAULT 'pending'::character varying,
+    status character varying(32) DEFAULT 'pending'::character varying NOT NULL,
     priority integer DEFAULT 0,
     remark text,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    tenant_id uuid
+    tenant_id uuid,
+    CONSTRAINT ck_mes_work_orders_status_standard CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'in_progress'::character varying, 'paused'::character varying, 'completed'::character varying, 'cancelled'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY mes.work_orders FORCE ROW LEVEL SECURITY;
-
-
-
-
-CREATE TABLE mes.workshops (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    code character varying(64) NOT NULL,
-    name character varying(128) NOT NULL,
-    location character varying(256),
-    manager character varying(128),
-    status character varying(32) DEFAULT 'active'::character varying,
-    description text,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
-    tenant_id uuid
-);
-
-ALTER TABLE ONLY mes.workshops FORCE ROW LEVEL SECURITY;
-
-
-
-
-CREATE VIEW mes.v_tenant_backfill_gaps AS
- SELECT 'batch_records'::text AS tbl,
-    batch_records.id
-   FROM mes.batch_records
-  WHERE ((batch_records.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'batch_records'::text) AND (q.row_id = batch_records.id))))))
-UNION ALL
- SELECT 'bom_items'::text AS tbl,
-    bom_items.id
-   FROM mes.bom_items
-  WHERE ((bom_items.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'bom_items'::text) AND (q.row_id = bom_items.id))))))
-UNION ALL
- SELECT 'equipment_inspections'::text AS tbl,
-    equipment_inspections.id
-   FROM mes.equipment_inspections
-  WHERE ((equipment_inspections.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'equipment_inspections'::text) AND (q.row_id = equipment_inspections.id))))))
-UNION ALL
- SELECT 'material_boms'::text AS tbl,
-    material_boms.id
-   FROM mes.material_boms
-  WHERE ((material_boms.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'material_boms'::text) AND (q.row_id = material_boms.id))))))
-UNION ALL
- SELECT 'material_categories'::text AS tbl,
-    material_categories.id
-   FROM mes.material_categories
-  WHERE ((material_categories.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'material_categories'::text) AND (q.row_id = material_categories.id))))))
-UNION ALL
- SELECT 'material_issue_items'::text AS tbl,
-    material_issue_items.id
-   FROM mes.material_issue_items
-  WHERE ((material_issue_items.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'material_issue_items'::text) AND (q.row_id = material_issue_items.id))))))
-UNION ALL
- SELECT 'material_issues'::text AS tbl,
-    material_issues.id
-   FROM mes.material_issues
-  WHERE ((material_issues.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'material_issues'::text) AND (q.row_id = material_issues.id))))))
-UNION ALL
- SELECT 'material_requirement_items'::text AS tbl,
-    material_requirement_items.id
-   FROM mes.material_requirement_items
-  WHERE ((material_requirement_items.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'material_requirement_items'::text) AND (q.row_id = material_requirement_items.id))))))
-UNION ALL
- SELECT 'material_requirements'::text AS tbl,
-    material_requirements.id
-   FROM mes.material_requirements
-  WHERE ((material_requirements.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'material_requirements'::text) AND (q.row_id = material_requirements.id))))))
-UNION ALL
- SELECT 'material_return_items'::text AS tbl,
-    material_return_items.id
-   FROM mes.material_return_items
-  WHERE ((material_return_items.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'material_return_items'::text) AND (q.row_id = material_return_items.id))))))
-UNION ALL
- SELECT 'material_returns'::text AS tbl,
-    material_returns.id
-   FROM mes.material_returns
-  WHERE ((material_returns.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'material_returns'::text) AND (q.row_id = material_returns.id))))))
-UNION ALL
- SELECT 'production_lines'::text AS tbl,
-    production_lines.id
-   FROM mes.production_lines
-  WHERE ((production_lines.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'production_lines'::text) AND (q.row_id = production_lines.id))))))
-UNION ALL
- SELECT 'quality_records'::text AS tbl,
-    quality_records.id
-   FROM mes.quality_records
-  WHERE ((quality_records.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'quality_records'::text) AND (q.row_id = quality_records.id))))))
-UNION ALL
- SELECT 'shifts'::text AS tbl,
-    shifts.id
-   FROM mes.shifts
-  WHERE ((shifts.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'shifts'::text) AND (q.row_id = shifts.id))))))
-UNION ALL
- SELECT 'team_members'::text AS tbl,
-    team_members.id
-   FROM mes.team_members
-  WHERE ((team_members.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'team_members'::text) AND (q.row_id = team_members.id))))))
-UNION ALL
- SELECT 'wip_transfers'::text AS tbl,
-    wip_transfers.id
-   FROM mes.wip_transfers
-  WHERE ((wip_transfers.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'wip_transfers'::text) AND (q.row_id = wip_transfers.id))))))
-UNION ALL
- SELECT 'wips'::text AS tbl,
-    wips.id
-   FROM mes.wips
-  WHERE ((wips.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'wips'::text) AND (q.row_id = wips.id))))))
-UNION ALL
- SELECT 'work_calendars'::text AS tbl,
-    work_calendars.id
-   FROM mes.work_calendars
-  WHERE ((work_calendars.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'work_calendars'::text) AND (q.row_id = work_calendars.id))))))
-UNION ALL
- SELECT 'workshops'::text AS tbl,
-    workshops.id
-   FROM mes.workshops
-  WHERE ((workshops.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'workshops'::text) AND (q.row_id = workshops.id))))))
-UNION ALL
- SELECT 'work_orders'::text AS tbl,
-    work_orders.id
-   FROM mes.work_orders
-  WHERE ((work_orders.tenant_id IS NULL) AND (NOT (EXISTS ( SELECT 1
-           FROM mes.tenant_backfill_quarantine q
-          WHERE ((q.table_name = 'work_orders'::text) AND (q.row_id = work_orders.id))))));
 
 
 
@@ -1598,12 +1396,37 @@ CREATE TABLE mes.work_stations (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     created_by uuid,
     updated_by uuid,
-    tenant_id uuid,
-    name character varying(128)
+    tenant_id uuid NOT NULL,
+    name character varying(128),
+    CONSTRAINT chk_work_stations_status CHECK (((status)::text = ANY ((ARRAY['available'::character varying, 'active'::character varying, 'inactive'::character varying])::text[])))
 );
 
 ALTER TABLE ONLY mes.work_stations FORCE ROW LEVEL SECURITY;
 
+
+
+
+CREATE TABLE mes.workshops (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    code character varying(64) NOT NULL,
+    name character varying(128) NOT NULL,
+    location character varying(256),
+    manager character varying(128),
+    status character varying(32) DEFAULT 'active'::character varying,
+    description text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    tenant_id uuid NOT NULL
+);
+
+ALTER TABLE ONLY mes.workshops FORCE ROW LEVEL SECURITY;
+
+
+
+
+ALTER TABLE ONLY mes.anomaly_rules
+    ADD CONSTRAINT anomaly_rules_pkey PRIMARY KEY (tenant_id, rule_id);
 
 
 
@@ -1632,8 +1455,8 @@ ALTER TABLE ONLY mes.capacities
 
 
 
-ALTER TABLE ONLY mes.dashboard_stats
-    ADD CONSTRAINT dashboard_stats_pkey PRIMARY KEY (id);
+ALTER TABLE mes.process_flows
+    ADD CONSTRAINT ck_process_flows_unit_codes CHECK (((unit IS NULL) OR ((unit)::text = ANY ((ARRAY['pcs_per_hour'::character varying, 'units_per_hour'::character varying, 'sets_per_hour'::character varying])::text[])))) NOT VALID;
 
 
 
@@ -1677,11 +1500,6 @@ ALTER TABLE ONLY mes.equipment
 
 
 
-ALTER TABLE ONLY mes.financial_records
-    ADD CONSTRAINT financial_records_pkey PRIMARY KEY (id);
-
-
-
 ALTER TABLE ONLY mes.material_boms
     ADD CONSTRAINT material_boms_bom_no_key UNIQUE (bom_no);
 
@@ -1719,11 +1537,6 @@ ALTER TABLE ONLY mes.material_plans
 
 ALTER TABLE ONLY mes.material_plans
     ADD CONSTRAINT material_plans_plan_no_key UNIQUE (plan_no);
-
-
-
-ALTER TABLE ONLY mes.material_requirement_items
-    ADD CONSTRAINT material_requirement_items_pkey PRIMARY KEY (id);
 
 
 
@@ -1789,11 +1602,6 @@ ALTER TABLE ONLY mes.process_routes
 
 ALTER TABLE ONLY mes.production_costs
     ADD CONSTRAINT production_costs_pkey PRIMARY KEY (id);
-
-
-
-ALTER TABLE ONLY mes.production_lines
-    ADD CONSTRAINT production_lines_code_key UNIQUE (code);
 
 
 
@@ -1883,17 +1691,7 @@ ALTER TABLE ONLY mes.schema_defense_ledger
 
 
 ALTER TABLE ONLY mes.shifts
-    ADD CONSTRAINT shifts_code_key UNIQUE (code);
-
-
-
-ALTER TABLE ONLY mes.shifts
     ADD CONSTRAINT shifts_pkey PRIMARY KEY (id);
-
-
-
-ALTER TABLE ONLY mes.supply_chain_orders
-    ADD CONSTRAINT supply_chain_orders_pkey PRIMARY KEY (id);
 
 
 
@@ -1938,11 +1736,6 @@ ALTER TABLE ONLY mes.wips
 
 
 ALTER TABLE ONLY mes.work_calendars
-    ADD CONSTRAINT work_calendars_code_key UNIQUE (code);
-
-
-
-ALTER TABLE ONLY mes.work_calendars
     ADD CONSTRAINT work_calendars_pkey PRIMARY KEY (id);
 
 
@@ -1969,11 +1762,6 @@ ALTER TABLE ONLY mes.work_stations
 
 ALTER TABLE ONLY mes.work_stations
     ADD CONSTRAINT work_stations_station_no_key UNIQUE (station_no);
-
-
-
-ALTER TABLE ONLY mes.workshops
-    ADD CONSTRAINT workshops_code_key UNIQUE (code);
 
 
 
@@ -2278,6 +2066,18 @@ CREATE INDEX idx_work_orders_order_id ON mes.work_orders USING btree (order_id);
 
 
 
+CREATE INDEX idx_work_orders_tenant_created ON mes.work_orders USING btree (tenant_id, created_at DESC) WHERE (deleted_at IS NULL);
+
+
+
+CREATE INDEX idx_work_orders_tenant_created_id ON mes.work_orders USING btree (tenant_id, created_at DESC, id DESC) WHERE (deleted_at IS NULL);
+
+
+
+CREATE INDEX idx_work_orders_tenant_plan_start ON mes.work_orders USING btree (tenant_id, plan_start_date, created_at DESC) INCLUDE (status) WHERE (deleted_at IS NULL);
+
+
+
 CREATE INDEX idx_work_stations_equipment_id ON mes.work_stations USING btree (equipment_id);
 
 
@@ -2298,6 +2098,10 @@ CREATE INDEX process_routes_tenant_id_idx ON mes.process_routes USING btree (ten
 
 
 
+CREATE UNIQUE INDEX production_lines_tenant_code_key ON mes.production_lines USING btree (tenant_id, code);
+
+
+
 CREATE INDEX production_orders_tenant_id_idx ON mes.production_orders USING btree (tenant_id);
 
 
@@ -2314,11 +2118,27 @@ CREATE INDEX quality_standard_values_tenant_id_idx ON mes.quality_standard_value
 
 
 
+CREATE UNIQUE INDEX shifts_tenant_code_key ON mes.shifts USING btree (tenant_id, code);
+
+
+
 CREATE UNIQUE INDEX ux_mes_production_processes_tenant_name ON mes.production_processes USING btree (tenant_id, process_name) WHERE (deleted_at IS NULL);
 
 
 
+CREATE UNIQUE INDEX work_calendars_tenant_code_key ON mes.work_calendars USING btree (tenant_id, code);
+
+
+
 CREATE INDEX work_reports_tenant_id_idx ON mes.work_reports USING btree (tenant_id);
+
+
+
+CREATE UNIQUE INDEX workshops_id_tenant_key ON mes.workshops USING btree (id, tenant_id);
+
+
+
+CREATE UNIQUE INDEX workshops_tenant_code_key ON mes.workshops USING btree (tenant_id, code);
 
 
 
@@ -2339,16 +2159,6 @@ ALTER TABLE ONLY mes.equipment_maintenance_records
 
 ALTER TABLE ONLY mes.equipment_oee
     ADD CONSTRAINT equipment_oee_equipment_id_fkey FOREIGN KEY (equipment_id) REFERENCES mes.equipment(id) ON DELETE CASCADE;
-
-
-
-ALTER TABLE ONLY mes.production_orders
-    ADD CONSTRAINT fk_production_orders_workshop FOREIGN KEY (workshop_id) REFERENCES mes.workshops(id) ON DELETE SET NULL;
-
-
-
-ALTER TABLE ONLY mes.work_stations
-    ADD CONSTRAINT fk_work_stations_workshop FOREIGN KEY (workshop_id) REFERENCES mes.workshops(id) ON DELETE SET NULL;
 
 
 
@@ -2388,7 +2198,12 @@ ALTER TABLE ONLY mes.process_flow_steps
 
 
 ALTER TABLE ONLY mes.production_lines
-    ADD CONSTRAINT production_lines_workshop_id_fkey FOREIGN KEY (workshop_id) REFERENCES mes.workshops(id) ON DELETE SET NULL;
+    ADD CONSTRAINT production_lines_workshop_tenant_fkey FOREIGN KEY (workshop_id, tenant_id) REFERENCES mes.workshops(id, tenant_id);
+
+
+
+ALTER TABLE ONLY mes.production_orders
+    ADD CONSTRAINT production_orders_workshop_tenant_fkey FOREIGN KEY (workshop_id, tenant_id) REFERENCES mes.workshops(id, tenant_id);
 
 
 
@@ -2517,6 +2332,14 @@ ALTER TABLE ONLY mes.work_stations
 
 
 
+ALTER TABLE ONLY mes.work_stations
+    ADD CONSTRAINT work_stations_workshop_tenant_fkey FOREIGN KEY (workshop_id, tenant_id) REFERENCES mes.workshops(id, tenant_id);
+
+
+
+ALTER TABLE mes.anomaly_rules ENABLE ROW LEVEL SECURITY;
+
+
 ALTER TABLE mes.audit_logs ENABLE ROW LEVEL SECURITY;
 
 
@@ -2527,9 +2350,6 @@ ALTER TABLE mes.bom_items ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE mes.capacities ENABLE ROW LEVEL SECURITY;
-
-
-ALTER TABLE mes.dashboard_stats ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE mes.demand_forecasts ENABLE ROW LEVEL SECURITY;
@@ -2550,9 +2370,6 @@ ALTER TABLE mes.equipment_maintenance_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mes.equipment_oee ENABLE ROW LEVEL SECURITY;
 
 
-ALTER TABLE mes.financial_records ENABLE ROW LEVEL SECURITY;
-
-
 ALTER TABLE mes.material_boms ENABLE ROW LEVEL SECURITY;
 
 
@@ -2568,9 +2385,6 @@ ALTER TABLE mes.material_issues ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mes.material_plans ENABLE ROW LEVEL SECURITY;
 
 
-ALTER TABLE mes.material_requirement_items ENABLE ROW LEVEL SECURITY;
-
-
 ALTER TABLE mes.material_requirements ENABLE ROW LEVEL SECURITY;
 
 
@@ -2578,10 +2392,6 @@ ALTER TABLE mes.material_return_items ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE mes.material_returns ENABLE ROW LEVEL SECURITY;
-
-
-CREATE POLICY mes_allow_all_quality_standards ON mes.quality_standards USING (true) WITH CHECK (true);
-
 
 
 ALTER TABLE mes.module_settings ENABLE ROW LEVEL SECURITY;
@@ -2638,7 +2448,11 @@ ALTER TABLE mes.quality_standard_values ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mes.quality_standards ENABLE ROW LEVEL SECURITY;
 
 
-CREATE POLICY rls_tenant_isolation ON mes.audit_logs USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON mes.anomaly_rules USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+
+
+CREATE POLICY rls_tenant_isolation ON mes.audit_logs USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2654,19 +2468,15 @@ CREATE POLICY rls_tenant_isolation ON mes.capacities USING (((COALESCE(current_s
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.dashboard_stats USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
-
-
-
 CREATE POLICY rls_tenant_isolation ON mes.demand_forecasts USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.equipment USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.equipment USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.equipment_inspection_records USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.equipment_inspection_records USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2674,11 +2484,11 @@ CREATE POLICY rls_tenant_isolation ON mes.equipment_inspections USING (((COALESC
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.equipment_maintenance_records USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.equipment_maintenance_records USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.financial_records USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.equipment_oee USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2698,11 +2508,7 @@ CREATE POLICY rls_tenant_isolation ON mes.material_issues USING (((COALESCE(curr
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.material_plans USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
-
-
-
-CREATE POLICY rls_tenant_isolation ON mes.material_requirement_items USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON mes.material_plans USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2718,7 +2524,7 @@ CREATE POLICY rls_tenant_isolation ON mes.material_returns USING (((COALESCE(cur
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.module_settings USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text))) WITH CHECK (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text)));
+CREATE POLICY rls_tenant_isolation ON mes.module_settings USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2734,11 +2540,15 @@ CREATE POLICY rls_tenant_isolation ON mes.process_flows USING (((COALESCE(curren
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.process_route_steps USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.process_route_steps USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.process_routes USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.process_routes USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+
+
+CREATE POLICY rls_tenant_isolation ON mes.production_costs USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2746,7 +2556,7 @@ CREATE POLICY rls_tenant_isolation ON mes.production_lines USING (((COALESCE(cur
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.production_orders USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.production_orders USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2754,11 +2564,15 @@ CREATE POLICY rls_tenant_isolation ON mes.production_plans USING (((COALESCE(cur
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.production_processes USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.production_processes USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.production_records USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.production_records USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+
+
+CREATE POLICY rls_tenant_isolation ON mes.production_schedules USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2782,7 +2596,11 @@ CREATE POLICY rls_tenant_isolation ON mes.quality_records USING (((COALESCE(curr
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.quality_standard_values USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON mes.quality_standard_values USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+
+
+CREATE POLICY rls_tenant_isolation ON mes.quality_standards USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2790,11 +2608,11 @@ CREATE POLICY rls_tenant_isolation ON mes.shifts USING (((COALESCE(current_setti
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.supply_chain_orders USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
-
-
-
 CREATE POLICY rls_tenant_isolation ON mes.team_members USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+
+
+CREATE POLICY rls_tenant_isolation ON mes.teams USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2814,11 +2632,11 @@ CREATE POLICY rls_tenant_isolation ON mes.work_orders USING (((COALESCE(current_
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.work_reports USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (current_setting('app.tenant_id'::text, true) = '00000000-0000-0000-0000-000000000000'::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON mes.work_reports USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
-CREATE POLICY rls_tenant_isolation ON mes.work_stations USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
+CREATE POLICY rls_tenant_isolation ON mes.work_stations USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 
 
@@ -2829,53 +2647,10 @@ CREATE POLICY rls_tenant_isolation ON mes.workshops USING (((COALESCE(current_se
 ALTER TABLE mes.shifts ENABLE ROW LEVEL SECURITY;
 
 
-ALTER TABLE mes.supply_chain_orders ENABLE ROW LEVEL SECURITY;
-
-
 ALTER TABLE mes.team_members ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE mes.teams ENABLE ROW LEVEL SECURITY;
-
-
-CREATE POLICY tenant_isolation_audit_logs ON mes.audit_logs USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)) OR (tenant_id IS NULL))));
-
-
-
-CREATE POLICY tenant_isolation_dashboard_stats ON mes.dashboard_stats USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
-
-
-
-CREATE POLICY tenant_isolation_equipment_oee ON mes.equipment_oee USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (tenant_id IS NULL) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text))));
-
-
-
-CREATE POLICY tenant_isolation_financial_records ON mes.financial_records USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (tenant_id IS NULL) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text)))) WITH CHECK (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR ((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))));
-
-
-
-CREATE POLICY tenant_isolation_production_costs ON mes.production_costs USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR ((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (tenant_id IS NULL) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text))));
-
-
-
-CREATE POLICY tenant_isolation_production_schedules ON mes.production_schedules USING (((tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (tenant_id IS NULL) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text)));
-
-
-
-CREATE POLICY tenant_isolation_quality_standard_values ON mes.quality_standard_values USING ((((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)) OR (tenant_id IS NULL) OR (COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text))) WITH CHECK ((((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)) OR (tenant_id IS NULL) OR (COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text)));
-
-
-
-CREATE POLICY tenant_isolation_supply_chain_orders ON mes.supply_chain_orders USING (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)))) WITH CHECK (((COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text) OR (current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR ((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text))));
-
-
-
-CREATE POLICY tenant_isolation_teams ON mes.teams USING (((current_setting('app.tenant_id'::text, true) IS NULL) OR (current_setting('app.tenant_id'::text, true) = ''::text) OR (tenant_id IS NULL) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (NULLIF(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text)));
-
-
-
-CREATE POLICY tenant_isolation_work_reports ON mes.work_reports USING ((((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)) OR (tenant_id IS NULL) OR (COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text))) WITH CHECK ((((tenant_id)::text = NULLIF(current_setting('app.tenant_id'::text, true), ''::text)) OR (tenant_id IS NULL) OR (COALESCE(current_setting('app.tenant_id'::text, true), ''::text) = '00000000-0000-0000-0000-000000000000'::text)));
-
 
 
 ALTER TABLE mes.wip_transfers ENABLE ROW LEVEL SECURITY;
@@ -2905,12 +2680,187 @@ ALTER TABLE mes.workshops ENABLE ROW LEVEL SECURITY;
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 -- Dumped from database version 18.4 (Homebrew)
 -- Dumped by pg_dump version 18.4 (Homebrew)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -2941,11 +2891,16 @@ CREATE TABLE public.audit_logs (
     user_agent text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone,
-    success boolean
+    success boolean,
+    origin character varying(16)
 );
 
 ALTER TABLE ONLY public.audit_logs FORCE ROW LEVEL SECURITY;
 
+
+
+
+COMMENT ON COLUMN public.audit_logs.origin IS '审计来源：user/system/worker 等，仅用于运维筛选';
 
 
 
@@ -2970,6 +2925,10 @@ CREATE INDEX idx_audit_logs_entity_type ON public.audit_logs USING btree (entity
 
 
 
+CREATE INDEX idx_audit_logs_origin ON public.audit_logs USING btree (origin) WHERE (origin IS NOT NULL);
+
+
+
 CREATE INDEX idx_audit_logs_user_id ON public.audit_logs USING btree (user_id);
 
 
@@ -2984,12 +2943,16 @@ CREATE POLICY rls_tenant_isolation ON public.audit_logs USING (((COALESCE(curren
 
 
 
+
+
+
 -- Dumped from database version 18.4 (Homebrew)
 -- Dumped by pg_dump version 18.4 (Homebrew)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -3017,6 +2980,10 @@ CREATE TABLE public.schema_defense_ledger (
 
 ALTER TABLE ONLY public.schema_defense_ledger
     ADD CONSTRAINT schema_defense_ledger_pkey PRIMARY KEY (service_schema);
+
+
+
+
 
 
 

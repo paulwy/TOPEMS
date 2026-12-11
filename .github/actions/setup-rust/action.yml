@@ -69,7 +69,14 @@ runs:
               # 避免 Windows Desktop Build 在 setup-rust 阶段 127。
               curl -fsSL -o "$RUNNER_TEMP/protoc.zip" \
                 https://github.com/protocolbuffers/protobuf/releases/download/v28.3/protoc-28.3-win64.zip
-              unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+              # windows-latest 没有 unzip（127: unzip: command not found），
+              # 有就用，没有走 python 的 zipfile（与 Linux 分支同口径）。
+              if command -v unzip >/dev/null 2>&1; then
+                unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+              else
+                python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" \
+                  "$RUNNER_TEMP/protoc.zip" "$RUNNER_TEMP/protoc"
+              fi
               echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
               export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
               ;;
