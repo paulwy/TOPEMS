@@ -283,7 +283,10 @@ pub(crate) async fn take_snapshot(
     };
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("健康度快照提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("健康度快照提交失败", e));
+        }
     }
 
     ApiResponse::success(

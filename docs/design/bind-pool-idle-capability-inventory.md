@@ -2124,3 +2124,10 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `po_health_due_request.rs` 改期申请提交改真实 500（早退分支无写入处改 warn）；`po_health_escalation_notice.rs` raise/ack 两处改真实 500；`po_health_supplier_receipt.rs` 发起/确认两处改真实 500。
 - 写静默总量 71/56 → 65/53（A 37 / B 28）。
+
+## v352（SCM 采购健康度 6 处提交静默收口，585/580，PR #1415）
+
+- `contract_quota_guard.rs`、`po_health_closure_audit.rs`、`po_health_reminder_receipt.rs`、`po_health_reminders.rs`、`po_health_trend.rs`：`let _ = t.commit().await` → `error!` + 500。
+- `po_health_actions.rs`：commit 从 `outcome` 判定之前移到之后，并检查提交结果 → `error!` + 500；写失败时不再对已 aborted 的事务 commit。
+- 写静默清单 65 处 / 53 文件 → 59 处 / 47 文件（A 37 / B 22）；池 585 候选 / 580 下线候选 / P0 0 / P1 2。
+
