@@ -799,7 +799,7 @@ pub async fn run_comparison(
 
     if let Err(e) = insert_result {
         warn!("Failed to persist comparison result: {}", e);
-        let _ = sqlx::query!(
+        if let Err(e) = sqlx::query!(
             r#"
             UPDATE bi.analytics_comparison_analyses
             SET status = 'failed', updated_at = $1
@@ -811,12 +811,15 @@ pub async fn run_comparison(
             tenant_scope.tenant_id(),
         )
         .execute(&mut db_scope)
-        .await;
+        .await
+        {
+            tracing::warn!("回写对比分析失败状态失败: {}", e);
+        }
 
         return err_json(500, &format!("Failed to persist comparison result: {}", e));
     }
 
-    let _ = sqlx::query!(
+    if let Err(e) = sqlx::query!(
         r#"
         UPDATE bi.analytics_comparison_analyses
         SET status = 'completed',
@@ -830,7 +833,11 @@ pub async fn run_comparison(
         tenant_scope.tenant_id(),
     )
     .execute(&mut db_scope)
-    .await;
+    .await
+    {
+        tracing::error!("回写对比分析完成状态失败: {}", e);
+        return err_json(500, "回写对比分析完成状态失败");
+    }
 
     if let Err(e) = db_scope.commit().await {
         return err_json(500, &format!("Failed to commit comparison result: {}", e));

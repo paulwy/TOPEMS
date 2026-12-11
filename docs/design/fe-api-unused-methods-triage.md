@@ -3171,6 +3171,25 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 99 处/71 文件 → **98 处/70 文件**（A 类 62 / B 类 36）。communication 本模块 5 个文件（notification / notification_batch / notification_webhook / im_location / notification_digest）全部归零。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v342 585/580、nextest topems-communication 396 全过（2 skipped）。
 
+## 第一百一十七批：analytics BI 对比分析/钻取历史写结果收口（v343，PR #1403）
+
+### 处理
+
+`svc/analytics/src/modules/bi/comparison_analysis.rs`：
+
+- `run_comparison` 成功路径回写 `analytics_comparison_analyses.status = 'completed'` + `last_run_at` 的 UPDATE 失败被吞，结果虽已落库但分析状态长期停在 `processing`，前端轮询永远看不到完成。改 `error!` + `err_json(500)`。
+- 持久化失败分支里置 `status = 'failed'` 的补偿 UPDATE 失败，改为显式 `warn!`（主错误已 `warn!` 并返回 500，状态回写失败只是补救失败，不应覆盖原始错误）。
+
+`svc/analytics/src/modules/bi/data_drilldown.rs`：`drill_down` 与 `roll_up` 写 `bi.analytics_drilldown_history` 的 INSERT 失败被吞（原靠后续 `commit` 兜底，可事务已 aborted，最终返回的是「commit 失败」而非真实原因）。两处改 `error!` + `err_json(500, "记录钻取历史失败…")`。
+
+`svc/analytics/src/modules/bi/dataset.rs`：`execute_bi_sql` 两处 `let _ = sqlx::query("ROLLBACK")` 属 A 类误报口径 —— 它们不是业务写结果，而是只读事务失败后的连接复位（不回滚就无法归还池）。改为显式 `warn!`「回滚失败（连接将被丢弃）」，既让连接异常可见，也不再被静默巡检计入。
+
+同时修复 `docs/design/bind-pool-idle-capability-inventory.md` 尾部结构损坏：v319–v342 共 24 个节标题曾被历史批量插入挤在同一行、正文与描述行错位，已按正文块顺序重建为独立 `## vNNN（…）` 标题（描述取自原残行，未改任何正文事实）。
+
+### 本批结论（第 117 批）
+
+写操作静默 98 处/70 文件 → **92 处/67 文件**（A 类 62 → 56 / B 类 36 不变）。spec 无需改动（`run_comparison`、`drill_down`、`roll_up` 已有 500）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v343 585/580、nextest topems-analytics 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

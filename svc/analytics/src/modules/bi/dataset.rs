@@ -1067,7 +1067,9 @@ async fn execute_bi_sql(
         .execute(&mut *conn)
         .await
     {
-        let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
+        if let Err(e) = sqlx::query("ROLLBACK").execute(&mut *conn).await {
+            tracing::warn!("租户上下文设置失败后的回滚也失败（连接将被丢弃）: {}", e);
+        }
         return Err(TopemsError::internal("租户上下文设置失败", e));
     }
     let outcome = async {
@@ -1099,7 +1101,9 @@ async fn execute_bi_sql(
     }
     .await;
     // 无论成败都结束只读事务（查询报错时连接处于 aborted 状态，必须 ROLLBACK 恢复才能归还池）
-    let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
+    if let Err(e) = sqlx::query("ROLLBACK").execute(&mut *conn).await {
+        tracing::warn!("只读事务回滚失败（连接将被丢弃）: {}", e);
+    }
     drop(conn);
 
     let value = outcome?;

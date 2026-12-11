@@ -606,7 +606,7 @@ pub async fn drill_down(
     let now = Utc::now();
     let history_id = Uuid::new_v4();
 
-    let _ = sqlx::query!(
+    if let Err(e) = sqlx::query!(
         r#"
         INSERT INTO bi.analytics_drilldown_history
         (id, user_id, path_id, action, from_level, to_level, drill_dimension, drill_value, filters, created_at, tenant_id)
@@ -625,7 +625,11 @@ now,
         tenant_scope.create_tenant_id(),
     )
     .fetch_optional(&mut db_scope)
-    .await;
+    .await
+    {
+        tracing::error!("记录钻取历史失败（drill_down）: {}", e);
+        return err_json(500, "记录钻取历史失败（drill_down）");
+    }
 
     if let Err(e) = db_scope.commit().await {
         return err_json(500, &format!("Failed to record drilldown history: {}", e));
@@ -724,7 +728,7 @@ pub async fn roll_up(
     let now = Utc::now();
     let history_id = Uuid::new_v4();
 
-    let _ = sqlx::query!(
+    if let Err(e) = sqlx::query!(
         r#"
         INSERT INTO bi.analytics_drilldown_history
         (id, user_id, path_id, action, from_level, to_level, drill_dimension, drill_value, filters, created_at, tenant_id)
@@ -743,7 +747,11 @@ now,
         tenant_scope.create_tenant_id(),
     )
     .fetch_optional(&mut db_scope)
-    .await;
+    .await
+    {
+        tracing::error!("记录钻取历史失败（roll_up）: {}", e);
+        return err_json(500, "记录钻取历史失败（roll_up）");
+    }
 
     if let Err(e) = db_scope.commit().await {
         return err_json(500, &format!("Failed to record drilldown history: {}", e));
