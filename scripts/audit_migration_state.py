@@ -172,6 +172,10 @@ PATS = [
     ('dropcol', re.compile(r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)\s+DROP\s+COLUMN\s+(?:IF\s+EXISTS\s+)?([a-zA-Z_][\w]*)', re.I)),
     ('droptable', re.compile(r'DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)', re.I)),
     ('addcon', re.compile(r'ADD\s+CONSTRAINT\s+([a-zA-Z_][\w]*)\s', re.I)),
+    # 2026-12-11 补：RLS 类迁移（CREATE POLICY / CREATE TRIGGER）此前一条效应都抽不出来，
+    # 漂移判定直接落到「无效应可核」，94 条历史 RLS 迁移因此无法验证。
+    ('policy', re.compile(r'CREATE\s+POLICY\s+([a-zA-Z_][\w]*)\s+ON\s+([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)', re.I)),
+    ('trigger', re.compile(r'CREATE\s+(?:OR\s+REPLACE\s+)?TRIGGER\s+([a-zA-Z_][\w]*)\s+.*?\s+ON\s+([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)', re.I | re.S)),
 ]
 
 
@@ -195,6 +199,10 @@ def effect_targets(sql):
                 absent.append(('table', g[0], g[1]))
             elif kind == 'addcon':
                 present.append(('constraint', g[0]))
+            elif kind == 'policy':
+                present.append(('policy', g[1], g[2], g[0]))
+            elif kind == 'trigger':
+                present.append(('trigger', g[1], g[2], g[0]))
     # 去重，保持顺序
     def dedup(seq):
         seen, out = set(), []
@@ -217,6 +225,12 @@ SELECT json_build_object(
        WHERE table_schema NOT IN ('pg_catalog','information_schema')) c),
   'constraints', (SELECT coalesce(json_agg(x), '[]'::json) FROM (
       SELECT conname FROM pg_constraint) x),
+  'policies', (SELECT coalesce(json_agg(p), '[]'::json) FROM (
+      SELECT schemaname, tablename, policyname FROM pg_policies) p),
+  'triggers', (SELECT coalesce(json_agg(g), '[]'::json) FROM (
+      SELECT event_object_schema AS schemaname, event_object_table AS tablename,
+             trigger_name AS triggername
+        FROM information_schema.triggers) g),
   'schemas', (SELECT coalesce(json_agg(n), '[]'::json) FROM (
       SELECT nspname AS n FROM pg_namespace) q)
 );"""
@@ -228,6 +242,10 @@ def probe(sql, cat):
     tables = {(r['table_schema'], r['table_name']) for r in cat['tables']}
     cols = {(r['table_schema'], r['table_name'], r['column_name']) for r in cat['columns']}
     cons = {r['conname'] for r in cat['constraints']}
+    policies = {(r['schemaname'], r['tablename'], r['policyname'])
+                for r in cat.get('policies') or []}
+    triggers = {(r['schemaname'], r['tablename'], r['triggername'])
+                for r in cat.get('triggers') or []}
     schemas = set(cat['schemas'])
 
     ok = miss = 0
@@ -239,6 +257,10 @@ def probe(sql, cat):
             hit = (item[1], item[2]) in tables  # 索引挂表存在即视为具备
         elif item[0] == 'column':
             hit = (item[1], item[2], item[3]) in cols
+        elif item[0] == 'policy':
+            hit = (item[1], item[2], item[3]) in policies
+        elif item[0] == 'trigger':
+            hit = (item[1], item[2], item[3]) in triggers
         else:
             hit = item[1] in cons
         if hit:
