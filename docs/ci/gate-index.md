@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（84 条）
+## pre-commit（85 条）
 
 ### api boundary frontend（1 条）
 
@@ -42,6 +42,10 @@
 ### config deploy（1 条）
 
 - `prod-config` — `node scripts/ci/check-prod-config.mjs`
+
+### config network（1 条）
+
+- `git-mirror-env` — `python3 scripts/ci/check-no-git-mirror-env.py --changed-only`
 
 ### config ports（1 条）
 

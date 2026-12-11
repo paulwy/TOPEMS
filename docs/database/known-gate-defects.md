@@ -445,6 +445,7 @@
 - **实测效果**：手工按新口径执行一轮，97 → 58（取消 79 条，0 失败；其中 later 一轮 69→58 再清 45 条），`in_progress` 从 5 升到 14，main 的 CI 与 PR 的 `Secret Scan` / `Glossary Gate` 才开始真正起跑。
 - **边界**：规则 B 只作用于 queued/pending，不碰 in_progress（与 K39「不取消在跑的重活」一致）；受保护分支名单写死在脚本顶部，加白需改代码走评审，不做运行时开关。
 
+
 ## K44 PR 事件的 `refs/pull/<n>/merge` 在局域网镜像里不存在，fetch-depth: 0 的门禁必然 checkout 失败 —— RESOLVED（2026-12-11 登记并修复）
 
 - **现象**：`error-silent-gate`（Gate TS）与 `gate-selftest`（Gate ST）在 PR 上连续红，日志是 `fatal: remote error: upload-pack: not our ref <sha>`，紧接着回退代理又 `Proxy CONNECT aborted`。
@@ -454,3 +455,12 @@
 - **代价**：不再验证「与 main 合并后是否还能过」。这一条本来就由 `ci-fast` 之外的 `cargo check`/`cargo test`（用 merge 校验）承担；本条的取舍是「宁可少测一次合成状态，也不要让两条 gates 每次 PR 必红」。
 - **边界**：同批改了 3 处 —— `error-silent-gate`、`gate-selftest` 与 `secret-scan` 的 gitleaks（后者另加一步 `git fetch --depth=1 origin <base.sha>`，否则 `base..head` 范围取不到）。其余 checkout 保持默认 ref（depth-1 取 merge ref 时靠宿主 shim 回退），本轮不动。
 - **镜像侧配合**：镜像仓开了 `uploadpack.allowReachableSHA1InWant` / `allowTipSHA1InWant`，这样 `git fetch origin <sha>` 能按裸 sha 取到「可达但不在任何 ref 上」的提交（实测 main 裸 sha：12.9s）。
+
+## K45 GitHub 不可达被当成「往 workflow 里塞镜像」的问题，前后换了三个镜像域 —— RESOLVED（2026-12-11 登记并修复）
+
+- **现象**：`GIT_CONFIG_COUNT / KEY_0 / VALUE_0` 这套 `url.<mirror>.insteadOf` 在 9 个 workflow + 1 个 job 级 env 里反复出现，镜像域从 `ghfast.top` 换到 `ghproxy.net`。每个 job 的 checkout 都先被重写到镜像，再撞镜像不可达或极慢：ghfast 全节点 TCP 不通（133s 超时）、ghproxy 单次 refs 27s、clone 更慢。
+- **根因（两次都判错方向）**：把「外网到 GitHub 慢/不通」当成仓库侧问题，用共享 workflow 里的 env 去修。可 workflow 是全仓共享的，一处镜像写进去＝所有宿主的所有 job 共用同一个单点；镜像域一换，上次的修法（按域名剥离）当场失效，只能再改一次 shim。
+- **正确口径**：网络属**宿主环境**。三台宿主（WS04 / WS09 / WS10）的 `/usr/bin/git` 已是 shim：按形态剥掉任何「把 github 重写成镜像」的 `insteadOf`，改写到局域网只读镜像 `git://192.168.110.61/TOPEMS.git`，镜像缺 ref 时自动回退 CONNECT 代理。仓内只保留 canonical `https://github.com/`。
+- **处置**：① 清掉 9 个 workflow 里的注入（`self-hosted-gate-preflight` 的 job 级 env 随 #1440 删文件一并消失，另 `ci.yml` 只剩两行历史注释，本次一并收敛）；② 新增 `scripts/ci/check-no-git-mirror-env.py`，判据收敛到一句可判死的形态——**workflow/action 里出现任何 `GIT_CONFIG_*` 注入（`COUNT` / `KEY_n` / `VALUE_n` / `PARAMETERS` / `GLOBAL` / `SYSTEM`）即红**，不认域名、不认大小写、不认带引号的键名、不留下 `VALUE` 单删导致的半残 `COUNT`（git 2.56 下 `unable to parse command-line config`，exit 128）；另拦 `url.<非 github host>.insteadOf` 形态，`--selftest` 9 例反证；挂进 `gate-static-lite` 硬门禁与 lefthook pre-commit（`--changed-only`）。
+- **实测**：同口径下线前后 —— 宿主 `ls-remote` 27s/9.5s → **57–115ms**；depth-1 clone 108MB 12s（≈9MB/s），改前 672KB 要 43s（≈16KB/s）。
+- **边界**：`setup-rust` 的 protoc 与 `secret-scan` 的 gitleaks 二进制仍走镜像下载（属宿主 apt/出口受限的独立问题，与 git 传输无关，本次不动）。
