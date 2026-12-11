@@ -3362,6 +3362,26 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 - ERP 的 `master_data_lifecycle` / `master_data_quality_rules` / `master_data_version` 三文件归零。
 - spec 未改（两个 op 的 responses 只列 200，本批不扩契约面）；池 v353 585 / 580；`cargo check -p topems-erp` 0 warning。
 
+## 第一百二十八批：LIMS 三处关联回写失败收口（v354，PR #1421）
+
+### 处理
+
+| 文件 | 主写入 | 关联回写 | 回写失败时 |
+|---|---|---|---|
+| `instrument.rs::create_calibration_record` | 校准记录 | `qa_lab_instruments.last_calibration_at / next_calibration_at` | 仪器仍显示旧校准日期，按过期校准继续放行 |
+| `instrument_data/collection_tasks.rs::trigger_collection` | 采集数据 | `qa_lims_collection_tasks` 的 `last_run_at` / `total_collections` / `success_count` | 任务看板计数与数据记录对不上 |
+| `report.rs::generate_report` | 检测报告 | 样品状态置 `completed` | 报告已生成，样品仍停在检测中 |
+
+三处共同问题：`let _ = sqlx::query(...).execute(...).await` 把回写结果丢掉，后面单独检查 `scope.commit()`——提交成功就返回成功体。统一改为检查 `execute` 结果，失败 `error!` + `TopemsError::internal(...)` → 500；提前 return 时事务随 drop 回滚，不留半写。
+
+`collection_tasks.rs` 未引入 `TopemsError`，按该文件用法写全路径 `topems_shared_core::TopemsError::internal`。
+
+### 本批结论（第一百二十八批）
+
+- 写静默清单：56 处 / 44 文件（A 34 / B 22）→ **53 处 / 41 文件（A 31 / B 22）**。
+- LIMS 的 `instrument` / `instrument_data/collection_tasks` / `report` 三文件归零。
+- spec 未改；池 v354 585 / 580；`topems-lims` 319 组测全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

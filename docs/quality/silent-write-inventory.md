@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：56 处 / 44 个文件（A 类 34，B 类 22）
+## 现状：53 处 / 41 个文件（A 类 31，B 类 22）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -35,9 +35,6 @@
 | 1 | `svc/analytics/src/modules/report/subscription.rs` |
 | 1 | `svc/finance/src/modules/mod.rs` |
 | 1 | `svc/hrm/src/modules/contract.rs` |
-| 1 | `svc/lims/src/modules/instrument.rs` |
-| 1 | `svc/lims/src/modules/instrument_data/collection_tasks.rs` |
-| 1 | `svc/lims/src/modules/report.rs` |
 | 1 | `svc/mes/src/modules/material_bom/issue_handlers.rs` |
 | 1 | `svc/mobile/src/modules/app_settings.rs` |
 | 1 | `svc/mobile/src/modules/barcode_scanner.rs` |
@@ -58,6 +55,9 @@
 | 1 | `svc/unified-core/src/modules/audit/audit_query.rs` |
 | 1 | `svc/unified-core/src/modules/automation/mod.rs` |
 | 1 | `svc/unified-core/src/modules/flow/form_instance.rs` |
+| 1 | `svc/unified-core/src/modules/flow/variable.rs` |
+| 1 | `svc/unified-core/src/modules/iam/role.rs` |
+| 1 | `svc/unified-core/src/modules/iam/user/access_log.rs` |
 
 ## 明细（A 类）
 
@@ -68,9 +68,6 @@
 | `svc/hrm/src/modules/contract.rs:1252` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/integration/src/handlers/conversion_rules.rs:399` | `let _ = sqlx::query(` |
 | `svc/integration/src/handlers/conversion_rules.rs:423` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/instrument.rs:878` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/instrument_data/collection_tasks.rs:140` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/report.rs:339` | `let _ = sqlx::query(` |
 | `svc/mes/src/modules/material_bom/bom_handlers.rs:641` | `let _ = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)` |
 | `svc/mes/src/modules/material_bom/bom_handlers.rs:662` | `let _ = sqlx::query!(` |
 | `svc/mes/src/modules/material_bom/issue_handlers.rs:132` | `let _ = sqlx::query!(` |

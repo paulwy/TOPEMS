@@ -2138,3 +2138,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `master_data_version.rs::rollback_to_version` 版本快照 INSERT 与 `MAX(version_number)` 统计 → 500。
 - 写静默清单 59 处 / 47 文件 → 56 处 / 44 文件（A 34 / B 22）；池 585 / 580 / P0 0 / P1 2。
 
+## v354（LIMS 三处关联回写失败收口，585/580，PR #1421）
+
+- `instrument.rs`（仪器校准时间回写）、`instrument_data/collection_tasks.rs`（采集任务计数回写）、`report.rs`（样品状态回写）：`let _ = sqlx::query(...)` → `error!` + 500。
+- 写静默清单 56 处 / 44 文件 → 53 处 / 41 文件（A 31 / B 22）；池 585 / 580 / P0 0 / P1 2。
+
