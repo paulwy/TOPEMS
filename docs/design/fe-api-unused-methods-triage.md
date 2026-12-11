@@ -3515,6 +3515,22 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `topems-unified-core` 1182 组测：1179 过 / 3 既有失败（`tenant_scope` bin+lib、`master_closed_loop_e2e`）。
 - spec 未改；池 v361 585 / 580。
 
+## 第一百三十六批：search 投影墓碑清理与提交按 warn 降级收口（v362，PR #1447）
+
+`search/src/projection.rs` backfill 对账尾部「清掉 7 天前过期投影墓碑」的两处 `let _ =` 改显式处理：`DELETE FROM public.search_entity_tombstones` 执行失败与 `scope.commit()` 失败都改 `tracing::warn!`（带 error），不再静默丢弃。
+
+### 处理
+
+- `projection.rs` 墓碑清理：`if let Err(e) = sqlx::query(...).execute(&mut scope).await { warn } else if let Err(e) = scope.commit().await { warn }`。
+- 语义取舍：这是后台对账任务收尾，不面对请求方，返回 500 无处可返；但原写法失败既无日志也无重试依据，墓碑会无界增长、脏事务静默丢弃也发现不了。改 warn 后失败可见，下一轮对账自然重试。
+
+### 本批结论（第 136 批）
+
+- 写静默清单：10 处 / 8 文件（A 7 / B 3）→ **8 处 / 7 文件（A 6 / B 2）**。
+- search 写静默归零（该模块此前只剩 `projection.rs` 这一处清理逻辑）。
+- `topems-search` 295 测全过。
+- spec 未改；池 v362 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
