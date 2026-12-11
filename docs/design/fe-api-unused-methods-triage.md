@@ -3285,6 +3285,22 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 81 处/61 文件 → **75 处/58 文件**（A 类 45 → 39 / B 类 36 不变）。spec 无改动。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v349 585/580、nextest topems-lims 319 全过。
 
+## 第一百二十四批：SCM MRP 转单与整改订阅提交收口（v350，PR #1413）
+
+### 处理
+
+`svc/scm/src/modules/mrp_suggestion_order.rs::to_orders`：
+
+- 写明细失败后回删刚建的采购单（补偿清理）的 DELETE 失败被吞 → 留下无明细的孤儿采购单，页面只显示「写明细失败，已回滚这张单」。改 `warn!`，日志明确「回删也失败（需人工清理）」。
+- 采购单与明细都写成功后，把 `scm.mrp_suggestions` 置 `completed` 并追加备注的 UPDATE 失败被吞 → 建议仍是 pending/confirmed，下一轮还会被再次转单，形成重复采购单。改 `error!` + 500（整批回滚，不留「已建单但建议未收口」）。
+- `to_orders` 注解原为单行 `responses((status = 200, …))`，补 500 并同步 `docs/api/openapi.json`（`/api/scm/mrp-suggestions/to-orders`）。
+
+`svc/scm/src/modules/po_health_alerts.rs`：整改订阅保存（`subscription_put`）与标记已读（`ack`）两处 `let _ = t.commit().await` → 提交失败仍返回「订阅已保存 / 已标记已读」，刷新后又变回旧状态。两处改 `error!` + `internal` → 500。
+
+### 本批结论（第 124 批）
+
+写操作静默 75 处/58 文件 → **71 处/56 文件**（A 类 39 → 37 / B 类 36 → 34）。spec 补 1 个 op 的 500，规模仍 `paths/ops = 4257/5784`。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v350 585/580、nextest topems-scm 1087 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

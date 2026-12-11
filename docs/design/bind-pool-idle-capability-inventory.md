@@ -2113,3 +2113,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `modules/sample_barcode.rs` 扫码 receive/destroy 后回写样品状态的两处改真实 500。
 - `modules/test_method.rs` 验证通过回写 validated、新版本历史 INSERT 两处改真实 500。
 - 写静默总量 81/61 → 75/58（A 39 / B 36）。
+
+## v350（SCM MRP 转单与整改订阅提交收口，585/580，PR #1413）
+
+- `mrp_suggestion_order.rs::to_orders`：明细失败回删采购单改 warn（孤儿单留痕）；建议置 completed 失败改真实 500（否则重复转单）；注解与 spec 补 500。
+- `po_health_alerts.rs` 订阅保存 / 标记已读两处 `let _ = t.commit()` 改真实 500。
+- 写静默总量 75/58 → 71/56（A 37 / B 34）。
