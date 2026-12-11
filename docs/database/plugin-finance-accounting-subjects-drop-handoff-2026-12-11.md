@@ -85,6 +85,8 @@ DROP SCHEMA IF EXISTS plugin_finance;
    node scripts/ci/dump-status-checks.mjs
    node scripts/gen-status-registry.mjs --write
    ```
+7. `database/table_archive_register.yaml`：`plugin_finance.accounting_subjects` 那条现在写的是 `side: prod` / `dev_presence: absent` / `status: archived` / `prod_action: none`。而 dev 库（`topems`）实测这张表**在**、0 行——登记件的「仅 prod 存在」口径与该表现状已经不一致。本轮既然物理 DROP，把这条一起对齐：`dev_presence` 按实测改成存在（或在下线后改成「已下线」），`prod_action` 指向本次票据，别留一条与实况相反的登记。
+8. `database/scripts/bootstrap_schemas.sql:49`：仍在 `CREATE SCHEMA IF NOT EXISTS plugin_finance AUTHORIZATION topems_owner`。schema 一并删的话，新建环境 provisioning 会先建出这个空 schema、再被这条迁移删掉，等于每建一次库就多一次「建了又删」；同 PR 去掉这一行，或在 PR 里写明保留它的理由。
 
 ### 验收（dev 与 prod 各跑一次）
 
@@ -172,4 +174,4 @@ END $$;
 
 结构侧沿用 §8.96 的五项判据（运行时零引用 / 0 行 / 无入向外键 / 无视图依赖 / 无 `pg_proc` 引用）。`plugin_finance.accounting_subjects` 五项全 0，只是此前被「测试拿它当示例」这一条挡着，不是数据或依赖挡着。
 
-`status-dead-columns` 这条门禁目前按 prod 口径会报 `lims.qa_lab_instruments.status: landed → code_ready_param`（prod 还没 apply `20261208380000`）。与本施工单无关，但同批推 prod 时会一起消掉。
+`status-dead-columns` 这条门禁固定读 `topems_prod`。2026-12-11 晚在跑的 prod 上复测：`20261208380000` 已应用、`lims.qa_lab_instruments` 的 `ck_qa_lab_instruments_status_sc` 为 `convalidated = t`，`python3 scripts/gen-status-dead-column-report.py --check` → `PASS 20 列判定未漂移`。早期记的「按 prod 口径必红」是连到了另一台实例得出的，与本施工单无关，也不需要为它等窗口或改基线。
