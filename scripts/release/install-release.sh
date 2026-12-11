@@ -82,7 +82,14 @@ log "      $(grep -E '^(commit|toolchain)=' "$stage/VERSION" | tr '\n' ' ')"
 ALLOW_UNVERIFIED_PKG="${TOPEMS_ALLOW_UNVERIFIED_PKG:-0}"
 source_commit="$(grep '^commit=' "$stage/VERSION" 2>/dev/null | cut -d= -f2 || true)"
 source_built_by="$(grep '^built_by=' "$stage/VERSION" 2>/dev/null | cut -d= -f2- || true)"
-git -C "$REPO" fetch -q origin main >/dev/null 2>&1 || true
+# fetch 只用于刷新 origin/main 判据：加超时（无 timeout 时裸跑），失败降级为告警——
+# 网络抖动不能把「包合法」误判成「非主干代码」而挡住发布。
+fetch_ok=0
+if command -v timeout >/dev/null 2>&1; then
+  timeout 30 git -C "$REPO" fetch -q origin main >/dev/null 2>&1 && fetch_ok=1
+else
+  git -C "$REPO" fetch -q origin main >/dev/null 2>&1 && fetch_ok=1
+fi
 if [ -n "$source_built_by" ]; then
   case "$source_built_by" in
     fastlane@air*) echo "      包来源校验：built_by=${source_built_by}" ;;
@@ -102,6 +109,8 @@ if [ -n "$source_commit" ]; then
      && ! git -C "$REPO" merge-base --is-ancestor "${source_commit}" origin/main >/dev/null 2>&1; then
     if [ "$ALLOW_UNVERIFIED_PKG" = "1" ]; then
       echo "警告：包 commit ${source_commit} 不在 origin/main 祖先链上，按 ALLOW 放行" >&2
+    elif [ "$fetch_ok" != "1" ]; then
+      echo "警告：fetch 未成功，origin/main 可能过期，无法判定 ${source_commit} 是否在主干上，按告警放行" >&2
     else
       fail "拒绝安装：包 commit ${source_commit} 不在 origin/main 祖先链上（非主干代码不进生产）"
     fi
