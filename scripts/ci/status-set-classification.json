@@ -1,6 +1,6 @@
 {
   "description": "状态值集分类：primitive 指可复用的基元枚举名，null 表示该值集是业务专用（不提炼基元）。新增值集必须在此登记，否则 check-status-enums 失败。",
-  "set_count": 104,
+  "set_count": 105,
   "sets": {
     ",|active,inactive,deleted": {
       "primitive": null,
@@ -146,7 +146,7 @@
         "master_data.uoms.status"
       ]
     },
-    "active|archived|completed|failed|inactive|processing|rolled_back": {
+    "active|archived|completed|failed|inactive|partial|processing|rolled_back": {
       "primitive": null,
       "tables": [
         "finance.finance_u8_import_records.status"
@@ -321,6 +321,12 @@
       "primitive": null,
       "tables": [
         "rs.formulas.status"
+      ]
+    },
+    "approved|cancelled|closed|disbursed|draft|pending|rejected|repaying": {
+      "primitive": null,
+      "tables": [
+        "finance.loan_requests.status"
       ]
     },
     "approved|cancelled|draft|pending|rejected": {

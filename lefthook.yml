@@ -376,8 +376,15 @@ pre-commit:
         # 不再从 MIGRATE_URL 隐式派生 DATABASE_URL：.env 的 MIGRATE_URL 已指向本地开发库，
         # 生产窗口期由调用方显式注入；脚本自身也会拒绝任何命中生产特征的连接串。
         # 连接解析统一走 scripts/ci/lib/db-target.mjs（诊断：--hook rls-permissions --explain）。
+        #
+        # 2026-12-11 修正：db-target 的候选顺序把 MIGRATE_URL 排在前面，而 MIGRATE_URL 用的
+        # topems 是 rolsuper——脚本会按设计拒绝在特权角色上跑（has_table_privilege 恒真），
+        # 于是这个钩子在标准 .env 下 100% 红，等于长期空转。这里显式指定应用身份（
+        # .env 的 DATABASE_URL，角色 topems_app，已实测 ✅ 通过），需要换角色时用
+        # RLS_CHECK_DATABASE_URL 覆盖。
         if [ -f "scripts/ci/check-rls-permissions.cjs" ]; then
-          node scripts/ci/check-rls-permissions.cjs
+          RLS_DSN="${RLS_CHECK_DATABASE_URL:-$(grep -m1 '^DATABASE_URL=' .env 2>/dev/null | cut -d= -f2-)}"
+          DATABASE_URL="$RLS_DSN" node scripts/ci/check-rls-permissions.cjs
         fi
 
     # [Gate Q] 配置单一真相源一致性校验（P0-3：services.yaml 权威 ↔ ports.env/Cargo.toml/ports.ts/vite.config/nginx.conf）
@@ -753,7 +760,12 @@ pre-commit:
     status-catalog:
       tags: database status
       glob: '{docs/database/status-check-catalog.json,database/migrations/**,svc/*/migrations/**}'
-      run: node scripts/ci/dump-status-checks.mjs --check --changed-only
+      run: |
+        # 2026-12-11：db-target 在「TCP 且无口令」时回落 socket，root 身份下会
+        # 报 role "root" does not exist；显式给应用身份（.env 的 DATABASE_URL），
+        # 需要换库时用 STATUS_CATALOG_DB_URL 覆盖。
+        STATUS_DSN="${STATUS_CATALOG_DB_URL:-$(grep -m1 '^DATABASE_URL=' .env 2>/dev/null | cut -d= -f2-)}"
+        STATUS_CATALOG_DB_URL="$STATUS_DSN" node scripts/ci/dump-status-checks.mjs --check --changed-only
 
     # [Gate STATUS-PALETTE] W5-B B20：Rust 状态值必须有前端色板，防止展示退化为灰色。
     # 改色板或盘点产物任一未同步重生成即阻断；新增 Rust 状态未登记色板也会阻断。

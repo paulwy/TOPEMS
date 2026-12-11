@@ -727,10 +727,11 @@
         "completed",
         "failed",
         "inactive",
+        "partial",
         "processing",
         "rolled_back"
       ],
-      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying, 'archived'::character varying, 'processing'::character varying, 'completed'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[]))))"
+      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying, 'archived'::character varying, 'processing'::character varying, 'completed'::character varying, 'failed'::character varying, 'rolled_back'::character varying, 'partial'::character varying])::text[]))))"
     },
     {
       "schema": "finance",
@@ -780,6 +781,25 @@
         "rejected"
       ],
       "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['draft'::character varying, 'pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'locked'::character varying])::text[]))))"
+    },
+    {
+      "schema": "finance",
+      "table": "loan_requests",
+      "constraint": "ck_loan_status",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "approved",
+        "cancelled",
+        "closed",
+        "disbursed",
+        "draft",
+        "pending",
+        "rejected",
+        "repaying"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'pending'::character varying, 'approved'::character varying, 'disbursed'::character varying, 'repaying'::character varying, 'closed'::character varying, 'rejected'::character varying, 'cancelled'::character varying])::text[])))"
     },
     {
       "schema": "finance",
@@ -4610,6 +4630,15 @@
     {
       "schema": "finance",
       "table": "erp_payables",
+      "column": "settlement_status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'unpaid'::text"
+    },
+    {
+      "schema": "finance",
+      "table": "erp_payables",
       "column": "status",
       "type": "text",
       "enum_type": "text",
@@ -4799,11 +4828,29 @@
     {
       "schema": "finance",
       "table": "payables",
+      "column": "settlement_status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": false,
+      "default_expr": null
+    },
+    {
+      "schema": "finance",
+      "table": "payables",
       "column": "status",
       "type": "text",
       "enum_type": "text",
       "not_null": false,
       "default_expr": "'unpaid'::text"
+    },
+    {
+      "schema": "finance",
+      "table": "receivables",
+      "column": "settlement_status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": false,
+      "default_expr": null
     },
     {
       "schema": "finance",
@@ -6769,6 +6816,33 @@
     },
     {
       "schema": "public",
+      "table": "core_form_definition_versions",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'draft'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_form_definitions",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'draft'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_form_instances",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'draft'::text"
+    },
+    {
+      "schema": "public",
       "table": "core_geofences",
       "column": "status",
       "type": "character varying(50)",
@@ -6802,6 +6876,78 @@
       "enum_type": "text",
       "not_null": true,
       "default_expr": "'pending'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_bulk_tasks",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'pending'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_digest_history",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'sent'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_providers",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'unconfigured'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_scheduled",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'pending'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_template_versions",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'active'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_templates",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'active'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_topics",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'active'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_webhook_deliveries",
+      "column": "response_status",
+      "type": "integer",
+      "enum_type": "int4",
+      "not_null": false,
+      "default_expr": null
     },
     {
       "schema": "public",
