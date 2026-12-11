@@ -995,7 +995,7 @@ pub async fn receive_by_appointment(
 
     if inbound_reused {
         // 复用 pending 入库单时把数量对齐到明细合计，避免脏数据。
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "scm",
             r#"
             UPDATE scm.wms_inbound_order_snapshots
@@ -1007,7 +1007,11 @@ pub async fn receive_by_appointment(
         .bind(inbound_id)
         .bind(tenant_bind)
         .execute(&mut **txn)
-        .await;
+        .await
+        {
+            tracing::error!("对齐入库单数量失败: {}", e);
+            return ApiResponse::server_error("对齐入库单数量失败");
+        }
     }
 
     // 5. 入库单 pending -> received
