@@ -2988,6 +2988,20 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 132 处/83 文件 → **129 处/82 文件**（A 类 69 / B 类 60）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS（530/703）、池 v330 585/580（P0 0 / P1 2）、spec 4257/5784、nextest topems-mobile 532 全过。
 
+## 第一百零五批：mobile 离线记录同步链路事务提交收口（v331，PR #1383）
+
+### 处理
+
+`svc/mobile/src/modules/offline_records.rs` 4 处 `let _ = scope.commit().await;`：
+
+1. 写路径 3 处 —— `sync_records`（批量上传）、`mark_synced`（单条置 `status='synced'`）、`clear_synced`（清理已同步）。失败被吞的后果比一般模块更重：客户端收到「同步成功 / 标记同步成功 / 清理已同步记录成功」后会删除本地离线副本，而服务端事务已回滚，记录就此消失。改为 `if let Err(e)` + `tracing::error!` + `ApiResponse::from(TopemsError::Internal(…))`（500）。
+2. 读路径 1 处 —— `get_pending_records`：改 `tracing::warn!`。
+3. 契约：三个写 op 的 utoipa 注解此前只有 200（而同函数内 `scope_with` 失败已返回 500），补 500 并同步 spec。
+
+### 本批结论（第 105 批）
+
+写操作静默 129 处/82 文件 → **126 处/81 文件**（A 类 69 / B 类 57）。本文件 `let _ =` 归零。门禁全绿：cargo check 0/0、fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v331 585/580（P0 0 / P1 2）、spec 4257/5784、nextest topems-mobile 532 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

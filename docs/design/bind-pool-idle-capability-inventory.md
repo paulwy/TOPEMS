@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（mobile 文档模块事务提交收口，585/580，PR #1382）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（mobile 离线记录同步链路收口，585/580，PR #1383）
+
+- `svc/mobile/src/modules/offline_records.rs` 3 处写路径 commit 改真实 500，1 处读路径改 warn；补 3 个写 op 的 500 契约。
+- 写静默总量 129/82 → 126/81（A 69 / B 57）。
+
+mobile 文档模块事务提交收口，585/580，PR #1382）
 
 - `svc/mobile/src/modules/document.rs` 3 处写路径 commit 改真实 500，3 处读路径改 warn；补 3 个写 op 的 500 契约。
 - 写静默总量 132/83 → 129/82（A 69 / B 60）。
