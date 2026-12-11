@@ -30,26 +30,34 @@
 // =============================================================================
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// 脚本所在仓库根：cargo metadata 显式指向它，而不是依赖 cwd。
+// 这样 --selftest 可以在临时 git 仓里跑 diff，归属判定仍读真实 manifest。
+const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const argv = process.argv.slice(2);
 let base = '';
 let head = 'HEAD';
 let listOnly = false;
+let selftest = false;
 for (let i = 0; i < argv.length; i += 1) {
   if (argv[i] === '--base') base = argv[++i] || '';
   else if (argv[i] === '--head') head = argv[++i] || '';
   else if (argv[i] === '--list') listOnly = true;
+  else if (argv[i] === '--selftest') selftest = true;
   else if (argv[i] === '--help') {
-    console.log('用法: rust-affected.mjs --base <ref> [--head <ref>] [--list]');
+    console.log('用法: rust-affected.mjs --base <ref> [--head <ref>] [--list] | --selftest');
     process.exit(0);
   } else {
     console.error(`未知参数: ${argv[i]}`);
     process.exit(2);
   }
 }
-if (!base) {
+if (!selftest && !base) {
   console.error('缺少 --base <ref>');
   process.exit(2);
 }
@@ -69,6 +77,10 @@ const emit = (pkgs) => {
   }
   console.log(pkgs ? pkgs.map((p) => `-p ${p}`).join(' ') : '--workspace');
 };
+
+if (selftest) {
+  process.exit(runSelftest());
+}
 
 // 全局触发：这些路径一改，任何包都可能受影响
 const GLOBAL_RE = /^(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml|\.cargo\/|scripts\/ci\/|scripts\/dev\/|\.github\/workflows\/|tests\/|tools\/)/;
@@ -96,7 +108,9 @@ if (changed.some((f) => GLOBAL_RE.test(f))) {
 
 let meta;
 try {
-  meta = JSON.parse(run('cargo', ['metadata', '--format-version', '1']));
+  meta = JSON.parse(
+    run('cargo', ['metadata', '--format-version', '1', '--manifest-path', path.join(SCRIPT_ROOT, 'Cargo.toml')]),
+  );
 } catch {
   emit(null);
   process.exit(0);
@@ -153,3 +167,102 @@ if (affected.size * 2 >= total) {
   process.exit(0);
 }
 emit([...affected].map((id) => nameOf.get(id)).filter(Boolean).sort());
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 自证（--selftest）：本条规则的价值全在「该收窄时真的收窄」，而它曾经整整
+// 一个版本都在静默回落 --workspace。所以自证必须覆盖判红的那一面：
+//   1. 浅仓/无共同祖先（三点差分必挂）拓扑下，收窄仍然生效；
+//   2. 全局文件 / 空改动 / base 不可达 仍然回落全量；
+//   3. 三点差分在该拓扑下确实失败（反证自证本身没在空转）。
+// 用临时 git 仓跑真 git，manifest 归属仍读本仓 cargo metadata。
+// ─────────────────────────────────────────────────────────────────────────────
+function runSelftest() {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'rust-affected-selftest-'));
+  const env = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'selftest', GIT_AUTHOR_EMAIL: 'selftest@local',
+    GIT_COMMITTER_NAME: 'selftest', GIT_COMMITTER_EMAIL: 'selftest@local',
+  };
+  const git = (...a) => execFileSync('git', ['-C', tmp, ...a], { encoding: 'utf8', env }).trim();
+  const invoke = (args) => {
+    try {
+      return { rc: 0, out: execFileSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', cwd: tmp }).trim() };
+    } catch (e) {
+      return { rc: e.status ?? 1, out: `${e.stdout ?? ''}${e.stderr ?? ''}`.trim() };
+    }
+  };
+  const write = (rel, body = 'probe\n') => {
+    const abs = path.join(tmp, rel);
+    mkdirSync(path.dirname(abs), { recursive: true });
+    writeFileSync(abs, body);
+  };
+
+  const results = [];
+  const check = (name, ok, detail) => results.push({ name, ok, detail });
+
+  git('init', '-q');
+  git('config', 'commit.gpgsign', 'false');
+  write('README.md', 'base\n');
+  git('add', '-A');
+  git('commit', '-qm', 'A');
+  const A = git('rev-parse', 'HEAD');
+
+  write('svc/crm/src/lib.rs');
+  git('add', '-A');
+  git('commit', '-qm', 'B');
+  const B = git('rev-parse', 'HEAD');
+
+  write('Cargo.toml', '[workspace]\n');
+  git('add', '-A');
+  git('commit', '-qm', 'C');
+  const C = git('rev-parse', 'HEAD');
+
+  // 1) 单包改动 → 收窄
+  let r = invoke(['--base', A, '--head', B, '--list']);
+  check('单包改动收窄到受影响 crate', r.rc === 0 && r.out !== 'workspace' && r.out.split(',').includes('topems-crm'), r.out || `rc=${r.rc}`);
+
+  // 2) 全局文件 → 全量
+  r = invoke(['--base', B, '--head', C, '--list']);
+  check('命中全局文件回落 workspace', r.out === 'workspace', r.out || `rc=${r.rc}`);
+
+  // 3) 空改动 → 全量
+  r = invoke(['--base', B, '--head', B, '--list']);
+  check('空改动回落 workspace', r.out === 'workspace', r.out || `rc=${r.rc}`);
+
+  // 4) base 不可达 → 全量
+  r = invoke(['--base', 'deadbeef'.repeat(5), '--list']);
+  check('base 不可达回落 workspace', r.out === 'workspace', r.out || `rc=${r.rc}`);
+
+  // 5) 无共同祖先（CI 真实拓扑）→ 三点差分必挂、两点差分仍收窄
+  git('checkout', '-q', '--orphan', 'z');
+  for (const entry of readdirSync(tmp)) {
+    if (entry !== '.git') rmSync(path.join(tmp, entry), { recursive: true, force: true });
+  }
+  write('svc/crm/src/limits.rs');
+  git('add', '-A');
+  git('commit', '-qm', 'Z');
+  const Z = git('rev-parse', 'HEAD');
+
+  let threeDotFailed = false;
+  try {
+    git('diff', '--name-only', `${B}...${Z}`);
+  } catch {
+    threeDotFailed = true;
+  }
+  check('反证：无共同祖先时三点差分确实失败（自证没空转）', threeDotFailed, threeDotFailed ? 'fatal: no merge base' : '三点差分意外成功');
+
+  r = invoke(['--base', B, '--head', Z, '--list']);
+  check('无共同祖先仍能收窄（两点差分）', r.rc === 0 && r.out !== 'workspace' && r.out.split(',').includes('topems-crm'), r.out || `rc=${r.rc}`);
+
+  rmSync(tmp, { recursive: true, force: true });
+
+  const failed = results.filter((x) => !x.ok);
+  console.log(`[rust-affected][selftest] 自证 ${results.length} 项，失败 ${failed.length} 项`);
+  for (const x of results) console.log(`  ${x.ok ? '✓' : '✗'} ${x.name} — ${x.detail}`);
+  if (failed.length) {
+    console.error('[rust-affected][selftest] FAIL');
+    return 1;
+  }
+  console.log('[rust-affected][selftest] PASS：收窄与回落两边都判红/判绿');
+  return 0;
+}
