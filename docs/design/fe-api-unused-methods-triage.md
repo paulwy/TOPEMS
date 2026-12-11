@@ -3230,6 +3230,20 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 87 处/64 文件 → **85 处/63 文件**（A 类 51 → 49 / B 类 36 不变）。spec 补 2 个 op 的 500，规模仍 `paths/ops = 4257/5784`。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK（未登记漂移 0）、status-vocab 530/703、池 v346 585/580、nextest topems-gis 159 全过。
 
+## 第一百二十一批：HRM 员工创建/更新薪资写入收口（v347，PR #1409）
+
+### 处理
+
+`svc/hrm/src/services/employee_service.rs` 的 `create_employee` 与 `update_employee`：员工行写入成功后，若请求带 `salary`，会再单独 `UPDATE hrm.employees SET monthly_salary = …`，该语句 `let _ =` 被吞，紧接着仍执行 `employee.salary = Some(salary)` 并返回 200。结果是「接口说工资已保存、库里没有」，调用方与页面都按成功处理。两处改 `error!` + `TopemsError::Internal("保存员工薪资失败")` → 非 200，上层 `modules/employee.rs` 只在 `result.code == 200` 时提交事务，因此员工行与薪资一并回滚，不留半写状态。
+
+### 发现项（已登记，未在本批改）
+
+同文件 4 处 `let _ = employee.decrypt_fields(&self.encryption)`（153 / 381 / 426 / 610）解密失败被吞，敏感字段（email/phone/id_card/address）会以空值或密文返回给前端。不属本清单的 sqlx 口径，待单独评估：是补 warn 降级还是改 500 需先确认前端对空敏感字段的既有约定。
+
+### 本批结论（第 121 批）
+
+写操作静默 85 处/63 文件 → **83 处/62 文件**（A 类 49 → 47 / B 类 36 不变）。spec 无需改动（本文件为服务层，响应由 `modules/employee.rs` 收口，其 500 已声明）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v347 585/580、nextest topems-hrm 678 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

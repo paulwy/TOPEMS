@@ -2094,3 +2094,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `modules/spatial.rs` intersect / union 两处写 `gis.spatial_analysis` 审计记录改真实 500；注解与 spec 各补 500。
 - 写静默总量 87/64 → 85/63（A 49 / B 36）。
+
+## v347（HRM 员工创建/更新薪资写入收口，585/580，PR #1409）
+
+- `services/employee_service.rs` 创建/更新员工后单独写 monthly_salary 的两处 UPDATE 改真实 500（此前接口说工资已存、库里没有）。
+- 登记：同文件 4 处 `decrypt_fields` 解密失败静默，敏感字段可能以空值返回，待单独评估。
+- 写静默总量 85/63 → 83/62（A 47 / B 36）。

@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：85 处 / 63 个文件（A 类 49，B 类 36）
+## 现状：83 处 / 62 个文件（A 类 47，B 类 36）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -19,7 +19,6 @@
 | 处数 | 文件 |
 |---:|---|
 | 2 | `svc/ai/src/modules/chat_conversations.rs` |
-| 2 | `svc/hrm/src/services/employee_service.rs` |
 | 2 | `svc/integration/src/external_erp.rs` |
 | 2 | `svc/integration/src/handlers/conversion_rules.rs` |
 | 2 | `svc/lims/src/modules/sample.rs` |
@@ -58,6 +57,7 @@
 | 1 | `svc/mobile/src/modules/offline.rs` |
 | 1 | `svc/mobile/src/modules/offline_sync.rs` |
 | 1 | `svc/mobile/src/modules/photo_upload.rs` |
+| 1 | `svc/mobile/src/modules/shortcut.rs` |
 
 ## 明细（A 类）
 
@@ -69,8 +69,6 @@
 | `svc/erp/src/modules/master_data_version.rs:346` | `let _ = sqlx::query(` |
 | `svc/finance/src/modules/mod.rs:8917` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/hrm/src/modules/contract.rs:1252` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/hrm/src/services/employee_service.rs:371` | `let _ = sqlx::query(` |
-| `svc/hrm/src/services/employee_service.rs:600` | `let _ = sqlx::query(` |
 | `svc/integration/src/external_erp.rs:1202` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/integration/src/external_erp.rs:1555` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/integration/src/handlers/conversion_rules.rs:399` | `let _ = sqlx::query(` |
