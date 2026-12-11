@@ -196,7 +196,8 @@ fn create_circle_buffer(x: f64, y: f64, radius: f64) -> Vec<Vec<f64>> {
         (status = 200, description = "OK"),
         (status = 400, description = "Bad request"),
         (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
     ),
     security(("BearerAuth" = ["gis:geodata:write"]))
 )]
@@ -229,7 +230,7 @@ pub async fn intersect_analysis(
     let execution_time = (Utc::now() - start_time).num_milliseconds() as i32;
 
     let tenant_id = topems_shared_auth::get_tenant_id_from_claims(&claims);
-    let _ = sqlx::query_as::<_, SpatialAnalysis>(
+    if let Err(e) = sqlx::query_as::<_, SpatialAnalysis>(
         only_own_schema_query!("gis", r#"
         INSERT INTO gis.spatial_analysis (analysis_type, input_data, result_data, execution_time_ms, created_by, tenant_id)
         VALUES ($1, $2, $3, $4, $5, $6)
@@ -243,7 +244,11 @@ pub async fn intersect_analysis(
     .bind(claims.sub.parse::<Uuid>().ok())
     .bind(tenant_id)
     .fetch_one(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("记录空间分析失败: {}", e);
+        return ApiResponse::from(TopemsError::internal("记录空间分析失败", e));
+    }
 
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("事务提交失败", e));
@@ -294,7 +299,8 @@ fn check_intersection(geom1: &serde_json::Value, geom2: &serde_json::Value) -> b
         (status = 200, description = "OK"),
         (status = 400, description = "Bad request"),
         (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
     ),
     security(("BearerAuth" = ["gis:geodata:write"]))
 )]
@@ -342,7 +348,7 @@ pub async fn union_analysis(
     let execution_time = (Utc::now() - start_time).num_milliseconds() as i32;
 
     let tenant_id = topems_shared_auth::get_tenant_id_from_claims(&claims);
-    let _ = sqlx::query_as::<_, SpatialAnalysis>(
+    if let Err(e) = sqlx::query_as::<_, SpatialAnalysis>(
         only_own_schema_query!("gis", r#"
         INSERT INTO gis.spatial_analysis (analysis_type, input_data, result_geometry, execution_time_ms, created_by, tenant_id)
         VALUES ($1, $2, $3, $4, $5, $6)
@@ -356,7 +362,11 @@ pub async fn union_analysis(
     .bind(claims.sub.parse::<Uuid>().ok())
     .bind(tenant_id)
     .fetch_one(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("记录空间分析失败: {}", e);
+        return ApiResponse::from(TopemsError::internal("记录空间分析失败", e));
+    }
 
     if let Err(e) = scope.commit().await {
         return ApiResponse::from(TopemsError::internal("事务提交失败", e));

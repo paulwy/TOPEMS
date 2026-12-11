@@ -3220,6 +3220,16 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 89 处/65 文件 → **87 处/64 文件**（A 类 53 → 51 / B 类 36 不变）。spec 无需改动（本文件非 HTTP handler）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v345 585/580。nextest topems-finance 2733 跑 2428 过 / 305 失败，全部为 `TEST_DATABASE_URL` 用户 `topems_test_runner` 密码错误的已知环境失败（28P01），另 `financial_reports_fake_data_ratchet::exports_never_return_fabricated_urls` 为既有基线失败，无本批引入的新失败。
 
+## 第一百二十批：GIS 空间分析记录写入收口（v346，PR #1408）
+
+### 处理
+
+`svc/gis/src/modules/spatial.rs` 的 `intersect_analysis` 与 `union_analysis`：分析结果算完后向 `gis.spatial_analysis` 写审计记录，`let _ = sqlx::query_as::<_, SpatialAnalysis>(INSERT … RETURNING *)` 失败被吞。此时事务已 aborted，`scope.commit()` 只会返回「事务提交失败」，接口给不出「分析记录没落库」这一事实，而空间分析是有审计要求的操作。两处改 `error!` + `TopemsError::internal("记录空间分析失败")` → 500，并给两个 `utoipa` 注解补 500、同步 `docs/api/openapi.json`（`/api/gis/spatial/intersect`、`/api/gis/spatial/union`）。
+
+### 本批结论（第 120 批）
+
+写操作静默 87 处/64 文件 → **85 处/63 文件**（A 类 51 → 49 / B 类 36 不变）。spec 补 2 个 op 的 500，规模仍 `paths/ops = 4257/5784`。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK（未登记漂移 0）、status-vocab 530/703、池 v346 585/580、nextest topems-gis 159 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
