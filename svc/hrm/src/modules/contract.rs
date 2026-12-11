@@ -1249,7 +1249,8 @@ pub async fn execute_renewal(
 
     match update_result {
         Ok(_) => {
-            let _ = sqlx::query(only_own_schema_query!(
+            // 续签记录必须一起置为已执行，否则仍停在 Approved 可被重复执行、合同被反复延长
+            if let Err(e) = sqlx::query(only_own_schema_query!(
                 "hrm",
                 "UPDATE hrm.contract_renewals SET status = $3, updated_at = $2 WHERE id = $1"
             ))
@@ -1260,7 +1261,11 @@ pub async fn execute_renewal(
                     .as_db_str(),
             )
             .execute(&mut **txn)
-            .await;
+            .await
+            {
+                tracing::error!("标记续签记录为已执行失败: {}", e);
+                return ApiResponse::<serde_json::Value>::server_error("标记续签记录失败");
+            }
 
             ApiResponse::success(
                 serde_json::json!({

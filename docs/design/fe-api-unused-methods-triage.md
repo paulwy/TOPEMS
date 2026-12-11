@@ -3577,6 +3577,22 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `topems-pm` 1125 测全过；spec 规模 4257/5784 未变（仅 op responses 增加 500）。
 - 池 v365 585 / 580 / P0 0 / P1 2。
 
+## 第一百四十批：hrm 合同续签执行状态回写按 500 收口（v366，PR #1456）
+
+`hrm/src/modules/contract.rs::execute_renewal` 先改 `hrm.contracts` 的起止日期与状态，再用 `let _ =` 回写 `hrm.contract_renewals.status = executed`，失败被丢弃仍返回 200：合同已延长而续签单仍是 Approved，可被重复执行，同一续签反复拉长合同周期。
+
+### 处理
+
+- 回写放回 `Ok(_)` 分支并检查：失败 `tracing::error!` + 500「标记续签记录失败」。
+- 该 handler 的请求事务由 RLS 中间件 `finalize_request_txn` 收尾（非 2xx 一律 rollback），500 时合同更新与续签状态一起回滚。
+- 该 op 已声明 500，spec 未改。
+
+### 本批结论（第 140 批）
+
+- 写静默清单：5 处 / 4 文件（A 3 / B 2）→ **4 处 / 3 文件（A 2 / B 2）**，hrm 清零。
+- 剩余 A 2 处即 `integration/handlers/conversion_rules.rs` 已登记假实现（不改）；另有 B 2 处（ai、analytics）。
+- `topems-hrm` 678 测全过；池 v366 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
