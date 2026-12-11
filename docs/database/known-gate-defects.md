@@ -472,3 +472,21 @@
 - **处置**：对上述三个 runner 执行 `systemctl stop <unit>` → `rm -rf <work>/_actions` → `systemctl start <unit>`。清缓存后重跑原失败 run：`Glossary Gate` 从 `completed/failure` 变 `completed/success`（attempt 2）；同一个 `Gitleaks Scan` job 的 `Set up job` 也从 failure 变 success。
 - **判定法**：红在 `Set up job`、日志成批出现 `Access to the path .../_actions/... is denied` 且文件名带 `._` 前缀 → 本条，清该 runner 的 `_actions`。**别与 K44 混判**：K44 是 `refs/pull/<n>/merge` 在局域网镜像里不存在导致 checkout 失败；K45 是「GitHub 不可达被当成镜像问题」的误诊。三条现象都是「一行代码没跑就红」，但修法完全不同。
 - **未定论**：`._*` 条目从哪来（action 仓库自带的 macOS 元数据，还是上一轮容器里以 root 写入后残留）没有定论。再犯时先查该 runner 上一轮 job 是否用容器/root 写过 `_actions`，把结论补进本节；在此之前按上面三步处理，不把它当代码问题记「不合入」。
+
+## K48 main 分级门禁的四类存量红，与权限对账脚本的 schema 归属漂移 —— OPEN（2026-12-11 登记，按批次收口）
+
+- **现象（2026-12-11 本机复跑值，数字以复跑为准）**，按处置口径分三类：
+  - **环境型（需真库，不进 required）**：`ledger-ddl-drift`、`perm-3way-db`（本轮实测 `fe_missing_in_authority=8`）。
+  - **契约缺口（必须修，登记不等于免责）**：`contract-gate` 的 hrm `GET /api/hrm/employees/stats` 未挂载 1 条；`web-contract-smoke` 63 FAIL 全为 `route_missing`（communication 61 / lims 1 / core 1）；`api-gate` p6.red=16；`[Gate RLS-SNAP]` 快照缺 `erp.consolidation_account_mapping`——迁移 `20261210120000_erp_consolidation_account_mapping.sql` 已在 main，`database/rls_policy_expected.json`（926 张表）里查无该表。
+  - **口径型**：无新增。`scripts/ci/spec-floor.json`（4258 paths / 5785 ops）与各词表/白名单基线不动。
+- **根因（逐条，不是「CI 坏了」）**：
+  - `[Gate RLS-SNAP]`：`scripts/ci/gen-rls-policy-snapshot.mjs` 头部明确「快照只随迁移一起更新、不得为让门禁变绿直接刷新」。该表迁移合入时未同批跑演练库重生，属**合入纪律缺口**（迁移与快照未同批），不是脚本判错。
+  - `perm-3way-db` 的 8 条：`node scripts/ci/gen-permissions.mjs --check` 实测 `1636 = 1636`，即 FE 声明与「迁移顺序模拟」完全一致——这 8 条由迁移里的动态拼接生成，不在 `database/migrations/*.sql` 的字面量中，单靠 `grep` 比字面量会误判成「无种子」。本机 `topems*` 各库 `iam.core_permissions` 计数均为 **0**（空壳库），`public.core_permissions` 对 `topems_owner` 报 `permission denied`，`python3 scripts/audit_permission_consistency.py --verify-db` 直接落 `db_state=error`。**结论：这 8 条是「本机库为空壳」造成的假缺口（与 8.98 同名库陷阱同源），不得据此删 FE 声明、也不得补迁移。**
+  - 权限对账脚本自身：`load_db_codes()` / `load_menu_permissions()` 硬编码 `public.core_permissions` / `public.core_menus`，而 core 表已归位 `iam`（`000_create_schemas.sql` 建 iam、`20260831190600_core_business_schema_migrate.sql` 归位）。本机同时存在 `iam.core_permissions`（空）与 `public.core_permissions`（无权读），脚本静默取 public 等于把影子表当权威。
+- **排期（每批一个 PR、只动一个域，按成本升序）**：
+  1. **RLS 快照**：用迁移演练库重生——`MIGRATION_DRILL_WRITE_POLICY_SNAPSHOT=1 bash scripts/dev/run-migration-drill.sh anchor`，`git diff database/rls_policy_expected.json` 必须只含该表 4 条 policy（select/insert/update/delete）+ ENABLE/FORCE 标志。验收：`check-rls-policy-snapshot.mjs` 在演练库绿且 diff 与迁移逐条对应。
+  2. **hrm `employees/stats` 挂载**：随 #1469 收口一并做（#1452 已于 2026-12-11T12:49Z 关闭未合并、head `e7426e91` 即 #1469 的旧提交；员工页重复块以已合并 #1144 的 Decimal 版 + #1469 收口为准）。
+  3. **communication 61 条 `route_missing`**：逐条判「补后端路由」或「删前端调用」，按 communication 域单批。
+  4. **`api-gate` p6.red=16**：按 `scripts/ci/check-api-audit.cjs` 输出分「缺 utoipa 注解」（本批补注解）与「缺权限码」（并入权限码批次，不混做）。
+  5. **权限对账脚本 schema**：先在真库各查一次 `select count(*) from iam.core_permissions` / `public.core_permissions`，确认权威归属后改成「探测两 schema，存在两份且行数不同即 fail loud」，禁止静默选一。
+- **边界**：不动 `spec-floor.json`、`database/rls_policy_expected.json` 的手工条目、`scripts/ci/fe-permission-codes-allow.json` 及任何 allowlist；不为了让门禁变绿改判据。本轮只登记与排期，不代改基线、不 push 他人分支。
