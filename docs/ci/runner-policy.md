@@ -6,13 +6,13 @@
 
 ## 1. 池构成
 
-注册了 9 台：`topems-win-01` … `topems-win-09`。全部跑在 **WS04 一台 Windows 宿主里的 WSL2（Ubuntu）**，同一个系统用户 `tykj`，同一个 `$HOME=/home/tykj`。
+注册了 17 台（2026-12-11 池 API 实测）：`topems-win-01/02/03/04/05/08/09`、`topems-ws09-01…06`、`topems-ws10-01…04`，均为 WSL2 上的 Ubuntu，系统用户 `tykj`、`$HOME=/home/tykj`。命名里的 `win` / `ws09` / `ws10` 是宿主分组；改池后按同一命令重数，别沿用旧台数。
 
 | lane 标签 | label 写法 | 承接 |
 |---|---|---|
 | lane-1 | `[self-hosted, linux, x64, topems-ci, lane-1]` | 17 个作业（§3） |
-| lane-2 | `[self-hosted, linux, x64, topems-ci, lane-2]` | 29 个作业（§4） |
-| 无 lane 标签 | `[self-hosted, linux, x64, topems-ci]` | 只有 `ci-fast` 一个汇总锚点 |
+| lane-2 | `[self-hosted, linux, x64, topems-ci, lane-2]` | 27 个作业（§4） |
+| 无 lane 标签 | `[self-hosted, linux, x64, topems-ci]` | 3 个全局作业：`changes`（diff 判定）、`ci-fast`（必过汇总）、`quality-gate`（收敛判定） |
 
 标签组合并不整齐：多数台同时带 `lane-1,lane-2`，`topems-win-02` 只带 `lane-2`，`win-06`/`win-07` 额外带 `quarantine` 且长期 idle。**所以并发上限不是固定值，而是「那一刻同时在线、且带该标签的机器数」——当前有效并发约 7 槽。** 不要拿池 API 的 `status=offline` 判断可用性，它和作业能不能派发是脱钩的，看作业记录（`runner_name` 与 `busy`）才准。
 
@@ -32,7 +32,8 @@
 - **同仓 PR 与 push 同池**。`#1139` 取消了早期「PR 留 hosted、push 才上自托管」的分流，统一用 `head.repo.full_name == github.repository` 守卫。
 - **fork PR 的作业直接跳过**，既不进自托管，也不回落 hosted。这是有意的：自托管机器长期在线、复用凭据，不适合跑外部贡献者的代码。
 - 需要 hosted 独有的能力（浏览器、容器、多 OS、Pages 部署），无论触发方式如何，一律 `runs-on: ubuntu-latest`。
-- **唯一的 hosted 化例外是 `Detect Changes`**（2026-12-10，#1284）。它原本钉 `lane-2`，而绝大多数作业的 `needs` 都指向它 —— 抢不到槽时整条 run 连第一个作业都物化不出来。一个 1 秒级的 diff 判定去占一个池槽是负收益，所以挪到 `ubuntu-latest`。
+- **hosted 化例外现在只剩 `ci-converge`**：它没有任何 `actions/checkout`（只有一段写 `$GITHUB_STEP_SUMMARY` 的 echo），不暴露托管 checkout 的截断问题，且职责就是「无论如何都要拿到终态」，托管永远有槽（K39）。
+- `Detect Changes`（#1284 挪 hosted）、`ci-fast`（#1327 挪 hosted）在 2026-12-11 回到通用池（#1367 / #1370），`quality-gate` 同步回池并补 `timeout-minutes: 20`；原因是托管 runner 在本仓 checkout 系统性 `early EOF`，详见 `docs/database/known-gate-defects.md` K39。
 
 ## 3. lane-1 的 17 条
 
@@ -42,9 +43,11 @@
 
 **吞吐事实**（2026-12-09 16:43 观测）：单条 `Rust Smoke` 跑过 14 分钟以上，一次 run 的扇出远大于当时可用的并发槽。所以「全是 queued」是容量现实，不是池故障——判故障看 `busy` 与作业是否长期停在 0 步骤，别拿队列长度当指标。
 
-## 4. lane-2 的 29 条
+## 4. lane-2 的 27 条
 
-`api-audit-gate`、`axum-layer-gate`、`cargo-check`、`cargo-deny`、`cargo-test`、`changelog-gate`、`ci-converge`、`code-quality`、`connection-governance`、`error-silent-gate`、`frontend-gate`、`frontend-test`、`frontend-typecheck`、`gate-selftest`、`gate-static-lite`、`i18n-quality-gate`、`menu-health-gate`、`openapi-gate`、`permission-matrix-gate`、`prod-ledger-gate`、`quality-gate`、`rust-audit`、`rust-lint`、`rust-smoke`、`schema-boundary-gate`、`security-scan`、`shellcheck`、`status-provenance-gate`、`web-form-value-gates`。
+`api-audit-gate`、`axum-layer-gate`、`cargo-check`、`cargo-deny`、`cargo-test`、`changelog-gate`、`code-quality`、`connection-governance`、`error-silent-gate`、`frontend-gate`、`frontend-test`、`frontend-typecheck`、`gate-selftest`、`gate-static-lite`、`i18n-quality-gate`、`menu-health-gate`、`openapi-gate`、`permission-matrix-gate`、`prod-ledger-gate`、`rust-audit`、`rust-lint`、`rust-smoke`、`schema-boundary-gate`、`security-scan`、`shellcheck`、`status-provenance-gate`、`web-form-value-gates`。
+
+`ci-converge` 与 `quality-gate` 已不在本组：前者留 hosted（无 checkout）、后者回通用池（见 §3 与 K39）。
 
 判据与 lane-1 相同但方向相反：这些作业要么本身 30 秒到几分钟、要么必须 `pnpm install` 之后才能跑。钉 lane-2 是为了别让它们抢 lane-1 的槽。
 
@@ -89,7 +92,7 @@ PR 侧按 `head.ref` 分组（#1295 已合入），同一分支的新 push 会�
 | `frontend-coverage` / `lighthouse` | 15 | — |
 | `slow-db-startup-test` / `ci-converge` | 5 | 纯锚点 |
 
-取值原则是实测值的 2.5~3 倍：兜住偶发慢机，又不至于让真挂死拖满一小时。**还有一批自托管作业没设超时**（`web-form-value-gates`、`connection-governance`、`shellcheck`、`changelog-gate`、`i18n-quality-gate`、`permission-matrix-gate`、`menu-health-gate`、`axum-layer-gate`、`api-audit-gate`、`code-quality`、`quality-gate`、`environment-check` 等）。它们是分钟级脚本门禁，暂不为害；但新增长作业必须同时给 timeout，否则一条挂死会静默吃掉一个槽。
+取值原则是实测值的 2.5~3 倍：兜住偶发慢机，又不至于让真挂死拖满一小时。**还有一批自托管作业没设超时**（`web-form-value-gates`、`connection-governance`、`shellcheck`、`changelog-gate`、`i18n-quality-gate`、`permission-matrix-gate`、`menu-health-gate`、`axum-layer-gate`、`api-audit-gate`、`code-quality`、`environment-check` 等）。它们是分钟级脚本门禁，暂不为害；但新增长作业必须同时给 timeout，否则一条挂死会静默吃掉一个槽。
 
 ## 6. 仍然守 hosted 的作业，以及理由
 
@@ -111,11 +114,11 @@ PR 侧按 `head.ref` 分组（#1295 已合入），同一分支的新 push 会�
 
 | 去向 | 数量 |
 |---|---|
-| `ubuntu-latest` | 1（`Detect Changes`） |
+| `ubuntu-latest` | 1（`ci-converge`） |
 | `${{ matrix.os }}`（3 个实例） | 1（`desktop-build`） |
 | 池 lane-1 | 17 |
-| 池 lane-2 | 29 |
-| 池通用标签（`ci-fast`） | 1 |
+| 池 lane-2 | 27 |
+| 池通用标签（`changes` / `quality-gate` / `ci-fast`） | 3 |
 | **合计** | **49** |
 
 其余 workflow（`glossary-gate.yml`、`secret-scan.yml`、`derived-assets-drift.yml`）早已上池，无需再讨论。
@@ -173,3 +176,5 @@ PY
 | 2026-12-10 | `pnpm/action-setup` 的 `dest` 按 `runner.name` 隔离（15 处：`ci.yml` 10 / `e2e.yml` 3 / `ai-tests.yml` 1 / `e2e-web.yml` 1），消除共享 HOME 的安装期互踩 | #1270 |
 | 2026-12-10 | `Detect Changes` 迁 `ubuntu-latest`，不再占池槽 | #1284 |
 | 2026-12-10 | 5 条静态门禁合并为 `gate-static-lite`、前端两条合并为 `frontend-gate`、错误出口与静默归零合并为 `error-silent-gate`；`ci.yml` job 53 → 49（三次合并合计 55 → 49） | #1309 / #1310 / #1313 / #1314 |
+| 2026-12-11 | `Detect Changes` 回通用池（托管 checkout 系统性 `early EOF`） | #1367 |
+| 2026-12-11 | `ci-fast` 回通用池；`quality-gate` 回池并补 `timeout-minutes: 20`；`ci-converge` 留 hosted（无 checkout 的 echo 锚点）；同批把台数 / lane-2 27 / 通用 3 的计数与 §3 的例外清单同步为实测值 | #1370 / 本 PR |

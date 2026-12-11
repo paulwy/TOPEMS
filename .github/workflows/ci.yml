@@ -3203,9 +3203,13 @@ jobs:
 
   quality-gate:
     name: Quality Gate
-    # [2026-12-11] 挪到托管 runner（理由见 ci-fast 处注释）：本 job 是 run 的收敛判定，
-    # 排在长 job 队尾时永远轮不到自托管槽，run 就无法终态。
-    runs-on: ubuntu-latest
+    # [K39 · 2026-12-11] 回到自托管：本 job 要 checkout（SQLx cache freshness 检查），
+    # 而托管 runner 在本仓的 checkout 系统性失败——同一条 main run `48691448470` 里
+    # `ci-fast` 三次重试都是 `error: N bytes of body are still expected` / `fatal: early EOF`；
+    # 本 job 在 run `48693008307` 的 `Checkout（for SQLx cache freshness check）` 也是
+    # 两次 `early EOF`。自托管 repo 常驻、增量 fetch 秒级；队列积压已由 K36/K37 的清扫器压下。
+    runs-on: [self-hosted, linux, x64, topems-ci]
+    timeout-minutes: 20
     needs:
       - rust-lint
       - rust-test
@@ -3627,7 +3631,7 @@ jobs:
     # 它们排在长 job 队尾，7 个自托管 lane 被 42 条 main run 占满后永远轮不到，run 无法
     # 终态 → 分支保护拿不到绿 → 继续 push → 队列更长。托管侧单次 1~2 分钟，public 仓不计量。
     # 与 main-guard.yml 的取舍一致：监控池子的东西不能依赖池子可用。
-    # [K38 更正 · 2026-12-11] 托管 runner 在本仓不可用：实测同一条 main run
+    # [K39 · 2026-12-11] 托管 runner 在本仓不可用（台账见 docs/database/known-gate-defects.md K39）：实测同一条 main run
     # `48691448470`，`Detect Changes` 在托管 runner 上 checkout 花了 **9 分 25 秒**
     # （01:36:02→01:45:27），而 `ci-fast` 的 checkout 连续 3 次
     # `error: N bytes of body are still expected / fetch-pack: unexpected disconnect /
@@ -3667,8 +3671,9 @@ jobs:
 
   ci-converge:
     name: CI Converge · run 收敛锚点（K25）
-    # [2026-12-11] 同 ci-fast：收敛锚点必须永远能拿到槽，否则 K25 想防的
-    # 「run 悬空」会由它自己造成。托管侧单次约 10 秒。
+    # [K39 · 2026-12-11] 本 job **保持托管**：它没有任何 `actions/checkout`（只有一段写
+    # `$GITHUB_STEP_SUMMARY` 的 echo），不暴露托管 checkout 的截断问题；而它的职责是
+    # 「无论如何都要拿到终态」，托管永远有槽。别跟着 Quality Gate / ci-fast 一起挪回自托管。
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
