@@ -12,7 +12,12 @@
 #               （runner 掉线/重启/被并发组掐掉整轮时，GitHub 把整轮记成 cancelled，
 #                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
 #   - green     全部完成且绿 → 放行
+#   - error     读不到 check-run（网络/鉴权失败）或返回非 JSON → 状态未知，拒绝；
+#               **不能并进 empty**：empty 是「确实没有检查」，error 是「不知道有没有」
 #   - --require-ci      → 不允许本地替代，CI 没跑完（pending/cancelled/empty）就拒绝
+#   --ci-state 只输出一行 state=/source=/…，退出码恒 0：判定一律读 state 字段，不要看退出码。
+# 本地等价门禁只覆盖能真出结论的面：文档 / 迁移台账 / i18n 资源 / Rust crate。
+# 越界路径（apps/web 业务代码、packages、scripts、.github、Cargo.toml 等）一律拒绝替代。
 # 本地等价门禁只覆盖能真出结论的面：文档 / 迁移台账 / i18n 资源 / Rust crate。
 # 越界路径（apps/web 业务代码、packages、scripts、.github、Cargo.toml 等）一律拒绝替代。
 set -euo pipefail
@@ -52,19 +57,36 @@ else
   PR_STATE=$(gh api "repos/$REPO/pulls/$PR" --jq .state)
 fi
 
-# CI 判定：green / red / pending / cancelled / empty （口径见文件头）
+# CI 判定：green / red / pending / cancelled / empty / error （口径见文件头）
 CI_STATE=""
 CI_FAILS=""
 CI_TOTAL=0
 CI_PENDING=0
 CI_CANCELLED=0
+CI_SOURCE="api"
 ci_load() {
+  CI_FAILS=""
+  CI_TOTAL=0
+  CI_PENDING=0
+  CI_CANCELLED=0
   if [[ -n "$CI_FROM_FILE" ]]; then
+    CI_SOURCE="fixture"
     [[ -f "$CI_FROM_FILE" ]] || { echo "✗ --from-file 不存在: $CI_FROM_FILE" >&2; exit 64; }
     CI_JSON=$(cat "$CI_FROM_FILE")
   else
-    CI_JSON=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
-      --jq '[.check_runs[] | {name:.name, status:.status, conclusion:(.conclusion // "")}]' 2>/dev/null || echo '[]')
+    CI_SOURCE="api"
+    # 查询失败必须与「真的没有 check-run」区分开：前者是状态未知，不能当成 empty 继续走本地门禁
+    if ! CI_JSON=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+      --jq '[.check_runs[] | {name:.name, status:.status, conclusion:(.conclusion // "")}]' 2>/dev/null); then
+      CI_STATE="error"
+      CI_SOURCE="api-error"
+      return 0
+    fi
+  fi
+  if ! printf '%s' "$CI_JSON" | jq -e 'type == "array"' >/dev/null 2>&1; then
+    CI_STATE="error"
+    CI_SOURCE="${CI_SOURCE}-unparsable"
+    return 0
   fi
   CI_TOTAL=$(printf '%s' "$CI_JSON" | jq -r 'length')
   CI_PENDING=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status != "completed")] | length')
@@ -85,7 +107,8 @@ ci_load() {
 }
 
 if [[ "$SELFTEST" -eq 1 ]]; then
-  # 反证四条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、空集不得算绿
+  # 反证七条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、超时算红、
+  # 空集不算绿、全绿放行、读不到 check-run 算 error 而非 empty
   st_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pr-merge-selftest-XXXXXX")
   trap 'rm -rf "$st_tmp"' EXIT
   ST_FAIL=0
@@ -112,18 +135,21 @@ if [[ "$SELFTEST" -eq 1 ]]; then
     '[]'
   st_case "全绿" green \
     '[{"name":"CI","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"},{"name":"Lint","status":"completed","conclusion":"neutral"}]'
+  st_case "读不到/非 JSON 算 error" error \
+    'not-a-json'
   if [[ "$ST_FAIL" -ne 0 ]]; then
     echo "SELFTEST FAIL：CI 四分类判据不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：6 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿）"
+  echo "SELFTEST PASS：7 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / error）"
   exit 0
 fi
 
 if [[ "$CI_STATE_ONLY" -eq 1 ]]; then
   ci_load
-  printf 'state=%s total=%s pending=%s cancelled=%s fails=%s\n' \
-    "$CI_STATE" "$CI_TOTAL" "$CI_PENDING" "$CI_CANCELLED" "${CI_FAILS:-none}"
+  # 只读 state= 字段：退出码恒 0（green/red/pending/cancelled/empty/error 一律 0），不要拿退出码当结论
+  printf 'state=%s source=%s total=%s pending=%s cancelled=%s fails=%s\n' \
+    "$CI_STATE" "$CI_SOURCE" "$CI_TOTAL" "$CI_PENDING" "$CI_CANCELLED" "${CI_FAILS:-none}"
   exit 0
 fi
 
@@ -309,6 +335,11 @@ case "$CI_STATE" in
     elif ! run_local_gates; then
       FAIL=1
     fi
+    ;;
+  error)
+    echo "✗ 无法读取该 head 的 check-run（$CI_SOURCE）：状态未知，不等于未验证，拒绝合并" >&2
+    echo "  先修网络/鉴权，或显式用 gh 复核该 sha；不要把它当 empty 走本地替代" >&2
+    FAIL=1
     ;;
   pending)
     echo "⚠ CI 未完成（$CI_PENDING/$CI_TOTAL 项 queued/in_progress，另有 ${CI_CANCELLED} 项 cancelled），改用本地等价门禁" >&2
