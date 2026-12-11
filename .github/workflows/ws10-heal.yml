@@ -26,6 +26,22 @@ jobs:
             ls -ld "$w" "$w/_actions" 2>/dev/null || echo "no _actions: $w"
           done
 
+      - name: 修 _work/_tool/_actions 属主
+        shell: bash
+        run: |
+          set -u
+          for d in /opt/gh/runner-*/_work-* /opt/gh/runner-*/_tool /home/tykj/actions-runner-*/_work-* /home/tykj/_work-* /home/tykj/_tool; do
+            [ -e "$d" ] || continue
+            # 非 root 时 chown 会失败，但这台 runner 自己就是属主已可写；失败不阻断
+            chown -R "$(id -un):$(id -gn)" "$d" 2>/dev/null && echo "chowned $d" || echo "chown-skip $d"
+          done
+          find /opt/gh /home/tykj -maxdepth 5 -name '._*' -delete 2>/dev/null || true
+          echo "=== 非 $(id -un) 属主条目数"
+          for d in /opt/gh/runner-*/_work-* /opt/gh/runner-*/_tool /home/tykj/_work-*; do
+            [ -e "$d" ] || continue
+            echo "$(find "$d" -maxdepth 3 ! -user "$(id -un)" 2>/dev/null | wc -l)  $d"
+          done
+
       - name: 修 _actions 可写
         shell: bash
         run: |
