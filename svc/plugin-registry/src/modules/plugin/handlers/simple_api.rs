@@ -271,7 +271,13 @@ pub async fn install_plugin_simple(
 
     match installation_result {
         Ok(installation) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "Failed to install plugin (commit failed)");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "Failed to install plugin (commit failed)",
+                );
+            }
             (
                 axum::http::StatusCode::OK,
                 Json(CoreResponse::success(installation, "Plugin installed")),
@@ -538,7 +544,13 @@ pub async fn uninstall_plugin_simple(
         }
     };
 
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "Failed to uninstall plugin (commit failed)");
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "Failed to uninstall plugin (commit failed)",
+        );
+    }
 
     (
         axum::http::StatusCode::OK,
@@ -710,7 +722,13 @@ pub async fn enable_plugin_simple(
 
     match installation {
         Some(tp) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "Failed to enable plugin (commit failed)");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "Failed to enable plugin (commit failed)",
+                );
+            }
             (
                 axum::http::StatusCode::OK,
                 Json(CoreResponse::success(tp, "Plugin enabled")),
@@ -804,7 +822,13 @@ pub async fn disable_plugin_simple(
 
     match installation {
         Some(tp) => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "Failed to disable plugin (commit failed)");
+                return core_err(
+                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    "Failed to disable plugin (commit failed)",
+                );
+            }
             (
                 axum::http::StatusCode::OK,
                 Json(CoreResponse::success(tp, "Plugin disabled")),

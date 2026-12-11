@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：157 处 / 90 个文件（A 类 82，B 类 75）
+## 现状：153 处 / 89 个文件（A 类 82，B 类 71）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 4 | `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs` |
 | 4 | `svc/scm/src/modules/po_health_followup.rs` |
 | 4 | `svc/scm/src/modules/po_health_receipt_escalation.rs` |
 | 4 | `svc/scm/src/modules/supplier_material_seed.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/scm/src/modules/mrp_suggestion_order.rs` |
 | 2 | `svc/scm/src/modules/po_health_alerts.rs` |
 | 2 | `svc/scm/src/modules/po_health_due_request.rs` |
+| 2 | `svc/scm/src/modules/po_health_escalation_notice.rs` |
 
 ## 明细（A 类）
 
@@ -179,10 +179,6 @@
 | `svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs:540` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:300` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:436` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs:274` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs:541` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs:713` | `let _ = scope.commit().await;` |
-| `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs:807` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs:276` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs:382` | `let _ = scope.commit().await;` |
 | `svc/scm/src/modules/contract_quota_guard.rs:592` | `let _ = t.commit().await;` |
