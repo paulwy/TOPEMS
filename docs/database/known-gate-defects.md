@@ -446,6 +446,17 @@
 - **边界**：规则 B 只作用于 queued/pending，不碰 in_progress（与 K39「不取消在跑的重活」一致）；受保护分支名单写死在脚本顶部，加白需改代码走评审，不做运行时开关。
 
 
+## K43 清扫器只认「同分支更新 sha」，已关闭/合并 PR 的排队 run 永远清不掉 —— RESOLVED（2026-12-11 登记，随 #1433）
+
+- **现象（2026-12-11 08:1xZ 实测）**：在册开放 PR 8 个（0 draft），但 `queued/pending` 的 `CI/pull_request` run 有 39 条；全仓 queued/pending 107 条，旧口径 dry-run 只能清 19 条。21 台 runner `busy=21 / idle=0`，最近 40 条 PR CI run 没有一条有 conclusion。
+- **根因**：旧脚本唯一判据是「同 workflow + 同 head_branch 已有更晚创建且 sha 不同的 run」，外加「每分支最新 run 永不杀」。已关 PR 留下的 run 恰恰是各自分支的最新 run（分支随 PR 关闭被删，不会再有更新 sha 的兄弟），被这条保护钉死在队列里，占队头、占并发组。
+- **关键事实**：排队 `CI` PR run 51 条中 **41 条 `pull_requests` 为空** —— PR 关闭后头分支被删，GitHub 就不再挂关联 PR。这两批得分两条路判：空关联那批只能靠「分支上还有没有 open PR」，挂了 PR 的那批直接读 PR 状态。
+- **处置（与 K41 规则 B 的分工）**：K41 的规则 B 按「分支是否还有 open PR」兜住空的 41 条；本条补另一批 —— run 自己挂着 PR、而该 PR 已 `closed`/`merged`。新判据只对 `pull_request` 生效、仍受 `MIN_AGE_MIN`、默认 dry-run：
+  - **规则 C**：`pull_requests` 里的 PR 逐个直查 `pulls/{n}` 的 `state`/`merged_at`，**全部 closed/merged 才取消**；API 出错记 `unknown`，一律不动。比按分支反查准：能区分「已合并」与「已关闭」，也不会因为分支上还有别的 open PR 而放过。
+  - 两条规则不重复判定：规则 C 只看 run 自己挂的 PR，规则 B 只看分支聚合后的 open PR 集合。
+- **验证**：8 个开放 PR 的头分支逐个 `pulls?state=open&head=` 均返回 1 条，不判死；抽样被判死的 `t571-mes-matbom-items` / `ops/ci-queue-collapse` / `t570-mobile-commit-write` 均返回 0 条。原型实现（按分支反查）`--apply` 一轮提交取消 43 条，全仓 queued 107 → 60（`Glossary Gate` 16→5、`Secret Scan` 17→5）；收敛到规则 C 后行为等价。另加 `--selftest`，9 条 fixtures 反证规则 C（合并/关闭/仍 open/读不到 unknown）、规则 B（无 open PR / 受保护分支）、空 `head_branch`、`MIN_AGE_MIN` 太新、被更新 run 取代。
+- **边界**：不动「过时 sha」判据与「最新 run」保护；不清 in_progress；不替人判断「这条 PR 该不该跑」——只按「PR 已关」这一客观事实清。
+
 ## K44 PR 事件的 `refs/pull/<n>/merge` 在局域网镜像里不存在，fetch-depth: 0 的门禁必然 checkout 失败 —— RESOLVED（2026-12-11 登记并修复）
 
 - **现象**：`error-silent-gate`（Gate TS）与 `gate-selftest`（Gate ST）在 PR 上连续红，日志是 `fatal: remote error: upload-pack: not our ref <sha>`，紧接着回退代理又 `Proxy CONNECT aborted`。
