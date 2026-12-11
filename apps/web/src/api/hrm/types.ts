@@ -109,7 +109,10 @@ export interface LeaveRequest {
 export interface AttendanceRecord {
   id: string;
   employee_id: string;
-  employee_name?: string;
+  /** 列表接口 LEFT JOIN 带出的员工工号/姓名/部门；详情、写入接口不返回 */
+  employee_no?: string | null;
+  employee_name?: string | null;
+  department_name?: string | null;
   date: string;
   check_in?: string;
   check_out?: string;
@@ -118,8 +121,18 @@ export interface AttendanceRecord {
   status: string;
   attendance_status?: string;
   work_hours?: number;
+  notes?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 租户级考勤统计（GET /hrm/attendance/summary） */
+export interface AttendanceSummary {
+  total: number;
+  normal: number;
+  late: number;
+  early_leave: number;
+  total_work_hours: number;
 }
 
 export interface Position {

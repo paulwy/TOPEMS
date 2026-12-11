@@ -68,6 +68,7 @@ mod tests {
             manager_id: None,
             description: Some("Engineering Department".to_string()),
             status: "active".to_string(),
+            company_name: Some("示例公司".to_string()),
             created_at,
             updated_at,
         };
@@ -76,6 +77,7 @@ mod tests {
         assert_eq!(department.name, "Engineering");
         assert_eq!(department.code, Some("ENG".to_string()));
         assert_eq!(department.status, "active");
+        assert_eq!(department.company_name.as_deref(), Some("示例公司"));
     }
 
     #[test]

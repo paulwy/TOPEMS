@@ -36,6 +36,7 @@ import { employeeApi } from '@/api/hrm/employee';
 import { departmentApi } from '@/api/hrm/department';
 import type {
   AttendanceRecord as ApiAttendanceRecord,
+  AttendanceSummary,
   Employee,
   Department,
 } from '@/api/hrm/types';
@@ -74,77 +75,114 @@ const sectionTitle: React.CSSProperties = {
 interface AttendanceRecord {
   id: string;
   employee_id: string;
+  /** 以下三项由列表接口 LEFT JOIN 带出，缺数据时为空串，渲染时统一显示占位 */
   emp_no: string;
   employee_name: string;
   department: string;
+  /** 已格式化为 YYYY-MM-DD，后端返回 ISO 全串 */
   date: string;
   check_in: string;
   check_out: string;
-  status: 'normal' | 'late' | 'early' | 'absent' | 'leave' | 'holiday';
-  work_hours: number;
-  overtime_hours: number;
+  status: AttendanceStatusKey;
+  /** 后端可能为 null（未结算工时），与 0 区分 */
+  work_hours: number | null;
   remark: string;
 }
 
-// API 返回行可能带页面兼容字段（employee_name/check_in 等别名），用宽松输入类型承载
-type RawApiAttendance = ApiAttendanceRecord & {
-  emp_no?: string;
-  employee_no?: string;
-  employee_name?: string;
-  employeeName?: string;
-  department?: string;
-  date?: string;
-  check_in?: string;
-  checkIn?: string;
-  check_out?: string;
-  checkOut?: string;
-  work_hours?: number;
-  workHours?: number;
-  overtime_hours?: number;
-  overtimeHours?: number;
-  remark?: string;
+type AttendanceStatusKey =
+  'normal' | 'active' | 'late' | 'early_leave' | 'absent' | 'leave' | 'holiday';
+
+const EMPTY = '-';
+
+/** 后端日期为 ISO（2026-12-01T00:00:00Z），列表只展示日期段。 */
+const formatDate = (raw?: string | null): string => {
+  if (!raw) return '';
+  const matched = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+  return matched ? matched[1] : raw;
+};
+
+/** 后端时间为 TEXT（09:00:00），去掉秒。 */
+const formatTime = (raw?: string | null): string => {
+  if (!raw) return '';
+  const matched = /^(\d{2}:\d{2})/.exec(raw);
+  return matched ? matched[1] : raw;
+};
+
+/** 后端状态词表：normal/active/late/early_leave；历史脏值按 normal 兜底（与后端一致）。 */
+const normalizeStatus = (raw?: string | null): AttendanceStatusKey => {
+  switch ((raw || '').trim().toLowerCase()) {
+    case 'late':
+      return 'late';
+    case 'early_leave':
+    case 'early':
+      return 'early_leave';
+    case 'absent':
+      return 'absent';
+    case 'leave':
+      return 'leave';
+    case 'holiday':
+      return 'holiday';
+    case 'active':
+      return 'active';
+    default:
+      return 'normal';
+  }
 };
 
 // 将 API 返回的 AttendanceRecord 类型映射为页面使用的 AttendanceRecord 类型
-const mapApiAttendance = (apiRecords: RawApiAttendance[]): AttendanceRecord[] => {
-  return apiRecords.map((r, index) => ({
+// 注意：不得用行号伪造工号，也不得把缺失姓名/部门写成 '-' 常量，否则会把"没查到"伪装成真实数据。
+const mapApiAttendance = (apiRecords: ApiAttendanceRecord[]): AttendanceRecord[] => {
+  return apiRecords.map((r) => ({
     id: r.id,
     employee_id: r.employee_id || '',
-    emp_no: r.emp_no || r.employee_no || `EMP${String(index + 1).padStart(3, '0')}`,
-    employee_name: r.employee_name || r.employeeName || '-',
-    department: r.department || '-',
-    date: r.date || '-',
-    check_in: r.check_in || r.checkIn || '-',
-    check_out: r.check_out || r.checkOut || '-',
-    status: (r.status as AttendanceRecord['status']) || 'normal',
-    work_hours: r.work_hours || r.workHours || 0,
-    overtime_hours: r.overtime_hours || r.overtimeHours || 0,
-    remark: r.remark || '',
+    emp_no: (r.employee_no || '').trim(),
+    employee_name: (r.employee_name || '').trim(),
+    department: (r.department_name || '').trim(),
+    date: formatDate(r.date),
+    check_in: formatTime(r.check_in ?? r.check_in_time),
+    check_out: formatTime(r.check_out ?? r.check_out_time),
+    status: normalizeStatus(r.status),
+    work_hours: typeof r.work_hours === 'number' ? r.work_hours : null,
+    remark: (r.notes || '').trim(),
   }));
 };
 
-/** 兼容裸数组、{ list }、{ items } 三种分页响应。 */
+/** 兼容裸数组、{ records }、{ list }、{ items } 四种分页响应。 */
 const extractRows = <T,>(response: unknown): T[] => {
-  const res = response as { data?: { list?: T[]; items?: T[] } | T[] } | T[] | null | undefined;
+  const res = response as
+    { data?: { records?: T[]; list?: T[]; items?: T[] } | T[] } | T[] | null | undefined;
   if (Array.isArray(res)) return res;
   const data = res?.data;
   if (Array.isArray(data)) return data;
-  return data?.list || data?.items || [];
+  return data?.records || data?.list || data?.items || [];
 };
 
 const statusConfig: Record<
-  string,
+  AttendanceStatusKey,
   {
     label: string;
     variant: 'success' | 'warning' | 'amber' | 'error' | 'info' | 'cyan' | 'default';
   }
 > = {
   normal: { label: i18n.t('hrm.attendance_redesign_page.k15'), variant: 'success' },
+  // active 是历史存量数据（clock-in 兜底值），业务含义同"正常出勤"
+  active: { label: i18n.t('hrm.attendance_redesign_page.k15'), variant: 'success' },
   late: { label: i18n.t('hrm.attendance_redesign_page.k18'), variant: 'warning' },
-  early: { label: i18n.t('hrm.attendance_redesign_page.k19'), variant: 'amber' },
+  early_leave: { label: i18n.t('hrm.attendance_redesign_page.k19'), variant: 'amber' },
   absent: { label: i18n.t('hrm.attendance_redesign_page.k20'), variant: 'error' },
   leave: { label: i18n.t('hrm.attendance_redesign_page.k17'), variant: 'info' },
   holiday: { label: i18n.t('hrm.attendance_redesign_page.k21'), variant: 'cyan' },
+};
+
+/**
+ * 页签 → 服务端状态筛选。页签是真筛选（走后端），不是对当前页做二次截取。
+ * `normal` 需带历史值 `active`，`abnormal` = late + early_leave。
+ */
+const TAB_STATUS_FILTER: Record<'all' | 'normal' | 'abnormal' | 'leave', string | null> = {
+  all: null,
+  normal: 'normal,active',
+  abnormal: 'late,early_leave',
+  leave: 'leave',
 };
 
 const HrmAttendanceRedesignPage: React.FC = () => {
@@ -170,48 +208,37 @@ const HrmAttendanceRedesignPage: React.FC = () => {
   }, [searchQuery]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, deptFilter],
+    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, deptFilter, activeTab],
     queryFn: async () => {
       try {
-        // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; department?: string } = {
+        // 服务端分页 + 服务端筛选：参数名必须与后端一致（page_size / department_id / status）
+        const params: {
+          page: number;
+          page_size: number;
+          search?: string;
+          department_id?: string;
+          status?: string;
+        } = {
           page: currentPage,
-          pageSize,
+          page_size: pageSize,
         };
         if (debouncedSearch) {
           params.search = debouncedSearch;
         }
         if (deptFilter !== 'all') {
-          params.department = deptFilter;
+          params.department_id = deptFilter;
+        }
+        const tabStatus = TAB_STATUS_FILTER[activeTab];
+        if (tabStatus) {
+          params.status = tabStatus;
         }
         const res = await attendanceApi.list(params);
-        const resData = res as unknown as {
-          data?:
-            | { list?: ApiAttendanceRecord[]; items?: ApiAttendanceRecord[]; total?: number }
-            | ApiAttendanceRecord[];
-        };
-        let apiRecords: ApiAttendanceRecord[] = [];
-        let total = 0;
-        if (Array.isArray(resData)) {
-          apiRecords = resData;
-          total = resData.length;
-        } else if (resData.data) {
-          const dataObj = resData.data as {
-            list?: ApiAttendanceRecord[];
-            items?: ApiAttendanceRecord[];
-            total?: number;
-          };
-          apiRecords = Array.isArray(resData.data)
-            ? resData.data
-            : dataObj.list || dataObj.items || [];
-          total = dataObj.total || apiRecords.length;
-        }
-        if (Array.isArray(apiRecords)) {
-          return { records: mapApiAttendance(apiRecords), total };
-        }
-        throw new Error(
-          t('hrm.attendance_redesign_page.list_unexpected_shape', '考勤列表返回格式异常')
-        );
+        const payload = (res as { data?: unknown }).data;
+        const apiRecords = extractRows<ApiAttendanceRecord>(res);
+        const total =
+          (payload as { total?: number } | undefined)?.total ??
+          (Array.isArray(payload) ? payload.length : apiRecords.length);
+        return { records: mapApiAttendance(apiRecords), total };
       } catch (e) {
         console.error('[HRM Attendance] List API failed:', e);
         throw e instanceof Error
@@ -219,6 +246,18 @@ const HrmAttendanceRedesignPage: React.FC = () => {
           : new Error(t('hrm.attendance_redesign_page.k66', '考勤记录加载失败'));
       }
     },
+    // 列表失败时保留 error 展示，不能静默返回空集合假装"没有数据"
+    retry: false,
+  });
+
+  // 统计卡走租户级聚合接口，不再对"当前分页"求和当总览
+  const summaryQuery = useQuery({
+    queryKey: [...QUERY_KEY, 'summary'],
+    queryFn: async () => {
+      const res = await attendanceApi.summary();
+      return (res as { data?: AttendanceSummary }).data ?? null;
+    },
+    retry: false,
   });
 
   const records = data?.records || [];
@@ -240,7 +279,8 @@ const HrmAttendanceRedesignPage: React.FC = () => {
   const departments = departmentsQuery.data || [];
   const departmentOptions = [
     { value: 'all', label: t('hrm.attendance_redesign_page.k5') },
-    ...departments.map((d) => ({ value: d.name, label: d.name })),
+    // 传部门ID而非名称：同名部门不会串数据，后端按 employees.department_id 过滤
+    ...departments.map((d) => ({ value: d.id, label: d.name })),
   ];
   const employeeOptions = employees.map((e) => ({
     value: e.id,
@@ -269,15 +309,16 @@ const HrmAttendanceRedesignPage: React.FC = () => {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: Partial<AttendanceRecord>) => {
+    mutationFn: async (data: Partial<AttendanceRecord> & { work_hours?: number }) => {
+      // 后端 date 是 DateTime<Utc>，必须传 RFC3339；状态只接受 normal/late/early_leave
       const payload = {
         employee_id: data.employee_id,
-        employee_name: data.employee_name,
-        date: data.date,
+        date: data.date ? `${data.date}T00:00:00Z` : '',
         check_in: data.check_in,
         check_out: data.check_out,
         status: data.status,
-        department: data.department,
+        work_hours: data.work_hours,
+        notes: data.remark,
       };
       await attendanceApi.create(payload);
       return data;
@@ -298,6 +339,9 @@ const HrmAttendanceRedesignPage: React.FC = () => {
         check_in: data.check_in,
         check_out: data.check_out,
         status: data.status,
+        // null 表示"未结算工时"，不提交该字段以免把已有工时清零
+        work_hours: data.work_hours ?? undefined,
+        notes: data.remark,
       };
       await attendanceApi.update(id, payload);
       return { id, data };
@@ -323,25 +367,25 @@ const HrmAttendanceRedesignPage: React.FC = () => {
   }, [activeTab, deptFilter, debouncedSearch]);
 
   const stats = useMemo(() => {
-    const total = records.length;
-    const normal = records.filter((r) => r.status === 'normal').length;
-    const abnormal = records.filter((r) => ['late', 'early', 'absent'].includes(r.status)).length;
-    const totalOvertime = records.reduce((sum, r) => sum + r.overtime_hours, 0);
-    return { total, normal, abnormal, totalOvertime };
-  }, [records]);
+    const summary = summaryQuery.data;
+    return {
+      // 统计卡取服务端聚合；接口失败时为 null → 卡片显示占位，不伪造 0
+      total: summary ? String(summary.total) : EMPTY,
+      normal: summary ? String(summary.normal) : EMPTY,
+      abnormal: summary ? String(summary.late + summary.early_leave) : EMPTY,
+      totalWorkHours: summary ? summary.total_work_hours.toFixed(1) : EMPTY,
+    };
+  }, [summaryQuery.data]);
 
   const tabsConfig = useMemo(
     () => [
       { id: 'all', label: t('hrm.attendance_redesign_page.k14') },
       { id: 'normal', label: t('hrm.attendance_redesign_page.k15'), badge: stats.normal },
       { id: 'abnormal', label: t('hrm.attendance_redesign_page.k16'), badge: stats.abnormal },
-      {
-        id: 'leave',
-        label: t('hrm.attendance_redesign_page.k17'),
-        badge: records.filter((r) => r.status === 'leave').length,
-      },
+      // 请假状态当前无写入方，页签按后端筛选真实返回空集，徽标不臆造数字
+      { id: 'leave', label: t('hrm.attendance_redesign_page.k17') },
     ],
-    [stats, records, t]
+    [stats, t]
   );
 
   const columns: DataTableColumn<AttendanceRecord>[] = useMemo(
@@ -350,49 +394,57 @@ const HrmAttendanceRedesignPage: React.FC = () => {
         key: 'date',
         header: t('hrm.attendance_redesign_page.k22'),
         sortable: true,
-        render: (row) => <span className={styles.il1}>{row.date}</span>,
+        render: (row) => <span className={styles.il1}>{row.date || EMPTY}</span>,
       },
       {
         key: 'emp_no',
         header: t('hrm.attendance_redesign_page.k23'),
-        render: (row) => <span className={styles.il2}>{row.emp_no}</span>,
+        render: (row) => <span className={styles.il2}>{row.emp_no || EMPTY}</span>,
       },
       {
         key: 'employee_name',
         header: t('hrm.attendance_redesign_page.k24'),
-        render: (row) => <div className={styles.il3}>{row.employee_name}</div>,
+        render: (row) => (
+          <div className={styles.il3}>
+            {row.employee_name || EMPTY}
+            {row.department ? (
+              <span style={{ marginLeft: 6, color: 'var(--text-tertiary)', fontSize: 12 }}>
+                {row.department}
+              </span>
+            ) : null}
+          </div>
+        ),
       },
       {
         key: 'check_in',
         header: t('hrm.attendance_redesign_page.k25'),
         align: 'center',
-        render: (row) => <span className={styles.il4}>{row.check_in}</span>,
+        render: (row) => <span className={styles.il4}>{row.check_in || EMPTY}</span>,
       },
       {
         key: 'check_out',
         header: t('hrm.attendance_redesign_page.k26'),
         align: 'center',
-        render: (row) => <span className={styles.il5}>{row.check_out}</span>,
+        render: (row) => <span className={styles.il5}>{row.check_out || EMPTY}</span>,
       },
       {
         key: 'work_hours',
         header: t('hrm.attendance_redesign_page.k27'),
         align: 'right',
         sortable: true,
-        render: (row) => <span className={styles.il6}>{row.work_hours}h</span>,
+        render: (row) => (
+          <span className={styles.il6}>
+            {row.work_hours === null ? EMPTY : `${row.work_hours}h`}
+          </span>
+        ),
       },
       {
-        key: 'overtime_hours',
-        header: t('hrm.attendance_redesign_page.k28'),
-        align: 'right',
+        // 后端无加班字段（hrm.attendance_records 无该列），原"加班"列恒为 '-'，改为真实存在的备注
+        key: 'remark',
+        header: t('hrm.attendance_redesign_page.k43'),
         render: (row) => (
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              color: row.overtime_hours > 0 ? 'var(--accent-primary)' : 'var(--text-tertiary)',
-            }}
-          >
-            {row.overtime_hours > 0 ? `+${row.overtime_hours}h` : '-'}
+          <span style={{ color: row.remark ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}>
+            {row.remark || EMPTY}
           </span>
         ),
       },
@@ -535,9 +587,10 @@ const HrmAttendanceRedesignPage: React.FC = () => {
               accent='warning'
             />
             <StatTile
-              loading={isLoading}
-              label={t('hrm.attendance_redesign_page.k13')}
-              value={`${stats.totalOvertime}h`}
+              // 后端无加班列，原"总加班时长"恒为 0；改为真实可汇总的总工时
+              loading={summaryQuery.isLoading}
+              label={t('hrm.attendance_redesign_page.k67')}
+              value={stats.totalWorkHours === EMPTY ? EMPTY : `${stats.totalWorkHours}h`}
               icon={Clock}
               accent='amber'
             />
@@ -615,24 +668,16 @@ const HrmAttendanceRedesignPage: React.FC = () => {
                 <div>
                   <div style={detailLabel}>{t('hrm.attendance_redesign_page.k39')}</div>
                   <div className={styles.il18}>
-                    {selectedRecord.work_hours} {t('hrm.attendance_redesign_page.k40')}
+                    {selectedRecord.work_hours === null
+                      ? EMPTY
+                      : `${selectedRecord.work_hours} ${t('hrm.attendance_redesign_page.k40')}`}
                   </div>
                 </div>
                 <div>
-                  <div style={detailLabel}>{t('hrm.attendance_redesign_page.k41')}</div>
-                  <div
-                    style={{
-                      fontSize: 'var(--text-lg)',
-                      fontWeight: 'var(--font-bold)',
-                      color:
-                        selectedRecord.overtime_hours > 0
-                          ? 'var(--accent-primary)'
-                          : 'var(--text-secondary)',
-                    }}
-                  >
-                    {selectedRecord.overtime_hours > 0
-                      ? `+${selectedRecord.overtime_hours} ${t('hrm.attendance_redesign_page.k40')}`
-                      : t('hrm.attendance_redesign_page.k42')}
+                  {/* 后端无加班列，原"加班时长"恒显示"无"；改为真实可读的备注 */}
+                  <div style={detailLabel}>{t('hrm.attendance_redesign_page.k43')}</div>
+                  <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+                    {selectedRecord.remark || t('hrm.attendance_redesign_page.k42')}
                   </div>
                 </div>
               </div>
@@ -670,16 +715,16 @@ const HrmAttendanceRedesignPage: React.FC = () => {
               onClick={() => {
                 const employeeId =
                   (document.getElementById('field-1') as HTMLSelectElement)?.value || '';
-                const employee = employees.find((e) => e.id === employeeId);
-                const formData: Partial<AttendanceRecord> = {
+                const workHoursRaw = (document.getElementById('field-6') as HTMLInputElement)
+                  ?.value;
+                const formData: Partial<AttendanceRecord> & { work_hours?: number } = {
                   employee_id: employeeId,
-                  employee_name: employee?.name || '',
-                  department: employee?.department_name || '',
-                  emp_no: employee?.employee_no || '',
                   status: selectedRecord?.status || 'normal',
                   date: (document.getElementById('field-2') as HTMLInputElement)?.value || '',
                   check_in: (document.getElementById('field-3') as HTMLInputElement)?.value || '',
                   check_out: (document.getElementById('field-4') as HTMLInputElement)?.value || '',
+                  work_hours: workHoursRaw ? Number(workHoursRaw) : undefined,
+                  remark: (document.getElementById('field-7') as HTMLInputElement)?.value || '',
                 };
                 if (selectedRecord) {
                   updateMutation.mutate({ id: selectedRecord.id, data: formData });
@@ -726,7 +771,7 @@ const HrmAttendanceRedesignPage: React.FC = () => {
               <Input
                 id='field-2'
                 type='date'
-                defaultValue={selectedRecord?.date || '2026-09-12'}
+                defaultValue={selectedRecord?.date || new Date().toLocaleDateString('sv-SE')}
               />
             </div>
             <div>
@@ -766,12 +811,10 @@ const HrmAttendanceRedesignPage: React.FC = () => {
                 id='field-5'
                 defaultValue={selectedRecord?.status || 'normal'}
                 options={[
+                  // 只列后端词表内的值：normal / late / early_leave
                   { value: 'normal', label: t('hrm.attendance_redesign_page.k15') },
                   { value: 'late', label: t('hrm.attendance_redesign_page.k18') },
-                  { value: 'early', label: t('hrm.attendance_redesign_page.k19') },
-                  { value: 'absent', label: t('hrm.attendance_redesign_page.k20') },
-                  { value: 'leave', label: t('hrm.attendance_redesign_page.k17') },
-                  { value: 'holiday', label: t('hrm.attendance_redesign_page.k21') },
+                  { value: 'early_leave', label: t('hrm.attendance_redesign_page.k19') },
                 ]}
               />
             </div>
@@ -780,13 +823,13 @@ const HrmAttendanceRedesignPage: React.FC = () => {
                 htmlFor='field-6'
                 style={sectionTitle}
               >
-                {t('hrm.attendance_redesign_page.k54')}
+                {t('hrm.attendance_redesign_page.k27')}
               </label>
               <Input
                 id='field-6'
                 type='number'
                 placeholder={t('hrm.attendance_redesign_page.k55')}
-                defaultValue={selectedRecord?.overtime_hours || 0}
+                defaultValue={selectedRecord?.work_hours ?? ''}
               />
             </div>
           </div>
