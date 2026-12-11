@@ -3205,6 +3205,21 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 92 处/67 文件 → **89 处/65 文件**（A 类 56 → 53 / B 类 36 不变）。spec 无需改动（`/api/crm/rfm/analyze`、`/api/crm/returns/{id}/items` 已有 500）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v344 585/580、nextest topems-crm 1070 全过。
 
+## 第一百一十九批：finance 凭证生成回滚清理收口（v345，PR #1407）
+
+### 处理
+
+`svc/finance/src/services/finance/voucher_generation.rs::generate_vouchers` 两处失败清理 `let _ = sqlx::query("DELETE FROM finance.core_finance_vouchers …")` 被吞：
+
+- 源付款已软删除/状态变化导致关联失败 → 回删刚建的凭证；
+- 分录行插入失败（`lines_ok = false`）→ 回删无行的凭证。
+
+清理失败时批次仍报「已回滚」，实际留下无行或无源关联的孤儿凭证，后续对账多出无主单据。两处改 `warn!` 并写入 `errors`，让调用方在批次结果里看到「清理失败」，而不是静默按已回滚处理。
+
+### 本批结论（第 119 批）
+
+写操作静默 89 处/65 文件 → **87 处/64 文件**（A 类 53 → 51 / B 类 36 不变）。spec 无需改动（本文件非 HTTP handler）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v345 585/580。nextest topems-finance 2733 跑 2428 过 / 305 失败，全部为 `TEST_DATABASE_URL` 用户 `topems_test_runner` 密码错误的已知环境失败（28P01），另 `financial_reports_fake_data_ratchet::exports_never_return_fabricated_urls` 为既有基线失败，无本批引入的新失败。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
