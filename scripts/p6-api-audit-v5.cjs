@@ -34,6 +34,30 @@ EXAMPLES:
   node scripts/p6-api-audit-v5.cjs --apply
   node scripts/p6-api-audit-v5.cjs --apply --out /tmp/p6-artifacts
 `;
+const SELFTEST = process.argv.includes('--selftest');
+if (SELFTEST) {
+  // 反证：这一条正是 2026-12-11 的回归（employeeApi 的类型注解里带箭头函数，
+  // 旧正则 `[^=]+?` 猜不出边界，整个对象不入库 -> 16 条 P6 RED）。
+  const cases = [
+    ['裸对象', 'export const aApi = { list: 1 };', true],
+    ['CrudOperations<T>', 'export const bApi: CrudOperations<X> = { list: 1 };', true],
+    ['交叉类型带回调签名', 'export const cApi: CrudOperations<X> & {\n  stats: () => Promise<ApiResponse<S>>;\n} = { list: 1 };', true],
+    ['工厂调用非字面量', "export const dApi: CrudOperations<X> = createCrudApi<X>('/x');", false],
+    ['非对象初始化', 'export const eApi = (x) => x;', false],
+    ['字符串里的花括号不误导', "export const fApi = { a: 'x = { y' };", true],
+  ];
+  let bad = 0;
+  for (const [name, src, want] of cases) {
+    const m = /(?:const|let|var)\s+([A-Za-z_$][\w$]*Api)\b/.exec(src);
+    const got = m ? findObjectLiteralStart(src, m.index + m[0].length) >= 0 : false;
+    const ok = got === want;
+    if (!ok) bad++;
+    console.log(`  [${ok ? 'PASS' : 'FAIL'}] ${name}: 期望 ${want}，实得 ${got}`);
+  }
+  console.log(`selftest: ${bad === 0 ? 'OK' : 'FAIL'}`);
+  process.exit(bad === 0 ? 0 : 1);
+}
+
 const OPTS = parseArgs(process.argv.slice(2));
 if (OPTS.help) {
   process.stdout.write(USAGE);
@@ -49,6 +73,57 @@ function readFile(p) {
   }
 }
 const API_DIR = path.join(APPS, 'api');
+// 从声明名之后起，返回初始化对象字面量 `{` 的下标；不是对象字面量（如 createXxxApi(...) 调用）返回 -1。
+// 括号/尖括号/方括号/花括号都计入深度，字符串与注释内的 `=` 不算。
+function findObjectLiteralStart(text, from) {
+let depth = 0,
+  inStr = false,
+  q = '';
+for (let j = from; j < text.length; j++) {
+  const c = text[j];
+  if (inStr) {
+    if (c === q && text[j - 1] !== '\\') inStr = false;
+    continue;
+  }
+  if (c === '"' || c === "'" || c === '`') {
+    inStr = true;
+    q = c;
+    continue;
+  }
+  if (c === '/' && text[j + 1] === '/') {
+    while (j < text.length && text[j] !== '\n') j++;
+    continue;
+  }
+  if (c === '/' && text[j + 1] === '*') {
+    j = text.indexOf('*/', j + 2);
+    if (j < 0) return -1;
+    j += 1;
+    continue;
+  }
+  // `=>` 必须先吞掉，否则箭头函数的 `>` 会被当成尖括号收口，深度提前归零
+  // （employeeApi 这类「类型里带回调签名」的声明就死在这里）。
+  if (c === '=' && text[j + 1] === '>') {
+    j++;
+    continue;
+  }
+  if (c === '(' || c === '[' || c === '{' || c === '<') depth++;
+  else if (c === ')' || c === ']' || c === '}' || c === '>') {
+    if (depth > 0) depth--;
+  } else if (c === ';' && depth === 0) return -1;
+  else if (c === '=' && depth === 0) {
+    const nxt = text[j + 1];
+    if (nxt === '>' || nxt === '=') {
+      j++;
+      continue;
+    }
+    let k = j + 1;
+    while (k < text.length && /\s/.test(text[k])) k++;
+    return text[k] === '{' ? k : -1;
+  }
+}
+return -1;
+}
+
 function walk(dir, out = []) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
     const fp = path.join(dir, f.name);
@@ -265,11 +340,17 @@ for (const fp of allApiFiles) {
   const fileExports = FILE_EXPORTS[relFile] || (FILE_EXPORTS[relFile] = new Map());
 
   // 对象字面量解析
-  const objRe = /(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*Api)(?:\s*:\s*[^=]+?)?\s*=\s*\{/g;
+  // 声明扫描：不再用正则猜「类型标注到 `=`」的边界。
+  // 反例（真实存在）：`export const employeeApi: CrudOperations<Employee> & {\n  stats: () => Promise<...>;\n} = {`
+  // —— 类型里带 `=>`，`[^=]+?` 直接跨不过去，整个对象不入库，页面上对该对象的调用全部误判 RED
+  //    （2026-12-11 的 16 条 P6 RED 全部来自这一条）。
+  // 改为按语法走：从 `const xxxApi` 往后找深度 0 的 `=`（跳过 => / ==），再看紧跟的是不是 `{`。
+  const declRe = /(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*Api)\b/g;
   let om;
-  while ((om = objRe.exec(src)) !== null) {
+  while ((om = declRe.exec(src)) !== null) {
     const symName = om[1];
-    const start = om.index + om[0].length - 1;
+    const start = findObjectLiteralStart(src, om.index + om[0].length);
+    if (start < 0) continue;
     let i = start,
       depth = 1,
       inStr = false,

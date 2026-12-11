@@ -126,6 +126,7 @@ run "RLS grant 上下文" node scripts/ci/check-rls-grant-context.cjs --selftest
 run "复用路由前缀" python3 scripts/ci/check-reused-route-prefix.py --selftest
 run "迁移顺序" python3 scripts/ci/check-migration-order.py --selftest
 run "workflow 禁止注入 git 镜像地址" python3 scripts/ci/check-no-git-mirror-env.py --selftest
+run "P6 页面→API 声明解析" node scripts/p6-api-audit-v5.cjs --selftest
 run "decode 契约" node scripts/ci/check-decode-contract.mjs --selftest
 run "schema 防御" node scripts/migration/check-schema-defense.mjs --selftest
 run "design tokens 全量" node scripts/check-design-tokens.mjs --selftest
