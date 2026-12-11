@@ -325,7 +325,10 @@ pub(crate) async fn list(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!(error = %e, "会议待办读取提交失败");
+            return ApiResponse::server_error("会议待办事务提交失败");
+        }
     }
     ApiResponse::success(board, "ok")
 }
@@ -424,7 +427,10 @@ pub(crate) async fn create(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!(error = %e, "会议待办创建提交失败");
+            return ApiResponse::server_error("会议待办事务提交失败");
+        }
     }
     ApiResponse::success(board, "已登记待办")
 }
@@ -530,7 +536,9 @@ pub(crate) async fn done(
     match res {
         Ok(r) if r.rows_affected() == 0 => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "待办的提前退出分支提交失败（已返回 400，事务随 drop 回滚）");
+                }
             }
             return ApiResponse::bad_request("这条待办不存在或已完成");
         }
@@ -554,7 +562,10 @@ pub(crate) async fn done(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!(error = %e, "会议待办完成提交失败");
+            return ApiResponse::server_error("会议待办事务提交失败");
+        }
     }
     ApiResponse::success(board, "已标记完成")
 }
@@ -752,7 +763,9 @@ pub(crate) async fn generate(
         }
         other => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "不支持来源分支提交失败（已返回 400，事务随 drop 回滚）");
+                }
             }
             return ApiResponse::bad_request(&format!("不支持的来源：{other}"));
         }
@@ -829,7 +842,10 @@ pub(crate) async fn generate(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!(error = %e, "会议待办生成提交失败");
+            return ApiResponse::server_error("会议待办事务提交失败");
+        }
     }
     ApiResponse::success(board, &format!("已生成 {created} 条待办"))
 }

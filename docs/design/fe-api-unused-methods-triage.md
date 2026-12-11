@@ -2854,6 +2854,28 @@ utoipa：`create_team`（POST /api/mes/teams）、`add_team_member`（POST /api/
 
 写操作静默 157 处/90 文件 → **153 处/89 文件**（A 类 82 / B 类 71）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v323 585/580（P0 0 / P1 2）、nextest topems-plugin-registry 452 全过。
 
+## 第九十八批：scm 采购健康会议待办提交结果静默收口（v324，PR #1375）
+
+### 处理
+
+`svc/scm/src/modules/po_health_followup.rs` 6 处 `let _ = t.commit().await;`，按语义分两类：
+
+1. 成功路径 4 处 → `if let Err(e)` + `tracing::error!` + `ApiResponse::server_error("会议待办事务提交失败")`：
+   - `list`（GET 看板，`load_board` 后提交）；
+   - `create`（登记待办后提交）；
+   - `done`（标记完成后提交）；
+   - `generate`（批量生成后提交，此前提交失败仍返回「已生成 N 条」）。
+2. 提前退出 2 处 → 只补 `tracing::error!`，保留原 400：
+   - `done` 的 `rows_affected == 0` 分支（待办不存在/已完成）；
+   - `generate` 的「不支持的来源」分支。
+   两处业务判定本身正确，事务已被 `guard.take()` 取走、drop 时自动回滚，把提交失败翻译成 500 会掩盖真实原因。
+
+四个 op 的 utoipa 注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 98 批）
+
+写操作静默 153 处/89 文件 → **149 处/88 文件**（A 类 82 / B 类 67）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v324 585/580（P0 0 / P1 2）、nextest topems-scm 1087 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
