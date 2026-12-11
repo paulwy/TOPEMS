@@ -19,7 +19,12 @@ on:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
-    branches: [main]
+    # [K41] 2026-12-11：原来限定 branches: [main]。池被判满时 main 的 CI 也排不上，
+    # 于是「等 main 收敛再清扫」= 恰好在最需要清扫的时候永不触发（自锁）。去掉分支限定，
+    # 任何一条 CI run 收敛都能带起一轮清扫。
+  pull_request:
+    # [K41] 新 push 正是队列增长的时刻，直接从 PR 事件触发，不依赖任何 CI 收敛。
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -46,10 +51,18 @@ jobs:
     # 连续 35 条 queued、一条都没起跑。改用 GitHub 托管 runner（公开仓库免费额度、
     # 单 job 秒级）后清扫与业务池彻底解耦；脚本只调 REST，不需要内网、数据库或自建工具链。
     runs-on: ubuntu-latest
+    # [K41] fork PR 的 pull_request 事件里 GITHUB_TOKEN 是只读的，cancel API 必然 403；
+    # 这类事件直接跳过，别把它变成一条与清理无关的红灯。
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
         with:
+          # [K41] 固定取 main 的脚本本体，绝不取 PR/分支提交：本 workflow 触发源现在包含
+          # `pull_request` 与「任意分支的 CI 收敛」，而 job 持有 actions: write。若按
+          # 触发 sha 检出，等于让外部提交的脚本拿取消权限跑（fork PR 尤其危险）。
+          ref: main
+          fetch-depth: 1
           # 只取脚本本体：托管 runner 上没有 node_modules / Rust 工具链，全量 checkout 白白拉几百 MB
           sparse-checkout: scripts/ci/sweep-stale-runs.py
           sparse-checkout-cone-mode: false
