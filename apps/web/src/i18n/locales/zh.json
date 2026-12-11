@@ -4564,6 +4564,16 @@
       "text_5ddaa7": "税务分析"
     },
     "finance_voucher_page_index": {
+      "e7": "财务凭证管理",
+      "e8": "管理财务凭证、会计科目，支持用友凭证导入",
+      "create_1": "创建成功",
+      "delete_2": "删除成功",
+      "stat_voucher_count": "凭证总数",
+      "stat_subject_count": "科目总数",
+      "stat_level1_count": "一级科目",
+      "stat_cash_flow_count": "现金流量科目",
+      "tab_vouchers": "记账凭证",
+      "tab_subjects": "会计科目",
       "fail": "加载会计科目失败",
       "fail_1": "加载凭证明细失败:",
       "hint": "提示",
