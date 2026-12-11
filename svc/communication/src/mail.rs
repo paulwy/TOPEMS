@@ -430,7 +430,7 @@ pub async fn send_email(
                     );
                 }
             };
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 only_own_schema_query!("public", r#"
                 INSERT INTO public.core_emails (id, from_email, to_email, subject, body, html_body, tenant_id, sent_at)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
@@ -444,7 +444,10 @@ pub async fn send_email(
             .bind(&payload.html_body)
             .bind(tenant_bind)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!(error = %e, "邮件发送记录写入失败");
+            }
 
             Json(serde_json::json!({
                 "success": true,
@@ -1322,13 +1325,17 @@ async fn process_persisted_queue(db: &Db) {
         let (id, from, to, subject, body, html_body, cc, bcc, attempts, max_attempts) = row;
 
         // 标记 sending（防止并发重复发送）
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "public",
             "UPDATE public.core_email_queue SET status = 'sending', updated_at = NOW() WHERE id = $1"
         ))
         .bind(&id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "标记 sending 失败，跳过本条以避免重复发送");
+            continue;
+        }
 
         match send_email_with_lettre(
             &from,
@@ -1340,13 +1347,16 @@ async fn process_persisted_queue(db: &Db) {
             bcc.as_ref(),
         ) {
             Ok(_) => {
-                let _ = sqlx::query(only_own_schema_query!(
+                if let Err(e) = sqlx::query(only_own_schema_query!(
                     "public",
                     "UPDATE public.core_email_queue SET status = 'sent', sent_at = NOW(), updated_at = NOW() WHERE id = $1"
                 ))
                 .bind(&id)
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::error!(error = %e, "队列标记 sent 失败");
+                }
                 tracing::info!("Email queued {} sent successfully (persisted)", id);
             }
             Err(e) => {
@@ -1356,7 +1366,7 @@ async fn process_persisted_queue(db: &Db) {
                 } else {
                     "pending"
                 };
-                let _ = sqlx::query(only_own_schema_query!(
+                if let Err(e) = sqlx::query(only_own_schema_query!(
                     "public",
                     "UPDATE public.core_email_queue SET attempts = $2, status = $3, error_message = $4, updated_at = NOW() WHERE id = $1"
                 ))
@@ -1365,7 +1375,10 @@ async fn process_persisted_queue(db: &Db) {
                 .bind(status)
                 .bind(e.to_string())
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::error!(error = %e, "邮件失败回写状态失败");
+                }
                 if status == "failed" {
                     tracing::error!(
                         "Email queued {} failed after {} attempts (待人工重发): {}",
@@ -1758,9 +1771,16 @@ pub async fn resend_emails(
                 let body = row.try_get::<Option<String>, _>("body").ok().flatten().unwrap_or_default();
                 match send_email_with_lettre(&from_email, &to_email, &subject, &body, None, None, None) {
                     Ok(_) => {
-                        success += 1;
-                        let _ = sqlx::query(only_own_schema_query!("public","UPDATE public.core_emails SET sent_at = NOW() WHERE id = $1"))
-                            .bind(email_id).execute(&mut scope).await;
+                        match sqlx::query(only_own_schema_query!("public","UPDATE public.core_emails SET sent_at = NOW() WHERE id = $1"))
+                            .bind(email_id).execute(&mut scope).await
+                        {
+                            Ok(_) => success += 1,
+                            Err(e) => {
+                                tracing::error!(error = %e, "重发后标记 sent_at 失败");
+                                failed += 1;
+                                failed_ids.push(id_str.clone());
+                            }
+                        }
                     }
                     Err(_) => { failed += 1; failed_ids.push(id_str.clone()); }
                 }

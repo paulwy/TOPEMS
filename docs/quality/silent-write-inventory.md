@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：176 处 / 94 个文件（A 类 99，B 类 77）
+## 现状：171 处 / 93 个文件（A 类 94，B 类 77）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 5 | `svc/communication/src/mail.rs` |
 | 5 | `svc/search/src/handlers.rs` |
 | 5 | `svc/unified-core/src/modules/flow/task_extra.rs` |
 | 4 | `svc/mes/src/modules/team.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/mes/src/modules/material_bom/return_handlers.rs` |
 | 2 | `svc/mobile/src/modules/media.rs` |
 | 2 | `svc/mobile/src/modules/missing_endpoints.rs` |
+| 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
 
 ## 明细（A 类）
 
@@ -71,11 +71,6 @@
 | `svc/analytics/src/modules/bi/dataset.rs:1070` | `let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;` |
 | `svc/analytics/src/modules/bi/dataset.rs:1102` | `let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;` |
 | `svc/communication/src/im_location.rs:444` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/communication/src/mail.rs:433` | `let _ = sqlx::query(` |
-| `svc/communication/src/mail.rs:1325` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/communication/src/mail.rs:1343` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/communication/src/mail.rs:1359` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/communication/src/mail.rs:1762` | `let _ = sqlx::query(only_own_schema_query!("public","UPDATE public.core_emails SET sent_at = NOW() W` |
 | `svc/communication/src/notification.rs:3735` | `let _ = sqlx::query(` |
 | `svc/communication/src/notification.rs:3854` | `let _ = sqlx::query(` |
 | `svc/communication/src/notification_batch.rs:153` | `let _ = sqlx::query(` |

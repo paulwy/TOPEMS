@@ -1948,3 +1948,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v318（提示词模板静默收口，585/580，PR #1359）
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
+
+## v319（邮件模块写结果收口，585/580，PR #1361）
+
+`mail.rs` 5 处：4 处 error 日志（含 continue 跳过）、1 处计入 failed。写静默存量 171/93。
