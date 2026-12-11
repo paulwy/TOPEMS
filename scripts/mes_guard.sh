@@ -299,13 +299,20 @@ source "$ROOT/scripts/lib/swagger-ui.sh"
 topems_ensure_swagger_ui_archive || exit 1
 
 if ! cargo check --lib > "${LOG}" 2>&1; then
-  ERR_COUNT="$(grep -c '^error\[E' "${LOG}" || true)"
+  # CI 的 CARGO_TERM_COLOR=always 会给每行加 ANSI 前缀，不剥掉的话
+  # ^error\[E 永远匹配不到，日志里明明 13 个错误却报「0 个错误」。
+  ERR_COUNT="$(sed 's/\x1b\[[0-9;]*m//g' "${LOG}" | grep -c '^error\[E' || true)"
+  if [[ "$ERR_COUNT" == "0" ]]; then
+    say "编译失败：日志里没有 error[E（非类型错误，如实打印最后 20 行）"
+    tail -20 "${LOG}" | sed 's/^/    /'
+    exit 1
+  fi
   say "编译失败：$ERR_COUNT 个错误（详见 ${LOG}）"
-  grep '^error\[E' "${LOG}" | sort | uniq -c | sort -rn | head -8 | sed 's/^/    /'
+  sed 's/\x1b\[[0-9;]*m//g' "${LOG}" | grep '^error\[E' | sort | uniq -c | sort -rn | head -8 | sed 's/^/    /'
   exit 1
 fi
 
-ERR_COUNT="$(grep -c '^error\[E' "${LOG}" || true)"
+ERR_COUNT="$(sed 's/\x1b\[[0-9;]*m//g' "${LOG}" | grep -c '^error\[E' || true)"
 if [[ "$ERR_COUNT" != "0" ]]; then
   say "检测到 $ERR_COUNT 个 error[E 但 cargo check 退出码为 0（异常，请人工检查 ${LOG}）"
   exit 1
