@@ -441,14 +441,18 @@ pub async fn create_geofence(
                 sync_result.gis_sync_status = "synced".to_string();
                 sync_result.gis_fence_id = Some(gis_id);
 
-                let _ = sqlx::query(only_own_schema_query!(
+                if let Err(e) = sqlx::query(only_own_schema_query!(
                     "public",
                     "UPDATE public.core_geofences SET gis_fence_id = $1 WHERE id = $2"
                 ))
                 .bind(gis_id)
                 .bind(created.id)
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::error!("回写 GIS 围栏 ID 失败: {}", e);
+                    return ApiResponse::from(TopemsError::internal("回写 GIS 围栏关联失败", e));
+                }
 
                 sync_result.geofence.gis_fence_id = Some(gis_id);
             }
