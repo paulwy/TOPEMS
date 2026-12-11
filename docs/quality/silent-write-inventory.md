@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：145 处 / 87 个文件（A 类 82，B 类 63）
+## 现状：141 处 / 86 个文件（A 类 78，B 类 63）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 4 | `svc/scm/src/modules/supplier_material_seed.rs` |
 | 3 | `svc/communication/src/notification_digest.rs` |
 | 3 | `svc/erp/src/modules/master_data_conflict.rs` |
 | 3 | `svc/lims/src/modules/proficiency_testing.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/scm/src/modules/po_health_escalation_notice.rs` |
 | 2 | `svc/scm/src/modules/po_health_supplier_receipt.rs` |
 | 2 | `svc/scm/src/modules/price_comparison.rs` |
+| 2 | `svc/search/src/projection.rs` |
 
 ## 明细（A 类）
 
@@ -128,10 +128,6 @@
 | `svc/scm/src/modules/price_comparison.rs:1045` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/scm/src/modules/price_comparison.rs:1285` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/scm/src/modules/purchase_inquiry.rs:1026` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/scm/src/modules/supplier_material_seed.rs:479` | `let _ = sqlx::query("RELEASE SAVEPOINT sp_seed_item")` |
-| `svc/scm/src/modules/supplier_material_seed.rs:486` | `let _ = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")` |
-| `svc/scm/src/modules/supplier_material_seed.rs:526` | `let _ = sqlx::query("RELEASE SAVEPOINT sp_seed_item")` |
-| `svc/scm/src/modules/supplier_material_seed.rs:533` | `let _ = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")` |
 | `svc/search/src/projection.rs:832` | `let _ = sqlx::query(` |
 | `svc/srm/src/modules/supplier.rs:294` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/unified-core/src/modules/audit/audit_query.rs:183` | `let _ = sqlx::query(sqlx::AssertSqlSafe(format!("RELEASE SAVEPOINT {name}")))` |

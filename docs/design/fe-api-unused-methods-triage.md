@@ -2897,6 +2897,25 @@ utoipa：`create_team`（POST /api/mes/teams）、`add_team_member`（POST /api/
 
 写操作静默 149 处/88 文件 → **145 处/87 文件**（A 类 82 / B 类 63）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v325 585/580（P0 0 / P1 2）、nextest topems-scm 1087 全过。
 
+## 第一百批：scm 供应商挂料保存点语句结果收口（v326，PR #1378）
+
+### 处理
+
+`svc/scm/src/modules/supplier_material_seed.rs`（`seed_apply`，POST /api/scm/suppliers/{id}/material-seed）4 处：
+
+1. 更新已有挂料成功分支的 `RELEASE SAVEPOINT sp_seed_item` → 「释放物料导入保存点失败」+ 500。
+2. 更新失败的 `ROLLBACK TO SAVEPOINT sp_seed_item` → 「回滚物料导入保存点失败」+ 500。
+3. 新增挂料成功分支的 `RELEASE SAVEPOINT` → 同上。
+4. 新增失败的 `ROLLBACK TO SAVEPOINT` → 同上。
+
+保存点建立（`SAVEPOINT sp_seed_item`）本就有错误分支。丢弃 RELEASE 会留下未释放的保存点，后续同名保存点语义不可预期；丢弃 ROLLBACK TO 意味着事务状态已损坏，继续循环只会静默跳过整批条目。因此两处失败都中止请求并返回 500，而不是给出「挂料完成」的假回执。
+
+`seed_apply` 的 utoipa 注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 100 批）
+
+写操作静默 145 处/87 文件 → **141 处/86 文件**（A 类 78 / B 类 63）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v326 585/580（P0 0 / P1 2）、nextest topems-scm 1087 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

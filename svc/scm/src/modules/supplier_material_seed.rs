@@ -476,16 +476,24 @@ async fn seed_apply(
             match r {
                 Ok(_) => {
                     updated += 1;
-                    let _ = sqlx::query("RELEASE SAVEPOINT sp_seed_item")
+                    if let Err(e) = sqlx::query("RELEASE SAVEPOINT sp_seed_item")
                         .execute(&mut **txn)
-                        .await;
+                        .await
+                    {
+                        tracing::error!(error = %e, "释放物料导入保存点失败");
+                        return ApiResponse::server_error("释放物料导入保存点失败");
+                    }
                 }
                 Err(e) => {
                     tracing::error!("更新物料关系失败 {}: {}", code, e);
                     skipped += 1;
-                    let _ = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")
+                    if let Err(e) = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")
                         .execute(&mut **txn)
-                        .await;
+                        .await
+                    {
+                        tracing::error!(error = %e, "回滚物料导入保存点失败");
+                        return ApiResponse::server_error("回滚物料导入保存点失败");
+                    }
                 }
             }
         } else {
@@ -523,16 +531,24 @@ async fn seed_apply(
             match r {
                 Ok(_) => {
                     inserted += 1;
-                    let _ = sqlx::query("RELEASE SAVEPOINT sp_seed_item")
+                    if let Err(e) = sqlx::query("RELEASE SAVEPOINT sp_seed_item")
                         .execute(&mut **txn)
-                        .await;
+                        .await
+                    {
+                        tracing::error!(error = %e, "释放物料导入保存点失败");
+                        return ApiResponse::server_error("释放物料导入保存点失败");
+                    }
                 }
                 Err(e) => {
                     tracing::error!("插入物料关系失败 {}: {}", code, e);
                     skipped += 1;
-                    let _ = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")
+                    if let Err(e) = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")
                         .execute(&mut **txn)
-                        .await;
+                        .await
+                    {
+                        tracing::error!(error = %e, "回滚物料导入保存点失败");
+                        return ApiResponse::server_error("回滚物料导入保存点失败");
+                    }
                 }
             }
         }
