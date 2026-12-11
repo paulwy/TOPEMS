@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：132 处 / 83 个文件（A 类 69，B 类 63）
+## 现状：129 处 / 82 个文件（A 类 69，B 类 60）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 3 | `svc/mobile/src/modules/document.rs` |
 | 3 | `svc/mobile/src/modules/offline_records.rs` |
 | 3 | `svc/mobile/src/modules/patrol.rs` |
 | 3 | `svc/mobile/src/modules/user.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/unified-core/src/modules/file/upload.rs` |
 | 2 | `svc/unified-core/src/modules/flow/form.rs` |
 | 2 | `svc/unified-core/src/modules/iam/auth.rs` |
+| 1 | `svc/ai/src/handlers/model_admin_handlers.rs` |
 
 ## 明细（A 类）
 
@@ -143,9 +143,6 @@
 | `svc/analytics/src/modules/report/subscription.rs:506` | `let _ = tx.commit().await;` |
 | `svc/mobile/src/modules/app_settings.rs:283` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/barcode_scanner.rs:658` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/document.rs:478` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/document.rs:565` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/document.rs:657` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/media.rs:430` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/media.rs:513` | `let _ = scope.commit().await;` |
 | `svc/mobile/src/modules/missing_endpoints.rs:343` | `let _ = scope.commit().await;` |
