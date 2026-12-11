@@ -590,6 +590,12 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-config-sources.cjs --check
 
+      # [K45] workflow 里禁止再注入 git 镜像地址（ghfast.top / ghproxy.net 都翻过车）。
+      # 判据按形态不按域名：出现任何 GIT_CONFIG_* 注入即红，url.<非 github host>.insteadOf 也红；
+      - name: "Gate — 禁止 workflow 注入 git 镜像地址（K45）"
+        id: cfg_git_mirror
+        run: python3 scripts/ci/check-no-git-mirror-env.py
+
       # 台账漂移（2026-12-07）：gen-manifest --check 此前只在本地 lefthook 与守望任务里跑，
       # 网页端 Merge 按钮不执行任何本地钩子。BUG-033 的两条迁移因此反复「先到者写 applied、
       # 后到者按旧锚点补 to_apply」，合并时 Git 双侧保留 → duplicate=2，当天连红四次。
@@ -983,8 +989,12 @@ jobs:
 
       - name: Import full schema snapshot
         run: |
-          psql "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems" \
-            -v ON_ERROR_STOP=1 -q -f fixtures/full_schema_contract.sql
+          set -e
+          DB="postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems"
+          # fixture 里的 RLS 策略用 `TO topems_app` 授权，裸 pgvector 容器没有这个角色，
+          # 导入会在 45662 行 ERROR: role "topems_app" does not exist（exit 3）。
+          psql "$DB" -v ON_ERROR_STOP=1 -q -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'topems_app') THEN CREATE ROLE topems_app NOLOGIN; END IF; END \$\$;"
+          psql "$DB" -v ON_ERROR_STOP=1 -q -f fixtures/full_schema_contract.sql
 
       - name: Run runtime SQL contract gate (0 hard-fail assert, --all 29 crates)
         run: |
@@ -1102,12 +1112,12 @@ jobs:
         # nextest 不执行 doctest，故本 job 收敛为 doctest 专用，避免全量重复跑。
         # V278: topems-shared-core testing 模块写 tmp/openapi/*.json 到 workspace 根；
         # topems-shared-bootstrap default_init_db 依赖 DATABASE_URL 真实验收。
-        run: cargo test --workspace --doc 2>&1 | tee /tmp/cargo-test-output.log
+        run: cargo test --workspace --doc 2>&1 | tee ${RUNNER_TEMP:-/tmp}/cargo-test-output.log
       - name: Test summary
         if: always()
         run: |
           echo "## Cargo Test Summary" >> $GITHUB_STEP_SUMMARY
-          echo "$(grep -E '^test result:' /tmp/cargo-test-output.log | tail -1)" >> $GITHUB_STEP_SUMMARY
+          echo "$(grep -E '^test result:' ${RUNNER_TEMP:-/tmp}/cargo-test-output.log | tail -1)" >> $GITHUB_STEP_SUMMARY
 
   rust-test:
     name: Rust Tests
@@ -1451,7 +1461,7 @@ jobs:
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Running 4 checks: advisories, bans, licenses, sources..." >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          cargo deny check advisories bans licenses sources 2>&1 | tee /tmp/deny-output.txt
+          cargo deny check advisories bans licenses sources 2>&1 | tee ${RUNNER_TEMP:-/tmp}/deny-output.txt
           DENY_EXIT=${PIPESTATUS[0]}
           if [ $DENY_EXIT -ne 0 ]; then
             echo "❌ cargo-deny found issues — see output above" >> $GITHUB_STEP_SUMMARY
@@ -1730,9 +1740,9 @@ jobs:
       - name: Run i18n 综合 + Glossary + Hardcoded 审计 (JSON 报告)
         id: audit_json
         run: |
-          node scripts/ci/check-i18n-quality.cjs --json > /tmp/i18n-audit.json || true
-          node scripts/ci/verify-glossary.cjs --json > /tmp/glossary-audit.json || true
-          node scripts/i18n/scan-hardcoded-precise.cjs --json --details 0 > /tmp/hardcoded-audit.json || true
+          node scripts/ci/check-i18n-quality.cjs --json > ${RUNNER_TEMP:-/tmp}/i18n-audit.json || true
+          node scripts/ci/verify-glossary.cjs --json > ${RUNNER_TEMP:-/tmp}/glossary-audit.json || true
+          node scripts/i18n/scan-hardcoded-precise.cjs --json --details 0 > ${RUNNER_TEMP:-/tmp}/hardcoded-audit.json || true
           echo "audit_done=true" >> $GITHUB_OUTPUT
 
       - name: Write i18n + Glossary audit summary
@@ -1743,11 +1753,11 @@ jobs:
           echo "| 检查项 | 数量 | 阈值 | 状态 |" >> $GITHUB_STEP_SUMMARY
           echo "|--------|------|------|------|" >> $GITHUB_STEP_SUMMARY
 
-          if [ -f /tmp/i18n-audit.json ]; then
-            FAKE=$(node -e "const d=require('/tmp/i18n-audit.json');const q=d.quality||d;console.log(q.fake_en.total)")
-            KEYMIS=$(node -e "const d=require('/tmp/i18n-audit.json');const q=d.quality||d;console.log(q.key_mismatch.total)")
-            MIXED=$(node -e "const d=require('/tmp/i18n-audit.json');const q=d.quality||d;console.log(q.mixed_structure.total)")
-            NS=$(node -e "const d=require('/tmp/i18n-audit.json');const q=d.quality||d;console.log(q.namespaces_scanned)")
+          if [ -f ${RUNNER_TEMP:-/tmp}/i18n-audit.json ]; then
+            FAKE=$(node -e "const d=require('${RUNNER_TEMP:-/tmp}/i18n-audit.json');const q=d.quality||d;console.log(q.fake_en.total)")
+            KEYMIS=$(node -e "const d=require('${RUNNER_TEMP:-/tmp}/i18n-audit.json');const q=d.quality||d;console.log(q.key_mismatch.total)")
+            MIXED=$(node -e "const d=require('${RUNNER_TEMP:-/tmp}/i18n-audit.json');const q=d.quality||d;console.log(q.mixed_structure.total)")
+            NS=$(node -e "const d=require('${RUNNER_TEMP:-/tmp}/i18n-audit.json');const q=d.quality||d;console.log(q.namespaces_scanned)")
 
             echo "| 扫描命名空间 | $NS | - | ⏭️ |" >> $GITHUB_STEP_SUMMARY
             echo "| ① 假 en 值残留 | $FAKE | 0 | $([ "$FAKE" -eq 0 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
@@ -1755,9 +1765,9 @@ jobs:
             echo "| ③ 混合结构 bug | $MIXED | 0 | $([ "$MIXED" -eq 0 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
           fi
 
-          if [ -f /tmp/glossary-audit.json ]; then
-            GL_VIOL=$(node -e "console.log(require('/tmp/glossary-audit.json').total_violations)")
-            GL_TERMS=$(node -e "console.log(require('/tmp/glossary-audit.json').glossary_terms_loaded)")
+          if [ -f ${RUNNER_TEMP:-/tmp}/glossary-audit.json ]; then
+            GL_VIOL=$(node -e "console.log(require('${RUNNER_TEMP:-/tmp}/glossary-audit.json').total_violations)")
+            GL_TERMS=$(node -e "console.log(require('${RUNNER_TEMP:-/tmp}/glossary-audit.json').glossary_terms_loaded)")
             echo "| ④ Glossary TopN 非标准译法 | $GL_VIOL | 0 | $([ "$GL_VIOL" -eq 0 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "_Glossary 加载 \`$GL_TERMS\` 条术语（含标准译法 + allowed_aliases 白名单）_" >> $GITHUB_STEP_SUMMARY
@@ -1765,9 +1775,9 @@ jobs:
             echo "| ④ Glossary TopN 非标准译法 | N/A | 0 | ⚪ |" >> $GITHUB_STEP_SUMMARY
           fi
 
-          if [ -f /tmp/hardcoded-audit.json ]; then
-            HC_TOTAL=$(node -e "console.log(require('/tmp/hardcoded-audit.json').total || 0)")
-            HC_NS=$(node -e "console.log(require('/tmp/hardcoded-audit.json').namespaces_scanned || 0)")
+          if [ -f ${RUNNER_TEMP:-/tmp}/hardcoded-audit.json ]; then
+            HC_TOTAL=$(node -e "console.log(require('${RUNNER_TEMP:-/tmp}/hardcoded-audit.json').total || 0)")
+            HC_NS=$(node -e "console.log(require('${RUNNER_TEMP:-/tmp}/hardcoded-audit.json').namespaces_scanned || 0)")
             echo "| ⑤ 源码硬编码 CJK（UI only） | $HC_TOTAL | 0 | $([ "$HC_TOTAL" -eq 0 ] && echo '✅' || echo '❌') |" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "_扫描范围：\`apps/web/src\` 下全部 TS/TSX（含 pages/ / components/，已排除 locales / test / stories / mock / type-only 声明）；扫描 \`$HC_NS\` 个顶层模块_" >> $GITHUB_STEP_SUMMARY
@@ -1775,12 +1785,12 @@ jobs:
             echo "| ⑤ 源码硬编码 CJK（UI only） | N/A | 0 | ⚪ |" >> $GITHUB_STEP_SUMMARY
           fi
 
-          if [ -f /tmp/i18n-audit.json ]; then
+          if [ -f ${RUNNER_TEMP:-/tmp}/i18n-audit.json ]; then
             # 假 en 值按类型
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### 假 en 值类型分布" >> $GITHUB_STEP_SUMMARY
             node -e "
-              const root = require('/tmp/i18n-audit.json');
+              const root = require('${RUNNER_TEMP:-/tmp}/i18n-audit.json');
               const d = root.quality || root;
               const t = d.fake_en.by_type;
               if (Object.keys(t).length === 0) {
@@ -1796,7 +1806,7 @@ jobs:
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### Key 不一致明细" >> $GITHUB_STEP_SUMMARY
             node -e "
-              const root = require('/tmp/i18n-audit.json');
+              const root = require('${RUNNER_TEMP:-/tmp}/i18n-audit.json');
               const d = (root.quality || root).key_mismatch;
               console.log('| 子项 | 数量 |');
               console.log('|------|------|');
@@ -1807,11 +1817,11 @@ jobs:
             " >> $GITHUB_STEP_SUMMARY
           fi
 
-          if [ -f /tmp/glossary-audit.json ]; then
+          if [ -f ${RUNNER_TEMP:-/tmp}/glossary-audit.json ]; then
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### Glossary 违规 Top 词条 / Top 命名空间" >> $GITHUB_STEP_SUMMARY
             node -e "
-              const d = require('/tmp/glossary-audit.json');
+              const d = require('${RUNNER_TEMP:-/tmp}/glossary-audit.json');
               const t = Object.entries(d.by_term || {});
               const n = Object.entries(d.by_ns || {});
               if (t.length === 0 && n.length === 0) {
@@ -1842,11 +1852,11 @@ jobs:
             " >> $GITHUB_STEP_SUMMARY
           fi
 
-          if [ -f /tmp/hardcoded-audit.json ]; then
+          if [ -f ${RUNNER_TEMP:-/tmp}/hardcoded-audit.json ]; then
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### 硬编码 CJK Top 违规模块 / 详情样本" >> $GITHUB_STEP_SUMMARY
             node -e "
-              const d = require('/tmp/hardcoded-audit.json');
+              const d = require('${RUNNER_TEMP:-/tmp}/hardcoded-audit.json');
               const sm = Object.entries(d.top_submodules || {});
               const det = d.details || [];
               if (sm.length === 0 && det.length === 0) {
@@ -1933,7 +1943,7 @@ jobs:
           #   STRICT mode default: FAIL(R1/R4/R5/R6) count>0 → exit 1.
           #   WARN(R2/R3/R7) reported only. JSON structure keeps backwards compat.
           node scripts/ci/perm-matrix-toolkit.cjs ci-report \
-            --report-json=/tmp/perm-gate-ci.json
+            --report-json=${RUNNER_TEMP:-/tmp}/perm-gate-ci.json
           PERM_EXIT=$?
           if [ $PERM_EXIT -ne 0 ]; then
             echo "Perm-Gate exit=$PERM_EXIT — failing the job"
@@ -1959,9 +1969,9 @@ jobs:
         run: |
           echo "## Permission Matrix 3-Way Gate (Perm-Gate)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f /tmp/perm-gate-ci.json ]; then
+          if [ -f ${RUNNER_TEMP:-/tmp}/perm-gate-ci.json ]; then
             node -e "
-              const j = require('/tmp/perm-gate-ci.json');
+              const j = require('${RUNNER_TEMP:-/tmp}/perm-gate-ci.json');
               console.log('### Integrity L2 (anti-false-green)');
               console.log('| Check | Result |');
               console.log('|-------|--------|');
@@ -2012,7 +2022,7 @@ jobs:
               });
             " >> $GITHUB_STEP_SUMMARY
           else
-            echo "_/tmp/perm-gate-ci.json not available — check Perm-Gate step logs above_" >> $GITHUB_STEP_SUMMARY
+            echo "_${RUNNER_TEMP:-/tmp}/perm-gate-ci.json not available — check Perm-Gate step logs above_" >> $GITHUB_STEP_SUMMARY
           fi
 
   # ──────────────────────────────────────────────────────────────────────────
@@ -2047,7 +2057,7 @@ jobs:
           node scripts/analyze-menu.cjs \
             --fail-fast \
             --thresholds '{"T1":0,"T2":0,"P1":0,"R3":0}' \
-            --report-json=/tmp/menu-gate-ci.json \
+            --report-json=${RUNNER_TEMP:-/tmp}/menu-gate-ci.json \
             --quiet
           MENU_EXIT=$?
           if [ $MENU_EXIT -ne 0 ]; then
@@ -2060,9 +2070,9 @@ jobs:
         run: |
           echo "## Menu Health Gate (37 modules · Route × NavItem 2-way)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f /tmp/menu-gate-ci.json ]; then
+          if [ -f ${RUNNER_TEMP:-/tmp}/menu-gate-ci.json ]; then
             node -e "
-              const j = require('/tmp/menu-gate-ci.json');
+              const j = require('${RUNNER_TEMP:-/tmp}/menu-gate-ci.json');
               console.log('### Overview');
               console.log('| Metric | Value |');
               console.log('|--------|-------|');
@@ -2108,7 +2118,7 @@ jobs:
               console.log('- NavItem 有菜单但无对应 Route（R3，会 404）：**', j.orphanNavItemsCount, '** 条');
             " >> $GITHUB_STEP_SUMMARY
           else
-            echo "_/tmp/menu-gate-ci.json not available — check Menu-Gate step logs above_" >> $GITHUB_STEP_SUMMARY
+            echo "_${RUNNER_TEMP:-/tmp}/menu-gate-ci.json not available — check Menu-Gate step logs above_" >> $GITHUB_STEP_SUMMARY
           fi
 
   # ──────────────────────────────────────────────────────────────────────────
@@ -2145,18 +2155,18 @@ jobs:
         run: |
           node scripts/ci/check-axum-layer-order.cjs \
             --fail-fast --thresholds=R1:0,R2:0,R3:999999 \
-            --report-json=/tmp/axum-layer-report.json 2>&1 | tee /tmp/axum-layer-output.log
+            --report-json=${RUNNER_TEMP:-/tmp}/axum-layer-report.json 2>&1 | tee ${RUNNER_TEMP:-/tmp}/axum-layer-output.log
           EXIT_CODE=${PIPESTATUS[0]}
 
           echo "## Axum Layer Order Gate Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f /tmp/axum-layer-output.log ]; then
+          if [ -f ${RUNNER_TEMP:-/tmp}/axum-layer-output.log ]; then
             # 只写入 summary block 部分（含分隔线和结论）
-            awk '/=====/{p=1} p{print}' /tmp/axum-layer-output.log >> $GITHUB_STEP_SUMMARY || true
+            awk '/=====/{p=1} p{print}' ${RUNNER_TEMP:-/tmp}/axum-layer-output.log >> $GITHUB_STEP_SUMMARY || true
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f /tmp/axum-layer-report.json ]; then
-            cp /tmp/axum-layer-report.json axum-layer-report-ci.json
+          if [ -f ${RUNNER_TEMP:-/tmp}/axum-layer-report.json ]; then
+            cp ${RUNNER_TEMP:-/tmp}/axum-layer-report.json axum-layer-report-ci.json
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "[Download full JSON report](axum-layer-report-ci.json) · uploaded as workflow artifact below" >> $GITHUB_STEP_SUMMARY
           fi
@@ -2205,7 +2215,7 @@ jobs:
           node scripts/ci/check-api-audit.cjs \
             --fail-fast \
             --thresholds '{"p6.red":0,"p7.not_legal":0,"p7.mismatch":0}' \
-            --report-json=/tmp/api-audit-ci.json \
+            --report-json=${RUNNER_TEMP:-/tmp}/api-audit-ci.json \
             --quiet
           AUDIT_EXIT=$?
           if [ $AUDIT_EXIT -ne 0 ]; then
@@ -2218,9 +2228,9 @@ jobs:
         run: |
           echo "## API Audit Gate (P6 Page→API + P7 RBAC Permission Codes)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f /tmp/api-audit-ci.json ]; then
+          if [ -f ${RUNNER_TEMP:-/tmp}/api-audit-ci.json ]; then
             node -e "
-              const j = require('/tmp/api-audit-ci.json');
+              const j = require('${RUNNER_TEMP:-/tmp}/api-audit-ci.json');
               const a = j.audit || j;
               const m = a.metrics || {};
               console.log('### Overview');
@@ -2270,7 +2280,7 @@ jobs:
               }
             " >> $GITHUB_STEP_SUMMARY
           else
-            echo "_/tmp/api-audit-ci.json not available — check API-Audit-Gate step logs above_" >> $GITHUB_STEP_SUMMARY
+            echo "_${RUNNER_TEMP:-/tmp}/api-audit-ci.json not available — check API-Audit-Gate step logs above_" >> $GITHUB_STEP_SUMMARY
           fi
 
   frontend-typecheck:
@@ -2317,8 +2327,8 @@ jobs:
           for pkg in "${PKGS[@]}"; do
             TOTAL=$((TOTAL+1))
             echo "::group::$pkg"
-            if ! pnpm --filter "$pkg" exec tsc --noEmit --project tsconfig.json >/tmp/tsc_${pkg//[@\/]/_}.log 2>&1; then
-              echo "❌ $pkg FAILED"; tail -10 /tmp/tsc_${pkg//[@\/]/_}.log; FAILED=$((FAILED+1))
+            if ! pnpm --filter "$pkg" exec tsc --noEmit --project tsconfig.json >${RUNNER_TEMP:-/tmp}/tsc_${pkg//[@\/]/_}.log 2>&1; then
+              echo "❌ $pkg FAILED"; tail -10 ${RUNNER_TEMP:-/tmp}/tsc_${pkg//[@\/]/_}.log; FAILED=$((FAILED+1))
             else echo "✅ $pkg OK"; fi
             echo "::endgroup::"
           done
@@ -2596,7 +2606,7 @@ jobs:
           fi
 
       - name: Bundle size budget check
-        run: MAX_TOTAL=30M MAX_CHUNK=500K MAX_VENDOR=2500K MAX_INITIAL=1500K bash scripts/bundle-check.sh --json /tmp/bundle-report.json
+        run: MAX_TOTAL=30M MAX_CHUNK=500K MAX_VENDOR=2500K MAX_INITIAL=1500K bash scripts/bundle-check.sh --json ${RUNNER_TEMP:-/tmp}/bundle-report.json
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v5
@@ -2643,7 +2653,7 @@ jobs:
         run: |
           cd apps/web
           npx serve dist -l 3000 --single &
-          echo $! > /tmp/serve.pid
+          echo $! > ${RUNNER_TEMP:-/tmp}/serve.pid
           HTTP_CODE=""
           for i in $(seq 1 60); do
             HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3000/ || true)
@@ -2668,7 +2678,7 @@ jobs:
 
       - name: Stop preview server
         if: always()
-        run: kill $(cat /tmp/serve.pid) 2>/dev/null || true
+        run: kill $(cat ${RUNNER_TEMP:-/tmp}/serve.pid) 2>/dev/null || true
 
       - name: Upload Lighthouse reports
         uses: actions/upload-artifact@v5
@@ -3043,9 +3053,9 @@ jobs:
       - name: Start HRM and run six-scenario smoke
         run: |
           set -euo pipefail
-          target/debug/topems-hrm > /tmp/hrm-setup-smoke.log 2>&1 &
+          target/debug/topems-hrm > ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.log 2>&1 &
           HRM_PID=$!
-          echo "$HRM_PID" > /tmp/hrm-setup-smoke.pid
+          echo "$HRM_PID" > ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.pid
 
           READY=0
           for _ in $(seq 1 60); do
@@ -3055,14 +3065,14 @@ jobs:
             fi
             if ! kill -0 "$HRM_PID" 2>/dev/null; then
               echo "FAIL: HRM 进程提前退出" >&2
-              tail -200 /tmp/hrm-setup-smoke.log >&2 || true
+              tail -200 ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.log >&2 || true
               exit 1
             fi
             sleep 1
           done
           if [[ "$READY" != "1" ]]; then
             echo "FAIL: HRM 60s 内未就绪" >&2
-            tail -200 /tmp/hrm-setup-smoke.log >&2 || true
+            tail -200 ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.log >&2 || true
             exit 1
           fi
 
@@ -3071,9 +3081,9 @@ jobs:
       - name: Show HRM log
         if: always()
         run: |
-          tail -200 /tmp/hrm-setup-smoke.log || true
-          if [[ -f /tmp/hrm-setup-smoke.pid ]]; then
-            kill "$(cat /tmp/hrm-setup-smoke.pid)" 2>/dev/null || true
+          tail -200 ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.log || true
+          if [[ -f ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.pid ]]; then
+            kill "$(cat ${RUNNER_TEMP:-/tmp}/hrm-setup-smoke.pid)" 2>/dev/null || true
           fi
 
   # ==========================================================================
@@ -3357,13 +3367,13 @@ jobs:
         continue-on-error: true
         run: |
           node scripts/ci/check-sqlx-cache-freshness.cjs \
-            --dry-run --report-json=/tmp/sqlx-cache-report.json 2>&1 | tee /tmp/sqlx-cache-output.log
-          STATUS=$(grep -oE 'SQLX_CACHE_STATUS: [A-Z]+' /tmp/sqlx-cache-output.log | head -1 | awk '{print $2}')
+            --dry-run --report-json=${RUNNER_TEMP:-/tmp}/sqlx-cache-report.json 2>&1 | tee ${RUNNER_TEMP:-/tmp}/sqlx-cache-output.log
+          STATUS=$(grep -oE 'SQLX_CACHE_STATUS: [A-Z]+' ${RUNNER_TEMP:-/tmp}/sqlx-cache-output.log | head -1 | awk '{print $2}')
           echo "status=${STATUS:-UNKNOWN}" >> $GITHUB_OUTPUT
           echo "## SQLx Cache Freshness (D-track · WARN mode · non-blocking)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f /tmp/sqlx-cache-output.log ]; then
-            awk '/=====/{p=1} p{print}' /tmp/sqlx-cache-output.log >> $GITHUB_STEP_SUMMARY || true
+          if [ -f ${RUNNER_TEMP:-/tmp}/sqlx-cache-output.log ]; then
+            awk '/=====/{p=1} p{print}' ${RUNNER_TEMP:-/tmp}/sqlx-cache-output.log >> $GITHUB_STEP_SUMMARY || true
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
 
@@ -3490,7 +3500,7 @@ jobs:
 
       - name: Summarize gate
         run: |
-          python3 scripts/check_schema_boundary.py --json > /tmp/schema-boundary.json
+          python3 scripts/check_schema_boundary.py --json > ${RUNNER_TEMP:-/tmp}/schema-boundary.json
           {
             echo "## Schema Boundary Static Gate"
             echo ""
@@ -3743,10 +3753,11 @@ jobs:
       - name: 汇总上游轻量门禁结论
         run: |
           set -e
-          echo '${{ toJSON(needs) }}' > /tmp/ci-fast-needs.json
+          echo '${{ toJSON(needs) }}' > ${RUNNER_TEMP:-/tmp}/ci-fast-needs.json
           python3 - <<'PYEOF'
-          import json, sys
-          needs = json.load(open('/tmp/ci-fast-needs.json'))
+          import json, os, sys
+          _tmp = os.environ.get('RUNNER_TEMP') or '/tmp'
+          needs = json.load(open(os.path.join(_tmp, 'ci-fast-needs.json')))
           bad = []
           for name, info in needs.items():
               r = (info or {}).get('result')

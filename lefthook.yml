@@ -20,6 +20,13 @@ pre-commit:
       tags: shellcheck
       run: bash scripts/ci/check-shellcheck.sh --changed-only
 
+    # [Gate GITMIRROR] workflow 里禁止把 github.com 改写到镜像站（K45）。
+    # 只扫 .github/ 暂存变更，零依赖（纯 python）；判据按形态不按域名，
+    # 因为历史上 ghfast.top 挂掉后有人换成 ghproxy.net，写死域名等于每换一次再改一次规则。
+    git-mirror-env:
+      tags: config network
+      run: python3 scripts/ci/check-no-git-mirror-env.py --changed-only
+
     # [Gate BP] bash 变量后紧跟中文标点：set -u 下标点字节会被并入变量名，
     # 真实失败原因被掩盖成 unbound variable；shellcheck 不覆盖这一类。
     bash-var-cjk-punct:

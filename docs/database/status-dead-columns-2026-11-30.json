@@ -13,11 +13,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/bi/dataset.rs:598 SET(param)"
+        "svc/analytics/src/modules/bi/dataset.rs:575 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/bi/dataset.rs:156 SELECT"
+        "svc/analytics/src/modules/bi/dataset.rs:174 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -34,11 +34,13 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/bi/datasource.rs:662 SET(param)"
+        "svc/analytics/src/modules/bi/sync_records.rs:720 SET(literal)",
+        "svc/analytics/src/modules/bi/datasource.rs:633 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/bi/datasource.rs:281 SELECT"
+        "svc/analytics/src/modules/bi/sync_records.rs:406 SELECT",
+        "svc/analytics/src/modules/bi/datasource.rs:292 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -55,11 +57,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/report/report.rs:393 SET(param)"
+        "svc/analytics/src/modules/report/report.rs:391 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/report/report.rs:77 SELECT"
+        "svc/analytics/src/modules/report/report.rs:95 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -117,7 +119,7 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 14,
+      "rows": 15,
       "nonnull": 0,
       "writes": [],
       "fe": [],
@@ -195,7 +197,7 @@
         "svc/lims/src/modules/instrument.rs:144 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "lims.qa_lab_processes.status",
@@ -308,7 +310,7 @@
       "rows": 1,
       "nonnull": 1,
       "writes": [
-        "svc/lims/src/modules/proficiency_testing.rs:940 SET(param)"
+        "svc/lims/src/modules/proficiency_testing.rs:944 SET(param)"
       ],
       "fe": [],
       "reads": [
@@ -367,11 +369,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/finance/src/modules/accounting_subjects.rs:409 SET(param)"
+        "svc/finance/src/modules/accounting_subjects.rs:416 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/finance/src/modules/accounting_subjects.rs:184 SELECT"
+        "svc/finance/src/modules/accounting_subjects.rs:191 SELECT"
       ],
       "enum": null,
       "verdict": "code_ready_param"

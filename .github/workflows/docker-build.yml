@@ -59,9 +59,6 @@ env:
   NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ${{ github.repository_owner }}/topems
-  GIT_CONFIG_COUNT: "1"
-  GIT_CONFIG_KEY_0: url.https://ghproxy.net/https://github.com/.insteadOf
-  GIT_CONFIG_VALUE_0: https://github.com/
 
 jobs:
   changes:

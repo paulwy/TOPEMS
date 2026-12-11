@@ -25,10 +25,7 @@ permissions:
 env:
   # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
   NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
-  # self-hosted lane 分流：github.com 直连不稳，统一走 ghproxy.net 只读镜像（public 仓）
-  GIT_CONFIG_COUNT: "1"
-  GIT_CONFIG_KEY_0: url.https://ghproxy.net/https://github.com/.insteadOf
-  GIT_CONFIG_VALUE_0: https://github.com/
+  # 网络：git 传输由宿主侧 shim 负责（局域网只读镜像 → 代理兜底），workflow 不再注入镜像地址。
 
 jobs:
   open-issue:
