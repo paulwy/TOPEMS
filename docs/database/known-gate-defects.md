@@ -490,3 +490,12 @@
   4. **`api-gate` p6.red=16**：按 `scripts/ci/check-api-audit.cjs` 输出分「缺 utoipa 注解」（本批补注解）与「缺权限码」（并入权限码批次，不混做）。
   5. **权限对账脚本 schema**：先在真库各查一次 `select count(*) from iam.core_permissions` / `public.core_permissions`，确认权威归属后改成「探测两 schema，存在两份且行数不同即 fail loud」，禁止静默选一。
 - **边界**：不动 `spec-floor.json`、`database/rls_policy_expected.json` 的手工条目、`scripts/ci/fe-permission-codes-allow.json` 及任何 allowlist；不为了让门禁变绿改判据。本轮只登记与排期，不代改基线、不 push 他人分支。
+
+## K49 Gate ST 在 PR 上恒红：`rust-affected --selftest` 依赖 `cargo metadata`，而该 job 没有 Rust 工具链 —— RESOLVED（2026-12-11 登记并修复）
+
+- **现象（2026-12-11 14:36Z，run `48802735490` / job `150044831492`）**：`Gate ST · 门禁自证` 在「受影响 crate 收窄」两项判 `— workspace`：`✗ 单包改动收窄到受影响 crate — workspace`、`✗ 无共同祖先仍能收窄（两点差分） — workspace`；同一轮其余 4 项通过，末尾 `GATE_SELFTEST_FAIL（1 项）`。
+- **判定（不是代码回归）**：本机同一条命令 `node scripts/ci/rust-affected.mjs --selftest` 是 `PASS 6/6`。差别在环境 —— `gate-selftest` job 只装 node / pnpm（`ci.yml:3270` 起），**没有 Rust 工具链**；`rust-affected.mjs` 的归属判定走 `cargo metadata`，失败就 `emit(null)` 回落 `workspace`，于是「该收窄」的两项在 CI 上恒红。
+- **影响面**：`ci-fast` 的 needs 含 `gate-selftest`（`ci.yml:3730`）。Gate ST 红 → `ci-fast` 红 → main 的 required check 拿不到绿 → **所有 PR 都合不进去**（纯文档 PR 另有一条：`paths-ignore` 导致 `ci-fast` 根本不出现，见下文 K43 关联记录）。main 的 push 上该 job 被 `if: !(push && ref_type == branch)` 排除，所以 main 的 CI 仍是绿的，问题只在 PR 侧暴露。
+- **处置**：`scripts/ci/rust-affected.mjs` 增加自证专用接缝 `TOPEMS_AFFECTED_MANIFEST` —— 指向一份 cargo metadata 形状的 fixture（其中的 `__CWD__` 会替换成临时仓路径），自证改走 fixture，不再依赖本机 Rust。生产路径不设该变量，行为完全不变。**fixture 必须给足包数**：脚本末尾有 `affected*2 >= total → 回落 workspace` 的全量保护，只放一个包时自证会永远测成「回落」而测不出真行为（本轮踩过一次）。
+- **验证**：① 有 cargo 环境 `SELFTEST_OK 6/6`；② `env -i PATH=/usr/bin:/bin`（复现 Gate ST 无 cargo）同样 `SELFTEST_OK 6/6`；③ 真实路径 `--base 2bae81502^ --head 2bae81502 --list` 输出 `topems-crm,topems-gis,topems-lims,topems-mes,topems-mobile,topems-server`，与改动前逐字一致。
+- **边界**：只加自证接缝，不改收窄算法、不动 `GLOBAL_RE` 与「宁可全量」的回落方向；不为了让门禁变绿放宽任何判据。
