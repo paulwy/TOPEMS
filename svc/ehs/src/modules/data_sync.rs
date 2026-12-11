@@ -469,7 +469,7 @@ pub async fn list_sync_record_details(
     path = "/api/ehs/sync/hazard-to-qms",
     request_body = SyncHazardToQmsRequest,
     tag = "ehs",
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：隐患同步到 QMS 数据源尚未启用")),
 )]
 pub async fn sync_hazard_to_qms(
     State(_state): State<crate::shared::AppState>,
@@ -485,7 +485,7 @@ pub async fn sync_hazard_to_qms(
     path = "/api/ehs/sync/accident-to-lims",
     request_body = SyncAccidentToLimsRequest,
     tag = "ehs",
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：事故同步到 LIMS 数据源尚未启用")),
 )]
 pub async fn sync_accident_to_lims(
     State(_state): State<crate::shared::AppState>,
@@ -651,7 +651,7 @@ pub struct SyncConfig {
     security(("BearerAuth" = ["ehs:read"])),
     path = "/api/ehs/sync/configs",
     tag = "ehs",
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：数据同步配置尚未启用")),
 )]
 pub async fn list_sync_configs(
     State(_state): State<crate::shared::AppState>,
@@ -666,7 +666,7 @@ pub async fn list_sync_configs(
     path = "/api/ehs/sync/configs",
     request_body = serde_json::Value,
     tag = "ehs",
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：数据同步配置尚未启用")),
 )]
 pub async fn update_sync_configs(
     State(_state): State<crate::shared::AppState>,
@@ -682,7 +682,7 @@ pub async fn update_sync_configs(
     path = "/api/ehs/sync/configs/{id}",
     tag = "ehs",
     params(("id" = String, Path, description = "id")),
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：数据同步配置尚未启用")),
 )]
 pub async fn get_sync_config(
     State(_state): State<crate::shared::AppState>,
@@ -698,7 +698,7 @@ pub async fn get_sync_config(
     path = "/api/ehs/sync/retry",
     request_body = serde_json::Value,
     tag = "ehs",
-    responses((status = 200, description = "OK")),
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：数据同步配置尚未启用")),
 )]
 pub async fn batch_retry_sync(
     State(_state): State<crate::shared::AppState>,

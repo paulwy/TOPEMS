@@ -2237,3 +2237,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `svc/finance/src/modules/financial_reports.rs` 7 处 + `report_center.rs` 2 处 utoipa responses 补 501；`docs/api/openapi.json` 同步写回（paths/ops 4259/5786 不变）。
 - 池 585 / 580 / P0 0 / P1 2；写静默清单保持 2 处 / 1 文件（integration 假实现豁免）。
+
+## v373（ehs / erp 9 个未实现端点补 501 契约，585/580，PR #1498）
+
+- `svc/ehs/src/modules/data_sync.rs` 6 处 + `svc/erp/src/modules/erp_plugin.rs` 2 处 + `erp/consolidation/reports.rs::export_report` 1 处补 501；`docs/api/openapi.json` 同步写回（paths/ops 4259/5786 不变）。
+- 池 585 / 580 / P0 0 / P1 2；写静默清单 **0 处 / 0 文件**（rebase 后复核已归零：integration 两处静默已改显式 500，假实现本体仍登记不改造）。
