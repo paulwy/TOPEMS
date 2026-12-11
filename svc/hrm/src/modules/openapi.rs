@@ -1,12 +1,12 @@
 use crate::models::{
-    AttendanceRecord, Company, Contract, ContractRenewal, CreateAttendanceRequest,
-    CreateCompanyRequest, CreateContractRequest, CreateDepartmentRequest, CreateEmployeeRequest,
-    CreateSalaryAdjustmentRequest, CreateTrainingCourseRequest, CreateTrainingPlanRequest,
-    CreateTrainingRecordRequest, Department, Employee, SalaryAdjustment, TrainingCourse,
-    TrainingPaginationParams, TrainingPlan, TrainingRecord, UpdateAttendanceRequest,
-    UpdateCompanyRequest, UpdateContractRequest, UpdateDepartmentRequest, UpdateEmployeeRequest,
-    UpdateSalaryAdjustmentRequest, UpdateTrainingCourseRequest, UpdateTrainingPlanRequest,
-    UpdateTrainingRecordRequest,
+    AttendanceRecord, AttendanceSummary, Company, Contract, ContractRenewal,
+    CreateAttendanceRequest, CreateCompanyRequest, CreateContractRequest, CreateDepartmentRequest,
+    CreateEmployeeRequest, CreateSalaryAdjustmentRequest, CreateTrainingCourseRequest,
+    CreateTrainingPlanRequest, CreateTrainingRecordRequest, Department, Employee, SalaryAdjustment,
+    TrainingCourse, TrainingPaginationParams, TrainingPlan, TrainingRecord,
+    UpdateAttendanceRequest, UpdateCompanyRequest, UpdateContractRequest, UpdateDepartmentRequest,
+    UpdateEmployeeRequest, UpdateSalaryAdjustmentRequest, UpdateTrainingCourseRequest,
+    UpdateTrainingPlanRequest, UpdateTrainingRecordRequest,
 };
 use crate::modules::audit::ListAuditLogsQuery;
 use crate::modules::directory::DirectoryEntry;
@@ -144,6 +144,7 @@ use utoipa::OpenApi;
         crate::modules::health::health_check,
         crate::modules::attendance::list_attendance_records,
         crate::modules::attendance::get_attendance_stats,
+        crate::modules::attendance::get_attendance_summary,
         crate::modules::recruitment::create_job_opening,
         crate::modules::recruitment::update_job_opening,
         crate::modules::recruitment::delete_job_opening,
@@ -185,6 +186,7 @@ use utoipa::OpenApi;
             CreateCompanyRequest,
             UpdateCompanyRequest,
             AttendanceRecord,
+            AttendanceSummary,
             CreateAttendanceRequest,
             UpdateAttendanceRequest,
             Contract,

@@ -68,6 +68,38 @@ impl AttendanceStatus {
             Some(v) => Self::from_db_str(v).map(Some).ok_or("unknown_status"),
         }
     }
+
+    /// 多值筛选解析：支持 `status=normal,active` 与 `status=all`。
+    ///
+    /// 返回 `None` 表示不过滤；任意一项非法即整体返回 `Err("unknown_status")`，
+    /// 不做"丢弃非法项"的静默降级，避免筛选条件被悄悄放宽。
+    pub fn parse_filter_list(raw: Option<&str>) -> Result<Option<Vec<String>>, &'static str> {
+        let trimmed = match raw.map(str::trim) {
+            None => return Ok(None),
+            Some(v) if v.is_empty() => return Ok(None),
+            Some(v) => v,
+        };
+        let mut out: Vec<String> = Vec::new();
+        for part in trimmed.split(',') {
+            let part = part.trim();
+            if part.is_empty() {
+                continue;
+            }
+            if part.eq_ignore_ascii_case("all") {
+                return Ok(None);
+            }
+            let parsed = Self::from_db_str(part).ok_or("unknown_status")?;
+            let db = parsed.as_db_str().to_string();
+            if !out.contains(&db) {
+                out.push(db);
+            }
+        }
+        if out.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(out))
+        }
+    }
 }
 
 impl std::fmt::Display for AttendanceStatus {
@@ -121,6 +153,27 @@ mod tests {
         );
         assert_eq!(
             AttendanceStatus::parse_filter(Some("bogus")),
+            Err("unknown_status")
+        );
+    }
+
+    #[test]
+    fn parse_filter_list_accepts_multi_and_rejects_partial() {
+        assert_eq!(AttendanceStatus::parse_filter_list(None), Ok(None));
+        assert_eq!(AttendanceStatus::parse_filter_list(Some("")), Ok(None));
+        assert_eq!(AttendanceStatus::parse_filter_list(Some("all")), Ok(None));
+        assert_eq!(
+            AttendanceStatus::parse_filter_list(Some("late, EARLY_LEAVE")),
+            Ok(Some(vec!["late".to_string(), "early_leave".to_string()]))
+        );
+        // 去重
+        assert_eq!(
+            AttendanceStatus::parse_filter_list(Some("late,late")),
+            Ok(Some(vec!["late".to_string()]))
+        );
+        // 任意一项非法 → 整体拒绝，不静默丢弃
+        assert_eq!(
+            AttendanceStatus::parse_filter_list(Some("late,bogus")),
             Err("unknown_status")
         );
     }

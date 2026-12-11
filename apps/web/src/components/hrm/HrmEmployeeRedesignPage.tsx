@@ -34,7 +34,7 @@ import {
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { employeeApi } from '@/api/hrm/employee';
 import { departmentApi } from '@/api/hrm/department';
-import { formatDateTime } from '@/utils/format';
+import { EMPTY_DISPLAY, formatDateTime } from '@/utils/format';
 import type { Employee as ApiEmployee, EmployeeStats, Department } from '@/api/hrm/types';
 
 import '@/theme/redesign-tokens.css';
@@ -71,13 +71,16 @@ interface Employee {
   name: string;
   department: string;
   department_id?: string;
+  /** 空字符串表示后端未维护职位，渲染层不展示副标题 */
   position: string;
-  level: 'P5' | 'P6' | 'P7' | 'P8' | 'M1' | 'M2';
-  status: 'active' | 'probation' | 'resigned';
+  /** 空字符串表示后端未维护职级，渲染层展示占位而不是猜测 P5 */
+  level: 'P5' | 'P6' | 'P7' | 'P8' | 'M1' | 'M2' | '';
+  status: 'active' | 'probation' | 'resigned' | '';
   phone: string;
   email: string;
   join_date: string;
-  salary: number;
+  /** null 表示后端未返回薪资，与真实 0 区分 */
+  salary: number | null;
   manager: string;
   created_at: string;
 }
@@ -122,25 +125,26 @@ const mapApiEmployees = (
   departments: Department[] = []
 ): Employee[] => {
   const departmentNames = new Map(departments.map((d) => [d.id, d.name]));
-  return apiEmployees.map((e, index) => ({
+  return apiEmployees.map((e) => ({
     id: e.id,
-    emp_no: e.emp_no || e.employee_no || `EMP${String(index + 1).padStart(3, '0')}`,
-    name: e.name || e.employee_name || '-',
+    // 不臆造工号：后端没给就显示占位，避免把序号伪装成员工编号
+    emp_no: e.emp_no || e.employee_no || EMPTY_DISPLAY,
+    name: e.name || e.employee_name || EMPTY_DISPLAY,
     department: normalizeDepartment(
       e.department_name ||
         e.department ||
         (e.department_id ? departmentNames.get(e.department_id) : undefined)
     ),
     department_id: e.department_id,
-    position: e.position || '-',
-    level: ((e.joblevel || e.level) as Employee['level']) || 'P5',
-    status: (e.status as Employee['status']) || 'active',
-    phone: isEncryptedBlob(e.phone) ? '-' : e.phone || e.mobile || '-',
-    email: e.email || '-',
-    join_date: e.join_date || e.hire_date || '-',
-    salary: Number(e.salary ?? 0),
-    manager: e.manager || e.leader || '-',
-    created_at: e.created_at ?? '-',
+    position: e.position || '',
+    level: (e.joblevel || e.level || '') as Employee['level'],
+    status: (e.status as Employee['status']) || '',
+    phone: isEncryptedBlob(e.phone) ? EMPTY_DISPLAY : e.phone || e.mobile || EMPTY_DISPLAY,
+    email: e.email || EMPTY_DISPLAY,
+    join_date: e.join_date || e.hire_date || EMPTY_DISPLAY,
+    salary: e.salary === null || e.salary === undefined ? null : Number(e.salary),
+    manager: e.manager || e.leader || EMPTY_DISPLAY,
+    created_at: e.created_at ?? EMPTY_DISPLAY,
   }));
 };
 
@@ -162,7 +166,8 @@ const statusConfig: Record<
   resigned: { label: i18n.t('hrm.employee_redesign_page.k18'), variant: 'default' },
 };
 
-const formatSalary = (value: number) => {
+const formatSalary = (value: number | null) => {
+  if (value === null || !Number.isFinite(value)) return EMPTY_DISPLAY;
   return `¥${value.toLocaleString('zh-CN')}`;
 };
 
@@ -267,21 +272,18 @@ const HrmEmployeeRedesignPage: React.FC = () => {
 
   const employees = data?.employees || [];
 
-  const { data: employeeStats } = useQuery<EmployeeStats>({
+  // 统计走服务端租户级聚合；失败时保持 undefined，让卡片显示占位，
+  // 绝不用 0 填充——否则“接口挂了”和“确实没有员工”在页面上无法区分。
+  const { data: employeeStats } = useQuery<EmployeeStats | null>({
     queryKey: [...QUERY_KEY, 'stats'],
     queryFn: async () => {
       const res = await employeeApi.stats();
       if (res.code === 200 && res.data) {
         return res.data;
       }
-      return {
-        total: 0,
-        active: 0,
-        probation: 0,
-        resigned: 0,
-        monthly_salary_total: 0,
-      };
+      throw new Error(res.message || t('hrm.employee_redesign_page.k65'));
     },
+    retry: false,
     staleTime: 60_000,
   });
 
@@ -318,7 +320,8 @@ const HrmEmployeeRedesignPage: React.FC = () => {
         phone: data.phone,
         email: data.email,
         hire_date: data.join_date,
-        salary: data.salary,
+        // null 表示"未填写"，提交时不能变成显式 null 覆盖后端值
+        salary: data.salary ?? undefined,
         manager: data.manager,
       };
       await employeeApi.create(payload);
@@ -345,7 +348,7 @@ const HrmEmployeeRedesignPage: React.FC = () => {
         phone: data.phone,
         email: data.email,
         hire_date: data.join_date,
-        salary: data.salary,
+        salary: data.salary ?? undefined,
         manager: data.manager,
       };
       await employeeApi.update(id, payload);
@@ -374,11 +377,16 @@ const HrmEmployeeRedesignPage: React.FC = () => {
 
   const stats = useMemo(
     () => ({
-      total: employeeStats?.total ?? 0,
-      active: employeeStats?.active ?? 0,
-      probation: employeeStats?.probation ?? 0,
-      resigned: employeeStats?.resigned ?? 0,
-      totalSalary: Number(employeeStats?.monthly_salary_total ?? 0),
+      // undefined 表示统计不可用，交给 StatTile 渲染占位
+      total: employeeStats?.total,
+      active: employeeStats?.active,
+      probation: employeeStats?.probation,
+      resigned: employeeStats?.resigned,
+      totalSalary:
+        employeeStats?.monthly_salary_total === null ||
+        employeeStats?.monthly_salary_total === undefined
+          ? null
+          : Number(employeeStats.monthly_salary_total),
     }),
     [employeeStats]
   );
@@ -411,7 +419,8 @@ const HrmEmployeeRedesignPage: React.FC = () => {
         render: (row) => (
           <div>
             <div className={styles.il2}>{row.name}</div>
-            <div className={styles.il3}>{row.position}</div>
+            {/* 职位为空时不渲染副标题，避免每行挂一个孤立的 "-" */}
+            {row.position && <div className={styles.il3}>{row.position}</div>}
           </div>
         ),
       },
@@ -433,7 +442,8 @@ const HrmEmployeeRedesignPage: React.FC = () => {
         header: t('hrm.employee_redesign_page.k22'),
         align: 'center',
         render: (row) => {
-          const config = levelConfig[row.level] || levelConfig.P5;
+          const config = row.level ? levelConfig[row.level] : undefined;
+          if (!config) return <span className={styles.il6}>{EMPTY_DISPLAY}</span>;
           return <Badge variant={config.variant}>{config.label}</Badge>;
         },
       },
@@ -459,7 +469,8 @@ const HrmEmployeeRedesignPage: React.FC = () => {
         header: t('hrm.employee_redesign_page.k26'),
         align: 'center',
         render: (row) => {
-          const config = statusConfig[row.status] || statusConfig.active;
+          const config = row.status ? statusConfig[row.status] : undefined;
+          if (!config) return <span className={styles.il6}>{EMPTY_DISPLAY}</span>;
           return <Badge variant={config.variant}>{config.label}</Badge>;
         },
       },
@@ -653,17 +664,29 @@ const HrmEmployeeRedesignPage: React.FC = () => {
                   <div style={detailLabel}>{selectedEmployee.emp_no}</div>
                   <div className={styles.il14}>{selectedEmployee.name}</div>
                   <div className={styles.il15}>
-                    {selectedEmployee.department} · {selectedEmployee.position}
+                    {[selectedEmployee.department, selectedEmployee.position]
+                      .filter((v) => v && v !== EMPTY_DISPLAY)
+                      .join(' · ') || EMPTY_DISPLAY}
                   </div>
                 </div>
                 <div style={rowGap2}>
-                  <Badge variant={levelConfig[selectedEmployee.level]?.variant || 'default'}>
-                    {levelConfig[selectedEmployee.level]?.label ||
-                      t('hrm.employee_redesign_page.k31')}
+                  <Badge
+                    variant={
+                      (selectedEmployee.level && levelConfig[selectedEmployee.level]?.variant) ||
+                      'default'
+                    }
+                  >
+                    {(selectedEmployee.level && levelConfig[selectedEmployee.level]?.label) ||
+                      EMPTY_DISPLAY}
                   </Badge>
-                  <Badge variant={statusConfig[selectedEmployee.status]?.variant || 'default'}>
-                    {statusConfig[selectedEmployee.status]?.label ||
-                      t('hrm.employee_redesign_page.k31')}
+                  <Badge
+                    variant={
+                      (selectedEmployee.status && statusConfig[selectedEmployee.status]?.variant) ||
+                      'default'
+                    }
+                  >
+                    {(selectedEmployee.status && statusConfig[selectedEmployee.status]?.label) ||
+                      EMPTY_DISPLAY}
                   </Badge>
                 </div>
               </div>
@@ -828,8 +851,10 @@ const HrmEmployeeRedesignPage: React.FC = () => {
               </label>
               <Select
                 id='field-5'
-                defaultValue={selectedEmployee?.level || 'P5'}
+                // 未维护职级时留空：给 'P5' 兜底会把"保存其他字段"变成一次误设职级
+                defaultValue={selectedEmployee?.level || ''}
                 options={[
+                  { value: '', label: EMPTY_DISPLAY },
                   { value: 'P5', label: 'P5' },
                   { value: 'P6', label: 'P6' },
                   { value: 'P7', label: 'P7' },
@@ -850,7 +875,7 @@ const HrmEmployeeRedesignPage: React.FC = () => {
                 id='field-6'
                 type='number'
                 placeholder={t('hrm.employee_redesign_page.k53')}
-                defaultValue={selectedEmployee?.salary}
+                defaultValue={selectedEmployee?.salary ?? undefined}
               />
             </div>
             <div>
