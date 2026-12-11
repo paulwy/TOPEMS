@@ -202,9 +202,12 @@ pub async fn create_conversation(
     .bind(&title)
     .fetch_one(&mut scope)
     .await;
-    let _ = scope.commit().await;
     match result {
         Ok(row) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("create_conversation commit failed: {e}");
+                return ApiResponse::server_error("提交会话创建失败");
+            }
             let dto = ConversationDto::from(&row);
             ApiResponse::success(dto, "会话已创建")
         }
@@ -258,9 +261,14 @@ pub async fn delete_conversation(
     .bind(&user_id)
     .execute(&mut scope)
     .await;
-    let _ = scope.commit().await;
     match result {
-        Ok(_) => ApiResponse::success(true, "会话已删除"),
+        Ok(_) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("delete_conversation commit failed: {e}");
+                return ApiResponse::server_error("提交会话删除失败");
+            }
+            ApiResponse::success(true, "会话已删除")
+        }
         Err(e) => {
             tracing::error!("delete_conversation failed: {e}");
             ApiResponse::server_error("删除会话失败")

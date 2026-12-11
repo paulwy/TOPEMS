@@ -485,7 +485,7 @@ impl RecommendationService {
             .scope_with(txn)
             .await
             .map_err(|e| TopemsError::DatabaseQuery(format!("更新用户画像失败: {}", e)))?;
-        let _ = sqlx::query(
+        sqlx::query(
             only_own_schema_query!("ai", r#"
             INSERT INTO ai.user_profiles (user_id, preferences, recent_interactions, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5)
