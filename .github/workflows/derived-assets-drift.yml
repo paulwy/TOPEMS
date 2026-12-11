@@ -33,7 +33,7 @@ jobs:
     name: 派生资产一致性
     # 只读巡检，不碰浏览器/容器：迁到自托管通用池（lane-2），不占托管并发槽。
     # 池上 python3 形态与托管不同，PyYAML 需要显式兜底（见下方 Ensure PyYAML）。
-    runs-on: [self-hosted, linux, x64, topems-ci]
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci"]') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
