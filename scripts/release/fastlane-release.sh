@@ -406,7 +406,11 @@ cp "$src_bin" "$stage_dir/topems-server"
   echo "commit=$MAIN_SHA"
   echo "commit_short=$MAIN_SHORT"
   echo "built_at=$(date '+%F %T %z')"
-  echo "built_by=fastlane@$(hostname -s)"
+  echo "built_by=fastlane@air"
+  # built_by 是「发布机」标记而非主机名：macOS 的 hostname -s 返回 "Mac"，会随网络/主机名漂移，
+  # 装端按它判来源只会误杀。真实主机与硬件 UUID 另记，供追溯。
+  echo "built_host=$(hostname -s)"
+  echo "built_uuid=$(ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4}')"
   echo "toolchain=$(cargo --version 2>/dev/null)"
   echo "profile=release"
 } > "$stage_dir/VERSION"
