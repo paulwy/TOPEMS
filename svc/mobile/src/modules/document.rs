@@ -163,7 +163,9 @@ pub async fn list_documents(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("文档列表读事务提交失败: {}", e);
+    }
     __mobile_response
 }
 
@@ -268,7 +270,9 @@ pub async fn get_document_stats(
         *by_status.entry(status.clone()).or_insert(0) += 1;
         *by_category.entry(category.clone()).or_insert(0) += 1;
     }
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("文档统计读事务提交失败: {}", e);
+    }
 
     (
         StatusCode::OK,
@@ -361,7 +365,9 @@ pub async fn get_document(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("文档详情读事务提交失败: {}", e);
+    }
     __mobile_response
 }
 
@@ -375,7 +381,8 @@ pub async fn get_document(
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),
-        (status = 404, description = "Not found")
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error"),
     )
 )]
 pub async fn create_document(
@@ -475,7 +482,13 @@ pub async fn create_document(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("创建文档事务提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("创建文档事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -489,7 +502,8 @@ pub async fn create_document(
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),
-        (status = 404, description = "Not found")
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error"),
     )
 )]
 pub async fn update_document(
@@ -562,7 +576,13 @@ pub async fn update_document(
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("更新文档事务提交失败: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    ApiResponse::server_error("更新文档事务提交失败"),
+                );
+            }
             (StatusCode::OK, ApiResponse::success((), "更新文档成功"))
         }
         Ok(_) => {
@@ -590,7 +610,8 @@ pub async fn update_document(
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),
-        (status = 404, description = "Not found")
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error"),
     )
 )]
 pub async fn delete_document(
@@ -654,6 +675,12 @@ pub async fn delete_document(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除文档事务提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("删除文档事务提交失败"),
+        );
+    }
     __mobile_response
 }

@@ -2972,6 +2972,22 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 135 处/84 文件 → **132 处/83 文件**（A 类 69 / B 类 63）。本文件 A/B 类归零，`let _ =` 归零。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v329 585/580（P0 0 / P1 2）、nextest topems-lims 319 全过。
 
+## 第一百零四批：mobile 文档模块事务提交静默收口（v330，PR #1382）
+
+### 处理
+
+`svc/mobile/src/modules/document.rs` 6 处 `let _ = scope.commit().await;`，按读写分离：
+
+1. 写路径 3 处 —— `create_document`、`update_document`（`rows_affected > 0` 分支）、`delete_document`：commit 失败时原来照旧返回 200「创建/更新/删除成功」，前端看到成功而数据没落库。改为 `if let Err(e)` + `tracing::error!` + `500「…事务提交失败」`。
+2. 读路径 3 处 —— `list_documents`、`get_document_stats`、`get_document`：数据已在内存，读提交失败不改变响应，改 `tracing::warn!`。
+3. 契约：三个写 op 的 utoipa 注解此前只有 200/400/404，而同函数内早已有 RLS 事务缺失、`scope_with` 失败等 500 返回路径，属既有契约缺口；本批补 500 并同步 spec（`POST /api/mobile/documents`、`PUT/DELETE /api/mobile/documents/{id}`）。
+
+同文件剩余 3 处 `let _ = scope.rollback().await;`（更新/删除的失败清理路径），属 A/B 类之外，不动。
+
+### 本批结论（第 104 批）
+
+写操作静默 132 处/83 文件 → **129 处/82 文件**（A 类 69 / B 类 60）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS（530/703）、池 v330 585/580（P0 0 / P1 2）、spec 4257/5784、nextest topems-mobile 532 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

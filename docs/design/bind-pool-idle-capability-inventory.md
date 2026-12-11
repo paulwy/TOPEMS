@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（lims 能力验证状态更新收口，585/580，PR #1381）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（mobile 文档模块事务提交收口，585/580，PR #1382）
+
+- `svc/mobile/src/modules/document.rs` 3 处写路径 commit 改真实 500，3 处读路径改 warn；补 3 个写 op 的 500 契约。
+- 写静默总量 132/83 → 129/82（A 69 / B 60）。
+
+lims 能力验证状态更新收口，585/580，PR #1381）
 
 - `svc/lims/src/modules/proficiency_testing.rs` 3 处写路径状态回写改真实 500；6 处读路径 `commit` 改 warn。
 - 写静默总量 135/84 → 132/83（A 69 / B 63）。
