@@ -558,7 +558,7 @@ pub async fn approve_discrepancy(
     )
     .bind(id)
     .bind(approval_status.as_db_str())
-    .bind(claims.sub.to_string())
+    .bind(claims.sub)
     .bind(now)
     .bind(&req.notes)
     .bind(now)

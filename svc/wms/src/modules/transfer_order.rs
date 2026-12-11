@@ -1672,7 +1672,7 @@ pub async fn approve_transfer(
         RETURNING id, status
         "#
     ))
-    .bind(&req.operator)
+    .bind(claims.sub)
     .bind(transfer_id)
     .bind(tenant_id)
     .bind(TransferOrderStatus::Confirmed.as_db_str())

@@ -9,7 +9,7 @@
         "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "wms.inventory",
+            "table": "inventory",
             "name": "material_code"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "wms.inventory",
+            "table": "inventory",
             "name": "material_name"
           }
         }

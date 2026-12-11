@@ -2591,7 +2591,7 @@ pub async fn approve_stock_take(
         "#
     ))
     .bind(StockTakeApprovalStatus::Approved.as_db_str())
-    .bind(&req.operator)
+    .bind(claims.sub)
     .bind(&req.comment)
     .bind(id)
     .bind(tenant_id)
@@ -2752,7 +2752,7 @@ pub async fn reject_stock_take(
         "#
     ))
     .bind(StockTakeApprovalStatus::Rejected.as_db_str())
-    .bind(&req.operator)
+    .bind(claims.sub)
     .bind(&req.comment)
     .bind(id)
     .bind(tenant_id)
