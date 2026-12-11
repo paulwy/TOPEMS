@@ -195,7 +195,7 @@
         "svc/lims/src/modules/instrument.rs:144 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "lims.qa_lab_processes.status",
