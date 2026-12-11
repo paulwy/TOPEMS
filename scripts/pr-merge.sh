@@ -18,8 +18,6 @@
 #   --ci-state 只输出一行 state=/source=/…，退出码恒 0：判定一律读 state 字段，不要看退出码。
 # 本地等价门禁只覆盖能真出结论的面：文档 / 迁移台账 / i18n 资源 / Rust crate。
 # 越界路径（apps/web 业务代码、packages、scripts、.github、Cargo.toml 等）一律拒绝替代。
-# 本地等价门禁只覆盖能真出结论的面：文档 / 迁移台账 / i18n 资源 / Rust crate。
-# 越界路径（apps/web 业务代码、packages、scripts、.github、Cargo.toml 等）一律拒绝替代。
 set -euo pipefail
 
 PR="${1:?用法: scripts/pr-merge.sh <PR号> [--squash] [-repo o/n]}"; shift || true
