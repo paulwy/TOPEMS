@@ -2149,3 +2149,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `oa.rs::mark_announcement_read`：`oa_announcement_reads` INSERT → `error!` + 500。
 - 写静默清单 53 处 / 41 文件 → 42 处 / 32 文件（A 30 / B 12）；池 585 / 580 / P0 0 / P1 2。
 
+## v356（MES 物料 BOM/退库/领用明细行写入收口，585/580，PR #1428）
+
+- `material_bom/bom_handlers.rs`（清空+重建 BOM 明细）、`return_handlers.rs`（退库明细新建/清空）、`issue_handlers.rs`（领用明细新建）：`let _ = sqlx::query!(...)` → `error!` + 500。
+- 写静默清单 42 处 / 32 文件 → 37 处 / 29 文件（A 25 / B 12）；池 585 / 580 / P0 0 / P1 2。
+

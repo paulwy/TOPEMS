@@ -129,7 +129,7 @@ pub async fn create_material_issue(
     };
 
     for item in &req.items {
-        let _ = sqlx::query!(
+        if let Err(e) = sqlx::query!(
             r#"
             INSERT INTO mes.material_issue_items (
                 issue_id, material_id, material_code, material_name,
@@ -156,7 +156,11 @@ pub async fn create_material_issue(
             tenant_id,
         )
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("保存物料领用明细失败: {}", e);
+            return ApiResponse::server_error("保存物料领用明细失败");
+        }
     }
 
     if let Err(e) = scope.commit().await {
