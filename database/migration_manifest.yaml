@@ -5199,3 +5199,10 @@ backfilled_legacy_versions:
     effect: "补 9 条全局菜单行（tenant_id NULL）：finance-report-subscriptions、gis-sync、monitor-suppression、pm-report-templates、qms-quality-tasks、qms-alerts、rd-ai-analysis、ticket-automation-rules、ticket-knowledge-articles；按 code JOIN core_menu_groups 取 group_id，sort_order 取组内 max + 序号，permissions 引已在库的 11 个权限码。单条 INSERT ... SELECT，按 code NOT EXISTS 幂等。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 INSERT ... SELECT（NOT EXISTS 幂等）。无显式事务块。"
     note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"
+  - version: "20261212051240"
+    file: "database/migrations/20261212051240_drop_plugin_finance_accounting_subjects.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）；生产侧落库与账本推进由 xingzhai 的 apply-forward 窗口完成，本条目随 PR 提交，apply 后需回填 installed_on 与 sha384"
+    effect: "DROP TABLE plugin_finance.accounting_subjects（finance.accounting_subjects 的 14 列同构影子副本，dev/prod 均 0 行、无入向外键、无视图/物化视图/函数依赖、运行时零引用）+ DROP SCHEMA plugin_finance（删表后为空；该 schema 下其余 6 张表已在 2026-11-30 那轮归档）。"
+    destructive_scan: "1 条 DROP TABLE IF EXISTS（带 destructive-gate: allow、kind=DROP TABLE、rows-at-review=0、expires=2027-05-31、ticket PLUGIN-FINANCE-ACCOUNTING-SUBJECTS-DROP）+ 1 条 DROP SCHEMA IF EXISTS（无 CASCADE，残留对象会报错而非被连带删除）。无 DELETE/UPDATE/TRUNCATE。"
+    note: "同 PR 同步：lib/shared-boundary 示例改用 finance.accounting_subjects、scripts/db/rls-app-grants.sql 去掉 7 张已下线 plugin 表与不存在的 unified_core.documents、database/scripts/bootstrap_schemas.sql 去掉 plugin_finance、table_archive_register 该条 prod_action 指向本票据、rls_policy_expected 926/992→925/991。施工单见 docs/database/plugin-finance-accounting-subjects-drop-handoff-2026-12-11.md。"

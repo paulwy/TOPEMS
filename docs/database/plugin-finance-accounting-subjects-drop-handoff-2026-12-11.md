@@ -4,6 +4,8 @@
 
 口径前提：迁移只由 xingzhai 生成、air 只应用；生产只读；`iam` 禁动区。
 
+> **仓库侧状态（2026-12-12）**：第一部分（整表 + 空 schema 下线）已落成迁移 `20261212051240_drop_plugin_finance_accounting_subjects.sql`，并同批改完下文列出的 8 处；分支 `chore/finance-drop-plugin-finance-accounting-subjects` 已推送、PR 待评审（严禁自审自合）。本地 dev 已应用并验收（`to_regclass` 为 NULL、`pg_namespace` 无 `plugin_finance`）。生产落库仍按本文件走 apply-forward 窗口。第二部分（`status` 值集）未纳入本次，仍等业务确认没有第三个值。
+
 ---
 
 ## 一、`plugin_finance.accounting_subjects`：影子副本，整表 DROP
