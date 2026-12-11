@@ -8,7 +8,9 @@ pub mod salary_adjustment;
 pub mod training;
 
 // Re-exports for API use
-pub use attendance::{AttendanceRecord, CreateAttendanceRequest, UpdateAttendanceRequest};
+pub use attendance::{
+    AttendanceRecord, AttendanceSummary, CreateAttendanceRequest, UpdateAttendanceRequest,
+};
 pub use audit_log::AuditLog;
 pub use company::{Company, CreateCompanyRequest, UpdateCompanyRequest};
 pub use contract::{
