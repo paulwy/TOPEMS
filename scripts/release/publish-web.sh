@@ -204,3 +204,14 @@ prune() {
 prune "$KEEP" "$(readlink "$DIST_ROOT/current" 2>/dev/null || true)"
 
 log "publish done name=$NAME"
+
+# ── 自证：发布完立刻按同一判据复核一遍（VERSION / 日志 / 指针 / index）──
+VERIFY="$(cd "$(dirname "$0")" && pwd)/verify-web-release.sh"
+if [ -x "$VERIFY" ]; then
+  if OUT="$(bash "$VERIFY" --dist-root "$DIST_ROOT" --expect-sha "$SHA" 2>&1)"; then
+    log "self-check $OUT"
+  else
+    err "自证失败：$OUT"
+    exit 1
+  fi
+fi

@@ -91,6 +91,7 @@ bash scripts/release/publish-web.sh --dry-run        # 只打印计划
 - 旧目录默认保留 3 个（`--keep N` 可改），只清理 `topems-web-*`，永远跳过 `current` 指向的那个。
 - 默认拒绝在 `HEAD != origin/main` 或 `apps/web` 有未提交/已暂存改动（`git status --porcelain -uno` 非空即算）时构建（`--allow-non-main` 可越过）。手工发版前先 `git fetch && git status`。
 - 前端回滚：`ln -sfn <旧目录> dist/current` 后 `nginx -s reload`，旧目录在保留窗口内可直接切回。
+- **手工切 `dist/current` 视为发布事故**：2026-12-11 出现两次（03:16、16:33），都没有 `VERSION`、也没有 `logs/web-release.log` 记录，线上跑的是哪份代码查无凭据。判据与兜底：`bash scripts/release/verify-web-release.sh` 检查「指针 → 目录 → VERSION(name/sha) → 发布日志 → index.html」五环，`health-gate.sh` 每 30 分钟调一次，不合规直接 FAIL；`publish-web.sh` 自己在 `publish done` 之后也调同一个脚本自证（`--expect-sha`）。真要应急手工切，切完立刻补一次脚本发布并接受健康门禁告警。
 - `scripts/deploy-prod.sh --frontend` 在本机模式下**直接转交** `publish-web.sh`（不再自行 sed nginx root）；只有 `PROD_HOST` 非空时才走原来的 ssh + rsync 路径。
 
 ## 5. 迁移面（仅当新版本含迁移）
