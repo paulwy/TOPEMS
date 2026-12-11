@@ -1016,8 +1016,15 @@ jobs:
 
       - name: Install postgresql-client + psycopg2
         run: |
-          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
-          python3 -c 'import psycopg2' 2>/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3-psycopg2; }
+          # 自建 runner（WSL）上的 tykj 没有免密 sudo，裸 sudo 会以
+          # "sudo: A terminal is required to authenticate" 直接让作业红；
+          # 这里用 sudo -n 快速失败，并把「缺依赖」作为可读错误抛出。
+          command -v psql >/dev/null || {
+            sudo -n apt-get update -qq && sudo -n apt-get install -y -qq postgresql-client
+          } || { echo "::error::runner 缺 postgresql-client，且无免密 sudo，请在该 runner 上预装"; exit 1; }
+          python3 -c 'import psycopg2' 2>/dev/null || {
+            sudo -n apt-get update -qq && sudo -n apt-get install -y -qq python3-psycopg2
+          } || { echo "::error::runner 缺 python3-psycopg2，且无免密 sudo，请在该 runner 上预装"; exit 1; }
 
       - name: Import full schema snapshot
         run: |
