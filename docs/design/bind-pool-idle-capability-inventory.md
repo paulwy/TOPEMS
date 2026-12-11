@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（## v339（communication 通知渠道默认位与邮件通道收口，585/580，PR #1394）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（## v339（## v340（communication 模板批量通知收口，585/580，PR #1396）
+
+- `svc/communication/src/notification_batch.rs` 2 处批任务建档/状态回写改真实 500；注解补 500。
+- 写静默总量 103/73 → 101/72（A 65 / B 36）。
+
+communication 通知渠道默认位与邮件通道收口，585/580，PR #1394）
 
 - `svc/communication/src/notification.rs` 2 处默认位清理改真实 500，邮件发送改显式 warn。
 - 登记：通知渠道创建/更新两个 handler 无 utoipa 注解、未进 spec（既有覆盖缺口）。

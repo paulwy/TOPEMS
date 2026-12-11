@@ -93,7 +93,7 @@ fn render(template: &str, data: &Value) -> String {
     security(("BearerAuth" = ["communication:write"])),
     path = "/api/communication/notification/notify/broadcast-with-template",
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses((status = 200, description = "OK", body = serde_json::Value), (status = 500, description = "Internal server error"))
 )]
 pub async fn broadcast_with_template(
     State(db): State<Db>,
@@ -150,7 +150,7 @@ pub async fn broadcast_with_template(
         let task_id = Uuid::new_v4();
         let user_id = Uuid::parse_str(&claims.sub).ok();
         let started = chrono::Utc::now();
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "INSERT INTO public.core_notification_bulk_tasks (id, tenant_id, template_id, status, total_count, processed_count, failed_count, started_at, created_by) VALUES ($1, $2, $3, 'processing', $4, 0, 0, $5, $6)",
         )
         .bind(task_id)
@@ -160,7 +160,11 @@ pub async fn broadcast_with_template(
         .bind(started)
         .bind(user_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("创建批量任务失败: {}", e);
+            return fail(500, "创建批量任务失败" );
+        }
         let title = render(&title_tpl, &data);
         let content = render(&content_tpl, &data);
         let mut processed = 0i32;
@@ -191,7 +195,7 @@ pub async fn broadcast_with_template(
         } else {
             "completed"
         };
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_notification_bulk_tasks SET status = $2, processed_count = $3, failed_count = $4, completed_at = now(), error_message = $5 WHERE id = $1",
         )
         .bind(task_id)
@@ -204,7 +208,11 @@ pub async fn broadcast_with_template(
             None
         })
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("写入批量任务状态失败: {}", e);
+            return fail(500, "写入批量任务状态失败" );
+        }
         ok(json!({ "batch_id": task_id, "processed_count": processed, "failed_count": failed }))
     })
 }
