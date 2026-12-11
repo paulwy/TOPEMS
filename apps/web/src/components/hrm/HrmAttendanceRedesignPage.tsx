@@ -406,7 +406,7 @@ const HrmAttendanceRedesignPage: React.FC = () => {
           <div className={styles.il3}>
             {row.employee_name || EMPTY}
             {row.department ? (
-              <span style={{ marginLeft: 6, color: 'var(--text-tertiary)', fontSize: 12 }}>
+              <span style={{ marginLeft: 'var(--space-2)', color: 'var(--text-tertiary)', fontSize: 12 }}>
                 {row.department}
               </span>
             ) : null}
