@@ -3002,6 +3002,20 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 129 处/82 文件 → **126 处/81 文件**（A 类 69 / B 类 57）。本文件 `let _ =` 归零。门禁全绿：cargo check 0/0、fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v331 585/580（P0 0 / P1 2）、spec 4257/5784、nextest topems-mobile 532 全过。
 
+## 第一百零六批：mobile 巡逻记录读写提交收口（v332，PR #1384）
+
+### 处理
+
+`svc/mobile/src/modules/patrol.rs` 5 处 `let _ = scope.commit().await;`：
+
+1. 写路径 3 处 —— `create_patrol_record` / `update_patrol_record` / `delete_patrol_record`：commit 失败时仍返回 201/200 成功，巡逻留痕不落库，现场漏检无法追溯。改为 `error!` + 500。
+2. 读路径 2 处 —— `get_all_patrol_records` / `get_patrol_record`：改 `warn!`。
+3. 契约：`create_patrol_record` 注解已有 500；`update_patrol_record` / `delete_patrol_record` **无 utoipa 注解**，其 spec 条目（`put_api_mobile_patrol_records_id` / `delete_api_mobile_patrol_records_id`）由既有生成链提供且只列 200，本批直接给 spec 补 500。
+
+### 本批结论（第 106 批）
+
+写操作静默 126 处/81 文件 → **123 处/80 文件**（A 类 69 / B 类 54）。本文件 `let _ =` 归零。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v332 585/580、spec 4257/5784、nextest topems-mobile 532 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
