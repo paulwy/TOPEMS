@@ -114,7 +114,15 @@ impl UnifiedCoreRealModule {
             .nest(
                 "/api/reports",
                 topems_unified_core::routes::host::reports_gateway_routes::<()>(host_db),
-            );
+            )
+            // 别名路由的 handler 同样取 `Extension<RlsTxnCell>` 复用请求级 RLS 事务，
+            // 而这层扩展只由 tenant_middleware 注入。此前别名只 layer 了 Extension(db)，
+            // 导致 /api/mf/registry、/api/reports 全量 500「Missing request extension:
+            // Mutex<Option<Transaction>>」（core 前缀下同名 handler 正常，差异只在这层）。
+            .layer(axum::middleware::from_fn_with_state(
+                ctx.db.clone(),
+                topems_shared_auth::tenant_middleware(),
+            ));
 
         let routes = axum::Router::new()
             .merge(host_alias)
