@@ -927,4 +927,6 @@
 > **定性修正**：实测 B 类纯段错为 0——原判为段错的 6 个 monitor handler、approval approve/reject、instance get_instance 均为「双路由复用同一 handler」（注解对齐旧别名 A 套），改注解段会丢 A 套 spec，归 C 类。
 > **本批实际收口 A 类 9 条**：flow::task_contract 评论/附件/变量 读写 + 历史 + 时间线 + 催办，注解与 workflow:read/write 码已齐备，仅缺 openapi.rs 聚合注册；补注册 9 个 handler。快照 +6 path（GET/POST 同路径合并），gaps 待办对齐实测 18 条。
 > 本地复核：编译通过、coverage 无新漂移（待办 18 已登记/新出现 0/extra 0）、棘轮 78/78 持平、占位守卫 431 一致；pre-commit 全门禁绿。commit b29aa08b5，未推送。
+>
+> **落地订正（2026-12-11）**：`b29aa08b5` 为未推送的本地提交，随 worktree `/tmp/topems-k21-ab` 清理后已被 gc，对象不可再解析（`git cat-file` 报 not a valid object）。A 类 9 条实际经 PR #524（`0db19b52a`，2026-12-07T19:55Z merged）重新落地并入 main，随后的 gap 清理 #551、C 类 13 条 #572、收尾 #594、补注册 #635 依次合并（至 12-08T00:16Z）。内容以 main 上这五个 PR 为准，本节"commit b29aa08b5"仅作过程记录，不可作为可复现锚点。
 > **C 类复用 13 条另案**：my 别名 4（involved/created/cc/count）、approval-tasks approve/reject 2、monitor analysis trend/users/departments 3、monitor sla-compliance 1、monitor force-complete/terminate 2、monitor instances/{id} 详情 1。需薄 wrapper 独立注解或生成器多 path；前端两套/A 套消费情况已核。
