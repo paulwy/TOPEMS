@@ -2185,3 +2185,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `search/src/projection.rs`：过期投影墓碑 `DELETE` 与 `commit` 两处 `let _ =` → `tracing::warn!`（后台对账任务，失败留待下一轮重试）。
 - 写静默清单 10 处 / 8 文件 → 8 处 / 7 文件（A 6 / B 2）；search 模块清零。池 585 / 580 / P0 0 / P1 2。
+
+## v363（srm 供应商同步死信写入按 warn 收口，585/580，PR #1449）
+
+- `srm/src/modules/supplier.rs`：srm→mdm 同步失败后写 `mdm_sync_dead_letter` 的 `let _ =` → 检查 + `tracing::warn!`（死信自身失败要可见）。
+- 写静默清单 8 处 / 7 文件 → 7 处 / 6 文件（A 5 / B 2）；srm 清零。池 585 / 580 / P0 0 / P1 2。
