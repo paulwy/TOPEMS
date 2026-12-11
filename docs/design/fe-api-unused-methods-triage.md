@@ -3097,6 +3097,21 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 111 处/76 文件 → **108 处/75 文件**（A 类 69 / B 类 39）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v337 585/580、nextest topems-ticket 457 全过。
 
+## 第一百一十二批：审计登录日志提交收口（v338，PR #1392）
+
+### 处理
+
+`svc/unified-core/src/modules/audit/login_log_handlers.rs` 3 处 `let _ = scope.commit().await;`：
+
+1. `record_login`：登录审计 INSERT 的提交被丢，`api_success(log)` 照发 → 审计链漏记。改 `error!` + `TopemsError::Internal` → 500。
+2. `delete_login_log`：commit 位于 `match result` **之前**且结果被丢，`rows_affected` 判断随之失效（事务回滚后仍可能返回「删除成功」）。改为提交失败立即 500，再进行 rows 判定。
+3. `batch_delete_login_logs`：同上，失败仍返回 `deleted_count`。改 500。
+4. 三个 op 注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 112 批）
+
+写操作静默 108 处/75 文件 → **105 处/74 文件**（A 类 69 / B 类 36）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v338 585/580、nextest topems-unified-core 1179/1182（3 项为既有失败：`tenant_scope::tenant_admin_cannot_grant_platform_or_unowned_codes` bin+lib、`master_closed_loop_e2e::master_routes_enforce_system_write_permission`）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
