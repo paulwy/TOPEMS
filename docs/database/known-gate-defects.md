@@ -419,9 +419,11 @@
 - **边界**：不动 lane 划分、不改 required 语义、不恢复 main 并发组。
 - **状态**：RESOLVED；`on.schedule` 未触发（K40）不影响本条结论（本条只涉及 checkout 与 `runs-on`）。
 
-## K40 清扫器 `on.schedule` 未产出任何 run —— OPEN（2026-12-11 观测）
+## K40 清扫器 `on.schedule` 未产出任何 run —— RESOLVED（2026-12-11 观测 → 本 PR 兜底）
 
-- **现象**：`gh run list --workflow "sweep-stale-runs.yml"` 全量只有 3 条：`2026-12-10T21:24:49Z schedule/cancelled`、`2026-12-10T21:56:28Z workflow_dispatch/success`、`2026-12-11T00:00:41Z workflow_dispatch/success`。`#1360`（去掉并发组）00:20 合入后到 02:21Z 复核，仍然没有任何 `schedule` run，此时队列已是 `queued=1 / in_progress=4`，不是高负载丢事件的状态。
+- **现象**：`gh run list --workflow "sweep-stale-runs.yml"` 全量只有 3 条：`2026-12-10T21:24:49Z schedule/cancelled`、`2026-12-10T21:56:28Z workflow_dispatch/success`、`2026-12-11T00:00:41Z workflow_dispatch/success`。`#1360`（去掉并发组）00:20 合入后到 02:43Z 复核，仍然没有任何 `schedule` run，此时队列只有 `queued=4 / in_progress=6`，不是高负载丢事件的状态。
 - **影响**：K36 / K37 的「每 15 分钟自动清扫」实际没落地，队列一旦再涨只能靠手工 dispatch，K31 方向 B 的保护是空的。
-- **待验证（按序排查）**：① 公开仓 cron 在 21:24 前后的高负载期被丢事件的残留影响（当时 `status=queued` 86 条）；② workflow 首次启用后 schedule 生效延迟；③ `on.schedule` 是否注册成功（比对 `GET /repos/{owner}/{repo}/actions/workflows` 的 `state`）；④ 兜底方案：改由 `workflow_run`（main CI 完成）或 push 触发清扫，或保留 dispatch 作为唯一入口并在文档里写明。
-- **边界**：本条只登记观测与排查顺序，不改触发方式；改触发方式需另开 PR 并复跑 `yaml.safe_load` + `preflight.sh`。
+- **排除项（已查证）**：workflow 注册与启用没问题 —— `GET /repos/paulwy/TOPEMS/actions/workflows?per_page=100` 返回 35 条，`Sweep Stale Runs` = id `447971774`、`state=active`、路径正确。（默认 `per_page=30` 会截断列表，本轮第一次就这么误判成「workflow 不存在」，查注册状态必须带 `?per_page=100`。）
+- **处置（本 PR）**：`on` 增 `workflow_run: {workflows: ["CI"], types: [completed], branches: [main]}` 兜底，保留 `schedule` 与 `workflow_dispatch`。选 CI 是因为 main 每次合并都会起一条全新全量 run，就是「旧 queued run 被更新 sha 取代」的源头；脚本幂等（重复 cancel 只拿 409/404），多扫无副作用。`workflow_run` 触发时 `github.ref=refs/heads/main`、`github.sha` 为该 head commit，checkout 默认即 main 上该提交。
+- **仍存不确定性**：GitHub 侧为何不投递 `*/15` 的 schedule 事件，本仓无从改；兜底后即使 cron 永不恢复，清扫仍随每轮 main CI 收敛自动执行。
+- **边界**：不改清扫口径（`MIN_AGE_MIN`、最新 run 永不杀）、不加 workflow 级 `concurrency`（K37）。
