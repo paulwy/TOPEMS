@@ -30,7 +30,7 @@
 // =============================================================================
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,19 +107,16 @@ if (changed.some((f) => GLOBAL_RE.test(f))) {
 }
 
 let meta;
-// 自证专用接缝：`TOPEMS_AFFECTED_MANIFEST` 指向一份 cargo metadata 形状的 fixture，
-// 用它替代 `cargo metadata`。Gate ST 的 job 只装 node/pnpm、没有 Rust 工具链，
-// 直接跑 cargo 会失败并回落 workspace —— 自证里「该收窄」的两项因此恒红（K49）。
-// 生产路径不设这个变量，行为完全不变；fixture 里的 `__CWD__` 会被替换成临时仓路径。
-const metaFixture = process.env.TOPEMS_AFFECTED_MANIFEST;
 try {
-  if (metaFixture) {
-    meta = JSON.parse(readFileSync(metaFixture, 'utf8').split('__CWD__').join(process.cwd()));
-  } else {
-    meta = JSON.parse(
-      run('cargo', ['metadata', '--format-version', '1', '--manifest-path', path.join(SCRIPT_ROOT, 'Cargo.toml')]),
-    );
-  }
+  // 自证用的 meta fixture：让 --selftest 不必依赖 cargo（工具链缺失/离线/网络抖动
+  // 都会让 cargo metadata 失败，而失败分支会静默回落 workspace —— 于是自证
+  // 变成「永远 GREEN 的空转」，或者像 2026-12-11 那样在 runner 上恒红）。
+  const fixture = process.env.RUST_AFFECTED_META_FIXTURE;
+  meta = JSON.parse(
+    fixture
+      ? readFileSync(fixture, 'utf8')
+      : run('cargo', ['metadata', '--format-version', '1', '--manifest-path', path.join(SCRIPT_ROOT, 'Cargo.toml')]),
+  );
 } catch {
   emit(null);
   process.exit(0);
@@ -193,26 +190,9 @@ function runSelftest() {
     GIT_COMMITTER_NAME: 'selftest', GIT_COMMITTER_EMAIL: 'selftest@local',
   };
   const git = (...a) => execFileSync('git', ['-C', tmp, ...a], { encoding: 'utf8', env }).trim();
-  // 自证不依赖本机 Rust：用 fixture 顶掉 `cargo metadata`（Gate ST 的 job 没有 cargo）。
-  const metaDir = mkdtempSync(path.join(os.tmpdir(), 'rust-affected-meta-'));
-  const metaFixture = path.join(metaDir, 'meta.json');
-  writeFileSync(metaFixture, JSON.stringify({
-    workspace_root: '__CWD__',
-    // 必须给足包数：affected*2 >= total 会回落 workspace（全量保护），只放一个包时
-    // 自证里的「该收窄」项会永远判成回落，测不出真行为。
-    packages: [
-      { id: 'topems-crm 0.1.0', name: 'topems-crm', manifest_path: '__CWD__/svc/crm/Cargo.toml' },
-      ...Array.from({ length: 7 }, (_, i) => ({
-        id: `filler${i} 0.1.0`, name: `filler${i}`, manifest_path: `__CWD__/svc/filler${i}/Cargo.toml`,
-      })),
-    ],
-    resolve: { nodes: [{ id: 'topems-crm 0.1.0', deps: [] }] },
-  }));
   const invoke = (args) => {
     try {
-      return { rc: 0, out: execFileSync(process.execPath, [fileURLToPath(import.meta.url), ...args], {
-        encoding: 'utf8', cwd: tmp, env: { ...process.env, TOPEMS_AFFECTED_MANIFEST: metaFixture },
-      }).trim() };
+      return { rc: 0, out: execFileSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', cwd: tmp }).trim() };
     } catch (e) {
       return { rc: e.status ?? 1, out: `${e.stdout ?? ''}${e.stderr ?? ''}`.trim() };
     }
@@ -222,6 +202,31 @@ function runSelftest() {
     mkdirSync(path.dirname(abs), { recursive: true });
     writeFileSync(abs, body);
   };
+
+  // fixture：把 workspace 的包/依赖关系固定下来，自证只测「路径 → 包 → 反向依赖闭包」
+  // 这段逻辑本身，不测 cargo 能不能跑起来（那是工具链的事，不是这条规则的事）。
+  // 放在 tmp 之外：第 5 项（orphan 分支）会清空 tmp 里除 .git 之外的一切，
+  // fixture 放在里面会被顺手删掉，于是那一项静默回落 workspace。
+  const fx = path.join(mkdtempSync(path.join(os.tmpdir(), 'rust-affected-fixture-')), 'meta.json');
+  const pkg = (name, rel, deps = []) => ({
+    id: `path+file://${rel}`,
+    name,
+    manifest_path: path.join(tmp, rel, 'Cargo.toml'),
+    deps,
+  });
+  const pkgs = [
+    pkg('topems-crm', 'svc/crm'),
+    pkg('topems-server', 'svc/server', ['path+file://svc/crm']),
+    ...Array.from({ length: 6 }, (_, i) => pkg(`topems-other-${i}`, `svc/other-${i}`)),
+  ];
+  writeFileSync(fx, JSON.stringify({
+    workspace_root: tmp,
+    packages: pkgs.map(({ id, name, manifest_path }) => ({ id, name, manifest_path })),
+    resolve: {
+      nodes: pkgs.map(({ id, deps }) => ({ id, deps: deps.map((d) => ({ pkg: d })) })),
+    },
+  }));
+  process.env.RUST_AFFECTED_META_FIXTURE = fx;
 
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
@@ -281,7 +286,6 @@ function runSelftest() {
   check('无共同祖先仍能收窄（两点差分）', r.rc === 0 && r.out !== 'workspace' && r.out.split(',').includes('topems-crm'), r.out || `rc=${r.rc}`);
 
   rmSync(tmp, { recursive: true, force: true });
-  rmSync(metaDir, { recursive: true, force: true });
 
   const failed = results.filter((x) => !x.ok);
   console.log(`[rust-affected][selftest] 自证 ${results.length} 项，失败 ${failed.length} 项`);
