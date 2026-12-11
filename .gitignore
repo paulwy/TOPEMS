@@ -421,3 +421,6 @@ target-web-smoke/
 
 # 生产部署台账（运行时文件，落在部署树根，不入库）
 deploy-registry.tsv
+
+# SwiftPM 本机构建缓存（.build/CACHEDIR.TAG 为 SwiftPM 生成的缓存标记，不入库）
+.build/
