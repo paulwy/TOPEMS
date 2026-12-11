@@ -26,6 +26,8 @@ export interface Department {
   code?: string;
   parentId?: string;
   org_id?: string;
+  /** 列表接口 LEFT JOIN 公司表带出的名称，用于展示而不是回退渲染 UUID */
+  company_name?: string;
   description?: string;
   status: string;
   created_at: string;

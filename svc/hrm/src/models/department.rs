@@ -15,6 +15,11 @@ pub struct Department {
     pub manager_id: Option<Uuid>,
     pub description: Option<String>,
     pub status: String,
+    /// 所属公司名称：由列表查询 LEFT JOIN hrm.companies 带出，
+    /// 其余按主键读写的查询不查这一列，故允许缺省。
+    #[sqlx(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_name: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
