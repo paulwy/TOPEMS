@@ -43,24 +43,46 @@
 ### 1. 安装 Rust
 
 ```bash
-# 使用 rustup 安装
+# 使用 rustup 安装（版本由仓库根 rust-toolchain.toml 接管：nightly-2026-07-01 + rustfmt + clippy）
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+cd <仓库根> && rustup show    # 首次进入仓库会自动安装锁定工具链与组件
 
 # 验证安装
 rustc --version
 cargo --version
+cargo fmt --version && cargo clippy --version
 ```
+
+仓库的 `.cargo/config.toml` 还依赖以下三样，缺任何一样 `cargo check` / `cargo test` 会直接失败（不是可选优化）：
+
+```bash
+# 1) sccache —— .cargo/config.toml 里 rustc-wrapper 写死为它，缺失时报 cannot execute process sccache
+cargo install sccache --locked
+
+# 2) cargo-nextest —— [test] runner 写死为 cargo-nextest run，缺失时 cargo test 无法启动
+cargo install cargo-nextest --locked
+
+# 3) sqlx-cli —— 迁移与 .sqlx 缓存
+cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features rustls,postgres
+
+# 4) swagger-ui 离线包 —— utoipa-swagger-ui 的 build.rs 默认联网抓 GitHub，
+#    内网/无外网环境必须指向仓库内离线包，否则构建阶段超时失败
+export SWAGGER_UI_DOWNLOAD_URL=file://$PWD/vendor/swagger-ui-v5.32.6.zip
+```
+
+`scripts/lib/swagger-ui.sh` 已封装离线包解析逻辑，需要时可直接 source 复用；CI 侧由 `ci.yml` 的全局 env 注入同一个路径，本地开发需自行设置。
 
 ### 2. 安装 Node.js 和 pnpm
 
 ```bash
-# 使用 nvm 安装 Node.js
+# 使用 nvm 安装 Node.js（版本以仓库根 .nvmrc 为准：22.22.3）
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
-nvm install 20
-nvm use 20
+nvm install 22
+nvm use 22
 
-# 安装 pnpm
-npm install -g pnpm
+# 安装 pnpm（版本以 package.json 的 packageManager 为准：9.15.9）
+corepack enable
+corepack prepare pnpm@9.15.9 --activate
 
 # 验证安装
 node --version

@@ -1,50 +1,21 @@
 {
-  "generated_at": "2026-11-20T10:52:40.302Z",
-  "root": "/Users/air/TOPEMS",
+  "generated_at": "2026-12-11T07:59:39.982Z",
+  "root": "/mnt/d/tywork/TOPEMS",
   "txn": {
     "total": {
-      "bare_txn": 1655,
+      "bare_txn": 0,
       "own_txn": 0
     },
-    "services": {
-      "crm": {
-        "bare_txn": 196,
-        "own_txn": 0
-      },
-      "erp": {
-        "bare_txn": 350,
-        "own_txn": 0
-      },
-      "hrm": {
-        "bare_txn": 232,
-        "own_txn": 0
-      },
-      "rd": {
-        "bare_txn": 163,
-        "own_txn": 0
-      },
-      "scm": {
-        "bare_txn": 211,
-        "own_txn": 0
-      },
-      "srm": {
-        "bare_txn": 211,
-        "own_txn": 0
-      },
-      "wms": {
-        "bare_txn": 292,
-        "own_txn": 0
-      }
-    },
-    "services_with_bare_txn": 7,
+    "services": {},
+    "services_with_bare_txn": 0,
     "services_with_own_txn": 0,
     "increases": 0,
     "decreases": 0,
     "gate_exit_ok": true
   },
   "schema_prefix": {
-    "scanned_files": 1401,
-    "sql_literals": 6514,
+    "scanned_files": 1785,
+    "sql_literals": 8210,
     "violations": 0,
     "by_level": {
       "AMBIGUOUS": 0,
@@ -61,14 +32,14 @@
   "txn_write_non2xx": {
     "hits": 0,
     "by_service": {},
-    "allowlist_entries": 107,
+    "allowlist_entries": 153,
     "unregistered": 0
   },
   "tenant_context": {
     "r1_files": 0,
-    "r2_files": 104,
-    "r2_occurrences": 1094,
-    "generated_at": "2026-11-12T12:37:17.618Z"
+    "r2_files": 37,
+    "r2_occurrences": 195,
+    "generated_at": "2026-12-07T13:37:11.805Z"
   },
   "ledger": {
     "ok": true,
@@ -86,7 +57,7 @@
       {
         "ledger": "scripts/ci/request-txn-baseline.json",
         "owner": "backend-platform",
-        "reviewed_at": "2026-11-16",
+        "reviewed_at": "2026-12-04",
         "expires_days": 90,
         "stale_keys": 0,
         "unregistered": null,
@@ -116,11 +87,11 @@
     "search_path_set_var_files": 0,
     "search_path_set_var_sites": 0,
     "real_module_files": 28,
-    "real_module_with_set_var": 1
+    "real_module_with_set_var": 2
   },
   "docs": {
-    "todo_lines": 438,
-    "todo_h2_sections": 8
+    "todo_lines": 42,
+    "todo_h2_sections": 3
   },
   "external": {
     "note": "以下数值需连库只读取数，本脚本不采集；更新时请同步修改本段与文档出处。",
@@ -141,5 +112,5 @@
     },
     "tenants_in_prod": 1
   },
-  "fingerprint": "15dd532951f4ae337bd207aff32ebd24756960fa0c01f7304f6520685bec5595"
+  "fingerprint": "0f6818e6726d0ce2ae9277b744e17e8b05bce89ef9e2c1198848d375a1c267ba"
 }
