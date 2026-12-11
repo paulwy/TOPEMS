@@ -791,7 +791,13 @@ pub async fn update_sync_policy(
             ApiResponse::success(policy, "更新同步策略成功"),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新同步策略提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("更新同步策略提交失败"),
+        );
+    }
     __mobile_response
 }
 

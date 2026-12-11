@@ -3382,6 +3382,22 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 - LIMS 的 `instrument` / `instrument_data/collection_tasks` / `report` 三文件归零。
 - spec 未改；池 v354 585 / 580；`topems-lims` 319 组测全过。
 
+## 第一百二十九批：移动端 10 处写接口静默收口（v355，PR #1424）
+
+### 处理
+
+这批 handler 的统一模板是 `let __mobile_response = {…}; let _ = scope.commit().await; __mobile_response`——提交失败仍返回成功体。
+
+提交静默 10 处：`app_settings.rs`（保存配置）、`barcode_scanner.rs`（删除扫描记录）、`media.rs`（上传/删除，2 处）、`missing_endpoints.rs`（保存推送配置/更新模板，2 处）、`offline.rs`（离线同步）、`offline_sync.rs`（更新同步策略）、`photo_upload.rs`（删除照片）、`shortcut.rs`（创建快捷操作）。统一改为 `if let Err(e) = scope.commit().await { error!; 500 }`。
+
+A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announcement_reads` 被 `let _ =` 丢弃——回「已标记已读」但下次仍未读。改为 `error!` + 500（该函数 commit 本就有检查）。
+
+### 本批结论（第一百二十九批）
+
+- 写静默清单：53 处 / 41 文件（A 31 / B 22）→ **42 处 / 32 文件（A 30 / B 12）**。
+- mobile 模块写静默归零；读接口 `commit` 丢弃按脚本口径不计（同函数无写语句），本批不动。
+- spec 未改；池 v355 585 / 580；`topems-mobile` 532 组测全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

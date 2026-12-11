@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：53 处 / 41 个文件（A 类 31，B 类 22）
+## 现状：42 处 / 32 个文件（A 类 30，B 类 12）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -22,8 +22,6 @@
 | 2 | `svc/integration/src/handlers/conversion_rules.rs` |
 | 2 | `svc/mes/src/modules/material_bom/bom_handlers.rs` |
 | 2 | `svc/mes/src/modules/material_bom/return_handlers.rs` |
-| 2 | `svc/mobile/src/modules/media.rs` |
-| 2 | `svc/mobile/src/modules/missing_endpoints.rs` |
 | 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
 | 2 | `svc/scm/src/modules/price_comparison.rs` |
 | 2 | `svc/search/src/projection.rs` |
@@ -36,13 +34,6 @@
 | 1 | `svc/finance/src/modules/mod.rs` |
 | 1 | `svc/hrm/src/modules/contract.rs` |
 | 1 | `svc/mes/src/modules/material_bom/issue_handlers.rs` |
-| 1 | `svc/mobile/src/modules/app_settings.rs` |
-| 1 | `svc/mobile/src/modules/barcode_scanner.rs` |
-| 1 | `svc/mobile/src/modules/oa.rs` |
-| 1 | `svc/mobile/src/modules/offline.rs` |
-| 1 | `svc/mobile/src/modules/offline_sync.rs` |
-| 1 | `svc/mobile/src/modules/photo_upload.rs` |
-| 1 | `svc/mobile/src/modules/shortcut.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs` |
@@ -58,6 +49,7 @@
 | 1 | `svc/unified-core/src/modules/flow/variable.rs` |
 | 1 | `svc/unified-core/src/modules/iam/role.rs` |
 | 1 | `svc/unified-core/src/modules/iam/user/access_log.rs` |
+| 1 | `svc/unified-core/src/modules/iam/user/models.rs` |
 
 ## 明细（A 类）
 
@@ -73,7 +65,6 @@
 | `svc/mes/src/modules/material_bom/issue_handlers.rs:132` | `let _ = sqlx::query!(` |
 | `svc/mes/src/modules/material_bom/return_handlers.rs:130` | `let _ = sqlx::query!(` |
 | `svc/mes/src/modules/material_bom/return_handlers.rs:581` | `let _ = sqlx::query!(` |
-| `svc/mobile/src/modules/oa.rs:1934` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/pm/src/modules/document.rs:427` | `let _ = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file` |
 | `svc/portal/src/modules/help/faq.rs:207` | `let _ = sqlx::query!(` |
 | `svc/portal/src/modules/help/guide.rs:420` | `let _ = sqlx::query!(` |
@@ -103,16 +94,6 @@
 | `svc/ai/src/modules/chat_conversations.rs:205` | `let _ = scope.commit().await;` |
 | `svc/ai/src/modules/chat_conversations.rs:261` | `let _ = scope.commit().await;` |
 | `svc/analytics/src/modules/report/subscription.rs:506` | `let _ = tx.commit().await;` |
-| `svc/mobile/src/modules/app_settings.rs:283` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/barcode_scanner.rs:658` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/media.rs:430` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/media.rs:513` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/missing_endpoints.rs:343` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/missing_endpoints.rs:448` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/offline.rs:191` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/offline_sync.rs:794` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/photo_upload.rs:776` | `let _ = scope.commit().await;` |
-| `svc/mobile/src/modules/shortcut.rs:275` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs:540` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:300` | `let _ = scope.commit().await;` |
 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:436` | `let _ = scope.commit().await;` |

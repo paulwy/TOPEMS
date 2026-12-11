@@ -2143,3 +2143,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `instrument.rs`（仪器校准时间回写）、`instrument_data/collection_tasks.rs`（采集任务计数回写）、`report.rs`（样品状态回写）：`let _ = sqlx::query(...)` → `error!` + 500。
 - 写静默清单 56 处 / 44 文件 → 53 处 / 41 文件（A 31 / B 22）；池 585 / 580 / P0 0 / P1 2。
 
+## v355（移动端 10 处写接口静默收口，585/580，PR #1424）
+
+- `app_settings.rs`、`barcode_scanner.rs`、`media.rs`(×2)、`missing_endpoints.rs`(×2)、`offline.rs`、`offline_sync.rs`、`photo_upload.rs`、`shortcut.rs`：`let _ = scope.commit().await` → `error!` + 500。
+- `oa.rs::mark_announcement_read`：`oa_announcement_reads` INSERT → `error!` + 500。
+- 写静默清单 53 处 / 41 文件 → 42 处 / 32 文件（A 30 / B 12）；池 585 / 580 / P0 0 / P1 2。
+

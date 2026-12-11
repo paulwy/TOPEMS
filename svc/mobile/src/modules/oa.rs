@@ -1931,7 +1931,7 @@ pub async fn mark_announcement_read(
         tracing::error!("announcement read rejected: claims 缺少有效 tenant_id");
         return ApiResponse::unauthorized("缺少租户上下文");
     };
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "mobile",
         "INSERT INTO mobile.oa_announcement_reads (announcement_id, user_id, tenant_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"
     ))
@@ -1939,7 +1939,11 @@ pub async fn mark_announcement_read(
     .bind(&user_id)
     .bind(tenant_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("标记公告已读失败: {}", e);
+        return ApiResponse::server_error("标记公告已读失败");
+    }
 
     let __mobile_response = { ApiResponse::success((), "已标记已读") };
     if let Err(e) = scope.commit().await {
