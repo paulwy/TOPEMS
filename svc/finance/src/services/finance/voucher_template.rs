@@ -101,7 +101,7 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
 
-        let query = "SELECT id, tenant_id, name, code, description, template_type, is_active, created_by, created_at, updated_at FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR voucher_type = $2) AND ($3::text IS NULL OR status = $3) ORDER BY created_at DESC";
+        let query = "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR COALESCE(voucher_type, template_type) = $2) AND ($3::text IS NULL OR COALESCE(status, 'active') = $3) ORDER BY created_at DESC";
 
         let query_builder = sqlx::query_as::<_, VoucherTemplate>(query)
             .bind(tenant_id)
@@ -144,7 +144,7 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let template: VoucherTemplate = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, code, description, template_type, is_active, created_by, created_at, updated_at FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"),
         )
         .bind(tenant_id)
         .bind(template_id)
@@ -289,7 +289,7 @@ impl FinanceService {
         let mut scope = self.write_scope(txn).await?;
 
         let existing: VoucherTemplate = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, code, description, template_type, is_active, created_by, created_at, updated_at FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
         )
         .bind(tenant_id)
         .bind(template_id)
@@ -394,7 +394,7 @@ impl FinanceService {
         let mut scope = self.write_scope(txn).await?;
 
         let existing = sqlx::query_as::<_, VoucherTemplate>(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, code, description, template_type, is_active, created_by, created_at, updated_at FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
         )
         .bind(tenant_id)
         .bind(template_id)
@@ -432,7 +432,7 @@ impl FinanceService {
         let mut scope = self.write_scope(txn).await?;
 
         let template: VoucherTemplate = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, code, description, template_type, is_active, created_by, created_at, updated_at FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
         )
         .bind(tenant_id)
         .bind(template_id)
