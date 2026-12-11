@@ -2,7 +2,7 @@ use chrono::Utc;
 use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
-use crate::models::{CreateEmployeeRequest, Employee, UpdateEmployeeRequest};
+use crate::models::{CreateEmployeeRequest, Employee, EmployeeStats, UpdateEmployeeRequest};
 use crate::shared::enums::{is_valid_employee_status, is_valid_employment_type};
 use crate::shared::grade::{is_valid_employee_number, is_valid_grade};
 use topems_shared_auth::security::encryption::FieldEncryptionService;
@@ -115,6 +115,42 @@ impl EmployeeService {
             Err(e) => {
                 tracing::error!("获取员工列表失败: {}", e);
                 ApiResponse::from(TopemsError::Internal("获取员工列表失败".to_string()))
+            }
+        }
+    }
+
+    /// 当前租户的员工聚合统计：总人数、各状态人数、未离职员工月度薪资合计。
+    ///
+    /// 列表页统计卡曾经由前端对「当前分页」求和，且接口失败时伪造 0，
+    /// 结果与列表数据自相矛盾；统计必须在服务端按租户聚合。
+    pub async fn employee_stats(
+        &self,
+        conn: &mut sqlx::PgConnection,
+    ) -> ApiResponse<EmployeeStats> {
+        let result = sqlx::query_as::<_, EmployeeStats>(
+            r#"
+            SELECT COUNT(*)::bigint AS total,
+                   COUNT(*) FILTER (WHERE status = 'active')::bigint AS active,
+                   COUNT(*) FILTER (WHERE status = 'probation')::bigint AS probation,
+                   COUNT(*) FILTER (WHERE status = 'resigned')::bigint AS resigned,
+                   COALESCE(
+                       SUM(monthly_salary) FILTER (WHERE status <> 'resigned'),
+                       0
+                   )::float8 AS monthly_salary_total
+            FROM hrm.employees
+            WHERE deleted_at IS NULL
+              AND ($1::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $1::uuid)
+            "#,
+        )
+        .bind(self.tenant_id)
+        .fetch_one(&mut *conn)
+        .await;
+
+        match result {
+            Ok(stats) => ApiResponse::success(stats, "获取员工统计成功"),
+            Err(e) => {
+                tracing::error!("获取员工统计失败: {}", e);
+                ApiResponse::from(TopemsError::Internal("获取员工统计失败".to_string()))
             }
         }
     }

@@ -2,11 +2,11 @@ use crate::models::{
     AttendanceRecord, Company, Contract, ContractRenewal, CreateAttendanceRequest,
     CreateCompanyRequest, CreateContractRequest, CreateDepartmentRequest, CreateEmployeeRequest,
     CreateSalaryAdjustmentRequest, CreateTrainingCourseRequest, CreateTrainingPlanRequest,
-    CreateTrainingRecordRequest, Department, Employee, SalaryAdjustment, TrainingCourse,
-    TrainingPaginationParams, TrainingPlan, TrainingRecord, UpdateAttendanceRequest,
-    UpdateCompanyRequest, UpdateContractRequest, UpdateDepartmentRequest, UpdateEmployeeRequest,
-    UpdateSalaryAdjustmentRequest, UpdateTrainingCourseRequest, UpdateTrainingPlanRequest,
-    UpdateTrainingRecordRequest,
+    CreateTrainingRecordRequest, Department, Employee, EmployeeStats, SalaryAdjustment,
+    TrainingCourse, TrainingPaginationParams, TrainingPlan, TrainingRecord,
+    UpdateAttendanceRequest, UpdateCompanyRequest, UpdateContractRequest, UpdateDepartmentRequest,
+    UpdateEmployeeRequest, UpdateSalaryAdjustmentRequest, UpdateTrainingCourseRequest,
+    UpdateTrainingPlanRequest, UpdateTrainingRecordRequest,
 };
 use crate::modules::audit::ListAuditLogsQuery;
 use crate::modules::directory::DirectoryEntry;
@@ -33,6 +33,7 @@ use utoipa::OpenApi;
         crate::modules::payroll::create_payroll_detail,
         crate::modules::directory::list_directory,
         crate::modules::employee::list_employees,
+        crate::modules::employee::get_employee_stats,
         crate::modules::employee::create_employee,
         crate::modules::employee::get_employee,
         crate::modules::employee::update_employee,
@@ -175,6 +176,7 @@ use utoipa::OpenApi;
     components(
         schemas(
             Employee,
+            EmployeeStats,
             DirectoryEntry,
             CreateEmployeeRequest,
             UpdateEmployeeRequest,

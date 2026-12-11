@@ -181,6 +181,31 @@ impl Employee {
     }
 }
 
+/// 员工聚合统计：供列表页统计卡使用，按当前租户在服务端聚合。
+///
+/// 前端不再对当前分页做统计，也不再在接口失败时伪造 0，
+/// 因此这里的口径必须与列表面板一致（排除已软删除）。
+#[derive(Debug, Clone, FromRow, Serialize, Deserialize, ToSchema)]
+#[schema(example = json!({
+    "total": 128,
+    "active": 110,
+    "probation": 12,
+    "resigned": 6,
+    "monthly_salary_total": 1824000.00
+}))]
+pub struct EmployeeStats {
+    #[schema(example = 128)]
+    pub total: i64,
+    #[schema(example = 110)]
+    pub active: i64,
+    #[schema(example = 12)]
+    pub probation: i64,
+    #[schema(example = 6)]
+    pub resigned: i64,
+    #[schema(example = 1824000.00)]
+    pub monthly_salary_total: f64,
+}
+
 #[allow(dead_code)]
 pub struct EmployeeFinance {
     pub employee_id: Uuid,
