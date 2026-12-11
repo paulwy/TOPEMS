@@ -7338,7 +7338,7 @@
       "note": ""
     },
     "hrm": {
-      "value_count": 33,
+      "value_count": 35,
       "occurrences": 147,
       "values": [
         {
@@ -7631,6 +7631,22 @@
           ]
         },
         {
+          "value": "probation",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/hrm/src/services/employee_service.rs:133"
+          ]
+        },
+        {
+          "value": "resigned",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "svc/hrm/src/services/employee_service.rs:134"
+          ]
+        },
+        {
           "value": "healthy",
           "count": 1,
           "covered": false,
@@ -7639,7 +7655,7 @@
           ]
         }
       ],
-      "uncovered_count": 19,
+      "uncovered_count": 21,
       "note": ""
     },
     "integration": {
@@ -11925,8 +11941,8 @@
     "frontend_domains": 41,
     "backend_services": 29,
     "frontend_values": 530,
-    "backend_values": 703,
-    "uncovered_values": 884,
+    "backend_values": 705,
+    "uncovered_values": 886,
     "db_constrained_columns": 164
   }
 }
