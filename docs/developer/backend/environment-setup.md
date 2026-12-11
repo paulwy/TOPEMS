@@ -374,6 +374,31 @@ registry = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"' >> ~/.cargo/co
 npm config set registry https://registry.npmmirror.com
 ```
 
+### 需要连库的门禁报 `role "root" does not exist` 或「拒绝在特权角色上执行」
+
+这类报错不是代码缺陷，是**跑门禁的 OS 用户与 DB 角色对不上**。WSL 里以 `root` 执行时，`psql` 走
+Unix socket 做 peer 认证会拿 `root` 当角色名；而 `scripts/ci/lib/db-target.mjs` 在「TCP 且找不到
+任何口令来源」时会回落到 socket，于是同样撞上这个错误。
+
+两个门禁的连接身份要求不同，必须分开配置：
+
+| 门禁 | 需要的角色 | 原因 | 设置方式 |
+| --- | --- | --- | --- |
+| `status-catalog` | 任意可读 `pg_catalog` 的角色 | 只读 CHECK 约束元数据，应用角色即可 | `STATUS_CATALOG_DB_URL`（取值 `.env` 的 `DATABASE_URL`） |
+| `rls-permissions` | **非** `rolsuper`、非 `BYPASSRLS` | 超管下 `has_table_privilege` 与默认权限断言恒真，结论是假绿 | 钩子已默认取 `.env` 的 `DATABASE_URL`（角色 `topems_app`），需要换角色时用 `RLS_CHECK_DATABASE_URL` |
+
+`MIGRATE_URL` 的角色是 `topems`（`rolsuper=true`），**不能**用于 `rls-permissions`，只能用于迁移写入。
+仅本地演练时可用 `RLS_PERMISSIONS_ALLOW_SUPERUSER=1` 强行放行，但该结论不可用于发布判定，CI 侧禁止设置。
+
+```bash
+# 本地一次性导出，然后跑门禁
+export STATUS_CATALOG_DB_URL="$(grep -m1 '^DATABASE_URL=' .env | cut -d= -f2-)"
+node scripts/ci/dump-status-checks.mjs --check
+
+DATABASE_URL="$(grep -m1 '^DATABASE_URL=' .env | cut -d= -f2-)" \
+  node scripts/ci/check-rls-permissions.cjs
+```
+
 ---
 
 ## 下一步
