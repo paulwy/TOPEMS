@@ -9,6 +9,8 @@ name: WS10 runner heal (一次性维护)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ci/ws10-heal]
 
 jobs:
   heal:
