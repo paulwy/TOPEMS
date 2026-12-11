@@ -1,6 +1,6 @@
 # 自托管 runner 加固与故障处置（#1255）
 
-自托管 runner 是 e2e / DB 集成 / pg 服务型 job 的唯一通道，宿主级共享资源出问题会让整条验证链停摆。本文件记录两类缺陷的现状、修法与验收，改动前先读这里。
+自托管 runner 是 e2e / DB 集成 / pg 服务型 job 的唯一通道，宿主级共享资源出问题会让整条验证链停摆。本文件记录这几类缺陷的现状、修法与验收，改动前先读这里。
 
 ## 一、pg service 不能钉死宿主机端口
 
@@ -98,14 +98,72 @@ GH_TOKEN=$(gh auth token -u paulwy) RUNNER_SSH_HOST=admin@192.168.110.127 \
 - `--restart` 只重启当前 offline 的单元，通过 SSH 进 WSL 执行 `sudo -n systemctl restart`；`sudo` 必须免密，否则脚本只报错不阻塞。
 - 建议 10 分钟一次的定时巡检；脚本本身不常驻，避免与 systemd 自愈互相打架。
 
-## 五、验收
+## 五、工具缓存属主：一条 lane 写脏，全池一起躺平
+
+**症状**：作业在装工具时直接死在第一步：
+
+```
+EACCES: permission denied, mkdir '/home/tykj/actions-runner-4/_work-4/_tool/sccache'
+```
+
+日志里没有业务堆栈，换个 job 又好了，看起来像偶发抖动。
+
+**根因**：`_work-N/_tool` 在这些宿主上不是普通目录，而是**指向共享缓存 `/home/tykj/toolcache` 的符号链接**。缓存里只要有一个 root 属主的目录，之后所有 lane 走到同一条路径都会 `EACCES`，因为它们抢的是同一个 inode —— 这是「一处写脏、全池躺平」的放大面。2026-12-12 04:54 那次，WS04 的缓存里有 10114 个 root 属主条目（Python 3.11.9 那套整个是 root 解包的），10 个符号链接本身属主也是 root。
+
+**修法**：宿主侧装 `tool-perm-guard.timer`，每 3 分钟把「属主不是 tykj」的条目改成 `tykj:tykj`。两个必须记住的细节，第一个版本就是死在这上面空转了三轮：
+
+- **`find` 要带 `-H`**。`_work-N/_tool` 是符号链接，默认不跟进，扫到的永远是链接自己而不是里面坏掉的目录。
+- **`chown` 要带 `-h`**。不带 `-h` 改的是链接目标，链接本身属主还是 root，下一轮继续命中。
+
+同理不要为了省事对整条 lane 做 `chown -R`：`_work` 里有几十 G 构建产物，全量递归每 3 分钟跑一次会把 IO 打满。正确做法是只 `chown` 命中的条目，实测单次 0.3～2.5 秒。
+
+**判定**（在任何一台宿主上）：
+
+```bash
+find -H /home/tykj/toolcache -not -user tykj | wc -l     # 必须为 0
+find -H /home/tykj/toolcache -not -user tykj -printf '%u:%g %m %p\n'   # 非 0 时看是谁、什么模式
+```
+
+**部署面**：WS04（`actions-runner-1..5`）与 WS09（`runner-1..6` + `actions-runner-8/9`）是共享缓存形态，必须装。WS10 的 `_tool` 是真实目录、`/home/tykj/toolcache` 不存在，坏也只坏一条 lane，守卫在那里只是兜底。
+
+脚本与两个 systemd 单元在 `ops/runner/`，部署即「拷到 `/usr/local/bin` 与 `/etc/systemd/system`、`daemon-reload`、`enable --now`」，四台（air 源 / WS04 / WS09 / WS10）必须跑同一份字节，改版后按 `sha256sum` 对齐。
+
+## 六、`undefined` 目录：环境变量缺失时工具往仓库里写缓存
+
+**症状**：仓库里冒出 `undefined/` 目录（WS09 的 runner-5 8.8 MB、runner-3 7.7 MB），内容是 Chrome/lighthouse 的缓存。
+
+**根因**：runner 进程里 `LOCALAPPDATA` / `USERPROFILE` 为空或字面量 `undefined` 时，Chrome 把「未知路径」当成相对路径，落进了 workspace。
+
+**修法**：把三个变量显式指到 `${{ runner.temp }}`，并清掉残留目录（PR #1511 已合入）。**坑在于位置**：`runner` 上下文只能用在 step 级，写进 job 级 `env` 会让整份 workflow 被判无效 —— push 触发的 run 0 秒失败、一个 job 都不创建；PR 上表现为**一直拿不到任何检查**（连 `ci-fast` 都没有），日志里没有任何报错可供检索。
+
+```yaml
+    steps:
+      - name: Run lighthouse
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}\LocalAppData   # step 级，合法
+          USERPROFILE: ${{ runner.temp }}
+        run: ...
+```
+
+同一类坑的另一半已写在 §一：`job` 上下文（`job.services.*`）同样不能出现在 job 级 `env`，要写进首个 step 的 `$GITHUB_ENV`。
+
+**排查信号**：「PR 上一条检查都没有」时不要先怀疑队列，先看
+
+```bash
+gh run list --branch <branch> --limit 5      # 找 0 秒结束、conclusion=failure 的那条
+gh run view <run_id> --log-failed | head -40
+```
+
+## 七、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；
 - 两个 runner 并发跑前端 job，全程无 `setup-pnpm… No such file or directory`；
 - runner 被 kill 后 30 秒内回到 `online`；连续 24 小时无 `SocketException (125)` 导致的长时 offline；
-- `runner-health-guard.sh` 在全部 offline 场景返回 `1`、在缺 token 场景返回 `2`（可用 `GH_TOKEN=invalid` 自测）。
+- `runner-health-guard.sh` 在全部 offline 场景返回 `1`、在缺 token 场景返回 `2`（可用 `GH_TOKEN=invalid` 自测）；
+- `find -H /home/tykj/toolcache -not -user tykj | wc -l` 在 WS04/WS09 长期为 0，且手工造一个 root 属主目录后 3 分钟内被改回 `tykj:tykj`；
+- 仓库工作区不再出现 `undefined/` 目录，workflow 里不存在 job 级 `env` 引用 `runner` / `job` 上下文（`grep -n 'env:' -A5 .github/workflows/*.yml` 抽查即可，误写会让整条 workflow 0 秒失效）。
 
-## 六、仍不做
+## 八、仍不做
 
 - 不引入独立 PG 服务器或共享数据库实例（改变 job 隔离语义，另案）；
 - 不改分支保护 / required checks（当前 contexts 为空是有意为之，避免基础设施抖动卡合并）；
