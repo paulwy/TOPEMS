@@ -5175,6 +5175,13 @@ backfilled_legacy_versions:
     effect: "BI 图表注释表落地：bi schema 下 analytics_chart_annotations（图表维度/指标注释，供前端图表说明与语义层展示），CREATE TABLE IF NOT EXISTS + 索引/约束 IF NOT EXISTS，RLS 开启并 FORCE，grant topems_app 读写。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、GRANT。"
     note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
+  - version: "20261210120000"
+    file: "database/migrations/20261210120000_rls_form_tables.sql"
+    status: to_apply
+    ledger_evidence: "本地 127.0.0.1:5432/topems 于 2026-12-10 应用并记账（version=20261210120000, success=t）。生产库尚未应用。"
+    effect: "给 public.core_form_definitions / public.core_form_instances 补 ENABLE + FORCE ROW LEVEL SECURITY 与 rls_tenant_isolation 策略（app.rls_system=on 为系统旁路，否则按 app.tenant_id 隔离）。两张表由 20261208140000 / 20261208150000 建表时漏了 RLS，是合规核查的 P0-3 项；迁移时两表行数均为 0，不改变既有数据可见性。"
+    destructive_scan: "无 DELETE / UPDATE / TRUNCATE / DROP TABLE / DROP COLUMN；4 条 ALTER TABLE（ENABLE / FORCE ROW LEVEL SECURITY）、2 条 DROP POLICY IF EXISTS + 2 条 CREATE POLICY（策略重建，非数据删除）。"
+    note: "2026-12-10 合规整改补登。tenant_id 允许 NULL（建表注释为超管/共享定义），本迁移刻意不加 OR tenant_id IS NULL，NULL 行仅系统会话可见，与 core_reports / core_file_attachments 口径一致；若业务要求共享定义对租户可见，另开前向迁移放开，不在此处预设。"
   - version: "20261210140000"
     file: "database/migrations/20261210140000_erp_internal_cash_transfer.sql"
     status: applied
