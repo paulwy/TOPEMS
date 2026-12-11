@@ -135,7 +135,7 @@ impl EmployeeService {
                    COALESCE(
                        SUM(monthly_salary) FILTER (WHERE status <> 'resigned'),
                        0
-                   )::float8 AS monthly_salary_total
+                   )::numeric AS monthly_salary_total
             FROM hrm.employees
             WHERE deleted_at IS NULL
               AND ($1::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $1::uuid)

@@ -119,7 +119,7 @@ pub struct EmployeeStats {
     #[schema(example = 6)]
     pub resigned: i64,
     #[schema(example = 1824000.00)]
-    pub monthly_salary_total: f64,
+    pub monthly_salary_total: Decimal,
 }
 
 impl Employee {
