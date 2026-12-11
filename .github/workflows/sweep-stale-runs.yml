@@ -4,8 +4,22 @@ name: Sweep Stale Runs
 # 这些 run 不是 K25 的僵尸（它们是如实排队），但会一直占队头与并发组，
 # 让同 ref 的新 run 只能 pending。口径与守卫全在 scripts/ci/sweep-stale-runs.py。
 on:
+  # [K40] 2026-12-11 实测：workflow 已注册（id 447971774、state=active），但 GitHub 侧的
+  # `*/15` schedule 投递根本没落到本仓——`gh run list --workflow sweep-stale-runs.yml` 全量
+  # 只有 3 条（21:24Z schedule/cancelled + 两次手工 dispatch），#1360 去掉并发组后到 02:43Z
+  # 仍无一条 schedule run，而当时队列只有 queued=4 / in_progress=6，不是高负载丢事件。
+  # schedule 不该是唯一入口：main 上每轮 CI 结束时兜底扫一次（见 workflow_run 段），
+  # schedule 保留，哪天它恢复了也只是多扫一次（脚本幂等）。
   schedule:
     - cron: '*/15 * * * *'
+  # 兜底：main 的 CI 每次收敛（含 cancelled/failure）就扫一次。选 CI 是因为 main 的每次
+  # 合并都会产生一条全新全量 run，也就是「旧 queued run 被更新 sha 取代」的源头。
+  # 注意 workflow_run 触发时 `github.ref` 是 refs/heads/main、`github.sha` 是被触发的那个
+  # head commit，checkout 默认取的就是 main 上这一提交，无需显式 ref。
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
