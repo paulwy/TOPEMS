@@ -2837,6 +2837,23 @@ utoipa：`create_team`（POST /api/mes/teams）、`add_team_member`（POST /api/
 
 写操作静默 161 处/91 文件 → **157 处/90 文件**（A 类 82 / B 类 75）。该文件仍余 8 处 `let _ = scope.rollback().await`，属失败清理路径（丢弃 rollback 错误不影响主错误语义），不计入 A/B 类口径。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v322 585/580（P0 0 / P1 2）、nextest topems-mes 528 全过。
 
+## 第九十七批：plugin-registry 简单 API 提交结果静默收口（v323，PR #1374）
+
+### 处理
+
+`svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs` 4 处 `let _ = scope.commit().await;`，全部位于写路径成功分支：
+
+1. `install_plugin_simple`（`INSERT iam.core_tenant_plugins … ON CONFLICT` 成功）→ 提交失败改 `core_err(500, "Failed to install plugin (commit failed)")`。
+2. `uninstall_plugin_simple`（Disable / Uninstall / Delete 三级策略写完）→ 「Failed to uninstall plugin (commit failed)」。
+3. `enable_plugin_simple`（`is_active = true`）→ 「Failed to enable plugin (commit failed)」。
+4. `disable_plugin_simple`（`is_active = false`）→ 「Failed to disable plugin (commit failed)」。
+
+原写法在提交失败时仍返回 `StatusCode::OK` + `"Plugin installed/enabled/…"`，前端会把未落库的安装状态当成功展示。四个 op 的 utoipa 注解与 spec 均已声明 500，本批不改契约。
+
+### 本批结论（第 97 批）
+
+写操作静默 157 处/90 文件 → **153 处/89 文件**（A 类 82 / B 类 71）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v323 585/580（P0 0 / P1 2）、nextest topems-plugin-registry 452 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

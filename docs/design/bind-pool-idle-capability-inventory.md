@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（mes 班组与成员写结果收口，585/580，PR #1373）
+## v319（## v320（## v321（## v322（## v323（plugin-registry 简单 API 提交结果收口，585/580，PR #1374）
+
+- `svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs` 4 处写路径 `commit` 丢弃改真实 500（安装/卸载/启用/停用）。
+- 写静默总量 157/90 → 153/89（A 82 / B 71）。
+
+mes 班组与成员写结果收口，585/580，PR #1373）
 
 - `svc/mes/src/modules/team.rs` 4 处丢弃 SQL 改真实 500（成员批量插入、三处 `member_count` 回填）。
 - 写静默总量 161/91 → 157/90（A 82 / B 75）。
