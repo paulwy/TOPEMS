@@ -41,6 +41,10 @@ tests/e2e/.auth/
 .secrets/
 # 本机明文口令暂存目录（曾出现 secret/pg.txt 存生产口令，禁止入库）
 secret/
+# 本机 SSH 私钥目录（2026-12-11 仓库根目录出现 skssh/id_ed25519_topems，未跟踪但会被 git add -A 带走）
+skssh/
+id_ed25519_*
+id_rsa*
 
 # Frontend
 frontend/node_modules/
