@@ -156,7 +156,7 @@ pub async fn get_dashboard_stats(
     };
 
     let today_patrols = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND created_at >= CURRENT_DATE"),
+        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid AND created_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
@@ -289,7 +289,7 @@ pub async fn get_patrol_stats(
 
     let total_patrols = match sqlx::query(only_own_schema_query!(
         "mobile",
-        "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1"
+        "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid"
     ))
     .bind(&user_id)
     .fetch_one(&mut scope)
@@ -306,7 +306,7 @@ pub async fn get_patrol_stats(
     };
 
     let completed_patrols = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND status = 'completed'"),
+        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid AND status = 'completed'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
@@ -323,7 +323,7 @@ pub async fn get_patrol_stats(
     };
 
     let in_progress_patrols = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND status = 'in_progress'"),
+        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid AND status = 'in_progress'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
@@ -340,7 +340,7 @@ pub async fn get_patrol_stats(
     };
 
     let today_count = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND created_at >= CURRENT_DATE"),
+        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid AND created_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
@@ -357,7 +357,7 @@ pub async fn get_patrol_stats(
     };
 
     let weekly_count = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND created_at >= CURRENT_DATE - INTERVAL '7 days'"),
+        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid AND created_at >= CURRENT_DATE - INTERVAL '7 days'"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
@@ -735,7 +735,7 @@ pub async fn get_dashboard_kpis(
     };
 
     let today_patrols = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = $1 AND created_at >= CURRENT_DATE"),
+        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid AND created_at >= CURRENT_DATE"),
     )
     .bind(&user_id)
     .fetch_one(&mut scope)
