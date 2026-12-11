@@ -645,7 +645,7 @@ pub async fn list_event_deliveries(
     path = "/api/communication/notification/webhooks/{id}/test",
     params(("id" = String, Path, description = "Webhook ID")),
     tag = "notification",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses((status = 200, description = "OK", body = serde_json::Value), (status = 500, description = "Internal server error"))
 )]
 pub async fn test_webhook(
     State(db): State<Db>,
@@ -744,7 +744,7 @@ pub async fn test_webhook(
                     )
                 }
             };
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "public",
             "INSERT INTO public.core_notification_webhook_events (id, webhook_id, event_type, payload) VALUES ($1, $2, 'test', $3)"
         ))
@@ -752,8 +752,12 @@ pub async fn test_webhook(
         .bind(wid)
         .bind(&payload)
         .execute(&mut scope)
-        .await;
-        let _ = sqlx::query(only_own_schema_query!(
+        .await
+        {
+            tracing::error!("写入 webhook 测试事件失败: {}", e);
+            return fail(500, "写入 webhook 测试事件失败" );
+        }
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "public",
             "INSERT INTO public.core_notification_webhook_deliveries (webhook_id, event_id, request_url, response_status, response_body, duration_ms, delivered_at, failed_at, error_message) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"
         ))
@@ -767,7 +771,11 @@ pub async fn test_webhook(
         .bind(failed_at)
         .bind(&error_message)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("写入 webhook 投递记录失败: {}", e);
+            return fail(500, "写入 webhook 投递记录失败" );
+        }
         let hook_update = if success {
             sqlx::query(only_own_schema_query!(
                 "public",
@@ -786,7 +794,10 @@ pub async fn test_webhook(
             .execute(&mut scope)
             .await
         };
-        let _ = hook_update;
+        if let Err(e) = hook_update {
+            tracing::error!("更新 webhook 最近投递状态失败: {}", e);
+            return fail(500, "更新 webhook 最近投递状态失败");
+        }
         ok(json!({
             "success": success,
             "status_code": response_status.unwrap_or(0),
