@@ -3052,6 +3052,23 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 120 处/79 文件 → **117 处/78 文件**（A 类 69 / B 类 48）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v334 585/580、nextest topems-scm 1087 全过。
 
+## 第一百零九批：scm 采购健康度定向提醒提交收口（v335，PR #1388）
+
+### 处理
+
+`svc/scm/src/modules/po_health_owner_ping.rs`：
+
+1. 写路径 2 处 —— `owner_pings_send`（批量生成并落库定向提醒）、`ack`（确认提醒）：commit 失败仍返回 200，改 `error!` + 500。
+2. 读路径 1 处 —— `owner_pings_list`：改 `warn!`。
+3. `ack` 的 `rows_affected == 0` 早退（400「这条提醒不存在或已经确认过了」）commit 只补 `error!`。
+4. 剩余 6 处 rollback 为失败清理路径，不动。
+
+三个 op 注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 109 批）
+
+写操作静默 117 处/78 文件 → **114 处/77 文件**（A 类 69 / B 类 45）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v335 585/580、nextest topems-scm 1087 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

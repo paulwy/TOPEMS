@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：117 处 / 78 个文件（A 类 69，B 类 48）
+## 现状：114 处 / 77 个文件（A 类 69，B 类 45）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 3 | `svc/scm/src/modules/po_health_owner_ping.rs` |
 | 3 | `svc/scm/src/modules/po_health_supplier_scorecard.rs` |
 | 3 | `svc/ticket/src/feedback_compat.rs` |
 | 3 | `svc/unified-core/src/modules/audit/login_log_handlers.rs` |
@@ -58,6 +57,7 @@
 | 1 | `svc/analytics/src/modules/report/subscription.rs` |
 | 1 | `svc/communication/src/im_location.rs` |
 | 1 | `svc/crm/src/modules/aftersales.rs` |
+| 1 | `svc/erp/src/modules/master_data_lifecycle.rs` |
 
 ## 明细（A 类）
 
@@ -165,9 +165,6 @@
 | `svc/scm/src/modules/po_health_due_request.rs:532` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_escalation_notice.rs:550` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_escalation_notice.rs:772` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_owner_ping.rs:387` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_owner_ping.rs:471` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_owner_ping.rs:494` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_reminder_receipt.rs:419` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_reminders.rs:593` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_supplier_receipt.rs:463` | `let _ = t.commit().await;` |
