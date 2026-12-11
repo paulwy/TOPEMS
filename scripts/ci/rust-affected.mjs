@@ -201,6 +201,11 @@ function runSelftest() {
   const check = (name, ok, detail) => results.push({ name, ok, detail });
 
   git('init', '-q');
+  // 自证要在临时仓库里造 3 个 commit。托管 runner 没有全局 git 身份，
+  // commit 会因 "Author identity unknown" 静默失败（错误被 git() 吞掉），
+  // 各点差分退化成空改动、全部回落 workspace。身份只写在临时仓库里，不污染宿主机。
+  git('config', 'user.name', 'topems-selftest');
+  git('config', 'user.email', 'selftest@topems.local');
   git('config', 'commit.gpgsign', 'false');
   write('README.md', 'base\n');
   git('add', '-A');

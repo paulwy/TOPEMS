@@ -1744,6 +1744,9 @@ jobs:
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
+          # 本 job 只跑 node 脚本、run_install=false，pnpm store 不会被创建；
+          # setup-node@v5 默认 package-manager-cache=true 会在 post 阶段校验该路径并失败。
+          package-manager-cache: false
 
       - name: Run i18n 综合 + Glossary + Hardcoded 审计 (JSON 报告)
         id: audit_json
