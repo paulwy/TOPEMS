@@ -4,7 +4,7 @@
 
 ![Version](https://img.shields.io/badge/version-5.15.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Rust](https://img.shields.io/badge/rust-1.75-orange)
+![Rust](https://img.shields.io/badge/rust-nightly--2026--07--01-orange)
 ![React](https://img.shields.io/badge/react-19-blue)
 
 ## 🌟 功能特性
@@ -245,8 +245,8 @@ UI v3（Industrial OS 新布局）已默认启用，包含 35 个一级模块、
 
 ### 系统要求
 
-- **前端**: Node.js 20+, pnpm 8+
-- **后端**: Rust 1.75, Cargo
+- **前端**: Node.js 22.22.3（`.nvmrc` 锁定）、pnpm 9.15.9（`packageManager` 锁定）
+- **后端**: Rust nightly-2026-07-01（`rust-toolchain.toml` 锁定），另需 sccache / cargo-nextest / sqlx-cli，详见 `docs/developer/backend/environment-setup.md`
 - **数据库**: PostgreSQL 18+ （本地安装，推荐 Homebrew 或 apt）
 - **缓存**: Redis 7+ （本地安装，可选）
 - **工具**: 可选 Docker（仅用于容器化打包场景）
