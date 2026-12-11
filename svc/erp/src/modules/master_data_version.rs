@@ -331,19 +331,22 @@ pub async fn rollback_to_version(
 
             // 3. 记录回滚版本快照（新版本 = max + 1）
             let new_id = uuid::Uuid::new_v4();
-            let max_version: i32 = sqlx::query_scalar(
+            let max_version: i32 = match sqlx::query_scalar(
                 only_own_schema_query!("erp", r#"SELECT COALESCE(MAX(version_number), 0) FROM erp.erp_master_data_versions WHERE master_data_id = $1"#),
             )
             .bind(&master_data_id)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "max_version 统计失败，按 0 展示");
-                0
-            });
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "版本号统计失败");
+                    return ApiResponse::from(TopemsError::internal("版本号统计失败", e));
+                }
+            };
             let new_version = max_version + 1;
 
-            let _ = sqlx::query(
+            let snapshot_insert = sqlx::query(
                 only_own_schema_query!("erp", r#"INSERT INTO erp.erp_master_data_versions
                    (id, master_data_id, version_number, domain, code, name, status, snapshot, changed_by, created_at)
                    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)"#),
@@ -360,6 +363,11 @@ pub async fn rollback_to_version(
             .bind(now)
             .execute(&mut **txn)
             .await;
+
+            if let Err(e) = snapshot_insert {
+                tracing::error!("[erp-mdm] 回滚版本快照写入失败: {}", e);
+                return ApiResponse::from(TopemsError::internal("回滚版本快照写入失败", e));
+            }
 
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {

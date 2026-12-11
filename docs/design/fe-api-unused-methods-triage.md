@@ -3342,6 +3342,26 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 - SCM 模块的「写事务提交丢弃」类归零；剩余 A 类 37 处不变。
 - 接口签名、响应体未变，`docs/api/openapi.json` 无需改动；门禁与池 v352（585 / 580，P0 0 / P1 2）全绿，`topems-scm` 1087 组测全过。
 
+## 第一百二十七批：ERP 主数据三处配套写入失败收口（v353，PR #1418）
+
+### 处理
+
+| 文件 | 写入 | 原来失败时 |
+|---|---|---|
+| `master_data_lifecycle.rs::record_lifecycle_audit` | `erp_master_data_audit_trail` INSERT | `let _ =` 丢弃；`scope_with` 失败直接 `return`，归档/恢复/排期销毁/撤销/销毁都照样成功 |
+| `master_data_quality_rules.rs::run_quality_check` | `erp_master_data_quality_reports` INSERT | `let _ =` 丢弃，返回报告体，但 `GET /quality-report` 查不到 |
+| `master_data_version.rs::rollback_to_version` | 回滚后的新版本快照 INSERT；`MAX(version_number)` 统计 | INSERT `let _ =` 丢弃；统计失败按 0 兜底 |
+
+- `record_lifecycle_audit` 改为 `-> Result<(), TopemsError>`，5 个调用点改为 `if let Err(e) = … .await { error!; 500 }`：审计写不进时整个生命周期操作回滚，不留「数据变了、审计没有」。
+- `run_quality_check`：`execute` 结果检查后 `error!` + 500。
+- `rollback_to_version`：快照 INSERT 与 `MAX` 统计都改为 `error!` + 500（后者原先兜底 0 会生成冲突版本号）。
+
+### 本批结论（第一百二十七批）
+
+- 写静默清单：59 处 / 47 文件（A 37 / B 22）→ **56 处 / 44 文件（A 34 / B 22）**。
+- ERP 的 `master_data_lifecycle` / `master_data_quality_rules` / `master_data_version` 三文件归零。
+- spec 未改（两个 op 的 responses 只列 200，本批不扩契约面）；池 v353 585 / 580；`cargo check -p topems-erp` 0 warning。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

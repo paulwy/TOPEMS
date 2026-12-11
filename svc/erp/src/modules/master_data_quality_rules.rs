@@ -714,7 +714,7 @@ pub async fn run_quality_check(
     let issues_json = serde_json::to_value(&report.issues).unwrap_or(serde_json::json!([]));
     let total_checked = records.len() as u64;
     let total_issues = report.total_issues;
-    let _ = sqlx::query(only_own_schema_query!(
+    let persisted = sqlx::query(only_own_schema_query!(
         "erp",
         r#"INSERT INTO erp.erp_master_data_quality_reports
            (id, domain, total_checked, total_issues, errors, warnings, info, issues, generated_at)
@@ -731,6 +731,11 @@ pub async fn run_quality_check(
     .bind(report.generated_at)
     .execute(&mut **txn)
     .await;
+
+    if let Err(e) = persisted {
+        tracing::error!("质量报告持久化失败: {}", e);
+        return ApiResponse::from(TopemsError::internal("质量报告持久化失败", e));
+    }
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
