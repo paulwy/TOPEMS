@@ -3435,6 +3435,25 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `topems-portal` 358 组测：357 过 / 1 环境性失败（`retired_routes::router_builds_after_retirement`，`TOPEMS_TEST_DSN` 未设置导致 panic）。
 - spec 未改；池 v357 585 / 580。
 
+## 第一百三十二批：SCM 报价/询价明细清理与入库单数量对齐收口（v358，PR #1434）
+
+### 处理
+
+| 文件 | 配套写入 | 失败时 |
+|---|---|---|
+| `price_comparison.rs`（更新报价单） | `UPDATE scm.supplier_quote_items SET deleted_at` 清旧明细 | 旧明细与新明细并存，按错明细比价 |
+| `price_comparison.rs`（删除草稿报价单） | 主表软删后清空明细 | 报价单已删、明细仍生效，按 quote_id 可反查到幽灵行 |
+| `delivery_receipt.rs`（复用 pending 入库单） | `wms_inbound_order_snapshots.total_quantity` 对齐 | 入库单数量与明细不一致 |
+| `purchase_inquiry.rs`（删除草稿询价单） | 主表软删后清空 `purchase_inquiry_items` | 询价单已删、明细残留 |
+
+4 处统一 `if let Err(e) = sqlx::query(...).await { error!; 500 }`；提前 return 时事务随 `scope` drop 回滚，主表软删一并撤销。
+
+### 本批结论（第一百三十二批）
+
+- 写静默清单：35 处 / 27 文件（A 23 / B 12）→ **31 处 / 24 文件（A 19 / B 12）**。
+- SCM 模块写静默归零（前面 126 批清的是 po_health 与额度解挂，本批清的是报价/询价/入库单）。
+- spec 未改；池 v358 585 / 580；`topems-scm` 1087 组测全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

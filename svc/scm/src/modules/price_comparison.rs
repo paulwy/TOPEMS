@@ -1042,7 +1042,7 @@ pub async fn update_quote(
                 Ok(v) => v,
                 Err(e) => return ApiResponse::from(e),
             };
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "scm",
             "UPDATE scm.supplier_quote_items SET deleted_at = $1 \
              WHERE quote_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
@@ -1051,7 +1051,11 @@ pub async fn update_quote(
         .bind(id)
         .bind(tenant_bind)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("清空报价明细失败: {}", e);
+            return ApiResponse::server_error("清空报价明细失败");
+        }
         if let Err(e) = insert_quote_lines(&mut scope, id, tenant_bind, &lines, now).await {
             drop(scope);
             if let Some(t) = guard.take() {
@@ -1282,7 +1286,7 @@ pub async fn delete_quote(
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {
-            let _ = sqlx::query(only_own_schema_query!(
+            if let Err(e) = sqlx::query(only_own_schema_query!(
                 "scm",
                 "UPDATE scm.supplier_quote_items SET deleted_at = $1 \
                  WHERE quote_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
@@ -1291,7 +1295,11 @@ pub async fn delete_quote(
             .bind(id)
             .bind(tenant_bind)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("清空报价单明细失败: {}", e);
+                return ApiResponse::server_error("清空报价单明细失败");
+            }
 
             drop(scope);
             if let Some(t) = guard.take() {
