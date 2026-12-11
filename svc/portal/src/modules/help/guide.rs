@@ -417,12 +417,15 @@ pub async fn add_lesson(
         }
     };
 
-    let _ = sqlx::query!(
+    if let Err(e) = sqlx::query!(
         r#"UPDATE portal.core_guides SET lessons_count = lessons_count + 1 WHERE id = $1"#,
         guide_id
     )
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::warn!("课程计数自增失败（计数偏差，不影响课程创建结果）: {}", e);
+    }
 
     if let Err(e) = scope.commit().await {
         tracing::error!("提交指南写作用域失败: {}", e);

@@ -2154,3 +2154,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `material_bom/bom_handlers.rs`（清空+重建 BOM 明细）、`return_handlers.rs`（退库明细新建/清空）、`issue_handlers.rs`（领用明细新建）：`let _ = sqlx::query!(...)` → `error!` + 500。
 - 写静默清单 42 处 / 32 文件 → 37 处 / 29 文件（A 25 / B 12）；池 585 / 580 / P0 0 / P1 2。
 
+## v357（帮助中心两处计数自增显式降级，585/580，PR #1430）
+
+- `help/faq.rs`（FAQ views +1）、`help/guide.rs`（guides.lessons_count +1）：`let _ = sqlx::query!(…)` → `if let Err { warn! }` 显式降级（主数据已成功，计数偏差不回 500）。
+- 写静默清单 37 处 / 29 文件 → 35 处 / 27 文件（A 23 / B 12）；池 585 / 580 / P0 0 / P1 2。
+

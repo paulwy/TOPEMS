@@ -3417,6 +3417,24 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - MES `material_bom` 三文件归零。
 - spec 未改；池 v356 585 / 580；`topems-mes` 528 组测全过。
 
+## 第一百三十一批：帮助中心两处计数自增显式降级（v357，PR #1430）
+
+### 处理
+
+| 文件 | 写入 | 处理 |
+|---|---|---|
+| `help/faq.rs::get_faq_detail` | `core_faqs.views + 1` | `warn!` 降级（FAQ 正文已读成功，计数偏差不影响内容） |
+| `help/guide.rs::add_lesson` | `core_guides.lessons_count + 1` | `warn!` 降级（课程已 INSERT 成功，计数偏差不该让用户重试造成重复建课） |
+
+两处都改为 `if let Err(e) = sqlx::query!(…).await { warn!(…) }`。这里不选 500 的原因写进了提交说明：主数据读写在同一事务内已成功，计数只影响列表数字展示；返回 500 会诱导用户对已成功的操作重试，反而制造重复数据。
+
+### 本批结论（第一百三十一批）
+
+- 写静默清单：37 处 / 29 文件（A 25 / B 12）→ **35 处 / 27 文件（A 23 / B 12）**。
+- portal help 两文件归零。
+- `topems-portal` 358 组测：357 过 / 1 环境性失败（`retired_routes::router_builds_after_retirement`，`TOPEMS_TEST_DSN` 未设置导致 panic）。
+- spec 未改；池 v357 585 / 580。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
