@@ -2195,3 +2195,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `finance/src/modules/mod.rs::set_opening_balance`：覆盖写前软删旧期初余额的 `let _ =` → 失败即 500 中止，避免旧行残留与新行重复计入。
 - 写静默清单 7 处 / 6 文件 → 6 处 / 5 文件（A 4 / B 2）。池 585 / 580 / P0 0 / P1 2。
+
+## v365（pm 文档版本主表回写按 500 收口并补契约，585/580，PR #1455）
+
+- `pm/src/modules/document.rs::create_document_version`：版本行插入后回写主表 version/file_path 的 `let _ =` → 失败即 500（RLS 事务随之回滚）。
+- 同时补该 op 的 500 响应注释并写回 `docs/api/openapi.json`。
+- 写静默清单 6 处 / 5 文件 → 5 处 / 4 文件（A 3 / B 2）；pm 清零。池 585 / 580 / P0 0 / P1 2。
