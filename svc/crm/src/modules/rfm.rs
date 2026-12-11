@@ -400,13 +400,17 @@ pub async fn analyze_rfm(
 
     // 缓存结果到 rfm_results 表（先删后插）
     let now = chrono::Utc::now();
-    let _ = sqlx::query("DELETE FROM crm.rfm_results WHERE tenant_id = $1")
+    if let Err(e) = sqlx::query("DELETE FROM crm.rfm_results WHERE tenant_id = $1")
         .bind(tenant_id)
         .execute(&mut **txn)
-        .await;
+        .await
+    {
+        tracing::error!("清理旧 RFM 结果失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("RFM 结果缓存失败".to_string()));
+    }
 
     for rec in &records {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             r#"
             INSERT INTO crm.rfm_results
                 (tenant_id, customer_id, recency_days, frequency, monetary,
@@ -428,7 +432,11 @@ pub async fn analyze_rfm(
         .bind(now)
         .bind(now)
         .execute(&mut **txn)
-        .await;
+        .await
+        {
+            tracing::error!("缓存 RFM 结果失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("RFM 结果缓存失败".to_string()));
+        }
     }
 
     if let Some(t) = guard.take() {

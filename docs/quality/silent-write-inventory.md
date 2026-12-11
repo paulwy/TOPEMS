@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：92 处 / 67 个文件（A 类 56，B 类 36）
+## 现状：89 处 / 65 个文件（A 类 53，B 类 36）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -19,7 +19,6 @@
 | 处数 | 文件 |
 |---:|---|
 | 2 | `svc/ai/src/modules/chat_conversations.rs` |
-| 2 | `svc/crm/src/modules/rfm.rs` |
 | 2 | `svc/finance/src/services/finance/voucher_generation.rs` |
 | 2 | `svc/gis/src/modules/spatial.rs` |
 | 2 | `svc/hrm/src/services/employee_service.rs` |
@@ -46,7 +45,6 @@
 | 1 | `svc/ai/src/handlers/model_admin_handlers.rs` |
 | 1 | `svc/ai/src/services/recommendation.rs` |
 | 1 | `svc/analytics/src/modules/report/subscription.rs` |
-| 1 | `svc/crm/src/modules/aftersales.rs` |
 | 1 | `svc/erp/src/modules/master_data_lifecycle.rs` |
 | 1 | `svc/erp/src/modules/master_data_quality_rules.rs` |
 | 1 | `svc/erp/src/modules/master_data_version.rs` |
@@ -58,15 +56,14 @@
 | 1 | `svc/mes/src/modules/material_bom/issue_handlers.rs` |
 | 1 | `svc/mobile/src/modules/app_settings.rs` |
 | 1 | `svc/mobile/src/modules/barcode_scanner.rs` |
+| 1 | `svc/mobile/src/modules/oa.rs` |
+| 1 | `svc/mobile/src/modules/offline.rs` |
 
 ## 明细（A 类）
 
 | 文件:行 | 语句 |
 |---|---|
 | `svc/ai/src/services/recommendation.rs:488` | `let _ = sqlx::query(` |
-| `svc/crm/src/modules/aftersales.rs:147` | `let _ = sqlx::query(` |
-| `svc/crm/src/modules/rfm.rs:403` | `let _ = sqlx::query("DELETE FROM crm.rfm_results WHERE tenant_id = $1")` |
-| `svc/crm/src/modules/rfm.rs:409` | `let _ = sqlx::query(` |
 | `svc/erp/src/modules/master_data_lifecycle.rs:81` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/erp/src/modules/master_data_quality_rules.rs:717` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/erp/src/modules/master_data_version.rs:346` | `let _ = sqlx::query(` |
