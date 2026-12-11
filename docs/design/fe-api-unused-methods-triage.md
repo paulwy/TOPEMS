@@ -3640,6 +3640,22 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 第八十三批登记的 `get_tenant_users` 9 处 warn 降级已全部消除（该文件不再有「失败当空数据」分支）。
 - `topems-unified-core` 1182 项 1179 过 / 3 既有失败 / 172 skipped；池 v369 585 / 580 / P0 0 / P1 2；DB 静默 0 处 / 0 文件。
 
+## 第一百四十四批：hrm 员工敏感字段解密失败按语义分流（v370，PR #1475）
+
+`hrm/src/services/employee_service.rs` 4 处 `let _ = employee.decrypt_fields(&self.encryption)`。`decrypt_fields` 逐字段解密、失败字段保留密文 JSON，于是接口把 `{"iv":…,"ct":…}` 当明文返回，前端显示乱码且无任何日志。
+
+### 处理
+
+- `get_employee`（纯读）→ 失败 `error!` + 500「获取员工失败：敏感字段解密失败」。
+- `update_employee` 读旧行 `existing` → `warn!`（旧行本就是密文，UPDATE 原样写回不会损坏数据，只影响响应展示）。
+- `create_employee` / `update_employee` 成功响应 → `warn!`（主数据已落库，回 500 会诱导重试造成重复创建）。
+- 契约同步：`get_employee` 原只声明 200/401/403/404、实现却能 500，补 `(status = 500, …)` 并写回 `docs/api/openapi.json`（paths/ops 仍 4258/5785）。
+
+### 本批结论（第 144 批）
+
+- 登记的「`hrm/employee_service.rs` 4 处 decrypt 静默」已全部消除。
+- `topems-hrm` 678 测全过；写静默清单仍 2 处 / 1 文件（integration 假实现豁免）；池 v370 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
