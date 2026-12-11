@@ -3531,6 +3531,21 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `topems-search` 295 测全过。
 - spec 未改；池 v362 585 / 580 / P0 0 / P1 2。
 
+## 第一百三十七批：srm 供应商同步死信写入按 warn 收口（v363，PR #1449）
+
+`srm/src/modules/supplier.rs` 的 `spawn_srm_supplier_to_mdm` 后台任务里，upsert `master_data.mdm_suppliers` 失败后写 `mdm_sync_dead_letter` 的 `let _ =` 改为显式处理，死信写入自身失败时 `tracing::warn!`。
+
+### 处理
+
+- 死信 `INSERT`：`if let Err(dl) = sqlx::query(...).execute(&mut scope).await { warn!(...supplier_no, dl) }`。
+- 语义取舍：死信是这条 srm→mdm 同步链路最后的兜底；原写法一旦死信也写失败，upsert 失败与死信失败都无痕迹，只能靠人工对账发现丢数。tokio 后台任务无请求方可回，故改可观测而非 500。
+
+### 本批结论（第 137 批）
+
+- 写静默清单：8 处 / 7 文件（A 6 / B 2）→ **7 处 / 6 文件（A 5 / B 2）**，srm 清零。
+- `topems-srm` 1105 测全过。
+- spec 未改；池 v363 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
