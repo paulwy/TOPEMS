@@ -2782,6 +2782,24 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 
 写静默存量 176/94 → **171/93**（A 94 / B 77）。无 spec 改动。
 
+## 第九十四批：搜索模块后台写入与清空最近搜索静默收口（v320，PR #1362）
+
+### 处理
+
+`svc/search/src/handlers.rs`（5 处）：
+
+1. `tokio::spawn` 内 fire-and-forget 三条：`search_recent` upsert、`search_logs` 插入、该事务 `commit`。后台任务不能影响主响应，但失败必须可观测，统一改 `if let Err(e) = … { tracing::warn!(error = %e, "…（后台 fire-and-forget）"); }`。
+2. `clear_recent` 四处假成功：
+   - `let Some(txn) = guard.as_mut() else { return api_success("cleared") }` → `tracing::error!` + `ApiResponse::server_error`（500）。
+   - `let Ok(mut scope) = db.scope_with(txn).await else { return api_success("cleared") }` → `match`，失败 `tracing::error!` + 500。
+   - `let _ = sqlx::query("DELETE FROM public.search_recent …")` → `if let Err` + `error!` + 500。
+   - `let _ = scope.commit().await` → `if let Err` + `error!` + 500。
+3. utoipa 注解给 `DELETE /api/search/recent` 补 500，`docs/api/openapi.json` 同步补该响应（规模 4257/5784 不变）。
+
+### 本批结论（第 94 批）
+
+写操作静默 171 处/93 文件 → **166 处/92 文件**（A 类 91 / B 类 75）。`svc/search` 本模块写静默归零；`list_recent` 的 `unwrap_or_else` 保留（源码注释明确「最近搜索为 best-effort 读」，属有意降级且带 `tracing::error!`）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v320 585/580（P0 0 / P1 2）、nextest topems-search 295 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
