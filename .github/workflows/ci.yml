@@ -3283,6 +3283,10 @@ jobs:
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     timeout-minutes: 20
+    env:
+      # [K38] 本 job 不安装 sccache；全局 RUSTC_WRAPPER=sccache 会让 rust-affected 的
+      # 自证在托管 runner 上直接 `could not execute process sccache ... (os error 2)`。
+      RUSTC_WRAPPER: ''
     steps:
       - uses: actions/checkout@v5
         with:
