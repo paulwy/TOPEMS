@@ -893,10 +893,10 @@ pub async fn clear_recent(
         .await
     {
         tracing::error!(error = %e, "清空最近搜索删除失败");
-        return ApiResponse::server_error("清空最近搜索失败");
-    }
-    if let Err(e) = scope.commit().await {
-        tracing::error!(error = %e, "清空最近搜索事务提交失败");
+        // 就地中止：取回并丢弃请求事务（drop 即 ROLLBACK），不让 5xx 把它带到
+        // 中间件的回滚分支，避免「删了又回滚」看起来像一次成功的清理。
+        drop(scope);
+        guard.take();
         return ApiResponse::server_error("清空最近搜索失败");
     }
     api_success("cleared".to_string())
