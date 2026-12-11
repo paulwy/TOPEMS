@@ -1271,7 +1271,7 @@ pub async fn create_validation(
     .await;
 
     if req.conclusion == "pass" || req.conclusion == "合格" {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE qa_lims_test_methods SET validated = true, validated_at = $2::timestamptz, validated_by = $3, updated_at = NOW() WHERE id = $1 AND tenant_id = $4"
         )
         .bind(method_id)
@@ -1279,7 +1279,11 @@ pub async fn create_validation(
         .bind(&req.validated_by)
         .bind(ctx.tenant_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("回写方法验证状态失败: {}", e);
+            return ApiResponse::server_error("回写方法验证状态失败");
+        }
     }
 
     match row {
@@ -1463,7 +1467,7 @@ pub async fn create_new_version(
     let change_log = req.get("change_log").and_then(|v| v.as_str());
     let version_description = req.get("version_description").and_then(|v| v.as_str());
 
-    let _ = sqlx::query(
+    if let Err(e) = sqlx::query(
         r#"
         INSERT INTO qa_lims_method_versions (method_id, version, version_description, change_log, is_current, created_at, tenant_id)
         VALUES ($1, $2, $3, $4, false, NOW(), $5)
@@ -1475,7 +1479,11 @@ pub async fn create_new_version(
     .bind(change_log)
     .bind(ctx.tenant_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("写入方法版本历史失败: {}", e);
+        return ApiResponse::server_error("写入方法版本历史失败");
+    }
 
     let row = sqlx::query(
         r#"

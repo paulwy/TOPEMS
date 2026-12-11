@@ -3261,6 +3261,30 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 83 处/62 文件 → **81 处/61 文件**（A 类 47 → 45 / B 类 36 不变）。spec 无需改动。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v348 585/580。nextest topems-integration 327 跑 323 过 / 4 失败（`qms_lims_ehs` 2 项 × lib/bin，既有内部端点 404 环境失败）。
 
+## 第一百二十三批：LIM S 样品状态回写与方法验证/版本留痕收口（v349，PR #1412）
+
+### 处理
+
+`svc/lims/src/modules/sample.rs`：
+
+- `record_lifecycle_event`：生命周期记录 INSERT 成功后回写 `qa_lab_samples.status`，UPDATE 失败被吞 → 事件日志说「已记录阶段」，样品状态却没变，列表与详情对不上。改 `error!` + 500。
+- `transition_sample_stage`：同上，阶段转换记录写入后回写样品状态失败被吞 → 「转换成功」但样品仍在旧阶段。改 `error!` + 500。
+
+`svc/lims/src/modules/sample_barcode.rs::scan_barcode`：
+
+- `receive` 扫码后回写 `status='received'`、`destroy` 扫码后回写 `status='destroyed'`，两处 UPDATE 失败被吞。原来靠后面的 `commit()` 兜底，但事务已 aborted，用户只看到「条码扫描登记失败」而不知是状态回写环节。改 `error!` + 500（两处独立消息）。
+
+`svc/lims/src/modules/test_method.rs`：
+
+- `create_validation`：结论为 pass/合格时回写 `qa_lims_test_methods.validated = true / validated_at / validated_by`，失败被吞 → 验证记录 completed 但方法未标记已验证。改 `error!` + 500。
+- `create_new_version`：先 INSERT `qa_lims_method_versions` 历史（`is_current=false`），失败被吞 → 方法版本号被更新却没有历史留痕，审计断链。改 `error!` + 500。
+
+以上 op 的 500 均已在注解与 spec 中（`scan_barcode__lims_barcodes_scan`、`record_lifecycle_event__lims_samples_lifecycle`、`transition_sample_stage`、`create_validation`、`create_new_version__lims_test_methods_by_id_new_version`），本批未改契约。
+
+### 本批结论（第 123 批）
+
+写操作静默 81 处/61 文件 → **75 处/58 文件**（A 类 45 → 39 / B 类 36 不变）。spec 无改动。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v349 585/580、nextest topems-lims 319 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

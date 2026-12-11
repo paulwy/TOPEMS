@@ -2106,3 +2106,10 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `external_erp.rs` 同步任务日志状态 UPDATE 改 warn 显形（此前同步日志永远停在 running）；连接 last_sync_at 回写改 warn。
 - 登记：`handlers/conversion_rules.rs::execute_conversion_rule_api` 为假实现（无字段映射/转换，直接返回 success），两处静默未改。
 - 写静默总量 83/62 → 81/61（A 45 / B 36）。
+
+## v349（LIMS 样品状态回写与方法验证/版本留痕收口，585/580，PR #1412）
+
+- `modules/sample.rs` 生命周期记录与阶段转换后回写样品状态的两处 UPDATE 改真实 500。
+- `modules/sample_barcode.rs` 扫码 receive/destroy 后回写样品状态的两处改真实 500。
+- `modules/test_method.rs` 验证通过回写 validated、新版本历史 INSERT 两处改真实 500。
+- 写静默总量 81/61 → 75/58（A 39 / B 36）。

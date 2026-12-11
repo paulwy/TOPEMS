@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：81 处 / 61 个文件（A 类 45，B 类 36）
+## 现状：75 处 / 58 个文件（A 类 39，B 类 36）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -20,9 +20,6 @@
 |---:|---|
 | 2 | `svc/ai/src/modules/chat_conversations.rs` |
 | 2 | `svc/integration/src/handlers/conversion_rules.rs` |
-| 2 | `svc/lims/src/modules/sample.rs` |
-| 2 | `svc/lims/src/modules/sample_barcode.rs` |
-| 2 | `svc/lims/src/modules/test_method.rs` |
 | 2 | `svc/mes/src/modules/material_bom/bom_handlers.rs` |
 | 2 | `svc/mes/src/modules/material_bom/return_handlers.rs` |
 | 2 | `svc/mobile/src/modules/media.rs` |
@@ -58,6 +55,9 @@
 | 1 | `svc/mobile/src/modules/photo_upload.rs` |
 | 1 | `svc/mobile/src/modules/shortcut.rs` |
 | 1 | `svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs` |
+| 1 | `svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs` |
+| 1 | `svc/plugin-registry/src/modules/plugin/handlers/versioning.rs` |
+| 1 | `svc/pm/src/modules/document.rs` |
 
 ## 明细（A 类）
 
@@ -74,12 +74,6 @@
 | `svc/lims/src/modules/instrument.rs:878` | `let _ = sqlx::query(` |
 | `svc/lims/src/modules/instrument_data/collection_tasks.rs:140` | `let _ = sqlx::query(` |
 | `svc/lims/src/modules/report.rs:339` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/sample.rs:1213` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/sample.rs:1372` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/sample_barcode.rs:934` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/sample_barcode.rs:943` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/test_method.rs:1274` | `let _ = sqlx::query(` |
-| `svc/lims/src/modules/test_method.rs:1466` | `let _ = sqlx::query(` |
 | `svc/mes/src/modules/material_bom/bom_handlers.rs:641` | `let _ = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)` |
 | `svc/mes/src/modules/material_bom/bom_handlers.rs:662` | `let _ = sqlx::query!(` |
 | `svc/mes/src/modules/material_bom/issue_handlers.rs:132` | `let _ = sqlx::query!(` |

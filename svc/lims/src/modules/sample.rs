@@ -1210,13 +1210,17 @@ pub async fn record_lifecycle_event(
 
     match row {
         Ok(r) => {
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 "UPDATE public.qa_lab_samples SET status = $2, updated_at = NOW() WHERE id = $1",
             )
             .bind(sample_id)
             .bind(lifecycle_stage.as_db_str())
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("回写样品状态失败: {}", e);
+                return ApiResponse::server_error("回写样品状态失败");
+            }
 
             if let Err(e) = scope.commit().await {
                 tracing::error!("[lims] 记录生命周期事件事务提交失败: {}", e);
@@ -1369,13 +1373,17 @@ pub async fn transition_sample_stage(
 
     match row {
         Ok(r) => {
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 "UPDATE public.qa_lab_samples SET status = $2, updated_at = NOW() WHERE id = $1",
             )
             .bind(sample_uuid)
             .bind(target_stage.as_db_str())
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("回写样品状态失败: {}", e);
+                return ApiResponse::server_error("回写样品状态失败");
+            }
 
             if let Err(e) = scope.commit().await {
                 tracing::error!("[lims] 样品阶段转换事务提交失败: {}", e);
