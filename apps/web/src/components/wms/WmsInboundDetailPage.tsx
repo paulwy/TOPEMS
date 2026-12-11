@@ -209,9 +209,13 @@ export default function WmsInboundDetailPage() {
       {
         id: 'approved',
         title: i18n.t('pages.wms_inbound_detail_page.k21'),
-        description: order.approved_by
-          ? i18n.t('wms:wms_inbound_detail_page.v0_0', { v0: order.approved_by })
-          : undefined,
+        // 优先显示后端解析出的姓名，缺失时回退 uuid（老数据/解析失败）
+        description:
+          order.approved_by_name || order.approved_by
+            ? i18n.t('wms:wms_inbound_detail_page.v0_0', {
+                v0: order.approved_by_name || order.approved_by,
+              })
+            : undefined,
         status: order.approved_at ? 'completed' : 'pending',
         time: order.approved_at ? formatDateTime(order.approved_at) : undefined,
       },

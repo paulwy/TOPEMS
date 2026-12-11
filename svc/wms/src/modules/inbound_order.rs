@@ -129,6 +129,7 @@ pub async fn list_inbound_orders(
     Extension(claims): Extension<Claims>,
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -215,6 +216,18 @@ pub async fn list_inbound_orders(
             .await;
 
             let total = count_result.unwrap_or(0);
+
+            // 姓名解析走 IAM 只读接口，先释放 RLS 事务锁，避免外部 HTTP 占着事务。
+            drop(guard);
+            let mut orders = orders;
+            let approver_ids: Vec<Uuid> = orders.iter().filter_map(|row| row.approved_by).collect();
+            let approver_names =
+                crate::shared::user_directory::resolve_names(&headers, &approver_ids).await;
+            for row in &mut orders {
+                row.approved_by_name = row
+                    .approved_by
+                    .and_then(|id| approver_names.get(&id).cloned());
+            }
 
             ApiResponse::success(
                 serde_json::json!({
@@ -423,6 +436,7 @@ pub async fn get_inbound_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
 ) -> ApiResponse<InboundOrder> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -466,7 +480,16 @@ pub async fn get_inbound_order(
     .await;
 
     match result {
-        Ok(Some(order)) => ApiResponse::success(order, "获取入库订单成功"),
+        Ok(Some(mut order)) => {
+            drop(guard);
+            let approver_ids: Vec<Uuid> = order.approved_by.into_iter().collect();
+            let approver_names =
+                crate::shared::user_directory::resolve_names(&headers, &approver_ids).await;
+            order.approved_by_name = order
+                .approved_by
+                .and_then(|id| approver_names.get(&id).cloned());
+            ApiResponse::success(order, "获取入库订单成功")
+        }
         Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("入库订单不存在".to_string())),
         Err(e) => {
             tracing::error!("获取入库订单失败: {}", e);
