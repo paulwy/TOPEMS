@@ -503,7 +503,10 @@ pub async fn toggle_subscription(
     match result {
         Ok(Some(row)) => {
             let enabled = row.enabled.unwrap_or(false);
-            let _ = tx.commit().await;
+            // 开关状态必须真落库，否则前端看到已切换、刷新后回原状
+            if let Err(e) = tx.commit().await {
+                return err_json(500, &format!("Failed to commit subscription toggle: {}", e));
+            }
             Json(serde_json::json!({
                 "success": true,
                 "message": format!("Subscription {}d", if enabled { "enable" } else { "disable" }),
