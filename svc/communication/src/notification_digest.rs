@@ -634,11 +634,14 @@ pub async fn send_digest(
             .bind(tenant_id)
             .execute(&mut scope)
             .await;
-            if let Ok(r) = r {
-                inserted += i64::try_from(r.rows_affected()).unwrap_or(i64::MAX);
+            match r {
+                Ok(r) => inserted += i64::try_from(r.rows_affected()).unwrap_or(i64::MAX),
+                Err(e) => {
+                    tracing::error!(error = %e, "单条通知写入失败（继续其余收件人）");
+                }
             }
         }
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "public",
             "INSERT INTO public.core_notification_digest_history (digest_id, item_count, recipient_count, status) VALUES ($1, $2, $3, 'sent')"
         ))
@@ -646,14 +649,22 @@ pub async fn send_digest(
         .bind(max_items)
         .bind(i32::try_from(recipients.len()).unwrap_or(i32::MAX))
         .execute(&mut scope)
-        .await;
-        let _ = sqlx::query(only_own_schema_query!(
+        .await
+        {
+            tracing::error!(error = %e, "写入摘要发送历史失败");
+            return fail(500, "写入摘要发送历史失败");
+        }
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "public",
             "UPDATE public.core_notification_digests SET last_sent_at = now(), updated_at = now() WHERE id = $1"
         ))
         .bind(did)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "更新摘要最近发送时间失败");
+            return fail(500, "更新摘要最近发送时间失败");
+        }
         ok(json!({ "sent_count": inserted }))
     })
 }
@@ -1058,17 +1069,24 @@ pub async fn send_scheduled(
             .bind(tenant_id)
             .execute(&mut scope)
             .await;
-            if let Ok(r) = r {
-                sent += i64::try_from(r.rows_affected()).unwrap_or(i64::MAX);
+            match r {
+                Ok(r) => sent += i64::try_from(r.rows_affected()).unwrap_or(i64::MAX),
+                Err(e) => {
+                    tracing::error!(error = %e, "单条通知写入失败（继续其余收件人）");
+                }
             }
         }
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "public",
             "UPDATE public.core_notification_scheduled SET status = 'sent', sent_at = now(), updated_at = now() WHERE id = $1"
         ))
         .bind(sid)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "更新定时通知发送状态失败");
+            return fail(500, "更新定时通知发送状态失败");
+        }
         ok(json!({ "sent_count": sent }))
     })
 }

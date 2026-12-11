@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（scm 供应商挂料保存点语句收口，585/580，PR #1378）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（communication 摘要/定时通知写结果收口，585/580，PR #1379）
+
+- `svc/communication/src/notification_digest.rs` 3 处丢弃 SQL 改真实 500（发送历史、last_sent_at、scheduled 置 sent），逐收件人插入改 match + 日志。
+- 写静默总量 141/86 → 138/85（A 75 / B 63）。
+
+scm 供应商挂料保存点语句收口，585/580，PR #1378）
 
 - `svc/scm/src/modules/supplier_material_seed.rs` 4 处 SAVEPOINT 的 RELEASE / ROLLBACK TO 结果丢弃改真实 500。
 - 写静默总量 145/87 → 141/86（A 78 / B 63）。

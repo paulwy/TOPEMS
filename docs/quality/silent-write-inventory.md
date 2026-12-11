@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：141 处 / 86 个文件（A 类 78，B 类 63）
+## 现状：138 处 / 85 个文件（A 类 75，B 类 63）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -18,7 +18,6 @@
 
 | 处数 | 文件 |
 |---:|---|
-| 3 | `svc/communication/src/notification_digest.rs` |
 | 3 | `svc/erp/src/modules/master_data_conflict.rs` |
 | 3 | `svc/lims/src/modules/proficiency_testing.rs` |
 | 3 | `svc/mobile/src/modules/document.rs` |
@@ -58,6 +57,7 @@
 | 2 | `svc/scm/src/modules/po_health_supplier_receipt.rs` |
 | 2 | `svc/scm/src/modules/price_comparison.rs` |
 | 2 | `svc/search/src/projection.rs` |
+| 2 | `svc/unified-core/src/modules/file/upload.rs` |
 
 ## 明细（A 类）
 
@@ -75,9 +75,6 @@
 | `svc/communication/src/notification.rs:3854` | `let _ = sqlx::query(` |
 | `svc/communication/src/notification_batch.rs:153` | `let _ = sqlx::query(` |
 | `svc/communication/src/notification_batch.rs:194` | `let _ = sqlx::query(` |
-| `svc/communication/src/notification_digest.rs:641` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/communication/src/notification_digest.rs:650` | `let _ = sqlx::query(only_own_schema_query!(` |
-| `svc/communication/src/notification_digest.rs:1065` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/communication/src/notification_webhook.rs:747` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/communication/src/notification_webhook.rs:756` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/crm/src/modules/aftersales.rs:147` | `let _ = sqlx::query(` |
