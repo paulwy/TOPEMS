@@ -3190,6 +3190,21 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 98 处/70 文件 → **92 处/67 文件**（A 类 62 → 56 / B 类 36 不变）。spec 无需改动（`run_comparison`、`drill_down`、`roll_up` 已有 500）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v343 585/580、nextest topems-analytics 全过。
 
+## 第一百一十八批：crm RFM 缓存与退款金额重算收口（v344，PR #1404）
+
+### 处理
+
+`svc/crm/src/modules/rfm.rs::analyze_rfm`：先清旧缓存（`DELETE FROM crm.rfm_results`）再逐条 INSERT 新结果，两处 `let _ =` 都被吞。缓存写失败时事务已 aborted，最终只会返回「事务提交失败」，用户也拿不到明确的「RFM 结果缓存失败」。两处改 `error!` + `ApiResponse::from(TopemsError::Internal("RFM 结果缓存失败"))`。
+
+`svc/crm/src/modules/aftersales.rs`：
+
+- 新增退换明细后自动重算 `refund_amount` 的 `let _ = recalculate_refund_amount(...)` 被吞，明细已入库但退款金额仍是旧值，对账会错。改 `if let Err(e)` + `error!` + 500（事务回滚，不留金额不一致的明细）。
+- `recalculate_refund_amount` 内的 UPDATE 写成 `let _ = sqlx::query(...).await?`，错误其实已由 `?` 传播，属 A 类误报口径；去掉多余的 `let _ =`，语义不变、不再被巡检计入。
+
+### 本批结论（第 118 批）
+
+写操作静默 92 处/67 文件 → **89 处/65 文件**（A 类 56 → 53 / B 类 36 不变）。spec 无需改动（`/api/crm/rfm/analyze`、`/api/crm/returns/{id}/items` 已有 500）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v344 585/580、nextest topems-crm 1070 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

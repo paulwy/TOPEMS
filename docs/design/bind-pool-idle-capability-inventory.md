@@ -2078,3 +2078,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `bi/dataset.rs` 两处 `sqlx::query("ROLLBACK")` 判为 A 类误报（只读事务连接复位），改显式 warn 并停止计入。
 - 顺带修复本文件 v319–v342 节标题被挤成一行的结构损坏，按正文块重建独立标题。
 - 写静默总量 98/70 → 92/67（A 56 / B 36）。
+
+## v344（crm RFM 缓存与退款金额重算收口，585/580，PR #1404）
+
+- `modules/rfm.rs` 清旧缓存 DELETE + 逐条 INSERT 两处改真实 500（「RFM 结果缓存失败」）。
+- `modules/aftersales.rs` 明细入库后重算 refund_amount 被吞改真实 500；`recalculate_refund_amount` 内 `let _ = …await?` 属误报口径，去掉 `let _ =`。
+- 写静默总量 92/67 → 89/65（A 53 / B 36）。
