@@ -30,7 +30,7 @@
 // =============================================================================
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,10 +107,19 @@ if (changed.some((f) => GLOBAL_RE.test(f))) {
 }
 
 let meta;
+// 自证专用接缝：`TOPEMS_AFFECTED_MANIFEST` 指向一份 cargo metadata 形状的 fixture，
+// 用它替代 `cargo metadata`。Gate ST 的 job 只装 node/pnpm、没有 Rust 工具链，
+// 直接跑 cargo 会失败并回落 workspace —— 自证里「该收窄」的两项因此恒红（K49）。
+// 生产路径不设这个变量，行为完全不变；fixture 里的 `__CWD__` 会被替换成临时仓路径。
+const metaFixture = process.env.TOPEMS_AFFECTED_MANIFEST;
 try {
-  meta = JSON.parse(
-    run('cargo', ['metadata', '--format-version', '1', '--manifest-path', path.join(SCRIPT_ROOT, 'Cargo.toml')]),
-  );
+  if (metaFixture) {
+    meta = JSON.parse(readFileSync(metaFixture, 'utf8').split('__CWD__').join(process.cwd()));
+  } else {
+    meta = JSON.parse(
+      run('cargo', ['metadata', '--format-version', '1', '--manifest-path', path.join(SCRIPT_ROOT, 'Cargo.toml')]),
+    );
+  }
 } catch {
   emit(null);
   process.exit(0);
@@ -184,9 +193,26 @@ function runSelftest() {
     GIT_COMMITTER_NAME: 'selftest', GIT_COMMITTER_EMAIL: 'selftest@local',
   };
   const git = (...a) => execFileSync('git', ['-C', tmp, ...a], { encoding: 'utf8', env }).trim();
+  // 自证不依赖本机 Rust：用 fixture 顶掉 `cargo metadata`（Gate ST 的 job 没有 cargo）。
+  const metaDir = mkdtempSync(path.join(os.tmpdir(), 'rust-affected-meta-'));
+  const metaFixture = path.join(metaDir, 'meta.json');
+  writeFileSync(metaFixture, JSON.stringify({
+    workspace_root: '__CWD__',
+    // 必须给足包数：affected*2 >= total 会回落 workspace（全量保护），只放一个包时
+    // 自证里的「该收窄」项会永远判成回落，测不出真行为。
+    packages: [
+      { id: 'topems-crm 0.1.0', name: 'topems-crm', manifest_path: '__CWD__/svc/crm/Cargo.toml' },
+      ...Array.from({ length: 7 }, (_, i) => ({
+        id: `filler${i} 0.1.0`, name: `filler${i}`, manifest_path: `__CWD__/svc/filler${i}/Cargo.toml`,
+      })),
+    ],
+    resolve: { nodes: [{ id: 'topems-crm 0.1.0', deps: [] }] },
+  }));
   const invoke = (args) => {
     try {
-      return { rc: 0, out: execFileSync(process.execPath, [fileURLToPath(import.meta.url), ...args], { encoding: 'utf8', cwd: tmp }).trim() };
+      return { rc: 0, out: execFileSync(process.execPath, [fileURLToPath(import.meta.url), ...args], {
+        encoding: 'utf8', cwd: tmp, env: { ...process.env, TOPEMS_AFFECTED_MANIFEST: metaFixture },
+      }).trim() };
     } catch (e) {
       return { rc: e.status ?? 1, out: `${e.stdout ?? ''}${e.stderr ?? ''}`.trim() };
     }
@@ -255,6 +281,7 @@ function runSelftest() {
   check('无共同祖先仍能收窄（两点差分）', r.rc === 0 && r.out !== 'workspace' && r.out.split(',').includes('topems-crm'), r.out || `rc=${r.rc}`);
 
   rmSync(tmp, { recursive: true, force: true });
+  rmSync(metaDir, { recursive: true, force: true });
 
   const failed = results.filter((x) => !x.ok);
   console.log(`[rust-affected][selftest] 自证 ${results.length} 项，失败 ${failed.length} 项`);
