@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：42 处 / 32 个文件（A 类 30，B 类 12）
+## 现状：38 处 / 29 个文件（A 类 26，B 类 12）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -26,7 +26,6 @@
 | 2 | `svc/scm/src/modules/price_comparison.rs` |
 | 2 | `svc/search/src/projection.rs` |
 | 2 | `svc/unified-core/src/modules/file/upload.rs` |
-| 2 | `svc/unified-core/src/modules/flow/form.rs` |
 | 2 | `svc/unified-core/src/modules/iam/auth.rs` |
 | 1 | `svc/ai/src/handlers/model_admin_handlers.rs` |
 | 1 | `svc/ai/src/services/recommendation.rs` |
@@ -45,8 +44,6 @@
 | 1 | `svc/srm/src/modules/supplier.rs` |
 | 1 | `svc/unified-core/src/modules/audit/audit_query.rs` |
 | 1 | `svc/unified-core/src/modules/automation/mod.rs` |
-| 1 | `svc/unified-core/src/modules/flow/form_instance.rs` |
-| 1 | `svc/unified-core/src/modules/flow/variable.rs` |
 | 1 | `svc/unified-core/src/modules/iam/role.rs` |
 | 1 | `svc/unified-core/src/modules/iam/user/access_log.rs` |
 | 1 | `svc/unified-core/src/modules/iam/user/models.rs` |
@@ -78,10 +75,6 @@
 | `svc/unified-core/src/modules/automation/mod.rs:810` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/file/upload.rs:235` | `let _ = sqlx::query("ROLLBACK TO SAVEPOINT file_upload")` |
 | `svc/unified-core/src/modules/file/upload.rs:444` | `let _ = sqlx::query("ROLLBACK TO SAVEPOINT file_upload")` |
-| `svc/unified-core/src/modules/flow/form.rs:611` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/form.rs:916` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/form_instance.rs:121` | `let _ = sqlx::query(` |
-| `svc/unified-core/src/modules/flow/variable.rs:141` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/auth.rs:1945` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/auth.rs:2073` | `let _ = sqlx::query(` |
 | `svc/unified-core/src/modules/iam/role.rs:326` | `let _ = sqlx::query(` |

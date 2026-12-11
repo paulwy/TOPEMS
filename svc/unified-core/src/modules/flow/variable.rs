@@ -138,7 +138,7 @@ pub(crate) async fn upsert_variable(
 ) -> Result<Option<VariableRow>, sqlx::Error> {
     let vt = value_type.unwrap_or_else(|| infer_value_type(&value));
     // 先写历史（旧值快照）
-    let _ = sqlx::query(
+    sqlx::query(
         r#"INSERT INTO public.core_flow_variable_history (tenant_id, variable_id, var_key, var_value, value_type, changed_by)
            SELECT (NULLIF(current_setting('app.tenant_id', true), ''))::uuid,
                   id, var_key, var_value, value_type, NULL
@@ -155,7 +155,7 @@ pub(crate) async fn upsert_variable(
     .bind(workflow_id)
     .bind(key)
     .execute(&mut *tx)
-    .await;
+    .await?;
 
     sqlx::query_as::<_, VariableRow>(
         r#"INSERT INTO public.core_flow_variables (tenant_id, scope, instance_id, task_id, workflow_id, var_key, var_value, value_type)

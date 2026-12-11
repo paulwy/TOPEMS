@@ -608,7 +608,7 @@ pub async fn publish_form(
         let layout: Option<Value> = cur.try_get("layout").ok();
         let version: String = cur.get("version");
         // 发布即落一条版本快照，后续回滚有据可依。
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "INSERT INTO public.core_form_definition_versions (form_id, version, name, fields, layout, status, isactive, change_note, created_by) \
              VALUES ($1, $2, $3, $4, $5, 'published', TRUE, 'publish', $6)",
         )
@@ -619,7 +619,11 @@ pub async fn publish_form(
         .bind(layout.as_ref())
         .bind(user_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("publish_form 版本快照写入失败: {}", e);
+            return fail(500, "写入表单版本快照失败");
+        }
         match sqlx::query(
             "UPDATE public.core_form_definitions SET status = 'published', isactive = TRUE, updated_at = now() \
              WHERE id = $1 RETURNING id, name, description, category, fields, layout, isactive, status, version, workflow_id, created_by, created_at, updated_at",
@@ -913,7 +917,7 @@ pub async fn rollback_version(
         let layout: Option<Value> = ver.try_get("layout").ok();
         // 回滚不覆盖历史：把目标版本内容写成一条新版本，主表更新到该内容。
         let new_version = bump_version(&src_version);
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "INSERT INTO public.core_form_definition_versions (form_id, version, name, fields, layout, status, isactive, change_note, created_by) \
              VALUES ($1, $2, $3, $4, $5, 'rollback', FALSE, $6, $7)",
         )
@@ -925,7 +929,11 @@ pub async fn rollback_version(
         .bind(format!("rollback to {src_version}"))
         .bind(user_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("rollback_version 版本记录写入失败: {}", e);
+            return fail(500, "写入回滚版本记录失败");
+        }
         match sqlx::query(
             "UPDATE public.core_form_definitions SET fields = $2, layout = $3, version = $4, updated_at = now() \
              WHERE id = $1 RETURNING id, name, description, category, fields, layout, isactive, status, version, workflow_id, created_by, created_at, updated_at",
