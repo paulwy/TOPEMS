@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（## v339（## v340（communication 模板批量通知收口，585/580，PR #1396）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（## v339（## v340（## v341（communication webhook 测试投递台账收口，585/580，PR #1397）
+
+- `svc/communication/src/notification_webhook.rs::test_webhook` 3 处（事件/投递台账 INSERT + 最近状态 UPDATE）改真实 500；注解补 500。
+- 写静默总量 101/72 → 99/71（A 63 / B 36）。
+
+communication 模板批量通知收口，585/580，PR #1396）
 
 - `svc/communication/src/notification_batch.rs` 2 处批任务建档/状态回写改真实 500；注解补 500。
 - 写静默总量 103/73 → 101/72（A 65 / B 36）。

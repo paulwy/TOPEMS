@@ -3142,6 +3142,23 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 103 处/73 文件 → **101 处/72 文件**（A 类 65 / B 类 36）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v340 585/580、nextest topems-communication 396 全过（2 skipped）。
 
+## 第一百一十五批：communication webhook 测试投递台账收口（v341，PR #1397）
+
+### 处理
+
+`svc/communication/src/notification_webhook.rs::test_webhook`：
+
+1. `INSERT core_notification_webhook_events`（测试事件）失败被吞：测试投递在事件列表里查不到。
+2. `INSERT core_notification_webhook_deliveries`（投递结果、状态码、耗时、错误）失败被吞：投递历史无记录。
+3. `let _ = hook_update`（`UPDATE core_notification_webhooks SET last_delivery_at / last_error`）失败被吞：webhook 卡片上的最近投递状态不更新。
+三处全部改 `error!` + `fail(500, …)`。HTTP 投递本身失败（`success=false`）仍按 200 返回结果对象，那是业务结论不是写库失败。
+
+4. 注解：`test_webhook` 原只声明 200，补 500（spec 已含 500）。
+
+### 本批结论（第 115 批）
+
+写操作静默 101 处/72 文件 → **99 处/71 文件**（A 类 63 / B 类 36）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v341 585/580、nextest topems-communication 396 全过（2 skipped）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
