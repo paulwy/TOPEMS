@@ -3454,6 +3454,19 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - SCM 模块写静默归零（前面 126 批清的是 po_health 与额度解挂，本批清的是报价/询价/入库单）。
 - spec 未改；池 v358 585 / 580；`topems-scm` 1087 组测全过。
 
+## 第一百三十三批：AI 会话建删提交与用户画像写入收口（v359，PR #1437）
+
+### 处理
+
+- `chat_conversations.rs::create_conversation` / `delete_conversation`：原写法是 `let result = …; let _ = scope.commit().await; match result {…}`，先提交再判结果。改为在 `Ok` 分支内提交，失败 `error!` + 500；`Err` 分支保持原错误响应。
+- `services/recommendation.rs::update_user_profile`：`ai.user_profiles` UPSERT 前面有 `let _ =`，但链尾已有 `.map_err(…)?` 上抛错误 ⇒ 脚本 A 类误报（同第 118 批 `aftersales` 情形），去掉前缀即可。
+
+### 本批结论（第一百三十三批）
+
+- 写静默清单：31 处 / 24 文件（A 19 / B 12）→ **28 处 / 22 文件（A 18 / B 10）**。
+- AI 模块写静默归零。
+- spec 未改；池 v359 585 / 580；`topems-ai` 2053 组测全过（19 skipped）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

@@ -2164,3 +2164,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `price_comparison.rs`（报价明细清空，更新与删除两处）、`purchase_inquiry.rs`（询价明细清空）、`delivery_receipt.rs`（复用入库单数量对齐）：`let _ = sqlx::query(…)` → `error!` + 500。
 - 写静默清单 35 处 / 27 文件 → 31 处 / 24 文件（A 19 / B 12）；池 585 / 580 / P0 0 / P1 2。
 
+## v359（AI 会话建删提交与用户画像写入收口，585/580，PR #1437）
+
+- `chat_conversations.rs`（创建/删除会话）：commit 从 `match result` 之前移入 `Ok` 分支，失败 `error!` + 500。
+- `services/recommendation.rs`（`ai.user_profiles` UPSERT）：去 `let _ =` 前缀（链尾已有 `?`，属口径误报）。
+- 写静默清单 31 处 / 24 文件 → 28 处 / 22 文件（A 18 / B 10）；池 585 / 580 / P0 0 / P1 2。
+
