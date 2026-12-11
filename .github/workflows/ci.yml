@@ -2697,13 +2697,6 @@ jobs:
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
     timeout-minutes: 15
-    # Chrome 会按 LOCALAPPDATA / USERPROFILE / XDG_CACHE_HOME 拼缓存目录；在 Linux lane 上
-    # 这三个变量缺失时拼出来的目录名是字面量 "undefined:"，直接落在仓库目录里（属主还可能是 root），
-    # 后续 checkout 清理报 EACCES。这里把它们显式指到 RUNNER_TEMP，缓存不再污染工作区。
-    env:
-      XDG_CACHE_HOME: ${{ runner.temp }}/lh-cache
-      LOCALAPPDATA: ${{ runner.temp }}/lh-appdata
-      USERPROFILE: ${{ runner.temp }}/lh-profile
 
     steps:
       - uses: actions/checkout@v5
@@ -2751,6 +2744,13 @@ jobs:
           fi
 
       - name: Run Lighthouse CI
+        # Chrome 会按 LOCALAPPDATA / USERPROFILE / XDG_CACHE_HOME 拼缓存目录；在 Linux lane
+        # 上这三个变量缺失时，目录名会变成字面量 "undefined:" 并落进仓库目录（属主还可能是
+        # root），后续作业的 checkout 清理就报 EACCES。这里显式指到 RUNNER_TEMP。
+        env:
+          XDG_CACHE_HOME: ${{ runner.temp }}/lh-cache
+          LOCALAPPDATA: ${{ runner.temp }}/lh-appdata
+          USERPROFILE: ${{ runner.temp }}/lh-profile
         run: |
           cd apps/web
           npx @lhci/cli autorun --config lighthouserc.cjs || true
