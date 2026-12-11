@@ -423,8 +423,8 @@ git push -u origin feat/your-feature-name
 scripts/pr-merge.sh <PR号>              # 审批闸 + CI 闸都过才 squash 合并
 scripts/pr-merge.sh <PR号> --check-only # 只看结论，不合并
 scripts/pr-merge.sh <PR号> --require-ci # 不接受本地替代：CI 没跑完就拒绝
-scripts/pr-merge.sh <PR号> --ci-state   # 只输出 CI 判定：state=green|red|pending|cancelled|empty|error
-scripts/pr-merge.sh 0 --selftest        # 判据自证：7 条夹具（含 cancelled 不等红、error 不等 empty 的反证）
+scripts/pr-merge.sh <PR号> --ci-state   # 只输出 CI 判定：state=green|red|pending|cancelled|empty|incomplete|error
+scripts/pr-merge.sh 0 --selftest        # 判据自证：9 条夹具（cancelled 不等红、error 不等 empty、缺 required context 不算绿）
 ```
 
 - 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；唯一审批人就是作者本人（自审自合）。

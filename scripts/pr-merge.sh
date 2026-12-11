@@ -11,7 +11,11 @@
 #   - cancelled 全部已完成、无红，但存在 conclusion=cancelled → **未判定，不是红**
 #               （runner 掉线/重启/被并发组掐掉整轮时，GitHub 把整轮记成 cancelled，
 #                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
-#   - green     全部完成且绿 → 放行
+#   - green     全部完成且绿，且 required context（默认 ci-fast，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
+#               真的跑过并成功 → 放行
+#   - incomplete 无失败、无未完成，但缺 required context（最常见：ci.yml 因 paths 过滤没触发，
+#               只剩 Gitleaks/Glossary 几条旁路检查）。分支保护会以 BLOCKED 拒绝合并，
+#               所以它和 empty 一样是「未判定」，不许当绿（#1468 就曾被判成 green 却合不了）
 #   - error     读不到 check-run（网络/鉴权失败）或返回非 JSON → 状态未知，拒绝；
 #               **不能并进 empty**：empty 是「确实没有检查」，error 是「不知道有没有」
 #   - --require-ci      → 不允许本地替代，CI 没跑完（pending/cancelled/empty）就拒绝
@@ -49,11 +53,35 @@ if [[ -n "$CI_FROM_FILE" || "$SELFTEST" -eq 1 ]]; then
   REPO="fixture"
   HEAD_SHA="fixture"
   PR_STATE="fixture"
+  BASE_REF="${TOPEMS_BASE_REF:-main}"
 else
   REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner ${REPO_ARGS[@]+"${REPO_ARGS[@]}"})
   HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
   PR_STATE=$(gh api "repos/$REPO/pulls/$PR" --jq .state)
+  BASE_REF=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
 fi
+
+# required context 清单：优先 TOPEMS_REQUIRED_CONTEXTS（逗号分隔），其次读分支保护，
+# 读不到（topmap163 读 legacy protection 会 404）就回落到 ci-fast —— 本仓 required 只有它。
+required_contexts() {
+  local prot=""
+  if [[ -n "${TOPEMS_REQUIRED_CONTEXTS:-}" ]]; then
+    printf '%s\n' "$TOPEMS_REQUIRED_CONTEXTS" | tr ',' '\n' | sed '/^[[:space:]]*$/d'
+    return 0
+  fi
+  if [[ "$REPO" != "fixture" ]]; then
+    # 读失败（404/网络）必须当「没有」，否则 gh 的错误 JSON 会被当成 context 名
+    if ! prot=$(gh api "repos/$REPO/branches/${BASE_REF}/protection/required_status_checks" \
+      --jq '.contexts[]?' 2>/dev/null); then
+      prot=""
+    fi
+  fi
+  if [[ -z "$prot" ]]; then
+    echo "ci-fast"
+  else
+    printf '%s\n' "$prot"
+  fi
+}
 
 # CI 判定：green / red / pending / cancelled / empty / error （口径见文件头）
 CI_STATE=""
@@ -62,11 +90,13 @@ CI_TOTAL=0
 CI_PENDING=0
 CI_CANCELLED=0
 CI_SOURCE="api"
+CI_MISSING=""
 ci_load() {
   CI_FAILS=""
   CI_TOTAL=0
   CI_PENDING=0
   CI_CANCELLED=0
+  CI_MISSING=""
   if [[ -n "$CI_FROM_FILE" ]]; then
     CI_SOURCE="fixture"
     [[ -f "$CI_FROM_FILE" ]] || { echo "✗ --from-file 不存在: $CI_FROM_FILE" >&2; exit 64; }
@@ -100,24 +130,45 @@ ci_load() {
   elif [[ "$CI_CANCELLED" -gt 0 ]]; then
     CI_STATE="cancelled"
   else
-    CI_STATE="green"
+    # 「无失败」不等于「可合」：required context 没跑过时分支保护照样 BLOCKED。
+    # 只认 completed 且 success/neutral；skipped 不算过（GitHub 对 required 的 skipped 也卡）。
+    local ctx
+    while IFS= read -r ctx; do
+      if [[ -z "$ctx" ]]; then continue; fi
+      if ! printf '%s' "$CI_JSON" | jq -e --arg n "$ctx" \
+        '[.[] | select(.name == $n and .status == "completed" and (.conclusion == "success" or .conclusion == "neutral"))] | length > 0' \
+        >/dev/null 2>&1; then
+        CI_MISSING="${CI_MISSING:+$CI_MISSING,}$ctx"
+      fi
+    done < <(required_contexts)
+    if [[ -n "$CI_MISSING" ]]; then
+      CI_STATE="incomplete"
+    else
+      CI_STATE="green"
+    fi
   fi
 }
 
 if [[ "$SELFTEST" -eq 1 ]]; then
-  # 反证七条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、超时算红、
-  # 空集不算绿、全绿放行、读不到 check-run 算 error 而非 empty
+  # 反证九条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、超时算红、
+  # 空集不算绿、全绿放行、读不到 check-run 算 error 而非 empty、
+  # 缺 required context 不算绿（incomplete）、required 为 skipped 也不算过
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast"
   st_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pr-merge-selftest-XXXXXX")
   trap 'rm -rf "$st_tmp"' EXIT
   ST_FAIL=0
-  st_case() {  # st_case <名称> <期望 state> <check-runs json>
+  st_case() {  # st_case <名称> <期望 state> <check-runs json> [期望 missing]
     printf '%s' "$3" > "$st_tmp/case.json"
     CI_FROM_FILE="$st_tmp/case.json"
     ci_load
-    if [[ "$CI_STATE" == "$2" ]]; then
-      printf '  ✓ %-28s → %s\n' "$1" "$CI_STATE"
+    local want_missing="${4-__any__}"
+    local m="${CI_MISSING-}"
+    local suffix=""
+    if [[ -n "$m" ]]; then suffix="（缺 ${m}）"; fi
+    if [[ "$CI_STATE" == "$2" && ( "$want_missing" == "__any__" || "$m" == "$want_missing" ) ]]; then
+      printf '  ✓ %-28s → %s%s\n' "$1" "$CI_STATE" "$suffix"
     else
-      printf '  ✗ %-28s → %s（期望 %s）\n' "$1" "$CI_STATE" "$2"
+      printf '  ✗ %-28s → %s missing=%s（期望 %s missing=%s）\n' "$1" "$CI_STATE" "$m" "$2" "$want_missing"
       ST_FAIL=1
     fi
   }
@@ -132,22 +183,28 @@ if [[ "$SELFTEST" -eq 1 ]]; then
   st_case "无 check-run 不算绿" empty \
     '[]'
   st_case "全绿" green \
-    '[{"name":"CI","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"},{"name":"Lint","status":"completed","conclusion":"neutral"}]'
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"},{"name":"Lint","status":"completed","conclusion":"neutral"}]'
+  st_case "全绿但缺 ci-fast" incomplete \
+    '[{"name":"Gitleaks Scan","status":"completed","conclusion":"success"},{"name":"Glossary Gate","status":"completed","conclusion":"success"}]' \
+    "ci-fast"
+  st_case "ci-fast 被 skipped 不算过" incomplete \
+    '[{"name":"ci-fast","status":"completed","conclusion":"skipped"}]' \
+    "ci-fast"
   st_case "读不到/非 JSON 算 error" error \
     'not-a-json'
   if [[ "$ST_FAIL" -ne 0 ]]; then
-    echo "SELFTEST FAIL：CI 四分类判据不成立" >&2
+    echo "SELFTEST FAIL：CI 判据不成立" >&2
     exit 1
   fi
-  echo "SELFTEST PASS：7 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / error）"
+  echo "SELFTEST PASS：9 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error）"
   exit 0
 fi
 
 if [[ "$CI_STATE_ONLY" -eq 1 ]]; then
   ci_load
-  # 只读 state= 字段：退出码恒 0（green/red/pending/cancelled/empty/error 一律 0），不要拿退出码当结论
-  printf 'state=%s source=%s total=%s pending=%s cancelled=%s fails=%s\n' \
-    "$CI_STATE" "$CI_SOURCE" "$CI_TOTAL" "$CI_PENDING" "$CI_CANCELLED" "${CI_FAILS:-none}"
+  # 只读 state= 字段：退出码恒 0（green/red/pending/cancelled/empty/incomplete/error 一律 0），不要拿退出码当结论
+  printf 'state=%s source=%s total=%s pending=%s cancelled=%s missing=%s fails=%s\n' \
+    "$CI_STATE" "$CI_SOURCE" "$CI_TOTAL" "$CI_PENDING" "$CI_CANCELLED" "${CI_MISSING:-none}" "${CI_FAILS:-none}"
   exit 0
 fi
 
@@ -333,6 +390,12 @@ case "$CI_STATE" in
     elif ! run_local_gates; then
       FAIL=1
     fi
+    ;;
+  incomplete)
+    echo "✗ CI 检查全绿，但缺 required context：$CI_MISSING" >&2
+    echo "  分支保护会以 BLOCKED 拒绝合并（通常是 ci.yml 被 paths 过滤或触发链断掉，没跑起来）" >&2
+    echo "  不用本地门禁替代：required context 缺失是触发器问题，本地再绿也过不了保护规则" >&2
+    FAIL=1
     ;;
   error)
     echo "✗ 无法读取该 head 的 check-run（$CI_SOURCE）：状态未知，不等于未验证，拒绝合并" >&2
