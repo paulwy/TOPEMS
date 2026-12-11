@@ -2119,3 +2119,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `mrp_suggestion_order.rs::to_orders`：明细失败回删采购单改 warn（孤儿单留痕）；建议置 completed 失败改真实 500（否则重复转单）；注解与 spec 补 500。
 - `po_health_alerts.rs` 订阅保存 / 标记已读两处 `let _ = t.commit()` 改真实 500。
 - 写静默总量 75/58 → 71/56（A 37 / B 34）。
+
+## v351（SCM 采购健康度三条链路的提交收口，585/580，PR #1414）
+
+- `po_health_due_request.rs` 改期申请提交改真实 500（早退分支无写入处改 warn）；`po_health_escalation_notice.rs` raise/ack 两处改真实 500；`po_health_supplier_receipt.rs` 发起/确认两处改真实 500。
+- 写静默总量 71/56 → 65/53（A 37 / B 28）。

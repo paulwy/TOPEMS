@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：71 处 / 56 个文件（A 类 37，B 类 34）
+## 现状：65 处 / 53 个文件（A 类 37，B 类 28）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -25,9 +25,6 @@
 | 2 | `svc/mobile/src/modules/media.rs` |
 | 2 | `svc/mobile/src/modules/missing_endpoints.rs` |
 | 2 | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs` |
-| 2 | `svc/scm/src/modules/po_health_due_request.rs` |
-| 2 | `svc/scm/src/modules/po_health_escalation_notice.rs` |
-| 2 | `svc/scm/src/modules/po_health_supplier_receipt.rs` |
 | 2 | `svc/scm/src/modules/price_comparison.rs` |
 | 2 | `svc/search/src/projection.rs` |
 | 2 | `svc/unified-core/src/modules/file/upload.rs` |
@@ -58,6 +55,9 @@
 | 1 | `svc/pm/src/modules/document.rs` |
 | 1 | `svc/portal/src/modules/help/faq.rs` |
 | 1 | `svc/portal/src/modules/help/guide.rs` |
+| 1 | `svc/scm/src/modules/contract_quota_guard.rs` |
+| 1 | `svc/scm/src/modules/delivery_receipt.rs` |
+| 1 | `svc/scm/src/modules/po_health_actions.rs` |
 
 ## 明细（A 类）
 
@@ -127,14 +127,8 @@
 | `svc/scm/src/modules/contract_quota_guard.rs:592` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_actions.rs:535` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_closure_audit.rs:524` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_due_request.rs:358` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_due_request.rs:532` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_escalation_notice.rs:550` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_escalation_notice.rs:772` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_reminder_receipt.rs:419` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_reminders.rs:593` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_supplier_receipt.rs:463` | `let _ = t.commit().await;` |
-| `svc/scm/src/modules/po_health_supplier_receipt.rs:550` | `let _ = t.commit().await;` |
 | `svc/scm/src/modules/po_health_trend.rs:286` | `let _ = t.commit().await;` |
 | `svc/search/src/projection.rs:838` | `let _ = scope.commit().await;` |
 | `svc/unified-core/src/modules/iam/user/access_log.rs:518` | `let _ = scope.commit().await;` |

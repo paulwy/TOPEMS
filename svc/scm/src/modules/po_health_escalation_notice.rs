@@ -547,7 +547,10 @@ pub async fn raise(
     }
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("升级记录提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("升级记录提交失败", e));
+        }
     }
 
     let skipped = skipped_detail.len() as i64;
@@ -769,7 +772,10 @@ pub async fn ack(
     .await;
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("升级确认提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("升级确认提交失败", e));
+        }
     }
 
     match upd {
