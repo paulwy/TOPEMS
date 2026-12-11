@@ -3624,6 +3624,22 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 剩余仅 `integration/handlers/conversion_rules.rs` 的 2 处，均为已登记假实现，按「不造假实现」长期豁免（见「已知局限与豁免清单」表中 `conversion_rules` 行），脚本口径将稳定停在 2 处 / 1 文件。
 - `topems-analytics` 208 过 / 1 skipped；池 v368 585 / 580 / P0 0 / P1 2。
 
+## 第一百四十三批：租户成员列表读取失败改 500（v369，PR #1465）
+
+`unified-core/src/modules/tenant/handlers.rs::get_tenant_users` 的 8 个筛选分支各自 `unwrap_or_else(|e| { warn!(metric="users"/"count", "租户按空列表返回"); Vec::new() })`，总数 `unwrap_or_else(|e| { warn!(metric="total", "租户按 0 计"); 0 })`。DB 出错时照样 200 返回 `items: [] / total: 0`，租户管理页显示「没有成员」，把故障伪装成空数据。
+
+### 处理
+
+- 8 个分支统一返回 `Result<Vec<TenantUser>, sqlx::Error>`，外层解包；总数改 `Result<i64, sqlx::Error>` 后解包。失败 → `tracing::error!` + `core_err(500, "租户成员列表读取失败")`，RLS 中间件回滚请求事务。
+- 同函数 `let _ = scope.commit().await` 改显式检查（读操作提交失败只 `warn!`，不改响应）。
+- 这 9 处不在 `report-silent-write.py` 口径内（`unwrap_or_else(…, Vec::new()/0)` 形态不计），故写静默清单保持 2 处 / 1 文件。
+- 该 op 已声明 500，spec 未改。
+
+### 本批结论（第 143 批）
+
+- 第八十三批登记的 `get_tenant_users` 9 处 warn 降级已全部消除（该文件不再有「失败当空数据」分支）。
+- `topems-unified-core` 1182 项 1179 过 / 3 既有失败 / 172 skipped；池 v369 585 / 580 / P0 0 / P1 2；DB 静默 0 处 / 0 文件。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

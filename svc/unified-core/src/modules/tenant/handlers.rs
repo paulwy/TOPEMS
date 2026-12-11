@@ -1607,7 +1607,8 @@ pub async fn get_tenant_users(
             );
         }
     };
-    let users: Vec<TenantUser> = match (params.search, params.role, params.status) {
+    let users_result: Result<Vec<TenantUser>, sqlx::Error> =
+        match (params.search, params.role, params.status) {
         (Some(s), Some(r), Some(st)) => {
             sqlx::query_as(
                 "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 AND status = $4 ORDER BY created_at DESC LIMIT $5 OFFSET $6"
@@ -1620,10 +1621,6 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, metric = "users", "租户按空列表返回");
-                Vec::new()
-            })
         }
         (Some(s), Some(r), None) => {
             sqlx::query_as(
@@ -1636,10 +1633,6 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
-                Vec::new()
-            })
         }
         (Some(s), None, Some(st)) => {
             sqlx::query_as(
@@ -1652,10 +1645,6 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
-                Vec::new()
-            })
         }
         (None, Some(r), Some(st)) => {
             sqlx::query_as(
@@ -1668,10 +1657,6 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
-                Vec::new()
-            })
         }
         (Some(s), None, None) => {
             sqlx::query_as(
@@ -1683,10 +1668,6 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
-                Vec::new()
-            })
         }
         (None, Some(r), None) => {
             sqlx::query_as(
@@ -1698,10 +1679,6 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
-                Vec::new()
-            })
         }
         (None, None, Some(st)) => {
             sqlx::query_as(
@@ -1713,10 +1690,6 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
-                Vec::new()
-            })
         }
         (None, None, None) => {
             sqlx::query_as(
@@ -1727,25 +1700,41 @@ pub async fn get_tenant_users(
             .bind(offset)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, metric = "count", "租户按空列表返回");
-                Vec::new()
-            })
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let users = match users_result {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "读取租户成员列表失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户成员列表读取失败",
+            );
+        }
+    };
+
+    let total_result: Result<i64, sqlx::Error> = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "total", "租户按 0 计");
-        0
-    });
+    .await;
 
-    let _ = scope.commit().await;
+    let total = match total_result {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "统计租户成员总数失败");
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "租户成员列表读取失败",
+            );
+        }
+    };
+
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "提交租户成员读事务失败（读操作无需提交，忽略）");
+    }
 
     let response = ListTenantUsersResponse {
         items: users,
