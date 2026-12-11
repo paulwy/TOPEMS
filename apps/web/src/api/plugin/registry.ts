@@ -214,7 +214,7 @@ const checkPluginHealth = async (
       apiLogger.warn(
         `Plugin health for ${code} returned non-JSON payload (probe path not wired), treat as unknown`
       );
-      return { healthy: false, status: 'unknown', latency, unknown: true };
+      return { healthy: false, latency, unknown: true };
     }
     const envelope = payload as { data?: { status?: string }; status?: string };
     if (envelope.data?.status) {
