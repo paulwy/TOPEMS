@@ -1482,6 +1482,7 @@ pub async fn create_new_version(
     .await
     {
         tracing::error!("写入方法版本历史失败: {}", e);
+        let _ = scope.rollback().await;
         return ApiResponse::server_error("写入方法版本历史失败");
     }
 
@@ -1540,6 +1541,7 @@ pub async fn create_new_version(
         }
         Err(e) => {
             tracing::error!("Failed to create new method version: {}", e);
+            let _ = scope.rollback().await;
             ApiResponse::server_error("方法版本更新失败")
         }
     }

@@ -1942,6 +1942,7 @@ pub async fn mark_announcement_read(
     .await
     {
         tracing::error!("标记公告已读失败: {}", e);
+        let _ = scope.rollback().await;
         return ApiResponse::server_error("标记公告已读失败");
     }
 
