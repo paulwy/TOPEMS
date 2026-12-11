@@ -732,6 +732,7 @@ pub async fn update_version_status(
     }
 }
 
+// gate: admin-only —— 路由层 middleware::permission::require_permission("system:write")（routes/mod.rs 写路由组）；utoipa 注解声明的 doc:admin 只是文档口径。
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["doc:admin"])),

@@ -1422,6 +1422,7 @@ fn map_retrain_error(e: sqlx::Error) -> ApiResponse<PredictionModelRecord> {
     }
 }
 
+// gate: admin-only —— 请求内 claims.has_permission("finance:admin")（运维操作不依赖路由层兜底）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:admin"])),

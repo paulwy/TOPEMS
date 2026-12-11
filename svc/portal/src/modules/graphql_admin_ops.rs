@@ -12,6 +12,7 @@ fn saturating_i32(v: i64) -> i32 {
     i32::try_from(v).unwrap_or(if v.is_negative() { i32::MIN } else { i32::MAX })
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["portal:admin"])),
@@ -45,6 +46,7 @@ pub async fn graphql_security_field_permissions_delete(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["portal:admin"])),
@@ -78,6 +80,7 @@ pub async fn graphql_security_masking_rules_delete(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -106,6 +109,7 @@ pub async fn graphql_audit_logs_get(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -125,6 +129,7 @@ pub async fn graphql_cache_version_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -170,6 +175,7 @@ pub async fn graphql_events_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -186,6 +192,7 @@ pub async fn graphql_ops_auto_approval_policy_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -215,6 +222,7 @@ pub async fn graphql_ops_discovered_queries_get(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -231,6 +239,7 @@ pub async fn graphql_ops_performance_analysis_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -250,6 +259,7 @@ pub async fn graphql_ops_performance_tuning_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -272,6 +282,7 @@ pub async fn graphql_ops_security_report_get(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -288,6 +299,7 @@ pub async fn graphql_ops_whitelist_health_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -308,6 +320,7 @@ pub async fn graphql_security_blacklist_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -324,6 +337,7 @@ pub async fn graphql_security_config_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -353,6 +367,7 @@ pub async fn graphql_security_data_change_audits_get(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -381,6 +396,7 @@ pub async fn graphql_security_events_get(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -410,6 +426,7 @@ pub async fn graphql_security_field_access_audits_get(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -433,6 +450,7 @@ pub async fn graphql_security_field_permissions_get(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -455,6 +473,7 @@ pub async fn graphql_security_masking_rules_get(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -471,6 +490,7 @@ pub async fn graphql_security_stats_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -492,6 +512,7 @@ pub async fn graphql_subscription_stats_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -514,6 +535,7 @@ pub async fn graphql_whitelist_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -533,6 +555,7 @@ pub async fn graphql_ops_auto_approval_scan_post() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -555,6 +578,7 @@ pub async fn graphql_ops_discovered_queries_hash_approve_post(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -576,6 +600,7 @@ pub async fn graphql_ops_discovered_queries_hash_reject_post(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -608,6 +633,7 @@ pub async fn graphql_security_blacklist_add_post(body: axum::Json<serde_json::Va
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -642,6 +668,7 @@ pub async fn graphql_security_blacklist_remove_post(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -700,6 +727,7 @@ pub async fn graphql_security_field_permissions_post(
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -747,6 +775,7 @@ pub async fn graphql_security_masking_rules_post(body: axum::Json<serde_json::Va
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -779,6 +808,7 @@ pub async fn graphql_whitelist_add_post(body: axum::Json<serde_json::Value>) -> 
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["portal:admin"])),
@@ -820,6 +850,7 @@ pub async fn graphql_ops_auto_approval_policy_put(body: axum::Json<serde_json::V
     __resp.into_response()
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes，与 graphql_ops_routes 同栈）。
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["portal:admin"])),

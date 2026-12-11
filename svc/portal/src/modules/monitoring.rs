@@ -233,6 +233,7 @@ pub async fn acknowledge_alert(
     }
 }
 
+// gate: admin-only —— 路由层 require_permission("portal:admin")（embedded.rs admin_ops_routes 的 monitoring 组）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),

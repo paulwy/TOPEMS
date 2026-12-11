@@ -141,6 +141,7 @@ pub async fn get_current_subscription(
 }
 
 /// 开通/变更订阅（upsert：同租户仅一条，tier/status 校验）
+// gate: admin-only —— 路由层 require_permission("subscription:admin")（write_routes）。
 #[utoipa::path(
     post,
     path = "/api/subscriptions",
@@ -212,6 +213,7 @@ pub async fn upsert_subscription(
 }
 
 /// 取消订阅（status → canceled，生效 tier 将降级 free）
+// gate: admin-only —— 路由层 require_permission("subscription:admin")（write_routes）。
 #[utoipa::path(
     post,
     path = "/api/subscriptions/{id}/cancel",
