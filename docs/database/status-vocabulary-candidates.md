@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-10T09:01:41.233Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-11T08:32:02.084Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -257,7 +257,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | srm | 22 | 98 | 8 |
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
-| unified-core | 26 | 187 | 26（该 schema 无任何 status 约束） |
+| unified-core | 26 | 189 | 26（该 schema 无任何 status 约束） |
 | wms | 42 | 214 | 31 |
 
 <details><summary>展开明细</summary>
@@ -372,7 +372,7 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### unified-core
 
-**active**(42)、**pending**(21)、**completed**(21)、**running**(15)、**success**(14)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(5)、**failed**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**approved**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
+**active**(44)、**pending**(21)、**completed**(21)、**running**(15)、**success**(14)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(5)、**failed**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**approved**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
 
 ### wms
 

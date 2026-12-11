@@ -64,6 +64,8 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
   });
 
   const loginMutation = useMutation({
+    // 登录页自己弹提示（成功/失败各一条），关闭全局 mutation 通知，避免出现两条重复 toast
+    meta: { skipGlobalMutationToast: true },
     mutationFn: async (values: LoginFormValues) => {
       return await login({
         username: values.username,
@@ -102,9 +104,15 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
       }
     },
     onError: (err: unknown) => {
+      // 优先展示后端文案（如「用户名或密码错误」），而不是 axios 的
+      // "Request failed with status code 401"
+      const serverMessage = (err as { response?: { data?: { message?: string } } })?.response?.data
+        ?.message;
+      const message =
+        serverMessage || (err as { message?: string }).message || i18n.t('pages.login_page.k9');
       addNotification({
         title: i18n.t('pages.login_page.k8'),
-        message: (err as { message?: string }).message || i18n.t('pages.login_page.k9'),
+        message,
         type: 'error',
       });
     },

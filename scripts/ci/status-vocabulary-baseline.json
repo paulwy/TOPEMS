@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T09:01:41.233Z",
+  "generated_at": "2026-12-11T08:32:02.084Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1942,7 +1942,7 @@
           "samples": [
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
             "svc/lims/src/modules/dashboard.rs:69",
-            "svc/lims/src/modules/sample_barcode.rs:929"
+            "svc/lims/src/modules/sample_barcode.rs:935"
           ]
         },
         {
@@ -2267,7 +2267,7 @@
           "samples": [
             "apps/web/src/components/mes/ProductionOrderDetailPage.tsx:339",
             "apps/web/src/components/mes/ProductionOrderDetailPage.tsx:343",
-            "svc/mes/src/modules/quality_traceability.rs:436"
+            "svc/mes/src/modules/quality_traceability.rs:424"
           ]
         },
         {
@@ -2483,7 +2483,7 @@
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
             "svc/mobile/src/modules/approval.rs:866",
-            "svc/mobile/src/modules/approval_enhanced.rs:796"
+            "svc/mobile/src/modules/approval_enhanced.rs:809"
           ]
         },
         {
@@ -2492,7 +2492,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:123",
-            "svc/mobile/src/modules/approval_enhanced.rs:1223"
+            "svc/mobile/src/modules/approval_enhanced.rs:1248"
           ]
         },
         {
@@ -4166,7 +4166,7 @@
           "samples": [
             "apps/web/src/components/ticket/FeedbackPage.tsx:241",
             "apps/web/src/components/ticket/TicketCenterPage.tsx:540",
-            "svc/ticket/src/feedback_compat.rs:419"
+            "svc/ticket/src/feedback_compat.rs:426"
           ]
         },
         {
@@ -4185,7 +4185,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/ticket/FeedbackPage.tsx:241",
-            "svc/ticket/src/feedback_compat.rs:500",
+            "svc/ticket/src/feedback_compat.rs:510",
             "svc/ticket/src/handlers.rs:550"
           ]
         },
@@ -4452,8 +4452,8 @@
           "count": 34,
           "covered": false,
           "samples": [
-            "apps/web/src/api/plugin/registry.ts:211",
-            "apps/web/src/api/plugin/registry.ts:220",
+            "apps/web/src/api/plugin/registry.ts:226",
+            "apps/web/src/api/plugin/registry.ts:235",
             "apps/web/src/lib/plugin-loader/PluginLoader.tsx:136"
           ]
         },
@@ -4543,7 +4543,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/api/plugin/registry.ts:193",
-            "apps/web/src/api/plugin/registry.ts:241",
+            "apps/web/src/api/plugin/registry.ts:256",
             "apps/web/src/api/qms/index.ts:223"
           ]
         },
@@ -5440,7 +5440,7 @@
           "count": 5,
           "covered": true,
           "samples": [
-            "svc/analytics/src/modules/bi/datasource.rs:1011",
+            "svc/analytics/src/modules/bi/datasource.rs:976",
             "svc/analytics/src/modules/report/schedule.rs:652",
             "svc/analytics/src/modules/report/schedule.rs:84"
           ]
@@ -5459,7 +5459,7 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:822",
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:825",
             "svc/analytics/src/modules/report/schedule.rs:86"
           ]
         },
@@ -5468,8 +5468,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:845",
-            "svc/analytics/src/modules/bi/comparison_analysis.rs:1098"
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:852",
+            "svc/analytics/src/modules/bi/comparison_analysis.rs:1105"
           ]
         },
         {
@@ -5528,9 +5528,9 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "svc/communication/src/im_location.rs:460",
-            "svc/communication/src/im_location.rs:667",
-            "svc/communication/src/notification.rs:7227"
+            "svc/communication/src/im_location.rs:464",
+            "svc/communication/src/im_location.rs:671",
+            "svc/communication/src/notification.rs:7256"
           ]
         },
         {
@@ -5539,8 +5539,8 @@
           "covered": true,
           "samples": [
             "svc/communication/src/im_location.rs:294",
-            "svc/communication/src/im_location.rs:1051",
-            "svc/communication/src/im_location.rs:1172"
+            "svc/communication/src/im_location.rs:1055",
+            "svc/communication/src/im_location.rs:1176"
           ]
         },
         {
@@ -5567,7 +5567,7 @@
           "covered": false,
           "samples": [
             "svc/communication/src/im_location.rs:441",
-            "svc/communication/src/im_location.rs:659"
+            "svc/communication/src/im_location.rs:663"
           ]
         },
         {
@@ -5575,8 +5575,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1345",
-            "svc/communication/src/notification_digest.rs:1067"
+            "svc/communication/src/mail.rs:1352",
+            "svc/communication/src/notification_digest.rs:1081"
           ]
         },
         {
@@ -5584,7 +5584,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/im.rs:113"
+            "svc/communication/src/im.rs:118"
           ]
         },
         {
@@ -5592,7 +5592,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1327"
+            "svc/communication/src/mail.rs:1330"
           ]
         },
         {
@@ -5600,7 +5600,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:6235"
+            "svc/communication/src/notification.rs:6264"
           ]
         },
         {
@@ -5608,7 +5608,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7226"
+            "svc/communication/src/notification.rs:7255"
           ]
         },
         {
@@ -5616,7 +5616,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7228"
+            "svc/communication/src/notification.rs:7257"
           ]
         },
         {
@@ -5624,7 +5624,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification_batch.rs:275"
+            "svc/communication/src/notification_batch.rs:290"
           ]
         },
         {
@@ -5632,7 +5632,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification_digest.rs:981"
+            "svc/communication/src/notification_digest.rs:992"
           ]
         }
       ],
@@ -6412,9 +6412,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_conflict.rs:206",
-            "svc/erp/src/modules/master_data_conflict.rs:231",
-            "svc/erp/src/modules/master_data_conflict.rs:256"
+            "svc/erp/src/modules/master_data_conflict.rs:349",
+            "svc/erp/src/modules/master_data_conflict.rs:374",
+            "svc/erp/src/modules/master_data_conflict.rs:399"
           ]
         },
         {
@@ -6525,7 +6525,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_conflict.rs:601",
+            "svc/erp/src/modules/master_data_conflict.rs:675",
             "svc/erp/src/modules/master_data_quality_loop.rs:45"
           ]
         },
@@ -6534,8 +6534,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_conflict.rs:724",
-            "svc/erp/src/modules/master_data_conflict.rs:279"
+            "svc/erp/src/modules/master_data_conflict.rs:805",
+            "svc/erp/src/modules/master_data_conflict.rs:159"
           ]
         },
         {
@@ -6543,7 +6543,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/master_data_conflict.rs:321",
+            "svc/erp/src/modules/master_data_conflict.rs:214",
             "svc/erp/src/modules/master_data_quality_loop.rs:44"
           ]
         },
@@ -7797,7 +7797,7 @@
           "samples": [
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
             "svc/lims/src/modules/dashboard.rs:69",
-            "svc/lims/src/modules/sample_barcode.rs:929"
+            "svc/lims/src/modules/sample_barcode.rs:935"
           ]
         },
         {
@@ -7806,7 +7806,7 @@
           "covered": true,
           "samples": [
             "svc/lims/src/modules/dashboard.rs:75",
-            "svc/lims/src/modules/proficiency_testing.rs:1190",
+            "svc/lims/src/modules/proficiency_testing.rs:1199",
             "svc/lims/src/modules/sample_status.rs:40"
           ]
         },
@@ -7890,7 +7890,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:938",
+            "svc/lims/src/modules/sample_barcode.rs:944",
             "svc/lims/src/modules/sample_status.rs:45"
           ]
         },
@@ -7949,7 +7949,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/proficiency_testing.rs:940"
+            "svc/lims/src/modules/proficiency_testing.rs:944"
           ]
         },
         {
@@ -7957,7 +7957,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/proficiency_testing.rs:1441"
+            "svc/lims/src/modules/proficiency_testing.rs:1456"
           ]
         },
         {
@@ -7982,7 +7982,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:1299"
+            "svc/lims/src/modules/sample_barcode.rs:1305"
           ]
         },
         {
@@ -7990,7 +7990,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:1381"
+            "svc/lims/src/modules/sample_barcode.rs:1387"
           ]
         },
         {
@@ -8078,7 +8078,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/master-data/src/modules/disaster_v56.rs:1191",
+            "svc/master-data/src/modules/disaster_v56.rs:1197",
             "svc/master-data/src/modules/disaster_v56.rs:255",
             "svc/master-data/src/modules/governance_v58.rs:2567"
           ]
@@ -8579,7 +8579,7 @@
           "samples": [
             "apps/web/src/components/mes/ProductionOrderDetailPage.tsx:339",
             "apps/web/src/components/mes/ProductionOrderDetailPage.tsx:343",
-            "svc/mes/src/modules/quality_traceability.rs:436"
+            "svc/mes/src/modules/quality_traceability.rs:424"
           ]
         },
         {
@@ -8803,7 +8803,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/mes/src/modules/quality_traceability.rs:381"
+            "svc/mes/src/modules/quality_traceability.rs:369"
           ]
         },
         {
@@ -8954,7 +8954,7 @@
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:226",
             "svc/mobile/src/modules/approval.rs:866",
-            "svc/mobile/src/modules/approval_enhanced.rs:796"
+            "svc/mobile/src/modules/approval_enhanced.rs:809"
           ]
         },
         {
@@ -8962,8 +8962,8 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "svc/mobile/src/modules/offline_records.rs:249",
-            "svc/mobile/src/modules/offline_records.rs:305",
+            "svc/mobile/src/modules/offline_records.rs:256",
+            "svc/mobile/src/modules/offline_records.rs:317",
             "svc/mobile/src/modules/offline_sync.rs:359"
           ]
         },
@@ -9021,7 +9021,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/mobile/src/modules/approval_enhanced.rs:795"
+            "svc/mobile/src/modules/approval_enhanced.rs:808"
           ]
         },
         {
@@ -9030,7 +9030,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:123",
-            "svc/mobile/src/modules/approval_enhanced.rs:1223"
+            "svc/mobile/src/modules/approval_enhanced.rs:1248"
           ]
         },
         {
@@ -9233,7 +9233,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/pdm/src/modules/document.rs:1081",
+            "svc/pdm/src/modules/document.rs:1087",
             "svc/pdm/src/modules/production_batch.rs:640",
             "svc/pdm/src/modules/workflow.rs:986"
           ]
@@ -9263,8 +9263,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/pdm/src/modules/document.rs:907",
-            "svc/pdm/src/modules/document.rs:1082"
+            "svc/pdm/src/modules/document.rs:913",
+            "svc/pdm/src/modules/document.rs:1088"
           ]
         },
         {
@@ -10107,7 +10107,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/qms/src/modules/qms_plugin.rs:241"
+            "svc/qms/src/modules/qms_plugin.rs:245"
           ]
         }
       ],
@@ -10926,7 +10926,7 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "svc/srm/src/modules/data_sync.rs:999",
+            "svc/srm/src/modules/data_sync.rs:1005",
             "svc/srm/src/services/audit.rs:230",
             "svc/srm/src/services/audit.rs:301"
           ]
@@ -11023,7 +11023,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/srm/src/modules/data_sync.rs:1050"
+            "svc/srm/src/modules/data_sync.rs:1056"
           ]
         },
         {
@@ -11100,7 +11100,7 @@
           "samples": [
             "apps/web/src/components/ticket/FeedbackPage.tsx:241",
             "apps/web/src/components/ticket/TicketCenterPage.tsx:540",
-            "svc/ticket/src/feedback_compat.rs:419"
+            "svc/ticket/src/feedback_compat.rs:426"
           ]
         },
         {
@@ -11139,7 +11139,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/ticket/FeedbackPage.tsx:241",
-            "svc/ticket/src/feedback_compat.rs:500",
+            "svc/ticket/src/feedback_compat.rs:510",
             "svc/ticket/src/handlers.rs:550"
           ]
         },
@@ -11271,16 +11271,16 @@
     },
     "unified-core": {
       "value_count": 26,
-      "occurrences": 187,
+      "occurrences": 189,
       "values": [
         {
           "value": "active",
-          "count": 42,
+          "count": 44,
           "covered": false,
           "samples": [
             "svc/unified-core/src/middleware/versioning.rs:827",
-            "svc/unified-core/src/modules/doc/services/governance.rs:382",
-            "svc/unified-core/src/modules/doc/services/governance.rs:496"
+            "svc/unified-core/src/modules/doc/services/governance.rs:364",
+            "svc/unified-core/src/modules/doc/services/governance.rs:473"
           ]
         },
         {
@@ -11288,7 +11288,7 @@
           "count": 21,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:713",
+            "svc/unified-core/src/modules/doc/services/governance.rs:684",
             "svc/unified-core/src/modules/flow/approval.rs:364",
             "svc/unified-core/src/modules/flow/approval.rs:487"
           ]
@@ -11349,8 +11349,8 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/doc/models.rs:230",
-            "svc/unified-core/src/modules/flow/form_instance.rs:609",
-            "svc/unified-core/src/modules/flow/form_instance.rs:759"
+            "svc/unified-core/src/modules/flow/form_instance.rs:622",
+            "svc/unified-core/src/modules/flow/form_instance.rs:772"
           ]
         },
         {
@@ -11389,7 +11389,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/doc/models.rs:153",
-            "svc/unified-core/src/modules/flow/form.rs:611",
+            "svc/unified-core/src/modules/flow/form.rs:624",
             "svc/unified-core/src/modules/flow/models.rs:488"
           ]
         },
@@ -11409,7 +11409,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/automation/mod.rs:1080",
-            "svc/unified-core/src/modules/doc/services/governance.rs:873",
+            "svc/unified-core/src/modules/doc/services/governance.rs:834",
             "svc/unified-core/src/modules/flow/workflow_instance_status.rs:39"
           ]
         },
@@ -11418,9 +11418,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/instance_extra.rs:166",
+            "svc/unified-core/src/modules/flow/instance_extra.rs:173",
             "svc/unified-core/src/modules/flow/monitor.rs:2517",
-            "svc/unified-core/src/modules/flow/runtime.rs:113"
+            "svc/unified-core/src/modules/flow/runtime.rs:120"
           ]
         },
         {
@@ -11437,7 +11437,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:495",
+            "svc/unified-core/src/modules/doc/services/governance.rs:472",
             "svc/unified-core/src/modules/menu/menu_status.rs:21"
           ]
         },
@@ -11455,7 +11455,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/form_instance.rs:892",
+            "svc/unified-core/src/modules/flow/form_instance.rs:905",
             "svc/unified-core/src/modules/flow/models.rs:726"
           ]
         },
@@ -11505,7 +11505,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/tenant/handlers.rs:1758"
+            "svc/unified-core/src/modules/tenant/handlers.rs:1793"
           ]
         },
         {
@@ -11812,7 +11812,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/sync_records.rs:531",
+            "svc/wms/src/modules/sync_records.rs:543",
             "svc/wms/src/modules/sync_status.rs:69"
           ]
         },

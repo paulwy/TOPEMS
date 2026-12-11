@@ -4558,6 +4558,16 @@
       "text_5ddaa7": "Tax Analysis"
     },
     "finance_voucher_page_index": {
+      "e7": "Financial Vouchers",
+      "e8": "Manage vouchers and chart of accounts, with Yonyou voucher import",
+      "create_1": "Created successfully",
+      "delete_2": "Deleted successfully",
+      "stat_voucher_count": "Vouchers",
+      "stat_subject_count": "Accounts",
+      "stat_level1_count": "Level-1 accounts",
+      "stat_cash_flow_count": "Cash-flow accounts",
+      "tab_vouchers": "Vouchers",
+      "tab_subjects": "Chart of Accounts",
       "fail": "Failed to load accounting subjects",
       "fail_1": "Failed to load voucher details:",
       "hint": "Hint",

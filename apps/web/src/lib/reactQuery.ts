@@ -90,6 +90,16 @@ const queryCache = new QueryCache({
   },
 });
 
+/** 组件自身已处理提示的 mutation 可用 meta 关闭全局通知，避免重复弹两条 */
+type MutationToastMeta = { skipGlobalMutationToast?: boolean; skipGlobalErrorToast?: boolean };
+
+const getToastMeta = (mutation: unknown): MutationToastMeta | undefined =>
+  (mutation as { meta?: Record<string, unknown> } | undefined)?.meta as
+    MutationToastMeta | undefined;
+
+const shouldSkipGlobalToast = (mutation: unknown): boolean =>
+  getToastMeta(mutation)?.skipGlobalMutationToast === true;
+
 const mutationCache = new MutationCache({
   onError: (error, _variables, _context, mutation) => {
     try {
@@ -97,6 +107,14 @@ const mutationCache = new MutationCache({
         mutationKey: (mutation as { options?: { mutationKey?: unknown } })?.options?.mutationKey,
         errorMessage: (error as { message?: string })?.message,
       });
+
+      // 页面 onError 自己弹了错误提示（如登录页）时不再重复弹全局「操作失败」
+      if (
+        shouldSkipGlobalToast(mutation) ||
+        getToastMeta(mutation)?.skipGlobalErrorToast === true
+      ) {
+        return;
+      }
 
       const title = safeTranslate(
         'shared.reactQuery.operation_failed',
@@ -144,11 +162,14 @@ const defaultMutationOptions: DefaultOptions['mutations'] = {
         'shared.reactQuery.data_updated',
         FALLBACK_TEXTS.data_updated_message
       );
-      addNotification({
-        title,
-        message,
-        type: 'success',
-      });
+      // 页面 onSuccess 自己弹了成功提示（如登录页）时不再重复弹全局「操作成功」
+      if (!shouldSkipGlobalToast(mutation)) {
+        addNotification({
+          title,
+          message,
+          type: 'success',
+        });
+      }
 
       logger.debug('[reactQuery] mutation succeeded', {
         mutationKey: (mutation as { options?: { mutationKey?: unknown } })?.options?.mutationKey,
