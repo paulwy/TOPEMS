@@ -55,9 +55,12 @@ export interface CreateProjectRequest {
 
 export interface UpdateProjectRequest {
   name?: string;
+  code?: string;
+  project_type?: string;
   description?: string;
   status?: string;
   leader?: string;
+  start_date?: string;
   end_date?: string;
   budget?: number;
   progress?: number;

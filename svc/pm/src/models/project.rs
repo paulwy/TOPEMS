@@ -175,10 +175,13 @@ pub struct CreateProjectRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateProjectRequest {
     pub name: Option<String>,
+    pub code: Option<String>,
+    pub project_type: Option<String>,
     pub name_en: Option<String>,
     pub description: Option<String>,
     pub status: Option<String>,
     pub leader: Option<String>,
+    pub start_date: Option<DateTime<Utc>>,
     pub end_date: Option<DateTime<Utc>>,
     pub budget: Option<Decimal>,
     pub progress: Option<i32>,
@@ -589,10 +592,13 @@ mod tests {
     fn test_update_project_request_all_none_roundtrip() {
         let r = UpdateProjectRequest {
             name: None,
+            code: None,
+            project_type: None,
             name_en: None,
             description: None,
             status: None,
             leader: None,
+            start_date: None,
             end_date: None,
             budget: None,
             progress: None,
@@ -616,10 +622,13 @@ mod tests {
     fn test_update_project_request_with_values_roundtrip() {
         let r = UpdateProjectRequest {
             name: Some("updated".to_string()),
+            code: Some("P-2".to_string()),
+            project_type: Some("RESEARCH".to_string()),
             name_en: None,
             description: Some("d".to_string()),
             status: Some("active".to_string()),
             leader: Some("l".to_string()),
+            start_date: Some(now()),
             end_date: Some(now()),
             budget: Some(sample_decimal()),
             progress: Some(80),
@@ -644,10 +653,13 @@ mod tests {
     fn test_update_project_request_clone_preserves_fields() {
         let r = UpdateProjectRequest {
             name: Some("n".to_string()),
+            code: None,
+            project_type: None,
             name_en: None,
             description: None,
             status: Some("active".to_string()),
             leader: None,
+            start_date: None,
             end_date: None,
             budget: Some(sample_decimal()),
             progress: Some(50),

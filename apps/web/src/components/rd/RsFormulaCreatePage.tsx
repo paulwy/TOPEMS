@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { FormPageTemplate, type FormSection } from '@/components/templates/FormPageTemplate';
 import { PageContainer } from '@/components/common';
 import { formulaApi, rdApi } from '@/api/rd';
@@ -9,6 +10,7 @@ import i18n from '@/i18n';
 import { useNotificationStore } from '@/store';
 import { RD_PATHS } from '@/module-configs/rd/config';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
+import { toDateInputValue, toIsoDateTime } from '@/lib/formDate';
 import { logger } from '@/utils/logger';
 import {
   Paper,
@@ -31,6 +33,24 @@ const statuses = [
   { value: 'testing', label: i18n.t('rd.rs_formula_create_page.k1') },
   { value: 'approved', label: i18n.t('rd.rs_formula_create_page.k2') },
 ];
+const requiredMsg = (field: string) => i18n.t('rd.form_validation.required', { field });
+const formulaSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_formula_create_page.k17'))),
+  code: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_formula_create_page.k19'))),
+  version: z.string().optional(),
+  project_id: z.string().min(1, requiredMsg(i18n.t('rd.rs_formula_create_page.k21'))),
+  status: z.string().optional(),
+  category: z.string().optional(),
+  effective_date: z.string().optional(),
+  expiration_date: z.string().optional(),
+  description: z.string().optional(),
+});
 const RsFormulaCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -126,17 +146,33 @@ const RsFormulaCreatePage: React.FC = () => {
   const loading = formulaQuery.isLoading;
   const submitting = submitMutation.isPending;
   const error = formulaQuery.error ? i18n.t('rd.rs_formula_create_page.k14') : undefined;
-  const defaultValues = {
-    name: '',
-    code: '',
-    project_id: '',
-    version: 'v1.0',
-    category: '',
-    description: '',
-    status: 'draft',
-    effective_date: '',
-    expiration_date: '',
-  };
+  const defaultValues = useMemo(() => {
+    if (!isEdit || !formulaQuery.data) {
+      return {
+        name: '',
+        code: '',
+        project_id: '',
+        version: 'v1.0',
+        category: '',
+        description: '',
+        status: 'draft',
+        effective_date: '',
+        expiration_date: '',
+      };
+    }
+    const formula = formulaQuery.data;
+    return {
+      name: formula.name || '',
+      code: formula.code || '',
+      project_id: formula.project_id || '',
+      version: formula.version || 'v1.0',
+      category: formula.category || '',
+      description: formula.description || '',
+      status: formula.status || 'draft',
+      effective_date: toDateInputValue(formula.effective_date),
+      expiration_date: toDateInputValue(formula.expiration_date),
+    };
+  }, [isEdit, formulaQuery.data]);
   const sections: FormSection[] = useMemo(
     () => [
       {
@@ -240,28 +276,29 @@ const RsFormulaCreatePage: React.FC = () => {
     if (isEdit && id) {
       const updateData: UpdateFormulaRequest = {
         name: formData.name as string,
-        code: formData.code as string,
-        version: formData.version as string,
+        code: (formData.code as string) || undefined,
+        project_id: (formData.project_id as string) || undefined,
+        version: (formData.version as string) || undefined,
         category: (formData.category as string) || undefined,
         description: (formData.description as string) || undefined,
         ingredients: validIngredients.length > 0 ? validIngredients : undefined,
         status: formData.status as string,
-        effective_date: (formData.effective_date as string) || undefined,
-        expiration_date: (formData.expiration_date as string) || undefined,
+        effective_date: toIsoDateTime(formData.effective_date as string),
+        expiration_date: toIsoDateTime(formData.expiration_date as string),
       };
       await submitMutation.mutateAsync({ isEdit, id, updateData });
     } else {
       const createData: CreateFormulaRequest = {
         name: formData.name as string,
         code: formData.code as string,
-        project_id: formData.project_id as string,
-        version: formData.version as string,
+        project_id: (formData.project_id as string) || undefined,
+        version: (formData.version as string) || undefined,
         category: (formData.category as string) || undefined,
         description: (formData.description as string) || undefined,
         ingredients: validIngredients.length > 0 ? validIngredients : undefined,
         status: formData.status as string,
-        effective_date: (formData.effective_date as string) || undefined,
-        expiration_date: (formData.expiration_date as string) || undefined,
+        effective_date: toIsoDateTime(formData.effective_date as string),
+        expiration_date: toIsoDateTime(formData.expiration_date as string),
       };
       await submitMutation.mutateAsync({ isEdit, createData });
     }
@@ -385,6 +422,7 @@ const RsFormulaCreatePage: React.FC = () => {
         subtitle=''
         backHref={RD_PATHS.formula}
         sections={sections}
+        schema={formulaSchema}
         defaultValues={defaultValues}
         loading={loading}
         submitting={submitting}

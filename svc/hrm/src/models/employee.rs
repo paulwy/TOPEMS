@@ -101,6 +101,27 @@ pub struct Employee {
     pub salary: Option<Decimal>,
 }
 
+#[derive(Debug, Clone, FromRow, Serialize, Deserialize, ToSchema)]
+#[schema(example = json!({
+    "total": 128,
+    "active": 110,
+    "probation": 12,
+    "resigned": 6,
+    "monthly_salary_total": 1824000.00
+}))]
+pub struct EmployeeStats {
+    #[schema(example = 128)]
+    pub total: i64,
+    #[schema(example = 110)]
+    pub active: i64,
+    #[schema(example = 12)]
+    pub probation: i64,
+    #[schema(example = 6)]
+    pub resigned: i64,
+    #[schema(example = 1824000.00)]
+    pub monthly_salary_total: Decimal,
+}
+
 impl Employee {
     pub fn encrypt_fields(&mut self, service: &FieldEncryptionService) -> EncryptionResult<()> {
         if let Some(id_card) = &self.id_card_number {

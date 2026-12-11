@@ -16,7 +16,7 @@ pub use contract::{
     CreateRenewalRequest, UpdateContractRequest,
 };
 pub use department::{CreateDepartmentRequest, Department, UpdateDepartmentRequest};
-pub use employee::{CreateEmployeeRequest, Employee, UpdateEmployeeRequest};
+pub use employee::{CreateEmployeeRequest, Employee, EmployeeStats, UpdateEmployeeRequest};
 pub use salary_adjustment::{
     ApproveSalaryAdjustmentRequest, CreateSalaryAdjustmentRequest, RejectSalaryAdjustmentRequest,
     SalaryAdjustment, UpdateSalaryAdjustmentRequest,

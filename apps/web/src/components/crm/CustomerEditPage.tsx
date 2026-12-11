@@ -25,7 +25,7 @@ const CustomerEditPage: React.FC = () => {
   const customerSchema = useMemo(
     () =>
       z.object({
-        name: z.string().min(1, t('crm.customerEdit.validation_name_required')),
+        name: z.string().trim().min(1, t('crm.customerEdit.validation_name_required')),
         code: z.string().optional(),
         type: z.enum(['enterprise', 'personal', 'government']),
         industry: z
@@ -38,12 +38,14 @@ const CustomerEditPage: React.FC = () => {
           .optional(),
         website: z
           .string()
+          .trim()
           .url(t('crm.customerEdit.validation_website_invalid'))
           .or(z.literal(''))
           .optional(),
         phone: z.string().optional(),
         email: z
           .string()
+          .trim()
           .email(t('crm.customerEdit.validation_email_invalid'))
           .or(z.literal(''))
           .optional(),

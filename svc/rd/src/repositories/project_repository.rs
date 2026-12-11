@@ -156,9 +156,17 @@ impl ProjectRepository {
     ) -> Result<Project> {
         let now = Utc::now();
         let name = req.name.clone().unwrap_or(existing.name.clone());
+        let code = req.code.clone().unwrap_or(existing.code.clone());
+        let project_type = req
+            .project_type
+            .map(|value| value.to_string())
+            .unwrap_or(existing.project_type.clone());
         let description = req.description.clone().or(existing.description.clone());
         let leader = req.leader.clone().unwrap_or(existing.leader.clone());
         let team_members = req.team_members.clone().or(existing.team_members.clone());
+        let start_date = req.start_date.unwrap_or(existing.start_date);
+        let end_date = req.end_date.or(existing.end_date);
+        let budget = req.budget.or(existing.budget);
         let status = req
             .status
             .map(|s| s.to_string())
@@ -181,11 +189,12 @@ impl ProjectRepository {
         let project = sqlx::query_as::<_, Project>(
             r#"
             UPDATE rs.projects
-            SET name = $1, description = $2, leader = $3, team_members = $4,
-                status = $5, progress = $6, updated_at = $7,
-                project_config = $8, benefit_target = $9, risk_level = $10,
-                priority = $11, tags = $12, parent_id = $13, workspace_id = $14
-            WHERE id = $15 AND tenant_id = $16::uuid
+            SET name = $1, code = $2, project_type = $3, description = $4,
+                leader = $5, team_members = $6, start_date = $7, end_date = $8,
+                budget = $9, status = $10, progress = $11, project_config = $12,
+                benefit_target = $13, risk_level = $14, priority = $15, tags = $16,
+                parent_id = $17, workspace_id = $18, updated_at = $19
+            WHERE id = $20 AND tenant_id = $21::uuid
             RETURNING id, tenant_id, name, code, description, project_type, status, leader,
                       team_members, start_date, end_date, budget, progress,
                       created_by, created_at, updated_at, project_config,
@@ -193,12 +202,16 @@ impl ProjectRepository {
             "#,
         )
         .bind(name)
+        .bind(code)
+        .bind(project_type)
         .bind(description)
         .bind(leader)
         .bind(serde_json::to_value(&team_members).unwrap_or(serde_json::json!([])))
+        .bind(start_date)
+        .bind(end_date)
+        .bind(budget)
         .bind(status)
         .bind(progress)
-        .bind(now)
         .bind(project_config)
         .bind(benefit_target)
         .bind(risk_level)
@@ -206,6 +219,7 @@ impl ProjectRepository {
         .bind(tags)
         .bind(parent_id)
         .bind(workspace_id)
+        .bind(now)
         .bind(id)
         .bind(tenant_id)
         .fetch_optional(&self.db)

@@ -1172,5 +1172,6 @@
   "pm.report_template_page.k23": "编码与名称不能为空",
   "pm.report_template_page.k24": "内容必须是合法的 JSON 对象",
   "pm.report_template_page.k25": "报告模板定义生成报告时的字段结构",
-  "pm.report_template_page.k26": "后端更新只写名称与内容，编码与类型不参与 UPDATE。"
+  "pm.report_template_page.k26": "后端更新只写名称与内容，编码与类型不参与 UPDATE。",
+  "pm.pm_contract_list_page.project_required": "请先选择所属项目后再创建合同"
 }

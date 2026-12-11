@@ -9,8 +9,8 @@
 ## 汇总
 
 - 前端：41 个域、530 个不同值
-- 后端：29 个服务、703 个不同值
-- 代码用到但库内无任何约束覆盖的值：884 个（前端+后端合计）
+- 后端：29 个服务、705 个不同值
+- 代码用到但库内无任何约束覆盖的值：886 个（前端+后端合计）
 
 ## 前端词表
 
@@ -238,7 +238,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | erp | 62 | 247 | 48 |
 | finance | 51 | 253 | 19 |
 | gis | 7 | 17 | 5 |
-| hrm | 33 | 147 | 19 |
+| hrm | 35 | 149 | 21 |
 | integration | 12 | 76 | 5 |
 | lims | 29 | 58 | 18 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
@@ -296,7 +296,7 @@ active(9)、inactive(2)、**online**(2)、**published**(1)、**processed**(1)、
 
 ### hrm
 
-active(36)、pending(14)、approved(12)、**draft**(11)、completed(10)、inactive(9)、**paid**(8)、rejected(7)、**late**(4)、**calculated**(4)、**submitted**(3)、in_progress(3)、**absent**(2)、**early_leave**(2)、**normal**(2)、**scheduled**(2)、**published**(2)、**present**(1)、**left_early**(1)、**executed**(1)、expired(1)、terminated(1)、cancelled(1)、**open**(1)、**applied**(1)、**interview**(1)、**closed**(1)、**on_time**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**healthy**(1)
+active(36)、pending(14)、approved(12)、**draft**(11)、completed(10)、inactive(9)、**paid**(8)、rejected(7)、**late**(4)、**calculated**(4)、**submitted**(3)、in_progress(3)、**absent**(2)、**early_leave**(2)、**normal**(2)、**scheduled**(2)、**published**(2)、**present**(1)、**left_early**(1)、**executed**(1)、expired(1)、terminated(1)、cancelled(1)、**open**(1)、**applied**(1)、**interview**(1)、**closed**(1)、**on_time**(1)、registered(1)、attended(1)、failed(1)、archived(1)、**probation**(1)、**resigned**(1)、**healthy**(1)
 
 ### integration
 

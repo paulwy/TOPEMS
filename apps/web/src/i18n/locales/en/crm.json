@@ -31,6 +31,8 @@
       "breadcrumb_new": "New Customer",
       "breadcrumb_list": "Customer List",
       "submit": "Create Customer",
+      "msg_create_success": "Customer created successfully",
+      "msg_create_error": "Failed to create customer",
       "validation_name_required": "Customer name cannot be empty",
       "validation_website_invalid": "Enter A Valid URL...",
       "validation_email_invalid": "Enter A Valid Email Address...",

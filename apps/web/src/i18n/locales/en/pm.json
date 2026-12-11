@@ -1196,5 +1196,6 @@
   "pm.report_template_page.k23": "Code and name are required",
   "pm.report_template_page.k24": "Content must be a valid JSON object",
   "pm.report_template_page.k25": "Templates define the field structure used when generating reports",
-  "pm.report_template_page.k26": "Update only writes name and content; code and type are not part of the UPDATE statement."
+  "pm.report_template_page.k26": "Update only writes name and content; code and type are not part of the UPDATE statement.",
+  "pm.pm_contract_list_page.project_required": "Select a project before creating a contract."
 }

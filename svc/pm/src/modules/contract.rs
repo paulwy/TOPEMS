@@ -4,7 +4,7 @@ use axum::{
     routing::{get, post, put},
     Json, Router,
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::TenantContext;
 use topems_shared_boundary::only_own_schema_query;
@@ -231,9 +231,9 @@ async fn create_contract(
         "pm",
         r#"INSERT INTO pm.contracts (
             id, project_id, contract_no, contract_name, contract_type, 
-            party_a, party_b, amount, currency, sign_date, start_date, end_date,
+            party_a, party_b, amount, currency, tax_rate, description, sign_date, start_date, end_date,
             created_by, created_at, updated_at, tenant_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
         RETURNING *"#
     ))
     .bind(id)
@@ -245,11 +245,13 @@ async fn create_contract(
     .bind(&req.party_b)
     .bind(req.amount)
     .bind(req.currency.unwrap_or_else(|| "CNY".to_string()))
+    .bind(req.tax_rate)
+    .bind(&req.description)
     .bind(parse_date_opt(&req.sign_date))
     .bind(parse_date_opt(&req.start_date))
     .bind(parse_date_opt(&req.end_date))
     .bind(req.created_by)
-    .bind(effective_tenant_id(&ctx, &claims))
+    .bind(now)
     .bind(now)
     .bind(effective_tenant_id(&ctx, &claims))
     .fetch_one(&mut scope)
@@ -346,12 +348,14 @@ async fn update_contract(
             party_b = COALESCE($3, party_b),
             amount = COALESCE($4, amount),
             currency = COALESCE($5, currency),
-            sign_date = COALESCE($6, sign_date),
-            start_date = COALESCE($7, start_date),
-            end_date = COALESCE($8, end_date),
-            status = COALESCE($9, status),
-            updated_at = $10
-        WHERE id = $11
+            tax_rate = COALESCE($6, tax_rate),
+            description = COALESCE($7, description),
+            sign_date = COALESCE($8, sign_date),
+            start_date = COALESCE($9, start_date),
+            end_date = COALESCE($10, end_date),
+            status = COALESCE($11, status),
+            updated_at = $12
+        WHERE id = $13
           
         RETURNING *"#
     ))
@@ -360,6 +364,8 @@ async fn update_contract(
     .bind(req.party_b)
     .bind(req.amount)
     .bind(req.currency)
+    .bind(req.tax_rate)
+    .bind(req.description)
     .bind(parse_date_opt(&req.sign_date))
     .bind(parse_date_opt(&req.start_date))
     .bind(parse_date_opt(&req.end_date))
@@ -1573,9 +1579,9 @@ async fn create_project_contract(
         "pm",
         r#"INSERT INTO pm.contracts (
             id, project_id, contract_no, contract_name, contract_type, 
-            party_a, party_b, amount, currency, sign_date, start_date, end_date,
+            party_a, party_b, amount, currency, tax_rate, description, sign_date, start_date, end_date,
             created_by, created_at, updated_at, tenant_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
         RETURNING *"#
     ))
     .bind(id)
@@ -1587,11 +1593,13 @@ async fn create_project_contract(
     .bind(&req.party_b)
     .bind(req.amount)
     .bind(req.currency.unwrap_or_else(|| "CNY".to_string()))
+    .bind(req.tax_rate)
+    .bind(&req.description)
     .bind(parse_date_opt(&req.sign_date))
     .bind(parse_date_opt(&req.start_date))
     .bind(parse_date_opt(&req.end_date))
     .bind(req.created_by)
-    .bind(effective_tenant_id(&ctx, &claims))
+    .bind(now)
     .bind(now)
     .bind(effective_tenant_id(&ctx, &claims))
     .fetch_one(&mut scope)
@@ -1607,13 +1615,23 @@ async fn create_project_contract(
 }
 
 fn parse_date(date_str: &str) -> DateTime<Utc> {
-    chrono::DateTime::parse_from_rfc3339(date_str)
-        .unwrap_or_else(|_| Utc::now().into())
-        .with_timezone(&Utc)
+    if let Ok(value) = chrono::DateTime::parse_from_rfc3339(date_str) {
+        return value.with_timezone(&Utc);
+    }
+    if let Ok(value) = NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
+        if let Some(datetime) = value.and_hms_opt(0, 0, 0) {
+            return datetime.and_utc();
+        }
+    }
+    Utc::now()
 }
 
 fn parse_date_opt(date_str: &Option<String>) -> Option<DateTime<Utc>> {
-    date_str.as_ref().map(|s| parse_date(s))
+    date_str
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(parse_date)
 }
 
 #[cfg(test)]

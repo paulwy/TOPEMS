@@ -39,9 +39,7 @@ function createCrudApi<T>(endpoint: string): CrudOperations<T> {
   };
 }
 
-export const employeeApi: CrudOperations<Employee> & {
-  stats: () => Promise<ApiResponse<EmployeeStats>>;
-} = {
+export const employeeApi = {
   /**
    * A4 绑定样板：list_employees operation（openapi: GET /hrm/employees）
    * openapi schema 已修正为 ListResponse<Employee>（2026-09-07），与实际分页返回一致。

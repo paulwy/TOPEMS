@@ -223,7 +223,7 @@ const VoucherCreatePage: React.FC = () => {
   };
 
   const validateForm = (): boolean => {
-    if (!formData.voucher_number) {
+    if (!formData.voucher_number?.trim()) {
       addNotification({
         title: t('finance.voucher_create_page.error'),
         message: t('finance.voucher_create_page.please_input'),
@@ -241,7 +241,7 @@ const VoucherCreatePage: React.FC = () => {
       return false;
     }
 
-    if (!formData.period) {
+    if (!formData.period?.trim()) {
       addNotification({
         title: t('finance.voucher_create_page.error'),
         message: t('finance.voucher_create_page.please_input_2'),
@@ -289,6 +289,7 @@ const VoucherCreatePage: React.FC = () => {
       return result;
     },
     onSuccess: () => {
+      setSubmitting(false);
       addNotification({
         title: t('finance.voucher_create_page.success'),
         message: t('finance.voucher_create_page.create_1'),
@@ -302,6 +303,7 @@ const VoucherCreatePage: React.FC = () => {
       navigate(FINANCE_PATHS.vouchers);
     },
     onError: (err: Error) => {
+      setSubmitting(false);
       addNotification({
         title: t('finance.voucher_create_page.error_1'),
         message: err.message || t('finance.voucher_create_page.create'),

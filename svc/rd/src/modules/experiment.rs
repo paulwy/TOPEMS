@@ -442,6 +442,14 @@ pub async fn update_experiment(
     let request_data = serde_json::to_value(&req).ok();
 
     let name = req.name.unwrap_or(existing.name);
+    let code = req.code.unwrap_or(existing.code);
+    let project_id = req.project_id.or(existing.project_id);
+    let formula_id = req.formula_id.or(existing.formula_id);
+    let experiment_type = req.experiment_type.unwrap_or(existing.experiment_type);
+    let phase = req.phase.unwrap_or(existing.phase);
+    let objective = req.objective.unwrap_or(existing.objective);
+    let method = req.method.unwrap_or(existing.method);
+    let experimenter = req.experimenter.or(existing.experimenter);
     let current = match ExperimentStatus::from_db_str(&existing.status) {
         Some(status) => status,
         None => match ExperimentStatus::normalize(&existing.status) {
@@ -480,8 +488,11 @@ pub async fn update_experiment(
     let result = sqlx::query_as::<_, Experiment>(
         r#"
         UPDATE rs.experiments SET
-            name = $2, status = $3, results = $4, conclusions = $5,
-            completed_at = $6, batch_number = $7, scale = $8, scale_unit = $9, updated_at = $10
+            name = $2, code = $3, project_id = $4, formula_id = $5,
+            experiment_type = $6, phase = $7, objective = $8, method = $9,
+            experimenter = $10, status = $11, results = $12, conclusions = $13,
+            completed_at = $14, batch_number = $15, scale = $16, scale_unit = $17,
+            updated_at = $18
         WHERE id = $1
         RETURNING id, tenant_id, name, code, project_id, formula_id, experiment_type, phase, status,
                   objective, method, results, conclusions, experimenter,
@@ -491,6 +502,14 @@ pub async fn update_experiment(
     )
     .bind(id)
     .bind(&name)
+    .bind(&code)
+    .bind(project_id)
+    .bind(formula_id)
+    .bind(&experiment_type)
+    .bind(&phase)
+    .bind(&objective)
+    .bind(&method)
+    .bind(&experimenter)
     .bind(status.as_db_str())
     .bind(&results)
     .bind(&conclusions)

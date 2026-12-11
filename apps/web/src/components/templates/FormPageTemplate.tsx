@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFormSections } from './useFormSections';
 import { useFormDynamicFields } from './useFormDynamicFields';
 import { useFormMisc } from './useFormMisc';
@@ -479,6 +479,28 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
     formState: { errors, isDirty, dirtyFields },
   } = methods;
 
+  // 异步详情页：数据到达前 defaultValues 为空，useForm 只在首次挂载时读取默认值。
+  // 这里按「数据签名」补一次 reset，避免详情已返回但表单仍为空白；用户已输入后不再覆盖。
+  const defaultValuesSignature = useMemo(
+    () => (defaultValues ? JSON.stringify(defaultValues) : ''),
+    [defaultValues]
+  );
+  const appliedDefaultValues = useRef(false);
+  const lastDefaultValuesSignature = useRef('');
+  useEffect(() => {
+    if (loading || !defaultValues) return;
+    if (
+      appliedDefaultValues.current &&
+      defaultValuesSignature === lastDefaultValuesSignature.current
+    ) {
+      return;
+    }
+    if (appliedDefaultValues.current && isDirty) return;
+    reset(defaultValues);
+    appliedDefaultValues.current = true;
+    lastDefaultValuesSignature.current = defaultValuesSignature;
+  }, [defaultValues, defaultValuesSignature, isDirty, loading, reset]);
+
   // 监听表单值变化，处理字段联动
   const formValues = watch();
 
@@ -680,6 +702,15 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
         const errorToast = validationToasts.find((t) => t.type === 'error');
         if (errorToast) {
           displayValidationHint(errorToast);
+        } else {
+          // 页面未显式提示时给一次兜底反馈，避免“点保存没反应”。
+          displayValidationHint({
+            message:
+              err instanceof Error && err.message.trim()
+                ? err.message
+                : i18n.t('templates.form_page_template.k3'),
+            type: 'error',
+          });
         }
         logger.error('Form submit error:', err);
       }
