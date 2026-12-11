@@ -14,9 +14,19 @@
 //   3. 扩圈后覆盖 ≥ 一半包、或解析失败、或改动路径一个都没归属上 → --workspace。
 //
 // 用法：
-//   node scripts/ci/rust-affected.mjs --base <ref>            # 打印 "--workspace" 或 "-p a -p b"
-//   node scripts/ci/rust-affected.mjs --base <ref> --list      # 只打印包名（逗号分隔）
+//   node scripts/ci/rust-affected.mjs --base <ref>                       # 打印 "--workspace" 或 "-p a -p b"
+//   node scripts/ci/rust-affected.mjs --base <ref> --head <ref>           # 显式指定比较的另一端（缺省 HEAD）
+//   node scripts/ci/rust-affected.mjs --base <ref> --list                 # 只打印包名（逗号分隔）
 //   退出码：0 正常（含 --workspace 兜底）；2 参数错误。
+//
+// 为什么是两点差分 `git diff <base> <head>` 而不是三点 `base...head`
+// ------------------------------------------------------------------
+// 三点差分要先求 merge-base，而 PR 上的 checkout 是 `refs/pull/N/merge` 的单个
+// 合并提交（fetch-depth=1），再 `git fetch --depth=1` 抓 base 得到的是另一个孤立
+// 浅根，两者没有共同祖先 → `fatal: no merge base` → 本条规则恒回落 --workspace，
+// 收窄在真实流水线上从未生效（[K41]）。
+// 两点差分只比较两个树的快照，浅仓成立。分支落后 base 时会把 base 侧独有改动
+// 也算进来，属于**过度包含**（多跑几个包），方向与「宁可全量」一致，不会漏包。
 // =============================================================================
 
 import { execFileSync } from 'node:child_process';
@@ -25,12 +35,14 @@ import path from 'node:path';
 
 const argv = process.argv.slice(2);
 let base = '';
+let head = 'HEAD';
 let listOnly = false;
 for (let i = 0; i < argv.length; i += 1) {
   if (argv[i] === '--base') base = argv[++i] || '';
+  else if (argv[i] === '--head') head = argv[++i] || '';
   else if (argv[i] === '--list') listOnly = true;
   else if (argv[i] === '--help') {
-    console.log('用法: rust-affected.mjs --base <ref> [--list]');
+    console.log('用法: rust-affected.mjs --base <ref> [--head <ref>] [--list]');
     process.exit(0);
   } else {
     console.error(`未知参数: ${argv[i]}`);
@@ -39,6 +51,10 @@ for (let i = 0; i < argv.length; i += 1) {
 }
 if (!base) {
   console.error('缺少 --base <ref>');
+  process.exit(2);
+}
+if (!head) {
+  console.error('--head 传了空值');
   process.exit(2);
 }
 
@@ -59,12 +75,13 @@ const GLOBAL_RE = /^(Cargo\.toml|Cargo\.lock|rust-toolchain\.toml|\.cargo\/|scri
 
 let changed = [];
 try {
-  changed = run('git', ['diff', '--name-only', `${base}...HEAD`])
+  // 两点差分：浅仓/无共同祖先也成立（见文件头 [K41] 说明）
+  changed = run('git', ['diff', '--name-only', base, head])
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
 } catch {
-  // base 不可达（浅克隆/force-push）→ 宁可全量
+  // base/head 不可达（浅克隆/force-push）→ 宁可全量
   console.log(listOnly ? 'workspace' : '--workspace');
   process.exit(0);
 }

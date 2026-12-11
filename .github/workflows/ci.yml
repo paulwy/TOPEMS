@@ -404,12 +404,20 @@ jobs:
         id: affected
         if: github.event_name == 'pull_request'
         run: |
-          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 || true
-          BASE="$(git rev-parse --verify FETCH_HEAD 2>/dev/null || true)"
+          # [K41] 两点差分：HEAD 是 refs/pull/N/merge（base + 本 PR 的合并结果），
+          # 浅仓里只有它与刚 fetch 的 base 两个对象，`git diff <base> HEAD` 不需要
+          # merge-base。原先的 `<base>...HEAD` 三点差分要 merge-base，深度1浅仓下
+          # 必然 `no merge base`，被脚本 catch 兜成 --workspace，收窄从未生效。
+          # fetch 与取值串成一条链：fetch 失败就不读 FETCH_HEAD（actions/checkout
+          # 自己写过它，可能残留 merge ref，会把 base 指到错误的提交）。
+          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
           if [ -z "$BASE" ]; then
             ARGS="--workspace"
+          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
+            ARGS="$out"
           else
-            ARGS="$(node scripts/ci/rust-affected.mjs --base "$BASE" || echo --workspace)"
+            # 脚本非零退出时可能已经打印了半截内容，不能拼进 ARGS
+            ARGS="--workspace"
           fi
           [ -n "$ARGS" ] || ARGS="--workspace"
           echo "args=$ARGS" >> "$GITHUB_OUTPUT"
@@ -1181,12 +1189,20 @@ jobs:
         id: affected
         if: github.event_name == 'pull_request'
         run: |
-          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 || true
-          BASE="$(git rev-parse --verify FETCH_HEAD 2>/dev/null || true)"
+          # [K41] 两点差分：HEAD 是 refs/pull/N/merge（base + 本 PR 的合并结果），
+          # 浅仓里只有它与刚 fetch 的 base 两个对象，`git diff <base> HEAD` 不需要
+          # merge-base。原先的 `<base>...HEAD` 三点差分要 merge-base，深度1浅仓下
+          # 必然 `no merge base`，被脚本 catch 兜成 --workspace，收窄从未生效。
+          # fetch 与取值串成一条链：fetch 失败就不读 FETCH_HEAD（actions/checkout
+          # 自己写过它，可能残留 merge ref，会把 base 指到错误的提交）。
+          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
           if [ -z "$BASE" ]; then
             ARGS="--workspace"
+          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
+            ARGS="$out"
           else
-            ARGS="$(node scripts/ci/rust-affected.mjs --base "$BASE" || echo --workspace)"
+            # 脚本非零退出时可能已经打印了半截内容，不能拼进 ARGS
+            ARGS="--workspace"
           fi
           [ -n "$ARGS" ] || ARGS="--workspace"
           echo "args=$ARGS" >> "$GITHUB_OUTPUT"
@@ -1203,8 +1219,15 @@ jobs:
           APP_ENV: test
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
-          [ -n "$ARGS" ] || ARGS="--workspace"
-          cargo nextest run $ARGS -p topems-crm -p topems-qms
+          if [ -n "$ARGS" ]; then
+            # PR 收窄：只跑受影响包（本 job 有 postgres/redis service，不受 "no database" 限制）
+            cargo nextest run $ARGS
+          else
+            # 全量路径保持原集合：旧写法 `--workspace -p crm -p qms` 依赖 cargo 的
+            # 兼容行为（-p 覆盖 --workspace），与收窄后的 ARGS 拼在一起会静默扩圈，
+            # 所以只在全量分支里保留它，避免顺手改掉 push 上的既有测试面。
+            cargo nextest run --workspace -p topems-crm -p topems-qms
+          fi
 
       - name: Run integration tests with nextest (with database)
         env:
