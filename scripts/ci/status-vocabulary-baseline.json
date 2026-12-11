@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T07:00:58.913Z",
+  "generated_at": "2026-12-11T08:32:02.084Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -4415,7 +4415,7 @@
     },
     "web-shared": {
       "value_count": 64,
-      "occurrences": 425,
+      "occurrences": 419,
       "values": [
         {
           "value": "online",
@@ -4429,7 +4429,7 @@
         },
         {
           "value": "pending",
-          "count": 63,
+          "count": 61,
           "covered": false,
           "samples": [
             "apps/web/src/__tests__/setup-mocks.ts:369",
@@ -4449,7 +4449,7 @@
         },
         {
           "value": "running",
-          "count": 36,
+          "count": 34,
           "covered": false,
           "samples": [
             "apps/web/src/api/plugin/registry.ts:226",
@@ -4469,7 +4469,7 @@
         },
         {
           "value": "success",
-          "count": 17,
+          "count": 16,
           "covered": false,
           "samples": [
             "apps/web/src/__tests__/setup-mocks.ts:368",
@@ -4768,15 +4768,6 @@
           ]
         },
         {
-          "value": "idle",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/microfrontend/devex/smart-debugger.ts:118",
-            "apps/web/src/utils/zerocode/dataflowOrchestrator.ts:103"
-          ]
-        },
-        {
           "value": "deploying",
           "count": 2,
           "covered": false,
@@ -4943,6 +4934,14 @@
           "covered": false,
           "samples": [
             "apps/web/src/microfrontend/devex/performance-analyzer.ts:224"
+          ]
+        },
+        {
+          "value": "idle",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/microfrontend/devex/smart-debugger.ts:118"
           ]
         },
         {
