@@ -452,5 +452,22 @@
 - **判定法**：看失败日志里那个 sha 是不是 `refs/pull/*/merge`（`gh api repos/.../pulls/<n> --jq .merge_commit_sha` 对得上即可）。对上就说明不是镜像坏了，而是「镜子里根本不该有这个对象」。
 - **处置**：这两个 job 的 checkout 固定 `ref: ${{ github.event.pull_request.head.sha || github.ref }}` —— 检出真实分支上的 head 提交（镜像里一定有）。语义上从「测 merged 结果」变成「测本分支」，与它们本身 `--changed-only` 的口径一致（它们只关心本分支改了哪些文件）。
 - **代价**：不再验证「与 main 合并后是否还能过」。这一条本来就由 `ci-fast` 之外的 `cargo check`/`cargo test`（用 merge 校验）承担；本条的取舍是「宁可少测一次合成状态，也不要让两条 gates 每次 PR 必红」。
-- **边界**：同批改了 3 处 —— `error-silent-gate`、`gate-selftest` 与 `secret-scan` 的 gitleaks（后者另加一步 `git fetch --depth=1 origin <base.sha>`，否则 `base..head` 范围取不到）。其余 checkout 保持默认 ref（depth-1 取 merge ref 时靠宿主 shim 回退），本轮不动。
-- **镜像侧配合**：镜像仓开了 `uploadpack.allowReachableSHA1InWant` / `allowTipSHA1InWant`，这样 `git fetch origin <sha>` 能按裸 sha 取到「可达但不在任何 ref 上」的提交（实测 main 裸 sha：12.9s）。
+- **边界**：同批改了 3 处 —— `error-silent-gate`、`gate-selftest` 与 `secret-scan` 的 gitleaks（后者另加一步 `git fetch --depth=1 origin <base.sha>`，否则 `base..head` 范围取不到）。
+- **镜像侧配合（最终解法，见 K45）**：给镜像补 `refs/pull/*` 之后，这一条其实不必靠改 workflow 兜底——`Detect Changes` 等默认 ref 的 checkout 也跟着恢复了。本条的 `ref:` 固定保留为双保险，但**不是**必需项。
+- **一条被推翻的中间判断**：曾打算给全部 59 处 PR checkout 加 `ref:` 并用脚本批量改写，实测该脚本产出非法 YAML（`mapping values are not allowed here`）后放弃。真正该做的是补镜像，而不是改 59 处 workflow —— 后者会把「合成状态」从所有 PR 上永久删掉。
+
+## K45 镜像缺 `refs/pull/*` 与 `--depth 50` 刷新把完整仓又变浅 —— RESOLVED（2026-12-11 登记并修复）
+
+- **现象**：`Detect Changes`（默认 depth-1 checkout）报 `not our ref ebcba7699` —— 这个 sha 正是 `refs/pull/1450/merge`。此前误以为「只有 `fetch-depth: 0` 才会按 sha 取」，实测**默认 depth-1 的 PR checkout 同样按 sha 取**，因此这一类在镜像模式下是全局失败。
+- **根因一（缺 ref）**：`refs/pull/<n>/merge` 是 GitHub 现场生成的合成提交。但它的两个 parent（head 与 base）**本来就在镜像里**，所以抓它只需要传增量：实测 `fetch '+refs/pull/*/merge:refs/pull/*/merge'` 抓 15 个 PR 只花 **1 秒 / +0MB**。也就是说，这个对象不必「预置」，可以「现抓」。
+- **根因二（refresh.sh 自毁全历史）**：原刷新脚本用 `--depth 50`。在一个 `shallow=false` 的完整仓上做浅取，会把新的 shallow 边界写进 `.git/shallow` —— 完整历史能力被自己的兜底脚本一点点吃掉。实测镜像 `--is-shallow-repository` 曾返回 `true`，14 个旧分支被打出边界（`main` 仍是完整的 11817 提交，未受影响）。
+- **处置**：`refresh.sh` 去掉 `--depth`，refspec 改为 `+refs/heads/*` + `+refs/pull/*/merge` + `+refs/pull/*/head`，60s 一轮常驻（增量 KB 级）；镜像开 `uploadpack.allowReachableSHA1InWant` / `allowTipSHA1InWant`。
+- **实测**：宿主 `fetch --depth=1 refs/pull/1450/merge` = 13s 且拿到 `ebcba76`；`Detect Changes` 转绿。
+- **边界**：镜像仍是 `shallow=true`（14 个历史分支的旧边界），但 `main` 与在用的 PR 均可全量取；不为了这 14 个分支去外网重拉全历史（16KB/s 下不现实）。迁移到内网后如需彻底 unshallow，用本地完整仓重建镜像（`git clone --mirror`）再抓 PR ref，比在线 `fetch --unshallow` 安全。
+
+## K46 网络修通后暴露的存量门禁债 —— 逐条清理中（2026-12-11 登记）
+
+- **背景**：外网 16KB/s 长期让大量 job 死在 checkout / action 下载，这些红被当成「网络问题」忽略。K43–K45 修通后，同样的 job 开始真正跑到判定逻辑，暴露出**与网络无关**的存量债。
+- **第一条（已修）**：`check-real-module-tenant-middleware.mjs` 报 `[BASELINE_STALE] svc/server/src/modules/unified_core_real_module.rs` —— 该文件已改成在别名前缀上直接 `.layer(from_fn_with_state(..., tenant_middleware()))`（第 122–124 行），原本「委托给 topems_unified_core 构造器」的例外登记失效。处置：从 `scripts/ci/real-module-tenant-baseline.json` **移除该条目**（这是门禁自身要求的核销，不是拿基线换绿），改后 PASS「基线 entries 2 matched 2」。
+- **判据（防止再被误当网络问题）**：job 失败时先看有没有 `Failed to download action` / `not our ref` / `Proxy CONNECT`；三者都没有，就是真的判定逻辑红了，按 code 修，不许重跑碰运气。
+
