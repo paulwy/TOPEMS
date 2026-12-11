@@ -245,6 +245,7 @@ pub async fn plugin_health_check(
     operation_id = "register_to_core",
     responses(
         (status = 200, description = "操作成功"),
+        (status = 501, description = "尚未实现：插件注册链路尚不支持核心平台在线注册"),
     ),
 )]
 pub async fn register_to_core(State(_state): State<ApiState>) -> ApiResponse<()> {
@@ -386,6 +387,7 @@ pub async fn auto_register_to_core_internal(_core_url: Option<&str>) -> Result<(
     operation_id = "auto_register_to_core",
     responses(
         (status = 200, description = "操作成功"),
+        (status = 501, description = "自动注册失败：核心平台不可达或配置缺失"),
     ),
 )]
 pub async fn auto_register_to_core(State(_state): State<ApiState>) -> ApiResponse<()> {

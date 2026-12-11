@@ -2568,7 +2568,7 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 | `svc/server/src/modules/dashboard_module.rs::dashboard_info` | 1 | 静态模块元数据，无失败路径（挂 `GET /api/dashboard/info`） | 不改造 |
 | `svc/unified-core/src/routes/business_tools/mod.rs::all_tools_health` | 1 | healthy/unhealthy 为正常语义 | 不改造 |
 | `svc/integration/tests/mes_erp_sync_stub.rs` | 2 | 测试桩，无真实路由 | 豁免 |
-| `svc/integration/src/handlers/conversion_rules.rs::execute_conversion_rule_api` | 2（:399/:423） | 假实现：插 `conversion_executions` 后直接构造 `success:true`、`target_record_id = Uuid::new_v4()`、`target_data = 请求原文`，无字段映射与转换 | 不改造（补丁式消静默只会让假通路更像个真接口；真做转换引擎时一并处理。写静默脚本口径因此长期停在 2 处 / 1 文件） |
+| `svc/integration/src/handlers/conversion_rules.rs::execute_conversion_rule_api` | 0（原 2 处静默已消除：`INSERT`/`UPDATE` 改为 `if let Err(e)` + `error!` + 500，余下只有 `let _ = scope.rollback()`，不计口径） | 假实现仍在：插 `conversion_executions` 后直接构造 `success:true`、`target_record_id = Uuid::new_v4()`、`target_data = 请求原文`，无字段映射与转换 | 不改造（补丁式消静默只会让假通路更像个真接口；真做转换引擎时一并处理。静默侧已归零，假实现本体留待真实规则执行器） |
 
 ### 本批结论（第七十九批）
 
@@ -3621,7 +3621,7 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 ### 本批结论（第 142 批）
 
 - 写静默清单：3 处 / 2 文件（A 2 / B 1）→ **2 处 / 1 文件（A 2 / B 0）**。
-- 剩余仅 `integration/handlers/conversion_rules.rs` 的 2 处，均为已登记假实现，按「不造假实现」长期豁免（见「已知局限与豁免清单」表中 `conversion_rules` 行），脚本口径将稳定停在 2 处 / 1 文件。
+- 剩余仅 `integration/handlers/conversion_rules.rs` 的 2 处，均为已登记假实现，按「不造假实现」长期豁免（见「已知局限与豁免清单」表中 `conversion_rules` 行）。（第 147 批核对：该文件两处静默已被并行批次改成显式 500，main 上写静默清单归零，见第 147 批「发现项」。）
 - `topems-analytics` 208 过 / 1 skipped；池 v368 585 / 580 / P0 0 / P1 2。
 
 ## 第一百四十三批：租户成员列表读取失败改 500（v369，PR #1465）
@@ -3691,6 +3691,34 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 
 - finance 域「实现 501 / 契约无 501」的 9 个 op 全部对齐；`topems-finance` 编译 0 error / 0 warning，全仓 fmt PASS，`check-api-coverage` / `check-openapi-coverage` / `audit-status-vocabulary` 全 PASS。
 - 写静默 2 处 / 1 文件（integration 豁免）；DB 静默 0 处 / 0 文件；池 v372 585 / 580 / P0 0 / P1 2。
+
+## 第一百四十七批：ehs / erp 未实现端点补 501 契约（v373，PR #1498）
+
+第 146 批把 finance 域「实现 501 / 契约无 501」对齐后，同一形态在 ehs 与 erp 还剩 9 个 op：
+实现已 `not_implemented`，但 `utoipa::path` 的 responses 只声明 200（或 200/404），聚合 spec 缺 501。
+
+### 处理
+
+- `svc/ehs/src/modules/data_sync.rs` 6 处（`sync_hazard_to_qms`、`sync_accident_to_lims`、`list_sync_configs`、`update_sync_configs`、`get_sync_config`、`batch_retry_sync`）：单行 responses 各补 501。
+- `svc/erp/src/modules/erp_plugin.rs` 2 处（`register_to_core`、`auto_register_to_core`）：多行 responses 在 200 后补 501（后者语义为「自动注册失败：核心平台不可达或配置缺失」）。
+- `svc/erp/src/modules/consolidation/reports.rs` 1 处（`export_report`，`/erp/consolidation/reports/{reportId}/export`）：补 501「合并报表导出未接入」。
+- `docs/api/openapi.json` 同步写回这 9 个 op 的 501（保持紧凑单行；paths/ops 仍 4259/5786，逐 op 比对仅 responses key 集合变化）。
+
+### 说明
+
+- 只补契约、不动实现：这些端点早已 501（数据源未启用 / 合并数据生成未开放），本批让调用方按契约就能识别「未实现」，不会误当未知异常。
+- `erp-plugin/*` 两个 op 在聚合 spec 里没有 operationId（erp 服务未给 `operation_id`），本批按 path + method 定位写回，未改 operationId，避免牵动生成器的命名。
+
+### 发现项（已登记）
+
+- rebase 到最新 main 后复核 `report-silent-write.py`：**写静默清单已归零（0 处 / 0 文件，A 0 / B 0）**。原长期豁免的 `integration/handlers/conversion_rules.rs` 两处 `let _ = sqlx::query` 已被并行批次改成 `if let Err(e)` + `error!` + 500，文件里只剩 `let _ = scope.rollback()`（回滚丢弃不计口径）。该文件的**假实现本体**（`success:true` + `Uuid::new_v4()` 充当 `target_record_id`、`target_data` 回填请求原文）仍在，仍按「不造假实现」不改造，豁免表 `conversion_rules` 行已同步更新。
+- `erp-plugin/*` 两个 op 在聚合 spec 里没有 operationId（erp 服务未给 `operation_id`），本批按 path + method 定位写回，未改 operationId，避免牵动生成器的命名。
+- 本 PR 在原 head 上因台账同区冲突做过一次 rebase；spec 写回基于 rebase 后的 main 版本重做，逐 op 比对确认仍只有 9 处 responses 变化。
+
+### 本批结论（第 147 批）
+
+- ehs / erp 域「实现 501 / 契约无 501」的 9 个 op 对齐；`cargo check -p topems-ehs -p topems-erp` 0 error / 0 warning，全仓 fmt PASS，`check-api-coverage` / `check-openapi-coverage` PASS。
+- 写静默清单 0 处 / 0 文件（本批 rebase 后复核已归零，见「发现项」）；DB 静默 0 处 / 0 文件；池 v373 585 / 580 / P0 0 / P1 2。
 
 ## 与 to_bind 池的联动（重要）
 

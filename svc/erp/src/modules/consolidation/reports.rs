@@ -1131,6 +1131,7 @@ pub async fn get_report_lines(
     operation_id = "export_report",
     responses(
         (status = 200, description = "操作成功"),
+        (status = 501, description = "尚未实现：合并报表导出未接入（合并数据生成能力未开放）"),
     ),
 )]
 pub async fn export_report(Path(_report_id): Path<Uuid>) -> ApiResponse<serde_json::Value> {
