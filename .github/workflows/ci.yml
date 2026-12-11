@@ -3299,7 +3299,10 @@ jobs:
     # `ci-fast` 三次重试都是 `error: N bytes of body are still expected` / `fatal: early EOF`；
     # 本 job 在 run `48693008307` 的 `Checkout（for SQLx cache freshness check）` 也是
     # 两次 `early EOF`。自托管 repo 常驻、增量 fetch 秒级；队列积压已由 K36/K37 的清扫器压下。
-    runs-on: [self-hosted, linux, x64, topems-ci]
+# [K43] 钉到 tail 专用 lane：ws09-01 / ws10-01 只带 topems-ci+tail，不接 lane-1/2 重活。
+    # 它是 28 个上游作业之后的收尾位，2026-12-11 实测等槽 2 小时 28 分，每条 run 卡在 46/48；
+    # 通用标签下永远排在新 run 的重作业之后，收尾专用 lane 才能让 run 按时收敛。
+    runs-on: [self-hosted, linux, x64, topems-ci, tail]
     timeout-minutes: 20
     needs:
       - rust-lint
@@ -3729,7 +3732,10 @@ jobs:
     # fatal: early EOF`（job 149537377345 同类日志），整条 run 因此只有 ci-fast 红。
     # 仓大 + 托管到 github.com 的链路不稳，托管 checkout 既慢又截断，故回到自托管
     # （repo 常驻、增量 fetch 秒级）；排队问题已由 K36/K37 的清扫器把队列压下来。
-    runs-on: [self-hosted, linux, x64, topems-ci]
+# [K43] 钉到 tail 专用 lane：ws09-01 / ws10-01 只带 topems-ci+tail，不接 lane-1/2 重活。
+    # 它是 28 个上游作业之后的收尾位，2026-12-11 实测等槽 2 小时 28 分，每条 run 卡在 46/48；
+    # 通用标签下永远排在新 run 的重作业之后，收尾专用 lane 才能让 run 按时收敛。
+    runs-on: [self-hosted, linux, x64, topems-ci, tail]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
