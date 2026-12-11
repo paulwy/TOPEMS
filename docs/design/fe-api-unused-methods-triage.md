@@ -3244,6 +3244,23 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 85 处/63 文件 → **83 处/62 文件**（A 类 49 → 47 / B 类 36 不变）。spec 无需改动（本文件为服务层，响应由 `modules/employee.rs` 收口，其 500 已声明）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v347 585/580、nextest topems-hrm 678 全过。
 
+## 第一百二十二批：integration ERP 同步日志与连接时间戳收口（v348，PR #1410）
+
+### 处理
+
+`svc/integration/src/external_erp.rs`：
+
+- `update_sync_log_status`（同步任务结束写 `integration.external_erp_sync_logs`）的 UPDATE 失败被吞：同步任务日志会停在 pending/running，运维在同步日志页看到的永远是「还在跑」，不知道真实结果。函数签名保持 `()`，改内部 `warn!` 显形。
+- `sync_external_erp` 末尾回写 `erp_connections.last_sync_at` 的 UPDATE 失败被吞，改 `warn!`（同步本身早已有结果，不能因时间戳写入失败把成功翻成 500，但连接页的「最后同步时间」需要能对不上时留下日志）。
+
+### 发现项（已登记，未在本批改）
+
+`svc/integration/src/handlers/conversion_rules.rs::execute_conversion_rule_api`（`:399`/`:423`）是**假实现**：插入一条 `conversion_executions`（status=running）后直接构造 `success: true`、`target_record_id = Uuid::new_v4()`、`target_data = 请求原文`，再 UPDATE 成 completed —— 没有任何字段映射或转换执行。两处 `let _ =` 静默是这层假实现的一部分，把错误改 500 只会给假成功加一层体面包装。按「不造假实现」约束本批不动，登记在此，待接真实的规则执行器（同 `plugin-registry/automated_upgrade.rs` 升级队列的处理口径）。
+
+### 本批结论（第 122 批）
+
+写操作静默 83 处/62 文件 → **81 处/61 文件**（A 类 47 → 45 / B 类 36 不变）。spec 无需改动。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v348 585/580。nextest topems-integration 327 跑 323 过 / 4 失败（`qms_lims_ehs` 2 项 × lib/bin，既有内部端点 404 环境失败）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

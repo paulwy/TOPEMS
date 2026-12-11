@@ -1199,7 +1199,7 @@ async fn update_sync_log_status(
     failed_count: i32,
     error_message: Option<&str>,
 ) {
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "integration",
         "UPDATE integration.external_erp_sync_logs \
          SET status = $1, total_records = $2, success_count = $3, failed_count = $4, \
@@ -1213,7 +1213,10 @@ async fn update_sync_log_status(
     .bind(error_message)
     .bind(task_id)
     .execute(&mut *scope)
-    .await;
+    .await
+    {
+        tracing::warn!("更新 ERP 同步日志状态失败: {}", e);
+    }
 }
 
 /// 将从 ERP 导入的数据写入 staging 表
@@ -1552,13 +1555,16 @@ pub async fn sync_entity(
         };
 
     // 更新连接的最后同步时间
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "integration",
         "UPDATE integration.erp_connections SET last_sync_at = NOW(), updated_at = NOW() WHERE id = $1"
     ))
     .bind(cid)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::warn!("回写连接最后同步时间失败: {}", e);
+    }
 
     match sync_result {
         Ok((total, success, failed)) => ApiResponse::success(
