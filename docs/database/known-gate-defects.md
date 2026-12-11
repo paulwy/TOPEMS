@@ -393,3 +393,35 @@
 - **判定法**：清点 `status=queued` 的 workflow 里有几条是 `Sweep Stale Runs` 自己；只要有，方向 B 处于死锁态，与「脚本口径对不对」无关。
 - **处置**：`sweep-stale-runs.yml` 改 `runs-on: ubuntu-latest`（公开仓库托管 runner 免费、单 job 秒级），checkout 改 sparse-checkout 只取 `scripts/ci/sweep-stale-runs.py`。清扫与业务池解耦后，每 15 分钟可把「同分支被更新 sha 取代」的旧 queued run 清掉（每分支最新一条永不杀）。
 - **边界**：不做 `main` 并发组回退（K32 的代价由清扫吸收，而不是恢复「按 ref 分组 + pending 不自启动」的旧死锁）；不动 `lane-2` 容量（K31 方向 C 仍 OPEN）。
+
+## K37 清扫器 workflow 级 concurrency 组把自己挡成 `pending` —— RESOLVED（2026-12-11 登记，随 #1360 修复）
+
+- **现象**：`sweep-stale-runs.yml` 在 K36 改托管 runner 后仍跑不起来——手工 dispatch 的 run `48656934996` 长时间停在 `pending`，而同组里那条 `48651039174` 是 `queued`（cancel 已提交，但 queued run 的状态要几分钟才落）。
+- **根因**：workflow 级 `concurrency: {group: sweep-stale-runs, cancel-in-progress: false}`。GitHub 语义是同一 group 最多 1 个 running + 1 个 pending，`cancel-in-progress: false` 只决定 running 那条是否被杀，拦不住新 run 被压成 pending；于是清扫器又被自己挡了一次。
+- **处置**：删掉 `concurrency` 块（#1360，`f60ed3f9`）。依据是 `scripts/ci/sweep-stale-runs.py` 幂等：同一批 run 重复提交 cancel 只会拿到 409/404（K36 已容错），多轮重叠无副作用，宁可重叠也不要排队。
+- **遗留**：并发组缺陷已修，但 `on.schedule` 自 2026-12-10T21:24 起未再产出任何 run，见 K40。
+
+## K38 GitHub 加速镜像 `ghfast.top` 下线，全部 self-hosted checkout 走它导致整池停摆 —— RESOLVED（2026-12-11 登记，随 #1365 修复）
+
+- **现象**：Secret Scan 的 `Gitleaks Scan` 在 #1358 上变红，日志 `fatal: unable to access 'https://ghfast.top/https://github.com/paulwy/TOPEMS/': Failed to connect to ghfast.top port 443 after 133322 ms`。三处独立探测（Mac mini / WS10 / WS04）ghfast.top 全部 `000` + 12s 超时。
+- **影响面**：所有 workflow 的全局 `GIT_CONFIG_KEY_0` 都把 `https://github.com/` 改写成 `https://ghfast.top/https://github.com/`，于是每个 self-hosted job 的 `actions/checkout` 都要重试 3 次 ×133 秒才失败（约 7 分钟）。#1357 / #1358 的检查项全部停在空结论，曾被误判为「排队」。
+- **处置**：改写目标换成 `ghproxy.net`（实测 Mac 3.87s / WS10 2.96s / WS04 2.70s，均 200）。备选实测：`github.com` 直连 WS10 1.06s 但 WS04 超时；`gh-proxy.com` 对 WS04 返 429。换镜像只需全局替换该主机名。
+- **边界**：不改 checkout 结构、不加多镜像重试链（把链路改复杂是新的故障源）。
+- **状态**：RESOLVED（`e9e8e9f9`）。
+
+## K39 托管 runner 在本仓 checkout 系统性截断 / 超时，把聚合 job 打红 —— RESOLVED（2026-12-11 登记，随 #1367 / #1370 / 本 PR）
+
+- **现象（run `48691448470`，`6e7f88a9`）**：`Detect Changes`（当时在托管）01:36:02→01:45:27，**checkout 花 9 分 25 秒**；`ci-fast`（托管）三次重试全部失败，日志为 `error: 2233 / 6154 / 2538 bytes of body are still expected`、`fetch-pack: unexpected disconnect while reading sideband packet`、`fatal: early EOF`、`fetch-pack: invalid index-pack output`。该 run 其它作业全 success/skipped，结论 `failure` 只由 `ci-fast` 带来。
+- **不是偶发**：`48692591000`（`fab728b2`）`Detect Changes` 失败、`ci-fast` 连带失败；`48693008307`（`fcd6fd7d`）`Quality Gate` 的 `Checkout（for SQLx cache freshness check）` 两次同类 `early EOF`。托管 checkout 在本仓（仓大 + 到 github.com 链路不稳）是系统性不可靠，不是单条 run 的噪声。
+- **判定法**：红在 `actions/checkout` 步骤、日志含 `early EOF` / `bytes of body are still expected`，且同一 run 其它 job 正常 → 本条。别和 K31（真排队，job 停在 queued 未开跑）、K25（job 全终态而 run 不收敛）混为一谈。
+- **处置**：`Detect Changes` 回通用池（#1367，`fcd6fd7d`）；`ci-fast` 回通用池 + `timeout-minutes` 15（#1370，`b1d44b57`）；`quality-gate` 回通用池 + `timeout-minutes: 20`（本 PR）。自托管 repo 常驻、增量 fetch 秒级，且队列积压已由 K36 / K37 压下（复核时 `in_progress=1 / queued=1`）。
+- **`ci-converge` 保持 hosted**：它没有任何 `actions/checkout`（只有一段写 `$GITHUB_STEP_SUMMARY` 的 echo），不暴露本缺陷；而它的职责是「无论如何都要拿到终态」，托管永远有槽。把它挪进饱和的自托管池反而会重新犯 K25 的错。
+- **边界**：不动 lane 划分、不改 required 语义、不恢复 main 并发组。
+- **状态**：RESOLVED；`on.schedule` 未触发（K40）不影响本条结论（本条只涉及 checkout 与 `runs-on`）。
+
+## K40 清扫器 `on.schedule` 未产出任何 run —— OPEN（2026-12-11 观测）
+
+- **现象**：`gh run list --workflow "sweep-stale-runs.yml"` 全量只有 3 条：`2026-12-10T21:24:49Z schedule/cancelled`、`2026-12-10T21:56:28Z workflow_dispatch/success`、`2026-12-11T00:00:41Z workflow_dispatch/success`。`#1360`（去掉并发组）00:20 合入后到 02:21Z 复核，仍然没有任何 `schedule` run，此时队列已是 `queued=1 / in_progress=4`，不是高负载丢事件的状态。
+- **影响**：K36 / K37 的「每 15 分钟自动清扫」实际没落地，队列一旦再涨只能靠手工 dispatch，K31 方向 B 的保护是空的。
+- **待验证（按序排查）**：① 公开仓 cron 在 21:24 前后的高负载期被丢事件的残留影响（当时 `status=queued` 86 条）；② workflow 首次启用后 schedule 生效延迟；③ `on.schedule` 是否注册成功（比对 `GET /repos/{owner}/{repo}/actions/workflows` 的 `state`）；④ 兜底方案：改由 `workflow_run`（main CI 完成）或 push 触发清扫，或保留 dispatch 作为唯一入口并在文档里写明。
+- **边界**：本条只登记观测与排查顺序，不改触发方式；改触发方式需另开 PR 并复跑 `yaml.safe_load` + `preflight.sh`。
