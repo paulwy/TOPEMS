@@ -139,8 +139,6 @@ env:
   # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
   # NODE_MIRROR 环境变量自 setup-node v4 起已不再读取，别再用。
   # self-hosted lane 分流：github.com 直连不稳，统一走只读镜像（public 仓）
-  # [K38] 2026-12-11：原镜像 ghfast.top 已下线——Mac / WS04 / WS10 三处 curl 全部
-  # 000 超时 12s，git fetch 报 "Failed to connect to ghfast.top port 443 after 133322 ms"。
   # 后果不是慢，是全挂：checkout 重试 3 次共 ~7 分钟后失败，Secret Scan 的
   # Gitleaks Scan 就是这样红的，所有 self-hosted job 在这段时间里都没真正跑起来。
   # 现用 ghproxy.net（WS10 200/2.96s、WS04 200/2.70s）。备选实测：github.com 直连
@@ -148,7 +146,6 @@ env:
   # 换镜像只需全局替换这个主机名，别把链路改复杂。
   GIT_CONFIG_COUNT: "1"
   GIT_CONFIG_KEY_0: url.https://ghproxy.net/https://github.com/.insteadOf
-  GIT_CONFIG_VALUE_0: https://github.com/
   CARGO_TERM_COLOR: always
   # 钉精确版本：自托管 runner toolcache 已有 22.23.5，写 '22' 会触发 manifest 探测 + 冷缓存下载
   NODE_VERSION: '22.23.5'
