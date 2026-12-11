@@ -3016,6 +3016,25 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 126 处/81 文件 → **123 处/80 文件**（A 类 69 / B 类 54）。本文件 `let _ =` 归零。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v332 585/580、spec 4257/5784、nextest topems-mobile 532 全过。
 
+## 第一百零七批：mobile 用户资料/设置事务提交收口（v333，PR #1385）
+
+### 处理
+
+`svc/mobile/src/modules/user.rs` 9 处 `let _ = scope.commit().await;`：
+
+1. 写路径 3 处 —— `update_profile`、`upload_avatar`（头像 URL 回写）、`update_user_settings`：commit 失败仍返回 200，改 `error!` + 500。
+2. 读路径 6 处 —— `get_profile`、`get_user_by_id`、`list_users`、`get_department_members`、`get_user_settings`，以及 `update_user_status`：改 `warn!`。
+3. 契约：`update_profile`、`update_user_settings` 原来没有 500，补注解与 spec（`PUT /api/mobile/user/profile`、`PUT /api/mobile/user/settings`）。
+4. 剩余 1 处 `let _ = fs::remove_file(&path)` 是头像临时文件清理，不是 DB 写入，保留。
+
+### 本批新发现（待接入，未改行为）
+
+`update_user_status` 是**占位实现**：只执行 `SELECT 1 FROM mobile.mobile_users WHERE id = $1` 判存在，然后返回「用户状态已更新（占位实现，待 IAM 状态字段接入）」，并未写任何状态。按「不造假实现」约束，本批只把它的 commit 降级为 warn，实现等 IAM 状态字段接入后再改真（与第 79 批 `flow/history.rs`、`flow/record.rs` 桩同类）。
+
+### 本批结论（第 107 批）
+
+写操作静默 123 处/80 文件 → **120 处/79 文件**（A 类 69 / B 类 51）。mobile 四个文件（document / offline_records / patrol / user）全部收口。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v333 585/580、spec 4257/5784、nextest topems-mobile 532 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
