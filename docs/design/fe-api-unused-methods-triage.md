@@ -2876,6 +2876,27 @@ utoipa：`create_team`（POST /api/mes/teams）、`add_team_member`（POST /api/
 
 写操作静默 153 处/89 文件 → **149 处/88 文件**（A 类 82 / B 类 67）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v324 585/580（P0 0 / P1 2）、nextest topems-scm 1087 全过。
 
+## 第九十九批：scm 供应商回执升级台账提交结果静默收口（v325，PR #1377）
+
+### 处理
+
+`svc/scm/src/modules/po_health_receipt_escalation.rs` 6 处 `let _ = t.commit().await;`，全部在返回 200 之前：
+
+1. `list`（GET 看板，先跑一次 `sweep_for_tenant` 巡检再提交）；
+2. `run`（超时回执入库后提交，返回「已升级 N 条」）；
+3. `ack`（确认升级后提交，返回「已确认」）；
+4. `remind`（再次提醒后提交，返回「已再次提醒」）；
+5. `sweep`（手动巡检后提交，返回「巡检完成」）；
+6. `lead_escalate`（上报负责人后提交，返回「已上报 N 条给采购负责人」）。
+
+统一改 `if let Err(e)` + `tracing::error!` + `ApiResponse::server_error("回执升级台账事务提交失败")`。原写法提交失败仍返回成功文案，前端看到的升级/确认状态与 DB 实际不一致，且台账侧无法感知丢失。
+
+六个 op 的 utoipa 注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 99 批）
+
+写操作静默 149 处/88 文件 → **145 处/87 文件**（A 类 82 / B 类 63）。门禁：cargo check 0 error/0 warning、cargo fmt、check-cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab PASS、池 v325 585/580（P0 0 / P1 2）、nextest topems-scm 1087 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
