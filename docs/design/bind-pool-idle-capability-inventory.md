@@ -2100,3 +2100,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `services/employee_service.rs` 创建/更新员工后单独写 monthly_salary 的两处 UPDATE 改真实 500（此前接口说工资已存、库里没有）。
 - 登记：同文件 4 处 `decrypt_fields` 解密失败静默，敏感字段可能以空值返回，待单独评估。
 - 写静默总量 85/63 → 83/62（A 47 / B 36）。
+
+## v348（integration ERP 同步日志与连接时间戳收口，585/580，PR #1410）
+
+- `external_erp.rs` 同步任务日志状态 UPDATE 改 warn 显形（此前同步日志永远停在 running）；连接 last_sync_at 回写改 warn。
+- 登记：`handlers/conversion_rules.rs::execute_conversion_rule_api` 为假实现（无字段映射/转换，直接返回 success），两处静默未改。
+- 写静默总量 83/62 → 81/61（A 45 / B 36）。
