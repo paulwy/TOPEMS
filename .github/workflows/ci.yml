@@ -397,8 +397,29 @@ jobs:
       - name: Check code format
         run: cargo fmt --check --all
 
+      - name: Resolve affected crates (PR only)
+        # [K36] 只有 PR 收窄；push/schedule/dispatch 一律全量。
+        # 解析失败、base 不可达、改动落在全局文件（Cargo.toml / lib/** 扩圈到过半）时
+        # 脚本自身回落 --workspace，见 scripts/ci/rust-affected.mjs 的判定规则。
+        id: affected
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 || true
+          BASE="$(git rev-parse --verify FETCH_HEAD 2>/dev/null || true)"
+          if [ -z "$BASE" ]; then
+            ARGS="--workspace"
+          else
+            ARGS="$(node scripts/ci/rust-affected.mjs --base "$BASE" || echo --workspace)"
+          fi
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+          echo "[rust-affected] $ARGS"
+
       - name: Run Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          cargo clippy $ARGS --all-targets -- -D warnings
 
   # ──────────────────────────────────────────────────────────────────────────
   # [Gate FV] 表单值门禁：不允许把翻译后的文案当值提交
@@ -1154,13 +1175,36 @@ jobs:
           SQLX_OFFLINE: "true"
         run: cargo check --workspace
 
+      - name: Resolve affected crates (PR only)
+        # [K36] PR 只跑受影响包 + 反向依赖闭包；`cargo check --workspace` 仍是全局兜底，
+        # 跨 crate 破坏不会漏到 main。脚本回落逻辑见 scripts/ci/rust-affected.mjs。
+        id: affected
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 || true
+          BASE="$(git rev-parse --verify FETCH_HEAD 2>/dev/null || true)"
+          if [ -z "$BASE" ]; then
+            ARGS="--workspace"
+          else
+            ARGS="$(node scripts/ci/rust-affected.mjs --base "$BASE" || echo --workspace)"
+          fi
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+          echo "[rust-affected] $ARGS"
+
       - name: Build tests with nextest
-        run: cargo nextest run --workspace --no-run
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          cargo nextest run $ARGS --no-run
 
       - name: Run unit tests with nextest (no database required)
         env:
           APP_ENV: test
-        run: cargo nextest run --workspace -p topems-crm -p topems-qms
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          cargo nextest run $ARGS -p topems-crm -p topems-qms
 
       - name: Run integration tests with nextest (with database)
         env:
@@ -1172,7 +1216,10 @@ jobs:
           JWT_SECRET: test-jwt-secret-key-for-testing-only-32chars
           APP_ENV: test
         # --no-fail-fast：一次性枚举全部失败，避免每轮 60 分钟编译后只看到第一个失败
-        run: cargo nextest run --workspace --test-threads=4 --no-fail-fast
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          cargo nextest run $ARGS --test-threads=4 --no-fail-fast
 
   rust-coverage:
     name: Rust Coverage
