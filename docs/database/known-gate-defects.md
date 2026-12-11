@@ -581,3 +581,11 @@
 - **回退单个 job**：把 `runs-on` 换回 `${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","<lane>"]') }}`。
 - **边界**：不放宽任何 job 的判据、不改 `changes` 的过滤规则；稳定性依赖自建 lane 到 `codeload.github.com` 的连通性（下载 action 超时见 K50，2026-12-12 15:16Z 在 ws10 三条 lane 上再现）。
 
+## K57 K43 收口后的两处缺口：同 sha 重复 run 永远不清、规则 C 会杀掉「分支已有新 open PR」的 run —— RESOLVED（2026-12-11 登记，随本 PR）
+
+- **现象（2026-12-11 14:56Z 清扫器日志实测）**：`ci/k47-hermetic-rust-affected` 上 `e655514d99` 的两条 queued run（`#48781296697` / `#48802841148`）每轮都进「未动」，理由是「同分支没有更新的 run」——它们确实是同 sha 的重复触发，旧口径要求「head sha 不同」才判取代，于是永远放过，两条一直占槽。
+- **判据**：规则 A 原本写成 `s["created_at"] > run["created_at"] and s["head_sha"] != run["head_sha"]`。同一个 sha 才有资格谈「重复」：结果必然相同，只有最新那条会有人看。
+- **处置一**：规则 A 去掉 sha 不同的要求，改为「同 workflow + 同分支 + 更晚创建」即取代；同 sha 时理由写「同分支同 sha 的重复 run（保留最新那条）」，与「已被 <sha> 取代」区分。每个分支最新 run 仍不因「过时」被杀（保护只对「更晚」成立，最新那条没有更晚的兄弟）。
+- **处置二（评审提过的边界）**：规则 C 原判定不看分支是否还有 open PR —— 同名分支关旧 PR 再开新 PR 时，旧 run 关联的 PR 已 closed，会被判死，而新 PR 可能复用同一 sha、正需要这条 run 的结论。现在 `branch in open_heads` 时不走规则 C，交给规则 B（规则 B 不杀有 open PR 的分支）。
+- **副作用与边界**：规则 C 因此只在「分支确无 open PR」的受保护分支（main / release/* / hotfix/* / revert-*）上生效——那正是规则 B 唯一放过的面，两条判据不重叠、也不互相打架。受保护分支的 PR run 仍按 PR 状态清，长期分支的排队 run 仍不按「无 PR」清。
+- **验证**：`--selftest` 11/11（新增「同 sha 重复 → 杀」「PR 已关但分支仍有 open PR → 不杀」两条；规则 C 的样本改到 `release/x`，因为它只在受保护分支上还有独立作用）。真实 dry-run：`open PR 分支 9 个`，queued/pending 8 条 → 计划取消 2 条（`t586-finance-export-ratchet` 旧 sha 取代 1 条、`ci/k47-hermetic-rust-affected` 同 sha 重复 1 条），未动清单里没有任何 open PR 分支。
