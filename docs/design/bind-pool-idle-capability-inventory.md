@@ -2084,3 +2084,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `modules/rfm.rs` 清旧缓存 DELETE + 逐条 INSERT 两处改真实 500（「RFM 结果缓存失败」）。
 - `modules/aftersales.rs` 明细入库后重算 refund_amount 被吞改真实 500；`recalculate_refund_amount` 内 `let _ = …await?` 属误报口径，去掉 `let _ =`。
 - 写静默总量 92/67 → 89/65（A 53 / B 36）。
+
+## v345（finance 凭证生成回滚清理收口，585/580，PR #1407）
+
+- `services/finance/voucher_generation.rs` 两处失败回删凭证的 DELETE 改 warn + 写入批次 errors，避免「报已回滚、实际留孤儿凭证」。
+- 写静默总量 89/65 → 87/64（A 51 / B 36）。
