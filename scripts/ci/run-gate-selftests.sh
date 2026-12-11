@@ -87,6 +87,7 @@ run "翻译表单值" node scripts/ci/check-translated-form-values.mjs --selftes
 run "schema 翻译值" node scripts/ci/check-schema-translated-values.mjs --selftest
 run "axum 层序" node scripts/ci/check-axum-layer-order.cjs --selftest
 run "基线完整性" node scripts/ci/check-baseline-integrity.mjs --selftest
+run "受影响 crate 收窄（浅仓两点差分，PR 上不得恒回落 workspace）" node scripts/ci/rust-affected.mjs --selftest
 run "聚合 OpenAPI 棘轮" node scripts/ci/check-openapi-aggregated.cjs --selftest
 run "GROUP2 三向端口" node scripts/ci/check-group2-services.cjs --selftest
 run "零租户写入源" node scripts/ci/check-tenant-write-sources.cjs --selftest
