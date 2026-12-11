@@ -521,7 +521,10 @@ pub async fn run(
     }
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("复核结果提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("复核结果提交失败", e));
+        }
     }
 
     let hint = format!(

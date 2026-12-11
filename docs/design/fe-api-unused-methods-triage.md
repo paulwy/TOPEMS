@@ -3317,6 +3317,31 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 71 处/56 文件 → **65 处/53 文件**（A 类 37 不变 / B 类 34 → 28）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v351 585/580、nextest topems-scm 1087 全过。
 
+## 第一百二十六批：SCM 采购健康度 6 处提交静默收口（v352，PR #1415）
+
+### 处理
+
+`svc/scm/src/modules/` 下 6 个文件，函数内确有写语句、但事务提交结果被 `let _ = t.commit().await` 丢弃：
+
+| 文件 | 业务动作 | 失败时用户看到的 |
+|---|---|---|
+| `contract_quota_guard.rs` | 额度解挂回执 | 「已解挂」 |
+| `po_health_closure_audit.rs` | 批量复核通过/打回 | 「复核 N 张：通过 x、打回 y」 |
+| `po_health_reminder_receipt.rs` | 催办回执确认 | 「已确认收到」 |
+| `po_health_reminders.rs` | 催办逐条登记 | 「已登记催办 N 条」 |
+| `po_health_trend.rs` | 整改健康度快照 | 趋势点 |
+| `po_health_actions.rs` | 处置记录新增/更新 | 「保存成功」 |
+
+前 5 处按行号把 `let _ = t.commit().await;` 改为 `if let Err(e) = t.commit().await { error!; return ApiResponse::from(TopemsError::internal("<动作>提交失败", e)) }`。
+
+`po_health_actions.rs` 的问题不止静默，顺序也是错的：原来是 `let outcome = result; if let Some(t) = guard.take() { let _ = t.commit().await; } if let Err(e) = outcome {…}` ——写失败时事务已 aborted 仍去 commit，写成功时 commit 失败被吞。改为先判 `outcome` 返回原始错误，通过后再检查 commit，两步都是 `error!` + 500。
+
+### 本批结论（第一百二十六批）
+
+- 写静默清单：65 处 / 53 文件（A 37 / B 28）→ **59 处 / 47 文件（A 37 / B 22）**。
+- SCM 模块的「写事务提交丢弃」类归零；剩余 A 类 37 处不变。
+- 接口签名、响应体未变，`docs/api/openapi.json` 无需改动；门禁与池 v352（585 / 580，P0 0 / P1 2）全绿，`topems-scm` 1087 组测全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

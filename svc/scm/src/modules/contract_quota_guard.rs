@@ -589,7 +589,10 @@ pub async fn detach_contract(
     };
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("解挂提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("解挂提交失败", e));
+        }
     }
     ApiResponse::success(
         DetachReceipt {
