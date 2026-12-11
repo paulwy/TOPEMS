@@ -2181,3 +2181,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - warn：`iam/auth.rs` is_current 探测的 set_config、`automation/mod.rs` run_count、`iam/user/models.rs` 审计提交、`file/upload.rs` 两处 savepoint 回滚、`audit/audit_query.rs` savepoint 释放。
 - 写静默清单 19 处 / 15 文件 → 10 处 / 8 文件（A 7 / B 3）；池 585 / 580 / P0 0 / P1 2。
 
+## v362（search 投影墓碑清理按 warn 降级收口，585/580，PR #1447）
+
+- `search/src/projection.rs`：过期投影墓碑 `DELETE` 与 `commit` 两处 `let _ =` → `tracing::warn!`（后台对账任务，失败留待下一轮重试）。
+- 写静默清单 10 处 / 8 文件 → 8 处 / 7 文件（A 6 / B 2）；search 模块清零。池 585 / 580 / P0 0 / P1 2。
