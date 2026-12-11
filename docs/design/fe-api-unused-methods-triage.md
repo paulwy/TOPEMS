@@ -2568,6 +2568,7 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
 | `svc/server/src/modules/dashboard_module.rs::dashboard_info` | 1 | 静态模块元数据，无失败路径（挂 `GET /api/dashboard/info`） | 不改造 |
 | `svc/unified-core/src/routes/business_tools/mod.rs::all_tools_health` | 1 | healthy/unhealthy 为正常语义 | 不改造 |
 | `svc/integration/tests/mes_erp_sync_stub.rs` | 2 | 测试桩，无真实路由 | 豁免 |
+| `svc/integration/src/handlers/conversion_rules.rs::execute_conversion_rule_api` | 2（:399/:423） | 假实现：插 `conversion_executions` 后直接构造 `success:true`、`target_record_id = Uuid::new_v4()`、`target_data = 请求原文`，无字段映射与转换 | 不改造（补丁式消静默只会让假通路更像个真接口；真做转换引擎时一并处理。写静默脚本口径因此长期停在 2 处 / 1 文件） |
 
 ### 本批结论（第七十九批）
 
@@ -2590,6 +2591,7 @@ communication IM 38、通知中心 34、flow 61、ai/server 3）。
   `history.rs` 4、`record.rs` 2、`iam/auth.rs` 2、`feature_flag.rs` 1、`business_tools/mod.rs` 1、
   `platform_module.rs` 1。复核命令：
   `grep -rn --include=*.rs -- "-> Json<serde_json::Value>" svc lib | wc -l`。
+
 
 ## 第八十批：写操作静默巡检脚本与存量清单（v306，PR #1342）
 
@@ -3606,6 +3608,21 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 
 - 写静默清单：4 处 / 3 文件（A 2 / B 2）→ **3 处 / 2 文件（A 2 / B 1）**，ai 清零。
 - `topems-ai` 2053 过 / 19 skipped；池 v367 585 / 580 / P0 0 / P1 2。
+
+## 第一百四十二批：analytics 报表订阅开关提交按 500 收口（v368，PR #1463）
+
+`analytics/src/modules/report/subscription.rs::toggle_subscription` 用 `let _ = tx.commit().await` 丢弃提交结果后仍返回 200「Subscription enabled/disabled」：前端看到开关已翻转但状态没落库，刷新回原状，调用方也无从判断同步是否成功。
+
+### 处理
+
+- `if let Err(e) = tx.commit().await` → `err_json(500, "Failed to commit subscription toggle: …")`。
+- 该 op 已声明 200/404/500，spec 未改。
+
+### 本批结论（第 142 批）
+
+- 写静默清单：3 处 / 2 文件（A 2 / B 1）→ **2 处 / 1 文件（A 2 / B 0）**。
+- 剩余仅 `integration/handlers/conversion_rules.rs` 的 2 处，均为已登记假实现，按「不造假实现」长期豁免（见「已知局限与豁免清单」表中 `conversion_rules` 行），脚本口径将稳定停在 2 处 / 1 文件。
+- `topems-analytics` 208 过 / 1 skipped；池 v368 585 / 580 / P0 0 / P1 2。
 
 ## 与 to_bind 池的联动（重要）
 

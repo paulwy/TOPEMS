@@ -2211,3 +2211,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `ai/src/handlers/model_admin_handlers.rs::update_model_config`：commit 移入 `Ok` 分支并检查，提交失败 500；补该 op 的 500 注释并写回 spec。
 - 写静默清单 4 处 / 3 文件 → 3 处 / 2 文件（A 2 / B 1）；ai 清零。池 585 / 580 / P0 0 / P1 2。
+
+## v368（analytics 报表订阅开关提交按 500 收口，585/580，PR #1463）
+
+- `analytics/src/modules/report/subscription.rs::toggle_subscription`：`let _ = tx.commit()` → 检查，失败 500；开关状态不再「假翻转」。
+- 写静默清单 3 处 / 2 文件 → **2 处 / 1 文件（A 2 / B 0）**；仅剩 integration 假实现 2 处（登记豁免）。
+- 池 585 / 580 / P0 0 / P1 2。

@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：3 处 / 2 个文件（A 类 2，B 类 1）
+## 现状：2 处 / 1 个文件（A 类 2，B 类 0）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -19,7 +19,6 @@
 | 处数 | 文件 |
 |---:|---|
 | 2 | `svc/integration/src/handlers/conversion_rules.rs` |
-| 1 | `svc/analytics/src/modules/report/subscription.rs` |
 
 ## 明细（A 类）
 
@@ -32,7 +31,6 @@
 
 | 文件:行 | 语句 |
 |---|---|
-| `svc/analytics/src/modules/report/subscription.rs:506` | `let _ = tx.commit().await;` |
 
 ## 分批建议
 
