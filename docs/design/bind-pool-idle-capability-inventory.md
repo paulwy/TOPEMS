@@ -1949,7 +1949,13 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（## v339（## v340（## v341（communication webhook 测试投递台账收口，585/580，PR #1397）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（## v335（## v336（## v337（## v338（## v339（## v340（## v341（## v342（communication 地理围栏 GIS 回写收口，585/580，PR #1400）
+
+- `svc/communication/src/im_location.rs::create_geofence` 回写 gis_fence_id 改真实 500。
+- 登记：create_geofence 无 utoipa 注解、spec 缺 POST geofences（既有覆盖缺口）。
+- 写静默总量 99/71 → 98/70（A 62 / B 36）。
+
+communication webhook 测试投递台账收口，585/580，PR #1397）
 
 - `svc/communication/src/notification_webhook.rs::test_webhook` 3 处（事件/投递台账 INSERT + 最近状态 UPDATE）改真实 500；注解补 500。
 - 写静默总量 101/72 → 99/71（A 63 / B 36）。

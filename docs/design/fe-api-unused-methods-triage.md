@@ -3159,6 +3159,18 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 101 处/72 文件 → **99 处/71 文件**（A 类 63 / B 类 36）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v341 585/580、nextest topems-communication 396 全过（2 skipped）。
 
+## 第一百一十六批：communication 地理围栏 GIS 回写收口（v342，PR #1400）
+
+### 处理
+
+`svc/communication/src/im_location.rs::create_geofence`：GIS 同步成功后回写 `core_geofences.gis_fence_id` 的 UPDATE 失败被吞，响应仍给出 `gis_sync_status = "synced"` 与 `gis_fence_id`，本地关联却不存在，后续删除/对账 GIS 围栏找不到映射。改 `error!` + `TopemsError::internal` → 500（事务回滚，不留半同步围栏）。
+
+`create_geofence` 无 utoipa 注解、spec 中只有 `GET /api/communication/im/locations/geofences` 而无 POST —— 既有覆盖缺口，本批不改契约，已登记。
+
+### 本批结论（第 116 批）
+
+写操作静默 99 处/71 文件 → **98 处/70 文件**（A 类 62 / B 类 36）。communication 本模块 5 个文件（notification / notification_batch / notification_webhook / im_location / notification_digest）全部归零。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v342 585/580、nextest topems-communication 396 全过（2 skipped）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
