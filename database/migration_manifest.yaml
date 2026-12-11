@@ -4853,3 +4853,10 @@ backfilled_legacy_versions:
     effect: "把 finance.erp_receivables / finance.erp_payables 的 amount、received_amount、paid_amount 四列从「可空 + DEFAULT 0」收紧为「NOT NULL + DEFAULT 0」；先把历史 NULL 回填 0（生产实测 0 行，仅新环境兜底），再 SET NOT NULL。对应 nullable 棘轮基线删掉 4 条 finance.erp_* 登记。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；含 4 条 UPDATE 回填（erp_receivables.amount/received_amount、erp_payables.amount/paid_amount，均 WHERE <col> IS NULL）。列 DEFAULT 0 原本已存在，本次 ALTER 只重申默认值并加 NOT NULL。"
     note: "2026-12-08 人工补登。改号原因：与 #609 合入的 20261208180000_file_attachments 撞号，按「已应用版本不可改字节」口径，改的是尚未合入主干的这一条；生产账本先后记录 180000=file attachments、190000=本迁移。"
+  - version: "20261210120000"
+    file: "database/migrations/20261210120000_rls_form_tables.sql"
+    status: to_apply
+    ledger_evidence: "本地 127.0.0.1:5432/topems 于 2026-12-10 应用并记账（version=20261210120000, success=t）。生产库尚未应用。"
+    effect: "给 public.core_form_definitions / public.core_form_instances 补 ENABLE + FORCE ROW LEVEL SECURITY 与 rls_tenant_isolation 策略（app.rls_system=on 为系统旁路，否则按 app.tenant_id 隔离）。两张表由 20261208140000 / 20261208150000 建表时漏了 RLS，是合规核查的 P0-3 项；迁移时两表行数均为 0，不改变既有数据可见性。"
+    destructive_scan: "无 DELETE / UPDATE / TRUNCATE / DROP TABLE / DROP COLUMN；4 条 ALTER TABLE（ENABLE / FORCE ROW LEVEL SECURITY）、2 条 DROP POLICY IF EXISTS + 2 条 CREATE POLICY（策略重建，非数据删除）。"
+    note: "2026-12-10 合规整改补登。tenant_id 允许 NULL（建表注释为超管/共享定义），本迁移刻意不加 OR tenant_id IS NULL，NULL 行仅系统会话可见，与 core_reports / core_file_attachments 口径一致；若业务要求共享定义对租户可见，另开前向迁移放开，不在此处预设。"
