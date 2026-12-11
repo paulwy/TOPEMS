@@ -454,3 +454,11 @@
 - **代价**：不再验证「与 main 合并后是否还能过」。这一条本来就由 `ci-fast` 之外的 `cargo check`/`cargo test`（用 merge 校验）承担；本条的取舍是「宁可少测一次合成状态，也不要让两条 gates 每次 PR 必红」。
 - **边界**：同批改了 3 处 —— `error-silent-gate`、`gate-selftest` 与 `secret-scan` 的 gitleaks（后者另加一步 `git fetch --depth=1 origin <base.sha>`，否则 `base..head` 范围取不到）。其余 checkout 保持默认 ref（depth-1 取 merge ref 时靠宿主 shim 回退），本轮不动。
 - **镜像侧配合**：镜像仓开了 `uploadpack.allowReachableSHA1InWant` / `allowTipSHA1InWant`，这样 `git fetch origin <sha>` 能按裸 sha 取到「可达但不在任何 ref 上」的提交（实测 main 裸 sha：12.9s）。
+
+## K42 自托管 runner 的 `_work-*/_actions` 缓存损坏，`Set up job` 全域 "Access to the path ... is denied" —— MITIGATED（2026-12-11 登记）
+
+- **现象（2026-12-11 17:50–19:00 CST）**：所有 PR 的 `Glossary Gate` / `Secret Scan` / `CI` 在 `Set up job` 阶段就红，报 `One or more errors occurred. (Access to the path '/opt/gh/runner-2/_work-2/_actions/pnpm/action-setup/<sha>/...' is denied.)`，同一条报错里成批夹着 `._dist`、`._.gitattributes`、`._vendor` 这类 AppleDouble 残留名；三个 runner（ws09 上的 `/opt/gh/runner-2`、`/opt/gh/runner-3`、`/home/tykj/actions-runner-9`）同症，落在不同主机名却同一形态。
+- **排查（排除项）**：`_actions` 下无一个非 `tykj` 属主的文件、无 immutable、磁盘 344G 用 20%、inode 用 9%、内存 47G 用 5G；runner 进程确以 `tykj` 运行（`systemctl` 的 WorkingDirectory 与目录一一对应）。失败后该 `_actions` 目录已被清空——损坏发生在解压 action 缓存的那一瞬间，属进程内状态，不是磁盘权限，也不是 `cancel-in-progress` 那种整轮取消。
+- **处置**：对上述三个 runner 执行 `systemctl stop <unit>` → `rm -rf <work>/_actions` → `systemctl start <unit>`。清缓存后重跑原来失败的 run：`Glossary Gate` 从 `completed/failure` 变为 `completed/success`（attempt 2）。
+- **判定法**：红在 `Set up job`、日志成批出现 `Access to the path .../_actions/... is denied` 且文件名带 `._` 前缀 → 本条，清该 runner 的 `_actions` 即可。若日志是 `upload-pack: not our ref <sha>`，那是 base 移动后 GitHub 重建 `refs/pull/N/merge`，属「未判定」，按 `docs/developer/git-workflow.md` 合并闸门一节处理，别与本节混判。
+- **未定论**：`._*` 条目从哪来（action 仓库自带的 macOS 元数据，还是上一轮容器里以 root 写入后残留）没有定论。再犯时优先查该 runner 上一轮 job 是否用容器/root 写过 `_actions`，把结论补进本节；在此之前按上面三步处理，不把它当代码问题记「不合入」。
