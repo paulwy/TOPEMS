@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_core::error::TopemsError;
 use topems_shared_db::scope::{Db, ScopedTxn};
 use uuid::Uuid;
 
@@ -176,13 +177,23 @@ pub fn is_reserved_role_name(name: &str) -> bool {
 static PLATFORM_PREFIXES: OnceLock<Vec<String>> = OnceLock::new();
 
 /// 启动时加载平台码前缀。失败或为空即返回 Err，由 main 中止启动（fail-closed）。
-pub async fn load_platform_prefixes(pool: &sqlx::PgPool) -> anyhow::Result<Vec<String>> {
+///
+/// 这里不用 anyhow：本文件属业务层（`modules/iam`），`check-error-handling` 只允许
+/// main.rs / bootstrap 边界用 anyhow；启动期语义由 `ConfigLoad` / `ConfigValidation` 表达。
+pub async fn load_platform_prefixes(pool: &sqlx::PgPool) -> Result<Vec<String>, TopemsError> {
     let prefixes: Vec<String> =
         sqlx::query_scalar("SELECT prefix FROM public.core_platform_code_prefixes ORDER BY prefix")
             .fetch_all(pool)
-            .await?;
+            .await
+            .map_err(|e| {
+                TopemsError::ConfigLoad(format!(
+                    "加载 public.core_platform_code_prefixes 失败: {e}"
+                ))
+            })?;
     if prefixes.is_empty() {
-        anyhow::bail!("public.core_platform_code_prefixes 为空：拒绝启动（fail-closed）");
+        return Err(TopemsError::ConfigValidation(
+            "public.core_platform_code_prefixes 为空：拒绝启动（fail-closed）".to_string(),
+        ));
     }
     let _ = PLATFORM_PREFIXES.set(prefixes.clone());
     Ok(prefixes)
