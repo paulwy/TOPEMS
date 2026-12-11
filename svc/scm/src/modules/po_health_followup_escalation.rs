@@ -285,7 +285,9 @@ pub(crate) async fn list(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::warn!("待办升级台账读事务提交失败: {}", e);
+        }
     }
     ApiResponse::success(board, "ok")
 }
@@ -417,7 +419,10 @@ pub(crate) async fn run(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("一键升级事务提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("一键升级事务提交失败", e));
+        }
     }
     ApiResponse::success(board, &format!("已升级 {created} 条逾期待办"))
 }
@@ -489,7 +494,9 @@ pub(crate) async fn ack(
     match res {
         Ok(r) if r.rows_affected() == 0 => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("确认升级（早退分支）事务提交失败: {}", e);
+                }
             }
             return ApiResponse::bad_request("这条升级不存在或已确认");
         }
@@ -513,7 +520,10 @@ pub(crate) async fn ack(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("确认升级事务提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("确认升级事务提交失败", e));
+        }
     }
     ApiResponse::success(board, "已确认收到")
 }

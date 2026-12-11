@@ -1949,7 +1949,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 `prompt_handlers.rs` 5 处 commit 丢弃改 500。写静默存量 176/94。
 
-## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（mobile 用户资料/设置收口，585/580，PR #1385）
+## v319（## v320（## v321（## v322（## v323（## v324（## v325（## v326（## v327（## v328（## v329（## v330（## v331（## v332（## v333（## v334（scm 采购健康度升级台账收口，585/580，PR #1387）
+
+- `svc/scm/src/modules/po_health_followup_escalation.rs` 2 处写路径改真实 500、1 处读路径改 warn。
+- 写静默总量 120/79 → 117/78（A 69 / B 48）。
+
+mobile 用户资料/设置收口，585/580，PR #1385）
 
 - `svc/mobile/src/modules/user.rs` 3 处写路径改真实 500、6 处读路径改 warn；spec 补 PUT /api/mobile/user/profile、PUT /api/mobile/user/settings 500。
 - 发现 `update_user_status` 为占位实现（只判存在即回「用户状态已更新」），登记待 IAM 状态字段接入。

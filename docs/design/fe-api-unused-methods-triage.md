@@ -3035,6 +3035,23 @@ utoipa：`detect_conflicts`、`resolve_conflict`、`auto_merge_conflict` 三个 
 
 写操作静默 123 处/80 文件 → **120 处/79 文件**（A 类 69 / B 类 51）。mobile 四个文件（document / offline_records / patrol / user）全部收口。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v333 585/580、spec 4257/5784、nextest topems-mobile 532 全过。
 
+## 第一百零八批：scm 采购健康度升级台账提交收口（v334，PR #1387）
+
+### 处理
+
+`svc/scm/src/modules/po_health_followup_escalation.rs`：
+
+1. 写路径 2 处 —— `escalations_run`（一键升级，批量写入升级记录）、`ack`（确认升级，`UPDATE … status='acked'`）：`guard.take()` 后的 commit 失败被吞，仍返回 200 ok，升级与确认动作静默丢失。改 `error!` + `ApiResponse::from(TopemsError::internal(…))`。
+2. 读路径 1 处 —— `escalations_get`：改 `warn!`。
+3. `ack` 的 `rows_affected == 0` 早退分支（返回 400「这条升级不存在或已确认」）commit 只补 `error!`，保留原业务判定。
+4. 剩余 6 处 `let _ = t.rollback().await` 为失败清理路径，不动。
+
+三个 op 的注解与 spec 均已声明 500，契约不变。
+
+### 本批结论（第 108 批）
+
+写操作静默 120 处/79 文件 → **117 处/78 文件**（A 类 69 / B 类 48）。门禁全绿：check 0/0、fmt、cargo-fmt 0、empty-handlers PASS、silent-fallback 0、route-annotation OK、status-vocab 530/703、池 v334 585/580、nextest topems-scm 1087 全过。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
