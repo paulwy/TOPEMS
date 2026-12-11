@@ -3561,6 +3561,22 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `topems-finance` 的 DB 用例因测试库凭据错误（PG 28P01）集体失败，属既有环境问题；编译级验证 0 error / 0 warning。
 - spec 未改；池 v364 585 / 580 / P0 0 / P1 2。
 
+## 第一百三十九批：pm 文档版本主表回写按 500 收口并补契约（v365，PR #1455）
+
+`pm/src/modules/document.rs::create_document_version` 版本行插入成功后，用 `let _ =` 回写 `pm.project_documents` 的 `version`/`file_path`/`file_hash`，失败被丢弃却仍返回 200「创建版本成功」：版本表已有 v(N+1)、主表仍是 vN 与旧路径，列表展示旧版本，下一次创建版本还会算出重复版本号。
+
+### 处理
+
+- 回写移入 `Ok(v)` 分支并检查：失败 `tracing::error!` + 返回 500「回写文档版本失败」。
+- 该 handler 走请求级 RLS 事务（`Extension(txn_arc)`），中间件 `finalize_request_txn` 对非 2xx 统一 rollback，故 500 时版本行与回写一起回滚，不留半截状态。
+- 契约同步：该 op `utoipa::path` 原只声明 200/400/404，实现却一直能返回 500；补 `(status = 500, description = "服务内部错误")`，并写回 `docs/api/openapi.json`（paths/ops 仍 4257/5784）。
+
+### 本批结论（第 139 批）
+
+- 写静默清单：6 处 / 5 文件（A 4 / B 2）→ **5 处 / 4 文件（A 3 / B 2）**，pm 清零。
+- `topems-pm` 1125 测全过；spec 规模 4257/5784 未变（仅 op responses 增加 500）。
+- 池 v365 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

@@ -10,7 +10,7 @@
 - 不区分主数据与附属记账，逐条处置时按 handler 语义判断；
 - 跳过 `**/tests/**` 与文件内 `#[cfg(test)]` 模块（测试清理不计入线上 handler 存量）。
 
-## 现状：6 处 / 5 个文件（A 类 4，B 类 2）
+## 现状：5 处 / 4 个文件（A 类 3，B 类 2）
 
 处置口径：写操作失败必须让调用方看到（返回真实 5xx，或明确的降级标记 + `tracing::warn`）；绝不能「写失败照样回 200 成功」。
 
@@ -22,7 +22,6 @@
 | 1 | `svc/ai/src/handlers/model_admin_handlers.rs` |
 | 1 | `svc/analytics/src/modules/report/subscription.rs` |
 | 1 | `svc/hrm/src/modules/contract.rs` |
-| 1 | `svc/pm/src/modules/document.rs` |
 
 ## 明细（A 类）
 
@@ -31,7 +30,6 @@
 | `svc/hrm/src/modules/contract.rs:1252` | `let _ = sqlx::query(only_own_schema_query!(` |
 | `svc/integration/src/handlers/conversion_rules.rs:399` | `let _ = sqlx::query(` |
 | `svc/integration/src/handlers/conversion_rules.rs:423` | `let _ = sqlx::query(` |
-| `svc/pm/src/modules/document.rs:427` | `let _ = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file` |
 
 ## 明细（B 类）
 
