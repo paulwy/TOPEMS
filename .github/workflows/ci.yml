@@ -80,6 +80,19 @@ on:
 # `(!(github.event_name == 'push' && github.ref_type == 'branch') && …)`——分支 push 跳过、
 # `v*` 标签 push（ref_type == 'tag'）仍照跑，不关闭发布前验证。
 #
+# push 子集再收一轮（2026-12-11，K37）：main 的阻塞点已经不是 Rust，而是 7 条 lane-2 轻量门禁。
+# 实测（07:50）：队列 73 条 run，其中 CI 21 条**全在 main**；每条 run 未完成的 job 清一色是
+# 「连接治理门禁 / Gate·静态检查合并组 / status-provenance / Frontend Gate / Axum Layer /
+# Gate TS·统一错误出口 / Gate ST·门禁自证」，全部只挂 lane-2——而同期 rust-lint 与
+# cargo-check 早已在分支 push 上跳过。21 条 × 7 = 147 个 job 抢 9 条 lane-2，最老的一条排了 12 小时。
+# 这批门禁在 PR 上都已经跑过（分支保护本来就要求 PR 绿才能合），main 再跑一遍不产生
+# 「阻止合并」的价值，于是同样按 K36 口径在**分支 push** 上关掉：main 的 CI 收敛为
+# `changes` + 聚合 job + 迁移台账校验。覆盖面不变的部分：PR 全量、夜间 02:00 UTC 全量、
+# workflow_dispatch 全量、`v*` 标签全量。
+# 代价（已知并接受）：合入后 main 上不再有这批轻量门禁的结论，回归只能靠 PR 与夜间兜底；
+# 若要恢复，把这些 job 的 `if` 里的 `!(github.event_name == 'push' && github.ref_type == 'branch')`
+# 去掉即可，逐条独立，不需要动全局策略。
+#
 # 历史（2026-12-04/05 裸豁免 main 的代价，仍适用为上限约束）：
 #
 # 豁免期的理由（2026-12-04）：两台机器高频向 main 推送，取消策略下每轮刚起就被
@@ -411,7 +424,7 @@ jobs:
   connection-governance:
     name: 连接治理门禁（schema 前缀 / 绕过池）
     needs: changes
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
@@ -496,7 +509,7 @@ jobs:
   gate-static-lite:
     name: Gate · 静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移）
     needs: changes
-    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.skip_rust != true || (github.event_name != 'push' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')))
+    if: ((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (inputs.skip_rust != true || (github.event_name != 'push' && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')))) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 20
     steps:
@@ -937,7 +950,7 @@ jobs:
   status-provenance-gate:
     name: Gate · frontend status value provenance
     needs: changes
-    if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
@@ -1368,7 +1381,7 @@ jobs:
   frontend-gate:
     name: Frontend Gate (lint + design tokens)
     needs: changes
-    if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 30
     steps:
@@ -2026,7 +2039,7 @@ jobs:
     needs: changes
     # rust: lib/** + svc/** + Cargo.*
     # ci: scripts/ci/** + .github/workflows/**
-    if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     steps:
       - uses: actions/checkout@v5
@@ -3072,7 +3085,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   error-silent-gate:
     name: Gate TS · 统一错误出口 + 查询静默归零
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 20
     steps:
@@ -3152,7 +3165,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   gate-selftest:
     name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, linux, x64, topems-ci, lane-2]
     timeout-minutes: 20
     steps:
