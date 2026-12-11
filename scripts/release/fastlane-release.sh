@@ -71,6 +71,22 @@ if [ -f "$repo_script" ] && [ "$(shasum -a 256 "$repo_script" 2>/dev/null | cut 
   log "注意：仓库内脚本（$(shasum -a 256 "$repo_script" 2>/dev/null | cut -c1-12)）与运行副本（${SELF_SHA}）不一致，以运行副本为准"
 fi
 
+# ---------- 机器身份断言（2026-12-11）----------
+# 发布端只有 air 一条。把 ~/topems-release 整个拷到别的机器也能跑，故按硬件 UUID 认机；
+# 换机需显式改 TOPEMS_FASTLANE_HOST_UUID，避免「谁都能发」退化成事故。
+AIR_HOST_UUID="${TOPEMS_FASTLANE_HOST_UUID:-5896EB72-8CAD-57C9-816A-27FBA4938970}"
+host_uuid() { ioreg -rd1 -c IOPlatformExpertDevice 2>/dev/null | awk -F'"' '/IOPlatformUUID/{print $4}'; }
+assert_release_host() {
+  local uuid
+  uuid="$(host_uuid)"
+  if [ "$uuid" != "$AIR_HOST_UUID" ]; then
+    log "拒绝执行：本机 UUID=${uuid:-未知} ≠ 发布机 air(${AIR_HOST_UUID})"
+    log "                发布端只有 air；确需换机请显式设置 TOPEMS_FASTLANE_HOST_UUID 并更新文档"
+    exit 9
+  fi
+}
+assert_release_host
+
 write_status() { # $1=action $2=reason
   FL_TS="$(date '+%F %T')"
   export FL_TS FL_ACTION="$1" FL_REASON="$2" \
