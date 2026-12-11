@@ -288,7 +288,10 @@ if [ "$READY" -ne 1 ]; then
 fi
 echo "[WCS-local] 隔离 BFF 就绪（db=${DB_TAIL}, port=${PORT}），开始实跑契约冒烟"
 
+# WEB_SMOKE_TARGET_TRUSTED=1：本脚本自建的 BFF 用的是上面刚校验过非 prod 的 $DB_URL，
+# 目标库已由构造保证，不需要（也不该）再靠 lsof 反查进程 env（本机 lsof 遇 SMB 会挂）。
 WEB_SMOKE_ENV="${WEB_SMOKE_ENV:-local}" \
 TOPEMS_INSTANCE=dev \
 WEB_BFF_URL="http://127.0.0.1:$PORT" \
+WEB_SMOKE_TARGET_TRUSTED=1 \
 python3 scripts/web_contract_smoke.py "$@"
