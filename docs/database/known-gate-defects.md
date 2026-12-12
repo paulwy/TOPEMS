@@ -581,3 +581,37 @@
 - **回退单个 job**：把 `runs-on` 换回 `${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","<lane>"]') }}`。
 - **边界**：不放宽任何 job 的判据、不改 `changes` 的过滤规则；稳定性依赖自建 lane 到 `codeload.github.com` 的连通性（下载 action 超时见 K50，2026-12-12 15:16Z 在 ws10 三条 lane 上再现）。
 
+## K57 `status-dead-columns` 在本机恒红：prod 镜像落后迁移链，列判定随库状态来回翻 —— RESOLVED（2026-12-12 登记，同日 prod 追平后收口）
+
+- **现象**：pre-push 的 `status-dead-columns` 在本机长期报
+  `[dead-columns] FAIL 1 列判定漂移：lims.qa_lab_instruments.status: landed → code_ready_param`。
+  同一天把脚本临时指向门禁库 `topems_gate` 复跑，红的又换成
+  `plugin_finance.accounting_subjects.status: code_ready_param → archived`。两次都判「代码侧信号变了」，但代码没动过。
+- **判据来源**：`scripts/gen-status-dead-column-report.py` 固定 `psql -d topems_prod`（`DSN` 常量），
+  `landed` 口径是「该列有 `%_sc` 且 `convalidated` 的 CHECK 约束」，判据本身要看**活库**，所以结论随所连库的状态变化。
+- **实测（2026-12-12 本机）**：
+  - `topems_prod._sqlx_migrations` 最新为 `20261207190000`，仓库里比它新的迁移有 **64 条**；
+  - 基线记 `lims.qa_lab_instruments.status = landed` 是对的：`20261208380000_lims_instrument_status_codes.sql` 才给该列加
+    `ck_qa_lab_instruments_status_sc`（`normal/calibrated/calibrating/maintenance/disabled`），prod 镜像没追到这条，查不到约束就降级成 `code_ready_param`；
+  - 反方向：`20261212051240_drop_plugin_finance_accounting_subjects.sql` 把 `plugin_finance.accounting_subjects` 整表删了，
+    `topems_gate`（已到 `20261212051240`）判 `archived`，基线仍写 `code_ready_param`——prod 一追平，这条会**真的**漂移。
+- **处置**：**不要**用本机 `--write` 收口。以本机 prod 现状重生成会把 `landed` 错降成 `code_ready_param`，等于拿错基线换绿。
+  正确顺序是 prod 追平迁移链后再跑一次：
+
+  ```bash
+  python3 scripts/gen-status-dead-column-report.py --write
+  python3 scripts/gen-status-dead-column-report.py --check   # 预期 PASS 0 漂移
+  ```
+
+  预期只动这两处：`lims.qa_lab_instruments.status` 保持 `landed`、`plugin_finance.accounting_subjects.status` 变 `archived`。
+- **收口跟踪**：issue #1571（prod 追平判定 → `--write` → `--check` 0 漂移 → diff 只许翻上面两行 → 合并后本条改 RESOLVED）。判定条件本 PR 已满足（`topems_prod` 与仓库同为 `20261212123018`），收口动作即本 PR 内的基线重建，合入后 #1571 可直接关闭。
+- **本机过渡（环境型门禁，非放行）**：等窗口期间用 `LEFTHOOK_EXCLUDE=ledger-ddl-drift,status-dead-columns` 推送。
+  两条都属于「本机确无该库/库不对版」，取证口径：
+  ① `psql -d topems_gate -tAc "select convalidated from pg_constraint where conname='ck_qa_lab_instruments_status_sc'"` → `t`；
+  ② `psql -d topems_prod -tAc "select max(version) from _sqlx_migrations where success"` → 当时 `20261207190000`（落后 64 条）。
+  推 PR 时把这两条写进正文，不得省略。
+- **边界**：不改脚本的 DSN 指向、不改基线、不把 `--check` 放宽成「缺约束就跳过」——那会把「prod 是否真落地」这件事彻底测不出来。
+- **收口实测（2026-12-12 17:00 CST，本机 `topems_prod`）**：镜像已追平——`select max(version) from _sqlx_migrations where success` → **`20261212123018`**（1162 条成功），`20261212051240_drop_plugin_finance_accounting_subjects.sql` 已在其中。
+  - `--check` 只剩**一条**漂移：`plugin_finance.accounting_subjects.status: code_ready_param → archived`；`lims.qa_lab_instruments.status` 保持 `landed`（`ck_qa_lab_instruments_status_sc` 存在且 `convalidated=t`），原先那条「landed → code_ready_param」的红随追平消失，印证根因是镜像落后而不是判据错。
+  - 按上文顺序 `--write` 收口，实际只动这些：JSON 里该列的 `verdict` → `archived`、`writes`/`reads` 置空；MD 里「整表已归档」3→4、「零数据·写点含参数化」1→0 并把该列搬进归档表。其余 19 列未动。
+  - 复跑 `--check` **PASS**（0 漂移）。`--write` 顺手刷出来的 `inbound_order.rs:182→183` 行号漂移与 `rls-coverage` 的无关改动已剔除，不随本 PR 走。
