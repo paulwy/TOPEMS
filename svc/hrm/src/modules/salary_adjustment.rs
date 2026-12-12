@@ -19,7 +19,8 @@ fn resolve_approver(body_approver: Option<Uuid>, claims: &Claims) -> Result<Uuid
     if let Some(id) = body_approver.filter(|id| !id.is_nil()) {
         return Ok(id);
     }
-    Uuid::parse_str(&claims.sub).map_err(|_| "无法确定审批人：请求体 approver_id 缺省且当前登录用户不是有效 UUID")
+    Uuid::parse_str(&claims.sub)
+        .map_err(|_| "无法确定审批人：请求体 approver_id 缺省且当前登录用户不是有效 UUID")
 }
 
 /// 响应兜底：未知历史值回落枚举默认态
