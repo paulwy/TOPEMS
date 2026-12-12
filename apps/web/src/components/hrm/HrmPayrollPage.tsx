@@ -238,8 +238,7 @@ const HrmPayrollPage: React.FC = () => {
     // 取不到统计就显示 "-"，不编造 0 或用比例反推
     const totalAmount = summary ? Number(summary.total_amount || 0) : null;
     const totalEmployees = summary ? summary.total_employees : null;
-    const avgSalary =
-      totalAmount !== null && totalEmployees ? totalAmount / totalEmployees : null;
+    const avgSalary = totalAmount !== null && totalEmployees ? totalAmount / totalEmployees : null;
     const currency = (v: number | null) => (v === null ? '-' : formatCurrency(v));
     const count = (v: number | null | undefined) => (v === null || v === undefined ? '-' : v);
 

@@ -35,7 +35,10 @@ export const leaveApi = {
    * 只有需要代审批时才显式传 approverId，切勿传用户名，否则后端解析 UUID 失败。
    */
   approve(id: string, approverId?: string): Promise<ApiResponse<LeaveRequest>> {
-    return apiClient.hrm.put(`/leaves/${id}/approve`, approverId ? { approver_id: approverId } : {});
+    return apiClient.hrm.put(
+      `/leaves/${id}/approve`,
+      approverId ? { approver_id: approverId } : {}
+    );
   },
 
   reject(id: string, reason: string, approverId?: string): Promise<ApiResponse<LeaveRequest>> {
