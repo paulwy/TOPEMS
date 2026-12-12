@@ -604,9 +604,12 @@ node scripts/ci/lib/db-target.mjs --list
 无解时 exit 2 并给出可操作提示。`--shell` 仅供脚本内部 `eval`（不做终端回显），
 `--json` 输出脱敏结果。
 
-**status-catalog / rls-coverage / migration-state / migration-order 的基准库**（2026-12-12 口径）：
-判定基准必须是「迁移跑到磁盘最新」的**链尾镜像库** `topems_drift_status`，而不是停在
-锚点的账本库（详见 §12.4）。`docs/database/status-check-catalog.json` 已按生产结构刷新
+**status-catalog / rls-coverage 的基准库**（2026-12-12 口径）：
+这两项比的是「结构与策略是否等于链尾」，基准必须是「迁移跑到磁盘最新」的
+**链尾镜像库** `topems_drift_status`，而不是停在锚点的账本库（详见 §12.4）。
+`migration-state` / `migration-order` 继续用锚点库 `topems_status_baseline_verify`——
+它们的价值在于暴露「磁盘有、账本没有」的待应用清单，换成链尾库会永久显示 0 条。
+`docs/database/status-check-catalog.json` 已按生产结构刷新
 （目录口径见 `docs/database/prod-only-status-checks-2026-11-23.md`），因此拿一台停在
 `20261205100000` 的旧库去全量比对，必然报「目录有库中无」（生产已 DROP 的
 `iam.roles`、`plugin_finance.accounting_subjects` 仍留在库里），属环境假红。
@@ -667,15 +670,16 @@ bash scripts/migration/apply-forward.sh --dsn postgresql:///topems_drift_status 
 
 | 库 | 用途 | 使用门禁 | 期望读数 |
 |---|---|---|---|
-| `topems_drift_status`（链尾镜像） | 结构与策略真值 | `status-catalog`、`rls-coverage`、`migration-state`、`migration-order` | 账本 = 磁盘最新，待应用 0 条 |
-| `topems_status_baseline_verify`（锚点账本） | 历史锚点对照 | 不再作为门禁基准，保留供比对 | 账本停在锚点 `20261205100000` |
+| `topems_drift_status`（链尾镜像） | 结构与策略真值 | `status-catalog`、`rls-coverage` | 账本 = 磁盘最新，待应用 0 条 |
+| `topems_status_baseline_verify`（锚点账本） | 账本与迁移秩序基准 | `migration-state`、`migration-order` | 账本停在锚点，磁盘待应用清单可见 |
 | `topems_gate`（漂移夹具） | `ledger-ddl-drift` 断言夹具 | `ledger-ddl-drift` | 66 项记账断言依赖其现有内容，勿挪作他用 |
 
 判定证据（2026-12-12）：同一判据在锚点库上报 `iam.roles` allow_all 未登记、
 status 目录 12+2+11+9 处差异；换到已前向到 `20261212051240` 的 `topems_gate` 上，
 rls-coverage 立刻 PASS、status-catalog 只剩一条尚未应用的迁移差异；在跑到链尾
-`20261212123018` 的 `topems_drift_status` 上四项全 PASS。差异全部来自「库落后 HEAD」，
-不是策略或约束缺失。
+`20261212123018` 的 `topems_drift_status` 上 16/18 双双 PASS。差异全部来自「库落后
+HEAD」，不是策略或约束缺失。17/23 两库皆 PASS（锚点库 1072 条 / 待应用 87 条；
+镜像库 1160 条 / 待应用 0 条）——保留锚点库是为了这份待应用清单仍然可读。
 
 **纪律（踩过坑，写死）**：
 
