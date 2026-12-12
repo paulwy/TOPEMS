@@ -109,7 +109,27 @@ fatal: index-pack failed    → rc=128
 git push --no-verify ssh://topems-prod/Users/xingzhai/mirror/TOPEMS.git origin/main:refs/heads/main
 ```
 
-- 只推 `main` 与在用的 PR 分支即可；`refs/pull/*` 由 GitHub 侧产生的对象不必逐个搬——宿主 shim 缺 ref 时有 parent 替换兜底。
+- `refs/pull/*` **必须搬**，不能指望 shim 的 parent 替换兜底（2026-12-12 实测推翻旧结论）：
+  shim 只在 `fetch` 那一步把不可达的 merge sha 换成 parent，紧接着 `actions/checkout` 仍然按
+  **原 merge sha** 执行 `git checkout --force`，对象不存在 → `exit code 128`，25–40 秒整条 job 死。
+  日志特征就是这两行连在一起：
+
+  ```
+  topems-git-shim: WARN merge sha 535936ba 镜像不可达，替换为 parent 9b8fc757 重试（本 job 测 head 而非 merge）
+  [command]/usr/bin/git checkout --progress --force 535936ba7d04f03b790c6c9371dc8fc31cc846da
+  ##[error]The process '/usr/bin/git' failed with exit code 128
+  ```
+
+  批量搬运用脚本，别手工逐个推：
+
+  ```bash
+  bash scripts/ci/sync-mirror-pr-refs.sh        # 同步所有 open PR 的 refs/pull/*/merge
+  bash scripts/ci/sync-mirror-pr-refs.sh -n     # 先看会做什么
+  ```
+
+  实测效果：同一条纯文档 PR（#1569）在补齐 `refs/pull/1569/merge` 后重跑，失败数 **13 → 1**。
+  注意 merge sha 会被 GitHub 重算，脚本用 `+` 强制覆盖镜像上的旧值；`lefthook` 的 pre-push 在推镜像时
+  不必跑，脚本里已带 `--no-verify`。
 - 大改动用 `git bundle` 兜底（比 ssh pack 更抗断）：`git bundle create /tmp/b.bundle <已存在基>..<目标>` → `scp` 到 prod → `git --git-dir=<镜像> fetch /tmp/b.bundle "+refs/remotes/origin/<ref>:refs/heads/<ref>"`。注意 bundle 里的 ref 名是 `refs/remotes/origin/<ref>`（用 `git bundle list-heads` 确认），直接写 `refs/heads/<ref>` 会报 `couldn't find remote ref`。
 - 判据：`ssh topems-prod 'git --git-dir=…/TOPEMS.git rev-parse --short refs/heads/main'` 与 `git rev-parse --short origin/main` 一致即同步完成。
 
