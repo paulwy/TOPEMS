@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T06:53:25.423Z",
+  "generated_at": "2026-12-12T09:29:10.023Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1125,7 +1125,7 @@
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:174",
             "svc/erp/src/models/production_order.rs:229",
-            "svc/erp/src/models/vehicle.rs:293"
+            "svc/erp/src/models/vehicle.rs:314"
           ]
         },
         {
@@ -1215,7 +1215,7 @@
           "samples": [
             "apps/web/src/components/erp/VehiclePage.tsx:27",
             "svc/erp/src/models/meeting_room.rs:87",
-            "svc/erp/src/models/vehicle.rs:103"
+            "svc/erp/src/models/vehicle.rs:124"
           ]
         },
         {
@@ -1235,7 +1235,7 @@
           "samples": [
             "apps/web/src/components/erp/VehiclePage.tsx:29",
             "svc/erp/src/models/meeting_room.rs:106",
-            "svc/erp/src/models/vehicle.rs:127"
+            "svc/erp/src/models/vehicle.rs:148"
           ]
         }
       ],
@@ -1521,8 +1521,8 @@
       "note": ""
     },
     "hrm": {
-      "value_count": 16,
-      "occurrences": 45,
+      "value_count": 13,
+      "occurrences": 35,
       "values": [
         {
           "value": "active",
@@ -1536,12 +1536,12 @@
         },
         {
           "value": "pending",
-          "count": 8,
+          "count": 6,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:71",
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:78",
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:96"
+            "apps/web/src/components/hrm/HrmLeavePage.tsx:89",
+            "apps/web/src/components/hrm/HrmLeavePage.tsx:96",
+            "apps/web/src/components/hrm/HrmOverviewPage.tsx:73"
           ]
         },
         {
@@ -1555,43 +1555,13 @@
           ]
         },
         {
-          "value": "draft",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:199",
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:222",
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:274"
-          ]
-        },
-        {
           "value": "completed",
-          "count": 3,
+          "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:294",
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:298",
-            "apps/web/src/components/hrm/initChecklistRows.ts:38"
-          ]
-        },
-        {
-          "value": "calculated",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:207",
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:279",
-            "svc/hrm/src/modules/payroll.rs:1590"
-          ]
-        },
-        {
-          "value": "paid",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:223",
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:284",
-            "svc/hrm/src/modules/payroll.rs:1403"
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:345",
+            "apps/web/src/components/hrm/initChecklistRows.ts:38",
+            "svc/hrm/src/models/training.rs:186"
           ]
         },
         {
@@ -1601,7 +1571,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
-            "svc/hrm/src/modules/performance.rs:1176"
+            "svc/hrm/src/modules/performance.rs:1215"
           ]
         },
         {
@@ -1624,26 +1594,6 @@
           ]
         },
         {
-          "value": "approved",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:97",
-            "svc/hrm/src/models/salary_adjustment.rs:94",
-            "svc/hrm/src/models/salary_adjustment.rs:189"
-          ]
-        },
-        {
-          "value": "rejected",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:98",
-            "svc/hrm/src/models/salary_adjustment.rs:140",
-            "svc/hrm/src/modules/contract_renewal_status.rs:47"
-          ]
-        },
-        {
           "value": "success",
           "count": 1,
           "covered": false,
@@ -1652,11 +1602,31 @@
           ]
         },
         {
+          "value": "draft",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/hrm/HrmPayrollPage.tsx:218",
+            "svc/hrm/src/modules/payroll.rs:1466",
+            "svc/hrm/src/modules/payroll.rs:1650"
+          ]
+        },
+        {
+          "value": "calculated",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/hrm/HrmPayrollPage.tsx:226",
+            "svc/hrm/src/modules/payroll.rs:1667",
+            "svc/hrm/src/modules/payroll.rs:216"
+          ]
+        },
+        {
           "value": "in_review",
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:317"
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:366"
           ]
         },
         {
@@ -1678,7 +1648,7 @@
           ]
         }
       ],
-      "uncovered_count": 6,
+      "uncovered_count": 5,
       "note": ""
     },
     "iam": {
@@ -2051,9 +2021,9 @@
           "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:339",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:423",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:716"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:344",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:428",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:721"
           ]
         },
         {
@@ -2061,9 +2031,9 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:340",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:421",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:714"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:345",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:426",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:719"
           ]
         },
         {
@@ -2083,7 +2053,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:341"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:346"
           ]
         },
         {
@@ -2181,7 +2151,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:835",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:840",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -5135,7 +5105,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:84",
-            "svc/wms/src/models/inbound_order.rs:144",
+            "svc/wms/src/models/inbound_order.rs:149",
             "svc/wms/src/models/outbound_order.rs:207"
           ]
         }
@@ -6306,7 +6276,7 @@
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:174",
             "svc/erp/src/models/production_order.rs:229",
-            "svc/erp/src/models/vehicle.rs:293"
+            "svc/erp/src/models/vehicle.rs:314"
           ]
         },
         {
@@ -6316,7 +6286,7 @@
           "samples": [
             "apps/web/src/components/erp/VehiclePage.tsx:27",
             "svc/erp/src/models/meeting_room.rs:87",
-            "svc/erp/src/models/vehicle.rs:103"
+            "svc/erp/src/models/vehicle.rs:124"
           ]
         },
         {
@@ -6326,7 +6296,7 @@
           "samples": [
             "apps/web/src/components/erp/VehiclePage.tsx:29",
             "svc/erp/src/models/meeting_room.rs:106",
-            "svc/erp/src/models/vehicle.rs:127"
+            "svc/erp/src/models/vehicle.rs:148"
           ]
         },
         {
@@ -6334,7 +6304,7 @@
           "count": 5,
           "covered": true,
           "samples": [
-            "svc/erp/src/models/vehicle.rs:261",
+            "svc/erp/src/models/vehicle.rs:282",
             "svc/erp/src/modules/consolidation_report_approval_status.rs:46",
             "svc/erp/src/modules/leave_request_status.rs:53"
           ]
@@ -6435,7 +6405,7 @@
           "covered": false,
           "samples": [
             "svc/erp/src/models/asset.rs:274",
-            "svc/erp/src/models/vehicle.rs:150"
+            "svc/erp/src/models/vehicle.rs:171"
           ]
         },
         {
@@ -7331,7 +7301,7 @@
     },
     "hrm": {
       "value_count": 35,
-      "occurrences": 150,
+      "occurrences": 155,
       "values": [
         {
           "value": "active",
@@ -7348,19 +7318,19 @@
           "count": 14,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:71",
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:78",
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:96"
+            "apps/web/src/components/hrm/HrmLeavePage.tsx:89",
+            "apps/web/src/components/hrm/HrmLeavePage.tsx:96",
+            "apps/web/src/components/hrm/HrmOverviewPage.tsx:73"
           ]
         },
         {
           "value": "approved",
-          "count": 12,
+          "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:97",
-            "svc/hrm/src/models/salary_adjustment.rs:94",
-            "svc/hrm/src/models/salary_adjustment.rs:189"
+            "svc/hrm/src/models/salary_adjustment.rs:97",
+            "svc/hrm/src/models/salary_adjustment.rs:192",
+            "svc/hrm/src/modules/contract_renewal_status.rs:46"
           ]
         },
         {
@@ -7368,9 +7338,9 @@
           "count": 11,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:199",
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:222",
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:274"
+            "apps/web/src/components/hrm/HrmPayrollPage.tsx:218",
+            "svc/hrm/src/modules/payroll.rs:1466",
+            "svc/hrm/src/modules/payroll.rs:1650"
           ]
         },
         {
@@ -7378,9 +7348,9 @@
           "count": 10,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:294",
-            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:298",
-            "apps/web/src/components/hrm/initChecklistRows.ts:38"
+            "apps/web/src/components/hrm/HrmPerformanceRedesignPage.tsx:345",
+            "apps/web/src/components/hrm/initChecklistRows.ts:38",
+            "svc/hrm/src/models/training.rs:186"
           ]
         },
         {
@@ -7395,22 +7365,32 @@
         },
         {
           "value": "paid",
-          "count": 8,
+          "count": 9,
           "covered": false,
           "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:223",
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:284",
-            "svc/hrm/src/modules/payroll.rs:1403"
+            "svc/hrm/src/modules/payroll.rs:1480",
+            "svc/hrm/src/modules/payroll.rs:1517",
+            "svc/hrm/src/modules/payroll.rs:1634"
           ]
         },
         {
           "value": "rejected",
-          "count": 7,
+          "count": 8,
           "covered": true,
           "samples": [
-            "apps/web/src/components/hrm/HrmLeavePage.tsx:98",
-            "svc/hrm/src/models/salary_adjustment.rs:140",
-            "svc/hrm/src/modules/contract_renewal_status.rs:47"
+            "svc/hrm/src/models/salary_adjustment.rs:143",
+            "svc/hrm/src/modules/contract_renewal_status.rs:47",
+            "svc/hrm/src/modules/leave.rs:904"
+          ]
+        },
+        {
+          "value": "calculated",
+          "count": 5,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/hrm/HrmPayrollPage.tsx:226",
+            "svc/hrm/src/modules/payroll.rs:1667",
+            "svc/hrm/src/modules/payroll.rs:216"
           ]
         },
         {
@@ -7424,21 +7404,11 @@
           ]
         },
         {
-          "value": "calculated",
-          "count": 4,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:207",
-            "apps/web/src/components/hrm/HrmPayrollPage.tsx:279",
-            "svc/hrm/src/modules/payroll.rs:1590"
-          ]
-        },
-        {
           "value": "submitted",
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/performance.rs:1155",
+            "svc/hrm/src/modules/performance.rs:1194",
             "svc/hrm/src/modules/performance_status.rs:5",
             "svc/hrm/src/modules/performance_status.rs:6"
           ]
@@ -7450,7 +7420,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
-            "svc/hrm/src/modules/performance.rs:1176"
+            "svc/hrm/src/modules/performance.rs:1215"
           ]
         },
         {
@@ -7479,6 +7449,15 @@
             "apps/web/src/components/hrm/DashboardPage.tsx:119",
             "svc/hrm/src/modules/attendance_status.rs:50",
             "svc/hrm/tests/hrm_tests.rs:227"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "svc/hrm/src/modules/leave.rs:350",
+            "svc/hrm/src/modules/leave_status.rs:49"
           ]
         },
         {
@@ -7537,14 +7516,6 @@
           "covered": true,
           "samples": [
             "svc/hrm/src/modules/contract_status.rs:46"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "svc/hrm/src/modules/leave_status.rs:49"
           ]
         },
         {
@@ -8365,9 +8336,9 @@
           "count": 23,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:340",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:421",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:714"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:345",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:426",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:719"
           ]
         },
         {
@@ -8375,9 +8346,9 @@
           "count": 22,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:339",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:423",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:716"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:344",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:428",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:721"
           ]
         },
         {
@@ -8397,7 +8368,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:341"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:346"
           ]
         },
         {
@@ -8565,7 +8536,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:835",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:840",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -10870,7 +10841,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/server/src/modules/subscription_module.rs:245"
+            "svc/server/src/modules/subscription_module.rs:247"
           ]
         },
         {
@@ -11286,7 +11257,7 @@
           "count": 44,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:827",
+            "svc/unified-core/src/middleware/versioning.rs:828",
             "svc/unified-core/src/modules/doc/services/governance.rs:364",
             "svc/unified-core/src/modules/doc/services/governance.rs:473"
           ]
@@ -11481,7 +11452,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:836"
+            "svc/unified-core/src/middleware/versioning.rs:837"
           ]
         },
         {
@@ -11489,7 +11460,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:846"
+            "svc/unified-core/src/middleware/versioning.rs:847"
           ]
         },
         {
@@ -11598,7 +11569,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:84",
-            "svc/wms/src/models/inbound_order.rs:144",
+            "svc/wms/src/models/inbound_order.rs:149",
             "svc/wms/src/models/outbound_order.rs:207"
           ]
         },
@@ -11932,9 +11903,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 529,
+    "frontend_values": 526,
     "backend_values": 705,
-    "uncovered_values": 871,
+    "uncovered_values": 870,
     "db_constrained_columns": 174
   }
 }
