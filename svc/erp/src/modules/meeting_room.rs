@@ -1116,9 +1116,11 @@ mod tests {
 }
 
 /// 软删过滤的库级回归：与 handler 共用同一份 SQL 常量，列表与计数口径不一致即失败。
-#[cfg(all(test, feature = "db-tests"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod db_tests {
+    #![cfg(feature = "db-tests")]
+
     use super::*;
 
     async fn setup_bookings(pool: &sqlx::PgPool) {
