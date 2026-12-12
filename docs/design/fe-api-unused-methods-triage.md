@@ -3720,6 +3720,26 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - ehs / erp 域「实现 501 / 契约无 501」的 9 个 op 对齐；`cargo check -p topems-ehs -p topems-erp` 0 error / 0 warning，全仓 fmt PASS，`check-api-coverage` / `check-openapi-coverage` PASS。
 - 写静默清单 0 处 / 0 文件（本批 rebase 后复核已归零，见「发现项」）；DB 静默 0 处 / 0 文件；池 v373 585 / 580 / P0 0 / P1 2。
 
+## 第一百四十八批：analytics / master-data 未实现端点补 501 契约（v374，PR #1531）
+
+第 147 批之后，全仓「实现 501 / 契约无 501」的 handler 只剩 analytics 报表中心导出（两份定义）与 master-data 文本向量化。其余同类形态已核过：mes 能耗 7 个 handler 的 `energy_source_unavailable` 调用方都已声明 501，analytics `degraded_analytics` 的 30 个调用方也都已声明 501；`reports-center/export` 与 `graph/embeddings` 这两条仍缺。
+
+### 处理
+
+- `svc/analytics/src/routes.rs::reports_center_export`、`svc/analytics/src/main.rs::reports_center_export`（同一 handler 的两份定义，均 `not_implemented`）：单行 responses 补 501「报表中心导出无真实文件生成与落盘下载」。
+- `svc/master-data/src/modules/semantic_v57.rs::compute_embeddings`（`POST /api/master-data/mdm-v57/graph/embeddings`）：多行 responses 补 501「Embedding 服务未接入（需配置 embedding_model）」。
+- `docs/api/openapi.json` 同步写回这 2 个 op 的 501（两份定义聚合为同一 `POST /api/bi/reports-center/export/{report_type}`；paths/ops 仍 4259/5786，逐 op 比对仅 responses key 集合变化）。
+
+### 说明
+
+- 只补契约、不动实现：两条端点早已 501（导出引擎与 embedding 模型服务都未接入）。
+- `energy_management.rs` / `analytics.rs` 的辅助函数本身没有 `utoipa::path`，扫描会误报，逐个核过调用方注解已含 501，本批不改。
+
+### 本批结论（第 148 批）
+
+- analytics / master-data 两条未实现端点契约对齐；`cargo check -p topems-analytics -p topems-master-data` 0 error / 0 warning，全仓 fmt PASS，`check-api-coverage` / `check-openapi-coverage` / `check-silent-fallback` 全 PASS。
+- 写静默清单 0 处 / 0 文件；DB 静默 0 处 / 0 文件；池 v374 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
