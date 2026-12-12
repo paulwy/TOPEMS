@@ -8,6 +8,7 @@
 > - 第一部分（整表 + 空 schema 下线）迁移 `20261212051240_drop_plugin_finance_accounting_subjects.sql` 及下文 8 处同改，已评审合入 main（PR #1522，merge `ab9c8acc1`）。合并后才落地的两处评审修复（manifest 数字 `926/992→926/995`、`rls-app-exemption.sql` 删 10 条死策略）走 **PR #1530**。本地 dev 已应用并验收（`to_regclass` 为 NULL、`pg_namespace` 无 `plugin_finance`）。
 > - 第二部分（`status` 值集）已按"一步到位"授权落成独立迁移 `20261212055622_finance_accounting_subjects_status_check.sql`（值集 `active|disabled`，块内幂等），走 **PR #1532**；先前挂在 #1522 分支上的 #1526 因 base 删除已关闭，内容由 #1532 取代。
 > - 两条迁移在生产上**都还没 apply**，按本文件走 apply-forward 窗口；apply 后回填台账 `installed_on` 与 sha384。
+> - **`bootstrap_schemas.sql` 里的 `plugin_finance` 创建行暂时保留**（原先"同批删掉"的做法已回退）：CI 建库路径会剥掉基线 dump 的 `CREATE SCHEMA` 行，锚点 `20261117235500` 的基线仍含 `plugin_finance.accounting_subjects`，提前删行会让「baseline + forward」在灌快照时直接报 `schema "plugin_finance" does not exist`（main 的 `Gate · DB integration tests` 就是这样红的；本地 drill 恢复快照不剥 `CREATE SCHEMA`，看不出来）。删行时点是本迁移生产 apply、锚点快照前移过它之后，门禁 `bootstrap-schema-coverage` 会给出可删信号。
 
 ---
 

@@ -999,6 +999,18 @@ pre-push:
         fi
         python3 scripts/audit_migration_state.py --gate
 
+    # [Gate BOOTSTRAP-SCHEMA] anchor 基线里的 schema 必须由 bootstrap_schemas.sql 创建。
+    # CI 建库路径（baseline + forward）会剥掉基线 dump 的 CREATE SCHEMA 行，schema 只能
+    # 由 bootstrap 创建；下线某 schema 时若「迁移里 DROP、同时把 bootstrap 行也删掉」，
+    # 而锚点快照还没前移过该迁移，灌快照会在该 schema 第一条 DDL 上报 does not exist。
+    # 2026-12-12 的 plugin_finance 就是这样把 main 的 DB integration tests 打红的：
+    # 本地 drill 恢复快照不剥 CREATE SCHEMA，看不出来，必须有这条静态判据兜住。
+    # 纯静态（只读 anchors.json + 基线 gz + bootstrap），无 DSN 也跑，不 SKIP。
+    bootstrap-schema-coverage:
+      tags: database migrations
+      glob: '{database/scripts/bootstrap_schemas.sql,database/baseline/**,database/migrations/**,scripts/db/check-bootstrap-schema-coverage.py}'
+      run: python3 scripts/db/check-bootstrap-schema-coverage.py
+
     # [Gate PERM-3WAY-DB] 权限码对账连库版：以 public.core_permissions 为权威，顺带校验菜单权限。
     # 无 DSN 时 SKIP+WARN（与 menu-db-verify 口径一致），有 DSN 但存在 BE 引用缺失码即阻断。
     perm-3way-db:
