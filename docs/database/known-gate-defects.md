@@ -599,3 +599,12 @@
 - **判定法**：红在 `Set up job` 或 checkout 步骤本身（不是脚本步骤），报错含 `codeload.github.com` + `after 3 attempts`；在宿主上 `ls ~/actions-runner/_work/_actions/actions/checkout/` 只有旧 ref → 本条。与 K39（托管 runner checkout `early EOF`）、K46（`._*` 导致 `Access denied`）区分。
 - **处置**：新增 `ops/runner/preseed-actions.sh`，按 K50 的口径（字面量 ref 键 + `<key>.completed` 时间戳标记 + `_work-*` 逐个铺）实现，并把采集面扩到 `.github/actions/**/action.yml`；`--check` 供巡检判定缺口、`--apply --bundle` 支持完全离线铺。口径与维护约定写进 `docs/ci/runner-policy.md` §5.5。
 - **边界**：脚本只负责「把包铺到位」，不改任何 workflow 的 `uses:`；`github/codeql-action@v3` 体量大且不在 PR 必过链路，仍不预置。宿主上旧 `distact4.sh` 建议删除，避免两份实现各铺一半。
+## K59 合并侧的硬门只写在脚本里：`enforce_admins=false` + 非绿态默认回落本地门禁 —— RESOLVED（2026-12-12 登记）
+
+- **现象**：`#1535`（03:50 合入，`连接治理门禁` 03:42 已红）与 `#1553`（09:27 合入，`ci-fast` 还停在 attempt 2 被合并动作取消）都在 required check 未绿时进了 main，随后 main 连红两轮。`scripts/pr-merge.sh` 的判据本身没问题（`--selftest` 9 条全过、`incomplete` 已单列）。
+- **根因两层**：
+  1. **保护侧**：`gh api repos/paulwy/TOPEMS/branches/main/protection` 实测 `enforce_admins.enabled=false`。admin 身份（`paulwy`）可以直接 `gh pr merge --admin` 跳过红 check，脚本里的任何判据都拦不住「不走脚本的人」。
+  2. **脚本侧**：`pending` / `cancelled` / `empty` 三种未判定态**默认**就改跑本地等价门禁，并且只要本地绿就合并。这与 `git-workflow.md` 写的「同一 head 连续两轮（间隔 ≥60 分钟）才允许替代」不一致——实际是「一看到 pending 就替代」，等于没有等待门槛。
+- **判定法**：`gh pr view <n> --json mergedAt,headRefOid` 与失败 run 的 `created_at` 对比，合入时间早于 required check 的结论时间 → 带红合入；再读保护确认 `enforce_admins` 值，即可区分「脚本判错」与「脚本被绕过」。
+- **处置**：脚本非绿态改为默认拒绝，本地替代只有显式 `--allow-local-gates` 且满 60 分钟才放行，并在 PR 自动留证据评论；`--admin` 改为「临时关 `enforce_admins` → 合并 → trap 恢复」+ 台账；新增 `scripts/ci/check-merge-protection.mjs` 把保护设置做成可核对的判据（7 条夹具自证），改 `pr-merge.sh` 时由 `preflight` 顺手跑。
+- **边界**：保护设置本身不是代码，改动仍需在 GitHub 上执行（本 PR 合并后由 admin 一次性 PATCH `enforce_admins=true`）；脚本自检读不到保护时退出码 2 记 SKIP，SKIP 不等于绿。

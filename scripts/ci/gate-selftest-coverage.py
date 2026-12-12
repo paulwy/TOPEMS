@@ -94,6 +94,10 @@ ORPHAN_EXCLUDE = {
     "scripts/ci/check-prod-ledger-drift.py":
         "生产账本与 SQL 字节的只读漂移审计，需 prod 只读 ssh 通道或离线 ledger 快照"
         "（--ledger-json），发布前手动执行，不进静态 push/CI",
+    "scripts/ci/check-merge-protection.mjs":
+        "分支保护设置核对（enforce_admins / required contexts），只有 admin 身份的 token 才读得到；"
+        "CI 的 GITHUB_TOKEN 读该接口恒 404，硬接只会造出恒 SKIP 的假门禁。"
+        "执行点是本地 scripts/dev/preflight.sh（改 pr-merge / 本脚本时自动跑）与人工巡检（K59）",
 }
 
 
