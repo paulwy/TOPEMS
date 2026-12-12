@@ -445,7 +445,7 @@ LABEL = {
 }
 
 ADVICE = {
-    'archived': '表已改名为 `_deprecated_*_20261130`（20261202000023），列级不再处理',
+    'archived': '表已改名为 `_deprecated_*_20261130`（20261202000023），或整表 DROP（`plugin_finance.accounting_subjects`，20261212051240）；列级不再处理',
     'live_data': '必须定值集，不能删；按实测值 + 写点字面量并集出约束',
     'code_ready_literal': '值集从写点直接推，可直接进候选（无需业务逐列点头）',
     'code_ready_param': '写入口是 `$N`，前端传什么写什么；必须业务给完整集合',
