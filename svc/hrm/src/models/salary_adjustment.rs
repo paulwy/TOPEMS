@@ -47,12 +47,15 @@ pub struct UpdateSalaryAdjustmentRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApproveSalaryAdjustmentRequest {
-    pub approver_id: Uuid,
+    /// 兼容旧前端传占位符：缺省或 nil 时回退到当前登录用户
+    #[serde(default)]
+    pub approver_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RejectSalaryAdjustmentRequest {
-    pub approver_id: Uuid,
+    #[serde(default)]
+    pub approver_id: Option<Uuid>,
     pub reason: String,
 }
 

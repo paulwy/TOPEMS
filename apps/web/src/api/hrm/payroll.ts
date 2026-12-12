@@ -6,12 +6,18 @@ import type {
   PayrollDetail,
   CreatePayrollDetailRequest,
   SalaryAdjustment,
+  PayrollRunSummary,
   ListParams,
   PaginatedResult,
 } from './types';
 import { buildQueryString } from './types';
 
 export const payrollApi = {
+  /** 租户级统计（首页统计卡口径），不随列表分页/筛选变化 */
+  summary(): Promise<ApiResponse<PayrollRunSummary>> {
+    return apiClient.hrm.get('/payroll-runs/summary');
+  },
+
   list(params?: ListParams): Promise<ApiResponse<PaginatedResult<PayrollRun>>> {
     const queryString = buildQueryString(params);
     return apiClient.hrm.get(`/payroll-runs${queryString}`);
@@ -83,18 +89,23 @@ export const salaryAdjustmentApi = {
     // 后端 /salary-adjustments/{id} 仅注册 GET+PUT，无 DELETE；对齐为 PUT（后端已注册的变更方法）以消除 405（真删除待后端补 DELETE 路由）。
     return apiClient.hrm.put(`/salary-adjustments/${id}`, {});
   },
-  approve: async (id: string, approverId: string): Promise<ApiResponse<SalaryAdjustment>> => {
-    return apiClient.hrm.put(`/salary-adjustments/${id}/approve`, {
-      approver_id: approverId,
-    });
+  /**
+   * 审批人由后端按登录态兜底（缺省取 claims.sub）；只有代审批时才显式传 approverId，
+   * 切勿传用户名/占位符，否则后端按 UUID 解析报 400。
+   */
+  approve: async (id: string, approverId?: string): Promise<ApiResponse<SalaryAdjustment>> => {
+    return apiClient.hrm.put(
+      `/salary-adjustments/${id}/approve`,
+      approverId ? { approver_id: approverId } : {}
+    );
   },
   reject: async (
     id: string,
-    approverId: string,
-    reason: string
+    reason: string,
+    approverId?: string
   ): Promise<ApiResponse<SalaryAdjustment>> => {
     return apiClient.hrm.put(`/salary-adjustments/${id}/reject`, {
-      approver_id: approverId,
+      ...(approverId ? { approver_id: approverId } : {}),
       reason,
     });
   },

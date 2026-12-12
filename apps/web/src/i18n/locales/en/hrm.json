@@ -226,6 +226,8 @@
     "payment_headcount": "Payment Headcount",
     "people_unit": "Person(s)",
     "base_salary_total": "Base Salary Total",
+    "salary_total": "Total Payroll Amount",
+    "total_runs": "Payroll Runs",
     "bonus_total": "Bonus Total",
     "net_salary_total": "Net Salary Total",
     "avg_wage": "Average Salary",

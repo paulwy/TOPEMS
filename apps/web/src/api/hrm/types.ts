@@ -216,11 +216,23 @@ export interface PayrollRun {
   id: string;
   pay_period: string;
   status: string;
-  total_amount: number;
+  /** 后端 NUMERIC 以字符串返回，展示前需 Number() 转换 */
+  total_amount: number | string;
   employee_count: number;
   paid_at?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 薪资周期统计：后端 /payroll-runs/summary 租户级聚合 */
+export interface PayrollRunSummary {
+  total_runs: number;
+  /** NUMERIC 字符串，展示前 Number() */
+  total_amount: string;
+  total_employees: number;
+  draft: number;
+  calculated: number;
+  paid: number;
 }
 
 export interface PayrollItem {
