@@ -684,6 +684,16 @@ jobs:
         continue-on-error: true
         run: node scripts/ci/check-nullable-mapping.mjs --gate
 
+      # 501 契约 ↔ 实现一致性（2026-12-12 新增）：handler 诚实返回 501，但 `#[utoipa::path]`
+      # 的 responses 只写 200，契约里就没有「未实现」状态，前端/网关按 200 解析又变成
+      # 「成功但空数据」。第 144～148 批靠人工扫全仓逐条补 501；这条门禁把判据固化，
+      # 双向判红（实现 501 / 契约缺 501；契约 501 / 实现无 501）。纯静态，秒级。
+      - name: Run 501 contract coverage gate (impl ⇄ utoipa responses)
+        id: contract_501
+        if: (github.event_name != 'push' || github.ref_type != 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')
+        continue-on-error: true
+        run: python3 scripts/ci/check-501-contract-coverage.py
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -699,6 +709,7 @@ jobs:
           add "date-type-audit"    "${{ steps.date_type.outcome }}"
           add "schema-drift"       "${{ steps.schema_drift.outcome }}"
           add "nullable-nonoption" "${{ steps.nullable.outcome }}"
+          add "contract-501"        "${{ steps.contract_501.outcome }}"
           if [ -n "$failed" ]; then
             echo "✗ 失败门禁：$failed" >&2
             exit 1
