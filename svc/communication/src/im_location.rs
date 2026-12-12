@@ -325,9 +325,14 @@ async fn check_geofence_triggers(
 }
 
 /// 房间位置消息列表
+///
+/// 个人类读端点：运行时只有 JWT + 租户中间件，没有模块层权限门；
+/// `communication:read` 不在 core_permissions 种子字典（该 crate 只登记了
+/// `communication:admin`），写上去等于宣称一个运行时不存在、库里也没有的码。
+/// 故注解按真实门写成仅 JWT，并由 openapi 空 scope 台账 jwt_only 登记。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["communication:read"])),
+    security(("BearerAuth" = [])),
     path = "/im/locations/rooms/{chat_id}/messages",
     params(("chat_id" = String, Path, description = "聊天房间 ID")),
     responses(

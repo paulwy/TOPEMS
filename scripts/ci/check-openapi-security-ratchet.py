@@ -243,8 +243,10 @@ def check_ledger(root: str = ".") -> int:
     n_jwt = len(data.get("jwt_only", []))
     n_blocked = len(data.get("blocked", []))
     n_public = len(data.get("public", []))
+    pu = {(h["method"], h["path"]) for h in public_hits}
     print(f"[Gate OA] PASS: 空 scope 命中 {len(hits)}（JWT-only {section_hits['jwt_only']} / "
-          f"blocked {section_hits['blocked']}）；完全匿名 security(()) {len(public_hits)}（已登记台账）；"
+          f"blocked {section_hits['blocked']}）；完全匿名 security(()) {len(public_hits)} 处"
+          f"（{len(pu)} 条路由，均已登记台账）；"
           f"未登记 0")
     print(f"  台账条目 jwt_only={n_jwt} blocked={n_blocked} public={n_public}")
     print(f"  明细：{detail}")

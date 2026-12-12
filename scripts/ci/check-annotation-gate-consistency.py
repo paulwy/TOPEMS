@@ -67,10 +67,17 @@ DOMAIN = {
 
 AUTH_SCHEMES = {"BearerAuth", "ApiKeyAuth", "bearer", "oauth2"}
 # 注解比真实门更细（同族）或公开但仅有模块粗门：既有债，先计 info 不阻塞
-SOFT_KINDS = {"gate_loose", "public_with_module_gate"}
+SOFT_KINDS = {"gate_loose", "public_with_module_gate", "handler_gate"}
 METHOD_RE = re.compile(r"[(\s](get|post|put|delete|patch|head|options|trace)\s*[,)]")
 PATH_RE = re.compile(r'path\s*=\s*"([^"]+)"')
 FN_RE = re.compile(r"\bfn\s+([A-Za-z0-9_]+)")
+# handler 体内的权限校验（非 layer 门）：check_permission(&db, &claims, ..) 这类
+# DB 校验与 require_* 层语义等价，AST 的层抽取看不到，这里按源码事实降级为 info。
+HANDLER_GATE_RE = re.compile(
+    r"\b(check_permission|check_module_permission|require_permission|require_any_permission"
+    r"|require_module_access|require_module_write|require_scope_write|ensure_permission"
+    r"|require_role|require_admin)\s*\("
+)
 STR_RE = re.compile(r'"([^"]*)"')
 
 
@@ -285,6 +292,49 @@ def family(code: str) -> tuple[str, int]:
     return segs[0], len(segs)
 
 
+_SRC_CACHE: dict[str, str] = {}
+
+
+def handler_body_has_gate(rel_file: str, handler: str) -> bool:
+    """handler 函数体内是否自带权限校验（check_permission 等）。
+
+    只看真调用、不看注释（mask 后匹配）。定位方式：`fn <handler>` 后第一个
+    `{`，按括号配平取到匹配的 `}`，避免用正则跨函数误判。
+    """
+    if not handler or handler == "?":
+        return False
+    path = os.path.join(REPO, rel_file)
+    if not os.path.isfile(path):
+        return False
+    src = _SRC_CACHE.get(rel_file)
+    if src is None:
+        try:
+            src = mask_comments(open(path, encoding="utf-8", errors="ignore").read())
+        except OSError:
+            return False
+        _SRC_CACHE[rel_file] = src
+    m = re.search(rf"\bfn\s+{re.escape(handler)}\s*[(<]", src)
+    if not m:
+        return False
+    i, n = m.end(), len(src)
+    depth = 0
+    started = False
+    while i < n:
+        c = src[i]
+        if c == "{":
+            depth += 1
+            started = True
+        elif c == "}":
+            depth -= 1
+            if started and depth == 0:
+                return bool(HANDLER_GATE_RE.search(src[m.end(): i]))
+        elif c == ";" and not started:
+            # 无函数体的签名（trait 声明）→ 不是我们要找的
+            return False
+        i += 1
+    return False
+
+
 def judge(codes: list[str], real: set[str], crate: str):
     """返回 None（一致）或 (类别, 说明)。
 
@@ -364,6 +414,12 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
             public_ann += 1
         real = {p for r in rows for p in r.split(",") if p}
         verdict = judge(a["codes"], real, a["crate"])
+        if (
+            verdict is not None
+            and verdict[0] == "annotated_no_gate"
+            and handler_body_has_gate(a["file"], a["handler"])
+        ):
+            verdict = ("handler_gate", "handler 体内 check_permission（非 layer 门，info）")
         if verdict is None:
             counts["ok"] += 1
             continue
@@ -386,8 +442,11 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
                 f" | {kind}: {msg}"
             )
     if soft:
-        print(f"  [INFO] gate_loose {counts['gate_loose']} / public_with_module_gate "
-              f"{counts['public_with_module_gate']}（注解比门细，不阻塞；单独计数供后续收紧）")
+        print(
+            f"  [INFO] gate_loose {counts['gate_loose']} / public_with_module_gate "
+            f"{counts['public_with_module_gate']} / handler_gate {counts['handler_gate']}"
+            "（不阻塞；单独计数供后续收紧）"
+        )
 
     now_per_file = per_file_counts(hard)
     over = {f: (n, base_per_file.get(f, 0)) for f, n in now_per_file.items() if n > base_per_file.get(f, 0)}
@@ -435,9 +494,9 @@ def selftest() -> int:
         # 真实门：/api/demo/orders GET 挂 demo:read；/api/demo/orders POST 挂 demo:write；/api/demo/ping 无门
         open(csv_path, "w", encoding="utf-8").write(
             "method,full_path,path,handler,crate,file,line,perm\n"
-            "GET,/api/demo/orders,/orders,list_orders,demo,x.rs,1,demo:read\n"
-            "POST,/api/demo/orders,/orders,create_order,demo,x.rs,1,demo:write\n"
-            "GET,/api/demo/ping,/ping,ping,demo,x.rs,1,\n"
+            "GET,/api/demo/orders,/orders,list_orders,demo,svc/demo/src/routes.rs,1,demo:read\n"
+            "POST,/api/demo/orders,/orders,create_order,demo,svc/demo/src/routes.rs,1,demo:write\n"
+            "GET,/api/demo/ping,/ping,ping,demo,svc/demo/src/routes.rs,1,\n"
         )
 
         def write(sec: str, method: str, path: str, handler: str):
@@ -449,6 +508,19 @@ def selftest() -> int:
                 "    responses((status = 200))\n"
                 ")]\n"
                 f"pub async fn {handler}() {{}}\n"
+            )
+
+        def write_body(sec: str, method: str, path: str, handler: str, body: str):
+            open(rs, "w", encoding="utf-8").write(
+                "#[utoipa::path(\n"
+                f"    path = \"{path}\",\n"
+                f"    {method},\n"
+                f"    security(({sec})),\n"
+                "    responses((status = 200))\n"
+                ")]\n"
+                f"pub async fn {handler}() {{\n"
+                f"{body}\n"
+                "}\n"
             )
 
         def run_script(extra=None):
@@ -489,13 +561,29 @@ def selftest() -> int:
         r = run_script()
         if r.returncode != 0:
             fails.append(f"公开对公开未放行 exit={r.returncode}\n{r.stdout}")
+        # 6) 无门路由声明码，但 handler 体内有 check_permission → info 降级、PASS
+        write_body(
+            '"BearerAuth" = ["demo:read"]', "get", "/demo/ping", "ping",
+            "    check_permission(&db, &claims, &DemoPermission::Read).await?;",
+        )
+        r = run_script()
+        if r.returncode != 0 or "handler_gate" not in r.stdout:
+            fails.append(f"handler 内校验未降级 info exit={r.returncode}\n{r.stdout}")
+        # 7) 反证：check_permission 只出现在注释里 → 仍按无门置红
+        write_body(
+            '"BearerAuth" = ["demo:read"]', "get", "/demo/ping", "ping",
+            "    // TODO: check_permission(&db, &claims, &DemoPermission::Read)",
+        )
+        r = run_script()
+        if r.returncode != 1 or "annotated_no_gate" not in r.stdout:
+            fails.append(f"注释里的 check_permission 被误放行 exit={r.returncode}\n{r.stdout}")
 
     if fails:
         print("[annotation-gate-consistency-selftest] SELFTEST FAIL")
         for f in fails:
             print("  - " + f)
         return 1
-    print("[annotation-gate-consistency-selftest] SELFTEST PASS：一致放行 / 码错·无门声明·公开声明 三类置红")
+    print("[annotation-gate-consistency-selftest] SELFTEST PASS：一致放行 / 码错·无门声明·公开声明 三类置红 / handler 内校验降级 info（注释不生效）")
     return 0
 
 

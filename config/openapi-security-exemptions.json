@@ -536,6 +536,14 @@
       "source": "svc/hrm/src/modules/directory.rs",
       "class": "org-directory",
       "note": "IM 通讯录消费的企业只读目录（对外完整路径 /api/hrm/directory）；main.rs 中仅挂 tenant_middleware，不经过 require_module_access/require_scope_write，JWT 由 bootstrap 统一认证。字段白名单且不做解密。"
+    },
+    {
+      "method": "GET",
+      "path": "/im/locations/rooms/{chat_id}/messages",
+      "handler": "list_location_messages",
+      "module": "communication",
+      "source": "svc/communication/src/im_location.rs:335",
+      "class": "personal-self"
     }
   ],
   "blocked": [],
@@ -636,7 +644,7 @@
     },
     {
       "method": "POST",
-      "path": "/api/core/iam/auth/login",
+      "path": "/iam/auth/login",
       "handler": "login",
       "module": "unified-core",
       "source": "svc/unified-core/src/modules/iam/auth.rs:205",
@@ -644,7 +652,7 @@
     },
     {
       "method": "POST",
-      "path": "/api/core/iam/auth/register",
+      "path": "/iam/auth/register",
       "handler": "register",
       "module": "unified-core",
       "source": "svc/unified-core/src/modules/iam/auth.rs:629",

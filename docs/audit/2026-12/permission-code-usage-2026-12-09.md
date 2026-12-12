@@ -269,3 +269,43 @@ SSE 连接、canary 配置下发、IAM login/register），并收敛了 `finance
 - `.delete(...)` 链式 MethodRouter 直接写在 `.route()` 里（3 条，flow 的 rules/templates/workflows）解析不到层，按 write 块人工确认。
 - 同一函数被不同权限层各挂一次时，`visited` 按 `(unit, prefix)` 去重会只保留第一份 perm（现仓无此写法）。
 - 插件路由（`/api/plugins/*`）被多个 crate 的装配层同时引用，`module:*` 集合混叠，`pdm_plugin` 2 条落进硬错基线。
+
+### 第二轮评审收敛（2026-12-13）
+
+评审（`topmap163` @2026-12-12 19:59，head `ce7ca0d4`）提两条阻塞，处置如下。
+
+**1. `security(())` 台账与注解 path 不一致（Gate OA 自红）**
+
+`public` 段两条 IAM 记录写的是装配后路径（`/api/core/iam/auth/login`、
+`/api/core/iam/auth/register`），而 `scan_public()` 取 `#[utoipa::path]` 里的原始 `path`
+（`/iam/auth/login`、`/iam/auth/register`），登记等于没登记。已改回注解原始路径（其余 9 条 public 不动）。
+同时把 PASS 行措辞改准：「完全匿名 `security(())` 15 处（13 条路由）」——15 是注解出现次数，
+13 是唯一 method+path（SSE 的 `/sse/connect`、`/sse/session/{session_id}` 各注册两处），
+原措辞「15（已登记台账）」并排 `public=13` 容易被读成漏登记。
+
+**2. 新增路由超基线：两条分开处置，不靠上调基线**
+
+- `GIS POST /geodata`（`create_geodata`）：handler 体内已有
+  `check_permission(&db, &claims, &GisPermission::All)`，码 `gis:geodata:write` 在
+  `20261204320000_gis_scope_write_permissions.sql` 真实存在。属「有门但不在 layer 形态」，不是缺陷。
+  AG 增 `handler_body_has_gate()`：去注释后按 `fn <handler>` 括号配平取函数体，
+  匹配 `check_permission|check_module_permission|require_permission|require_any_permission|`
+  `require_module_access|require_module_write|require_scope_write|ensure_permission|require_role|require_admin`；
+  命中且判 `annotated_no_gate` 时降级为新 info 类 `handler_gate`（进 `SOFT_KINDS` 单列计数）。
+  反证用例：同一调用只写在注释里，仍必须置红。
+- `communication GET /im/locations/rooms/{chat_id}/messages`（`list_location_messages`）：
+  不是漏挂层，是**注解声明了一个不存在的码**。该 crate 的 `core_permissions` 种子只登记
+  `communication:admin`（`admin_only()` 用），没有 `communication:read`；运行时这组路由只过
+  JWT + 租户中间件。补 `require_permission("communication:read")` 等于造一个库里没有的码，
+  结果是所有人 403。故按真实门把注解改成 `security(("BearerAuth" = []))`（仅 JWT），
+  并在台账 `jwt_only` 登记 `GET /im/locations/rooms/{chat_id}/messages`，JWT-only 64→65。
+
+**读数与基线归因**
+
+当前 total 1012（旧基线 1148），超基线文件 0，`handler_gate` 4。136 条下降分解：
+
+- 132 条：`#1553` 已合入 main 的 unified-core 注解收敛，本分支 rebase 后继承，不是本 PR 放松判据；
+- 4 条：gis `business.rs` / `device.rs` 由 main 前移修掉（`6→3`、`8→7`）；
+- 1 条：本 PR 自身（`im_location` 注解改 JWT-only）。
+
+基线按文件计数只降不升，`updated_at` 改 2026-12-13。
