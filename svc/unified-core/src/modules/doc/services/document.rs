@@ -961,6 +961,176 @@ impl DocumentService {
         ))
     }
 
+    /// 分享链接列表：只列未删、未过期的，字段与 `create_share` 返回体一致。
+    pub async fn list_shares(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        document_id: Uuid,
+    ) -> Result<Vec<serde_json::Value>> {
+        let rows: Vec<(
+            Uuid,
+            String,
+            Option<String>,
+            String,
+            String,
+            Option<DateTime<Utc>>,
+            Option<String>,
+            DateTime<Utc>,
+        )> = sqlx::query_as(
+            r#"
+            SELECT id, share_type, target_id, permission, token, expires_at, created_by, created_at
+              FROM public.core_doc_document_shares
+             WHERE document_id = $1
+               AND deleted_at IS NULL
+               AND (expires_at IS NULL OR expires_at > NOW())
+             ORDER BY created_at DESC
+            "#,
+        )
+        .bind(document_id)
+        .fetch_all(txn.as_mut())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(
+                |(
+                    id,
+                    share_type,
+                    target_id,
+                    permission,
+                    token,
+                    expires_at,
+                    created_by,
+                    created_at,
+                )| {
+                    serde_json::json!({
+                        "id": id,
+                        "document_id": document_id,
+                        "share_type": share_type,
+                        "target_id": target_id,
+                        "permission": permission,
+                        "token": token,
+                        "url": format!("/share/doc/{token}"),
+                        "expires_at": expires_at,
+                        "created_by": created_by,
+                        "created_at": created_at,
+                    })
+                },
+            )
+            .collect())
+    }
+
+    /// 删除分享链接（软删）。返回 false = 该文档下没有这条分享（或已删）。
+    pub async fn delete_share(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        document_id: Uuid,
+        share_id: Uuid,
+    ) -> Result<bool> {
+        let affected = sqlx::query(
+            r#"
+            UPDATE public.core_doc_document_shares
+               SET deleted_at = NOW()
+             WHERE id = $1 AND document_id = $2 AND deleted_at IS NULL
+            "#,
+        )
+        .bind(share_id)
+        .bind(document_id)
+        .execute(txn.as_mut())
+        .await?
+        .rows_affected();
+        Ok(affected > 0)
+    }
+
+    /// 查询当前生效的编辑锁。文档存在但没有活锁时返回 `Some(None)`。
+    pub async fn get_lock(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        document_id: Uuid,
+    ) -> Result<Option<Option<serde_json::Value>>> {
+        let row: Option<(Option<String>, Option<DateTime<Utc>>, Option<DateTime<Utc>>)> =
+            sqlx::query_as(
+                r#"
+                SELECT locked_by, locked_at, lock_expires_at
+                  FROM public.core_doc_documents
+                 WHERE id = $1 AND deleted_at IS NULL
+                "#,
+            )
+            .bind(document_id)
+            .fetch_optional(txn.as_mut())
+            .await?;
+        let Some((locked_by, locked_at, lock_expires_at)) = row else {
+            return Ok(None);
+        };
+        let alive = lock_expires_at
+            .map(|exp| exp > chrono::Utc::now())
+            .unwrap_or(false);
+        if !alive {
+            return Ok(Some(None));
+        }
+        Ok(Some(Some(serde_json::json!({
+            "document_id": document_id,
+            "locked": true,
+            "locked_by": locked_by,
+            "locked_at": locked_at,
+            "lock_expires_at": lock_expires_at,
+        }))))
+    }
+
+    /// 释放编辑锁：只允许持锁人解，他人持锁返回 `LockedBy`。
+    pub async fn release_lock(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        document_id: Uuid,
+        username: &str,
+    ) -> Result<LockOutcome> {
+        let released: Option<(Option<String>,)> = sqlx::query_as(
+            r#"
+            UPDATE public.core_doc_documents
+               SET locked_by = NULL,
+                   locked_at = NULL,
+                   lock_expires_at = NULL,
+                   updated_at = NOW()
+             WHERE id = $1
+               AND deleted_at IS NULL
+               AND locked_by = $2
+               AND lock_expires_at IS NOT NULL
+               AND lock_expires_at > NOW()
+            RETURNING locked_by
+            "#,
+        )
+        .bind(document_id)
+        .bind(username)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        if released.is_some() {
+            return Ok(LockOutcome::Granted(serde_json::json!({
+                "document_id": document_id,
+                "released": true,
+            })));
+        }
+        let holder: Option<(Option<String>, Option<DateTime<Utc>>)> = sqlx::query_as(
+            r#"
+            SELECT locked_by, lock_expires_at
+              FROM public.core_doc_documents
+             WHERE id = $1 AND deleted_at IS NULL
+            "#,
+        )
+        .bind(document_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        Ok(match holder {
+            None => LockOutcome::DocumentNotFound,
+            Some((Some(who), Some(exp))) if exp > chrono::Utc::now() && who != username => {
+                LockOutcome::LockedBy(who)
+            }
+            // 无人持锁 / 锁已过期 / 持锁人是自己但锁已失效：按「已释放」返回，保持幂等。
+            Some(_) => LockOutcome::Granted(serde_json::json!({
+                "document_id": document_id,
+                "released": true,
+            })),
+        })
+    }
+
     /// 发布指定版本：同时把文档的 published_at/published_by 指向这次发布。
     pub async fn publish_version(
         &self,
