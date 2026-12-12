@@ -93,6 +93,23 @@ if [[ $WITH_WEB -eq 1 ]] && hit '^apps/web/|^packages/'; then
   step '前端 typecheck' pnpm --filter topems-portal typecheck
 fi
 
+# 6) 合并闸门本身：改了 pr-merge / 保护自检脚本时，顺手核对 main 的保护没被放松
+#    （enforce_admins=false 时 admin 能绕过红 check 直接合，2026-12-12 就是这么漏的）
+if hit '^scripts/pr-merge\.sh$|^scripts/ci/check-merge-protection\.mjs$'; then
+  printf '  %-46s' '分支保护（enforce_admins / required）'
+  prot_out=$(node scripts/ci/check-merge-protection.mjs 2>&1)
+  prot_rc=$?
+  if [[ $prot_rc -eq 0 ]]; then
+    echo 'PASS'
+  elif [[ $prot_rc -eq 2 ]]; then
+    echo 'SKIP（当前身份无 admin，读不到保护；不算绿）'
+  else
+    echo 'FAIL'
+    printf '%s\n' "$prot_out" | tail -n 10 | sed 's/^/      /'
+    FAILED+=('分支保护')
+  fi
+fi
+
 echo
 if [[ ${#FAILED[@]} -gt 0 ]]; then
   echo "预检未通过（${#FAILED[@]} 项）：${FAILED[*]}"

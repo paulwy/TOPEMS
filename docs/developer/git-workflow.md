@@ -424,8 +424,13 @@ scripts/pr-merge.sh <PR号>              # 审批闸 + CI 闸都过才 squash �
 scripts/pr-merge.sh <PR号> --check-only # 只看结论，不合并
 scripts/pr-merge.sh <PR号> --require-ci # 不接受本地替代：CI 没跑完就拒绝
 scripts/pr-merge.sh <PR号> --ci-state   # 只输出 CI 判定：state=green|red|pending|cancelled|empty|incomplete|error
-scripts/pr-merge.sh 0 --selftest        # 判据自证：9 条夹具（cancelled 不等红、error 不等 empty、缺 required context 不算绿）
+scripts/pr-merge.sh 0 --selftest        # 判据自证：14 条夹具（9 条 CI 判定 + 5 条放行门禁）
+node scripts/ci/check-merge-protection.mjs  # 核对 main 的保护没被放松（需 admin 身份的 token）
 ```
+
+- **默认只认 `state=green`**。非绿态（`pending` / `cancelled` / `empty`）不再自动改跑本地门禁——2026-12-12 之前是那样，结果 `#1535`、`#1553` 在 `ci-fast` 没出结论时被合进 main，连红两轮。
+- 要拿本地门禁替代，必须显式 `--allow-local-gates`，且该 head 最近一条 check-run 已满 60 分钟（`TOPEMS_LOCAL_GATE_MINUTES` 可调，见上面的「唯一例外」）。合并成功后脚本自动在 PR 留逐条门禁与结果的评论——没有这条评论的合并，事后无法区分「等过」和「跳过」。
+- **保护侧硬门**：main 的 `enforce_admins=true`。admin 身份也不能用 `gh pr merge --admin` 绕过红 check；`--admin` 紧急放行改成「临时关闭 `enforce_admins` → 合并 → 无论成败恢复」，并强制写放行台账。设置本身由 `scripts/ci/check-merge-protection.mjs` 核对（required 含 `ci-fast`、`enforce_admins=true`、审批数 ≥1、CODEOWNERS、必须解决评论、禁强推），改 `pr-merge.sh` 时 `preflight` 会顺手跑一遍。
 
 - 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；唯一审批人就是作者本人（自审自合）。
 - CI 闸：**只有 `state=green` 才自动合并**。head 上出现失败检查 → 拒绝；仍停在 queued/pending/cancelled（runner 掉线、并发组掐轮）→ 视为「未判定」，本轮不合并，下一轮重判；不允许在没有结论的情况下裸合，也不允许拿本地等价门禁替代 CI 结论（见下面的唯一例外）。
