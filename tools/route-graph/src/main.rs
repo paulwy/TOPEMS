@@ -9,7 +9,7 @@
 //!   cargo run --release --manifest-path tools/route-graph/Cargo.toml -- --repo . --out /tmp/routes.csv
 //!   （加 --unmounted /tmp/unmounted.txt 输出未挂载的 router）
 
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -201,11 +201,16 @@ struct Child {
 enum ChildKind {
     Nest,
     Merge,
+    /// 根链节点：当前解析路径不构造（根链直接当 Chain 处理），保留分支以表达「无父链」语义。
+    #[allow(dead_code)]
     Root,
 }
 
 #[derive(Clone, Debug)]
 enum RefT {
+    /// 局部绑定（`let x = create_routes(); Router::new().nest("/x", x)`）。
+    /// 匹配分支已就位，但当前遍历不构造：局部变量在 `Stmt::Local` 分支里直接展开。
+    #[allow(dead_code)]
     Local(String),
     FnPath(String),
     Inline(Box<Chain>),
@@ -829,23 +834,6 @@ struct Index {
     by_name: HashMap<String, Vec<usize>>,
 }
 
-fn module_hint(file: &str) -> Vec<String> {
-    // svc/communication/src/im_location.rs → ["im_location"]
-    // svc/communication/src/modules/doc/handlers.rs → ["modules","doc","handlers"]
-    let p = Path::new(file);
-    let mut parts: Vec<String> = Vec::new();
-    if let Some(parent) = p.parent() {
-        for c in parent.components() {
-            let s = c.as_os_str().to_string_lossy().to_string();
-            if matches!(s.as_str(), "svc" | "lib" | "src") || s.is_empty() || s == "." {
-                continue;
-            }
-            parts.push(s);
-        }
-    }
-    parts
-}
-
 impl Index {
     fn new(units: Vec<FnUnit>) -> Self {
         let mut by_name: HashMap<String, Vec<usize>> = HashMap::new();
@@ -856,7 +844,7 @@ impl Index {
     }
 
     /// 解析 `mod::create_routes` / `create_routes` 到具体单元。先同 crate，再全局。
-    fn resolve(&self, path: &str, crate_name: &str, from_file: &str) -> Vec<usize> {
+    fn resolve(&self, path: &str, crate_name: &str, _from_file: &str) -> Vec<usize> {
         let segs: Vec<&str> = path.split("::").collect();
         let name = segs.last().copied().unwrap_or("");
         let all: Vec<usize> = self.by_name.get(name).cloned().unwrap_or_default();
