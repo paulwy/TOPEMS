@@ -37,8 +37,7 @@ const { tMock, existsMock } = vi.hoisted(() => {
   };
   return {
     tMock: (key: string): string => i18nMap[key] || key,
-    existsMock: (key: string): boolean =>
-      Object.prototype.hasOwnProperty.call(i18nMap, key),
+    existsMock: (key: string): boolean => Object.prototype.hasOwnProperty.call(i18nMap, key),
   };
 });
 
