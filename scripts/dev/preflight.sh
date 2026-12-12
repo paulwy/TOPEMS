@@ -73,7 +73,7 @@ if hit '^apps/web/|^packages/shared-'; then
 fi
 
 # 4) 后端结构门禁
-if hit '^apps/server/|^svc/|^crates/'; then
+if hit '^apps/server/|^svc/|^lib/|^tools/'; then
   step 'Axum 层序' node scripts/ci/check-axum-layer-order.cjs
   step '错误处理口径' node scripts/ci/check-error-handling.cjs
   step '静默兜底' node scripts/ci/check-silent-fallback.mjs
@@ -83,9 +83,16 @@ fi
 if [[ $WITH_RUST -eq 1 ]]; then
   if hit '\.rs$'; then
     step 'cargo fmt' bash scripts/ci/check-cargo-fmt.sh
-    crates="$(printf '%s\n' "$changed" | grep -E '^svc/|^crates/|^apps/server' | awk -F/ '{print $2}' | sort -u)"
+    # 改动 crate：取前两段目录（svc/unified-core、lib/shared-core、tools/route-graph）。
+    # 包名不能拿目录名顶替——`svc/unified-core` 的包名是 `topems-unified-core`
+    # （2026-12-12 preflight 用 -p unified-core 整条报「did not match any packages」）。
+    # 单一来源：scripts/lib/crate-pkg.sh（读各自 Cargo.toml 的 [package] name）。
+    crates="$(printf '%s\n' "$changed" | grep -E '^svc/|^lib/|^tools/|^apps/server' | awk -F/ '{print $1"/"$2}' | sort -u)"
+    # shellcheck source=/dev/null
+    source scripts/lib/crate-pkg.sh
     for c in $crates; do
-      step "clippy -p $c" bash -c "cargo clippy -p '$c' --all-targets -- -D warnings"
+      pkg="$(crate_pkg_name "$c")" || pkg="${c#*/}"
+      step "clippy -p $pkg" bash -c "cargo clippy -p '$pkg' --all-targets -- -D warnings"
     done
   fi
 fi
