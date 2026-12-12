@@ -732,6 +732,7 @@ pub async fn update_version_status(
     }
 }
 
+// gate: admin-only — 路由层 require_permission("system:write")（routes/mod.rs:219）；注解码 doc:admin 与真实门不一致，以路由层为准
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["doc:admin"])),

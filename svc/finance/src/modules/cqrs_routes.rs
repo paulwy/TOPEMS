@@ -159,6 +159,7 @@ pub async fn get_events(Path(_aggregate_id): Path<String>) -> ApiResponse<serde_
     ApiResponse::not_implemented(CQRS_INMEMORY_NOT_IMPLEMENTED)
 }
 
+// gate: admin-only — fn 内 claims.has_permission("finance:admin") 强制拦截
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:admin"])),
@@ -224,6 +225,7 @@ pub async fn list_events_paginated(
     }
 }
 
+// gate: admin-only — fn 内 claims.has_permission("finance:admin") 强制拦截
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:admin"])),
