@@ -152,5 +152,5 @@ entries:
     rows_at_registration: 0
     code_refs: 0
     status: archived
-    prod_action: "pending-20261212051240"
-    decommission_requires: "待生产窗口：20261212051240 DROP TABLE plugin_finance.accounting_subjects + DROP SCHEMA plugin_finance（票据 PLUGIN-FINANCE-ACCOUNTING-SUBJECTS-DROP；dev 已 applied，prod 2026-12-12 实测仍未记账、表与 4 索引仍在、0 行；权威表 finance.accounting_subjects 不动）。apply 后回填 installed_on 并改回 dropped-20261212051240"
+    prod_action: "dropped-20261212051240"
+    decommission_requires: "已下线：20261212051240 DROP TABLE plugin_finance.accounting_subjects + DROP SCHEMA plugin_finance（票据 PLUGIN-FINANCE-ACCOUNTING-SUBJECTS-DROP；生产 2026-12-12 16:36:26 应用，应用后 plugin_finance 下对象数 0；权威表 finance.accounting_subjects 未动）"

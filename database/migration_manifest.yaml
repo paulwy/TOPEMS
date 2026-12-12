@@ -5216,15 +5216,15 @@ backfilled_legacy_versions:
     note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"
   - version: "20261212051240"
     file: "database/migrations/20261212051240_drop_plugin_finance_accounting_subjects.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）；生产侧落库与账本推进由 xingzhai 的 apply-forward 窗口完成，本条目随 PR 提交，apply 后需回填 installed_on 与 sha384"
+    status: applied
+    ledger_evidence: "2026-12-12 16:36:26.878155+08 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=5ab65323708892f5bee9353a82d745346097d7bb2384574f70a3429bc41f30a19432cacec62ef46c2a77e1c33031bd20，与本文件 shasum -a 384 逐字一致。应用后 `pg_namespace` 中 plugin_finance 计数 0、schema 下对象数 0。"
     effect: "DROP TABLE plugin_finance.accounting_subjects（finance.accounting_subjects 的 14 列同构影子副本，dev/prod 均 0 行、无入向外键、无视图/物化视图/函数依赖、运行时零引用）+ DROP SCHEMA plugin_finance（删表后为空；该 schema 下其余 6 张表已在 2026-11-30 那轮归档）。"
     destructive_scan: "1 条 DROP TABLE IF EXISTS（带 destructive-gate: allow、kind=DROP TABLE、rows-at-review=0、expires=2027-05-31、ticket PLUGIN-FINANCE-ACCOUNTING-SUBJECTS-DROP）+ 1 条 DROP SCHEMA IF EXISTS（无 CASCADE，残留对象会报错而非被连带删除）。无 DELETE/UPDATE/TRUNCATE。"
     note: "同 PR 同步：lib/shared-boundary 示例改用 finance.accounting_subjects、scripts/db/rls-app-grants.sql 去掉 7 张已下线 plugin 表与不存在的 unified_core.documents、table_archive_register 该条 prod_action 指向本票据、rls_policy_expected 926/992→926/995（删 plugin_finance 1 表 1 策略，同快照补齐 20261210120000 漏登的 erp.consolidation_account_mapping 1 表 4 策略）。施工单见 docs/database/plugin-finance-accounting-subjects-drop-handoff-2026-12-11.md。注意 database/scripts/bootstrap_schemas.sql 的 plugin_finance 创建行**暂不删除**：CI 建库路径会剥掉基线 dump 的 CREATE SCHEMA 行，锚点 20261117235500 的基线仍含 plugin_finance.accounting_subjects，提前删行会让灌快照直接报 does not exist（main 的 DB integration tests 即为此红）；等本迁移在生产 apply、锚点快照前移过它之后再删，门禁 bootstrap-schema-coverage 会给出可删信号。"
   - version: "20261212055622"
     file: "database/migrations/20261212055622_finance_accounting_subjects_status_check.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261209120000）"
+    status: applied
+    ledger_evidence: "2026-12-12 16:36:40.071029+08 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=687128ec3f6e4f2c380300f38b700987c1b5e87e58313cd35ec4f98b4d468fd661cdd7ce49b15d158f4de5055779b8a1，与本文件 shasum -a 384 逐字一致。应用后约束 ck_accounting_subjects_status_sc 存在且 convalidated=t，定义 CHECK (status IN ('active','disabled'))。"
     effect: "给 finance.accounting_subjects.status 挂值集 CHECK（active/disabled）：先 DO 块判表存在、判无第三值、判约束未存在，再 ADD CONSTRAINT ... NOT VALID 并 VALIDATE。0 行表 VALIDATE 即时通过；既有行不受影响，后续写入只允许两值。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD CONSTRAINT ... CHECK (NOT VALID) + VALIDATE CONSTRAINT，不改列类型、不加默认值。"
     note: "施工单 docs/database/plugin-finance-accounting-subjects-drop-handoff-2026-12-11.md 第二部分：值集由前端静态 select（active/disabled）、后端默认 active、种子全写 active 三方证据推出，非流转状态机（无过程列）。属可回滚约束（DROP CONSTRAINT 即撤销）。"
