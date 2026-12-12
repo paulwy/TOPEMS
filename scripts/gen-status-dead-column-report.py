@@ -324,6 +324,30 @@ def landed() -> set[str]:
     return {l.strip() for l in psql(sql).splitlines() if l.strip()}
 
 
+def disposition_of(schema: str, table: str) -> tuple[str, str]:
+    """整表下线的方式：改名归档还是直接删除。
+
+    两者列级结论相同（表级处理替代列级），但处置可追溯性不同，读者要能一眼看到
+    「数据还在 `_deprecated_*` 里」还是「表已被 DROP，回滚只能靠迁移」。判据按
+    可测信号推导，不在代码里写死表名清单：
+      1. 同 schema 下存在 `<table>` 的 `_deprecated_<table>_20261130` → renamed；
+      2. 否则扫 `database/migrations` 里对该表的 `DROP TABLE` → dropped，并记下迁移版本。
+    """
+    dep = f'{schema}._deprecated_{table}_20261130'
+    if psql(f"select to_regclass('{dep}') is not null").strip() == 't':
+        return 'renamed', dep
+    pat = re.compile(rf'drop\s+table[^;]*?\b{re.escape(schema)}\.{re.escape(table)}\b', re.I | re.S)
+    ver = ''
+    for f in sorted((ROOT / 'database/migrations').glob('*.sql')):
+        try:
+            txt = f.read_text(encoding='utf-8', errors='ignore')
+        except OSError:
+            continue
+        if pat.search(txt):
+            ver = f.name.split('_')[0]
+    return 'dropped', ver
+
+
 def lims_legacy_tables() -> list[dict]:
     """lims schema 里没有 `qa_` 前缀的旧表：与新表并存的新旧两套。
 
@@ -359,8 +383,10 @@ def collect(counts: dict | None = None) -> list[dict]:
         # 表已整表归档（20261202000023 把 lims 旧表改名成 _deprecated_*_20261130）：
         # 列级裁决没有意义了，表级结论已经落地。
         if psql(f"select to_regclass('{schema}.{table}') is null") .strip() == 't':
+            disp, ref = disposition_of(schema, table)
             out.append({**r, 'rows': 0, 'nonnull': 0, 'writes': [], 'fe': [], 'reads': [],
-                        'enum': None, 'verdict': 'landed' if r['key'] in done else 'archived'})
+                        'enum': None, 'verdict': 'landed' if r['key'] in done else 'archived',
+                        'disposition': disp, 'disposition_ref': ref})
             continue
         if counts is not None and r['key'] in counts:
             stored = counts[r['key']]
@@ -399,7 +425,7 @@ LABEL = {
 }
 
 ADVICE = {
-    'archived': '表已改名为 `_deprecated_*_20261130`（20261202000023），列级不再处理',
+    'archived': '整表已下线（改名归档到 `_deprecated_*` 或直接 DROP），列级不再处理；具体方式见下表',
     'live_data': '必须定值集，不能删；按实测值 + 写点字面量并集出约束',
     'code_ready_literal': '值集从写点直接推，可直接进候选（无需业务逐列点头）',
     'code_ready_param': '写入口是 `$N`，前端传什么写什么；必须业务给完整集合',
@@ -411,6 +437,17 @@ ADVICE = {
     'dead': '建议删列或整表归档；留着只会让下一轮审计重复分类',
     'landed': '已由 A/B/C/D 批落地，见 status-check-candidates',
 }
+
+
+def disposition_label(row: dict) -> str:
+    """归档方式的人读文案：数据还在不在，一眼可见。"""
+    disp = row.get('disposition')
+    ref = row.get('disposition_ref') or ''
+    if disp == 'renamed':
+        return f'改名归档 `{ref}`' if ref else '改名归档'
+    if disp == 'dropped':
+        return f'直接删除（迁移 `{ref}`）' if ref else '直接删除（回滚只能靠迁移）'
+    return '—'
 
 
 def render(rows: list[dict]) -> str:
@@ -430,6 +467,17 @@ def render(rows: list[dict]) -> str:
     for k in order:
         sub = [r for r in rows if r['verdict'] == k]
         if not sub:
+            continue
+        if k == 'archived':
+            L += [f'## {LABEL[k]}（{len(sub)} 列）', '', f'> {ADVICE[k]}', '',
+                  '| 列 | 表级处理 | 表行数 | 该列非空 | 写点 | 前端字段 |',
+                  '| --- | --- | --- | --- | --- | --- |']
+            for r in sub:
+                w = r['writes'][0] if r['writes'] else '—'
+                f = r['fe'][0] if r['fe'] else '—'
+                L.append(f"| `{r['key']}` | {disposition_label(r)} | {r['rows']} | {r['nonnull']} | "
+                         f"`{w}` | `{f}` |")
+            L.append('')
             continue
         L += [f'## {LABEL[k]}（{len(sub)} 列）', '', f'> {ADVICE[k]}', '',
               '| 列 | 表行数 | 该列非空 | 写点 | 前端字段 |', '| --- | --- | --- | --- | --- |']
@@ -492,7 +540,29 @@ def probe() -> int:
         ok = r.returncode == 1 and hit
         print(f"[probe] 改坏 {target['key']} 的判定 → rc={r.returncode} 命中={hit}："
               f'{"判红正确" if ok else "判据失灵"}')
-        return 0 if ok else 1
+
+    # 归档方式的区分必须真的落到 md 上，且老报告（没有 disposition 字段）不能炸
+    base = {'rows': 0, 'nonnull': 0, 'writes': [], 'fe': [], 'reads': [], 'enum': None,
+            'verdict': 'archived', 'schema': 'x', 'table': 'y', 'column': 'status'}
+    sample = [
+        {**base, 'key': 'x.y.status', 'disposition': 'renamed',
+         'disposition_ref': 'x._deprecated_y_20261130'},
+        {**base, 'key': 'p.q.status', 'disposition': 'dropped', 'disposition_ref': '20261212051240'},
+        {**base, 'key': 'u.v.status'},
+    ]
+    try:
+        md = render(sample)
+    except (RuntimeError, OSError, ValueError) as exc:
+        print(f'[probe] render 归档小节失败：{exc}', file=sys.stderr)
+        return 1
+    checks = {
+        'renamed 标出改名归档': '改名归档 `x._deprecated_y_20261130`' in md,
+        'dropped 标出迁移版本': '直接删除（迁移 `20261212051240`）' in md,
+        '缺 disposition 走兜底': '| `u.v.status` | — |' in md,
+    }
+    for name, okk in checks.items():
+        print(f'[probe] {name}：{"ok" if okk else "失灵"}')
+    return 0 if ok and all(checks.values()) else 1
 
 
 def main() -> int:

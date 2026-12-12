@@ -159,7 +159,9 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "archived",
+      "disposition": "renamed",
+      "disposition_ref": "lims._deprecated_inspection_tasks_20261130"
     },
     {
       "key": "lims.instruments.status",
@@ -176,7 +178,9 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "archived",
+      "disposition": "renamed",
+      "disposition_ref": "lims._deprecated_instruments_20261130"
     },
     {
       "key": "lims.qa_lab_instruments.status",
@@ -355,7 +359,9 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "archived",
+      "disposition": "renamed",
+      "disposition_ref": "lims._deprecated_samples_20261130"
     },
     {
       "key": "plugin_finance.accounting_subjects.status",
@@ -372,7 +378,9 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "archived",
+      "disposition": "dropped",
+      "disposition_ref": "20261212051240"
     },
     {
       "key": "wms.inbound_orders.inspection_status",
