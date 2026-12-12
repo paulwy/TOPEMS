@@ -604,17 +604,16 @@ node scripts/ci/lib/db-target.mjs --list
 无解时 exit 2 并给出可操作提示。`--shell` 仅供脚本内部 `eval`（不做终端回显），
 `--json` 输出脱敏结果。
 
-**status-catalog 与 ledger-ddl-drift 的解耦**（原有口径保留）：漂移门禁按设计跑在
-`topems_gate`（基线 + 前向重放夹具），而状态目录的唯一事实源是**基线重建库**：
-`docs/database/status-check-catalog.json` 由「基线锚点 + 前向迁移」从零重建的
-`topems_status_baseline_verify` 生成（目录口径见
-`docs/database/prod-only-status-checks-2026-11-23.md`）。因此 `STATUS_CATALOG_DB_URL`
-应指向这个基线重建库（`postgresql:///topems_status_baseline_verify`），**不要指向 dev 库
-`topems`**：dev 库是长期演进的开发库，既有已归档/已删表的残留（如
-`archive.drop_20261119_*`）、约束定义格式差异，也缺部分迁移，全量比对会长期 FAIL
-（实测：少 2 条状态 CHECK、3 条定义不一致、无约束列 706 vs 目录 683），只能靠
-`--changed-only` 掩盖，红/绿不可解释。`status-catalog` 不读 `.env` 的
-`MIGRATION_DRIFT_DB_URL`，后者保持指向 `topems_gate`，两者互不影响。
+**status-catalog / rls-coverage / migration-state / migration-order 的基准库**（2026-12-12 口径）：
+判定基准必须是「迁移跑到磁盘最新」的**链尾镜像库** `topems_drift_status`，而不是停在
+锚点的账本库（详见 §12.4）。`docs/database/status-check-catalog.json` 已按生产结构刷新
+（目录口径见 `docs/database/prod-only-status-checks-2026-11-23.md`），因此拿一台停在
+`20261205100000` 的旧库去全量比对，必然报「目录有库中无」（生产已 DROP 的
+`iam.roles`、`plugin_finance.accounting_subjects` 仍留在库里），属环境假红。
+**不要指向 dev 库 `topems`**：dev 库是长期演进的开发库，既有已归档/已删表的残留（如
+`archive.drop_20261119_*`）、约束定义格式差异，也缺部分迁移，全量比对会长期 FAIL。
+`status-catalog` 不读 `.env` 的 `MIGRATION_DRIFT_DB_URL`，后者保持指向 `topems_gate`
+（漂移夹具），两者互不影响。
 
 ### 12.2 `--changed-only` 的适用范围
 
@@ -630,29 +629,63 @@ node scripts/ci/lib/db-target.mjs --list
   `--changed-only` 会拿旧库校验新迁移涉及的表，报「目录有库中无」的假差异；此时按 §12.3
   先重建基线库，不要改目录绕过。
 
-### 12.3 基线库重建与定期全量
+### 12.3 链尾镜像库的建立与日常同步
 
-`--changed-only` 只能防「改了某表却没同步目录」，防不住「目录整体陈旧」。
-**每次拉取新迁移后**都要重建基线库，否则 `--changed-only` 可能报假差异：
-
-```bash
-# 1) 从基线锚点 + 前向迁移重建参考库（隔离库，非生产）
-bash scripts/db/provision-env.sh --env test --db topems_status_baseline_verify --force-nonempty --skip-prod-fingerprint
-bash scripts/migration/apply-forward.sh --db topems_status_baseline_verify --drill-gate-guc-auto
-
-# 2) 验证：确认 tier 1 命中，再跑全量（不要用 --changed-only）
-node scripts/ci/lib/db-target.mjs --hook status-catalog --explain
-node scripts/ci/dump-status-checks.mjs --check
-```
-
-全量 PASS 表示目录与「基线 + 前向」终态一致（当前读数：33 条状态 CHECK、5 个枚举类型、
-683 个无约束列）。若 FAIL，按差异如实判断：是迁移新增/修改了状态集却未重生成目录
-（重生成后与迁移同批 review），还是基线库未重建到链尾。此外建议**每周一次、每个发布窗口
-前一次**手动跑全量：
+`--changed-only` 只能防「改了某表却没同步目录」，防不住「库整体落后于链尾」。
+基准库必须随时等于磁盘最新迁移，否则 `--changed-only` 与全量都会报假差异。
+标准做法是从仓库内的生产结构快照（`database/baseline/prod_schema_<anchor>.sql.gz`）
+恢复后前向重放到链尾，**不需要连生产库 dump**：
 
 ```bash
-set -a; . ./.env; set +a
-node scripts/ci/dump-status-checks.mjs --check
+# 1) 全量重建（DROP/CREATE 隔离库 → 恢复 schema+账本+参考数据 → 重放至 20261122160000）
+bash scripts/migration/build-drift-gate-db.sh --db topems_drift_status --anchor 20261117235500
+
+# 2) 继续前向到磁盘最新（锚点参数取账本当前 max）
+bash scripts/migration/apply-forward.sh --dsn postgresql:///topems_drift_status \
+  --anchor 20261122160000 --drill-gate-guc-auto
+
+# 3) 验证（全量，不要用 --changed-only）
+node scripts/ci/dump-status-checks.mjs --check --dsn postgresql:///topems_drift_status
+python3 scripts/audit-rls-coverage.py --dsn postgresql:///topems_drift_status --gate
 ```
 
-若库已被重建，应先修复校验库或在确认差异后重生成目录，不能用 `--changed-only` 长期替代全量。
+增量追平（每个 main 有新迁移时跑一次，幂等）：
+
+```bash
+bash scripts/migration/apply-forward.sh --dsn postgresql:///topems_drift_status \
+  --anchor "$(psql -d topems_drift_status -tAc 'select max(version) from _sqlx_migrations where success')" \
+  --drill-gate-guc-auto
+```
+
+全量 PASS 表示目录与「基线 + 前向」终态一致（2026-12-12 读数：174 条状态 CHECK + 5 个
+枚举类型 + 600 个无约束列）。若 FAIL，先按 §12.4 判断是「库落后」还是「迁移改了状态集
+却没重生成目录」；后者重生成目录并与迁移同批 review，前者只重建库，不动目录。
+
+### 12.4 库职责分离：结构基准 / 账本锚点 / 漂移夹具
+
+2026-12-12 的实测把三类判定的基准拆开（此前一台库兼两职，必然互相打脸）：
+
+| 库 | 用途 | 使用门禁 | 期望读数 |
+|---|---|---|---|
+| `topems_drift_status`（链尾镜像） | 结构与策略真值 | `status-catalog`、`rls-coverage`、`migration-state`、`migration-order` | 账本 = 磁盘最新，待应用 0 条 |
+| `topems_status_baseline_verify`（锚点账本） | 历史锚点对照 | 不再作为门禁基准，保留供比对 | 账本停在锚点 `20261205100000` |
+| `topems_gate`（漂移夹具） | `ledger-ddl-drift` 断言夹具 | `ledger-ddl-drift` | 66 项记账断言依赖其现有内容，勿挪作他用 |
+
+判定证据（2026-12-12）：同一判据在锚点库上报 `iam.roles` allow_all 未登记、
+status 目录 12+2+11+9 处差异；换到已前向到 `20261212051240` 的 `topems_gate` 上，
+rls-coverage 立刻 PASS、status-catalog 只剩一条尚未应用的迁移差异；在跑到链尾
+`20261212123018` 的 `topems_drift_status` 上四项全 PASS。差异全部来自「库落后 HEAD」，
+不是策略或约束缺失。
+
+**纪律（踩过坑，写死）**：
+
+- **禁止手工 `INSERT INTO _sqlx_migrations` 补迁移**。2026-12-12 曾为消 16/18 的红，
+  手工补 `20261211224628`、`20261212051240` 两行，账本 max 被推高到 `20261212051240`，
+  65 条 20261206–20261210 的待应用迁移立刻变成「低于 max 且未登记」，`migration-order`
+  报几十条 R2 版本插队——真红，且破的是门禁的单调性不变量。唯一收场方式是整库重灌回锚点。
+- 库落后 HEAD 时**不要改目录、不要动 allow 清单**换绿：那是环境假红，动作只能是
+  「前向追平」或「重建镜像库」。
+- 账本库与镜像库都不是「演示数据仓库」：带业务演示数据的库（如
+  `scm.supplier_delivery_appointments.delivery_method='公路运输'`）会在
+  `20261208480000` 的数据守卫处中止前向重放，这类库不能靠 apply-forward 追平，
+  只能整库重建。
