@@ -33,6 +33,14 @@ export const leaveSchema: EntitySchema = {
       showInForm: false,
     },
     {
+      // 后端列表 LEFT JOIN hrm.employees/departments 带出，详情与写接口不返回
+      name: 'department_name',
+      label: i18n.t('hrm.leave.k48'),
+      type: 'text',
+      listWidth: 140,
+      showInForm: false,
+    },
+    {
       name: 'leave_type',
       label: i18n.t('hrm.leave.k4'),
       type: 'select',
