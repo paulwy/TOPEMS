@@ -16,7 +16,8 @@ function makeSchema(): EntitySchema {
         name: 'status',
         label: '状态',
         type: 'select',
-        renderCell: (row: Record<string, unknown>) => `自定义-${String(row.status)}`,
+        // A-15 契约：arity=1 时入参是单元格值（不是整行），这里按值语义写
+        renderCell: (value: unknown) => `自定义-${String(value)}`,
       },
     ],
     list: { columns: ['title', 'department_id', 'status'] },

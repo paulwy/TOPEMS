@@ -368,11 +368,10 @@ describe('HRM leaveApi', () => {
     expect(mockApiClient.put).toHaveBeenCalledWith('/leaves/1/approve', { approver_id: 'APP001' });
   });
 
-  it('should call PUT /leaves/:id/reject for reject', async () => {
+  it('should call PUT /leaves/:id/reject with reason only when approver omitted', async () => {
     mockApiClient.put.mockResolvedValue({ success: true, data: { id: '1', status: 'rejected' } });
-    await leaveApi.reject('1', 'APP001', 'Insufficient notice');
+    await leaveApi.reject('1', 'Insufficient notice');
     expect(mockApiClient.put).toHaveBeenCalledWith('/leaves/1/reject', {
-      approver_id: 'APP001',
       reason: 'Insufficient notice',
     });
   });

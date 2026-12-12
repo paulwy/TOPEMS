@@ -251,7 +251,7 @@ pub async fn list_leaves(
                e.employee_number AS employee_no, e.name AS employee_name, d.name AS department_name
         FROM hrm.leave_records l
         LEFT JOIN hrm.employees e ON e.id = l.employee_id AND e.deleted_at IS NULL
-        LEFT JOIN hrm.departments d ON d.id = e.department_id
+        LEFT JOIN hrm.departments d ON d.id = e.department_id AND d.deleted_at IS NULL
         WHERE l.deleted_at IS NULL
           AND ($1::uuid IS NULL OR l.employee_id = $1)
           AND ($2::text IS NULL OR l.status = $2)
