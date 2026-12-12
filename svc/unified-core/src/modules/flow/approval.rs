@@ -109,7 +109,7 @@ pub struct ApprovalTaskListResponse {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:approval:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/approval-tasks",
     tag = "Flow-Approval",
     params(
@@ -241,7 +241,7 @@ pub async fn list_approval_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:approval:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/approval-tasks/{id}",
     tag = "Flow-Approval",
     params(
@@ -329,7 +329,7 @@ pub async fn get_approval_task(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:approval:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/approvals/pending",
     tag = "Flow-Approval",
     responses(
@@ -405,7 +405,7 @@ pub async fn list_pending_approvals(
 /// POST /approval-tasks/{id}/approve（B 套别名，复用 [`approve_task`]；A 套 `/approvals/{id}/approve`）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approval-tasks/{id}/approve",
     tag = "Flow-Approval",
     params(
@@ -438,7 +438,7 @@ pub async fn approve_approval_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approvals/{id}/approve",
     tag = "Flow-Approval",
     params(
@@ -557,7 +557,7 @@ pub async fn approve_task(
 /// POST /approval-tasks/{id}/reject（B 套别名，复用 [`reject_task`]；A 套 `/approvals/{id}/reject`）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approval-tasks/{id}/reject",
     tag = "Flow-Approval",
     params(
@@ -590,7 +590,7 @@ pub async fn reject_approval_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approvals/{id}/reject",
     tag = "Flow-Approval",
     params(
@@ -708,7 +708,7 @@ pub async fn reject_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approval-tasks/{id}/claim",
     tag = "Flow-Approval",
     params(
@@ -821,7 +821,7 @@ pub async fn claim_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approval-tasks/{id}/unclaim",
     tag = "Flow-Approval",
     params(
@@ -934,7 +934,7 @@ pub async fn unclaim_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approval-tasks/{id}/delegate",
     tag = "Flow-Approval",
     params(
@@ -1065,7 +1065,7 @@ pub async fn delegate_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approval-tasks/{id}/reassign",
     tag = "Flow-Approval",
     params(
@@ -1196,7 +1196,7 @@ pub async fn reassign_task(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:approval:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/approvals",
     tag = "Flow-Approval",
     responses(
@@ -1270,7 +1270,7 @@ pub async fn list_approvals(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:approval:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/approvals/{id}",
     tag = "Flow-Approval",
     params(
@@ -1294,7 +1294,7 @@ pub async fn get_approval(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:approval:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approvals",
     tag = "Flow-Approval",
     request_body = serde_json::Value,
@@ -1462,7 +1462,7 @@ pub async fn create_approval(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:approval:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/approvals/{id}/process",
     tag = "Flow-Approval",
     params(

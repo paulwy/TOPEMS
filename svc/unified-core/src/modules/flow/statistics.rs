@@ -12,7 +12,7 @@ use super::models::{MonthlyData, StatisticsResponse, WorkflowStat};
 /// 不再依赖池直连 + 宽松策略恰好放行。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:stat:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/statistics",
     tag = "Flow-Monitor",
     responses(

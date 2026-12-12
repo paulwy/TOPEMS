@@ -99,7 +99,7 @@ async fn instance_status(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/activate",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -142,7 +142,7 @@ pub async fn activate_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/terminate",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -191,7 +191,7 @@ pub async fn terminate_instance(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/variables",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -225,7 +225,7 @@ pub async fn get_instance_variables(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/variables",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -270,7 +270,7 @@ pub async fn set_instance_variables(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/tasks",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -366,7 +366,7 @@ fn task_events(rows: &[sqlx::postgres::PgRow]) -> Vec<Value> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/history",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -448,7 +448,7 @@ pub async fn get_instance_history(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/logs",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -501,7 +501,7 @@ pub async fn get_instance_logs(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/diagram",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -557,7 +557,7 @@ pub async fn get_instance_diagram(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}/diagram",
     tag = "Flow-Monitor",
     params(("id" = String, Path, description = "实例 ID")),
@@ -580,7 +580,7 @@ pub async fn monitor_instance_diagram(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}/history",
     tag = "Flow-Monitor",
     params(("id" = String, Path, description = "实例 ID")),
@@ -603,7 +603,7 @@ pub async fn monitor_instance_history(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}/tasks",
     tag = "Flow-Monitor",
     params(("id" = String, Path, description = "实例 ID")),
@@ -628,7 +628,7 @@ pub async fn monitor_instance_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}/variables",
     tag = "Flow-Monitor",
     params(("id" = String, Path, description = "实例 ID")),

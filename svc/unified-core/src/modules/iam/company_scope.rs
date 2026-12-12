@@ -230,9 +230,10 @@ pub async fn get_user_company_scopes(
 ///
 /// 全量替换该用户在本租户下的主体范围；`scopes: []` 表示清空（随后该用户在
 /// 主体相关端点上按 fail-closed 处理）。
+// perm: 路由层 require_any_permission([admin:iam:write, tenant:iam:user:write])，注解写平台粗码
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:iam:user:write"])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/users/{user_id}/company-scopes",
     tag = "IAM-CompanyScopes",
     params(

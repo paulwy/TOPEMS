@@ -30,7 +30,7 @@ pub struct InstanceQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances",
     tag = "Flow-Instance",
     params(
@@ -268,7 +268,7 @@ pub async fn list_instances(
 /// GET /monitor/instances/{id}（B 套路径，复用 [`get_instance`]；A 套 `/instances/{id}`）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}",
     tag = "Flow-Instance",
     params(
@@ -290,7 +290,7 @@ pub async fn get_monitor_instance(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}",
     tag = "Flow-Instance",
     params(
@@ -340,7 +340,7 @@ pub async fn get_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances",
     tag = "Flow-Instance",
     request_body = CreateInstanceRequest,
@@ -402,7 +402,7 @@ pub async fn create_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/start",
     tag = "Flow-Instance",
     params(
@@ -477,7 +477,7 @@ pub async fn start_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/approve",
     tag = "Flow-Instance",
     params(
@@ -530,7 +530,7 @@ pub async fn approve_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/reject",
     tag = "Flow-Instance",
     params(
@@ -583,7 +583,7 @@ pub async fn reject_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/cancel",
     tag = "Flow-Instance",
     params(
@@ -636,7 +636,7 @@ pub async fn cancel_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/resume",
     tag = "Flow-Instance",
     params(
@@ -689,7 +689,7 @@ pub async fn resume_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/suspend",
     tag = "Flow-Instance",
     params(
@@ -742,7 +742,7 @@ pub async fn suspend_instance(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified_core:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/details",
     tag = "Flow-Instance",
     params(
@@ -764,7 +764,7 @@ pub async fn get_instance_details(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/error",
     tag = "Flow-Monitor",
     params(
@@ -797,7 +797,7 @@ pub async fn error_instances(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/overdue",
     tag = "Flow-Monitor",
     params(
@@ -891,7 +891,7 @@ pub struct RetryInstanceRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/monitor/instances/{id}/retry",
     tag = "Flow-Monitor",
     params(

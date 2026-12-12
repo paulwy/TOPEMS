@@ -34,7 +34,7 @@ pub struct UpdatePositionRequest {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:position:read"])),
+    security(("BearerAuth" = ["iam:read"])),
     path = "/iam/positions",
     tag = "IAM-Positions",
     responses(

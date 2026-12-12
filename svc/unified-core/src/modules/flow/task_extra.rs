@@ -167,7 +167,7 @@ fn parse_assignees(raw: &[String]) -> Vec<Uuid> {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/add-sign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -249,7 +249,7 @@ pub async fn add_sign(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/counter-sign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -326,7 +326,7 @@ pub async fn counter_sign(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/reassign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -385,7 +385,7 @@ pub async fn reassign(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/transfer",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -446,7 +446,7 @@ pub async fn transfer(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/withdraw",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -505,7 +505,7 @@ pub async fn withdraw(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/return",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -605,7 +605,7 @@ pub async fn return_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/jump",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -679,7 +679,7 @@ pub async fn jump(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/{id}/form",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -731,7 +731,7 @@ pub async fn task_form(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/form",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),

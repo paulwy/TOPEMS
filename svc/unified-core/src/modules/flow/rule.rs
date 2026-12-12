@@ -122,7 +122,7 @@ pub struct BatchUpdateRulesRequest {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["flow:rule:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/rules",
     tag = "flow-rule",
     responses((status = 200, description = "OK"))
@@ -212,7 +212,7 @@ pub async fn list_rules(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["flow:rule:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/rules/{id}",
     params(
         ("id" = String, Path, description = "规则 ID")
@@ -261,7 +261,7 @@ pub async fn get_rule(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["flow:rule:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/rules",
     request_body = CreateRuleRequest,
     tag = "flow-rule",
@@ -330,7 +330,7 @@ pub async fn create_rule(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["flow:rule:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/rules/{id}",
     params(
         ("id" = String, Path, description = "规则 ID")
@@ -401,7 +401,7 @@ pub async fn update_rule(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["flow:rule:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/rules/{id}",
     params(
         ("id" = String, Path, description = "规则 ID")

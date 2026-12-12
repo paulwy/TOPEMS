@@ -32,7 +32,7 @@ pub struct TaskQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks",
     tag = "Flow-Task",
     params(
@@ -212,7 +212,7 @@ pub async fn list_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/{id}",
     tag = "Flow-Task",
     params(
@@ -280,7 +280,7 @@ pub async fn get_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/claim",
     tag = "Flow-Task",
     params(
@@ -331,7 +331,7 @@ pub async fn claim_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/unclaim",
     tag = "Flow-Task",
     params(
@@ -382,7 +382,7 @@ pub async fn unclaim_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/approve",
     tag = "Flow-Task",
     params(
@@ -436,7 +436,7 @@ pub async fn approve_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/reject",
     tag = "Flow-Task",
     params(
@@ -490,7 +490,7 @@ pub async fn reject_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/complete",
     tag = "Flow-Task",
     params(
@@ -544,7 +544,7 @@ pub async fn complete_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/delegate",
     tag = "Flow-Task",
     params(
@@ -598,7 +598,7 @@ pub async fn delegate_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified_core:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/batch/approve",
     tag = "Flow-Task",
     request_body = TaskBatchRequest,
@@ -690,7 +690,7 @@ pub async fn batch_approve(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified_core:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/batch/complete",
     tag = "Flow-Task",
     request_body = TaskBatchRequest,
@@ -782,7 +782,7 @@ pub async fn batch_complete(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified_core:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/batch/delegate",
     tag = "Flow-Task",
     request_body = TaskBatchRequest,
@@ -875,7 +875,7 @@ pub async fn batch_delegate(
 /// GET /tasks/my/involved（B 套别名，复用 [`my_tasks`]；A 套 `/tasks/my` 见 `my_tasks`）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/my/involved",
     tag = "Flow-Task",
     params(
@@ -899,7 +899,7 @@ pub async fn my_involved_tasks(
 /// GET /tasks/my/created（B 套别名，复用 [`my_tasks`]）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/my/created",
     tag = "Flow-Task",
     params(
@@ -923,7 +923,7 @@ pub async fn my_created_tasks(
 /// GET /tasks/my/cc（B 套别名，复用 [`my_tasks`]）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/my/cc",
     tag = "Flow-Task",
     params(
@@ -946,7 +946,7 @@ pub async fn my_cc_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/my",
     tag = "Flow-Task",
     params(
@@ -969,7 +969,7 @@ pub async fn my_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/my/pending",
     tag = "Flow-Task",
     params(
@@ -992,7 +992,7 @@ pub async fn my_pending_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/my/completed",
     tag = "Flow-Task",
     params(
@@ -1015,7 +1015,7 @@ pub async fn my_completed_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/candidate",
     tag = "Flow-Task",
     params(
@@ -1038,7 +1038,7 @@ pub async fn candidate_tasks(
 /// GET /tasks/my/count（B 套别名，复用 [`get_task_count`]；A 套 `/tasks/count` 见 `get_task_count`）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified_core:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/my/count",
     tag = "Flow-Task",
     params(
@@ -1060,7 +1060,7 @@ pub async fn my_task_count(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified_core:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/count",
     tag = "Flow-Task",
     params(
@@ -1148,7 +1148,7 @@ pub async fn get_task_stats(State(_state): State<AppState>) -> ApiResponse<TaskS
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/high-priority",
     tag = "Flow-Task",
     params(
@@ -1171,7 +1171,7 @@ pub async fn high_priority_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/overdue",
     tag = "Flow-Task",
     params(
@@ -1201,7 +1201,7 @@ pub struct DueSoonParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/due-soon",
     tag = "Flow-Task",
     params(
