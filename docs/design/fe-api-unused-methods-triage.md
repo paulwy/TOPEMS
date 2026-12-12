@@ -3740,6 +3740,46 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - analytics / master-data 两条未实现端点契约对齐；`cargo check -p topems-analytics -p topems-master-data` 0 error / 0 warning，全仓 fmt PASS，`check-api-coverage` / `check-openapi-coverage` / `check-silent-fallback` 全 PASS。
 - 写静默清单 0 处 / 0 文件；DB 静默 0 处 / 0 文件；池 v374 585 / 580 / P0 0 / P1 2。
 
+## 第一百四十九批：ehs 别名 handler 补 501 并固化「501 契约 ⇄ 实现」门禁（v375，PR #1558）
+
+第 148 批之后重扫发现「实现 501 / 契约缺 501」剩的最后一类不是主 handler，而是**别名/转发 handler**：
+`svc/ehs/src/modules/data_sync.rs` 的 `sync_accident_to_lims_alias`（`POST /api/ehs/sync/to-lims`）与
+`sync_hazard_to_qms_alias`（`POST /api/ehs/sync/to-qms`）都已挂路由（同文件 `create_routes` 第 42/43 行），
+函数体只做 `sync_accident_to_lims(...).await` / `sync_hazard_to_qms(...).await` 转发，被转发的两个主 handler
+在第 147 批已补 501，别名注解却仍只有 `(status = 200, ...)` —— 契约里这两条真实路径没有「未实现」状态。
+
+### 处理
+
+- 两个别名 handler 的 utoipa responses 补 501，文案与主 handler 对齐（事故同步 LIMS / 隐患同步 QMS 数据源尚未启用）。
+- `docs/api/openapi.json` 同步写回这 2 个 op 的 501（paths/ops 为 4260/5787——rebase 到 #1544 后 main 口径，递归比对仅这两处 responses key 集合变化，其余 op 无差异）。
+- 新增门禁 `scripts/ci/check-501-contract-coverage.py`（纯静态，1.3s 扫 5808 个 utoipa handler）：
+  A 向「实现 501 / 契约缺 501」、B 向「契约声明 501 / 实现无 501」双向判红；实现侧把「同文件薄转发到 501 提供者」
+  计入实现。挂进 `ci.yml` 静态检查合并组（`id: contract_501` + 汇总判定）与 `scripts/ci/run-gate-selftests.sh`。
+  覆盖率账本 `gate-selftest-coverage.py --write-baseline` 同步提到 pre-push 70/70。
+
+### 判据取舍（写进门禁头注释，避免下次重新试错）
+
+- 闭包只做**同文件**传播。试过跨文件调用图：`check_permission` 这类公共名被放大成 773 条假阳性
+  （crm/mes/erp/srm/gis/hrm 的业务 handler 全被误判为「调用 501」），不可用作判据。
+- 同文件闭包已覆盖现存全部别名形态：本轮只有 ehs 两处命中，analytics 的 7 个 `*_legacy_alias` 与 erp/finance
+  转发别名都在同文件内解析出 501，双向均为 0 漂移。
+- 门禁首跑即抓真问题（上面两处），证明判据不是空转：selftest 固定三例坏样本（直接 501 缺注解、薄转发缺注解、
+  注解 501 但实现返回成功）+ 一例好样本。
+
+### 发现项
+
+- 第 144～148 批的扫法是「按主 handler 找 501 + 对照注解」，天然漏掉「转发别名」这条边；本批把判据固化后，
+  这类漏网改为门禁红，不再依赖人工逐轮全仓重扫。
+- `#1530`/`#1545` 已分别修掉 `bootstrap_schemas.sql` 漏 `plugin_finance` 与夹具库缺 `archive` schema 的
+  DB integration 恒红；本批曾在本地重复排查同一问题，确认与接口契约无关、且已在 main 收口。
+
+### 本批结论（第 149 批）
+
+- ehs 两条已挂载别名路径契约补齐 501；`cargo check -p topems-ehs` 0 error / 0 warning，
+  `check-api-coverage` / `check-openapi-coverage` / `check-route-annotation-paths` / `check-silent-fallback`
+  全 PASS，`run-gate-selftests.sh` 100 项自证通过，覆盖率账本 PASS（pre-push 70/70、CI 脚本 64/64）。
+- 写静默清单 0 处 / 0 文件；DB 静默 0 处 / 0 文件；池 v375 585 / 580 / P0 0 / P1 2。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

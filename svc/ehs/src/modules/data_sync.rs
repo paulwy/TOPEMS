@@ -729,7 +729,7 @@ pub async fn list_sync_records_alias(
     security(("BearerAuth" = ["ehs:read"])),
     path = "/api/ehs/sync/to-lims",
     tag = "ehs",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：事故同步到 LIMS 数据源尚未启用"))
 )]
 #[allow(dead_code)]
 pub async fn sync_accident_to_lims_alias(
@@ -744,7 +744,7 @@ pub async fn sync_accident_to_lims_alias(
     security(("BearerAuth" = ["ehs:read"])),
     path = "/api/ehs/sync/to-qms",
     tag = "ehs",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 501, description = "尚未实现：隐患同步到 QMS 数据源尚未启用"))
 )]
 #[allow(dead_code)]
 pub async fn sync_hazard_to_qms_alias(

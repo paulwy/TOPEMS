@@ -2247,3 +2247,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `svc/analytics/src/routes.rs` + `main.rs` 的 `reports_center_export`（两份定义）与 `svc/master-data/src/modules/semantic_v57.rs::compute_embeddings` 各补 501；`docs/api/openapi.json` 同步写回 2 个 op（paths/ops 4259/5786 不变）。
 - 池 585 / 580 / P0 0 / P1 2；写静默清单 0 处 / 0 文件（已在 v373 归零并复核）。
+
+## v375（ehs 别名 handler 补 501 + 「501 契约 ⇄ 实现」门禁固化，585/580，PR #1558）
+
+- `svc/ehs/src/modules/data_sync.rs` 的 `sync_accident_to_lims_alias`（`/api/ehs/sync/to-lims`）与 `sync_hazard_to_qms_alias`（`/api/ehs/sync/to-qms`）补 501；`docs/api/openapi.json` 同步写回 2 个 op（paths/ops 4260/5787 不变，rebase 后 main 口径）。
+- 新增 `scripts/ci/check-501-contract-coverage.py`（双向判据 + `--selftest`，同文件闭包），挂 ci.yml 静态检查组合与 `run-gate-selftests.sh`；覆盖率基线 70/70。
+- 池 585 / 580 / P0 0 / P1 2；写静默清单 0 处 / 0 文件；DB 静默 0 处 / 0 文件。
