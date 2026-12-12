@@ -1661,6 +1661,14 @@ pub async fn approve_transfer(
 
     // 审批只记录批准痕迹，不直接改 shipped：库存扣减只能发生在 ship，
     // 否则会出现“状态已发货、库存未动”的幽灵流转。
+    // approved_by 是 uuid 列，claims.sub 是 String：先解析再绑定，
+    // 否则 sqlx 以 TEXT 下发参数，PREPARE 阶段即报类型错。
+    let approved_by = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => {
+            return ApiResponse::bad_request("无法识别当前操作人，请重新登录后重试");
+        }
+    };
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -1672,7 +1680,7 @@ pub async fn approve_transfer(
         RETURNING id, status
         "#
     ))
-    .bind(&req.operator)
+    .bind(approved_by)
     .bind(transfer_id)
     .bind(tenant_id)
     .bind(TransferOrderStatus::Confirmed.as_db_str())

@@ -2576,6 +2576,14 @@ pub async fn approve_stock_take(
 
     // 审批只记录批准闸门，不直接完成盘点：完成必须走 complete，
     // 由它计算统计并校验全部明细已盘，避免审批绕过盘点动作。
+    // approved_by 是 uuid 列，claims.sub 是 String：先解析再绑定，
+    // 否则 sqlx 以 TEXT 下发参数，PREPARE 阶段即报类型错。
+    let approved_by = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => {
+            return ApiResponse::bad_request("无法识别当前操作人，请重新登录后重试");
+        }
+    };
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -2591,7 +2599,7 @@ pub async fn approve_stock_take(
         "#
     ))
     .bind(StockTakeApprovalStatus::Approved.as_db_str())
-    .bind(&req.operator)
+    .bind(approved_by)
     .bind(&req.comment)
     .bind(id)
     .bind(tenant_id)
@@ -2737,6 +2745,14 @@ pub async fn reject_stock_take(
             return ApiResponse::server_error("驳回失败");
         }
     };
+    // approved_by 是 uuid 列，claims.sub 是 String：先解析再绑定，
+    // 否则 sqlx 以 TEXT 下发参数，PREPARE 阶段即报类型错。
+    let approved_by = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => {
+            return ApiResponse::bad_request("无法识别当前操作人，请重新登录后重试");
+        }
+    };
     let rejected = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -2752,7 +2768,7 @@ pub async fn reject_stock_take(
         "#
     ))
     .bind(StockTakeApprovalStatus::Rejected.as_db_str())
-    .bind(&req.operator)
+    .bind(approved_by)
     .bind(&req.comment)
     .bind(id)
     .bind(tenant_id)

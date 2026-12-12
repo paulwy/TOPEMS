@@ -45,7 +45,7 @@ pub struct TransferOrder {
     #[sqlx(default)]
     pub created_by: Option<String>,
     #[sqlx(default)]
-    pub approved_by: Option<String>,
+    pub approved_by: Option<Uuid>,
     #[sqlx(default)]
     pub approved_at: Option<DateTime<Utc>>,
     #[sqlx(default)]

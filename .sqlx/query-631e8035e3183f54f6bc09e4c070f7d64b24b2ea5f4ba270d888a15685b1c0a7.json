@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "wms.inventory",
+            "table": "inventory",
             "name": "warehouse_id"
           }
         }
