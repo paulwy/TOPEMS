@@ -1020,7 +1020,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/comments",
-            axum::routing::get(list_comments_stub),
+            axum::routing::get(list_comments),
         )
         .route(
             "/documents/{document_id}/activities",
@@ -1235,11 +1235,11 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/collaborators/{user_id}",
-            axum::routing::delete(remove_collaborator_stub),
+            axum::routing::delete(remove_collaborator),
         )
         .route(
             "/documents/{document_id}/comments/{comment_id}",
-            axum::routing::delete(delete_comment_stub),
+            axum::routing::delete(delete_comment),
         )
         .route(
             "/documents/{document_id}/share/{share_id}",
@@ -1625,30 +1625,90 @@ pub async fn update_collaborator(
     }
 }
 
-/// 待上游支持：移除协作者
+/// 移除协作者（软删）。
+///
+/// 此前是 stub：返回 200「删除成功」，行还在表里，列表刷新协作者仍在。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:write"])),
     delete,
     path = "/api/core/doc/documents/{document_id}/collaborators/{user_id}",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("user_id" = Uuid, Path, description = "用户ID"),
+    ),
+    responses(
+        (status = 200, description = "删除成功"),
+        (status = 404, description = "协作者不存在"),
+        (status = 500, description = "删除失败"),
+    ),
 )]
-pub async fn remove_collaborator_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("删除成功")
+pub async fn remove_collaborator(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path((document_id, user_id)): Path<(Uuid, Uuid)>,
+) -> ApiResponse<()> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.remove_collaborator(txn, document_id, user_id).await {
+        Ok(true) => ApiResponse::success_no_data("删除成功"),
+        Ok(false) => ApiResponse::not_found("协作者不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("remove_collaborator", e)),
+    }
 }
 
 // ---------- 协作：评论 ----------
 
-/// 待上游支持：评论列表
+/// 评论列表（分页，可按 resolved 过滤）。
+///
+/// 此前是 stub，恒返回空页：`create_comment` 写进去的评论在列表里永远看不到。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:read"])),
     get,
     path = "/api/core/doc/documents/{document_id}/comments",
-    tag = "Filled",
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("resolved" = Option<bool>, Query, description = "按已解决状态过滤"),
+        ("page" = Option<i64>, Query, description = "页码，默认 1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认 20，上限 100"),
+    ),
     responses((status = 200, description = "ok")),
 )]
-pub async fn list_comments_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
+pub async fn list_comments(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(document_id): Path<Uuid>,
+    Query(query): Query<CommentListQuery>,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service
+        .list_comments(txn, document_id, query.resolved, page, page_size)
+        .await
+    {
+        Ok((items, total)) => ApiResponse::success(
+            PaginatedResponse::new(items, total, page, page_size),
+            "查询成功",
+        ),
+        Err(e) => ApiResponse::from(TopemsError::internal("list_comments", e)),
+    }
+}
+
+/// 评论列表查询参数（与前端 `listComments` 的 params 对齐）。
+#[derive(Debug, serde::Deserialize)]
+pub struct CommentListQuery {
+    pub resolved: Option<bool>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
 }
 
 /// 创建评论：`{ content, parent_id? }`，parent_id 必须在同文档内。
@@ -1761,16 +1821,37 @@ pub async fn update_comment(
     }
 }
 
-/// 待上游支持：删除评论
+/// 删除评论（软删）。此前是 stub：返回 200，评论仍在。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:write"])),
     delete,
     path = "/api/core/doc/documents/{document_id}/comments/{comment_id}",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("comment_id" = Uuid, Path, description = "评论ID"),
+    ),
+    responses(
+        (status = 200, description = "删除成功"),
+        (status = 404, description = "评论不存在"),
+        (status = 500, description = "删除失败"),
+    ),
 )]
-pub async fn delete_comment_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("删除成功")
+pub async fn delete_comment(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path((document_id, comment_id)): Path<(Uuid, Uuid)>,
+) -> ApiResponse<()> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.delete_comment(txn, document_id, comment_id).await {
+        Ok(true) => ApiResponse::success_no_data("删除成功"),
+        Ok(false) => ApiResponse::not_found("评论不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("delete_comment", e)),
+    }
 }
 
 // ---------- 协作：活动记录 ----------
