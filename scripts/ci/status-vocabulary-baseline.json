@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T06:53:25.423Z",
+  "generated_at": "2026-12-12T22:30:52.077Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1125,7 +1125,7 @@
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:174",
             "svc/erp/src/models/production_order.rs:229",
-            "svc/erp/src/models/vehicle.rs:293"
+            "svc/erp/src/models/vehicle.rs:314"
           ]
         },
         {
@@ -1215,7 +1215,7 @@
           "samples": [
             "apps/web/src/components/erp/VehiclePage.tsx:27",
             "svc/erp/src/models/meeting_room.rs:87",
-            "svc/erp/src/models/vehicle.rs:103"
+            "svc/erp/src/models/vehicle.rs:124"
           ]
         },
         {
@@ -1235,7 +1235,7 @@
           "samples": [
             "apps/web/src/components/erp/VehiclePage.tsx:29",
             "svc/erp/src/models/meeting_room.rs:106",
-            "svc/erp/src/models/vehicle.rs:127"
+            "svc/erp/src/models/vehicle.rs:148"
           ]
         }
       ],
@@ -2051,9 +2051,9 @@
           "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:339",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:423",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:716"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:344",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:428",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:721"
           ]
         },
         {
@@ -2061,9 +2061,9 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:340",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:421",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:714"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:345",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:426",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:719"
           ]
         },
         {
@@ -2083,7 +2083,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:341"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:346"
           ]
         },
         {
@@ -2181,7 +2181,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:835",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:840",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -5135,7 +5135,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:84",
-            "svc/wms/src/models/inbound_order.rs:144",
+            "svc/wms/src/models/inbound_order.rs:149",
             "svc/wms/src/models/outbound_order.rs:207"
           ]
         }
@@ -5520,8 +5520,8 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "svc/communication/src/im_location.rs:464",
-            "svc/communication/src/im_location.rs:671",
+            "svc/communication/src/im_location.rs:477",
+            "svc/communication/src/im_location.rs:684",
             "svc/communication/src/notification.rs:7256"
           ]
         },
@@ -5531,8 +5531,8 @@
           "covered": true,
           "samples": [
             "svc/communication/src/im_location.rs:294",
-            "svc/communication/src/im_location.rs:1055",
-            "svc/communication/src/im_location.rs:1176"
+            "svc/communication/src/im_location.rs:1068",
+            "svc/communication/src/im_location.rs:1189"
           ]
         },
         {
@@ -5558,8 +5558,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/im_location.rs:441",
-            "svc/communication/src/im_location.rs:663"
+            "svc/communication/src/im_location.rs:454",
+            "svc/communication/src/im_location.rs:676"
           ]
         },
         {
@@ -6306,7 +6306,7 @@
           "samples": [
             "apps/web/src/components/erp/BudgetManagementPage.tsx:174",
             "svc/erp/src/models/production_order.rs:229",
-            "svc/erp/src/models/vehicle.rs:293"
+            "svc/erp/src/models/vehicle.rs:314"
           ]
         },
         {
@@ -6316,7 +6316,7 @@
           "samples": [
             "apps/web/src/components/erp/VehiclePage.tsx:27",
             "svc/erp/src/models/meeting_room.rs:87",
-            "svc/erp/src/models/vehicle.rs:103"
+            "svc/erp/src/models/vehicle.rs:124"
           ]
         },
         {
@@ -6326,7 +6326,7 @@
           "samples": [
             "apps/web/src/components/erp/VehiclePage.tsx:29",
             "svc/erp/src/models/meeting_room.rs:106",
-            "svc/erp/src/models/vehicle.rs:127"
+            "svc/erp/src/models/vehicle.rs:148"
           ]
         },
         {
@@ -6334,7 +6334,7 @@
           "count": 5,
           "covered": true,
           "samples": [
-            "svc/erp/src/models/vehicle.rs:261",
+            "svc/erp/src/models/vehicle.rs:282",
             "svc/erp/src/modules/consolidation_report_approval_status.rs:46",
             "svc/erp/src/modules/leave_request_status.rs:53"
           ]
@@ -6435,7 +6435,7 @@
           "covered": false,
           "samples": [
             "svc/erp/src/models/asset.rs:274",
-            "svc/erp/src/models/vehicle.rs:150"
+            "svc/erp/src/models/vehicle.rs:171"
           ]
         },
         {
@@ -6784,7 +6784,7 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 253,
+      "occurrences": 254,
       "values": [
         {
           "value": "approved",
@@ -6847,6 +6847,16 @@
           ]
         },
         {
+          "value": "completed",
+          "count": 10,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:279",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:685",
+            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:692"
+          ]
+        },
+        {
           "value": "cancelled",
           "count": 10,
           "covered": true,
@@ -6854,16 +6864,6 @@
             "svc/finance/src/modules/ap_payment_status.rs:64",
             "svc/finance/src/modules/loans.rs:857",
             "svc/finance/src/modules/payment_workflow_status.rs:63"
-          ]
-        },
-        {
-          "value": "completed",
-          "count": 9,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:279",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:685",
-            "apps/web/src/components/finance/ConsolidationReportsPage.tsx:692"
           ]
         },
         {
@@ -7730,7 +7730,7 @@
           "covered": true,
           "samples": [
             "svc/integration/src/erp_status.rs:18",
-            "svc/integration/src/handlers/conversion_rules.rs:526",
+            "svc/integration/src/handlers/conversion_rules.rs:530",
             "svc/integration/src/models.rs:625"
           ]
         },
@@ -8365,9 +8365,9 @@
           "count": 23,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:340",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:421",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:714"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:345",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:426",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:719"
           ]
         },
         {
@@ -8375,9 +8375,9 @@
           "count": 22,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:339",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:423",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:716"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:344",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:428",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:721"
           ]
         },
         {
@@ -8397,7 +8397,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:341"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:346"
           ]
         },
         {
@@ -8565,7 +8565,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:835",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:840",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -9355,16 +9355,15 @@
     },
     "plugin-registry": {
       "value_count": 4,
-      "occurrences": 7,
+      "occurrences": 5,
       "values": [
         {
           "value": "completed",
-          "count": 4,
+          "count": 2,
           "covered": false,
           "samples": [
-            "svc/plugin-registry/src/modules/plugin/handlers/automated_upgrade.rs:363",
-            "svc/plugin-registry/src/modules/plugin/handlers/automated_upgrade.rs:378",
-            "svc/plugin-registry/src/modules/plugin/models.rs:1675"
+            "svc/plugin-registry/src/modules/plugin/models.rs:1675",
+            "svc/plugin-registry/src/modules/plugin/models.rs:1712"
           ]
         },
         {
@@ -10870,7 +10869,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/server/src/modules/subscription_module.rs:245"
+            "svc/server/src/modules/subscription_module.rs:247"
           ]
         },
         {
@@ -11286,7 +11285,7 @@
           "count": 44,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:827",
+            "svc/unified-core/src/middleware/versioning.rs:828",
             "svc/unified-core/src/modules/doc/services/governance.rs:364",
             "svc/unified-core/src/modules/doc/services/governance.rs:473"
           ]
@@ -11481,7 +11480,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:836"
+            "svc/unified-core/src/middleware/versioning.rs:837"
           ]
         },
         {
@@ -11489,7 +11488,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:846"
+            "svc/unified-core/src/middleware/versioning.rs:847"
           ]
         },
         {
@@ -11598,7 +11597,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:84",
-            "svc/wms/src/models/inbound_order.rs:144",
+            "svc/wms/src/models/inbound_order.rs:149",
             "svc/wms/src/models/outbound_order.rs:207"
           ]
         },
