@@ -54,7 +54,7 @@ for n in "${PRS[@]}"; do
       echo "  #$n 是 open 但拉不到 merge ref（GitHub 尚未合成），计为失败"
       fail=$((fail + 1))
     else
-      echo "  #$n 已 $state，跳过"
+      echo "  #${n} 已 ${state}，跳过"
     fi
     continue
   fi
@@ -69,7 +69,20 @@ for n in "${PRS[@]}"; do
     echo "  #$n 推送失败：$(echo "$out" | tail -1)"
     fail=$((fail + 1))
   else
-    echo "  #$n $sha 已就位"
+    echo "  #$n merge $sha 已就位"
+  fi
+  # 分支头也要搬：门禁里 `git fetch origin <branch>` / `origin/<branch>` 这类取法
+  # 命中的是 refs/heads/*，镜像缺它同样报 upload-pack: not our ref。
+  head=$(gh pr view "$n" --json headRefName -q .headRefName 2>/dev/null)
+  if [ -n "$head" ]; then
+    if git ls-remote --exit-code "$MIRROR" "refs/heads/$head" >/dev/null 2>&1; then
+      echo "     refs/heads/$head 已在镜像"
+    elif git push --no-verify -q "$MIRROR" "+$sha:refs/heads/$head" >/dev/null 2>&1; then
+      echo "     refs/heads/$head 已补入"
+    else
+      echo "     refs/heads/$head 补入失败" >&2
+      fail=$((fail + 1))
+    fi
   fi
 done
 
