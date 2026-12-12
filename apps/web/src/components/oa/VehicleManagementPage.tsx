@@ -5,6 +5,7 @@ import { ListPageTemplate } from '@/components/templates';
 import type { ColumnDef } from '@/components/templates';
 import type { CrudOperations } from '@/hooks';
 import { usePermission } from '@/hooks/usePermission';
+import { formatDateTime, parseDate } from '@/utils/date';
 import { useNotificationStore } from '@/store';
 import { vehicleApi } from '@/api/erp/core';
 import type { PaginationParams } from '@/api/erp/core/types';
@@ -22,10 +23,11 @@ interface VehicleRecord {
 /** 车辆范围筛选的稳定 id：在用 / 含已删除 / 只看已删除 */
 const DELETED_SCOPE_FILTER_ID = 'deleted_scope';
 
-const formatDateTime = (value?: string | null): string => {
+/** 走项目统一的 `YYYY-MM-DD HH:mm:ss` 口径（`@/utils/date`），不再随浏览器 locale 漂移。 */
+const formatCellDateTime = (value?: string | null): string => {
   if (!value) return '-';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  const parsed = parseDate(value);
+  return parsed ? formatDateTime(parsed) : value;
 };
 
 export const VehicleManagementPage: React.FC = () => {
@@ -100,7 +102,7 @@ export const VehicleManagementPage: React.FC = () => {
         id: 'deleted_at',
         label: t('oa.vehicle_management_page.k13'),
         width: 180,
-        render: (row) => formatDateTime(row.deleted_at),
+        render: (row) => formatCellDateTime(row.deleted_at),
       },
     ];
   }, [canSeeDeleted, t]);
