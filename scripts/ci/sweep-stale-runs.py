@@ -7,15 +7,19 @@
 
 口径（保守，宁可漏杀）：
 - 只看 status 为 queued / pending 的 run；
-- 规则 A：杀「同一 workflow + 同一 head_branch 上已有更晚创建的 run（head sha 不同）」的旧 run；
+- 规则 A：杀「同一 workflow + 同一 head_branch 上已有更晚创建的 run」的旧 run；
   每个分支的最新 run 不因「过时」被杀（哪怕它自己也是 queued）；
+  [K49] 不再要求「head sha 不同」：同 sha 的重复触发（push + dispatch、关旧 PR 再开同名 PR）
+  也只有最新那条有人看，旧口径会永远放过它们；
 - 规则 B（[K41] 2026-12-11 补）：分支**没有 open PR** 且不是 main、不是 release/hotfix
   这类受保护分支时，它的 queued/pending 一律杀掉 —— PR 合并/关闭后分支上的排队 run
   永远不会再有人看，却照样占队头。实测 97 条 queued 里这类占 60 条；
 - 规则 C（[K43] 2026-12-11 补）：`pull_request` run 关联的 PR 状态读到 closed / merged 时直接杀，
   不看「每分支最新」保护。比规则 B 更准：能区分「已合并」与「已关闭」，也能覆盖
-  「分支上还有别的 open PR、但这条 run 关联的 PR 已关」的情况；`pr_state()` 读不到记 unknown，
-  一律不动。规则 B 保留，兜「`pull_requests` 为空（头分支被删后 GitHub 不再挂关联）」的那批 ——
+  `pr_state()` 读不到记 unknown，一律不动；
+  [K49] 加守卫：分支上仍有 open PR 时不走规则 C —— 那条 open PR 可能复用同一 sha，需要这条 run
+  的结论；此时交给规则 B（它不会杀有 open PR 的分支）。规则 C 于是只在「分支确无 open PR」
+  的受保护分支上生效，正是规则 B 唯一放过的面；规则 B 保留，兜「`pull_requests` 为空（头分支被删后 GitHub 不再挂关联）」的那批 ——
   两条不重复判定：规则 C 只看 run 自己挂的 PR，规则 B 只看分支聚合后的 open PR 集合；
 - 创建不足 MIN_AGE_MIN 分钟的不动，避免和刚触发的派发抢；
 - 默认 dry-run，只有 --apply 才真取消。
@@ -129,7 +133,9 @@ def classify(run, open_heads, pr_state_fn=None, siblings_fn=None):
     # 规则 C（[K43]）：这条 run 自己挂的 PR 已关闭/合并 → 结果没人会看。
     # 用 PR 的 state/merged_at 直查，比按分支反查准：能区分「已合并」与「已关闭」，
     # 也不会因为分支上还有别的 open PR 而放过。读不到（API 出错）记 unknown，一律不动。
-    if run.get("event") == "pull_request":
+    # [K49] 守卫：分支上还有 open PR（同名分支关旧开新、或同一分支重开）时不由 C 判死——
+    # 那条 open PR 可能复用同一 sha，需要这条 run 的结论。留给规则 B（不会杀有 open PR 的分支）。
+    if run.get("event") == "pull_request" and branch not in open_heads:
         prs = [pr.get("number") for pr in (run.get("pull_requests") or []) if pr.get("number")]
         states = [pr_state_fn(n) for n in prs]
         if states and all(st in ("closed", "merged") for st in states):
@@ -138,11 +144,15 @@ def classify(run, open_heads, pr_state_fn=None, siblings_fn=None):
     # 规则 B（[K41]）：分支没有 open PR 且不属受保护分支 → 排队无人再看。
     if not protected(branch) and branch not in open_heads:
         return "plan", "无 open PR：分支已合并/关闭，排队无人再看"
-    # 规则 A：同 workflow + 同分支上已有更晚创建、且 sha 不同的 run。
-    newer = [s for s in siblings_fn(run)
-             if s["created_at"] > run["created_at"] and s["head_sha"] != run["head_sha"]]
+    # 规则 A：同 workflow + 同分支上已有更晚创建的 run。
+    # [K49] 不再要求 sha 不同：同 sha 的重复触发（push + dispatch / 重开 PR）同样只有最新那条有人看，
+    # 实测 `ci/k47-hermetic-rust-affected` 的同 sha 两条 queued run（#48781296697 / #48802841148）
+    # 被旧口径的「sha 必须不同」永远放过，一直占槽。
+    newer = [s for s in siblings_fn(run) if s["created_at"] > run["created_at"]]
     if not newer:
         return "skip", "同分支没有更新的 run（它是最新，或分支已停）"
+    if newer[0]["head_sha"] == run["head_sha"]:
+        return "plan", "同分支同 sha 的重复 run（保留最新那条）"
     return "plan", "已被 %s 取代" % newer[0]["head_sha"][:10]
 
 
@@ -213,10 +223,11 @@ def selftest():
     fresh = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     cases = [
-        ("规则 C：关联 PR 已合并 → 杀",
-         mk(1, "feat/open", prs=[42]), lambda n: "merged", no_sib, "plan"),
-        ("规则 C：关联 PR 已关闭 → 杀",
-         mk(2, "feat/open", prs=[43]), lambda n: "closed", no_sib, "plan"),
+        # 用受保护分支做 C 的样本：规则 B 不管 release/*，只有 C 能清这里的已关 PR。
+        ("规则 C：关联 PR 已合并 → 杀（受保护分支）",
+         mk(1, "release/x", prs=[42]), lambda n: "merged", no_sib, "plan"),
+        ("规则 C：关联 PR 已关闭 → 杀（受保护分支）",
+         mk(2, "release/x", prs=[43]), lambda n: "closed", no_sib, "plan"),
         ("规则 C：PR 仍 open → 不因 C 杀（分支有 open PR、无更新 run）",
          mk(3, "feat/open", prs=[44]), lambda n: "open", no_sib, "skip"),
         ("规则 C：PR 状态读不到（unknown）→ 不动",
@@ -231,6 +242,11 @@ def selftest():
          mk(8, "feat/gone", created=fresh), lambda n: "open", no_sib, "skip"),
         ("规则 A：同分支已有更新的 run → 杀",
          mk(9, "feat/open", prs=[46]), lambda n: "open", newer_sib, "plan"),
+        ("规则 C 守卫：PR 已关但分支仍有 open PR → 不因 C 杀",
+         mk(10, "feat/open", prs=[47]), lambda n: "closed", no_sib, "skip"),
+        ("规则 A：同分支同 sha 的重复 run → 杀（保留最新）",
+         mk(11, "feat/open", prs=[48]), lambda n: "open",
+         (lambda run: [{"created_at": "2999-01-01T00:00:00Z", "head_sha": run["head_sha"]}]), "plan"),
     ]
 
     failed = 0
