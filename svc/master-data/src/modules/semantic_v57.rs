@@ -1229,7 +1229,7 @@ pub struct SuggestQuery {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/graph/node",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1280,7 +1280,7 @@ pub async fn add_graph_node(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/graph/edge",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1326,7 +1326,7 @@ pub async fn add_graph_edge(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:semantic:read"])),
+    security(("BearerAuth" = ["master-data:semantic:read"])),
     path = "/mdm-v57/graph/neighbors/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1359,7 +1359,7 @@ pub async fn get_neighbors(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:semantic:read"])),
+    security(("BearerAuth" = ["master-data:semantic:read"])),
     path = "/mdm-v57/graph/community/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1394,7 +1394,7 @@ pub async fn get_community(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/graph/path",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1439,7 +1439,7 @@ pub async fn find_shortest_path_handler(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v57/graph/subgraph",
     responses((status = 200, description = "get_subgraph OK")),
     tag = "semantic_v57"
@@ -1489,7 +1489,7 @@ pub async fn get_subgraph(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/graph/communities",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1531,7 +1531,7 @@ pub async fn detect_communities_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/search/index",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1579,7 +1579,7 @@ pub async fn index_entity(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/search/semantic",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1640,7 +1640,7 @@ pub async fn search_semantic_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/search/hybrid",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1736,7 +1736,7 @@ pub async fn reindex_all(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:semantic:read"])),
+    security(("BearerAuth" = ["master-data:semantic:read"])),
     path = "/mdm-v57/search/stats",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1765,7 +1765,7 @@ pub async fn get_search_stats(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/search/index/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1808,7 +1808,7 @@ pub async fn remove_from_index(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/tags",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1854,7 +1854,7 @@ pub async fn create_tag(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/tag/apply",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1900,7 +1900,7 @@ pub async fn apply_tag(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/tag/auto",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1954,7 +1954,7 @@ pub async fn auto_tag(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:semantic:read"])),
+    security(("BearerAuth" = ["master-data:semantic:read"])),
     path = "/mdm-v57/tags/entity/{type}/{id}",
     params(
         ("type" = String, Path, description = "type"),
@@ -1989,7 +1989,7 @@ pub async fn get_tags_for_entity(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:semantic:read"])),
+    security(("BearerAuth" = ["master-data:semantic:read"])),
     path = "/mdm-v57/entities/tag/{tag}",
     params(
         ("tag" = String, Path, description = "tag")
@@ -2022,7 +2022,7 @@ pub async fn get_entities_by_tag(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/tag/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -2070,7 +2070,7 @@ pub async fn remove_tag_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:semantic:read"])),
+    security(("BearerAuth" = ["master-data:semantic:read"])),
     path = "/mdm-v57/tags",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2119,7 +2119,7 @@ pub async fn get_tag_stats(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:semantic:read"])),
+    security(("BearerAuth" = ["master-data:semantic:read"])),
     path = "/mdm-v57/tags/suggest",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2150,10 +2150,11 @@ pub async fn suggest_tags(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:semantic:write"])),
+    security(("BearerAuth" = ["master-data:semantic:write"])),
     path = "/mdm-v57/graph/embeddings",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
+        (status = 501, description = "尚未实现：Embedding 服务未接入（需配置 embedding_model）"),
     ),
     tag = "semantic_v57"
 )]

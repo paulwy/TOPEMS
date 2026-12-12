@@ -1250,7 +1250,7 @@ pub async fn build_lineage_graph(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v60/lineage/graph/{id}",
     params(
         ("id" = String, Path, description = "id"),
@@ -1290,7 +1290,7 @@ pub async fn get_lineage_graph(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v60/lineage/{id}/upstream",
     params(
         ("id" = String, Path, description = "id"),
@@ -1324,7 +1324,7 @@ pub async fn get_upstream(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v60/lineage/{id}/downstream",
     params(
         ("id" = String, Path, description = "id"),
@@ -1567,7 +1567,7 @@ pub async fn get_lineage_dashboard(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v60/lineage/export",
     responses((status = 200, description = "export_lineage OK")),
     tag = "metadata_v60"

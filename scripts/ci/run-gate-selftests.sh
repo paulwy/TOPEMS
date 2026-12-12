@@ -115,6 +115,7 @@ run "配置一致性" python3 scripts/dev/check-config-consistency.py --selftest
 run "迁移清单生成" bash scripts/migration/gen-manifest.sh --selftest
 run "账本 DDL 漂移" bash scripts/ci/check-ledger-ddl-drift.sh --selftest
 run "迁移插入形态" bash scripts/ci/check-migration-insert-shape.sh --selftest
+run "bootstrap schema 覆盖" python3 scripts/db/check-bootstrap-schema-coverage.py --selftest
 run "cargo 变更执行器" bash scripts/ci/run-cargo-changed.sh --selftest
 run "status 词表" node scripts/audit-status-vocabulary.mjs --selftest
 run "status 出处" node scripts/ci/check-status-provenance.mjs --selftest

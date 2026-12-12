@@ -2242,3 +2242,8 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 
 - `svc/ehs/src/modules/data_sync.rs` 6 处 + `svc/erp/src/modules/erp_plugin.rs` 2 处 + `erp/consolidation/reports.rs::export_report` 1 处补 501；`docs/api/openapi.json` 同步写回（paths/ops 4259/5786 不变）。
 - 池 585 / 580 / P0 0 / P1 2；写静默清单 **0 处 / 0 文件**（rebase 后复核已归零：integration 两处静默已改显式 500，假实现本体仍登记不改造）。
+
+## v374（analytics / master-data 未实现端点补 501 契约，585/580，PR #1531）
+
+- `svc/analytics/src/routes.rs` + `main.rs` 的 `reports_center_export`（两份定义）与 `svc/master-data/src/modules/semantic_v57.rs::compute_embeddings` 各补 501；`docs/api/openapi.json` 同步写回 2 个 op（paths/ops 4259/5786 不变）。
+- 池 585 / 580 / P0 0 / P1 2；写静默清单 0 处 / 0 文件（已在 v373 归零并复核）。

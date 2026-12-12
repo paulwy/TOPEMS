@@ -46,6 +46,14 @@ CREATE SCHEMA IF NOT EXISTS plugin_bi AUTHORIZATION topems_owner;
 CREATE SCHEMA IF NOT EXISTS plugin_crm AUTHORIZATION topems_owner;
 CREATE SCHEMA IF NOT EXISTS plugin_ehs AUTHORIZATION topems_owner;
 CREATE SCHEMA IF NOT EXISTS plugin_erp AUTHORIZATION topems_owner;
+-- [2026-12-12] plugin_finance 的下线由迁移 20261212051240 承担，这里暂时保留创建：
+--   「baseline 快照 + 前向迁移」的演练路径里，基线 dump 的 CREATE SCHEMA 行被过滤掉
+--   （schema 唯一创建入口是本文件），而当前锚点 20261209120000 的基线仍含
+--   plugin_finance.accounting_subjects。提前删掉这行会让基线导入直接报
+--   `schema "plugin_finance" does not exist`（Gate · DB integration tests 的
+--   Initialize shared test schema 即为此红）。
+--   等 20261212051240 在生产 apply、锚点快照前移到它之后，本行随下一次基线重生一起删除。
+CREATE SCHEMA IF NOT EXISTS plugin_finance AUTHORIZATION topems_owner;
 CREATE SCHEMA IF NOT EXISTS plugin_gis AUTHORIZATION topems_owner;
 CREATE SCHEMA IF NOT EXISTS plugin_hrm AUTHORIZATION topems_owner;
 CREATE SCHEMA IF NOT EXISTS plugin_integration AUTHORIZATION topems_owner;

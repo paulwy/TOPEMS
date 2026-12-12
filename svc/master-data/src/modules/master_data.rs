@@ -105,7 +105,7 @@ pub struct MaterialListResponse {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/master-data/materials",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -214,7 +214,7 @@ pub async fn list_materials(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/master-data/materials/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -280,7 +280,7 @@ pub async fn get_material(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/master-data/materials",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -362,7 +362,7 @@ pub async fn create_material(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/master-data/materials/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -457,7 +457,7 @@ pub async fn update_material(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/master-data/materials/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1013,7 +1013,7 @@ pub struct SampleListResponse {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/master-data/samples",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1181,7 +1181,7 @@ pub async fn get_sample(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/master-data/samples",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1250,7 +1250,7 @@ pub async fn create_sample(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/master-data/samples/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1326,7 +1326,7 @@ pub async fn update_sample(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/master-data/samples/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

@@ -1350,7 +1350,7 @@ pub struct ExposeApiRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/maturity/assess",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1405,7 +1405,7 @@ pub async fn assess_maturity(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/maturity/assessment",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1446,7 +1446,7 @@ pub async fn get_assessment(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/maturity/scores",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1476,7 +1476,7 @@ pub async fn get_dimension_scores(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/maturity/improvement-plan",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1531,7 +1531,7 @@ pub async fn create_improvement_plan(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/maturity/progress",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1561,7 +1561,7 @@ pub async fn track_progress(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/maturity/history",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1594,7 +1594,7 @@ pub async fn get_maturity_history(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/maturity/benchmark",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1626,7 +1626,7 @@ pub async fn get_benchmark(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/workflow",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1699,7 +1699,7 @@ pub async fn create_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/workflow/{id}/start",
     params(
         ("id" = String, Path, description = "id")
@@ -1738,7 +1738,7 @@ pub async fn start_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/workflow/{id}/advance",
     params(
         ("id" = String, Path, description = "id")
@@ -1778,7 +1778,7 @@ pub async fn advance_step(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/workflow/{id}/status",
     params(
         ("id" = String, Path, description = "id")
@@ -1814,7 +1814,7 @@ pub async fn get_workflow_status(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/workflows",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1855,7 +1855,7 @@ pub async fn list_workflows(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/workflow/templates",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1885,7 +1885,7 @@ pub async fn get_workflow_templates(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/workflow/step/{id}/approve",
     params(
         ("id" = String, Path, description = "id")
@@ -1927,7 +1927,7 @@ pub async fn approve_step(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/workflow/step/{id}/reject",
     params(
         ("id" = String, Path, description = "id")
@@ -2112,7 +2112,7 @@ pub async fn create_data_product_compat(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/data-product/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -2186,7 +2186,7 @@ pub async fn list_data_products(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/data-product/{id}/contract",
     params(
         ("id" = String, Path, description = "id")
@@ -2274,7 +2274,7 @@ pub async fn update_contract(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/data-product/{id}/contract/status",
     params(
         ("id" = String, Path, description = "id")
@@ -2310,7 +2310,7 @@ pub async fn get_contract_status(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:governance:write"])),
+    security(("BearerAuth" = ["master-data:governance:write"])),
     path = "/mdm-v58/data-product/{id}/expose",
     params(
         ("id" = String, Path, description = "id")
@@ -2359,7 +2359,7 @@ pub async fn expose_as_api(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/data-product/{id}/consumers",
     params(
         ("id" = String, Path, description = "id")
@@ -2393,7 +2393,7 @@ pub async fn get_consumers(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:governance:read"])),
+    security(("BearerAuth" = ["master-data:governance:read"])),
     path = "/mdm-v58/data-product/{id}/lineage",
     params(
         ("id" = String, Path, description = "id")

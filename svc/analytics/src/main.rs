@@ -547,7 +547,7 @@ async fn reports_center_stats(
     tag = "BI-Reports-Center",
     operation_id = "reports_center_export",
     params(("report_type" = String, Path, description = "users | permissions | activities")),
-    responses((status = 200, description = "Export result with file metadata"))
+    responses((status = 200, description = "Export result with file metadata"), (status = 501, description = "尚未实现：报表中心导出无真实文件生成与落盘下载"))
 )]
 async fn reports_center_export(Path(report_type): Path<String>) -> ApiResponse<serde_json::Value> {
     // 无真实导出引擎：不存在文件生成/落盘与下载通道。此前返回写死的 row_count

@@ -27,6 +27,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,6 +86,27 @@ function walk(dir, out) {
     }
   }
   return out;
+}
+
+/** 扫描只看 git 跟踪的文件（2026-12-12）。
+ *  此前按目录遍历，本机未跟踪 / 被 .gitignore 的产物也会被算进去：
+ *  apps/web/src/utils/zerocode/ 下一个本地产物就曾让基线多出 `idle` 样本，
+ *  生成物于是只能在出问题的那台机器上复现、别的机器 --check 必红。
+ *  改成 git ls-files 枚举后，基线只跟仓库内容走；非 git 环境（--selftest fixture）回退目录遍历。 */
+function trackedFiles(...roots) {
+  try {
+    const out = execSync(
+      `git -C ${JSON.stringify(ROOT)} ls-files -z -- ${roots.map((r) => JSON.stringify(r)).join(' ')}`,
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    );
+    return out.split('\0').filter(Boolean).map((rel) => path.join(ROOT, rel));
+  } catch {
+    return null;
+  }
+}
+
+function inSkipDir(file) {
+  return path.relative(ROOT, file).split(path.sep).some((seg) => SKIP_DIRS.has(seg));
 }
 
 /** 从文件路径推域：apps/web/src/components/<domain>/... 或 apps/web/src/modules/<domain>/... */
@@ -214,21 +236,28 @@ function runScan() {
     }
   }
 
-  const webFiles = walk(path.join(ROOT, 'apps/web/src'), []);
+  const webFiles = (trackedFiles('apps/web/src') ?? walk(path.join(ROOT, 'apps/web/src'), []))
+    .filter((f) => /\.(ts|tsx)$/.test(f) && !SKIP_FILE.test(f) && !inSkipDir(f));
   scan(webFiles, FE_PATTERNS, fe, 'fe');
 
   const svcRoot = path.join(ROOT, 'svc');
   if (fs.existsSync(svcRoot)) {
-    const rsFiles = [];
-    (function walkRs(dir) {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          if (SKIP_DIRS.has(entry.name)) continue;
-          walkRs(p);
-        } else if (entry.name.endsWith('.rs')) rsFiles.push(p);
-      }
-    })(svcRoot);
+    const tracked = trackedFiles('svc');
+    let rsFiles;
+    if (tracked) {
+      rsFiles = tracked.filter((f) => f.endsWith('.rs') && !inSkipDir(f));
+    } else {
+      rsFiles = [];
+      (function walkRs(dir) {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const p = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            if (SKIP_DIRS.has(entry.name)) continue;
+            walkRs(p);
+          } else if (entry.name.endsWith('.rs')) rsFiles.push(p);
+        }
+      })(svcRoot);
+    }
     for (const file of rsFiles) {
       const rel = path.relative(svcRoot, file).split(path.sep);
       const svc = rel[0];
