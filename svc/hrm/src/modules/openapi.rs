@@ -83,6 +83,7 @@ use utoipa::OpenApi;
         crate::modules::recruitment::list_job_openings,
         crate::modules::performance::list_reviews,
         crate::modules::payroll::list_payroll_runs,
+        crate::modules::payroll::payroll_run_summary,
         crate::modules::reports::employee_summary,
         crate::modules::reports::department_summary,
         crate::modules::reports::attendance_summary,

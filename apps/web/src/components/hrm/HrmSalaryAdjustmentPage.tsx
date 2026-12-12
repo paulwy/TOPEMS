@@ -20,7 +20,7 @@ const HrmSalaryAdjustmentPage: React.FC = () => {
     async (row: Record<string, unknown>) => {
       const id = row.id as string;
       try {
-        const response = await salaryAdjustmentApi.approve(id, 'current-user');
+        const response = await salaryAdjustmentApi.approve(id);
         if (response.success) {
           addNotification({
             type: 'success',

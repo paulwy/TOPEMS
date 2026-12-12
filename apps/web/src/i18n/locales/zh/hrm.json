@@ -226,6 +226,8 @@
     "payment_headcount": "发放人数",
     "people_unit": "人",
     "base_salary_total": "基本工资合计",
+    "salary_total": "薪资总额",
+    "total_runs": "薪资周期数",
     "bonus_total": "奖金合计",
     "net_salary_total": "实发工资合计",
     "avg_wage": "平均工资",
