@@ -99,7 +99,8 @@ pub async fn list_rooms(
         r#"
         SELECT id, name, capacity, location, facilities, status, created_at, updated_at
         FROM erp.meeting_rooms
-        WHERE ($1::text IS NULL OR name ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
         ORDER BY created_at DESC
         LIMIT $3 OFFSET $4
@@ -127,7 +128,15 @@ pub async fn list_rooms(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计会议室总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计会议室总数失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 PaginatedResponse::new(
@@ -520,6 +529,29 @@ pub async fn delete_room(
     response
 }
 
+/// 预约列表 SQL 抽成常量，供 handler 与 db-tests 共用同一份口径（K3）。
+const LIST_BOOKINGS_SQL: &str = only_own_schema_query!(
+    "erp",
+    r#"
+        SELECT id, room_id, room_name, title, organizer, start_time, end_time, status, created_at, updated_at
+        FROM erp.meeting_bookings
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR title ILIKE $1 OR room_name ILIKE $1)
+          AND ($2::text IS NULL OR status = $2)
+        ORDER BY start_time DESC
+        LIMIT $3 OFFSET $4
+        "#
+);
+
+const COUNT_BOOKINGS_SQL: &str = only_own_schema_query!(
+    "erp",
+    r#"
+                SELECT COUNT(*) FROM erp.meeting_bookings
+                WHERE deleted_at IS NULL AND ($1::text IS NULL OR title ILIKE $1 OR room_name ILIKE $1)
+                  AND ($2::text IS NULL OR status = $2)
+                "#
+);
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
@@ -551,38 +583,31 @@ pub async fn list_bookings(
             Err(_) => return ApiResponse::error(400, "status 取值非法，允许 confirmed/cancelled"),
         };
 
-    let result = sqlx::query_as::<_, MeetingBooking>(
-        only_own_schema_query!("erp", r#"
-        SELECT id, room_id, room_name, title, organizer, start_time, end_time, status, created_at, updated_at
-        FROM erp.meeting_bookings
-        WHERE ($1::text IS NULL OR title ILIKE $1 OR room_name ILIKE $1)
-          AND ($2::text IS NULL OR status = $2)
-        ORDER BY start_time DESC
-        LIMIT $3 OFFSET $4
-        "#),
-    )
-    .bind(&search_pattern)
-    .bind(&status_filter)
-    .bind(page_size)
-    .bind(offset)
-    .fetch_all(&mut **txn)
-    .await;
+    let result = sqlx::query_as::<_, MeetingBooking>(LIST_BOOKINGS_SQL)
+        .bind(&search_pattern)
+        .bind(&status_filter)
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(&mut **txn)
+        .await;
 
     match result {
         Ok(bookings) => {
-            let count_result = sqlx::query_scalar::<_, i64>(
-                only_own_schema_query!("erp", r#"
-                SELECT COUNT(*) FROM erp.meeting_bookings
-                WHERE deleted_at IS NULL AND ($1::text IS NULL OR title ILIKE $1 OR room_name ILIKE $1)
-                  AND ($2::text IS NULL OR status = $2)
-                "#),
-            )
-            .bind(&search_pattern)
-            .bind(&status_filter)
-            .fetch_one(&mut **txn)
-            .await;
+            let count_result = sqlx::query_scalar::<_, i64>(COUNT_BOOKINGS_SQL)
+                .bind(&search_pattern)
+                .bind(&status_filter)
+                .fetch_one(&mut **txn)
+                .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计预约总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计预约总数失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 PaginatedResponse::new(
@@ -1040,7 +1065,9 @@ pub async fn get_room_bookings(
     let result = sqlx::query_as::<_, MeetingBooking>(
         only_own_schema_query!("erp", r#"
         SELECT id, room_id, room_name, title, organizer, start_time, end_time, status, created_at, updated_at
-        FROM erp.meeting_bookings WHERE room_id = $1 ORDER BY start_time ASC
+        FROM erp.meeting_bookings
+        WHERE deleted_at IS NULL AND room_id = $1
+        ORDER BY start_time ASC
         "#),
     )
     .bind(id)
@@ -1085,5 +1112,93 @@ mod tests {
         assert!(params.page_size.is_none());
         assert!(params.search.is_none());
         assert!(params.status.is_none());
+    }
+}
+
+/// 软删过滤的库级回归：与 handler 共用同一份 SQL 常量，列表与计数口径不一致即失败。
+#[cfg(all(test, feature = "db-tests"))]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
+mod db_tests {
+    use super::*;
+
+    async fn setup_bookings(pool: &sqlx::PgPool) {
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS erp")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS erp.meeting_bookings (
+                id UUID PRIMARY KEY,
+                room_id UUID NOT NULL,
+                room_name VARCHAR(128) NOT NULL,
+                title VARCHAR(256) NOT NULL,
+                organizer VARCHAR(128) NOT NULL,
+                start_time TIMESTAMPTZ NOT NULL,
+                end_time TIMESTAMPTZ NOT NULL,
+                status VARCHAR(32) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                deleted_at TIMESTAMPTZ
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    async fn insert_booking(pool: &sqlx::PgPool, title: &str, deleted: bool) -> Uuid {
+        let id = Uuid::new_v4();
+        let deleted_at = if deleted { Some(Utc::now()) } else { None };
+        sqlx::query(
+            r#"INSERT INTO erp.meeting_bookings
+               (id, room_id, room_name, title, organizer, start_time, end_time, status,
+                created_at, updated_at, deleted_at)
+               VALUES ($1, $2, '3F-1', $3, '预约人', NOW(), NOW() + INTERVAL '1 hour',
+                       'confirmed', NOW(), NOW(), $4)"#,
+        )
+        .bind(id)
+        .bind(Uuid::new_v4())
+        .bind(title)
+        .bind(deleted_at)
+        .execute(pool)
+        .await
+        .unwrap();
+        id
+    }
+
+    async fn fetch_bookings(pool: &sqlx::PgPool) -> (Vec<MeetingBooking>, i64) {
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query("SET search_path TO erp, public")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        let rows = sqlx::query_as::<_, MeetingBooking>(LIST_BOOKINGS_SQL)
+            .bind(None::<String>)
+            .bind(None::<String>)
+            .bind(20_i64)
+            .bind(0_i64)
+            .fetch_all(&mut *conn)
+            .await
+            .expect("预约列表查询应成功");
+        let total: i64 = sqlx::query_scalar(COUNT_BOOKINGS_SQL)
+            .bind(None::<String>)
+            .bind(None::<String>)
+            .fetch_one(&mut *conn)
+            .await
+            .expect("预约计数应成功");
+        (rows, total)
+    }
+
+    /// 软删预约不得出现在列表，也不得计入 total（修「有行但分页 0-0 共 0 条」）。
+    #[sqlx::test(migrations = false)]
+    async fn list_bookings_excludes_soft_deleted(pool: sqlx::PgPool) {
+        setup_bookings(&pool).await;
+        let alive = insert_booking(&pool, "需求评审", false).await;
+        insert_booking(&pool, "已取消预约", true).await;
+
+        let (rows, total) = fetch_bookings(&pool).await;
+        assert_eq!(total, 1, "软删预约不应计入 total");
+        assert_eq!(rows.len(), 1, "软删预约不应出现在列表");
+        assert_eq!(rows[0].id, alive);
     }
 }

@@ -64,6 +64,31 @@ pub fn create_routes() -> Router<ApiState> {
         .route("/vehicles/{id}/requests", get(get_vehicle_requests))
 }
 
+/// 列表 SQL 抽成常量，供 handler 与 db-tests 共用同一份口径（K3）。
+const LIST_VEHICLES_SQL: &str = only_own_schema_query!(
+    "erp",
+    r#"
+        SELECT id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
+        FROM erp.vehicles
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
+          AND ($2::text IS NULL OR status = $2)
+          AND ($3::text IS NULL OR vehicle_type = $3)
+        ORDER BY created_at DESC
+        LIMIT $4 OFFSET $5
+        "#
+);
+
+const COUNT_VEHICLES_SQL: &str = only_own_schema_query!(
+    "erp",
+    r#"
+                SELECT COUNT(*) FROM erp.vehicles
+                WHERE deleted_at IS NULL AND ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
+                  AND ($2::text IS NULL OR status = $2)
+                  AND ($3::text IS NULL OR vehicle_type = $3)
+                "#
+);
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
@@ -101,42 +126,36 @@ pub async fn list_vehicles(
     };
     let type_filter = params.vehicle_type.clone();
 
-    let result = sqlx::query_as::<_, Vehicle>(
-        only_own_schema_query!("erp", r#"
-        SELECT id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
-        FROM erp.vehicles
-        WHERE ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
-          AND ($2::text IS NULL OR status = $2)
-          AND ($3::text IS NULL OR vehicle_type = $3)
-        ORDER BY created_at DESC
-        LIMIT $4 OFFSET $5
-        "#),
-    )
-    .bind(&search_pattern)
-    .bind(&status_filter)
-    .bind(&type_filter)
-    .bind(page_size)
-    .bind(offset)
-    .fetch_all(&mut **txn)
-    .await;
+    let result = sqlx::query_as::<_, Vehicle>(LIST_VEHICLES_SQL)
+        .bind(&search_pattern)
+        .bind(&status_filter)
+        .bind(&type_filter)
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(&mut **txn)
+        .await;
 
     match result {
         Ok(vehicles) => {
-            let count_result = sqlx::query_scalar::<_, i64>(
-                only_own_schema_query!("erp", r#"
-                SELECT COUNT(*) FROM erp.vehicles
-                WHERE deleted_at IS NULL AND ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
-                  AND ($2::text IS NULL OR status = $2)
-                  AND ($3::text IS NULL OR vehicle_type = $3)
-                "#),
-            )
-            .bind(&search_pattern)
-            .bind(&status_filter)
-            .bind(&type_filter)
-            .fetch_one(&mut **txn)
-            .await;
+            // 列表 SELECT 原先漏了 `deleted_at IS NULL`，而 COUNT 有：库里有 1 条软删车
+            // 就出现「有行 + 分页 0-0 共 0 条」。现在两边口径一致；统计出错也不再
+            // unwrap_or(0) 静默清零，而是明确报错。
+            let count_result = sqlx::query_scalar::<_, i64>(COUNT_VEHICLES_SQL)
+                .bind(&search_pattern)
+                .bind(&status_filter)
+                .bind(&type_filter)
+                .fetch_one(&mut **txn)
+                .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计车辆总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计车辆总数失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 PaginatedResponse::new(
@@ -294,7 +313,7 @@ pub async fn get_vehicle(
     let result = sqlx::query_as::<_, Vehicle>(
         only_own_schema_query!("erp", r#"
         SELECT id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
-        FROM erp.vehicles WHERE id = $1
+        FROM erp.vehicles WHERE id = $1 AND deleted_at IS NULL
         "#),
     )
     .bind(id)
@@ -1238,5 +1257,89 @@ mod tests {
         assert_eq!(total, 1);
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].purpose, None);
+    }
+
+    /// 建表：车辆列表用例只需列表 SQL 用到的列，`deleted_at` 用于软删过滤断言。
+    async fn setup_vehicles(pool: &sqlx::PgPool) {
+        sqlx::query("CREATE SCHEMA IF NOT EXISTS erp")
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"CREATE TABLE IF NOT EXISTS erp.vehicles (
+                id UUID PRIMARY KEY,
+                plate_number VARCHAR(64) NOT NULL,
+                brand VARCHAR(64),
+                model VARCHAR(64),
+                vehicle_type VARCHAR(32),
+                status VARCHAR(32) NOT NULL,
+                driver VARCHAR(64),
+                last_service TIMESTAMPTZ,
+                mileage INTEGER,
+                fuel_type VARCHAR(32),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                deleted_at TIMESTAMPTZ
+            )"#,
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    async fn insert_vehicle(pool: &sqlx::PgPool, plate: &str, deleted: bool) -> Uuid {
+        let id = Uuid::new_v4();
+        let deleted_at = if deleted { Some(Utc::now()) } else { None };
+        sqlx::query(
+            r#"INSERT INTO erp.vehicles
+               (id, plate_number, status, created_at, updated_at, deleted_at)
+               VALUES ($1, $2, 'available', NOW(), NOW(), $3)"#,
+        )
+        .bind(id)
+        .bind(plate)
+        .bind(deleted_at)
+        .execute(pool)
+        .await
+        .unwrap();
+        id
+    }
+
+    /// 与 handler 同一份 SQL 常量取列表与计数，口径不一致会在这里断掉。
+    async fn fetch_vehicles(pool: &sqlx::PgPool) -> (Vec<Vehicle>, i64) {
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query("SET search_path TO erp, public")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        let rows = sqlx::query_as::<_, Vehicle>(LIST_VEHICLES_SQL)
+            .bind(None::<String>)
+            .bind(None::<String>)
+            .bind(None::<String>)
+            .bind(20_i64)
+            .bind(0_i64)
+            .fetch_all(&mut *conn)
+            .await
+            .expect("车辆列表查询应成功");
+        let total: i64 = sqlx::query_scalar(COUNT_VEHICLES_SQL)
+            .bind(None::<String>)
+            .bind(None::<String>)
+            .bind(None::<String>)
+            .fetch_one(&mut *conn)
+            .await
+            .expect("车辆计数应成功");
+        (rows, total)
+    }
+
+    /// 列表 SELECT 与 COUNT 必须同口径：软删车既不出现在列表，也不计入 total。
+    #[sqlx::test(migrations = false)]
+    async fn list_vehicles_excludes_soft_deleted(pool: sqlx::PgPool) {
+        setup_vehicles(&pool).await;
+        let alive = insert_vehicle(&pool, "京A00001", false).await;
+        insert_vehicle(&pool, "京A00002", true).await;
+
+        let (rows, total) = fetch_vehicles(&pool).await;
+        assert_eq!(total, 1, "软删车不应计入 total");
+        assert_eq!(rows.len(), 1, "软删车不应出现在列表");
+        assert_eq!(rows[0].id, alive);
     }
 }
