@@ -31,6 +31,43 @@ usage() {
   exit "${1:-0}"
 }
 
+# 自证：离线断言「该红必红 / 基线资产可解析」，不连任何数据库（本脚本按环境型门禁
+# 挂在 rust-coverage / rust-test，但参数与资产解析必须能在无库机器上判红）。
+selftest() {
+  local fails=0
+  _expect_red() {
+    local desc="$1"; shift
+    if "$@" >/tmp/init-test-db-selftest.log 2>&1; then
+      echo "SELFTEST FAIL: ${desc}（判红失败，脚本没拦住）"
+      fails=1
+    else
+      echo "ok: ${desc}"
+    fi
+  }
+  _expect_red "缺 --dsn 必须拒绝" "$0"
+  _expect_red "未知参数必须拒绝" "$0" --bogus
+  _expect_red "非法 runtime_role 必须拒绝" "$0" --dsn postgres://selftest-unused --runtime-role Bad-Name
+  local anchor
+  if anchor=$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))" 2>/dev/null) && [[ -n "$anchor" ]]; then
+    echo "ok: anchors.json 可解析（anchor=${anchor}）"
+    local miss=0 f
+    for f in "database/baseline/prod_schema_${anchor}.sql.gz" "database/baseline/prod_ledger_${anchor}.sql" "database/baseline/baseline_${anchor}_data.sql.gz"; do
+      [[ -f "$f" ]] || { echo "SELFTEST FAIL: 缺基线资产 $f"; miss=1; }
+    done
+    [[ $miss -eq 0 ]] && echo "ok: 基线三件套齐全"
+    fails=$((fails + miss))
+  else
+    echo "SELFTEST FAIL: anchors.json 解析不出最大锚点"
+    fails=$((fails + 1))
+  fi
+  if [[ $fails -eq 0 ]]; then
+    echo "SELFTEST PASS（4 项断言：3 条判红 + 基线资产解析）"
+  else
+    echo "SELFTEST FAIL（${fails} 项）"
+  fi
+  exit $(( fails > 0 ? 1 : 0 ))
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dsn) DSN="${2:-}"; shift 2 ;;
@@ -38,6 +75,7 @@ while [[ $# -gt 0 ]]; do
     --runtime-role) RUNTIME_ROLE="${2:-}"; shift 2 ;;
     --runtime-role=*) RUNTIME_ROLE="${1#*=}"; shift ;;
     --create-roles) CREATE_ROLES=1; shift ;;
+    --selftest) selftest ;;
     -h|--help) usage 0 ;;
     *) echo "[init-test-db] 未知参数: $1" >&2; usage 1 ;;
   esac
