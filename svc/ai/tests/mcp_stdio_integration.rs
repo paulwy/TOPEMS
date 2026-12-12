@@ -20,6 +20,44 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+/// 定位 mcp-stdio 可执行文件。
+///
+/// 优先读取 Cargo 在运行集成测试时注入的 `CARGO_BIN_EXE_mcp-stdio`。
+/// 不能使用编译期 `env!`：在 `cargo nextest run --workspace --no-run`
+/// （nextest 内部为 `cargo test --no-run --workspace`）等仅编译场景下，
+/// 该变量可能未在编译期注入，导致整个 test target 编译失败
+/// （CI run 48886729213 / job 150352945930）。
+///
+/// 若运行时变量缺失（例如直接执行 deps/ 下的测试二进制），再从测试可执行
+/// 文件所在的 `deps/` 目录向上回退到同 profile 目录下的 `mcp-stdio`；
+/// 仍找不到时回退到 PATH 查找。
+fn mcp_stdio_exe() -> std::path::PathBuf {
+    if let Some(path) = std::env::var("CARGO_BIN_EXE_mcp-stdio")
+        .ok()
+        .filter(|p| !p.is_empty())
+    {
+        return std::path::PathBuf::from(path);
+    }
+
+    let exe_name = if cfg!(windows) {
+        "mcp-stdio.exe"
+    } else {
+        "mcp-stdio"
+    };
+    if let Ok(current_exe) = std::env::current_exe() {
+        // 测试二进制位于 <target>/<profile>/deps/<name>-<hash>，
+        // 同 profile 的 bin 位于 <target>/<profile>/mcp-stdio。
+        if let Some(profile_dir) = current_exe.parent().and_then(|d| d.parent()) {
+            let candidate = profile_dir.join(exe_name);
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+    }
+
+    std::path::PathBuf::from(exe_name)
+}
+
 /// 启动 mcp-stdio 子进程（可注入 MCP_STDIO_SUBJECT 身份），返回 stdin 和响应接收通道
 ///
 /// 内部创建一个持续运行的读取线程，将所有读取到的 JSON 响应发送到通道中。
@@ -32,7 +70,7 @@ fn spawn_mcp_stdio(
     mpsc::Receiver<Value>,
 ) {
     // mcp-stdio fail-closed 要求 JWT_SECRET 环境变量；集成测试使用固定测试密钥。
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mcp-stdio"));
+    let mut cmd = Command::new(mcp_stdio_exe());
     cmd.env("JWT_SECRET", "test-jwt-secret")
         .env("RUST_LOG", "warn")
         .stdin(Stdio::piped())
