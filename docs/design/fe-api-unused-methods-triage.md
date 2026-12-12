@@ -3888,6 +3888,47 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 台账内登记的三类「假成功」（501 契约、常量空响应、编造写入）至此清零；`iam/auth.rs` 的
   硬编码密码策略属另一类（配置未接），不在本线。
 
+## 第一百五十三批（analytics BI 错误分支状态码，PR #1587）
+
+### 发现项
+
+`svc/analytics/src/modules/bi/dataset.rs` 三个 handler 在失败与超时时返回
+`Json(json!({"success": false, ...}))`，HTTP 恒 200：
+
+- `get_dataset_preview`（`GET /api/bi/datasets/{id}/preview`）
+- `query_dataset`（`POST /api/bi/datasets/query`）
+- `test_sql_query`（`POST /api/bi/datasets/test-sql`）
+
+`TopemsError::classify()` 明明返回真实 `StatusCode`，但代码写成 `let (_, msg, _)` 把它丢掉；
+超时分支也直接 200。调用方只能解析 `success` 字段，网关/监控/重试看不到失败。
+
+### 处理
+
+- 三个 `Ok(Err(e))` 分支改为 `let (status, msg, _)` + `(status, Json(...)).into_response()`。
+- 超时分支 200 → `504 GATEWAY_TIMEOUT`。
+- 三条 path 的 `utoipa` 注解补 400 / 504（`classify()` 对 SQL 语法/权限类错误只给 400，全仓无 422 分支，按 `docs/api/http-status-convention.md` 不得声明 422），`docs/api/openapi.json` 同步这 3 个 operation（4261 paths / 5789 ops）。
+
+### 判据取舍
+
+- 不改响应体形状（仍保留 `success`/`data`/`message`）：只补 HTTP 语义，前端既有解析逻辑不炸。
+- 400 与 504 的语义按实际分支：`classify()` 对 SQL 语法/权限类错误给出 400（`ValidationFailed`）；超时统一 504。
+
+### 结论
+
+- `cargo check -p topems-analytics` 0 warning；`cargo fmt` PASS；`check-openapi-coverage` 无新漂移；
+  `check-route-annotation-paths.py` 一致；501 门禁双向 0；`spec-operation-id-check` 5787 唯一；
+  `spec-doc-placeholder-check` PASS。
+- spec 为 4261 paths / 5789 ops（单行紧凑、无结尾换行）。
+
+### 遗留（下一批候选）
+
+- `svc/finance/src/modules/reports_v57.rs::generate_report` 仍在 `build_report_data` 里返回
+  `"data": []` 并以 `status=Completed` 持久化到 `finance.finance_v57_generated_reports`，
+  即「生成成功但内容为空」；前端 `apps/web/src/api/finance-reports-v57` 有调用，不能直接 501，
+  需决定：接真实聚合 / 改状态为未完成 / 明确 422。
+- `svc/communication/src/notification.rs` 的 `get_archive_config` / `update_archive_config`
+  固定默认值 + 原样回显，且有单测断言该行为；无 `archive_config` 表。
+
 ## 第一百五十四批（finance V57 报表生成接真实账务聚合，PR #1588）
 
 ### 发现项
