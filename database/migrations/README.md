@@ -89,6 +89,25 @@ docs/database/snippets/add_tenant_id_template.sql
 未来新增迁移应通过 CI 前置门禁控制体积（见 `scripts/ci/check-large-files.sh`
 对新暂存 `.sql` >100KB 的报警规格）。
 
+## 新建库路径（2026-12-12 明确）
+
+**新建库只有一条受支持的路径：基线恢复 + 前向应用**，即 `scripts/migration/rebuild-from-baseline.sh`
+（恢复 `database/baseline/prod_schema_<anchor>.sql.gz` → 载入 `prod_ledger_<anchor>.sql` 账本
+→ 恢复参考数据 → `apply-forward.sh --anchor <anchor>`）。
+
+**从空库按序重放 1150 个迁移不是受支持路径**，实测跑不通，且不是靠补几个 `IF NOT EXISTS` 能修的：
+
+- 方法：每个迁移包在单事务里（`psql -1`，与 sqlx 语义一致）。裸跑会让 `SET LOCAL app.rls_system`
+  不生效，断言类迁移会额外多挂 7 条。
+- 结果（2026-12-12）：1150 个迁移，通过 1095，**失败 55**，32 种错误形态。Top 形态：
+  `schema 不存在` 10、`relation 不存在` 8、`column 不存在` 5。
+- 根因不是语法错，而是**「断言式迁移 + 依赖增量态」**：这批迁移被写成「先断言前置条件，不满足就中止」，
+  在增量库上安全；空库上前置永远不满足。典型成片失败是 `WN-BN`（tenant_id 批量补列 / RLS fail-closed）
+  系列——MES 3 条、SCM 2 条、EHS 1 条、WMS 1 条、SIX 1 条，全部依赖「上一批补列已完成」。
+
+诊断工具：`scripts/migration/replay-from-empty.sh`（`--db <scratch库> [--gate]`）。已知失败基线记在
+`scripts/migration/replay-known-fails.txt`，`--gate` 只判「是否新增失败」——**出现新增即红，修复了则提示更新基线**。
+
 ## 校验与工具链
 
 - `scripts/migration/validate.sh`：文件名格式 / 版本顺序 / 幂等性 / 单职责 / checksum 全量校验，
