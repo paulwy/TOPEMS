@@ -528,3 +528,11 @@
 - **判定法**：PR 改动只落在 `**.md`/`docs/**`，`gh run list --branch <branch>` 里看不到同 head 的 `CI` run，且 `gh pr checks` 无 `ci-fast` 条目 → 本条。区别于 K39（托管 runner checkout 超时）与 K50（action 下载超时）：那两条 run 是存在的、job 也是存在的。
 - **处置**：删掉 `pull_request` 下的 `paths-ignore`，**只保留 push 到 main 的**（那里没有 required check）。省算力改由 job 级判据承担——重活本来就全部 gate 在 `changes`（`dorny/paths-filter`）的 `rust`/`frontend`/`ci`/`migration` 输出上，文档 PR 下它们自动 skip，`ci-fast`（`if: always()` + 需要这些 job）仍会被创建并给出 `success`。
 - **边界**：不改 `changes` 的过滤规则、不缩小任何 job 的判据；纯文档 PR 的代价是多出 `changes` + 几个秒级聚合 job 的调度。
+
+## K52 prod 侧 `github.com` 不可达导致镜像刷新恒 rc=128 —— MITIGATED（2026-12-12 登记）
+
+- **现象**：`/Users/xingzhai/mirror/refresh.log` 自 14:43Z 起每轮 3 次 attempt 全 `fetch-pack: unexpected disconnect / early EOF / index-pack failed`，镜像 `refs/heads/main` 停在旧值；`objects/pack` 累计 37 个 `tmp_pack_*`（420MB）。
+- **根因（分层，不是同一个问题）**：prod 到 `github.com` 的 smart HTTP 不可达（`info/refs` 25s 超时、http=000），而**同机同时刻** `codeload.github.com` 仍有 20KB/s。因此这不是「全站断网」，而是 prod 出口对 `github.com` 这一跳被单点掐断/限流；把它当成「镜像坏了」会去重装镜像，方向错。
+- **判定法**：`curl -m 25 -o /dev/null -w '%{http_code}' 'https://github.com/<repo>.git/info/refs?service=git-upload-pack'` 得 `000`，而 `codeload` 或 `api.github.com` 正常 → 本条。与 K45（`--depth` 自毁）、K44（`refs/pull/*/merge` 不存在）区分：那两条是「镜像内容/refspec 不对」，本条是「镜像拿不到新内容」。
+- **处置**：镜像同步改由开发机 `push`（开发机到 github.com 的 smart HTTP 可用），大改用 `git bundle` + `scp` 兜底；`tmp_pack_*` 直接删，不用 `gc --prune=now`。读服务（`git daemon :9418`）不受影响。
+- **边界**：不修 prod 的出口链路（不在本仓库可控范围）；`refresh.sh` 的 60s 循环留着，等链路自愈后会自动恢复，这期间它的 rc=128 属**预期噪音**，不得记成「镜像损坏」而触发重建。

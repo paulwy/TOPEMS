@@ -34,6 +34,21 @@
       "definition": "CHECK (((status IS NULL) OR (status = ANY ('{active,inactive,archived,running,completed,failed}'::text[]))))"
     },
     {
+      "schema": "archive",
+      "table": "drop_20261211_li__iam__roles",
+      "constraint": "ck_roles_status_sc",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "pending"
+      ],
+      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'archived'::character varying, 'inactive'::character varying, 'pending'::character varying])::text[]))))"
+    },
+    {
       "schema": "bi",
       "table": "analytics_comparison_analyses",
       "constraint": "ck_analytics_comparison_analyses_status_sc",
@@ -1071,21 +1086,6 @@
         "planned"
       ],
       "definition": "CHECK (((status)::text = ANY (ARRAY[('planned'::character varying)::text, ('active'::character varying)::text, ('inactive'::character varying)::text, ('archived'::character varying)::text, ('completed'::character varying)::text, ('cancelled'::character varying)::text])))"
-    },
-    {
-      "schema": "iam",
-      "table": "roles",
-      "constraint": "ck_roles_status_sc",
-      "columns": [
-        "status"
-      ],
-      "values": [
-        "active",
-        "archived",
-        "inactive",
-        "pending"
-      ],
-      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'archived'::character varying, 'inactive'::character varying, 'pending'::character varying])::text[]))))"
     },
     {
       "schema": "iam",
