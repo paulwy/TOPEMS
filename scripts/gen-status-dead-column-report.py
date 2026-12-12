@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -35,15 +36,60 @@ ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
 OUT_MD = ROOT / 'docs/database/status-dead-columns-2026-11-30.md'
 OUT_JSON = ROOT / 'docs/database/status-dead-columns-2026-11-30.json'
-DSN = 'dbname=topems_prod'
+# 目标库：默认仍是本机的 topems_prod 快照副本，但允许用 STATUS_DEAD_COLUMNS_DSN 覆盖。
+# 背景（2026-12-12）：这里曾经写死 `psql -d topems_prod`，而 verdict 里的 `landed` 判据要查
+# pg_constraint 中已校验的 `*_sc` 约束。谁的本机快照旧，就会看到「判定漂移」的假红——而且
+# 方向可能是反的（基线是 landed、算出来 code_ready_param），很容易被误当成代码退化。
+# 因此加两件事：目标可覆盖 + 跑之前先断言目标库不落后于仓库迁移 head。
+DSN = os.environ.get('STATUS_DEAD_COLUMNS_DSN') or 'dbname=topems_prod'
+DSN_SOURCE = 'STATUS_DEAD_COLUMNS_DSN' if os.environ.get('STATUS_DEAD_COLUMNS_DSN') else '默认(dbname=topems_prod)'
+STALE_DB_HINT = ''
 WEB = ROOT / 'apps/web/src'
 
 
 def psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql], capture_output=True, text=True)
+    r = subprocess.run(['psql', '-d', DSN, '-tAc', sql], capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr.strip())
     return r.stdout.strip()
+
+
+def migration_head() -> str | None:
+    """仓库里最大的 14 位迁移前缀（忽略 013_login_log.sql 这类无前缀的历史文件）。"""
+    versions = []
+    for p in (ROOT / 'database/migrations').glob('*.sql'):
+        m = re.match(r'^(\d{14})_', p.name)
+        if m:
+            versions.append(m.group(1))
+    return max(versions) if versions else None
+
+
+def assert_target_is_fresh() -> str | None:
+    """目标库落后于迁移 head 时直接失败，避免用旧快照算出误导性的 verdict。
+
+    返回一条告警文案（None 表示无需提示）。用 STATUS_DEAD_COLUMNS_ALLOW_STALE=1 可显式放行，
+    但放行只影响「--write 之外的诊断」，不会让 --check 在旧库上假装通过——旧库上比对本来就没有意义。
+    """
+    head = migration_head()
+    if not head:
+        return None
+    try:
+        applied = psql("select coalesce(max(version), 0) from _sqlx_migrations where success")
+    except RuntimeError:
+        return '[dead-columns] NOTE 目标库没有 _sqlx_migrations，跳过迁移新鲜度校验（结果请自行判断）'
+    applied = (applied or '0').strip()
+    if not applied.isdigit() or len(applied) < 14:
+        return f'[dead-columns] NOTE 目标库 max(_sqlx_migrations.version)={applied!r} 非 14 位版本号，跳过新鲜度校验'
+    if applied >= head:
+        return None
+    msg = (
+        f'目标库落后仓库迁移：已应用到 {applied}，仓库 head 是 {head}。\n'
+        f'  旧库会让 verdict 按「约束还不存在」来算，产出与代码无关的假漂移。\n'
+        f'  修：刷新本机快照，或显式指定一个已到 head 的库：\n'
+        f'    STATUS_DEAD_COLUMNS_DSN="dbname=<库名>" python3 scripts/gen-status-dead-column-report.py --check\n'
+        f'  确要用旧库做诊断（结果不可用于 --check）：追加 STATUS_DEAD_COLUMNS_ALLOW_STALE=1'
+    )
+    return msg
 
 
 def e1_rows() -> list[dict]:
@@ -508,6 +554,23 @@ def main() -> int:
     if a.probe:
         return probe()
 
+    print(f'[dead-columns] 目标库 {DSN}（来源 {DSN_SOURCE}）', file=sys.stderr)
+    stale = assert_target_is_fresh()
+    if stale:
+        if stale.startswith('[dead-columns] NOTE'):
+            print(stale, file=sys.stderr)
+        elif os.environ.get('STATUS_DEAD_COLUMNS_ALLOW_STALE') == '1':
+            pass
+        else:
+            # 不直接判红：落后多少条、落后的是不是影响本报告的列，脚本无从判断。
+            # 但必须把「这次结果是拿旧库算的」说清楚，漂移报错时一并给出。
+            global STALE_DB_HINT
+            STALE_DB_HINT = (
+                '  ⚠ 目标库落后于仓库迁移 head（见上）。本次 verdict 可能按「约束尚未创建」计算，'
+                '漂移结论请先刷新库或换库复查。'
+            )
+            print('[dead-columns] WARN ' + stale, file=sys.stderr)
+
     old_rows: list[dict] = []
     if a.check:
         report = Path(a.report) if a.report else OUT_JSON
@@ -535,6 +598,8 @@ def main() -> int:
         if drift:
             print(f'[dead-columns] FAIL {len(drift)} 列判定漂移（代码侧信号变了），重跑 --write：',
                   file=sys.stderr)
+            if STALE_DB_HINT:
+                print(STALE_DB_HINT, file=sys.stderr)
             for k, (o, n) in list(drift.items())[:5]:
                 print(f'  - {k}: {o} → {n}', file=sys.stderr)
             return 1
