@@ -607,4 +607,5 @@
   2. **脚本侧**：`pending` / `cancelled` / `empty` 三种未判定态**默认**就改跑本地等价门禁，并且只要本地绿就合并。这与 `git-workflow.md` 写的「同一 head 连续两轮（间隔 ≥60 分钟）才允许替代」不一致——实际是「一看到 pending 就替代」，等于没有等待门槛。
 - **判定法**：`gh pr view <n> --json mergedAt,headRefOid` 与失败 run 的 `created_at` 对比，合入时间早于 required check 的结论时间 → 带红合入；再读保护确认 `enforce_admins` 值，即可区分「脚本判错」与「脚本被绕过」。
 - **处置**：脚本非绿态改为默认拒绝，本地替代只有显式 `--allow-local-gates` 且满 60 分钟才放行，并在 PR 自动留证据评论；`--admin` 改为「临时关 `enforce_admins` → 合并 → trap 恢复」+ 台账；新增 `scripts/ci/check-merge-protection.mjs` 把保护设置做成可核对的判据（7 条夹具自证），改 `pr-merge.sh` 时由 `preflight` 顺手跑。
-- **边界**：保护设置本身不是代码，改动仍需在 GitHub 上执行（本 PR 合并后由 admin 一次性 PATCH `enforce_admins=true`）；脚本自检读不到保护时退出码 2 记 SKIP，SKIP 不等于绿。
+- **边界**：保护设置本身不是代码，改动仍需在 GitHub 上执行；脚本自检读不到保护时退出码 2 记 SKIP，SKIP 不等于绿。
+- **补记（同日实测）**：`enforce_admins` 子资源没有 PATCH —— 开启是 `POST .../protection/enforce_admins`、关闭是 `DELETE ...`，用 PATCH 一律 404，而 `--admin` 路径会把 404 当成「关不掉」直接拒绝放行。`enforce_admins=true` 已于 2026-12-13 生效，`node scripts/ci/check-merge-protection.mjs` 6 条全绿。

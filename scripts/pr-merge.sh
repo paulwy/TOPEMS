@@ -437,7 +437,13 @@ protection_enforce_admins() {
   gh api "repos/$REPO/branches/$BASE_REF/protection" --jq '.enforce_admins.enabled' 2>/dev/null || echo "unknown"
 }
 protection_set_enforce_admins() { # protection_set_enforce_admins true|false
-  gh api -X PATCH "repos/$REPO/branches/$BASE_REF/protection/enforce_admins" -F enabled="$1" >/dev/null 2>&1
+  # 这个子资源是 POST（开启）/ DELETE（关闭），没有 PATCH —— 用 PATCH 会 404，
+  # 而 --admin 路径会把 404 当成「关不掉」直接拒绝放行（2026-12-13 实测）。
+  if [[ "$1" == "true" ]]; then
+    gh api -X POST "repos/$REPO/branches/$BASE_REF/protection/enforce_admins" >/dev/null 2>&1
+  else
+    gh api -X DELETE "repos/$REPO/branches/$BASE_REF/protection/enforce_admins" >/dev/null 2>&1
+  fi
 }
 
 ci_load
