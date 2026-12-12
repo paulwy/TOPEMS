@@ -1058,7 +1058,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/lock",
-            axum::routing::get(get_lock_stub),
+            axum::routing::get(get_lock),
         )
         .route(
             "/documents/{document_id}/collaborators",
@@ -1074,7 +1074,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/share",
-            axum::routing::get(list_shares_stub),
+            axum::routing::get(list_shares),
         )
         .route("/workspaces", axum::routing::get(gov::list_workspaces))
         .route(
@@ -1277,7 +1277,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/lock",
-            axum::routing::delete(release_lock_stub),
+            axum::routing::delete(release_lock),
         )
         .route(
             "/documents/{document_id}/collaborators/{user_id}",
@@ -1289,7 +1289,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/share/{share_id}",
-            axum::routing::delete(delete_share_stub),
+            axum::routing::delete(delete_share),
         )
         .route(
             "/workspaces/{workspace_id}",
@@ -2059,28 +2059,64 @@ pub async fn create_share(
     }
 }
 
-/// 待上游支持：分享链接列表
+/// 分享链接列表（未删、未过期）。
+///
+/// 此前是 stub：`create_share` 每次都能生成 token，列表却恒为空。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:read"])),
     get,
     path = "/api/core/doc/documents/{document_id}/share",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    responses((status = 200, description = "查询成功")),
 )]
-pub async fn list_shares_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "查询成功")
+pub async fn list_shares(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(document_id): Path<Uuid>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.list_shares(txn, document_id).await {
+        Ok(items) => ApiResponse::success(items, "查询成功"),
+        Err(e) => ApiResponse::from(TopemsError::internal("list_shares", e)),
+    }
 }
 
-/// 待上游支持：删除分享链接
+/// 删除分享链接（软删）。此前是 stub：ack 200，token 依旧可用。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:write"])),
     delete,
     path = "/api/core/doc/documents/{document_id}/share/{share_id}",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("share_id" = Uuid, Path, description = "分享ID"),
+    ),
+    responses(
+        (status = 200, description = "删除成功"),
+        (status = 404, description = "分享不存在"),
+        (status = 500, description = "删除失败"),
+    ),
 )]
-pub async fn delete_share_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("删除成功")
+pub async fn delete_share(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path((document_id, share_id)): Path<(Uuid, Uuid)>,
+) -> ApiResponse<()> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.delete_share(txn, document_id, share_id).await {
+        Ok(true) => ApiResponse::success_no_data("删除成功"),
+        Ok(false) => ApiResponse::not_found("分享不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("delete_share", e)),
+    }
 }
 
 // ---------- 版本控制扩展 ----------
@@ -2200,16 +2236,34 @@ pub async fn diff_versions(
     }
 }
 
-/// 待上游支持：获取文档锁
+/// 查询文档当前编辑锁。无活锁返回 `data: null`，文档不存在返回 404。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:read"])),
     get,
     path = "/api/core/doc/documents/{document_id}/lock",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    responses(
+        (status = 200, description = "查询成功，无锁时 data 为 null"),
+        (status = 404, description = "文档不存在"),
+        (status = 500, description = "查询失败"),
+    ),
 )]
-pub async fn get_lock_stub() -> ApiResponse<Option<serde_json::Value>> {
-    ApiResponse::success(None, "查询成功")
+pub async fn get_lock(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(document_id): Path<Uuid>,
+) -> ApiResponse<Option<serde_json::Value>> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service.get_lock(txn, document_id).await {
+        Ok(Some(lock)) => ApiResponse::success(lock, "查询成功"),
+        Ok(None) => ApiResponse::not_found("文档不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("get_lock", e)),
+    }
 }
 
 /// 加锁：`{ ttl_minutes? }`。他人持锁未过期时返回 409，并在 message 里带持锁人。
@@ -2257,16 +2311,44 @@ pub async fn acquire_lock(
     }
 }
 
-/// 待上游支持：解锁
+/// 解锁。只允许持锁人解；他人持锁返回 409。无活锁时幂等返回成功。
+///
+/// 此前是 stub：ack 200 但 `locked_by` 一直留着，别人永远抢不到锁。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:write"])),
     delete,
     path = "/api/core/doc/documents/{document_id}/lock",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    responses(
+        (status = 200, description = "解锁成功"),
+        (status = 404, description = "文档不存在"),
+        (status = 409, description = "锁被他人持有"),
+        (status = 500, description = "解锁失败"),
+    ),
 )]
-pub async fn release_lock_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("解锁成功")
+pub async fn release_lock(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+) -> ApiResponse<()> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service
+        .release_lock(txn, document_id, &claims.username)
+        .await
+    {
+        Ok(LockOutcome::Granted(_)) => ApiResponse::success_no_data("解锁成功"),
+        Ok(LockOutcome::DocumentNotFound) => ApiResponse::not_found("文档不存在"),
+        Ok(LockOutcome::LockedBy(who)) => {
+            ApiResponse::conflict(&format!("文档当前由 {} 锁定，无法代为解锁", who))
+        }
+        Err(e) => ApiResponse::from(TopemsError::internal("release_lock", e)),
+    }
 }
 
 /// 登记文档签出（持久登记表）。
