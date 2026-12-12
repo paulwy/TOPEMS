@@ -545,6 +545,14 @@ pub async fn approve_discrepancy(
         _ => return ApiResponse::from(TopemsError::ValidationFailed("无效的操作类型".to_string())),
     };
 
+    // approved_by 是 uuid 列，claims.sub 是 String：先解析再绑定，
+    // 否则 sqlx 以 TEXT 下发参数，PREPARE 阶段即报类型错。
+    let approved_by = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => {
+            return ApiResponse::bad_request("无法识别当前操作人，请重新登录后重试");
+        }
+    };
     let result = sqlx::query_as::<_, DiscrepancyRecord>(
         only_own_schema_query!("wms", r#"
         UPDATE wms.discrepancy_records SET
@@ -558,7 +566,7 @@ pub async fn approve_discrepancy(
     )
     .bind(id)
     .bind(approval_status.as_db_str())
-    .bind(claims.sub)
+    .bind(approved_by)
     .bind(now)
     .bind(&req.notes)
     .bind(now)
