@@ -4353,6 +4353,13 @@ pending_forward_patches:
     effect: "为普通员工建立系统内置 employee 低权角色（nil 租户，对齐 admin/tenant_admin 系统角色），授予 IM 基础协作（im:read/im:write）、通知只读（notification:read）与 HRM 自助只读包（hrm:read、hrm:dashboard:read、hrm:employee:read、hrm:attendance:read、hrm:leave:read、hrm:payroll:read，与 database/seeds/default_roles.sql 一致）；并给所有 active 的普通租户成员（core_tenant_users.role=member、status=active、未软删）幂等叠加 employee 角色，已绑 manager/admin 等角色者只增不减、不降级。配合 svc/unified-core 建号事务（user/crud.rs）在新建 active 成员时自动绑定，覆盖存量与未来管理员建号。"
     destructive_scan: "无 DELETE/UPDATE 业务行/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT INTO core_roles ... ON CONFLICT(name) DO UPDATE（仅在角色已存在时刷新 description/deleted_at/updated_at，可重复执行），2 条 INSERT...SELECT...WHERE NOT EXISTS（core_role_permissions 授权、core_user_roles 成员绑定）。回滚 database/rollback/20261209230000_employee_default_member_role.rollback.sql 仅按 name=employee 删除本迁移创建的角色及其授权/绑定（先子表后父表），不触碰其他角色。"
     note: "B4 好友申请角标验收遗留：employee 角色已于 2026-12-09 17:20 生产 apply；前端权限口径收敛（PR #1124，useAuth 权限来源统一、IM 模块基础门改为 im:read）随 2026-12-10 08:08 前端包 58ee02f21 发布。待 employee 账号严格浏览器复测通过后，再清理临时角色 b4_im_test（id=44b42640-f9d9-4590-9968-8fdda19136e5，当前 2 项权限、1 个绑定）；删除属生产写，需单独授权。邀请（invited，不建 iam.users）与自助注册（pending）为未激活占位路径，不在本迁移绑定；其激活事务须在 iam.users 落库后调用同一幂等绑定。回滚见 database/rollback/20261209230000_employee_default_member_role.rollback.sql（先删 core_user_roles/core_role_permissions 再删 core_roles）；手动回滚后须按项目规范处理 _sqlx_migrations 版本登记。"
+  - version: "20261211224628"
+    file: "database/migrations/20261211224628_iam_legacy_roles_archive.sql"
+    status: to_apply
+    effect: "把 iam 遗留角色三表归档后下线：iam.core_role_permissions（0 行）→ iam.core_roles（0 行）→ iam.roles（4 行 33333333-… 家族），逐表 CREATE TABLE archive.drop_20261211_li__iam__<table>（LIKE INCLUDING ALL EXCLUDING DEFAULTS）+ 全量数据，并写 _rls_policy_snapshot / _fk_snapshot / _view_snapshot / _column_defaults / _sequence_snapshot 与 _drop_manifest（batch=legacy-iam-20261211，retention 180 天）；随后 DROP 三张表。三张表全不存在时为 no-op。"
+    destructive_scan: "3 条 DROP TABLE IF EXISTS iam.*（带 destructive-gate: allow、kind=DROP TABLE、rows-at-review=4、backup=archive.drop_20261211_li__iam__*），DROP 前已在本迁移内归档并做源/归档/插入三方行数校验；另对克隆库里的 legacy 入向外键 iam.users→iam.roles、iam.position_roles→iam.roles 执行 DROP CONSTRAINT（先记 _fk_snapshot；生产无这两条约束）。无 DELETE/TRUNCATE/DROP COLUMN。"
+    note: "遗留清单 12-06-06 收尾：生产复核 core_role_permissions 27 个 role_id 全命中 core_roles、core_user_roles 10/10 命中、引用 33333333 的行 0 条，数据侧已自洽，仅剩三张空壳；Rust 全仓零引用。决定不挂 M3（无数据要迁）。回滚 database/rollback/20261211224628_iam_legacy_roles_archive.rollback.sql 从 archive 还原。"
+
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
