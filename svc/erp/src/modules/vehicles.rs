@@ -146,7 +146,7 @@ pub async fn list_vehicles(
     } else {
         "active"
     };
-    if deleted_scope != "active" && !claims.is_superuser && !claims.has_permission("erp:delete") {
+    if deleted_scope != "active" && !can_manage_vehicle_recycle_bin(&claims) {
         return ApiResponse::error(403, "无权查看已删除车辆：需要 erp:delete 权限");
     }
 
@@ -597,10 +597,28 @@ pub async fn delete_vehicle(
     response
 }
 
+/// 回收站视野（`include_deleted` / `only_deleted`）与还原动作共用同一判据：超管或持有
+/// `erp:delete`。`Claims::has_permission` 已对超管短路，这里不重复判 `is_superuser`，
+/// 否则两处判据会各写一遍、改一处漏一处。
+fn can_manage_vehicle_recycle_bin(claims: &Claims) -> bool {
+    claims.has_permission("erp:delete")
+}
+
+/// 还原软删车辆 SQL：只对 `deleted_at IS NOT NULL` 的行生效，因此重复还原自然落到
+/// 「0 行命中 → 404」，不需要额外状态位。handler 与回归用例共用同一份，避免漂移。
+const RESTORE_VEHICLE_SQL: &str = only_own_schema_query!(
+    "erp",
+    r#"
+    UPDATE erp.vehicles SET deleted_at = NULL, updated_at = NOW()
+    WHERE id = $1 AND deleted_at IS NOT NULL
+    RETURNING id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
+    "#
+);
+
 /// 还原软删车辆。
 ///
 /// 删除是软删（`deleted_at`），没有还原入口的话数据只能进库改——这是「删除」语义
-/// 只剩一半的根本原因。还原属删除同级操作，超管或持有 `erp:delete` 才可执行。
+/// 只剩一半的根本原因。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:delete"])),
@@ -620,7 +638,7 @@ pub async fn restore_vehicle(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vehicle> {
-    if !claims.is_superuser && !claims.has_permission("erp:delete") {
+    if !can_manage_vehicle_recycle_bin(&claims) {
         return ApiResponse::error(403, "无权还原车辆：需要 erp:delete 权限");
     }
 
@@ -629,16 +647,10 @@ pub async fn restore_vehicle(
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
-    let result = sqlx::query_as::<_, Vehicle>(
-        only_own_schema_query!("erp", r#"
-        UPDATE erp.vehicles SET deleted_at = NULL, updated_at = NOW()
-        WHERE id = $1 AND deleted_at IS NOT NULL
-        RETURNING id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
-        "#),
-    )
-    .bind(id)
-    .fetch_optional(&mut **txn)
-    .await;
+    let result = sqlx::query_as::<_, Vehicle>(RESTORE_VEHICLE_SQL)
+        .bind(id)
+        .fetch_optional(&mut **txn)
+        .await;
 
     // 未命中行（404）与执行失败（500）都在返回非 2xx 前显式回滚：
     // 请求事务按响应码决定提交/回滚，先 take 再返回，语义是「主动中止」而不是「写了又被丢」。
@@ -1279,6 +1291,7 @@ pub async fn get_vehicle_requests(
 mod tests {
     #![cfg(feature = "db-tests")]
     use super::*;
+    use chrono::DateTime;
 
     /// 建表：`purpose` 可空（对齐生产库历史形状），`deleted_at` 用于软删过滤用例。
     async fn setup_vehicle_requests(pool: &sqlx::PgPool) {
@@ -1509,5 +1522,109 @@ mod tests {
         let (rows, total) = fetch_vehicles(&pool, "all").await;
         assert_eq!(total, 2, "含已删除应统计两条");
         assert_eq!(rows.len(), 2);
+    }
+
+    /// 与 handler 同一份 SQL 执行还原；返回 `None` 等价 handler 的 404 分支。
+    async fn restore_vehicle_row(pool: &sqlx::PgPool, id: Uuid) -> Option<Vehicle> {
+        sqlx::query_as::<_, Vehicle>(RESTORE_VEHICLE_SQL)
+            .bind(id)
+            .fetch_optional(pool)
+            .await
+            .expect("还原 SQL 应可执行")
+    }
+
+    async fn vehicle_deleted_at(pool: &sqlx::PgPool, id: Uuid) -> Option<DateTime<Utc>> {
+        sqlx::query_scalar::<_, Option<DateTime<Utc>>>(
+            "SELECT deleted_at FROM erp.vehicles WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+    }
+
+    /// 还原命中软删行：`deleted_at` 清空，行重新回到在用口径。
+    #[sqlx::test(migrations = false)]
+    async fn restore_vehicle_revives_soft_deleted(pool: sqlx::PgPool) {
+        setup_vehicles(&pool).await;
+        let deleted = insert_vehicle(&pool, "京A00002", true).await;
+
+        let restored = restore_vehicle_row(&pool, deleted)
+            .await
+            .expect("软删车应可还原");
+        assert_eq!(restored.id, deleted);
+        assert_eq!(
+            vehicle_deleted_at(&pool, deleted).await,
+            None,
+            "还原后 deleted_at 必须为 NULL"
+        );
+
+        let (rows, total) = fetch_vehicles(&pool, "active").await;
+        assert_eq!(total, 1, "还原后应回到在用列表");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, deleted);
+
+        let (rows, _) = fetch_vehicles(&pool, "deleted").await;
+        assert!(rows.is_empty(), "还原后不应再出现在回收站");
+    }
+
+    /// 重复还原（与对在用行直接还原）都落到 0 行命中，handler 侧即 404，不会二次改数据。
+    #[sqlx::test(migrations = false)]
+    async fn restore_vehicle_twice_misses_second_time(pool: sqlx::PgPool) {
+        setup_vehicles(&pool).await;
+        let deleted = insert_vehicle(&pool, "京A00002", true).await;
+        let alive = insert_vehicle(&pool, "京A00001", false).await;
+
+        assert!(restore_vehicle_row(&pool, deleted).await.is_some());
+        assert!(
+            restore_vehicle_row(&pool, deleted).await.is_none(),
+            "重复还原必须 0 行命中（404）"
+        );
+        assert!(
+            restore_vehicle_row(&pool, alive).await.is_none(),
+            "对未删除车辆还原必须 0 行命中（404）"
+        );
+
+        let (_, total) = fetch_vehicles(&pool, "active").await;
+        assert_eq!(total, 2, "两次 404 不得改动数据");
+    }
+
+    fn test_claims(permissions: &[&str], is_superuser: bool) -> Claims {
+        Claims {
+            sub: Uuid::new_v4().to_string(),
+            username: "tester".to_string(),
+            role: "tester".to_string(),
+            roles: vec!["tester".to_string()],
+            permissions: permissions.iter().map(|p| p.to_string()).collect(),
+            is_superuser,
+            exp: 0,
+            iat: 0,
+            email: None,
+            department: None,
+            tenant_id: None,
+            department_id: None,
+            position_id: None,
+            position_code: None,
+            must_change_password: false,
+        }
+    }
+
+    /// 回收站视野与还原共用判据：超管或 `erp:delete`，其他权限码一律不放行。
+    #[test]
+    fn recycle_bin_permission_matches_delete_semantics() {
+        assert!(can_manage_vehicle_recycle_bin(&test_claims(&[], true)));
+        assert!(can_manage_vehicle_recycle_bin(&test_claims(
+            &["erp:delete"],
+            false
+        )));
+        assert!(!can_manage_vehicle_recycle_bin(&test_claims(&[], false)));
+        assert!(!can_manage_vehicle_recycle_bin(&test_claims(
+            &["erp:read"],
+            false
+        )));
+        assert!(!can_manage_vehicle_recycle_bin(&test_claims(
+            &["erp:update"],
+            false
+        )));
     }
 }
