@@ -2490,7 +2490,7 @@ jobs:
     env:
       TZ: Asia/Shanghai
       NODE_OPTIONS: '--max-old-space-size=8192'
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: fromJSON('["self-hosted","linux","x64","topems-ci","io"]')
     timeout-minutes: 25
 
     steps:
