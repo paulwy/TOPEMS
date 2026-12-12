@@ -205,7 +205,7 @@ pub async fn list_dict_types(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/dict/dict-types/{id}",
     tag = "Dict",
     params(
@@ -643,7 +643,7 @@ pub async fn list_dict_items(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/dict/dict-items/{id}",
     tag = "Dict",
     params(
@@ -943,7 +943,7 @@ pub async fn delete_dict_item(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/dict/dict-items/batch",
     tag = "Dict",
     request_body = serde_json::Value,
@@ -1027,7 +1027,7 @@ pub async fn batch_create_dict_items(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/dict/dict-types/{dict_type_id}/items/export",
     tag = "Dict",
     params(
