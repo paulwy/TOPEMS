@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T11:58:50.174Z",
+  "generated_at": "2026-12-12T06:23:59.954Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1339,7 +1339,7 @@
         {
           "value": "disabled",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinanceAssetPage.tsx:219",
             "apps/web/src/components/finance/FinanceAssetPage.tsx:167"
@@ -1499,7 +1499,7 @@
           ]
         }
       ],
-      "uncovered_count": 14,
+      "uncovered_count": 13,
       "note": ""
     },
     "gis": {
@@ -6508,7 +6508,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/erp_plugin.rs:483",
+            "svc/erp/src/modules/erp_plugin.rs:485",
             "svc/erp/src/modules/master_data_sync.rs:41"
           ]
         },
@@ -6667,7 +6667,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/erp_plugin.rs:494"
+            "svc/erp/src/modules/erp_plugin.rs:496"
           ]
         },
         {
@@ -7002,8 +7002,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/financial_report_status.rs:39",
-            "svc/finance/src/modules/financial_reports.rs:3126",
-            "svc/finance/src/modules/financial_reports.rs:3186"
+            "svc/finance/src/modules/financial_reports.rs:3128",
+            "svc/finance/src/modules/financial_reports.rs:3188"
           ]
         },
         {
@@ -7032,7 +7032,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:9",
-            "svc/finance/src/modules/financial_reports.rs:1819"
+            "svc/finance/src/modules/financial_reports.rs:1821"
           ]
         },
         {
@@ -7041,7 +7041,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:10",
-            "svc/finance/src/modules/financial_reports.rs:1895"
+            "svc/finance/src/modules/financial_reports.rs:1897"
           ]
         },
         {
@@ -7419,7 +7419,7 @@
           "covered": false,
           "samples": [
             "svc/hrm/src/models/attendance.rs:167",
-            "svc/hrm/src/modules/attendance.rs:1209",
+            "svc/hrm/src/modules/attendance.rs:1210",
             "svc/hrm/src/modules/attendance_status.rs:52"
           ]
         },
@@ -7467,7 +7467,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/attendance.rs:1210",
+            "svc/hrm/src/modules/attendance.rs:1211",
             "svc/hrm/src/modules/attendance_status.rs:53"
           ]
         },
@@ -7730,7 +7730,7 @@
           "covered": true,
           "samples": [
             "svc/integration/src/erp_status.rs:18",
-            "svc/integration/src/handlers/conversion_rules.rs:516",
+            "svc/integration/src/handlers/conversion_rules.rs:526",
             "svc/integration/src/models.rs:625"
           ]
         },
@@ -11934,7 +11934,7 @@
     "backend_services": 29,
     "frontend_values": 529,
     "backend_values": 705,
-    "uncovered_values": 885,
-    "db_constrained_columns": 164
+    "uncovered_values": 884,
+    "db_constrained_columns": 165
   }
 }
