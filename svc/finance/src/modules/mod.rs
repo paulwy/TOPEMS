@@ -8245,7 +8245,7 @@ pub async fn get_opening_balances(
         "finance",
         r#"SELECT id, company_id, subject_code, subject_name, period,
                    debit_balance::float8, credit_balance::float8, tenant_id, created_at, updated_at
-            FROM finance.opening_balances
+            FROM finance.core_finance_account_opening_balances
             WHERE deleted_at IS NULL
               AND ($1::uuid IS NULL OR company_id = $1)
               AND ($2::text IS NULL OR period = $2)
@@ -8265,7 +8265,7 @@ pub async fn get_opening_balances(
         Ok(items) => {
             let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
                 "finance",
-                r#"SELECT COUNT(*) FROM finance.opening_balances
+                r#"SELECT COUNT(*) FROM finance.core_finance_account_opening_balances
                    WHERE deleted_at IS NULL
                      AND ($1::uuid IS NULL OR company_id = $1)
                      AND ($2::text IS NULL OR period = $2)
@@ -8357,7 +8357,7 @@ pub async fn get_opening_balance(
         "finance",
         r#"SELECT id, company_id, subject_code, subject_name, period,
                   debit_balance::float8, credit_balance::float8, tenant_id, created_at, updated_at
-           FROM finance.opening_balances
+           FROM finance.core_finance_account_opening_balances
            WHERE id = $1 AND deleted_at IS NULL"#
     ))
     .bind(id)
@@ -8445,7 +8445,7 @@ pub async fn update_opening_balance(
         sqlx::Error,
     > = sqlx::query_as(only_own_schema_query!(
         "finance",
-        r#"UPDATE finance.opening_balances SET
+        r#"UPDATE finance.core_finance_account_opening_balances SET
                debit_balance = COALESCE($2, debit_balance),
                credit_balance = COALESCE($3, credit_balance),
                subject_name = COALESCE($4, subject_name),
@@ -8518,7 +8518,7 @@ pub async fn delete_opening_balance(
 
     let res = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"UPDATE finance.opening_balances SET deleted_at = NOW()
+        r#"UPDATE finance.core_finance_account_opening_balances SET deleted_at = NOW()
            WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#
     ))
     .bind(id)
@@ -8662,7 +8662,7 @@ pub async fn import_opening_balances(
         };
         let res = sqlx::query(only_own_schema_query!(
             "finance",
-            r#"INSERT INTO finance.opening_balances
+            r#"INSERT INTO finance.core_finance_account_opening_balances
                 (id, company_id, subject_code, subject_name, period, debit_balance, credit_balance, account_id, tenant_id, created_at, updated_at)
                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())"#
         ))
@@ -8797,7 +8797,7 @@ pub async fn create_opening_balances(
     let now = Utc::now();
     let res = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"INSERT INTO finance.opening_balances
+        r#"INSERT INTO finance.core_finance_account_opening_balances
             (id, company_id, subject_code, subject_name, period, debit_balance, credit_balance, account_id, tenant_id, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)"#
     ))
@@ -8916,7 +8916,7 @@ pub async fn set_opening_balance(
     // 覆盖式更新：先软删旧行，再插入新行；软删失败必须中止，否则旧行仍在会与新行重复计入期初
     let del_res = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"UPDATE finance.opening_balances SET deleted_at = NOW()
+        r#"UPDATE finance.core_finance_account_opening_balances SET deleted_at = NOW()
            WHERE tenant_id = $1 AND subject_code = $2 AND period = $3 AND company_id = $4"#
     ))
     .bind(tenant_id)
@@ -8934,7 +8934,7 @@ pub async fn set_opening_balance(
     let now = Utc::now();
     let res = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"INSERT INTO finance.opening_balances
+        r#"INSERT INTO finance.core_finance_account_opening_balances
             (id, company_id, subject_code, subject_name, period, debit_balance, credit_balance, account_id, tenant_id, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $11, $8, $9, $10)"#
     ))
@@ -9010,10 +9010,10 @@ pub async fn carry_forward_opening_balance(
 
     let res = sqlx::query(only_own_schema_query!(
         "finance",
-        r#"INSERT INTO finance.opening_balances
+        r#"INSERT INTO finance.core_finance_account_opening_balances
             (id, company_id, subject_code, subject_name, period, debit_balance, credit_balance, account_id, tenant_id, created_at, updated_at)
            SELECT gen_random_uuid(), company_id, subject_code, subject_name, $1, debit_balance, credit_balance, account_id, tenant_id, NOW(), NOW()
-           FROM finance.opening_balances
+           FROM finance.core_finance_account_opening_balances
            WHERE period = $2 AND deleted_at IS NULL
              AND ($3::uuid IS NULL OR company_id = $3)
            ON CONFLICT DO NOTHING"#
