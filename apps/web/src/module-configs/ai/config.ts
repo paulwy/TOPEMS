@@ -260,7 +260,7 @@ const copilotFaqRoute: RouteConfigV2 = {
     'CopilotFaqAdminPage'
   ),
   module: 'ai',
-  code: 'ai-copilot-faq',
+  code: 'ai-copilotFaq',
   get title() {
     return i18n.t('ai.nav.ai-copilotFaq');
   },
