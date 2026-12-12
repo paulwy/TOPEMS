@@ -110,6 +110,8 @@ export interface InboundOrder {
   created_by?: string;
   updated_by?: string;
   approved_by?: string;
+  /** 审批人显示名（后端按 IAM 用户目录解析；缺失时前端回退 approved_by） */
+  approved_by_name?: string;
   approved_at?: string;
   organization_id?: string;
   created_at: string;
@@ -776,6 +778,8 @@ export interface TransferOrder {
   remarks?: string;
   created_by?: string;
   approved_by?: string;
+  /** 审批人显示名（后端按 IAM 用户目录解析；缺失时前端回退 approved_by） */
+  approved_by_name?: string;
   approved_at?: string;
   shipped_by?: string;
   shipped_at?: string;
