@@ -4013,6 +4013,38 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   `check-empty-handlers --gate` hits 0。
 - spec 4261 paths / 5789 ops（较第 154 批的 4260/5787，是并行会话合入新端点所致）。
 
+## 第一百五十六批（BI 下钻/上卷空 data 假成功 → 501，PR #1607）
+
+### 发现项
+
+`svc/analytics/src/modules/bi/data_drilldown.rs`：
+
+- `POST /api/bi/drilldown/drill-down`、`POST /api/bi/drilldown/roll-up` 在校验路径与层级、
+  写入 `analytics_drilldown_history` 后，返回 `success: true` + `"data": []`。
+  前端拿到空表会以为「这一级本来就没数据」，而 history 已落库，二者互相背书成「钻取成功」。
+- 库内只有 `analytics_drilldown_paths` / `analytics_drilldown_history`，没有按维度聚合的
+  明细事实表，`data` 无法真实生成。
+
+### 处理
+
+- 新增 `not_implemented(message)`（`StatusCode::NOT_IMPLEMENTED` + `success:false` / `data:null` / `code:501`）。
+- 两个 handler 在 404/层级边界校验后直接 501，message 说明「明细数据尚未接入，本次未记录」；
+  不再写一条并未真正发生的钻取历史。
+- 注解与 spec：去掉 200，补 501（400/404/500 保留为真实分支）。
+- 单测 `not_implemented_is_501_with_honest_body`。
+
+### 判据取舍
+
+- 不伪造聚合查询：没有明细事实表就没有可返回的行，501 是诚实结论（与 150/151/155 批一致）。
+- 前端 `DrilldownPathPage` 走 `extractErrorMessage`，501 会显示明确原因，而不是空表格。
+
+### 结论
+
+- `cargo check -p topems-analytics` 0 error / 0 warning；`cargo fmt` PASS；
+  `--lib data_drilldown` 1 passed；501 门禁双向 0（5811 handler）；
+  `spec-operation-id-check` 5789 唯一；`check-route-annotation-paths.py` 一致；
+  spec 4261 paths / 5789 ops。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
