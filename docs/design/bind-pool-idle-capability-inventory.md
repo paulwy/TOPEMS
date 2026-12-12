@@ -2265,3 +2265,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `svc/unified-core/src/modules/flow/history.rs`（4）与 `record.rs`（2）此前返回 `success:true` + 空数组/null，且 6 条路径已在 `routes/flow.rs:296-311` 挂载；现统一 `ApiResponse::not_implemented` 真 501 + `utoipa` 501，`docs/api/openapi.json` 同步 6 个 op（4260/5787 不变）。
 - 未接真实查询的理由：`history` 数据源口径未定（终态实例 vs `flow.audit_logs`）、`records` 与 `flow/approval.rs` 的 `/approvals*` 重复；两者都需 `TenantScope` + `RlsTxnCell` 通道，独立批次做。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0；501 门禁双向 0。
+
+## v378（integration 转换规则执行接真实字段映射，585/580，PR #1582）
+
+- `svc/integration/src/handlers/conversion_rules.rs::execute_conversion_rule_api` 此前不解析 `field_mappings`，直接回 `success:true` + `target_record_id=Uuid::new_v4()` + `target_data=请求原文` 并写 completed；现改为 `ConversionEngine::can_execute` + `execute`（`FieldMapper::parse_field_mappings`/`apply_mappings`），单次 INSERT 最终状态，`target_record_id` 保持 NULL，message 明示「目标系统写入尚未接入」。
+- `cargo test -p topems-integration --lib rule_engine` 14 passed；`cargo check` 0 warning；501 门禁双向 0；spec 未变（4260/5787）。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。

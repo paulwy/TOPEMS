@@ -14,6 +14,7 @@ use crate::conversion_rules::{
     ExecuteConversionResponse, RuleStatus, TriggerType, UpdateConversionRuleRequest,
 };
 use crate::models::AppState;
+use crate::rule_engine::ConversionEngine;
 
 #[utoipa::path(
     get,
@@ -393,21 +394,41 @@ pub async fn execute_conversion_rule_api(
         return ApiResponse::bad_request("Conversion rule is not enabled");
     }
 
-    let execution_id = Uuid::new_v4();
-    let now = Utc::now();
+    // 第 152 批：接真实字段映射（FieldMapper）。此前这里直接回 `success: true` +
+    // `target_record_id = Uuid::new_v4()` + `target_data = 请求原文`，并把 completed 写回执行表
+    // —— 没有做任何映射，只是把请求抄了一遍。
+    if !ConversionEngine::can_execute(&rule, &req.source_data) {
+        return ApiResponse::bad_request("规则未启用、状态非 active 或触发条件不满足，未执行");
+    }
 
-    if let Err(e) = sqlx::query(
-        only_own_schema_query!("integration", "INSERT INTO integration.conversion_executions (id, rule_id, rule_code, source_record_id, source_data, status, created_at, tenant_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"),
-    )
-    .bind(execution_id)
-    .bind(rule.id)
-    .bind(&rule.code)
-    .bind(&req.source_record_id)
-    .bind(&req.source_data)
-    .bind("running")
-    .bind(now)
-    .bind(rule.tenant_id)
+    let execution = match ConversionEngine::execute(&rule, &req.source_record_id, &req.source_data)
+    {
+        Ok(execution) => execution,
+        Err(e) => {
+            tracing::error!("字段映射执行失败: {:?}", e);
+            return ApiResponse::unprocessable("字段映射执行失败，请检查规则的 field_mappings");
+        }
+    };
+
+    if let Err(e) = sqlx::query(only_own_schema_query!(
+        "integration",
+        "INSERT INTO integration.conversion_executions (id, tenant_id, rule_id, rule_code, source_record_id, target_record_id, source_data, target_data, status, retry_count, started_at, completed_at, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)"
+    ))
+    .bind(execution.id)
+    .bind(execution.tenant_id)
+    .bind(execution.rule_id)
+    .bind(&execution.rule_code)
+    .bind(&execution.source_record_id)
+    // 目标系统写入未接入：target_record_id 保持 NULL，不回填编造 UUID。
+    .bind(Option::<String>::None)
+    .bind(&execution.source_data)
+    .bind(&execution.target_data)
+    .bind(&execution.status)
+    .bind(execution.retry_count)
+    .bind(execution.started_at)
+    .bind(execution.completed_at)
+    .bind(execution.created_at)
     .execute(&mut scope)
     .await
     {
@@ -417,32 +438,15 @@ pub async fn execute_conversion_rule_api(
     }
 
     let response = ExecuteConversionResponse {
-        execution_id,
+        execution_id: execution.id,
         success: true,
-        target_record_id: Some(Uuid::new_v4().to_string()),
-        target_data: Some(req.source_data),
-        message: "Conversion executed successfully".to_string(),
+        target_record_id: None,
+        target_data: execution.target_data,
+        message: "字段映射已完成；目标系统写入尚未接入，target_record_id 为空".to_string(),
         error_message: None,
     };
 
-    if let Err(e) = sqlx::query(
-        only_own_schema_query!("integration", "UPDATE integration.conversion_executions SET status = $1, completed_at = $2, target_record_id = $3, target_data = $4
-         WHERE id = $5 "),
-    )
-    .bind("completed")
-    .bind(now)
-    .bind(&response.target_record_id)
-    .bind(&response.target_data)
-    .bind(execution_id)
-    .execute(&mut scope)
-    .await
-    {
-        tracing::error!("回写转换执行结果失败: {}", e);
-        let _ = scope.rollback().await;
-        return ApiResponse::from(TopemsError::internal("回写转换执行结果失败", e));
-    }
-
-    ApiResponse::success(response, "Conversion executed successfully")
+    ApiResponse::success(response, "Conversion mapping executed")
 }
 
 #[utoipa::path(
