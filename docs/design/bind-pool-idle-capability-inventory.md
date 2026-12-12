@@ -2253,3 +2253,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `svc/ehs/src/modules/data_sync.rs` 的 `sync_accident_to_lims_alias`（`/api/ehs/sync/to-lims`）与 `sync_hazard_to_qms_alias`（`/api/ehs/sync/to-qms`）补 501；`docs/api/openapi.json` 同步写回 2 个 op（paths/ops 4260/5787 不变，rebase 后 main 口径）。
 - 新增 `scripts/ci/check-501-contract-coverage.py`（双向判据 + `--selftest`，同文件闭包），挂 ci.yml 静态检查组合与 `run-gate-selftests.sh`；覆盖率基线 70/70。
 - 池 585 / 580 / P0 0 / P1 2；写静默清单 0 处 / 0 文件；DB 静默 0 处 / 0 文件。
+
+## v376（plugin-registry 自动化升级 7 个 handler 改真实 501，585/580，PR #1575）
+
+- `svc/plugin-registry/src/modules/plugin/handlers/automated_upgrade.rs` 的升级计划查询/配置、升级队列/入队/取消、批量升级、升级历史 7 个 handler 此前返回编造对象（`Uuid::new_v4()` 计划、`erp`/`hrm` 假队列项、无条件 `success: true`、两条假 completed 历史），现统一改 501 + `CoreResponse::error` 并补 `utoipa` 501；`docs/api/openapi.json` 同步 7 个 op（paths/ops 4260/5787 不变）。
+- 无前端调用方、无 `plugin_upgrade_*` 表，故不实现执行器；复用 `check-501-contract-coverage.py`，双向 0 漂移（5809 handler）。
+- 池 585 / 580 / P0 0 / P1 2；写静默清单 0 处 / 0 文件；DB 静默 0 处 / 0 文件。

@@ -3780,6 +3780,39 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   全 PASS，`run-gate-selftests.sh` 100 项自证通过，覆盖率账本 PASS（pre-push 70/70、CI 脚本 64/64）。
 - 写静默清单 0 处 / 0 文件；DB 静默 0 处 / 0 文件；池 v375 585 / 580 / P0 0 / P1 2。
 
+## 第一百五十批（plugin-registry 自动化升级 501，PR #1575）
+
+### 发现项
+
+`svc/plugin-registry/src/modules/plugin/handlers/automated_upgrade.rs` 的 7 个 handler 全是「不查库、不执行、只编造」的假成功：
+
+- `get_upgrade_schedule` 固定返回一条 `Uuid::new_v4()` + MaintenanceWindow + `auto_rollback: true` 的「已配置」计划；
+- `configure_upgrade_schedule` 把请求原样回显成一条「已配置」计划（`created_at` 现造）；
+- `get_upgrade_queue` 固定返回 `erp 1.2.0 Pending` / `hrm 1.1.0 Scheduled` 两条假队列项；
+- `add_to_upgrade_queue` 用请求里的字符串 + `Uuid::new_v4()` 造一条 Pending 项，回「已入队」；
+- `cancel_upgrade_queue_item` 不查状态直接回 `{"status":"cancelled"}`；
+- `batch_upgrade` 对每个插件无条件 `success: true`，并回填新造的 `task_id`；
+- `get_upgrade_history` 固定返回两条 `completed` 记录（含 900s / 1200s 时长）。
+
+全仓无前端调用（只有 `packages/shared-types/src/generated/openapi.d.ts` 生成物里出现路径），也没有 `plugin_upgrade_*` 表：`database/migrations` 里 `upgrade_queue` / `upgrade_schedule` 命中 0。
+
+### 处理
+
+- 7 个 handler 统一改 `(StatusCode::NOT_IMPLEMENTED, Json(CoreResponse::error(...)))`，文案逐条写明「插件自动化升级（升级计划查询/计划配置/升级队列/入队/队列取消/批量升级/升级历史）尚未启用」，保留 `tracing::warn!`。
+- `#[utoipa::path]` 每处补 `(status = 501, description = ...)`；`docs/api/openapi.json` 同步 7 个 op 的 501（paths/ops 仍 4260/5787，单行紧凑、无结尾换行）。
+- 不新增门禁，复用第 149 批的 `check-501-contract-coverage.py`：扫描 5809 handler、双向 0 漂移。
+
+### 判据取舍
+
+- 本批**不**去实现执行器（计划持久化 + 队列调度 + 版本装卸 + 回滚窗口），那需要 `plugin_upgrade_schedule` / `plugin_upgrade_queue` / `plugin_upgrade_history` 三张表和调度器，属独立立项；在表与执行器都缺位时返回 200 + 编造对象，正是「把失败伪装成成功」最坏的一种。
+- 也不按 `conversion_rules` 的旧口径「只登记不动」：那条登记的前提是端点有真实副作用（写 `conversion_executions`）只是结果假；这里连写都没有，改成 501 不破坏任何数据路径，也不改变前端行为（无调用方）。
+- 501 是当前可交付的最诚实状态：网关与前端能明确区分「未启用」与「成功但空数据」，`ErrorBoundary` 侧按 5xx 走可读化分支（第 57 批）。
+
+### 结论
+
+- 实现侧 501 ⇄ 契约侧 501 双向 0；`check-api-coverage.cjs`、`check-openapi-coverage.cjs`、`check-route-annotation-paths.py`、`check-silent-fallback.mjs`（db_hits=0）、`check-empty-handlers.mjs --gate` 全 PASS。
+- 带编造数据的「假成功」在 plugin-registry 自动化升级一组彻底清零；仍登记的假实现（`integration/handlers/conversion_rules.rs::execute_conversion_rule_api`、`flow/history.rs`、`flow/record.rs`、`iam/auth.rs` 密码策略）不受本批影响。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
