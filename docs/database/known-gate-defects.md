@@ -520,3 +520,11 @@
 - **实测**：标记修正后 `Gate ST` 在 `topems-win-02` 由 `failure` 转 `success`（6 项 `--selftest` 首次真正执行），`#1468` 的 `ci-fast` 随之 `pass`。
 - **与 K46 的关系**：K46 记的是「`._*` 残留导致 `Access to the path ... is denied`」，本条记的是「键形态与 `<key>.completed` 内容不匹配导致 `Failed to download archive`」——都表现为 `Set up job` 阶段红，但一个是有权限报错、一个是无报错只有下载超时，判据不同、修法不同。
 - **边界**：`github/codeql-action@v3` 体量大（数十 MB）暂不预置，只服务 code scanning，不在 PR 必过链路；runner 会按当轮 job 的 `uses:` 清理 `_actions`，所以这套预置需要在每轮 job 前重铺，脚本 `distact4.sh` 可重复执行。
+
+## K51 required check 与 workflow 级 `paths-ignore` 互斥：纯文档 PR 永远拿不到 `ci-fast` —— RESOLVED（2026-12-12 登记并修复）
+
+- **现象**：`#1468` 收缩成纯文档改动（`docs/ci/lan-mirror.md` + `known-gate-defects.md`，`+86/−0`）后，推送新 head 却**没有任何 CI run 被创建**，`gh pr checks` 里 `ci-fast` 不存在，PR 状态停在 `BLOCKED`（`reviewDecision=APPROVED`、`mergeable=MERGEABLE`）。
+- **根因**：`ci.yml` 的 `pull_request` 触发器带 `paths-ignore: ['**.md','docs/**',...]`。命中的 PR **整条 workflow 不运行**；而 `ci-fast` 是 `main` 分支保护的 required check（`gh api repos/.../branches/main/protection` 实测 `req=["ci-fast"]`），required check 不产生 ≠ 通过，GitHub 一律按未满足处理。于是「省 runner 资源」的过滤把「能合并」这件事本身卡死。
+- **判定法**：PR 改动只落在 `**.md`/`docs/**`，`gh run list --branch <branch>` 里看不到同 head 的 `CI` run，且 `gh pr checks` 无 `ci-fast` 条目 → 本条。区别于 K39（托管 runner checkout 超时）与 K50（action 下载超时）：那两条 run 是存在的、job 也是存在的。
+- **处置**：删掉 `pull_request` 下的 `paths-ignore`，**只保留 push 到 main 的**（那里没有 required check）。省算力改由 job 级判据承担——重活本来就全部 gate 在 `changes`（`dorny/paths-filter`）的 `rust`/`frontend`/`ci`/`migration` 输出上，文档 PR 下它们自动 skip，`ci-fast`（`if: always()` + 需要这些 job）仍会被创建并给出 `success`。
+- **边界**：不改 `changes` 的过滤规则、不缩小任何 job 的判据；纯文档 PR 的代价是多出 `changes` + 几个秒级聚合 job 的调度。
