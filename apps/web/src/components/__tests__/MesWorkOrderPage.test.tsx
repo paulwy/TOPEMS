@@ -347,6 +347,8 @@ describe('MesWorkOrderPage（redesign 形态：ListPageTemplate + 4 StatTile + T
       '',
       1,
       10,
+      // 末位是每页起点游标（服务端游标分页），首页为 null
+      null,
     ]);
 
     const toolbar = render(<>{mockListPage.mock.calls.at(-1)[0].toolbar}</>);
@@ -362,6 +364,7 @@ describe('MesWorkOrderPage（redesign 形态：ListPageTemplate + 4 StatTile + T
         '',
         1,
         10,
+        null,
       ]);
     });
     // 状态交给后端后，前端不再裁剪数据（旧实现这里会只剩 1 条）

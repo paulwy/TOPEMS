@@ -112,7 +112,12 @@ const CustomerCreatePage: React.FC = () => {
   const handleSubmit = useCallback(
     async (data: unknown) => {
       const formData = data as CustomerFormData;
-      await createMutation.mutateAsync(formData);
+      try {
+        await createMutation.mutateAsync(formData);
+      } catch {
+        // 失败提示与日志由 mutation 的 onError 统一处理；
+        // 这里必须吞掉 reject，否则表单提交会抛未处理的 Promise 拒绝。
+      }
     },
     [createMutation]
   );

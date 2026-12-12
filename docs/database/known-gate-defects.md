@@ -551,3 +551,24 @@
 - **根因三（条件删除，不是快照过期）**：`20261201000000_rls_catalog_write_guard_and_null_backfill.sql` 对这 5 条策略是**条件 DROP**——先 `SELECT count(*) ... WHERE tenant_id IS NULL OR tenant_id = 零UUID`，**为 0 才删，非 0 就 `RAISE NOTICE` 保留**。门禁库是空数据 + 前向补齐，命中「为 0」→ 5 条全删；`drill:anchor` 的恢复顺序下判定走「保留」→ 同一份快照 `992/992 PASS`。
 - **判定法**：同一份 `rls_policy_expected.json` 在 `drill:anchor` 的演练库上 `表 924 / 策略 992 → PASS`，而在「空数据前向重建」的门禁库上是 `924 / 988 → FAILED 6`，且差额正好是这 5 条 + 1 条 → 本条。不要据此执行 `MIGRATION_DRILL_WRITE_POLICY_SNAPSHOT=1` 刷新快照：那会把「数据条件」固化成期望，下次有公共行时又反过来红。
 - **边界**：RLS 快照一律以 `drill:anchor` 为准，`topems_gate` 只当只读漂移目标；`20261004000001`（MIG-001 乱序 skeleton）在演进库上保持 pending 不补投——重放会与已建的 `public.qa_lab_tasks` 冲突，这是 `drill:zero` 档存在的理由。
+## K54 `permission-matrix-guard` 的 R3 棘轮与 39 条 admin-only 注释缺失 —— RESOLVED（2026-12-12 登记并修复，#1508）
+
+- **现象**：`#1496` 把 PR 的前端测试切到托管 `ubuntu-latest` 后，`Frontend Tests` 第一次真跑，`apps/web/src/__tests__/permission-matrix-guard.test.ts` 直接红在 `R3`：main 的棘轮写 `8`，`node scripts/ci/perm-matrix-toolkit.cjs ci-report --fail-on-warn` 实测 `R3=39`。此前这条守卫在 PR 上从未执行（matrix 名未解析，5 个分片一律 SKIPPED），棘轮 8 是更早手工记录的历史值。
+- **判定**：39 条全部是 `utoipa::path` 已声明 `security(... = ["admin:..."])`、函数体缺显式 `// gate: admin-only` 注解的 WARN 级命中，不是越权或权限缺失（R1/R2 均为 0）。
+- **处置**：**不抬基线**，改为补齐注解——在 39 个 handler 的 `#[utoipa::path]` 上一行加 `// gate: admin-only`：
+  - `svc/portal/src/modules/graphql_admin_ops.rs` 31 条；
+  - `svc/finance/src/modules/cqrs_routes.rs` 2 + `forecast_v53.rs` 1；
+  - `svc/server/src/modules/subscription_module.rs` 2；
+  - `svc/portal/src/modules/announcements.rs` 1 + `monitoring.rs` 1；
+  - `svc/unified-core/src/middleware/versioning.rs` 1。
+  补完后 `ci-report --fail-on-warn` 返回 `R3=0`，守卫棘轮保持 `R3=8` 不变，后续只许降不许升。
+- **验证**：`node scripts/ci/perm-matrix-toolkit.cjs ci-report --fail-on-warn` rc=0、`R1..R7` 全为 0；`apps/web` 下 `./node_modules/.bin/vitest run src/__tests__/permission-matrix-guard.test.ts` 通过。
+- **边界**：不动 `perm-matrix-toolkit.cjs` 的判据，不放宽 R1/R2/R4/R5/R6。
+
+## K55 PR 的 `Gate · DB integration tests` 在 Initialize shared test schema 就挂：`schema "plugin_finance" does not exist` —— RESOLVED（2026-12-12 登记并修复，#1508）
+
+- **现象**：PR 的 db-tests 每次都在 `Initialize shared test schema (baseline + forward + grants)` 失败（job 150486541490 / run 48926470710），日志 `ERROR: schema "plugin_finance" does not exist ... CREATE TABLE plugin_finance.accounting_subjects`。
+- **根因**：CI 按「`bootstrap_schemas.sql` 是 schema 唯一创建入口」把基线 dump 的 `CREATE SCHEMA` 行全部过滤掉，schema 全靠 bootstrap 预置；而 bootstrap 的 `plugin_*` 序列从 `plugin_erp` 直接跳到 `plugin_gis`，漏了 `plugin_finance`（生产基线 `prod_schema_20261117235500.sql.gz` 有它的建 schema 与 106 处引用）。集合比对：`dump - bootstrap = {plugin_finance}`，其余 57 个都在。与具体 PR 改动无关，任何 PR 都会红；main 上 db-tests 走 `skipped` 所以不外露。
+- **处置**：`database/scripts/bootstrap_schemas.sql` 在 `plugin_erp` 之后补幂等 `CREATE SCHEMA IF NOT EXISTS plugin_finance AUTHORIZATION topems_owner;`。
+- **防复发**：`scripts/db/check-baseline-schema-drift.py`（前言比对 dump 的 schema 集合与 bootstrap 的预置集合，缺项即失败并打印），已接在 db-tests 的 Initialize 步骤开头。只查「dump 有 bootstrap 无」，bootstrap 多建的预留 schema（public/archive/file/im/monitor 等）允许。
+- **边界**：不动基线 dump（生产快照）、不改过滤口径、不把 `CREATE SCHEMA` 放回迁移（`apply-pending.sh` 会拒）。

@@ -1422,6 +1422,7 @@ fn map_retrain_error(e: sqlx::Error) -> ApiResponse<PredictionModelRecord> {
     }
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:admin"])),

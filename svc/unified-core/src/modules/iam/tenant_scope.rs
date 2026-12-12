@@ -546,6 +546,10 @@ mod tests {
 
     #[test]
     fn tenant_admin_cannot_grant_platform_or_unowned_codes() {
+        // PLATFORM_PREFIXES 是进程级 OnceLock：不显式播种时 is_platform_code 走
+        // fail-closed，会把 finance:budget:read 也判成平台码，本用例就变成
+        // 「看别的用例有没有先跑到播种」的顺序相关 flake。这里自己播一次。
+        seed_platform_prefixes_for_test();
         let tenant_admin = claims(
             &[TENANT_USER_WRITE, "finance:budget:read"],
             Some("00000000-0000-0000-0000-000000000001"),

@@ -135,13 +135,21 @@ concurrency:
   # 并给出结论，过期排队由 15 分钟一次的清扫器收敛。
   cancel-in-progress: false
 
-# [K38 · 2026-12-11] PR 事件一律走托管 ubuntu-latest，自建池只承接 push / schedule / dispatch。
-# 根因：自建 lane 上 actions/checkout 取 refs/pull/N/merge 持续 `upload-pack: not our ref`
-# （09:16–09:22 连续 7 failure / 2 success，重试 3 次均失败），而 push 事件取真实分支 ref 正常；
-# 宿主 CONNECT 代理对不同 ref 形态的行为不一致，短期无法在 workflow 侧收敛。
-# 取舍：自建池的价值在重活（cargo-check / rust-test / Docker 矩阵），本就在 push 与夜间全量里跑；
-# PR 的快速反馈（Glossary / Detect Changes / Gitleaks）交还托管换确定性。
-# 恢复办法：把各 job 的 runs-on 表达式换回标签数组 `[self-hosted, linux, x64, topems-ci, lane-N]`。
+# [K38 · 2026-12-11，已被 K54 取代] 曾把 PR 事件整体押到托管 ubuntu-latest，根因是自建 lane 上
+# actions/checkout 取 refs/pull/N/merge 持续 `upload-pack: not our ref`（09:16–09:22 连续 7 failure / 2 success）。
+# 该根因已由 K48 消除：47 处 actions/checkout 全部显式 `ref: github.event.pull_request.head.sha`
+# （2026-12-12 核对为 47/47 覆盖），不再依赖 GitHub 现场合成的 merge ref。
+# [K54 · 2026-12-12] 而「PR 全押托管」在 K52/K53 这轮暴露了新瓶颈：一条 PR run 37~49 个 job 全要托管槽，
+# 仓内 16 条 queued run 叠上去后 20 并发被吃满——实测一条 run 停在 10 completed / 27 queued 超过 8 分钟
+# 零推进，db-tests、frontend-coverage 这类 20~30 分钟的活把队列压成小时级（托管冷编译它们本来也超时：
+# OpenAPI 曾放宽到 80 分钟、Frontend Coverage 到 25 分钟）。故 PR 事件重新分层：
+#   * 重型（heavy: rust-*/cargo-*/mes-online-check；io: db-tests/frontend-*/migration/e2e 类；
+#     另加 openapi / runtime-sql-contract / seed-quality / core-menu-tenant / gate-selftest）
+#     PR 也走自建对应 lane，吃本地常驻缓存与常驻工具链。
+#   * 托管保留：changes（最先跑、必须最快）、lane-1/lane-2 的分钟级静态门禁、tail 收尾
+#     （quality-gate / ci-fast）、ci-converge —— 即「监控池子的 job 不能依赖池子可用」（K39/K43）。
+# 回退单个 job：把 runs-on 换回
+#   `${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","<lane>"]') }}`
 
 env:
   # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
@@ -356,7 +364,7 @@ jobs:
     name: Rust Smoke (Phase 1.0 — 5 standalone services)
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","heavy"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 45
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
@@ -401,7 +409,7 @@ jobs:
     name: Rust Lint
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","heavy"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -463,7 +471,7 @@ jobs:
     name: 表单值门禁（译名当值 / schema 棘轮）
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -756,7 +764,7 @@ jobs:
     name: Gate L · cargo check --workspace --all-targets -D warnings
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","heavy"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -780,7 +788,7 @@ jobs:
     name: Gate · mes online compile (real schema snapshot)
     needs: changes
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","heavy"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 40
     services:
       postgres:
@@ -828,7 +836,7 @@ jobs:
     name: Gate · DB integration tests (db-tests feature)
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 45
     services:
       postgres:
@@ -894,6 +902,10 @@ jobs:
           for f in "$SCHEMA" "$LEDGER" "$DATA"; do
             test -f "$f" || { echo "FAIL: 缺基线资产 $f" >&2; exit 1; }
           done
+          # 基线与 bootstrap_schemas.sql 的 schema 清单必须一致：dump 回放时 CREATE SCHEMA 被过滤，
+          # schema 只认 bootstrap 一个入口，漂移会在 `CREATE TABLE <缺的 schema>.*` 上以 42P01 暴露
+          # （K53：plugin_finance 漏建即此形态）。这里前置成毫秒级比对，不再等回放报错。
+          python3 scripts/db/check-baseline-schema-drift.py
           # 迁移 GRANT/OWNER 依赖的 NOLOGIN 角色（幂等）。
           psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
             || psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "CREATE ROLE topems_app NOLOGIN;"
@@ -995,7 +1007,7 @@ jobs:
     name: Gate · runtime SQL contract (all 29 crates)
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-1"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
     timeout-minutes: 45
     services:
       postgres:
@@ -1069,7 +1081,7 @@ jobs:
     name: Gate · seed-quality (transaction/idempotency/prod-guard)
     needs: changes
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-1"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1095,7 +1107,7 @@ jobs:
     name: Gate · core-menu global tenant (IS NULL)
     needs: changes
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-1"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1118,7 +1130,7 @@ jobs:
     name: Cargo Test (V251 blocking)
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","heavy"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 30
     # V251: 已连续 3 版守绿，切换为 blocking
     # V278+: shared-bootstrap default_init_db 单元测试需要真实 PostgreSQL 连接
@@ -1172,7 +1184,7 @@ jobs:
     name: Rust Tests
     needs: [changes, rust-lint, cargo-check]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","heavy"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 60
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
@@ -1278,6 +1290,11 @@ jobs:
           echo "args=$ARGS" >> "$GITHUB_OUTPUT"
           echo "[rust-affected] $ARGS"
 
+      - name: Build mcp-stdio binary
+        # svc/ai/tests/mcp_stdio_integration.rs 用运行期解析二进制：`cargo nextest` 不设置
+        # CARGO_BIN_EXE_*，只能回落到 profile 目录里已构建的 bin 产物，必须显式构建（K52）。
+        run: cargo build -p topems-ai --bin mcp-stdio
+
       - name: Build tests with nextest
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
@@ -1326,7 +1343,7 @@ jobs:
     # 都会触发一次，等于把最贵的作业放在最容易重复消费的位置。正确性由 cargo-check /
     # Rust Tests / db-tests 在 PR 上守，覆盖率回归交给夜间 schedule + 手动 dispatch。
     if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","heavy"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     timeout-minutes: 110
     services:
       postgres:
@@ -1538,7 +1555,7 @@ jobs:
     name: Frontend Gate (lint + design tokens)
     needs: changes
     if: ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -1704,7 +1721,7 @@ jobs:
     name: OpenAPI Contract Gate（W6-C）
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -2363,7 +2380,7 @@ jobs:
     name: Frontend Type Check
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
@@ -2432,7 +2449,7 @@ jobs:
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     env:
       TZ: Asia/Shanghai
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -2477,6 +2494,11 @@ jobs:
         run: node scripts/patch-react-transition-group.cjs
 
       - name: Run tests (${{ matrix.name }})
+        env:
+          # 托管 runner 只有 4 vCPU，默认每核一个 fork 会把单 worker 的堆顶到上限
+          # （`FATAL ERROR: Reached heap limit`）。vitest.config.ts 的 maxWorkers 只读
+          # 这个变量，不在这里注入就等于没限流（K52）。
+          TOPEMS_VITEST_MAX_WORKERS: "2"
         run: pnpm --filter topems-portal ${{ matrix.cmd }}
 
   # ──────────────────────────────────────────────────────────────────────────
@@ -2492,7 +2514,7 @@ jobs:
     env:
       TZ: Asia/Shanghai
       NODE_OPTIONS: '--max-old-space-size=8192'
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 25
 
     steps:
@@ -2610,7 +2632,7 @@ jobs:
     name: Frontend Build & Bundle Check
     needs: [changes, frontend-gate, frontend-typecheck]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 10
 
     steps:
@@ -2705,7 +2727,7 @@ jobs:
     name: Lighthouse Performance Audit
     needs: [changes, frontend-build]
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 15
 
     steps:
@@ -2786,7 +2808,7 @@ jobs:
     name: Security Scan
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -2872,7 +2894,7 @@ jobs:
     name: Migration Up-Down-Up Test
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 30
     env:
       POSTGRES_VERSION: '16'
@@ -3090,7 +3112,7 @@ jobs:
     name: Gate · HRM setup API smoke (baseline rebuild)
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.hrm == 'true' && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 30
     env:
       # 本作业不使用 sccache，覆盖全局 RUSTC_WRAPPER，避免 Setup Rust 未安装 sccache 时构建失败。
@@ -3374,7 +3396,7 @@ jobs:
   gate-selftest:
     name: Gate ST · 门禁自证（6 条 --selftest + 覆盖率基线）
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
     timeout-minutes: 20
     env:
       # [K38] 本 job 不安装 sccache；全局 RUSTC_WRAPPER=sccache 会让 rust-affected 的
@@ -3502,7 +3524,7 @@ jobs:
           echo "| Slow DB Startup Test (regression · V278) | ${{ needs.slow-db-startup-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Gate (lint + design tokens) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Type Check | ${{ needs.frontend-typecheck.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Tests (9 shards) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Tests (5 shards) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3660,7 +3682,7 @@ jobs:
     name: Slow DB Startup Test (regression)
     needs: [changes, schema-defense-gate]
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (always() && needs.changes.result == 'success' && (needs.changes.outputs.ci == 'true' || github.event_name == 'schedule') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","io"]') }}
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 5
     steps:
       - name: Checkout code

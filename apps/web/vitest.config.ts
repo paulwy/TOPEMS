@@ -179,8 +179,13 @@ export default defineConfig({
     environment: 'jsdom',
     css: false,
     // ── 全局默认配置（projects 继承） ────────────────────────────
-    // CI 已分 8 片并行运行 component 测试，本地无需强制串行。
-    // maxWorkers/fileParallelism 留空使用 vitest 默认值（CPU 核数）。
+    // CI 已分 5 片并行运行 component 测试，本地无需强制串行。
+    // 默认 maxWorkers = CPU 核数；托管 runner 只有 4 vCPU，每核一个 fork
+    // 会把单个 worker 的堆顶到上限，触发 `FATAL ERROR: Reached heap limit`。
+    // 用 TOPEMS_VITEST_MAX_WORKERS 显式限并发（CI shard job 设 2）。
+    maxWorkers: process.env.TOPEMS_VITEST_MAX_WORKERS
+      ? Number(process.env.TOPEMS_VITEST_MAX_WORKERS)
+      : undefined,
     pool: 'forks',
     exclude: [
       '**/node_modules/**',
