@@ -304,6 +304,10 @@ const MesWorkOrderPage: React.FC = () => {
   });
 
   // 记录每页起点游标：满页且后端给了 next_cursor，才把下一页起点写入栈；末页截断后续缓存
+  //
+  // 无变化时必须原样返回 prev：本 effect 依赖 `data` 的对象身份，若每次都对
+  // setCursorStack 写入新数组，就会「渲染 → 新数组 → 重渲染 → 新 data 身份 → 再写入」
+  // 转成无限循环（测试里 mock 的 useQuery 每次返回新对象时直接 OOM）。
   useEffect(() => {
     if (!data) return;
     setCursorStack((prev) => {
@@ -315,7 +319,8 @@ const MesWorkOrderPage: React.FC = () => {
       } else {
         next.length = currentPage;
       }
-      return next;
+      const unchanged = next.length === prev.length && next.every((v, i) => v === prev[i]);
+      return unchanged ? prev : next;
     });
   }, [data, currentPage, pageCursor]);
 

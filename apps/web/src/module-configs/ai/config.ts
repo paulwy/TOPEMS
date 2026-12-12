@@ -536,6 +536,7 @@ export const aiNavConfig: ModuleNavConfig = {
       },
     },
     {
+      // 与路由 code / DB 菜单种子对齐：三者统一 'ai-copilotFaq'
       code: 'ai-copilotFaq',
       get label() {
         return i18n.t('ai.nav.ai-copilotFaq');

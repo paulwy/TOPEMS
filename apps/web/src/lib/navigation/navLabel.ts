@@ -15,6 +15,7 @@
  * 资源就绪后由订阅 i18n 资源版本的组件重新计算，兜底文案随即被正式译文替换。
  */
 import i18n from '@/i18n';
+import { hasTranslation } from '@/i18n/hasTranslation';
 import { readableKeyLabel } from '@/i18n/keyTail';
 import moduleNames from './module-names.json';
 
@@ -39,7 +40,7 @@ export const isI18nKey = (value: string): boolean => /^[a-z0-9_-]+(\.[a-z0-9_-]+
  * @param fallback 配置里声明的静态文案（可能是 getter 返回的 key 本身，会被忽略）
  */
 export const resolveNavLabel = (labelKey?: string, fallback?: string): string => {
-  if (labelKey && i18n.exists(labelKey)) return i18n.t(labelKey);
+  if (labelKey && hasTranslation(i18n, labelKey)) return i18n.t(labelKey);
   // 静态名称优先于模块名兜底：子项 label 是“供应商管理”这类具体名称，
   // 先走模块兜底会把三级子项全写成一级模块名（如 SAP 下全部变“供应链管理”）。
   if (fallback && fallback !== labelKey && !isI18nKey(fallback)) return fallback;

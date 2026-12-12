@@ -38,17 +38,27 @@ vi.mock('@tanstack/react-query', () => ({
   useMutation: ({
     mutationFn,
     onSuccess,
+    onError,
   }: {
     mutationFn: (vars: unknown) => Promise<unknown>;
     onSuccess?: (result: unknown, vars: unknown) => void;
+    onError?: (err: unknown, vars: unknown) => void;
   }) => {
+    // 与 react-query 一致：成功走 onSuccess，失败走 onError 后再 reject；
+    // 页面 handleSubmit 内部 try/catch 吞掉 reject，所以这里能同时断言 onError 的副作用。
     const run = (vars: unknown) =>
       Promise.resolve()
         .then(() => mutationFn(vars))
-        .then((result: unknown) => {
-          onSuccess?.(result, vars);
-          return result;
-        });
+        .then(
+          (result: unknown) => {
+            onSuccess?.(result, vars);
+            return result;
+          },
+          (err: unknown) => {
+            onError?.(err, vars);
+            throw err;
+          }
+        );
     return {
       mutate: (vars: unknown) => {
         void run(vars);

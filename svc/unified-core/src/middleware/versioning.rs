@@ -732,6 +732,7 @@ pub async fn update_version_status(
     }
 }
 
+// gate: admin-only
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["doc:admin"])),
