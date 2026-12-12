@@ -41,7 +41,7 @@ struct PermissionResponse {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:permission:read"])),
+    security(("BearerAuth" = ["iam:permission:read"])),
     path = "/iam/permissions",
     tag = "IAM-Permissions",
     responses(
@@ -117,7 +117,7 @@ fn to_response(p: PermissionRow) -> PermissionResponse {
 /// 与 role handler 的“授予不得超出自身权限集”校验同源。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:role:read"])),
+    security(("BearerAuth" = ["iam:role:read"])),
     path = "/iam/permissions/grantable",
     tag = "IAM-Permissions",
     responses(

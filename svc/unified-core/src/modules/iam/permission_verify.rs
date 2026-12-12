@@ -32,7 +32,7 @@ pub struct VerifyPermissionResponse {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:permission:read"])),
+    security(("BearerAuth" = ["iam:permission:read"])),
     path = "/iam/permissions/verify",
     tag = "IAM-Permissions",
     request_body = serde_json::Value,
@@ -103,7 +103,7 @@ pub struct VerifyMultiplePermissionsResponse {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:permission:read"])),
+    security(("BearerAuth" = ["iam:permission:read"])),
     path = "/iam/permissions/verify-multiple",
     tag = "IAM-Permissions",
     request_body = serde_json::Value,

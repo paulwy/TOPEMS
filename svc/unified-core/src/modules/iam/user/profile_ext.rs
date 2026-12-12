@@ -26,7 +26,7 @@ use super::models::{
 /// GET /users/me/permissions — 返回当前用户权限（与已有 /permissions/my-permissions 不同路径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:permission:read"])),
+    security(("BearerAuth" = ["iam:permission:read"])),
     path = "/iam/permissions/my-permissions",
     tag = "IAM-Permissions",
     responses(
