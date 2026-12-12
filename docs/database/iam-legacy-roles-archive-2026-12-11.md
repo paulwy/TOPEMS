@@ -62,3 +62,37 @@ M3 的排期约束是「等数据迁移窗口」。这三张表没有数据要�
 - 应用时需要窗口票据，并带 `--allow-destructive=20261211224628`（`destructive-gate: allow` 已写在 SQL 里）。
 - 应用后只读复核：`iam` 下三表 `to_regclass` 为 NULL；`archive` 三张 `drop_20261211_li__iam__*` 行数与台账一致（`iam.roles` 4 行）。
 - 回滚只还原表与数据，不重建 RLS 策略与迁移期间解绑的 legacy 外键，定义分别在 `archive._rls_policy_snapshot` / `archive._fk_snapshot`（`20261211224628`）。
+## 生产执行记录（2026-12-12 10:46 +08）
+
+票据 `IAM-LEGACY-ROLES-20261211`，执行器 `scripts/migration/apply-forward.sh`（prod 唯一入口）。
+
+```bash
+PGHOST=/tmp PGUSER=xingzhai \
+PROD_CHANGE_TICKET=IAM-LEGACY-ROLES-20261211 \
+PGOPTIONS="-c app.archive_legacy_copies_gate=legacy-iam-20261211" \
+bash scripts/migration/apply-forward.sh --db topems_prod --prod \
+  --anchor 20261210170000 --only 20261211224628 --defer 20261203000000 \
+  --allow-destructive=20261211224628
+```
+
+- `--defer 20261203000000` 与 12-09 各窗口同口径：该文件是 frozen 历史迁移，永久 pending，属已知项。
+- 预演：`archived iam.core_role_permissions (0 rows)` / `iam.core_roles (0 rows)` / `iam.roles (4 rows)`，
+  `pre-check: 3 of 3 tables present`，`DROP TABLE → 0 行（上限 0）`。
+- 应用：`== OK：应用 1 条，无失败`。
+
+执行前备份：`pg_dump -t iam.roles -t iam.core_roles -t iam.core_role_permissions`（32 KB，含数据）。
+
+只读复核（全部通过）：
+
+| 项 | 结果 |
+|---|---|
+| `iam.roles` / `iam.core_roles` / `iam.core_role_permissions` | `to_regclass` 均为 NULL |
+| `archive.drop_20261211_li__iam__roles` | 4 行 |
+| `archive.drop_20261211_li__iam__core_roles` | 0 行 |
+| `archive.drop_20261211_li__iam__core_role_permissions` | 0 行 |
+| `archive._drop_manifest`（batch=`legacy-iam-20261211`） | 3 行，`retention_until=2027-06-10` |
+| `_sqlx_migrations` 20261211224628 | `success=t`，sha384 `a0ae086c…8c40`（与本文件字节一致） |
+| 服务 | `/api/server/health` 200，31 个模块，`degraded_count=0` |
+
+回滚入口：`database/rollback/20261211224628_iam_legacy_roles_archive.rollback.sql`
+（只还原表与数据；RLS 与解绑的 legacy 外键定义见 `archive._rls_policy_snapshot` / `archive._fk_snapshot`）。
