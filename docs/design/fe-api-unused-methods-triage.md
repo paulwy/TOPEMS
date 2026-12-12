@@ -3904,7 +3904,8 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   LEFT JOIN `core_finance_ledger`，按 `tenant_id` + `period` 过滤），期间取 `period_end` 的 `YYYY-MM`。
 - `cash_flow` 等无数据源的报表类型在 handler 前置 **501**（与 `report_center.rs` 对增强现金流表的既有口径一致），
   不再生成空报表、不再写 completed。
-- `generate_report` 返回类型由 `sqlx::Error` 改 `TopemsError`，聚合失败按 400/500 上抛。
+- `generate_report` 返回类型由 `sqlx::Error` 改 `TopemsError`，聚合/DB 失败上抛（500）；
+  `period_start > period_end` 在 handler 前置 **400**（否则 `report_period(period_end)` 会静默按 end 所在月聚合）。
 - 旧单测（断言 `data` 为空数组）替换为纯函数测试：`supported_report_types_are_only_real_sources`、
   `report_period_uses_month_of_period_end`。
 

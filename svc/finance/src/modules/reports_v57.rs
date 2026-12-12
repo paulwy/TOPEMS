@@ -1432,7 +1432,7 @@ pub async fn get_templates_handler(
     tag = "Auto-Backfill",
     responses(
         (status = 200, description = "报表已按真实账务聚合生成"),
-        (status = 400, description = "账务期间无效或账务聚合失败"),
+        (status = 400, description = "账务期间无效（period_start 晚于 period_end）"),
         (status = 500, description = "服务内部错误"),
         (status = 501, description = "该报表类型尚未接入真实账务聚合（仅 balance_sheet / income_statement）"),
     ),
@@ -1447,6 +1447,13 @@ pub async fn generate_report_handler(
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
+    // 期间反向（start > end）会让 `report_period(period_end)` 生成一个调用方
+    // 并不期望的月份，直接拒绝，而不是静默按 end 所在月聚合。
+    if req.period_start > req.period_end {
+        return crate::shared::err_resp(TopemsError::ValidationFailed(
+            "账务期间无效：period_start 晚于 period_end".to_string(),
+        ));
+    }
     let report_type = req
         .report_type
         .clone()
