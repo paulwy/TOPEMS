@@ -3813,6 +3813,40 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 实现侧 501 ⇄ 契约侧 501 双向 0；`check-api-coverage.cjs`、`check-openapi-coverage.cjs`、`check-route-annotation-paths.py`、`check-silent-fallback.mjs`（db_hits=0）、`check-empty-handlers.mjs --gate` 全 PASS。
 - 带编造数据的「假成功」在 plugin-registry 自动化升级一组彻底清零；仍登记的假实现（`integration/handlers/conversion_rules.rs::execute_conversion_rule_api`、`flow/history.rs`、`flow/record.rs`、`iam/auth.rs` 密码策略）不受本批影响。
 
+## 第一百五十一批（unified-core flow 历史/审批记录 501，PR #1576）
+
+### 发现项
+
+`svc/unified-core/src/modules/flow/history.rs`（`list_history`、`get_history`、`get_instance_history`、
+`get_workflow_history`）与 `record.rs`（`list_records`、`get_record`）6 个 handler 全部直接构造
+`{"success": true, "message": "... success", "data": []}`（或 `data: null`），不查表、不带租户过滤。
+
+关键差别：这 6 条路径**已真实挂载**（`svc/unified-core/src/routes/flow.rs:296-311`），
+`check-route-annotation-paths.py` 因此判「一致」——但线上拿到的就是「200 + 空数据」，
+与「功能没做」在契约上无法区分，是本三条线里最隐蔽的一类。
+
+### 处理
+
+- 6 个 handler 改 `ApiResponse::not_implemented("...")`（`lib/shared-core/src/response.rs:96`，真 501），
+  逐条文案写明未启用，`tracing::warn!` 带 `id` / `instance_id` / `workflow_id`。
+- `#[utoipa::path]` 补 `(status = 501, ...)`；`docs/api/openapi.json` 同步 6 个 op（4260/5787 不变）。
+
+### 判据取舍（写进两个文件的头注释）
+
+- `history` 语义未定：`public.core_workflow_instances` 的终态实例（`approved`/`rejected`/`cancelled`/
+  `completed`/`error`，值源 `workflow_instance_status.rs`）与 `flow.audit_logs` 的操作留痕是两种不同的东西。
+  猜错等于把「历史」定义错，且都要 `TenantScope` + `RlsTxnCell` 通道与用户可见性过滤（照 `instance.rs`）。
+- `records` 已有真实入口：`flow/approval.rs` 的 `/api/core/flow/approvals*` 基于 `public.approvals` /
+  `public.approval_records` 做过真查询，本组没有独立语义；再写一套会产生两个口径。
+
+### 结论
+
+- `check-501-contract-coverage.py` 双向 0 漂移（5809 handler）；`check-api-coverage.cjs`、
+  `check-openapi-coverage.cjs`、`check-route-annotation-paths.py`、`check-silent-fallback.mjs`（db_hits=0）、
+  `check-empty-handlers.mjs --gate` 全 PASS。
+- 至此台账登记的「假成功」只剩 `integration/handlers/conversion_rules.rs::execute_conversion_rule_api`
+  与 `iam/auth.rs` 两处硬编码密码策略（非同一条线）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
