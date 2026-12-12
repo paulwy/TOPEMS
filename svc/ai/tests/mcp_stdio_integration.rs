@@ -20,9 +20,6 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-/// 启动 mcp-stdio 子进程（可注入 MCP_STDIO_SUBJECT 身份），返回 stdin 和响应接收通道
-///
-/// 内部创建一个持续运行的读取线程，将所有读取到的 JSON 响应发送到通道中。
 /// 解析 `mcp-stdio` 二进制路径。
 ///
 /// `cargo test` 会在编译期注入 `CARGO_BIN_EXE_mcp-stdio`；但 CI 的 Rust Tests 走
@@ -54,6 +51,10 @@ fn mcp_stdio_bin() -> std::path::PathBuf {
     path
 }
 
+/// 启动 mcp-stdio 子进程（可注入 MCP_STDIO_SUBJECT 身份），返回 stdin 和响应接收通道
+///
+/// 内部创建一个持续运行的读取线程，将所有读取到的 JSON 响应发送到通道中。
+///
 /// 这样可以避免读取超时后线程仍在运行、消耗后续响应的竞态条件问题。
 fn spawn_mcp_stdio(
     subject: Option<&str>,
