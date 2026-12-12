@@ -25,6 +25,7 @@ set -euo pipefail
 DSN=""
 RUNTIME_ROLE=""
 CREATE_ROLES=0
+MODE="apply"
 
 usage() {
   sed -n '2,25p' "$0" | sed 's/^# \{0,1\}/ /'
@@ -38,24 +39,104 @@ while [[ $# -gt 0 ]]; do
     --runtime-role) RUNTIME_ROLE="${2:-}"; shift 2 ;;
     --runtime-role=*) RUNTIME_ROLE="${1#*=}"; shift ;;
     --create-roles) CREATE_ROLES=1; shift ;;
+    --selftest) MODE="selftest"; shift ;;
     -h|--help) usage 0 ;;
     *) echo "[init-test-db] 未知参数: $1" >&2; usage 1 ;;
   esac
 done
+
+# ── 判据拆成函数：--selftest 要能离线证明这些判据真的会判红 ─────────────────
+# 只测「连库后」的行为没法离线跑（要真库），所以把可在本地验证的部分独立出来：
+# 锚点解析、基线三件套存在性、runtime_role 标识符校验。参数契约用子进程反证。
+resolve_anchor() {
+  python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))"
+}
+
+baseline_assets() {
+  local anchor="$1"
+  printf '%s\n' \
+    "database/baseline/prod_schema_${anchor}.sql.gz" \
+    "database/baseline/prod_ledger_${anchor}.sql" \
+    "database/baseline/baseline_${anchor}_data.sql.gz"
+}
+
+check_baseline_assets() {
+  local anchor="$1" f missing=0
+  while IFS= read -r f; do
+    if [[ ! -f "$f" ]]; then echo "[init-test-db] 缺基线资产 $f" >&2; missing=1; fi
+  done < <(baseline_assets "$anchor")
+  return "$missing"
+}
+
+# 角色名要拼进 format('… OWNER TO %I', '<role>')，引号/分号会变成注入面。
+valid_runtime_role() {
+  [[ "$1" =~ ^[a-z_][a-z0-9_]*$ ]]
+}
+
+selftest() {
+  local bad=0 rc out anchor
+
+  # 1) -h 必须 exit 0（参数面板被 sed 切片，坏掉就会打空）
+  if ! bash "$0" -h >/dev/null 2>&1; then
+    echo "[selftest] FAIL: -h 未返回 0" >&2; bad=1
+  fi
+
+  # 2) 缺 --dsn 必须判红且给出可读原因
+  out=$(bash "$0" 2>&1) && rc=0 || rc=$?
+  if [[ $rc -eq 0 || "$out" != *"必须给 --dsn"* ]]; then
+    echo "[selftest] FAIL: 缺 --dsn 未判红（rc=${rc}）" >&2; bad=1
+  fi
+
+  # 3) 未知参数必须判红（否则拼错 --runtime-role 会静默走成默认全权限路径）
+  out=$(bash "$0" --bogus 2>&1) && rc=0 || rc=$?
+  if [[ $rc -eq 0 || "$out" != *"未知参数"* ]]; then
+    echo "[selftest] FAIL: 未知参数未判红（rc=${rc}）" >&2; bad=1
+  fi
+
+  # 4) 锚点可解析且是 14 位版本号；三件套齐备（缺一个就该在任何库上先红）
+  anchor=$(resolve_anchor) || { echo "[selftest] FAIL: 锚点解析失败" >&2; bad=1; }
+  if [[ -n "${anchor:-}" && ! "$anchor" =~ ^[0-9]{14}$ ]]; then
+    echo "[selftest] FAIL: 锚点形态非法: $anchor" >&2; bad=1
+  fi
+  if [[ -n "${anchor:-}" ]] && ! check_baseline_assets "$anchor" 2>/dev/null; then
+    echo "[selftest] FAIL: 基线三件套缺失（anchor=${anchor}）" >&2; bad=1
+  fi
+  # 反证：伪造一个不存在的锚点必须报缺资产，证明校验不是恒真
+  if check_baseline_assets "19000101000000" >/dev/null 2>&1; then
+    echo "[selftest] FAIL: 不存在的锚点未报缺资产（校验恒真）" >&2; bad=1
+  fi
+
+  # 5) 角色标识符校验双向：合法名通过、注入形态拒绝
+  valid_runtime_role topems_app || { echo "[selftest] FAIL: 合法角色名被拒" >&2; bad=1; }
+  if valid_runtime_role 'bad;role'; then
+    echo "[selftest] FAIL: 非法角色名未被拒（注入面）" >&2; bad=1
+  fi
+
+  if [[ $bad -ne 0 ]]; then
+    echo "[selftest] init-test-db 自证失败" >&2
+    return 1
+  fi
+  echo "[selftest] init-test-db 自证通过：参数契约 3 项 + 锚点/资产 2 项 + 角色标识符 2 项"
+  return 0
+}
+
+if [[ "$MODE" == "selftest" ]]; then
+  selftest
+  exit $?
+fi
 
 [[ -n "$DSN" ]] || { echo "[init-test-db] 必须给 --dsn" >&2; exit 1; }
 command -v psql >/dev/null || { echo "[init-test-db] 缺 psql" >&2; exit 1; }
 
 cd "$(git rev-parse --show-toplevel)"
 
-ANCHOR="$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))")"
+ANCHOR="$(resolve_anchor)"
+check_baseline_assets "$ANCHOR" || exit 1
+echo "[init-test-db] anchor=${ANCHOR}"
+
 SCHEMA="database/baseline/prod_schema_${ANCHOR}.sql.gz"
 LEDGER="database/baseline/prod_ledger_${ANCHOR}.sql"
 DATA="database/baseline/baseline_${ANCHOR}_data.sql.gz"
-for f in "$SCHEMA" "$LEDGER" "$DATA"; do
-  [[ -f "$f" ]] || { echo "[init-test-db] 缺基线资产 $f" >&2; exit 1; }
-done
-echo "[init-test-db] anchor=${ANCHOR}"
 
 # 基线与 bootstrap_schemas.sql 的 schema 清单必须一致：dump 回放时 CREATE SCHEMA 被过滤，
 # schema 只认 bootstrap 一个入口，漂移会在 CREATE TABLE <缺的 schema>.* 上以 42P01 暴露
@@ -92,7 +173,7 @@ psql "$DSN" -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA IF EXISTS _sqlx_test CASCADE"
 
 if [[ -n "$RUNTIME_ROLE" ]]; then
   # 角色名必须是合法标识符：后面要拼进 format('… OWNER TO %I', '<role>')，不能带引号/分号。
-  [[ "$RUNTIME_ROLE" =~ ^[a-z_][a-z0-9_]*$ ]] \
+  valid_runtime_role "$RUNTIME_ROLE" \
     || { echo "[init-test-db] runtime_role 不是合法标识符: $RUNTIME_ROLE" >&2; exit 1; }
   # 授权给非超管测试角色：动态遍历 schema/表/序列 + 5 自愈 schema CREATE + 默认权限。
   psql "$DSN" -v ON_ERROR_STOP=1 -v runtime_role="$RUNTIME_ROLE" -f scripts/db/grant-topems-app.sql
