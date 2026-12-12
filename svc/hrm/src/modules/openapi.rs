@@ -63,6 +63,7 @@ use utoipa::OpenApi;
         crate::modules::contract::update_contract,
         crate::modules::contract::delete_contract,
         crate::modules::leave::list_leaves,
+        crate::modules::leave::leave_summary,
         crate::modules::leave::create_leave,
         crate::modules::leave::get_leave,
         crate::modules::leave::update_leave,

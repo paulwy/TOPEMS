@@ -92,7 +92,10 @@ export interface Role {
 export interface LeaveRequest {
   id: string;
   employee_id: string;
-  employee_name?: string;
+  /** 列表接口 LEFT JOIN 带出的员工工号/姓名/部门；详情、写入接口不返回 */
+  employee_no?: string | null;
+  employee_name?: string | null;
+  department_name?: string | null;
   leave_type: string;
   start_date: string;
   end_date: string;
@@ -104,6 +107,15 @@ export interface LeaveRequest {
   rejection_reason?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 请假统计卡：后端 /leaves/summary 租户级聚合 */
+export interface LeaveSummary {
+  total: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  cancelled: number;
 }
 
 export interface AttendanceRecord {
