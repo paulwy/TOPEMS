@@ -200,7 +200,8 @@ export const batchApi = {
   },
 
   bulkDeleteAll: async (): Promise<ApiResponse<BulkActionResponse>> => {
-    return apiClient.notification.post('/notifications/bulk-delete-all');
+    // 后端 DELETE /communication/notification/notifications 即「清空当前用户全部通知」
+    return apiClient.notification.delete('/notifications');
   },
 
   markAllAsRead: async (): Promise<ApiResponse<number>> => {

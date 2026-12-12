@@ -167,11 +167,23 @@ pub fn build_business_router(state: &AppState, rls_pool: sqlx::PgPool) -> Router
         )
         .route(
             "/geodata",
-            axum::routing::get(modules::geodata::list_geodata),
+            axum::routing::get(modules::geodata::list_geodata)
+                .post(modules::geodata::create_geodata),
+        )
+        .route(
+            "/geodata/upload",
+            axum::routing::post(modules::geodata::upload_geodata)
+                .layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024)),
         )
         .route(
             "/geodata/{id}",
-            axum::routing::get(modules::geodata::get_geodata),
+            axum::routing::get(modules::geodata::get_geodata)
+                .put(modules::geodata::update_geodata)
+                .delete(modules::geodata::delete_geodata),
+        )
+        .route(
+            "/geodata/{id}/convert",
+            axum::routing::post(modules::geodata::convert_geodata),
         )
         .route(
             "/geodata/{id}/features",

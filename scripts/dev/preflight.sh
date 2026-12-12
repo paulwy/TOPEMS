@@ -83,7 +83,7 @@ fi
 if [[ $WITH_RUST -eq 1 ]]; then
   if hit '\.rs$'; then
     step 'cargo fmt' bash scripts/ci/check-cargo-fmt.sh
-    crates="$(printf '%s\n' "$changed" | grep -E '^svc/|^crates/|^apps/server' | awk -F/ '{print $2}' | sort -u)"
+    crates="$(printf '%s\n' "$changed" | grep -E '^svc/|^crates/|^apps/server' | awk -F/ '{ if ($1=="svc") print "topems-"$2; else print $2 }' | sort -u)"
     for c in $crates; do
       step "clippy -p $c" bash -c "cargo clippy -p '$c' --all-targets -- -D warnings"
     done

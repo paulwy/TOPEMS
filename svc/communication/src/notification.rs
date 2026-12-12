@@ -4043,7 +4043,7 @@ pub async fn delete_channel(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notification/notification/channels/{id}/test",
+    path = "/notification/channels/{id}/test",
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
@@ -4125,7 +4125,7 @@ pub async fn test_channel(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
-    path = "/notification/notification/channels/{id}/metrics",
+    path = "/notification/channels/{id}/metrics",
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
@@ -8047,7 +8047,7 @@ mod tests {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:read"])),
-    path = "/notify/{id}/read",
+    path = "/notification/notify/{id}/read",
     tag = "communication",
 
 

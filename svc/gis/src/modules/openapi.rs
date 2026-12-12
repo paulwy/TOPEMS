@@ -247,6 +247,7 @@ pub struct OfflineDataDownload {
         crate::modules::device::report_device_location,
         crate::modules::device::get_device_tracking,
         crate::modules::geodata::list_geodata,
+        crate::modules::geodata::create_geodata,
         crate::modules::geodata::upload_geodata,
         crate::modules::geodata::get_geodata,
         crate::modules::geodata::update_geodata,

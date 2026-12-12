@@ -511,7 +511,6 @@ export const notificationApi = {
   getChannelMetrics: channelApi.getChannelMetrics,
   listProviders: channelApi.listProviders,
   createProvider: channelApi.createProvider,
-  testProvider: channelApi.testProvider,
 
   // 分组与话题子域
   listGroups: groupApi.listGroups,
