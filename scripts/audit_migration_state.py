@@ -55,27 +55,37 @@ def _project_env_value(key):
 
 
 def resolve_dsn(explicit=None):
+    """DSN 优先级：--dsn > env TOPEMS_AUDIT_DSN > env DATABASE_URL > .env 的 DATABASE_URL。
+
+    2026-12-12 修正：原顺序把 `.env` 排在 `env:DATABASE_URL` 之前，于是显式
+    `DATABASE_URL=...gate_v4 python3 scripts/audit_migration_state.py --gate`
+    会被仓库 `.env` 里的 `postgres:///topems` 静默顶掉——门禁实际判的是另一个库，
+    且报告里不显示连接来源。这类「判错库」的假红/假绿必须不可发生。
+    """
     if explicit:
         return explicit, '--dsn'
     v = os.environ.get('TOPEMS_AUDIT_DSN')
     if v:
         return v, 'env:TOPEMS_AUDIT_DSN'
-    v = _project_env_value('DATABASE_URL')
-    if v:
-        return v, '.env:DATABASE_URL'
     v = os.environ.get('DATABASE_URL')
     if v:
         return v, 'env:DATABASE_URL'
+    v = _project_env_value('DATABASE_URL')
+    if v:
+        return v, '.env:DATABASE_URL（兜底）'
     return None, None
 
 
 def _dsn_dbname(dsn):
-    m = re.search(r'dbname=([^\s]+)', dsn)
+    m = re.search(r'dbname=([^\s&]+)', dsn)
     if m:
         return m.group(1)
     if dsn.startswith('postgres'):
-        tail = dsn.rsplit('/', 1)[-1]
-        return tail.split('?')[0]
+        # URI 形式：postgres://[user@]host[:port]/db[?params]
+        path = dsn.split('?', 1)[0]
+        tail = path.rsplit('/', 1)[-1]
+        return tail or '(未指定)'
+    return '(未知)'.split('?')[0]
     return '?'
 
 
@@ -352,6 +362,10 @@ def fmt_md(r):
     L.append('| 指标 | 值 |')
     L.append('|---|---|')
     L.append('| 迁移文件版本数 | %d |' % r['migration_files'])
+    # 判的是哪个库、DSN 从哪来，必须写在报告第一屏：2026-12-12 出过「.env 顶掉环境变量、
+    # 门禁实际判了另一个库」的事故，报告里没有来源就成了假绿。
+    L.append('| 目标库 | `%s` |' % (r.get('dbname') or '—'))
+    L.append('| DSN 来源 | %s |' % (r.get('dsn_source') or '—'))
     L.append('| 版本号重复 | **%d** |' % len(r['duplicate_versions']))
     L.append('| 疑似 drill/演练命名（提示，不阻断） | %d |' % len(r['drill_in_migrations']))
     L.append('| 已应用 | %s |' % (r['applied'] if r['applied'] is not None else '—'))
