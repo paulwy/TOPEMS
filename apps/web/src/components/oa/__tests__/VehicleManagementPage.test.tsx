@@ -4,6 +4,12 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import { VehicleManagementPage } from '../VehicleManagementPage';
 
+// 页面用 usePermission().canDeleteModule 决定是否露出回收站视图；测试只验证列表渲染，
+// 直接给一个「非管理员、无删除权」的替身，避免拉起 AuthProvider 触发 useAuth 抛错。
+vi.mock('@/hooks/usePermission', () => ({
+  usePermission: () => ({ canDeleteModule: () => false }),
+}));
+
 vi.mock('@/api/erp/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/erp/core')>();
   return {
