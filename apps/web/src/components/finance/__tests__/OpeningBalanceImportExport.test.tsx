@@ -48,7 +48,7 @@ vi.mock('@/hooks/useFinance', () => ({
   useCarryForwardOpeningBalance: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('@/api/finance/openingBalance', () => ({
-  openingBalanceApi: { import: h.importFn },
+  openingBalanceApi: { bulkImport: h.importFn },
 }));
 vi.mock('@/components/templates', () => ({
   ListPageTemplate: ({

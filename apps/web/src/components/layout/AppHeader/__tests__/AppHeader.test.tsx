@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/__tests__/test-utils';
 
 import { AppHeader } from '../AppHeader';
 
-const { tMock } = vi.hoisted(() => {
+const { tMock, existsMock } = vi.hoisted(() => {
   const i18nMap: Record<string, string> = {
     'components.header_breadcrumbs.k0': '首页',
     'components.header_notifications.k0': '通知中心',
@@ -38,13 +38,16 @@ const { tMock } = vi.hoisted(() => {
   const tMock = (key: string): string => {
     return i18nMap[key] || key;
   };
+  const existsMock = (key: string): boolean =>
+    Object.prototype.hasOwnProperty.call(i18nMap, key);
 
-  return { tMock };
+  return { tMock, existsMock };
 });
 
 vi.mock('@/i18n', () => ({
   default: {
     t: tMock,
+    exists: existsMock,
     language: 'zh',
     on: () => {},
     off: () => {},
@@ -63,6 +66,7 @@ vi.mock('react-i18next', () => ({
     t: tMock,
     i18n: {
       language: 'zh',
+      exists: existsMock,
     },
   }),
   initReactI18next: {

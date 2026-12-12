@@ -7,7 +7,7 @@ import { renderWithProviders } from '@/__tests__/test-utils';
 import { AppHeader } from '../layout/AppHeader/AppHeader';
 import { TabGroup } from '../ui/Tabs';
 
-const { tMock } = vi.hoisted(() => {
+const { tMock, existsMock } = vi.hoisted(() => {
   const i18nMap: Record<string, string> = {
     'components.header_breadcrumbs.k0': '首页',
     'components.header_notifications.k0': '通知中心',
@@ -37,16 +37,27 @@ const { tMock } = vi.hoisted(() => {
   };
   return {
     tMock: (key: string): string => i18nMap[key] || key,
+    existsMock: (key: string): boolean =>
+      Object.prototype.hasOwnProperty.call(i18nMap, key),
   };
 });
 
 vi.mock('@/i18n', () => ({
-  default: { t: tMock, language: 'zh', on: () => {}, off: () => {} },
+  default: {
+    t: tMock,
+    exists: existsMock,
+    language: 'zh',
+    on: () => {},
+    off: () => {},
+  },
   SUPPORTED_LANGUAGES: [{ code: 'zh', name: '中文', flag: 'CN' }],
 }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: tMock, i18n: { language: 'zh' } }),
+  useTranslation: () => ({
+    t: tMock,
+    i18n: { language: 'zh', exists: existsMock },
+  }),
   initReactI18next: { type: '3rdParty', init: () => {} },
 }));
 
