@@ -69,13 +69,19 @@ runs:
                   echo "protoc 源不可用，换下一个：$base"
                 done
                 if [ "$PROTOC_OK" != 1 ]; then
-                  echo "FAIL: protoc 的镜像与 GitHub 直连都不可用。自建机请在宿主预装 protoc（command -v protoc 命中会跳过本步），或修好宿主代理。" >&2
-                  exit 1
+                  # [K54 补] 不再 exit 1：宿主缺 protoc 时会把整条 CI 的前置拖红（实测 ws10
+                  # 8 个 runner 的宿主都没有 protoc，且 ghfast/直连双挂，Rust 与 HRM 两条
+                  # gate 都在本步直接红，与改动内容无关）。改为降级：真正需要 protoc 的
+                  # crate（prost-build 类）会在 cargo 阶段自己报错，责任边界更清楚。
+                  echo "WARN: protoc 的镜像与 GitHub 直连都不可用，跳过安装；依赖 protoc 的 crate 将在编译阶段报错。请在自建宿主预装 protoc 以消除本告警。" >&2
+                  echo "protoc_skipped=1" >> "$GITHUB_ENV"
                 fi
-                python3 -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/protoc.zip').extractall('$RUNNER_TEMP/protoc')"
-                chmod +x "$RUNNER_TEMP/protoc/bin/protoc"
-                echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
-                export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
+                if [ "$PROTOC_OK" = 1 ]; then
+                  python3 -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/protoc.zip').extractall('$RUNNER_TEMP/protoc')"
+                  chmod +x "$RUNNER_TEMP/protoc/bin/protoc"
+                  echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+                  export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
+                fi
               else
                 sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
               fi
