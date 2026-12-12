@@ -435,6 +435,7 @@ pub struct VehicleRequest {
         crate::modules::vehicles::get_vehicle,
         crate::modules::vehicles::update_vehicle,
         crate::modules::vehicles::delete_vehicle,
+        crate::modules::vehicles::restore_vehicle,
         crate::modules::vehicles::list_vehicle_requests,
         crate::modules::vehicles::create_vehicle_request,
         crate::modules::vehicles::get_vehicle_request,

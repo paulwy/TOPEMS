@@ -19,6 +19,27 @@ pub struct Vehicle {
     pub updated_at: DateTime<Utc>,
 }
 
+/// 列表行：在 `Vehicle` 之上多带 `deleted_at`，供「含已删除」视图区分在用车与回收站数据。
+///
+/// 单独建模而不是给 `Vehicle` 加字段：`Vehicle` 被全部写路径的 `RETURNING`
+/// 与按列名映射的 `query_as` 复用（见 K2 注释），加字段会牵连每一处投影。
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+pub struct VehicleListItem {
+    pub id: Uuid,
+    pub plate_number: String,
+    pub brand: Option<String>,
+    pub model: Option<String>,
+    pub vehicle_type: Option<String>,
+    pub status: String,
+    pub driver: Option<String>,
+    pub last_service: Option<DateTime<Utc>>,
+    pub mileage: Option<i32>,
+    pub fuel_type: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateVehicleRequest {
     pub plate_number: String,

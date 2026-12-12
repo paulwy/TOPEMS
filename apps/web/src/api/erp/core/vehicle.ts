@@ -16,6 +16,8 @@ export interface Vehicle {
   remark?: string;
   created_at: string;
   updated_at: string;
+  /** 软删时间；为空表示在用。仅「含已删除/回收站」视图下可能非空。 */
+  deleted_at?: string | null;
 }
 
 interface VehicleListResponse {
@@ -88,7 +90,13 @@ const resolvePageSize = (params?: PaginationParams): string | undefined => {
 
 export const vehicleApi = {
   async list(
-    params?: PaginationParams & { vehicle_type?: string }
+    params?: PaginationParams & {
+      vehicle_type?: string;
+      /** 含已删除（超管）：未删 + 已删一起返回 */
+      include_deleted?: boolean;
+      /** 只看已删除（超管）：回收站视图 */
+      only_deleted?: boolean;
+    }
   ): Promise<ApiResponse<VehicleListResponse>> {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set('page', params.page.toString());
@@ -101,6 +109,8 @@ export const vehicleApi = {
         'vehicle_type',
         (params as { vehicle_type?: string }).vehicle_type as string
       );
+    if (params?.include_deleted) searchParams.set('include_deleted', 'true');
+    if (params?.only_deleted) searchParams.set('only_deleted', 'true');
 
     const queryString = searchParams.toString();
     return apiClient.erp.get<VehicleListResponse>(
@@ -125,6 +135,11 @@ export const vehicleApi = {
   },
   async delete(id: string): Promise<ApiResponse<string>> {
     return this.remove(id);
+  },
+
+  /** 还原软删车辆（回收站入口）。需 erp:delete 权限或超管。 */
+  async restore(id: string): Promise<ApiResponse<Vehicle>> {
+    return apiClient.erp.post<Vehicle>(`/vehicles/${id}/restore`, {});
   },
 
   async listRequests(
