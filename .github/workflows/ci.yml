@@ -2491,7 +2491,7 @@ jobs:
       TZ: Asia/Shanghai
       NODE_OPTIONS: '--max-old-space-size=8192'
     runs-on: [self-hosted, linux, x64, topems-ci, io]
-    timeout-minutes: 25
+    timeout-minutes: 35
 
     steps:
       - uses: actions/checkout@v5
@@ -2519,7 +2519,7 @@ jobs:
         run: node scripts/patch-react-transition-group.cjs
 
       - name: Run tests with coverage
-        run: pnpm --filter topems-portal test:coverage
+        run: pnpm --filter topems-portal test:coverage -- --maxWorkers=6
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v5
