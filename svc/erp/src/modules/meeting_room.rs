@@ -1116,9 +1116,11 @@ mod tests {
 }
 
 /// 软删过滤的库级回归：与 handler 共用同一份 SQL 常量，列表与计数口径不一致即失败。
-#[cfg(all(test, feature = "db-tests"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod db_tests {
+    #![cfg(feature = "db-tests")]
+
     use super::*;
 
     async fn setup_bookings(pool: &sqlx::PgPool) {
@@ -1167,19 +1169,20 @@ mod db_tests {
     }
 
     async fn fetch_bookings(pool: &sqlx::PgPool) -> (Vec<MeetingBooking>, i64) {
-        let mut conn = pool.acquire().await.unwrap();
+        // SQL 常量里的表名已全限定（`erp.*`），不需要借连接改 search_path；
+        // 直接用 `&PgPool` 执行，避免裸 `pool.acquire()`（连接治理门禁会判未登记）。
         let rows = sqlx::query_as::<_, MeetingBooking>(LIST_BOOKINGS_SQL)
             .bind(None::<String>)
             .bind(None::<String>)
             .bind(20_i64)
             .bind(0_i64)
-            .fetch_all(&mut *conn)
+            .fetch_all(pool)
             .await
             .expect("预约列表查询应成功");
         let total: i64 = sqlx::query_scalar(COUNT_BOOKINGS_SQL)
             .bind(None::<String>)
             .bind(None::<String>)
-            .fetch_one(&mut *conn)
+            .fetch_one(pool)
             .await
             .expect("预约计数应成功");
         (rows, total)

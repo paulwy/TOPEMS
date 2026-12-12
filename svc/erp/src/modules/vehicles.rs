@@ -1306,21 +1306,22 @@ mod tests {
 
     /// 与 handler 同一份 SQL 常量取列表与计数，口径不一致会在这里断掉。
     async fn fetch_vehicles(pool: &sqlx::PgPool) -> (Vec<Vehicle>, i64) {
-        let mut conn = pool.acquire().await.unwrap();
+        // 表名已全限定（`erp.*`），不需要借连接改 search_path；直接用 `&PgPool`，
+        // 避免裸 `pool.acquire()`（连接治理门禁会判未登记）。
         let rows = sqlx::query_as::<_, Vehicle>(LIST_VEHICLES_SQL)
             .bind(None::<String>)
             .bind(None::<String>)
             .bind(None::<String>)
             .bind(20_i64)
             .bind(0_i64)
-            .fetch_all(&mut *conn)
+            .fetch_all(pool)
             .await
             .expect("车辆列表查询应成功");
         let total: i64 = sqlx::query_scalar(COUNT_VEHICLES_SQL)
             .bind(None::<String>)
             .bind(None::<String>)
             .bind(None::<String>)
-            .fetch_one(&mut *conn)
+            .fetch_one(pool)
             .await
             .expect("车辆计数应成功");
         (rows, total)
