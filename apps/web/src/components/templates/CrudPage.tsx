@@ -58,7 +58,8 @@ import type {
   NestedTableConfig,
   TreeConfig,
 } from '@/schema-dsl/schemaExtensions';
-import { getColumns, getFormFields, getFilterParams } from '@/schema-dsl';
+import { applyDictionaryLabels, getColumns, getFormFields, getFilterParams } from '@/schema-dsl';
+import type { DictionaryOptions } from '@/schema-dsl';
 import { useDynamicOptions, mergeDynamicOptions } from '@/hooks/useDynamicOptions';
 import { toApiPayload, coerceNumberFields } from '@/utils/apiPayload';
 import { SubTableBuilder } from './SubTableBuilder';
@@ -393,9 +394,18 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const dynamicOptions = useDynamicOptions(schema.dynamicOptions, dynamicDeps);
 
   // ── 列定义 ──
+  // 动态选项（部门/岗位等外键）到手后把列渲染成业务名称，否则列表直接显示 UUID
+  const dictionaryOptions = useMemo<DictionaryOptions>(() => {
+    const map: DictionaryOptions = {};
+    for (const [field, value] of Object.entries(dynamicOptions)) {
+      map[field] = value?.options;
+    }
+    return map;
+  }, [dynamicOptions]);
+
   const columns: ColumnDef<T>[] = useMemo(
-    () => customColumns || getColumns<T>(schema),
-    [schema, customColumns]
+    () => applyDictionaryLabels(customColumns || getColumns<T>(schema), schema, dictionaryOptions),
+    [schema, customColumns, dictionaryOptions]
   );
 
   // ── 表单字段（合并动态选项） ──
