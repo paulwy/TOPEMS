@@ -732,7 +732,7 @@ pub async fn update_version_status(
     }
 }
 
-// gate: admin-only
+// gate: admin-only — 运行时真实门以 routes/mod.rs 对 PUT/DELETE /versions/{version} 的 require_permission("system:write") 为准；本处 utoipa security 的 doc:admin 仅为 OpenAPI 声明，与真实门不一致，契约对齐（改 security 码并重生 spec）另开 PR。
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["doc:admin"])),
