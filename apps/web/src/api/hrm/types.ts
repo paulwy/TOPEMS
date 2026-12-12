@@ -278,6 +278,10 @@ export interface CreatePayrollDetailRequest {
 export interface PerformanceReview {
   id: string;
   employee_id: string;
+  /** 列表接口 LEFT JOIN 带出的员工工号/姓名/部门；详情、写入接口不返回 */
+  employee_no?: string | null;
+  employee_name?: string | null;
+  department_name?: string | null;
   review_period: string;
   reviewer_id?: string;
   status: string;

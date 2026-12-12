@@ -43,6 +43,16 @@ pub struct PerformanceReview {
     pub comments: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
+    /// 列表 JOIN 出来的展示字段：写路径 RETURNING 不带这些列，故取默认值
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub employee_no: Option<String>,
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub employee_name: Option<String>,
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub department_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
@@ -102,11 +112,15 @@ pub struct UpdatePerformanceGoalRequest {
 #[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 pub struct QueryParams {
     pub page: Option<i64>,
-    #[serde(alias = "page_size")]
+    #[serde(alias = "pageSize")]
     pub page_size: Option<i64>,
     pub employee_id: Option<Uuid>,
     pub review_period: Option<String>,
     pub status: Option<String>,
+    /// 部门筛选：按员工所属部门过滤（此前前端传了被 serde 静默丢弃）
+    pub department_id: Option<Uuid>,
+    /// 关键词：员工姓名/工号/评核周期
+    pub search: Option<String>,
 }
 
 pub fn create_routes() -> Router<ApiState> {
@@ -163,6 +177,14 @@ pub async fn list_reviews(
 
     let emp_id = params.employee_id;
     let review_period = params.review_period.clone();
+    let department_id = params.department_id;
+    // 关键词：转义 LIKE 通配符，避免用户输入 % / _ 变成模糊全匹配
+    let search_pattern: Option<String> = params
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| format!("%{}%", s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
     let status_filter = match PerformanceReviewStatus::parse_filter(params.status.as_deref()) {
         Ok(v) => v.map(|x| x.as_db_str().to_string()),
         Err(_) => return ApiResponse::bad_request("非法的绩效评核状态筛选值"),
@@ -170,12 +192,20 @@ pub async fn list_reviews(
 
     let result = sqlx::query_as::<_, PerformanceReview>(
         only_own_schema_query!("hrm", r#"
-        SELECT id, employee_id, review_period, reviewer_id, status, overall_rating, self_rating, manager_rating, final_rating, comments, created_at, updated_at
-        FROM hrm.performance_reviews
-        WHERE ($1::uuid IS NULL OR employee_id = $1)
-          AND ($2::text IS NULL OR $2 = '' OR review_period ILIKE '%' || $2 || '%')
-          AND ($3::text IS NULL OR status = $3)
-        ORDER BY created_at DESC
+        SELECT r.id, r.employee_id, r.review_period, r.reviewer_id, r.status,
+               r.overall_rating, r.self_rating, r.manager_rating, r.final_rating,
+               r.comments, r.created_at, r.updated_at,
+               e.employee_number AS employee_no, e.name AS employee_name, d.name AS department_name
+        FROM hrm.performance_reviews r
+        LEFT JOIN hrm.employees e ON e.id = r.employee_id AND e.deleted_at IS NULL
+        LEFT JOIN hrm.departments d ON d.id = e.department_id AND d.deleted_at IS NULL
+        WHERE r.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR r.employee_id = $1)
+          AND ($2::text IS NULL OR $2 = '' OR r.review_period ILIKE '%' || $2 || '%')
+          AND ($3::text IS NULL OR r.status = $3)
+          AND ($6::uuid IS NULL OR e.department_id = $6)
+          AND ($7::text IS NULL OR e.name ILIKE $7 OR e.employee_number ILIKE $7 OR r.review_period ILIKE $7)
+        ORDER BY r.created_at DESC
         LIMIT $4 OFFSET $5
         "#),
     )
@@ -184,6 +214,8 @@ pub async fn list_reviews(
     .bind(&status_filter)
     .bind(page_size)
     .bind(offset)
+    .bind(department_id)
+    .bind(&search_pattern)
     .fetch_all(&mut **txn)
     .await;
 
@@ -192,15 +224,22 @@ pub async fn list_reviews(
             let count_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "hrm",
                 r#"
-                SELECT COUNT(*) FROM hrm.performance_reviews
-                WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR employee_id = $1)
-                  AND ($2::text IS NULL OR $2 = '' OR review_period ILIKE '%' || $2 || '%')
-                  AND ($3::text IS NULL OR status = $3)
+                SELECT COUNT(*)
+                FROM hrm.performance_reviews r
+                LEFT JOIN hrm.employees e ON e.id = r.employee_id AND e.deleted_at IS NULL
+                WHERE r.deleted_at IS NULL
+                  AND ($1::uuid IS NULL OR r.employee_id = $1)
+                  AND ($2::text IS NULL OR $2 = '' OR r.review_period ILIKE '%' || $2 || '%')
+                  AND ($3::text IS NULL OR r.status = $3)
+                  AND ($4::uuid IS NULL OR e.department_id = $4)
+                  AND ($5::text IS NULL OR e.name ILIKE $5 OR e.employee_number ILIKE $5 OR r.review_period ILIKE $5)
                 "#
             ))
             .bind(emp_id)
             .bind(&review_period)
             .bind(&status_filter)
+            .bind(department_id)
+            .bind(&search_pattern)
             .fetch_one(&mut **txn)
             .await;
 

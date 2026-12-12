@@ -13,7 +13,6 @@ import {
   Target,
   Award,
   TrendingUp,
-  User,
   Star,
 } from 'lucide-react';
 
@@ -34,7 +33,9 @@ import {
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { formatDateTime } from '@/utils/format';
 import { performanceReviewApi } from '@/api/hrm/performance';
+import { departmentApi, employeeApi } from '@/api/hrm';
 import type { PerformanceReview as ApiPerformanceReview } from '@/api/hrm/types';
+import type { Department, Employee } from '@/api/hrm/types';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -69,52 +70,73 @@ const sectionTitle: React.CSSProperties = {
 
 interface PerformanceReview {
   id: string;
-  review_no: string;
+  employee_id: string;
+  /** 员工工号（后端 employee_number），取代此前编造的"评审编号" */
+  employee_no: string;
   employee_name: string;
   department: string;
   period: string;
-  reviewer: string;
-  rating: 'S' | 'A' | 'B' | 'C' | 'D';
-  status: 'pending' | 'in_review' | 'completed';
-  score: number;
-  kpi_completion: number;
+  rating: 'S' | 'A' | 'B' | 'C' | 'D' | '-';
+  status: string;
+  /** 后端 overall_rating；null 表示未评分，不能用 0 冒充 */
+  score: number | null;
   improvement: string;
   created_at: string;
 }
 
-// API 返回行可能带页面兼容字段（employee_name/reviewerName 等别名），用宽松输入类型承载
-type RawApiPerformanceReview = ApiPerformanceReview & {
-  review_no?: string;
-  employee_name?: string;
-  employeeName?: string;
-  department?: string;
-  period?: string;
-  reviewer?: string;
-  reviewerName?: string;
-  rating?: string;
-  score?: number;
-  kpi_completion?: number;
-  kpiCompletion?: number;
-  improvement?: string;
-  improvementSuggestion?: string;
+/** 分数 → 字母等级：仅作展示派生，不再作为可编辑输入 */
+const letterFromScore = (score: number | null): PerformanceReview['rating'] => {
+  if (score === null) return '-';
+  if (score >= 95) return 'S';
+  if (score >= 85) return 'A';
+  if (score >= 75) return 'B';
+  if (score >= 60) return 'C';
+  return 'D';
 };
 
-// 将 API 返回的 PerformanceReview 类型映射为页面使用的 PerformanceReview 类型
-const mapApiPerformanceReviews = (apiReviews: RawApiPerformanceReview[]): PerformanceReview[] => {
-  return apiReviews.map((r, index) => ({
-    id: r.id,
-    review_no: r.review_no || `PR2026H${String(index + 1).padStart(3, '0')}`,
-    employee_name: r.employee_name || r.employeeName || '-',
-    department: r.department || '-',
-    period: r.period || '-',
-    reviewer: r.reviewer || r.reviewerName || '-',
-    rating: (r.rating as PerformanceReview['rating']) || 'B',
-    status: (r.status as PerformanceReview['status']) || 'pending',
-    score: r.score || 0,
-    kpi_completion: r.kpi_completion || r.kpiCompletion || 0,
-    improvement: r.improvement || r.improvementSuggestion || '',
-    created_at: r.created_at,
-  }));
+const ratingLabel = (score: number | null): string => {
+  const letter = letterFromScore(score);
+  if (letter === '-') return '-';
+  return `${letter} (${ratingConfig[letter].score})`;
+};
+
+const toNumberOrNull = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
+
+/** 兼容裸数组、{ records }、{ list }、{ items } 四种分页响应。 */
+const extractRows = <T,>(response: unknown): T[] => {
+  const res = response as
+    | { data?: { records?: T[]; list?: T[]; items?: T[] } | T[] }
+    | T[]
+    | null
+    | undefined;
+  if (Array.isArray(res)) return res;
+  const data = res?.data;
+  if (Array.isArray(data)) return data;
+  return data?.records || data?.list || data?.items || [];
+};
+
+// 后端 PerformanceReview 字段 → 页面模型：不再编造评审编号、不默认 B 级
+const mapApiPerformanceReviews = (apiReviews: ApiPerformanceReview[]): PerformanceReview[] => {
+  return apiReviews.map((r) => {
+    const score = toNumberOrNull(r.overall_rating);
+    return {
+      id: r.id,
+      employee_id: r.employee_id,
+      employee_no: r.employee_no || '-',
+      employee_name: r.employee_name || '-',
+      department: r.department_name || '-',
+      period: r.review_period || '-',
+      rating: letterFromScore(score),
+      status: r.status || 'pending',
+      score,
+      improvement: r.comments || '',
+      created_at: r.created_at,
+    };
+  });
 };
 
 const ratingConfig = {
@@ -124,6 +146,10 @@ const ratingConfig = {
   C: { label: 'C', variant: 'cyan' as const, score: '60-74' },
   D: { label: 'D', variant: 'default' as const, score: '<60' },
 };
+
+/** 等级 → 展示配置；未评分（'-'）返回 null，由调用方显示占位 */
+const ratingOf = (letter: PerformanceReview['rating']) =>
+  letter === '-' ? null : ratingConfig[letter];
 
 const statusConfig: Record<
   string,
@@ -149,6 +175,11 @@ const HrmPerformanceRedesignPage: React.FC = () => {
   const [selectedReview, setSelectedReview] = useState<PerformanceReview | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PerformanceReview | null>(null);
+  // 表单受控状态：不再用 document.getElementById 读未受控输入
+  const [formEmployeeId, setFormEmployeeId] = useState('');
+  const [formPeriod, setFormPeriod] = useState('');
+  const [formScore, setFormScore] = useState('');
+  const [formComments, setFormComments] = useState('');
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
@@ -161,15 +192,21 @@ const HrmPerformanceRedesignPage: React.FC = () => {
     queryFn: async () => {
       try {
         // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; department?: string } = {
+        // 后端分页参数是 page_size（alias pageSize），部门筛选走 department_id
+        const params: {
+          page: number;
+          page_size: number;
+          search?: string;
+          department_id?: string;
+        } = {
           page: currentPage,
-          pageSize,
+          page_size: pageSize,
         };
         if (debouncedSearch) {
           params.search = debouncedSearch;
         }
         if (deptFilter !== 'all') {
-          params.department = deptFilter;
+          params.department_id = deptFilter;
         }
         const res = await performanceReviewApi.list(params);
         const resData = res as unknown as {
@@ -216,6 +253,30 @@ const HrmPerformanceRedesignPage: React.FC = () => {
     setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 3000);
   };
 
+  const employeesQuery = useQuery<Employee[]>({
+    queryKey: [...QUERY_KEY, 'employees-options'],
+    queryFn: async () => extractRows<Employee>(await employeeApi.list({ page: 1, page_size: 200 })),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const departmentsQuery = useQuery<Department[]>({
+    queryKey: [...QUERY_KEY, 'departments-options'],
+    queryFn: async () =>
+      extractRows<Department>(await departmentApi.list({ page: 1, page_size: 200 })),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const employees = employeesQuery.data || [];
+  const departments = departmentsQuery.data || [];
+  const departmentOptions = [
+    { value: 'all', label: t('hrm.performance_redesign_page.k5') },
+    ...departments.map((d) => ({ value: d.id, label: d.name })),
+  ];
+  const employeeOptions = employees.map((e) => ({
+    value: e.id,
+    label: `${e.name}${e.employee_no ? ` (${e.employee_no})` : ''}`,
+  }));
+
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await performanceReviewApi.delete(id);
@@ -232,20 +293,13 @@ const HrmPerformanceRedesignPage: React.FC = () => {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: Partial<PerformanceReview>) => {
-      const payload = {
-        employee_id: data.review_no,
-        employee_name: data.employee_name,
-        period: data.period,
-        // 页面评级为 S/A/B/C/D 字母，后端 PerformanceReview.overall_rating 声明为 number；
-        // 既有行为即原样透传字母，此处显式保留，待后端契约对齐
-        overall_rating: data.rating as unknown as number,
-        score: data.score,
-        reviewer: data.reviewer,
-        status: data.status,
-      };
-      await performanceReviewApi.create(payload);
-      return data;
+    mutationFn: async (values: { employee_id: string; review_period: string }) => {
+      // 后端 CreatePerformanceReviewRequest 只收 employee_id + review_period（+ 可选 reviewer_id）
+      await performanceReviewApi.create({
+        employee_id: values.employee_id,
+        review_period: values.review_period,
+      });
+      return values;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
@@ -258,16 +312,13 @@ const HrmPerformanceRedesignPage: React.FC = () => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<PerformanceReview> }) => {
-      const payload = {
-        // 同 create：页面字母评级原样透传数值字段，待后端契约对齐
-        overall_rating: data.rating as unknown as number,
-        score: data.score,
-        reviewer_comment: data.improvement,
-        status: data.status,
-      };
-      await performanceReviewApi.update(id, payload);
-      return { id, data };
+    mutationFn: async (values: { id: string; score: number | null; comments: string }) => {
+      // 后端 UpdatePerformanceReviewRequest：overall_rating 是数值，评语字段名是 comments
+      await performanceReviewApi.update(values.id, {
+        ...(values.score === null ? {} : { overall_rating: values.score }),
+        ...(values.comments ? { comments: values.comments } : {}),
+      });
+      return values;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
@@ -292,13 +343,11 @@ const HrmPerformanceRedesignPage: React.FC = () => {
   const stats = useMemo(() => {
     const total = reviews.length;
     const completed = reviews.filter((r) => r.status === 'completed').length;
+    const scored = reviews.filter((r) => r.score !== null);
     const avgScore =
-      completed > 0
-        ? Math.round(
-            reviews.filter((r) => r.status === 'completed').reduce((sum, r) => sum + r.score, 0) /
-              completed
-          )
-        : 0;
+      scored.length > 0
+        ? Math.round(scored.reduce((sum, r) => sum + (r.score ?? 0), 0) / scored.length)
+        : null;
     const sCount = reviews.filter((r) => r.rating === 'S').length;
     return { total, completed, avgScore, sCount };
   }, [reviews]);
@@ -324,10 +373,10 @@ const HrmPerformanceRedesignPage: React.FC = () => {
   const columns: DataTableColumn<PerformanceReview>[] = useMemo(
     () => [
       {
-        key: 'review_no',
-        header: t('hrm.performance_redesign_page.k18'),
+        key: 'employee_no',
+        header: t('hrm.performance_redesign_page.k66'),
         sortable: true,
-        render: (row) => <span className={styles.il1}>{row.review_no}</span>,
+        render: (row) => <span className={styles.il1}>{row.employee_no}</span>,
       },
       {
         key: 'employee_name',
@@ -344,24 +393,11 @@ const HrmPerformanceRedesignPage: React.FC = () => {
         header: t('hrm.performance_redesign_page.k20'),
       },
       {
-        key: 'reviewer',
-        header: t('hrm.performance_redesign_page.k21'),
-        render: (row) => (
-          <div className={styles.il4}>
-            <User
-              size={14}
-              className={styles.il5}
-            />
-            <span>{row.reviewer}</span>
-          </div>
-        ),
-      },
-      {
         key: 'rating',
         header: t('hrm.performance_redesign_page.k22'),
         align: 'center',
         render: (row) => {
-          const config = ratingConfig[row.rating] || ratingConfig.C;
+          const config = ratingOf(row.rating) ?? { label: '-', variant: 'default' as const, score: '-' };
           return (
             <Badge variant={config.variant}>
               <Star
@@ -383,20 +419,10 @@ const HrmPerformanceRedesignPage: React.FC = () => {
             style={{
               fontFamily: 'var(--font-mono)',
               fontWeight: 'var(--font-bold)',
-              color: row.score >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',
+              color: (row.score ?? 0) >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',
             }}
           >
-            {row.score > 0 ? `${row.score} ${t('hrm.performance_redesign_page.k30')}` : '-'}
-          </span>
-        ),
-      },
-      {
-        key: 'kpi_completion',
-        header: t('hrm.performance_redesign_page.k24'),
-        align: 'right',
-        render: (row) => (
-          <span className={styles.il7}>
-            {row.kpi_completion > 0 ? `${row.kpi_completion}%` : '-'}
+            {row.score !== null ? `${row.score} ${t('hrm.performance_redesign_page.k30')}` : '-'}
           </span>
         ),
       },
@@ -432,6 +458,10 @@ const HrmPerformanceRedesignPage: React.FC = () => {
               leftIcon={<Edit2 size={14} />}
               onClick={() => {
                 setSelectedReview(row);
+                setFormEmployeeId(row.employee_id);
+                setFormPeriod(row.period === '-' ? '' : row.period);
+                setFormScore(row.score === null ? '' : String(row.score));
+                setFormComments(row.improvement);
                 setCreateModalOpen(true);
               }}
             >
@@ -477,13 +507,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
               <Select
                 value={deptFilter}
                 onChange={(e) => setDeptFilter(e.target.value)}
-                options={[
-                  { value: 'all', label: t('hrm.performance_redesign_page.k5') },
-                  { value: t('hrm.demo.dept_tech'), label: t('hrm.demo.dept_tech') },
-                  { value: t('hrm.demo.dept_product'), label: t('hrm.demo.dept_product') },
-                  { value: t('hrm.demo.dept_design'), label: t('hrm.demo.dept_design') },
-                  { value: t('hrm.demo.dept_market'), label: t('hrm.demo.dept_market') },
-                ]}
+                options={departmentOptions}
                 className={styles.il11}
               />
             </div>
@@ -500,6 +524,10 @@ const HrmPerformanceRedesignPage: React.FC = () => {
                 leftIcon={<Plus size={16} />}
                 onClick={() => {
                   setSelectedReview(null);
+                  setFormEmployeeId('');
+                  setFormPeriod('');
+                  setFormScore('');
+                  setFormComments('');
                   setCreateModalOpen(true);
                 }}
               >
@@ -540,7 +568,11 @@ const HrmPerformanceRedesignPage: React.FC = () => {
             <StatTile
               loading={isLoading}
               label={t('hrm.performance_redesign_page.k12')}
-              value={`${stats.avgScore} ${t('hrm.performance_redesign_page.k30')}`}
+              value={
+                stats.avgScore === null
+                  ? '-'
+                  : `${stats.avgScore} ${t('hrm.performance_redesign_page.k30')}`
+              }
               icon={TrendingUp}
               accent='warning'
             />
@@ -594,15 +626,15 @@ const HrmPerformanceRedesignPage: React.FC = () => {
             <Card>
               <div className={styles.il13}>
                 <div>
-                  <div style={detailLabel}>{selectedReview.review_no}</div>
+                  <div style={detailLabel}>{selectedReview.employee_no}</div>
                   <div className={styles.il14}>{selectedReview.employee_name}</div>
                   <div className={styles.il15}>
                     {selectedReview.department} · {selectedReview.period}
                   </div>
                 </div>
                 <div style={rowGap2}>
-                  <Badge variant={ratingConfig[selectedReview.rating]?.variant || 'default'}>
-                    {ratingConfig[selectedReview.rating]?.label || '-'}
+                  <Badge variant={ratingOf(selectedReview.rating)?.variant || 'default'}>
+                    {ratingOf(selectedReview.rating)?.label || '-'}
                   </Badge>
                   <Badge variant={statusConfig[selectedReview.status]?.variant || 'default'}>
                     {statusConfig[selectedReview.status]?.label ||
@@ -613,7 +645,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
             </Card>
 
             {/* 评分大字体 */}
-            {selectedReview.score > 0 && (
+            {selectedReview.score !== null && (
               <Card title={t('hrm.performance_redesign_page.k23')}>
                 <div
                   style={{
@@ -621,15 +653,17 @@ const HrmPerformanceRedesignPage: React.FC = () => {
                     fontWeight: 'var(--font-bold)',
                     textAlign: 'center',
                     color:
-                      selectedReview.score >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',
+                      selectedReview.score >= 90
+                        ? 'var(--accent-primary)'
+                        : 'var(--text-primary)',
                   }}
                 >
                   {selectedReview.score}
                   <span className={styles.il16}> {t('hrm.performance_redesign_page.k30')}</span>
                 </div>
                 <div className={styles.il17}>
-                  <Badge variant={ratingConfig[selectedReview.rating]?.variant || 'default'}>
-                    {ratingConfig[selectedReview.rating]?.label}{' '}
+                  <Badge variant={ratingOf(selectedReview.rating)?.variant || 'default'}>
+                    {ratingOf(selectedReview.rating)?.label || '-'}{' '}
                     {t('hrm.performance_redesign_page.k31')}
                   </Badge>
                 </div>
@@ -641,16 +675,6 @@ const HrmPerformanceRedesignPage: React.FC = () => {
                 <div>
                   <div style={detailLabel}>{t('hrm.performance_redesign_page.k20')}</div>
                   <div style={detailValue}>{selectedReview.period}</div>
-                </div>
-                <div>
-                  <div style={detailLabel}>{t('hrm.performance_redesign_page.k21')}</div>
-                  <div style={detailValue}>{selectedReview.reviewer}</div>
-                </div>
-                <div>
-                  <div style={detailLabel}>{t('hrm.performance_redesign_page.k24')}</div>
-                  <div className={styles.il19}>
-                    {selectedReview.kpi_completion > 0 ? `${selectedReview.kpi_completion}%` : '-'}
-                  </div>
                 </div>
                 <div>
                   <div style={detailLabel}>{t('hrm.performance_redesign_page.k36')}</div>
@@ -688,24 +712,29 @@ const HrmPerformanceRedesignPage: React.FC = () => {
             </Button>
             <Button
               variant='primary'
+              loading={createMutation.isPending || updateMutation.isPending}
               onClick={() => {
-                const formData: Partial<PerformanceReview> = {
-                  employee_name:
-                    (document.getElementById('field-1') as HTMLSelectElement)?.value || '',
-                  period: (document.getElementById('field-2') as HTMLSelectElement)?.value || '',
-                  rating:
-                    ((document.getElementById('field-4') as HTMLSelectElement)
-                      ?.value as PerformanceReview['rating']) || 'B',
-                  score: Number(
-                    (document.getElementById('field-5') as HTMLInputElement)?.value || 0
-                  ),
-                  reviewer: (document.getElementById('field-3') as HTMLInputElement)?.value || '',
-                };
+                const score = toNumberOrNull(formScore);
                 if (selectedReview) {
-                  updateMutation.mutate({ id: selectedReview.id, data: formData });
-                } else {
-                  createMutation.mutate(formData);
+                  updateMutation.mutate({
+                    id: selectedReview.id,
+                    score,
+                    comments: formComments.trim(),
+                  });
+                  return;
                 }
+                if (!formEmployeeId) {
+                  pushToast('error', t('hrm.performance_redesign_page.k42'));
+                  return;
+                }
+                if (!formPeriod.trim()) {
+                  pushToast('error', t('hrm.performance_redesign_page.k43'));
+                  return;
+                }
+                createMutation.mutate({
+                  employee_id: formEmployeeId,
+                  review_period: formPeriod.trim(),
+                });
               }}
             >
               {selectedReview
@@ -719,130 +748,77 @@ const HrmPerformanceRedesignPage: React.FC = () => {
           <div className={styles.il21}>
             <div>
               <label
-                htmlFor='field-1'
+                htmlFor='perf-employee'
                 style={sectionTitle}
               >
                 {t('hrm.performance_redesign_page.k42')}
               </label>
+              {/* 员工下拉取真实员工列表，提交 employee_id 而不是姓名 */}
               <Select
-                id='field-1'
-                defaultValue={selectedReview?.employee_name || t('hrm.demo.person_zhang')}
-                options={[
-                  {
-                    value: t('hrm.demo.person_zhang'),
-                    label: `${t('hrm.demo.person_zhang')} (${t('hrm.demo.dept_tech')})`,
-                  },
-                  {
-                    value: t('hrm.demo.person_li'),
-                    label: `${t('hrm.demo.person_li')} (${t('hrm.demo.dept_product')})`,
-                  },
-                  {
-                    value: t('hrm.demo.person_wang'),
-                    label: `${t('hrm.demo.person_wang')} (${t('hrm.demo.dept_design')})`,
-                  },
-                  {
-                    value: t('hrm.demo.person_zhao'),
-                    label: `${t('hrm.demo.person_zhao')} (${t('hrm.demo.dept_market')})`,
-                  },
-                  {
-                    value: t('hrm.demo.person_qian'),
-                    label: `${t('hrm.demo.person_qian')} (${t('hrm.demo.dept_tech')})`,
-                  },
-                ]}
+                id='perf-employee'
+                value={formEmployeeId}
+                disabled={!!selectedReview}
+                onChange={(e) => setFormEmployeeId(e.target.value)}
+                options={employeeOptions}
               />
             </div>
             <div>
               <label
-                htmlFor='field-2'
+                htmlFor='perf-period'
                 style={sectionTitle}
               >
                 {t('hrm.performance_redesign_page.k43')}
               </label>
-              <Select
-                id='field-2'
-                defaultValue={selectedReview?.period || t('hrm.demo.period_h1')}
-                options={[
-                  { value: t('hrm.demo.period_h1'), label: t('hrm.demo.period_h1') },
-                  { value: t('hrm.demo.period_h2'), label: t('hrm.demo.period_h2') },
-                  { value: t('hrm.demo.period_q1'), label: t('hrm.demo.period_q1') },
-                  { value: t('hrm.demo.period_q2'), label: t('hrm.demo.period_q2') },
-                  { value: t('hrm.demo.period_q3'), label: t('hrm.demo.period_q3') },
-                  { value: t('hrm.demo.period_q4'), label: t('hrm.demo.period_q4') },
-                ]}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='field-3'
-                style={sectionTitle}
-              >
-                {t('hrm.performance_redesign_page.k21')}
-              </label>
               <Input
-                id='field-3'
-                placeholder={t('hrm.performance_redesign_page.k44')}
-                defaultValue={selectedReview?.reviewer || t('hrm.demo.person_manager')}
+                id='perf-period'
+                placeholder='2026-H1'
+                value={formPeriod}
+                disabled={!!selectedReview}
+                onChange={(e) => setFormPeriod(e.target.value)}
               />
             </div>
             <div>
               <label
-                htmlFor='field-4'
-                style={sectionTitle}
-              >
-                {t('hrm.performance_redesign_page.k22')}
-              </label>
-              <Select
-                id='field-4'
-                defaultValue={selectedReview?.rating || 'B'}
-                options={[
-                  { value: 'S', label: t('hrm.performance_redesign_page.k51') },
-                  { value: 'A', label: t('hrm.performance_redesign_page.k52') },
-                  { value: 'B', label: t('hrm.performance_redesign_page.k53') },
-                  { value: 'C', label: t('hrm.performance_redesign_page.k54') },
-                  { value: 'D', label: t('hrm.performance_redesign_page.k55') },
-                ]}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='field-5'
+                htmlFor='perf-score'
                 style={sectionTitle}
               >
                 {t('hrm.performance_redesign_page.k23')}
               </label>
               <Input
-                id='field-5'
+                id='perf-score'
                 type='number'
                 placeholder={t('hrm.performance_redesign_page.k47')}
-                defaultValue={selectedReview?.score || 85}
+                value={formScore}
+                onChange={(e) => setFormScore(e.target.value)}
               />
             </div>
             <div>
               <label
-                htmlFor='field-6'
+                htmlFor='perf-rating'
                 style={sectionTitle}
               >
-                {t('hrm.performance_redesign_page.k48')}
+                {t('hrm.performance_redesign_page.k22')}
               </label>
+              {/* 等级由分数派生，不再作为可编造的独立输入 */}
               <Input
-                id='field-6'
-                type='number'
-                placeholder={t('hrm.performance_redesign_page.k49')}
-                defaultValue={selectedReview?.kpi_completion || 95}
+                id='perf-rating'
+                value={ratingLabel(toNumberOrNull(formScore))}
+                readOnly
               />
             </div>
           </div>
           <div>
             <label
-              htmlFor='field-7'
+              htmlFor='perf-comments'
               style={sectionTitle}
             >
               {t('hrm.performance_redesign_page.k37')}
             </label>
             <Input
-              id='field-7'
+              id='perf-comments'
               placeholder={t('hrm.performance_redesign_page.k50')}
-              defaultValue={selectedReview?.improvement}
+              value={formComments}
+              onChange={(e) => setFormComments(e.target.value)}
             />
           </div>
         </div>
