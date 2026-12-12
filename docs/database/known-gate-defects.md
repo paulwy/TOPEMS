@@ -511,11 +511,12 @@
 - **验证**：① 有 cargo 环境 `SELFTEST_OK 6/6`；② `env -i PATH=/usr/bin:/bin`（复现 Gate ST 无 cargo）同样 `SELFTEST_OK 6/6`；③ 真实路径 `--base 2bae81502^ --head 2bae81502 --list` 输出 `topems-crm,topems-gis,topems-lims,topems-mes,topems-mobile,topems-server`，与改动前逐字一致。
 - **边界**：只加自证接缝，不改收窄算法、不动 `GLOBAL_RE` 与「宁可全量」的回落方向；不为了让门禁变绿放宽任何判据。
 
-## K49 runner 2.338.2 的 `_actions` 缓存键与完成标记 —— RESOLVED（2026-12-11 登记并修复）
+## K50 runner 2.338.2 的 `_actions` 缓存键与完成标记 —— RESOLVED（2026-12-11 登记并修复）
 
 - **现象**：`Gate ST` / `Gate L` / `Migration Up-Down-Up` / `Security Scan` / `ci-fast` 在 `Set up job` 阶段就红，日志只有 `Failed to download archive 'https://codeload.github.com/<repo>/tar.gz/<sha>' after 3 attempts.`，每次 100s 超时；action 包其实已预置在 `_work-N/_actions/` 下，runner 仍坚持下载。
 - **根因一（键形态）**：缓存键是 `uses:` 里的**字面量 ref**，不是解析后的 sha——`actions/checkout@v5` 落在 `_actions/actions/checkout/v5/`，同级 `v5.completed`。而 sha 钉住的 action 才用 sha 作键。两种形态并存，只按一种落盘必有一半不命中。
 - **根因二（标记内容）**：`<key>.completed` 里存的是**时间戳字符串**（实测原样为 `12/11/2026 13:07:38-`，结尾带 `-`）。写任意占位内容（如 `instant`）runner 解析失败，等同「未缓存」，照旧下载——这是「文件明明在、日志还在下载」的真正原因。
 - **处置**：按 `uses:` 字面量解析（只扫 `workflows/*.yml` 会漏 `.github/actions/setup-rust/action.yml` 里的 `Swatinem/rust-cache@v2`，而它正是 `Gate L`/`Migration` 的真凶），每个 action 同时落 `<ref>/` 与 `<sha>/` 双键，并用 `date "+%m/%d/%Y %H:%M:%S"` + `-` 写标记；遍历 `find /opt/gh /home -maxdepth 6 -name "_work-*"` 逐 work 目录铺（新 runner 的 `_actions` 尚未创建，只找既有 `_actions` 会漏），属主按该 `_work` 目录 owner（WS04/WS09 为 `tykj`，WS10 后 4 个 runner 为 `root`），`._*` 必须删（macOS `tar` 的 AppleDouble 会触发 K46 的 `Access denied`）。
 - **实测**：标记修正后 `Gate ST` 在 `topems-win-02` 由 `failure` 转 `success`（6 项 `--selftest` 首次真正执行），`#1468` 的 `ci-fast` 随之 `pass`。
+- **与 K46 的关系**：K46 记的是「`._*` 残留导致 `Access to the path ... is denied`」，本条记的是「键形态与 `<key>.completed` 内容不匹配导致 `Failed to download archive`」——都表现为 `Set up job` 阶段红，但一个是有权限报错、一个是无报错只有下载超时，判据不同、修法不同。
 - **边界**：`github/codeql-action@v3` 体量大（数十 MB）暂不预置，只服务 code scanning，不在 PR 必过链路；runner 会按当轮 job 的 `uses:` 清理 `_actions`，所以这套预置需要在每轮 job 前重铺，脚本 `distact4.sh` 可重复执行。
