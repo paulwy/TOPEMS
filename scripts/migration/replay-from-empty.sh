@@ -50,7 +50,7 @@ done
 }
 
 LOG="$(mktemp -t replay-XXXXXX.log)"
-mapfile -t FILES < <(ls "$ROOT"/database/migrations/*.sql | sort)
+mapfile -d '' -t FILES < <(find "$ROOT/database/migrations" -maxdepth 1 -name '*.sql' -print0 | sort -z)
 [[ ${#FILES[@]} -gt 0 ]] || { echo "找不到迁移文件" >&2; exit 2; }
 
 psql -d postgres -q -c "DROP DATABASE IF EXISTS $DB" || exit 2
