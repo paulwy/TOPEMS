@@ -109,10 +109,7 @@ const toNumberOrNull = (value: unknown): number | null => {
 /** 兼容裸数组、{ records }、{ list }、{ items } 四种分页响应。 */
 const extractRows = <T,>(response: unknown): T[] => {
   const res = response as
-    | { data?: { records?: T[]; list?: T[]; items?: T[] } | T[] }
-    | T[]
-    | null
-    | undefined;
+    { data?: { records?: T[]; list?: T[]; items?: T[] } | T[] } | T[] | null | undefined;
   if (Array.isArray(res)) return res;
   const data = res?.data;
   if (Array.isArray(data)) return data;
@@ -397,7 +394,11 @@ const HrmPerformanceRedesignPage: React.FC = () => {
         header: t('hrm.performance_redesign_page.k22'),
         align: 'center',
         render: (row) => {
-          const config = ratingOf(row.rating) ?? { label: '-', variant: 'default' as const, score: '-' };
+          const config = ratingOf(row.rating) ?? {
+            label: '-',
+            variant: 'default' as const,
+            score: '-',
+          };
           return (
             <Badge variant={config.variant}>
               <Star
@@ -653,9 +654,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
                     fontWeight: 'var(--font-bold)',
                     textAlign: 'center',
                     color:
-                      selectedReview.score >= 90
-                        ? 'var(--accent-primary)'
-                        : 'var(--text-primary)',
+                      selectedReview.score >= 90 ? 'var(--accent-primary)' : 'var(--text-primary)',
                   }}
                 >
                   {selectedReview.score}
