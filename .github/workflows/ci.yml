@@ -1327,6 +1327,13 @@ jobs:
             cargo nextest run --workspace -p topems-crm -p topems-qms
           fi
 
+      - name: Initialize test schema (baseline + forward)
+        # 同 rust-coverage：直连库用例假定业务 schema 与参考数据已存在，不预置就 42P01。
+        # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
+        env:
+          INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
+        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
+
       - name: Run integration tests with nextest (with database)
         env:
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
@@ -1402,6 +1409,15 @@ jobs:
           until pg_isready -h localhost -p ${{ job.services.postgres.ports['5432'] }} -U topems_test; do
             sleep 1
           done
+
+      - name: Initialize test schema (baseline + forward)
+        # 覆盖跑的是 workspace 全量测试，其中含直连库用例（如 svc/finance 的
+        # prepayment_voucher_db_tests，读 TEST_DATABASE_URL 并对 public.core_tenants 播种）。
+        # 不打基础 schema 时它们首条 INSERT 就以 42P01 失败（2026-12-12 夜间 94 条红）。
+        # 与 db-tests 同一套 baseline+forward 口径，脚本见 scripts/ci/init-test-db.sh。
+        env:
+          INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
+        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Install cargo-llvm-cov
         run: cargo install cargo-llvm-cov
