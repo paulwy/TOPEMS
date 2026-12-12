@@ -137,7 +137,8 @@ pub async fn list_vehicles(
     let offset = (page - 1) * page_size;
 
     // 回收站口径：`active`（默认）/ `all`（含已删除）/ `deleted`（只看已删除）。
-    // 越过默认口径属管理员视野，非超管一律 403，避免普通账号看到已删数据。
+    // 越过默认口径属管理员视野：与还原入口同一判据（超管或 `erp:delete`），
+    // 否则会出现「能还原但看不到回收站」的半截权限。
     let deleted_scope = if params.only_deleted.unwrap_or(false) {
         "deleted"
     } else if params.include_deleted.unwrap_or(false) {
@@ -145,8 +146,8 @@ pub async fn list_vehicles(
     } else {
         "active"
     };
-    if deleted_scope != "active" && !claims.is_superuser {
-        return ApiResponse::error(403, "仅管理员可查看已删除车辆");
+    if deleted_scope != "active" && !claims.is_superuser && !claims.has_permission("erp:delete") {
+        return ApiResponse::error(403, "无权查看已删除车辆：需要 erp:delete 权限");
     }
 
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
@@ -639,6 +640,16 @@ pub async fn restore_vehicle(
     .fetch_optional(&mut **txn)
     .await;
 
+    // 未命中行（404）与执行失败（500）都在返回非 2xx 前显式回滚：
+    // 请求事务按响应码决定提交/回滚，先 take 再返回，语义是「主动中止」而不是「写了又被丢」。
+    if !matches!(&result, Ok(Some(_))) {
+        if let Some(t) = guard.take() {
+            if let Err(e) = t.rollback().await {
+                tracing::error!("事务回滚失败: {}", e);
+            }
+        }
+    }
+
     let (response, status_str, error_msg) = match &result {
         Ok(Some(vehicle)) => (
             ApiResponse::success(normalize_vehicle(vehicle.clone()), "车辆已还原"),
@@ -661,7 +672,7 @@ pub async fn restore_vehicle(
             )
         }
     };
-    if result.is_ok() {
+    if let Ok(Some(_)) = &result {
         if let Some(t) = guard.take() {
             if let Err(e) = t.commit().await {
                 tracing::error!("事务提交失败: {}", e);

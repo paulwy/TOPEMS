@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ListPageTemplate } from '@/components/templates';
 import type { ColumnDef } from '@/components/templates';
 import type { CrudOperations } from '@/hooks';
-import { useAuth } from '@/hooks/useAuth';
+import { usePermission } from '@/hooks/usePermission';
 import { useNotificationStore } from '@/store';
 import { vehicleApi } from '@/api/erp/core';
 import type { PaginationParams } from '@/api/erp/core/types';
@@ -30,13 +30,13 @@ const formatDateTime = (value?: string | null): string => {
 
 export const VehicleManagementPage: React.FC = () => {
   const { t } = useTranslation('oa');
-  const { user } = useAuth();
+  const { canDeleteModule } = usePermission();
   const queryClient = useQueryClient();
   const addNotification = useNotificationStore((state) => state.addNotification);
 
-  // 已删数据属管理员视野：后端对非超管请求 include_deleted/only_deleted 直接 403，
-  // 前端同步隐藏入口，避免点了必然失败的筛选。
-  const canSeeDeleted = Boolean(user?.is_superuser);
+  // 已删数据属管理员视野：后端列表的回收站口径与还原入口同一判据（超管或 `erp:delete`），
+  // 前端按同一判据决定是否露出筛选与还原列，避免「有按钮但接口必然 403」。
+  const canSeeDeleted = canDeleteModule('erp');
 
   const crudApi: CrudOperations<VehicleRecord> = useMemo(
     () => ({
