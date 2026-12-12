@@ -569,6 +569,15 @@
 
 - **现象**：PR 的 db-tests 每次都在 `Initialize shared test schema (baseline + forward + grants)` 失败（job 150486541490 / run 48926470710），日志 `ERROR: schema "plugin_finance" does not exist ... CREATE TABLE plugin_finance.accounting_subjects`。
 - **根因**：CI 按「`bootstrap_schemas.sql` 是 schema 唯一创建入口」把基线 dump 的 `CREATE SCHEMA` 行全部过滤掉，schema 全靠 bootstrap 预置；而 bootstrap 的 `plugin_*` 序列从 `plugin_erp` 直接跳到 `plugin_gis`，漏了 `plugin_finance`（生产基线 `prod_schema_20261117235500.sql.gz` 有它的建 schema 与 106 处引用）。集合比对：`dump - bootstrap = {plugin_finance}`，其余 57 个都在。与具体 PR 改动无关，任何 PR 都会红；main 上 db-tests 走 `skipped` 所以不外露。
-- **处置**：`database/scripts/bootstrap_schemas.sql` 在 `plugin_erp` 之后补幂等 `CREATE SCHEMA IF NOT EXISTS plugin_finance AUTHORIZATION topems_owner;`。
+- **处置**：schema 缺失本身由 **#1530**（`9f8da36a`，2026-12-12 04:13）修掉——`database/scripts/bootstrap_schemas.sql` 在 `plugin_erp` 之后补幂等 `CREATE SCHEMA IF NOT EXISTS plugin_finance AUTHORIZATION topems_owner;`；**本 PR（#1508）不碰 bootstrap**，贡献是同一条链路上的前置自检。
 - **防复发**：`scripts/db/check-baseline-schema-drift.py`（前言比对 dump 的 schema 集合与 bootstrap 的预置集合，缺项即失败并打印），已接在 db-tests 的 Initialize 步骤开头。只查「dump 有 bootstrap 无」，bootstrap 多建的预留 schema（public/archive/file/im/monitor 等）允许。
 - **边界**：不动基线 dump（生产快照）、不改过滤口径、不把 `CREATE SCHEMA` 放回迁移（`apply-pending.sh` 会拒）。
+
+## K56 PR 事件「全押托管」后 20 并发被吃满：重型 job 回到自建 lane —— RESOLVED（2026-12-12 登记并修复，#1508）
+
+- **现象**：K38 把 PR 事件整体押到托管 `ubuntu-latest` 后，一条 PR run 要物化 37~49 个 job，全部抢同一份 20 并发托管额度；仓内同时有 16 条 queued run 时，实测一条 run 停在 10 completed / 27 queued 超过 8 分钟零推进，`db-tests`、`frontend-coverage` 这类 20~30 分钟的活把队列压成小时级。
+- **判定**：`gh run view <id> --json jobs` 里 queued 计数持续上涨、completed 不动，且长 job 全部卡在「排队」而不是「跑挂」→ 本条。与 K38（checkout 取 `refs/pull/N/merge` 报 `upload-pack: not our ref`）区分：K38 的 job 一起步就红，本条是排不上队。
+- **处置**：PR 事件重新分层——`heavy`（`rust-*`/`cargo-*`/`mes-online-check`）、`io`（`db-tests`/`frontend-*`/`migration`/`e2e`，另加 `openapi`/`runtime-sql-contract`/`seed-quality`/`core-menu-tenant`/`gate-selftest`）的 `runs-on` 改回静态自建数组；托管只保留 `changes`、`lane-1`/`lane-2` 的分钟级静态门禁、`tail`（`quality-gate`/`ci-fast`）与 `ci-converge`——即「监控池子的 job 不能依赖池子可用」（K39/K43）。
+- **回退单个 job**：把 `runs-on` 换回 `${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","<lane>"]') }}`。
+- **边界**：不放宽任何 job 的判据、不改 `changes` 的过滤规则；稳定性依赖自建 lane 到 `codeload.github.com` 的连通性（下载 action 超时见 K50，2026-12-12 15:16Z 在 ws10 三条 lane 上再现）。
+

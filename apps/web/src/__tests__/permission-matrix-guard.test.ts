@@ -30,7 +30,7 @@ const _require = createRequire(`file://${_cjsAbs}`);
 const { runScan } = _require(_cjsAbs);
 
 // Baseline thresholds (from rN-perm-matrix-baseline.json)
-// [2026-12-12 K52] R3 现网实测 39 条，但这里**继续钉在 8**：清零走补注解
+// [2026-12-12 K54] R3 现网实测 39 条，但这里**继续钉在 8**：清零走补注解
 // （39 个 admin-only handler 逐个 `// gate: admin-only`，本 PR 已补齐），
 // 不靠抬基线换绿。注解补齐后 R3=0，棘轮仍按 8 兜底，后续只许降不许升。
 const BASELINE = Object.freeze({

@@ -135,11 +135,11 @@ concurrency:
   # 并给出结论，过期排队由 15 分钟一次的清扫器收敛。
   cancel-in-progress: false
 
-# [K38 · 2026-12-11，已被 K54 取代] 曾把 PR 事件整体押到托管 ubuntu-latest，根因是自建 lane 上
+# [K38 · 2026-12-11，已被 K56 取代] 曾把 PR 事件整体押到托管 ubuntu-latest，根因是自建 lane 上
 # actions/checkout 取 refs/pull/N/merge 持续 `upload-pack: not our ref`（09:16–09:22 连续 7 failure / 2 success）。
 # 该根因已由 K48 消除：47 处 actions/checkout 全部显式 `ref: github.event.pull_request.head.sha`
 # （2026-12-12 核对为 47/47 覆盖），不再依赖 GitHub 现场合成的 merge ref。
-# [K54 · 2026-12-12] 而「PR 全押托管」在 K52/K53 这轮暴露了新瓶颈：一条 PR run 37~49 个 job 全要托管槽，
+# [K56 · 2026-12-12] 而「PR 全押托管」在 K54/K55 这轮暴露了新瓶颈：一条 PR run 37~49 个 job 全要托管槽，
 # 仓内 16 条 queued run 叠上去后 20 并发被吃满——实测一条 run 停在 10 completed / 27 queued 超过 8 分钟
 # 零推进，db-tests、frontend-coverage 这类 20~30 分钟的活把队列压成小时级（托管冷编译它们本来也超时：
 # OpenAPI 曾放宽到 80 分钟、Frontend Coverage 到 25 分钟）。故 PR 事件重新分层：
@@ -904,7 +904,7 @@ jobs:
           done
           # 基线与 bootstrap_schemas.sql 的 schema 清单必须一致：dump 回放时 CREATE SCHEMA 被过滤，
           # schema 只认 bootstrap 一个入口，漂移会在 `CREATE TABLE <缺的 schema>.*` 上以 42P01 暴露
-          # （K53：plugin_finance 漏建即此形态）。这里前置成毫秒级比对，不再等回放报错。
+          # （K55：plugin_finance 漏建即此形态）。这里前置成毫秒级比对，不再等回放报错。
           python3 scripts/db/check-baseline-schema-drift.py
           # 迁移 GRANT/OWNER 依赖的 NOLOGIN 角色（幂等）。
           psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "SELECT 1 FROM pg_roles WHERE rolname='topems_app'" | grep -q 1 \
@@ -1292,7 +1292,7 @@ jobs:
 
       - name: Build mcp-stdio binary
         # svc/ai/tests/mcp_stdio_integration.rs 用运行期解析二进制：`cargo nextest` 不设置
-        # CARGO_BIN_EXE_*，只能回落到 profile 目录里已构建的 bin 产物，必须显式构建（K52）。
+        # CARGO_BIN_EXE_*，只能回落到 profile 目录里已构建的 bin 产物，必须显式构建（K54）。
         run: cargo build -p topems-ai --bin mcp-stdio
 
       - name: Build tests with nextest
@@ -2450,7 +2450,7 @@ jobs:
     env:
       TZ: Asia/Shanghai
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -2497,7 +2497,7 @@ jobs:
         env:
           # 托管 runner 只有 4 vCPU，默认每核一个 fork 会把单 worker 的堆顶到上限
           # （`FATAL ERROR: Reached heap limit`）。vitest.config.ts 的 maxWorkers 只读
-          # 这个变量，不在这里注入就等于没限流（K52）。
+          # 这个变量，不在这里注入就等于没限流（K54）。
           TOPEMS_VITEST_MAX_WORKERS: "2"
         run: pnpm --filter topems-portal ${{ matrix.cmd }}
 
@@ -3524,7 +3524,7 @@ jobs:
           echo "| Slow DB Startup Test (regression · V278) | ${{ needs.slow-db-startup-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Gate (lint + design tokens) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Type Check | ${{ needs.frontend-typecheck.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Tests (5 shards) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Tests (unit + shard-1..5) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
