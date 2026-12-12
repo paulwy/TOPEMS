@@ -1307,10 +1307,6 @@ mod tests {
     /// 与 handler 同一份 SQL 常量取列表与计数，口径不一致会在这里断掉。
     async fn fetch_vehicles(pool: &sqlx::PgPool) -> (Vec<Vehicle>, i64) {
         let mut conn = pool.acquire().await.unwrap();
-        sqlx::query("SET search_path TO erp, public")
-            .execute(&mut *conn)
-            .await
-            .unwrap();
         let rows = sqlx::query_as::<_, Vehicle>(LIST_VEHICLES_SQL)
             .bind(None::<String>)
             .bind(None::<String>)
