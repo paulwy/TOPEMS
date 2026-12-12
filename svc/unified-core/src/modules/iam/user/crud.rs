@@ -287,9 +287,10 @@ async fn bind_default_employee_role(
     Ok(())
 }
 
+// perm: 路由层 require_any_permission([admin:iam:write, tenant:iam:user:write])，注解写平台粗码
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:user:write"])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/users",
     tag = "IAM-User",
     request_body = serde_json::Value,

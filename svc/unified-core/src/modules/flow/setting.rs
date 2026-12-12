@@ -67,7 +67,7 @@ fn row_to_json(r: &sqlx::postgres::PgRow) -> Value {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified_core:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/settings",
     tag = "Flow-Monitor",
     responses(
@@ -108,7 +108,7 @@ pub async fn list_settings(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:setting:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/settings/{id}",
     tag = "Flow-Monitor",
     params(
@@ -157,7 +157,7 @@ pub async fn get_setting(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified_core:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/settings/key/{key}",
     tag = "Flow-Monitor",
     params(
@@ -206,7 +206,7 @@ pub async fn get_setting_by_key(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:flow:setting:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/settings/{id}",
     tag = "Flow-Monitor",
     params(
@@ -274,7 +274,7 @@ pub async fn update_setting(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:setting:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/settings/{id}/reset",
     tag = "Flow-Monitor",
     params(
@@ -331,7 +331,7 @@ pub async fn reset_setting(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:setting:admin"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/settings/batch",
     tag = "Flow-Monitor",
     request_body = serde_json::Value,

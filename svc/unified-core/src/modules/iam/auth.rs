@@ -202,9 +202,10 @@ struct UserInfo {
     must_change_password: bool,
 }
 
+// perm: 公开端点（routes/mod.rs:148 无鉴权层），security(()) 表示无需鉴权
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:auth:write"])),
+    security(()),
     path = "/iam/auth/login",
     tag = "IAM-Auth",
     request_body = serde_json::Value,
@@ -626,9 +627,10 @@ struct RegisterRequest {
     password: String,
     full_name: Option<String>,
 }
+// perm: 公开端点（routes/mod.rs:149 无鉴权层），security(()) 表示无需鉴权
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:auth:write"])),
+    security(()),
     path = "/iam/auth/register",
     tag = "IAM-Auth",
     request_body = serde_json::Value,

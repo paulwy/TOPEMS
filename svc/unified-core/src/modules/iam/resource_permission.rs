@@ -158,9 +158,10 @@ fn resolve_grant_scope(scope: IamScope, role_tenant: Option<Uuid>) -> GrantScope
 }
 
 /// POST /iam/roles/{id}/resource-permissions — 角色 → 资源批量授予（主入口）。
+// perm: 路由层 require_any_permission([admin:iam:write, tenant:iam:role:write])，注解写平台粗码
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:role:write"])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/roles/{id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(("id" = String, Path, description = "角色 ID")),
@@ -332,9 +333,10 @@ pub async fn grant_role_resource_permissions(
 }
 
 /// DELETE /iam/roles/{id}/resource-permissions — 撤销角色 → 资源授予（软删，保留审计）。
+// perm: 路由层 require_any_permission([admin:iam:delete, tenant:iam:role:delete])，注解写平台粗码
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["unified-core:iam:role:delete"])),
+    security(("BearerAuth" = ["admin:iam:delete"])),
     path = "/iam/roles/{id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(("id" = String, Path, description = "角色 ID")),

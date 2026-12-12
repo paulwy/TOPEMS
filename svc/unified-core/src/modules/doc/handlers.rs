@@ -408,7 +408,7 @@ pub async fn delete_document(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:template:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/doc/templates",
     tag = "Doc",
     responses(
@@ -442,7 +442,7 @@ pub async fn list_templates(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:category:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/categories",
     tag = "Doc",
     responses(
@@ -476,7 +476,7 @@ pub async fn list_template_categories(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:template:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/{template_id}",
     tag = "Doc",
     params(
@@ -514,7 +514,7 @@ pub async fn get_template(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:template:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates",
     tag = "Doc",
     request_body = serde_json::Value,
@@ -547,7 +547,7 @@ pub async fn create_template(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:doc:template:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}",
     tag = "Doc",
     params(
@@ -584,7 +584,7 @@ pub async fn update_template(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["unified-core:doc:template:admin"])),
+    security(("BearerAuth" = ["doc:admin"])),
     path = "/api/core/doc/templates/{template_id}",
     tag = "Doc",
     params(
@@ -615,7 +615,7 @@ pub async fn delete_template(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:folder:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/folders",
     tag = "Doc",
     responses(
@@ -649,7 +649,7 @@ pub async fn list_folders(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:folder:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/folders/{folder_id}",
     tag = "Doc",
     params(
@@ -687,7 +687,7 @@ pub async fn get_folder(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:folder:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/folders",
     tag = "Doc",
     request_body = serde_json::Value,
@@ -720,7 +720,7 @@ pub async fn create_folder(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:doc:folder:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/folders/{folder_id}",
     tag = "Doc",
     params(
@@ -754,7 +754,7 @@ pub async fn update_folder(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["unified-core:doc:folder:admin"])),
+    security(("BearerAuth" = ["doc:admin"])),
     path = "/api/core/doc/folders/{folder_id}",
     tag = "Doc",
     params(
@@ -798,7 +798,7 @@ pub struct DocDashboardStats {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified_core:read"])),
+    security(("BearerAuth" = ["doc:dashboard:read"])),
     path = "/api/core/doc/dashboard",
     tag = "Doc",
     responses(
