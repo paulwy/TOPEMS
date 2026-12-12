@@ -408,7 +408,7 @@ pub async fn delete_document(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:read"])),
+    security(("BearerAuth" = ["doc:read"]))
     path = "/api/core/doc/templates",
     tag = "Doc",
     responses(
