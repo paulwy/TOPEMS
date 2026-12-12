@@ -514,7 +514,7 @@ fn compute_score(checks: &[QualityCheckV51]) -> f64 {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/quality-v51/checks",
     tag = "quality_v51",
     request_body = RunQualityCheckRequest,
@@ -628,7 +628,7 @@ pub async fn run_quality_check(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/quality-v51/checks",
     tag = "quality_v51",
     params(
@@ -734,7 +734,7 @@ pub async fn list_quality_checks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:quality:read"])),
+    security(("BearerAuth" = ["master-data:quality:read"])),
     path = "/quality-v51/checks/{entity_type}/{entity_id}",
     params(
         ("entity_type" = String, Path, description = "entity_type"),
@@ -885,7 +885,7 @@ pub async fn create_quality_rule(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/quality-v51/rules/{id}",
     params(
         ("id" = String, Path, description = "id"),
@@ -933,7 +933,7 @@ pub async fn get_quality_rule(
 }
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/quality-v51/rules/{id}",
     params(
         ("id" = String, Path, description = "id"),
@@ -995,7 +995,7 @@ pub async fn update_quality_rule(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["master_data:quality:write"])),
+    security(("BearerAuth" = ["master-data:quality:write"])),
     path = "/quality-v51/rules/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1244,7 +1244,7 @@ pub async fn get_quality_dashboard(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/quality-v51/auto-fix/run",
     tag = "quality_v51",
     request_body = AutoFixRequest,
@@ -1328,7 +1328,7 @@ pub async fn apply_auto_fix(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/quality-v51/auto-fix/actions",
     responses((status = 200, description = "get_fix_actions OK")),
     tag = "quality_v51"
@@ -1420,7 +1420,7 @@ pub async fn get_fix_actions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:quality:write"])),
+    security(("BearerAuth" = ["master-data:quality:write"])),
     path = "/quality-v51/auto-fix/actions/{id}/revert",
     params(
         ("id" = String, Path, description = "id")
@@ -1500,7 +1500,7 @@ pub async fn revert_fix_action(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:quality:read"])),
+    security(("BearerAuth" = ["master-data:quality:read"])),
     path = "/quality-v51/auto-fix/history",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1556,7 +1556,7 @@ pub async fn get_fix_history(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:quality:write"])),
+    security(("BearerAuth" = ["master-data:quality:write"])),
     path = "/quality-v51/auto-fix/workflow",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1660,7 +1660,7 @@ pub async fn run_fix_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/quality-v51/ai/suggest",
     tag = "quality_v51",
     request_body = GenerateSuggestionsRequest,
@@ -1745,7 +1745,7 @@ pub async fn generate_suggestions(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/quality-v51/ai/suggestions",
     responses((status = 200, description = "get_suggestions OK")),
     tag = "quality_v51"
@@ -1832,7 +1832,7 @@ pub async fn get_suggestions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:quality:write"])),
+    security(("BearerAuth" = ["master-data:quality:write"])),
     path = "/quality-v51/ai/suggestions/{id}/approve",
     params(
         ("id" = String, Path, description = "id")
@@ -1906,7 +1906,7 @@ pub async fn approve_suggestion(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:quality:write"])),
+    security(("BearerAuth" = ["master-data:quality:write"])),
     path = "/quality-v51/ai/suggestions/{id}/reject",
     params(
         ("id" = String, Path, description = "id")
@@ -1980,7 +1980,7 @@ pub async fn reject_suggestion(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:quality:read"])),
+    security(("BearerAuth" = ["master-data:quality:read"])),
     path = "/quality-v51/ai/insights",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

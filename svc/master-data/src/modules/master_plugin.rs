@@ -37,7 +37,7 @@ pub struct PermissionDef {
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/plugins/info",
     responses((status = 200, description = "get_plugin_info OK")),
     tag = "master_plugin"
@@ -116,7 +116,7 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/plugins/health",
     responses((status = 200, description = "plugin_health_check OK")),
     tag = "master_plugin"
