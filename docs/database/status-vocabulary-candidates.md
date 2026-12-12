@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-11T11:58:50.174Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-12T06:23:59.954Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -10,7 +10,7 @@
 
 - 前端：41 个域、529 个不同值
 - 后端：29 个服务、705 个不同值
-- 代码用到但库内无任何约束覆盖的值：885 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：884 个（前端+后端合计）
 
 ## 前端词表
 
@@ -28,7 +28,7 @@
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 14 |
 | erp | 28 | 63 | 21 |
-| finance | 27 | 83 | 14 |
+| finance | 27 | 83 | 13 |
 | gis | 1 | 11 | 0 |
 | hrm | 16 | 45 | 6 |
 | iam | 1 | 2 | 0 |
@@ -110,7 +110,7 @@ active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、
 
 ### finance
 
-active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
+active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、disabled(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
 
 ### gis
 
