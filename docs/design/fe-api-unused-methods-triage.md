@@ -3847,6 +3847,47 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 至此台账登记的「假成功」只剩 `integration/handlers/conversion_rules.rs::execute_conversion_rule_api`
   与 `iam/auth.rs` 两处硬编码密码策略（非同一条线）。
 
+## 第一百五十二批（integration 转换规则执行接真实映射，PR #1582）
+
+### 发现项
+
+`svc/integration/src/handlers/conversion_rules.rs::execute_conversion_rule_api`（`POST /api/integration/rules/{id}/execute`）
+是台账里最后一条登记在册的「假成功」：
+
+- 读出 `integration.conversion_rules` 后**完全不解析 `field_mappings`**；
+- 插入一条 `running` 执行记录，紧接着 UPDATE 成 `completed`，`target_record_id = Uuid::new_v4()`、
+  `target_data = req.source_data`（请求原文原样回填）；
+- 响应 `success: true`、`message = "Conversion executed successfully"`。
+
+结果是：执行表里留下「已完成 + 伪造目标 ID」的记录，调用方以为数据已同步到目标系统。
+
+### 处理
+
+- 执行前 `ConversionEngine::can_execute(&rule, &req.source_data)`：未启用 / 状态非 `active` /
+  触发条件不满足 → 400，不写执行记录。
+- `ConversionEngine::execute(...)` 真正跑映射：`FieldMapper::parse_field_mappings`（`rule_engine.rs:465`）
+  + `FieldMapper::apply_mappings`（`rule_engine.rs:291`），支持字段重命名、大小写转换、值映射、
+  条件映射与嵌套字段；解析/映射失败 → 422，不记 completed。
+- 执行记录改为单次 INSERT 最终状态：`target_record_id` 保持 NULL（目标系统写入未接入），
+  `source_data` 与真实 `target_data` 分别落库，status/started_at/completed_at 来自引擎。
+  去掉「先 running 再 UPDATE completed」两步，也去掉编造 UUID。
+- 响应 `target_record_id` 恒为 `None`，message 写明「字段映射已完成；目标系统写入尚未接入，
+  target_record_id 为空」。
+
+### 判据取舍
+
+- 本批**实现**而非 501：映射能力已存在且有 14 条单测覆盖（`rule_engine` 的 `test_field_mapping*`、
+  `test_value_map`、`test_transform_*`、条件映射与嵌套字段），此前只是 handler 没用它。
+- 目标系统落库/回写（`target_record_id` 的真实来源）不在本批：需要按 `target_system`/`target_entity`
+  路由到各业务写入通道，属独立功能；本批只把「假装写了」改成「老实说没写」。
+
+### 结论
+
+- `cargo check -p topems-integration` 0 warning；`cargo fmt --check` PASS；
+  `cargo test -p topems-integration --lib rule_engine` 14 passed；`check-501-contract-coverage.py` 双向 0。
+- 台账内登记的三类「假成功」（501 契约、常量空响应、编造写入）至此清零；`iam/auth.rs` 的
+  硬编码密码策略属另一类（配置未接），不在本线。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
