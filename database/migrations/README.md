@@ -108,6 +108,16 @@ docs/database/snippets/add_tenant_id_template.sql
 诊断工具：`scripts/migration/replay-from-empty.sh`（`--db <scratch库> [--gate]`）。已知失败基线记在
 `scripts/migration/replay-known-fails.txt`，`--gate` 只判「是否新增失败」——**出现新增即红，修复了则提示更新基线**。
 
+## known-pending：pending 里有一条是设计如此（2026-12-12 固化）
+
+`python3 scripts/audit_migration_state.py --gate --dsn …` 在夹具库上固定会报 `pending 1`。这条是
+`20261203000000_scm_demo_delivery_method_code.sql`，**不该补投账本**：它的版本号必须早于锚点才能复现
+「空库重放顺序」，正常前向投递永远进不去；生产侧由 `20261202000100` 清退且本迁移有 prod 守卫 RETURN。
+登记原因写在 `database/baseline/post-anchor-frozen.json`。
+
+审计脚本现在读这份冻结清单，把 pending 拆成「冻结清单 known」与「未登记」两栏：known 会打印文件名与登记原因、
+不阻断；**未登记的那部分会显式写「需判断是否该补投」**——看到该提示才需要查，看到 known-pending 不用再论证一遍。
+
 ## 校验与工具链
 
 - `scripts/migration/validate.sh`：文件名格式 / 版本顺序 / 幂等性 / 单职责 / checksum 全量校验，

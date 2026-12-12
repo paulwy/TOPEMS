@@ -29,8 +29,26 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG_DIR = os.path.join(ROOT, 'database', 'migrations')
+FROZEN = os.path.join(ROOT, 'database', 'baseline', 'post-anchor-frozen.json')
 
 DRILL_RE = re.compile(r'(_db\d+_|drill|_test_|_5433|5433_)', re.I)
+
+
+def load_known_pending():
+    """冻结清单里登记的迁移：pending 是设计结果，不是漏投。
+
+    20261203000000 这类「版本号必须早于锚点才能复现空库重放顺序」的迁移，在正常
+    前向投递里永远进不了账本。不把它标出来，每次审计都要重新论证一遍「这条该不该投」，
+    报告读者也分不清是漏了还是本来如此。
+    """
+    if not os.path.exists(FROZEN):
+        return {}
+    try:
+        with open(FROZEN, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {x['file']: x.get('reason', '') for x in data.get('frozen', []) if x.get('file')}
 
 
 # ---------------------------------------------------------------- DSN / psql
@@ -276,6 +294,7 @@ def probe(sql, cat):
 
 def audit(dsn=None, mig_dir=None):
     files = load_files(mig_dir)
+    known = load_known_pending()
     report = {
         'migration_files': len(files),
         'duplicate_versions': [],
@@ -344,10 +363,12 @@ def audit(dsn=None, mig_dir=None):
         p = files[v][0]
         g = report['pending']
         sql = open(p, encoding='utf-8', errors='replace').read()
+        name = os.path.basename(p)
         g.append({
             'version': v,
-            'file': os.path.basename(p),
-            'drill': bool(DRILL_RE.search(os.path.basename(p))),
+            'file': name,
+            'drill': bool(DRILL_RE.search(name)),
+            'known': known.get(name),
             'effect': probe(sql, cat),
         })
     return report
@@ -371,9 +392,10 @@ def fmt_md(r):
     L.append('| 已应用 | %s |' % (r['applied'] if r['applied'] is not None else '—'))
     L.append('| checksum 漂移 | **%d** |' % len(r['drift']))
     L.append('| 已登记豁免的受控修改（不阻断） | %d |' % len(r['exempt_drift']))
-    L.append('| pending | **%d**（drill %d / 业务 %d） |'
+    L.append('| pending | **%d**（drill %d / 业务 %d / 冻结清单 known %d） |'
              % (len(r['pending']), sum(1 for x in r['pending'] if x['drill']),
-                sum(1 for x in r['pending'] if not x['drill'])))
+                sum(1 for x in r['pending'] if not x['drill']),
+                sum(1 for x in r['pending'] if x.get('known'))))
     L.append('')
 
     for d in r['duplicate_versions']:
@@ -416,6 +438,15 @@ def fmt_md(r):
             L.append('- %s：%d 条（效应已全成立 %d / 部分 %d / 完全未生效 %d）'
                      % (name, len(group), full, part, zero))
         L.append('')
+        known_items = [x for x in biz if x.get('known')]
+        if known_items:
+            L.append('**known-pending（`database/baseline/post-anchor-frozen.json` 已登记，'
+                     '设计如此、不补投账本，不阻断）**')
+            L.append('')
+            for x in known_items:
+                L.append('- `%s`' % x['file'])
+                L.append('  - 登记原因：%s' % x['known'])
+            L.append('')
     return '\n'.join(L)
 
 
@@ -464,7 +495,16 @@ def main():
         tail = ''
         if r['exempt_drift']:
             tail = '；另有 %d 条已登记豁免的受控修改（database/migration-exemptions.json）' % len(r['exempt_drift'])
-        print('\n[GATE] PASS: 迁移基线一致（无重复版本、无未登记 checksum 漂移%s）' % tail, file=sys.stderr)
+        known_n = sum(1 for x in r['pending'] if x.get('known'))
+        unknown_n = len(r['pending']) - known_n
+        pend = ''
+        if r['pending']:
+            pend = '；pending %d 条，其中 %d 条为冻结清单登记的 known-pending（设计如此）' % (
+                len(r['pending']), known_n)
+            if unknown_n:
+                pend += '，**%d 条未登记**（需判断是否该补投）' % unknown_n
+        print('\n[GATE] PASS: 迁移基线一致（无重复版本、无未登记 checksum 漂移%s%s）'
+              % (tail, pend), file=sys.stderr)
 
 
 if __name__ == '__main__':
