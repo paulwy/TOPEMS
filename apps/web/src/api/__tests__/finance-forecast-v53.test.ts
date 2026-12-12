@@ -65,9 +65,7 @@ describe('Finance Forecast V53 API', () => {
     });
 
     await forecastV53Api.detectAnomalies({ entity_id: 'e1' });
-    expect(get).toHaveBeenCalledWith('/forecast-v53/budget/anomalies', {
-      params: { entity_id: 'e1' },
-    });
+    expect(post).toHaveBeenCalledWith('/forecast-v53/budget/anomalies', { entity_id: 'e1' });
 
     await forecastV53Api.getTrends({ entity_id: 'e1' });
     expect(get).toHaveBeenCalledWith('/forecast-v53/budget/trends', {
