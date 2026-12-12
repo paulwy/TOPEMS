@@ -604,6 +604,7 @@
   ```
 
   预期只动这两处：`lims.qa_lab_instruments.status` 保持 `landed`、`plugin_finance.accounting_subjects.status` 变 `archived`。
+- **收口跟踪**：issue #1571（prod 追平判定 → `--write` → `--check` 0 漂移 → diff 只许翻上面两行 → 合并后本条改 RESOLVED）。
 - **本机过渡（环境型门禁，非放行）**：等窗口期间用 `LEFTHOOK_EXCLUDE=ledger-ddl-drift,status-dead-columns` 推送。
   两条都属于「本机确无该库/库不对版」，取证口径：
   ① `psql -d topems_gate -tAc "select convalidated from pg_constraint where conname='ck_qa_lab_instruments_status_sc'"` → `t`；
