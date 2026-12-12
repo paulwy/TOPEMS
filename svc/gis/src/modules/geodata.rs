@@ -23,6 +23,14 @@ pub struct CreateGeoData {
     pub metadata: Option<serde_json::Value>,
 }
 
+/// 统计 GeoJSON 的要素数量（非对象/无 features 时返回 None）
+fn count_geojson_features(geojson: Option<&serde_json::Value>) -> Option<i32> {
+    geojson
+        .and_then(|data| data.get("features"))
+        .and_then(|features| features.as_array())
+        .map(|arr| i32::try_from(arr.len()).unwrap_or(i32::MAX))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateGeoData {
     pub name: String,
@@ -35,6 +43,89 @@ pub struct UpdateGeoData {
 pub struct ConvertRequest {
     pub target_format: String,
     pub options: Option<serde_json::Value>,
+}
+
+/// 创建地理数据（JSON 直写，支持内联 GeoJSON）
+///
+/// 前端 `geoDataApi.create` 走 `POST /api/gis/geodata`，与 multipart 的
+/// `/geodata/upload` 并存：小体量 GeoJSON 或纯元数据记录用 JSON，文件上传用 multipart。
+#[utoipa::path(
+    post,
+    path = "/geodata",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 500, description = "Internal server error")
+    ),
+    security(("BearerAuth" = ["gis:geodata:write"]))
+)]
+pub async fn create_geodata(
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
+    Extension(claims): Extension<Claims>,
+    Json(payload): Json<CreateGeoData>,
+) -> ApiResponse<GeoData> {
+    if let Err(e) = check_permission(&db, &claims, &GisPermission::All).await {
+        return e.0;
+    }
+    let name = payload.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::bad_request("名称不能为空");
+    }
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
+    };
+
+    let feature_count = count_geojson_features(payload.geojson_data.as_ref());
+    let tenant_id = topems_shared_auth::get_tenant_id_from_claims(&claims);
+    let result = sqlx::query_as::<_, GeoData>(only_own_schema_query!(
+        "gis",
+        r#"
+        INSERT INTO gis.geodata
+            (name, data_type, format, geojson_data, feature_count, metadata, uploaded_by, tenant_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING *
+        "#
+    ))
+    .bind(&name)
+    .bind(&payload.data_type)
+    .bind(&payload.format)
+    .bind(&payload.geojson_data)
+    .bind(feature_count)
+    .bind(&payload.metadata)
+    .bind(claims.sub.parse::<Uuid>().ok())
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
+    .await;
+
+    match result {
+        Ok(geodata) => {
+            if let Some(geojson) = payload.geojson_data {
+                if let Some(features) = geojson.get("features").and_then(|f| f.as_array()) {
+                    for feature in features {
+                        if let Err(e) =
+                            insert_feature(&mut scope, &geodata.id, feature, tenant_id).await
+                        {
+                            tracing::error!("插入要素失败: {}", e);
+                        }
+                    }
+                }
+            }
+            if let Err(e) = scope.commit().await {
+                return ApiResponse::from(TopemsError::internal("事务提交失败", e));
+            }
+            ApiResponse::success(geodata, "创建地理数据成功")
+        }
+        Err(e) => ApiResponse::from(TopemsError::internal("创建失败", e)),
+    }
 }
 
 #[allow(
@@ -80,6 +171,7 @@ pub async fn upload_geodata(
     let mut name = String::new();
     let mut format = String::new();
     let mut data_type = String::new();
+    let mut metadata: Option<serde_json::Value> = None;
 
     loop {
         match multipart.next_field().await {
@@ -106,6 +198,20 @@ pub async fn upload_geodata(
                 } else if field_name == "data_type" {
                     if let Ok(text) = field.text().await {
                         data_type = text;
+                    }
+                } else if field_name == "metadata" {
+                    if let Ok(text) = field.text().await {
+                        if !text.trim().is_empty() {
+                            match serde_json::from_str::<serde_json::Value>(&text) {
+                                Ok(value) => metadata = Some(value),
+                                Err(e) => {
+                                    tracing::warn!("metadata 不是合法 JSON: {}", e);
+                                    return ApiResponse::from(TopemsError::ValidationFailed(
+                                        "metadata 不是合法 JSON".to_string(),
+                                    ));
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -139,18 +245,14 @@ pub async fn upload_geodata(
     };
 
     // Calculate feature count if GeoJSON
-    let feature_count = geojson_data.as_ref().and_then(|data| {
-        data.get("features")
-            .and_then(|features| features.as_array())
-            .map(|arr| arr.len() as i32)
-    });
+    let feature_count = count_geojson_features(geojson_data.as_ref());
 
     let tenant_id = topems_shared_auth::get_tenant_id_from_claims(&claims);
     let result = sqlx::query_as::<_, GeoData>(only_own_schema_query!(
         "gis",
         r#"
-        INSERT INTO gis.geodata (name, data_type, format, geojson_data, feature_count, uploaded_by, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        INSERT INTO gis.geodata (name, data_type, format, geojson_data, feature_count, metadata, uploaded_by, tenant_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         RETURNING *
         "#
     ))
@@ -159,6 +261,7 @@ pub async fn upload_geodata(
     .bind(&format)
     .bind(&geojson_data)
     .bind(feature_count)
+    .bind(&metadata)
     .bind(claims.sub.parse::<Uuid>().ok())
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -249,7 +352,7 @@ pub async fn list_geodata(
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
     };
-    let result = sqlx::query_as::<_, GeoData>(only_own_schema_query!("gis", "SELECT id, tenant_id, name, data_type, format, file_path, geojson_data, feature_count, extent, properties_schema, metadata, status, uploaded_by, created_at, updated_at FROM gis.geodata ORDER BY created_at DESC"))
+    let result = sqlx::query_as::<_, GeoData>(only_own_schema_query!("gis", "SELECT id, tenant_id, name, data_type, format, file_path, geojson_data, feature_count, extent, properties_schema, metadata, status, uploaded_by, created_at, updated_at FROM gis.geodata WHERE deleted_at IS NULL ORDER BY created_at DESC"))
         .fetch_all(&mut scope)
         .await;
     let commit_res = match &result {
@@ -620,5 +723,31 @@ pub async fn list_geofeatures(
             "获取地理要素列表成功",
         ),
         Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::count_geojson_features;
+
+    #[test]
+    fn feature_count_counts_features_array() {
+        let geojson = serde_json::json!({
+            "type": "FeatureCollection",
+            "features": [
+                { "type": "Feature", "geometry": { "type": "Point", "coordinates": [1.0, 2.0] } },
+                { "type": "Feature", "geometry": { "type": "Point", "coordinates": [3.0, 4.0] } }
+            ]
+        });
+        assert_eq!(count_geojson_features(Some(&geojson)), Some(2));
+    }
+
+    #[test]
+    fn feature_count_is_none_without_features_array() {
+        assert_eq!(count_geojson_features(None), None);
+        let plain = serde_json::json!({ "type": "Feature", "geometry": null });
+        assert_eq!(count_geojson_features(Some(&plain)), None);
+        let not_array = serde_json::json!({ "features": "nope" });
+        assert_eq!(count_geojson_features(Some(&not_array)), None);
     }
 }

@@ -166,12 +166,6 @@ export const channelApi = {
   > => {
     return apiClient.notification.get('provider-types');
   },
-
-  testProvider: async (
-    id: string
-  ): Promise<ApiResponse<{ success: boolean; message?: string }>> => {
-    return apiClient.notification.post(`providers/${id}/test`);
-  },
 };
 
 export default channelApi;

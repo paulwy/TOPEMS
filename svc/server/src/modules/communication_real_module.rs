@@ -457,34 +457,25 @@ impl CommunicationRealModule {
                     "/notification-templates/{id}/render",
                     admin_only(post(notification::render_template)),
                 )
-                // --- 通知渠道（前端相对路径 /notification/channels/*，crate 已实现） ---
+                // --- 通知渠道（前端相对路径 /channels/*，本 router 已挂在 /notification 下） ---
                 // 渠道属配置类 → 管理类
+                .route("/channels", admin_only(get(notification::list_channels)))
+                .route("/channels", admin_only(post(notification::create_channel)))
+                .route("/channels/{id}", admin_only(get(notification::get_channel)))
                 .route(
-                    "/notification/channels",
-                    admin_only(get(notification::list_channels)),
-                )
-                .route(
-                    "/notification/channels",
-                    admin_only(post(notification::create_channel)),
-                )
-                .route(
-                    "/notification/channels/{id}",
-                    admin_only(get(notification::get_channel)),
-                )
-                .route(
-                    "/notification/channels/{id}",
+                    "/channels/{id}",
                     admin_only(put(notification::update_channel)),
                 )
                 .route(
-                    "/notification/channels/{id}",
+                    "/channels/{id}",
                     admin_only(delete(notification::delete_channel)),
                 )
                 .route(
-                    "/notification/channels/{id}/test",
+                    "/channels/{id}/test",
                     admin_only(post(notification::test_channel)),
                 )
                 .route(
-                    "/notification/channels/{id}/metrics",
+                    "/channels/{id}/metrics",
                     admin_only(get(notification::get_channel_metrics)),
                 );
             // --- Web Push 真实链路（B416）：配置 / 订阅 / 真投递 ---

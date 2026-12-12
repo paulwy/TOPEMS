@@ -100,6 +100,7 @@ fn _health() {}
         crate::im::search_messages,
         crate::im::update_message,
         crate::im_location::list_geofences,
+        crate::im_location::list_location_messages,
         crate::im_location::send_location_message,
         crate::im_location::unified_search_pois,
         crate::web_push::get_push_config,

@@ -134,7 +134,7 @@ export const forecastV53Api = {
     entity_id?: string;
     period?: string;
   }): Promise<ApiResponse<AnomalyDetection[]>> =>
-    apiClient.finance.get(`${BASE}/budget/anomalies`, { params }),
+    apiClient.finance.post(`${BASE}/budget/anomalies`, params ?? {}),
 
   getTrends: (params?: {
     entity_id?: string;

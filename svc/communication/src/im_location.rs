@@ -324,6 +324,19 @@ async fn check_geofence_triggers(
         .collect()
 }
 
+/// 房间位置消息列表
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["communication:read"])),
+    path = "/im/locations/rooms/{chat_id}/messages",
+    params(("chat_id" = String, Path, description = "聊天房间 ID")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 401, description = "Unauthorized"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "im"
+)]
 pub async fn list_location_messages(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,

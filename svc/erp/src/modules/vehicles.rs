@@ -622,7 +622,7 @@ const RESTORE_VEHICLE_SQL: &str = only_own_schema_query!(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:delete"])),
-    path = "/erp/vehicles/{id}/restore",
+    path = "/api/erp/vehicles/{id}/restore",
     params(
         ("id" = Uuid, Path, description = "id")
     ),
