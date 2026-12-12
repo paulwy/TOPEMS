@@ -1,10 +1,16 @@
 //! History submodule - Workflow history record handlers
+//!
+//! 第 151 批：本模块 4 个 handler 此前一律返回 `{"success": true, "data": []}` /
+//! `{"success": true, "data": null}`，既不查库也不带租户过滤 —— 对任何调用方都表现为
+//! 「查到了，只是没有历史」。真实数据源存在但口径未定（`public.core_workflow_instances`
+//! 的终态实例 vs `flow.audit_logs` 操作留痕），未做取舍前返回 501「尚未启用」比返回空列表
+//! 诚实。接真实查询时按 `instance.rs` 的 `TenantScope` + `RlsTxnCell` 通道实现。
 
 use crate::AppState;
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use axum::extract::{Path, State};
+use topems_shared_core::response::ApiResponse;
+
+const NOT_IMPLEMENTED: &str = "尚未实现：工作流历史记录尚未启用";
 
 #[utoipa::path(
     get,
@@ -13,15 +19,12 @@ use axum::{
     tag = "Flow-History",
     responses(
         (status = 200, description = "查询成功", body = serde_json::Value),
+        (status = 501, description = "尚未实现：工作流历史记录尚未启用"),
     ),
 )]
-pub async fn list_history(State(_state): State<AppState>) -> Json<serde_json::Value> {
-    tracing::info!("Flow history list_history called");
-    Json(serde_json::json!({
-        "success": true,
-        "message": "list_history success",
-        "data": []
-    }))
+pub async fn list_history(State(_state): State<AppState>) -> ApiResponse<serde_json::Value> {
+    tracing::warn!("Flow history list_history：历史记录尚未启用");
+    ApiResponse::not_implemented(NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -34,18 +37,15 @@ pub async fn list_history(State(_state): State<AppState>) -> Json<serde_json::Va
     ),
     responses(
         (status = 200, description = "查询成功", body = serde_json::Value),
+        (status = 501, description = "尚未实现：工作流历史记录尚未启用"),
     ),
 )]
 pub async fn get_history(
     State(_state): State<AppState>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
-    tracing::info!("Flow history get_history called with id: {}", id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "get_history success",
-        "data": null
-    }))
+) -> ApiResponse<serde_json::Value> {
+    tracing::warn!(id = %id, "Flow history get_history：历史记录尚未启用");
+    ApiResponse::not_implemented(NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -58,21 +58,15 @@ pub async fn get_history(
     ),
     responses(
         (status = 200, description = "查询成功", body = serde_json::Value),
+        (status = 501, description = "尚未实现：工作流历史记录尚未启用"),
     ),
 )]
 pub async fn get_instance_history(
     State(_state): State<AppState>,
     Path(instance_id): Path<String>,
-) -> Json<serde_json::Value> {
-    tracing::info!(
-        "Flow history get_instance_history called with instance_id: {}",
-        instance_id
-    );
-    Json(serde_json::json!({
-        "success": true,
-        "message": "get_instance_history success",
-        "data": []
-    }))
+) -> ApiResponse<serde_json::Value> {
+    tracing::warn!(instance_id = %instance_id, "Flow history get_instance_history：历史记录尚未启用");
+    ApiResponse::not_implemented(NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -85,19 +79,13 @@ pub async fn get_instance_history(
     ),
     responses(
         (status = 200, description = "查询成功", body = serde_json::Value),
+        (status = 501, description = "尚未实现：工作流历史记录尚未启用"),
     ),
 )]
 pub async fn get_workflow_history(
     State(_state): State<AppState>,
     Path(workflow_id): Path<String>,
-) -> Json<serde_json::Value> {
-    tracing::info!(
-        "Flow history get_workflow_history called with workflow_id: {}",
-        workflow_id
-    );
-    Json(serde_json::json!({
-        "success": true,
-        "message": "get_workflow_history success",
-        "data": []
-    }))
+) -> ApiResponse<serde_json::Value> {
+    tracing::warn!(workflow_id = %workflow_id, "Flow history get_workflow_history：历史记录尚未启用");
+    ApiResponse::not_implemented(NOT_IMPLEMENTED)
 }
