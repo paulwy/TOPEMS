@@ -398,7 +398,7 @@ case "$CI_STATE" in
     FAIL=1
     ;;
   error)
-    echo "✗ 无法读取该 head 的 check-run（$CI_SOURCE）：状态未知，不等于未验证，拒绝合并" >&2
+    echo "✗ 无法读取该 head 的 check-run（${CI_SOURCE}）：状态未知，不等于未验证，拒绝合并" >&2
     echo "  先修网络/鉴权，或显式用 gh 复核该 sha；不要把它当 empty 走本地替代" >&2
     FAIL=1
     ;;
