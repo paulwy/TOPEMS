@@ -210,8 +210,8 @@
     "active|archived|inactive|pending": {
       "primitive": "LIFECYCLE",
       "tables": [
+        "archive.drop_20261211_li__iam__roles.status",
         "ehs.health_records.status",
-        "iam.roles.status",
         "iam.users.status",
         "scm.suppliers.status"
       ]

@@ -12,6 +12,7 @@
 export const STATUS_CONSTRAINTS = {
   'ai.ai_models.status': ['active', 'inactive', 'maintenance'],
   'analytics.report_execution_records.status': ['active', 'archived', 'completed', 'failed', 'inactive', 'running'],
+  'archive.drop_20261211_li__iam__roles.status': ['active', 'archived', 'inactive', 'pending'],
   'bi.analytics_comparison_analyses.status': ['completed', 'draft', 'failed', 'running'],
   'bi.analytics_datasets.status': ['archived', 'draft', 'published'],
   'bi.analytics_datasources.status': ['active', 'error', 'inactive'],
@@ -253,7 +254,6 @@ export const STATUS_CONSTRAINTS = {
   'hrm.training_records.attendance_status': ['attended', 'registered'],
   'hrm.training_records.completion_status': ['completed', 'failed', 'in_progress'],
   'hrm.training_records.status': ['active', 'archived', 'cancelled', 'completed', 'inactive', 'planned'],
-  'iam.roles.status': ['active', 'archived', 'inactive', 'pending'],
   'iam.users.status': ['active', 'archived', 'inactive', 'pending'],
   'integration.crm_erp_sync.sync_status': ['success'],
   'integration.crm_scm_sync.sync_status': ['success'],
