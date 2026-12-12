@@ -2275,5 +2275,5 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 ## v380（finance V57 报表生成接真实账务聚合，585/580，PR #1588）
 
 - `svc/finance/src/modules/reports_v57.rs::generate_report` 此前 `build_report_data` 固定 `"data": []` 且写 `status=completed`；现按 report_type 调 `FinanceService::get_balance_sheet` / `get_income_statement`（`core_finance_accounts` LEFT JOIN `core_finance_ledger`，租户+期间），其余类型前置 501，失败按 TopemsError 上抛。
-- `cargo check -p topems-finance` 0 warning；`--lib reports_v57` 53 passed（占位 DSN，纯函数用例不触库）；spec 同步 1 op（4260/5787 不变）。
+- `cargo check -p topems-finance` 0 warning；`--lib reports_v57` 53 passed（占位 DSN，纯函数用例不触库）；期间反向前置 400；spec 同步 1 op（4261/5789 不变）。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
