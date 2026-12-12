@@ -48,7 +48,8 @@ vi.mock('@/hooks/useFinance', () => ({
   useCarryForwardOpeningBalance: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock('@/api/finance/openingBalance', () => ({
-  openingBalanceApi: { import: h.importFn },
+  // 批量导入的方法名是 bulkImport（早期叫 import，改名后测试没跟上）
+  openingBalanceApi: { bulkImport: h.importFn },
 }));
 vi.mock('@/components/templates', () => ({
   ListPageTemplate: ({

@@ -536,7 +536,9 @@ export const aiNavConfig: ModuleNavConfig = {
       },
     },
     {
-      code: 'ai-copilotFaq',
+      // 与 copilotFaqRoute.code 保持一致（路由侧是 kebab：ai-copilot-faq）；
+      // route-nav-alignment 会逐条比对 path→code，两边写法不同会直接红。
+      code: 'ai-copilot-faq',
       get label() {
         return i18n.t('ai.nav.ai-copilotFaq');
       },

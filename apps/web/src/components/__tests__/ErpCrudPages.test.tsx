@@ -378,9 +378,10 @@ describe('ErpCrudPages（批次6：Supplier/VehicleRequest/MeetingRoom 纯包装
 
   describe('MaterialManagementPage（headerContent 统计卡 useQuery）', () => {
     it('经 CrudPage 渲染 + 统计卡（total/active/inactive/obsolete）', () => {
+      // 列表接口返回的分页体是 { items: [...] }（不是 materials）
       vi.mocked(mockUseQuery).mockReturnValue({
         data: {
-          materials: [
+          items: [
             { id: 'm1', status: 'active' },
             { id: 'm2', status: 'active' },
             { id: 'm3', status: 'inactive' },
@@ -402,8 +403,12 @@ describe('ErpCrudPages（批次6：Supplier/VehicleRequest/MeetingRoom 纯包装
       expect(screen.getByText('erp.material_management_page.k1')).toBeInTheDocument();
       expect(screen.getByText('erp.material_management_page.k2')).toBeInTheDocument();
       expect(screen.getByText('erp.material_management_page.k3')).toBeInTheDocument();
-      expect(screen.getByText('erp.material_management_page.k4')).toBeInTheDocument();
-      expect(screen.getAllByText('1')).toHaveLength(2);
+      // 统计卡已收敛为 3 张（total / active / inactive），obsolete 档下线
+      expect(screen.queryByText('erp.material_management_page.k4')).not.toBeInTheDocument();
+      // 4 条明细 → total 4、active 2、inactive 1
+      expect(screen.getByText('4')).toBeInTheDocument();
+      expect(screen.getByText('2')).toBeInTheDocument();
+      expect(screen.getByText('1')).toBeInTheDocument();
     });
 
     it('list 归一化 + 三操作委托 + 错误翻译', async () => {

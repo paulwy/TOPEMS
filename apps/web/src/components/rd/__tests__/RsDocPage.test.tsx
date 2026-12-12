@@ -33,8 +33,10 @@ describe('RsDocPage', () => {
   it('renders doc rows derived from statistics', async () => {
     renderWithProviders(<RsDocPage />);
     await waitFor(() => {
-      // First row doc_type is 设计文档 (from total_projects=2)
-      expect(screen.getByTestId('cell-doc_type-0')).toHaveTextContent('设计文档');
+      // 首行由 total_projects=2 派生：名称前缀取类型文案「设计文档」，
+      // 类型列本身存码值 project（列表列不翻译码值）。
+      expect(screen.getByTestId('cell-doc_name-0')).toHaveTextContent('设计文档');
+      expect(screen.getByTestId('cell-doc_type-0')).toHaveTextContent('project');
     });
   });
 });

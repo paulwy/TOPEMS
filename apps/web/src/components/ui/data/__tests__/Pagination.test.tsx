@@ -44,8 +44,12 @@ describe('Pagination', () => {
       />
     );
 
-    // 每页条数选择器应该显示
-    const selectElement = document.querySelector('select');
-    expect(selectElement).toBeInTheDocument();
+    // 每页条数选择器现在共用 PageSizeSelect（MUI Select），
+    // 不再渲染原生 <select>，按 combobox 角色断言。
+    const sizeSelect = screen.getByRole('combobox');
+    expect(sizeSelect).toBeInTheDocument();
+    // 展示当前档位（默认 10）；选项列表在 MUI Select 打开时才挂到 portal，
+    // 这里只断言选择器本体与当前值，不依赖弹层渲染。
+    expect(sizeSelect).toHaveTextContent('10');
   });
 });

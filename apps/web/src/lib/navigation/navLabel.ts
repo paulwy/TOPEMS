@@ -39,7 +39,10 @@ export const isI18nKey = (value: string): boolean => /^[a-z0-9_-]+(\.[a-z0-9_-]+
  * @param fallback 配置里声明的静态文案（可能是 getter 返回的 key 本身，会被忽略）
  */
 export const resolveNavLabel = (labelKey?: string, fallback?: string): string => {
-  if (labelKey && i18n.exists(labelKey)) return i18n.t(labelKey);
+  // i18n 实例在运行期一定有 exists()；单测里常用 `vi.mock('@/i18n')` 只给 t，
+  // 这里按能力探测，缺 exists 时直接走后面的静态名/模块名兜底，而不是抛错。
+  const hasKey = (key: string): boolean => typeof i18n.exists === 'function' && i18n.exists(key);
+  if (labelKey && hasKey(labelKey)) return i18n.t(labelKey);
   // 静态名称优先于模块名兜底：子项 label 是“供应商管理”这类具体名称，
   // 先走模块兜底会把三级子项全写成一级模块名（如 SAP 下全部变“供应链管理”）。
   if (fallback && fallback !== labelKey && !isI18nKey(fallback)) return fallback;

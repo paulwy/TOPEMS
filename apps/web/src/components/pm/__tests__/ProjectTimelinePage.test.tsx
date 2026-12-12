@@ -18,6 +18,10 @@ vi.mock('@/api/pm/project', () => ({
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: vi.fn(() => ({ data: [], isLoading: false })),
+  // 页面里有新增里程碑的 useMutation + queryClient.invalidateQueries，
+  // mock 少这两个出口会在渲染期直接抛 "No useQueryClient export"。
+  useMutation: vi.fn(() => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false })),
+  useQueryClient: vi.fn(() => ({ invalidateQueries: vi.fn() })),
 }));
 
 vi.mock('lucide-react', () => ({

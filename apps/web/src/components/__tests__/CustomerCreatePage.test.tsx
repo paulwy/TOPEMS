@@ -38,17 +38,27 @@ vi.mock('@tanstack/react-query', () => ({
   useMutation: ({
     mutationFn,
     onSuccess,
+    onError,
   }: {
     mutationFn: (vars: unknown) => Promise<unknown>;
     onSuccess?: (result: unknown, vars: unknown) => void;
+    onError?: (err: unknown, vars: unknown) => void;
   }) => {
+    // 页面把失败处理放在 useMutation 的 onError 里（handleSubmit 只 await
+    // mutateAsync）；mock 必须把 onError 透传出去，否则失败路径永远不触发。
     const run = (vars: unknown) =>
       Promise.resolve()
         .then(() => mutationFn(vars))
-        .then((result: unknown) => {
-          onSuccess?.(result, vars);
-          return result;
-        });
+        .then(
+          (result: unknown) => {
+            onSuccess?.(result, vars);
+            return result;
+          },
+          (err: unknown) => {
+            onError?.(err, vars);
+            return undefined;
+          }
+        );
     return {
       mutate: (vars: unknown) => {
         void run(vars);
