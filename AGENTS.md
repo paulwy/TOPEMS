@@ -31,6 +31,8 @@ Rust 模块化单体（Cargo workspace 43 个 crate，`svc/` 下 28 个服务）
 
 `package.json` 里还有 changed-only 入口（`check:error-handling:changed`、`check:design-tokens:ci`），只改局部代码时优先用它们。
 
+`-p` 后面写的是**包名**不是目录名（`svc/unified-core` 的包名是 `topems-unified-core`）。脚本按目录定位 crate 时用 `scripts/lib/crate-pkg.sh` 的 `crate_pkg_name`，规则见 `docs/developer/standards/cargo-package-name-usage.md`；写错由 `scripts/ci/check-cargo-pkg-names.py`（Gate CPN）在 pre-commit 拦。
+
 sccache 命中率掉下来先查 `sccache --show-stats`，通常是 dev/release profile 产物混叠，按 profile 清旧产物，不要整目录删 `target/`。
 
 ## 门禁：`lefthook.yml` 是唯一事实来源
