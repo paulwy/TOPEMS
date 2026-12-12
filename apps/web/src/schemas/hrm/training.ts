@@ -48,14 +48,15 @@ export const trainingSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('hrm.training.k6'),
       type: 'select',
-      defaultValue: 'planned',
+      // 词表与后端 TrainingPlanStatus::DB_VALUES 对齐（active/inactive/completed/archived）
+      defaultValue: 'active',
       options: {
         type: 'static',
         options: [
-          { value: 'planned', label: i18n.t('hrm.training.k7') },
-          { value: 'in_progress', label: i18n.t('hrm.training.k8') },
+          { value: 'active', label: i18n.t('hrm.training.k7') },
+          { value: 'inactive', label: i18n.t('hrm.training.k8') },
           { value: 'completed', label: i18n.t('hrm.training.k9') },
-          { value: 'cancelled', label: i18n.t('hrm.training.k10') },
+          { value: 'archived', label: i18n.t('hrm.training.k10') },
         ],
       },
       listWidth: 100,
@@ -82,16 +83,16 @@ export const trainingSchema: EntitySchema = {
     statusBadge: {
       field: 'status',
       colorMap: {
-        planned: 'default',
-        in_progress: 'info',
-        completed: 'success',
-        cancelled: 'error',
+        active: 'success',
+        inactive: 'default',
+        completed: 'info',
+        archived: 'default',
       },
       labelMap: {
-        planned: i18n.t('hrm.training.k13'),
-        in_progress: i18n.t('hrm.training.k14'),
+        active: i18n.t('hrm.training.k13'),
+        inactive: i18n.t('hrm.training.k14'),
         completed: i18n.t('hrm.training.k15'),
-        cancelled: i18n.t('hrm.training.k16'),
+        archived: i18n.t('hrm.training.k16'),
       },
     },
     filters: [
@@ -101,10 +102,10 @@ export const trainingSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('hrm.training.k18'), value: 'all' },
-          { label: i18n.t('hrm.training.k19'), value: 'planned' },
-          { label: i18n.t('hrm.training.k20'), value: 'in_progress' },
+          { label: i18n.t('hrm.training.k19'), value: 'active' },
+          { label: i18n.t('hrm.training.k20'), value: 'inactive' },
           { label: i18n.t('hrm.training.k21'), value: 'completed' },
-          { label: i18n.t('hrm.training.k22'), value: 'cancelled' },
+          { label: i18n.t('hrm.training.k22'), value: 'archived' },
         ],
       },
     ],
