@@ -112,7 +112,8 @@ fn resolve_approver(body_approver: Option<Uuid>, claims: &Claims) -> Result<Uuid
     if let Some(id) = body_approver.filter(|id| !id.is_nil()) {
         return Ok(id);
     }
-    Uuid::parse_str(&claims.sub).map_err(|_| "无法确定审批人：请求体 approver_id 缺省且当前登录用户不是有效 UUID")
+    Uuid::parse_str(&claims.sub)
+        .map_err(|_| "无法确定审批人：请求体 approver_id 缺省且当前登录用户不是有效 UUID")
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -231,7 +232,14 @@ pub async fn list_leaves(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| format!("%{}%", s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
+        .map(|s| {
+            format!(
+                "%{}%",
+                s.replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            )
+        });
 
     let result = sqlx::query_as::<_, LeaveRequest>(
         only_own_schema_query!("hrm", r#"
@@ -869,6 +877,9 @@ mod tests {
             rejection_reason: None,
             created_at: now(),
             updated_at: now(),
+            employee_no: None,
+            employee_name: None,
+            department_name: None,
         });
     }
 
@@ -888,6 +899,9 @@ mod tests {
             rejection_reason: None,
             created_at: now(),
             updated_at: now(),
+            employee_no: None,
+            employee_name: None,
+            department_name: None,
         });
     }
 
@@ -907,6 +921,9 @@ mod tests {
             rejection_reason: Some("Not enough notice".to_string()),
             created_at: now(),
             updated_at: now(),
+            employee_no: None,
+            employee_name: None,
+            department_name: None,
         });
     }
 
@@ -957,14 +974,14 @@ mod tests {
     #[test]
     fn test_approve_leave_request_roundtrip() {
         roundtrip(&ApproveLeaveRequest {
-            approver_id: Uuid::new_v4(),
+            approver_id: Some(Uuid::new_v4()),
         });
     }
 
     #[test]
     fn test_reject_leave_request_roundtrip() {
         roundtrip(&RejectLeaveRequest {
-            approver_id: Uuid::new_v4(),
+            approver_id: Some(Uuid::new_v4()),
             reason: "Insufficient staffing".to_string(),
         });
     }
@@ -1003,10 +1020,8 @@ mod tests {
 
     #[test]
     fn test_query_params_accepts_leave_type_and_search() {
-        let params: QueryParams = serde_json::from_str(
-            r#"{"leave_type":"sick","search":"张"}"#,
-        )
-        .expect("deserialize");
+        let params: QueryParams =
+            serde_json::from_str(r#"{"leave_type":"sick","search":"张"}"#).expect("deserialize");
         assert_eq!(params.leave_type.as_deref(), Some("sick"));
         assert_eq!(params.search.as_deref(), Some("张"));
     }

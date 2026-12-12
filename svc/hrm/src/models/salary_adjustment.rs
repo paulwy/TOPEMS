@@ -196,14 +196,14 @@ mod tests {
     #[test]
     fn test_approve_salary_adjustment_request_roundtrip() {
         roundtrip(&ApproveSalaryAdjustmentRequest {
-            approver_id: Uuid::new_v4(),
+            approver_id: Some(Uuid::new_v4()),
         });
     }
 
     #[test]
     fn test_reject_salary_adjustment_request_roundtrip() {
         roundtrip(&RejectSalaryAdjustmentRequest {
-            approver_id: Uuid::new_v4(),
+            approver_id: Some(Uuid::new_v4()),
             reason: "Not eligible".to_string(),
         });
     }

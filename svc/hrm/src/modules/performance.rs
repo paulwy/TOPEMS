@@ -184,7 +184,14 @@ pub async fn list_reviews(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| format!("%{}%", s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
+        .map(|s| {
+            format!(
+                "%{}%",
+                s.replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            )
+        });
     let status_filter = match PerformanceReviewStatus::parse_filter(params.status.as_deref()) {
         Ok(v) => v.map(|x| x.as_db_str().to_string()),
         Err(_) => return ApiResponse::bad_request("非法的绩效评核状态筛选值"),
@@ -1181,6 +1188,9 @@ mod tests {
             comments: Some("Good performance".to_string()),
             created_at: now(),
             updated_at: now(),
+            employee_no: None,
+            employee_name: None,
+            department_name: None,
         });
     }
 
@@ -1199,6 +1209,9 @@ mod tests {
             comments: None,
             created_at: now(),
             updated_at: now(),
+            employee_no: None,
+            employee_name: None,
+            department_name: None,
         });
     }
 
