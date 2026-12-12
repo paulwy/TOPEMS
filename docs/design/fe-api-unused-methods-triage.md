@@ -3888,6 +3888,40 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 台账内登记的三类「假成功」（501 契约、常量空响应、编造写入）至此清零；`iam/auth.rs` 的
   硬编码密码策略属另一类（配置未接），不在本线。
 
+## 第一百五十四批（finance V57 报表生成接真实账务聚合，PR #1588）
+
+### 发现项
+
+`POST /api/finance/finance-v57/report/generate` 的 `AutomatedReportEngine::build_report_data`
+固定返回 `{"report_type": ..., "data": []}`，随后以 `status = 'completed'` 写入
+`finance.finance_v57_generated_reports`。接口 200 + 「报表生成成功」，库里一条「已完成」，
+内容恒为空数组——典型的「假实现/假成功」，且比 501 更难发现（有成功记录可查）。
+
+### 处理
+
+- `build_report_data` 改异步真实聚合：`balance_sheet` → `FinanceService::get_balance_sheet`，
+  `income_statement` → `FinanceService::get_income_statement`（真实 SQL：`core_finance_accounts`
+  LEFT JOIN `core_finance_ledger`，按 `tenant_id` + `period` 过滤），期间取 `period_end` 的 `YYYY-MM`。
+- `cash_flow` 等无数据源的报表类型在 handler 前置 **501**（与 `report_center.rs` 对增强现金流表的既有口径一致），
+  不再生成空报表、不再写 completed。
+- `generate_report` 返回类型由 `sqlx::Error` 改 `TopemsError`，聚合/DB 失败上抛（500）；
+  `period_start > period_end` 在 handler 前置 **400**（否则 `report_period(period_end)` 会静默按 end 所在月聚合）。
+- 旧单测（断言 `data` 为空数组）替换为纯函数测试：`supported_report_types_are_only_real_sources`、
+  `report_period_uses_month_of_period_end`。
+
+### 判据取舍
+
+- 不直接整条改 501：前端 `apps/web/src/api/finance-reports-v57` 有调用，且资产负债表/利润表
+  **本来就有真实聚合能力**（`report_center.rs` 已在用），缺的只是 V57 生成路径没接。
+- 期间口径选「结束月」而非区间：`core_finance_ledger.period` 是 `YYYY-MM` 文本，
+  跨月区间聚合需要改账务模型，不在本批。
+
+### 结论
+
+- `cargo check -p topems-finance` 0 warning；`cargo fmt` PASS；
+  `TEST_DATABASE_URL=<占位> cargo test -p topems-finance --lib reports_v57` 53 passed / 0 failed。
+- spec 同步 1 op（4260 paths / 5787 ops 不变）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
