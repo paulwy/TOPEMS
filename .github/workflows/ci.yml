@@ -693,6 +693,15 @@ jobs:
         if: (github.event_name != 'push' || github.ref_type != 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')
         continue-on-error: true
         run: python3 scripts/ci/check-501-contract-coverage.py
+      # cargo -p 包名（2026-12-12）：脚本里的 `-p` 字面量必须是 workspace 真实包名。
+      # 起因：preflight 按目录名拼 `-p unified-core`，真实包名 `topems-unified-core`，
+      # 整条预检报「did not match any packages」，把真实编译结论（#1553 少个逗号）埋掉。
+      # 纯静态：包名集合读各 Cargo.toml，不编译、不连库。
+      - name: Run cargo -p package name gate
+        id: cargo_pkg_names
+        if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true' || needs.changes.outputs.rust == 'true'))
+        continue-on-error: true
+        run: python3 scripts/ci/check-cargo-pkg-names.py
 
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
@@ -710,6 +719,7 @@ jobs:
           add "schema-drift"       "${{ steps.schema_drift.outcome }}"
           add "nullable-nonoption" "${{ steps.nullable.outcome }}"
           add "contract-501"        "${{ steps.contract_501.outcome }}"
+          add "cargo-pkg-names"    "${{ steps.cargo_pkg_names.outcome }}"
           if [ -n "$failed" ]; then
             echo "✗ 失败门禁：$failed" >&2
             exit 1

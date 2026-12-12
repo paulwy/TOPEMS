@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（85 条）
+## pre-commit（86 条）
 
 ### api boundary frontend（1 条）
 
@@ -38,6 +38,10 @@
 ### ci config（1 条）
 
 - `node-version-pinned` — `python3 scripts/ci/check-node-version-pin.py`
+
+### ci rust（1 条）
+
+- `cargo-pkg-names` — `python3 scripts/ci/check-cargo-pkg-names.py`
 
 ### config deploy（1 条）
 
@@ -269,7 +273,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（69 条）
+## pre-push（70 条）
 
 ### architecture（1 条）
 
@@ -344,10 +348,11 @@
 
 - `menu-db-verify` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
 
-### database migrations（11 条）
+### database migrations（12 条）
 
 - `duplicate-upstream` — `python3 scripts/ci/check-duplicate-upstream.py`
 - `migration-state-db` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
+- `bootstrap-schema-coverage` — `python3 scripts/db/check-bootstrap-schema-coverage.py`
 - `resource-read-gaps` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
 - `shadow-copies` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
 - `rls-coverage` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`

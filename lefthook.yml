@@ -927,6 +927,16 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-allowlist-integrity.mjs --changed-only --gate
 
+    # [Gate CPN] cargo -p 包名必须存在于 workspace（2026-12-12）。
+    # 起因：preflight 按目录名拼 `-p unified-core`，真实包名是 `topems-unified-core`，
+    # 整条预检报「package ID specification `unified-core` did not match any packages」，
+    # 把真实编译结论（少个逗号）埋在工具错误里。
+    # 判据只认字面量；`$p` / `${pkg}` / `<pkg>` 这类动态写法跳过；包名集合读各 Cargo.toml。
+    cargo-pkg-names:
+      tags: ci rust
+      glob: '{scripts/**/*.sh,scripts/**/*.py,scripts/**/*.cjs,scripts/**/*.mjs,lefthook.yml,.github/workflows/*.yml}'
+      run: python3 scripts/ci/check-cargo-pkg-names.py
+
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争
   # 导致随机失败（曾实测 cargo-test-workspace 并行失败、串行全绿）。
