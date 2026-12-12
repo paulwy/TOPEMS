@@ -188,9 +188,12 @@ async function main() {
   }
 
   // 2. 关键表 SELECT 权限
+  //    iam.roles 等 iam 遗留空壳已于 20261211224628 归档下线，改用仍在服役的角色字典
+  //    public.core_roles（表被 DROP 后 has_table_privilege 会直接报 relation 不存在，
+  //    不是返回 false，故这里只能放现存表）。
   const criticalTables = [
     'iam.users',
-    'iam.roles',
+    'public.core_roles',
     'mes.work_orders',
     'wms.inventory',
     'crm.customers',

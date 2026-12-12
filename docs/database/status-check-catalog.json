@@ -34,6 +34,21 @@
       "definition": "CHECK (((status IS NULL) OR (status = ANY ('{active,inactive,archived,running,completed,failed}'::text[]))))"
     },
     {
+      "schema": "archive",
+      "table": "drop_20261211_li__iam__roles",
+      "constraint": "ck_roles_status_sc",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "pending"
+      ],
+      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'archived'::character varying, 'inactive'::character varying, 'pending'::character varying])::text[]))))"
+    },
+    {
       "schema": "bi",
       "table": "analytics_comparison_analyses",
       "constraint": "ck_analytics_comparison_analyses_status_sc",
@@ -130,6 +145,21 @@
         "paused"
       ],
       "definition": "CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text])))"
+    },
+    {
+      "schema": "communication",
+      "table": "im_friend_requests",
+      "constraint": "chk_im_friend_requests_status",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "accepted",
+        "cancelled",
+        "pending",
+        "rejected"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'accepted'::character varying, 'rejected'::character varying, 'cancelled'::character varying])::text[])))"
     },
     {
       "schema": "core",
@@ -567,6 +597,19 @@
     },
     {
       "schema": "finance",
+      "table": "accounting_subjects",
+      "constraint": "ck_accounting_subjects_status_sc",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "disabled"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'disabled'::character varying])::text[])))"
+    },
+    {
+      "schema": "finance",
       "table": "budgets",
       "constraint": "ck_budgets_exhausted_requires_depleted_budget",
       "columns": [
@@ -727,10 +770,11 @@
         "completed",
         "failed",
         "inactive",
+        "partial",
         "processing",
         "rolled_back"
       ],
-      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying, 'archived'::character varying, 'processing'::character varying, 'completed'::character varying, 'failed'::character varying, 'rolled_back'::character varying])::text[]))))"
+      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying, 'archived'::character varying, 'processing'::character varying, 'completed'::character varying, 'failed'::character varying, 'rolled_back'::character varying, 'partial'::character varying])::text[]))))"
     },
     {
       "schema": "finance",
@@ -780,6 +824,25 @@
         "rejected"
       ],
       "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['draft'::character varying, 'pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'locked'::character varying])::text[]))))"
+    },
+    {
+      "schema": "finance",
+      "table": "loan_requests",
+      "constraint": "ck_loan_status",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "approved",
+        "cancelled",
+        "closed",
+        "disbursed",
+        "draft",
+        "pending",
+        "rejected",
+        "repaying"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'pending'::character varying, 'approved'::character varying, 'disbursed'::character varying, 'repaying'::character varying, 'closed'::character varying, 'rejected'::character varying, 'cancelled'::character varying])::text[])))"
     },
     {
       "schema": "finance",
@@ -1074,21 +1137,6 @@
     },
     {
       "schema": "iam",
-      "table": "roles",
-      "constraint": "ck_roles_status_sc",
-      "columns": [
-        "status"
-      ],
-      "values": [
-        "active",
-        "archived",
-        "inactive",
-        "pending"
-      ],
-      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'archived'::character varying, 'inactive'::character varying, 'pending'::character varying])::text[]))))"
-    },
-    {
-      "schema": "iam",
       "table": "users",
       "constraint": "ck_users_status_standard",
       "columns": [
@@ -1277,6 +1325,22 @@
     },
     {
       "schema": "lims",
+      "table": "qa_lab_instruments",
+      "constraint": "ck_qa_lab_instruments_status_sc",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "calibrated",
+        "calibrating",
+        "disabled",
+        "maintenance",
+        "normal"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['normal'::character varying, 'calibrated'::character varying, 'calibrating'::character varying, 'maintenance'::character varying, 'disabled'::character varying])::text[])))"
+    },
+    {
+      "schema": "lims",
       "table": "qa_lab_processes",
       "constraint": "ck_qa_lab_processes_status_frozen",
       "columns": [
@@ -1372,6 +1436,19 @@
     },
     {
       "schema": "lims",
+      "table": "qa_lims_sample_barcodes",
+      "constraint": "ck_sample_barcodes_status_codes",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "disabled"
+      ],
+      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['active'::character varying, 'disabled'::character varying])::text[])))) NOT VALID"
+    },
+    {
+      "schema": "lims",
       "table": "qa_lims_test_methods",
       "constraint": "ck_qa_lims_test_methods_status_sc",
       "columns": [
@@ -1383,6 +1460,20 @@
         "published"
       ],
       "definition": "CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying, 'archived'::character varying])::text[])))"
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_uncertainty_projects",
+      "constraint": "ck_qa_lims_uncertainty_projects_status_codes",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "calculating",
+        "completed",
+        "draft"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'calculating'::character varying, 'completed'::character varying])::text[]))) NOT VALID"
     },
     {
       "schema": "master_data",
@@ -1618,6 +1709,20 @@
     },
     {
       "schema": "pdm",
+      "table": "pdm_configurations",
+      "constraint": "ck_pdm_configurations_status_codes",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "archived",
+        "draft"
+      ],
+      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['draft'::character varying, 'active'::character varying, 'archived'::character varying])::text[]))))"
+    },
+    {
+      "schema": "pdm",
       "table": "pdm_master_data_refs",
       "constraint": "ck_pdm_master_data_refs_status_standard",
       "columns": [
@@ -1769,6 +1874,25 @@
         "published"
       ],
       "definition": "CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying, 'active'::character varying, 'inactive'::character varying, 'deployed'::character varying])::text[]))) NOT VALID"
+    },
+    {
+      "schema": "public",
+      "table": "qa_lab_samples",
+      "constraint": "qa_lab_samples_status_check",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "completed",
+        "destroyed",
+        "disposed",
+        "received",
+        "registered",
+        "retrieved",
+        "stored",
+        "testing"
+      ],
+      "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ((ARRAY['received'::character varying, 'registered'::character varying, 'testing'::character varying, 'completed'::character varying, 'stored'::character varying, 'retrieved'::character varying, 'disposed'::character varying, 'destroyed'::character varying])::text[]))))"
     },
     {
       "schema": "qms",
@@ -1928,14 +2052,16 @@
     {
       "schema": "rd",
       "table": "test_cases",
-      "constraint": "ck_test_cases_status_frozen",
+      "constraint": "ck_test_cases_status_codes",
       "columns": [
         "status"
       ],
       "values": [
-        "active"
+        "failed",
+        "passed",
+        "pending"
       ],
-      "definition": "CHECK ((status = 'active'::text)) NOT VALID"
+      "definition": "CHECK (((status IS NULL) OR (status = ANY (ARRAY['pending'::text, 'passed'::text, 'failed'::text])))) NOT VALID"
     },
     {
       "schema": "rs",
@@ -2025,6 +2151,22 @@
         "inactive"
       ],
       "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))"
+    },
+    {
+      "schema": "rs",
+      "table": "rs_experiments",
+      "constraint": "ck_rs_experiments_status_codes",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "completed",
+        "failed",
+        "in_progress",
+        "paused",
+        "planned"
+      ],
+      "definition": "CHECK ((status = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'paused'::text, 'failed'::text]))) NOT VALID"
     },
     {
       "schema": "scm",
@@ -2197,6 +2339,20 @@
         "published"
       ],
       "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY (ARRAY['draft'::text, 'published'::text, 'in_progress'::text, 'closed'::text, 'awarded'::text, 'cancelled'::text, 'active'::text, 'inactive'::text, 'archived'::text]))))"
+    },
+    {
+      "schema": "srm",
+      "table": "supplier_products",
+      "constraint": "ck_supplier_products_status_codes",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "inactive",
+        "pending"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying, 'pending'::character varying])::text[]))) NOT VALID"
     },
     {
       "schema": "srm",
@@ -4564,15 +4720,6 @@
     },
     {
       "schema": "finance",
-      "table": "accounting_subjects",
-      "column": "status",
-      "type": "character varying(20)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'active'::character varying"
-    },
-    {
-      "schema": "finance",
       "table": "core_finance_payment_items",
       "column": "write_off_status",
       "type": "text",
@@ -4606,6 +4753,15 @@
       "enum_type": "varchar",
       "not_null": true,
       "default_expr": "'pending'::character varying"
+    },
+    {
+      "schema": "finance",
+      "table": "erp_payables",
+      "column": "settlement_status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'unpaid'::text"
     },
     {
       "schema": "finance",
@@ -4799,11 +4955,29 @@
     {
       "schema": "finance",
       "table": "payables",
+      "column": "settlement_status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": false,
+      "default_expr": null
+    },
+    {
+      "schema": "finance",
+      "table": "payables",
       "column": "status",
       "type": "text",
       "enum_type": "text",
       "not_null": false,
       "default_expr": "'unpaid'::text"
+    },
+    {
+      "schema": "finance",
+      "table": "receivables",
+      "column": "settlement_status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": false,
+      "default_expr": null
     },
     {
       "schema": "finance",
@@ -5266,15 +5440,6 @@
     },
     {
       "schema": "lims",
-      "table": "qa_lab_instruments",
-      "column": "status",
-      "type": "character varying(32)",
-      "enum_type": "varchar",
-      "not_null": false,
-      "default_expr": "'normal'::character varying"
-    },
-    {
-      "schema": "lims",
       "table": "qa_lims_collection_tasks",
       "column": "status",
       "type": "character varying(32)",
@@ -5329,30 +5494,12 @@
     },
     {
       "schema": "lims",
-      "table": "qa_lims_sample_barcodes",
-      "column": "status",
-      "type": "character varying(32)",
-      "enum_type": "varchar",
-      "not_null": false,
-      "default_expr": "'active'::character varying"
-    },
-    {
-      "schema": "lims",
       "table": "qa_lims_sync_records",
       "column": "status",
       "type": "character varying(32)",
       "enum_type": "varchar",
       "not_null": false,
       "default_expr": "'pending'::character varying"
-    },
-    {
-      "schema": "lims",
-      "table": "qa_lims_uncertainty_projects",
-      "column": "status",
-      "type": "character varying(32)",
-      "enum_type": "varchar",
-      "not_null": false,
-      "default_expr": "'draft'::character varying"
     },
     {
       "schema": "master_data",
@@ -5902,15 +6049,6 @@
       "enum_type": "varchar",
       "not_null": false,
       "default_expr": "'draft'::character varying"
-    },
-    {
-      "schema": "pdm",
-      "table": "pdm_configurations",
-      "column": "status",
-      "type": "character varying(32)",
-      "enum_type": "varchar",
-      "not_null": false,
-      "default_expr": "'active'::character varying"
     },
     {
       "schema": "pdm",
@@ -6823,6 +6961,78 @@
     },
     {
       "schema": "public",
+      "table": "core_notification_bulk_tasks",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'pending'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_digest_history",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'sent'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_providers",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'unconfigured'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_scheduled",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'pending'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_template_versions",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'active'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_templates",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'active'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_topics",
+      "column": "status",
+      "type": "text",
+      "enum_type": "text",
+      "not_null": true,
+      "default_expr": "'active'::text"
+    },
+    {
+      "schema": "public",
+      "table": "core_notification_webhook_deliveries",
+      "column": "response_status",
+      "type": "integer",
+      "enum_type": "int4",
+      "not_null": false,
+      "default_expr": null
+    },
+    {
+      "schema": "public",
       "table": "core_operation_logs",
       "column": "response_status",
       "type": "integer",
@@ -6845,7 +7055,7 @@
       "column": "status",
       "type": "text",
       "enum_type": "text",
-      "not_null": false,
+      "not_null": true,
       "default_expr": "'pending'::text"
     },
     {
@@ -6883,15 +7093,6 @@
       "enum_type": "varchar",
       "not_null": false,
       "default_expr": "'active'::character varying"
-    },
-    {
-      "schema": "public",
-      "table": "qa_lab_samples",
-      "column": "status",
-      "type": "character varying(32)",
-      "enum_type": "varchar",
-      "not_null": false,
-      "default_expr": "'received'::character varying"
     },
     {
       "schema": "public",
@@ -7171,15 +7372,6 @@
       "enum_type": "text",
       "not_null": true,
       "default_expr": "'pending'::text"
-    },
-    {
-      "schema": "rs",
-      "table": "rs_experiments",
-      "column": "status",
-      "type": "text",
-      "enum_type": "text",
-      "not_null": false,
-      "default_expr": null
     },
     {
       "schema": "rs",
@@ -7657,15 +7849,6 @@
       "enum_type": "varchar",
       "not_null": true,
       "default_expr": "'draft'::character varying"
-    },
-    {
-      "schema": "srm",
-      "table": "supplier_products",
-      "column": "status",
-      "type": "character varying(20)",
-      "enum_type": "varchar",
-      "not_null": true,
-      "default_expr": "'active'::character varying"
     },
     {
       "schema": "srm",

@@ -23,6 +23,37 @@ use serde_json::{json, Value};
 /// 启动 mcp-stdio 子进程（可注入 MCP_STDIO_SUBJECT 身份），返回 stdin 和响应接收通道
 ///
 /// 内部创建一个持续运行的读取线程，将所有读取到的 JSON 响应发送到通道中。
+/// 解析 `mcp-stdio` 二进制路径。
+///
+/// `cargo test` 会在编译期注入 `CARGO_BIN_EXE_mcp-stdio`；但 CI 的 Rust Tests 走
+/// `cargo nextest`，它只构建 test target、不构建 bin target，该变量不存在，
+/// `env!` 会在编译期直接报 "not defined at compile time"。
+/// 因此改为运行期解析：优先用 Cargo 注入值，缺失时回落到同一 profile 目录下的
+/// bin 产物（CI 在跑 nextest 前显式 `cargo build -p topems-ai --bin mcp-stdio`）。
+fn mcp_stdio_bin() -> std::path::PathBuf {
+    if let Ok(p) = std::env::var("CARGO_BIN_EXE_mcp-stdio") {
+        return std::path::PathBuf::from(p);
+    }
+    let exe = std::env::current_exe().expect("current_exe 不可用");
+    // <target>/<profile>/deps/<test-bin> -> <target>/<profile>
+    let profile_dir = exe
+        .parent()
+        .and_then(|p| p.parent())
+        .expect("无法从测试可执行文件推导 target profile 目录");
+    let name = if cfg!(windows) {
+        "mcp-stdio.exe"
+    } else {
+        "mcp-stdio"
+    };
+    let path = profile_dir.join(name);
+    assert!(
+        path.exists(),
+        "mcp-stdio 二进制未构建：{}；请先执行 cargo build -p topems-ai --bin mcp-stdio",
+        path.display()
+    );
+    path
+}
+
 /// 这样可以避免读取超时后线程仍在运行、消耗后续响应的竞态条件问题。
 fn spawn_mcp_stdio(
     subject: Option<&str>,
@@ -32,7 +63,7 @@ fn spawn_mcp_stdio(
     mpsc::Receiver<Value>,
 ) {
     // mcp-stdio fail-closed 要求 JWT_SECRET 环境变量；集成测试使用固定测试密钥。
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mcp-stdio"));
+    let mut cmd = Command::new(mcp_stdio_bin());
     cmd.env("JWT_SECRET", "test-jwt-secret")
         .env("RUST_LOG", "warn")
         .stdin(Stdio::piped())

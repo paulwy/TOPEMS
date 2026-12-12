@@ -5,6 +5,14 @@ import path from 'path';
 import fs from 'fs';
 import type { Plugin } from 'vite';
 
+// 环境变量来自 workflow/人手，非法值（空串、`abc`、`0`、`-1`）必须回落到默认，
+// 不能把 NaN 交给 vitest（NaN 会被当成 0 并发，直接把自己锁死）。
+function positiveInt(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : undefined;
+}
+
 const setupEnv = path.resolve(__dirname, './src/__tests__/setup-env-vitest.ts');
 const setupCore = path.resolve(__dirname, './src/__tests__/setup-core.ts');
 const setupMocks = path.resolve(__dirname, './src/__tests__/setup-mocks.ts');
@@ -179,8 +187,11 @@ export default defineConfig({
     environment: 'jsdom',
     css: false,
     // ── 全局默认配置（projects 继承） ────────────────────────────
-    // CI 已分 8 片并行运行 component 测试，本地无需强制串行。
-    // maxWorkers/fileParallelism 留空使用 vitest 默认值（CPU 核数）。
+    // CI 已分 5 片并行运行 component 测试，本地无需强制串行。
+    // 默认 maxWorkers = CPU 核数；托管 runner 只有 4 vCPU，每核一个 fork
+    // 会把单个 worker 的堆顶到上限，触发 `FATAL ERROR: Reached heap limit`。
+    // 用 TOPEMS_VITEST_MAX_WORKERS 显式限并发（CI shard job 设 2）。
+    maxWorkers: positiveInt(process.env.TOPEMS_VITEST_MAX_WORKERS),
     pool: 'forks',
     exclude: [
       '**/node_modules/**',

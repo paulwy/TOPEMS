@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-08",
+  "generated": "2026-12-12",
   "note": "§17.2 作用域 API 收敛基线。scope_calls 计 `scope_for_tenant` 与 `scope_read_for_tenant`（两者在请求上下文都会被 deny_request_tenant_scope 拦截）的未标记生产调用点，只减不增；新增调用必须带理由（bg-event/bg-spawn/no-request-txn/short-txn-exempt/lib-standalone）。每文件同时给出 for_tenant / read_for_tenant 分项。db_new 计 Db::new( 构造点，只减不增。口径见 docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md。",
   "scope_calls": {
     "total": 247,
@@ -275,7 +275,7 @@
     }
   },
   "db_new": {
-    "total": 143,
+    "total": 133,
     "files": {
       "lib/shared-db/src/audit.rs": {
         "total": 2
@@ -419,7 +419,7 @@
         "total": 1
       },
       "svc/server/src/modules/finance_real_module.rs": {
-        "total": 3
+        "total": 2
       },
       "svc/server/src/modules/gis_real_module.rs": {
         "total": 1
@@ -458,7 +458,7 @@
         "total": 1
       },
       "svc/server/src/modules/qms_real_module.rs": {
-        "total": 3
+        "total": 2
       },
       "svc/server/src/modules/search_real_module.rs": {
         "total": 1
@@ -496,20 +496,11 @@
       "svc/unified-core/src/main.rs": {
         "total": 2
       },
-      "svc/unified-core/src/modules/iam/user/access_log.rs": {
-        "total": 3
-      },
-      "svc/unified-core/src/modules/iam/user/models.rs": {
-        "total": 1
-      },
       "svc/unified-core/src/modules/master/consumer.rs": {
         "total": 1
       },
       "svc/unified-core/src/modules/master/handlers.rs": {
         "total": 1
-      },
-      "svc/unified-core/src/modules/system_audit/mod.rs": {
-        "total": 4
       },
       "svc/wms/src/event_handlers/mod.rs": {
         "total": 4

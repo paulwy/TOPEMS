@@ -16,7 +16,11 @@
  *    要么归到某个基元（`primitive`），要么显式 `null` 表示"业务专用，不提炼"。
  *    新增值集漏登记 → FAIL（逼人做一次判断，而不是让新值悄悄流进前端）。
  * 3) 分类表引用的 primitive 必须在 `status-vocabulary.ts` 里真实导出。
- * 4) 基元里的每个值必须出现在它映射到的约束里（防止手写多一个库里没有的值 → 前端写出脏值）。
+ * 4) 基元**只按等值映射**：值集与基元的值完全一致才归该基元，多一个值就是业务专用（null）。
+ *    - 基元多出库里没有的值 → FAIL（前端写出脏值）
+ *    - 值集多出基元没有的值 → FAIL（该用业务专用，不该塞进基元）
+ *    - 一个基元只能映射一个值集（一一对应）
+ *    - 值集与某基元等值却登记 null → FAIL（漏归，跑 --update-classification 自动补）
  * 5) 覆盖率报告：DB 里出现、但 `BusinessStatusCode` 没覆盖的值（WARN，不阻断——
  *    该枚举是历史产物，正在被基元与 STATUS_CONSTRAINTS 取代）。
  *
@@ -37,6 +41,10 @@ const CATALOG = path.join(ROOT, 'docs/database/status-check-catalog.json');
 const GENERATED = path.join(ROOT, 'packages/shared-types/src/status-registry.generated.ts');
 const VOCAB = path.join(ROOT, 'packages/shared-types/src/status-vocabulary.ts');
 const CLASSIFY = path.join(ROOT, 'scripts/ci/status-set-classification.json');
+const CLASSIFY_DESCRIPTION =
+  '状态值集分类（机器生成，勿手改）：按「等值映射」规则由 check-status-enums.mjs --update-classification 重算——' +
+  '值集与某基元的值完全一致才归该基元，否则 primitive=null（业务专用，不提炼、不新造基元）。' +
+  '一个基元只能对应一个值集。'
 const LEGACY = path.join(ROOT, 'packages/shared-types/src/business-status.ts');
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
@@ -84,27 +92,39 @@ for (const [key, values] of constraints) {
   signatures.get(s).push(key);
 }
 
-// --update-classification：把新出现的值集以 primitive=null 登记（表清单随库刷新），
-// 并把 catalog 已不存在的条目删掉。只做"登记"，不猜基元——能不能提炼基元要人判。
+// --update-classification：按「等值映射」确定性重算分类表。
+//   值集与某基元的值完全一致 → 归该基元；否则 primitive=null（业务专用，不提炼、不新造基元）。
+//   同时把 catalog 已不存在的条目删掉。规则是机械的，不需要人逐条判读。
 if (process.argv.includes('--update-classification')) {
+  const signatureOf = (values) => setSignature(values);
+  const primitiveBySignature = new Map([...primitives.entries()].map(([n, v]) => [signatureOf(v), n]));
   const ordered = new Map();
-  let added = 0;
+  const conflicts = [];
   for (const [s, tables] of [...signatures.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-    const prev = sets[s] || {};
-    if (!sets[s]) added += 1;
-    ordered.set(s, { primitive: prev.primitive ?? null, tables: [...tables].sort() });
+    ordered.set(s, { primitive: primitiveBySignature.get(s) ?? null, tables: [...tables].sort() });
+  }
+  const seen = new Map();
+  for (const [s, m] of ordered) {
+    if (!m.primitive) continue;
+    if (seen.has(m.primitive)) conflicts.push(`${m.primitive}: 「${seen.get(m.primitive)}」 vs 「${s}」`);
+    seen.set(m.primitive, s);
   }
   const removed = Object.keys(sets).filter((s) => !signatures.has(s));
   const payload = {
-    description: classify.description,
+    description: CLASSIFY_DESCRIPTION,
     set_count: ordered.size,
     sets: Object.fromEntries(ordered),
   };
   fs.writeFileSync(CLASSIFY, JSON.stringify(payload, null, 2) + '\n');
+  const mapped = [...ordered.values()].filter((m) => m.primitive).length;
   console.log(
-    `[status-classification] 新增 ${added} 条（primitive 置 null 待判读）/ 删除 ${removed.length} 条失效 / 总计 ${ordered.size}`
+    `[status-classification] 共 ${ordered.size} 个值集：等值归基元 ${mapped} 个，业务专用 ${ordered.size - mapped} 个；删除失效 ${removed.length} 条`
   );
   if (removed.length) console.log(`  已删：「${removed.map((r) => r.split('|').join(' / ')).join('」「')}」`);
+  if (conflicts.length) {
+    console.error(`[status-classification] FAIL：基元不是一一对应 → ${conflicts.join('；')}`);
+    process.exit(1);
+  }
   process.exit(0);
 }
 
@@ -124,18 +144,38 @@ for (const [s, meta] of Object.entries(sets)) {
   }
 }
 
-// ---- 4) 基元值必须落在其映射到的约束内 ----
+// ---- 4) 基元与值集必须等值、一一对应 ----
+const primitiveBySignature = new Map([...primitives.entries()].map(([n, v]) => [setSignature(v), n]));
 for (const [name, values] of primitives) {
   const targets = Object.entries(sets).filter(([, m]) => m.primitive === name);
   if (!targets.length) {
     warnings.push(`基元 ${name} 没有任何值集映射到它（可能该退役）`);
     continue;
   }
+  if (targets.length > 1) {
+    errors.push(
+      `基元 ${name} 映射了 ${targets.length} 个值集（必须一一对应）：${targets.map(([s]) => `「${s.split('|').join(' / ')}」`).join('、')}`
+    );
+  }
   for (const [s] of targets) {
     const allowed = new Set(s.split('|'));
     const extra = values.filter((v) => !allowed.has(v));
+    const missing = [...allowed].filter((v) => !values.includes(v));
     if (extra.length)
       errors.push(`基元 ${name} 含库里不允许的值：${extra.join(', ')}（对照值集「${s.split('|').join(' / ')}」）`);
+    if (missing.length)
+      errors.push(
+        `值集「${s.split('|').join(' / ')}」比基元 ${name} 多出 ${missing.join(', ')}（不是等值 → 应登记为业务专用 null，不要塞进基元）`
+      );
+  }
+}
+// 漏归：值集与某基元等值，却登记成 null
+for (const [s, meta] of Object.entries(sets)) {
+  const name = primitiveBySignature.get(s);
+  if (name && meta.primitive !== name) {
+    errors.push(
+      `值集「${s.split('|').join(' / ')}」与基元 ${name} 等值，却登记为 ${meta.primitive ?? 'null'}（跑 node scripts/check-status-enums.mjs --update-classification）`
+    );
   }
 }
 

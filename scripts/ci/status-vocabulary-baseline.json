@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T11:58:50.174Z",
+  "generated_at": "2026-12-12T06:53:25.423Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1339,7 +1339,7 @@
         {
           "value": "disabled",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinanceAssetPage.tsx:219",
             "apps/web/src/components/finance/FinanceAssetPage.tsx:167"
@@ -1422,7 +1422,7 @@
         {
           "value": "disbursed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinanceLoanPage.tsx:319",
             "svc/finance/src/modules/loans.rs:924"
@@ -1431,7 +1431,7 @@
         {
           "value": "repaying",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinanceLoanPage.tsx:319"
           ]
@@ -1439,7 +1439,7 @@
         {
           "value": "closed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:162",
             "svc/finance/src/services/finance/periods.rs:173",
@@ -1499,7 +1499,7 @@
           ]
         }
       ],
-      "uncovered_count": 14,
+      "uncovered_count": 10,
       "note": ""
     },
     "gis": {
@@ -1922,7 +1922,7 @@
         {
           "value": "calculating",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsUncertaintyPage.tsx:157"
           ]
@@ -1946,7 +1946,7 @@
           ]
         }
       ],
-      "uncovered_count": 10,
+      "uncovered_count": 9,
       "note": ""
     },
     "master": {
@@ -2702,7 +2702,7 @@
         {
           "value": "draft",
           "count": 5,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/pdm/BomPage.tsx:100",
             "apps/web/src/components/pdm/BomPage.tsx:201",
@@ -2844,7 +2844,7 @@
           ]
         }
       ],
-      "uncovered_count": 13,
+      "uncovered_count": 12,
       "note": ""
     },
     "pm": {
@@ -3416,13 +3416,13 @@
         {
           "value": "passed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/rd/RsTestPage.tsx:59"
           ]
         }
       ],
-      "uncovered_count": 5,
+      "uncovered_count": 4,
       "note": ""
     },
     "report": {
@@ -5538,7 +5538,7 @@
         {
           "value": "accepted",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/communication/src/im_friends.rs:380",
             "svc/communication/src/im_friends.rs:364"
@@ -5547,7 +5547,7 @@
         {
           "value": "rejected",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/communication/src/im_friends.rs:439",
             "svc/communication/src/im_friends.rs:424"
@@ -5622,13 +5622,13 @@
         {
           "value": "cancelled",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/communication/src/notification_digest.rs:992"
           ]
         }
       ],
-      "uncovered_count": 10,
+      "uncovered_count": 7,
       "note": ""
     },
     "crm": {
@@ -6508,7 +6508,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/erp_plugin.rs:483",
+            "svc/erp/src/modules/erp_plugin.rs:485",
             "svc/erp/src/modules/master_data_sync.rs:41"
           ]
         },
@@ -6667,7 +6667,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/erp/src/modules/erp_plugin.rs:494"
+            "svc/erp/src/modules/erp_plugin.rs:496"
           ]
         },
         {
@@ -7002,8 +7002,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/financial_report_status.rs:39",
-            "svc/finance/src/modules/financial_reports.rs:3126",
-            "svc/finance/src/modules/financial_reports.rs:3186"
+            "svc/finance/src/modules/financial_reports.rs:3128",
+            "svc/finance/src/modules/financial_reports.rs:3188"
           ]
         },
         {
@@ -7019,7 +7019,7 @@
         {
           "value": "closed",
           "count": 3,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinancePeriodPage.tsx:162",
             "svc/finance/src/services/finance/periods.rs:173",
@@ -7032,7 +7032,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:9",
-            "svc/finance/src/modules/financial_reports.rs:1819"
+            "svc/finance/src/modules/financial_reports.rs:1821"
           ]
         },
         {
@@ -7041,7 +7041,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:10",
-            "svc/finance/src/modules/financial_reports.rs:1895"
+            "svc/finance/src/modules/financial_reports.rs:1897"
           ]
         },
         {
@@ -7151,7 +7151,7 @@
         {
           "value": "disbursed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinanceLoanPage.tsx:319",
             "svc/finance/src/modules/loans.rs:924"
@@ -7258,7 +7258,7 @@
           ]
         }
       ],
-      "uncovered_count": 19,
+      "uncovered_count": 17,
       "note": ""
     },
     "gis": {
@@ -7419,7 +7419,7 @@
           "covered": false,
           "samples": [
             "svc/hrm/src/models/attendance.rs:167",
-            "svc/hrm/src/modules/attendance.rs:1209",
+            "svc/hrm/src/modules/attendance.rs:1210",
             "svc/hrm/src/modules/attendance_status.rs:52"
           ]
         },
@@ -7467,7 +7467,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/attendance.rs:1210",
+            "svc/hrm/src/modules/attendance.rs:1211",
             "svc/hrm/src/modules/attendance_status.rs:53"
           ]
         },
@@ -7730,7 +7730,7 @@
           "covered": true,
           "samples": [
             "svc/integration/src/erp_status.rs:18",
-            "svc/integration/src/handlers/conversion_rules.rs:516",
+            "svc/integration/src/handlers/conversion_rules.rs:526",
             "svc/integration/src/models.rs:625"
           ]
         },
@@ -7869,7 +7869,7 @@
         {
           "value": "maintenance",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/lims/src/modules/dashboard.rs:131",
             "svc/lims/src/modules/statistics.rs:144"
@@ -7887,7 +7887,7 @@
         {
           "value": "calibrated",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/lims/src/modules/instrument.rs:536",
             "svc/lims/src/modules/instrument.rs:967"
@@ -8034,7 +8034,7 @@
           ]
         }
       ],
-      "uncovered_count": 18,
+      "uncovered_count": 16,
       "note": ""
     },
     "master-data": {
@@ -9229,7 +9229,7 @@
         {
           "value": "draft",
           "count": 11,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/pdm/BomPage.tsx:100",
             "apps/web/src/components/pdm/BomPage.tsx:201",
@@ -9350,7 +9350,7 @@
           ]
         }
       ],
-      "uncovered_count": 12,
+      "uncovered_count": 11,
       "note": ""
     },
     "plugin-registry": {
@@ -10149,7 +10149,7 @@
         {
           "value": "active",
           "count": 8,
-          "covered": true,
+          "covered": false,
           "samples": [
             "svc/rd/src/models/project.rs:421",
             "svc/rd/src/models/project.rs:523",
@@ -10366,7 +10366,7 @@
           ]
         }
       ],
-      "uncovered_count": 18,
+      "uncovered_count": 19,
       "note": ""
     },
     "scm": {
@@ -11934,7 +11934,7 @@
     "backend_services": 29,
     "frontend_values": 529,
     "backend_values": 705,
-    "uncovered_values": 885,
-    "db_constrained_columns": 164
+    "uncovered_values": 871,
+    "db_constrained_columns": 174
   }
 }

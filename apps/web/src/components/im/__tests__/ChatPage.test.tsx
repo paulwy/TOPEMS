@@ -219,10 +219,16 @@ describe('im ChatPage', () => {
     listLocationMessages.mockResolvedValue({ success: true, data: { items: [locationItem] } });
     renderWithProviders(<ChatPage />);
 
-    await waitFor(() => {
-      expect(screen.getByText('石家庄站')).toBeInTheDocument();
-      expect(screen.getByText('在地图中查看')).toBeInTheDocument();
-    });
+    // 地图消息要等首屏会话/消息拉取完成后才进时间线；`test:coverage` 是单进程跑全量，
+    // 默认 1s 的 waitFor 预算在满载 runner 上会被渲染/调度挤爆（run 48941872151 即此形态，
+    // 同一用例在 shard 分片里稳定绿）。给这条等待 10s 预算，仍保留失败语义。
+    await waitFor(
+      () => {
+        expect(screen.getByText('石家庄站')).toBeInTheDocument();
+        expect(screen.getByText('在地图中查看')).toBeInTheDocument();
+      },
+      { timeout: 10000 }
+    );
     const mapLink = screen.getByText('在地图中查看').closest('a');
     expect(mapLink).toHaveAttribute(
       'href',

@@ -92,8 +92,12 @@ beforeEach(async () => {
   );
   localStorage.clear();
   registeredModules.clear();
+  // 这里 `freshModule()` 走 `vi.importActual('../pluginManager')`，要冷启一条很深的模块图；
+  // 在 `test:coverage`（单进程跑全量 700+ 文件 + 覆盖率插桩）里这个动态 import 常超过默认
+  // 10s hookTimeout，报 "Hook timed out in 10000ms"（run 48938353384 的 Frontend Coverage 即此形态），
+  // 与断言无关。显式放宽到 30s，仍能拦住真正卡死的 hook。
   await freshModule();
-});
+}, 30000);
 
 afterEach(() => {
   try {

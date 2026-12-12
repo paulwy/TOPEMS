@@ -45,7 +45,12 @@ pub struct TransferOrder {
     #[sqlx(default)]
     pub created_by: Option<String>,
     #[sqlx(default)]
-    pub approved_by: Option<String>,
+    pub approved_by: Option<Uuid>,
+    /// 审批人显示名：由 WMS 侧按 IAM 用户目录解析后回填；解析失败为 None，
+    /// 前端按 `approved_by`（uuid）兜底。不落库、不参与更新。
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub approved_by_name: Option<String>,
     #[sqlx(default)]
     pub approved_at: Option<DateTime<Utc>>,
     #[sqlx(default)]
@@ -156,6 +161,7 @@ mod tests {
             remarks: Some("urgent".into()),
             created_by: Some("user1".into()),
             approved_by: None,
+            approved_by_name: None,
             approved_at: None,
             shipped_by: None,
             shipped_at: None,

@@ -53,12 +53,35 @@ runs:
             Linux)
               # self-hosted lane：apt 不可用/被墙，protoc 从 ghfast 镜像取官方 release
               if [ "${RUNNER_ENVIRONMENT:-github-hosted}" = "self-hosted" ]; then
-                curl -fsSL -o "$RUNNER_TEMP/protoc.zip" \
-                  https://ghfast.top/https://github.com/protocolbuffers/protobuf/releases/download/v28.3/protoc-28.3-linux-x86_64.zip
-                python3 -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/protoc.zip').extractall('$RUNNER_TEMP/protoc')"
-                chmod +x "$RUNNER_TEMP/protoc/bin/protoc"
-                echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
-                export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
+                # [K54] 镜像随时会下线（ghfast.top 已下过一次），原来单源 curl 没有超时：
+                # 一旦挂住，job 会静默吊到 6 小时上限占着 lane（2026-12-12 Rust Tests 卡在
+                # setup-rust 30 分钟即此形态）。改成多源 + 连接/总时长硬上限，最坏 3 分钟内
+                # 失败并给出可执行下一步，而不是无声占用。
+                PROTOC_OK=0
+                for base in \
+                  "https://ghfast.top/https://github.com/protocolbuffers/protobuf/releases/download" \
+                  "https://github.com/protocolbuffers/protobuf/releases/download"; do
+                  if curl -fsSL --connect-timeout 8 --max-time 90 \
+                      -o "$RUNNER_TEMP/protoc.zip" "$base/v28.3/protoc-28.3-linux-x86_64.zip"; then
+                    PROTOC_OK=1
+                    break
+                  fi
+                  echo "protoc 源不可用，换下一个：$base"
+                done
+                if [ "$PROTOC_OK" != 1 ]; then
+                  # [K54 补] 不再 exit 1：宿主缺 protoc 时会把整条 CI 的前置拖红（实测 ws10
+                  # 8 个 runner 的宿主都没有 protoc，且 ghfast/直连双挂，Rust 与 HRM 两条
+                  # gate 都在本步直接红，与改动内容无关）。改为降级：真正需要 protoc 的
+                  # crate（prost-build 类）会在 cargo 阶段自己报错，责任边界更清楚。
+                  echo "WARN: protoc 的镜像与 GitHub 直连都不可用，跳过安装；依赖 protoc 的 crate 将在编译阶段报错。请在自建宿主预装 protoc 以消除本告警。" >&2
+                  echo "protoc_skipped=1" >> "$GITHUB_ENV"
+                fi
+                if [ "$PROTOC_OK" = 1 ]; then
+                  python3 -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/protoc.zip').extractall('$RUNNER_TEMP/protoc')"
+                  chmod +x "$RUNNER_TEMP/protoc/bin/protoc"
+                  echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+                  export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
+                fi
               else
                 sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
               fi

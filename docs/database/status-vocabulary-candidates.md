@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-11T11:58:50.174Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-12T06:53:25.423Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -10,7 +10,7 @@
 
 - 前端：41 个域、529 个不同值
 - 后端：29 个服务、705 个不同值
-- 代码用到但库内无任何约束覆盖的值：885 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：871 个（前端+后端合计）
 
 ## 前端词表
 
@@ -28,23 +28,23 @@
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | ehs | 19 | 31 | 14 |
 | erp | 28 | 63 | 21 |
-| finance | 27 | 83 | 14 |
+| finance | 27 | 83 | 10 |
 | gis | 1 | 11 | 0 |
 | hrm | 16 | 45 | 6 |
 | iam | 1 | 2 | 0 |
 | im | 4 | 4 | 4（该 schema 无任何 status 约束） |
 | integration | 7 | 22 | 4 |
-| lims | 14 | 31 | 10 |
+| lims | 14 | 31 | 9 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
 | mes | 35 | 117 | 23 |
 | mobile | 12 | 62 | 6 |
 | monitor | 9 | 27 | 9（该 schema 无任何 status 约束） |
 | notification | 4 | 6 | 4（该 schema 无任何 status 约束） |
 | oa | 4 | 5 | 4（该 schema 无任何 status 约束） |
-| pdm | 16 | 51 | 13 |
+| pdm | 16 | 51 | 12 |
 | pm | 21 | 79 | 20 |
 | qms | 28 | 131 | 13 |
-| rd | 9 | 14 | 5 |
+| rd | 9 | 14 | 4 |
 | report | 3 | 7 | 3（2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。） |
 | scm | 30 | 145 | 19 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
@@ -110,7 +110,7 @@ active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、
 
 ### finance
 
-active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、**disbursed**(1)、**repaying**(1)、**closed**(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
+active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、disabled(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、disbursed(1)、repaying(1)、closed(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
 
 ### gis
 
@@ -134,7 +134,7 @@ success(5)、failed(5)、**error**(4)、active(4)、**syncing**(2)、**synced**(
 
 ### lims
 
-completed(7)、**all**(5)、**in_progress**(4)、**failed**(3)、active(2)、**pending**(2)、normal(1)、**printed**(1)、**scanned**(1)、**ongoing**(1)、draft(1)、**calculating**(1)、**received**(1)、**confirmed**(1)
+completed(7)、**all**(5)、**in_progress**(4)、**failed**(3)、active(2)、**pending**(2)、normal(1)、**printed**(1)、**scanned**(1)、**ongoing**(1)、draft(1)、calculating(1)、**received**(1)、**confirmed**(1)
 
 ### master
 
@@ -162,7 +162,7 @@ completed(15)、pending(9)、**checked_in**(9)、**current**(7)、**not_checked_
 
 ### pdm
 
-active(11)、**draft**(5)、**completed**(5)、**approved**(4)、**all**(4)、**in_progress**(4)、**pending**(3)、**planning**(3)、inactive(3)、**reviewing**(2)、**review**(2)、**implemented**(1)、**rejected**(1)、**published**(1)、archived(1)、**cancelled**(1)
+active(11)、draft(5)、**completed**(5)、**approved**(4)、**all**(4)、**in_progress**(4)、**pending**(3)、**planning**(3)、inactive(3)、**reviewing**(2)、**review**(2)、**implemented**(1)、**rejected**(1)、**published**(1)、archived(1)、**cancelled**(1)
 
 ### pm
 
@@ -174,7 +174,7 @@ completed(19)、cancelled(19)、in_progress(17)、closed(14)、open(7)、verifie
 
 ### rd
 
-**completed**(4)、success(2)、running(2)、closed(1)、**all**(1)、**draft**(1)、**approved**(1)、failed(1)、**passed**(1)
+**completed**(4)、success(2)、running(2)、closed(1)、**all**(1)、**draft**(1)、**approved**(1)、failed(1)、passed(1)
 
 ### report
 
@@ -232,25 +232,25 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 |---|---|---|---|
 | ai | 17 | 39 | 16 |
 | analytics | 8 | 16 | 4 |
-| communication | 14 | 37 | 10 |
+| communication | 14 | 37 | 7 |
 | crm | 29 | 117 | 17 |
 | ehs | 33 | 84 | 25 |
 | erp | 62 | 247 | 48 |
-| finance | 51 | 253 | 19 |
+| finance | 51 | 253 | 17 |
 | gis | 7 | 17 | 5 |
 | hrm | 35 | 150 | 21 |
 | integration | 12 | 76 | 5 |
-| lims | 29 | 58 | 18 |
+| lims | 29 | 58 | 16 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
 | mes | 60 | 229 | 42 |
 | mobile | 22 | 68 | 13 |
 | monitor | 9 | 29 | 9（该 schema 无任何 status 约束） |
-| pdm | 14 | 46 | 12 |
+| pdm | 14 | 46 | 11 |
 | plugin-registry | 4 | 7 | 4（该 schema 无任何 status 约束） |
 | pm | 34 | 161 | 31 |
 | portal | 20 | 46 | 20（该 schema 无任何 status 约束） |
 | qms | 23 | 117 | 8 |
-| rd | 26 | 91 | 18 |
+| rd | 26 | 91 | 19 |
 | scm | 49 | 531 | 34 |
 | search | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
@@ -272,7 +272,7 @@ active(5)、failed(2)、completed(2)、**success**(2)、**published**(2)、runni
 
 ### communication
 
-pending(12)、failed(6)、active(4)、**accepted**(2)、**rejected**(2)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**delivered**(1)、**expired**(1)、**error**(1)、**cancelled**(1)
+pending(12)、failed(6)、active(4)、accepted(2)、rejected(2)、**synced**(2)、**sent**(2)、**offline**(1)、**sending**(1)、paused(1)、**delivered**(1)、**expired**(1)、**error**(1)、cancelled(1)
 
 ### crm
 
@@ -288,7 +288,7 @@ active(51)、pending(22)、draft(16)、inactive(14)、approved(11)、confirmed(8
 
 ### finance
 
-approved(26)、draft(25)、pending(25)、active(17)、unpaid(13)、rejected(11)、cancelled(10)、completed(9)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、**closed**(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、**disbursed**(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
+approved(26)、draft(25)、pending(25)、active(17)、unpaid(13)、rejected(11)、cancelled(10)、completed(9)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、disbursed(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
 
 ### gis
 
@@ -304,7 +304,7 @@ failed(25)、pending(13)、active(11)、success(6)、**retrying**(5)、**in_prog
 
 ### lims
 
-completed(8)、**pending**(5)、**received**(4)、testing(4)、**cancelled**(3)、**in_progress**(3)、normal(3)、success(2)、**calibration**(2)、**maintenance**(2)、disabled(2)、**calibrated**(2)、**destroyed**(2)、**pass**(1)、**parsed**(1)、**parse_failed**(1)、**collected**(1)、active(1)、**healthy**(1)、sample_received(1)、evaluated(1)、**approved**(1)、draft(1)、assigned(1)、unused(1)、**registered**(1)、**stored**(1)、**retrieved**(1)、**disposed**(1)
+completed(8)、**pending**(5)、**received**(4)、testing(4)、**cancelled**(3)、**in_progress**(3)、normal(3)、success(2)、**calibration**(2)、maintenance(2)、disabled(2)、calibrated(2)、**destroyed**(2)、**pass**(1)、**parsed**(1)、**parse_failed**(1)、**collected**(1)、active(1)、**healthy**(1)、sample_received(1)、evaluated(1)、**approved**(1)、draft(1)、assigned(1)、unused(1)、**registered**(1)、**stored**(1)、**retrieved**(1)、**disposed**(1)
 
 ### master-data
 
@@ -324,7 +324,7 @@ pending(13)、completed(12)、sent(5)、**open**(4)、active(4)、**synced**(4)�
 
 ### pdm
 
-active(15)、**draft**(11)、**running**(3)、inactive(3)、**cancelled**(2)、**pending_approval**(2)、**published**(2)、**completed**(2)、**pending**(1)、**approved**(1)、**rejected**(1)、**implemented**(1)、**closed**(1)、**withdrawn**(1)
+active(15)、draft(11)、**running**(3)、inactive(3)、**cancelled**(2)、**pending_approval**(2)、**published**(2)、**completed**(2)、**pending**(1)、**approved**(1)、**rejected**(1)、**implemented**(1)、**closed**(1)、**withdrawn**(1)
 
 ### plugin-registry
 
@@ -344,7 +344,7 @@ in_progress(23)、completed(18)、pending(13)、active(10)、open(10)、**resolv
 
 ### rd
 
-**completed**(17)、in_progress(8)、active(8)、**draft**(7)、pending(7)、**approved**(5)、**delayed**(5)、**planned**(4)、**achieved**(4)、**cancelled**(3)、**not_started**(3)、**planning**(3)、**paused**(2)、closed(2)、**rejected**(2)、failed(1)、**testing**(1)、**archived**(1)、**pending_approval**(1)、**inactive**(1)、open(1)、resolved(1)、**submitted**(1)、**under_review**(1)、**released**(1)、running(1)
+**completed**(17)、in_progress(8)、**active**(8)、**draft**(7)、pending(7)、**approved**(5)、**delayed**(5)、**planned**(4)、**achieved**(4)、**cancelled**(3)、**not_started**(3)、**planning**(3)、**paused**(2)、closed(2)、**rejected**(2)、failed(1)、**testing**(1)、**archived**(1)、**pending_approval**(1)、**inactive**(1)、open(1)、resolved(1)、**submitted**(1)、**under_review**(1)、**released**(1)、running(1)
 
 ### scm
 

@@ -1,6 +1,6 @@
 {
-  "description": "状态值集分类：primitive 指可复用的基元枚举名，null 表示该值集是业务专用（不提炼基元）。新增值集必须在此登记，否则 check-status-enums 失败。",
-  "set_count": 104,
+  "description": "状态值集分类（机器生成，勿手改）：按「等值映射」规则由 check-status-enums.mjs --update-classification 重算——值集与某基元的值完全一致才归该基元，否则 primitive=null（业务专用，不提炼、不新造基元）。一个基元只能对应一个值集。",
+  "set_count": 113,
   "sets": {
     ",|active,inactive,deleted": {
       "primitive": null,
@@ -52,6 +52,12 @@
         "crm.returns.status"
       ]
     },
+    "accepted|cancelled|pending|rejected": {
+      "primitive": null,
+      "tables": [
+        "communication.im_friend_requests.status"
+      ]
+    },
     "accepted|pending|rejected": {
       "primitive": null,
       "tables": [
@@ -81,8 +87,7 @@
       "tables": [
         "gis.factory_maps.status",
         "lims.qa_lab_processes.status",
-        "lims.qa_lims_analytes.status",
-        "rd.test_cases.status"
+        "lims.qa_lims_analytes.status"
       ]
     },
     "active|approved|archived|draft|inactive": {
@@ -146,7 +151,7 @@
         "master_data.uoms.status"
       ]
     },
-    "active|archived|completed|failed|inactive|processing|rolled_back": {
+    "active|archived|completed|failed|inactive|partial|processing|rolled_back": {
       "primitive": null,
       "tables": [
         "finance.finance_u8_import_records.status"
@@ -162,6 +167,12 @@
       "primitive": null,
       "tables": [
         "erp.erp_master_data_refs.status"
+      ]
+    },
+    "active|archived|draft": {
+      "primitive": null,
+      "tables": [
+        "pdm.pdm_configurations.status"
       ]
     },
     "active|archived|draft|inactive": {
@@ -210,8 +221,8 @@
     "active|archived|inactive|pending": {
       "primitive": "LIFECYCLE",
       "tables": [
+        "archive.drop_20261211_li__iam__roles.status",
         "ehs.health_records.status",
-        "iam.roles.status",
         "iam.users.status",
         "scm.suppliers.status"
       ]
@@ -269,6 +280,13 @@
         "public.core_workflows.status"
       ]
     },
+    "active|disabled": {
+      "primitive": null,
+      "tables": [
+        "finance.accounting_subjects.status",
+        "lims.qa_lims_sample_barcodes.status"
+      ]
+    },
     "active|error|inactive": {
       "primitive": null,
       "tables": [
@@ -311,6 +329,12 @@
         "ai.ai_models.status"
       ]
     },
+    "active|inactive|pending": {
+      "primitive": null,
+      "tables": [
+        "srm.supplier_products.status"
+      ]
+    },
     "active|paused": {
       "primitive": null,
       "tables": [
@@ -321,6 +345,12 @@
       "primitive": null,
       "tables": [
         "rs.formulas.status"
+      ]
+    },
+    "approved|cancelled|closed|disbursed|draft|pending|rejected|repaying": {
+      "primitive": null,
+      "tables": [
+        "finance.loan_requests.status"
       ]
     },
     "approved|cancelled|draft|pending|rejected": {
@@ -415,6 +445,18 @@
         "scm.mrp_plans.status"
       ]
     },
+    "calculating|completed|draft": {
+      "primitive": null,
+      "tables": [
+        "lims.qa_lims_uncertainty_projects.status"
+      ]
+    },
+    "calibrated|calibrating|disabled|maintenance|normal": {
+      "primitive": null,
+      "tables": [
+        "lims.qa_lab_instruments.status"
+      ]
+    },
     "cancelled|closed|containment|in_progress|initiated|permanent_action|root_cause|verified": {
       "primitive": null,
       "tables": [
@@ -487,6 +529,12 @@
         "rd.bugs.status"
       ]
     },
+    "completed|destroyed|disposed|received|registered|retrieved|stored|testing": {
+      "primitive": null,
+      "tables": [
+        "public.qa_lab_samples.status"
+      ]
+    },
     "completed|draft|failed|running": {
       "primitive": null,
       "tables": [
@@ -502,7 +550,8 @@
     "completed|failed|in_progress|paused|planned": {
       "primitive": null,
       "tables": [
-        "rs.experiments.status"
+        "rs.experiments.status",
+        "rs.rs_experiments.status"
       ]
     },
     "completed|failed|ongoing": {
@@ -602,6 +651,12 @@
       "primitive": null,
       "tables": [
         "lims.qa_lims_pt_plans.status"
+      ]
+    },
+    "failed|passed|pending": {
+      "primitive": null,
+      "tables": [
+        "rd.test_cases.status"
       ]
     },
     "failed|pending": {
