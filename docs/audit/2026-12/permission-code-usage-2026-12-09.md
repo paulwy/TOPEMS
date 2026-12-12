@@ -201,3 +201,71 @@ python3 scripts/audit-permission-usage.py --json > /tmp/perm-usage.json
 - `Transaction<'static, Postgres>` 上 `&mut *txn` 同样不成立（`Executor` 的 impl 要求同一生命周期），改 `txn.as_mut()`。
 
 服务侧事务口径（`lib/shared-auth/src/middleware/tenant.rs`）：`tenant_middleware` 已开请求事务并在事务内设好 `app.tenant_id` / `app.rls_system` / `statement_timeout`，2xx commit、非 2xx rollback。所以 handler 里自开 `pool.begin()` + `set_config` 是第二条连接 + 第二份事务，改复用请求事务既省连接也避免半写；需要系统通道的读写用 `Db::scope_system` / `scope_read_system`，不受「禁止请求内再开租户作用域」守卫拦截。
+
+## 附：Gate AG · 注解权限码 ↔ 真实路由权限门（2026-12-12）
+
+`#1553` 唯一阻断（`doc/handlers.rs::list_templates` 注解 `workflow:read`、真实挂 `doc:read`）
+是靠一次性脚本核出来的：`check-route-annotation-paths.py` 只验 path 存在，
+`check-openapi-security-ratchet.py` 只数空 scope 数量，都发现不了「码合法但不是这条
+handler 实际经过的门」。本节把它固化成常驻门禁。
+
+### 数据来源
+
+`tools/route-graph` 的 CSV 新增第 8 列 `perm`，记录每条路由被哪些权限层包裹：
+
+- `.layer(require_permission("x"))` → `x`；`.layer(from_fn_with_state(_, require_permission("x")))` 递归取到 `x`
+- `.layer(require_any_permission([..] / &CONST))` → 展开后的码
+- `.route("/x", admin_only(post(h)))` → `admin-only`（MethodRouter 粒度层）
+- `guarded(&state, "bi:report:read", router)` → `bi:report:read`
+- `require_module_access("c")` / `require_module_write("c")` → `module:c` / `module-write:c`
+- 空 = 只经认证中间件或无鉴权
+
+装配层（`svc/<crate>/src/main.rs` 把整组业务路由 `.layer(require_module_access("<crate>"))`）
+AST 追不到「router 作为参数传进 build_application」的流动，由门禁按源码事实补 `module:<crate>`；
+`main.rs` 自己的公开/系统路由不补。
+
+### 判定（`scripts/ci/check-annotation-gate-consistency.py`）
+
+| 类别 | 条件 | 性质 |
+|---|---|---|
+| 一致 | 注解码 ∈ 真实门；或模块粗门族内；或 `admin-only` | 通过 |
+| `code_mismatch` | 注解码与真实门不同族（如 `iam:permission:create` vs `admin:iam:write`） | 硬错 |
+| `annotated_no_gate` | 注解声明码、真实无门（个人路由常见） | 硬错 |
+| `public_with_gate` | 注解 `security(())`、真实有具体码 | 硬错 |
+| `gate_loose` | 注解比真实门更细（`iam:user:read` ⊂ `iam:read`） | info，单独计数 |
+| `public_with_module_gate` | 声明公开、仅有模块粗门 | info，单独计数 |
+
+### 首轮读数（main `da3a87f109`）
+
+注解 5804 / 匹配 live 5774 / 一致 4548 / 未匹配 30（路径门禁管）。
+硬错 1148：`code_mismatch` 730、`annotated_no_gate` 407、`public_with_gate` 11。
+宽松 77：`gate_loose` 69、`public_with_module_gate` 8。
+
+存量按文件计数冻结在 `docs/api/annotation-gate-baseline.json`（total 1148，只降不升）。
+1148 不是笔误，是「注解命名体系与真实门两层脱节」的总量（finance 组级码覆盖写端点、
+analytics 子域未挂 guarded、Communication 个人路由声明码但只认证等），后续按模块分批清，
+每批只下调基线。
+
+### `security(())` 不再能绕棘轮
+
+原棘轮只认 `security(("BearerAuth" = []))`，`(())`（完全匿名）不计数。现在单列
+`public` 类按 method+path 台账化，未登记即 FAIL。首轮登记 13 条
+（`config/openapi-security-exemptions.json` `public` 段：服务根页、插件探活、就绪探针、
+SSE 连接、canary 配置下发、IAM login/register），并收敛了 `finance/src/main.rs::home`
+同时写 `(BearerAuth = [])` 与 `(())` 的双声明。
+
+### 接线与自证
+
+- CI：`ci.yml` 的 `openapi-gate` job（已预构建 route-graph）追一步 `--strict`；该 job 非 required。
+- 钩子：`lefthook.yml` `route-annotation-gate` 在路径门禁后追加（无二进制时整条 SKIP）。
+- 共用一次全仓扫描：route-graph 全仓约 5 分钟，两个注解门禁各扫一遍会把钩子拖到 15 分钟
+  （2026-12-12 首次提交实测 `openapi-gate` 512s + `route-annotation-gate` 852s）。改为先落
+  `target/route-graph-live.csv`，两边带 `--live-csv` 复用；实测该钩子降到 390s。
+- 自证：`run-gate-selftests.sh` 增加条目；`mutation-spot-check.py` 新增 `annotation-gate-consistency`
+  case（外部注解码改成 `demo:write` 必须红、`demo:read` 放行），覆盖率 23/23、CI 脚本 64/64。
+
+### 已知盲区
+
+- `.delete(...)` 链式 MethodRouter 直接写在 `.route()` 里（3 条，flow 的 rules/templates/workflows）解析不到层，按 write 块人工确认。
+- 同一函数被不同权限层各挂一次时，`visited` 按 `(unit, prefix)` 去重会只保留第一份 perm（现仓无此写法）。
+- 插件路由（`/api/plugins/*`）被多个 crate 的装配层同时引用，`module:*` 集合混叠，`pdm_plugin` 2 条落进硬错基线。

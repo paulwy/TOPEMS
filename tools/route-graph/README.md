@@ -27,8 +27,21 @@ cargo build --release --manifest-path tools/route-graph/Cargo.toml
 ./target/release/route-graph --repo . --out /tmp/routes.csv --unmounted /tmp/unmounted.txt
 ```
 
-输出 CSV 列与 Python 版一致：`method,full_path,path,handler,crate,file,line`，
-可直接喂给 `scripts/ci/check-openapi-coverage.cjs --live-csv`。
+输出 CSV 列：`method,full_path,path,handler,crate,file,line,perm`，
+前 7 列与 Python 版一致，可直接喂给 `scripts/ci/check-openapi-coverage.cjs --live-csv`；
+第 8 列 `perm` 是该路由经的权限门（2026-12-12 新增，供 Gate AG 比对注解 security）：
+
+- `require_permission("x")` → `x`
+- `require_any_permission([..] / &CONST)` → 展开后的多个码
+- `require_module_access("c")` / `require_module_write("c")` → `module:c` / `module-write:c`
+- `guarded(&state, "x", ..)`（MethodRouter 或 Router 包装）→ `x`
+- `admin_only()` → `admin-only`
+- `.layer(from_fn_with_state(_, require_permission("x")))` → `x`（递归进中间件参数）
+- 空：该路由只经认证中间件或无鉴权
+
+装配层 `svc/<crate>/src/main.rs` 里 `require_module_access("<crate>")` 包裹整组业务路由时，
+AST 追不到「router 作为参数传进装配函数」的流动，`check-annotation-gate-consistency.py`
+按源码事实对该 crate 补 `module:<crate>`（`main.rs` 自己的公开/系统路由不补）。
 
 `--unmounted` 输出两类信息：
 

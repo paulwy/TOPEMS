@@ -272,11 +272,12 @@ async fn main() -> anyhow::Result<()> {
 }
 
 #[utoipa::path(
-    security(("BearerAuth" = [])),
     get,
     path = "/api/finance",
     tag = "Filled",
     responses((status = 200, description = "ok")),
+    // 服务根信息页：公开端点，显式声明「无需认证」（原注解同时写了
+    // `security(("BearerAuth" = []))` 与 `security(())`，两者互相覆盖，已收敛为一条）。
     security(()),
 )]
 async fn home() -> &'static str {

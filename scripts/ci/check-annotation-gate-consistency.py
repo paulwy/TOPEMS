@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""Gate AG：utoipa 注解声明的权限码 vs 路由真实挂载的权限门是否一致。
+
+为什么需要：`check-route-annotation-paths.py` 只验注解 path 是否存在，
+`check-openapi-security-ratchet.py` 只数空 scope 的数量，两者都发现不了
+「码合法、路径合法，但不是这条 handler 实际经过的门」——2026-12-12 #1553
+唯一的人工发现（`doc/handlers.rs::list_templates` 写成 `workflow:read`，
+真实挂在 `doc:read` 组）正是这一类，且只能靠一次性脚本核出来。
+
+判据来自 `tools/route-graph` 的 AST 输出：它现在额外产出 `perm` 列，记录每条
+路由被哪些权限层包裹——`.layer(require_permission("x"))`、
+`.layer(middleware::from_fn_with_state(_, require_permission("y")))`、
+`.layer(require_any_permission([..] / &CONST))`、`guarded(&state, "code", ..)`、
+`admin_only()`、`require_module_access/write("crate")`（记为 `module:<crate>` /
+`module-write:<crate>`）。`perm` 为空表示该路由只经认证中间件或无鉴权。
+
+比对规则（逐条注解）：
+  注解 security 码集合 C（`security(())` / `security([])` → 空集，即公开）
+  真实门集合 P（CSV perm 列，按 method+full_path 取并集）
+  - C 空、P 空            → 一致（公开）
+  - C 非空、P 空          → MISMATCH：声明码但真实无权限门
+  - C 空、P 非空          → MISMATCH：声明公开但真实有门
+  - 都非空                → C 中任一码 c 满足其一即通过：
+      c ∈ P；或 P 含 `module:<m>` / `module-write:<m>` 且 c 以 `<m>:` 开头；
+      或 P 含 `admin-only`（该层表达「仅管理员」，与细码不可直接比较，记为 info）
+  - 找不到对应 live 行     → SKIP（路径存在性由 check-route-annotation-paths.py 负责）
+
+模式：
+  默认          只报告，exit 0（收集读数阶段用）
+  --strict      未登记的 MISMATCH → exit 1；基线内已消失的条目提示可下调
+  --selftest    临时仓库反证：一致放行 / 三类不一致置红
+
+基线：docs/api/annotation-gate-baseline.json（存量登记，只减不增）
+
+用法：
+  python3 scripts/ci/check-annotation-gate-consistency.py [--strict]
+  python3 scripts/ci/check-annotation-gate-consistency.py --live-csv /tmp/routes.csv
+  python3 scripts/ci/check-annotation-gate-consistency.py --selftest
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import json
+import os
+import re
+import subprocess
+import sys
+
+REPO = os.path.abspath(
+    os.environ.get("GATE_ROUTE_REPO")
+    or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
+
+DOMAIN = {
+    "pm": "pm", "lims": "lims", "crm": "crm", "erp": "erp", "finance": "finance",
+    "qms": "qms", "scm": "scm", "wms": "wms", "hrm": "hrm", "mes": "mes",
+    "tms": "tms", "ticket": "ticket", "rd": "rd", "srm": "srm", "gis": "gis",
+    "portal": "portal", "analytics": "bi", "ehs": "ehs", "pdm": "pdm",
+    "monitor": "monitor", "search": "search", "communication": "communication",
+    "integration": "integration", "master-data": "master-data", "ai": "ai",
+    "plugin-registry": "plugins", "mobile": "mobile", "unified-core": "core",
+    "server": "server",
+}
+
+AUTH_SCHEMES = {"BearerAuth", "ApiKeyAuth", "bearer", "oauth2"}
+# 注解比真实门更细（同族）或公开但仅有模块粗门：既有债，先计 info 不阻塞
+SOFT_KINDS = {"gate_loose", "public_with_module_gate"}
+METHOD_RE = re.compile(r"[(\s](get|post|put|delete|patch|head|options|trace)\s*[,)]")
+PATH_RE = re.compile(r'path\s*=\s*"([^"]+)"')
+FN_RE = re.compile(r"\bfn\s+([A-Za-z0-9_]+)")
+STR_RE = re.compile(r'"([^"]*)"')
+
+
+def normalize(path: str, domain: str) -> str:
+    """与 openapi_gen::normalize_path 逐字一致。"""
+    if path.startswith("/api/") or not path.startswith("/"):
+        return path
+    seg = "/" + domain
+    if path == seg:
+        return "/api/" + domain
+    if path.startswith(seg + "/"):
+        return "/api/" + domain + "/" + path[len(seg) + 1 :]
+    return "/api/" + domain + path
+
+
+def mask_comments(src: str) -> str:
+    """把 // 与 /* */ 注释替换成等长空格（保留偏移），字符串内容保留。"""
+    out = list(src)
+    i, n, state = 0, len(src), None
+    while i < n:
+        c = src[i]
+        if state is None:
+            if c == "/" and i + 1 < n and src[i + 1] == "/":
+                state, out[i], out[i + 1] = "line", " ", " "
+                i += 2
+                continue
+            if c == "/" and i + 1 < n and src[i + 1] == "*":
+                state, out[i], out[i + 1] = "block", " ", " "
+                i += 2
+                continue
+            if c == '"':
+                state = "str"
+            i += 1
+            continue
+        if state == "line":
+            if c == "\n":
+                state = None
+            else:
+                out[i] = " "
+            i += 1
+            continue
+        if state == "block":
+            if c == "*" and i + 1 < n and src[i + 1] == "/":
+                out[i], out[i + 1], state = " ", " ", None
+                i += 2
+                continue
+            if c != "\n":
+                out[i] = " "
+            i += 1
+            continue
+        if c == "\\":
+            i += 2
+            continue
+        if c == '"':
+            state = None
+        i += 1
+    return "".join(out)
+
+
+def security_codes(block: str) -> tuple[list[str], bool]:
+    """从 utoipa 块里抽 security 声明。
+
+    返回 (权限码集合, 是否声明了 security)。
+    `security(())` / `security([])` → ([], True)：公开（无鉴权）。
+    `security(("BearerAuth" = ["a","b"]))` → (["a","b"], True)。
+    没有 security 属性 → ([], False)，不参与比对。
+    """
+    m = re.search(r"security\s*\(", block)
+    if not m:
+        return [], False
+    i, depth = m.end() - 1, 0
+    while i < len(block):
+        if block[i] == "(":
+            depth += 1
+        elif block[i] == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        i += 1
+    inner = block[m.end() : i]
+    codes = [s for s in STR_RE.findall(inner) if s not in AUTH_SCHEMES]
+    return codes, True
+
+
+def parse_annotations(root: str):
+    ann = []
+    for dirpath, _, files in os.walk(os.path.join(root, "svc")):
+        for fn in sorted(files):
+            if not fn.endswith(".rs"):
+                continue
+            fp = os.path.join(dirpath, fn)
+            src = open(fp, encoding="utf-8").read()
+            msk = mask_comments(src)
+            for m in re.finditer(r"#\[utoipa::path\(", msk):
+                i, depth = m.end(), 1
+                while i < len(msk) and depth:
+                    if msk[i] == "(":
+                        depth += 1
+                    elif msk[i] == ")":
+                        depth -= 1
+                    i += 1
+                blk = msk[m.end() : i - 1]
+                pm = PATH_RE.search(blk)
+                if not pm:
+                    continue
+                mm = METHOD_RE.search(blk)
+                hm = FN_RE.search(msk[i : i + 400])
+                codes, has_sec = security_codes(blk)
+                rel = os.path.relpath(fp, root)
+                crate = rel.split(os.sep)[1]
+                ann.append(
+                    {
+                        "path": pm.group(1),
+                        "method": mm.group(1).upper() if mm else "?",
+                        "file": rel,
+                        "crate": crate,
+                        "domain": DOMAIN.get(crate, crate),
+                        "line": src[: m.start()].count("\n") + 1,
+                        "handler": hm.group(1) if hm else "?",
+                        "codes": codes,
+                        "has_security": has_sec,
+                    }
+                )
+    return ann
+
+
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def crate_assembly_floor(root: str):
+    """装配层模块门：`svc/<crate>/src/main.rs` 里出现
+    `.layer(from_fn(require_module_access("<crate>")))` / `require_scope_write("<crate>", ..)`
+    时，该 crate 的业务路由整组被模块门包住。AST 追不到「router 作为参数传入装配函数」的
+    流动（route-graph 的已知边界），这里按源码事实兜底补 `module:<crate>`。
+
+    返回 crate → (has_access, has_scope_write)。
+    """
+    out = {}
+    for dirpath, _, files in os.walk(os.path.join(root, "svc")):
+        for fn in files:
+            if fn != "main.rs":
+                continue
+            fp = os.path.join(dirpath, fn)
+            crate = os.path.relpath(fp, root).split(os.sep)[1]
+            try:
+                src = open(fp, encoding="utf-8", errors="ignore").read()
+            except OSError:
+                continue
+            access = re.search(rf'require_module_access\(\s*"{re.escape(crate)}"', src)
+            scope = re.search(rf'require_scope_write\(\s*"{re.escape(crate)}"', src)
+            if access or scope:
+                out[crate] = (bool(access), bool(scope))
+    return out
+
+
+def load_live(csv_path: str | None, strict: bool):
+    if not csv_path:
+        bin_cands = [
+            os.path.join(REPO, "target/release/route-graph"),
+            os.path.join(REPO, "target/debug/route-graph"),
+        ]
+        binary = next((b for b in bin_cands if os.path.exists(b)), None)
+        if binary is None:
+            msg = "未找到 route-graph 二进制（cargo build --release --manifest-path tools/route-graph/Cargo.toml）"
+            print(f"[{'FAIL' if strict else 'SKIP'}] {msg}")
+            return None
+        csv_path = os.path.join(REPO, "target/route-graph-live.csv")
+        subprocess.run(
+            [binary, "--repo", REPO, "--out", csv_path],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            cwd=REPO,
+        )
+    floor = crate_assembly_floor(REPO)
+    by_key = collections.defaultdict(list)
+    with open(csv_path, encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            key = (
+                r["method"].upper(),
+                re.sub(r":([A-Za-z0-9_]+)", r"{\1}", r["full_path"]),
+            )
+            perm = r.get("perm", "")
+            # 装配层兜底：只补 AST 追不到的模块级门，且不覆盖已有细码；
+            # main.rs 自己的公开/系统路由不补（它们不在 protected_routes 里）。
+            stem = os.path.splitext(os.path.basename(r["file"]))[0]
+            if not perm and stem != "main":
+                fl = floor.get(r["crate"])
+                if fl:
+                    has_access, has_scope = fl
+                    if has_access:
+                        perm = f"module:{r['crate']}"
+                    elif has_scope and r["method"].upper() in WRITE_METHODS:
+                        perm = f"module-write:{r['crate']}"
+            by_key[key].append(perm)
+    return by_key
+
+
+def code_prefixes(crate: str) -> set[str]:
+    """crate 名与权限码命名空间不一定一致（master-data→master_data、analytics→bi）。"""
+    out = {crate, crate.replace("-", "_")}
+    d = DOMAIN.get(crate)
+    if d:
+        out.add(d)
+        out.add(d.replace("-", "_"))
+    return out
+
+
+def family(code: str) -> tuple[str, int]:
+    """码的族：首段 + 段数。`iam:read` 与 `iam:user:read` 同族（前者是后者的粗门）。"""
+    segs = code.split(":")
+    return segs[0], len(segs)
+
+
+def judge(codes: list[str], real: set[str], crate: str):
+    """返回 None（一致）或 (类别, 说明)。
+
+    类别：
+      annotated_no_gate        注解声明码但真实无门（硬错）
+      public_with_gate         声明公开但真实有具体码门（硬错）
+      code_mismatch            注解码与真实门不同族（硬错）
+      gate_loose               注解比真实门更细、同族（既有债，info）
+      public_with_module_gate  声明公开但仅有模块级粗门（info）
+    """
+    if not codes and not real:
+        return None
+    if codes and not real:
+        return ("annotated_no_gate", "注解声明了码，但真实路由无权限门")
+    if real and not codes:
+        fine = {p for p in real if not p.startswith("module") and p != "admin-only"}
+        if fine:
+            return ("public_with_gate", f"声明公开，但真实门有具体码 {sorted(fine)}")
+        return ("public_with_module_gate", f"声明公开，仅有模块级门 {sorted(real)}")
+    prefixes = code_prefixes(crate)
+    mods = [p.split(":", 1)[1] for p in real if p.startswith("module:") or p.startswith("module-write:")]
+    loose = []
+    for c in codes:
+        if c in real:
+            return None
+        head = c.split(":", 1)[0]
+        if mods and head in prefixes and any(head in code_prefixes(m) for m in mods):
+            return None  # 模块级粗门：模块内任一码成立
+        if "admin-only" in real:
+            return None  # 仅管理员层，与细码不可直接比较（先放行，单列计数供收紧）
+        cf, cn = family(c)
+        for r in real:
+            rf, rn = family(r)
+            if cf == rf and rn < cn:
+                loose.append(f"{c}⊂{r}")
+    if loose:
+        return ("gate_loose", f"注解比真实门更细/同族：{', '.join(loose)}")
+    return ("code_mismatch", f"注解码 {codes} 均不在真实门 {sorted(real)}")
+
+
+def per_file_counts(items) -> dict[str, int]:
+    out = collections.Counter()
+    for a, _ in items:
+        out[a["file"]] += 1
+    return dict(sorted(out.items()))
+
+
+def load_baseline(path: str):
+    if not os.path.exists(path):
+        return {"per_file": {}, "total": 0}
+    return json.load(open(path, encoding="utf-8"))
+
+
+def run(csv_path, baseline_path, strict, update_baseline) -> int:
+    live = load_live(csv_path, strict)
+    if live is None:
+        return 1 if strict else 0
+    ann = parse_annotations(REPO)
+
+    baseline = load_baseline(baseline_path)
+    base_per_file = baseline.get("per_file", {})
+    base_total = int(baseline.get("total", 0))
+
+    counts = collections.Counter()
+    hard, soft, skips = [], [], 0
+    public_ann = 0
+    for a in ann:
+        a["norm"] = normalize(a["path"], a["domain"])
+        rows = live.get((a["method"], a["norm"]))
+        if rows is None:
+            skips += 1
+            continue
+        if not a["has_security"]:
+            counts["no_security"] += 1
+            continue
+        if not a["codes"]:
+            public_ann += 1
+        real = {p for r in rows for p in r.split(",") if p}
+        verdict = judge(a["codes"], real, a["crate"])
+        if verdict is None:
+            counts["ok"] += 1
+            continue
+        counts[verdict[0]] += 1
+        if verdict[0] in SOFT_KINDS:
+            soft.append((a, verdict))
+        else:
+            hard.append((a, verdict))
+
+    print(
+        f"注解 {len(ann)} 条；匹配 live {len(ann) - skips}；无 security 属性 {counts['no_security']}；"
+        f"公开声明 {public_ann}；未匹配 live {skips}"
+    )
+    print(f"  一致 {counts['ok']}；硬错 {len(hard)}；宽松（既有债）{len(soft)}")
+    if hard:
+        print("  [MISMATCH] file:line  METHOD path  handler | codes vs real")
+        for a, (kind, msg) in hard:
+            print(
+                f"    {a['file']}:{a['line']} {a['method']} {a['norm']} {a['handler']}"
+                f" | {kind}: {msg}"
+            )
+    if soft:
+        print(f"  [INFO] gate_loose {counts['gate_loose']} / public_with_module_gate "
+              f"{counts['public_with_module_gate']}（注解比门细，不阻塞；单独计数供后续收紧）")
+
+    now_per_file = per_file_counts(hard)
+    over = {f: (n, base_per_file.get(f, 0)) for f, n in now_per_file.items() if n > base_per_file.get(f, 0)}
+    reduced = {f: (base_per_file[f], n) for f, n in base_per_file.items() if n > now_per_file.get(f, n) }
+    print(f"  基线 {baseline.get('updated_at', 'n/a')}：total={base_total}（当前 {len(hard)}）；"
+          f"超基线文件 {len(over)}；可下调文件 {len(reduced)}")
+    for f, (n, b) in sorted(over.items()):
+        print(f"    [NEW] {f}: {b} → {n}")
+    for f, (b, n) in sorted(reduced.items())[:20]:
+        print(f"    [可下调] {f}: {b} → {n}")
+
+    if update_baseline:
+        data = {
+            "_comment": "注解 security 码 vs 路由真实权限门（route-graph perm），按文件计数的存量棘轮；"
+                        "只允许下降：修掉一条即下调该文件计数并手写 updated_at。",
+            "authority": "db",
+            "updated_at": "2026-12-12",
+            "total": len(hard),
+            "per_file": now_per_file,
+        }
+        os.makedirs(os.path.dirname(baseline_path), exist_ok=True)
+        with open(baseline_path, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        print(f"  基线已写入 {os.path.relpath(baseline_path, REPO)}（total={len(hard)}）")
+        return 0
+
+    if strict and over:
+        print("\n[Gate AG] FAIL：以下文件的注解/权限门不一致超出基线（只允许下降）")
+        print("处理：按路由挂载块的真实 require_permission 改注解；确为设计例外时在 PR 说明后下调基线。")
+        return 1
+    print("[Gate AG] PASS" + ("（strict）" if strict else "（只报告模式）"))
+    return 0
+
+
+def selftest() -> int:
+    import tempfile
+
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        svc = os.path.join(tmp, "svc", "demo", "src")
+        os.makedirs(svc, exist_ok=True)
+        rs = os.path.join(svc, "routes.rs")
+        csv_path = os.path.join(tmp, "live.csv")
+        # 真实门：/api/demo/orders GET 挂 demo:read；/api/demo/orders POST 挂 demo:write；/api/demo/ping 无门
+        open(csv_path, "w", encoding="utf-8").write(
+            "method,full_path,path,handler,crate,file,line,perm\n"
+            "GET,/api/demo/orders,/orders,list_orders,demo,x.rs,1,demo:read\n"
+            "POST,/api/demo/orders,/orders,create_order,demo,x.rs,1,demo:write\n"
+            "GET,/api/demo/ping,/ping,ping,demo,x.rs,1,\n"
+        )
+
+        def write(sec: str, method: str, path: str, handler: str):
+            open(rs, "w", encoding="utf-8").write(
+                "#[utoipa::path(\n"
+                f"    path = \"{path}\",\n"
+                f"    {method},\n"
+                f"    security(({sec})),\n"
+                "    responses((status = 200))\n"
+                ")]\n"
+                f"pub async fn {handler}() {{}}\n"
+            )
+
+        def run_script(extra=None):
+            cmd = [
+                sys.executable,
+                os.path.abspath(__file__),
+                "--live-csv",
+                csv_path,
+                "--baseline",
+                os.path.join(tmp, "none.json"),
+                "--strict",
+            ] + (extra or [])
+            env = dict(os.environ, GATE_ROUTE_REPO=tmp)
+            return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, env=env)
+
+        # 1) 一致：码与真实门相同 → PASS
+        write('"BearerAuth" = ["demo:read"]', "get", "/demo/orders", "list_orders")
+        r = run_script()
+        if r.returncode != 0:
+            fails.append(f"一致未放行 exit={r.returncode}\n{r.stdout}")
+        # 2) 码错但合法（demo:write 声明在 GET）→ 置红
+        write('"BearerAuth" = ["demo:write"]', "get", "/demo/orders", "list_orders")
+        r = run_script()
+        if r.returncode != 1 or "code_mismatch" not in r.stdout:
+            fails.append(f"码错未置红 exit={r.returncode}\n{r.stdout}")
+        # 3) 无门路由声明码 → 置红
+        write('"BearerAuth" = ["demo:read"]', "get", "/demo/ping", "ping")
+        r = run_script()
+        if r.returncode != 1 or "annotated_no_gate" not in r.stdout:
+            fails.append(f"无门声明码未置红 exit={r.returncode}\n{r.stdout}")
+        # 4) 有门路由声明公开 → 置红
+        write("", "get", "/demo/orders", "list_orders")
+        r = run_script()
+        if r.returncode != 1 or "public_with_gate" not in r.stdout:
+            fails.append(f"有门声明公开未置红 exit={r.returncode}\n{r.stdout}")
+        # 5) 无门路由声明公开 → PASS
+        write("", "get", "/demo/ping", "ping")
+        r = run_script()
+        if r.returncode != 0:
+            fails.append(f"公开对公开未放行 exit={r.returncode}\n{r.stdout}")
+
+    if fails:
+        print("[annotation-gate-consistency-selftest] SELFTEST FAIL")
+        for f in fails:
+            print("  - " + f)
+        return 1
+    print("[annotation-gate-consistency-selftest] SELFTEST PASS：一致放行 / 码错·无门声明·公开声明 三类置红")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--live-csv")
+    ap.add_argument("--baseline", default=os.path.join(REPO, "docs/api/annotation-gate-baseline.json"))
+    ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--update-baseline", action="store_true", help="按当前读数重写按文件计数的存量基线")
+    ap.add_argument("--selftest", action="store_true")
+    args = ap.parse_args()
+    if args.selftest:
+        return selftest()
+    return run(args.live_csv, args.baseline, args.strict, args.update_baseline)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
