@@ -79,6 +79,7 @@ run "可空×非Option" node scripts/ci/check-nullable-mapping.mjs --selftest
 run "prod 迁移入口" node scripts/ci/check-prod-migration-entry.mjs --selftest
 run "OpenAPI 空 security 棘轮" python3 scripts/ci/check-openapi-security-ratchet.py --selftest
 run "注解路径↔挂载" python3 scripts/ci/check-route-annotation-paths.py --selftest
+run "cargo -p 包名" python3 scripts/ci/check-cargo-pkg-names.py --selftest
 run "legacy 清单差额" node scripts/ci/spec-legacy-check.mjs --selftest
 run "_doc_ 占位清单" node scripts/ci/spec-doc-placeholder-check.mjs --selftest
 run "operationId 唯一性" node scripts/ci/spec-operation-id-check.mjs --selftest

@@ -244,6 +244,7 @@ CASE_GATES = {
     "group2-services": "scripts/ci/check-group2-services.cjs",
     "glossary": "scripts/ci/verify-glossary.cjs",
     "spec-doc-placeholder": "scripts/ci/spec-doc-placeholder-check.mjs",
+    "cargo-pkg-names": "scripts/ci/check-cargo-pkg-names.py",
 }
 
 def case_route_annotation_paths():
@@ -273,6 +274,32 @@ def case_route_annotation_paths():
         return (
             "路由注解↔真实挂载：注解路径写错必须红",
             rd.returncode != 0 and "[FIX]" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_cargo_pkg_names():
+    """cargo -p 包名：拿目录名当包名必须红；写真实包名放行。"""
+    d = tempfile.mkdtemp(prefix="mut-cpn-")
+    try:
+        os.makedirs(os.path.join(d, "svc", "demo"), exist_ok=True)
+        _write(os.path.join(d, "svc", "demo", "Cargo.toml"),
+               '[package]\nname = "topems-demo"\n')
+        os.makedirs(os.path.join(d, "scripts"), exist_ok=True)
+        script = os.path.join(d, "scripts", "probe.sh")
+        cmd = [sys.executable, "scripts/ci/check-cargo-pkg-names.py"]
+        env = {"GATE_CPN_REPO": d}
+
+        _write(script, "#!/usr/bin/env bash\ncargo check -p demo\n")
+        rd = run(cmd, env)
+        _write(script, "#!/usr/bin/env bash\ncargo check -p topems-demo\n")
+        rc = run(cmd, env)
+        return (
+            "cargo -p 包名：目录名当包名必须红",
+            rd.returncode != 0 and "demo" in (rd.stdout + rd.stderr),
             rc.returncode == 0,
             f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
         )
@@ -718,6 +745,7 @@ CASES = {
     "group2-services": case_group2_services,
     "glossary": case_glossary,
     "spec-doc-placeholder": case_spec_doc_placeholder,
+    "cargo-pkg-names": case_cargo_pkg_names,
 }
 
 
