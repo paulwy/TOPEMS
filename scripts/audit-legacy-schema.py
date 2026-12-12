@@ -50,6 +50,18 @@ from pg_class c join pg_namespace n on n.oid = c.relnamespace
 where c.relkind = 'r'
   and n.nspname not like 'pg\\_%'
   and n.nspname <> 'information_schema'
+  and has_table_privilege(c.oid, 'SELECT')
+order by 1
+"""
+
+# 没有 SELECT 权限的表：不算漂移，但也不能假装看过——单独列出来，看它落不落在三条不变式里。
+UNREADABLE_SQL = """
+select n.nspname||'.'||c.relname
+from pg_class c join pg_namespace n on n.oid = c.relnamespace
+where c.relkind = 'r'
+  and n.nspname not like 'pg\\_%'
+  and n.nspname <> 'information_schema'
+  and not has_table_privilege(c.oid, 'SELECT')
 order by 1
 """
 
@@ -87,13 +99,71 @@ def probe() -> int:
         psql(PROBE_TEARDOWN)
 
 
+def classify(rows: dict[str, int], unreadable: list[str],
+             plugins: list[str], lims: list[str]) -> tuple[list[str], list[str]]:
+    """把一次巡检结果分成 (必须判红的漂移, 可放行的「读不到」)。
+
+    读不到的表不能一律放行：`_deprecated_*` 与 lims 在役判定都依赖行数，
+    这类表读不到就是「无法判定」，必须判红并让人去补 GRANT；
+    archive 下的一次性归档表（如 `archive.drop_*`）不参与任何不变式，读不到只登记不阻塞。
+    """
+    fails: list[str] = []
+    skipped: list[str] = []
+
+    dep = [(k, v) for k, v in rows.items() if k.split('.')[1].startswith('_deprecated_') and v]
+    for k, v in dep:
+        fails.append(f'{k} 有 {v} 行：废弃表只允许读，不允许写')
+
+    for k in unreadable:
+        table = k.split('.', 1)[1]
+        if table.startswith('_deprecated_') or k.startswith('lims.'):
+            fails.append(f'{k} 无 SELECT 权限，无法判定是否违规：请补只读 GRANT 后复核')
+        else:
+            skipped.append(k)
+
+    for s in plugins:
+        if s not in PLUGIN_ALLOW:
+            fails.append(f'schema {s} 不在白名单：空的 plugin_* schema 不许再长出来')
+
+    stray = [t for t in lims
+             if not t.startswith('qa_') and not t.startswith('_deprecated_') and t not in LIMS_SERVING]
+    for t in stray:
+        fails.append(f'lims.{t} 既没归档也不在白名单：先查有没有消费者，再决定归档或登记')
+    return fails, skipped
+
+
+def selftest() -> int:
+    """离线反证 classify()：防止「权限不足」被悄悄当成干净。"""
+    cases: list[tuple[str, dict[str, int], list[str], list[str], list[str], list[str], list[str]]] = [
+        ('废弃表有行 → 红', {'public._deprecated_x_20261130': 0, 'public._deprecated_y': 3}, [], [], [], ['public._deprecated_y 有 3 行：废弃表只允许读，不允许写'], []),
+        ('废弃表读不到 → 红（不能静默放行）', {}, ['public._deprecated_z'], [], [], ['public._deprecated_z 无 SELECT 权限，无法判定是否违规：请补只读 GRANT 后复核'], []),
+        ('archive 归档表读不到 → 只登记不阻塞', {'public.ok': 0}, ['archive.drop_20261211_x'], [], [], [], ['archive.drop_20261211_x']),
+        ('lims 表读不到 → 红', {}, ['lims.lims_safety_tasks'], [], [], ['lims.lims_safety_tasks 无 SELECT 权限，无法判定是否违规：请补只读 GRANT 后复核'], []),
+        ('plugin_* 白名单外 → 红', {}, [], ['plugin_finance', 'plugin_erp'], [], ['schema plugin_erp 不在白名单：空的 plugin_* schema 不许再长出来'], []),
+        ('lims 游离表 → 红', {'lims.lims_stray': 1}, [], [], ['lims_stray'], ['lims.lims_stray 既没归档也不在白名单：先查有没有消费者，再决定归档或登记'], []),
+        ('干净库 → 全绿', {'public.t': 0}, [], ['plugin_finance'], ['qa_a', 'lims_safety_tasks'], [], []),
+    ]
+    bad = 0
+    for name, rows, unread, plugins, lims, want_fails, want_skip in cases:
+        fails, skip = classify(rows, unread, plugins, lims)
+        ok = fails == want_fails and skip == want_skip
+        print(f'[selftest] {name}: {"OK" if ok else f"FAIL got fails={fails} skip={skip}"}')
+        bad += 0 if ok else 1
+    print(f'[selftest] {len(cases) - bad}/{len(cases)} 通过')
+    return 0 if bad == 0 else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--dsn', help='目标库 DSN（默认 TOPEMS_AUDIT_DSN 或 dbname=topems_prod）')
     ap.add_argument('--probe', action='store_true',
                     help='反证：临时造违规对象，断言 --check 判红后清理')
+    ap.add_argument('--selftest', action='store_true',
+                    help='离线反证 classify()：权限不足/漂移/放行三类判定')
     args = ap.parse_args()
+    if args.selftest:
+        return selftest()
     global DSN
     if args.dsn:
         DSN = args.dsn
@@ -101,33 +171,21 @@ def main() -> int:
     if args.probe:
         return probe()
 
-    fails: list[str] = []
-
     rows = {}
     for line in psql(ROWS_SQL):
         key, n = line.rsplit('|', 1)
         rows[key] = int(n)
 
-    # 1) 废弃表必须空
-    dirty = [(k, v) for k, v in rows.items() if k.split('.')[1].startswith('_deprecated_') and v]
-    for k, v in dirty:
-        fails.append(f'{k} 有 {v} 行：废弃表只允许读，不允许写')
-
-    # 2) plugin_* schema 白名单
-    extra = [s for s in psql("select nspname from pg_namespace where nspname like 'plugin\\_%' escape '\\'")
-             if s not in PLUGIN_ALLOW]
-    for s in extra:
-        fails.append(f'schema {s} 不在白名单：空的 plugin_* schema 不许再长出来')
-
-    # 3) lims 非 qa_ / 非 deprecated 的表必须白名单
+    unreadable = psql(UNREADABLE_SQL)
+    plugins = psql("select nspname from pg_namespace where nspname like 'plugin\\_%' escape '\\'")
     lims = [k.split('.', 1)[1] for k in rows if k.startswith('lims.')]
-    stray = [t for t in lims
-             if not t.startswith('qa_') and not t.startswith('_deprecated_') and t not in LIMS_SERVING]
-    for t in stray:
-        fails.append(f'lims.{t} 既没归档也不在白名单：先查有没有消费者，再决定归档或登记')
+
+    fails, skipped = classify(rows, unreadable, plugins, lims)
 
     for f in fails:
         print(f'  ✗ {f}', file=sys.stderr)
+    for k in skipped:
+        print(f'  · 跳过 {k}（无 SELECT 权限，且不参与废弃表/lims 不变式）')
     if fails:
         if args.check:
             print(f'[legacy-schema] FAIL {len(fails)} 处', file=sys.stderr)
@@ -137,7 +195,8 @@ def main() -> int:
 
     dep = sum(1 for k in rows if k.split('.')[1].startswith('_deprecated_'))
     print(f'[legacy-schema] PASS 归档表 {dep} 张全空；plugin_* 只剩 '
-          f'{", ".join(sorted(PLUGIN_ALLOW))}；lims 在役旧表 {len(LIMS_SERVING)} 张')
+          f'{", ".join(sorted(PLUGIN_ALLOW))}；lims 在役旧表 {len(LIMS_SERVING)} 张'
+          + (f'；{len(skipped)} 张无权限表已登记' if skipped else ''))
     return 0
 
 
