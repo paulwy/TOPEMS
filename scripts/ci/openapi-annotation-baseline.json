@@ -2,7 +2,7 @@
   "_comment": "OpenAPI 注解里的权限码不在 core_permissions 里 = 文档漂移，不参与鉴权。本文件是\"已知漂移\"基线：audit_permission_consistency.py --gate 只挡新增。收缩方式：① 注解改成库里真码（改完重跑 --update-annotation-baseline）；② 或者在库里补该码（真要用就更该 seed 权限）。",
   "authority": "db",
   "updated_at": "2026-12-12",
-  "total": 326,
+  "total": 316,
   "by_reason": {
     "action_mismatch": [
       "ai:chat:write",
@@ -299,17 +299,13 @@
       "flow:rule:read"
     ],
     "unknown_module:unified-core": [
-      "unified-core:doc:admin",
       "unified-core:doc:category:read",
       "unified-core:doc:folder:admin",
       "unified-core:doc:folder:read",
       "unified-core:doc:folder:write",
-      "unified-core:doc:read",
       "unified-core:doc:template:admin",
       "unified-core:doc:template:read",
       "unified-core:doc:template:write",
-      "unified-core:doc:write",
-      "unified-core:file:read",
       "unified-core:flow:approval:read",
       "unified-core:flow:approval:write",
       "unified-core:flow:history:read",
@@ -327,15 +323,9 @@
       "unified-core:flow:workflow:read",
       "unified-core:flow:workflow:write",
       "unified-core:iam:auth:write",
-      "unified-core:iam:permission:read",
       "unified-core:iam:position:read",
-      "unified-core:iam:resource_acl:delete",
-      "unified-core:iam:resource_acl:read",
-      "unified-core:iam:resource_acl:write",
       "unified-core:iam:role:delete",
-      "unified-core:iam:role:read",
       "unified-core:iam:role:write",
-      "unified-core:iam:user:read",
       "unified-core:iam:user:write"
     ],
     "unknown_module:unified_core": [

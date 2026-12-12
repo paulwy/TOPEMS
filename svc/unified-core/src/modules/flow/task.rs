@@ -1122,7 +1122,7 @@ pub async fn get_task_count(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:file:read"])),
+    security(("BearerAuth" = ["file:read"])),
     path = "/api/core/flow/tasks/my/stats",
     tag = "Flow-Task",
     responses(

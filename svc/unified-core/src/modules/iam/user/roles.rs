@@ -37,7 +37,7 @@ struct UserPermissionRow {
 /// GET /users/{userId}/permissions — 返回指定用户权限（与已有 /user-permissions/{user_id} 不同路径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:user:read"])),
+    security(("BearerAuth" = ["iam:user:read"])),
     path = "/iam/users/{user_id}/permissions",
     tag = "IAM-Permissions",
     params(("user_id" = String, Path, description = "用户 ID")),
