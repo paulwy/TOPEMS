@@ -366,6 +366,7 @@ pub async fn delete_notification(
 )]
 pub async fn delete_read_notifications(
     State(auth_state): State<AuthState>,
+    State(notification_client): State<TypedServiceClient<NotificationApi>>,
     headers: HeaderMap,
 ) -> impl IntoResponse {
     let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
@@ -373,11 +374,28 @@ pub async fn delete_read_notifications(
         Err(_) => return unauthorized(),
     };
 
-    // 占位实现：上游 communication 通知服务无"删除已读通知"语义
-    // （DELETE /notifications/{id} 会把 'read' 当 id 解析 400），
-    // 前端契约端点保留，返回成功空操作，待上游支持后接入真实调用。
-    (
-        StatusCode::OK,
-        ApiResponse::success(serde_json::Value::Null, "删除已读通知成功"),
-    )
+    // 代理必须用「干净的用户身份客户端」：在带 x-system-channel 的服务身份 client 上
+    // 只换 Authorization 会被下游以「系统通道仅限服务身份使用」403 拒绝（见 service_proxy）。
+    let client = service_proxy::user_scoped_client(&notification_client, &headers);
+
+    match client.delete_read_notifications().await {
+        Ok(raw) => {
+            let data = extract_data(&raw);
+            (
+                StatusCode::OK,
+                ApiResponse::success(unwrap_data(data), "删除已读通知成功"),
+            )
+        }
+        Err(e) => {
+            // 写操作上游未接入时降级为 503（操作未执行），绝不伪装 200 成功。
+            tracing::warn!(
+                "调用Notification服务删除已读通知失败（降级503未接入）: {}",
+                e
+            );
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                ApiResponse::unavailable("上游服务未接入：Notification，删除已读通知未执行"),
+            )
+        }
+    }
 }
