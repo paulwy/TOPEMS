@@ -171,6 +171,10 @@ fn scan_struct_field(e: &Expr, field: &str, out: &mut Option<String>) {
 struct Chain {
     routes: Vec<Route>,
     children: Vec<Child>,
+    /// 链尾 `.layer(require_permission(..))` 产生的权限码；对**之后**在同一链上追加的
+    /// route 生效（axum 的 layer 包住整个 router，后加的路由也在内层）。
+    /// 跨变量 merge（`read.merge(write)`）不继承它——write 自带自己的层。
+    pending_perm: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -179,6 +183,9 @@ struct Route {
     path: String,
     line: usize,
     handler: String,
+    /// 该路由被哪些权限层包裹（`require_permission` / `require_any_permission` /
+    /// `require_module_*` / `guarded(.., "code", ..)` / `admin_only()`）。
+    perm: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -186,6 +193,8 @@ struct Child {
     kind: ChildKind,
     seg: Option<String>,
     target: RefT,
+    /// 该子链被外层权限层包裹时记录的码（`merge(x).layer(p)` 时 x 也受 p 约束）。
+    perm: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,7 +255,9 @@ fn needs_prefix_join(crate_name: &str, path: &str) -> bool {
 }
 
 fn expand_consts_enabled() -> bool {
-    std::env::var("RG_EXPAND_CONSTS").map(|v| v != "0").unwrap_or(true)
+    std::env::var("RG_EXPAND_CONSTS")
+        .map(|v| v != "0")
+        .unwrap_or(true)
 }
 
 fn file_const_arrays(f: &syn::File) -> HashMap<String, Vec<String>> {
@@ -400,6 +411,97 @@ fn line_of(sp: Span) -> usize {
     sp.start().line
 }
 
+fn const_array_values(name: &str) -> Option<Vec<String>> {
+    CONST_ARRAYS
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|m| m.get(name))
+        .cloned()
+}
+
+/// 从表达式中抽取权限码，追加到 `out`（保序去重由调用方处理）。
+fn perm_marks(e: &Expr, out: &mut Vec<String>) {
+    match e {
+        Expr::Call(c) => {
+            let fname = path_last(&c.func).unwrap_or_default();
+            let lit0 = c.args.first().and_then(lit_str);
+            match fname.as_str() {
+                "require_permission" => {
+                    if let Some(v) = lit0 {
+                        out.push(v);
+                    }
+                }
+                "require_any_permission" => {
+                    // `require_any_permission([A, B])` 与 `require_any_permission(&PERMS_CONST)`
+                    if let Some(Expr::Array(a)) = c.args.first() {
+                        out.extend(a.elems.iter().filter_map(lit_str));
+                    } else if let Some(name) = c.args.first().and_then(expr_last_ident) {
+                        if let Some(vals) = const_array_values(&name) {
+                            out.extend(vals);
+                        }
+                    }
+                }
+                "require_module_access" | "require_module_write" => {
+                    if let Some(v) = lit0 {
+                        let kind = if fname == "require_module_access" {
+                            "module"
+                        } else {
+                            "module-write"
+                        };
+                        out.push(format!("{kind}:{v}"));
+                    }
+                }
+                "require_mobile_write" => out.push("module-write:mobile".into()),
+                "admin_only" | "require_admin" => out.push("admin-only".into()),
+                "guarded" => {
+                    // `guarded(&state, "bi:report:read", router)`：码是带冒号的字符串字面量
+                    for a in &c.args {
+                        if let Some(v) = lit_str(a) {
+                            if v.contains(':') || v == "admin-only" {
+                                out.push(v);
+                            }
+                        }
+                    }
+                }
+                _ => {
+                    // 中间件包装形态：
+                    // `.layer(axum::middleware::from_fn_with_state(state, require_permission("x")))`
+                    // —— 码藏在外层调用的参数里，递归找权限函数
+                    for a in &c.args {
+                        perm_marks(a, out);
+                    }
+                }
+            }
+        }
+        Expr::Paren(p) => perm_marks(&p.expr, out),
+        Expr::Reference(r) => perm_marks(&r.expr, out),
+        _ => {}
+    }
+}
+
+/// 把权限码整体套到一个链上（`guarded(..)` 这类包装函数直接包住 router）。
+fn apply_marks(ch: &mut Chain, marks: &[String]) {
+    for r in ch.routes.iter_mut() {
+        for k in marks {
+            if !r.perm.contains(k) {
+                r.perm.push(k.clone());
+            }
+        }
+    }
+    for c in ch.children.iter_mut() {
+        for k in marks {
+            if !c.perm.contains(k) {
+                c.perm.push(k.clone());
+            }
+        }
+    }
+    for k in marks {
+        if !ch.pending_perm.contains(k) {
+            ch.pending_perm.push(k.clone());
+        }
+    }
+}
 /// 把表达式解析成 Chain；env 用于内联同作用域的 let 变量。
 fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
     match e {
@@ -425,12 +527,24 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
                     }
                     verbs.sort();
                     verbs.dedup();
+                    // MethodRouter 粒度的权限层：`.route("/x", admin_only(post(h)))`
+                    let mut marks = Vec::new();
+                    for a in m.args.iter().skip(1) {
+                        perm_marks(a, &mut marks);
+                    }
+                    let mut pending = base.pending_perm.clone();
+                    for k in marks {
+                        if !pending.contains(&k) {
+                            pending.push(k);
+                        }
+                    }
                     for p in paths {
                         base.routes.push(Route {
                             verbs: verbs.clone(),
                             path: p,
                             line: line_of(m.method.span()),
                             handler: handler.clone(),
+                            perm: pending.clone(),
                         });
                     }
                 }
@@ -451,6 +565,7 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
                             kind: ChildKind::Nest,
                             seg,
                             target: parse_ref(inner, env),
+                            perm: Vec::new(),
                         });
                     }
                 }
@@ -460,12 +575,23 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
                             kind: ChildKind::Merge,
                             seg: None,
                             target: parse_ref(inner, env),
+                            perm: Vec::new(),
                         });
                     }
                 }
-                // 这些方法不影响路径，直接透传 receiver
-                "layer" | "route_layer" | "with_state" | "fallback" | "fallback_service"
-                | "route_service" | "boxed" | "into_make_service" => {}
+                // 权限层：码作用于已加进本链的 routes/children，并作为 pending 给后续追加项
+                "layer" | "route_layer" => {
+                    let mut marks = Vec::new();
+                    for a in &m.args {
+                        perm_marks(a, &mut marks);
+                    }
+                    if !marks.is_empty() {
+                        apply_marks(&mut base, &marks);
+                    }
+                }
+                // 这些方法不影响路径也不影响权限，直接透传 receiver
+                "with_state" | "fallback" | "fallback_service" | "route_service" | "boxed"
+                | "into_make_service" => {}
                 _ => {
                     // 未知方法：仍透传 receiver，避免丢链
                     for a in &m.args {
@@ -488,6 +614,12 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
                 }
                 let sub = parse_expr(a, env);
                 merge_chain(&mut ch, sub);
+            }
+            // `guarded(.., "code", ..)`：包装函数把权限码套在参数里的 router 上
+            let mut marks = Vec::new();
+            perm_marks(e, &mut marks);
+            if !marks.is_empty() {
+                apply_marks(&mut ch, &marks);
             }
             ch
         }
@@ -779,6 +911,9 @@ struct OutRoute {
     crate_name: String,
     file: String,
     line: usize,
+    /// 该路由经的权限门（逗号分隔）：具体码 / `module:<crate>` / `module-write:<crate>` /
+    /// `admin-only`；空表示只经认证中间件或无鉴权。
+    perm: String,
 }
 
 fn normalize(seg: &str) -> String {
@@ -806,9 +941,12 @@ impl<'a> Walker<'a> {
         crate_name: &str,
         file: &str,
         owner: usize,
+        perms_in: &[String],
     ) {
         for r in &chain.routes {
-            let full = if (r.path == "/api" || r.path.starts_with("/api/")) && !needs_prefix_join(&crate_name, &r.path) {
+            let full = if (r.path == "/api" || r.path.starts_with("/api/"))
+                && !needs_prefix_join(&crate_name, &r.path)
+            {
                 // 源码里直接写全路径（`/api/portal/graphql`、`/api/core/iam/...`）
                 r.path.clone()
             } else if crate_name == "lims" && (r.path == "/lims" || r.path.starts_with("/lims/")) {
@@ -816,6 +954,15 @@ impl<'a> Walker<'a> {
                 format!("/api{}", r.path)
             } else {
                 join(prefix, &r.path)
+            };
+            let perm = {
+                let mut p = perms_in.to_vec();
+                for k in &r.perm {
+                    if !p.contains(k) {
+                        p.push(k.clone());
+                    }
+                }
+                p.join(",")
             };
             for v in &r.verbs {
                 self.out.push(OutRoute {
@@ -826,22 +973,29 @@ impl<'a> Walker<'a> {
                     crate_name: crate_name.to_string(),
                     file: file.to_string(),
                     line: r.line,
+                    perm: perm.clone(),
                 });
             }
         }
         for ch in &chain.children {
+            // 子链继承外层权限层（`merge(x).layer(p)` 时 x 也被 p 包住），再加上 child 自身的层
+            let mut child_perms = perms_in.to_vec();
+            for k in &ch.perm {
+                if !child_perms.contains(k) {
+                    child_perms.push(k.clone());
+                }
+            }
             match &ch.target {
                 RefT::Inline(inner) => {
                     let next = match ch.kind {
                         ChildKind::Nest => nest_prefix(prefix, ch.seg.as_deref().unwrap_or("")),
                         _ => prefix.to_string(),
                     };
-                    self.walk_chain(inner, &next, crate_name, file, owner);
+                    self.walk_chain(inner, &next, crate_name, file, owner, &child_perms);
                 }
                 RefT::Local(name) => {
                     // 局部变量已在解析期内联，走到这里说明跨函数引用，标记告警
-                    self.warn
-                        .push(format!("{file}: 未解析的局部变量 {name}"));
+                    self.warn.push(format!("{file}: 未解析的局部变量 {name}"));
                 }
                 RefT::FnPath(p) => {
                     let targets = self.index.resolve(p, crate_name, file);
@@ -893,7 +1047,7 @@ impl<'a> Walker<'a> {
                         }
                         self.reached.insert(ti);
                         let u = tu.clone();
-                        self.walk_chain(&u.chain, &next, &u.crate_name, &u.file, ti);
+                        self.walk_chain(&u.chain, &next, &u.crate_name, &u.file, ti, &child_perms);
                     }
                 }
                 RefT::Unknown(k) => {
@@ -942,7 +1096,13 @@ fn crate_of(file: &str) -> Option<String> {
     None
 }
 
-fn collect_fn(name: String, file: &str, crate_name: &str, block: &syn::Block, out: &mut Vec<FnUnit>) {
+fn collect_fn(
+    name: String,
+    file: &str,
+    crate_name: &str,
+    block: &syn::Block,
+    out: &mut Vec<FnUnit>,
+) {
     // `.nest(config.api_prefix, router)` 的段是变量，值来自同 crate 的
     // `ServiceConfig { api_prefix: "/api/communication", .. }`，但定义和使用常在不同函数，
     // 所以按文件级预扫描（见 file_api_prefix），这里不再逐函数设置。
@@ -1007,8 +1167,16 @@ fn scan_expr_mounts(e: &Expr, out: &mut HashSet<String>) {
             // 不能把它再当成独立根（否则会重复产出一条缺层的假路径）。
             if matches!(
                 n.as_str(),
-                "merge" | "nest" | "nest_service" | "layer" | "route_layer" | "with_state"
-                    | "route" | "fallback" | "fallback_service" | "route_service"
+                "merge"
+                    | "nest"
+                    | "nest_service"
+                    | "layer"
+                    | "route_layer"
+                    | "with_state"
+                    | "route"
+                    | "fallback"
+                    | "fallback_service"
+                    | "route_service"
             ) {
                 if let Expr::Path(p) = &*m.receiver {
                     if let Some(s) = p.path.segments.last() {
@@ -1145,8 +1313,12 @@ fn main() {
             .unwrap_or(f)
             .to_string_lossy()
             .to_string();
-        let Some(crate_name) = crate_of(&rel) else { continue };
-        let Ok(src) = fs::read_to_string(f) else { continue };
+        let Some(crate_name) = crate_of(&rel) else {
+            continue;
+        };
+        let Ok(src) = fs::read_to_string(f) else {
+            continue;
+        };
         all_src.push_str(&src);
         all_src.push('\n');
         let Ok(ast) = syn::parse_file(&src) else {
@@ -1220,7 +1392,7 @@ fn main() {
     for &r in &roots {
         let u = &index.units[r];
         let prefix = crate_prefix(&u.crate_name).to_string();
-        walker.walk_chain(&u.chain, &prefix, &u.crate_name, &u.file, r);
+        walker.walk_chain(&u.chain, &prefix, &u.crate_name, &u.file, r, &[]);
     }
 
     // 输出 CSV（去重）
@@ -1258,17 +1430,18 @@ fn main() {
         dropped_path.display()
     );
 
-    let mut csv = String::from("method,full_path,path,handler,crate,file,line\n");
+    let mut csv = String::from("method,full_path,path,handler,crate,file,line,perm\n");
     for r in &rows {
         csv.push_str(&format!(
-            "{},{},{},{},{},{},{}\n",
+            "{},{},{},{},{},{},{},{}\n",
             r.verb,
             csv_escape(&r.full_path),
             csv_escape(&r.path),
             csv_escape(&r.handler),
             r.crate_name,
             csv_escape(&r.file),
-            r.line
+            r.line,
+            csv_escape(&r.perm)
         ));
     }
     fs::write(&out, csv).expect("write csv");
@@ -1398,8 +1571,7 @@ fn non_contract_reason(r: &OutRoute) -> Option<&'static str> {
     if matches!(
         r.crate_name.as_str(),
         "unified-core" | "server" | "mes" | "analytics"
-    )
-        && r.path.starts_with("/ws/")
+    ) && r.path.starts_with("/ws/")
         && r.full_path != r.path
     {
         return Some("root-ws");
@@ -1495,7 +1667,10 @@ fn count_qual_ref(src: &str, name: &str) -> usize {
 
 /// 这些文件名是装配入口，不该用「模块是否被 :: 引用」来判定死代码。
 fn is_assembly_file(stem: &str) -> bool {
-    matches!(stem, "mod" | "lib" | "main" | "routes" | "embedded" | "openapi" | "router")
+    matches!(
+        stem,
+        "mod" | "lib" | "main" | "routes" | "embedded" | "openapi" | "router"
+    )
 }
 
 fn csv_escape(s: &str) -> String {
@@ -1520,17 +1695,28 @@ mod non_contract_tests {
             crate_name: crate_name.into(),
             file: file.into(),
             line: 1,
+            perm: String::new(),
         }
     }
 
     #[test]
     fn root_ws_only_for_known_mounts() {
         for c in ["unified-core", "server", "mes", "analytics"] {
-            let r = route(c, "/ws/mes/dashboard", "/api/core/ws/mes/dashboard", "svc/mes/src/main.rs");
+            let r = route(
+                c,
+                "/ws/mes/dashboard",
+                "/api/core/ws/mes/dashboard",
+                "svc/mes/src/main.rs",
+            );
             assert_eq!(non_contract_reason(&r), Some("root-ws"), "crate={c}");
         }
         // gis 的 ws 真实挂在 /api/gis 下，不能剔除
-        let gis = route("gis", "/ws/gis", "/api/gis/ws/gis", "svc/gis/src/embedded.rs");
+        let gis = route(
+            "gis",
+            "/ws/gis",
+            "/api/gis/ws/gis",
+            "svc/gis/src/embedded.rs",
+        );
         assert_eq!(non_contract_reason(&gis), None);
     }
 
@@ -1551,7 +1737,12 @@ mod non_contract_tests {
         );
         assert_eq!(non_contract_reason(&audit), Some("root-system"));
         // 业务健康检查 / per-svc audit-logs 已在 spec，不能剔除
-        let svc_health = route("ai", "/health", "/api/ai/health", "svc/ai/src/modules/mod.rs");
+        let svc_health = route(
+            "ai",
+            "/health",
+            "/api/ai/health",
+            "svc/ai/src/modules/mod.rs",
+        );
         assert_eq!(non_contract_reason(&svc_health), None);
         let svc_audit = route(
             "crm",
@@ -1586,7 +1777,12 @@ mod non_contract_tests {
     fn system_root_only_from_assembly_main() {
         // /api/core/metrics 同时在 ROOT_SYSTEM_FULL 白名单里，按判定顺序先命中 root-system；
         // 这里用未进白名单的 crate 验证 system-root 的装配层判据。
-        let m = route("lims", "/metrics", "/api/lims/metrics", "svc/lims/src/main.rs");
+        let m = route(
+            "lims",
+            "/metrics",
+            "/api/lims/metrics",
+            "svc/lims/src/main.rs",
+        );
         assert_eq!(non_contract_reason(&m), Some("system-root"));
         let core = route(
             "unified-core",

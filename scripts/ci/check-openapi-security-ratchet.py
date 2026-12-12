@@ -33,6 +33,10 @@ import sys
 BASELINE = "config/openapi-security-ratchet.json"
 EXEMPTIONS = "config/openapi-security-exemptions.json"
 NEEDLE = 'security(("BearerAuth" = []))'
+# 完全匿名声明：`security(())` / `security([])`。它等价于「无认证」，棘轮以前只认
+# `("BearerAuth" = [])`（JWT-only），于是 `(())` 可以绕过计数——2026-12-12 #1553 评审指出。
+# 现在单列 `public` 类别，按 method+path 登记台账，未登记即 FAIL。
+PUBLIC_RE = re.compile(r"security\(\s*\(\s*\)\s*\)|security\(\s*\[\s*\]\s*\)")
 # 兼容多行（method 独占一行）与单行（#[utoipa::path(get, ...)]）两种写法。
 METHOD_RE = re.compile(r"[(\s](get|post|put|delete|patch|head|options|trace)\s*[,)]")
 PATH_RE = re.compile(r'path\s*=\s*"([^"]+)"')
@@ -93,6 +97,52 @@ def mask_comments_and_strings(src: str) -> str:
                 state = "code"
             i += 1
     return "".join(out)
+
+
+def locate(f: str, idx: int, masked_lines, raw_lines, root: str) -> dict:
+    """把命中行定位回它所属的 utoipa 块（method/path/handler）。"""
+    start = idx
+    for j in range(idx, max(-1, idx - 80), -1):
+        if UTOIPA_START in raw_lines[j]:
+            start = j
+            break
+    fn_line, fn = None, ""
+    for k in range(idx, min(len(raw_lines), idx + 40)):
+        m = FN_RE.search(raw_lines[k])
+        if m:
+            fn_line, fn = k, m.group(1)
+            break
+    end = fn_line if fn_line is not None else idx + 15
+    block = "\n".join(raw_lines[start:end + 1])
+    mm = METHOD_RE.search(block)
+    mp = PATH_RE.search(block)
+    rel = os.path.relpath(f, root)
+    return {
+        "file": rel,
+        "line": idx + 1,
+        "module": rel.split(os.sep)[1] if rel.startswith("svc" + os.sep) else "?",
+        "method": mm.group(1).upper() if mm else None,
+        "path": mp.group(1) if mp else None,
+        "handler": fn or None,
+    }
+
+
+def scan_public(root: str = "."):
+    """完全匿名（`security(())`）端点，注释/字符串里的示例不计。"""
+    hits = []
+    pattern = os.path.join(root, "svc/*/src/**/*.rs")
+    for f in sorted(glob.glob(pattern, recursive=True)):
+        try:
+            raw = open(f, encoding="utf-8", errors="ignore").read()
+        except OSError:
+            continue
+        masked = mask_comments_and_strings(raw)
+        raw_lines = raw.splitlines()
+        for idx, line in enumerate(masked.splitlines()):
+            if not PUBLIC_RE.search(line):
+                continue
+            hits.append(locate(f, idx, masked.splitlines(), raw_lines, root))
+    return hits
 
 
 def scan_placeholders(root: str = "."):
@@ -165,6 +215,14 @@ def check_ledger(root: str = ".") -> int:
         else:
             section_hits[section] += 1
 
+    # 完全匿名 `security(())`：单列 public 类别，按 method+path 台账化
+    public_hits = scan_public(root)
+    public_keys = {(e.get("method"), e.get("path")) for e in data.get("public", [])}
+    public_unregistered = []
+    for h in public_hits:
+        if (h["method"], h["path"]) not in public_keys:
+            public_unregistered.append(h)
+
     detail = " ".join(f"{k}={v}" for k, v in sorted(per_module.items(), key=lambda x: -x[1]))
     if unregistered:
         print(f"[Gate OA] FAIL: {len(unregistered)} 个空 scope 端点未登记到 {EXEMPTIONS}")
@@ -173,11 +231,22 @@ def check_ledger(root: str = ".") -> int:
                   f"{h['handler'] or ''}".rstrip())
         print("  处理：补真实权限码；若确为 JWT-only/挂起，在台账 jwt_only/blocked 显式登记并写明理由。")
         return 1
+    if public_unregistered:
+        print(f"[Gate OA] FAIL: {len(public_unregistered)} 个 security(()) 完全匿名端点未登记到 "
+              f"{EXEMPTIONS} 的 public 类")
+        for h in public_unregistered:
+            print(f"  {h['file']}:{h['line']} {h['method'] or '?'} {h['path'] or '<unparsed>'} "
+                  f"{h['handler'] or ''}".rstrip())
+        print("  处理：若确为公开端点（无认证），在台账 public 登记理由；否则改回具体权限码或 JWT-only。")
+        return 1
 
     n_jwt = len(data.get("jwt_only", []))
     n_blocked = len(data.get("blocked", []))
+    n_public = len(data.get("public", []))
     print(f"[Gate OA] PASS: 空 scope 命中 {len(hits)}（JWT-only {section_hits['jwt_only']} / "
-          f"blocked {section_hits['blocked']}），未登记 0；台账条目 jwt_only={n_jwt} blocked={n_blocked}")
+          f"blocked {section_hits['blocked']}）；完全匿名 security(()) {len(public_hits)}（已登记台账）；"
+          f"未登记 0")
+    print(f"  台账条目 jwt_only={n_jwt} blocked={n_blocked} public={n_public}")
     print(f"  明细：{detail}")
 
     # 孤儿台账条目（已补码/路径漂移）：非阻塞提示，便于清理。
@@ -309,6 +378,29 @@ def selftest_ledger() -> bool:
         r = run()
         if r.returncode != 1 or "/b" not in r.stdout:
             print("[openapi-security-ratchet-selftest] FAIL: 未登记端点未置红\n", r.stdout)
+            return False
+
+        # 完全匿名 security(())：未登记 → FAIL（此前只认 BearerAuth 空 scope，可绕过）
+        # 先把上一步的 /b 正常登记，隔离出 public 这一类。
+        data = json.load(open(led))
+        data["jwt_only"].append({"method": "POST", "path": "/b", "handler": "b",
+                                 "module": "demo", "source": "x", "class": "auth-lifecycle"})
+        json.dump(data, open(led, "w"))
+        with open(src, "a") as fh:
+            fh.write('#[utoipa::path(get, security(()), path = "/pub")]\n'
+                     "async fn pub_h() {}\n")
+        r = run()
+        if r.returncode != 1 or "public" not in r.stdout or "/pub" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: security(()) 未登记未置红\n", r.stdout)
+            return False
+        # 登记到 public 类后 → PASS
+        data = json.load(open(led))
+        data["public"] = [{"method": "GET", "path": "/pub", "handler": "pub_h",
+                           "module": "demo", "source": "x", "class": "public-endpoint"}]
+        json.dump(data, open(led, "w"))
+        r = run()
+        if r.returncode != 0 or "已登记台账" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: public 台账登记后未放行\n", r.stdout)
             return False
     print("[openapi-security-ratchet-selftest] PASS（台账模式：登记放行/注释排除/未登记置红）")
     return True
