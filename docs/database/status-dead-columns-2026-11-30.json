@@ -368,15 +368,11 @@
       "owner": "",
       "rows": 0,
       "nonnull": 0,
-      "writes": [
-        "svc/finance/src/modules/accounting_subjects.rs:416 SET(param)"
-      ],
+      "writes": [],
       "fe": [],
-      "reads": [
-        "svc/finance/src/modules/accounting_subjects.rs:191 SELECT"
-      ],
+      "reads": [],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "archived"
     },
     {
       "key": "wms.inbound_orders.inspection_status",
