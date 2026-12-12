@@ -1168,10 +1168,6 @@ mod db_tests {
 
     async fn fetch_bookings(pool: &sqlx::PgPool) -> (Vec<MeetingBooking>, i64) {
         let mut conn = pool.acquire().await.unwrap();
-        sqlx::query("SET search_path TO erp, public")
-            .execute(&mut *conn)
-            .await
-            .unwrap();
         let rows = sqlx::query_as::<_, MeetingBooking>(LIST_BOOKINGS_SQL)
             .bind(None::<String>)
             .bind(None::<String>)
