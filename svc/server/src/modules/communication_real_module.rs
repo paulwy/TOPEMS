@@ -263,6 +263,12 @@ impl CommunicationRealModule {
                     "/notifications/read-all",
                     put(notification::mark_all_as_read_rest),
                 )
+                // 移动端「清空已读」：独立部署与单体必须同挂，否则内嵌 mobile 的
+                // 代理调用会落到 404（客户端打到 MONOLITH_SERVICE_URL 自身）。
+                .route(
+                    "/notifications/read",
+                    delete(notification::delete_read_notifications),
+                )
                 .route(
                     "/notifications/{id}/unread",
                     put(notification::mark_as_unread),
