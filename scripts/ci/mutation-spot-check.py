@@ -244,6 +244,7 @@ CASE_GATES = {
     "group2-services": "scripts/ci/check-group2-services.cjs",
     "glossary": "scripts/ci/verify-glossary.cjs",
     "spec-doc-placeholder": "scripts/ci/spec-doc-placeholder-check.mjs",
+    "annotation-gate-consistency": "scripts/ci/check-annotation-gate-consistency.py",
 }
 
 def case_route_annotation_paths():
@@ -273,6 +274,42 @@ def case_route_annotation_paths():
         return (
             "路由注解↔真实挂载：注解路径写错必须红",
             rd.returncode != 0 and "[FIX]" in (rd.stdout + rd.stderr),
+            rc.returncode == 0,
+            f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
+        )
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def case_annotation_gate_consistency():
+    """注解权限码 vs 真实门：注解码与 live perm 不一致 → 必须红；一致 → 放行。"""
+    d = tempfile.mkdtemp(prefix="mut-annogate-")
+    try:
+        svc = os.path.join(d, "svc", "demo", "src")
+        os.makedirs(svc, exist_ok=True)
+        rs = os.path.join(svc, "routes.rs")
+        live = os.path.join(d, "live.csv")
+        _write(live, "method,full_path,path,handler,crate,file,line,perm\n"
+                     "GET,/api/demo/orders,/orders,list_orders,demo,x.rs,1,demo:read\n")
+        cmd = [sys.executable, "scripts/ci/check-annotation-gate-consistency.py",
+               "--live-csv", live,
+               "--baseline", os.path.join(d, "none-baseline.json"),
+               "--strict"]
+        env = {"GATE_ROUTE_REPO": d}
+
+        def ann(code):
+            _write(rs, '#[utoipa::path(\n    path = "/demo/orders",\n    get,\n'
+                       '    security(("BearerAuth" = ["%s"])),\n'
+                       '    responses((status = 200))\n)]\n'
+                       'pub async fn list_orders() {}\n' % code)
+
+        ann("demo:write")
+        rd = run(cmd, env)
+        ann("demo:read")
+        rc = run(cmd, env)
+        return (
+            "注解权限码↔真实门：码不一致必须红",
+            rd.returncode != 0 and "code_mismatch" in (rd.stdout + rd.stderr),
             rc.returncode == 0,
             f"dirty rc={rd.returncode} / clean rc={rc.returncode}",
         )
@@ -704,6 +741,7 @@ CASES = {
     "icons": case_icons,
     "migration-txn-blocks": case_migration_txn_blocks,
     "route-annotation-paths": case_route_annotation_paths,
+    "annotation-gate-consistency": case_annotation_gate_consistency,
     "api-boundary": case_api_boundary,
     "schema-boundary": case_schema_boundary,
     "error-handling": case_error_handling,

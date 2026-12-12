@@ -214,7 +214,15 @@ pre-commit:
           printf '\033[33m[Gate RNA] SKIP\033[0m 本机未构建 route-graph（CI 侧 --strict 会跑）\n'
           exit 0
         fi
-        python3 scripts/ci/check-route-annotation-paths.py
+        # 两个注解门禁共用一次全仓 AST 扫描：各扫一遍会把钩子从 ~5 分钟拖到 ~15 分钟
+        # （2026-12-12 首次提交实测 openapi-gate 512s + route-annotation-gate 852s）。
+        BIN=target/release/route-graph
+        [ -x "$BIN" ] || BIN=target/debug/route-graph
+        "$BIN" --repo . --out target/route-graph-live.csv || exit 1
+        python3 scripts/ci/check-route-annotation-paths.py --live-csv target/route-graph-live.csv || exit 1
+        # 注解 security 码 vs 真实路由权限门（route-graph 新增 perm 列）；
+        # 按文件计数基线只降不升，见 docs/api/annotation-gate-baseline.json。
+        python3 scripts/ci/check-annotation-gate-consistency.py --live-csv target/route-graph-live.csv --strict || exit 1
 
     # [Gate A11Y] aria-label 覆盖率（W6-D，2026-11-07 接线）
     # 存量 47 条 / 17 文件已冻结在 scripts/ci/a11y-baseline.json，
