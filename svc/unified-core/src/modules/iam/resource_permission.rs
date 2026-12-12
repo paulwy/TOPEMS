@@ -480,7 +480,7 @@ pub async fn revoke_role_resource_permissions(
 /// 显式操作：必须指定 effect，写入后覆盖同键的角色授予结果。
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:iam:resource_acl:write"])),
+    security(("BearerAuth" = ["iam:resource_acl:write"])),
     path = "/iam/users/{user_id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(("user_id" = String, Path, description = "用户 ID")),
@@ -680,7 +680,7 @@ pub async fn set_user_resource_exception(
 /// 移除后回落到角色授予；无角色授予则默认拒绝。
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["unified-core:iam:resource_acl:delete"])),
+    security(("BearerAuth" = ["iam:resource_acl:delete"])),
     path = "/iam/users/{user_id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(("user_id" = String, Path, description = "用户 ID")),
@@ -1167,7 +1167,7 @@ async fn run_acl_list(
 /// GET /iam/roles/{id}/resource-permissions — 查询角色持有的资源级授予。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:resource_acl:read"])),
+    security(("BearerAuth" = ["iam:resource_acl:read"])),
     path = "/iam/roles/{id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(
@@ -1224,7 +1224,7 @@ pub async fn list_role_resource_permissions(
 /// 只返回直接配置在用户上的 allow/deny 行，不展开角色派生授权。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:resource_acl:read"])),
+    security(("BearerAuth" = ["iam:resource_acl:read"])),
     path = "/iam/users/{user_id}/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(
@@ -1291,7 +1291,7 @@ pub async fn list_user_resource_permissions(
 /// `resource_type` 与 `resource_id` 必须同时提供，避免无界全表扫描。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:resource_acl:read"])),
+    security(("BearerAuth" = ["iam:resource_acl:read"])),
     path = "/iam/resource-permissions",
     tag = "IAM-ResourceAcl",
     params(

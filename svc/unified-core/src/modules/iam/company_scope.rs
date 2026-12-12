@@ -161,7 +161,7 @@ async fn list_scopes(
 /// GET /iam/users/{user_id}/company-scopes
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:user:read"])),
+    security(("BearerAuth" = ["iam:user:read"])),
     path = "/iam/users/{user_id}/company-scopes",
     tag = "IAM-CompanyScopes",
     params(

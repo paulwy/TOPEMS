@@ -22,7 +22,7 @@ use super::models::{
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:user:read"])),
+    security(("BearerAuth" = ["iam:user:read"])),
     path = "/iam/users",
     tag = "IAM-User",
     responses(

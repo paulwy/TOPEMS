@@ -32,7 +32,7 @@ fn str_field(body: &serde_json::Value, key: &str) -> Option<String> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/workspaces",
     tag = "Doc",
     responses(
@@ -58,7 +58,7 @@ pub async fn list_workspaces(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/workspaces",
     tag = "Doc",
     request_body = serde_json::Value,
@@ -100,7 +100,7 @@ pub async fn create_workspace(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/workspaces/{workspace_id}",
     tag = "Doc",
     params(("workspace_id" = Uuid, Path, description = "工作区ID")),
@@ -130,7 +130,7 @@ pub async fn get_workspace(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/workspaces/{workspace_id}",
     tag = "Doc",
     params(("workspace_id" = Uuid, Path, description = "工作区ID")),
@@ -172,7 +172,7 @@ pub async fn update_workspace(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/workspaces/{workspace_id}/restore/{item_id}",
     tag = "Doc",
     params(
@@ -210,7 +210,7 @@ pub async fn restore_from_trash(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/{template_id}/versions",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -243,7 +243,7 @@ pub async fn list_template_versions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/versions",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -288,7 +288,7 @@ pub async fn create_template_version(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/{template_id}/versions/{version}",
     tag = "Doc",
     params(
@@ -324,7 +324,7 @@ pub async fn get_template_version(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/versions/{version}",
     tag = "Doc",
     params(
@@ -372,7 +372,7 @@ pub async fn update_template_version(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/versions/{version}/activate",
     tag = "Doc",
     params(
@@ -408,7 +408,7 @@ pub async fn activate_template_version(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/versions/{version}/rollback",
     tag = "Doc",
     params(
@@ -449,7 +449,7 @@ pub async fn rollback_template_version(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/versions/{version}/fork",
     tag = "Doc",
     params(
@@ -494,7 +494,7 @@ pub async fn fork_template_version(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/{template_id}/versions/{version}/diff",
     tag = "Doc",
     params(
@@ -533,7 +533,7 @@ pub async fn diff_template_version(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/{template_id}/versions/compare",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -579,7 +579,7 @@ pub async fn compare_template_versions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/approvals",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -631,7 +631,7 @@ pub async fn create_approval(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/submit",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -662,7 +662,7 @@ pub async fn submit_template(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/approvals/{approval_id}",
     tag = "Doc",
     params(("approval_id" = Uuid, Path, description = "审批单ID")),
@@ -725,7 +725,7 @@ async fn decide(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/approvals/{approval_id}/approve",
     tag = "Doc",
     params(("approval_id" = Uuid, Path, description = "审批单ID")),
@@ -762,7 +762,7 @@ pub async fn approve_approval(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/approvals/{approval_id}/reject",
     tag = "Doc",
     params(("approval_id" = Uuid, Path, description = "审批单ID")),
@@ -799,7 +799,7 @@ pub async fn reject_approval(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/approvals/{approval_id}/cancel",
     tag = "Doc",
     params(("approval_id" = Uuid, Path, description = "审批单ID")),
@@ -840,7 +840,7 @@ pub async fn cancel_approval(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/assignments",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -887,7 +887,7 @@ pub async fn create_assignment(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/{template_id}/usage",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -919,7 +919,7 @@ pub async fn get_template_usage(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/clone",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "源模板ID")),
@@ -960,7 +960,7 @@ pub async fn clone_template(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/duplicate",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "源模板ID")),
@@ -1001,7 +1001,7 @@ pub async fn duplicate_template(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/{template_id}/export",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -1031,7 +1031,7 @@ pub async fn export_template(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/templates/{template_id}/render",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -1071,7 +1071,7 @@ pub async fn render_template(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/dependencies",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),
@@ -1123,7 +1123,7 @@ pub async fn add_dependency(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/templates/{template_id}/toggle-status",
     tag = "Doc",
     params(("template_id" = Uuid, Path, description = "模板ID")),

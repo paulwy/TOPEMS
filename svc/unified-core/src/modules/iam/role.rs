@@ -98,7 +98,7 @@ struct RoleResponse {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:role:read"])),
+    security(("BearerAuth" = ["iam:role:read"])),
     path = "/iam/roles",
     tag = "IAM-Roles",
     responses(
@@ -359,7 +359,7 @@ pub async fn create_role(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:role:read"])),
+    security(("BearerAuth" = ["iam:role:read"])),
     path = "/iam/roles/{id}",
     tag = "IAM-Roles",
     params(("id" = String, Path, description = "角色 ID")),

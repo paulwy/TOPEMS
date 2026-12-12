@@ -84,7 +84,7 @@ async fn count_table_with_tenant_and_condition(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/documents",
     tag = "Doc",
     responses(
@@ -118,7 +118,7 @@ pub async fn list_documents(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/documents/shared-with-me",
     tag = "Doc",
     responses(
@@ -195,7 +195,7 @@ pub async fn list_shared_with_me(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/documents/my-checkouts",
     tag = "Doc",
     responses(
@@ -268,7 +268,7 @@ pub async fn list_my_checkouts(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/documents/{document_id}",
     tag = "Doc",
     params(
@@ -306,7 +306,7 @@ pub async fn get_document(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents",
     tag = "Doc",
     request_body = serde_json::Value,
@@ -339,7 +339,7 @@ pub async fn create_document(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}",
     tag = "Doc",
     params(
@@ -377,7 +377,7 @@ pub async fn update_document(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["unified-core:doc:admin"])),
+    security(("BearerAuth" = ["doc:admin"])),
     path = "/api/core/doc/documents/{document_id}",
     tag = "Doc",
     params(
@@ -1272,7 +1272,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/documents/{document_id}/versions",
     tag = "Doc",
     params(
@@ -1316,7 +1316,7 @@ pub async fn list_document_versions(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/documents/{document_id}/versions/{version}",
     tag = "Doc",
     params(
@@ -1361,7 +1361,7 @@ pub async fn get_document_version(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}/versions/{version}/restore",
     tag = "Doc",
     params(
@@ -1566,7 +1566,7 @@ pub async fn add_collaborators(
 /// 因此同一用户重复 PUT 只改权限，不产生重复行。
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}/collaborators/{user_id}",
     tag = "Doc",
     params(
@@ -1654,7 +1654,7 @@ pub async fn list_comments_stub() -> ApiResponse<PaginatedResponse<serde_json::V
 /// 创建评论：`{ content, parent_id? }`，parent_id 必须在同文档内。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}/comments",
     tag = "Doc",
     params(("document_id" = Uuid, Path, description = "文档ID")),
@@ -1719,7 +1719,7 @@ pub async fn create_comment(
 /// 更新评论：`{ content?, resolved? }`，两个字段都可缺省。
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}/comments/{comment_id}",
     tag = "Doc",
     params(
@@ -1793,7 +1793,7 @@ pub async fn list_activities_stub() -> ApiResponse<PaginatedResponse<serde_json:
 /// token 由后端生成（UUID 去横线），返回体里带可直接打开的 `url`。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}/share",
     tag = "Doc",
     params(("document_id" = Uuid, Path, description = "文档ID")),
@@ -1885,7 +1885,7 @@ pub async fn delete_share_stub() -> ApiResponse<()> {
 /// 发布版本：发布态写在版本行上，同时回写文档的 published_at/published_by。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}/versions/{version}/publish",
     tag = "Doc",
     params(
@@ -1923,7 +1923,7 @@ pub async fn publish_version(
 /// 取消发布版本。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}/versions/{version}/unpublish",
     tag = "Doc",
     params(
@@ -1961,7 +1961,7 @@ pub async fn unpublish_version(
 /// 版本对比：返回行级多重集差异（added/removed 明细 + 计数）。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:doc:read"])),
+    security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/documents/{document_id}/diff/{version_a}/{version_b}",
     tag = "Doc",
     params(
@@ -2012,7 +2012,7 @@ pub async fn get_lock_stub() -> ApiResponse<Option<serde_json::Value>> {
 /// 加锁：`{ ttl_minutes? }`。他人持锁未过期时返回 409，并在 message 里带持锁人。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:doc:write"])),
+    security(("BearerAuth" = ["doc:write"])),
     path = "/api/core/doc/documents/{document_id}/lock",
     tag = "Doc",
     params(("document_id" = Uuid, Path, description = "文档ID")),
