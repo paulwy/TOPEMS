@@ -1,5 +1,5 @@
 -- ============================================================================
--- 20261211205028 — WMS approved_by 类型收敛为 uuid
+-- 20261212123018 — WMS approved_by 类型收敛为 uuid
 -- ============================================================================
 -- 背景：遗留清单 12-06-05。wms 里同名语义列 approved_by 有三种类型：
 --   inbound_orders / outbound_orders / purchase_order_snapshots → uuid（事件侧写入 uuid）
@@ -17,7 +17,7 @@
 -- 不因一条 'admin' 让整条迁移失败；被置空的行由 approved_at / 审计日志保留痕迹。
 --
 -- 幂等：每张表先查 information_schema 当前类型，已是 uuid 就跳过。
--- 回滚见 database/rollback/20261211205028_wms_approved_by_uuid.rollback.sql
+-- 回滚见 database/rollback/20261212123018_wms_approved_by_uuid.rollback.sql
 -- （uuid → text；被置空的姓名字面值不还原，属预期）
 -- ============================================================================
 

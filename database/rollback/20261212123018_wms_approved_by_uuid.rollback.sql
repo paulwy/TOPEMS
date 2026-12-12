@@ -1,5 +1,5 @@
 -- ============================================================
--- 回滚：20261211205028_wms_approved_by_uuid.sql
+-- 回滚：20261212123018_wms_approved_by_uuid.sql
 --
 -- 回滚对象：
 --   1. wms.transfer_orders.approved_by   uuid -> text
