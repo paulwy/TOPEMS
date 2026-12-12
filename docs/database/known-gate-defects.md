@@ -589,3 +589,13 @@
 - **处置二（评审提过的边界）**：规则 C 原判定不看分支是否还有 open PR —— 同名分支关旧 PR 再开新 PR 时，旧 run 关联的 PR 已 closed，会被判死，而新 PR 可能复用同一 sha、正需要这条 run 的结论。现在 `branch in open_heads` 时不走规则 C，交给规则 B（规则 B 不杀有 open PR 的分支）。
 - **副作用与边界**：规则 C 因此只在「分支确无 open PR」的受保护分支（main / release/* / hotfix/* / revert-*）上生效——那正是规则 B 唯一放过的面，两条判据不重叠、也不互相打架。受保护分支的 PR run 仍按 PR 状态清，长期分支的排队 run 仍不按「无 PR」清。
 - **验证**：`--selftest` 11/11（新增「同 sha 重复 → 杀」「PR 已关但分支仍有 open PR → 不杀」两条；规则 C 的样本改到 `release/x`，因为它只在受保护分支上还有独立作用）。真实 dry-run：`open PR 分支 9 个`，queued/pending 8 条 → 计划取消 2 条（`t586-finance-export-ratchet` 旧 sha 取代 1 条、`ci/k47-hermetic-rust-affected` 同 sha 重复 1 条），未动清单里没有任何 open PR 分支。
+
+## K58 预置口径只活在宿主上：`checkout@v5` 与 `Swatinem/rust-cache` 没有入仓覆盖 —— RESOLVED（2026-12-12 登记）
+
+- **现象**：`#1535` / `#1553` 的 `db-tests`、`Migration Up-Down-Up`、`Rust Smoke`、`Rust Lint` 在 `Set up job` / `Run actions/checkout@v5` 就红，日志只有 `The request was canceled due to the configured HttpClient.Timeout of 100 seconds elapsing` 与 `Failed to download archive 'https://codeload.github.com/<action>/tar.gz/<sha>' after 3 attempts`；`runner_name=topems-ws09-01`，是本仓自建池。
+- **根因（两层）**：
+  1. K50 修好的预置脚本 `distact4.sh` 只在宿主上，**没有入仓**。谁改了 workflow、谁新增了 `uses:`，都不会自动覆盖到新 action。
+  2. 采集面漏了一类：只扫 `.github/workflows/*.yml` 会漏掉复合动作里嵌的 `uses:`。`Swatinem/rust-cache@v2` 写在 `.github/actions/setup-rust/action.yml` 里（`enable-cache` 分支），于是宿主那批「26 个 action」里没有它；同期 `actions/checkout@v5` 也是新键（宿主只有 `v4`）。
+- **判定法**：红在 `Set up job` 或 checkout 步骤本身（不是脚本步骤），报错含 `codeload.github.com` + `after 3 attempts`；在宿主上 `ls ~/actions-runner/_work/_actions/actions/checkout/` 只有旧 ref → 本条。与 K39（托管 runner checkout `early EOF`）、K46（`._*` 导致 `Access denied`）区分。
+- **处置**：新增 `ops/runner/preseed-actions.sh`，按 K50 的口径（字面量 ref 键 + `<key>.completed` 时间戳标记 + `_work-*` 逐个铺）实现，并把采集面扩到 `.github/actions/**/action.yml`；`--check` 供巡检判定缺口、`--apply --bundle` 支持完全离线铺。口径与维护约定写进 `docs/ci/runner-policy.md` §5.5。
+- **边界**：脚本只负责「把包铺到位」，不改任何 workflow 的 `uses:`；`github/codeql-action@v3` 体量大且不在 PR 必过链路，仍不预置。宿主上旧 `distact4.sh` 建议删除，避免两份实现各铺一半。

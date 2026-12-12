@@ -94,6 +94,41 @@ PR 侧按 `head.ref` 分组（#1295 已合入），同一分支的新 push 会�
 
 取值原则是实测值的 2.5~3 倍：兜住偶发慢机，又不至于让真挂死拖满一小时。**还有一批自托管作业没设超时**（`web-form-value-gates`、`connection-governance`、`shellcheck`、`changelog-gate`、`i18n-quality-gate`、`permission-matrix-gate`、`menu-health-gate`、`axum-layer-gate`、`api-audit-gate`、`code-quality`、`environment-check` 等）。它们是分钟级脚本门禁，暂不为害；但新增长作业必须同时给 timeout，否则一条挂死会静默吃掉一个槽。
 
+## 5.5 action 预置：让 `uses:` 不再走 codeload
+
+自建 lane 的出口访问 `codeload.github.com` 不稳，runner 在 `Set up job` 阶段拉 action 包
+100 秒超时 ×3 次就直接判红（日志只有 `Failed to download archive ... after 3 attempts`，
+`run actions/checkout@v5` 这一步），与改动内容无关。runner 只在 `_work*/_actions` 里没有
+该 action 时才下载，所以把 action 提前铺进去就能彻底绕开这条链路。
+
+**唯一入口**：`ops/runner/preseed-actions.sh`（在 runner 宿主上执行）。
+
+```bash
+ops/runner/preseed-actions.sh --list                       # 本仓 workflow 需要哪些 action（含 ref→sha）
+ops/runner/preseed-actions.sh --check                      # 只读核对，有缺口退 1：给巡检用
+ops/runner/preseed-actions.sh --apply                      # 补齐，可重复执行
+ops/runner/preseed-actions.sh --apply --bundle /data/acts   # 完全离线：从本地 tar 目录铺
+```
+
+三条不能凭直觉改的口径（K50 实测）：
+
+1. **缓存键是 `uses:` 的字面量**：`actions/checkout@v5` 落在 `_actions/actions/checkout/v5/`；
+   只有 sha 钉住的 action 才用 sha 作键。脚本两种都铺，少一种就有一半不命中。
+2. **完成标记是同级的 `<key>.completed` 文件**，内容必须是 `MM/DD/YYYY HH:MM:SS-`
+   （`date "+%m/%d/%Y %H:%M:%S"` 再接 `-`）。写空文件或 `instant` 之类占位，runner 解析失败
+   等于没缓存，照旧下载。
+3. **必须连 `.github/actions/*/action.yml` 一起扫**：只扫 `workflows/*.yml` 会漏掉复合动作里
+   嵌的 `uses:`，而 `Swatinem/rust-cache@v2` 恰好写在 `setup-rust/action.yml` 里——它才是
+   `Migration Up-Down-Up` / `Rust Lint` 那条红的真凶。
+
+维护约定：
+
+- workflow 新增或升级任何 `uses:`，同一批改动里在宿主跑一次 `--apply`，再跑 `--check` 确认全绿。
+  升级 ref（`v4`→`v5`）等同于新增一个键，旧键留着不删也无害。
+- 巡检脚本可直接接 `--check`：退出码 1 就是「这台机器上又有 job 会去下载 action」。
+- 历史上这套预置是宿主上的 `distact4.sh`（未入仓、按需手改），已由本脚本取代；宿主上的旧脚本
+  可以删，避免两份实现各按一半口径铺。
+
 ## 6. 仍然守 hosted 的作业，以及理由
 
 | workflow | 作业 | 留 hosted 的理由 |
