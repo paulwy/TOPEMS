@@ -314,6 +314,7 @@ pub async fn delete_announcement(
     }
 }
 
+// gate: admin-only — 路由层 require_permission("portal:admin")（svc/portal/src/embedded.rs admin_routes 栈）
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
