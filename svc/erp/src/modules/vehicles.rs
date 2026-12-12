@@ -105,7 +105,8 @@ pub async fn list_vehicles(
         only_own_schema_query!("erp", r#"
         SELECT id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
         FROM erp.vehicles
-        WHERE ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::text IS NULL OR vehicle_type = $3)
         ORDER BY created_at DESC
@@ -122,6 +123,9 @@ pub async fn list_vehicles(
 
     match result {
         Ok(vehicles) => {
+            // 列表 SELECT 原先漏了 `deleted_at IS NULL`，而 COUNT 有：库里有 1 条软删车
+            // 就出现「有行 + 分页 0-0 共 0 条」。现在两边口径一致；统计出错也不再
+            // unwrap_or(0) 静默清零，而是明确报错。
             let count_result = sqlx::query_scalar::<_, i64>(
                 only_own_schema_query!("erp", r#"
                 SELECT COUNT(*) FROM erp.vehicles
@@ -136,7 +140,15 @@ pub async fn list_vehicles(
             .fetch_one(&mut **txn)
             .await;
 
-            let total = count_result.unwrap_or(0);
+            let total = match count_result {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计车辆总数失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "统计车辆总数失败".to_string(),
+                    ));
+                }
+            };
 
             ApiResponse::success(
                 PaginatedResponse::new(
@@ -294,7 +306,7 @@ pub async fn get_vehicle(
     let result = sqlx::query_as::<_, Vehicle>(
         only_own_schema_query!("erp", r#"
         SELECT id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
-        FROM erp.vehicles WHERE id = $1
+        FROM erp.vehicles WHERE id = $1 AND deleted_at IS NULL
         "#),
     )
     .bind(id)

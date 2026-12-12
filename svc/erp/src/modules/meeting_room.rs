@@ -555,7 +555,8 @@ pub async fn list_bookings(
         only_own_schema_query!("erp", r#"
         SELECT id, room_id, room_name, title, organizer, start_time, end_time, status, created_at, updated_at
         FROM erp.meeting_bookings
-        WHERE ($1::text IS NULL OR title ILIKE $1 OR room_name ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR title ILIKE $1 OR room_name ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
         ORDER BY start_time DESC
         LIMIT $3 OFFSET $4
