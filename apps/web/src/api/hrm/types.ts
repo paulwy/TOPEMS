@@ -92,7 +92,10 @@ export interface Role {
 export interface LeaveRequest {
   id: string;
   employee_id: string;
-  employee_name?: string;
+  /** 列表接口 LEFT JOIN 带出的员工工号/姓名/部门；详情、写入接口不返回 */
+  employee_no?: string | null;
+  employee_name?: string | null;
+  department_name?: string | null;
   leave_type: string;
   start_date: string;
   end_date: string;
@@ -104,6 +107,15 @@ export interface LeaveRequest {
   rejection_reason?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 请假统计卡：后端 /leaves/summary 租户级聚合 */
+export interface LeaveSummary {
+  total: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  cancelled: number;
 }
 
 export interface AttendanceRecord {
@@ -204,11 +216,23 @@ export interface PayrollRun {
   id: string;
   pay_period: string;
   status: string;
-  total_amount: number;
+  /** 后端 NUMERIC 以字符串返回，展示前需 Number() 转换 */
+  total_amount: number | string;
   employee_count: number;
   paid_at?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 薪资周期统计：后端 /payroll-runs/summary 租户级聚合 */
+export interface PayrollRunSummary {
+  total_runs: number;
+  /** NUMERIC 字符串，展示前 Number() */
+  total_amount: string;
+  total_employees: number;
+  draft: number;
+  calculated: number;
+  paid: number;
 }
 
 export interface PayrollItem {
@@ -254,6 +278,10 @@ export interface CreatePayrollDetailRequest {
 export interface PerformanceReview {
   id: string;
   employee_id: string;
+  /** 列表接口 LEFT JOIN 带出的员工工号/姓名/部门；详情、写入接口不返回 */
+  employee_no?: string | null;
+  employee_name?: string | null;
+  department_name?: string | null;
   review_period: string;
   reviewer_id?: string;
   status: string;

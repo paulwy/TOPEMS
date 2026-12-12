@@ -651,7 +651,13 @@ describe('HRM salaryAdjustmentApi', () => {
     expect(mockApiClient.put).toHaveBeenCalledWith('/salary-adjustments/1', {});
   });
 
-  it('should call PUT /salary-adjustments/:id/approve for approve', async () => {
+  it('approve 不传审批人时不发送 approver_id，交由后端按登录态兜底', async () => {
+    mockApiClient.put.mockResolvedValue({ success: true, data: { id: '1', status: 'approved' } });
+    await salaryAdjustmentApi.approve('1');
+    expect(mockApiClient.put).toHaveBeenCalledWith('/salary-adjustments/1/approve', {});
+  });
+
+  it('approve 显式传审批人时原样透传', async () => {
     mockApiClient.put.mockResolvedValue({ success: true, data: { id: '1', status: 'approved' } });
     await salaryAdjustmentApi.approve('1', 'APP001');
     expect(mockApiClient.put).toHaveBeenCalledWith('/salary-adjustments/1/approve', {
@@ -659,13 +665,18 @@ describe('HRM salaryAdjustmentApi', () => {
     });
   });
 
-  it('should call PUT /salary-adjustments/:id/reject for reject', async () => {
+  it('reject 第二参数是驳回原因，不再需要传审批人', async () => {
     mockApiClient.put.mockResolvedValue({ success: true, data: { id: '1', status: 'rejected' } });
-    await salaryAdjustmentApi.reject('1', 'APP001', 'Budget not approved');
+    await salaryAdjustmentApi.reject('1', 'Budget not approved');
     expect(mockApiClient.put).toHaveBeenCalledWith('/salary-adjustments/1/reject', {
-      approver_id: 'APP001',
       reason: 'Budget not approved',
     });
+  });
+
+  it('should call GET /payroll-runs/summary for summary', async () => {
+    mockApiClient.get.mockResolvedValue({ success: true, data: { total_runs: 1 } });
+    await payrollApi.summary();
+    expect(mockApiClient.get).toHaveBeenCalledWith('/payroll-runs/summary');
   });
 });
 

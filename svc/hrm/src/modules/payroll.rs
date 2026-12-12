@@ -142,6 +142,7 @@ pub fn create_routes() -> Router<ApiState> {
             "/payroll-runs",
             get(list_payroll_runs).post(create_payroll_run),
         )
+        .route("/payroll-runs/summary", get(payroll_run_summary))
         .route(
             "/payroll-runs/{id}",
             get(get_payroll_run).delete(delete_payroll_run),
@@ -159,6 +160,82 @@ pub fn create_routes() -> Router<ApiState> {
             get(list_payroll_details).post(create_payroll_detail),
         )
         .route("/payroll-slips", get(list_payroll_slips))
+}
+
+#[utoipa::path(
+    get,
+    path = "/payroll-runs/summary",
+    tag = "payroll",
+    responses(
+        (status = 200, description = "薪资周期统计成功", body = serde_json::Value),
+        (status = 500, description = "服务器错误")
+    ),
+    security(("bearerAuth" = []))
+)]
+/// 薪资首页统计卡：租户级聚合，不随列表分页/筛选变化
+pub async fn payroll_run_summary(
+    State(_state): State<ApiState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = guard.as_mut().expect("rls txn missing");
+
+    let rows = sqlx::query_as::<_, (String, i64, Option<BigDecimal>, Option<i64>)>(
+        only_own_schema_query!(
+            "hrm",
+            r#"
+            SELECT status,
+                   COUNT(*)::bigint AS cnt,
+                   COALESCE(SUM(total_amount), 0) AS amount,
+                   COALESCE(SUM(employee_count), 0)::bigint AS employees
+            FROM hrm.payroll_runs
+            WHERE deleted_at IS NULL
+            GROUP BY status
+            "#
+        ),
+    )
+    .fetch_all(&mut **txn)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let mut total_runs = 0i64;
+            let mut total_employees = 0i64;
+            let mut draft = 0i64;
+            let mut calculated = 0i64;
+            let mut paid = 0i64;
+            let mut total_amount = BigDecimal::from(0);
+            for (raw_status, cnt, amount, employees) in rows {
+                total_runs += cnt;
+                total_employees += employees.unwrap_or(0);
+                if let Some(amount) = amount {
+                    total_amount += amount;
+                }
+                // 历史脏值统一按 draft 计，避免统计与明细对不上
+                match PayrollRunStatus::normalize(&raw_status) {
+                    "calculated" => calculated += cnt,
+                    "paid" => paid += cnt,
+                    _ => draft += cnt,
+                }
+            }
+
+            ApiResponse::success(
+                serde_json::json!({
+                    "total_runs": total_runs,
+                    "total_amount": total_amount.to_string(),
+                    "total_employees": total_employees,
+                    "draft": draft,
+                    "calculated": calculated,
+                    "paid": paid
+                }),
+                "查询成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("薪资周期统计失败: {}", e);
+            ApiResponse::<serde_json::Value>::server_error("薪资周期统计失败")
+        }
+    }
 }
 
 #[utoipa::path(

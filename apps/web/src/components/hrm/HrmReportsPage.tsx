@@ -395,25 +395,8 @@ const HrmReportsPage: React.FC = () => {
           },
         ];
       case 'training':
+        // 后端无培训趋势数据，删除写死的 65/72/68/78/82 折线，改为真实明细柱图
         return [
-          {
-            id: 'training-progress',
-            title: t('hrm.hrm_reports_page.completed_2'),
-            type: 'line' as const,
-            dataKey: 'value',
-            nameKey: 'name',
-            data: [
-              { name: t('hrm.hrm_reports_page.january'), value: 65 },
-              { name: t('hrm.hrm_reports_page.february'), value: 72 },
-              { name: t('hrm.hrm_reports_page.march'), value: 68 },
-              { name: t('hrm.hrm_reports_page.april'), value: 78 },
-              { name: t('hrm.hrm_reports_page.may'), value: 82 },
-              {
-                name: t('hrm.hrm_reports_page.june'),
-                value: trainingSummary?.avg_completion_rate || 75,
-              },
-            ],
-          },
           {
             id: 'training-completion-detail',
             title: t('hrm.hrm_reports_page.detail'),
@@ -441,44 +424,34 @@ const HrmReportsPage: React.FC = () => {
           },
         ];
       case 'payroll':
+        // 全部取后端真实聚合（合同生效口径），删除 60/25/15 饼图与 10/40/30/20 区间分布
         return [
           {
-            id: 'payroll-structure',
-            title: t('hrm.hrm_reports_page.salary_structure_analysis'),
-            type: 'pie' as const,
-            dataKey: 'value',
-            nameKey: 'name',
-            data: [
-              {
-                name: t('hrm.hrm_reports_page.base_salary'),
-                value: (payrollSummary?.total_payroll || 0) * 0.6,
-              },
-              {
-                name: t('hrm.hrm_reports_page.performance_bonus'),
-                value: (payrollSummary?.total_payroll || 0) * 0.25,
-              },
-              {
-                name: t('hrm.hrm_reports_page.welfare_subsidy'),
-                value: (payrollSummary?.total_payroll || 0) * 0.15,
-              },
-            ],
-          },
-          {
-            id: 'salary-range',
-            title: t('hrm.hrm_reports_page.salary_range_dist'),
+            id: 'payroll-overview',
+            title: t('hrm.hrm_reports_page.salary_overview'),
             type: 'bar' as const,
             dataKey: 'value',
             nameKey: 'name',
             data: [
               {
-                name: t('hrm.hrm_reports_page.salary_below_5k'),
-                value: Math.floor((payrollSummary?.employee_count || 0) * 0.1),
+                name: t('hrm.hrm_reports_page.total_salary'),
+                value: Number(payrollSummary?.total_payroll || 0),
               },
-              { name: '5k-10k', value: Math.floor((payrollSummary?.employee_count || 0) * 0.4) },
-              { name: '10k-15k', value: Math.floor((payrollSummary?.employee_count || 0) * 0.3) },
               {
-                name: t('hrm.hrm_reports_page.salary_15k_plus'),
-                value: Math.floor((payrollSummary?.employee_count || 0) * 0.2),
+                name: t('hrm.hrm_reports_page.total_bonus'),
+                value: Number(payrollSummary?.bonus_total || 0),
+              },
+              {
+                name: t('hrm.hrm_reports_page.avg_salary'),
+                value: Number(payrollSummary?.avg_salary || 0),
+              },
+              {
+                name: t('hrm.hrm_reports_page.min_salary_val'),
+                value: Number(payrollSummary?.min_salary || 0),
+              },
+              {
+                name: t('hrm.hrm_reports_page.max_salary_val'),
+                value: Number(payrollSummary?.max_salary || 0),
               },
             ],
           },

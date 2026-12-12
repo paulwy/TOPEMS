@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import styles from './HrmPayrollPage.module.css';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Box, Typography, Button, InputBase, useTheme } from '@mui/material';
 import {
   DollarSign,
@@ -22,7 +22,13 @@ import { MuiStatCard as StatCard } from '@/components';
 import { StatsChart } from '@/components/bi/StatsChart';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
-import { payrollApi, salaryAdjustmentApi, type PayrollRun, type SalaryAdjustment } from '@/api/hrm';
+import {
+  payrollApi,
+  salaryAdjustmentApi,
+  type PayrollRun,
+  type PayrollRunSummary,
+  type SalaryAdjustment,
+} from '@/api/hrm';
 import { payrollSchema, salaryAdjustmentSchema } from '@/schemas/hrm';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -33,6 +39,17 @@ const HrmPayrollPage: React.FC = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
+
+  // 统计卡走租户级聚合接口：不能拿"当前分页"求和、更不能按比例编造基本工资/奖金
+  const summaryQuery = useQuery({
+    queryKey: [...QUERY_KEYS.HRM.PAYROLL, 'summary'],
+    queryFn: async () => {
+      const res = await payrollApi.summary();
+      return (res as { data?: PayrollRunSummary }).data ?? null;
+    },
+    retry: false,
+  });
+  const summary = summaryQuery.data ?? null;
 
   const calculateMutation = useMemo(
     () => ({
@@ -49,6 +66,7 @@ const HrmPayrollPage: React.FC = () => {
             exact: false,
             refetchType: 'active',
           });
+          queryClient.invalidateQueries({ queryKey: [...QUERY_KEYS.HRM.PAYROLL, 'summary'] });
         } catch {
           addNotification({
             type: 'error',
@@ -76,6 +94,7 @@ const HrmPayrollPage: React.FC = () => {
             exact: false,
             refetchType: 'active',
           });
+          queryClient.invalidateQueries({ queryKey: [...QUERY_KEYS.HRM.PAYROLL, 'summary'] });
         } catch {
           addNotification({
             type: 'error',
@@ -215,54 +234,49 @@ const HrmPayrollPage: React.FC = () => {
     return `¥${amount.toLocaleString()}`;
   };
 
-  const renderHeaderContent = (rows: PayrollRun[]) => {
-    const totalAmount = rows.reduce((sum, run) => sum + Number(run.total_amount || 0), 0);
-    const totalEmployees = rows.reduce((sum, run) => sum + (run.employee_count || 0), 0);
-    const avgSalary = totalEmployees > 0 ? (totalAmount * 0.9) / totalEmployees : 0;
-    const pendingRuns = rows.filter((r) => r.status === 'draft').length;
-    const paidRuns = rows.filter((r) => r.status === 'paid').length;
+  const renderHeaderContent = () => {
+    // 取不到统计就显示 "-"，不编造 0 或用比例反推
+    const totalAmount = summary ? Number(summary.total_amount || 0) : null;
+    const totalEmployees = summary ? summary.total_employees : null;
+    const avgSalary = totalAmount !== null && totalEmployees ? totalAmount / totalEmployees : null;
+    const currency = (v: number | null) => (v === null ? '-' : formatCurrency(v));
+    const count = (v: number | null | undefined) => (v === null || v === undefined ? '-' : v);
 
     const statCards = [
       {
         title: t('hrm.hrm_payroll_page.payment_headcount'),
-        value: totalEmployees,
+        value: count(totalEmployees),
         unit: t('hrm.hrm_payroll_page.people_unit'),
         icon: <Users sx={{ width: 20, height: 20 }} />,
         color: 'primary' as const,
       },
       {
-        title: t('hrm.hrm_payroll_page.base_salary_total'),
-        value: formatCurrency(totalAmount * 0.6),
+        title: t('hrm.hrm_payroll_page.salary_total'),
+        value: currency(totalAmount),
         icon: <DollarSign sx={{ width: 20, height: 20 }} />,
         color: 'success' as const,
       },
       {
-        title: t('hrm.hrm_payroll_page.bonus_total'),
-        value: formatCurrency(totalAmount * 0.2),
-        icon: <TrendingUp sx={{ width: 20, height: 20 }} />,
+        title: t('hrm.hrm_payroll_page.avg_wage'),
+        value: currency(avgSalary),
+        icon: <Receipt sx={{ width: 20, height: 20 }} />,
         color: 'secondary' as const,
       },
       {
-        title: t('hrm.hrm_payroll_page.net_salary_total'),
-        value: formatCurrency(totalAmount * 0.9),
-        icon: <CreditCard sx={{ width: 20, height: 20 }} />,
-        color: 'primary' as const,
-      },
-      {
-        title: t('hrm.hrm_payroll_page.avg_wage'),
-        value: formatCurrency(avgSalary),
-        icon: <Receipt sx={{ width: 20, height: 20 }} />,
+        title: t('hrm.hrm_payroll_page.total_runs'),
+        value: count(summary?.total_runs),
+        icon: <FileText sx={{ width: 20, height: 20 }} />,
         color: 'info' as const,
       },
       {
         title: t('hrm.hrm_payroll_page.pending_calc_batches'),
-        value: pendingRuns,
+        value: count(summary?.draft),
         icon: <Clock sx={{ width: 20, height: 20 }} />,
         color: 'warning' as const,
       },
       {
         title: t('hrm.hrm_payroll_page.distributed_batch'),
-        value: paidRuns,
+        value: count(summary?.paid),
         icon: <CheckCircle sx={{ width: 20, height: 20 }} />,
         color: 'success' as const,
       },
@@ -271,17 +285,17 @@ const HrmPayrollPage: React.FC = () => {
     const payrollStatusData = [
       {
         name: t('hrm.hrm_payroll_page.pending_calculation'),
-        value: rows.filter((r) => r.status === 'draft').length,
+        value: summary?.draft ?? 0,
         color: 'warning.700',
       },
       {
         name: t('hrm.hrm_payroll_page.calculated'),
-        value: rows.filter((r) => r.status === 'calculated').length,
+        value: summary?.calculated ?? 0,
         color: 'primary.main',
       },
       {
         name: t('hrm.hrm_payroll_page.distributed'),
-        value: rows.filter((r) => r.status === 'paid').length,
+        value: summary?.paid ?? 0,
         color: 'success.700',
       },
     ];
@@ -387,7 +401,7 @@ const HrmPayrollPage: React.FC = () => {
           show: (row) => row.status === 'pending',
           onClick: async (row) => {
             try {
-              await salaryAdjustmentApi.approve(row.id as string, 'current_user');
+              await salaryAdjustmentApi.approve(row.id as string);
               addNotification({
                 title: t('hrm.hrm_payroll_page.k20'),
                 message: t('hrm.hrm_payroll_page.k19'),

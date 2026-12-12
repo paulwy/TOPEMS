@@ -35,6 +35,16 @@ pub struct LeaveRequest {
     pub rejection_reason: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
+    /// 列表 JOIN 出来的展示字段：写路径的 RETURNING 不带这些列，故取默认值
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub employee_no: Option<String>,
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub employee_name: Option<String>,
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub department_name: Option<String>,
 }
 
 /// 响应归一：`status` 列落库值必须属于枚举集合，未知历史值回落到默认态
@@ -85,23 +95,39 @@ pub struct UpdateLeaveRequest {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ApproveLeaveRequest {
-    pub approver_id: Uuid,
+    /// 兼容旧前端传用户名：缺省或非 UUID 时回落到当前登录用户
+    #[serde(default)]
+    pub approver_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct RejectLeaveRequest {
-    pub approver_id: Uuid,
+    #[serde(default)]
+    pub approver_id: Option<Uuid>,
     pub reason: String,
+}
+
+/// 审批人解析：优先请求体显式传入的 UUID，其次当前登录用户；都拿不到返回 400
+fn resolve_approver(body_approver: Option<Uuid>, claims: &Claims) -> Result<Uuid, &'static str> {
+    if let Some(id) = body_approver.filter(|id| !id.is_nil()) {
+        return Ok(id);
+    }
+    Uuid::parse_str(&claims.sub)
+        .map_err(|_| "无法确定审批人：请求体 approver_id 缺省且当前登录用户不是有效 UUID")
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct QueryParams {
     pub page: Option<i64>,
-    #[serde(alias = "page_size")]
+    #[serde(alias = "pageSize")]
     pub page_size: Option<i64>,
     pub employee_id: Option<Uuid>,
     pub user_id: Option<String>,
     pub status: Option<String>,
+    /// 请假类型（sick/annual/personal/...），此前前端传入被 serde 静默丢弃
+    pub leave_type: Option<String>,
+    /// 关键词：员工姓名/工号/请假事由
+    pub search: Option<String>,
 }
 
 /// 统一解析 user_id -> employee_id（与 attendance 模块同口径）
@@ -131,6 +157,7 @@ async fn resolve_leave_employee_id(
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/leaves", get(list_leaves).post(create_leave))
+        .route("/leaves/summary", get(leave_summary))
         .route(
             "/leaves/{id}",
             get(get_leave).put(update_leave).delete(delete_leave),
@@ -192,19 +219,52 @@ pub async fn list_leaves(
             }
         };
 
+    // 请假类型：直接等值过滤，空串视为不过滤
+    let leave_type_filter: Option<String> = params
+        .leave_type
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    // 关键词：转义 LIKE 通配符，避免用户输入 % / _ 变成模糊全匹配
+    let search_pattern: Option<String> = params
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            format!(
+                "%{}%",
+                s.replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            )
+        });
+
     let result = sqlx::query_as::<_, LeaveRequest>(
         only_own_schema_query!("hrm", r#"
-        SELECT id, employee_id, leave_type, start_date::timestamptz AS start_date, end_date::timestamptz AS end_date, days, reason, status, approver_id, approval_date::timestamptz AS approved_at, rejection_reason, created_at, updated_at
-        FROM hrm.leave_records
-        WHERE deleted_at IS NULL
-          AND ($1::uuid IS NULL OR employee_id = $1)
-          AND ($2::text IS NULL OR status = $2)
-        ORDER BY created_at DESC
-        LIMIT $3 OFFSET $4
+        SELECT l.id, l.employee_id, l.leave_type,
+               l.start_date::timestamptz AS start_date, l.end_date::timestamptz AS end_date,
+               l.days, l.reason, l.status, l.approver_id,
+               l.approval_date::timestamptz AS approved_at, l.rejection_reason,
+               l.created_at, l.updated_at,
+               e.employee_number AS employee_no, e.name AS employee_name, d.name AS department_name
+        FROM hrm.leave_records l
+        LEFT JOIN hrm.employees e ON e.id = l.employee_id AND e.deleted_at IS NULL
+        LEFT JOIN hrm.departments d ON d.id = e.department_id
+        WHERE l.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR l.employee_id = $1)
+          AND ($2::text IS NULL OR l.status = $2)
+          AND ($3::text IS NULL OR l.leave_type = $3)
+          AND ($4::text IS NULL OR e.name ILIKE $4 OR e.employee_number ILIKE $4 OR COALESCE(l.reason, '') ILIKE $4)
+        ORDER BY l.created_at DESC
+        LIMIT $5 OFFSET $6
         "#),
     )
     .bind(emp_id)
     .bind(&status_filter)
+    .bind(&leave_type_filter)
+    .bind(&search_pattern)
     .bind(page_size)
     .bind(offset)
     .fetch_all(&mut **txn)
@@ -215,13 +275,20 @@ pub async fn list_leaves(
             let count_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "hrm",
                 r#"
-                SELECT COUNT(*) FROM hrm.leave_records
-                WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR employee_id = $1)
-                  AND ($2::text IS NULL OR status = $2)
+                SELECT COUNT(*)
+                FROM hrm.leave_records l
+                LEFT JOIN hrm.employees e ON e.id = l.employee_id AND e.deleted_at IS NULL
+                WHERE l.deleted_at IS NULL
+                  AND ($1::uuid IS NULL OR l.employee_id = $1)
+                  AND ($2::text IS NULL OR l.status = $2)
+                  AND ($3::text IS NULL OR l.leave_type = $3)
+                  AND ($4::text IS NULL OR e.name ILIKE $4 OR e.employee_number ILIKE $4 OR COALESCE(l.reason, '') ILIKE $4)
                 "#
             ))
             .bind(emp_id)
             .bind(&status_filter)
+            .bind(&leave_type_filter)
+            .bind(&search_pattern)
             .fetch_one(&mut **txn)
             .await;
 
@@ -241,6 +308,71 @@ pub async fn list_leaves(
         Err(e) => {
             tracing::error!("查询请假列表失败: {}", e);
             ApiResponse::<serde_json::Value>::server_error("查询请假列表失败")
+        }
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/leaves/summary",
+    tag = "leave",
+    responses(
+        (status = 200, description = "请假统计成功", body = serde_json::Value),
+        (status = 500, description = "服务器错误")
+    ),
+    security(("bearerAuth" = []))
+)]
+/// 请假统计卡：租户级聚合，不随列表分页/筛选变化
+pub async fn leave_summary(
+    State(_state): State<ApiState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = guard.as_mut().expect("rls txn missing");
+
+    let rows = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
+        "hrm",
+        r#"
+        SELECT status, COUNT(*)::bigint AS cnt
+        FROM hrm.leave_records
+        WHERE deleted_at IS NULL
+        GROUP BY status
+        "#
+    ))
+    .fetch_all(&mut **txn)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let mut total = 0i64;
+            let mut pending = 0i64;
+            let mut approved = 0i64;
+            let mut rejected = 0i64;
+            let mut cancelled = 0i64;
+            for (raw_status, cnt) in rows {
+                total += cnt;
+                // 历史脏值统一按 pending 计，避免统计总和与明细对不上
+                match LeaveRecordStatus::normalize(&raw_status) {
+                    "approved" => approved += cnt,
+                    "rejected" => rejected += cnt,
+                    "cancelled" => cancelled += cnt,
+                    _ => pending += cnt,
+                }
+            }
+            ApiResponse::success(
+                serde_json::json!({
+                    "total": total,
+                    "pending": pending,
+                    "approved": approved,
+                    "rejected": rejected,
+                    "cancelled": cancelled
+                }),
+                "查询成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("请假统计失败: {}", e);
+            ApiResponse::<serde_json::Value>::server_error("请假统计失败")
         }
     }
 }
@@ -585,9 +717,14 @@ pub async fn delete_leave(
 pub async fn approve_leave(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ApproveLeaveRequest>,
 ) -> ApiResponse<LeaveRequest> {
+    let approver = match resolve_approver(req.approver_id, &claims) {
+        Ok(id) => id,
+        Err(msg) => return ApiResponse::<LeaveRequest>::error(400, msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let now = Utc::now();
@@ -607,7 +744,7 @@ pub async fn approve_leave(
     )
     .bind(id)
     .bind(LeaveRecordStatus::Approved.as_db_str())
-    .bind(req.approver_id)
+    .bind(approver)
     .bind(now)
     .bind(LeaveRecordStatus::Pending.as_db_str())
     .bind(LeaveApprovalStatus::Approved.as_db_str())
@@ -648,9 +785,14 @@ pub async fn approve_leave(
 pub async fn reject_leave(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<RejectLeaveRequest>,
 ) -> ApiResponse<LeaveRequest> {
+    let approver = match resolve_approver(req.approver_id, &claims) {
+        Ok(id) => id,
+        Err(msg) => return ApiResponse::<LeaveRequest>::error(400, msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let now = Utc::now();
@@ -671,7 +813,7 @@ pub async fn reject_leave(
     )
     .bind(id)
     .bind(LeaveRecordStatus::Rejected.as_db_str())
-    .bind(req.approver_id)
+    .bind(approver)
     .bind(now)
     .bind(&req.reason)
     .bind(LeaveRecordStatus::Pending.as_db_str())
@@ -735,6 +877,9 @@ mod tests {
             rejection_reason: None,
             created_at: now(),
             updated_at: now(),
+            employee_no: None,
+            employee_name: None,
+            department_name: None,
         });
     }
 
@@ -754,6 +899,9 @@ mod tests {
             rejection_reason: None,
             created_at: now(),
             updated_at: now(),
+            employee_no: None,
+            employee_name: None,
+            department_name: None,
         });
     }
 
@@ -773,6 +921,9 @@ mod tests {
             rejection_reason: Some("Not enough notice".to_string()),
             created_at: now(),
             updated_at: now(),
+            employee_no: None,
+            employee_name: None,
+            department_name: None,
         });
     }
 
@@ -823,14 +974,14 @@ mod tests {
     #[test]
     fn test_approve_leave_request_roundtrip() {
         roundtrip(&ApproveLeaveRequest {
-            approver_id: Uuid::new_v4(),
+            approver_id: Some(Uuid::new_v4()),
         });
     }
 
     #[test]
     fn test_reject_leave_request_roundtrip() {
         roundtrip(&RejectLeaveRequest {
-            approver_id: Uuid::new_v4(),
+            approver_id: Some(Uuid::new_v4()),
             reason: "Insufficient staffing".to_string(),
         });
     }
@@ -857,6 +1008,74 @@ mod tests {
         assert_eq!(params.page_size, Some(15));
         assert_eq!(params.employee_id, Some(emp));
         assert_eq!(params.status.as_deref(), Some("pending"));
+    }
+
+    #[test]
+    fn test_page_size_alias_accepts_camel_case() {
+        let params: QueryParams =
+            serde_json::from_str(r#"{"page":3,"pageSize":50}"#).expect("deserialize");
+        assert_eq!(params.page, Some(3));
+        assert_eq!(params.page_size, Some(50));
+    }
+
+    #[test]
+    fn test_query_params_accepts_leave_type_and_search() {
+        let params: QueryParams =
+            serde_json::from_str(r#"{"leave_type":"sick","search":"张"}"#).expect("deserialize");
+        assert_eq!(params.leave_type.as_deref(), Some("sick"));
+        assert_eq!(params.search.as_deref(), Some("张"));
+    }
+
+    #[test]
+    fn test_approve_body_without_approver_id_is_accepted() {
+        // 旧前端传用户名会被 serde 判 JSON 结构错误；缺省必须能反序列化
+        let body: ApproveLeaveRequest = serde_json::from_str("{}").expect("deserialize");
+        assert!(body.approver_id.is_none());
+        let body: ApproveLeaveRequest =
+            serde_json::from_str(r#"{"approver_id":null}"#).expect("null accepted");
+        assert!(body.approver_id.is_none());
+    }
+
+    fn claims_with_sub(sub: &str) -> Claims {
+        serde_json::from_value(serde_json::json!({
+            "sub": sub,
+            "username": "admin",
+            "role": "admin",
+            "roles": ["admin"],
+            "is_superuser": true,
+            "exp": 9999999999usize,
+            "iat": 0usize,
+            "tenant_id": "00000000-0000-0000-0000-000000000001"
+        }))
+        .expect("claims")
+    }
+
+    #[test]
+    fn test_resolve_approver_prefers_body_value() {
+        let body = Uuid::new_v4();
+        let claims = claims_with_sub("11111111-1111-1111-1111-111111111111");
+        assert_eq!(resolve_approver(Some(body), &claims).expect("ok"), body);
+    }
+
+    #[test]
+    fn test_resolve_approver_falls_back_to_claims_sub() {
+        let sub = "22222222-2222-2222-2222-222222222222";
+        let claims = claims_with_sub(sub);
+        assert_eq!(
+            resolve_approver(None, &claims).expect("ok"),
+            Uuid::parse_str(sub).expect("uuid")
+        );
+        // nil UUID 视为未传
+        assert_eq!(
+            resolve_approver(Some(Uuid::nil()), &claims).expect("ok"),
+            Uuid::parse_str(sub).expect("uuid")
+        );
+    }
+
+    #[test]
+    fn test_resolve_approver_rejects_non_uuid_sub() {
+        let claims = claims_with_sub("admin");
+        assert!(resolve_approver(None, &claims).is_err());
     }
 
     #[test]
