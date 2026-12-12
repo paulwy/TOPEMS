@@ -29,7 +29,7 @@
       "k3": "Type",
       "k4": "Status",
       "k5": "Created At",
-      "k7": "The document list is empty; data will be shown once the backend API is ready."
+      "k7": "No documents yet."
     },
     "meeting_management_page": {
       "k0": "Meeting Management",
@@ -52,7 +52,15 @@
       "k4": "Model",
       "k5": "Status",
       "k6": "Driver",
-      "k8": "The vehicle list is empty; data will be shown once the backend API is ready."
+      "k8": "No vehicles yet.",
+      "k9": "Vehicle Scope",
+      "k10": "Active Vehicles",
+      "k11": "Include Deleted",
+      "k12": "Deleted Only",
+      "k13": "Deleted At",
+      "k14": "Restore",
+      "k15": "Vehicle Restored",
+      "k16": "Failed to Restore Vehicle"
     },
     "join": "Join",
     "leave": "Leave",

@@ -14,7 +14,7 @@ use super::vehicle_status::{VehicleRequestStatus, VehicleStatus};
 use super::ApiState;
 use crate::models::{
     CreateVehicleRequest, CreateVehicleRequestRequest, UpdateVehicleRequest,
-    UpdateVehicleRequestRequest, Vehicle, VehicleApplication,
+    UpdateVehicleRequestRequest, Vehicle, VehicleApplication, VehicleListItem,
 };
 use crate::modules::audit::{log_audit_event, AuditEventParams};
 use crate::utils::validate_required_field;
@@ -30,12 +30,22 @@ pub struct VehicleQueryParams {
     pub search: Option<String>,
     pub status: Option<String>,
     pub vehicle_type: Option<String>,
+    /// 含已删除（回收站）。仅超管可用；默认 false，列表口径为 `deleted_at IS NULL`。
+    pub include_deleted: Option<bool>,
+    /// 只看已删除。仅超管可用；与 `include_deleted` 同时为真时以本参数为准。
+    pub only_deleted: Option<bool>,
 }
 
 /// 车辆响应归一：未知历史值回落默认态
 fn normalize_vehicle(mut vehicle: Vehicle) -> Vehicle {
     vehicle.status = VehicleStatus::normalize(&vehicle.status).to_string();
     vehicle
+}
+
+/// 列表行归一：与 [`normalize_vehicle`] 同一口径
+fn normalize_vehicle_item(mut item: VehicleListItem) -> VehicleListItem {
+    item.status = VehicleStatus::normalize(&item.status).to_string();
+    item
 }
 
 /// 用车申请响应归一：未知历史值回落默认态
@@ -51,6 +61,7 @@ pub fn create_routes() -> Router<ApiState> {
             "/vehicles/{id}",
             get(get_vehicle).put(update_vehicle).delete(delete_vehicle),
         )
+        .route("/vehicles/{id}/restore", post(restore_vehicle))
         .route(
             "/vehicle-requests",
             get(list_vehicle_requests).post(create_vehicle_request),
@@ -65,17 +76,24 @@ pub fn create_routes() -> Router<ApiState> {
 }
 
 /// 列表 SQL 抽成常量，供 handler 与 db-tests 共用同一份口径（K3）。
+///
+/// `$4` 为回收站口径：`active`（默认，只取未删）/ `all`（含已删）/ `deleted`（只看已删）。
+/// 计数 SQL 必须用同一个 CASE，否则又会出现「有行但 total 为 0」。
 const LIST_VEHICLES_SQL: &str = only_own_schema_query!(
     "erp",
     r#"
-        SELECT id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
+        SELECT id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at, deleted_at
         FROM erp.vehicles
-        WHERE deleted_at IS NULL
+        WHERE CASE $4::text
+                WHEN 'deleted' THEN deleted_at IS NOT NULL
+                WHEN 'all' THEN TRUE
+                ELSE deleted_at IS NULL
+              END
           AND ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::text IS NULL OR vehicle_type = $3)
         ORDER BY created_at DESC
-        LIMIT $4 OFFSET $5
+        LIMIT $5 OFFSET $6
         "#
 );
 
@@ -83,7 +101,12 @@ const COUNT_VEHICLES_SQL: &str = only_own_schema_query!(
     "erp",
     r#"
                 SELECT COUNT(*) FROM erp.vehicles
-                WHERE deleted_at IS NULL AND ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
+                WHERE CASE $4::text
+                        WHEN 'deleted' THEN deleted_at IS NOT NULL
+                        WHEN 'all' THEN TRUE
+                        ELSE deleted_at IS NULL
+                      END
+                  AND ($1::text IS NULL OR plate_number ILIKE $1 OR brand ILIKE $1 OR model ILIKE $1)
                   AND ($2::text IS NULL OR status = $2)
                   AND ($3::text IS NULL OR vehicle_type = $3)
                 "#
@@ -102,7 +125,8 @@ pub async fn list_vehicles(
     State(_state): State<ApiState>,
     Query(params): Query<VehicleQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-) -> ApiResponse<PaginatedResponse<Vehicle>> {
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<PaginatedResponse<VehicleListItem>> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -111,6 +135,19 @@ pub async fn list_vehicles(
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
+
+    // 回收站口径：`active`（默认）/ `all`（含已删除）/ `deleted`（只看已删除）。
+    // 越过默认口径属管理员视野，非超管一律 403，避免普通账号看到已删数据。
+    let deleted_scope = if params.only_deleted.unwrap_or(false) {
+        "deleted"
+    } else if params.include_deleted.unwrap_or(false) {
+        "all"
+    } else {
+        "active"
+    };
+    if deleted_scope != "active" && !claims.is_superuser {
+        return ApiResponse::error(403, "仅管理员可查看已删除车辆");
+    }
 
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
     let status_filter: Option<String> = match VehicleStatus::parse_filter(params.status.as_deref())
@@ -126,10 +163,11 @@ pub async fn list_vehicles(
     };
     let type_filter = params.vehicle_type.clone();
 
-    let result = sqlx::query_as::<_, Vehicle>(LIST_VEHICLES_SQL)
+    let result = sqlx::query_as::<_, VehicleListItem>(LIST_VEHICLES_SQL)
         .bind(&search_pattern)
         .bind(&status_filter)
         .bind(&type_filter)
+        .bind(deleted_scope)
         .bind(page_size)
         .bind(offset)
         .fetch_all(&mut **txn)
@@ -144,6 +182,7 @@ pub async fn list_vehicles(
                 .bind(&search_pattern)
                 .bind(&status_filter)
                 .bind(&type_filter)
+                .bind(deleted_scope)
                 .fetch_one(&mut **txn)
                 .await;
 
@@ -161,7 +200,7 @@ pub async fn list_vehicles(
                 PaginatedResponse::new(
                     vehicles
                         .into_iter()
-                        .map(normalize_vehicle)
+                        .map(normalize_vehicle_item)
                         .collect::<Vec<_>>(),
                     total,
                     page,
@@ -494,7 +533,7 @@ pub async fn delete_vehicle(
     };
     let result = sqlx::query(only_own_schema_query!(
         "erp",
-        "UPDATE erp.vehicles SET deleted_at = NOW() WHERE id = $1"
+        "UPDATE erp.vehicles SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
     .execute(&mut **txn)
@@ -539,6 +578,107 @@ pub async fn delete_vehicle(
         &state.system_pool,
         AuditEventParams {
             action: "delete".to_string(),
+            entity_type: "vehicle".to_string(),
+            entity_id: Some(id),
+            entity_ids: None,
+            tenant_id: claims.tenant_id,
+            user_id: None,
+            user_name: None,
+            request_details: None,
+            response_details: response_data,
+            status: status_str,
+            error_message: error_msg,
+        },
+        &headers,
+    )
+    .await;
+
+    response
+}
+
+/// 还原软删车辆。
+///
+/// 删除是软删（`deleted_at`），没有还原入口的话数据只能进库改——这是「删除」语义
+/// 只剩一半的根本原因。还原属删除同级操作，超管或持有 `erp:delete` 才可执行。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["erp:delete"])),
+    path = "/erp/vehicles/{id}/restore",
+    params(
+        ("id" = Uuid, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "restore_vehicle OK")
+    ),
+    tag = "ERP/vehicles"
+)]
+pub async fn restore_vehicle(
+    State(state): State<ApiState>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<Vehicle> {
+    if !claims.is_superuser && !claims.has_permission("erp:delete") {
+        return ApiResponse::error(403, "无权还原车辆：需要 erp:delete 权限");
+    }
+
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => unreachable!("rls txn missing"),
+    };
+    let result = sqlx::query_as::<_, Vehicle>(
+        only_own_schema_query!("erp", r#"
+        UPDATE erp.vehicles SET deleted_at = NULL, updated_at = NOW()
+        WHERE id = $1 AND deleted_at IS NOT NULL
+        RETURNING id, plate_number, brand, model, vehicle_type, status, driver, last_service, mileage, fuel_type, created_at, updated_at
+        "#),
+    )
+    .bind(id)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let (response, status_str, error_msg) = match &result {
+        Ok(Some(vehicle)) => (
+            ApiResponse::success(normalize_vehicle(vehicle.clone()), "车辆已还原"),
+            "success".to_string(),
+            None,
+        ),
+        Ok(None) => (
+            ApiResponse::from(TopemsError::ResourceNotFound(
+                "车辆不存在或未被删除".to_string(),
+            )),
+            "error".to_string(),
+            Some("车辆不存在或未被删除".to_string()),
+        ),
+        Err(e) => {
+            tracing::error!("还原车辆失败: {}", e);
+            (
+                ApiResponse::from(TopemsError::Internal("还原车辆失败".to_string())),
+                "error".to_string(),
+                Some(e.to_string()),
+            )
+        }
+    };
+    if result.is_ok() {
+        if let Some(t) = guard.take() {
+            if let Err(e) = t.commit().await {
+                tracing::error!("事务提交失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("事务提交失败".to_string()));
+            }
+        }
+    }
+
+    let response_data = match &result {
+        Ok(Some(vehicle)) => serde_json::to_value(vehicle).ok(),
+        _ => None,
+    };
+
+    log_audit_event(
+        &state.system_pool,
+        AuditEventParams {
+            action: "restore".to_string(),
             entity_type: "vehicle".to_string(),
             entity_id: Some(id),
             entity_ids: None,
@@ -1199,13 +1339,13 @@ mod tests {
             .bind(&status_filter)
             .bind(20_i64)
             .bind(0_i64)
-            .fetch_all(&mut *conn)
+            .fetch_all(pool)
             .await
             .expect("列表查询应成功（handler 侧转换为 200）");
         let total: i64 = sqlx::query_scalar(COUNT_VEHICLE_REQUESTS_SQL)
             .bind(&search_pattern)
             .bind(&status_filter)
-            .fetch_one(&mut *conn)
+            .fetch_one(pool)
             .await
             .unwrap();
         (rows, total)
@@ -1305,13 +1445,14 @@ mod tests {
     }
 
     /// 与 handler 同一份 SQL 常量取列表与计数，口径不一致会在这里断掉。
-    async fn fetch_vehicles(pool: &sqlx::PgPool) -> (Vec<Vehicle>, i64) {
-        // 表名已全限定（`erp.*`），不需要借连接改 search_path；直接用 `&PgPool`，
-        // 避免裸 `pool.acquire()`（连接治理门禁会判未登记）。
-        let rows = sqlx::query_as::<_, Vehicle>(LIST_VEHICLES_SQL)
+    /// `scope` 对应回收站口径（active / all / deleted）。
+    async fn fetch_vehicles(pool: &sqlx::PgPool, scope: &str) -> (Vec<VehicleListItem>, i64) {
+        // 表名已全限定（`erp.*`），直接用 `&PgPool`，避免裸 `pool.acquire()`（连接治理门禁会判未登记）。
+        let rows = sqlx::query_as::<_, VehicleListItem>(LIST_VEHICLES_SQL)
             .bind(None::<String>)
             .bind(None::<String>)
             .bind(None::<String>)
+            .bind(scope)
             .bind(20_i64)
             .bind(0_i64)
             .fetch_all(pool)
@@ -1321,6 +1462,7 @@ mod tests {
             .bind(None::<String>)
             .bind(None::<String>)
             .bind(None::<String>)
+            .bind(scope)
             .fetch_one(pool)
             .await
             .expect("车辆计数应成功");
@@ -1334,9 +1476,27 @@ mod tests {
         let alive = insert_vehicle(&pool, "京A00001", false).await;
         insert_vehicle(&pool, "京A00002", true).await;
 
-        let (rows, total) = fetch_vehicles(&pool).await;
+        let (rows, total) = fetch_vehicles(&pool, "active").await;
         assert_eq!(total, 1, "软删车不应计入 total");
         assert_eq!(rows.len(), 1, "软删车不应出现在列表");
         assert_eq!(rows[0].id, alive);
+    }
+
+    /// 回收站口径：`deleted` 只返回软删行，`all` 两者都返回；三者 change 后 total 与行数一致。
+    #[sqlx::test(migrations = false)]
+    async fn list_vehicles_recycle_bin_scope(pool: sqlx::PgPool) {
+        setup_vehicles(&pool).await;
+        insert_vehicle(&pool, "京A00001", false).await;
+        let deleted = insert_vehicle(&pool, "京A00002", true).await;
+
+        let (rows, total) = fetch_vehicles(&pool, "deleted").await;
+        assert_eq!(total, 1, "回收站只应有 1 条软删车");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, deleted);
+        assert!(rows[0].deleted_at.is_some(), "回收站行必须带 deleted_at");
+
+        let (rows, total) = fetch_vehicles(&pool, "all").await;
+        assert_eq!(total, 2, "含已删除应统计两条");
+        assert_eq!(rows.len(), 2);
     }
 }
