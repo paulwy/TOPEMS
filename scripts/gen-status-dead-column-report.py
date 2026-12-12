@@ -20,6 +20,10 @@ E1 = 表有页面、但这列界面上从没出现过。之前的问法是「业
 复跑：
   python3 scripts/gen-status-dead-column-report.py --write
   python3 scripts/gen-status-dead-column-report.py --check
+
+退出码：0 一致 / 1 漂移（或 --probe 判据失灵）/ 2 环境未达标（库不可达、
+或目标库落后于仓库迁移 head 且未设 STATUS_DEAD_COLUMNS_ALLOW_STALE=1）。
+落后库上 --check 一律不判定——旧库算出的「无漂移」是假绿。
 """
 
 from __future__ import annotations
@@ -65,10 +69,11 @@ def migration_head() -> str | None:
 
 
 def assert_target_is_fresh() -> str | None:
-    """目标库落后于迁移 head 时直接失败，避免用旧快照算出误导性的 verdict。
+    """目标库落后于迁移 head 时返回告警文案（None 表示新鲜或无从判断）。
 
-    返回一条告警文案（None 表示无需提示）。用 STATUS_DEAD_COLUMNS_ALLOW_STALE=1 可显式放行，
-    但放行只影响「--write 之外的诊断」，不会让 --check 在旧库上假装通过——旧库上比对本来就没有意义。
+    调用方按用途决定后果：--check 上落后即 rc=2 不判定（旧库比对没有意义）；
+    --write 允许继续但打 WARN，产物只当草稿。STATUS_DEAD_COLUMNS_ALLOW_STALE=1 可
+    强制放行，但只用于诊断，结论不得作为合并依据。
     """
     head = migration_head()
     if not head:
@@ -532,8 +537,11 @@ def probe() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         bad = Path(tmp) / 'bad.json'
         bad.write_text(json.dumps(flipped, ensure_ascii=False), encoding='utf-8')
+        # 反证只验「判据能不能判红」，不验环境新鲜度：库里落后时 --check 会先 rc=2
+        # 退出，那样 probe 会在旧库机器上永远报「判据失灵」，把环境问题伪装成判据问题。
+        env = {**os.environ, 'STATUS_DEAD_COLUMNS_ALLOW_STALE': '1'}
         r = subprocess.run([sys.executable, __file__, '--check', '--report', str(bad)],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=env)
         hit = '判定漂移' in (r.stdout + r.stderr) and target['key'] in (r.stdout + r.stderr)
         ok = r.returncode == 1 and hit
         print(f"[probe] 改坏 {target['key']} 的判定 → rc={r.returncode} 命中={hit}："
@@ -551,6 +559,8 @@ def main() -> int:
                     help='--check 比对的报告路径（默认 docs/database/status-dead-columns-2026-11-30.json）')
     a = ap.parse_args()
 
+    global STALE_DB_HINT
+
     if a.probe:
         return probe()
 
@@ -560,16 +570,30 @@ def main() -> int:
         if stale.startswith('[dead-columns] NOTE'):
             print(stale, file=sys.stderr)
         elif os.environ.get('STATUS_DEAD_COLUMNS_ALLOW_STALE') == '1':
-            pass
+            # 显式放行：只剩诊断用途。把「结论不可用于 --check」再说一遍，
+            # 因为下面 --check 会照常返回 0/1，容易被当成合并依据。
+            print('[dead-columns] WARN ' + stale, file=sys.stderr)
+            print('[dead-columns] WARN STATUS_DEAD_COLUMNS_ALLOW_STALE=1 已放行：'
+                  '本次结论仅诊断用，不可作为合并依据', file=sys.stderr)
+            STALE_DB_HINT = (
+                '  ⚠ 目标库落后于仓库迁移 head（见上，已按 ALLOW_STALE=1 放行）。'
+                '本次 verdict 可能按「约束尚未创建」计算，结论仅诊断用。'
+            )
+        elif a.check:
+            # 门禁口径：环境没达标就不判。旧库上「刚好无漂移」的绿是假绿——
+            # 这正是本脚本存在的理由，不能在 --check 上退化成 WARN。
+            print('[dead-columns] ERROR 环境未达标，--check 不执行判定（rc=2）：' + stale,
+                  file=sys.stderr)
+            return 2
         else:
-            # 不直接判红：落后多少条、落后的是不是影响本报告的列，脚本无从判断。
-            # 但必须把「这次结果是拿旧库算的」说清楚，漂移报错时一并给出。
-            global STALE_DB_HINT
+            # --write 仍允许（刷新报告本身需要能跑），但必须说清这份报告是拿旧库写的。
             STALE_DB_HINT = (
                 '  ⚠ 目标库落后于仓库迁移 head（见上）。本次 verdict 可能按「约束尚未创建」计算，'
                 '漂移结论请先刷新库或换库复查。'
             )
             print('[dead-columns] WARN ' + stale, file=sys.stderr)
+            print('[dead-columns] WARN 正在用旧库 --write：产物只当草稿，'
+                  '刷新库后需重跑并与 --check 对齐', file=sys.stderr)
 
     old_rows: list[dict] = []
     if a.check:
