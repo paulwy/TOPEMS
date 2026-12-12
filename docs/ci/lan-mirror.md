@@ -74,3 +74,46 @@ topems-git-shim: WARN merge sha 9c743e45 镜像不可达，替换为 parent 1a92
 1. 日志有没有 `Failed to download action` / `not our ref` / `Proxy CONNECT`？
 2. 有 → 网络层，查镜像 refspec / action 缓存 / shim 版本；
 3. 没有，但有 `[BASELINE_STALE]`、`Exit code 1` 之类的判定输出 → **仓库真红**，按 code 修，不许重跑碰运气。
+
+## 镜像自身的刷新链路会退化：prod 上的 `github.com` 可能整体不可达
+
+`refresh.sh` 在 prod 上从 GitHub 拉增量，但 prod 的出口与开发机不是同一条链路，实测会单独坏掉：
+
+```
+# prod 上实测（2026-12-12）
+curl -m 25 "https://github.com/paulwy/TOPEMS.git/info/refs?service=git-upload-pack"
+  → http=000  超时 25s
+curl -m 25 "https://codeload.github.com/actions/checkout/tar.gz/v5"
+  → http=200  ≈20KB/s（同机、同一时刻，codeload 仍然通）
+```
+
+`refresh.log` 的典型表现是连续 3 次 attempt 全部：
+
+```
+fetch-pack: unexpected disconnect while reading sideband packet
+fatal: early EOF
+fatal: index-pack failed    → rc=128
+```
+
+同时 `objects/pack/` 会堆出一批 `tmp_pack_*`（失败的半成品，实测 37 个 / 420MB）。**注意这不是镜像被写坏**：
+
+- `git count-objects -vH` 显示 `garbage: 37 / size-garbage: 420MiB`，把这些 `tmp_pack_*` 删掉即可，不需要 `gc --prune=now`；
+- 镜像的 ref 只是「停在旧值」，读服务（`git daemon :9418`）仍然正常，宿主 fetch 命中旧 ref 时会走 shim 的 parent 替换或直连回退。
+
+### 处置：镜像同步改由开发机 `push` 维持
+
+开发机到 `github.com` 的 smart HTTP 可用（refs 10–15s），因此**用开发机当搬运工**，不要让 prod 直连：
+
+```bash
+# 开发机 → 镜像（SSH 写，实测可用；文件系统直连、不经 GitHub）
+git push --no-verify ssh://topems-prod/Users/xingzhai/mirror/TOPEMS.git origin/main:refs/heads/main
+```
+
+- 只推 `main` 与在用的 PR 分支即可；`refs/pull/*` 由 GitHub 侧产生的对象不必逐个搬——宿主 shim 缺 ref 时有 parent 替换兜底。
+- 大改动用 `git bundle` 兜底（比 ssh pack 更抗断）：`git bundle create /tmp/b.bundle <已存在基>..<目标>` → `scp` 到 prod → `git --git-dir=<镜像> fetch /tmp/b.bundle "+refs/remotes/origin/<ref>:refs/heads/<ref>"`。注意 bundle 里的 ref 名是 `refs/remotes/origin/<ref>`（用 `git bundle list-heads` 确认），直接写 `refs/heads/<ref>` 会报 `couldn't find remote ref`。
+- 判据：`ssh topems-prod 'git --git-dir=…/TOPEMS.git rev-parse --short refs/heads/main'` 与 `git rev-parse --short origin/main` 一致即同步完成。
+
+### 不要做的两件事
+
+- **不要**在 prod 上反复重试 `refresh.sh` 想「重连成功」：同一时刻 codeload 通、github.com 超时，重试只会继续堆 `tmp_pack_*`。
+- **不要**为了绕开超时给 `refresh.sh` 加 `--depth`：镜像是在完整历史上做的，浅取会把 shallow 边界写回，等于自毁 `fetch-depth: 0`（见 K45）。
