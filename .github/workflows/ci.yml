@@ -24,11 +24,13 @@ on:
       - '.gitignore'
   pull_request:
     branches: [main, develop]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - '.gitignore'
+    # [2026-12-12] PR 上不再用 paths-ignore 跳过整条 CI。
+    # 原因：`ci-fast` 是分支保护的 required check，而 paths-ignore 会让纯文档 PR
+    # **整条 workflow 不触发** → required check 永远缺失 → PR 永久 BLOCKED
+    # （实测 #1468：docs-only，run 48883589795 之前的 head 全部拿不到 ci-fast）。
+    # 省算力应该靠 job 级判据，不是 workflow 级过滤：重活全部 gate 在 `changes`
+    # 的输出上（rust/frontend/ci/migration 为 false 时自动 skip），ci-fast 仍然
+    # 会被创建并给出 success。push 到 main 的 paths-ignore 保留（那里没有 required check）。
   schedule:
     # Nightly 02:00 UTC (10:00 Asia/Shanghai) — 在 E2E (03:00) 之前跑完
     - cron: '0 2 * * *'

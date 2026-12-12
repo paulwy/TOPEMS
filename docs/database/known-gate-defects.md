@@ -510,3 +510,21 @@
 - **处置**：`scripts/ci/rust-affected.mjs` 增加自证专用接缝 `TOPEMS_AFFECTED_MANIFEST` —— 指向一份 cargo metadata 形状的 fixture（其中的 `__CWD__` 会替换成临时仓路径），自证改走 fixture，不再依赖本机 Rust。生产路径不设该变量，行为完全不变。**fixture 必须给足包数**：脚本末尾有 `affected*2 >= total → 回落 workspace` 的全量保护，只放一个包时自证会永远测成「回落」而测不出真行为（本轮踩过一次）。
 - **验证**：① 有 cargo 环境 `SELFTEST_OK 6/6`；② `env -i PATH=/usr/bin:/bin`（复现 Gate ST 无 cargo）同样 `SELFTEST_OK 6/6`；③ 真实路径 `--base 2bae81502^ --head 2bae81502 --list` 输出 `topems-crm,topems-gis,topems-lims,topems-mes,topems-mobile,topems-server`，与改动前逐字一致。
 - **边界**：只加自证接缝，不改收窄算法、不动 `GLOBAL_RE` 与「宁可全量」的回落方向；不为了让门禁变绿放宽任何判据。
+
+## K50 runner 2.338.2 的 `_actions` 缓存键与完成标记 —— RESOLVED（2026-12-11 登记并修复）
+
+- **现象**：`Gate ST` / `Gate L` / `Migration Up-Down-Up` / `Security Scan` / `ci-fast` 在 `Set up job` 阶段就红，日志只有 `Failed to download archive 'https://codeload.github.com/<repo>/tar.gz/<sha>' after 3 attempts.`，每次 100s 超时；action 包其实已预置在 `_work-N/_actions/` 下，runner 仍坚持下载。
+- **根因一（键形态）**：缓存键是 `uses:` 里的**字面量 ref**，不是解析后的 sha——`actions/checkout@v5` 落在 `_actions/actions/checkout/v5/`，同级 `v5.completed`。而 sha 钉住的 action 才用 sha 作键。两种形态并存，只按一种落盘必有一半不命中。
+- **根因二（标记内容）**：`<key>.completed` 里存的是**时间戳字符串**（实测原样为 `12/11/2026 13:07:38-`，结尾带 `-`）。写任意占位内容（如 `instant`）runner 解析失败，等同「未缓存」，照旧下载——这是「文件明明在、日志还在下载」的真正原因。
+- **处置**：按 `uses:` 字面量解析（只扫 `workflows/*.yml` 会漏 `.github/actions/setup-rust/action.yml` 里的 `Swatinem/rust-cache@v2`，而它正是 `Gate L`/`Migration` 的真凶），每个 action 同时落 `<ref>/` 与 `<sha>/` 双键，并用 `date "+%m/%d/%Y %H:%M:%S"` + `-` 写标记；遍历 `find /opt/gh /home -maxdepth 6 -name "_work-*"` 逐 work 目录铺（新 runner 的 `_actions` 尚未创建，只找既有 `_actions` 会漏），属主按该 `_work` 目录 owner（WS04/WS09 为 `tykj`，WS10 后 4 个 runner 为 `root`），`._*` 必须删（macOS `tar` 的 AppleDouble 会触发 K46 的 `Access denied`）。
+- **实测**：标记修正后 `Gate ST` 在 `topems-win-02` 由 `failure` 转 `success`（6 项 `--selftest` 首次真正执行），`#1468` 的 `ci-fast` 随之 `pass`。
+- **与 K46 的关系**：K46 记的是「`._*` 残留导致 `Access to the path ... is denied`」，本条记的是「键形态与 `<key>.completed` 内容不匹配导致 `Failed to download archive`」——都表现为 `Set up job` 阶段红，但一个是有权限报错、一个是无报错只有下载超时，判据不同、修法不同。
+- **边界**：`github/codeql-action@v3` 体量大（数十 MB）暂不预置，只服务 code scanning，不在 PR 必过链路；runner 会按当轮 job 的 `uses:` 清理 `_actions`，所以这套预置需要在每轮 job 前重铺，脚本 `distact4.sh` 可重复执行。
+
+## K51 required check 与 workflow 级 `paths-ignore` 互斥：纯文档 PR 永远拿不到 `ci-fast` —— RESOLVED（2026-12-12 登记并修复）
+
+- **现象**：`#1468` 收缩成纯文档改动（`docs/ci/lan-mirror.md` + `known-gate-defects.md`，`+86/−0`）后，推送新 head 却**没有任何 CI run 被创建**，`gh pr checks` 里 `ci-fast` 不存在，PR 状态停在 `BLOCKED`（`reviewDecision=APPROVED`、`mergeable=MERGEABLE`）。
+- **根因**：`ci.yml` 的 `pull_request` 触发器带 `paths-ignore: ['**.md','docs/**',...]`。命中的 PR **整条 workflow 不运行**；而 `ci-fast` 是 `main` 分支保护的 required check（`gh api repos/.../branches/main/protection` 实测 `req=["ci-fast"]`），required check 不产生 ≠ 通过，GitHub 一律按未满足处理。于是「省 runner 资源」的过滤把「能合并」这件事本身卡死。
+- **判定法**：PR 改动只落在 `**.md`/`docs/**`，`gh run list --branch <branch>` 里看不到同 head 的 `CI` run，且 `gh pr checks` 无 `ci-fast` 条目 → 本条。区别于 K39（托管 runner checkout 超时）与 K50（action 下载超时）：那两条 run 是存在的、job 也是存在的。
+- **处置**：删掉 `pull_request` 下的 `paths-ignore`，**只保留 push 到 main 的**（那里没有 required check）。省算力改由 job 级判据承担——重活本来就全部 gate 在 `changes`（`dorny/paths-filter`）的 `rust`/`frontend`/`ci`/`migration` 输出上，文档 PR 下它们自动 skip，`ci-fast`（`if: always()` + 需要这些 job）仍会被创建并给出 `success`。
+- **边界**：不改 `changes` 的过滤规则、不缩小任何 job 的判据；纯文档 PR 的代价是多出 `changes` + 几个秒级聚合 job 的调度。
