@@ -2154,6 +2154,7 @@ pub async fn suggest_tags(
     path = "/mdm-v57/graph/embeddings",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
+        (status = 501, description = "尚未实现：Embedding 服务未接入（需配置 embedding_model）"),
     ),
     tag = "semantic_v57"
 )]
