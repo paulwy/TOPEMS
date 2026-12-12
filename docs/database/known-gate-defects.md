@@ -536,3 +536,18 @@
 - **判定法**：`curl -m 25 -o /dev/null -w '%{http_code}' 'https://github.com/<repo>.git/info/refs?service=git-upload-pack'` 得 `000`，而 `codeload` 或 `api.github.com` 正常 → 本条。与 K45（`--depth` 自毁）、K44（`refs/pull/*/merge` 不存在）区分：那两条是「镜像内容/refspec 不对」，本条是「镜像拿不到新内容」。
 - **处置**：镜像同步改由开发机 `push`（开发机到 github.com 的 smart HTTP 可用），大改用 `git bundle` + `scp` 兜底；`tmp_pack_*` 直接删，不用 `gc --prune=now`。读服务（`git daemon :9418`）不受影响。
 - **边界**：不修 prod 的出口链路（不在本仓库可控范围）；`refresh.sh` 的 60s 循环留着，等链路自愈后会自动恢复，这期间它的 rc=128 属**预期噪音**，不得记成「镜像损坏」而触发重建。
+
+## K53 本地门禁库落后于迁移链，且「空数据前向重建」会被 RLS-SNAP 误判 —— MITIGATED（2026-12-12 登记）
+
+- **现象**：`node scripts/ci/check-rls-policy-snapshot.mjs` 打 `topems_gate` 报 35 项不一致，其中 21 张表「期望存在、实测缺失」，包括 `erp.consolidation_account_mapping`。看起来像「快照过期」，实际是库落后。
+- **根因一（库落后）**：`topems_gate` 的 `_sqlx_migrations` 只有 1073 行，而磁盘上是 1153 个迁移文件——落后约 80 条，缺的表全是这段时间新建的。门禁用库不跟迁移链走，快照就一定对不上。
+- **根因二（属主错位，这才是推不动迁移的原因）**：`topems_gate` 与开发库 `topems` 的全部对象属主都是 OS 角色 `air`，而门禁/迁移分别用 `topems_app`（只读）和 `topems_owner`（无 DDL 权）。表现为 `sqlx migrate info --database-url "$MIGRATE_URL"` 直接 `permission denied for table _sqlx_migrations`，`sqlx migrate run` 同样动不了。
+- **处置（属主）**：以 `air`（本机 superuser）逐条 `ALTER ... OWNER TO topems_owner`。三个坑必须避开：
+  1. 不要用 `DO $$ ... $$` 包成一个大事务——序列与表之间存在 internal/auto dependency，`ALTER SEQUENCE` 会报 `Sequence ... is linked to table ...`，整个块回滚，表现出来是「改了 0 张表」；
+  2. 生成语句逐条 `psql -f`（自动提交）才对，且 `relkind='S'` 里带 `deptype IN ('e','a','i')` 的序列跳过（跟着表走）；
+  3. **schema 属主也要改**，否则迁移到一半会 `permission denied for schema bi`——只改表属主不够。
+- **处置（内容）**：从 anchor `20261117235500` 恢复 `prod_schema` + 账本 + 数据到门禁库，再 `apply-forward.sh --dsn <owner DSN 指向该库> --anchor <账本 max> --drill-gate-guc-auto` 前向补齐（本次 427 条、0 失败，账本 1158）。`--anchor` 必须等于账本 max，否则脚本以「锚点偏离水位」拒绝（第一次用旧 anchor 重跑就被这条挡下）。
+- **现象 B（重建后仍红 6 项）**：5 个 `erp.*_public_read`（`customers/materials/purchase_orders/sales_orders/suppliers`）期望存在、实测缺失，外加 `public.search_entity_projections_v2 :: tenant_isolation_...` 期望无、实测多出。
+- **根因三（条件删除，不是快照过期）**：`20261201000000_rls_catalog_write_guard_and_null_backfill.sql` 对这 5 条策略是**条件 DROP**——先 `SELECT count(*) ... WHERE tenant_id IS NULL OR tenant_id = 零UUID`，**为 0 才删，非 0 就 `RAISE NOTICE` 保留**。门禁库是空数据 + 前向补齐，命中「为 0」→ 5 条全删；`drill:anchor` 的恢复顺序下判定走「保留」→ 同一份快照 `992/992 PASS`。
+- **判定法**：同一份 `rls_policy_expected.json` 在 `drill:anchor` 的演练库上 `表 924 / 策略 992 → PASS`，而在「空数据前向重建」的门禁库上是 `924 / 988 → FAILED 6`，且差额正好是这 5 条 + 1 条 → 本条。不要据此执行 `MIGRATION_DRILL_WRITE_POLICY_SNAPSHOT=1` 刷新快照：那会把「数据条件」固化成期望，下次有公共行时又反过来红。
+- **边界**：RLS 快照一律以 `drill:anchor` 为准，`topems_gate` 只当只读漂移目标；`20261004000001`（MIG-001 乱序 skeleton）在演进库上保持 pending 不补投——重放会与已建的 `public.qa_lab_tasks` 冲突，这是 `drill:zero` 档存在的理由。
