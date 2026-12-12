@@ -277,6 +277,11 @@ git push --no-verify ssh://topems-prod/Users/xingzhai/mirror/TOPEMS.git origin/m
   ```
 
   实测效果：同一条纯文档 PR（#1569）在补齐 `refs/pull/1569/merge` 后重跑，失败数 **13 → 1**。
+
+- **分支头同样要搬**（`refs/heads/<PR 分支>`）。只搬 merge ref 还差一半：`#1481` 在 merge ref 就位后仍报
+  `fatal: git upload-pack: not our ref 7dd3f144…`——门禁里按分支名取（`git fetch origin <branch>`、
+  `origin/<branch>`）命中的是 `refs/heads/*`，镜像缺它就同样失败。脚本已在搬完 merge ref 后补这一步；
+  另外「PR 在同步过程中被合并」属正常时序，收尾校验会重新问一次状态，不再把这种情况记成失败。
   注意 merge sha 会被 GitHub 重算，脚本用 `+` 强制覆盖镜像上的旧值；`lefthook` 的 pre-push 在推镜像时
   不必跑，脚本里已带 `--no-verify`。
 - 大改动用 `git bundle` 兜底（比 ssh pack 更抗断）：`git bundle create /tmp/b.bundle <已存在基>..<目标>` → `scp` 到 prod → `git --git-dir=<镜像> fetch /tmp/b.bundle "+refs/remotes/origin/<ref>:refs/heads/<ref>"`。注意 bundle 里的 ref 名是 `refs/remotes/origin/<ref>`（用 `git bundle list-heads` 确认），直接写 `refs/heads/<ref>` 会报 `couldn't find remote ref`。
