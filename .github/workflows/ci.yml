@@ -1212,7 +1212,7 @@ jobs:
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
     services:
       postgres:
-        image: postgres:18-alpine
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
@@ -1375,7 +1375,7 @@ jobs:
     timeout-minutes: 110
     services:
       postgres:
-        image: postgres:18-alpine
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
