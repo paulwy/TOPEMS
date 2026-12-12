@@ -54,7 +54,7 @@ for n in "${PRS[@]}"; do
       echo "  #$n 是 open 但拉不到 merge ref（GitHub 尚未合成），计为失败"
       fail=$((fail + 1))
     else
-      echo "  #$n 已 $state，跳过"
+      echo "  #${n} 已 ${state}，跳过"
     fi
     continue
   fi
@@ -69,7 +69,20 @@ for n in "${PRS[@]}"; do
     echo "  #$n 推送失败：$(echo "$out" | tail -1)"
     fail=$((fail + 1))
   else
-    echo "  #$n $sha 已就位"
+    echo "  #$n merge $sha 已就位"
+  fi
+  # 分支头也要搬：门禁里 `git fetch origin <branch>` / `origin/<branch>` 这类取法
+  # 命中的是 refs/heads/*，镜像缺它同样报 upload-pack: not our ref。
+  head=$(gh pr view "$n" --json headRefName -q .headRefName 2>/dev/null)
+  if [ -n "$head" ]; then
+    if git ls-remote --exit-code "$MIRROR" "refs/heads/$head" >/dev/null 2>&1; then
+      echo "     refs/heads/$head 已在镜像"
+    elif git push --no-verify -q "$MIRROR" "+$sha:refs/heads/$head" >/dev/null 2>&1; then
+      echo "     refs/heads/$head 已补入"
+    else
+      echo "     refs/heads/$head 补入失败" >&2
+      fail=$((fail + 1))
+    fi
   fi
 done
 
@@ -80,6 +93,10 @@ echo "校验镜像 refs/pull/*/merge："
 mirror_refs=$(git ls-remote "$MIRROR" 'refs/pull/*/merge' 2>/dev/null | wc -l | tr -d ' ')
 echo "  镜像现有 $mirror_refs 条 merge ref"
 for n in "${PRS[@]}"; do
+  # 同步期间被合并/关闭的 PR 在 GitHub 侧已无 merge ref，镜像上没有是正常的。
+  # 这里重新问一次状态，别把这种时序当成搬运失败（#1586 实测踩到）。
+  st=$(gh pr view "$n" --json state -q .state 2>/dev/null)
+  [ "$st" != "OPEN" ] && continue
   if ! git ls-remote "$MIRROR" "refs/pull/$n/merge" 2>/dev/null | grep -q "refs/pull/$n/merge"; then
     echo "  ✗ #$n 在镜像上读不到"
     fail=$((fail + 1))
