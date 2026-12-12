@@ -3963,6 +3963,56 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   `TEST_DATABASE_URL=<占位> cargo test -p topems-finance --lib reports_v57` 53 passed / 0 failed。
 - spec 同步 1 op（4260 paths / 5787 ops 不变）。
 
+## 第一百五十五批（communication 归档配置 501 + 自动归档错误上抛，PR #1595）
+
+### 发现项
+
+`svc/communication/src/notification.rs`：
+
+- `GET /notification/notifications/archive/config` 固定返回 `enabled:false / retention_days:90 / ...`；
+- `PUT` 同一路径把请求体**原样回显**并报 `Archive config updated`。
+
+两处都无持久化：`notification.archive_config` 表已在死表清理
+（`database/migrations/20260908000012_dead_tables_cleanup.sql:47`）中删除。前端
+`apps/web/src/components/notification/NotificationArchivePage.tsx` 读这份「配置」做展示，
+保存后其实什么都没变。
+
+同文件 `POST /notification/notifications/archive/run` 两处
+`unwrap_or_else(|e| { tracing::error; 0 })` 把 DB/RLS 写入错误洗成 `archived_count=0`，
+仍回 `success: true`「Auto archive completed」——归档没跑也报完成。
+
+### 处理
+
+- 两个 config handler 改 `StatusCode::NOT_IMPLEMENTED`（新增 `not_implemented(message)` 帮助函数，
+  用常量便于 501 门禁静态识别），message 说明「配置表已在死表清理中删除，未持久化」，不再回显请求体。
+- `run_auto_archive`：RLS 事务缺失、两个 UPDATE 失败 → 500 + `success:false` + 明确 message；
+  去掉「按 0 计数返回」。
+- 三条断言假行为的单测重写：`test_get_archive_config_returns_defaults` /
+  `test_update_archive_config_echoes_back` → `test_get_archive_config_not_implemented` /
+  `test_update_archive_config_not_implemented`（断言 501、`success:false`、`data:null`、不回显）；
+  `test_run_auto_archive_superuser_hits_db_error`（原断言 `success:true` + `archived_count=0`）→
+  `test_run_auto_archive_superuser_db_error_returns_500`（断言 500 + `success:false` + `code:500`）。
+- 契约收紧：config 两 op 的注解与 spec 只保留 501（去掉永不可能返回的 200）；
+  `update_archive_config` 提取器由 `Json<ArchiveConfig>` 改 `Bytes`，堵掉 axum 提取器的 422 旁路；
+  `run_auto_archive` 注解补 500。`docs/api/openapi.json` 同步 config 两 op。
+
+### 判据取舍
+
+- 不重新建表：死表清理把 `notification.archive_config` 判为无引用死表并删除，属既有治理结论；
+  「重新建表 + RLS + 迁移五步」是产品决定（归档配置是否回归），不应由治理批次单方面推翻。
+  因此先诚实 501，前端页面的报错属可见的「能力缺失」，由产品侧决定是否恢复。
+- `run_auto_archive` 的 30 天写死与「先归档再同一窗口软删除」属既有产品行为，本批不动，
+  仅把「失败伪装成功」修掉。
+
+### 结论
+
+- `cargo check -p topems-communication` 0 error / 0 warning；
+- `TEST_DATABASE_URL=<占位> cargo test -p topems-communication --lib` **201 passed / 1 ignored**；
+- `check-501-contract-coverage.py` 双向 0（5811 handler）；`check-route-annotation-paths.py` 一致；
+  `spec-operation-id-check` 5789 唯一；`check-silent-fallback` `db_hits=0 baselined=0 new=0 stale=0`；
+  `check-empty-handlers --gate` hits 0。
+- spec 4261 paths / 5789 ops（较第 154 批的 4260/5787，是并行会话合入新端点所致）。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

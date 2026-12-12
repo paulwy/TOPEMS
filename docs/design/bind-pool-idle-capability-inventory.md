@@ -2283,3 +2283,10 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `svc/finance/src/modules/reports_v57.rs::generate_report` 此前 `build_report_data` 固定 `"data": []` 且写 `status=completed`；现按 report_type 调 `FinanceService::get_balance_sheet` / `get_income_statement`（`core_finance_accounts` LEFT JOIN `core_finance_ledger`，租户+期间），其余类型前置 501，失败按 TopemsError 上抛。
 - `cargo check -p topems-finance` 0 warning；`--lib reports_v57` 53 passed（占位 DSN，纯函数用例不触库）；期间反向前置 400；spec 同步 1 op（4261/5789 不变）。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
+## v381（communication 归档配置 501 + 自动归档错误上抛，585/580，PR #1595）
+
+- `svc/communication/src/notification.rs`：archive/config 的 GET（固定默认值）与 PUT（原样回显）改 501（`notification.archive_config` 已在死表清理删除）；`run_auto_archive` 两处 `unwrap_or_else(|e| {warn; 0})` 改 500 上抛，不再报「完成 0 条」。
+- `cargo check -p topems-communication` 0 warning；`--lib` **201 passed**（占位 DSN）；501 门禁双向 0（5811 handler）；config 2 op 注解/spec 只留 501（PUT 提取器改 Bytes，避免 422 旁路）；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
