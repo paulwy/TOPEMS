@@ -609,3 +609,11 @@
 - **处置**：脚本非绿态改为默认拒绝，本地替代只有显式 `--allow-local-gates` 且满 60 分钟才放行，并在 PR 自动留证据评论；`--admin` 改为「临时关 `enforce_admins` → 合并 → trap 恢复」+ 台账；新增 `scripts/ci/check-merge-protection.mjs` 把保护设置做成可核对的判据（7 条夹具自证），改 `pr-merge.sh` 时由 `preflight` 顺手跑。
 - **边界**：保护设置本身不是代码，改动仍需在 GitHub 上执行；脚本自检读不到保护时退出码 2 记 SKIP，SKIP 不等于绿。
 - **补记（同日实测）**：`enforce_admins` 子资源没有 PATCH —— 开启是 `POST .../protection/enforce_admins`、关闭是 `DELETE ...`，用 PATCH 一律 404，而 `--admin` 路径会把 404 当成「关不掉」直接拒绝放行。`enforce_admins=true` 已于 2026-12-13 生效，`node scripts/ci/check-merge-protection.mjs` 6 条全绿。
+
+## K60 聚合门禁把 `cancelled` 判红：与 `pr-merge.sh` 的六分类互相矛盾 — OPEN（2026-12-13 登记，同日修复）
+
+- **现象**：`#1558`（09:11）与 `#1562`（09:16）的整轮被取消后，`ci-fast` 打出 `FAIL：轻量门禁有红 -> frontend-gate=cancelled`，`Quality Gate` 同样把 `cancelled` 当红。两个 PR 的 `ci-state` 因此长期停在 `red`，重跑又把整轮再取消一次——2026-12-12 下午 #1558 单条 run 反复 `cancelled` 3 次、`#1562` 的 head `f3ad7f55` 累积出 100 条 check-run，其中 12 条 `cancelled`。
+- **根因**：`.github/workflows/ci.yml` 的两处聚合判据都写成 `result in ('failure','cancelled')`。而 `scripts/pr-merge.sh` 头部明确写着 `cancelled` 是**未判定、不是红**（runner 掉线/重启/被并发组掐掉整轮时 GitHub 会这样记）。同一批结论，合并闸门判「未判定」，required check 判「红」，于是分支保护以 BLOCKED 挡住合并，而重跑只会把整轮再取消一次。
+- **判定法**：`gh run view <run> --json jobs` 里看 `ci-fast` / `Quality Gate` 的失败步骤输出——若 `FAIL` 行只由 `=cancelled` 组成、没有 `=failure`，即为本条；真红一定伴随至少一个 `=failure`。
+- **处置**：两处聚合改为 `failure → 红`；`cancelled` 过半（`count*2 >= total`）→ 红（整轮报废，不能代表跑过）；少量 `cancelled` → WARN 后放行，并在 step summary 写明「未判定，合并闸门仍由 `pr-merge.sh` 的 `cancelled` 语义把关」。`ci-fast` 的 `needs` 读到 0 条时直接红（判据根缺失）。
+- **边界**：本改动只改「怎么读结论」，不改「结论怎么产生」。`cancelled` 放行的前提是 `main` / nightly 会重跑这批轻量门禁；若某条门禁长期只能靠 PR 触发，它被取消时仍应人工重跑，不要当成绿。

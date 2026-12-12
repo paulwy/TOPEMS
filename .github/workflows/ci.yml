@@ -3599,23 +3599,38 @@ jobs:
           echo "- [ ] Menu: Routes 含 titleKey / NavItems 含 labelKey / 权限码已注册 / 无悬空 NavItem(404)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
-          # Treat "skipped" as acceptable (path-filtered jobs); only fail on failure/cancelled.
+          # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
           RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
+          # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
+          # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
+          # 记红只会让整条 run 永远收敛成红、逼着人重跑再被取消一次（#1558、#1562）。
+          # 判据：failure → 红；cancelled 过半 → 红（整轮报废，不代表跑过）；少量 cancelled → WARN 放行。
           FAILED=false
+          CANCELLED_COUNT=0
+          TOTAL=0
+          CANCELLED_NAMES=""
           for result in $RESULTS; do
-            if [[ "$result" == "failure" || "$result" == "cancelled" ]]; then
+            TOTAL=$((TOTAL + 1))
+            if [[ "$result" == "failure" ]]; then
               FAILED=true
-              break
+            elif [[ "$result" == "cancelled" ]]; then
+              CANCELLED_COUNT=$((CANCELLED_COUNT + 1))
             fi
           done
+          if [[ "$CANCELLED_COUNT" -gt 0 && $((CANCELLED_COUNT * 2)) -ge "$TOTAL" ]]; then
+            FAILED=true
+            echo "❌ 过半门禁被取消（整轮未判定，不能当绿）：${CANCELLED_COUNT}/${TOTAL}" >> $GITHUB_STEP_SUMMARY
+          elif [[ "$CANCELLED_COUNT" -gt 0 ]]; then
+            echo "⚠️ ${CANCELLED_COUNT}/${TOTAL} 条门禁 cancelled（未判定，不是红）；合并闸门由 scripts/pr-merge.sh 的 cancelled 语义把关。" >> $GITHUB_STEP_SUMMARY
+          fi
 
           if [ "$FAILED" = "true" ]; then
             echo "❌ **Some quality checks failed. Please fix the issues before merging.**" >> $GITHUB_STEP_SUMMARY
             exit 1
           else
-            echo "✅ **All quality checks passed (or skipped due to path filter).**" >> $GITHUB_STEP_SUMMARY
+            echo "✅ **All quality checks passed (or skipped/cancelled-mixed but under half).**" >> $GITHUB_STEP_SUMMARY
           fi
 
   # ==========================================================================
@@ -3937,18 +3952,39 @@ jobs:
           import json, os, sys
           _tmp = os.environ.get('RUNNER_TEMP') or '/tmp'
           needs = json.load(open(os.path.join(_tmp, 'ci-fast-needs.json')))
-          bad = []
-          for name, info in needs.items():
-              r = (info or {}).get('result')
-              if r in ('failure', 'cancelled'):
-                  bad.append(f'{name}={r}')
-          for name, info in needs.items():
-              r = (info or {}).get('result')
+          # [K60 · 2026-12-13] cancelled 不是红：与 scripts/pr-merge.sh 的六分类对齐。
+          # runner 掉线 / 服务重启 / 被并发组掐掉单个邻居，GitHub 把该 job 记成 cancelled，
+          # 而门禁本身并没有判「不通过」。#1558、#1562 都因此把 ci-fast 打成红：整轮明明
+          # 只差兄弟项没跑完，却让 required check 变成红，重跑又把整轮再取消一次。
+          # 判据：failure → 红；cancelled 少量 → WARN 放行（真正的判定交给重跑与
+          # pr-merge.sh 的 `state=cancelled`）；cancelled 过半 → 红（整轮报废，不能代表跑过）。
+          results = {name: (info or {}).get('result') for name, info in needs.items()}
+          for name, r in results.items():
               print(f'  {name}: {r}')
+          bad = [f'{n}={r}' for n, r in results.items() if r == 'failure']
+          cancelled = [n for n, r in results.items() if r == 'cancelled']
+          total = len(results)
+          if total == 0:
+              print('FAIL：读不到任何上游结论（判据根缺失，不能当绿）')
+              sys.exit(1)
           if bad:
               print('FAIL：轻量门禁有红 -> ' + ', '.join(bad))
               sys.exit(1)
-          print('PASS：轻量门禁汇总全绿（skipped 视作未触发，不算红）')
+          if cancelled and len(cancelled) * 2 >= total:
+              print('FAIL：轻量门禁过半被取消（整轮未判定，不能当绿）-> '
+                    + ', '.join(cancelled))
+              sys.exit(1)
+          if cancelled:
+              print('WARN：以下门禁被取消（cancelled≠红，未判定；整轮其余已判定）-> '
+                    + ', '.join(cancelled))
+              print('      合并闸门仍由 scripts/pr-merge.sh 的 cancelled 语义把关，'
+                    'main / nightly 会重跑这批门禁。')
+          elif any(r not in ('success', 'skipped') for r in results.values()):
+              print('FAIL：轻量门禁存在未知结论 -> '
+                    + ', '.join(f'{n}={r}' for n, r in results.items()
+                                if r not in ('success', 'skipped')))
+              sys.exit(1)
+          print('PASS：轻量门禁汇总无红（skipped 视作未触发，cancelled 视作未判定）')
           PYEOF
 
       - name: 迁移台账与 checksums 无漂移（只读）
