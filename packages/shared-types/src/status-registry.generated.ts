@@ -906,7 +906,6 @@ export const UNCONSTRAINED_STATUS_COLUMNS = [
   'portal._deprecated_portal_subscription_records_20261130.status',
   'portal.portal_todos.status',
   'public._archive_core_workflow_instances.status',
-  'public._archive_ctu_20261125_163913.status',
   'public._deprecated_qa_ehs_hazards_20261130.status',
   'public.alerts.status',
   'public.approval_records.new_status',
