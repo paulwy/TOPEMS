@@ -1083,19 +1083,19 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/workspaces/{workspace_id}/tree",
-            axum::routing::get(get_workspace_tree_stub),
+            axum::routing::get(gov::get_workspace_tree),
         )
         .route(
             "/workspaces/{workspace_id}/trash",
-            axum::routing::get(list_trash_stub),
+            axum::routing::get(gov::list_trash),
         )
         .route(
             "/workspaces/{workspace_id}/search",
-            axum::routing::get(search_workspace_stub),
+            axum::routing::get(gov::search_workspace),
         )
         .route(
             "/workspaces/{workspace_id}/stats",
-            axum::routing::get(get_workspace_stats_stub),
+            axum::routing::get(gov::get_workspace_stats),
         )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -1232,15 +1232,15 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/workspaces/{workspace_id}/move",
-            axum::routing::post(move_items_stub),
+            axum::routing::post(gov::move_items),
         )
         .route(
             "/workspaces/{workspace_id}/copy",
-            axum::routing::post(copy_items_stub),
+            axum::routing::post(gov::copy_items),
         )
         .route(
             "/workspaces/{workspace_id}/sort",
-            axum::routing::post(sort_items_stub),
+            axum::routing::post(gov::sort_items),
         )
         .route(
             "/workspaces/{workspace_id}/restore/{item_id}",
@@ -1293,15 +1293,15 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/workspaces/{workspace_id}",
-            axum::routing::delete(delete_workspace_stub),
+            axum::routing::delete(gov::delete_workspace),
         )
         .route(
             "/workspaces/{workspace_id}/trash/{item_id}",
-            axum::routing::delete(delete_from_trash_stub),
+            axum::routing::delete(gov::delete_from_trash),
         )
         .route(
             "/workspaces/{workspace_id}/empty-trash",
-            axum::routing::post(empty_trash_stub),
+            axum::routing::post(gov::empty_trash),
         )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -2314,140 +2314,9 @@ pub async fn update_workspace_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("工作区不存在或待上游支持")
 }
 
-/// 待上游支持：删除工作区
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    delete,
-    path = "/api/core/doc/workspaces/{workspace_id}",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn delete_workspace_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("删除成功")
-}
-
-/// 待上游支持：工作区目录树
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/workspaces/{workspace_id}/tree",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn get_workspace_tree_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "查询成功")
-}
-
-/// 待上游支持：移动项目
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    post,
-    path = "/api/core/doc/workspaces/{workspace_id}/move",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn move_items_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"moved": 0}), "操作成功")
-}
-
-/// 待上游支持：复制项目
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    post,
-    path = "/api/core/doc/workspaces/{workspace_id}/copy",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn copy_items_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"copied": 0}), "操作成功")
-}
-
-/// 待上游支持：排序
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    post,
-    path = "/api/core/doc/workspaces/{workspace_id}/sort",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn sort_items_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("排序成功")
-}
-
-/// 待上游支持：回收站列表
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/workspaces/{workspace_id}/trash",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn list_trash_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
-
 /// 待上游支持：从回收站恢复
 pub async fn restore_from_trash_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("项目不存在或待上游支持")
-}
-
-/// 待上游支持：彻底删除回收站项目
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    delete,
-    path = "/api/core/doc/workspaces/{workspace_id}/trash/{item_id}",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn delete_from_trash_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("删除成功")
-}
-
-/// 待上游支持：清空回收站
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    post,
-    path = "/api/core/doc/workspaces/{workspace_id}/empty-trash",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn empty_trash_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"deleted": 0}), "操作成功")
-}
-
-/// 待上游支持：搜索工作区
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/workspaces/{workspace_id}/search",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn search_workspace_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
-
-/// 待上游支持：工作区统计
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/workspaces/{workspace_id}/stats",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn get_workspace_stats_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({
-            "total_documents": 0,
-            "total_folders": 0,
-            "total_size": 0,
-            "total_members": 0,
-            "recently_modified": 0,
-            "storage_percentage": 0,
-            "by_type": []
-        }),
-        "查询成功",
-    )
 }
 
 // ---------- 模板审批 ----------
