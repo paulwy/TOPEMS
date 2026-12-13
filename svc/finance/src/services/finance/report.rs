@@ -336,7 +336,7 @@ impl FinanceService {
                 SELECT ob.account_id,
                        ob.period AS base_period,
                        (ob.debit_balance - ob.credit_balance) AS base_net
-                FROM finance.opening_balances ob
+                FROM finance.core_finance_account_opening_balances ob
                 WHERE ob.tenant_id = $1
                   AND ob.company_id = $2
                   AND ob.deleted_at IS NULL
@@ -344,7 +344,7 @@ impl FinanceService {
                   AND ob.period <= $3
                   AND ob.period = (
                       SELECT max(ob2.period)
-                      FROM finance.opening_balances ob2
+                      FROM finance.core_finance_account_opening_balances ob2
                       WHERE ob2.tenant_id = ob.tenant_id
                         AND ob2.company_id = ob.company_id
                         AND ob2.account_id = ob.account_id
@@ -449,7 +449,7 @@ impl FinanceService {
 
         let unlinked: i64 = sqlx::query_scalar(only_own_schema_query!(
             "finance",
-            r#"SELECT COUNT(*) FROM finance.opening_balances
+            r#"SELECT COUNT(*) FROM finance.core_finance_account_opening_balances
                WHERE tenant_id = $1 AND company_id = $2
                  AND deleted_at IS NULL AND account_id IS NULL"#,
             "finance"
@@ -602,12 +602,12 @@ impl FinanceService {
             WITH base AS (
                 SELECT ob.account_id, ob.period AS base_period,
                        (ob.debit_balance - ob.credit_balance) AS base_net
-                FROM finance.opening_balances ob
+                FROM finance.core_finance_account_opening_balances ob
                 WHERE ob.tenant_id = $1 AND ob.company_id = $2
                   AND ob.deleted_at IS NULL AND ob.account_id IS NOT NULL
                   AND ob.period <= $3
                   AND ob.period = (
-                      SELECT max(ob2.period) FROM finance.opening_balances ob2
+                      SELECT max(ob2.period) FROM finance.core_finance_account_opening_balances ob2
                       WHERE ob2.tenant_id = ob.tenant_id AND ob2.company_id = ob.company_id
                         AND ob2.account_id = ob.account_id AND ob2.deleted_at IS NULL
                         AND ob2.period <= $3
