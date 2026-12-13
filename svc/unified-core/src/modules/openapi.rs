@@ -802,7 +802,7 @@ pub struct Permission {
         crate::modules::doc::handlers::remove_collaborator_stub,
         crate::modules::doc::handlers::list_comments_stub,
         crate::modules::doc::handlers::delete_comment_stub,
-        crate::modules::doc::handlers::list_activities_stub,
+        crate::modules::doc::handlers::list_activities,
         crate::modules::doc::handlers::list_shares_stub,
         crate::modules::doc::handlers::delete_share_stub,
         crate::modules::doc::handlers::get_lock_stub,

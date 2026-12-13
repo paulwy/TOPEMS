@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     Extension, Json, Router,
 };
 use serde::{Deserialize, Serialize};
@@ -1024,7 +1024,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/activities",
-            axum::routing::get(list_activities_stub),
+            axum::routing::get(list_activities),
         )
         .route(
             "/documents/{document_id}/share",
@@ -1775,16 +1775,92 @@ pub async fn delete_comment_stub() -> ApiResponse<()> {
 
 // ---------- 协作：活动记录 ----------
 
-/// 待上游支持：文档活动记录
+/// 文档活动记录：由版本 / 评论 / 分享 / 协作者四张真实表派生。
+///
+/// 支持 `action`（edit/comment/share）、`user_id`、`start_date`、`end_date` 过滤与分页；
+/// `view`、`download` 无埋点表，不会出现在结果里。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:read"])),
     get,
     path = "/api/core/doc/documents/{document_id}/activities",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("action" = Option<String>, Query, description = "事件类型：edit/comment/share"),
+        ("user_id" = Option<String>, Query, description = "操作人 username"),
+        ("start_date" = Option<String>, Query, description = "起始时间（RFC3339）"),
+        ("end_date" = Option<String>, Query, description = "结束时间（RFC3339）"),
+        ("page" = Option<i64>, Query, description = "页码，默认 1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认 20，上限 100"),
+    ),
+    responses(
+        (status = 200, description = "查询成功"),
+        (status = 400, description = "时间格式不合法"),
+        (status = 404, description = "文档不存在"),
+        (status = 500, description = "查询失败"),
+    ),
 )]
-pub async fn list_activities_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
+pub async fn list_activities(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(document_id): Path<Uuid>,
+    Query(query): Query<ActivityListQuery>,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+    let parse = |v: &Option<String>| -> Result<Option<chrono::DateTime<chrono::Utc>>, String> {
+        match v {
+            None => Ok(None),
+            Some(s) if s.trim().is_empty() => Ok(None),
+            Some(s) => chrono::DateTime::parse_from_rfc3339(s)
+                .map(|d| Some(d.with_timezone(&chrono::Utc)))
+                .map_err(|_| format!("时间格式不合法：{s}（应为 RFC3339）")),
+        }
+    };
+    let start = match parse(&query.start_date) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
+    let end = match parse(&query.end_date) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let service = DocumentService::new(state.db.clone());
+    match service
+        .list_activities(
+            txn,
+            document_id,
+            query.action.as_deref(),
+            query.user_id.as_deref(),
+            start,
+            end,
+            page,
+            page_size,
+        )
+        .await
+    {
+        Ok(Some((items, total))) => ApiResponse::success(
+            PaginatedResponse::new(items, total, page, page_size),
+            "查询成功",
+        ),
+        Ok(None) => ApiResponse::not_found("文档不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("list_activities", e)),
+    }
+}
+
+/// 活动流查询参数（与前端 `listActivities` 的 params 对齐）。
+#[derive(Debug, serde::Deserialize)]
+pub struct ActivityListQuery {
+    pub action: Option<String>,
+    pub user_id: Option<String>,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
 }
 
 // ---------- 协作：分享 ----------
