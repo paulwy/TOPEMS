@@ -1173,6 +1173,9 @@
       "k2": "Has",
       "k3": "item Draft Restore",
       "k4": "Saving...",
+      "progress": "Form progress",
+      "draft_button": "Drafts ({{count}})",
+      "draft_count": "{{count}} draft(s) available to restore",
       "index1_0": "Draft #{index + 1}"
     },
     "gis_map_template": {
