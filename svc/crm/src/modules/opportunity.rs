@@ -1102,7 +1102,7 @@ pub async fn get_opportunity_stats(
         };
 
     let total_value: Option<f64> = match sqlx::query_scalar(
-        "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND value IS NOT NULL",
+        "SELECT COALESCE(SUM(value), 0)::float8 FROM crm.opportunities WHERE deleted_at IS NULL AND value IS NOT NULL",
     )
     .fetch_optional(&mut **txn)
     .await
@@ -1115,7 +1115,7 @@ pub async fn get_opportunity_stats(
     };
 
     let weighted_value: Option<f64> = match sqlx::query_scalar(
-        "SELECT COALESCE(SUM(value * probability / 100), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND value IS NOT NULL AND probability IS NOT NULL"
+        "SELECT COALESCE(SUM(value * probability / 100), 0)::float8 FROM crm.opportunities WHERE deleted_at IS NULL AND value IS NOT NULL AND probability IS NOT NULL"
     )
     .fetch_optional(&mut **txn)
     .await
@@ -1141,7 +1141,7 @@ pub async fn get_opportunity_stats(
     };
 
     let won_value: Option<f64> = match sqlx::query_scalar(
-        "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'won' AND value IS NOT NULL"
+        "SELECT COALESCE(SUM(value), 0)::float8 FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'won' AND value IS NOT NULL"
     )
     .fetch_optional(&mut **txn)
     .await
@@ -1167,7 +1167,7 @@ pub async fn get_opportunity_stats(
     };
 
     let lost_value: Option<f64> = match sqlx::query_scalar(
-        "SELECT COALESCE(SUM(value), 0) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'lost' AND value IS NOT NULL"
+        "SELECT COALESCE(SUM(value), 0)::float8 FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'lost' AND value IS NOT NULL"
     )
     .fetch_optional(&mut **txn)
     .await
