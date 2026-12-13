@@ -2314,3 +2314,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `svc/hrm/src/modules/roles.rs`：列表空分页、详情 200+内层 404、增改删「已记录」全部改 501（`ApiResponse::not_implemented`），注解/spec 只留 501，路由与 operationId 不变。
 - `cargo check -p topems-hrm` 0 warning；501 门禁双向 0；spec 4261/5789 不变。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0。
+
+## v386（多模态 7 端点硬编码样例 → 501，585/580，PR #1620）
+
+- `svc/ai/src/modules/multimodal.rs` 7 个 handler 原返回硬编码标题/检测框/OCR/描述/视频摘要（`success:true`），现统一 501；注解/spec 只留 501，路径与 operationId 不变。
+- `cargo check -p topems-ai` 0 warning；501 门禁双向 0；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0。
