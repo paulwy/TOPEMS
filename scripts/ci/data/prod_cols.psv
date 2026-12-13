@@ -7869,9 +7869,6 @@ finance|finance_voucher_templates|created_at|timestamp with time zone|f|r
 finance|finance_voucher_templates|updated_at|timestamp with time zone|f|r
 finance|finance_voucher_templates|deleted_at|timestamp with time zone|f|r
 finance|finance_voucher_templates|is_default|boolean|f|r
-finance|finance_voucher_templates|voucher_type|character varying(255)|f|r
-finance|finance_voucher_templates|default_credit_account|character varying(255)|f|r
-finance|finance_voucher_templates|default_debit_account|character varying(255)|f|r
 finance|financial_reports|id|uuid|t|r
 finance|financial_reports|tenant_id|uuid|t|r
 finance|financial_reports|report_type|character varying(50)|t|r
