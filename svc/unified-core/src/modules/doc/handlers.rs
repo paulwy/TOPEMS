@@ -977,19 +977,19 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         .route("/templates", axum::routing::get(list_templates))
         .route(
             "/templates/approvals/pending",
-            axum::routing::get(list_pending_approvals_stub),
+            axum::routing::get(gov::list_pending_approvals),
         )
         .route(
             "/templates/approvals/my-pending",
-            axum::routing::get(list_my_pending_stub),
+            axum::routing::get(gov::list_my_pending),
         )
         .route(
             "/templates/approvals/my-submitted",
-            axum::routing::get(list_my_submitted_stub),
+            axum::routing::get(gov::list_my_submitted),
         )
         .route(
             "/templates/approvals/my-history",
-            axum::routing::get(list_my_history_stub),
+            axum::routing::get(gov::list_my_history),
         )
         .route(
             "/templates/approvals/{approval_id}",
@@ -997,11 +997,11 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/templates/usage/stats",
-            axum::routing::get(get_usage_stats_stub),
+            axum::routing::get(gov::get_usage_stats),
         )
         .route(
             "/templates/usage/top",
-            axum::routing::get(get_top_templates_stub),
+            axum::routing::get(gov::get_top_templates),
         )
         .route("/templates/{template_id}", axum::routing::get(get_template))
         .route(
@@ -1010,11 +1010,11 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/templates/{template_id}/approvals",
-            axum::routing::get(list_template_approvals_stub),
+            axum::routing::get(gov::list_template_approvals),
         )
         .route(
             "/templates/{template_id}/assignments",
-            axum::routing::get(list_assignments_stub),
+            axum::routing::get(gov::list_assignments),
         )
         .route(
             "/templates/{template_id}/usage",
@@ -1026,15 +1026,15 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/templates/{template_id}/dependencies",
-            axum::routing::get(list_dependencies_stub),
+            axum::routing::get(gov::list_dependencies),
         )
         .route(
             "/templates/{template_id}/versions/history",
-            axum::routing::get(get_version_history_stub),
+            axum::routing::get(gov::get_version_history),
         )
         .route(
             "/templates/{template_id}/versions/changelog",
-            axum::routing::get(get_changelog_stub),
+            axum::routing::get(gov::get_changelog),
         )
         .route(
             "/templates/{template_id}/versions/compare",
@@ -1265,15 +1265,15 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         // batch41: rest 组删除/管理类路由补挂 doc:admin
         .route(
             "/templates/{template_id}/assignments/{assignment_id}",
-            axum::routing::delete(delete_assignment_stub),
+            axum::routing::delete(gov::delete_assignment),
         )
         .route(
             "/templates/{template_id}/dependencies/{dep_id}",
-            axum::routing::delete(remove_dependency_stub),
+            axum::routing::delete(gov::remove_dependency),
         )
         .route(
             "/templates/{template_id}/versions/{version}",
-            axum::routing::delete(delete_template_version_stub),
+            axum::routing::delete(gov::delete_template_version),
         )
         .route(
             "/documents/{document_id}/lock",
@@ -2321,18 +2321,6 @@ pub async fn restore_from_trash_stub() -> ApiResponse<serde_json::Value> {
 
 // ---------- 模板审批 ----------
 
-/// 待上游支持：模板审批列表
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/{template_id}/approvals",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn list_template_approvals_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
-
 /// 待上游支持：创建审批
 pub async fn create_approval_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("模板不存在或待上游支持")
@@ -2363,120 +2351,16 @@ pub async fn cancel_approval_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("审批不存在或待上游支持")
 }
 
-/// 待上游支持：待审批列表
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/approvals/pending",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn list_pending_approvals_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
-
-/// 待上游支持：我的待审批
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/approvals/my-pending",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn list_my_pending_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
-
-/// 待上游支持：我提交的
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/approvals/my-submitted",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn list_my_submitted_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
-
-/// 待上游支持：我的历史
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/approvals/my-history",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn list_my_history_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
-
 // ---------- 模板分配与统计 ----------
-
-/// 待上游支持：模板分配列表
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/{template_id}/assignments",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn list_assignments_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
 
 /// 待上游支持：创建分配
 pub async fn create_assignment_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("模板不存在或待上游支持")
 }
 
-/// 待上游支持：删除分配
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    delete,
-    path = "/api/core/doc/templates/{template_id}/assignments/{assignment_id}",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn delete_assignment_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("删除成功")
-}
-
 /// 待上游支持：模板使用统计
 pub async fn get_template_usage_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("模板不存在或待上游支持")
-}
-
-/// 待上游支持：全局使用统计
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/usage/stats",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn get_usage_stats_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({
-            "total_templates": 0,
-            "total_uses": 0,
-            "avg_uses_per_template": 0,
-            "active_users": 0
-        }),
-        "查询成功",
-    )
-}
-
-/// 待上游支持：热门模板
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/usage/top",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn get_top_templates_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "查询成功")
 }
 
 /// 待上游支持：克隆模板
@@ -2489,33 +2373,9 @@ pub async fn export_template_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("模板不存在或待上游支持")
 }
 
-/// 待上游支持：依赖列表
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/{template_id}/dependencies",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn list_dependencies_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "查询成功")
-}
-
 /// 待上游支持：添加依赖
 pub async fn add_dependency_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("模板不存在或待上游支持")
-}
-
-/// 待上游支持：移除依赖
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    delete,
-    path = "/api/core/doc/templates/{template_id}/dependencies/{dep_id}",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn remove_dependency_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("删除成功")
 }
 
 // ---------- 模板扩展操作 ----------
@@ -2564,18 +2424,6 @@ pub async fn update_template_version_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("版本不存在或待上游支持")
 }
 
-/// 待上游支持：删除模板版本
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
-    delete,
-    path = "/api/core/doc/templates/{template_id}/versions/{version}",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn delete_template_version_stub() -> ApiResponse<()> {
-    ApiResponse::success_no_data("删除成功")
-}
-
 /// 待上游支持：激活模板版本
 pub async fn activate_template_version_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("版本不存在或待上游支持")
@@ -2599,28 +2447,4 @@ pub async fn get_version_diff_stub() -> ApiResponse<serde_json::Value> {
 /// 待上游支持：版本对比
 pub async fn compare_versions_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::not_found("版本不存在或待上游支持")
-}
-
-/// 待上游支持：版本历史
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/{template_id}/versions/history",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn get_version_history_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
-    ApiResponse::success(empty_paged(), "查询成功")
-}
-
-/// 待上游支持：更新日志
-#[utoipa::path(
-    security(("BearerAuth" = ["doc:read"])),
-    get,
-    path = "/api/core/doc/templates/{template_id}/versions/changelog",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
-)]
-pub async fn get_changelog_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "查询成功")
 }
