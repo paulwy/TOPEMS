@@ -4103,6 +4103,27 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   501 门禁双向 0（5811 handler）；`check-route-annotation-paths.py` 一致；
   `spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
 
+## 第一百六十批（多模态 7 端点硬编码样例 → 501，PR #1620）
+
+### 发现项
+
+`svc/ai/src/services/multimodal.rs` 的视觉分析未接任何模型：图片标题/物体框/文字区域
+全部是固定常量，图片描述把「（模拟）：这是一张展示...」拼进提示词让 LLM 复述，
+视频摘要/场景/跟踪同样固定，`frame_count` 恒 100；而 `svc/ai/src/modules/multimodal.rs`
+的 7 个 handler 把它们当 `success:true` 的分析结果返回。
+
+### 处理
+
+- 7 个 handler（`image/analyze|caption|objects|text|describe`、`video/analyze|summary`）统一
+  `ApiResponse::not_implemented(...)`：HTTP 501、`{success:false, code:501, data:null}`；
+  去掉无用提取器，避免 422 抢先。
+- 注解只留 501；spec 7 个 op 同步只留 501；路径/operationId/权限码不变。
+
+### 结论
+
+- `cargo check -p topems-ai` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0；`check-route-annotation-paths.py` 一致；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
