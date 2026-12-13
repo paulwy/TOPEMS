@@ -1351,7 +1351,8 @@
       "k4": "Cancel"
     },
     "wizard_page_template": {
-      "k0": "Submitting..."
+      "k0": "Submitting...",
+      "k9": "Progress"
     },
     "list_search_bar": {
       "k0": "Search...",
