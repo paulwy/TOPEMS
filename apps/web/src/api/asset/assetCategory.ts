@@ -49,6 +49,34 @@ export const assetCategoryApi = {
     );
   },
 
+  listAll: async (pageSize = 100): Promise<AssetCategory[]> => {
+    const all: AssetCategory[] = [];
+    let page = 1;
+    let total: number | undefined;
+
+    while (true) {
+      const response = await assetCategoryApi.list({
+        page,
+        page_size: pageSize,
+      } as PaginationParams);
+      const items = response.data?.items ?? [];
+      all.push(...items);
+      total = response.data?.total;
+
+      if (
+        items.length === 0 ||
+        items.length < pageSize ||
+        (typeof total === 'number' && all.length >= total)
+      ) {
+        break;
+      }
+
+      page += 1;
+    }
+
+    return all;
+  },
+
   get: async (id: string): Promise<ApiResponse<AssetCategory>> => {
     return apiClient.erp.get<AssetCategory>(`/asset-categories/${id}`);
   },
