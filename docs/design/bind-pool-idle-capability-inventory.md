@@ -2326,3 +2326,7 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `svc/wms/src/modules/slotting.rs::get_impact_analysis` 原用 1000 米/60 分常量 + 恒 0 的 `expected_improvement` 编出「优化后距离/分数」，现改 501；其余 slotting 端点仍真实落库。
 - `cargo check -p topems-wms` 0 warning；501 门禁双向 0；spec 4261/5789 不变。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0。
+
+## v388（第 162 批 · WMS 库位优化运行 DB 错误上抛 500，PR #1629）
+
+WMS `slotting/optimize` 两处静默吞错改为 500：查规则失败不再被当成「未启用规则」，写建议失败不再被当成「生成 0 条」。池口径不变：候选 585 / 下线候选 580 / P0 0 / P1 2 / P2 3 / 占位别名 37 / 契约兜底桩 1 / 非前端绑定 55 / 等价形态 19；写静默 0 / 0。

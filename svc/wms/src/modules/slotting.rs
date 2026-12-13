@@ -211,7 +211,7 @@ where
     post,
     security(("BearerAuth" = ["wms:inventory:write"])),
     path = "/api/wms/slotting/optimize",
-    responses((status = 200, description = "run_optimization OK")),
+    responses((status = 200, description = "run_optimization OK"), (status = 400, description = "不支持的优化策略"), (status = 500, description = "查询规则或写入建议失败")),
     tag = "WMS/slotting"
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
@@ -262,11 +262,16 @@ pub async fn run_optimization(
     .bind(params.warehouse_id)
     .bind(tenant)
     .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "rules 查询失败，按空集返回");
-        Vec::new()
-    });
+    .await;
+    // 查询失败不等于「没有启用的规则」：把 DB 错误洗成 degraded 空结果，
+    // 前端会以为规则没配，运维也看不到故障。
+    let rules = match rules {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!(error = %e, "查询启用中的库位优化规则失败");
+            return ApiResponse::server_error("查询库位优化规则失败");
+        }
+    };
 
     let suggestion_count: i64;
     let degraded: bool;
@@ -326,10 +331,15 @@ pub async fn run_optimization(
         .bind(tenant)
         .bind(&strategy)
         .execute(&mut **txn)
-        .await
-        .map(|r| r.rows_affected() as i64)
-        .unwrap_or(0);
-        suggestion_count = inserted;
+        .await;
+        // 写失败曾经被 unwrap_or(0) 洗成「生成 0 条建议」的成功回执。
+        suggestion_count = match inserted {
+            Ok(r) => r.rows_affected() as i64,
+            Err(e) => {
+                tracing::error!(error = %e, "写入库位优化建议失败");
+                return ApiResponse::server_error("生成库位优化建议失败");
+            }
+        };
     }
 
     if let Some(t) = guard.take() {
