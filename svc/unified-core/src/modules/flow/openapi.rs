@@ -39,6 +39,9 @@ use super::models::{
     ),
     components(
         schemas(
+            super::instance_orphans::OrphanCandidate,
+            super::instance_orphans::OrphanSweepRequest,
+            super::instance_orphans::OrphanSweepResult,
             Workflow,
             CreateWorkflowRequest,
             UpdateWorkflowRequest,
@@ -105,6 +108,9 @@ use super::models::{
         super::instance::resume_instance,
         super::instance::suspend_instance,
         super::instance::get_instance_details,
+        // === Flow-Instance-Orphans ===
+        super::instance_orphans::list_orphan_instances,
+        super::instance_orphans::sweep_orphan_instances,
         // === Flow-Monitor ===
         super::instance::error_instances,
         super::instance::overdue_instances,
