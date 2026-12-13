@@ -235,16 +235,24 @@ pub struct ApiError {
 pub async fn create_session(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<CopilotAppState>,
+    Extension(claims): Extension<Claims>,
     Json(req): Json<CreateSessionRequest>,
 ) -> impl IntoResponse {
     let module = req.module.unwrap_or_else(|| "erp".to_string());
     let business_module = parse_business_module(&module);
     let user_id = req.user_id.clone();
-    // A-2b：tenant 字符串→uuid（"default"→nil，走 RLS 超管豁免）
-    let tenant_uuid = req
+    // tenant 以 JWT 为准：前端建会话从不带 tenant_id，落到 Uuid::nil() 会撞
+    // core.ai_conversations 的租户外键，页面一打开就 500（2026-12-13 生产实测）。
+    // 请求体里的 tenant_id 只作服务间调用的兜底。
+    let tenant_uuid = claims
         .tenant_id
         .as_deref()
         .and_then(|t| uuid::Uuid::parse_str(t).ok())
+        .or_else(|| {
+            req.tenant_id
+                .as_deref()
+                .and_then(|t| uuid::Uuid::parse_str(t).ok())
+        })
         .unwrap_or_else(uuid::Uuid::nil);
 
     // A-2b：真表落库（core.ai_conversations）
