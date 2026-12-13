@@ -2315,7 +2315,7 @@
       "k10": "Inbound Quantity",
       "k11": "Outbound Quantity",
       "k12": "Net Traffic",
-      "totalsdays_0": "{totals.days} Day"
+      "totalsdays_0": "Days"
     },
     "wms_inventory_turnover_page": {
       "k0": "Inventory Turnover Rate Analysis",
@@ -2327,7 +2327,7 @@
       "k6": "Turnover Rate",
       "k7": "Average Week Day Count",
       "k8": "Week Day Count",
-      "summaryavgdays_0": "{summary.avg Days} Day"
+      "summaryavgdays_0": "Days"
     },
     "wms_location_utilization_page": {
       "k0": "Location Utilization Rate Analysis",
