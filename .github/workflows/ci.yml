@@ -4011,12 +4011,20 @@ jobs:
       checks: read
       pull-requests: read
     steps:
+      # [K39/K43] 托管 checkout 在本仓实测偶发 9 分 25 秒（early EOF / disconnect），
+      # timeout 只有 10 分钟；这里只需要脚本和台账两份文件，别拉整棵树。
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts/ci
+            docs/audit
 
       - name: 最近合入的 PR：required 未绿必须留痕
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/ci/check-merge-bypass-ledger.mjs --limit 20
+        # 窗口由脚本默认的 --since 决定；--limit 只是安全上限（默认 300），不是条数筛选。
+        run: node scripts/ci/check-merge-bypass-ledger.mjs
 
   ci-fast:
     name: ci-fast

@@ -697,14 +697,18 @@
 - **边界**：本条只覆盖「扁平 `_work-N` 漏扫」这一条路径。根治靠 `tool-perm-guard.sh` 每次落在宿主的 guard 都跑一遍；root 手工操作仍可能再造脏条目，所以判定法要留着当兜底。
 ## K66 合并硬门可以被「拆保护 → 合 → 装回」绕过，而且没人记账 —— 检测已建立（2026-12-13 登记）
 
-- **现象**：`#1590` 在 `ci-fast` 为红（ws10 宿主侧写坏，见 K65；该红由 #1597 修）时被合进 main：`topmap163` 20:23:48Z 批准、`paulwy` 20:24:04Z 合并，而 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md` 至今空白。
+- **现象**：`#1590` 在 `ci-fast` 为红（ws10 宿主侧写坏，见 K65；该红由 #1597 修）时被合进 main：`topmap163` 20:23:48Z 批准、`paulwy` 20:24:04Z 合并，而台账 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md` 当时并不存在。
 - **根因**：`enforce_admins=true` 只约束「走 GitHub 合并按钮 / 走 `pr-merge.sh`」的人。持 admin token 的进程可以直接 `DELETE .../protection/enforce_admins` → `gh pr merge` → `POST ...` 装回，三步做完不留任何痕迹；`pr-merge.sh` 的台账只在它自己被调用时才写。
-- **处置**：新增 `scripts/ci/check-merge-bypass-ledger.mjs`（17 条离线自证），按**合入时刻**取当时最近一次 `ci-fast`，分成 green / recorded / unrecorded / early / absent / unknown 六类；非绿或未出结论**且台账无记录**即判红——留痕即放行，`early`（合入时还在跑 / 合完才起跑）在有表格行时归 `recorded` 而不是判红，否则「补了台账照样红」，历史那批「合入时未出结论」的案例永远补不绿。挂在 `ci.yml` 的 main push 上（job `merge-bypass-ledger`，并入 `ci-fast` 与 `ci-converge` 的 needs），所以「拆保护硬合」下一次 push 就会让 main 变红。
-- **判据顺序最容易错**：check-run 的 `conclusion` 是**当前**值，不是合入那一刻的值。必须先用 `completedAt <= mergedAt` 确认「合入前已出结论」，再判 success=green；只按 conclusion 判会把「合入时还在跑、合完才变绿」记成 green——那恰好是本台账要抓的东西。`unknown`（读不到 mergedAt）同样判红，不能按「基线前」静默放掉。
-- **台账匹配只认表格行**：`^\s*\|.*#N`，否则「现象」段里随口引用的 `#1590` 会把未留痕的 PR 判成已留痕。
-- **基线**：`--since 2026-12-13T03:00:00Z`。此前的合入只统计不判红，历史盘点（`--since 2026-01-01 --limit 10`）：`#1576`/`#1581` 是「合入时 ci-fast=failure」，`#1583`/`#1573`/`#1584`/`#1585`/`#1591` 是「合入时 ci-fast 尚未出结论」，`#1590` 是「head sha 上根本没有 ci-fast」，`#1582`/`#1586` 正常绿。这些没有一条进了台账——即「带红合并」在这个仓是常态而不是意外，检测先从今天开始，不追认也不假装没发生。
-- **基线数字为什么是 67/23**：`scripts/ci/gate-selftest-coverage-baseline.json` 在 main 上本身就落后两条——`--write-baseline` 在 `origin/main` 上算出 `ci_total=66`、`mutation=23`（多出 #1573 的 `check-cargo-pkg-names.py`），而提交里存的是 64/22；`--check` 是只降不增的棘轮所以一直没红。本 PR 在真实值上再加自己这一条：`ci_total` 66→67、`mutation` 23 不变，`total` 70 不动（新增脚本只在 `run-gate-selftests.sh` 注册，进 `ci_total` 不进 lefthook 口径的 `total`）。
+- **处置**：新增 `scripts/ci/check-merge-bypass-ledger.mjs`（19 条离线自证），按**合入时刻**取当时最近一次 `ci-fast`，分成 green / recorded / unrecorded / early / absent / unknown 六类；非绿或未出结论**且台账无记录**即判红——留痕即放行，`early`（合入时还在跑 / 合完才起跑）在有表格行时归 `recorded` 而不是判红，否则「补了台账照样红」，历史那批「合入时未出结论」的案例永远补不绿。挂 `ci.yml` 的 main push（job `merge-bypass-ledger`，并入 `ci-fast` 与 `ci-converge` 的 needs）。**效果是「硬合之后 main 的那次 push 立刻红，并一直红到补台账的提交合进 main」**——不是只红一次，也不是 flaky。
+- **窗口只有 `--since`**：默认 `2026-12-13T03:00:00Z`。列表按 `updated` 倒序扫、扫到 `updated < since` 即停（`updated >= merged_at` 恒成立），**不是**先取 N 条再按时间过滤——那样窗口外/内的旧合入会互相挤，实测 20 条约等于 9.5 小时，够藏下一次带红合入。`--limit` 只是安全上限（默认 300，撞上限 `exit 2`），不参与筛选。
+- **check-runs 必须翻页取全**：本仓 head 的 check-run 实测已破 100 条，只取第一页时 `ci-fast` 一旦落在尾部就会被读成「该 sha 没有 ci-fast」→ `absent` → 默认 WARN 放行，正好放过要抓的场景。现在按 `total_count` 翻页，取不全的 sha 判 `unknown`（红），并在文案里区分「取数缺陷」与「留痕缺陷」。
+- **判据顺序最容易错**：check-run 的 `conclusion` 是**当前**值，不是合入那一刻的值。必须先用 `completedAt <= mergedAt` 确认「合入前已出结论」，再判 success=green；只按 conclusion 判会把「合入时还在跑、合完才变绿」记成 green——那恰好是本台账要抓的东西。`unknown`（读不到 mergedAt / check-runs 截断）同样判红，不能按「基线前」静默放掉。比较时间用 `Date.parse`，不用字符串序。
+- **台账匹配只认表格行的第 2 列**（`^\s*\|[^|]*\|\s*#N`）：只认「行首是 `|` 且 `#N` 落在第 2 格」，否则「现象」段或别行「原因」里写一句「依赖 #1590 的修复」就会替 `#1590` 留痕。台账不存在时脚本单独提示（`ENOENT` 与空文件区分），FAIL 文案不再指向一个 404 文件——本 PR 已提交标题 + 表头的空台账。
+- **基线盘点（`--since 2026-01-01`，全窗口扫）**：`#1576`/`#1581`/`#1595`/`#1606` 是「合入时 ci-fast=failure」，`#1583`/`#1573`/`#1584`/`#1585`/`#1591` 是「合入时尚未出结论」，`#1590` 是「head sha 上根本没有 ci-fast」，`#1582`/`#1586` 正常绿。这些没有一条进了台账——「带红合并」在这个仓是常态而不是意外。基线之前的只统计不判红：不追认，也不假装没发生。
+- **absent 的边界**：`absent` 只 WARN，因为纯文档 PR（K51：`paths-ignore` 让整条 workflow 不触发）本来就不会有 `ci-fast`。代价是「真该有却完全没跑」的也只会告警；要收紧就加 `--strict-absent`，暂不默认开。
+- **基线数字为什么是 67/23**：`scripts/ci/gate-selftest-coverage-baseline.json` 在 main 上本身就落后两条——`--write-baseline` 在 `origin/main` 上算出 `ci_total=66`、`mutation=23`（多出 #1573 的 `check-cargo-pkg-names.py`），而提交里存的是 64/22；`--check` 是只降不增的棘轮所以一直没红。本 PR 在真实值上再加自己这一条：`ci_total` 66→67、`mutation` 23 不变、`total` 70 不动（新增脚本只在 `run-gate-selftests.sh` 注册，进 `ci_total` 不进 lefthook 口径的 `total`）。所以这份 diff 里那 +3/+1 有一部分是在收 #1573 的漂移，不是本 PR 自己涨的。
 - **边界**：脚本读 PR/check-run 需要 `checks: read` + `pull-requests: read`；读不到时退出码 2 记 SKIP，SKIP 不等于绿。它只做事后判定，拦不住合并动作本身——要拦得靠 `enforce_admins` + 不给自动化 admin token。挂进 `ci-fast`/`ci-converge` 的 `needs` 后，main push 的 required 链路多了一个「GitHub API + 网络」依赖：拿不到 token 或 API 5xx 会让 main 红，这是有意的（宁可红也别静默放行），10 分钟超时兜底。
+- **job 跑在托管 runner 上，但 checkout 压薄**：自托管共享出口 IP 只有 60 次/小时 API 配额，本 job 每次 20+ 次调用放自托管更糟；托管侧在本仓偶发 9 分 25 秒 checkout（K39/K43），所以 `fetch-depth: 1` + `sparse-checkout`（`scripts/ci`、`docs/audit`），只拉脚本与台账。
 
 ## K71 `Frontend Coverage` 恒有 1~2 条 30s 超时，红项每次不同 —— RESOLVED（2026-12-14 登记）
 

@@ -15,13 +15,15 @@
 //   early       —— 合入时 ci-fast 还在跑、或合完才出现（required 未出结论就合）→ 判红
 //   absent      —— 该 sha 上从来没有 ci-fast（路径过滤的纯文档 PR，见 K51）→ 只 WARN
 //
-// 基线：`--since`（默认 SINCE_DEFAULT）之前的合入只统计、不判红——检测从建立那天开始，
-// 历史条目已在本文件 K66 里按时间戳登记，不假装它们不存在。
+// 窗口：`--since`（默认 SINCE_DEFAULT）是**唯一**窗口，之前的合入只统计、不判红。
+//   `--limit` 只是安全上限（默认 300，撞上限即 SKIP，不当绿），不参与筛选——先截条数再按
+//   时间过滤，会让窗口外的旧合入挤掉窗口内的新合入（曾 20 条 ≈ 9.5 小时，够藏一次带红合入）。
+// check-runs：按 total_count 翻页取全；取不全的 sha 判 unknown（红），不落 absent 的 WARN。
 //
 // 退出码：0 = 通过；1 = 存在 unrecorded / early；2 = 读不到（无 token / 403 / 网络），SKIP 不等于绿。
 //
 // 用法：
-//   GH_TOKEN=... node scripts/ci/check-merge-bypass-ledger.mjs [--limit 20] [--since ISO] [--json]
+//   GH_TOKEN=... node scripts/ci/check-merge-bypass-ledger.mjs [--since ISO] [--limit 300] [--json]
 //   node scripts/ci/check-merge-bypass-ledger.mjs --selftest
 // =============================================================================
 import { readFileSync } from 'node:fs';
@@ -31,10 +33,12 @@ const LEDGER = 'docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md';
 const REQUIRED = 'ci-fast';
 // 检测生效基线：此前的合入只统计不判红（历史条目见本文件 K66）
 const SINCE_DEFAULT = '2026-12-13T03:00:00Z';
+// 分页硬上限：4000 个已关闭 PR。撞到上限还没越过 since 时按 SKIP 退出，不当绿。
+const MAX_PAGES = 40;
 
 function parseArgs(argv) {
   const out = {
-    limit: 20, json: false, selftest: false, strictAbsent: false,
+    limit: 300, json: false, selftest: false, strictAbsent: false,
     fromFile: null, ledger: LEDGER, repo: null, since: SINCE_DEFAULT,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -57,10 +61,11 @@ function parseArgs(argv) {
       process.exit(2);
     }
   }
-  // limit 必须是正数：缺值 / NaN / 0 / 负数一律 exit 2，别让 slice(0, NaN) 静默变成「空列表=PASS」
+  // limit 必须是正数：缺值 / NaN / 0 / 负数一律 exit 2，别让 slice(0, NaN) 静默变成「空列表=PASS」。
+  // 注意语义：窗口由 --since 决定，--limit 只是安全上限（防一次跑穿整段历史），不参与筛选。
   const n = Number(out.limit);
-  if (!Number.isInteger(n) || n < 1 || n > 100) {
-    console.error(`--limit 必须是 1..100 的整数（收到 ${JSON.stringify(out.limit)}）；上限 100 与 pull 列表单页条数一致`);
+  if (!Number.isInteger(n) || n < 1 || n > 500) {
+    console.error(`--limit 必须是 1..500 的整数（收到 ${JSON.stringify(out.limit)}）；它只是安全上限，判定窗口由 --since 决定`);
     process.exit(2);
   }
   out.limit = n;
@@ -111,20 +116,26 @@ async function gh(path, tok) {
 function ledgerHasPr(text, number) {
   if (!text) return false;
   // 台账是 markdown 表格：| 时间 | #1590 | 身份 | 原因 | commit |
-  // 只认表格行（行首必须是 |），否则「现象」段里随口引用的 #1590 会把未留痕的 PR 判成已留痕。
-  const row = new RegExp(`^[ \\t]*\\|[^\\n]*?#${number}(?![0-9])`, 'm');
+  // 只认表格行（行首必须是 |）的第 2 列，否则别的行「原因」里写一句「依赖 #1590 的修复」
+  // 就会替 #1590 留痕；「现象」段里随口引用的编号同理不算。
+  const row = new RegExp(`^[ \\t]*\\|[^|\\n]*\\|[ \\t]*#${number}(?![0-9])`, 'm');
   return row.test(text);
 }
 
 // 「合入那一刻之前已开始」的最近一次 ci-fast。
 function runAtMerge(checks, mergedAt) {
-  const usable = (checks || []).filter((c) => c.name === REQUIRED && c.startedAt && c.startedAt <= mergedAt);
-  usable.sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+  const t = Date.parse(mergedAt);
+  // 用 Date.parse 而不是字符串比较：将来带上毫秒/时区偏移时字符串比会静默错序。
+  const usable = (checks || []).filter((c) => c.name === REQUIRED && c.startedAt && Date.parse(c.startedAt) <= t);
+  usable.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
   return usable[0] || null;
 }
 
-function classify(pr, checks, ledgerText) {
+function classify(pr, checks, ledgerText, truncated) {
   const recorded = ledgerHasPr(ledgerText, pr.number);
+  // check-runs 没取全时，「这条 sha 上没有 ci-fast」不可信：可能是 ci-fast 落在被截掉的尾部。
+  // 判 unknown（默认红），不能落到 absent 的 WARN——那正好会放过「合入时 required 是红的」。
+  if (truncated) return { kind: 'unknown', conclusion: 'check-runs-truncated', recorded };
   // 没有 mergedAt 就没法判「合入那一刻」，不能当「早于基线」静默放掉 → 单独记 unknown 并判红。
   if (!pr.mergedAt) return { kind: 'unknown', conclusion: 'mergedAt-missing', recorded };
   const run = runAtMerge(checks, pr.mergedAt);
@@ -155,10 +166,12 @@ function classify(pr, checks, ledgerText) {
 }
 
 function evaluate(data, opts) {
+  const ledgerMissing = Boolean(data.ledgerMissing);
   const rows = data.prs.map((pr) => {
     const mergedAt = pr.mergedAt || pr.merged_at || '';
     const sha = pr.headSha || pr.head_sha || (pr.head && pr.head.sha) || '';
-    const cls = classify({ number: pr.number, mergedAt }, data.checks[sha] || [], data.ledger || '');
+    const truncated = Boolean(data.truncatedShas && data.truncatedShas[sha]);
+    const cls = classify({ number: pr.number, mergedAt }, data.checks[sha] || [], data.ledger || '', truncated);
     // mergedAt 为空时不能当「基线前」放掉：归 unknown 后进 scoped 判红
     const beforeBaseline = opts.since && mergedAt ? mergedAt < opts.since : false;
     return { number: pr.number, mergedAt, sha, ...cls, beforeBaseline };
@@ -181,7 +194,7 @@ function evaluate(data, opts) {
     absent: absent.length,
     unknown: unknown.length,
   };
-  return { rows, scoped, unrecorded, early, absent, unknown, counts, fail };
+  return { rows, scoped, unrecorded, early, absent, unknown, counts, fail, ledgerMissing };
 }
 
 const KIND_MARK = { green: '✓', recorded: '✓', unrecorded: '✗', early: '✗', absent: '·', unknown: '✗' };
@@ -193,12 +206,14 @@ function describe(r) {
     case 'unrecorded': return `（合入时 ${r.conclusion}，台账无记录）`;
     case 'early': return `（合入时 required 未出结论：${r.conclusion}）`;
     case 'absent': return '（该 sha 上没有 ci-fast，路径过滤，见 K51）';
-    case 'unknown': return '（读不到 mergedAt，无法判断合入时刻）';
+    case 'unknown': return r.conclusion === 'check-runs-truncated'
+      ? '（该 sha 的 check-runs 超过一页且没取全，无法判断合入时 required 的结论）'
+      : '（读不到 mergedAt，无法判断合入时刻）';
     default: return '';
   }
 }
 
-function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail }, opts) {
+function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail, ledgerMissing }, opts) {
   for (const r of rows) {
     const tail = r.beforeBaseline ? '（早于基线，仅统计）' : '';
     console.log(`  ${KIND_MARK[r.kind]} #${r.number} ${r.kind}${describe(r)}${tail}`);
@@ -209,11 +224,19 @@ function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail
   if (early.length) {
     console.log(`FAIL：${early.length} 个 PR 合入时 required 还没出结论、台账无记录 → ${early.map((r) => `#${r.number}`).join(', ')}`);
   }
-  if (unknown.length) {
-    console.log(`FAIL：${unknown.length} 个 PR 读不到 mergedAt，无法判断合入时刻 → ${unknown.map((r) => `#${r.number}`).join(', ')}`);
+  const truncatedRows = unknown.filter((r) => r.conclusion === 'check-runs-truncated');
+  const noMerge = unknown.filter((r) => r.conclusion !== 'check-runs-truncated');
+  if (noMerge.length) {
+    console.log(`FAIL：${noMerge.length} 个 PR 读不到 mergedAt，无法判断合入时刻 → ${noMerge.map((r) => `#${r.number}`).join(', ')}`);
+  }
+  if (truncatedRows.length) {
+    console.log(`FAIL：${truncatedRows.length} 个 PR 的 check-runs 没取全（分页截断），无法判断合入时 required 结论 → ${truncatedRows.map((r) => `#${r.number}`).join(', ')}`);
+    console.log('  修法：这是取数缺陷，不是留痕缺陷——不要写台账，去把 check-runs 分页取全（total_count 对齐）再跑。');
   }
   if (unrecorded.length + early.length) {
     console.log(`  修法：按 ${LEDGER} 的表格补一行（时间 / #PR / 身份 / 原因 / 合并 commit），原因写清为什么不能等绿。`);
+    // 台账不存在时「补一行」无从下手：单独说出来，别让人去找一个 404 的文件。
+    if (ledgerMissing) console.log(`  注意：台账文件 ${LEDGER} 不存在（新建时至少写标题 + 表头两行）。`);
   }
   if (absent.length) {
     console.log(`${opts.strictAbsent ? 'FAIL' : 'WARN'}：${absent.length} 个 PR 的 head sha 上从未出现 ${REQUIRED}（路径过滤，K51）`);
@@ -228,7 +251,9 @@ function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail
 
 function selftest() {
   let fails = 0;
+  let cases = 0;
   const probe = (name, data, opts, expectRc, needle) => {
+    cases += 1;
     const o = { since: '2026-01-01T00:00:00Z', strictAbsent: false, ...opts };
     const res = evaluate(data, o);
     const rc = res.fail ? 1 : 0;
@@ -290,10 +315,22 @@ function selftest() {
     checks: { [sha]: [{ name: 'ci-fast', status: 'queued', conclusion: null, startedAt: '2026-12-13T05:00:00Z', completedAt: null }] },
     ledger: '| 2026-12-13 | #100 | paulwy | 合入后 runner 才空出来 | abc |',
   }, {}, 0, '已留痕');
+  probe('check-runs 没取全（分页截断）→ 判红（不许落到 absent 的 WARN）', {
+    prs: [pr],
+    checks: { [sha]: [] },
+    truncatedShas: { [sha]: { fetched: 100, total: 102 } },
+    ...base,
+  }, {}, 1, '没取全');
+  probe('别的行「原因」里提到 #100 不算留痕（只认第 2 列）', {
+    prs: [pr],
+    checks: { [sha]: [at('3', 'failure')] },
+    ledger: '| 2026-12-13 | #101 | paulwy | 依赖 #100 的修复 | abc |',
+  }, {}, 1, '台账无记录');
   probe('台账表格行 #100 → 算留痕', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '| 2026-12-13 | #100 | paulwy | 宿主超时 | abc |' }, {}, 0, 'PASS');
 
-  if (fails) { console.log(`[merge-bypass-ledger selftest] SELFTEST FAIL（${fails} 项）`); return 1; }
-  console.log('[merge-bypass-ledger selftest] SELFTEST PASS：15 条判据（绿 / 留痕放行 / 无记录判红 / 合入时未出结论判红 / 合完才出现判红 / 合入前起跑但合后才绿判红 / 合入前已绿放行 / mergedAt 缺失判红 / 台账非表格行不算留痕 / 表格行算留痕 / 合入后变化不回溯 / absent WARN / strict-absent 判红 / 基线前只统计 / 编号不串）');
+  if (fails) { console.log(`[merge-bypass-ledger selftest] SELFTEST FAIL（${fails}/${cases} 项）`); return 1; }
+  // 条数由 probe() 计数得出，不写死：写死过一次（15 vs 实际 17），评审据此判「自证与描述不符」。
+  console.log(`[merge-bypass-ledger selftest] SELFTEST PASS：${cases} 条判据（绿 / 留痕放行 / 无记录判红 / 合入时未出结论判红 / 合完才出现判红 / 合入前起跑但合后才绿判红 / 合入前已绿放行 / mergedAt 缺失判红 / 台账非表格行不算留痕 / 表格行算留痕 / 合入后变化不回溯 / absent WARN / strict-absent 判红 / 基线前只统计 / 编号不串 / check-runs 截断判红 / 台账只认第 2 列 / 非绿+有记录放行）`);
   return 0;
 }
 
@@ -317,34 +354,62 @@ async function main() {
   const repo = repoSlug(opts.repo);
 
   let ledgerText = '';
-  try { ledgerText = readFileSync(opts.ledger, 'utf8'); } catch { ledgerText = ''; }
+  let ledgerMissing = false;
+  try { ledgerText = readFileSync(opts.ledger, 'utf8'); } catch (e) { ledgerText = ''; ledgerMissing = e.code === 'ENOENT'; }
 
   let prs;
   try {
-    // 分页取到 limit：单页 100 条里非合并（关闭未合并）的可能占掉大半，只取一页会静默少算。
+    // 窗口只由 --since 决定：列表按 updated 倒序，而 updated >= merged_at 恒成立，
+    // 所以「扫到某页最早的 updated_at 已早于 since」即可停——此后不会再有窗口内合入。
+    // 反过来做（先截 limit 条再过滤）会把窗口外的旧合入当成窗口内、或把窗口内的挤掉，
+    // 上次就是 20 条 ≈ 9.5 小时窗口，够藏下一次带红合入。
     const merged = [];
-    for (let page = 1; page <= 10 && merged.length < opts.limit; page += 1) {
+    let reachedSince = false;
+    for (let page = 1; page <= MAX_PAGES; page += 1) {
       const raw = await gh(`/repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${page}`, tok);
-      const batch = (raw || []).filter((p) => p.merged_at);
-      merged.push(...batch);
-      if (!raw || raw.length < 100) break;
+      if (!raw || raw.length === 0) { reachedSince = true; break; }
+      for (const p of raw) {
+        if (p.merged_at && String(p.merged_at) >= String(opts.since)) merged.push(p);
+      }
+      const oldest = String((raw[raw.length - 1] && raw[raw.length - 1].updated_at) || '');
+      if (!oldest || oldest < String(opts.since)) { reachedSince = true; break; }
+      if (raw.length < 100) { reachedSince = true; break; }
     }
-    prs = merged.slice(0, opts.limit)
-      .map((p) => ({ number: p.number, mergedAt: p.merged_at, headSha: p.head.sha }));
+    if (!reachedSince) {
+      console.error(`SKIP：扫到 ${MAX_PAGES} 页仍未越过 --since ${opts.since}；窗口没读完时不能用部分结果判绿`);
+      process.exit(2);
+    }
+    if (merged.length > opts.limit) {
+      console.error(`SKIP：窗口内合入 ${merged.length} 个，超过 --limit ${opts.limit} 安全上限；缩小 --since 或调大 --limit（上限 500）`);
+      process.exit(2);
+    }
+    prs = merged.map((p) => ({ number: p.number, mergedAt: p.merged_at, headSha: p.head.sha }));
   } catch (e) {
     console.error(`SKIP：读 ${repo} 的已合并 PR 失败（${e.message}）；无 token / 无权限时不等于绿`);
     process.exit(2);
   }
 
   const checks = {};
+  const truncatedShas = {};
   // 按 head sha 去重：同一 sha 对应多个 PR（revert/reopen）时不重复拉 check-runs。
   for (const sha of [...new Set(prs.map((p) => p.headSha).filter(Boolean))]) {
     const pr = prs.find((p) => p.headSha === sha);
     try {
-      const raw = await gh(`/repos/${repo}/commits/${sha}/check-runs?per_page=100&filter=all`, tok);
-      checks[sha] = (raw.check_runs || []).map((c) => ({
+      // 必须按 total_count 翻页取全：本仓 head 实测已破 100 条 check-run，
+      // 只取一页时 ci-fast 一旦落在尾部就会被读成「该 sha 没有 ci-fast」→ absent → WARN 放行。
+      const runs = [];
+      let total = null;
+      for (let page = 1; page <= 20; page += 1) {
+        const raw = await gh(`/repos/${repo}/commits/${sha}/check-runs?per_page=100&filter=all&page=${page}`, tok);
+        if (typeof raw.total_count === 'number') total = raw.total_count;
+        const batch = raw.check_runs || [];
+        runs.push(...batch);
+        if (batch.length < 100) break;
+      }
+      checks[sha] = runs.map((c) => ({
         name: c.name, status: c.status, conclusion: c.conclusion, startedAt: c.started_at, completedAt: c.completed_at,
       }));
+      if (total !== null && checks[sha].length < total) truncatedShas[sha] = { fetched: checks[sha].length, total };
     } catch (e) {
       if (e.status === 404) { checks[sha] = []; continue; }
       console.error(`SKIP：读 #${pr.number}（${sha.slice(0, 9)}）的 check-runs 失败（${e.message}）`);
@@ -352,7 +417,7 @@ async function main() {
     }
   }
 
-  const res = evaluate({ prs, checks, ledger: ledgerText }, opts);
+  const res = evaluate({ prs, checks, truncatedShas, ledger: ledgerText, ledgerMissing }, opts);
   if (opts.json) console.log(JSON.stringify({ fail: res.fail, rows: res.rows }, null, 2));
   else report(res, opts);
   process.exit(res.fail ? 1 : 0);
