@@ -2302,3 +2302,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `svc/communication/src/mail.rs::list_emails` 错误分支原 HTTP 200 + `data:[]` + DB 错误原文；现 `err_json(500)`，错误只进日志。
 - `cargo check -p topems-communication` 0 warning；501 门禁双向 0；spec 4261/5789 不变。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
+## v384（GraphQL 管理写端点缺字段回 200 → 400，585/580，PR #1612）
+
+- `svc/portal/src/modules/graphql_admin_ops.rs` 三处缺字段分支原 200 + `success:false` + `error` 字段；现 `bad_request` 400 + `message/code`，注解/spec 补 400。
+- `cargo check -p topems-portal` 0 warning；`check-route-annotation-paths.py` 一致；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0。

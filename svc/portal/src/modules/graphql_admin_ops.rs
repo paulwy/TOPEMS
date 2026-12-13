@@ -600,13 +600,26 @@ pub async fn graphql_ops_discovered_queries_hash_reject_post(
     __resp.into_response()
 }
 
+fn bad_request(message: &str) -> Response {
+    (
+        axum::http::StatusCode::BAD_REQUEST,
+        axum::Json(serde_json::json!({
+            "success": false,
+            "message": message,
+            "data": null,
+            "code": 400
+        })),
+    )
+        .into_response()
+}
+
 // gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/blacklist/add",
     tag = "Portal",
-    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/add"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/add"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_blacklist_add_post(body: axum::Json<serde_json::Value>) -> Response {
     let __resp = (async move {
@@ -622,11 +635,9 @@ pub async fn graphql_security_blacklist_add_post(body: axum::Json<serde_json::Va
                     "ip": ip_addr,
                     "size": crate::modules::graphql_schema::get_ip_blacklist_size(),
                 }))
+                .into_response()
             }
-            None => axum::Json(serde_json::json!({
-                "success": false,
-                "error": "Missing 'ip' field in request body",
-            })),
+            None => bad_request("请求体缺少 ip 字段"),
         }
     })
     .await;
@@ -639,7 +650,7 @@ pub async fn graphql_security_blacklist_add_post(body: axum::Json<serde_json::Va
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/blacklist/remove",
     tag = "Portal",
-    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/remove"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/remove"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_blacklist_remove_post(
     body: axum::Json<serde_json::Value>,
@@ -657,11 +668,9 @@ pub async fn graphql_security_blacklist_remove_post(
                     "ip": ip_addr,
                     "size": crate::modules::graphql_schema::get_ip_blacklist_size(),
                 }))
+                .into_response()
             }
-            None => axum::Json(serde_json::json!({
-                "success": false,
-                "error": "Missing 'ip' field in request body",
-            })),
+            None => bad_request("请求体缺少 ip 字段"),
         }
     })
     .await;
@@ -781,7 +790,7 @@ pub async fn graphql_security_masking_rules_post(body: axum::Json<serde_json::Va
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/whitelist/add",
     tag = "Portal",
-    responses((status = 200, description = "post /api/portal/graphql/whitelist/add"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/portal/graphql/whitelist/add"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_whitelist_add_post(body: axum::Json<serde_json::Value>) -> Response {
     let __resp = (async move {
@@ -797,11 +806,9 @@ pub async fn graphql_whitelist_add_post(body: axum::Json<serde_json::Value>) -> 
                     "hash": h,
                     "size": crate::modules::graphql_schema::get_whitelist_size(),
                 }))
+                .into_response()
             }
-            None => axum::Json(serde_json::json!({
-                "success": false,
-                "error": "Missing 'hash' field in request body",
-            })),
+            None => bad_request("请求体缺少 hash 字段"),
         }
     })
     .await;
