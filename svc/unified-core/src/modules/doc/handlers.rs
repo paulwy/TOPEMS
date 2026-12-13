@@ -1629,7 +1629,7 @@ pub async fn update_collaborator(
 ///
 /// 此前是 stub：返回 200「删除成功」，行还在表里，列表刷新协作者仍在。
 #[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
+    security(("BearerAuth" = ["doc:admin"])),
     delete,
     path = "/api/core/doc/documents/{document_id}/collaborators/{user_id}",
     tag = "Doc",
@@ -1823,7 +1823,7 @@ pub async fn update_comment(
 
 /// 删除评论（软删）。此前是 stub：返回 200，评论仍在。
 #[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
+    security(("BearerAuth" = ["doc:admin"])),
     delete,
     path = "/api/core/doc/documents/{document_id}/comments/{comment_id}",
     tag = "Doc",
@@ -2042,7 +2042,7 @@ pub async fn list_shares(
 
 /// 删除分享链接（软删）。此前是 stub：ack 200，token 依旧可用。
 #[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
+    security(("BearerAuth" = ["doc:admin"])),
     delete,
     path = "/api/core/doc/documents/{document_id}/share/{share_id}",
     tag = "Doc",
@@ -2269,7 +2269,7 @@ pub async fn acquire_lock(
 ///
 /// 此前是 stub：ack 200 但 `locked_by` 一直留着，别人永远抢不到锁。
 #[utoipa::path(
-    security(("BearerAuth" = ["doc:write"])),
+    security(("BearerAuth" = ["doc:admin"])),
     delete,
     path = "/api/core/doc/documents/{document_id}/lock",
     tag = "Doc",
