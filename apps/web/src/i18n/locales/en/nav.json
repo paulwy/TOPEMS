@@ -343,6 +343,7 @@
       "doc-list": "Documents",
       "doc-documents": "My Documents",
       "doc-document-center": "Document Center",
+      "doc-file-center": "File Center",
       "doc-knowledge-base": "Knowledge Base",
       "doc-file-detail": "File Detail",
       "module_name": "Docs",
@@ -351,6 +352,7 @@
       "doc-list_desc": "Documents",
       "doc-documents_desc": "My Documents",
       "doc-document-center_desc": "Document Center",
+      "doc-file-center_desc": "Manage file storage, sharing, and permissions",
       "doc-knowledge-base_desc": "Knowledge Base",
       "doc-file-detail_desc": "File Detail"
     }

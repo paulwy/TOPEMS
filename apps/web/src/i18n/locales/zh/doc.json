@@ -69,6 +69,8 @@
   "doc.nav.doc-document-center_desc": "文档中心",
   "doc.nav.doc-knowledge-base": "知识库",
   "doc.nav.doc-knowledge-base_desc": "知识库",
+  "doc.nav.doc-file-center": "文件中心",
+  "doc.nav.doc-file-center_desc": "文件存储、共享与权限管理",
   "doc.nav.doc-file-detail": "文件详情",
   "doc.nav.doc-file-detail_desc": "文件详情",
   "doc.status.published": "已发布",
