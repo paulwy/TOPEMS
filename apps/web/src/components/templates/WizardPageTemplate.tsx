@@ -237,7 +237,7 @@ export const WizardPageTemplate: React.FC<WizardPageTemplateProps> = ({
             variant='body2'
             color='text.secondary'
           >
-            {i18n.t('components.wizard_page_template.k0')}
+            {i18n.t('components.wizard_page_template.k9')}
           </Typography>
           <Typography
             variant='body2'
