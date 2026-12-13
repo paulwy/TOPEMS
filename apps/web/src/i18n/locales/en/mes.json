@@ -890,7 +890,9 @@
       "top10_20": "Top 10 Delayed Work Orders",
       "k21": "Work Order No.",
       "k22": "Days Delayed",
-      "k23": "Reason"
+      "k23": "Reason",
+      "k24": "Total Work Orders",
+      "k25": "Delayed Work Orders"
     },
     "energy_management_page": {
       "k0": "Data refreshed",
@@ -1126,7 +1128,8 @@
       "k21": "Steam",
       "k22": "Water",
       "topn_23": "Top N Workshop Costs",
-      "k24": "Energy Cost"
+      "k24": "Energy Cost",
+      "k25": "Total Energy Cost"
     },
     "mes_oee_dashboard_page": {
       "k0": "Night Shift",
