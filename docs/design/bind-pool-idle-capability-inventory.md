@@ -2272,6 +2272,12 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `cargo test -p topems-integration --lib rule_engine` 14 passed；`cargo check` 0 warning；501 门禁双向 0；spec 未变（4260/5787）。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
 
+## v379（analytics BI 错误分支真实状态码，585/580，PR #1587）
+
+- `svc/analytics/src/modules/bi/dataset.rs` 三个 handler（`get_dataset_preview` / `query_dataset` / `test_sql_query`）失败与超时原为 HTTP 200 + `success:false`；现改用 `TopemsError::classify()` 的状态码（SQL 失败为 400），超时改 504，注解补 400/504，spec 同步 3 op（4261/5789 不变）。
+- `cargo check -p topems-analytics` 0 warning；`check-openapi-coverage` / `check-route-annotation-paths` / `spec-operation-id-check`（5787 唯一）/ `spec-doc-placeholder-check` 全 PASS；501 门禁双向 0。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
 ## v380（finance V57 报表生成接真实账务聚合，585/580，PR #1588）
 
 - `svc/finance/src/modules/reports_v57.rs::generate_report` 此前 `build_report_data` 固定 `"data": []` 且写 `status=completed`；现按 report_type 调 `FinanceService::get_balance_sheet` / `get_income_statement`（`core_finance_accounts` LEFT JOIN `core_finance_ledger`，租户+期间），其余类型前置 501，失败按 TopemsError 上抛。

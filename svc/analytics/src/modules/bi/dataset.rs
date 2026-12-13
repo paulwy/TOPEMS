@@ -698,6 +698,7 @@ pub async fn refresh_dataset(
         (status = 400, description = "请求参数错误"),
         (status = 404, description = "资源不存在"),
         (status = 500, description = "服务内部错误"),
+        (status = 504, description = "SQL 执行超时（>15s）"),
     ),
 )]
 pub async fn get_dataset_preview(
@@ -776,20 +777,26 @@ pub async fn get_dataset_preview(
         }))
         .into_response(),
         Ok(Err(e)) => {
-            let (_, msg, _) = e.classify();
+            let (status, msg, _) = e.classify();
+            (
+                status,
+                Json(serde_json::json!({
+                    "success": false,
+                    "data": { "columns": [], "rows": [], "total": 0 },
+                    "message": msg,
+                })),
+            )
+                .into_response()
+        }
+        Err(_) => (
+            axum::http::StatusCode::GATEWAY_TIMEOUT,
             Json(serde_json::json!({
                 "success": false,
-                "data": { "columns": [], "rows": [], "total": 0 },
-                "message": msg,
-            }))
-            .into_response()
-        }
-        Err(_) => Json(serde_json::json!({
-            "success": false,
-            "data": { "columns": [], "data": [], "total": 0 },
-            "message": "SQL 执行超时（>15s）",
-        }))
-        .into_response(),
+                "data": { "columns": [], "data": [], "total": 0 },
+                "message": "SQL 执行超时（>15s）",
+            })),
+        )
+            .into_response(),
     }
 }
 
@@ -803,6 +810,7 @@ pub async fn get_dataset_preview(
         (status = 200, description = "Dataset query result"),
         (status = 400, description = "请求参数错误"),
         (status = 500, description = "服务内部错误"),
+        (status = 504, description = "SQL 执行超时（>15s）"),
     ),
 )]
 pub async fn query_dataset(
@@ -898,20 +906,26 @@ pub async fn query_dataset(
         }))
         .into_response(),
         Ok(Err(e)) => {
-            let (_, msg, _) = e.classify();
+            let (status, msg, _) = e.classify();
+            (
+                status,
+                Json(serde_json::json!({
+                    "success": false,
+                    "data": { "columns": [], "rows": [], "total": 0 },
+                    "message": msg,
+                })),
+            )
+                .into_response()
+        }
+        Err(_) => (
+            axum::http::StatusCode::GATEWAY_TIMEOUT,
             Json(serde_json::json!({
                 "success": false,
                 "data": { "columns": [], "rows": [], "total": 0 },
-                "message": msg,
-            }))
-            .into_response()
-        }
-        Err(_) => Json(serde_json::json!({
-            "success": false,
-            "data": { "columns": [], "rows": [], "total": 0 },
-            "message": "SQL 执行超时（>15s）",
-        }))
-        .into_response(),
+                "message": "SQL 执行超时（>15s）",
+            })),
+        )
+            .into_response(),
     }
 }
 
@@ -1125,6 +1139,8 @@ async fn execute_bi_sql(
 
     responses(
         (status = 200, description = "SQL query test result"),
+        (status = 400, description = "请求参数错误或 SQL 执行失败（语法错误、权限或数据集不可查询）"),
+        (status = 504, description = "SQL 执行超时（>15s）"),
     ),
 )]
 pub async fn test_sql_query(
@@ -1156,20 +1172,26 @@ pub async fn test_sql_query(
         }))
         .into_response(),
         Ok(Err(e)) => {
-            let (_, msg, _) = e.classify();
+            let (status, msg, _) = e.classify();
+            (
+                status,
+                Json(serde_json::json!({
+                    "success": false,
+                    "data": { "columns": [], "data": [], "valid": false },
+                    "message": msg,
+                })),
+            )
+                .into_response()
+        }
+        Err(_) => (
+            axum::http::StatusCode::GATEWAY_TIMEOUT,
             Json(serde_json::json!({
                 "success": false,
                 "data": { "columns": [], "data": [], "valid": false },
-                "message": msg,
-            }))
-            .into_response()
-        }
-        Err(_) => Json(serde_json::json!({
-            "success": false,
-            "data": { "columns": [], "data": [], "valid": false },
-            "message": "SQL 执行超时（>15s）",
-        }))
-        .into_response(),
+                "message": "SQL 执行超时（>15s）",
+            })),
+        )
+            .into_response(),
     }
 }
 
