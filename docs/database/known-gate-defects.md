@@ -625,7 +625,9 @@
 - **判定法**：失败串搜 `ERR_PNPM_READ_FROM_STORE`；再用 `gh api .../runs/<id>/jobs` 的 `runner_name` 看是否集中在同一宿主的多实例上，即可区分「代码问题」与「宿主 store 竞争」。
 - **处置**：`ci.yml` 里 9 个 `pnpm install` 步骤各加一层 `env: npm_config_store_dir: ${{ runner.temp }}/../.pnpm-store`。`runner.temp` = 该实例的 `_work-N/_temp`，`..` 即 `_work-N`：同实例跨 job 复用（缓存仍热），实例之间互不可见，不再互相写坏。
 - **踩坑**：第一版把它放在工作流级 `env:` 上，GitHub 直接判 workflow 无效（run 起来 0 个 job、名字显示成 `.github/workflows/ci.yml`）——`runner` 上下文在工作流级 env 不可用，`actionlint` 会报 `context "runner" is not allowed here`。必须落到 job/step 级。
-- **缓存也要一起指**：`actions/setup-node` 的 `cache: 'pnpm'` 是靠 `pnpm store path` 算缓存目录的，install 换到自定义 store 而 setup-node 不换，缓存就永远不命中——7 个带 `cache: 'pnpm'` 的 setup-node 步骤同样加了这份 env。
+- **缓存也要一起指**：`actions/setup-node` 的 `cache: 'pnpm'` 是靠 `pnpm store path` 算缓存目录的，install 换到自定义 store 而 setup-node 不换，缓存就永远不命中——7 个带 `cache: 'pnpm'` 的 setup-node 步骤同样加了这份 env。注意这 7 处带 `if: runner.environment == 'github-hosted'`：**hosted 上缓存命中；自托管上这份 env 只为 install 用，不吃缓存**，别把「7 处都加了」读成「自托管也吃缓存」。
+- **前提**：每个 runner 实例各自有独立的 `_work*`（`_work-10`、`_work-11`…）。隔离粒度就是 `_work` 这一层——同实例跨 job 共用 store（缓存仍热），不同实例互不可见。若将来改成「一台宿主多个实例共享一个 `_work`」，这条会退化成同宿主共享，隔离失效。
+- **边界（其他 workflow 未改）**：`e2e.yml` 3 处、`e2e-web.yml`、`ai-tests.yml`、`storybook-docs.yml` 的 `pnpm install` 仍是默认 store，其 `runs-on` 全是 `ubuntu-latest`（每次新 VM，不存在同宿主并发），故不受本条影响；只有自托管 runner 宿主上的 install 才需要这份 env。
 - **Windows 拼法**：路径按 `runner.os` 分叉，Windows 走 `format('{0}\..\.pnpm-store', runner.temp)`（`D:\a\_temp\..\.pnpm-store`），其余走 `format('{0}/../.pnpm-store', ...)`，避免 `D:\a\_temp/../` 混合分隔符。
 - **缓存清理**：store 落在 `_work-N/.pnpm-store`（workspace 根，不在 repo 目录里），checkout 的 clean 不会碰它；但清理整个 `_work-*`（换 runner 版本或手工腾空间）会把缓存一起清掉，属可接受代价。
 - **落地实证（ws10）**：run `49070396591` 的 `Frontend Gate` 落在 `topems-ws10-10` 并通过，日志里 `npm_config_store_dir: /opt/gh/runner-10/_work-10/_temp/../.pnpm-store`、装 1812 个包、`ERR_PNPM_READ_FROM_STORE` 出现 **0** 次——同一台宿主上原先进程间互写坏 store 的失败形态消失。
