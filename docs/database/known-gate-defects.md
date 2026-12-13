@@ -617,3 +617,32 @@
 - **判定法**：`gh run view <run> --json jobs` 里看 `ci-fast` / `Quality Gate` 的失败步骤输出——若 `FAIL` 行只由 `=cancelled` 组成、没有 `=failure`，即为本条；真红一定伴随至少一个 `=failure`。
 - **处置**：两处聚合改为 `failure → 红`；`cancelled` 过半（`count*2 >= total`）→ 红（整轮报废，不能代表跑过）；少量 `cancelled` → WARN 后放行，并在 step summary 写明「未判定，合并闸门仍由 `pr-merge.sh` 的 `cancelled` 语义把关」。`ci-fast` 的 `needs` 读到 0 条时直接红（判据根缺失）。
 - **边界**：本改动只改「怎么读结论」，不改「结论怎么产生」。`cancelled` 放行的前提是 `main` / nightly 会重跑这批轻量门禁；若某条门禁长期只能靠 PR 触发，它被取消时仍应人工重跑，不要当成绿。
+
+## K64 `status-dead-columns` 在本机恒红：prod 镜像落后迁移链，列判定随库状态来回翻 —— RESOLVED（2026-12-12 登记，同日 prod 追平后收口；收口后本机仍会因快照再次落后而红，但那已是 `rc=2` 环境闸，不再是假漂移）
+
+- **现象**：pre-push 的 `status-dead-columns` 在本机长期报
+  `[dead-columns] FAIL 1 列判定漂移：lims.qa_lab_instruments.status: landed → code_ready_param`。
+  同一天把脚本临时指向门禁库 `topems_gate` 复跑，红的又换成
+  `plugin_finance.accounting_subjects.status: code_ready_param → archived`。两次都判「代码侧信号变了」，但代码没动过。
+- **判据来源**：`scripts/gen-status-dead-column-report.py` 当时固定 `psql -d topems_prod`（`DSN` 常量，后由 `STATUS_DEAD_COLUMNS_DSN` 覆盖），
+  `landed` 口径是「该列有 `%_sc` 且 `convalidated` 的 CHECK 约束」，判据本身要看**活库**，所以结论随所连库的状态变化。
+- **实测（2026-12-12 本机）**：
+  - `topems_prod._sqlx_migrations` 最新为 `20261207190000`，仓库里比它新的迁移有 **64 条**；
+  - 基线记 `lims.qa_lab_instruments.status = landed` 是对的：`20261208380000_lims_instrument_status_codes.sql` 才给该列加
+    `ck_qa_lab_instruments_status_sc`（`normal/calibrated/calibrating/maintenance/disabled`），prod 镜像没追到这条，查不到约束就降级成 `code_ready_param`；
+  - 反方向：`20261212051240_drop_plugin_finance_accounting_subjects.sql` 把 `plugin_finance.accounting_subjects` 整表删了，
+    `topems_gate`（已到 `20261212051240`）判 `archived`，基线仍写 `code_ready_param`——prod 一追平，这条会**真的**漂移。
+  - **2026-12-13 复核**：本机 `topems_prod` 已追到 `20261212123018`（1162 条成功），上述「落后 64 条」是 12-12 当天的现场值；追平后 `--check` 只剩 `plugin_finance.accounting_subjects.status: code_ready_param → archived` 一条，`lims` 那条随约束就位自行消失。
+  - **同日再复核（收口后的常态）**：当天仓库 head 又推进到 `20261213041458`，本机快照重新落后，`--check` 不再报漂移，而是 `rc=2 环境未达标`（脚本先比账本 vs 仓库 head，落后就不出判定）。这不是回归：判据从「静默算出假漂移」变成「明确拒绝判定」，pre-push 上见到 `rc=2` 应按环境型红处理——补库，或 `STATUS_DEAD_COLUMNS_DSN` 指到已到 head 的库，不要动基线。
+- **处置**：**不要**用本机 `--write` 收口。以本机 prod 现状重生成会把 `landed` 错降成 `code_ready_param`，等于拿错基线换绿。
+  正确顺序是 prod 追平迁移链后再跑一次：
+
+  ```bash
+  python3 scripts/gen-status-dead-column-report.py --write
+  python3 scripts/gen-status-dead-column-report.py --check   # 预期 PASS 0 漂移
+  ```
+
+  预期只动这两处：`lims.qa_lab_instruments.status` 保持 `landed`、`plugin_finance.accounting_subjects.status` 变 `archived`。（**2026-12-12 已完成**：基线翻转由 #1564/#1585 落地，此处保留作为判据说明，勿再照着重跑 `--write`。）
+- **收口跟踪**：镜像追平后的基线翻转**已在 main 落地**——#1564 把该列翻成 `archived`（并给脚本加了「目标库落后迁移链即 rc=2、`STATUS_DEAD_COLUMNS_DSN` 可换库」的根治），#1569 关闭后由 #1585 接管「改名归档 / 直接删除」的区分；本 PR 只登记判据缺陷本身，不带证据文件。K64 登记合入后，issue #1571 即可关闭（关闭动作不依赖本 PR 携带 JSON/MD 改动）。
+- **根治（已随 #1564 落地）**：脚本现在先比「目标库账本 vs 仓库迁移 head」，落后就 `rc=2` 拒绝出判定，并提示用 `STATUS_DEAD_COLUMNS_DSN` 指向已到 head 的库；诊断旧库必须显式 `STATUS_DEAD_COLUMNS_ALLOW_STALE=1`。本条描述的「随所连库状态来回翻」从此不会再静默发生。
+- **边界**：不改脚本的 DSN 指向、不改基线、不把 `--check` 放宽成「缺约束就跳过」——那会把「prod 是否真落地」测不出来；库落后时应当补库或换到已到 head 的库，而不是放宽判据。

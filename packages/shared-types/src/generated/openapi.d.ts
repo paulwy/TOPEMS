@@ -71548,12 +71548,10 @@ export interface components {
             sort_order?: number | null;
         };
         CreateVoucherTemplateRequest: {
-            default_credit_account?: string | null;
-            default_debit_account?: string | null;
             description?: string | null;
             lines: components["schemas"]["CreateVoucherTemplateLineRequest"][];
             name: string;
-            voucher_type: string;
+            template_type: string;
         };
         DashboardSummary: {
             pending_differences: components["schemas"]["DifferenceAdjustment"][];
@@ -72010,14 +72008,12 @@ export interface components {
             variance_percent?: components["schemas"]["Decimal"] | null;
         };
         UpdateVoucherTemplateRequest: {
-            default_credit_account?: string | null;
-            default_debit_account?: string | null;
             description?: string | null;
             is_default?: boolean | null;
             lines?: components["schemas"]["CreateVoucherTemplateLineRequest"][] | null;
             name?: string | null;
             status?: string | null;
-            voucher_type?: string | null;
+            template_type?: string | null;
         };
         Voucher: {
             approved_at?: components["schemas"]["DateTime"] | null;
@@ -72140,33 +72136,29 @@ export interface components {
         VoucherTemplate: {
             created_at: components["schemas"]["DateTime"];
             created_by?: string | null;
-            default_credit_account?: string | null;
-            default_debit_account?: string | null;
             description?: string | null;
             id: components["schemas"]["Uuid"];
             is_default: boolean;
             name: string;
             status: string;
+            template_type: string;
             tenant_id: components["schemas"]["Uuid"];
             updated_at: components["schemas"]["DateTime"];
-            voucher_type: string;
         };
         VoucherTemplateQueryParams: {
             status?: string | null;
-            voucher_type?: string | null;
+            template_type?: string | null;
         };
         VoucherTemplateResponse: {
             created_at: components["schemas"]["DateTime"];
-            default_credit_account?: string | null;
-            default_debit_account?: string | null;
             description?: string | null;
             id: components["schemas"]["Uuid"];
             is_default: boolean;
             lines: components["schemas"]["VoucherTemplateLine"][];
             name: string;
             status: string;
+            template_type: string;
             updated_at: components["schemas"]["DateTime"];
-            voucher_type: string;
         };
         /** @enum {string} */
         VoucherType: "general" | "payment" | "receipt" | "transfer";
@@ -140379,12 +140371,12 @@ export interface operations {
     };
     list_voucher_templates_handler: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                voucher_type: string | null;
-                status: string | null;
+            query: {
+                template_type?: string | null;
+                status?: string | null;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
