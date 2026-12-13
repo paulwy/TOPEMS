@@ -1527,6 +1527,8 @@ pub async fn start_supplier_approval(
     tokio::spawn(async move {
         let request = CreateInstanceRequest {
             workflow_id: req.workflow_id,
+            initiator_id: user_id,
+            tenant_id: Some(tenant_id),
             title: format!("供应商准入审批 - {}", id_str),
             variables: Some(serde_json::json!({
                 "supplier_id": id_str,
