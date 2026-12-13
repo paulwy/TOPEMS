@@ -7,6 +7,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { isChunkLoadError, reloadOnceForChunkError } from '@/routes/utils';
+import { deriveChunkIdentity } from '@/utils/chunkReload';
 
 const CHUNK_RELOAD_KEY_PREFIX = 'topems:chunk-reload:';
 
@@ -66,5 +67,29 @@ describe('reloadOnceForChunkError', () => {
     window.sessionStorage.removeItem(`${CHUNK_RELOAD_KEY_PREFIX}FaqPage`);
     expect(reloadOnceForChunkError('FaqPage', reload)).toBe(true);
     expect(reload).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('deriveChunkIdentity', () => {
+  it('从 Chrome/Firefox 错误文案的 chunk URL 取文件名并去掉内容 hash', () => {
+    expect(
+      deriveChunkIdentity(
+        new Error('Failed to fetch dynamically imported module: /assets/VehiclePage-B1a2b3c4.js')
+      )
+    ).toBe('VehiclePage.js');
+    expect(
+      deriveChunkIdentity(
+        'error loading dynamically imported module: https://h/assets/MeetingPage-c0ffee12.css'
+      )
+    ).toBe('MeetingPage.css');
+  });
+
+  it('webpack 数字 chunk id 退化为 chunk:N', () => {
+    expect(deriveChunkIdentity(new Error('Loading chunk 42 failed.'))).toBe('chunk:42');
+  });
+
+  it('没有可用标识时返回 undefined（交给调用方归到 unknown 桶）', () => {
+    expect(deriveChunkIdentity(new Error('Importing a module script failed.'))).toBeUndefined();
+    expect(deriveChunkIdentity(undefined)).toBeUndefined();
   });
 });
