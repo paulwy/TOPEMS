@@ -96,6 +96,15 @@ impl MonitorWindow {
             workflow,
         })
     }
+
+    /// 窗口天数：给了起止就按实际跨度（至少 1 天），否则取调用方默认值。
+    #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
+    fn window_days(&self, default_days: i64) -> f64 {
+        match (self.start, self.end) {
+            (Some(s), Some(e)) => ((e - s).num_seconds() as f64 / 86_400.0).max(1.0),
+            _ => default_days as f64,
+        }
+    }
 }
 
 /// 未加表别名的窗口谓词（`$1`/`$2` 为起止时间，`$3` 为 workflow）。
@@ -107,6 +116,15 @@ macro_rules! window_filter {
         "($1::timestamptz IS NULL OR created_at >= $1) \
          AND ($2::timestamptz IS NULL OR created_at < $2) \
          AND ($3::uuid IS NULL OR workflow_id = $3)"
+    };
+}
+
+/// 同上，但列带 `i.` 别名（用于 `core_workflows LEFT JOIN instances`）。
+macro_rules! instance_window_filter {
+    () => {
+        "($1::timestamptz IS NULL OR i.created_at >= $1) \
+         AND ($2::timestamptz IS NULL OR i.created_at < $2) \
+         AND ($3::uuid IS NULL OR i.workflow_id = $3)"
     };
 }
 
@@ -2055,8 +2073,12 @@ pub async fn get_performance_metrics(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-    Query(_params): Query<StatsQueryParams>,
+    Query(params): Query<StatsQueryParams>,
 ) -> ApiResponse<PerformanceMetrics> {
+    let window = match MonitorWindow::parse(&params) {
+        Ok(w) => w,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -2079,62 +2101,64 @@ pub async fn get_performance_metrics(
         Err((_, message)) => return ApiResponse::bad_request(&message),
     };
 
-    let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE completed_at IS NOT NULL AND {}",
-        scope.sql_predicate("tenant_id", "$1")
+    // 窗口参数占 $1..$3，租户谓词顺延到 $4：`bind_tenant_scope` 只在租户通道追加一个
+    // 末位参数，系统通道走 GUC 谓词不占位，两种通道的编号都不会错位。
+    let win = window_filter!();
+    let tenant_pred = scope.sql_predicate("tenant_id", "$4");
+
+    // 分位数用 percentile_cont 实算：此前 p50/p90/p99 = avg * 0.8 / 1.8 / 3.0，
+    // 三条线只是平均值的缩放，没有任何分布信息。
+    let summary_sql = format!(
+        r#"SELECT
+             COUNT(*) AS total,
+             COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8 AS avg_dur,
+             COALESCE(percentile_cont(0.5) WITHIN GROUP (
+                 ORDER BY EXTRACT(EPOCH FROM (completed_at - started_at))
+             ), 0)::float8 AS p50,
+             COALESCE(percentile_cont(0.9) WITHIN GROUP (
+                 ORDER BY EXTRACT(EPOCH FROM (completed_at - started_at))
+             ), 0)::float8 AS p90,
+             COALESCE(percentile_cont(0.99) WITHIN GROUP (
+                 ORDER BY EXTRACT(EPOCH FROM (completed_at - started_at))
+             ), 0)::float8 AS p99,
+             COUNT(*) FILTER (WHERE status = 'error') AS errors
+           FROM public.core_workflow_instances
+           WHERE completed_at IS NOT NULL AND {win} AND {tenant_pred}"#,
+    );
+    let (total, avg_duration, p50, p90, p99, error_count): (i64, f64, f64, f64, f64, i64) =
+        match sqlx::query_as(sqlx::AssertSqlSafe(summary_sql))
+            .bind(window.start)
+            .bind(window.end)
+            .bind(window.workflow)
+            .bind_tenant_scope(&scope)
+            .fetch_one(&mut db_scope)
+            .await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "performance metrics 聚合查询失败");
+                return ApiResponse::from(TopemsError::Internal("性能指标查询失败".to_string()));
+            }
+        };
+
+    let total_all: i64 = match sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE {win} AND {tenant_pred}"
     )))
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
     .bind_tenant_scope(&scope)
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
-        0
-    });
-
-    let avg_duration: f64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8
-           FROM public.core_workflow_instances WHERE completed_at IS NOT NULL AND {}"#,
-        scope.sql_predicate("tenant_id", "$1")
-    )))
-    .bind_tenant_scope(&scope)
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "avg_duration", "工作流监控按 0 计");
-        0.0
-    });
-
-    let total_all: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE {}",
-        scope.sql_predicate("tenant_id", "$1")
-    )))
-    .bind_tenant_scope(&scope)
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "total_all", "工作流监控按 0 计");
-        0
-    });
-
-    let error_count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'error' AND {}",
-        scope.sql_predicate("tenant_id", "$1")
-    )))
-    .bind_tenant_scope(&scope)
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "error_count", "工作流监控按 0 计");
-        0
-    });
-
-    let error_rate = if total_all > 0 {
-        (error_count as f64 / total_all as f64) * 100.0
-    } else {
-        0.0
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "performance metrics 总量查询失败");
+            return ApiResponse::from(TopemsError::Internal("性能指标查询失败".to_string()));
+        }
     };
 
-    let by_workflow: Vec<WorkflowPerformance> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+    let by_workflow: Vec<WorkflowPerformance> = match sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT w.id::text as workflow_id, w.name as workflow_name,
                   COUNT(i.id) as instance_count,
                   COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0)::float8 as avg_duration_seconds,
@@ -2142,28 +2166,45 @@ pub async fn get_performance_metrics(
                        THEN ROUND((COUNT(*) FILTER (WHERE i.status = 'error')::numeric / COUNT(i.id)::numeric) * 100, 2)
                        ELSE 0 END as error_rate
            FROM public.core_workflows w
-           LEFT JOIN public.core_workflow_instances i ON i.workflow_id = w.id AND {instance_pred}
+           LEFT JOIN public.core_workflow_instances i
+             ON i.workflow_id = w.id
+            AND ({win_inst})
            WHERE {workflow_pred}
            GROUP BY w.id, w.name ORDER BY instance_count DESC LIMIT 20"#,
-        instance_pred = scope.sql_predicate("i.tenant_id", "$1"),
-        workflow_pred = scope.sql_predicate("w.tenant_id", "$1")
+        win_inst = instance_window_filter!(),
+        workflow_pred = scope.sql_predicate("w.tenant_id", "$4"),
     )))
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "performance metrics by_workflow 查询失败");
+            return ApiResponse::from(TopemsError::Internal("性能指标查询失败".to_string()));
+        }
+    };
+
+    let error_rate = if total_all > 0 {
+        (error_count as f64 / total_all as f64) * 100.0
+    } else {
+        0.0
+    };
+    // 吞吐按窗口天数算；未指定窗口时沿用旧默认的 30 天，不再写死 `total / 30`。
+    let days = window.window_days(30);
+    let throughput_per_day = total as f64 / days;
 
     ApiResponse::success(
         PerformanceMetrics {
             total_instances: total,
             avg_duration_seconds: avg_duration,
-            p50_duration_seconds: avg_duration * 0.8,
-            p90_duration_seconds: avg_duration * 1.8,
-            p99_duration_seconds: avg_duration * 3.0,
-            throughput_per_day: if total > 0 { total as f64 / 30.0 } else { 0.0 },
+            p50_duration_seconds: p50,
+            p90_duration_seconds: p90,
+            p99_duration_seconds: p99,
+            throughput_per_day,
             error_rate,
             by_workflow,
         },
@@ -2207,8 +2248,12 @@ pub async fn get_sla_compliance(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-    Query(_params): Query<StatsQueryParams>,
+    Query(params): Query<StatsQueryParams>,
 ) -> ApiResponse<SlaCompliance> {
+    let window = match MonitorWindow::parse(&params) {
+        Ok(w) => w,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -2231,53 +2276,34 @@ pub async fn get_sla_compliance(
         Err((_, message)) => return ApiResponse::bad_request(&message),
     };
 
-    let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE {}",
-        scope.sql_predicate("tenant_id", "$1")
-    )))
-    .bind_tenant_scope(&scope)
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "total", "工作流监控按 0 计");
-        0
-    });
+    let win = window_filter!();
+    let tenant_pred = scope.sql_predicate("tenant_id", "$4");
 
-    let completed: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'completed' AND {}",
-        scope.sql_predicate("tenant_id", "$1")
-    )))
-    .bind_tenant_scope(&scope)
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "completed", "工作流监控按 0 计");
-        0
-    });
-
-    let error: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'error' AND {}",
-        scope.sql_predicate("tenant_id", "$1")
-    )))
-    .bind_tenant_scope(&scope)
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "error", "工作流监控按 0 计");
-        0
-    });
-
-    let rejected: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'rejected' AND {}",
-        scope.sql_predicate("tenant_id", "$1")
-    )))
-    .bind_tenant_scope(&scope)
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "rejected", "工作流监控按 0 计");
-        0
-    });
+    // 一次聚合代替 4 次 COUNT；失败即 5xx，不再「按 0 计」。
+    let summary_sql = format!(
+        r#"SELECT
+             COUNT(*) AS total,
+             COUNT(*) FILTER (WHERE status = 'completed') AS completed,
+             COUNT(*) FILTER (WHERE status = 'error') AS errors,
+             COUNT(*) FILTER (WHERE status = 'rejected') AS rejected
+           FROM public.core_workflow_instances
+           WHERE {win} AND {tenant_pred}"#,
+    );
+    let (total, completed, error, rejected): (i64, i64, i64, i64) =
+        match sqlx::query_as(sqlx::AssertSqlSafe(summary_sql))
+            .bind(window.start)
+            .bind(window.end)
+            .bind(window.workflow)
+            .bind_tenant_scope(&scope)
+            .fetch_one(&mut db_scope)
+            .await
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(error = %e, "sla 汇总查询失败");
+                return ApiResponse::from(TopemsError::Internal("SLA 统计查询失败".to_string()));
+            }
+        };
 
     let compliance_rate = if total > 0 {
         (completed as f64 / total as f64) * 100.0
@@ -2285,7 +2311,30 @@ pub async fn get_sla_compliance(
         0.0
     };
 
-    let by_workflow: Vec<WorkflowSla> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+    // 平均超时分钟：完成时间晚于截止时间的任务，超过部分取平均（窗口按任务创建时间）。
+    let avg_overdue_minutes: f64 = match sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - due_time)) / 60), 0)::float8
+           FROM public.core_workflow_tasks
+           WHERE completed_at IS NOT NULL AND due_time IS NOT NULL
+             AND completed_at > due_time
+             AND ($1::timestamptz IS NULL OR created_at >= $1)
+             AND ($2::timestamptz IS NULL OR created_at < $2)
+             AND {tenant_pred}"#,
+    )))
+    .bind(window.start)
+    .bind(window.end)
+    .bind_tenant_scope(&scope)
+    .fetch_one(&mut db_scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "sla 超时统计查询失败");
+            return ApiResponse::from(TopemsError::Internal("SLA 统计查询失败".to_string()));
+        }
+    };
+
+    let by_workflow: Vec<WorkflowSla> = match sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT w.id::text as workflow_id, w.name as workflow_name,
                   COUNT(i.id) as total_instances,
                   COUNT(*) FILTER (WHERE i.status = 'completed') as compliant_count,
@@ -2294,31 +2343,45 @@ pub async fn get_sla_compliance(
                        THEN ROUND((COUNT(*) FILTER (WHERE i.status = 'completed')::numeric / COUNT(i.id)::numeric) * 100, 2)
                        ELSE 0 END as compliance_rate
            FROM public.core_workflows w
-           LEFT JOIN public.core_workflow_instances i ON i.workflow_id = w.id AND {instance_pred}
+           LEFT JOIN public.core_workflow_instances i
+             ON i.workflow_id = w.id
+            AND ({win_inst})
            WHERE {workflow_pred}
            GROUP BY w.id, w.name ORDER BY total_instances DESC LIMIT 20"#,
-        instance_pred = scope.sql_predicate("i.tenant_id", "$1"),
-        workflow_pred = scope.sql_predicate("w.tenant_id", "$1")
+        win_inst = instance_window_filter!(),
+        workflow_pred = scope.sql_predicate("w.tenant_id", "$4"),
     )))
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "sla by_workflow 查询失败");
+            return ApiResponse::from(TopemsError::Internal("SLA 统计查询失败".to_string()));
+        }
+    };
 
-    let by_status: Vec<StatusCount> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT status, COUNT(*) as count FROM public.core_workflow_instances WHERE {} GROUP BY status ORDER BY count DESC",
-        scope.sql_predicate("tenant_id", "$1")
+    let by_status: Vec<StatusCount> = match sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT status, COUNT(*) as count FROM public.core_workflow_instances
+          WHERE {win} AND {tenant_pred} GROUP BY status ORDER BY count DESC"
     )))
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
     .bind_tenant_scope(&scope)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "by_status", "工作流监控按空列表返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "sla by_status 查询失败");
+            return ApiResponse::from(TopemsError::Internal("SLA 统计查询失败".to_string()));
+        }
+    };
 
     ApiResponse::success(
         SlaCompliance {
@@ -2327,7 +2390,7 @@ pub async fn get_sla_compliance(
                 sla_compliant: completed,
                 sla_violated: error + rejected,
                 compliance_rate,
-                avg_overdue_minutes: 0.0,
+                avg_overdue_minutes,
             },
             by_workflow,
             by_status,
@@ -2737,6 +2800,23 @@ mod window_tests {
             Err(e) => e,
         };
         assert!(err.contains("start_date"), "错误应指明字段: {err}");
+    }
+
+    #[test]
+    fn window_days_follows_range_with_floor() {
+        let w = parse_ok(&params(Some("2026-12-01"), Some("2026-12-11"), None));
+        assert!((w.window_days(30) - 10.0).abs() < 1e-9, "应为 10 天跨度");
+        let same_day = parse_ok(&params(Some("2026-12-01"), None, None));
+        assert!(
+            (same_day.window_days(30) - 30.0).abs() < 1e-9,
+            "缺一端时取默认值"
+        );
+        let one = parse_ok(&params(
+            Some("2026-12-01"),
+            Some("2026-12-01T06:00:00Z"),
+            None,
+        ));
+        assert!((one.window_days(30) - 1.0).abs() < 1e-9, "不足一天按 1 天");
     }
 
     #[test]
