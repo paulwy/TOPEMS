@@ -283,7 +283,7 @@ export const BomPage: React.FC = () => {
                   fontSize: designTokens.typography.fontSize.scale['0.875rem'],
                 }}
               >
-                {t('pdm.bom_page.e1')}
+                {t('pdm.bom_page.e12')}
               </Typography>
               <Typography
                 variant='h5'
@@ -610,7 +610,7 @@ export const BomPage: React.FC = () => {
         maxWidth='sm'
         fullWidth
       >
-        <DialogTitle>{t('pdm.bom_page.e1')}</DialogTitle>
+        <DialogTitle>{t('pdm.bom_page.m5')}</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, mt: 2 }}>
             <FormControl fullWidth>

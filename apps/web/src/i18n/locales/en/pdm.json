@@ -28,6 +28,7 @@
       "e1": "Variances found: added {{v1}} items, removed {{v2}} items, modified {{v3}} items",
       "e2": "Activate Version",
       "e11": "Start Comparison",
+      "e12": "Total BOM Versions",
       "m1": "BOM version activated",
       "m5": "BOM Comparison",
       "m6": "BOM Management",
