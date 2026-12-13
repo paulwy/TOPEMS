@@ -504,7 +504,11 @@
       "finance-consolidation-reports_desc": "合并报表中心",
       "finance-budget-detail_desc": "预算明细",
       "finance-loans": "借款管理",
-      "finance-loans_desc": "员工借款申请、审批、放款与还款"
+      "finance-loans_desc": "员工借款申请、审批、放款与还款",
+      "finance-audit-v52": "智能审计",
+      "finance-audit-v52_desc": "审计规则、审计发现处置、异常检测与实时预警",
+      "finance-decision-v60": "智能决策中心",
+      "finance-decision-v60_desc": "决策模拟、智能预警与智能调度"
     }
   },
   "gis": {
