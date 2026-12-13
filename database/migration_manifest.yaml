@@ -4392,6 +4392,12 @@ pending_forward_patches:
     effect: "1) qms.qa_quality_issues 新增 approval_instance_id uuid（可空，指向 public.core_workflow_instances.id），不复制审批状态——权威状态留在 Flow 侧，避免两处各写各的；2) 建部分索引 (approval_instance_id) WHERE approval_instance_id IS NOT NULL，用于按实例反查问题（补偿/对账）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 ADD COLUMN IF NOT EXISTS + CREATE INDEX IF NOT EXISTS + COMMENT ON COLUMN，幂等可重放。"
     note: "此前 POST /issues/{id}/approval/start 建完 Flow 实例什么都不记，approval/approve|reject 直接回一个编出来的 approval_status，三端都查不到「这个问题批过没有、批的是哪张单」。本迁移只加指针，NULL=从未发起。应用后回填 ledger_evidence 与 sha384。"
+  - version: "20261213152141"
+    file: "database/migrations/20261213152141_doc_workspace_item_sort_order.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-13 新增，账本待前移）。纯加列，本地 --check 走 validate 口径；应用后由 CI db-tests 在按 head 重建的库上验证。"
+    effect: "给 public.core_doc_workspace_items 加 sort_order INTEGER NOT NULL DEFAULT 0，让 POST /api/core/doc/workspaces/{id}/sort 能把排序写回；读侧按 ORDER BY sort_order, created_at 兜底。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 ADD COLUMN IF NOT EXISTS + COMMENT ON COLUMN。"
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
