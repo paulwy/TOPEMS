@@ -318,7 +318,7 @@
 
 - `status-apply` — `python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status`
 - `status-closure` — `python3 scripts/audit-status-flow-closure.py --check`
-- `status-dead-columns` — `python3 scripts/gen-status-dead-column-report.py --check`
+- `status-dead-columns` — `if [ -z "$STATUS_DEAD_COLUMNS_DSN" ] && [ -f .env ]; then`
 - `status-legacy-schema` ⛁ — `DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"`
 - `status-default-conflict` — `python3 scripts/audit-status-default-conflict.py --check`
 - `wms-lock-budget` ⛁ — `DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"`
