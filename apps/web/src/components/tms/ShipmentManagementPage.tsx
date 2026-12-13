@@ -146,7 +146,7 @@ export default function ShipmentManagementPage() {
       subtitle={i18n.t('tms.shipment_management_page.k19')}
       columns={columns}
       data={[]}
-      emptyMessage={i18n.t('pages.shipment_management_page.k1')}
+      emptyMessage={i18n.t('templates.list_page_template.k0')}
       headerContent={<StatusLegend />}
       globalSearch={{
         fields: [
