@@ -102,7 +102,7 @@
 
 ### database rls security（1 条）
 
-- `rls-permissions` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E "^scripts/db/|^database/migrations/" || true)`
+- `rls-permissions` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^scripts/db/|^database/migrations/' || true)`
 
 ### database rls tenant（2 条）
 
