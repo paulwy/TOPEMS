@@ -16,7 +16,7 @@
 //   absent      —— 该 sha 上从来没有 ci-fast（路径过滤的纯文档 PR，见 K51）→ 只 WARN
 //
 // 基线：`--since`（默认 SINCE_DEFAULT）之前的合入只统计、不判红——检测从建立那天开始，
-// 历史条目已在本文件 K63 里按时间戳登记，不假装它们不存在。
+// 历史条目已在本文件 K66 里按时间戳登记，不假装它们不存在。
 //
 // 退出码：0 = 通过；1 = 存在 unrecorded / early；2 = 读不到（无 token / 403 / 网络），SKIP 不等于绿。
 //
@@ -29,7 +29,7 @@ import { execFileSync } from 'node:child_process';
 
 const LEDGER = 'docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md';
 const REQUIRED = 'ci-fast';
-// 检测生效基线：此前的合入只统计不判红（历史条目见本文件 K63）
+// 检测生效基线：此前的合入只统计不判红（历史条目见本文件 K66）
 const SINCE_DEFAULT = '2026-12-13T03:00:00Z';
 
 function parseArgs(argv) {
@@ -130,7 +130,11 @@ function classify(pr, checks, ledgerText) {
   const run = runAtMerge(checks, pr.mergedAt);
   const anyRun = (checks || []).filter((c) => c.name === REQUIRED);
   if (!run) {
-    if (anyRun.length) return { kind: 'early', conclusion: 'absent-at-merge', recorded };
+    if (anyRun.length) {
+      // 合入时该 PR 的 ci-fast 还没起跑（合完才跑）。留痕即放行，否则按 early 判红。
+      if (recorded) return { kind: 'recorded', conclusion: 'absent-at-merge', recorded };
+      return { kind: 'early', conclusion: 'absent-at-merge', recorded };
+    }
     return { kind: 'absent', conclusion: null, recorded };
   }
   const conclusion = run.conclusion || run.status || 'unknown';
@@ -138,10 +142,14 @@ function classify(pr, checks, ledgerText) {
   // 只有「合入前就已 completed」的 success 才算 green；合完才 success 正是本台账要抓的 early。
   const doneByMerge = Boolean(run.completedAt) && run.completedAt <= pr.mergedAt;
   if (conclusion === 'success' && doneByMerge) return { kind: 'green', conclusion, recorded };
-  if (conclusion === 'success' && !doneByMerge) {
-    return { kind: 'early', conclusion: `success@${run.completedAt || 'unknown'}（合入后才出）`, recorded };
+  if (!doneByMerge) {
+    // 合入时还没出结论。这里的结论串只是「合入那一刻的状态」，留痕与否决定它是 recorded 还是 early。
+    const at = conclusion === 'success'
+      ? `success@${run.completedAt || 'unknown'}（合入后才出）`
+      : `${run.status || 'running'}@merge`;
+    if (recorded) return { kind: 'recorded', conclusion: at, recorded };
+    return { kind: 'early', conclusion: at, recorded };
   }
-  if (!doneByMerge) return { kind: 'early', conclusion: `${run.status || 'running'}@merge`, recorded };
   if (recorded) return { kind: 'recorded', conclusion, recorded };
   return { kind: 'unrecorded', conclusion, recorded };
 }
@@ -195,9 +203,16 @@ function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail
     const tail = r.beforeBaseline ? '（早于基线，仅统计）' : '';
     console.log(`  ${KIND_MARK[r.kind]} #${r.number} ${r.kind}${describe(r)}${tail}`);
   }
-  const bad = [...unrecorded, ...early, ...unknown];
-  if (bad.length) {
-    console.log(`FAIL：${bad.length} 个 PR 在 required check 未绿时合入且未留痕 → ${bad.map((r) => `#${r.number}`).join(', ')}`);
+  if (unrecorded.length) {
+    console.log(`FAIL：${unrecorded.length} 个 PR 在 required check 非绿时合入、台账无记录 → ${unrecorded.map((r) => `#${r.number}`).join(', ')}`);
+  }
+  if (early.length) {
+    console.log(`FAIL：${early.length} 个 PR 合入时 required 还没出结论、台账无记录 → ${early.map((r) => `#${r.number}`).join(', ')}`);
+  }
+  if (unknown.length) {
+    console.log(`FAIL：${unknown.length} 个 PR 读不到 mergedAt，无法判断合入时刻 → ${unknown.map((r) => `#${r.number}`).join(', ')}`);
+  }
+  if (unrecorded.length + early.length) {
     console.log(`  修法：按 ${LEDGER} 的表格补一行（时间 / #PR / 身份 / 原因 / 合并 commit），原因写清为什么不能等绿。`);
   }
   if (absent.length) {
@@ -207,7 +222,7 @@ function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail
   if (!fail) {
     console.log(`PASS：基线（${opts.since}）以来 ${scoped.length} 个合入满足「required 绿 或 已留痕」`
       + `（绿 ${counts.green} / 留痕 ${counts.recorded} / absent ${counts.absent}）`);
-    if (historical) console.log(`  另有 ${historical} 个早于基线的合入只统计不判红（历史条目见本文件 K63）`);
+    if (historical) console.log(`  另有 ${historical} 个早于基线的合入只统计不判红（历史条目见本文件 K66）`);
   }
 }
 
@@ -245,14 +260,14 @@ function selftest() {
 
   probe('ci-fast 绿 → 放行', { prs: [pr], checks: { [sha]: [at('3', 'success')] }, ...base }, {}, 0, 'PASS');
   probe('非绿 + 台账有记录 → 放行', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '| 2026-12-13 | #100 | paulwy | 宿主 checkout 超时 | abc |' }, {}, 0, 'PASS');
-  probe('非绿 + 台账无记录 → 判红', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ...base }, {}, 1, '未留痕');
+  probe('非绿 + 台账无记录 → 判红', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ...base }, {}, 1, '台账无记录');
   probe('合入时还在跑（未出结论）→ 判红', { prs: [pr], checks: { [sha]: [{ name: 'ci-fast', status: 'in_progress', conclusion: null, startedAt: '2026-12-13T03:50:00Z', completedAt: null }] }, ...base }, {}, 1, '未出结论');
   probe('合完才出现 ci-fast → 判红（early）', { prs: [pr], checks: { [sha]: [at('5', 'success')] }, ...base }, {}, 1, '未出结论');
   probe('合入前最后一次绿、合完又红 → 放行（不回溯）', { prs: [pr], checks: { [sha]: [at('3', 'success'), at('6', 'failure')] }, ...base }, {}, 0, 'PASS');
   probe('该 sha 从未有 ci-fast → 只 WARN', { prs: [pr], checks: { [sha]: [] }, ...base }, {}, 0, 'WARN');
   probe('--strict-absent 下无 ci-fast → 判红', { prs: [pr], checks: { [sha]: [] }, ...base }, { strictAbsent: true }, 1, 'FAIL');
   probe('早于基线的带红合入 → 只统计', { prs: [{ ...pr, mergedAt: '2026-12-01T00:00:00Z' }], checks: { [sha]: [at('3', 'failure')] }, ...base }, { since: '2026-12-10T00:00:00Z' }, 0, '仅统计');
-  probe('台账只记了 #1000 不能顶 #100', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '#1000 是另一个 PR' }, {}, 1, '未留痕');
+  probe('台账只记了 #1000 不能顶 #100', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '#1000 是另一个 PR' }, {}, 1, '台账无记录');
   probe('合入前起跑、合入后才 success → 判红（early）', {
     prs: [pr],
     checks: { [sha]: [{ name: 'ci-fast', status: 'completed', conclusion: 'success', startedAt: '2026-12-13T03:50:00Z', completedAt: '2026-12-13T04:10:00Z' }] },
@@ -264,7 +279,17 @@ function selftest() {
     ...base,
   }, {}, 0, 'PASS');
   probe('mergedAt 缺失 → 判红（unknown，不当基线前放掉）', { prs: [{ number: 100, headSha: sha }], checks: { [sha]: [at('3', 'success')] }, ...base }, {}, 1, '读不到 mergedAt');
-  probe('台账只在现象段提到 #100 → 不算留痕', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '现象：#100 当时是红的，后来才补。' }, {}, 1, '未留痕');
+  probe('台账只在现象段提到 #100 → 不算留痕', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '现象：#100 当时是红的，后来才补。' }, {}, 1, '台账无记录');
+  probe('合入时还在跑 + 台账有记录 → 放行', {
+    prs: [pr],
+    checks: { [sha]: [{ name: 'ci-fast', status: 'in_progress', conclusion: null, startedAt: '2026-12-13T03:50:00Z', completedAt: null }] },
+    ledger: '| 2026-12-13 | #100 | paulwy | 宿主回收导致 required 未出结论 | abc |',
+  }, {}, 0, '已留痕');
+  probe('合完才起跑 + 台账有记录 → 放行', {
+    prs: [pr],
+    checks: { [sha]: [{ name: 'ci-fast', status: 'queued', conclusion: null, startedAt: '2026-12-13T05:00:00Z', completedAt: null }] },
+    ledger: '| 2026-12-13 | #100 | paulwy | 合入后 runner 才空出来 | abc |',
+  }, {}, 0, '已留痕');
   probe('台账表格行 #100 → 算留痕', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '| 2026-12-13 | #100 | paulwy | 宿主超时 | abc |' }, {}, 0, 'PASS');
 
   if (fails) { console.log(`[merge-bypass-ledger selftest] SELFTEST FAIL（${fails} 项）`); return 1; }
@@ -312,15 +337,17 @@ async function main() {
   }
 
   const checks = {};
-  for (const pr of prs) {
+  // 按 head sha 去重：同一 sha 对应多个 PR（revert/reopen）时不重复拉 check-runs。
+  for (const sha of [...new Set(prs.map((p) => p.headSha).filter(Boolean))]) {
+    const pr = prs.find((p) => p.headSha === sha);
     try {
-      const raw = await gh(`/repos/${repo}/commits/${pr.headSha}/check-runs?per_page=100&filter=all`, tok);
-      checks[pr.headSha] = (raw.check_runs || []).map((c) => ({
+      const raw = await gh(`/repos/${repo}/commits/${sha}/check-runs?per_page=100&filter=all`, tok);
+      checks[sha] = (raw.check_runs || []).map((c) => ({
         name: c.name, status: c.status, conclusion: c.conclusion, startedAt: c.started_at, completedAt: c.completed_at,
       }));
     } catch (e) {
-      if (e.status === 404) { checks[pr.headSha] = []; continue; }
-      console.error(`SKIP：读 #${pr.number}（${pr.headSha.slice(0, 9)}）的 check-runs 失败（${e.message}）`);
+      if (e.status === 404) { checks[sha] = []; continue; }
+      console.error(`SKIP：读 #${pr.number}（${sha.slice(0, 9)}）的 check-runs 失败（${e.message}）`);
       process.exit(2);
     }
   }
