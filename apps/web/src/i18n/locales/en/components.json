@@ -1702,6 +1702,7 @@
   "components.pagination.page": "Page",
   "components.data_table.empty_description": "The list is currently empty.",
   "components.stat_tile.vs_last_month": "vs last month",
+  "components.metric_card.vs_last_period": "vs last period",
   "components.empty_state.search_title": "No Results Found",
   "components.empty_state.data_title": "No Records Found",
   "components.loading_overlay.label": "Loading...",

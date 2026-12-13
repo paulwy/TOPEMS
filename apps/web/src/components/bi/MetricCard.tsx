@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { useCountUp, countUpEasings } from '@/hooks/useCountUp';
 import { designTokens } from '@topems/tokens';
+import i18n from '@/i18n';
 
 interface SparklineProps {
   data: number[];
@@ -504,7 +505,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
                     fontSize: designTokens.typography.fontSize.scale['0.7rem'],
                   }}
                 >
-                  vs last period
+                  {i18n.t('components.metric_card.vs_last_period')}
                 </Typography>
               ) : null}
             </Box>
