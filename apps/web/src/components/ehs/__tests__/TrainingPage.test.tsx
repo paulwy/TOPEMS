@@ -48,6 +48,7 @@ vi.mock('@/i18n', () => {
     'ehs.training.k85': '培训计划',
     'ehs.training.k86': '管理培训计划',
     'ehs.training_page.plan_2': '培训计划',
+    'ehs.training_page.k0': '有效证书',
     'ehs.training_page.training_records': '培训记录',
     'ehs.training_page.training_certificates': '培训证书',
   };
