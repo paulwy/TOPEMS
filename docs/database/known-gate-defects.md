@@ -617,3 +617,11 @@
 - **判定法**：`gh run view <run> --json jobs` 里看 `ci-fast` / `Quality Gate` 的失败步骤输出——若 `FAIL` 行只由 `=cancelled` 组成、没有 `=failure`，即为本条；真红一定伴随至少一个 `=failure`。
 - **处置**：两处聚合改为 `failure → 红`；`cancelled` 过半（`count*2 >= total`）→ 红（整轮报废，不能代表跑过）；少量 `cancelled` → WARN 后放行，并在 step summary 写明「未判定，合并闸门仍由 `pr-merge.sh` 的 `cancelled` 语义把关」。`ci-fast` 的 `needs` 读到 0 条时直接红（判据根缺失）。
 - **边界**：本改动只改「怎么读结论」，不改「结论怎么产生」。`cancelled` 放行的前提是 `main` / nightly 会重跑这批轻量门禁；若某条门禁长期只能靠 PR 触发，它被取消时仍应人工重跑，不要当成绿。
+
+## K63 有 run、0 个 job、永久 `pending`：整轮从未被调度，`ci-fast` 永远不会产出 — OPEN（2026-12-13 登记）
+
+- **现象**：`#1615` 的 CI run `49060478834` 于 `2026-12-13T03:14:21Z` 创建，`updated_at` 停在 `03:14:22Z`，`status=pending`、`conclusion=null`、`/jobs` 返回 **0 条**，两小时不动；`#1563` 的 run `49038497329` 自 `23:09:48Z` 起 `in_progress`，同样迟迟没有 job 落地。两条 PR 的 `pr-merge.sh --ci-state` 恒为 `state=incomplete missing=ci-fast`——因为整轮压根没被调度，`ci-fast` 不会产生，分支保护永远 BLOCKED。
+- **已排除**：不是 fork（`head_repository` 就是 `paulwy/TOPEMS`）；不是容量（同刻仓库全局 `queued=3`、`pending=3`，`main` 的 run `49062819559` 同时段正常跑完）；不是并发组残留（对 `#1615` 先 `gh run cancel` 再 rerun，旧 run 已 `cancelled`，组已释放）；不是 PR 本身坏了（`close`→`reopen` 生成新 run `49066792058`，仍是 0 job `pending`）。
+- **判定法**：`gh api repos/<owner>/<repo>/actions/runs/<id> --jq '{status,conclusion}'` 与 `.../runs/<id>/jobs` 并用——`status=pending`、`conclusion=null`、jobs 数为 0，且持续时间超过 10 分钟，即本条。对照：正常排队态是 `queued` 且**已经带 job 条目**（job 处于 `queued`）。0 job 说明 workflow 解析/调度这一层没过去，与 runner 无关。
+- **处置**：按 `cancel → rerun → close/reopen` 三级依次试；三级都无效只能等 GitHub 侧自愈（本次两轮均未自愈），并让作者推一个新 commit 触发第 4 条路径。**不得**把它当绿，也不得用 `--admin` 绕过——`pr-merge.sh` 已把它归 `incomplete`，语义正确，问题在调度不在判据。
+- **边界**：本条目只登记现象与排查路径，没有自动化兜底。若后续再出现第三条同类轮次，应考虑在 PR 守望里加一条「`pending` 且 0 job 超 10 分钟即告警」的探测，而不是继续人工盯。
