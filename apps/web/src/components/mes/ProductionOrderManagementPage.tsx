@@ -219,7 +219,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
                 >
-                  {i18n.t('pages.production_order_management_page.k0')}
+                  {i18n.t('mes.production_order_management_page.stat_pending')}
                 </Typography>
                 <Typography
                   variant='h5'
@@ -241,7 +241,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
                 >
-                  {i18n.t('pages.production_order_management_page.k1')}
+                  {i18n.t('mes.production_order_management_page.stat_released')}
                 </Typography>
                 <Typography
                   variant='h5'
@@ -263,7 +263,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
                 >
-                  {i18n.t('pages.production_order_management_page.k2')}
+                  {i18n.t('mes.production_order_management_page.stat_in_progress')}
                 </Typography>
                 <Typography
                   variant='h5'
@@ -285,7 +285,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
                 >
-                  {i18n.t('pages.production_order_management_page.k3')}
+                  {i18n.t('mes.production_order_management_page.stat_completed')}
                 </Typography>
                 <Typography
                   variant='h5'
@@ -307,7 +307,7 @@ const ProductionOrderManagementPage: React.FC = () => {
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
                 >
-                  {i18n.t('pages.production_order_management_page.k4')}
+                  {i18n.t('mes.production_order_management_page.stat_total')}
                 </Typography>
                 <Typography
                   variant='h5'
