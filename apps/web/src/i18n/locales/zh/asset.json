@@ -79,7 +79,7 @@
   "asset.depreciation_page.hint": "提示",
   "asset.depreciation_page.please_select": "请选择",
   "asset.depreciation_page.depreciate": "计提折旧",
-  "asset.depreciation_page.total_assets": "总计assets",
+  "asset.depreciation_page.total_assets": "资产总计",
   "asset.depreciation_page.asset_value": "资产值",
   "asset.depreciation_page.accumulated_depreciation": "累计折旧",
   "asset.depreciation_page.monthly_depreciation": "月折旧",
