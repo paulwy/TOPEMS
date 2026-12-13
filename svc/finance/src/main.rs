@@ -8,10 +8,11 @@ pub mod modules;
 pub mod services;
 pub mod shared;
 
-use axum::routing::get;
+use axum::{routing::get, Router};
 use utoipa::OpenApi;
 
 use crate::models::*;
+use crate::modules::finance_plugin::plugin_health_check;
 use crate::modules::settlement_center::models as settlement_models;
 use crate::modules::*;
 use crate::shared::AppState;
@@ -226,7 +227,7 @@ async fn main() -> anyhow::Result<()> {
 
     // 业务路由
     let protected_routes = modules::create_routes()
-        .with_state(state)
+        .with_state(state.clone())
         .layer(axum::middleware::from_fn_with_state(
             ctx.db.clone(),
             topems_shared_auth::tenant_middleware(),
@@ -246,7 +247,17 @@ async fn main() -> anyhow::Result<()> {
         }),
     );
 
-    let app = build_application(&ctx, &config, public_routes, protected_routes, openapi_json);
+    let mut app = build_application(&ctx, &config, public_routes, protected_routes, openapi_json);
+
+    // 插件健康检查挂根级公共路由：`/api/plugins/health` 不带 finance 前缀，
+    // 且不需要租户/Claims（注册中心探测不带令牌）。挂进 modules::create_routes()
+    // 会同时拿到 `/api/finance` / `/api/core/finance/v1` 前缀并套上 tenant_middleware。
+    // 形态与 analytics 一致：Router::new() 直接声明全路径，route-graph 才能识别为根级。
+    let stateful_public = Router::new()
+        .route("/api/plugins/health", get(plugin_health_check))
+        .with_state(state);
+
+    app.router = app.router.merge(stateful_public);
 
     // D6：事件发布重试后台任务——周期扫描 Redis ZSET 到期项重发，成功 ZREM。
     // finance 全部为 typed 通道（存完整 payload 直重发），无 searchable 重建需求，闭包返回 None。

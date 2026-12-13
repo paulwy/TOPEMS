@@ -13,6 +13,7 @@ pub mod decision_v60;
 pub mod event_routes;
 pub mod expense_limits;
 pub mod expense_status;
+pub mod finance_plugin;
 pub mod finance_snapshot_status;
 pub mod financial_report_status;
 pub mod financial_reports;
@@ -137,6 +138,9 @@ pub struct AuxQueryParams {
     pub end_date: Option<DateTime<Utc>>,
 }
 
+// 看板取数统一命中 finance schema 下的正式业务表。旧版空壳表 `vouchers` /
+// `receivables` / `payables` / `core_finance_approval_workflows` 仅为占位结构，
+// 没有真实数据；继续计数会让看板卡片与图表全部显示 0。
 async fn count_table_with_tenant(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
@@ -146,7 +150,7 @@ async fn count_table_with_tenant(
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
     let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {}",
+        "SELECT COUNT(*) FROM {} WHERE deleted_at IS NULL",
         table
     )))
     .fetch_one(&mut scope)
@@ -165,7 +169,7 @@ async fn count_table_with_tenant_and_status(
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
     let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {} WHERE status::text = $1",
+        "SELECT COUNT(*) FROM {} WHERE deleted_at IS NULL AND status::text = $1",
         table
     )))
     .bind(status)
@@ -184,7 +188,7 @@ async fn sum_table_with_tenant(
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
     let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {}",
+        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {} WHERE deleted_at IS NULL",
         table
     )))
     .fetch_one(&mut scope)
@@ -193,18 +197,39 @@ async fn sum_table_with_tenant(
     Ok(result)
 }
 
-async fn sum_overdue_with_tenant(
+/// 逾期应收：已到期且尚未收清（`received_amount < amount`）。
+///
+/// 应收台账的 `status` 是 active/inactive/archived 档案态，并非收清态；
+/// 旧版按 `status = 'unpaid'` 过滤永远匹配不到行，逾期金额恒为 0。
+async fn sum_overdue_receivables(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
-    table: &str,
     _tenant_id: Option<Uuid>,
 ) -> Result<i64, sqlx::Error> {
-    // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
     let mut scope = db.scope_with(txn).await?;
-    let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {} WHERE due_date < NOW() AND status = 'unpaid'",
-        table
-    )))
+    let result = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        "SELECT COALESCE(SUM(amount), 0)::bigint FROM finance.erp_receivables \
+         WHERE deleted_at IS NULL AND due_date < NOW() \
+         AND COALESCE(received_amount, 0) < amount",
+    ))
+    .fetch_one(&mut scope)
+    .await?;
+    scope.commit().await?;
+    Ok(result)
+}
+
+/// 逾期应付：已到期且尚未付清（`paid_amount < amount`）。
+async fn sum_overdue_payables(
+    db: &Db,
+    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    _tenant_id: Option<Uuid>,
+) -> Result<i64, sqlx::Error> {
+    let mut scope = db.scope_with(txn).await?;
+    let result = sqlx::query_scalar(sqlx::AssertSqlSafe(
+        "SELECT COALESCE(SUM(amount), 0)::bigint FROM finance.erp_payables \
+         WHERE deleted_at IS NULL AND due_date < NOW() \
+         AND COALESCE(paid_amount, 0) < amount",
+    ))
     .fetch_one(&mut scope)
     .await?;
     scope.commit().await?;
@@ -2496,35 +2521,59 @@ pub async fn get_dashboard_handler(
     }
 
     let total_vouchers = dash!(
-        count_table_with_tenant(&state.db, txn, "vouchers", tenant_id),
+        count_table_with_tenant(&state.db, txn, "finance.core_finance_vouchers", tenant_id),
         "total_vouchers"
     );
     let draft_vouchers = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "draft"),
+        count_table_with_tenant_and_status(
+            &state.db,
+            txn,
+            "finance.core_finance_vouchers",
+            tenant_id,
+            "draft"
+        ),
         "draft_vouchers"
     );
     let submitted_vouchers = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "submitted"),
+        count_table_with_tenant_and_status(
+            &state.db,
+            txn,
+            "finance.core_finance_vouchers",
+            tenant_id,
+            "submitted"
+        ),
         "submitted_vouchers"
     );
     let approved_vouchers = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "approved"),
+        count_table_with_tenant_and_status(
+            &state.db,
+            txn,
+            "finance.core_finance_vouchers",
+            tenant_id,
+            "approved"
+        ),
         "approved_vouchers"
     );
     let posted_vouchers = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "posted"),
+        count_table_with_tenant_and_status(
+            &state.db,
+            txn,
+            "finance.core_finance_vouchers",
+            tenant_id,
+            "posted"
+        ),
         "posted_vouchers"
     );
 
     let total_payments = dash!(
-        count_table_with_tenant(&state.db, txn, "core_finance_payments", tenant_id),
+        count_table_with_tenant(&state.db, txn, "finance.core_finance_payments", tenant_id),
         "total_payments"
     );
     let pending_payments = dash!(
         count_table_with_tenant_and_status(
             &state.db,
             txn,
-            "core_finance_payments",
+            "finance.core_finance_payments",
             tenant_id,
             "pending"
         ),
@@ -2532,30 +2581,31 @@ pub async fn get_dashboard_handler(
     );
 
     let total_receivables = dash!(
-        sum_table_with_tenant(&state.db, txn, "receivables", tenant_id),
+        sum_table_with_tenant(&state.db, txn, "finance.erp_receivables", tenant_id),
         "total_receivables"
     );
     let overdue_receivables = dash!(
-        sum_overdue_with_tenant(&state.db, txn, "receivables", tenant_id),
+        sum_overdue_receivables(&state.db, txn, tenant_id),
         "overdue_receivables"
     );
 
     let total_payables = dash!(
-        sum_table_with_tenant(&state.db, txn, "payables", tenant_id),
+        sum_table_with_tenant(&state.db, txn, "finance.erp_payables", tenant_id),
         "total_payables"
     );
     let overdue_payables = dash!(
-        sum_overdue_with_tenant(&state.db, txn, "payables", tenant_id),
+        sum_overdue_payables(&state.db, txn, tenant_id),
         "overdue_payables"
     );
 
+    // 待审批：已提交、等待审核的凭证（旧版统计从未落地的 approval_workflows 空壳表）。
     let pending_approvals = dash!(
         count_table_with_tenant_and_status(
             &state.db,
             txn,
-            "core_finance_approval_workflows",
+            "finance.core_finance_vouchers",
             tenant_id,
-            "pending"
+            "submitted"
         ),
         "pending_approvals"
     );
