@@ -1372,7 +1372,20 @@ jobs:
           [ -n "$ARGS" ] || ARGS="--workspace"
           cargo nextest run $ARGS --no-run
 
-      - name: Run unit tests with nextest (no database required)
+      # [K70 · 2026-12-13] schema 必须在第一次 `cargo nextest run` 之前就位：
+      # 这里虽然叫「no database required」，实际带了 postgres service，且 `--workspace`
+      # 会把 `*_db_tests`（如 `topems-finance event_handlers::prepayment_voucher_db_tests`）
+      # 一起跑；不预置 schema 时它们直接撞 `finance.bootstrap_defaults` 不存在而 panic，
+      # 7 条必红（#1598 的 run 49155543836 实测 6359 passed / 7 failed）。该 job 在 main push
+      # 上是 skipped，所以这个红只在 PR 上出现，长期被当成「PR 自己的红」。
+      - name: Initialize test schema (baseline + forward)
+        # 同 rust-coverage：直连库用例假定业务 schema 与参考数据已存在，不预置就 42P01。
+        # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
+        env:
+          INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
+        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
+
+      - name: Run tests with nextest (schema initialized)
         env:
           APP_ENV: test
         run: |
@@ -1386,13 +1399,6 @@ jobs:
             # 所以只在全量分支里保留它，避免顺手改掉 push 上的既有测试面。
             cargo nextest run --workspace -p topems-crm -p topems-qms
           fi
-
-      - name: Initialize test schema (baseline + forward)
-        # 同 rust-coverage：直连库用例假定业务 schema 与参考数据已存在，不预置就 42P01。
-        # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
-        env:
-          INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
-        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Run integration tests with nextest (with database)
         env:
