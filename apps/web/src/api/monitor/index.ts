@@ -17,7 +17,7 @@ export interface SystemMetrics {
   disk_usage: number;
   network_in: number;
   network_out: number;
-  uptime: number;
+  uptime?: number | string | null;
   timestamp: string;
 }
 
