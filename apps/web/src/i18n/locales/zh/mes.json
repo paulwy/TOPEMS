@@ -1437,5 +1437,6 @@
   "mes.quality.k56": "让步接收",
   "mes.work_report.k45": "返工中",
   "mes.work_report.k46": "已归档",
-  "mes.work_order_page.toast_action_failed": "工单状态更新失败"
+  "mes.work_order_page.toast_action_failed": "工单状态更新失败",
+  "mes.settings.not_configured": "尚未配置，当前显示默认值"
 }
