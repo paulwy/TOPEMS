@@ -680,3 +680,18 @@
 - **判定法**：日志出现 `Failed to connect to 192.168.110.61 port 8898` / `upload-pack: not our ref`，或 `failed to map object file: memory map must have a non-zero length`，即本条；对照同 PR 在 `ws09-*` / `topems-win-*` 上的同名 job 是否通过——通过即为宿主问题，不算 PR 的红。
 - **处置**：代理侧在 `192.168.110.61` 上把 8898 拉回来（或临时给该宿主 runner 去掉代理直连）；磁盘侧清理 `_work-*` 下的 `target/` 并检查剩余空间与文件系统。恢复前不要把这两类红记到 PR 作者头上，也不要重跑到绿为止——重跑只会再撞同一个宿主。
 - **边界**：代理与磁盘都是单点，没有 fallback。是否给宿主加「代理不可达则直连」的兜底、以及给 ws10 的 `_work-*` 加磁盘水位门禁，需要单独评估（直连在这些宿主上历史不稳定，见 159–165 行注释）。
+
+## K68 WS04 扁平 `_work-N` 逃过权限守卫：`_actions` 混入 root 属主 → 写 `.completed` 报 EACCES，job 10–12 秒速挂 — 已修复（2026-12-13，`#1645`）
+
+- **现象**：`topems-win-01` 在 `2026-12-13T10:51–10:55Z` 连续接 7 个 job，每个 11–12 秒 `completed with result: Failed`（`Rust Lint`、`Cargo Test`、`Rust Smoke`、`Gate L`、`HRM setup API smoke`、`Frontend Gate`），任何 step 都没跑起来。job log 只有 13 行，末段是 .NET 栈：`Access to the path '/home/tykj/_work-1/_actions/pnpm/action-setup/.../<hash>.completed' is denied`（同类条目还有 `actions/deploy-pages`）。对照：`Service startup`、`GITHUB_TOKEN Permissions` 都正常打印，说明死在 action 归档物化阶段。
+- **根因**：WS04 的 workFolder 两种布局混用——`win-1/2/6/7/10/11` 是扁平绝对路径 `/home/tykj/_work-N`（与 `actions-runner-N` 平级），`win-3/4/5` 是相对路径 `_work-N`（落在各自 runner 目录内）。`ops/runner/tool-perm-guard.sh` 原先只扫 `<runner目录>/_work-*/_tool|_actions`，扁平布局整条漏扫；一旦有 root 会话（手工排查、`sudo` 跑过脚本）在 `/home/tykj/_work-N/_actions` 留下 root 属主条目，tykj 身份的 runner 再去写 `.completed` 标记就被拒。修法见 `#1645`（`f5a358ba2`，`tool-perm-guard.sh` +13 行，把扁平布局一并纳入扫描）。
+- **已排除（不必重查）**：`_actions` 下 `find ! -user tykj` 在两个采样时刻都是 0（脏条目已被清掉，这也是「现场看着全对」的原因）；无 ACL（`getfacl` 空）；`lsattr` 无 `+i`；磁盘 `/dev/sdd` 1007G 用 18%；`/home` 为 `rw`；systemd unit 无 `ProtectHome` / `ReadOnlyPaths`，`User=tykj`；`sudo -u tykj touch` 目标路径可写。这些「全部正常」恰恰说明问题在极少数 root 残条目，而不是整体权限模型。
+- **判定法**：job 在 10–15 秒内、任何 step 之前失败，且 job log 出现 `Access to the path '.../_actions/.../*.completed' is denied` → 在宿主上 `find /home/tykj/_work-N/_actions ! -user tykj | head`，命中即本条。**不要**在 journald 里找这个异常：`journalctl -u actions.runner... | grep -c 'Access to the path'` 对 9 个 unit 全为 0，异常只写进 GitHub 的 job log。据此判红会把空跑 12 秒的 job 记到 PR 作者头上。
+- **处置**（按实例、空闲时做，避免把在跑 job 记成 cancelled 而触发 K60 的「过半取消→红」）：
+  1. `ps -eo cmd | grep 'actions-runner-N/bin/Runner.Worker' | grep -v grep` 为空才动手；
+  2. `sudo rm -rf /home/tykj/_work-N/_actions`；
+  3. `sudo systemctl restart actions.runner.paulwy-TOPEMS.topems-win-N.service`；
+  4. `systemctl is-active` 确认 `active`，journal 看到 `Listening for Jobs` 即恢复。
+- **额外加固（因果未证，仅作同宿主隔离）**：9 个 runner 原本共用 `ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=/home/tykj/action-archive`，本次改成一实例一目录 `/home/tykj/action-archive-N`。这与 `#1597` 的 pnpm store 按实例隔离属同一类风险（同宿主多实例写同一可写缓存）。回滚方式：把各 `.env` 改回单行共享路径并重启对应服务。
+- **实测（2026-12-13 11:30–11:47Z）**：`win-10` 处置后连续两个 job `Quality Gate`、`Detect Changes` 均 `Succeeded`（此前 6 小时 7 次 `Failed`）；`win-11` 处置后接到的 `ci-fast` 39 秒失败，属同轮调度尾巴，暂无第二个样本可判断是否已干净。`win-01` 处置时仍有一个自 11:10Z 起的长 job 在跑，未打断，其缓存清理待该 job 结束。
+- **边界**：本条只覆盖「扁平 `_work-N` 漏扫」这一条路径。根治靠 `tool-perm-guard.sh` 每次落在宿主的 guard 都跑一遍；root 手工操作仍可能再造脏条目，所以判定法要留着当兜底。
