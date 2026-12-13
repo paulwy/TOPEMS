@@ -696,6 +696,16 @@
 - **实测（2026-12-13 11:30–11:47Z）**：`win-10` 处置后连续两个 job `Quality Gate`、`Detect Changes` 均 `Succeeded`（此前 6 小时 7 次 `Failed`）；`win-11` 处置后接到的 `ci-fast` 39 秒失败，属同轮调度尾巴，暂无第二个样本可判断是否已干净。`win-01` 处置时仍有一个自 11:10Z 起的长 job 在跑，未打断，其缓存清理待该 job 结束。
 - **边界**：本条只覆盖「扁平 `_work-N` 漏扫」这一条路径。根治靠 `tool-perm-guard.sh` 每次落在宿主的 guard 都跑一遍；root 手工操作仍可能再造脏条目，所以判定法要留着当兜底。
 
+## K63 合并硬门可以被「拆保护 → 合 → 装回」绕过，而且没人记账 —— 检测已建立（2026-12-13 登记）
+
+- **现象**：`#1590` 在 `ci-fast` 为红（ws10 上 pnpm store 被写坏，见 K62，PR #1597）时被合进 main：`topmap163` 20:23:48Z 批准、`paulwy` 20:24:04Z 合并，而 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md` 至今空白。
+- **根因**：`enforce_admins=true` 只约束「走 GitHub 合并按钮 / 走 `pr-merge.sh`」的人。持 admin token 的进程可以直接 `DELETE .../protection/enforce_admins` → `gh pr merge` → `POST ...` 装回，三步做完不留任何痕迹；`pr-merge.sh` 的台账只在它自己被调用时才写。
+- **处置**：新增 `scripts/ci/check-merge-bypass-ledger.mjs`（15 条离线自证），按**合入时刻**取当时最近一次 `ci-fast`，分成 green / recorded / unrecorded / early / absent / unknown 六类；非绿或未出结论且台账无记录即判红。挂在 `ci.yml` 的 main push 上（job `merge-bypass-ledger`，并入 `ci-fast` 与 `ci-converge` 的 needs），所以「拆保护硬合」下一次 push 就会让 main 变红。
+- **判据顺序最容易错**：check-run 的 `conclusion` 是**当前**值，不是合入那一刻的值。必须先用 `completedAt <= mergedAt` 确认「合入前已出结论」，再判 success=green；只按 conclusion 判会把「合入时还在跑、合完才变绿」记成 green——那恰好是本台账要抓的东西。`unknown`（读不到 mergedAt）同样判红，不能按「基线前」静默放掉。
+- **台账匹配只认表格行**：`^\s*\|.*#N`，否则「现象」段里随口引用的 `#1590` 会把未留痕的 PR 判成已留痕。
+- **基线**：`--since 2026-12-13T03:00:00Z`。此前的合入只统计不判红，历史盘点（`--since 2026-01-01 --limit 10`）：`#1576`/`#1581` 是「合入时 ci-fast=failure」，`#1583`/`#1573`/`#1584`/`#1585`/`#1591` 是「合入时 ci-fast 尚未出结论」，`#1590` 是「head sha 上根本没有 ci-fast」，`#1582`/`#1586` 正常绿。这些没有一条进了台账——即「带红合并」在这个仓是常态而不是意外，检测先从今天开始，不追认也不假装没发生。
+- **边界**：脚本读 PR/check-run 需要 `checks: read` + `pull-requests: read`；读不到时退出码 2 记 SKIP，SKIP 不等于绿。它只做事后判定，拦不住合并动作本身——要拦得靠 `enforce_admins` + 不给自动化 admin token。
+
 ## K71 `Frontend Coverage` 恒有 1~2 条 30s 超时，红项每次不同 —— RESOLVED（2026-12-14 登记）
 
 - **现象**：`Frontend Coverage` 随机红，失败用例每次不同（`BIComparisonPage`、`MesAnalyticsNoFakeData`、`im DashboardPage`、`extended-pages-data` smoke 的 HRM 绩效列表…），报错统一为 `Error: Test timed out in 30000ms`。同一个 commit 上重跑往往转绿，`Frontend Tests (shard-N)` 分片 job 却常常是绿的。
