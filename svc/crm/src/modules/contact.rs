@@ -780,9 +780,13 @@ pub async fn start_contact_approval(
     let workflow_client = state.workflow_client.clone();
     let id_str = id.to_string();
     let req_workflow_id = req.workflow_id;
+    let initiator_id = Uuid::parse_str(&claims.sub).ok();
+    let wf_tenant_id = Some(contact.tenant_id);
     tokio::spawn(async move {
         let request = topems_shared_service_client::service_client::CreateInstanceRequest {
             workflow_id: req_workflow_id,
+            initiator_id,
+            tenant_id: wf_tenant_id,
             title: format!("联系人审批 - {}", id_str),
             variables: Some(serde_json::json!({
                 "contact_id": id_str,
