@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（86 条）
+## pre-commit（87 条）
 
 ### api boundary frontend（1 条）
 
@@ -157,8 +157,9 @@
 
 - `status-enum-contract` — `node scripts/ci/check-status-enum-contract.mjs`
 
-### docs（3 条）
+### docs（4 条）
 
+- `gate-defect-entries` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^docs/database/known-gate-defects' || true)`
 - `docs-index` — `STAGED=$(git diff --cached --name-only --diff-filter=ACMD | grep -E '^docs/.*\.md$|^scripts/generate-docs-index\.mjs$' || true)`
 - `docs-path` — `STAGED=$(git diff --cached --name-only --diff-filter=ACMD | grep -E '\.(md|ts|tsx|mjs|ya?ml|json|sh)$' || true)`
 - `todo-size` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(TODO\.md|scripts/split-todo-evidence\.py)$' || true)`
