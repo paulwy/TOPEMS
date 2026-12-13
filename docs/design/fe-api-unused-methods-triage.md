@@ -4083,6 +4083,26 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `cargo check -p topems-portal` 0 warning；`cargo fmt --check` PASS；
   `check-route-annotation-paths.py` 一致；501 门禁双向 0；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
 
+## 第一百五十九批（HRM 角色 5 端点假成功 → 501，PR #1618）
+
+### 发现项
+
+`svc/hrm/src/modules/roles.rs`（契约兜底桩，路由保留避免裸 404）5 个端点全部回 `success:true`：
+列表回空分页（`items=[]`/`total=0`）、详情回 HTTP **200** + 内层 `code=404`、
+增改删「不落地」却回「已记录（待上游支持）」。HRM 无独立角色资源表（角色/权限由 IAM 承载），
+回执没有任何存储背书。
+
+### 处理
+
+- 5 个 handler 统一 `ApiResponse::not_implemented(...)`：HTTP 501、`{success:false, code:501, data:null, message}`。
+- 注解只留 501（去 200/500），spec 5 个 op 同步只留 501；路由与 operationId 不变。
+
+### 结论
+
+- `cargo check -p topems-hrm` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0（5811 handler）；`check-route-annotation-paths.py` 一致；
+  `spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
