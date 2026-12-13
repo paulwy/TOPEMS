@@ -626,10 +626,12 @@
 - **处置**：按 `cancel → rerun → close/reopen` 三级依次试；三级都无效只能等 GitHub 侧自愈（本次两轮均未自愈），并让作者推一个新 commit 触发第 4 条路径。**不得**把它当绿，也不得用 `--admin` 绕过——`pr-merge.sh` 已把它归 `incomplete`，语义正确，问题在调度不在判据。
 - **边界**：本条目只登记现象与排查路径，没有自动化兜底。若后续再出现第三条同类轮次，应考虑在 PR 守望里加一条「`pending` 且 0 job 超 10 分钟即告警」的探测，而不是继续人工盯。
 
-## K65 宿主 CONNECT 代理单点：`192.168.110.61:8898` 一挂，所有落该宿主的 job 在 checkout 阶段假红 — OPEN（2026-12-13 登记）
+## K65 ws10 宿主侧不可信：git 代理 `192.168.110.61:8898` 不可达 + 编译产物写坏，落该宿主的 job 全变假红 — OPEN（2026-12-13 登记）
 
-- **现象**：`#1621` 的 `Gate ST`（`topems-ws10-12`）与 `OpenAPI Contract Gate`（`topems-ws10-08`）、`#1615` 的 `Rust Smoke`（`topems-ws10-11`）都以同一形态失败：`fatal: unable to access 'https://github.com/paulwy/TOPEMS/': Failed to connect to 192.168.110.61 port 8898`，紧跟 `fatal: remote error: upload-pack: not our ref <sha>`，`git` 退出码 128。三处失败都发生在 checkout / 拉取提交这一步，测试代码一行没跑。
-- **根因**：`.github/workflows/ci.yml`（约 159–165 行）写明「2026-12-11 起镜像/代理归宿主环境，各宿主已配 CONNECT 代理」——即 git 的 `https://github.com/` 出口由宿主机上的 `192.168.110.61:8898` 代理承担。代理不可达时 checkout 直接死，与 PR 内容无关。
-- **判定法**：失败日志里出现 `Failed to connect to 192.168.110.61 port 8898` 或 `upload-pack: not our ref` 即本条；对照同一 PR 在 `ws09-*` / `topems-win-*` 上的同名 job 是否通过——通过则是宿主代理问题，不是代码问题。
-- **处置**：在 `192.168.110.61` 上把 8898 的 CONNECT 代理拉回来（该机 22 端口通、8898 不通，说明机器在、服务没起）；临时绕行是给该宿主 runner 去掉代理环境变量直连 GitHub。恢复前不要把这条红记到 PR 作者头上。
-- **边界**：代理是单点，没有 fallback——一旦宿主代理和直连同时不可用，该 host 上的所有 job 一律不可信。是否给宿主加「代理不可达则直连」的兜底，需要单独评估（直连在这些宿主上历史不稳定，见 159–165 行注释）。
+- **现象（两种指纹，同一个宿主）**：
+  - `#1621` 的 `Gate ST`（`topems-ws10-12`）与 `OpenAPI Contract Gate`（`topems-ws10-08`）：`fatal: unable to access 'https://github.com/paulwy/TOPEMS/': Failed to connect to 192.168.110.61 port 8898`，紧跟 `fatal: remote error: upload-pack: not our ref <sha>`，git 退出 128，死在 checkout。
+  - `#1615` 的 `Rust Smoke`（`topems-ws10-11`）：编到 `topems-portal` 时 `error: failed to build archive at .../libtopems_portal-*.rlib: failed to map object file: memory map must have a non-zero length`，cargo 退出 101——产物被写成 0 字节，属宿主磁盘/文件系统问题，不是编译错误。
+- **根因**：一类是出口代理单点。`.github/workflows/ci.yml`（约 159–165 行）写明「2026-12-11 起镜像/代理归宿主环境，各宿主已配 CONNECT 代理」，即 git 的 `https://github.com/` 由宿主 `192.168.110.61:8898` 承担；该端口现不可达（机器 22 端口通、8898 不通），checkout 直接死。另一类是宿主磁盘写坏，表现为 rlib 长度 0。
+- **判定法**：日志出现 `Failed to connect to 192.168.110.61 port 8898` / `upload-pack: not our ref`，或 `failed to map object file: memory map must have a non-zero length`，即本条；对照同 PR 在 `ws09-*` / `topems-win-*` 上的同名 job 是否通过——通过即为宿主问题，不算 PR 的红。
+- **处置**：代理侧在 `192.168.110.61` 上把 8898 拉回来（或临时给该宿主 runner 去掉代理直连）；磁盘侧清理 `_work-*` 下的 `target/` 并检查剩余空间与文件系统。恢复前不要把这两类红记到 PR 作者头上，也不要重跑到绿为止——重跑只会再撞同一个宿主。
+- **边界**：代理与磁盘都是单点，没有 fallback。是否给宿主加「代理不可达则直连」的兜底、以及给 ws10 的 `_work-*` 加磁盘水位门禁，需要单独评估（直连在这些宿主上历史不稳定，见 159–165 行注释）。
