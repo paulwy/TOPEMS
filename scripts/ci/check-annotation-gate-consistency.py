@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import collections
 import csv
+import datetime
 import json
 import os
 import re
@@ -67,7 +68,7 @@ DOMAIN = {
 
 AUTH_SCHEMES = {"BearerAuth", "ApiKeyAuth", "bearer", "oauth2"}
 # 注解比真实门更细（同族）或公开但仅有模块粗门：既有债，先计 info 不阻塞
-SOFT_KINDS = {"gate_loose", "public_with_module_gate", "handler_gate"}
+SOFT_KINDS = {"gate_loose", "public_with_module_gate", "handler_gate", "admin_only_annotation"}
 METHOD_RE = re.compile(r"[(\s](get|post|put|delete|patch|head|options|trace)\s*[,)]")
 PATH_RE = re.compile(r'path\s*=\s*"([^"]+)"')
 FN_RE = re.compile(r"\bfn\s+([A-Za-z0-9_]+)")
@@ -364,7 +365,8 @@ def judge(codes: list[str], real: set[str], crate: str):
         if mods and head in prefixes and any(head in code_prefixes(m) for m in mods):
             return None  # 模块级粗门：模块内任一码成立
         if "admin-only" in real:
-            return None  # 仅管理员层，与细码不可直接比较（先放行，单列计数供收紧）
+            return ("admin_only_annotation",
+                    "真实门为 admin-only（仅管理员），注解码不参与细码比对；单列 info 供收紧")
         cf, cn = family(c)
         for r in real:
             rf, rn = family(r)
@@ -389,6 +391,10 @@ def load_baseline(path: str):
 
 
 def run(csv_path, baseline_path, strict, update_baseline) -> int:
+    if update_baseline and (os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")):
+        print("[Gate AG] FAIL: CI 环境禁止 --update-baseline；基线只能在本地按真实修复下调，"
+              "并手写 updated_at（只允许下降）。")
+        return 1
     live = load_live(csv_path, strict)
     if live is None:
         return 1 if strict else 0
@@ -444,7 +450,8 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
     if soft:
         print(
             f"  [INFO] gate_loose {counts['gate_loose']} / public_with_module_gate "
-            f"{counts['public_with_module_gate']} / handler_gate {counts['handler_gate']}"
+            f"{counts['public_with_module_gate']} / handler_gate {counts['handler_gate']} "
+            f"/ admin_only_annotation {counts['admin_only_annotation']}"
             "（不阻塞；单独计数供后续收紧）"
         )
 
@@ -463,7 +470,7 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
             "_comment": "注解 security 码 vs 路由真实权限门（route-graph perm），按文件计数的存量棘轮；"
                         "只允许下降：修掉一条即下调该文件计数并手写 updated_at。",
             "authority": "db",
-            "updated_at": "2026-12-12",
+            "updated_at": datetime.date.today().isoformat(),
             "total": len(hard),
             "per_file": now_per_file,
         }
@@ -497,6 +504,7 @@ def selftest() -> int:
             "GET,/api/demo/orders,/orders,list_orders,demo,svc/demo/src/routes.rs,1,demo:read\n"
             "POST,/api/demo/orders,/orders,create_order,demo,svc/demo/src/routes.rs,1,demo:write\n"
             "GET,/api/demo/ping,/ping,ping,demo,svc/demo/src/routes.rs,1,\n"
+            "GET,/api/demo/admin,/admin,admin_route,demo,svc/demo/src/routes.rs,1,admin-only\n"
         )
 
         def write(sec: str, method: str, path: str, handler: str):
@@ -577,13 +585,18 @@ def selftest() -> int:
         r = run_script()
         if r.returncode != 1 or "annotated_no_gate" not in r.stdout:
             fails.append(f"注释里的 check_permission 被误放行 exit={r.returncode}\n{r.stdout}")
+        # 8) admin-only 真实门：注解码不参与细码比对，计 info（不阻塞）但必须可见
+        write('"BearerAuth" = ["demo:read"]', "get", "/demo/admin", "admin_route")
+        r = run_script()
+        if r.returncode != 0 or "admin_only_annotation" not in r.stdout:
+            fails.append(f"admin-only 未单列 info exit={r.returncode}\n{r.stdout}")
 
     if fails:
         print("[annotation-gate-consistency-selftest] SELFTEST FAIL")
         for f in fails:
             print("  - " + f)
         return 1
-    print("[annotation-gate-consistency-selftest] SELFTEST PASS：一致放行 / 码错·无门声明·公开声明 三类置红 / handler 内校验降级 info（注释不生效）")
+    print("[annotation-gate-consistency-selftest] SELFTEST PASS：一致放行 / 码错·无门声明·公开声明 三类置红 / handler 内校验与 admin-only 降级 info（注释不生效）")
     return 0
 
 

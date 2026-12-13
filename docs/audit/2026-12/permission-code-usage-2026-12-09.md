@@ -309,3 +309,99 @@ SSE 连接、canary 配置下发、IAM login/register），并收敛了 `finance
 - 1 条：本 PR 自身（`im_location` 注解改 JWT-only）。
 
 基线按文件计数只降不升，`updated_at` 改 2026-12-13。
+
+### 第三轮评审收敛（2026-12-13）
+
+`topmap163` 第三轮 CHANGES_REQUESTED（针对 `9b7bbfd5`）与 `hbtykj` 复核（2026-12-13 00:52）。
+
+**1. rebase 最新 main 与 openapi 单行冲突（阻断 3）**
+
+rebase 到 `origin/main` `2f1ef97791`（#1616 去掉 gis geodata 重复注册、#1617 迁移回填）。
+`docs/api/openapi.json` 单行冲突按「取 main 版为底、重放 `list_location_messages` 的
+security 修改」解决。JSON 语义级 diff 仅 1 处：
+`GET /api/communication/im/locations/rooms/{chat_id}/messages` 的
+`security[0].BearerAuth` scope 由 1 个码变为空数组 `[]`，无整文件重排。
+`git merge-tree --write-tree origin/main HEAD` rc=0。
+
+`regen-derived.sh --with-openapi`（check 模式）：checksums/manifest、module-service-map、
+status-vocab 均 OK；openapi coverage 报 203 条 live 有/spec 无、133 条反向，集中在
+`/api/im`、`/api/notification`、`/api/mail` 与 `/api/communication/*` 的前缀迁移。
+本 PR 不增删任何 path（仅改一个 operation 的 security 值），该覆盖漂移在 main 上同样存在，
+属独立的派生资产债，不在本 PR 顺手重生（避免把前缀迁移的全量 spec 重排混入注解门 PR）。
+
+**2. route-graph `pending_perm` 传播方向错误（hbtykj 阻断 1，fail-open）**
+
+旧实现把 `.layer(require_permission(..))` 的码写入 `Chain.pending_perm`，再在后续
+`.route()` 分支盖给「之后追加」的路由。axum 语义相反：`Router::layer` 只作用于调用 layer
+时已存在的 routes/children（含已 nest 的子 router），其后再 `.route()`/`.nest()` 加入的
+路由不在该中间件内。旧逻辑会让「先 layer 后 route」链上的后续路由在 CSV 里带上权限码，
+Gate AG 误判「注解码 ∈ 真实门」而放行。
+
+修复（`tools/route-graph/src/main.rs`）：
+
+- 删除 `Chain.pending_perm` 字段及其向后续 route 的传播；
+- `apply_marks()` 只给调用时已存在的 `routes`/`children` 盖章；
+- `.route()` 分支只取本次 MethodRouter 参数内的层（如 `admin_only(post(h))`）。
+
+新增 Rust 单测 `router_layer_only_covers_routes_present_at_call_time`：
+`/before`（layer 前注册）带 `x:read`，`/after`（layer 后追加）不带。
+修复后全量重扫（6261 行）+ AG strict：total 1012、超基线文件 0、可下调 0；
+`gate_loose 69 / public_with_module_gate 8 / handler_gate 5 / admin_only_annotation 22`。
+
+**3. dashboard 财务端点匿名可达（hbtykj 阻断 2）**
+
+核实结论（非推测）：
+
+- `svc/server/src/main.rs` 在 `merge_routes()` 后直接 `axum::serve`，无全局认证层；
+- `registry.rs:174 merge_routes()` 只挂 CatchPanic、request-id、normalize-error 三层；
+- `DashboardModule.routes()` 自身无 `auth_middleware`/权限层，且 `ModuleContext`
+  只有空的 `SharedModuleDeps`，server 单体未初始化 `AuthState`；
+- `auth_middleware` 的 `is_public_path` 白名单不含 `/api/dashboard/*`（但该中间件根本没挂）；
+- 生产 nginx 将 `/api/*` 全量代理到 `topems-server:8099`（见 main.rs 注释）。
+
+因此 `GET /api/dashboard/financial-summary`（总资产）与
+`GET /api/dashboard/account/{code}`（指定科目余额）当前**确实匿名可达**，不能按
+`public-endpoint` 制度性合法化。
+
+处置（不凭空造码、也不把匿名洗白）：
+
+- OA 棘轮增强：`security(())` 命中可登记 `public`（制度确认公开）或 `blocked`
+  （运行时门暂缺的挂起项）；`blocked` 条目必须带非空 `required_action`，否则 FAIL，
+  PASS 输出以 `[WARN]` 列出挂起端点与动作；孤儿检查对 blocked 匿名条目豁免。
+- 两条财务端点由 `public` 转 `blocked`（新 class `anonymous-pending-auth`），
+  `required_action` 写明：补 `auth_middleware`（JWT-only，注解改 `BearerAuth=[]` 转
+  jwt_only）或 `finance:read` 细码门（确认角色授予）；若仅本机回环/内网演示，须给部署层
+  访问限制的实测证据。门补齐后迁移台账并删除 blocked 条目。
+- `GET /api/dashboard/info` 仅返回模块数/调用链等非敏感元信息，保留 `public` 并补
+  `reason`（若装配层补全局认证应一并转 jwt_only）。
+- 台账：`public 13→11`、`blocked 0→2`、`jwt_only 65`（空 scope 命中 65）。
+
+真正的装配层认证（给 server 单体 `merge_routes` 注入 `AuthState` 并挂全局
+`auth_middleware`，或在 dashboard 模块层补 JWT）涉及 `is_public_path` 白名单审计、
+集成测试回归与前端登录态验证，属独立安全加固 PR，不在本注解一致性 PR 内夹带；
+已由 blocked 的 `required_action` 挂起跟踪。
+
+**4. 评审建议项**
+
+- 基线 `updated_at` 改 `2026-12-13`；AG `--update-baseline` 改为自动取当天日期，
+  不再硬编码（避免再次出现「脚本写死旧日期」）。
+- `admin-only` 不再静默 `return None`：新增 info 类 `admin_only_annotation` 进
+  `SOFT_KINDS`，INFO 行单列计数（当前 22），AG selftest 补第 8 例（admin-only 真实门 +
+  注解码 → PASS 且计数可见）。
+- 装配层兜底盲区（hbtykj 建议 4）：`load_live()` 对非 `main.rs` 且 `perm` 为空的路由统一补
+  `module:<crate>`，可能把「装配层实际没包住」的路由补成有模块门（与 fail-open 同向偏松）。
+  已记录为已知盲区；后续应改为仅对确认处于模块装配块内的路由兜底，或在 CSV 标注兜底来源，
+  并抽样核对。
+- CI 禁用 `--update-baseline`（hbtykj 建议 5）：`CI`/`GITHUB_ACTIONS` 环境下该开关直接
+  FAIL；基线只能在本地按真实修复下调并手写日期。
+- selftest 覆盖（hbtykj 建议 6）：`gate-selftest-coverage.py --check` PASS——
+  pre-push 70/70、CI 脚本 67/67、mutation 24/24、env 抽查 7/7。
+- 无 `security` 属性端点纳管（hbtykj 建议 3）：当前只计数 `no_security` 不判定。
+  这是独立的大批量治理（需先盘点数量、确定默认口径与台账类别），单独开 PR，不混入本 PR。
+
+**最终读数（head 待提交）**
+
+AG strict PASS：total 1012、超基线 0、可下调 0；
+`gate_loose 69 / public_with_module_gate 8 / handler_gate 5 / admin_only_annotation 22`。
+OA PASS：空 scope 65（jwt_only 65 / blocked 0），完全匿名 15 处/13 路由
+（public 11 / blocked 挂起 2），未登记 0。status-vocab、gate-index、docs-index 无漂移。

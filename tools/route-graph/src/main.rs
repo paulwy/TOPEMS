@@ -171,10 +171,6 @@ fn scan_struct_field(e: &Expr, field: &str, out: &mut Option<String>) {
 struct Chain {
     routes: Vec<Route>,
     children: Vec<Child>,
-    /// 链尾 `.layer(require_permission(..))` 产生的权限码；对**之后**在同一链上追加的
-    /// route 生效（axum 的 layer 包住整个 router，后加的路由也在内层）。
-    /// 跨变量 merge（`read.merge(write)`）不继承它——write 自带自己的层。
-    pending_perm: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -501,11 +497,9 @@ fn apply_marks(ch: &mut Chain, marks: &[String]) {
             }
         }
     }
-    for k in marks {
-        if !ch.pending_perm.contains(k) {
-            ch.pending_perm.push(k.clone());
-        }
-    }
+    // 注意：axum 的 `Router::layer` 只作用于调用时已存在的 routes/children；
+    // 之后再 `.route()` / `.nest()` 加进来的路由不在该层内。因此这里不向
+    // 「后续追加的 route」传播 marks（旧实现的 pending_perm 是 fail-open）。
 }
 /// 把表达式解析成 Chain；env 用于内联同作用域的 let 变量。
 fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
@@ -537,12 +531,9 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
                     for a in m.args.iter().skip(1) {
                         perm_marks(a, &mut marks);
                     }
-                    let mut pending = base.pending_perm.clone();
-                    for k in marks {
-                        if !pending.contains(&k) {
-                            pending.push(k);
-                        }
-                    }
+                    // 仅本次 MethodRouter 参数内的层（如 admin_only(post(h))）；
+                    // 链上更早的 `.layer(..)` 不覆盖本路由（axum 语义，见 apply_marks）。
+                    let pending = marks;
                     for p in paths {
                         base.routes.push(Route {
                             verbs: verbs.clone(),
@@ -1787,4 +1778,36 @@ mod non_contract_tests {
         );
         assert_eq!(non_contract_reason(&mods), None);
     }
+    #[test]
+    fn router_layer_only_covers_routes_present_at_call_time() {
+        // axum 语义：`Router::layer` 只作用于调用时已存在的 routes/children；
+        // 其后再 `.route()` 追加的路由不在该中间件内。旧实现把 layer 码经
+        // pending_perm 传播给后续 route，属于 fail-open（无门被判成有门）。
+        let expr: Expr = syn::parse_str(
+            r#"Router::new()
+                .route("/before", get(h_before))
+                .layer(require_permission("x:read"))
+                .route("/after", get(h_after))"#,
+        )
+        .expect("parse chain");
+        let chain = parse_expr(&expr, &HashMap::new());
+        let perm_of = |path: &str| {
+            chain
+                .routes
+                .iter()
+                .find(|r| r.path == path)
+                .map(|r| r.perm.clone())
+        };
+        let before = perm_of("/before").expect("/before route");
+        assert!(
+            before.contains(&"x:read".to_string()),
+            "layer 前已注册的路由应被盖章，实际 {before:?}"
+        );
+        let after = perm_of("/after").expect("/after route");
+        assert!(
+            !after.contains(&"x:read".to_string()),
+            "layer 之后追加的路由不得继承层码（fail-open），实际 {after:?}"
+        );
+    }
 }
+

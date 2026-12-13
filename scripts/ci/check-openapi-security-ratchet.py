@@ -10,6 +10,8 @@ scope」（JWT-only），并非匿名；它表达的是「该端点没有细粒�
   * jwt_only：设计上仅需登录（个人资源/认证生命周期/审计自查/公开健康检查）；
   * blocked：缺种子码/运行时门/跨域/公开双通道，暂不能补码，需先完成 required_action。
 - 未登记的空 scope 一律 FAIL（新增漏标必须补真实权限码，或在台账显式登记理由）。
+- `security(())` 完全匿名端点：public 为制度性公开；blocked 为运行时门暂缺的挂起项，
+  必须带非空 required_action，否则 FAIL（防止把「实际匿名但应补门」悄悄合法化）。
 - 注释、文档字符串、普通字符串里的示例文本由注释/字符串感知扫描自动排除（修复
   scm permission_contract_ratchet.rs 注释被朴素 count 误计的问题）。
 - 台账为人工治理文件，`--update` 不会覆盖其中的 reason/source。
@@ -215,13 +217,32 @@ def check_ledger(root: str = ".") -> int:
         else:
             section_hits[section] += 1
 
-    # 完全匿名 `security(())`：单列 public 类别，按 method+path 台账化
+    # 完全匿名 `security(())`：
+    #   public  = 制度上确认无需认证的公开端点；
+    #   blocked = 运行时认证/权限门暂缺、必须先完成 required_action 的挂起项
+    #             （不得当作「合法匿名」长期放行）。
     public_hits = scan_public(root)
-    public_keys = {(e.get("method"), e.get("path")) for e in data.get("public", [])}
+    public_entries = data.get("public", [])
+    blocked_entries = data.get("blocked", [])
+    public_keys = {(e.get("method"), e.get("path")) for e in public_entries}
+    blocked_anon = {
+        (e.get("method"), e.get("path")): e for e in blocked_entries
+    }
     public_unregistered = []
+    blocked_missing_action = []
+    blocked_anon_hits = []
     for h in public_hits:
-        if (h["method"], h["path"]) not in public_keys:
-            public_unregistered.append(h)
+        key = (h["method"], h["path"])
+        if key in public_keys:
+            continue
+        be = blocked_anon.get(key)
+        if be is not None:
+            if not str(be.get("required_action", "")).strip():
+                blocked_missing_action.append(h)
+            else:
+                blocked_anon_hits.append((h, be))
+            continue
+        public_unregistered.append(h)
 
     detail = " ".join(f"{k}={v}" for k, v in sorted(per_module.items(), key=lambda x: -x[1]))
     if unregistered:
@@ -231,33 +252,57 @@ def check_ledger(root: str = ".") -> int:
                   f"{h['handler'] or ''}".rstrip())
         print("  处理：补真实权限码；若确为 JWT-only/挂起，在台账 jwt_only/blocked 显式登记并写明理由。")
         return 1
+    if blocked_missing_action:
+        print(f"[Gate OA] FAIL: {len(blocked_missing_action)} 个 security(()) 端点登记为 blocked "
+              f"但缺少非空 required_action")
+        for h in blocked_missing_action:
+            print(f"  {h['file']}:{h['line']} {h['method'] or '?'} {h['path'] or '<unparsed>'} "
+                  f"{h['handler'] or ''}".rstrip())
+        print("  处理：blocked 仅用于「运行时门暂缺」的挂起项，必须写明上线前要完成的认证/权限动作；"
+              "若确为公开端点请改登记 public，否则补门并把注解改为 BearerAuth 空 scope/具体码。")
+        return 1
+
     if public_unregistered:
         print(f"[Gate OA] FAIL: {len(public_unregistered)} 个 security(()) 完全匿名端点未登记到 "
-              f"{EXEMPTIONS} 的 public 类")
+              f"{EXEMPTIONS} 的 public/blocked 类")
         for h in public_unregistered:
             print(f"  {h['file']}:{h['line']} {h['method'] or '?'} {h['path'] or '<unparsed>'} "
                   f"{h['handler'] or ''}".rstrip())
-        print("  处理：若确为公开端点（无认证），在台账 public 登记理由；否则改回具体权限码或 JWT-only。")
+        print("  处理：若确为公开端点（无认证），在台账 public 登记理由；若运行时门暂缺，登记 "
+              "blocked 并写 required_action；否则改回具体权限码或 JWT-only。")
         return 1
 
     n_jwt = len(data.get("jwt_only", []))
     n_blocked = len(data.get("blocked", []))
     n_public = len(data.get("public", []))
     pu = {(h["method"], h["path"]) for h in public_hits}
+    n_public_routes = len(pu & public_keys)
+    n_blocked_routes = len({(h["method"], h["path"]) for h, _ in blocked_anon_hits})
     print(f"[Gate OA] PASS: 空 scope 命中 {len(hits)}（JWT-only {section_hits['jwt_only']} / "
           f"blocked {section_hits['blocked']}）；完全匿名 security(()) {len(public_hits)} 处"
-          f"（{len(pu)} 条路由，均已登记台账）；"
+          f"（{len(pu)} 条路由：public {n_public_routes} / blocked 挂起 {n_blocked_routes}）；"
           f"未登记 0")
     print(f"  台账条目 jwt_only={n_jwt} blocked={n_blocked} public={n_public}")
     print(f"  明细：{detail}")
+    if blocked_anon_hits:
+        print(f"  [WARN] {len(blocked_anon_hits)} 处匿名端点处于 blocked 挂起（须完成 "
+              f"required_action 后迁移并删除条目）：")
+        for h, be in blocked_anon_hits:
+            action = str(be.get("required_action", "")).replace("\n", " ")
+            print(f"    {h['method'] or '?'} {h['path'] or '<unparsed>'} "
+                  f"{h['handler'] or ''} -> {action[:140]}")
 
     # 孤儿台账条目（已补码/路径漂移）：非阻塞提示，便于清理。
+    # blocked 可承载 security(()) 匿名挂起，故同时对照匿名命中集合。
     live_keys = {(h["method"], h["path"]) for h in hits}
+    anon_keys = {(h["method"], h["path"]) for h in public_hits}
     orphans = []
     for section in ("jwt_only", "blocked"):
         for e in data.get(section, []):
-            if (e.get("method"), e.get("path")) not in live_keys:
-                orphans.append(f"{section}:{e.get('method')} {e.get('path')}")
+            key = (e.get("method"), e.get("path"))
+            if key in live_keys or (section == "blocked" and key in anon_keys):
+                continue
+            orphans.append(f"{section}:{e.get('method')} {e.get('path')}")
     if orphans:
         print(f"  [warn] {len(orphans)} 条台账在当前源码无空 scope 命中（可能已补码或路径变更），可清理：")
         for o in orphans[:20]:
@@ -401,10 +446,31 @@ def selftest_ledger() -> bool:
                            "module": "demo", "source": "x", "class": "public-endpoint"}]
         json.dump(data, open(led, "w"))
         r = run()
-        if r.returncode != 0 or "已登记台账" not in r.stdout:
+        if r.returncode != 0 or "未登记 0" not in r.stdout or "public 1" not in r.stdout:
             print("[openapi-security-ratchet-selftest] FAIL: public 台账登记后未放行\n", r.stdout)
             return False
-    print("[openapi-security-ratchet-selftest] PASS（台账模式：登记放行/注释排除/未登记置红）")
+
+        # security(()) 登记 blocked 但缺 required_action → FAIL（不得把匿名挂起合法化）
+        data = json.load(open(led))
+        data["public"] = []
+        data["blocked"] = [{
+            "method": "GET", "path": "/pub", "handler": "pub_h",
+            "module": "demo", "source": "x", "class": "anonymous-pending-auth",
+        }]
+        json.dump(data, open(led, "w"))
+        r = run()
+        if r.returncode != 1 or "required_action" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: blocked 匿名缺 required_action 未置红\n",
+                  r.stdout)
+            return False
+        # 补齐 required_action 后 → PASS，且 blocked 挂起在输出中可见
+        data["blocked"][0]["required_action"] = "补 JWT 层后迁移 jwt_only"
+        json.dump(data, open(led, "w"))
+        r = run()
+        if r.returncode != 0 or "blocked 挂起" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: blocked 带 action 后未放行\n", r.stdout)
+            return False
+    print("[openapi-security-ratchet-selftest] PASS（台账模式：登记放行/注释排除/未登记置红/blocked 挂起）")
     return True
 
 
