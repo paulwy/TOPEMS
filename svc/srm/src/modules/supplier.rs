@@ -1522,27 +1522,24 @@ pub async fn start_supplier_approval(
         req.workflow_id
     );
 
-    let workflow_client = state.workflow_client.clone();
-    let id_str = id.to_string();
-    tokio::spawn(async move {
-        let request = CreateInstanceRequest {
-            workflow_id: req.workflow_id,
-            initiator_id: user_id,
-            tenant_id: Some(tenant_id),
-            title: format!("供应商准入审批 - {}", id_str),
-            variables: Some(serde_json::json!({
-                "supplier_id": id_str,
-            })),
-        };
-        match workflow_client.create_instance(request).await {
-            Ok(instance) => {
-                tracing::info!("[srm] 供应商审批流程启动成功 - instance_id={}", instance.id);
-            }
-            Err(e) => {
-                tracing::warn!("[srm] 供应商审批流程启动失败（graceful fallback）: {}", e);
-            }
+    // 先建流程实例再改供应商状态：失败直接返回，避免「状态已待审批、审批单不存在」。
+    let request = CreateInstanceRequest {
+        workflow_id: req.workflow_id,
+        initiator_id: user_id,
+        tenant_id: Some(tenant_id),
+        title: format!("供应商准入审批 - {}", id),
+        variables: Some(serde_json::json!({
+            "supplier_id": id.to_string(),
+        })),
+    };
+    let instance = match state.workflow_client.create_instance(request).await {
+        Ok(i) => i,
+        Err(e) => {
+            tracing::error!("[srm] 供应商审批流程启动失败: {}", e);
+            return ApiResponse::server_error("审批流程启动失败，供应商状态未变更");
         }
-    });
+    };
+    tracing::info!("[srm] 供应商审批流程启动成功 - instance_id={}", instance.id);
 
     let result = sqlx::query(only_own_schema_query!(
         "srm",

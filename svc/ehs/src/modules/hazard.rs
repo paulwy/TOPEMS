@@ -420,32 +420,28 @@ pub async fn create_hazard(
     };
 
     if let Some(workflow_id) = req.workflow_id {
-        let workflow_client = state.workflow_client.clone();
-        let title = req.title.clone();
-        let hazard_id_str = hazard_id.to_string();
-        let initiator_id = Uuid::parse_str(&claims.sub).ok();
-        tokio::spawn(async move {
-            let request = CreateInstanceRequest {
-                workflow_id,
-                initiator_id,
-                tenant_id: Some(tenant_id),
-                title: format!("安全隐患审批 - {}", title),
-                variables: Some(serde_json::json!({
-                    "hazard_id": hazard_id_str,
-                    "hazard_title": title,
-                })),
-            };
-            match workflow_client.create_instance(request).await {
-                Ok(instance) => {
-                    tracing::info!("[ehs] 隐患审批流程启动成功 - instance_id={}", instance.id);
-                }
-                Err(e) => {
-                    tracing::warn!("[ehs] 隐患审批流程启动失败（graceful fallback）: {}", e);
-                }
+        let request = CreateInstanceRequest {
+            workflow_id,
+            initiator_id: Uuid::parse_str(&claims.sub).ok(),
+            tenant_id: Some(tenant_id),
+            title: format!("安全隐患审批 - {}", req.title),
+            variables: Some(serde_json::json!({
+                "hazard_id": hazard_id.to_string(),
+                "hazard_title": req.title,
+            })),
+        };
+        // 实例建不起来就不落隐患：否则记录上写着「待审批」，Flow 里没有对应审批单。
+        match state.workflow_client.create_instance(request).await {
+            Ok(instance) => {
+                tracing::info!("[ehs] 隐患审批流程启动成功 - instance_id={}", instance.id);
+                hazard.approval_workflow_id = Some(workflow_id.to_string());
+                hazard.approval_status = Some("pending".to_string());
             }
-        });
-        hazard.approval_workflow_id = Some(workflow_id.to_string());
-        hazard.approval_status = Some("pending".to_string());
+            Err(e) => {
+                tracing::error!("[ehs] 隐患审批流程启动失败: {}", e);
+                return ApiResponse::server_error("审批流程启动失败，隐患未上报");
+            }
+        }
     }
 
     if let Some(ref publisher) = state.event_publisher {
@@ -957,29 +953,24 @@ pub async fn start_hazard_approval(
         }
     }
 
-    let workflow_client = state.workflow_client.clone();
-    let id_clone = id.clone();
-    let initiator_id = Uuid::parse_str(&claims.sub).ok();
-    let wf_tenant_id = tenant_scope.tenant_id();
-    tokio::spawn(async move {
-        let request = CreateInstanceRequest {
-            workflow_id: req.workflow_id,
-            initiator_id,
-            tenant_id: wf_tenant_id,
-            title: format!("安全隐患审批 - {}", id_clone),
-            variables: Some(serde_json::json!({
-                "hazard_id": id_clone,
-            })),
-        };
-        match workflow_client.create_instance(request).await {
-            Ok(instance) => {
-                tracing::info!("[ehs] 隐患审批流程启动成功 - instance_id={}", instance.id);
-            }
-            Err(e) => {
-                tracing::warn!("[ehs] 隐患审批流程启动失败: {}", e);
-            }
+    let request = CreateInstanceRequest {
+        workflow_id: req.workflow_id,
+        initiator_id: Uuid::parse_str(&claims.sub).ok(),
+        tenant_id: tenant_scope.tenant_id(),
+        title: format!("安全隐患审批 - {}", id),
+        variables: Some(serde_json::json!({
+            "hazard_id": id,
+        })),
+    };
+    // 状态已在同一事务内推进到待审批，实例建不起来就整单回滚（不提交 -> 400/5xx 且状态不变）。
+    let instance = match state.workflow_client.create_instance(request).await {
+        Ok(i) => i,
+        Err(e) => {
+            tracing::error!("[ehs] 隐患审批流程启动失败: {}", e);
+            return ApiResponse::server_error("审批流程启动失败，隐患状态未变更");
         }
-    });
+    };
+    tracing::info!("[ehs] 隐患审批流程启动成功 - instance_id={}", instance.id);
 
     match fetch_hazard_row(&mut scope, &id, tenant_scope.tenant_id()).await {
         Ok(Some(row)) => {

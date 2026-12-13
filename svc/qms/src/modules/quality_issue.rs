@@ -610,70 +610,70 @@ pub async fn start_issue_approval(
         req.workflow_id
     );
 
-    let workflow_client = state.workflow_client.clone();
-    let id_clone = id.clone();
-    let initiator_id = Uuid::parse_str(&claims.sub).ok();
-    tokio::spawn(async move {
-        let request = CreateInstanceRequest {
-            workflow_id: req.workflow_id,
-            initiator_id,
-            tenant_id: Some(tenant_id),
-            title: format!("质量问题审批 - {}", id_clone),
-            variables: Some(serde_json::json!({
-                "issue_id": id_clone,
-            })),
+    // 读作用域单独成块：出块即释放事务锁，后面跨服务调用不占数据库连接。
+    let issue = {
+        let mut txn_guard = txn_arc.lock().await;
+        let Some(txn) = txn_guard.as_mut() else {
+            return ApiResponse::server_error("数据库事务上下文缺失");
         };
-        match workflow_client.create_instance(request).await {
-            Ok(instance) => {
-                tracing::info!(
-                    "[qms] 质量问题审批流程启动成功 - instance_id={}",
-                    instance.id
-                );
-            }
+        let mut scope = match state.db.scope_with(txn).await {
+            Ok(s) => s,
             Err(e) => {
-                tracing::warn!("[qms] 质量问题审批流程启动失败: {}", e);
+                tracing::error!("Failed to open tenant read scope: {}", e);
+                return ApiResponse::server_error("获取质量问题失败");
             }
-        }
-    });
-
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return ApiResponse::server_error("数据库事务上下文缺失");
-    };
-    let mut scope = match state.db.scope_with(txn).await {
-        Ok(s) => s,
-        Err(e) => {
-            tracing::error!("Failed to open tenant read scope: {}", e);
-            return ApiResponse::server_error("获取质量问题失败");
-        }
-    };
-    let locale = Locale::from_headers(&headers).as_sql();
-    let cols = issue_select_cols("$3");
-    let issue = sqlx::query_as::<_, QualityIssue>(sqlx::AssertSqlSafe(format!(
-        "SELECT {} FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2",
-        cols
-    )))
+        };
+        let locale = Locale::from_headers(&headers).as_sql();
+        let cols = issue_select_cols("$3");
+        sqlx::query_as::<_, QualityIssue>(sqlx::AssertSqlSafe(format!(
+            "SELECT {} FROM qms.qa_quality_issues WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2",
+            cols
+        )))
         .bind(issue_id)
         .bind(tenant_id)
         .bind(locale)
         .fetch_one(&mut scope)
-        .await;
+        .await
+    };
 
-    match issue {
-        Ok(data) => ApiResponse::success(
-            QualityIssueWithWorkflow {
-                issue: data,
-                approval_workflow_id: Some(req.workflow_id.to_string()),
-                approval_status: Some("pending".to_string()),
-            },
-            "质量问题审批流程已启动",
-        ),
-        Err(sqlx::Error::RowNotFound) => ApiResponse::not_found("质量问题不存在"),
+    let issue = match issue {
+        Ok(v) => v,
+        Err(sqlx::Error::RowNotFound) => return ApiResponse::not_found("质量问题不存在"),
         Err(e) => {
             tracing::error!("Failed to fetch issue: {}", e);
-            ApiResponse::server_error("获取质量问题失败")
+            return ApiResponse::server_error("获取质量问题失败");
         }
-    }
+    };
+    let request = CreateInstanceRequest {
+        workflow_id: req.workflow_id,
+        initiator_id: Uuid::parse_str(&claims.sub).ok(),
+        tenant_id: Some(tenant_id),
+        title: format!("质量问题审批 - {}", id),
+        variables: Some(serde_json::json!({
+            "issue_id": id,
+        })),
+    };
+    let instance = match state.workflow_client.create_instance(request).await {
+        Ok(i) => i,
+        Err(e) => {
+            // 不再把发起失败洗成「已启动」：审批单没建起来，调用方必须知道。
+            tracing::error!("[qms] 质量问题审批流程启动失败: {}", e);
+            return ApiResponse::server_error("审批流程启动失败，未创建审批单");
+        }
+    };
+    tracing::info!(
+        "[qms] 质量问题审批流程启动成功 - instance_id={}",
+        instance.id
+    );
+
+    ApiResponse::success(
+        QualityIssueWithWorkflow {
+            issue,
+            approval_workflow_id: Some(req.workflow_id.to_string()),
+            approval_status: Some("pending".to_string()),
+        },
+        "质量问题审批流程已启动",
+    )
 }
 
 #[utoipa::path(
