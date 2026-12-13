@@ -9,6 +9,7 @@ pub mod form_instance;
 pub mod history;
 pub mod instance;
 pub mod instance_extra;
+pub mod instance_orphans;
 pub mod models;
 pub mod monitor;
 pub mod openapi;

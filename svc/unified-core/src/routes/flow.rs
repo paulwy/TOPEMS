@@ -6,6 +6,21 @@ use crate::modules;
 use crate::AppState;
 
 pub fn flow_routes(state: &AppState) -> Router<AppState> {
+    let admin = Router::new()
+        // 孤儿实例巡检（只读预览）与显式回收（改状态），判据见 instance_orphans
+        .route(
+            "/instances/orphans",
+            get(modules::flow::instance_orphans::list_orphan_instances),
+        )
+        .route(
+            "/instances/orphans/sweep",
+            post(modules::flow::instance_orphans::sweep_orphan_instances),
+        )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            require_permission("workflow:write"),
+        ));
+
     let read = Router::new()
         // 任务扩展动作（加签/会签/转派/转交/撤回/退回/跳转/任务表单）
         .route(
@@ -862,5 +877,5 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             require_permission("workflow:write"),
         ));
 
-    read.merge(write)
+    read.merge(write).merge(admin)
 }
