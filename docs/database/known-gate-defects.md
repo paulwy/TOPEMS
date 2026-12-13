@@ -618,7 +618,7 @@
 - **处置**：两处聚合改为 `failure → 红`；`cancelled` 过半（`count*2 >= total`）→ 红（整轮报废，不能代表跑过）；少量 `cancelled` → WARN 后放行，并在 step summary 写明「未判定，合并闸门仍由 `pr-merge.sh` 的 `cancelled` 语义把关」。`ci-fast` 的 `needs` 读到 0 条时直接红（判据根缺失）。
 - **边界**：本改动只改「怎么读结论」，不改「结论怎么产生」。`cancelled` 放行的前提是 `main` / nightly 会重跑这批轻量门禁；若某条门禁长期只能靠 PR 触发，它被取消时仍应人工重跑，不要当成绿。
 
-## K62 `status-dead-columns` 在本机恒红：prod 镜像落后迁移链，列判定随库状态来回翻 —— RESOLVED（2026-12-12 登记，同日 prod 追平后收口）
+## K64 `status-dead-columns` 在本机恒红：prod 镜像落后迁移链，列判定随库状态来回翻 —— RESOLVED（2026-12-12 登记，同日 prod 追平后收口）
 
 - **现象**：pre-push 的 `status-dead-columns` 在本机长期报
   `[dead-columns] FAIL 1 列判定漂移：lims.qa_lab_instruments.status: landed → code_ready_param`。
@@ -632,6 +632,7 @@
     `ck_qa_lab_instruments_status_sc`（`normal/calibrated/calibrating/maintenance/disabled`），prod 镜像没追到这条，查不到约束就降级成 `code_ready_param`；
   - 反方向：`20261212051240_drop_plugin_finance_accounting_subjects.sql` 把 `plugin_finance.accounting_subjects` 整表删了，
     `topems_gate`（已到 `20261212051240`）判 `archived`，基线仍写 `code_ready_param`——prod 一追平，这条会**真的**漂移。
+  - **2026-12-13 复核**：本机 `topems_prod` 已追到 `20261212123018`（1162 条成功），上述「落后 64 条」是 12-12 当天的现场值；追平后 `--check` 只剩 `plugin_finance.accounting_subjects.status: code_ready_param → archived` 一条，`lims` 那条随约束就位自行消失。
 - **处置**：**不要**用本机 `--write` 收口。以本机 prod 现状重生成会把 `landed` 错降成 `code_ready_param`，等于拿错基线换绿。
   正确顺序是 prod 追平迁移链后再跑一次：
 
@@ -640,7 +641,7 @@
   python3 scripts/gen-status-dead-column-report.py --check   # 预期 PASS 0 漂移
   ```
 
-  预期只动这两处：`lims.qa_lab_instruments.status` 保持 `landed`、`plugin_finance.accounting_subjects.status` 变 `archived`。
-- **收口跟踪**：镜像追平后 `--write` + `--check` 已在独立 PR 里完成（#1564 把该列翻成 `archived`，#1569 关闭后由 #1585 接管归档方式区分），本条只登记判据缺陷本身，证据文件改动不随本 PR 走。合入后 issue #1571 可直接关闭。
+  预期只动这两处：`lims.qa_lab_instruments.status` 保持 `landed`、`plugin_finance.accounting_subjects.status` 变 `archived`。（**2026-12-12 已完成**：基线翻转由 #1564/#1585 落地，此处保留作为判据说明，勿再照着重跑 `--write`。）
+- **收口跟踪**：镜像追平后的基线翻转**已在 main 落地**——#1564 把该列翻成 `archived`（并给脚本加了「目标库落后迁移链即 rc=2、`STATUS_DEAD_COLUMNS_DSN` 可换库」的根治），#1569 关闭后由 #1585 接管「改名归档 / 直接删除」的区分；本 PR 只登记判据缺陷本身，不带证据文件。K64 登记合入后，issue #1571 即可关闭（关闭动作不依赖本 PR 携带 JSON/MD 改动）。
 - **根治（已随 #1564 落地）**：脚本现在先比「目标库账本 vs 仓库迁移 head」，落后就 `rc=2` 拒绝出判定，并提示用 `STATUS_DEAD_COLUMNS_DSN` 指向已到 head 的库；诊断旧库必须显式 `STATUS_DEAD_COLUMNS_ALLOW_STALE=1`。本条描述的「随所连库状态来回翻」从此不会再静默发生。
 - **边界**：不改脚本的 DSN 指向、不改基线、不把 `--check` 放宽成「缺约束就跳过」——那会把「prod 是否真落地」测不出来；库落后时应当补库或换到已到 head 的库，而不是放宽判据。
