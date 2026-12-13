@@ -2290,3 +2290,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `cargo check -p topems-communication` 0 warning；`--lib` **201 passed**（占位 DSN）；501 门禁双向 0（5811 handler）；config 2 op 注解/spec 只留 501（PUT 提取器改 Bytes，避免 422 旁路）；spec 4261/5789 不变。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
 
+
+## v382（BI 下钻/上卷空 data 假成功 → 501，585/580，PR #1607）
+
+- `svc/analytics/src/modules/bi/data_drilldown.rs`：`drill_down` / `roll_up` 原返回 `success:true` + `"data": []` 并写 `analytics_drilldown_history`；现 404/层级校验后直接 501（`not_implemented`），不再写幽灵历史；注解/spec 去 200 补 501。
+- `cargo check -p topems-analytics` 0 warning；`--lib data_drilldown` 1 passed；501 门禁双向 0（5811 handler）；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
