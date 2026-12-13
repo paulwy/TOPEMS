@@ -495,7 +495,7 @@ function optimizeBreadcrumbHierarchy(
   return result;
 }
 
-function formatSegmentLabel(segment: string): string {
+export function formatSegmentLabel(segment: string): string {
   if (segment.startsWith(':')) {
     return segment.slice(1);
   }
@@ -609,6 +609,7 @@ function formatSegmentLabel(segment: string): string {
     pm: i18n.t('shared.use_auto_breadcrumbs.k105'),
     rs: i18n.t('shared.use_auto_breadcrumbs.k106'),
     ai: i18n.t('shared.use_auto_breadcrumbs.ai_1'),
+    master: i18n.t('master.moduleName'),
     gis: i18n.t('shared.use_auto_breadcrumbs.k107'),
     im: i18n.t('shared.use_auto_breadcrumbs.k108'),
     finance_module: i18n.t('shared.use_auto_breadcrumbs.k109'),
