@@ -105,9 +105,7 @@ pub async fn copy_template(
     let create_req = CreateVoucherTemplateRequest {
         name: req.new_name,
         description: source.description.clone(),
-        voucher_type: source.voucher_type.clone(),
-        default_debit_account: source.default_debit_account.clone(),
-        default_credit_account: source.default_credit_account.clone(),
+        template_type: source.template_type.clone(),
         lines,
     };
     match service
@@ -558,9 +556,9 @@ pub async fn preview_generation(
 
         previews.push(serde_json::json!({
             "source_id": source_id,
-            "voucher_no": format!("PREVIEW-{}-{}", template.voucher_type, source_id),
+            "voucher_no": format!("PREVIEW-{}-{}", template.template_type, source_id),
             "voucher_date": voucher_date,
-            "voucher_type": template.voucher_type,
+            "template_type": template.template_type,
             "entries": entries,
             "total_amount": total_debit,
             "total_debit": total_debit,
@@ -631,7 +629,7 @@ pub async fn generate_from_source(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let voucher_type = match template.voucher_type.as_str() {
+    let voucher_type = match template.template_type.as_str() {
         "payment" => VoucherType::Payment,
         "receipt" => VoucherType::Receipt,
         "transfer" => VoucherType::Transfer,
