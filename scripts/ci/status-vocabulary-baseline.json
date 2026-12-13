@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T22:30:52.077Z",
+  "generated_at": "2026-12-13T14:08:02.490Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -5522,7 +5522,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:477",
             "svc/communication/src/im_location.rs:684",
-            "svc/communication/src/notification.rs:7256"
+            "svc/communication/src/notification.rs:7290"
           ]
         },
         {
@@ -5567,7 +5567,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1352",
+            "svc/communication/src/mail.rs:1347",
             "svc/communication/src/notification_digest.rs:1081"
           ]
         },
@@ -5584,7 +5584,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1330"
+            "svc/communication/src/mail.rs:1325"
           ]
         },
         {
@@ -5592,7 +5592,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:6264"
+            "svc/communication/src/notification.rs:6298"
           ]
         },
         {
@@ -5600,7 +5600,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7255"
+            "svc/communication/src/notification.rs:7289"
           ]
         },
         {
@@ -5608,7 +5608,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7257"
+            "svc/communication/src/notification.rs:7291"
           ]
         },
         {
@@ -11278,7 +11278,7 @@
     },
     "unified-core": {
       "value_count": 26,
-      "occurrences": 189,
+      "occurrences": 193,
       "values": [
         {
           "value": "active",
@@ -11312,7 +11312,7 @@
         },
         {
           "value": "running",
-          "count": 15,
+          "count": 19,
           "covered": false,
           "samples": [
             "svc/unified-core/src/embedded.rs:403",
