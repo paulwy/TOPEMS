@@ -516,8 +516,16 @@ mod tests {
     async fn start_mock_ehs() -> (String, Captured) {
         let captured = Captured::default();
         let app = Router::new()
-            .route("/api/internal/ehs/alerts/integration", post(capture))
-            .route("/api/internal/ehs/hazards/integration", post(capture))
+            // 桩服务同时模拟网关前缀：编排侧 svc_base 会在 host 根后补 `/api/ehs`，
+            // 真实 EHS 进程挂的是 `/api/internal/ehs/...`，直连桩时必须把两段都注册。
+            .route(
+                "/api/ehs/api/internal/ehs/alerts/integration",
+                post(capture),
+            )
+            .route(
+                "/api/ehs/api/internal/ehs/hazards/integration",
+                post(capture),
+            )
             .with_state(captured.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
