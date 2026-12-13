@@ -22,7 +22,9 @@ use crate::modules::rectification_status::RectificationStatus;
 use crate::modules::safety_hazard_status::SafetyHazardStatus;
 use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
-use topems_shared_service_client::service_client::CreateInstanceRequest;
+use topems_shared_service_client::service_client::{
+    CreateInstanceRequest, TypedServiceClient, WorkflowApi,
+};
 
 fn hazard_cache_key(tenant_id: Uuid, id: &str) -> String {
     format!("ehs:hazard:get:{}:{}", tenant_id, id)
@@ -979,11 +981,16 @@ pub async fn start_hazard_approval(
             hazard.approval_status = Some("pending".to_string());
             if let Err(e) = scope.commit().await {
                 tracing::error!("Failed to commit tenant write: {}", e);
-                return ApiResponse::server_error("提交事务失败");
+                // 实例已建、状态没提交：作废审批单，别留一个指向旧状态的孤儿实例。
+                compensate_cancel(&state.workflow_client, instance.id).await;
+                return ApiResponse::server_error("提交事务失败，审批单已作废");
             }
             ApiResponse::success(hazard, "隐患审批流程已启动")
         }
-        Ok(None) => ApiResponse::not_found("隐患不存在"),
+        Ok(None) => {
+            compensate_cancel(&state.workflow_client, instance.id).await;
+            ApiResponse::not_found("隐患不存在")
+        }
         Err((code, msg)) => ApiResponse::error(code, msg),
     }
 }
@@ -2771,5 +2778,20 @@ fn hazard_control_measure_from_row(r: &sqlx::postgres::PgRow) -> ControlMeasure 
             .unwrap_or_else(|_| RectificationStatus::DEFAULT.as_db_str().to_string()),
         effectiveness: r.try_get("effectiveness").ok().flatten(),
         created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
+    }
+}
+
+/// 业务状态没能落库时作废刚建好的审批单；失败只记录，不掩盖原始错误。
+async fn compensate_cancel(client: &TypedServiceClient<WorkflowApi>, instance_id: uuid::Uuid) {
+    match client.cancel_instance(instance_id).await {
+        Ok(_) => tracing::warn!(
+            "[ehs] 审批实例已作废（业务状态未落库）- instance_id={}",
+            instance_id
+        ),
+        Err(e) => tracing::error!(
+            "[ehs] 审批实例作废失败，需人工清理 - instance_id={}, error={}",
+            instance_id,
+            e
+        ),
     }
 }
