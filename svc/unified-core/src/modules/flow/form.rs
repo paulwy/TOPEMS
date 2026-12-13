@@ -141,7 +141,7 @@ fn bump_version(current: &str) -> String {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -226,7 +226,7 @@ pub async fn list_form_definitions(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/categories",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -265,7 +265,7 @@ pub async fn form_categories(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/workflow/{workflow_id}",
     params(("workflow_id" = String, Path, description = "工作流 ID")),
     tag = "flow",
@@ -306,7 +306,7 @@ pub async fn forms_by_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -358,7 +358,7 @@ pub async fn create_form_definition(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/{id}",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -398,7 +398,7 @@ pub async fn get_form_definition(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -458,7 +458,7 @@ pub async fn update_form_definition(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -533,7 +533,7 @@ async fn toggle_active(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/activate",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -550,7 +550,7 @@ pub async fn activate_form(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/deactivate",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -567,7 +567,7 @@ pub async fn deactivate_form(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/publish",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -643,7 +643,7 @@ pub async fn publish_form(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/copy",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -720,7 +720,7 @@ pub async fn copy_form(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/{id}/versions",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -789,7 +789,7 @@ pub async fn list_versions(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/{id}/versions/{version_id}",
     params(("id" = String, Path, description = "表单定义 ID"), ("version_id" = String, Path, description = "版本 ID")),
     tag = "flow",
@@ -858,7 +858,7 @@ pub async fn get_version(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/versions/{version_id}/rollback",
     params(("id" = String, Path, description = "表单定义 ID"), ("version_id" = String, Path, description = "版本 ID")),
     tag = "flow",
@@ -956,7 +956,7 @@ pub async fn rollback_version(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/{id}/preview",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -1012,7 +1012,7 @@ pub async fn preview_form(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/{id}/validate",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -1088,7 +1088,7 @@ pub async fn validate_form(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-definitions/{id}/export",
     params(("id" = String, Path, description = "表单定义 ID"), ("format" = Option<String>, Query, description = "json|xml")),
     tag = "flow",
@@ -1139,7 +1139,7 @@ pub async fn export_form(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/import",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
