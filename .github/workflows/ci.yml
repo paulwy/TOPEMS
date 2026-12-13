@@ -842,8 +842,16 @@ jobs:
   #   - TRAE 多机事故远端防线：配合 L1 Required status checks，
   #     任何编译不过的提交（含 examples/benches）无法合入 main
   # ──────────────────────────────────────────────────────────────────────────
+  # [2026-12-14 收窄] PR 上改用 scripts/ci/rust-affected.mjs 的受影响包集合，
+  # 与 rust-lint / rust-test 同一口径；push / schedule / workflow_dispatch 仍跑
+  # `--workspace`。全局编译面不会因此失守：rust-test 的
+  # 「Quick check (quality gate, SQLX_OFFLINE=true)」就是 `cargo check --workspace`，
+  # 它和本 job 同条件触发（rust/ci 路径变更），跨 crate 破坏照样红。
+  # 实测依据（run 49167986741 / #1663 一类 Rust PR）：本 job `--workspace` 约 29–31 分钟，
+  # 是单个 PR 里仅次于 Rust Tests（35 分钟测试构建）的第二大占用；收窄后按受影响包
+  # 通常落在 8–12 分钟，省下的 lane 时间直接换成队列吞吐。
   cargo-check:
-    name: Gate L · cargo check --workspace --all-targets -D warnings
+    name: Gate L · cargo check --all-targets -D warnings
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
@@ -857,8 +865,29 @@ jobs:
         with:
           cache-prefix: "cargo-check-nightly-2026-07-01"
 
-      - name: Run cargo check (workspace, all targets)
-        run: RUSTFLAGS="-D warnings" SQLX_OFFLINE="true" cargo check --workspace --all-targets --message-format=short
+      - name: Resolve affected crates (PR only)
+        # 与 rust-lint / rust-test 对齐：两点差分 base..HEAD；取不到 base 或脚本非零
+        # 一律回落 --workspace（宁可全量，不可漏检）。根因与用法见脚本头注释。
+        id: affected
+        if: github.event_name == 'pull_request'
+        run: |
+          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
+          if [ -z "$BASE" ]; then
+            ARGS="--workspace"
+          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
+            ARGS="$out"
+          else
+            ARGS="--workspace"
+          fi
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+          echo "[rust-affected] $ARGS"
+
+      - name: Run cargo check (all targets)
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          RUSTFLAGS="-D warnings" SQLX_OFFLINE="true" cargo check $ARGS --all-targets --message-format=short
 
   # ──────────────────────────────────────────────────────────────────────────
   # mes-online-check：mes 真实 schema 在线编译门禁（防漂移 / 防倒退）
