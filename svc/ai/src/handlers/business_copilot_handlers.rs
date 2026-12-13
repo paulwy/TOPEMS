@@ -29,6 +29,7 @@ use crate::dsh::business_copilot::{
 use crate::shared::permission::{has_ai_permission, AiPermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_auth::service::is_service_claims;
 use topems_shared_core::response::ApiResponse;
 
 /// 应用状态（共享的会话管理器）
@@ -219,6 +220,57 @@ pub struct ApiError {
     pub message: String,
 }
 
+/// 建会话解析出的可信身份（落库租户 + user_id）。
+#[derive(Debug, PartialEq, Eq)]
+pub struct SessionIdentity {
+    pub tenant_id: Uuid,
+    pub user_id: String,
+}
+
+/// 解析建会话的租户与用户身份（授权口径，2026-12-13 review 建议）。
+///
+/// - 租户：优先 JWT `claims.tenant_id`；claims 无有效租户时，**仅服务间身份**
+///   （[`is_service_claims`]）允许用请求体 `tenant_id` 兜底。普通用户不得通过
+///   body 指定租户，避免跨租户写入；两边都缺失或非法时 fail-closed 返回 400，
+///   不再写全零租户行。
+/// - 用户：普通用户一律以 `claims.sub` 为准，忽略 body `user_id`（前端固定传
+///   `"anonymous"`，否则同租户会话都挂在匿名账号下，且会话读取不按 user_id
+///   过滤，形成同租户 IDOR）。服务间调用允许 body 显式指定被代表用户；
+///   缺省或 `"anonymous"` 时回落 `claims.sub`。
+pub fn resolve_session_identity(
+    claims: &Claims,
+    req: &CreateSessionRequest,
+) -> Result<SessionIdentity, ApiError> {
+    let parse_tenant = |raw: Option<&str>| raw.and_then(|s| Uuid::parse_str(s).ok());
+
+    let service = is_service_claims(claims);
+
+    let tenant_id = parse_tenant(claims.tenant_id.as_deref())
+        .or_else(|| {
+            // body 租户兜底只对服务间调用开放；用户态即使携带 body 也不采信。
+            if service {
+                parse_tenant(req.tenant_id.as_deref())
+            } else {
+                None
+            }
+        })
+        .ok_or_else(|| ApiError {
+            error: "tenant_required".to_string(),
+            message: "缺少租户上下文，无法创建会话".to_string(),
+        })?;
+
+    let user_id = if service {
+        match req.user_id.trim() {
+            "" | "anonymous" => claims.sub.clone(),
+            other => other.to_string(),
+        }
+    } else {
+        claims.sub.clone()
+    };
+
+    Ok(SessionIdentity { tenant_id, user_id })
+}
+
 // ==================== API Handlers ====================
 
 /// 创建会话
@@ -238,32 +290,20 @@ pub async fn create_session(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateSessionRequest>,
 ) -> impl IntoResponse {
+    // 租户/用户身份统一走 resolve_session_identity：JWT 优先，body 兜底仅限服务间，
+    // 普通用户的 user_id 强制取 claims.sub（详见该函数文档）。
+    // 必须在 `req.module` 被 move 之前借用整个 `req`。
+    let SessionIdentity {
+        tenant_id: tenant_uuid,
+        user_id,
+    } = match resolve_session_identity(&claims, &req) {
+        Ok(identity) => identity,
+        Err(api_error) => {
+            return (StatusCode::BAD_REQUEST, Json(api_error)).into_response();
+        }
+    };
     let module = req.module.unwrap_or_else(|| "erp".to_string());
     let business_module = parse_business_module(&module);
-    let user_id = req.user_id.clone();
-    // tenant 以 JWT 为准：前端建会话从不带 tenant_id，若落成全零租户就会撞
-    // core.ai_conversations 的租户外键，页面一打开就 500（2026-12-13 生产实测）。
-    // 请求体里的 tenant_id 只作服务间调用的兜底；两边都拿不到就明确报 400，
-    // 不再写入零租户行。
-    let Some(tenant_uuid) = claims
-        .tenant_id
-        .as_deref()
-        .and_then(|t| uuid::Uuid::parse_str(t).ok())
-        .or_else(|| {
-            req.tenant_id
-                .as_deref()
-                .and_then(|t| uuid::Uuid::parse_str(t).ok())
-        })
-    else {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(ApiError {
-                error: "tenant_required".to_string(),
-                message: "缺少租户上下文，无法创建会话".to_string(),
-            }),
-        )
-            .into_response();
-    };
 
     // A-2b：真表落库（core.ai_conversations）
     let mut guard = txn_arc.lock().await;
@@ -1803,6 +1843,121 @@ fn curated_faq(module: &BusinessModule) -> Vec<FaqItem> {
                 "通用",
             ),
         ],
+    }
+}
+
+#[cfg(test)]
+mod session_identity_tests {
+    use super::*;
+    use topems_shared_auth::service::{SERVICE_ROLE, SERVICE_SUBJECT};
+
+    const TENANT: &str = "11111111-1111-1111-1111-111111111111";
+    const OTHER_TENANT: &str = "22222222-2222-2222-2222-222222222222";
+    const USER: &str = "33333333-3333-3333-3333-333333333333";
+
+    fn test_claims(tenant_id: Option<&str>, role: &str, sub: &str) -> Claims {
+        Claims {
+            sub: sub.to_string(),
+            username: format!("{role}-user"),
+            role: role.to_string(),
+            roles: vec![role.to_string()],
+            permissions: vec![],
+            is_superuser: false,
+            exp: 9_999_999_999,
+            iat: 1_700_000_000,
+            email: None,
+            department: None,
+            tenant_id: tenant_id.map(str::to_string),
+            department_id: None,
+            position_id: None,
+            position_code: None,
+            must_change_password: false,
+        }
+    }
+
+    fn test_request(user_id: &str, tenant_id: Option<&str>) -> CreateSessionRequest {
+        CreateSessionRequest {
+            user_id: user_id.to_string(),
+            module: Some("erp".to_string()),
+            tenant_id: tenant_id.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn user_claims_tenant_and_sub_win_over_body() {
+        let claims = test_claims(Some(TENANT), "tenant_admin", USER);
+        let req = test_request("anonymous", Some(OTHER_TENANT));
+
+        let identity = resolve_session_identity(&claims, &req).expect("应解析成功");
+        assert_eq!(identity.tenant_id.to_string(), TENANT);
+        assert_eq!(identity.user_id, USER);
+    }
+
+    #[test]
+    fn normal_user_body_tenant_is_not_trusted() {
+        // 普通用户 token 无租户时，即使 body 带租户也不得兜底（防跨租户写入）。
+        let claims = test_claims(None, "tenant_admin", USER);
+        let req = test_request("anonymous", Some(TENANT));
+
+        let err = resolve_session_identity(&claims, &req).expect_err("必须拒绝");
+        assert_eq!(err.error, "tenant_required");
+    }
+
+    #[test]
+    fn normal_user_without_any_tenant_is_rejected() {
+        let claims = test_claims(None, "tenant_admin", USER);
+        let req = test_request("anonymous", None);
+
+        let err = resolve_session_identity(&claims, &req).expect_err("必须 400");
+        assert_eq!(err.error, "tenant_required");
+    }
+
+    #[test]
+    fn invalid_claims_tenant_is_not_silently_nil_for_user() {
+        let claims = test_claims(Some("not-a-uuid"), "tenant_admin", USER);
+        let req = test_request("anonymous", None);
+
+        let err = resolve_session_identity(&claims, &req).expect_err("非法租户必须 fail-closed");
+        assert_eq!(err.error, "tenant_required");
+    }
+
+    #[test]
+    fn service_body_tenant_fallback_allowed() {
+        let claims = test_claims(None, SERVICE_ROLE, SERVICE_SUBJECT);
+        let req = test_request("anonymous", Some(TENANT));
+
+        let identity = resolve_session_identity(&claims, &req).expect("服务间兜底应成功");
+        assert_eq!(identity.tenant_id.to_string(), TENANT);
+        // anonymous 不代表真实用户，回落服务账号 sub。
+        assert_eq!(identity.user_id, SERVICE_SUBJECT);
+    }
+
+    #[test]
+    fn service_explicit_user_id_is_kept() {
+        let claims = test_claims(Some(TENANT), SERVICE_ROLE, SERVICE_SUBJECT);
+        let req = test_request(USER, None);
+
+        let identity = resolve_session_identity(&claims, &req).expect("应成功");
+        assert_eq!(identity.tenant_id.to_string(), TENANT);
+        assert_eq!(identity.user_id, USER);
+    }
+
+    #[test]
+    fn service_invalid_body_tenant_is_rejected() {
+        let claims = test_claims(None, SERVICE_ROLE, SERVICE_SUBJECT);
+        let req = test_request(USER, Some("bad-uuid"));
+
+        let err = resolve_session_identity(&claims, &req).expect_err("非法 body 租户必须 400");
+        assert_eq!(err.error, "tenant_required");
+    }
+
+    #[test]
+    fn service_claims_tenant_takes_precedence_over_body() {
+        let claims = test_claims(Some(TENANT), SERVICE_ROLE, SERVICE_SUBJECT);
+        let req = test_request(USER, Some(OTHER_TENANT));
+
+        let identity = resolve_session_identity(&claims, &req).expect("应成功");
+        assert_eq!(identity.tenant_id.to_string(), TENANT);
     }
 }
 use utoipa::ToSchema;
