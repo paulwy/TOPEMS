@@ -11,7 +11,8 @@ use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use super::services::{
-    CopyOutcome, DecideOutcome, DocGovernanceService, MoveOutcome, PurgeOutcome, SortOutcome,
+    ApprovalFilter, CopyOutcome, DecideOutcome, DocGovernanceService, MoveOutcome, PurgeOutcome,
+    SortOutcome, WriteOutcome,
 };
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
@@ -1612,5 +1613,597 @@ pub async fn get_workspace_stats(
         Ok(Some(value)) => ApiResponse::success(value, "查询成功"),
         Ok(None) => ApiResponse::not_found("工作区不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.get_workspace_stats", e)),
+    }
+}
+
+// ---------------- 模板治理：审批列表 / 分配 / 统计 / 依赖 / 版本时间线 ----------------
+
+/// 分页参数（这几个列表端点只按时间倒序，不需要额外排序键）。
+#[derive(Debug, serde::Deserialize)]
+pub struct PageQuery {
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct ApprovalListQuery {
+    pub status: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct AssignmentListQuery {
+    pub assignee_type: Option<String>,
+    pub role: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct UsageQuery {
+    pub period: Option<String>,
+    pub template_type: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct TopTemplateQuery {
+    pub period: Option<String>,
+    pub limit: Option<i64>,
+    pub template_type: Option<String>,
+}
+
+/// `period` → 天数。未知值按 `month` 处理（前端只有 week/month/quarter/year 四个取值）。
+fn period_days(period: Option<&str>) -> i32 {
+    match period {
+        Some("week") => 7,
+        Some("quarter") => 90,
+        Some("year") => 365,
+        _ => 30,
+    }
+}
+
+fn approval_page(
+    items: Vec<serde_json::Value>,
+    total: i64,
+    page: i64,
+    page_size: i64,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    ApiResponse::success(
+        PaginatedResponse::new(items, total, page, page_size),
+        "查询成功",
+    )
+}
+
+fn write_response(outcome: WriteOutcome, ok_message: &str) -> ApiResponse<serde_json::Value> {
+    match outcome {
+        WriteOutcome::Done(value) => ApiResponse::success(value, ok_message),
+        WriteOutcome::NotFound => ApiResponse::not_found("目标不存在或已处理"),
+        WriteOutcome::BadRequest(msg) => ApiResponse::bad_request(&msg),
+        WriteOutcome::Conflict(msg) => ApiResponse::conflict(&msg),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/{template_id}/approvals",
+    tag = "Doc",
+    params(
+        ("template_id" = Uuid, Path, description = "模板ID"),
+        ("status" = Option<String>, Query, description = "审批状态 pending/approved/rejected/cancelled"),
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，1-100"),
+    ),
+    responses(
+        (status = 200, description = "审批单列表"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_template_approvals(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(template_id): Path<Uuid>,
+    Query(query): Query<ApprovalListQuery>,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let (page, page_size) = page_params(query.page, query.page_size);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let filter = ApprovalFilter {
+        template_id: Some(template_id),
+        status: query.status.as_deref(),
+        ..Default::default()
+    };
+    match service()
+        .list_approvals(txn, tenant_id, filter, page, page_size)
+        .await
+    {
+        Ok((items, total)) => approval_page(items, total, page, page_size),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.list_template_approvals", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/approvals/pending",
+    tag = "Doc",
+    params(
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，1-100"),
+    ),
+    responses(
+        (status = 200, description = "全部待审批单"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_pending_approvals(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<PageQuery>,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let (page, page_size) = page_params(query.page, query.page_size);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let filter = ApprovalFilter {
+        status: Some("pending"),
+        ..Default::default()
+    };
+    match service()
+        .list_approvals(txn, tenant_id, filter, page, page_size)
+        .await
+    {
+        Ok((items, total)) => approval_page(items, total, page, page_size),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.list_pending_approvals", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/approvals/my-pending",
+    tag = "Doc",
+    params(
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，1-100"),
+    ),
+    responses(
+        (status = 200, description = "待我审批的审批单（不含本人提交的）"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_my_pending(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<PageQuery>,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let (page, page_size) = page_params(query.page, query.page_size);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    // 审批路由没有独立的审批人表：待办 = 全部 pending 里排除本人提交的（自己不能审自己的单）。
+    let filter = ApprovalFilter {
+        status: Some("pending"),
+        exclude_submitter: Some(claims.username.as_str()),
+        ..Default::default()
+    };
+    match service()
+        .list_approvals(txn, tenant_id, filter, page, page_size)
+        .await
+    {
+        Ok((items, total)) => approval_page(items, total, page, page_size),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.list_my_pending", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/approvals/my-submitted",
+    tag = "Doc",
+    params(
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，1-100"),
+    ),
+    responses(
+        (status = 200, description = "我提交的审批单"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_my_submitted(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<PageQuery>,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let (page, page_size) = page_params(query.page, query.page_size);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let filter = ApprovalFilter {
+        submitter: Some(claims.username.as_str()),
+        ..Default::default()
+    };
+    match service()
+        .list_approvals(txn, tenant_id, filter, page, page_size)
+        .await
+    {
+        Ok((items, total)) => approval_page(items, total, page, page_size),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.list_my_submitted", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/approvals/my-history",
+    tag = "Doc",
+    params(
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，1-100"),
+    ),
+    responses(
+        (status = 200, description = "我提交或审批过的审批单（含已决）"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_my_history(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<PageQuery>,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let (page, page_size) = page_params(query.page, query.page_size);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let filter = ApprovalFilter {
+        participant: Some(claims.username.as_str()),
+        ..Default::default()
+    };
+    match service()
+        .list_approvals(txn, tenant_id, filter, page, page_size)
+        .await
+    {
+        Ok((items, total)) => approval_page(items, total, page, page_size),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.list_my_history", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/{template_id}/assignments",
+    tag = "Doc",
+    params(
+        ("template_id" = Uuid, Path, description = "模板ID"),
+        ("assignee_type" = Option<String>, Query, description = "分配对象类型"),
+        ("role" = Option<String>, Query, description = "使用角色"),
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，1-100"),
+    ),
+    responses(
+        (status = 200, description = "分配列表"),
+        (status = 404, description = "模板不存在"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_assignments(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(template_id): Path<Uuid>,
+    Query(query): Query<AssignmentListQuery>,
+) -> ApiResponse<PaginatedResponse<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let (page, page_size) = page_params(query.page, query.page_size);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .list_assignments(
+            txn,
+            tenant_id,
+            template_id,
+            query.assignee_type.as_deref(),
+            query.role.as_deref(),
+            page,
+            page_size,
+        )
+        .await
+    {
+        Ok(Some((items, total))) => approval_page(items, total, page, page_size),
+        Ok(None) => ApiResponse::not_found("模板不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.list_assignments", e)),
+    }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["doc:admin"])),
+    path = "/api/core/doc/templates/{template_id}/assignments/{assignment_id}",
+    tag = "Doc",
+    params(
+        ("template_id" = Uuid, Path, description = "模板ID"),
+        ("assignment_id" = Uuid, Path, description = "分配ID"),
+    ),
+    responses(
+        (status = 200, description = "撤销成功"),
+        (status = 404, description = "分配不存在"),
+        (status = 500, description = "撤销失败"),
+    ),
+)]
+pub async fn delete_assignment(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path((template_id, assignment_id)): Path<(Uuid, Uuid)>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .delete_assignment(txn, tenant_id, template_id, assignment_id)
+        .await
+    {
+        Ok(outcome) => write_response(outcome, "撤销成功"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.delete_assignment", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/usage/stats",
+    tag = "Doc",
+    params(
+        ("period" = Option<String>, Query, description = "统计窗口 week/month/quarter/year"),
+        ("template_type" = Option<String>, Query, description = "模板分类"),
+    ),
+    responses(
+        (status = 200, description = "租户模板用量概览"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn get_usage_stats(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<UsageQuery>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let days = query.period.as_deref().map(|p| period_days(Some(p)));
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .usage_stats(txn, tenant_id, days, query.template_type.as_deref())
+        .await
+    {
+        Ok(value) => ApiResponse::success(value, "查询成功"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.get_usage_stats", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/usage/top",
+    tag = "Doc",
+    params(
+        ("period" = Option<String>, Query, description = "统计窗口 week/month/quarter/year"),
+        ("limit" = Option<i64>, Query, description = "返回条数，1-100，默认 10"),
+        ("template_type" = Option<String>, Query, description = "模板分类"),
+    ),
+    responses(
+        (status = 200, description = "模板使用排行"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn get_top_templates(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(query): Query<TopTemplateQuery>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let days = period_days(query.period.as_deref());
+    let limit = query.limit.unwrap_or(10);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .top_templates(txn, tenant_id, limit, days, query.template_type.as_deref())
+        .await
+    {
+        Ok(rows) => ApiResponse::success(rows, "查询成功"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.get_top_templates", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/{template_id}/dependencies",
+    tag = "Doc",
+    params(("template_id" = Uuid, Path, description = "模板ID")),
+    responses(
+        (status = 200, description = "依赖列表"),
+        (status = 404, description = "模板不存在"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_dependencies(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(template_id): Path<Uuid>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .list_dependencies(txn, tenant_id, template_id)
+        .await
+    {
+        Ok(Some(rows)) => ApiResponse::success(rows, "查询成功"),
+        Ok(None) => ApiResponse::not_found("模板不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.list_dependencies", e)),
+    }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["doc:admin"])),
+    path = "/api/core/doc/templates/{template_id}/dependencies/{dep_id}",
+    tag = "Doc",
+    params(
+        ("template_id" = Uuid, Path, description = "模板ID"),
+        ("dep_id" = Uuid, Path, description = "依赖ID"),
+    ),
+    responses(
+        (status = 200, description = "删除成功"),
+        (status = 404, description = "依赖不存在"),
+        (status = 500, description = "删除失败"),
+    ),
+)]
+pub async fn remove_dependency(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path((template_id, dep_id)): Path<(Uuid, Uuid)>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .remove_dependency(txn, tenant_id, template_id, dep_id)
+        .await
+    {
+        Ok(outcome) => write_response(outcome, "删除成功"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.remove_dependency", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/{template_id}/versions/history",
+    tag = "Doc",
+    params(("template_id" = Uuid, Path, description = "模板ID")),
+    responses(
+        (status = 200, description = "版本时间线"),
+        (status = 404, description = "模板不存在"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn get_version_history(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(template_id): Path<Uuid>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service().version_history(txn, tenant_id, template_id).await {
+        Ok(Some(rows)) => ApiResponse::success(rows, "查询成功"),
+        Ok(None) => ApiResponse::not_found("模板不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.get_version_history", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["doc:read"])),
+    path = "/api/core/doc/templates/{template_id}/versions/changelog",
+    tag = "Doc",
+    params(("template_id" = Uuid, Path, description = "模板ID")),
+    responses(
+        (status = 200, description = "变更记录（只含填写了 changelog 的版本）"),
+        (status = 404, description = "模板不存在"),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn get_changelog(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(template_id): Path<Uuid>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .template_changelog(txn, tenant_id, template_id)
+        .await
+    {
+        Ok(Some(rows)) => ApiResponse::success(rows, "查询成功"),
+        Ok(None) => ApiResponse::not_found("模板不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.get_changelog", e)),
+    }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["doc:admin"])),
+    path = "/api/core/doc/templates/{template_id}/versions/{version}",
+    tag = "Doc",
+    params(
+        ("template_id" = Uuid, Path, description = "模板ID"),
+        ("version" = i32, Path, description = "版本号"),
+    ),
+    responses(
+        (status = 200, description = "删除成功"),
+        (status = 400, description = "当前激活版本不能删除"),
+        (status = 404, description = "版本不存在"),
+        (status = 500, description = "删除失败"),
+    ),
+)]
+pub async fn delete_template_version(
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path((template_id, version)): Path<(Uuid, i32)>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    match service()
+        .delete_template_version(txn, tenant_id, template_id, version)
+        .await
+    {
+        Ok(outcome) => write_response(outcome, "删除成功"),
+        Err(e) => ApiResponse::from(TopemsError::internal("doc.delete_template_version", e)),
     }
 }

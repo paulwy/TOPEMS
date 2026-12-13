@@ -15,7 +15,6 @@ import type {
 import { templateApprovalApi } from './approval';
 import type {
   ApprovalStatus as TemplateApprovalStatus,
-  ApprovalType,
   ApprovalRequest,
   CreateApprovalRequest,
   ApproveRequest,
@@ -24,13 +23,17 @@ import type {
 
 import { templateAssignmentApi } from './assignment';
 import type {
-  AssignmentScope,
-  AssignmentStatus,
+  AssigneeType,
+  AssignmentRole,
   TemplateAssignment,
   CreateAssignmentRequest,
   UsageStats,
+  UsageOverview,
   TopTemplate,
   TemplateDependency,
+  CreateDependencyRequest,
+  VersionHistoryEntry as TemplateVersionHistoryEntry,
+  TemplateChangelogEntry,
   CloneTemplateRequest,
 } from './assignment';
 
@@ -227,18 +230,21 @@ export type {
   VersionCompareRequest,
   VersionHistoryEntry,
   TemplateApprovalStatus,
-  ApprovalType,
   ApprovalRequest,
   CreateApprovalRequest,
   ApproveRequest,
   RejectRequest,
-  AssignmentScope,
-  AssignmentStatus,
+  AssigneeType,
+  AssignmentRole,
   TemplateAssignment,
   CreateAssignmentRequest,
   UsageStats,
+  UsageOverview,
   TopTemplate,
   TemplateDependency,
+  CreateDependencyRequest,
+  TemplateVersionHistoryEntry,
+  TemplateChangelogEntry,
   CloneTemplateRequest,
 };
 

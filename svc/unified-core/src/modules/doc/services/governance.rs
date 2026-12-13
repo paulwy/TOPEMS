@@ -46,6 +46,26 @@ pub enum PurgeOutcome {
 }
 
 #[derive(Debug)]
+pub enum WriteOutcome {
+    Done(serde_json::Value),
+    NotFound,
+    BadRequest(String),
+    Conflict(String),
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ApprovalFilter<'a> {
+    pub template_id: Option<Uuid>,
+    pub status: Option<&'a str>,
+    /// 提交人精确匹配
+    pub submitter: Option<&'a str>,
+    /// 排除某个提交人（「待我审批」用：不是我提的单）
+    pub exclude_submitter: Option<&'a str>,
+    /// 参与方（提交人或审批人）
+    pub participant: Option<&'a str>,
+}
+
+#[derive(Debug)]
 pub enum DecideOutcome {
     Decided(serde_json::Value),
     NotFound,
@@ -970,9 +990,28 @@ impl DocGovernanceService {
         if !Self::template_exists(txn, template_id).await? {
             return Ok(None);
         }
-        let documents: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM public.core_doc_documents \
-             WHERE template_id = $1 AND deleted_at IS NULL",
+        let template_name: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM public.core_doc_templates WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(template_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        let (documents, uses_month, uses_week, uses_today, last_used_at): (
+            i64,
+            i64,
+            i64,
+            i64,
+            Option<DateTime<Utc>>,
+        ) = sqlx::query_as(
+            r#"
+            SELECT COUNT(*),
+                   COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days'),
+                   COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days'),
+                   COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '1 day'),
+                   MAX(created_at)
+              FROM public.core_doc_documents
+             WHERE template_id = $1 AND deleted_at IS NULL
+            "#,
         )
         .bind(template_id)
         .fetch_one(txn.as_mut())
@@ -1008,7 +1047,12 @@ impl DocGovernanceService {
             "assignments": assignments,
             "approvals": approvals,
             "dependencies": dependents,
-            "last_used_at": serde_json::Value::Null,
+            "template_name": template_name,
+            "total_uses": documents,
+            "uses_this_month": uses_month,
+            "uses_this_week": uses_week,
+            "uses_today": uses_today,
+            "last_used_at": last_used_at,
         })))
     }
 
@@ -1253,6 +1297,462 @@ impl DocGovernanceService {
             serde_json::json!({ "id": id, "name": name, "is_enabled": enabled })
         }))
     }
+
+    // ---------- 模板治理：列表 / 删除 / 统计（只读派生，不建统计表） ----------
+
+    /// 审批单列表。`ApprovalFilter` 里每个条件都是可选的，四个列表端点（模板内 / 全部待审 /
+    /// 待我审批 / 我提交的 / 我的历史）共用这一条 SQL，避免五份分页逻辑各自漂移。
+    pub async fn list_approvals(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        filter: ApprovalFilter<'_>,
+        page: i64,
+        page_size: i64,
+    ) -> Result<(Vec<serde_json::Value>, i64)> {
+        type Row = (
+            Uuid,
+            Uuid,
+            Option<String>,
+            i32,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            Option<DateTime<Utc>>,
+            i64,
+        );
+        let rows: Vec<Row> = sqlx::query_as(
+            r#"
+            SELECT a.id, a.template_id, t.name AS template_name, a.version, a.status,
+                   a.submitter, a.submitter_name, a.comment,
+                   a.reviewer, a.reviewer_name, a.review_comment,
+                   a.created_at, a.decided_at,
+                   COUNT(*) OVER () AS total
+              FROM public.core_doc_template_approvals a
+              LEFT JOIN public.core_doc_templates t ON t.id = a.template_id
+             WHERE a.tenant_id = $1 AND a.deleted_at IS NULL
+               AND ($2::uuid IS NULL OR a.template_id = $2)
+               AND ($3::text IS NULL OR a.status = $3)
+               AND ($4::text IS NULL OR a.submitter = $4)
+               AND ($5::text IS NULL OR a.submitter IS DISTINCT FROM $5)
+               AND ($6::text IS NULL OR a.submitter = $6 OR a.reviewer = $6)
+             ORDER BY a.created_at DESC
+             LIMIT $7 OFFSET $8
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(filter.template_id)
+        .bind(filter.status)
+        .bind(filter.submitter)
+        .bind(filter.exclude_submitter)
+        .bind(filter.participant)
+        .bind(page_size)
+        .bind((page - 1) * page_size)
+        .fetch_all(txn.as_mut())
+        .await?;
+        let total = rows.first().map(|r| r.13).unwrap_or(0);
+        let items = rows
+            .into_iter()
+            .map(|r| {
+                serde_json::json!({
+                    "id": r.0, "template_id": r.1, "template_name": r.2,
+                    "version": r.3, "status": r.4,
+                    "submitter": r.5, "submitter_name": r.6, "comment": r.7,
+                    "reviewer": r.8, "reviewer_name": r.9, "review_comment": r.10,
+                    "created_at": r.11, "decided_at": r.12,
+                })
+            })
+            .collect();
+        Ok((items, total))
+    }
+
+    pub async fn list_assignments(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        template_id: Uuid,
+        assignee_type: Option<&str>,
+        role: Option<&str>,
+        page: i64,
+        page_size: i64,
+    ) -> Result<Option<(Vec<serde_json::Value>, i64)>> {
+        if !Self::template_exists(txn, template_id).await? {
+            return Ok(None);
+        }
+        type Row = (
+            Uuid,
+            String,
+            Option<String>,
+            Option<String>,
+            String,
+            Option<String>,
+            DateTime<Utc>,
+            i64,
+        );
+        let rows: Vec<Row> = sqlx::query_as(
+            r#"
+            SELECT id, assignee_type, assignee_id, assignee_name, role, created_by,
+                   created_at, COUNT(*) OVER () AS total
+              FROM public.core_doc_template_assignments
+             WHERE tenant_id = $1 AND template_id = $2 AND deleted_at IS NULL
+               AND ($3::text IS NULL OR assignee_type = $3)
+               AND ($4::text IS NULL OR role = $4)
+             ORDER BY created_at DESC
+             LIMIT $5 OFFSET $6
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(template_id)
+        .bind(assignee_type)
+        .bind(role)
+        .bind(page_size)
+        .bind((page - 1) * page_size)
+        .fetch_all(txn.as_mut())
+        .await?;
+        let total = rows.first().map(|r| r.7).unwrap_or(0);
+        let items = rows
+            .into_iter()
+            .map(|r| {
+                serde_json::json!({
+                    "id": r.0, "template_id": template_id, "assignee_type": r.1,
+                    "assignee_id": r.2, "assignee_name": r.3, "role": r.4,
+                    "created_by": r.5, "created_at": r.6,
+                })
+            })
+            .collect();
+        Ok(Some((items, total)))
+    }
+
+    /// 撤销分配：软删。带 `template_id` 条件，避免拿别的模板的 id 越权删。
+    pub async fn delete_assignment(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        template_id: Uuid,
+        assignment_id: Uuid,
+    ) -> Result<WriteOutcome> {
+        let hit: Option<Uuid> = sqlx::query_scalar(
+            "UPDATE public.core_doc_template_assignments SET deleted_at = NOW() \
+             WHERE id = $1 AND tenant_id = $2 AND template_id = $3 AND deleted_at IS NULL \
+             RETURNING id",
+        )
+        .bind(assignment_id)
+        .bind(tenant_id)
+        .bind(template_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        Ok(match hit {
+            Some(id) => WriteOutcome::Done(serde_json::json!({ "id": id })),
+            None => WriteOutcome::NotFound,
+        })
+    }
+
+    /// 租户级用量概览。全部是聚合，没有统计表。
+    pub async fn usage_stats(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        days: Option<i32>,
+        template_type: Option<&str>,
+    ) -> Result<serde_json::Value> {
+        let total_templates: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM public.core_doc_templates \
+              WHERE tenant_id = $1 AND deleted_at IS NULL \
+                AND ($2::text IS NULL OR category = $2)",
+        )
+        .bind(tenant_id)
+        .bind(template_type)
+        .fetch_one(txn.as_mut())
+        .await?;
+        let total_uses: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM public.core_doc_documents d \
+               JOIN public.core_doc_templates t ON t.id = d.template_id \
+              WHERE d.tenant_id = $1 AND d.deleted_at IS NULL \
+                AND ($2::text IS NULL OR t.category = $2)",
+        )
+        .bind(tenant_id)
+        .bind(template_type)
+        .fetch_one(txn.as_mut())
+        .await?;
+        let active_users: i64 = sqlx::query_scalar(
+            "SELECT COUNT(DISTINCT d.created_by) FROM public.core_doc_documents d \
+               JOIN public.core_doc_templates t ON t.id = d.template_id \
+              WHERE d.tenant_id = $1 AND d.deleted_at IS NULL \
+                AND ($2::text IS NULL OR t.category = $2)",
+        )
+        .bind(tenant_id)
+        .bind(template_type)
+        .fetch_one(txn.as_mut())
+        .await?;
+        // 用整数算出「百分比 ×100」，再换成 u32 走 `f64::from`（无精度损失，也不需要 clippy 豁免）。
+        let avg = if total_templates > 0 {
+            let hundredths = total_uses.saturating_mul(100) / total_templates;
+            let hundredths = u32::try_from(hundredths).unwrap_or(u32::MAX);
+            f64::from(hundredths) / 100.0
+        } else {
+            0.0
+        };
+        // `period` 不是装饰参数：给了就按窗口再算一次用量，没给就只回全量。
+        let uses_in_period = match days {
+            Some(days) => Some(
+                sqlx::query_scalar::<_, i64>(
+                    "SELECT COUNT(*) FROM public.core_doc_documents d \
+                       JOIN public.core_doc_templates t ON t.id = d.template_id \
+                      WHERE d.tenant_id = $1 AND d.deleted_at IS NULL \
+                        AND d.created_at >= NOW() - make_interval(days => $2) \
+                        AND ($3::text IS NULL OR t.category = $3)",
+                )
+                .bind(tenant_id)
+                .bind(days)
+                .bind(template_type)
+                .fetch_one(txn.as_mut())
+                .await?,
+            ),
+            None => None,
+        };
+        Ok(serde_json::json!({
+            "total_templates": total_templates,
+            "total_uses": total_uses,
+            "avg_uses_per_template": avg,
+            "active_users": active_users,
+            "uses_in_period": uses_in_period,
+        }))
+    }
+
+    /// 模板使用排行。`days` 决定 `uses_in_period` 的窗口（周/月/季/年由 handler 换算成天数）。
+    /// 没有埋点表，`view_count` / `conversion_rate` 不提供——契约跟着数据走。
+    pub async fn top_templates(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        limit: i64,
+        days: i32,
+        template_type: Option<&str>,
+    ) -> Result<Vec<serde_json::Value>> {
+        type Row = (
+            Uuid,
+            String,
+            Option<String>,
+            i64,
+            i64,
+            Option<DateTime<Utc>>,
+        );
+        let rows: Vec<Row> = sqlx::query_as(
+            r#"
+            SELECT t.id, t.name, t.category,
+                   COUNT(d.id) AS total_uses,
+                   COUNT(d.id) FILTER (WHERE d.created_at >= NOW() - make_interval(days => $4))
+                       AS uses_in_period,
+                   MAX(d.created_at) AS last_used_at
+              FROM public.core_doc_templates t
+              LEFT JOIN public.core_doc_documents d
+                     ON d.template_id = t.id AND d.deleted_at IS NULL
+             WHERE t.tenant_id = $1 AND t.deleted_at IS NULL
+               AND ($3::text IS NULL OR t.category = $3)
+             GROUP BY t.id, t.name, t.category
+             ORDER BY total_uses DESC, t.name
+             LIMIT $2
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(limit.clamp(1, 100))
+        .bind(template_type)
+        .bind(days)
+        .fetch_all(txn.as_mut())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|r| {
+                serde_json::json!({
+                    "template_id": r.0, "template_name": r.1, "template_type": r.2,
+                    "total_uses": r.3, "uses_in_period": r.4, "last_used_at": r.5,
+                })
+            })
+            .collect())
+    }
+
+    /// 依赖列表：把被依赖模板的名字一起带出来，前端不用再拉一遍模板表。
+    pub async fn list_dependencies(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        template_id: Uuid,
+    ) -> Result<Option<Vec<serde_json::Value>>> {
+        if !Self::template_exists(txn, template_id).await? {
+            return Ok(None);
+        }
+        type Row = (
+            Uuid,
+            Uuid,
+            Option<String>,
+            String,
+            Option<String>,
+            DateTime<Utc>,
+        );
+        let rows: Vec<Row> = sqlx::query_as(
+            r#"
+            SELECT dep.id, dep.depends_on_template_id, t.name, dep.dependency_type,
+                   dep.created_by, dep.created_at
+              FROM public.core_doc_template_dependencies dep
+              LEFT JOIN public.core_doc_templates t ON t.id = dep.depends_on_template_id
+             WHERE dep.tenant_id = $1 AND dep.template_id = $2 AND dep.deleted_at IS NULL
+             ORDER BY dep.created_at
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(template_id)
+        .fetch_all(txn.as_mut())
+        .await?;
+        Ok(Some(
+            rows.into_iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "id": r.0, "template_id": template_id,
+                        "depends_on_template_id": r.1, "depends_on_template_name": r.2,
+                        "dependency_type": r.3, "created_by": r.4, "created_at": r.5,
+                    })
+                })
+                .collect(),
+        ))
+    }
+
+    pub async fn remove_dependency(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        template_id: Uuid,
+        dependency_id: Uuid,
+    ) -> Result<WriteOutcome> {
+        let hit: Option<Uuid> = sqlx::query_scalar(
+            "UPDATE public.core_doc_template_dependencies SET deleted_at = NOW() \
+             WHERE id = $1 AND tenant_id = $2 AND template_id = $3 AND deleted_at IS NULL \
+             RETURNING id",
+        )
+        .bind(dependency_id)
+        .bind(tenant_id)
+        .bind(template_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        Ok(match hit {
+            Some(id) => WriteOutcome::Done(serde_json::json!({ "id": id })),
+            None => WriteOutcome::NotFound,
+        })
+    }
+
+    /// 版本时间线：状态流转与激活时间都在这张表上，不再单独建 history 表。
+    pub async fn version_history(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        template_id: Uuid,
+    ) -> Result<Option<Vec<serde_json::Value>>> {
+        if !Self::template_exists(txn, template_id).await? {
+            return Ok(None);
+        }
+        type Row = (
+            i32,
+            String,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            Option<DateTime<Utc>>,
+        );
+        let rows: Vec<Row> = sqlx::query_as(
+            r#"
+            SELECT version, status, changelog, created_by, created_at, activated_at
+              FROM public.core_doc_template_versions
+             WHERE tenant_id = $1 AND template_id = $2 AND deleted_at IS NULL
+             ORDER BY version DESC
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(template_id)
+        .fetch_all(txn.as_mut())
+        .await?;
+        Ok(Some(
+            rows.into_iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "version": r.0, "status": r.1, "changelog": r.2,
+                        "created_by": r.3, "created_at": r.4, "activated_at": r.5,
+                    })
+                })
+                .collect(),
+        ))
+    }
+
+    pub async fn template_changelog(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        template_id: Uuid,
+    ) -> Result<Option<Vec<serde_json::Value>>> {
+        if !Self::template_exists(txn, template_id).await? {
+            return Ok(None);
+        }
+        let rows: Vec<(i32, Option<String>, Option<String>, DateTime<Utc>)> = sqlx::query_as(
+            "SELECT version, changelog, created_by, created_at \
+               FROM public.core_doc_template_versions \
+              WHERE tenant_id = $1 AND template_id = $2 AND deleted_at IS NULL \
+                AND changelog IS NOT NULL AND btrim(changelog) <> '' \
+              ORDER BY version DESC",
+        )
+        .bind(tenant_id)
+        .bind(template_id)
+        .fetch_all(txn.as_mut())
+        .await?;
+        Ok(Some(
+            rows.into_iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "version": r.0, "changelog": r.1, "created_by": r.2, "created_at": r.3,
+                    })
+                })
+                .collect(),
+        ))
+    }
+
+    /// 删除某个版本：`active` 版本不允许删（删了模板当前内容就没有出处），返回 409。
+    pub async fn delete_template_version(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        tenant_id: Uuid,
+        template_id: Uuid,
+        version: i32,
+    ) -> Result<WriteOutcome> {
+        let current: Option<(Uuid, String)> = sqlx::query_as(
+            "SELECT id, status FROM public.core_doc_template_versions \
+             WHERE tenant_id = $1 AND template_id = $2 AND version = $3 AND deleted_at IS NULL",
+        )
+        .bind(tenant_id)
+        .bind(template_id)
+        .bind(version)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        let Some((id, status)) = current else {
+            return Ok(WriteOutcome::NotFound);
+        };
+        if status == "active" {
+            return Ok(WriteOutcome::Conflict(
+                "当前激活版本不能删除，请先激活其它版本".to_string(),
+            ));
+        }
+        sqlx::query(
+            "UPDATE public.core_doc_template_versions SET deleted_at = NOW() WHERE id = $1",
+        )
+        .bind(id)
+        .execute(txn.as_mut())
+        .await?;
+        Ok(WriteOutcome::Done(serde_json::json!({
+            "template_id": template_id, "version": version, "deleted": true,
+        })))
+    }
+
     // ---------- 工作区：删除 / 目录树 / 移动 / 复制 / 排序 / 回收站 / 搜索 / 统计 ----------
     //
     // 口径（与 migration 20261213152141 一致）：
