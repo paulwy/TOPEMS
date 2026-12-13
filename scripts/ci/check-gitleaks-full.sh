@@ -64,10 +64,17 @@ selftest() {
     rm -rf "$tmp"
 
     # 4) 真仓库：只扫最近一个提交，必须绿（需 gitleaks 在位；CI 精简镜像可能没装，跳过不假失败）
+    #    CI 的 actions/checkout 默认 depth=1，没有 HEAD~1；此时用单 commit 范围，
+    #    否则正例会在浅仓库上假红（2026-12-13 Gate ST 就是这么红的）。
     if [[ -z "$(command -v gitleaks || true)" ]]; then
         echo "[gitleaks-selftest] SKIP 正例（本机无 gitleaks）"
     elif [[ -n "$repo_root" ]]; then
-        if ! ( cd "$repo_root" && GITLEAKS_LOG_OPTS="HEAD~1..HEAD" bash "$self_path" >/dev/null 2>&1 ); then
+        if git -C "$repo_root" rev-parse --verify -q HEAD~1 >/dev/null 2>&1; then
+            selftest_range="HEAD~1..HEAD"
+        else
+            selftest_range="-1 HEAD"
+        fi
+        if ! ( cd "$repo_root" && GITLEAKS_LOG_OPTS="$selftest_range" bash "$self_path" >/dev/null 2>&1 ); then
             echo "[gitleaks-selftest] FAIL 真仓库单提交扫描报错（应无命中）" >&2
             fails=$((fails + 1))
         fi
