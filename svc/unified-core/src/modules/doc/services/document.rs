@@ -50,18 +50,17 @@ impl DocumentService {
         // 2) 系统通道（`app.rls_system='on'`）放行全量，与策略里的系统分支语义一致；
         // 3) GUC 缺失时 NULLIF 后为 NULL → 条件不成立（fail-closed，不返回任何行）。
         //
-        // 线上策略已与本谓词同构（2026-11-18 只读核对）：public.core_doc_documents
-        // 的 relrowsecurity / relforcerowsecurity 均为 true，策略名
-        // `tenant_isolation_core_doc_documents`，判定为
+        // 库里策略与本谓词同构：public.core_doc_documents 的 relrowsecurity /
+        // relforcerowsecurity 均为 true，单策略 `rls_tenant_isolation`，判定为
         //   COALESCE(current_setting('app.rls_system', true), 'off') = 'on'
         //   OR tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
-        // 属于严格 fail-closed。
-        // 漂移在仓库迁移侧：20260908000016_rls_enable_all.sql 仍创建基于
-        // `app.current_tenant_id` 的旧契约策略（未设置即放行），
-        // 20261015000076_rls_tenant_policy_batch_app.sql 又会追加一条
-        // 「tenant_id IS NULL / nil 租户也放行」的同名策略，两者都不含系统通道分支，
-        // 且 FOR ALL 策略按 OR 合并 → 重建库会回落到宽松版。
-        // 待办：补一条收敛迁移，使仓库重建结果与线上一致。
+        // 属于严格 fail-closed，与 database/rls_policy_expected.json 的快照一致。
+        //
+        // 历史上 20260908000016（`app.current_tenant_id` 旧契约、未设置即放行）与
+        // 20261015000076（nil 租户放行）都会产出宽松策略，但排在它们之后的
+        // 20261120235945_unified_core_schema_canonical.sql（canonical dump）已按线上
+        // 结构重写这张表的策略，重建库与线上因此一致 —— 不要再补「收敛迁移」，
+        // 那只会重复 DROP/CREATE 同名策略。
         let rows = sqlx::query_as::<_, Document>(
             r#"SELECT id, tenant_id, title, folder_id, template_id, content, content_type, status, version, tags, description, file_name, file_path, file_size, mime_type, published_at, published_by, archived_at, archived_by, created_by, created_at, updated_at FROM public.core_doc_documents WHERE deleted_at IS NULL AND (COALESCE(current_setting('app.rls_system', true), 'off') = 'on' OR tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid) ORDER BY created_at DESC"#,
         )
@@ -663,8 +662,9 @@ impl DocumentService {
 
     /// 文档活动流：从版本 / 评论 / 分享 / 协作者四张真实表派生，不另建事件表。
     ///
-    /// 事件类型只用有真实落点的那几种（`edit` / `comment` / `share`）；`view`、`download`
-    /// 没有埋点表，不臆造。返回 `None` = 文档在该租户下不存在。
+    /// 事件类型只用有真实落点的那几种（`edit` / `comment` / `share`）。`view`、`download`
+    /// 没有产者（doc 域无下载端点）也没有读侧页面，不建埋点表、也不进契约；
+    /// 口径见 docs/audit/2026-12/待决项拍板-2026-12-13.md §3。返回 `None` = 文档在该租户下不存在。
     #[allow(clippy::too_many_arguments)]
     pub async fn list_activities(
         &self,
