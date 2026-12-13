@@ -774,7 +774,9 @@ pub async fn test_webhook(
             .execute(&mut scope)
             .await
         };
-        let _ = hook_update;
+        if let Err(e) = hook_update {
+            tracing::warn!("更新 webhook 投递状态失败（webhook_id={}）: {}", wid, e);
+        }
         ok(json!({
             "success": success,
             "status_code": response_status.unwrap_or(0),
