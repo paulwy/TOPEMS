@@ -2296,3 +2296,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `svc/analytics/src/modules/bi/data_drilldown.rs`：`drill_down` / `roll_up` 原返回 `success:true` + `"data": []` 并写 `analytics_drilldown_history`；现 404/层级校验后直接 501（`not_implemented`），不再写幽灵历史；注解/spec 去 200 补 501。
 - `cargo check -p topems-analytics` 0 warning；`--lib data_drilldown` 1 passed；501 门禁双向 0（5811 handler）；spec 4261/5789 不变。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
+## v383（邮件列表失败回 200 → 500，585/580，PR #1611）
+
+- `svc/communication/src/mail.rs::list_emails` 错误分支原 HTTP 200 + `data:[]` + DB 错误原文；现 `err_json(500)`，错误只进日志。
+- `cargo check -p topems-communication` 0 warning；501 门禁双向 0；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。

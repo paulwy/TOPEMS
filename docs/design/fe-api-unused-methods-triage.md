@@ -4045,6 +4045,25 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   `spec-operation-id-check` 5789 唯一；`check-route-annotation-paths.py` 一致；
   spec 4261 paths / 5789 ops。
 
+## 第一百五十七批（邮件列表查询失败 HTTP 200 → 500，PR #1611）
+
+### 发现项
+
+`svc/communication/src/mail.rs::list_emails`（`GET /mail/emails`）在 `fetch_all` 失败时回
+`Json({success:false, message:"Failed to list emails: <err>", data:[]})`，HTTP 恒 **200**：
+按状态码判成败的调用方看到「成功 + 空列表」，与「确实没有邮件」同形；且把底层 DB 错误原文回给客户端。
+
+### 处理
+
+- `Err` 分支改走既有 `err_json(500, "查询邮件列表失败")`：HTTP 500、`{success:false, data:null, code:500}`，底层错误只进日志。
+- 注解本就有 200/400/500，spec 无需改动（4261/5789 不变）。
+
+### 结论
+
+- `cargo check -p topems-communication` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0（5811 handler）；`spec-operation-id-check` 5789 唯一；
+  `check-route-annotation-paths.py` 一致。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
