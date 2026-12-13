@@ -618,6 +618,19 @@
 - **处置**：两处聚合改为 `failure → 红`；`cancelled` 过半（`count*2 >= total`）→ 红（整轮报废，不能代表跑过）；少量 `cancelled` → WARN 后放行，并在 step summary 写明「未判定，合并闸门仍由 `pr-merge.sh` 的 `cancelled` 语义把关」。`ci-fast` 的 `needs` 读到 0 条时直接红（判据根缺失）。
 - **边界**：本改动只改「怎么读结论」，不改「结论怎么产生」。`cancelled` 放行的前提是 `main` / nightly 会重跑这批轻量门禁；若某条门禁长期只能靠 PR 触发，它被取消时仍应人工重跑，不要当成绿。
 
+## K62 一台宿主多人共用一个 pnpm store：并发安装把 store 索引写坏 —— RESOLVED（2026-12-13 登记）
+
+- **现象**：`#1590` 的 run `49017274089` 里 `Frontend Gate` 在 `pnpm install --frozen-lockfile` 阶段失败：`ERR_PNPM_READ_FROM_STORE Unexpected end of JSON input`（reused 1768 / downloaded 0，装到 1807 个包时读 store 索引出错）。同 run 里 Rust Lint / Rust Smoke / Gate L / Security Scan 同时红，全部落在 `topems-ws10-0*`。
+- **根因**：ws10 一台宿主机挂了 8 个 runner 实例（`topems-ws10-01…08`），同一用户、默认 store（`~/.local/share/pnpm/store/v3`）被多条 job 并发读写；`pnpm/action-setup` 的 `dest: ~/setup-pnpm-${{ runner.name }}` 只隔离了 pnpm 二进制，没隔离 store。
+- **判定法**：失败串搜 `ERR_PNPM_READ_FROM_STORE`；再用 `gh api .../runs/<id>/jobs` 的 `runner_name` 看是否集中在同一宿主的多实例上，即可区分「代码问题」与「宿主 store 竞争」。
+- **处置**：`ci.yml` 里 9 个 `pnpm install` 步骤各加一层 `env: npm_config_store_dir: ${{ runner.temp }}/../.pnpm-store`。`runner.temp` = 该实例的 `_work-N/_temp`，`..` 即 `_work-N`：同实例跨 job 复用（缓存仍热），实例之间互不可见，不再互相写坏。
+- **踩坑**：第一版把它放在工作流级 `env:` 上，GitHub 直接判 workflow 无效（run 起来 0 个 job、名字显示成 `.github/workflows/ci.yml`）——`runner` 上下文在工作流级 env 不可用，`actionlint` 会报 `context "runner" is not allowed here`。必须落到 job/step 级。
+- **缓存也要一起指**：`actions/setup-node` 的 `cache: 'pnpm'` 是靠 `pnpm store path` 算缓存目录的，install 换到自定义 store 而 setup-node 不换，缓存就永远不命中——7 个带 `cache: 'pnpm'` 的 setup-node 步骤同样加了这份 env。
+- **Windows 拼法**：路径按 `runner.os` 分叉，Windows 走 `format('{0}\..\.pnpm-store', runner.temp)`（`D:\a\_temp\..\.pnpm-store`），其余走 `format('{0}/../.pnpm-store', ...)`，避免 `D:\a\_temp/../` 混合分隔符。
+- **缓存清理**：store 落在 `_work-N/.pnpm-store`（workspace 根，不在 repo 目录里），checkout 的 clean 不会碰它；但清理整个 `_work-*`（换 runner 版本或手工腾空间）会把缓存一起清掉，属可接受代价。
+- **落地实证（ws10）**：run `49070396591` 的 `Frontend Gate` 落在 `topems-ws10-10` 并通过，日志里 `npm_config_store_dir: /opt/gh/runner-10/_work-10/_temp/../.pnpm-store`、装 1812 个包、`ERR_PNPM_READ_FROM_STORE` 出现 **0** 次——同一台宿主上原先进程间互写坏 store 的失败形态消失。
+- **验证**：`npm_config_store_dir=/tmp/x pnpm store path` → `/tmp/x/v3`（pnpm 9 认该环境变量）；`actionlint .github/workflows/ci.yml` 与 main 版本同样只剩 290 条既有 SC2086，无新增；YAML 解析后断言「9 个 install 步骤 + 7 个 setup-node 步骤全部带该 env」。
+
 ## K64 `status-dead-columns` 在本机恒红：prod 镜像落后迁移链，列判定随库状态来回翻 —— RESOLVED（2026-12-12 登记，同日 prod 追平后收口；收口后本机仍会因快照再次落后而红，但那已是 `rc=2` 环境闸，不再是假漂移）
 
 - **现象**：pre-push 的 `status-dead-columns` 在本机长期报
