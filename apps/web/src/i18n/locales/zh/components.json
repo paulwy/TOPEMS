@@ -1054,6 +1054,7 @@
   "components.search_result_list.k1": "个分类",
   "components.search_result_list.k2": "↑↓ 导航 · Enter 选择",
   "components.ai_helper_button.k0": "处理中...",
+  "components.protected_route.k8": "无访问权限",
   "components.protected_route.k1": "您没有访问此页面的权限。请联系管理员获取相应权限。",
   "components.protected_route.k2": "返回上一页",
   "components.protected_route.k3": "退出登录",

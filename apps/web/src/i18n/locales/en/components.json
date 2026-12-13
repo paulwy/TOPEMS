@@ -702,6 +702,7 @@
     },
     "protected_route": {
       "k0": "Loading...",
+      "k8": "Access Denied",
       "k1": "You do not have permission to access this page. Please contact administrator for permissions.",
       "k2": "Return Previous Page",
       "k3": "Login",
