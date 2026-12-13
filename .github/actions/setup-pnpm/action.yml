@@ -1,0 +1,45 @@
+name: setup-pnpm
+description: >-
+  安装 pnpm 到按 runner 隔离的目录。替代 pnpm/action-setup：后者每次 job 启动都要从
+  codeload.github.com 拉 tar.gz，100s 超时后整条 job 直接判红（2026-12-13 实测
+  WS04/ws10 两个 runner 大面积命中，Gate ST、Frontend Gate、Frontend Tests 都被带红）。
+  这里只走 npm registry（NPM_CONFIG_REGISTRY 已指向 npmmirror），并把 prefix 固定在
+  $HOME/setup-pnpm-<runner>，保留 K62 要求的「同宿主多 runner 各自一份 pnpm」隔离。
+
+inputs:
+  version:
+    description: pnpm 版本；留空则取根 package.json 的 packageManager 字段
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Install pnpm
+      shell: bash
+      env:
+        PNPM_INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        version="${PNPM_INPUT_VERSION}"
+        if [ -z "$version" ]; then
+          version="$(node -p "require('./package.json').packageManager || ''" 2>/dev/null || true)"
+          version="${version#pnpm@}"
+        fi
+        if [ -z "$version" ]; then
+          echo "::error::无法确定 pnpm 版本：package.json 缺 packageManager 且未传 inputs.version"
+          exit 1
+        fi
+        safe_runner="$(printf '%s' "${RUNNER_NAME:-local}" | tr -cs 'A-Za-z0-9._-' '_')"
+        prefix="$HOME/setup-pnpm-$safe_runner"
+        if [ ! -x "$prefix/bin/pnpm" ] && [ ! -f "$prefix/pnpm.cmd" ]; then
+          mkdir -p "$prefix"
+          npm install -g --prefix "$prefix" "pnpm@$version" \
+            --no-audit --no-fund --loglevel=error
+        fi
+        if [ -x "$prefix/bin" ]; then
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+        else
+          echo "$prefix" >> "$GITHUB_PATH"
+        fi
+        "$prefix/bin/pnpm" --version || pnpm --version

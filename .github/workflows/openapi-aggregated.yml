@@ -29,7 +29,11 @@ env:
   CARGO_TERM_COLOR: always
   RUSTC_WRAPPER: sccache
   SCCACHE_DIR: ${{ github.workspace }}/.sccache
-  SCCACHE_CACHE_SIZE: "50G"
+  # 28G 而不是 50G：实测 50G 的盘在任务进行中会顶到 99.94%（cache_size 53.65G / max 53.69G），
+  # 写满后 sccache server 被回收/写失败拖死，表现为 `Failed to send data to or receive data from server`
+  # + `Connection reset by peer`，编译根本没开始（#1646 Rust Smoke、#1674 OpenAPI gate）。
+  # 留出 40% 余量后由 LRU 自己淘汰，命中率略降但不再崩。
+  SCCACHE_CACHE_SIZE: "28G"
   CARGO_INCREMENTAL: 0
 
 jobs:
