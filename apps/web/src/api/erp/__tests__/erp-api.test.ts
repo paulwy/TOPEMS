@@ -301,6 +301,19 @@ describe('ERP salesOrderApi', () => {
     expect(mockApiClient.get).toHaveBeenCalledWith('/sales-orders?page=1&page_size=10');
   });
 
+  it('should normalize the backend items wrapper to orders', async () => {
+    const order = { id: 'SO001', total_amount: 100 };
+    mockApiClient.get.mockResolvedValue({
+      success: true,
+      data: { items: [order], total: 1, page: 1, page_size: 10 },
+    });
+
+    const result = await salesOrderApi.list({ page: 1, pageSize: 10 });
+
+    expect(result.data.orders).toEqual([order]);
+    expect(result.data.total).toBe(1);
+  });
+
   it('should call GET /sales-orders/:id for get', async () => {
     mockApiClient.get.mockResolvedValue({ success: true, data: { id: 'SO001' } });
     await salesOrderApi.get('SO001');
