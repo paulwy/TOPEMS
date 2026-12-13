@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-12T06:53:25.423Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-12T22:30:52.077Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -236,7 +236,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | crm | 29 | 117 | 17 |
 | ehs | 33 | 84 | 25 |
 | erp | 62 | 247 | 48 |
-| finance | 51 | 253 | 17 |
+| finance | 51 | 254 | 17 |
 | gis | 7 | 17 | 5 |
 | hrm | 35 | 150 | 21 |
 | integration | 12 | 76 | 5 |
@@ -246,7 +246,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | mobile | 22 | 68 | 13 |
 | monitor | 9 | 29 | 9（该 schema 无任何 status 约束） |
 | pdm | 14 | 46 | 11 |
-| plugin-registry | 4 | 7 | 4（该 schema 无任何 status 约束） |
+| plugin-registry | 4 | 5 | 4（该 schema 无任何 status 约束） |
 | pm | 34 | 161 | 31 |
 | portal | 20 | 46 | 20（该 schema 无任何 status 约束） |
 | qms | 23 | 117 | 8 |
@@ -288,7 +288,7 @@ active(51)、pending(22)、draft(16)、inactive(14)、approved(11)、confirmed(8
 
 ### finance
 
-approved(26)、draft(25)、pending(25)、active(17)、unpaid(13)、rejected(11)、cancelled(10)、completed(9)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、disbursed(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
+approved(26)、draft(25)、pending(25)、active(17)、unpaid(13)、rejected(11)、completed(10)、cancelled(10)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、disbursed(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
 
 ### gis
 
@@ -328,7 +328,7 @@ active(15)、draft(11)、**running**(3)、inactive(3)、**cancelled**(2)、**pen
 
 ### plugin-registry
 
-**completed**(4)、**running**(1)、**stopped**(1)、**x**(1)
+**completed**(2)、**running**(1)、**stopped**(1)、**x**(1)
 
 ### pm
 

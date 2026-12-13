@@ -154,16 +154,78 @@ gh run list --branch <branch> --limit 5      # 找 0 秒结束、conclusion=fail
 gh run view <run_id> --log-failed | head -40
 ```
 
-## 七、验收
+## 七、WSL 宿主：会话回收会连坐整机 runner
+
+**症状**：某台宿主上的 runner 隔十来分钟「集体」掉一次，且时间点规律——
+
+- 同一个 job 失败在两种完全不同的位置：pnpm 作业 15–30 秒就死（`ERR_PNPM_READ_FROM_STORE Unexpected end of JSON input`），Rust 长作业跑到 14–16 分钟才死（`##[error]The runner has received a shutdown signal`）；
+- `journalctl -u actions.runner.*` 里 8 个单元的 `Shutting down runner listener` / `Sending SIGINT` / `Exiting...` 全落在**同一秒**（不是逐个重启）；
+- 4 分 41 秒后集体 `√ Connected to GitHub`——正好是单元 `TimeoutStopSec=5min` 走完 stop 的时间；
+- 失败作业的 `runner_name` 全是同一台宿主，同网段的其它宿主全绿。
+
+**根因**：跑 WSL 的宿主上，Windows 侧的计划任务用 `wsl.exe -u root` 开临时会话做保活/探活（`wsl -u root -e /bin/echo alive`、`wsl -u root -- bash -c "sleep 600"`）。这类会话一关，WSL 会把该宿主上的用户进程一并回收，而 runner 服务正跑在同一个用户（`tykj`）下——于是 8 个 Listener 同时收到 SIGTERM，systemd 按 `Restart=always` 拉回来，表现成「周期性整机重启」。
+
+被连坐时 pnpm 正在写 store 索引，索引 JSON 被截断 → 之后每次安装都 `Unexpected end of JSON input`；这不是缓存坏了，是**被砍断的写**。`prune` 只是把截断的索引清走（1.5G → 44M 属正常），根因不修仍会复发。
+
+**判别**（三条，先分清是「心跳式收割」还是业务失败）：
+
+```bash
+journalctl --since '<起点>' --no-pager | grep -c 'Shutting down runner listener'   # 8 的倍数且同秒 → 收割
+journalctl -u <unit> --since '…' --until '…' | head -20                            # 看是不是 systemd[1] 在 stop
+loginctl show-user <runner 用户> | grep Linger                                      # no 表示会话一断就回收
+```
+
+Windows 侧查周期性任务：
+
+```powershell
+Get-ScheduledTask | Where-Object { $_.Triggers.Repetition.Interval } |
+  ForEach-Object { "$($_.TaskName) :: $($_.Triggers.Repetition.Interval)" }
+Get-ScheduledTask | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; if ($i.LastRunTime) { "$($i.LastRunTime) $($_.TaskName)" } } |
+  Sort-Object -Descending | Select-Object -First 10                                # 与停机时刻对齐
+```
+
+**修法**（`C:\Users\<运维账号>\` 下，改完重启一次保活任务即可生效）：
+
+1. 保活会话必须**与 runner 同用户、且长驻**，不要用 root、不要设超时：
+
+```bat
+@echo off
+"C:\Program Files\WSL\wsl.exe" -d Ubuntu -u tykj -- bash -c "exec tail -f /dev/null"
+```
+
+2. 探活脚本里的 `wsl.exe` 同样去掉 `-u root`，改成 runner 用户：
+
+```powershell
+$r = & "C:\Program Files\WSL\wsl.exe" -d Ubuntu -u tykj -e /bin/echo alive 2>$null
+```
+
+3. `sudo loginctl enable-linger <runner 用户>`，避免会话抖动带崩用户会话；
+4. 清掉调试期残留的一次性计划任务（`wslcmd`、`wslfix7`、`ZzCleanIT*` 之类）——每一次 `wsl.exe` 调用都是一次收割风险；
+5. 修完再 `pnpm store prune` 一次，让被截断的索引出局。
+
+两份宿主机文件的现行版本在 `ops/runner/wsl-keepalive.cmd` 与 `ops/runner/wsl-watchdog.ps1`，部署即「拷到宿主、计划任务指向它」，改完按 `sha256sum` 与仓库对齐。
+
+**排查信号**：同一 PR 的红灯在「十几秒」和「十几分钟」两个量级上跳，且 `runner_name` 集中在单台宿主时，先按本节查会话回收，不要先怀疑代码或 GitHub 缓存。
+
+**进入方式**（该宿主 SSH 账号是过滤令牌，`System32\wsl.exe` 一律「拒绝访问」，只能用 Store 版）：
+
+```bash
+ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Program Files\WSL\wsl.exe" -d Ubuntu -- bash -s
+```
+
+**实测**：修前 `04:38:55 / 04:53:56 / 05:08:55 / 05:23:56 / 05:38:55` 每 15 分钟一次；修后连续 21 分钟 `Shutting down runner listener` 计数为 0，8 个 `Listening for Jobs` 未再重连，同分支的 `Rust Lint`、`Gate L`、`Migration Up-Down-Up`、`Security Scan`、`Frontend Gate` 由必红转绿。
+
+## 八、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；
 - 两个 runner 并发跑前端 job，全程无 `setup-pnpm… No such file or directory`；
 - runner 被 kill 后 30 秒内回到 `online`；连续 24 小时无 `SocketException (125)` 导致的长时 offline；
 - `runner-health-guard.sh` 在全部 offline 场景返回 `1`、在缺 token 场景返回 `2`（可用 `GH_TOKEN=invalid` 自测）；
 - `find -H /home/tykj/toolcache -not -user tykj | wc -l` 在 WS04/WS09 长期为 0，且手工造一个 root 属主目录后 3 分钟内被改回 `tykj:tykj`；
-- 仓库工作区不再出现 `undefined/` 目录，workflow 里不存在 job 级 `env` 引用 `runner` / `job` 上下文（`grep -n 'env:' -A5 .github/workflows/*.yml` 抽查即可，误写会让整条 workflow 0 秒失效）。
+- 仓库工作区不再出现 `undefined/` 目录，workflow 里不存在 job 级 `env` 引用 `runner` / `job` 上下文（`grep -n 'env:' -A5 .github/workflows/*.yml` 抽查即可，误写会让整条 workflow 0 秒失效）；
+- 跑 WSL 的宿主连续 24 小时 `grep -c 'Shutting down runner listener'` 为 0，且 Windows 侧计划任务的重复周期里没有 `-u root` 的临时 `wsl.exe` 会话。
 
-## 八、仍不做
+## 九、仍不做
 
 - 不引入独立 PG 服务器或共享数据库实例（改变 job 隔离语义，另案）；
 - 不改分支保护 / required checks（当前 contexts 为空是有意为之，避免基础设施抖动卡合并）；

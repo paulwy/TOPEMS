@@ -2272,8 +2272,39 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `cargo test -p topems-integration --lib rule_engine` 14 passed；`cargo check` 0 warning；501 门禁双向 0；spec 未变（4260/5787）。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
 
+## v379（analytics BI 错误分支真实状态码，585/580，PR #1587）
+
+- `svc/analytics/src/modules/bi/dataset.rs` 三个 handler（`get_dataset_preview` / `query_dataset` / `test_sql_query`）失败与超时原为 HTTP 200 + `success:false`；现改用 `TopemsError::classify()` 的状态码（SQL 失败为 400），超时改 504，注解补 400/504，spec 同步 3 op（4261/5789 不变）。
+- `cargo check -p topems-analytics` 0 warning；`check-openapi-coverage` / `check-route-annotation-paths` / `spec-operation-id-check`（5787 唯一）/ `spec-doc-placeholder-check` 全 PASS；501 门禁双向 0。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
 ## v380（finance V57 报表生成接真实账务聚合，585/580，PR #1588）
 
 - `svc/finance/src/modules/reports_v57.rs::generate_report` 此前 `build_report_data` 固定 `"data": []` 且写 `status=completed`；现按 report_type 调 `FinanceService::get_balance_sheet` / `get_income_statement`（`core_finance_accounts` LEFT JOIN `core_finance_ledger`，租户+期间），其余类型前置 501，失败按 TopemsError 上抛。
-- `cargo check -p topems-finance` 0 warning；`--lib reports_v57` 53 passed（占位 DSN，纯函数用例不触库）；spec 同步 1 op（4260/5787 不变）。
+- `cargo check -p topems-finance` 0 warning；`--lib reports_v57` 53 passed（占位 DSN，纯函数用例不触库）；期间反向前置 400；spec 同步 1 op（4261/5789 不变）。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
+## v381（communication 归档配置 501 + 自动归档错误上抛，585/580，PR #1595）
+
+- `svc/communication/src/notification.rs`：archive/config 的 GET（固定默认值）与 PUT（原样回显）改 501（`notification.archive_config` 已在死表清理删除）；`run_auto_archive` 两处 `unwrap_or_else(|e| {warn; 0})` 改 500 上抛，不再报「完成 0 条」。
+- `cargo check -p topems-communication` 0 warning；`--lib` **201 passed**（占位 DSN）；501 门禁双向 0（5811 handler）；config 2 op 注解/spec 只留 501（PUT 提取器改 Bytes，避免 422 旁路）；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
+
+## v382（BI 下钻/上卷空 data 假成功 → 501，585/580，PR #1607）
+
+- `svc/analytics/src/modules/bi/data_drilldown.rs`：`drill_down` / `roll_up` 原返回 `success:true` + `"data": []` 并写 `analytics_drilldown_history`；现 404/层级校验后直接 501（`not_implemented`），不再写幽灵历史；注解/spec 去 200 补 501。
+- `cargo check -p topems-analytics` 0 warning；`--lib data_drilldown` 1 passed；501 门禁双向 0（5811 handler）；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
+## v383（邮件列表失败回 200 → 500，585/580，PR #1611）
+
+- `svc/communication/src/mail.rs::list_emails` 错误分支原 HTTP 200 + `data:[]` + DB 错误原文；现 `err_json(500)`，错误只进日志。
+- `cargo check -p topems-communication` 0 warning；501 门禁双向 0；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0；DB 静默 0 / 0。
+
+## v384（GraphQL 管理写端点缺字段回 200 → 400，585/580，PR #1612）
+
+- `svc/portal/src/modules/graphql_admin_ops.rs` 三处缺字段分支原 200 + `success:false` + `error` 字段；现 `bad_request` 400 + `message/code`，注解/spec 补 400。
+- `cargo check -p topems-portal` 0 warning；`check-route-annotation-paths.py` 一致；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0。

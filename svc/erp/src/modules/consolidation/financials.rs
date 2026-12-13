@@ -1,7 +1,7 @@
 //! 单体财务取数（合并报表共用的唯一入口）
 //!
 //! 口径（与 `docs/architecture/consolidation-report-generation.md` 一致）：
-//! - 资产负债表 = 年首期初余额（`finance.opening_balances`, period=YYYY01）+ 本年 1/2/4 类发生额；
+//! - 资产负债表 = 年首期初余额（`finance.core_finance_account_opening_balances`, period=YYYY01）+ 本年 1/2/4 类发生额；
 //! - 损益表 = 本年 6 类发生额（年初至期末）；
 //! - 科目映射优先租户配置表，空表回落准则默认表；
 //! - 有本年之前凭证却无年初期初余额 → 业务错误（不静默少算资产）；
@@ -106,7 +106,7 @@ pub async fn compute(
         SELECT subject_code,
                COALESCE(SUM(debit_balance), 0)  AS debit,
                COALESCE(SUM(credit_balance), 0) AS credit
-        FROM finance.opening_balances
+        FROM finance.core_finance_account_opening_balances
         WHERE company_id = $1
           AND period = $2
           AND deleted_at IS NULL
