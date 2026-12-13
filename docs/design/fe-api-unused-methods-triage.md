@@ -3888,6 +3888,47 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - 台账内登记的三类「假成功」（501 契约、常量空响应、编造写入）至此清零；`iam/auth.rs` 的
   硬编码密码策略属另一类（配置未接），不在本线。
 
+## 第一百五十三批（analytics BI 错误分支状态码，PR #1587）
+
+### 发现项
+
+`svc/analytics/src/modules/bi/dataset.rs` 三个 handler 在失败与超时时返回
+`Json(json!({"success": false, ...}))`，HTTP 恒 200：
+
+- `get_dataset_preview`（`GET /api/bi/datasets/{id}/preview`）
+- `query_dataset`（`POST /api/bi/datasets/query`）
+- `test_sql_query`（`POST /api/bi/datasets/test-sql`）
+
+`TopemsError::classify()` 明明返回真实 `StatusCode`，但代码写成 `let (_, msg, _)` 把它丢掉；
+超时分支也直接 200。调用方只能解析 `success` 字段，网关/监控/重试看不到失败。
+
+### 处理
+
+- 三个 `Ok(Err(e))` 分支改为 `let (status, msg, _)` + `(status, Json(...)).into_response()`。
+- 超时分支 200 → `504 GATEWAY_TIMEOUT`。
+- 三条 path 的 `utoipa` 注解补 400 / 504（`classify()` 对 SQL 语法/权限类错误只给 400，全仓无 422 分支，按 `docs/api/http-status-convention.md` 不得声明 422），`docs/api/openapi.json` 同步这 3 个 operation（4261 paths / 5789 ops）。
+
+### 判据取舍
+
+- 不改响应体形状（仍保留 `success`/`data`/`message`）：只补 HTTP 语义，前端既有解析逻辑不炸。
+- 400 与 504 的语义按实际分支：`classify()` 对 SQL 语法/权限类错误给出 400（`ValidationFailed`）；超时统一 504。
+
+### 结论
+
+- `cargo check -p topems-analytics` 0 warning；`cargo fmt` PASS；`check-openapi-coverage` 无新漂移；
+  `check-route-annotation-paths.py` 一致；501 门禁双向 0；`spec-operation-id-check` 5787 唯一；
+  `spec-doc-placeholder-check` PASS。
+- spec 为 4261 paths / 5789 ops（单行紧凑、无结尾换行）。
+
+### 遗留（下一批候选）
+
+- `svc/finance/src/modules/reports_v57.rs::generate_report` 仍在 `build_report_data` 里返回
+  `"data": []` 并以 `status=Completed` 持久化到 `finance.finance_v57_generated_reports`，
+  即「生成成功但内容为空」；前端 `apps/web/src/api/finance-reports-v57` 有调用，不能直接 501，
+  需决定：接真实聚合 / 改状态为未完成 / 明确 422。
+- `svc/communication/src/notification.rs` 的 `get_archive_config` / `update_archive_config`
+  固定默认值 + 原样回显，且有单测断言该行为；无 `archive_config` 表。
+
 ## 第一百五十四批（finance V57 报表生成接真实账务聚合，PR #1588）
 
 ### 发现项
@@ -3904,7 +3945,8 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   LEFT JOIN `core_finance_ledger`，按 `tenant_id` + `period` 过滤），期间取 `period_end` 的 `YYYY-MM`。
 - `cash_flow` 等无数据源的报表类型在 handler 前置 **501**（与 `report_center.rs` 对增强现金流表的既有口径一致），
   不再生成空报表、不再写 completed。
-- `generate_report` 返回类型由 `sqlx::Error` 改 `TopemsError`，聚合失败按 400/500 上抛。
+- `generate_report` 返回类型由 `sqlx::Error` 改 `TopemsError`，聚合/DB 失败上抛（500）；
+  `period_start > period_end` 在 handler 前置 **400**（否则 `report_period(period_end)` 会静默按 end 所在月聚合）。
 - 旧单测（断言 `data` 为空数组）替换为纯函数测试：`supported_report_types_are_only_real_sources`、
   `report_period_uses_month_of_period_end`。
 
@@ -3920,6 +3962,187 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `cargo check -p topems-finance` 0 warning；`cargo fmt` PASS；
   `TEST_DATABASE_URL=<占位> cargo test -p topems-finance --lib reports_v57` 53 passed / 0 failed。
 - spec 同步 1 op（4260 paths / 5787 ops 不变）。
+
+## 第一百五十五批（communication 归档配置 501 + 自动归档错误上抛，PR #1595）
+
+### 发现项
+
+`svc/communication/src/notification.rs`：
+
+- `GET /notification/notifications/archive/config` 固定返回 `enabled:false / retention_days:90 / ...`；
+- `PUT` 同一路径把请求体**原样回显**并报 `Archive config updated`。
+
+两处都无持久化：`notification.archive_config` 表已在死表清理
+（`database/migrations/20260908000012_dead_tables_cleanup.sql:47`）中删除。前端
+`apps/web/src/components/notification/NotificationArchivePage.tsx` 读这份「配置」做展示，
+保存后其实什么都没变。
+
+同文件 `POST /notification/notifications/archive/run` 两处
+`unwrap_or_else(|e| { tracing::error; 0 })` 把 DB/RLS 写入错误洗成 `archived_count=0`，
+仍回 `success: true`「Auto archive completed」——归档没跑也报完成。
+
+### 处理
+
+- 两个 config handler 改 `StatusCode::NOT_IMPLEMENTED`（新增 `not_implemented(message)` 帮助函数，
+  用常量便于 501 门禁静态识别），message 说明「配置表已在死表清理中删除，未持久化」，不再回显请求体。
+- `run_auto_archive`：RLS 事务缺失、两个 UPDATE 失败 → 500 + `success:false` + 明确 message；
+  去掉「按 0 计数返回」。
+- 三条断言假行为的单测重写：`test_get_archive_config_returns_defaults` /
+  `test_update_archive_config_echoes_back` → `test_get_archive_config_not_implemented` /
+  `test_update_archive_config_not_implemented`（断言 501、`success:false`、`data:null`、不回显）；
+  `test_run_auto_archive_superuser_hits_db_error`（原断言 `success:true` + `archived_count=0`）→
+  `test_run_auto_archive_superuser_db_error_returns_500`（断言 500 + `success:false` + `code:500`）。
+- 契约收紧：config 两 op 的注解与 spec 只保留 501（去掉永不可能返回的 200）；
+  `update_archive_config` 提取器由 `Json<ArchiveConfig>` 改 `Bytes`，堵掉 axum 提取器的 422 旁路；
+  `run_auto_archive` 注解补 500。`docs/api/openapi.json` 同步 config 两 op。
+
+### 判据取舍
+
+- 不重新建表：死表清理把 `notification.archive_config` 判为无引用死表并删除，属既有治理结论；
+  「重新建表 + RLS + 迁移五步」是产品决定（归档配置是否回归），不应由治理批次单方面推翻。
+  因此先诚实 501，前端页面的报错属可见的「能力缺失」，由产品侧决定是否恢复。
+- `run_auto_archive` 的 30 天写死与「先归档再同一窗口软删除」属既有产品行为，本批不动，
+  仅把「失败伪装成功」修掉。
+
+### 结论
+
+- `cargo check -p topems-communication` 0 error / 0 warning；
+- `TEST_DATABASE_URL=<占位> cargo test -p topems-communication --lib` **201 passed / 1 ignored**；
+- `check-501-contract-coverage.py` 双向 0（5811 handler）；`check-route-annotation-paths.py` 一致；
+  `spec-operation-id-check` 5789 唯一；`check-silent-fallback` `db_hits=0 baselined=0 new=0 stale=0`；
+  `check-empty-handlers --gate` hits 0。
+- spec 4261 paths / 5789 ops（较第 154 批的 4260/5787，是并行会话合入新端点所致）。
+
+## 第一百五十六批（BI 下钻/上卷空 data 假成功 → 501，PR #1607）
+
+### 发现项
+
+`svc/analytics/src/modules/bi/data_drilldown.rs`：
+
+- `POST /api/bi/drilldown/drill-down`、`POST /api/bi/drilldown/roll-up` 在校验路径与层级、
+  写入 `analytics_drilldown_history` 后，返回 `success: true` + `"data": []`。
+  前端拿到空表会以为「这一级本来就没数据」，而 history 已落库，二者互相背书成「钻取成功」。
+- 库内只有 `analytics_drilldown_paths` / `analytics_drilldown_history`，没有按维度聚合的
+  明细事实表，`data` 无法真实生成。
+
+### 处理
+
+- 新增 `not_implemented(message)`（`StatusCode::NOT_IMPLEMENTED` + `success:false` / `data:null` / `code:501`）。
+- 两个 handler 在 404/层级边界校验后直接 501，message 说明「明细数据尚未接入，本次未记录」；
+  不再写一条并未真正发生的钻取历史。
+- 注解与 spec：去掉 200，补 501（400/404/500 保留为真实分支）。
+- 单测 `not_implemented_is_501_with_honest_body`。
+
+### 判据取舍
+
+- 不伪造聚合查询：没有明细事实表就没有可返回的行，501 是诚实结论（与 150/151/155 批一致）。
+- 前端 `DrilldownPathPage` 走 `extractErrorMessage`，501 会显示明确原因，而不是空表格。
+
+### 结论
+
+- `cargo check -p topems-analytics` 0 error / 0 warning；`cargo fmt` PASS；
+  `--lib data_drilldown` 1 passed；501 门禁双向 0（5811 handler）；
+  `spec-operation-id-check` 5789 唯一；`check-route-annotation-paths.py` 一致；
+  spec 4261 paths / 5789 ops。
+
+## 第一百五十七批（邮件列表查询失败 HTTP 200 → 500，PR #1611）
+
+### 发现项
+
+`svc/communication/src/mail.rs::list_emails`（`GET /mail/emails`）在 `fetch_all` 失败时回
+`Json({success:false, message:"Failed to list emails: <err>", data:[]})`，HTTP 恒 **200**：
+按状态码判成败的调用方看到「成功 + 空列表」，与「确实没有邮件」同形；且把底层 DB 错误原文回给客户端。
+
+### 处理
+
+- `Err` 分支改走既有 `err_json(500, "查询邮件列表失败")`：HTTP 500、`{success:false, data:null, code:500}`，底层错误只进日志。
+- 注解本就有 200/400/500，spec 无需改动（4261/5789 不变）。
+
+### 结论
+
+- `cargo check -p topems-communication` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0（5811 handler）；`spec-operation-id-check` 5789 唯一；
+  `check-route-annotation-paths.py` 一致。
+
+## 第一百五十八批（GraphQL 管理写端点缺字段回 200 → 400，PR #1612）
+
+### 发现项
+
+`svc/portal/src/modules/graphql_admin_ops.rs` 三个管理员写端点（`security/blacklist/add`、
+`security/blacklist/remove`、`whitelist/add`）在请求体缺 `ip` / `hash` 时返回
+`Json({success:false, error:"Missing '...' field in request body"})`，HTTP 恒 **200**，
+错误字段也不是契约统一的 `message/code`：按状态码判成败的调用方会当成「操作成功」。
+
+### 处理
+
+- 新增 `bad_request(message)`：`StatusCode::BAD_REQUEST` + `{success:false, message, data:null, code:400}`。
+- 三处缺字段分支改走该函数，成功分支补 `.into_response()`；注解与 spec 三个 op 补 400（200/500 保留）。
+
+### 结论
+
+- `cargo check -p topems-portal` 0 warning；`cargo fmt --check` PASS；
+  `check-route-annotation-paths.py` 一致；501 门禁双向 0；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
+
+## 第一百五十九批（HRM 角色 5 端点假成功 → 501，PR #1618）
+
+### 发现项
+
+`svc/hrm/src/modules/roles.rs`（契约兜底桩，路由保留避免裸 404）5 个端点全部回 `success:true`：
+列表回空分页（`items=[]`/`total=0`）、详情回 HTTP **200** + 内层 `code=404`、
+增改删「不落地」却回「已记录（待上游支持）」。HRM 无独立角色资源表（角色/权限由 IAM 承载），
+回执没有任何存储背书。
+
+### 处理
+
+- 5 个 handler 统一 `ApiResponse::not_implemented(...)`：HTTP 501、`{success:false, code:501, data:null, message}`。
+- 注解只留 501（去 200/500），spec 5 个 op 同步只留 501；路由与 operationId 不变。
+
+### 结论
+
+- `cargo check -p topems-hrm` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0（5811 handler）；`check-route-annotation-paths.py` 一致；
+  `spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
+
+## 第一百六十批（多模态 7 端点硬编码样例 → 501，PR #1620）
+
+### 发现项
+
+`svc/ai/src/services/multimodal.rs` 的视觉分析未接任何模型：图片标题/物体框/文字区域
+全部是固定常量，图片描述把「（模拟）：这是一张展示...」拼进提示词让 LLM 复述，
+视频摘要/场景/跟踪同样固定，`frame_count` 恒 100；而 `svc/ai/src/modules/multimodal.rs`
+的 7 个 handler 把它们当 `success:true` 的分析结果返回。
+
+### 处理
+
+- 7 个 handler（`image/analyze|caption|objects|text|describe`、`video/analyze|summary`）统一
+  `ApiResponse::not_implemented(...)`：HTTP 501、`{success:false, code:501, data:null}`；
+  去掉无用提取器，避免 422 抢先。
+- 注解只留 501；spec 7 个 op 同步只留 501；路径/operationId/权限码不变。
+
+### 结论
+
+- `cargo check -p topems-ai` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0；`check-route-annotation-paths.py` 一致；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
+
+## 第一百六十一批（WMS 库位优化影响分析常量冒充结果 → 501，PR #1626）
+
+### 发现项
+
+`svc/wms/src/modules/slotting.rs::get_impact_analysis`（`GET /api/wms/slotting/impact-analysis`）
+查完建议聚合后，用常量当基线：`current_pick_distance=1000.0`、`current_slotting_score=60.0`，
+再按 `expected_improvement`（生成的建议里恒为 0）推出「优化后距离/分数」，
+以 `success:true` 返回一组与真实布局无关的曲线。库内无拣货距离/布局评分事实表。
+
+### 处理
+
+- 保留租户上下文与 `InventoryRead` 权限校验，随后 `ApiResponse::not_implemented(...)`：
+  HTTP 501、`{success:false, code:501, data:null}`，message 说明缺基线数据源（此前是 1000 米/60 分常量）。
+- 删掉建议聚合查询与事务锁；注解与 spec 该 op 由 200 改 501，路径/operationId/权限码不变。
+
+### 结论
+
+- `cargo check -p topems-wms` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0；`check-route-annotation-paths.py` 一致；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
 
 ## 与 to_bind 池的联动（重要）
 

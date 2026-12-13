@@ -7337,7 +7337,7 @@ ALTER TABLE ONLY finance.mv_voucher_summary FORCE ROW LEVEL SECURITY;
 
 -- Name: opening_balances; Type: TABLE; Schema: finance; Owner: -
 
-CREATE TABLE finance.opening_balances (
+CREATE TABLE finance.core_finance_account_opening_balances (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     deleted_at timestamp with time zone,
     company_id uuid NOT NULL,
@@ -7352,7 +7352,7 @@ CREATE TABLE finance.opening_balances (
     account_id uuid
 );
 
-ALTER TABLE ONLY finance.opening_balances FORCE ROW LEVEL SECURITY;
+ALTER TABLE ONLY finance.core_finance_account_opening_balances FORCE ROW LEVEL SECURITY;
 
 -- Name: payables; Type: TABLE; Schema: finance; Owner: -
 
@@ -26163,10 +26163,10 @@ ALTER TABLE ONLY finance.mv_receivable_aging
 ALTER TABLE ONLY finance.mv_voucher_summary
     ADD CONSTRAINT mv_voucher_summary_pkey PRIMARY KEY (id);
 
--- Name: opening_balances opening_balances_pkey; Type: CONSTRAINT; Schema: finance; Owner: -
+-- Name: opening_balances core_finance_account_opening_balances_pkey; Type: CONSTRAINT; Schema: finance; Owner: -
 
-ALTER TABLE ONLY finance.opening_balances
-    ADD CONSTRAINT opening_balances_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY finance.core_finance_account_opening_balances
+    ADD CONSTRAINT core_finance_account_opening_balances_pkey PRIMARY KEY (id);
 
 -- Name: payables payables_pkey; Type: CONSTRAINT; Schema: finance; Owner: -
 
@@ -32888,13 +32888,13 @@ CREATE INDEX idx_loan_requests_employee ON finance.loan_requests USING btree (te
 
 CREATE INDEX idx_loan_requests_list ON finance.loan_requests USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
 
--- Name: idx_opening_balances_account; Type: INDEX; Schema: finance; Owner: -
+-- Name: idx_core_finance_account_opening_balances_account; Type: INDEX; Schema: finance; Owner: -
 
-CREATE INDEX idx_opening_balances_account ON finance.opening_balances USING btree (tenant_id, company_id, account_id);
+CREATE INDEX idx_core_finance_account_opening_balances_account ON finance.core_finance_account_opening_balances USING btree (tenant_id, company_id, account_id);
 
--- Name: idx_opening_balances_tenant_company; Type: INDEX; Schema: finance; Owner: -
+-- Name: idx_core_finance_account_opening_balances_tenant_company; Type: INDEX; Schema: finance; Owner: -
 
-CREATE INDEX idx_opening_balances_tenant_company ON finance.opening_balances USING btree (tenant_id, company_id);
+CREATE INDEX idx_core_finance_account_opening_balances_tenant_company ON finance.core_finance_account_opening_balances USING btree (tenant_id, company_id);
 
 -- Name: idx_period_status; Type: INDEX; Schema: finance; Owner: -
 
@@ -33554,7 +33554,7 @@ CREATE UNIQUE INDEX uq_loan_requests_no ON finance.loan_requests USING btree (te
 
 -- Name: uq_opening_balance_company_period_subject; Type: INDEX; Schema: finance; Owner: -
 
-CREATE UNIQUE INDEX uq_opening_balance_company_period_subject ON finance.opening_balances USING btree (tenant_id, company_id, subject_code, period);
+CREATE UNIQUE INDEX uq_core_finance_account_opening_balance_company_period_subject ON finance.core_finance_account_opening_balances USING btree (tenant_id, company_id, subject_code, period);
 
 -- Name: uq_report_line_map_scope_match; Type: INDEX; Schema: finance; Owner: -
 
@@ -40603,7 +40603,7 @@ ALTER TABLE finance.mv_voucher_summary ENABLE ROW LEVEL SECURITY;
 
 -- Name: opening_balances; Type: ROW SECURITY; Schema: finance; Owner: -
 
-ALTER TABLE finance.opening_balances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE finance.core_finance_account_opening_balances ENABLE ROW LEVEL SECURITY;
 
 -- Name: payables; Type: ROW SECURITY; Schema: finance; Owner: -
 
@@ -41067,7 +41067,7 @@ CREATE POLICY rls_tenant_isolation ON finance.mv_voucher_summary USING (((COALES
 
 -- Name: opening_balances rls_tenant_isolation; Type: POLICY; Schema: finance; Owner: -
 
-CREATE POLICY rls_tenant_isolation ON finance.opening_balances USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+CREATE POLICY rls_tenant_isolation ON finance.core_finance_account_opening_balances USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
 
 -- Name: payables rls_tenant_isolation; Type: POLICY; Schema: finance; Owner: -
 

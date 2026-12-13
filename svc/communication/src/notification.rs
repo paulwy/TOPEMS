@@ -15,7 +15,7 @@ use uuid::Uuid;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 
 use crate::models::{
-    ArchiveConfig, BatchSubscribeRequest, BatchUnsubscribeRequest, BroadcastNotificationRequest,
+    BatchSubscribeRequest, BatchUnsubscribeRequest, BroadcastNotificationRequest,
     BulkConditionRequest, BulkIdsRequest, BulkIdsV2Request, BulkTemplateStatusRequest,
     CategoryPreferenceUpdate, ChannelMetrics, ChannelQuery, CreateChannelRequest,
     CreateSubscriptionRequest, CreateTemplateRequest, DeliveryQuery, DeliveryStatsQuery,
@@ -118,6 +118,21 @@ fn err_body(status: u16, body: serde_json::Value) -> Response {
         axum::http::StatusCode::from_u16(status)
             .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
         Json(body),
+    )
+        .into_response()
+}
+
+/// 501：能力尚未实现 / 无数据源。用 `StatusCode::NOT_IMPLEMENTED` 常量，
+/// 便于 `scripts/ci/check-501-contract-coverage.py` 静态识别实现侧 501。
+fn not_implemented(message: &str) -> Response {
+    (
+        axum::http::StatusCode::NOT_IMPLEMENTED,
+        Json(serde_json::json!({
+            "success": false,
+            "message": message,
+            "data": null,
+            "code": 501
+        })),
     )
         .into_response()
 }
@@ -2561,7 +2576,7 @@ pub async fn list_archived_notifications(
 
 
     responses(
-        (status = 200, description = "OK"),
+        (status = 501, description = "归档配置尚未持久化（配置表已在死表清理中删除）"),
     ),
     tag = "notification"
 )]
@@ -2569,19 +2584,11 @@ pub async fn get_archive_config(
     State(_db): State<Db>,
     Extension(_claims): Extension<Claims>,
 ) -> Response {
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Success",
-        "data": {
-            "enabled": false,
-            "retention_days": 90,
-            "auto_archive_enabled": false,
-            "auto_archive_interval_days": 7,
-            "auto_archive_days": 30,
-        },
-        "code": 0
-    }))
-    .into_response()
+    // 归档配置从未真正持久化：`notification.archive_config` 已在死表清理
+    // （`database/migrations/20260908000012_dead_tables_cleanup.sql:47`）中删除，
+    // 这里此前返回一组写死的默认值，前端改配置保存后也不落库。
+    // 没有数据源就不冒充「已读取配置」——诚实 501。
+    not_implemented("通知归档配置尚未持久化（配置表已在死表清理中删除），当前无可读取的配置")
 }
 
 #[utoipa::path(
@@ -2591,22 +2598,19 @@ pub async fn get_archive_config(
 
 
     responses(
-        (status = 200, description = "OK"),
+        (status = 501, description = "归档配置尚未持久化（配置表已在死表清理中删除）"),
     ),
     tag = "notification"
 )]
 pub async fn update_archive_config(
     State(_db): State<Db>,
     Extension(_claims): Extension<Claims>,
-    Json(_config): Json<ArchiveConfig>,
+    // 用 Bytes 而非 Json<T>：避免请求体不合法时由提取器先回 422，
+    // 与「本接口恒 501」的契约不一致。
+    _body: axum::body::Bytes,
 ) -> Response {
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Archive config updated",
-        "data": _config,
-        "code": 0
-    }))
-    .into_response()
+    // 同上：此前把请求体原样回显并报「Archive config updated」，实际什么都没存。
+    not_implemented("通知归档配置尚未持久化（配置表已在死表清理中删除），本次配置未保存")
 }
 
 // gate: admin-only
@@ -2619,6 +2623,7 @@ pub async fn update_archive_config(
     responses(
         (status = 200, description = "OK"),
         (status = 403, description = "权限不足"),
+        (status = 500, description = "归档写入失败 / RLS 事务上下文缺失"),
     ),
     tag = "notification"
 )]
@@ -2640,7 +2645,7 @@ pub async fn run_auto_archive(
     }
 
     let mut txn_guard = txn_arc.lock().await;
-    let mut scope = match txn_guard.as_mut() {
+    let scope = match txn_guard.as_mut() {
         Some(txn) => match db.scope_with(txn).await {
             Ok(scope) => Some(scope),
             Err(e) => {
@@ -2654,49 +2659,78 @@ pub async fn run_auto_archive(
         }
     };
 
-    let archived_count: i64 = match scope.as_mut() {
-        Some(scope) => sqlx::query_scalar(only_own_schema_query!(
-            "public",
-            r#"
-            WITH archived AS (
-                UPDATE public.core_notifications
-                SET is_archived = true
-                WHERE created_at < NOW() - INTERVAL '30 days' AND is_archived = false AND deleted_at IS NULL
-                RETURNING 1
-            )
-            SELECT COUNT(*) FROM archived
-            "#
-        ))
-        .fetch_one(scope)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::error!(error = %e, "执行自动归档失败，按 0 计数返回");
-            0
-        }),
-        None => 0,
+    // 归档/软删除失败必须上抛：此前两处 `unwrap_or_else(|e| { warn; 0 })` 把
+    // DB/RLS 错误洗成 archived_count=0，再回 `success: true`「Auto archive completed」，
+    // 调用方以为归档跑过了。事务上下文缺失同样按 500 处理。
+    let Some(mut scope) = scope else {
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "自动归档失败：RLS 事务上下文缺失",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
 
-    let deleted_count: i64 = match scope.as_mut() {
-        Some(scope) => sqlx::query_scalar(only_own_schema_query!(
-            "public",
-            r#"
-            WITH soft_deleted AS (
-                UPDATE public.core_notifications
-                SET deleted_at = NOW()
-                WHERE created_at < NOW() - INTERVAL '30 days' AND deleted_at IS NULL
-                RETURNING 1
-            )
-            SELECT COUNT(*) FROM soft_deleted
-            "#
-        ))
-        .fetch_one(scope)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::error!(error = %e, "执行自动归档失败，按 0 计数返回");
-            0
-        }),
-        None => 0,
-    };
+    let archived_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+        "public",
+        r#"
+        WITH archived AS (
+            UPDATE public.core_notifications
+            SET is_archived = true
+            WHERE created_at < NOW() - INTERVAL '30 days' AND is_archived = false AND deleted_at IS NULL
+            RETURNING 1
+        )
+        SELECT COUNT(*) FROM archived
+        "#
+    ))
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or_else(|_| -1);
+
+    if archived_count < 0 {
+        tracing::error!("执行自动归档（标记归档）失败");
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "自动归档失败：标记归档的数据库写入出错",
+                "data": null,
+                "code": 500
+            }),
+        );
+    }
+
+    let deleted_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+        "public",
+        r#"
+        WITH soft_deleted AS (
+            UPDATE public.core_notifications
+            SET deleted_at = NOW()
+            WHERE created_at < NOW() - INTERVAL '30 days' AND deleted_at IS NULL
+            RETURNING 1
+        )
+        SELECT COUNT(*) FROM soft_deleted
+        "#
+    ))
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or_else(|_| -1);
+
+    if deleted_count < 0 {
+        tracing::error!("执行自动归档（软删除）失败");
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "自动归档失败：软删除的数据库写入出错",
+                "data": null,
+                "code": 500
+            }),
+        );
+    }
 
     let count: i64 = archived_count + deleted_count;
 
@@ -7878,36 +7912,43 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_get_archive_config_returns_defaults() {
+    async fn test_get_archive_config_not_implemented() {
+        // 配置表已在死表清理中删除，接口必须诚实 501，不再返回写死的默认值冒充已读取。
         let pool = lazy_pool();
         let claims = sample_claims();
         let res = get_archive_config(State(pool), Extension(claims)).await;
+        let status = res.status();
         let v = response_json(res).await;
-        assert_eq!(v["success"], true);
-        assert_eq!(v["data"]["enabled"], false);
-        assert_eq!(v["data"]["retention_days"], 90);
-        assert_eq!(v["data"]["auto_archive_days"], 30);
-        assert_eq!(v["code"], 0);
+        assert_eq!(status, axum::http::StatusCode::NOT_IMPLEMENTED);
+        assert_eq!(v["success"], false);
+        assert_eq!(v["data"], serde_json::Value::Null);
+        assert_eq!(v["code"], 501);
+        assert!(v["message"].as_str().unwrap_or("").contains("尚未持久化"));
+        assert!(v["data"].get("retention_days").is_none());
     }
 
     #[tokio::test]
-    async fn test_update_archive_config_echoes_back() {
+    async fn test_update_archive_config_not_implemented() {
+        // 不落库就不回显「已保存」：返回 501 且不回显请求体。
         let pool = lazy_pool();
         let claims = sample_claims();
-        let cfg = ArchiveConfig {
+        let cfg = crate::models::ArchiveConfig {
             enabled: true,
             retention_days: 7,
             auto_archive_enabled: true,
             auto_archive_interval_days: 2,
             auto_archive_days: 3,
         };
-        let res = update_archive_config(State(pool), Extension(claims), Json(cfg)).await;
+        // 提取器是 Bytes（不经 Json<T>），非法体也不会先 422
+        let body = axum::body::Bytes::from(serde_json::to_vec(&cfg).unwrap());
+        let res = update_archive_config(State(pool), Extension(claims), body).await;
+        let status = res.status();
         let v = response_json(res).await;
-        assert_eq!(v["success"], true);
-        assert_eq!(v["data"]["enabled"], true);
-        assert_eq!(v["data"]["retention_days"], 7);
-        assert_eq!(v["data"]["auto_archive_days"], 3);
-        assert_eq!(v["code"], 0);
+        assert_eq!(status, axum::http::StatusCode::NOT_IMPLEMENTED);
+        assert_eq!(v["success"], false);
+        assert_eq!(v["code"], 501);
+        assert_eq!(v["data"], serde_json::Value::Null);
+        assert!(v["message"].as_str().unwrap_or("").contains("未保存"));
     }
 
     #[tokio::test]
@@ -7922,16 +7963,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_run_auto_archive_superuser_hits_db_error() {
+    async fn test_run_auto_archive_superuser_db_error_returns_500() {
         let pool = lazy_pool();
         let mut claims = sample_claims();
         claims.is_superuser = true;
-        // 不可达 DB → query 失败 → unwrap_or(0)，但仍返回 success:true
+        // 不可达 DB → UPDATE 失败 → 500；不再把错误洗成 archived_count=0 + success:true
         let res =
             run_auto_archive(State(pool), Extension(test_txn_cell()), Extension(claims)).await;
+        assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
         let v = response_json(res).await;
-        assert_eq!(v["success"], true);
-        assert_eq!(v["data"]["archived_count"], 0);
+        assert_eq!(v["success"], false);
+        assert_eq!(v["code"], 500);
     }
 
     #[tokio::test]

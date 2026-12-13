@@ -1762,7 +1762,7 @@ pub async fn get_file_stats(
     };
     let totals = sqlx::query_as::<_, (i64, i64)>(
         sqlx::AssertSqlSafe(format!(
-            "SELECT COUNT(*), COALESCE(SUM(size), 0) FROM public.core_files WHERE deleted_at IS NULL AND {}",
+            "SELECT COUNT(*), COALESCE(SUM(size), 0)::bigint FROM public.core_files WHERE deleted_at IS NULL AND {}",
             tenant_scope.sql_predicate("tenant_id", "$1")
         )),
     )
@@ -1780,7 +1780,7 @@ pub async fn get_file_stats(
     };
     let by_type = sqlx::query_as::<_, (Option<String>, i64, i64)>(
         sqlx::AssertSqlSafe(format!(
-            "SELECT mime_type, COUNT(*), COALESCE(SUM(size), 0) FROM public.core_files WHERE deleted_at IS NULL AND {}
+            "SELECT mime_type, COUNT(*), COALESCE(SUM(size), 0)::bigint FROM public.core_files WHERE deleted_at IS NULL AND {}
              GROUP BY mime_type ORDER BY COUNT(*) DESC",
             tenant_scope.sql_predicate("tenant_id", "$1")
         )),

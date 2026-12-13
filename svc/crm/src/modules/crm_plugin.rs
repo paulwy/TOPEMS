@@ -1,6 +1,5 @@
-use axum::extract::{Extension, State};
+use axum::extract::State;
 use serde::{Deserialize, Serialize};
-use topems_shared_auth::middleware::tenant::RlsTxnCell;
 
 use crate::modules::ApiState;
 use topems_shared_core::{response::ApiResponse, TopemsError};
@@ -136,17 +135,10 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
     tag = "CRM",
     responses((status = 200, description = "get /api/crm/plugins/health"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn plugin_health_check(
-    State(_state): State<ApiState>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
-) -> ApiResponse<()> {
-    // 检查数据库连接
-    let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
-    };
-    match sqlx::query("SELECT 1").fetch_one(&mut **txn).await {
+pub async fn plugin_health_check(State(state): State<ApiState>) -> ApiResponse<()> {
+    // 公开健康探针挂在不经过 RLS 事务层的 public 路由上，没有 RlsTxnCell；
+    // 按 ApiState::system_pool 的既定用途（健康探针）直接用系统连接池。
+    match sqlx::query("SELECT 1").fetch_one(&state.system_pool).await {
         Ok(_) => ApiResponse::success((), "Healthy"),
         Err(e) => ApiResponse::from({
             tracing::warn!("Database error: {}", e);

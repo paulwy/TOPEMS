@@ -661,6 +661,122 @@ impl DocumentService {
         }))
     }
 
+    /// 文档活动流：从版本 / 评论 / 分享 / 协作者四张真实表派生，不另建事件表。
+    ///
+    /// 事件类型只用有真实落点的那几种（`edit` / `comment` / `share`）；`view`、`download`
+    /// 没有埋点表，不臆造。返回 `None` = 文档在该租户下不存在。
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_activities(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        document_id: Uuid,
+        action: Option<&str>,
+        user_id: Option<&str>,
+        start: Option<DateTime<Utc>>,
+        end: Option<DateTime<Utc>>,
+        page: i64,
+        page_size: i64,
+    ) -> Result<Option<(Vec<serde_json::Value>, i64)>> {
+        let exists: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(document_id)
+        .fetch_optional(txn.as_mut())
+        .await?;
+        if exists.is_none() {
+            return Ok(None);
+        }
+
+        let offset = page.saturating_sub(1).saturating_mul(page_size);
+        // 静态 SQL：四类事件 UNION 后统一过滤，总数用窗口函数一次带出（sqlx 0.9 不收拼接串）。
+        let rows: Vec<(
+            Uuid,
+            String,
+            String,
+            Option<String>,
+            Option<DateTime<Utc>>,
+            String,
+            i64,
+        )> = sqlx::query_as(
+            r#"
+            WITH events AS (
+                SELECT v.id,
+                       'edit'::text AS action,
+                       COALESCE(v.created_by, '')::text AS user_id,
+                       v.created_by AS user_name,
+                       v.created_at AS occurred_at,
+                       jsonb_build_object('version', v.version, 'changelog', v.summary)::text AS meta
+                  FROM public.core_doc_document_versions v
+                 WHERE v.document_id = $1
+                UNION ALL
+                SELECT c.id,
+                       'comment'::text,
+                       COALESCE(c.author_id::text, '')::text,
+                       c.author_name,
+                       c.created_at,
+                       jsonb_build_object('comment_id', c.id, 'excerpt', left(c.content, 80))::text
+                  FROM public.core_doc_document_comments c
+                 WHERE c.document_id = $1 AND c.deleted_at IS NULL
+                UNION ALL
+                SELECT s.id,
+                       'share'::text,
+                       COALESCE(s.created_by, '')::text,
+                       s.created_by,
+                       s.created_at,
+                       jsonb_build_object('share_type', s.share_type, 'permission', s.permission)::text
+                  FROM public.core_doc_document_shares s
+                 WHERE s.document_id = $1 AND s.deleted_at IS NULL
+                UNION ALL
+                SELECT col.id,
+                       'share'::text,
+                       COALESCE(col.created_by, '')::text,
+                       col.user_name,
+                       col.created_at,
+                       jsonb_build_object('collaborator', col.user_name, 'role', col.role)::text
+                  FROM public.core_doc_document_collaborators col
+                 WHERE col.document_id = $1 AND col.deleted_at IS NULL
+            )
+            SELECT e.id, e.action, e.user_id, e.user_name, e.occurred_at, e.meta,
+                   COUNT(*) OVER () AS total_count
+              FROM events e
+             WHERE ($2::text IS NULL OR e.action = $2)
+               AND ($3::text IS NULL OR e.user_id = $3)
+               AND ($4::timestamptz IS NULL OR e.occurred_at >= $4)
+               AND ($5::timestamptz IS NULL OR e.occurred_at <= $5)
+             ORDER BY e.occurred_at DESC NULLS LAST, e.id DESC
+             LIMIT $6 OFFSET $7
+            "#,
+        )
+        .bind(document_id)
+        .bind(action)
+        .bind(user_id)
+        .bind(start)
+        .bind(end)
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(txn.as_mut())
+        .await?;
+
+        let total = rows.first().map(|r| r.6).unwrap_or(0);
+        Ok(Some((
+            rows.into_iter()
+                .map(|(id, action, user_id, user_name, occurred_at, meta, _)| {
+                    serde_json::json!({
+                        "id": id,
+                        "document_id": document_id,
+                        "action": action,
+                        "user_id": user_id,
+                        "user_name": user_name,
+                        "created_at": occurred_at,
+                        "metadata": serde_json::from_str::<serde_json::Value>(&meta)
+                            .unwrap_or(serde_json::Value::Null),
+                    })
+                })
+                .collect(),
+            total,
+        )))
+    }
+
     /// 创建分享链接：token 由调用方传入（UUID 去横线），落库唯一。
     pub async fn create_share(
         &self,

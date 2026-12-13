@@ -703,6 +703,57 @@ jobs:
         continue-on-error: true
         run: python3 scripts/ci/check-cargo-pkg-names.py
 
+      # ────────────────────────────────────────────────────────────────────
+      # [K61 · 2026-12-13] 再并入 3 条纯脚本门禁（原独立 job，各占一个池槽）：
+      #   axum-layer-gate / status-provenance-gate / schema-boundary-gate
+      # 三者都只做「checkout → 跑仓库内脚本」，秒级；与 K37 同一套写法：
+      # step 级 if 复现原 job 条件，continue-on-error + 汇总判定。
+      # ────────────────────────────────────────────────────────────────────
+      - name: Axum layer order (R1:0 / R2:0, R3 report-only)
+        id: axum_layer
+        if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')
+        continue-on-error: true
+        run: |
+          node scripts/ci/check-axum-layer-order.cjs \
+            --fail-fast --thresholds=R1:0,R2:0,R3:999999 \
+            --report-json=${RUNNER_TEMP:-/tmp}/axum-layer-report.json 2>&1 | tee ${RUNNER_TEMP:-/tmp}/axum-layer-output.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          echo "## Axum Layer Order Gate Results" >> $GITHUB_STEP_SUMMARY
+          if [ -f ${RUNNER_TEMP:-/tmp}/axum-layer-output.log ]; then
+            awk '/=====/{p=1} p{print}' ${RUNNER_TEMP:-/tmp}/axum-layer-output.log >> $GITHUB_STEP_SUMMARY || true
+          fi
+          exit $EXIT_CODE
+
+      - name: GROUP2 services 3-way validation (--strict)
+        id: group2
+        if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')
+        continue-on-error: true
+        run: node scripts/ci/check-group2-services.cjs --strict
+
+      - name: Status provenance gate (fail on values backend never produces)
+        id: status_prov
+        if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')
+        continue-on-error: true
+        run: node scripts/ci/check-status-provenance.mjs --gate
+
+      - name: Status vocabulary baseline freshness (count/samples/note drift)
+        id: status_vocab
+        if: (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true')
+        continue-on-error: true
+        run: node scripts/audit-status-vocabulary.mjs --check
+
+      - name: Schema boundary — Python (per-service ownership)
+        id: schema_boundary_py
+        if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+        continue-on-error: true
+        run: python3 scripts/check_schema_boundary.py
+
+      - name: Schema boundary — Node (bare sqlx cross-schema lint)
+        id: schema_boundary_node
+        if: (needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true
+        continue-on-error: true
+        run: node scripts/ci/check-schema-boundary.cjs
+
       - name: 汇总判定（任一子门禁红即本 job 红）
         if: always()
         run: |
@@ -720,6 +771,12 @@ jobs:
           add "nullable-nonoption" "${{ steps.nullable.outcome }}"
           add "contract-501"        "${{ steps.contract_501.outcome }}"
           add "cargo-pkg-names"    "${{ steps.cargo_pkg_names.outcome }}"
+          add "axum-layer"        "${{ steps.axum_layer.outcome }}"
+          add "group2-services"   "${{ steps.group2.outcome }}"
+          add "status-provenance" "${{ steps.status_prov.outcome }}"
+          add "status-vocabulary" "${{ steps.status_vocab.outcome }}"
+          add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
+          add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
           if [ -n "$failed" ]; then
             echo "✗ 失败门禁：$failed" >&2
             exit 1
@@ -1075,21 +1132,6 @@ jobs:
           python3 scripts/dev/check-runtime-sql-contract.py \
             --all \
             --db-url "postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems"
-  status-provenance-gate:
-    name: Gate · frontend status value provenance
-    needs: changes
-    if: ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Run status provenance gate (fail on values backend never produces)
-        run: node scripts/ci/check-status-provenance.mjs --gate
-
-      - name: Check status vocabulary baseline freshness (count/samples/note drift)
-        run: node scripts/audit-status-vocabulary.mjs --check
 
   # ──────────────────────────────────────────────────────────────────────────
   # seed-quality：种子/演示迁移质量门禁（2026-12-01 种子审计后新增）
@@ -2248,63 +2290,7 @@ jobs:
           fi
 
   # ──────────────────────────────────────────────────────────────────────────
-  # [V242 NEW Gate M] Axum 中间件层序静态校验（Layer-Order Gate）
-  #
-  # 3 rules:
-  #   R1 = FAIL (层序反序 = tenant_middleware 在 auth_middleware 之后调用 → 500 Missing Claims)
-  #   R2 = WARN (只有 auth，无 tenant — 可能绕过租户隔离)
-  #   R3 = WARN (只有 tenant，无 auth — 对 build_application 模式是假阳性)
-  #
-  # CI 默认 DRY-RUN 不阻断（exit=0 即使 R1>0）；
-  # 等 R3 假阳性消除（build_application 模式识别 + C 模式覆盖）后再启用 --fail-fast。
-  # Integrity WEAK_PASS 仅提示，永不阻断。
-  # ──────────────────────────────────────────────────────────────────────────
-  axum-layer-gate:
-    name: Axum Layer Order Gate (Gate M · R1 FAIL / R2/R3 WARN)
-    needs: changes
-    # rust: lib/** + svc/** + Cargo.*
-    # ci: scripts/ci/** + .github/workflows/**
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
-          package-manager-cache: false
-
-      - name: "Run Axum Layer Order Checker (R1 strict: --fail-fast R1:0 + R2:0 / R3 allowed)"
-        run: |
-          node scripts/ci/check-axum-layer-order.cjs \
-            --fail-fast --thresholds=R1:0,R2:0,R3:999999 \
-            --report-json=${RUNNER_TEMP:-/tmp}/axum-layer-report.json 2>&1 | tee ${RUNNER_TEMP:-/tmp}/axum-layer-output.log
-          EXIT_CODE=${PIPESTATUS[0]}
-
-          echo "## Axum Layer Order Gate Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f ${RUNNER_TEMP:-/tmp}/axum-layer-output.log ]; then
-            # 只写入 summary block 部分（含分隔线和结论）
-            awk '/=====/{p=1} p{print}' ${RUNNER_TEMP:-/tmp}/axum-layer-output.log >> $GITHUB_STEP_SUMMARY || true
-          fi
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f ${RUNNER_TEMP:-/tmp}/axum-layer-report.json ]; then
-            cp ${RUNNER_TEMP:-/tmp}/axum-layer-report.json axum-layer-report-ci.json
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "[Download full JSON report](axum-layer-report-ci.json) · uploaded as workflow artifact below" >> $GITHUB_STEP_SUMMARY
-          fi
-
-          echo ""
-          echo "Exit code: $EXIT_CODE"
-          exit $EXIT_CODE
-
-      - name: "Run GROUP2 Services 3-Way Validation (--strict)"
-        run: node scripts/ci/check-group2-services.cjs --strict
 
   # ──────────────────────────────────────────────────────────────────────────
   # API 审计门禁（API-Audit-Gate）— P6 (Page→API) + P7 (RBAC 权限码)
@@ -3497,7 +3483,6 @@ jobs:
       - i18n-quality-gate
       - permission-matrix-gate
       - menu-health-gate
-      - axum-layer-gate
       - security-scan
       - schema-defense-gate
       - gate-static-lite
@@ -3508,7 +3493,6 @@ jobs:
       - desktop-build
       - changelog-gate
       - error-silent-gate
-      - status-provenance-gate
       - gate-selftest
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     steps:
@@ -3569,7 +3553,6 @@ jobs:
           echo "| i18n Quality Gate (R12 · 7-in-1: fake-en / key-align / mixed-structure / glossary / hardcoded / EN-missing / styleguide) | ${{ needs.i18n-quality-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Permission Matrix 3-Way Gate (R1/R2/R3 FAIL × backend×frontend×const) | ${{ needs.permission-matrix-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Menu Health Gate (37 modules · T1/T2/P1/R3 FAIL × Route×NavItem 2-way) | ${{ needs.menu-health-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Axum Layer Order Gate (Gate M · R1 FAIL / R2/R3 WARN) | ${{ needs.axum-layer-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Security Scan | ${{ needs.security-scan.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Code Quality (API paths · naming · console.log · allow_baseline) | ${{ needs.code-quality.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Migration Up-Down-Up Test | ${{ needs.migration-test.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3577,7 +3560,6 @@ jobs:
           echo "| Desktop Build | ${{ needs.desktop-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| CHANGELOG 发布校验 (P2-3 · tag only) | ${{ needs.changelog-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Gate TS · 统一错误出口 + 查询静默归零 (V517 / 静默 unwrap_or 兜底) | ${{ needs.error-silent-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gate SP · 前端状态值出处 (同域服务/库约束/白名单) | ${{ needs.status-provenance-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| SQLx Cache Freshness (D-track · advisory · non-blocking) | ${{ steps.sqlx-cache.outputs.status || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           # [P3-6 2026-10-24] 补汇总行：needs 声明了 schema-defense-drift 但表中无行（此前漏汇总）
@@ -3601,7 +3583,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.status-provenance-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
@@ -3660,45 +3642,6 @@ jobs:
   #       单服务二进制编译 + 启动 + 自检合计 ≤ 2 min，26 服务整体 ≤ 90 min（含缓存命中）。
   # ==========================================================================
   # ──────────────────────────────────────────────────────────────────────────
-  # Gate M · Schema Boundary Static Gate
-  # 静态跨 schema SQL 引用检查（无需 DB）：扫描所有 svc/*/src 的 SQL 字符串
-  # 字面量，校验 `schema.table` 引用都在各服务白名单内（scripts/schema_boundary.json）。
-  # 与 schema-defense-gate（运行时）互补：本门禁快、无 DB 依赖、覆盖全部服务 SQL。
-  # 违规即构建失败。
-  # ──────────────────────────────────────────────────────────────────────────
-  schema-boundary-gate:
-    name: Gate M · Schema Boundary Static Gate (cross-schema SQL lint)
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    timeout-minutes: 10
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Run schema boundary check (Python · per-service ownership lint)
-        run: python3 scripts/check_schema_boundary.py
-
-      - name: Run schema boundary check (Node · bare sqlx cross-schema lint)
-        run: node scripts/ci/check-schema-boundary.cjs
-
-      - name: Summarize gate
-        run: |
-          python3 scripts/check_schema_boundary.py --json > ${RUNNER_TEMP:-/tmp}/schema-boundary.json
-          {
-            echo "## Schema Boundary Static Gate"
-            echo ""
-            echo "**Python gate** (per-service schema ownership):"
-            echo '```'
-            python3 scripts/check_schema_boundary.py
-            echo '```'
-            echo "**Node gate** (bare sqlx call-site cross-schema lint):"
-            echo '```'
-            node scripts/ci/check-schema-boundary.cjs
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
 
   schema-defense-gate:
     name: Schema Defense Gate（运行期 DDL 零新增）
@@ -3916,9 +3859,7 @@ jobs:
       - connection-governance
       - frontend-gate
       - i18n-quality-gate
-      - axum-layer-gate
       - error-silent-gate
-      - status-provenance-gate
       - gate-selftest
       - environment-check
     # [2026-12-11] 挪到托管 runner：ci-fast 是分支保护的 required check，是整条 run 的
@@ -4024,7 +3965,6 @@ jobs:
       - i18n-quality-gate
       - permission-matrix-gate
       - menu-health-gate
-      - axum-layer-gate
       - api-audit-gate
       - frontend-typecheck
       - frontend-test
@@ -4037,10 +3977,8 @@ jobs:
       - hrm-setup-smoke
       - desktop-build
       - error-silent-gate
-      - status-provenance-gate
       - gate-selftest
       - quality-gate
-      - schema-boundary-gate
       - schema-defense-gate
       - slow-db-startup-test
       - nightly-failure-notify

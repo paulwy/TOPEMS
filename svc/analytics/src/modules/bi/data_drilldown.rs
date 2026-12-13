@@ -103,6 +103,20 @@ fn err_json(code: u16, message: &str) -> Response {
     )
 }
 
+/// 能力缺失一律 501：不要用 `success: true` + 空 `data` 冒充「已钻取」。
+/// 用 `StatusCode::NOT_IMPLEMENTED` 常量，501 契约门禁可静态识别。
+fn not_implemented(message: &str) -> Response {
+    err_body(
+        axum::http::StatusCode::NOT_IMPLEMENTED.as_u16(),
+        serde_json::json!({
+            "success": false,
+            "message": message,
+            "data": null,
+            "code": 501
+        }),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:viz:read"])),
@@ -538,10 +552,10 @@ pub async fn delete_drilldown_path(
     operation_id = "drill_down",
 
     responses(
-        (status = 200, description = "OK"),
         (status = 400, description = "请求参数错误"),
         (status = 404, description = "资源不存在"),
         (status = 500, description = "服务内部错误"),
+        (status = 501, description = "下钻明细数据尚未接入（不返回空 data 冒充成功）"),
     ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
@@ -603,54 +617,10 @@ pub async fn drill_down(
         return err_json(500, "Already at the lowest drill level");
     }
 
-    let now = Utc::now();
-    let history_id = Uuid::new_v4();
-
-    if let Err(e) = sqlx::query!(
-        r#"
-        INSERT INTO bi.analytics_drilldown_history
-        (id, user_id, path_id, action, from_level, to_level, drill_dimension, drill_value, filters, created_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-        "#,
-        history_id,
-        "system",
-        req.path_id,
-        "drill_down",
-        req.current_level,
-        next_level,
-        Some(req.drill_dimension.clone()),
-        req.drill_value.clone(),
-        req.filters.clone(),
-now,
-        tenant_scope.create_tenant_id(),
-    )
-    .fetch_optional(&mut db_scope)
-    .await
-    {
-        tracing::error!("记录钻取历史失败（drill_down）: {}", e);
-        return err_json(500, "记录钻取历史失败（drill_down）");
-    }
-
-    if let Err(e) = db_scope.commit().await {
-        return err_json(500, &format!("Failed to record drilldown history: {}", e));
-    }
-
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Drill down",
-        "data": {
-            "path_id": req.path_id,
-            "path_name": path.name,
-            "from_level": req.current_level,
-            "to_level": next_level,
-            "drill_dimension": req.drill_dimension,
-            "drill_value": req.drill_value,
-            "levels": levels,
-            "data": [],
-            "drilled_at": Utc::now().to_rfc3339(),
-        }
-    }))
-    .into_response()
+    // 路径与层级都校验过了，但明细数据查询没有数据源：此前返回 `"data": []` + success，
+    // 前端拿到空表会以为「这一级本来就没数据」。改为诚实 501，也不再写一条并未真正
+    // 发生的钻取历史（历史页因此不会出现「钻过但没结果」的幽灵记录）。
+    not_implemented("下钻明细数据尚未接入：路径层级校验通过，但未生成任何明细数据，本次下钻未记录")
 }
 
 // gate: admin-only
@@ -662,10 +632,10 @@ now,
     operation_id = "roll_up",
 
     responses(
-        (status = 200, description = "OK"),
         (status = 400, description = "请求参数错误"),
         (status = 404, description = "资源不存在"),
         (status = 500, description = "服务内部错误"),
+        (status = 501, description = "上卷明细数据尚未接入（不返回空 data 冒充成功）"),
     ),
 )]
 pub async fn roll_up(
@@ -698,7 +668,7 @@ pub async fn roll_up(
         }
     };
 
-    let path = match sqlx::query!(
+    let _path = match sqlx::query!(
         r#"
         SELECT id, name, levels, measures
         FROM bi.analytics_drilldown_paths
@@ -722,55 +692,8 @@ pub async fn roll_up(
         return err_json(500, "Already at the highest level");
     }
 
-    let prev_level = req.current_level - 1;
-    let levels = path.levels.unwrap_or(serde_json::json!([]));
-
-    let now = Utc::now();
-    let history_id = Uuid::new_v4();
-
-    if let Err(e) = sqlx::query!(
-        r#"
-        INSERT INTO bi.analytics_drilldown_history
-        (id, user_id, path_id, action, from_level, to_level, drill_dimension, drill_value, filters, created_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-        "#,
-        history_id,
-        "system",
-        req.path_id,
-        "roll_up",
-        req.current_level,
-        prev_level,
-        Some(req.drill_dimension.clone()),
-        req.drill_value.clone(),
-        req.filters.clone(),
-now,
-        tenant_scope.create_tenant_id(),
-    )
-    .fetch_optional(&mut db_scope)
-    .await
-    {
-        tracing::error!("记录钻取历史失败（roll_up）: {}", e);
-        return err_json(500, "记录钻取历史失败（roll_up）");
-    }
-
-    if let Err(e) = db_scope.commit().await {
-        return err_json(500, &format!("Failed to record drilldown history: {}", e));
-    }
-
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Roll up",
-        "data": {
-            "path_id": req.path_id,
-            "path_name": path.name,
-            "from_level": req.current_level,
-            "to_level": prev_level,
-            "levels": levels,
-            "data": [],
-            "rolled_up_at": Utc::now().to_rfc3339(),
-        }
-    }))
-    .into_response()
+    // 同上：上卷层级校验通过，但明细数据源未接入，不回 `success: true` + 空 data。
+    not_implemented("上卷明细数据尚未接入：层级校验通过，但未生成任何明细数据，本次上卷未记录")
 }
 
 #[utoipa::path(
@@ -868,4 +791,22 @@ pub async fn get_drilldown_history(
         }
     }))
     .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::to_bytes;
+
+    #[tokio::test]
+    async fn not_implemented_is_501_with_honest_body() {
+        let res = not_implemented("明细数据尚未接入");
+        assert_eq!(res.status(), axum::http::StatusCode::NOT_IMPLEMENTED);
+        let bytes = to_bytes(res.into_body(), usize::MAX).await.expect("body");
+        let v: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(v["success"], false);
+        assert_eq!(v["code"], 501);
+        assert_eq!(v["data"], serde_json::Value::Null);
+        assert!(v["message"].as_str().unwrap_or("").contains("尚未接入"));
+    }
 }
