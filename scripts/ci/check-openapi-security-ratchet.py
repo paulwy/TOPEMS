@@ -130,7 +130,12 @@ def locate(f: str, idx: int, masked_lines, raw_lines, root: str) -> dict:
 
 
 def scan_public(root: str = "."):
-    """完全匿名（`security(())`）端点，注释/字符串里的示例不计。"""
+    """完全匿名（`security(())`）端点，注释/字符串里的示例不计。
+
+    必须在整个 masked 文本上做块级匹配：`security(` 与内层 `()`/`[]` 可能分属
+    多行（utoipa 属性常见的逐行写法），若逐行 search，跨行的 `security(\\n ()\\n)`
+    会被漏扫（2026-12-13 评审建议1）。命中行号取 match 起点所在行。
+    """
     hits = []
     pattern = os.path.join(root, "svc/*/src/**/*.rs")
     for f in sorted(glob.glob(pattern, recursive=True)):
@@ -140,9 +145,8 @@ def scan_public(root: str = "."):
             continue
         masked = mask_comments_and_strings(raw)
         raw_lines = raw.splitlines()
-        for idx, line in enumerate(masked.splitlines()):
-            if not PUBLIC_RE.search(line):
-                continue
+        for m in PUBLIC_RE.finditer(masked):
+            idx = masked.count("\n", 0, m.start())
             hits.append(locate(f, idx, masked.splitlines(), raw_lines, root))
     return hits
 
@@ -224,16 +228,25 @@ def check_ledger(root: str = ".") -> int:
     public_hits = scan_public(root)
     public_entries = data.get("public", [])
     blocked_entries = data.get("blocked", [])
-    public_keys = {(e.get("method"), e.get("path")) for e in public_entries}
+    public_by_key = {
+        (e.get("method"), e.get("path")): e for e in public_entries
+    }
+    public_keys = set(public_by_key)
     blocked_anon = {
         (e.get("method"), e.get("path")): e for e in blocked_entries
     }
     public_unregistered = []
+    public_missing_reason = []
     blocked_missing_action = []
     blocked_anon_hits = []
     for h in public_hits:
         key = (h["method"], h["path"])
-        if key in public_keys:
+        pe = public_by_key.get(key)
+        if pe is not None:
+            # public 是「制度上确认匿名」的结论，必须留痕依据；与 blocked 的
+            # required_action 对称，防止把「没补门」悄悄写成「本来就公开」。
+            if not str(pe.get("reason", "")).strip():
+                public_missing_reason.append(h)
             continue
         be = blocked_anon.get(key)
         if be is not None:
@@ -260,6 +273,16 @@ def check_ledger(root: str = ".") -> int:
                   f"{h['handler'] or ''}".rstrip())
         print("  处理：blocked 仅用于「运行时门暂缺」的挂起项，必须写明上线前要完成的认证/权限动作；"
               "若确为公开端点请改登记 public，否则补门并把注解改为 BearerAuth 空 scope/具体码。")
+        return 1
+    if public_missing_reason:
+        print(f"[Gate OA] FAIL: {len(public_missing_reason)} 个 security(()) 端点登记为 public "
+              f"但缺少非空 reason（制度性公开依据）")
+        for h in public_missing_reason:
+            print(f"  {h['file']}:{h['line']} {h['method'] or '?'} {h['path'] or '<unparsed>'} "
+                  f"{h['handler'] or ''}".rstrip())
+        print("  处理：public 仅用于制度上确认无需认证的端点，必须写明公开依据（认证生命周期/"
+              "健康探活/静态信息/认证前实时通道等）；若运行时认证门暂缺，改登记 blocked 并写 "
+              "required_action；否则补门并把注解改为 BearerAuth 空 scope/具体码。")
         return 1
 
     if public_unregistered:
@@ -443,7 +466,8 @@ def selftest_ledger() -> bool:
         # 登记到 public 类后 → PASS
         data = json.load(open(led))
         data["public"] = [{"method": "GET", "path": "/pub", "handler": "pub_h",
-                           "module": "demo", "source": "x", "class": "public-endpoint"}]
+                           "module": "demo", "source": "x", "class": "public-endpoint",
+                           "reason": "selftest 公开端点"}]
         json.dump(data, open(led, "w"))
         r = run()
         if r.returncode != 0 or "未登记 0" not in r.stdout or "public 1" not in r.stdout:
@@ -470,7 +494,48 @@ def selftest_ledger() -> bool:
         if r.returncode != 0 or "blocked 挂起" not in r.stdout:
             print("[openapi-security-ratchet-selftest] FAIL: blocked 带 action 后未放行\n", r.stdout)
             return False
-    print("[openapi-security-ratchet-selftest] PASS（台账模式：登记放行/注释排除/未登记置红/blocked 挂起）")
+
+        # 多行 security(\n ()\n) 必须被块级扫描命中（评审建议1：逐行匹配会漏）。
+        with open(src, "a") as fh:
+            fh.write(
+                '#[utoipa::path(get, path = "/multi",\n'
+                '    security(\n'
+                '        ()\n'
+                '    ))]\n'
+                "async fn multi_h() {}\n"
+            )
+        data = json.load(open(led))
+        data["blocked"] = []
+        data["public"] = [
+            {"method": "GET", "path": "/pub", "handler": "pub_h", "module": "demo",
+             "source": "x", "class": "public-endpoint", "reason": "selftest 公开端点"},
+            {"method": "GET", "path": "/multi", "handler": "multi_h", "module": "demo",
+             "source": "x", "class": "public-endpoint", "reason": "多行写法公开端点"},
+        ]
+        json.dump(data, open(led, "w"))
+        r = run()
+        if r.returncode != 0 or "public 2" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: 多行 security(()) 未被块级扫描/登记\n",
+                  r.stdout, r.stderr)
+            return False
+
+        # public 条目缺 reason → FAIL（评审建议2：与 blocked.required_action 对称）。
+        data["public"][0].pop("reason")
+        json.dump(data, open(led, "w"))
+        r = run()
+        if r.returncode != 1 or "reason" not in r.stdout or "/pub" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: public 缺 reason 未置红\n", r.stdout)
+            return False
+        # 补齐 reason 后 → PASS。
+        data["public"][0]["reason"] = "补写公开依据"
+        json.dump(data, open(led, "w"))
+        r = run()
+        if r.returncode != 0:
+            print("[openapi-security-ratchet-selftest] FAIL: public 补齐 reason 后未放行\n",
+                  r.stdout)
+            return False
+    print("[openapi-security-ratchet-selftest] PASS（台账模式：登记放行/注释排除/未登记置红/"
+          "blocked 挂起/多行匿名块级扫描/public reason 强校验）")
     return True
 
 

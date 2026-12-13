@@ -1810,4 +1810,3 @@ mod non_contract_tests {
         );
     }
 }
-

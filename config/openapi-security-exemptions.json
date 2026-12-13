@@ -582,7 +582,8 @@
       "handler": "get_plugin_info",
       "module": "crm",
       "source": "svc/crm/src/modules/crm_plugin.rs:39",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "插件元信息（名称/版本/描述），无租户业务数据；供前端插件市场与健康探测在认证前加载。"
     },
     {
       "method": "GET",
@@ -590,7 +591,8 @@
       "handler": "plugin_health_check",
       "module": "crm",
       "source": "svc/crm/src/modules/crm_plugin.rs:134",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "插件存活探针，仅返回健康状态，无业务数据；供负载均衡/就绪检查在认证前访问。"
     },
     {
       "method": "GET",
@@ -598,7 +600,8 @@
       "handler": "home",
       "module": "finance",
       "source": "svc/finance/src/main.rs:280",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "finance 服务根信息页，仅返回静态服务名/模块清单/健康路径文本，无账务数据（svc/finance/src/main.rs:280 home）。"
     },
     {
       "method": "GET",
@@ -615,7 +618,8 @@
       "handler": "server_ready",
       "module": "server",
       "source": "svc/server/src/platform_module.rs:101",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "就绪探针：仅返回依赖模块是否就绪及降级模块名，无租户/业务数据；供编排系统在认证前探测。"
     },
     {
       "method": "GET",
@@ -623,7 +627,8 @@
       "handler": "server_modules",
       "module": "server",
       "source": "svc/server/src/platform_module.rs:130",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "模块注册清单与健康状态（启动元数据，无租户业务数据）；若装配层补全局认证，应一并转 jwt_only。"
     },
     {
       "method": "GET",
@@ -631,7 +636,8 @@
       "handler": "canary_config",
       "module": "server",
       "source": "svc/server/src/registry.rs:392",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "微前端灰度配置下发，当前恒为空数组（无敏感配置）；前端在登录前需据此决定加载哪些微前端。"
     },
     {
       "method": "GET",
@@ -639,7 +645,8 @@
       "handler": "sse_connect_handler",
       "module": "unified-core",
       "source": "svc/unified-core/src/routes/sse.rs:132",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "认证前建立的 SSE 长连接，凭一次性随机 session_id 作为投递能力凭证（svc/unified-core/src/routes/sse.rs:132）；若后续事件承载用户私有数据，须在装配层补认证并转 jwt_only/blocked。"
     },
     {
       "method": "POST",
@@ -647,7 +654,8 @@
       "handler": "sse_session_handler",
       "module": "unified-core",
       "source": "svc/unified-core/src/routes/sse.rs:207",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "凭 connect 首帧下发的一次性 session_id 向该会话投递事件（能力令牌式，无 Bearer）；若事件含用户私有数据或需防注入，应补认证/会话归属校验后转 jwt_only/blocked。"
     },
     {
       "method": "POST",
@@ -655,7 +663,8 @@
       "handler": "login",
       "module": "unified-core",
       "source": "svc/unified-core/src/modules/iam/auth.rs:205",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "认证生命周期入口（登录换取 JWT），制度上必须匿名可达；不返回业务数据。"
     },
     {
       "method": "POST",
@@ -663,7 +672,8 @@
       "handler": "register",
       "module": "unified-core",
       "source": "svc/unified-core/src/modules/iam/auth.rs:629",
-      "class": "public-endpoint"
+      "class": "public-endpoint",
+      "reason": "认证生命周期入口（注册），制度上匿名可达；若生产关闭自助注册，应由部署/配置层禁用该路由。"
     }
   ]
 }

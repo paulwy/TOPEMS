@@ -364,6 +364,11 @@ def judge(codes: list[str], real: set[str], crate: str):
         head = c.split(":", 1)[0]
         if mods and head in prefixes and any(head in code_prefixes(m) for m in mods):
             return None  # 模块级粗门：模块内任一码成立
+        # 已知边界（2026-12-13 评审建议3，刻意保留）：admin-only 是 handler 体内强制的
+        # 超管门，语义上已覆盖该端点；命中第一个注解码即返回 info，不再对同一条注解里
+        # 的其余码做 gate_loose/code_mismatch 细分。若将来要统计「admin-only + 细码」
+        # 混合注解，须先逐条核实这些端点并按只降不升原则更新基线，不能直接调整返回顺序，
+        # 否则 gate_loose 等计数会上升并触发基线超支。
         if "admin-only" in real:
             return ("admin_only_annotation",
                     "真实门为 admin-only（仅管理员），注解码不参与细码比对；单列 info 供收紧")
