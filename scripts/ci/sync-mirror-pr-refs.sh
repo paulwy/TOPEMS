@@ -46,6 +46,7 @@ echo "镜像：$MIRROR"
 echo "待同步：${PRS[*]}"
 
 fail=0
+corrupt=0
 for n in "${PRS[@]}"; do
   # 先取 GitHub 侧当前的 merge sha——它可能已经被 GitHub 重算过，不能信旧值
   if ! sha=$(git fetch -q --no-tags "$REMOTE" "refs/pull/$n/merge" 2>/dev/null && git rev-parse FETCH_HEAD); then
@@ -66,7 +67,16 @@ for n in "${PRS[@]}"; do
   # 与仓库 hook 无关；--no-verify 是必须的（lefthook pre-push 会在这个仓里跑门禁）
   out=$(git push --no-verify -q "$MIRROR" "+$sha:refs/pull/$n/merge" 2>&1)
   if [ $? -ne 0 ]; then
+    # 镜像里有对象缺口时，thin 包里的 delta 在远端找不到基对象，unpack 直接失败
+    # （`unresolved deltas left after unpacking` / `Could not read <sha>`）。
+    # 无薄包重推一次：整个增量按完整对象发，不依赖远端已有基对象，一次就能过。
+    out=$(git push --no-verify -q --no-thin "$MIRROR" "+$sha:refs/pull/$n/merge" 2>&1)
+  fi
+  if [ $? -ne 0 ]; then
     echo "  #$n 推送失败：$(echo "$out" | tail -1)"
+    case "$out" in
+      *"unresolved deltas"*|*"Could not read"*|*"unable to parse commit"*) corrupt=1 ;;
+    esac
     fail=$((fail + 1))
   else
     echo "  #$n merge $sha 已就位"
@@ -102,6 +112,17 @@ for n in "${PRS[@]}"; do
     fail=$((fail + 1))
   fi
 done
+
+if [ "$corrupt" -eq 1 ]; then
+  cat >&2 <<'EOS'
+镜像裸库有对象缺口（不是 ref 没推上去）。就地修，两步：
+  1) ssh topems-prod "cd /Users/xingzhai/mirror/TOPEMS.git && rm -f objects/pack/tmp_pack_*"
+     —— 中断的推送会留下 tmp_pack_*，它们让后续 unpack 一直失败
+  2) 从开发机用无薄包补齐 main（缺的基对象就在这条链上）：
+     git push --no-verify --no-thin ssh://topems-prod/Users/xingzhai/mirror/TOPEMS.git +origin/main:refs/heads/main
+  然后重跑本脚本。
+EOS
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo "FAIL：$fail 项未就位" >&2
