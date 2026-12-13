@@ -3,7 +3,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
 };
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_boundary::only_own_schema_query;
@@ -650,6 +650,91 @@ pub struct KpiParams {
     pub period: Option<String>,
 }
 
+/// KPI 统计周期。前端 `getKPIs` 的 `period` 只允许 today/week/month/year。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KpiPeriod {
+    Today,
+    Week,
+    Month,
+    Year,
+}
+
+impl KpiPeriod {
+    fn parse(raw: Option<&str>) -> Result<Self, String> {
+        match raw.unwrap_or("").trim().to_ascii_lowercase().as_str() {
+            "" | "today" => Ok(Self::Today),
+            "week" => Ok(Self::Week),
+            "month" => Ok(Self::Month),
+            "year" => Ok(Self::Year),
+            other => Err(format!(
+                "period 只支持 today/week/month/year，收到 {other:?}"
+            )),
+        }
+    }
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Today => "今日",
+            Self::Week => "近 7 天",
+            Self::Month => "本月",
+            Self::Year => "本年",
+        }
+    }
+}
+
+/// 当前窗口与等长上一窗口（左闭右开，按 UTC 自然日）。
+#[derive(Debug, Clone, Copy)]
+struct KpiWindow {
+    start: chrono::NaiveDate,
+    end: chrono::NaiveDate,
+    prev_start: chrono::NaiveDate,
+}
+
+impl KpiWindow {
+    fn for_period(period: KpiPeriod, today: chrono::NaiveDate) -> Self {
+        let start = match period {
+            KpiPeriod::Today => today,
+            KpiPeriod::Week => today - chrono::Duration::days(6),
+            KpiPeriod::Month => today.with_day(1).unwrap_or(today),
+            KpiPeriod::Year => today.with_ordinal(1).unwrap_or(today),
+        };
+        let end = today + chrono::Duration::days(1);
+        let span = end.signed_duration_since(start).num_days().max(1);
+        Self {
+            start,
+            end,
+            prev_start: start - chrono::Duration::days(span),
+        }
+    }
+
+    fn prev_end(&self) -> chrono::NaiveDate {
+        self.start
+    }
+}
+
+/// 由当期/上期值算趋势：上期为 0 时，当期 >0 记 100%，否则持平。
+fn kpi_trend(current: i64, previous: i64) -> (&'static str, f64) {
+    if previous <= 0 {
+        return if current > 0 {
+            ("up", 100.0)
+        } else {
+            ("stable", 0.0)
+        };
+    }
+    let delta = current - previous;
+    let percent = f64::from(i32::try_from(delta).unwrap_or(i32::MAX))
+        / f64::from(i32::try_from(previous).unwrap_or(i32::MAX).max(1))
+        * 100.0;
+    let percent = (percent * 10.0).round() / 10.0;
+    if delta > 0 {
+        ("up", percent)
+    } else if delta < 0 {
+        ("down", percent.abs())
+    } else {
+        ("stable", 0.0)
+    }
+}
+
 /// KPI 指标（前端 GET /dashboard/kpis?period= → 本地表聚合）
 #[utoipa::path(
     get,
@@ -668,8 +753,15 @@ pub async fn get_dashboard_kpis(
     State(db): State<Db>,
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
-    Query(_params): Query<KpiParams>,
+    Query(params): Query<KpiParams>,
 ) -> impl IntoResponse {
+    let period = match KpiPeriod::parse(params.period.as_deref()) {
+        Ok(p) => p,
+        Err(msg) => {
+            return (StatusCode::BAD_REQUEST, ApiResponse::bad_request(&msg));
+        }
+    };
+    let window = KpiWindow::for_period(period, chrono::Utc::now().date_naive());
     // 数据库作用域（事务级 search_path）。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -700,16 +792,35 @@ pub async fn get_dashboard_kpis(
         }
     };
 
-    let today_tasks = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.mobile_tasks WHERE assignee = $1 AND created_at >= CURRENT_DATE"),
-    )
+    // 当期与上一等长窗口的计数一次取回（FILTER 聚合），失败直接 500，
+    // 不再把「查询失败」显示成 0。
+    let counts = match sqlx::query(only_own_schema_query!(
+        "mobile",
+        "SELECT \
+               (SELECT COUNT(*) FROM mobile.mobile_tasks WHERE assignee = $1 \
+                  AND created_at >= $2 AND created_at < $3) AS cur_tasks, \
+               (SELECT COUNT(*) FROM mobile.mobile_tasks WHERE assignee = $1 \
+                  AND created_at >= $4 AND created_at < $5) AS prev_tasks, \
+               (SELECT COUNT(*) FROM mobile.mobile_scan_records WHERE operator = $1 \
+                  AND scanned_at >= $2 AND scanned_at < $3) AS cur_scans, \
+               (SELECT COUNT(*) FROM mobile.mobile_scan_records WHERE operator = $1 \
+                  AND scanned_at >= $4 AND scanned_at < $5) AS prev_scans, \
+               (SELECT COUNT(*) FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid \
+                  AND created_at >= $2 AND created_at < $3) AS cur_patrols, \
+               (SELECT COUNT(*) FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid \
+                  AND created_at >= $4 AND created_at < $5) AS prev_patrols"
+    ))
     .bind(&user_id)
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.prev_start)
+    .bind(window.prev_end())
     .fetch_one(&mut scope)
     .await
     {
-        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
+        Ok(row) => row,
         Err(e) => {
-            tracing::error!("today_tasks 查询失败: {}", e);
+            tracing::error!("KPI 统计查询失败: {}", e);
             return (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 ApiResponse::server_error("查询统计数据失败"),
@@ -717,44 +828,22 @@ pub async fn get_dashboard_kpis(
         }
     };
 
-    let today_scans = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.scan_records WHERE operator = $1 AND scanned_at >= CURRENT_DATE"),
-    )
-    .bind(&user_id)
-    .fetch_one(&mut scope)
-    .await
-    {
-        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
-        Err(e) => {
-            tracing::error!("today_scans 查询失败: {}", e);
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ApiResponse::server_error("查询统计数据失败"),
-            );
-        }
-    };
+    let cur_tasks = counts.try_get::<i64, _>("cur_tasks").unwrap_or(0);
+    let prev_tasks = counts.try_get::<i64, _>("prev_tasks").unwrap_or(0);
+    let cur_scans = counts.try_get::<i64, _>("cur_scans").unwrap_or(0);
+    let prev_scans = counts.try_get::<i64, _>("prev_scans").unwrap_or(0);
+    let cur_patrols = counts.try_get::<i64, _>("cur_patrols").unwrap_or(0);
+    let prev_patrols = counts.try_get::<i64, _>("prev_patrols").unwrap_or(0);
 
-    let today_patrols = match sqlx::query(
-        only_own_schema_query!("mobile", "SELECT COUNT(*) as count FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid AND created_at >= CURRENT_DATE"),
-    )
-    .bind(&user_id)
-    .fetch_one(&mut scope)
-    .await
-    {
-        Ok(r) => r.get::<Option<i64>, _>("count").unwrap_or(0),
-        Err(e) => {
-            tracing::error!("today_patrols 查询失败: {}", e);
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                ApiResponse::server_error("查询统计数据失败"),
-            );
-        }
-    };
+    let (tasks_trend, tasks_delta) = kpi_trend(cur_tasks, prev_tasks);
+    let (scans_trend, scans_delta) = kpi_trend(cur_scans, prev_scans);
+    let (patrols_trend, patrols_delta) = kpi_trend(cur_patrols, prev_patrols);
+    let prefix = period.label();
 
     let kpis = serde_json::json!({
-        "tasks": { "value": today_tasks, "previousValue": 0, "trend": "stable", "trendValue": 0, "label": "今日任务" },
-        "scans": { "value": today_scans, "previousValue": 0, "trend": "stable", "trendValue": 0, "label": "今日扫码" },
-        "patrols": { "value": today_patrols, "previousValue": 0, "trend": "stable", "trendValue": 0, "label": "今日巡检" }
+        "tasks": { "value": cur_tasks, "previousValue": prev_tasks, "trend": tasks_trend, "trendValue": tasks_delta, "label": format!("{prefix}任务") },
+        "scans": { "value": cur_scans, "previousValue": prev_scans, "trend": scans_trend, "trendValue": scans_delta, "label": format!("{prefix}扫码") },
+        "patrols": { "value": cur_patrols, "previousValue": prev_patrols, "trend": patrols_trend, "trendValue": patrols_delta, "label": format!("{prefix}巡检") }
     });
 
     let __mobile_response = { (StatusCode::OK, ApiResponse::success(kpis, "获取KPI成功")) };
@@ -1229,5 +1318,77 @@ mod chart_param_tests {
         assert_eq!(ChartWindow::Week.days(), 7);
         assert_eq!(ChartWindow::Month.days(), 30);
         assert_eq!(ChartWindow::Quarter.days(), 90);
+    }
+}
+
+#[cfg(test)]
+mod kpi_window_tests {
+    use super::{kpi_trend, KpiPeriod, KpiWindow};
+
+    fn day(d: u32) -> chrono::NaiveDate {
+        chrono::NaiveDate::from_ymd_opt(2026, 12, d).unwrap_or_default()
+    }
+
+    #[test]
+    fn period_parsing_is_strict_and_defaults_to_today() {
+        assert_eq!(KpiPeriod::parse(None), Ok(KpiPeriod::Today));
+        assert_eq!(KpiPeriod::parse(Some(" ")), Ok(KpiPeriod::Today));
+        assert_eq!(KpiPeriod::parse(Some("WEEK")), Ok(KpiPeriod::Week));
+        assert_eq!(KpiPeriod::parse(Some("month")), Ok(KpiPeriod::Month));
+        assert_eq!(KpiPeriod::parse(Some("year")), Ok(KpiPeriod::Year));
+        assert!(KpiPeriod::parse(Some("quarter")).is_err());
+        assert!(KpiPeriod::parse(Some("7d")).is_err());
+    }
+
+    #[test]
+    fn today_window_is_single_day_and_previous_is_yesterday() {
+        let w = KpiWindow::for_period(KpiPeriod::Today, day(14));
+        assert_eq!(w.start, day(14));
+        assert_eq!(w.end, day(15));
+        assert_eq!(w.prev_start, day(13));
+        assert_eq!(w.prev_end(), day(14));
+    }
+
+    #[test]
+    fn week_window_covers_7_days_and_previous_7_days() {
+        let w = KpiWindow::for_period(KpiPeriod::Week, day(14));
+        assert_eq!(w.start, day(8));
+        assert_eq!(w.end, day(15));
+        assert_eq!(w.prev_start, day(1));
+        assert_eq!(w.prev_end(), day(8));
+    }
+
+    #[test]
+    fn month_window_starts_at_first_day_of_month() {
+        let w = KpiWindow::for_period(KpiPeriod::Month, day(14));
+        assert_eq!(w.start, day(1));
+        assert_eq!(w.end, day(15));
+        // 12-01 往前推 14 天 = 11-17
+        assert_eq!(
+            w.prev_start,
+            chrono::NaiveDate::from_ymd_opt(2026, 11, 17).unwrap_or_default()
+        );
+    }
+
+    #[test]
+    fn year_window_starts_at_jan_1() {
+        let w = KpiWindow::for_period(KpiPeriod::Year, day(14));
+        assert_eq!(
+            w.start,
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap_or_default()
+        );
+        assert_eq!(w.end, day(15));
+    }
+
+    #[test]
+    fn trend_handles_growth_decline_flat_and_zero_base() {
+        assert_eq!(kpi_trend(12, 10), ("up", 20.0));
+        assert_eq!(kpi_trend(8, 10), ("down", 20.0));
+        assert_eq!(kpi_trend(10, 10), ("stable", 0.0));
+        assert_eq!(kpi_trend(5, 0), ("up", 100.0));
+        assert_eq!(kpi_trend(0, 0), ("stable", 0.0));
+        assert_eq!(kpi_trend(3, 2), ("up", 50.0));
+        // 33.3% 的舍入
+        assert_eq!(kpi_trend(4, 3), ("up", 33.3));
     }
 }
