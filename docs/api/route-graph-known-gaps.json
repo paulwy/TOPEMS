@@ -1,10 +1,16 @@
 {
-  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除；2026-12-04 尾斜杠修正后，26 条带斜杠条目重建为 18 条裸路径条目，4 条 external-erp 子路由实测 200 已补文档；2026-12-04 抽取器跳过 #[cfg(test)] 后，测试夹具 /fail、/ping、/protected、/test 四条失效移除。 2026-12-06：生产已确认应用 20261203170000（2026-12-03 20:55 success=true），两条 /api/core/doc/documents/{p}/checkout 随 spec 回归而消除，本清单归零。",
+  "note": "AST 解析器（route-graph）静态解析与线上实测不一致的「假缺口」清单：AST 抽到了，线上 OPTIONS 返回 404，说明该路由实际未挂载（同一 router 被多处引用 / 子链未挂载 / 绝对前缀误判）。这些条目不属于待补文档，也不算文档漂移，门禁单独统计，不计入白名单。复现来源：docs/api/route-graph-known-gaps.md。若某条已从实测 missing 中消失（AST 修复或路由真的挂了），门禁会提示可收紧。 2026-12-03：/api/core/settlement-center/* 19 条随 finance 前缀修复而失效，已移除；2026-12-04 尾斜杠修正后，26 条带斜杠条目重建为 18 条裸路径条目，4 条 external-erp 子路由实测 200 已补文档；2026-12-04 抽取器跳过 #[cfg(test)] 后，测试夹具 /fail、/ping、/protected、/test 四条失效移除。 2026-12-06：生产已确认应用 20261203170000（2026-12-03 20:55 success=true），两条 /api/core/doc/documents/{p}/checkout 随 spec 回归而消除，本清单归零。 2026-12-13：新增 1 条 GET /api/finance/api/plugins/health（finance 主程序根级 merge 的假阳性，真实路径 /api/plugins/health 已在 spec）。",
   "source": "docs/api/route-graph-known-gaps.md",
-  "verified_at": "2026-12-06",
-  "verified_against": "topems-server 0bab1310d / bin 74d2b37d（127.0.0.1:8099 实测）",
-  "count": 0,
-  "gaps": [],
+  "verified_at": "2026-12-13",
+  "verified_against": "静态双跑：tools/route-graph vs scripts/dev/extract-live-routes.py（2026-12-13，finance 服务未启动，故未做 HTTP 探测）",
+  "count": 1,
+  "gaps": [
+    {
+      "method": "GET",
+      "path": "/api/finance/api/plugins/health",
+      "reason": "ast-false-positive: finance 在 build_application 之后把 stateful_public 里的 /api/plugins/health merge 到根 Router（svc/finance/src/main.rs:256），route-graph 把 handler 归到 modules 并叠加 /api/finance 前缀；该路径线上不存在，extract-live-routes.py 同口径抽到的是 /api/plugins/health"
+    }
+  ],
   "missed_by_ast_note": "2026-12-06：T205 登记的 POST .../supplier-scorecard/to-actions 在 T206 校准 spec（移除误克隆的 GET）后 AST 已能抽出，清单归零。",
   "missed_by_ast": []
 }
