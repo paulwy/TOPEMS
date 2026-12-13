@@ -237,6 +237,7 @@
   "pdm.bom_page.e9": "描述",
   "pdm.bom_page.e10": "第 {{v1}} 层",
   "pdm.bom_page.e11": "开始对比",
+  "pdm.bom_page.e12": "BOM 版本总数",
   "pdm.change_page.e1": "变更单总数",
   "pdm.change_page.e2": "待审批",
   "pdm.change_page.e3": "已批准",
