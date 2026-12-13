@@ -4113,8 +4113,8 @@
   "pages.mobile_attendance_page.k3": "公司总部 · 北京市xxx区xxx路xxx号",
   "pages": {
     "fifo_policy_page": {
-      "k0": "Strategy",
-      "k2": "Strategy"
+      "k0": "出库批次顺序",
+      "k2": "出库批次顺序策略"
     }
   },
   "pages.srm_contract_detail_page.terms_title": "合同条款",
