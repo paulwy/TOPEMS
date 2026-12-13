@@ -2582,7 +2582,7 @@ pub async fn get_dashboard_handler(
 
 #[derive(Debug, Deserialize, IntoParams, ToSchema)]
 pub struct VoucherTemplateQueryParams {
-    pub voucher_type: Option<String>,
+    pub template_type: Option<String>,
     pub status: Option<String>,
 }
 
@@ -2618,7 +2618,7 @@ pub async fn list_voucher_templates_handler(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
     match service
-        .list_voucher_templates(tenant_id, params.voucher_type, params.status, txn)
+        .list_voucher_templates(tenant_id, params.template_type, params.status, txn)
         .await
     {
         Ok(templates) => {
@@ -2958,9 +2958,7 @@ async fn copy_template_handler(
     let create_req = crate::services::finance::voucher_template::CreateVoucherTemplateRequest {
         name: req.new_name,
         description: source.description.clone(),
-        voucher_type: source.voucher_type.clone(),
-        default_debit_account: source.default_debit_account.clone(),
-        default_credit_account: source.default_credit_account.clone(),
+        template_type: source.template_type.clone(),
         lines,
     };
     match service

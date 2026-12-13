@@ -7192,10 +7192,7 @@ CREATE TABLE finance.finance_voucher_templates (
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     deleted_at timestamp with time zone,
-    is_default boolean DEFAULT false,
-    voucher_type character varying(255),
-    default_credit_account character varying(255),
-    default_debit_account character varying(255)
+    is_default boolean DEFAULT false
 );
 
 ALTER TABLE ONLY finance.finance_voucher_templates FORCE ROW LEVEL SECURITY;
