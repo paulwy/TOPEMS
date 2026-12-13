@@ -4064,6 +4064,25 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   501 门禁双向 0（5811 handler）；`spec-operation-id-check` 5789 唯一；
   `check-route-annotation-paths.py` 一致。
 
+## 第一百五十八批（GraphQL 管理写端点缺字段回 200 → 400，PR #1612）
+
+### 发现项
+
+`svc/portal/src/modules/graphql_admin_ops.rs` 三个管理员写端点（`security/blacklist/add`、
+`security/blacklist/remove`、`whitelist/add`）在请求体缺 `ip` / `hash` 时返回
+`Json({success:false, error:"Missing '...' field in request body"})`，HTTP 恒 **200**，
+错误字段也不是契约统一的 `message/code`：按状态码判成败的调用方会当成「操作成功」。
+
+### 处理
+
+- 新增 `bad_request(message)`：`StatusCode::BAD_REQUEST` + `{success:false, message, data:null, code:400}`。
+- 三处缺字段分支改走该函数，成功分支补 `.into_response()`；注解与 spec 三个 op 补 400（200/500 保留）。
+
+### 结论
+
+- `cargo check -p topems-portal` 0 warning；`cargo fmt --check` PASS；
+  `check-route-annotation-paths.py` 一致；501 门禁双向 0；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
