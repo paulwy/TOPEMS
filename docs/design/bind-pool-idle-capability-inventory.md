@@ -2308,3 +2308,9 @@ real_time 2、usage/user_stats/governance 各 1）。`get_tenant_users` 9 处留
 - `svc/portal/src/modules/graphql_admin_ops.rs` 三处缺字段分支原 200 + `success:false` + `error` 字段；现 `bad_request` 400 + `message/code`，注解/spec 补 400。
 - `cargo check -p topems-portal` 0 warning；`check-route-annotation-paths.py` 一致；spec 4261/5789 不变。
 - 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0。
+
+## v385（HRM 角色 5 端点假成功 → 501，585/580，PR #1618）
+
+- `svc/hrm/src/modules/roles.rs`：列表空分页、详情 200+内层 404、增改删「已记录」全部改 501（`ApiResponse::not_implemented`），注解/spec 只留 501，路由与 operationId 不变。
+- `cargo check -p topems-hrm` 0 warning；501 门禁双向 0；spec 4261/5789 不变。
+- 池 585 / 580 / P0 0 / P1 2；写静默 0 / 0。
