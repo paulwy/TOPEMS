@@ -281,7 +281,7 @@ const TemplateManagementPage: React.FC = () => {
     () => [
       {
         id: 'name',
-        label: i18n.t('pages.template_management_page.k6'),
+        label: i18n.t('report.template_management.name'),
         render: (row) => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Typography sx={{ fontWeight: 500 }}>{row.name}</Typography>
@@ -302,7 +302,7 @@ const TemplateManagementPage: React.FC = () => {
       },
       {
         id: 'code',
-        label: i18n.t('pages.template_management_page.k7'),
+        label: i18n.t('report.template_management.code'),
         render: (row) => (
           <Typography
             variant='body2'
@@ -314,7 +314,7 @@ const TemplateManagementPage: React.FC = () => {
       },
       {
         id: 'category',
-        label: i18n.t('pages.template_management_page.k8'),
+        label: i18n.t('report.template_management.category'),
         render: (row) => (
           <Chip
             label={getCategoryName(row)}
@@ -325,12 +325,12 @@ const TemplateManagementPage: React.FC = () => {
       },
       {
         id: 'module',
-        label: i18n.t('pages.template_management_page.k9'),
+        label: i18n.t('report.template_management.module'),
         render: (row) => <Typography variant='body2'>{moduleLabel(row.module)}</Typography>,
       },
       {
         id: 'variables',
-        label: i18n.t('pages.template_management_page.k1'),
+        label: i18n.t('report.template_management.variables'),
         render: (row) => <Typography variant='body2'>{row.variables?.length || 0}</Typography>,
       },
     ],
@@ -537,21 +537,21 @@ const TemplateManagementPage: React.FC = () => {
                   variant='body2'
                   color='text.secondary'
                 >
-                  {i18n.t('pages.template_management_page.k5')}
+                  {i18n.t('report.template_management.category_label')}
                   {getCategoryName(template)}
                 </Typography>
                 <Typography
                   variant='body2'
                   color='text.secondary'
                 >
-                  {i18n.t('pages.template_management_page.k0')}
+                  {i18n.t('report.template_management.module_label')}
                   {moduleLabel(template.module)}
                 </Typography>
                 <Typography
                   variant='body2'
                   color='text.secondary'
                 >
-                  {i18n.t('pages.template_management_page.k1')}
+                  {i18n.t('report.template_management.variables_label')}
                   {template.variables?.length || 0}
                 </Typography>
               </Box>
@@ -630,7 +630,7 @@ const TemplateManagementPage: React.FC = () => {
       <Card sx={{ p: 2, mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
           <TextField
-            placeholder={i18n.t('pages.template_management_page.k2')}
+            placeholder={i18n.t('report.template_management.search_placeholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             size='small'
@@ -650,13 +650,13 @@ const TemplateManagementPage: React.FC = () => {
             size='small'
             sx={{ minWidth: 150 }}
           >
-            <InputLabel>{i18n.t('pages.template_management_page.k20')}</InputLabel>
+            <InputLabel>{i18n.t('report.template_management.category')}</InputLabel>
             <Select
               value={selectedCategory}
-              label={i18n.t('pages.template_management_page.k21')}
+              label={i18n.t('report.template_management.category')}
               onChange={(e) => setSelectedCategory(e.target.value)}
             >
-              <MenuItem value=''>{i18n.t('pages.template_management_page.k22')}</MenuItem>
+              <MenuItem value=''>{i18n.t('report.template_management.all_categories')}</MenuItem>
               {categories.map((cat) => (
                 <MenuItem
                   key={cat.id}
@@ -673,7 +673,7 @@ const TemplateManagementPage: React.FC = () => {
               variant={viewMode === 'grid' ? 'contained' : 'text'}
               onClick={() => setViewMode('grid')}
               sx={{ borderRadius: 0 }}
-              aria-label={i18n.t('pages.template_management_page.k24')}
+              aria-label={i18n.t('report.template_management.grid_view')}
             >
               <Grid sx={{ width: 20, height: 20 }} />
             </Button>
@@ -681,7 +681,7 @@ const TemplateManagementPage: React.FC = () => {
               variant={viewMode === 'list' ? 'contained' : 'text'}
               onClick={() => setViewMode('list')}
               sx={{ borderRadius: 0 }}
-              aria-label={i18n.t('pages.template_management_page.k25')}
+              aria-label={i18n.t('report.template_management.list_view')}
             >
               <List sx={{ width: 20, height: 20 }} />
             </Button>
@@ -691,7 +691,7 @@ const TemplateManagementPage: React.FC = () => {
             variant='outlined'
             onClick={handleRefresh}
           >
-            {i18n.t('pages.template_management_page.k3')}
+            {i18n.t('report.template_management.refresh')}
           </Button>
         </Box>
       </Card>
@@ -805,7 +805,7 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
         >
           <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
             <TextField
-              label={i18n.t('pages.template_management_page.k6')}
+              label={i18n.t('report.template_management.name')}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               required
@@ -813,7 +813,7 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
               size='small'
             />
             <TextField
-              label={i18n.t('pages.template_management_page.k7')}
+              label={i18n.t('report.template_management.code')}
               value={formData.code}
               onChange={(e) => setFormData({ ...formData, code: e.target.value })}
               required
@@ -827,10 +827,13 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
               size='small'
               required
             >
-              {i18n.t('pages.template_management_page.k2')}
+              <InputLabel id='template-category-label'>
+                {i18n.t('report.template_management.category')}
+              </InputLabel>
               <Select
+                labelId='template-category-label'
                 value={formData.category_id || ''}
-                label={i18n.t('pages.template_management_page.k8')}
+                label={i18n.t('report.template_management.category')}
                 onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
               >
                 <MenuItem value=''>{i18n.t('pages.template_management_page.k49')}</MenuItem>
@@ -848,10 +851,13 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
               size='small'
               required
             >
-              {i18n.t('pages.template_management_page.k3')}
+              <InputLabel id='template-module-label'>
+                {i18n.t('report.template_management.module')}
+              </InputLabel>
               <Select
+                labelId='template-module-label'
                 value={formData.module}
-                label={i18n.t('pages.template_management_page.k9')}
+                label={i18n.t('report.template_management.module')}
                 onChange={(e) => setFormData({ ...formData, module: e.target.value })}
               >
                 <MenuItem value=''>{i18n.t('pages.template_management_page.k50')}</MenuItem>
@@ -876,13 +882,13 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
           />
 
           <TextField
-            label={i18n.t('pages.template_management_page.k10')}
+            label={i18n.t('report.template_management.content')}
             value={formData.content}
             onChange={(e) => setFormData({ ...formData, content: e.target.value })}
             required
             multiline
             rows={10}
-            placeholder={i18n.t('pages.template_management_page.k11')}
+            placeholder={i18n.t('report.template_management.content_placeholder')}
             size='small'
             sx={{ fontFamily: 'monospace' }}
           />
@@ -890,8 +896,8 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
             variant='caption'
             color='text.secondary'
           >
-            {i18n.t('pages.template_management_page.k4')} {'{{variable_name}}'}{' '}
-            {i18n.t('pages.template_management_page.k5')}
+            {i18n.t('report.template_management.variable_hint_prefix')} {'{{variable_name}}'}{' '}
+            {i18n.t('report.template_management.variable_hint_suffix')}
           </Typography>
         </Box>
       </DialogContent>
@@ -900,7 +906,7 @@ const TemplateFormModal: React.FC<TemplateFormModalProps> = ({
           variant='outlined'
           onClick={onClose}
         >
-          {i18n.t('pages.template_management_page.k12')}
+          {i18n.t('common.cancel')}
         </Button>
         <Button
           variant='contained'
@@ -954,7 +960,7 @@ const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, o
             </Typography>
             <Typography variant='body2'>
               {i18n.t('report.template_management.category_label')}
-              {template.category_name || i18n.t('pages.template_management_page.k0')}
+              {template.category_name || i18n.t('pages.template_management_page.k39')}
             </Typography>
             <Typography variant='body2'>
               {i18n.t('pages.template_management_page.templatemodule_1')}
@@ -1042,7 +1048,7 @@ const TemplatePreviewModal: React.FC<TemplatePreviewModalProps> = ({ template, o
           variant='outlined'
           onClick={onClose}
         >
-          {i18n.t('pages.template_management_page.k14')}
+          {i18n.t('common.cancel')}
         </Button>
       </DialogActions>
     </Dialog>
