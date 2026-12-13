@@ -59,7 +59,7 @@ const REPORT_ONLY = args.includes('--report-only');
 const UPDATE_BASELINE = args.includes('--update-baseline');
 
 /**
- * 自证（--selftest）：临时仓库里喂三份 SQL——裸引用他人 schema 的表（CROSS_SCHEMA，
+ * 自证（--selftest）：临时仓库里喂四份 SQL——裸引用他人 schema 的表（CROSS_SCHEMA，
  * 不可基线豁免）、基线内允许的 SEARCH_PATH_DEPENDENT、显式 schema 前缀——反证
  * 「全限定名放行 / 裸表名置红」两向都真的在按口径判定。
  */
@@ -100,6 +100,18 @@ function selftest() {
       JSON.stringify({ entries: [{ file: 'svc/demo/src/a.rs', table: 'legacy_tbl' }] })
     );
     if (run().status !== 0) fails.push('基线内违规未放行');
+
+    // 4) WITH RECURSIVE 定义的 CTE → 不是表引用，放行
+    rmSync(join(dir, 'scripts/ci/schema-prefix-baseline.json'));
+    writeFileSync(
+      join(dir, 'scripts/ci/schema-prefix-baseline.json'),
+      JSON.stringify({ entries: [] })
+    );
+    writeFileSync(
+      join(dir, 'svc/demo/src/a.rs'),
+      'fn q() { sqlx::query("WITH RECURSIVE sub AS (SELECT id FROM demo.ok_tbl UNION ALL SELECT f.id FROM demo.ok_tbl f JOIN sub s ON f.id = s.id) SELECT * FROM sub"); }\n'
+    );
+    if (run().status !== 0) fails.push('WITH RECURSIVE 的 CTE 被当成裸表引用');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -108,7 +120,7 @@ function selftest() {
     for (const f of fails) console.error('  - ' + f);
     return 1;
   }
-  console.log('[schema-prefix-selftest] SELFTEST PASS：全限定名放行 / 裸引用他人 schema 置红 / 基线内放行');
+  console.log('[schema-prefix-selftest] SELFTEST PASS：全限定名放行 / 裸引用他人 schema 置红 / 基线内放行 / WITH RECURSIVE 的 CTE 不当表引用');
   return 0;
 }
 
@@ -266,7 +278,7 @@ const SQL_GATE =
   /\bSELECT\b[\s\S]*\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\s+[\w."]+\s+SET\b|\bDELETE\s+FROM\b|\bJOIN\b/i;
 const REF_RE = /\b(?:FROM|JOIN|INTO|UPDATE|REFERENCES)\s+([A-Za-z_][A-Za-z0-9_.]*)/gi;
 const QUOTED_REF_RE = /\b(?:FROM|JOIN|INTO|UPDATE|REFERENCES)\s+"([^"]+)"/gi;
-const CTE_RE = /(?:WITH|,)\s+([A-Za-z_][A-Za-z0-9_]*)\s+AS\s*(?:NOT\s+)?(?:MATERIALIZED\s+)?\(/gi;
+const CTE_RE = /(?:\bWITH\s+(?:RECURSIVE\s+)?|,)\s*([A-Za-z_][A-Za-z0-9_]*)\s+AS\s*(?:NOT\s+)?(?:MATERIALIZED\s+)?\(/gi;
 
 function extractRefs(sql) {
   if (!SQL_GATE.test(sql)) return [];
