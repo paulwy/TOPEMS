@@ -705,9 +705,11 @@ impl DocumentService {
                        COALESCE(v.created_by, '')::text AS user_id,
                        v.created_by AS user_name,
                        v.created_at AS occurred_at,
-                       jsonb_build_object('version', v.version, 'changelog', v.changelog)::text AS meta
+                       -- core_doc_document_versions 没有独立 changelog 列：版本变更说明落在 summary（varchar(500)，建版本时写入）。
+                       jsonb_build_object('version', v.version, 'changelog', COALESCE(v.summary, ''))::text AS meta
                   FROM public.core_doc_document_versions v
-                 WHERE v.document_id = $1 AND v.deleted_at IS NULL
+                 -- 版本表无 deleted_at（不做软删，文档删除走 FK ON DELETE CASCADE），不能加 deleted_at 谓词。
+                 WHERE v.document_id = $1
                 UNION ALL
                 SELECT c.id,
                        'comment'::text,
