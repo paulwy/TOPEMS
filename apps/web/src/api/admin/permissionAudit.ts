@@ -113,18 +113,25 @@ interface PaginatedAccessLogs {
 }
 
 export interface AccessControlStats {
-  total_requests: number;
-  total_access: number;
-  today_access: number;
-  login_count: number;
-  denied_count: number;
-  allowed_requests: number;
-  denied_requests: number;
-  deny_rate: number;
-  top_resources: Array<{ resource: string; count: number; deny_count: number }>;
-  top_users: Array<{ user_id: string; username: string; count: number; deny_count: number }>;
-  top_denied_users: Array<{ user_id: string; username: string; deny_count: number }>;
-  trend: Array<{ date: string; allowed: number; denied: number }>;
+  // 历史契约字段
+  total_requests?: number;
+  total_access?: number;
+  today_access?: number;
+  login_count?: number | null;
+  denied_count?: number;
+  allowed_requests?: number;
+  denied_requests?: number;
+  deny_rate?: number;
+  // 当前 audit_logs 统计接口字段
+  total_logs?: number;
+  today_total?: number;
+  allowed?: number;
+  denied?: number;
+  success_rate?: number;
+  top_resources?: Array<{ resource: string; count: number; deny_count: number }>;
+  top_users?: Array<{ user_id: string; username: string; count: number; deny_count: number }>;
+  top_denied_users?: Array<{ user_id: string; username: string; deny_count: number }>;
+  trend?: Array<{ date: string; count?: number; allowed?: number; denied?: number }>;
 }
 
 export const permissionAuditApi = {
