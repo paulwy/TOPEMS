@@ -215,7 +215,49 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 
 **实测**：修前 `04:38:55 / 04:53:56 / 05:08:55 / 05:23:56 / 05:38:55` 每 15 分钟一次；修后连续 21 分钟 `Shutting down runner listener` 计数为 0，8 个 `Listening for Jobs` 未再重连，同分支的 `Rust Lint`、`Gate L`、`Migration Up-Down-Up`、`Security Scan`、`Frontend Gate` 由必红转绿。
 
-## 八、验收
+## 八、sccache 是宿主级单例：缓存目录不能落在 checkout 里
+
+**症状**：同一台宿主上的 Rust 作业随机在 1 分钟级失败，换台机器就绿。日志里只有一句
+
+```
+warning: aws-lc-sys@0.45.0: sccache: error: failed to execute compile
+##[error]Process completed with exit code 101.
+```
+
+看起来像 C 工具链问题（出错的总是一条 `.S` 汇编），其实是缓存目录不见了。
+
+**根因**：sccache 在一台宿主机上**只有一个 server**，固定监听 `127.0.0.1:4226`，由第一个用它的 job
+拉起来后一直复用。而 workflow 曾经写 `SCCACHE_DIR: ${{ github.workspace }}/.sccache` —— 这个目录在
+checkout 里面，下一个 job 的 `git clean -ffdx` 一跑就没了；server 还活着，但它的缓存目录已经是空洞，
+之后每次编译都回 `failed to execute compile`，直到有人把 server 杀掉。
+
+**判别**（30 秒）：
+
+```bash
+ss -ltnp | grep 4226                 # 全机只有一个 sccache server，看它属于哪个 lane
+head -3 /usr/local/bin/sccache       # 入口是否已经把 SCCACHE_DIR 钉到稳定目录
+ps -eo pid,etime,args | grep '[s]ccache.real$'   # server 的启动者与存活时长
+```
+
+如果 `ss` 显示 server 只监听一个端口、且 `SCCACHE_DIR` 指向某个 `_work-N/TOPEMS/TOPEMS/.sccache`，
+就是这个坑。
+
+**修法**（两侧都要）：
+
+1. **workflow 不再指定 `SCCACHE_DIR`**：留空即用 `~/.cache/sccache`，那是宿主上的稳定路径，
+   跨 job、跨 lane 复用，也不在 checkout 里。`SCCACHE_CACHE_SIZE` 保留。
+2. **宿主侧把入口归一**：`ops/runner/sccache-guard.sh` 把 `/usr/local/bin/sccache` 与各 lane 的
+   `_tool/sccache/*/x64/sccache` 包一层，`SCCACHE_DIR` 钉到 `/opt/gh/sccache`；配
+   `ops/runner/sccache-guard.{service,timer}` 每分钟跑一次，新自举出来的 lane 也会被纠正。
+   装好后 `systemctl daemon-reload && systemctl enable --now sccache-guard.timer`。
+
+**换完要杀一次旧 server**：现有 server 还绑在已经消失的目录上，`pkill -f 'sccache.real$'` 让它按新
+目录重启（客户端会自动拉起，不需要手工 `--start-server`）。
+
+**验收**：同一条 PR 重跑 `Rust Lint`，日志里 `Cache hits` 增长、不再出现 `failed to execute compile`；
+`ss -ltnp | grep 4226` 的 server 启动时间早于最近若干 job，说明它跨 job 稳定复用。
+
+## 九、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；
 - 两个 runner 并发跑前端 job，全程无 `setup-pnpm… No such file or directory`；
@@ -225,7 +267,7 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 - 仓库工作区不再出现 `undefined/` 目录，workflow 里不存在 job 级 `env` 引用 `runner` / `job` 上下文（`grep -n 'env:' -A5 .github/workflows/*.yml` 抽查即可，误写会让整条 workflow 0 秒失效）；
 - 跑 WSL 的宿主连续 24 小时 `grep -c 'Shutting down runner listener'` 为 0，且 Windows 侧计划任务的重复周期里没有 `-u root` 的临时 `wsl.exe` 会话。
 
-## 九、仍不做
+## 十、仍不做
 
 - 不引入独立 PG 服务器或共享数据库实例（改变 job 隔离语义，另案）；
 - 不改分支保护 / required checks（当前 contexts 为空是有意为之，避免基础设施抖动卡合并）；
