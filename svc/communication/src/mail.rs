@@ -292,12 +292,7 @@ pub async fn list_emails(
         }
         Err(e) => {
             tracing::error!("Failed to list emails: {}", e);
-            Json(serde_json::json!({
-                "success": false,
-                "message": format!("Failed to list emails: {}", e),
-                "data": []
-            }))
-            .into_response()
+            err_json(500, "查询邮件列表失败")
         }
     }
 }
