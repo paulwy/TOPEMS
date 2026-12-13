@@ -171,7 +171,7 @@ async fn get_inventory_turnover(
         SELECT
             DATE_TRUNC('{}', performed_at)::date AS period_date,
             COUNT(*) AS outbound_count,
-            COALESCE(SUM(quantity), 0) AS total_quantity
+            COALESCE(SUM(quantity), 0)::float8 AS total_quantity
         FROM wms.inventory_movements
           WHERE movement_type = 'outbound'
           AND status = 'completed'
@@ -204,7 +204,7 @@ async fn get_inventory_turnover(
 
     // 计算平均库存（简化：用当前库存作为平均库存的近似）
     let avg_inventory: f64 = match sqlx::query_scalar(
-        "SELECT COALESCE(AVG(quantity), 0) FROM wms.inventory WHERE tenant_id = $1::uuid",
+        "SELECT COALESCE(AVG(quantity), 0)::float8 FROM wms.inventory WHERE tenant_id = $1::uuid",
     )
     .bind(tenant)
     .fetch_one(&mut scope)
@@ -1380,7 +1380,7 @@ pub async fn get_inventory_types(
     };
 
     let total: f64 = match sqlx::query_scalar(
-        "SELECT COALESCE(SUM(quantity), 0) FROM wms.inventory WHERE deleted_at IS NULL AND tenant_id = $1::uuid",
+        "SELECT COALESCE(SUM(quantity), 0)::float8 FROM wms.inventory WHERE deleted_at IS NULL AND tenant_id = $1::uuid",
     )
     .bind(tenant)
     .fetch_one(&mut scope)
@@ -1395,7 +1395,7 @@ pub async fn get_inventory_types(
 
     let rows: Vec<(Option<String>, Option<f64>)> = sqlx::query_as(
         "SELECT COALESCE(material_type, '未分类') as material_type, 
-                COALESCE(SUM(quantity), 0) as quantity
+                COALESCE(SUM(quantity), 0)::float8 as quantity
          FROM wms.inventory
          WHERE deleted_at IS NULL AND tenant_id = $1::uuid
          GROUP BY material_type
