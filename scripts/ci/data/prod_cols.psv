@@ -3786,6 +3786,28 @@ archive|drop_20261119_zp__report__reports|deleted_at|timestamp with time zone|f|
 archive|drop_20261119_zp__report__reports|output_format|character varying(32)|f|r
 archive|drop_20261119_zp__storage__files|id|uuid|t|r
 archive|drop_20261119_zp__storage__files|deleted_at|timestamp with time zone|f|r
+archive|drop_20261211_li__iam__core_role_permissions|role_id|uuid|t|r
+archive|drop_20261211_li__iam__core_role_permissions|permission_id|uuid|t|r
+archive|drop_20261211_li__iam__core_role_permissions|created_at|timestamp with time zone|t|r
+archive|drop_20261211_li__iam__core_roles|id|uuid|t|r
+archive|drop_20261211_li__iam__core_roles|name|character varying(64)|t|r
+archive|drop_20261211_li__iam__core_roles|description|text|f|r
+archive|drop_20261211_li__iam__core_roles|tenant_id|uuid|t|r
+archive|drop_20261211_li__iam__core_roles|created_at|timestamp with time zone|t|r
+archive|drop_20261211_li__iam__core_roles|updated_at|timestamp with time zone|t|r
+archive|drop_20261211_li__iam__core_roles|deleted_at|timestamp with time zone|f|r
+archive|drop_20261211_li__iam__roles|id|uuid|t|r
+archive|drop_20261211_li__iam__roles|code|character varying(100)|t|r
+archive|drop_20261211_li__iam__roles|name|character varying(255)|t|r
+archive|drop_20261211_li__iam__roles|description|text|f|r
+archive|drop_20261211_li__iam__roles|permissions|jsonb|t|r
+archive|drop_20261211_li__iam__roles|is_system|boolean|t|r
+archive|drop_20261211_li__iam__roles|created_by|uuid|f|r
+archive|drop_20261211_li__iam__roles|updated_by|uuid|f|r
+archive|drop_20261211_li__iam__roles|status|character varying(50)|t|r
+archive|drop_20261211_li__iam__roles|created_at|timestamp with time zone|t|r
+archive|drop_20261211_li__iam__roles|updated_at|timestamp with time zone|t|r
+archive|drop_20261211_li__iam__roles|deleted_at|timestamp with time zone|f|r
 archive|rls_backfill_tenant_before_20261127|schemaname|text|t|r
 archive|rls_backfill_tenant_before_20261127|tablename|text|t|r
 archive|rls_backfill_tenant_before_20261127|row_json|jsonb|t|r
@@ -3816,6 +3838,17 @@ archive|rls_zero_tenant_backfill_before_20261129|schemaname|text|t|r
 archive|rls_zero_tenant_backfill_before_20261129|tablename|text|t|r
 archive|rls_zero_tenant_backfill_before_20261129|row_json|jsonb|t|r
 archive|rls_zero_tenant_backfill_before_20261129|snapshotted_at|timestamp with time zone|t|r
+bi|analytics_chart_annotations|id|uuid|t|r
+bi|analytics_chart_annotations|widget_id|uuid|t|r
+bi|analytics_chart_annotations|tenant_id|uuid|t|r
+bi|analytics_chart_annotations|annotation_type|character varying(16)|t|r
+bi|analytics_chart_annotations|position|jsonb|t|r
+bi|analytics_chart_annotations|content|text|t|r
+bi|analytics_chart_annotations|color|character varying(16)|f|r
+bi|analytics_chart_annotations|created_by|character varying(64)|t|r
+bi|analytics_chart_annotations|created_at|timestamp with time zone|t|r
+bi|analytics_chart_annotations|updated_at|timestamp with time zone|t|r
+bi|analytics_chart_annotations|deleted_at|timestamp with time zone|f|r
 bi|analytics_comparison_analyses|id|uuid|t|r
 bi|analytics_comparison_analyses|name|character varying(128)|t|r
 bi|analytics_comparison_analyses|description|text|f|r
@@ -3871,6 +3904,7 @@ bi|analytics_dashboards|created_at|timestamp with time zone|t|r
 bi|analytics_dashboards|updated_at|timestamp with time zone|t|r
 bi|analytics_dashboards|deleted_at|timestamp with time zone|f|r
 bi|analytics_dashboards|tenant_id|uuid|t|r
+bi|analytics_dashboards|chart_link_config|jsonb|t|r
 bi|analytics_datasets|id|uuid|t|r
 bi|analytics_datasets|name|character varying(128)|t|r
 bi|analytics_datasets|description|text|f|r
@@ -3989,6 +4023,7 @@ bi|analytics_widgets|created_at|timestamp with time zone|t|r
 bi|analytics_widgets|updated_at|timestamp with time zone|t|r
 bi|analytics_widgets|deleted_at|timestamp with time zone|f|r
 bi|analytics_widgets|tenant_id|uuid|t|r
+bi|analytics_widgets|drilldown_config|jsonb|t|r
 bi|bi_datasets|table_name|character varying|t|r
 bi|bi_datasets|column_name|character varying|t|r
 bi|bi_datasets|data_type|character varying|t|r
@@ -4136,6 +4171,37 @@ communication|core_notification_subscriptions|priority|integer|t|r
 communication|core_notification_subscriptions|expires_at|timestamp with time zone|f|r
 communication|core_notification_subscriptions|created_at|timestamp with time zone|t|r
 communication|core_notification_subscriptions|updated_at|timestamp with time zone|t|r
+communication|im_contact_group_members|id|uuid|t|r
+communication|im_contact_group_members|tenant_id|uuid|t|r
+communication|im_contact_group_members|user_id|uuid|t|r
+communication|im_contact_group_members|group_id|uuid|t|r
+communication|im_contact_group_members|friend_user_id|uuid|t|r
+communication|im_contact_group_members|created_at|timestamp with time zone|t|r
+communication|im_contact_groups|id|uuid|t|r
+communication|im_contact_groups|tenant_id|uuid|t|r
+communication|im_contact_groups|user_id|uuid|t|r
+communication|im_contact_groups|name|character varying(50)|t|r
+communication|im_contact_groups|sort|integer|t|r
+communication|im_contact_groups|created_at|timestamp with time zone|t|r
+communication|im_contact_groups|updated_at|timestamp with time zone|t|r
+communication|im_contact_groups|deleted_at|timestamp with time zone|f|r
+communication|im_friend_requests|id|uuid|t|r
+communication|im_friend_requests|tenant_id|uuid|t|r
+communication|im_friend_requests|from_user_id|uuid|t|r
+communication|im_friend_requests|to_user_id|uuid|t|r
+communication|im_friend_requests|message|character varying(200)|f|r
+communication|im_friend_requests|status|character varying(16)|t|r
+communication|im_friend_requests|responded_at|timestamp with time zone|f|r
+communication|im_friend_requests|created_at|timestamp with time zone|t|r
+communication|im_friend_requests|updated_at|timestamp with time zone|t|r
+communication|im_friends|id|uuid|t|r
+communication|im_friends|tenant_id|uuid|t|r
+communication|im_friends|user_id|uuid|t|r
+communication|im_friends|friend_user_id|uuid|t|r
+communication|im_friends|remark|character varying(100)|f|r
+communication|im_friends|created_at|timestamp with time zone|t|r
+communication|im_friends|updated_at|timestamp with time zone|t|r
+communication|im_friends|deleted_at|timestamp with time zone|f|r
 communication|im_messages|id|uuid|t|r
 communication|im_messages|tenant_id|uuid|t|r
 communication|im_messages|room_id|uuid|t|r
@@ -5859,6 +5925,16 @@ erp|company_relations|relation_type|character varying(20)|t|r
 erp|company_relations|status|character varying(20)|t|r
 erp|company_relations|tenant_id|uuid|t|r
 erp|company_relations|updated_at|timestamp with time zone|t|r
+erp|consolidation_account_mapping|id|uuid|t|r
+erp|consolidation_account_mapping|tenant_id|uuid|t|r
+erp|consolidation_account_mapping|account_prefix|character varying(8)|t|r
+erp|consolidation_account_mapping|report_field|character varying(40)|t|r
+erp|consolidation_account_mapping|balance_side|character varying(16)|t|r
+erp|consolidation_account_mapping|enabled|boolean|t|r
+erp|consolidation_account_mapping|note|text|f|r
+erp|consolidation_account_mapping|created_at|timestamp with time zone|t|r
+erp|consolidation_account_mapping|updated_at|timestamp with time zone|f|r
+erp|consolidation_account_mapping|deleted_at|timestamp with time zone|f|r
 erp|consolidation_report_lines|id|uuid|t|r
 erp|consolidation_report_lines|deleted_at|timestamp with time zone|f|r
 erp|consolidation_report_lines|company_breakdown|jsonb|f|r
@@ -6238,6 +6314,7 @@ erp|internal_transactions|confirmed_by|character varying(100)|f|r
 erp|internal_transactions|disputed_at|timestamp with time zone|f|r
 erp|internal_transactions|disputed_by|character varying(100)|f|r
 erp|internal_transactions|disputed_reason|text|f|r
+erp|internal_transactions|cash_flow_item|character varying(16)|f|r
 erp|inventory|id|uuid|t|r
 erp|inventory|tenant_id|uuid|f|r
 erp|inventory|material_id|uuid|f|r
@@ -6517,6 +6594,18 @@ finance|budgets|approver_id|uuid|f|r
 finance|budgets|approved_at|timestamp with time zone|f|r
 finance|budgets|start_date|timestamp with time zone|f|r
 finance|budgets|end_date|timestamp with time zone|f|r
+finance|core_finance_account_opening_balances|id|uuid|t|r
+finance|core_finance_account_opening_balances|deleted_at|timestamp with time zone|f|r
+finance|core_finance_account_opening_balances|company_id|uuid|t|r
+finance|core_finance_account_opening_balances|created_at|timestamp with time zone|t|r
+finance|core_finance_account_opening_balances|credit_balance|numeric(20,4)|f|r
+finance|core_finance_account_opening_balances|debit_balance|numeric(20,4)|f|r
+finance|core_finance_account_opening_balances|period|character varying(6)|t|r
+finance|core_finance_account_opening_balances|subject_code|character varying(50)|t|r
+finance|core_finance_account_opening_balances|subject_name|character varying(200)|t|r
+finance|core_finance_account_opening_balances|tenant_id|uuid|t|r
+finance|core_finance_account_opening_balances|updated_at|timestamp with time zone|t|r
+finance|core_finance_account_opening_balances|account_id|uuid|f|r
 finance|core_finance_accounts|id|uuid|t|r
 finance|core_finance_accounts|tenant_id|uuid|t|r
 finance|core_finance_accounts|code|character varying(50)|t|r
@@ -6632,6 +6721,7 @@ finance|core_finance_ledger|created_at|timestamp with time zone|t|r
 finance|core_finance_ledger|deleted_at|timestamp with time zone|f|r
 finance|core_finance_ledger|aux_id|uuid|f|r
 finance|core_finance_ledger|company_id|uuid|t|r
+finance|core_finance_ledger|cash_flow_item|character varying(20)|f|r
 finance|core_finance_payment_approval_config|id|uuid|t|r
 finance|core_finance_payment_approval_config|deleted_at|timestamp with time zone|f|r
 finance|core_finance_payment_approval_config|tenant_id|uuid|f|r
@@ -6790,6 +6880,7 @@ finance|core_finance_voucher_lines|aux_type|text|f|r
 finance|core_finance_voucher_lines|aux_id|uuid|f|r
 finance|core_finance_voucher_lines|tenant_id|uuid|t|r
 finance|core_finance_voucher_lines|company_id|uuid|t|r
+finance|core_finance_voucher_lines|cash_flow_item|character varying(20)|f|r
 finance|core_finance_vouchers|id|uuid|t|r
 finance|core_finance_vouchers|tenant_id|uuid|t|r
 finance|core_finance_vouchers|voucher_no|character varying(50)|t|r
@@ -7778,9 +7869,6 @@ finance|finance_voucher_templates|created_at|timestamp with time zone|f|r
 finance|finance_voucher_templates|updated_at|timestamp with time zone|f|r
 finance|finance_voucher_templates|deleted_at|timestamp with time zone|f|r
 finance|finance_voucher_templates|is_default|boolean|f|r
-finance|finance_voucher_templates|voucher_type|character varying(255)|f|r
-finance|finance_voucher_templates|default_credit_account|character varying(255)|f|r
-finance|finance_voucher_templates|default_debit_account|character varying(255)|f|r
 finance|financial_reports|id|uuid|t|r
 finance|financial_reports|tenant_id|uuid|t|r
 finance|financial_reports|report_type|character varying(50)|t|r
@@ -7874,18 +7962,6 @@ finance|mv_voucher_summary|period|date|f|r
 finance|mv_voucher_summary|total_debit|numeric|f|r
 finance|mv_voucher_summary|total_credit|numeric|f|r
 finance|mv_voucher_summary|tenant_id|uuid|f|r
-finance|opening_balances|id|uuid|t|r
-finance|opening_balances|deleted_at|timestamp with time zone|f|r
-finance|opening_balances|company_id|uuid|t|r
-finance|opening_balances|created_at|timestamp with time zone|t|r
-finance|opening_balances|credit_balance|numeric(20,4)|f|r
-finance|opening_balances|debit_balance|numeric(20,4)|f|r
-finance|opening_balances|period|character varying(6)|t|r
-finance|opening_balances|subject_code|character varying(50)|t|r
-finance|opening_balances|subject_name|character varying(200)|t|r
-finance|opening_balances|tenant_id|uuid|t|r
-finance|opening_balances|updated_at|timestamp with time zone|t|r
-finance|opening_balances|account_id|uuid|f|r
 finance|payables|id|uuid|t|r
 finance|payables|deleted_at|timestamp with time zone|f|r
 finance|payables|amount|numeric(18,2)|f|r
@@ -9049,16 +9125,6 @@ iam|core_permissions|resource|character varying(64)|f|r
 iam|core_permissions|action|character varying(32)|f|r
 iam|core_permissions|created_at|timestamp with time zone|t|r
 iam|core_permissions|deleted_at|timestamp with time zone|f|r
-iam|core_role_permissions|role_id|uuid|t|r
-iam|core_role_permissions|permission_id|uuid|t|r
-iam|core_role_permissions|created_at|timestamp with time zone|t|r
-iam|core_roles|id|uuid|t|r
-iam|core_roles|name|character varying(64)|t|r
-iam|core_roles|description|text|f|r
-iam|core_roles|tenant_id|uuid|t|r
-iam|core_roles|created_at|timestamp with time zone|t|r
-iam|core_roles|updated_at|timestamp with time zone|t|r
-iam|core_roles|deleted_at|timestamp with time zone|f|r
 iam|core_tenant_plugins|id|uuid|t|r
 iam|core_tenant_plugins|tenant_id|uuid|t|r
 iam|core_tenant_plugins|plugin_id|uuid|t|r
@@ -9093,18 +9159,6 @@ iam|resource_permissions|deleted_at|timestamp with time zone|f|r
 iam|resource_permissions|role_id|uuid|f|r
 iam|resource_permissions|effect|character varying(8)|t|r
 iam|resource_permissions|scope|character varying(16)|t|r
-iam|roles|id|uuid|t|r
-iam|roles|code|character varying(100)|t|r
-iam|roles|name|character varying(255)|t|r
-iam|roles|description|text|f|r
-iam|roles|permissions|jsonb|t|r
-iam|roles|is_system|boolean|t|r
-iam|roles|created_by|uuid|f|r
-iam|roles|updated_by|uuid|f|r
-iam|roles|status|character varying(50)|t|r
-iam|roles|created_at|timestamp with time zone|t|r
-iam|roles|updated_at|timestamp with time zone|t|r
-iam|roles|deleted_at|timestamp with time zone|f|r
 iam|tenant_permissions|id|bigint|t|r
 iam|tenant_permissions|tenant_id|character varying(64)|t|r
 iam|tenant_permissions|user_id|character varying(64)|t|r
@@ -12648,20 +12702,6 @@ pdm|schema_defense_ledger|tables_count|integer|t|r
 pdm|schema_defense_ledger|cols_count|integer|t|r
 pdm|schema_defense_ledger|applied_at|timestamp with time zone|t|r
 pdm|schema_defense_ledger|last_skipped_ensure|boolean|t|r
-plugin_finance|accounting_subjects|id|uuid|t|r
-plugin_finance|accounting_subjects|organization_id|uuid|t|r
-plugin_finance|accounting_subjects|code|character varying(50)|t|r
-plugin_finance|accounting_subjects|name|character varying(200)|t|r
-plugin_finance|accounting_subjects|category|character varying(100)|f|r
-plugin_finance|accounting_subjects|level|integer|t|r
-plugin_finance|accounting_subjects|parent_code|character varying(50)|f|r
-plugin_finance|accounting_subjects|description|text|f|r
-plugin_finance|accounting_subjects|is_cash_flow|boolean|t|r
-plugin_finance|accounting_subjects|status|character varying(20)|t|r
-plugin_finance|accounting_subjects|created_at|timestamp with time zone|t|r
-plugin_finance|accounting_subjects|updated_at|timestamp with time zone|t|r
-plugin_finance|accounting_subjects|deleted_at|timestamp with time zone|f|r
-plugin_finance|accounting_subjects|tenant_id|uuid|f|r
 pm|acceptance_items|id|uuid|t|r
 pm|acceptance_items|deleted_at|timestamp with time zone|f|r
 pm|acceptance_items|plan_id|uuid|f|r
@@ -15235,6 +15275,9 @@ public|core_permissions|action|character varying(32)|f|r
 public|core_permissions|created_at|timestamp with time zone|t|r
 public|core_permissions|deleted_at|timestamp with time zone|f|r
 public|core_permissions|level|integer|f|r
+public|core_platform_code_prefixes|prefix|text|t|r
+public|core_platform_code_prefixes|note|text|t|r
+public|core_platform_code_prefixes|reviewed_at|date|t|r
 public|core_refresh_tokens|user_id|uuid|t|r
 public|core_refresh_tokens|token_hash|character varying(255)|f|r
 public|core_refresh_tokens|ip_address|inet|f|r
@@ -15396,7 +15439,7 @@ public|core_workflow_instances|workflow_id|uuid|f|r
 public|core_workflow_instances|title|text|f|r
 public|core_workflow_instances|initiator_id|uuid|f|r
 public|core_workflow_instances|current_node_id|text|f|r
-public|core_workflow_instances|status|text|f|r
+public|core_workflow_instances|status|text|t|r
 public|core_workflow_instances|variables|jsonb|f|r
 public|core_workflow_instances|started_at|timestamp with time zone|f|r
 public|core_workflow_instances|completed_at|timestamp with time zone|f|r
@@ -18489,7 +18532,7 @@ wms|discrepancy_records|adjustment_date|timestamp with time zone|f|r
 wms|discrepancy_records|adjustment_quantity|numeric(15,2)|f|r
 wms|discrepancy_records|adjustment_status|text|f|r
 wms|discrepancy_records|approval_date|timestamp with time zone|f|r
-wms|discrepancy_records|approved_by|text|f|r
+wms|discrepancy_records|approved_by|uuid|f|r
 wms|discrepancy_records|approved_by_id|uuid|f|r
 wms|discrepancy_records|counted_quantity|numeric(15,2)|f|r
 wms|discrepancy_records|created_at|timestamp with time zone|t|r
@@ -19139,7 +19182,7 @@ wms|stock_takes|adjustment_status|text|f|r
 wms|stock_takes|approval_date|date|f|r
 wms|stock_takes|approval_notes|text|f|r
 wms|stock_takes|approval_status|character varying(20)|f|r
-wms|stock_takes|approved_by|character varying(255)|f|r
+wms|stock_takes|approved_by|uuid|f|r
 wms|stock_takes|approved_by_id|uuid|f|r
 wms|stock_takes|attachments|jsonb|f|r
 wms|stock_takes|counted_items|integer|f|r
@@ -19252,7 +19295,7 @@ wms|transfer_orders|tracking_number|character varying(100)|f|r
 wms|transfer_orders|priority|character varying(20)|f|r
 wms|transfer_orders|remarks|text|f|r
 wms|transfer_orders|created_by|character varying(100)|f|r
-wms|transfer_orders|approved_by|character varying(100)|f|r
+wms|transfer_orders|approved_by|uuid|f|r
 wms|transfer_orders|approved_at|timestamp with time zone|f|r
 wms|transfer_orders|shipped_by|character varying(100)|f|r
 wms|transfer_orders|shipped_at|timestamp with time zone|f|r

@@ -9,11 +9,12 @@
 //! 前端 `roleApi = createCrudApi<Role>('/roles')` 合成了 5 个标准 CRUD 端点，
 //! 但 HRM 侧暂无独立的角色资源表（权限/角色统一由 IAM 承载）。本模块按
 //! "死代码端点轻量兜底" 策略补挂路由，避免 BFF catch-all 裸 404：
-//!   - 列表类：返回空分页集合；
-//!   - 详情类：HTTP 200 + 内层 code=404（数据不存在的正常业务语义）；
-//!   - 写操作（创建/更新/删除）：不落地，返回成功回执并标注"待上游支持"。
-//!
-//! 注释中标注 TODO 的端点待上游（角色资源落地后）替换为真实实现。
+//! 第 159 批：5 个端点此前全部回 `success:true`——列表返回空分页、详情回
+//! HTTP 200 + 内层 code=404、写操作（创建/更新/删除）不落地但仍回「已记录」成功回执。
+//! 对调用方而言这等于「角色资源存在且操作成功」，而 HRM 根本没有角色资源表，
+//! 回执没有任何东西背书。现统一改 **501**（`ApiResponse::not_implemented`），
+//! 明确「能力缺失」，不再伪造空集合与成功回执；路由与 operationId 保持不变，
+//! 待 IAM 侧角色资源落地后替换为真实实现。
 
 use axum::{
     extract::{Path, State},
@@ -23,7 +24,7 @@ use axum::{
 use uuid::Uuid;
 
 use super::ApiState;
-use topems_shared_core::response::{api_error, ApiResponse};
+use topems_shared_core::response::ApiResponse;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -40,19 +41,11 @@ pub fn create_routes() -> Router<ApiState> {
     security(("BearerAuth" = ["hrm:role:read"])),
     path = "/api/hrm/roles",
     tag = "roles",
-    responses((status = 200, description = "get /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "能力缺失：HRM 无角色资源表，角色/权限由 IAM 承载")),
 )]
 pub async fn list_roles(State(_state): State<ApiState>) -> ApiResponse<serde_json::Value> {
-    // 待上游支持：角色资源落地后改为真实分页查询
-    ApiResponse::success(
-        serde_json::json!({
-            "items": [],
-            "total": 0,
-            "page": 1,
-            "page_size": 20
-        }),
-        "查询成功",
-    )
+    // 没有角色资源表可查：空分页会与「确实没有角色」同形，按 150~158 批口径改 501。
+    ApiResponse::not_implemented("角色能力未落地：HRM 无角色资源表，角色/权限统一由 IAM 承载")
 }
 
 /// GET /roles/{id} — 角色详情（详情类：HTTP 200 + 内层 404）
@@ -64,14 +57,15 @@ pub async fn list_roles(State(_state): State<ApiState>) -> ApiResponse<serde_jso
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "能力缺失：HRM 无角色资源表，角色/权限由 IAM 承载")),
 )]
 pub async fn get_role(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    // 待上游支持：角色资源落地后改为按 id 查询
-    api_error(404, &format!("角色不存在: {id}"))
+    // 没有角色资源表可查：无法区分「不存在」与「无此能力」，回 501 而不是内层 404。
+    let _ = id;
+    ApiResponse::not_implemented("角色能力未落地：HRM 无角色资源表，角色/权限统一由 IAM 承载")
 }
 
 /// POST /roles — 创建角色（轻量兜底，不落地，待上游支持）
@@ -80,14 +74,14 @@ pub async fn get_role(
     security(("BearerAuth" = ["hrm:role:create"])),
     path = "/api/hrm/roles",
     tag = "roles",
-    responses((status = 200, description = "post /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "能力缺失：HRM 无角色资源表，角色/权限由 IAM 承载")),
 )]
 pub async fn create_role(
     State(_state): State<ApiState>,
     Json(_body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    // 待上游支持：角色资源落地后改为真实创建
-    ApiResponse::success_no_data("角色创建已记录（待上游支持）")
+    // 不落地却回「已记录」= 假成功；直接 501。
+    ApiResponse::not_implemented("角色能力未落地：HRM 无角色资源表，本次未创建任何角色")
 }
 
 /// PUT /roles/{id} — 更新角色（轻量兜底，不落地，待上游支持）
@@ -99,15 +93,16 @@ pub async fn create_role(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "put /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "能力缺失：HRM 无角色资源表，角色/权限由 IAM 承载")),
 )]
 pub async fn update_role(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
     Json(_body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    // 待上游支持：角色资源落地后改为真实更新
-    ApiResponse::success_no_data(&format!("角色更新已记录（待上游支持）: {id}"))
+    // 不落地却回「已记录」= 假成功；直接 501。
+    let _ = id;
+    ApiResponse::not_implemented("角色能力未落地：HRM 无角色资源表，本次未更新任何角色")
 }
 
 /// DELETE /roles/{id} — 删除角色（轻量兜底，不落地，待上游支持）
@@ -119,12 +114,13 @@ pub async fn update_role(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+    responses((status = 501, description = "能力缺失：HRM 无角色资源表，角色/权限由 IAM 承载")),
 )]
 pub async fn delete_role(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    // 待上游支持：角色资源落地后改为真实删除
-    ApiResponse::success_no_data(&format!("角色删除已记录（待上游支持）: {id}"))
+    // 不落地却回「已记录」= 假成功；直接 501。
+    let _ = id;
+    ApiResponse::not_implemented("角色能力未落地：HRM 无角色资源表，本次未删除任何角色")
 }

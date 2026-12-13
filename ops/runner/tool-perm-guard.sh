@@ -49,5 +49,18 @@ for lane in /opt/gh/runner-* /home/tykj/actions-runner-*; do
   done
 done
 
+# 扁平 work 布局：部分 lane 的 work 目录直接是 /home/tykj/_work-N（与
+# actions-runner-N 平级，runner 配置了自定义 work 目录），上面的
+# "$lane/_work-*" 匹配不到。2026-12-13 win-11 的 _actions 被 root 写脏，
+# .completed 标记 EACCES，ci-fast 连挂两轮；win-02/06/07/10 也有同类条目。
+for lane in /home/tykj/_work-*; do
+  [ -d "$lane" ] || continue
+  fix "$lane" -maxdepth 1
+  for d in "$lane"/_tool "$lane"/_actions; do
+    [ -d "$d" ] || continue
+    fix "$d"
+  done
+done
+
 [ "$fixed" -gt 0 ] && log "本轮共修复 $fixed 个条目"
 exit 0

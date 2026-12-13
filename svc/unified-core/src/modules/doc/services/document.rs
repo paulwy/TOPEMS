@@ -705,9 +705,9 @@ impl DocumentService {
                        COALESCE(v.created_by, '')::text AS user_id,
                        v.created_by AS user_name,
                        v.created_at AS occurred_at,
-                       jsonb_build_object('version', v.version, 'changelog', v.changelog)::text AS meta
+                       jsonb_build_object('version', v.version, 'changelog', v.summary)::text AS meta
                   FROM public.core_doc_document_versions v
-                 WHERE v.document_id = $1 AND v.deleted_at IS NULL
+                 WHERE v.document_id = $1
                 UNION ALL
                 SELECT c.id,
                        'comment'::text,
