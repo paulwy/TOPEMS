@@ -94,8 +94,17 @@ pub const WRITE_SCOPES: &[(&str, &str)] = &[
     ("/sales-invoices", "sales_invoice"),
 ];
 
-/// 不参与子域写门判定的前缀：public 路由、OpenAPI 文档、启动引导。
-pub const EXEMPT_PREFIXES: &[&str] = &["/", "/health", "/api-docs", "/bootstrap"];
+/// 不参与子域写门判定的前缀：public 路由、OpenAPI 文档、启动引导、插件健康探测。
+///
+/// `/api/plugins/health` 是挂在根级的公共只读探测（见 `main.rs` 的 `build_application`
+/// 之后 merge），既不落在任何子域写门内，也不做业务写操作，故豁免。
+pub const EXEMPT_PREFIXES: &[&str] = &[
+    "/",
+    "/health",
+    "/api-docs",
+    "/bootstrap",
+    "/api/plugins/health",
+];
 
 #[cfg(test)]
 mod tests {
