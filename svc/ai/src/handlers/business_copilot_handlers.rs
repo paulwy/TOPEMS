@@ -241,10 +241,11 @@ pub async fn create_session(
     let module = req.module.unwrap_or_else(|| "erp".to_string());
     let business_module = parse_business_module(&module);
     let user_id = req.user_id.clone();
-    // tenant 以 JWT 为准：前端建会话从不带 tenant_id，落到 Uuid::nil() 会撞
+    // tenant 以 JWT 为准：前端建会话从不带 tenant_id，若落成全零租户就会撞
     // core.ai_conversations 的租户外键，页面一打开就 500（2026-12-13 生产实测）。
-    // 请求体里的 tenant_id 只作服务间调用的兜底。
-    let tenant_uuid = claims
+    // 请求体里的 tenant_id 只作服务间调用的兜底；两边都拿不到就明确报 400，
+    // 不再写入零租户行。
+    let Some(tenant_uuid) = claims
         .tenant_id
         .as_deref()
         .and_then(|t| uuid::Uuid::parse_str(t).ok())
@@ -253,7 +254,16 @@ pub async fn create_session(
                 .as_deref()
                 .and_then(|t| uuid::Uuid::parse_str(t).ok())
         })
-        .unwrap_or_else(uuid::Uuid::nil);
+    else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ApiError {
+                error: "tenant_required".to_string(),
+                message: "缺少租户上下文，无法创建会话".to_string(),
+            }),
+        )
+            .into_response();
+    };
 
     // A-2b：真表落库（core.ai_conversations）
     let mut guard = txn_arc.lock().await;
