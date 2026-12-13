@@ -506,7 +506,11 @@
       "finance-consolidation-reports_desc": "Consolidation Reports",
       "finance-budget-detail_desc": "Budget Details",
       "finance-loans": "Loans",
-      "finance-loans_desc": "Employee loan requests, approval, disbursement and repayment"
+      "finance-loans_desc": "Employee loan requests, approval, disbursement and repayment",
+      "finance-audit-v52": "Intelligent Audit",
+      "finance-audit-v52_desc": "Audit rules, finding handling, anomaly detection and real-time alerts",
+      "finance-decision-v60": "Intelligent Decision Center",
+      "finance-decision-v60_desc": "Decision simulation, intelligent alerts and scheduling"
     }
   },
   "gis": {
