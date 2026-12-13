@@ -9,9 +9,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
-use crate::services::multimodal::{
-    ImageAnalysisRequest, ImageAnalysisResponse, VideoAnalysisRequest, VideoAnalysisResponse,
-};
+use crate::services::multimodal::{ImageAnalysisResponse, VideoAnalysisResponse};
 use crate::shared::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -113,22 +111,12 @@ mod tests {
     security(("BearerAuth" = ["ai:write"])),
     path = "/multimodal/image/analyze",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 501, description = "能力缺失：多模态视觉分析未落地，返回的样例数据不接模型")
     ),
     tag = "ai"
 )]
-pub async fn analyze_image(
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    State(state): State<AppState>,
-    Json(req): Json<ImageAnalysisRequest>,
-) -> ApiResponse<ImageAnalysisResponse> {
-    match state.multimodal_service.analyze_image(req, &txn_arc).await {
-        Ok(response) => ApiResponse::success(response, "图片分析成功"),
-        Err(e) => {
-            ApiResponse::<ImageAnalysisResponse>::from(TopemsError::internal("图像分析失败", e))
-        }
-    }
+pub async fn analyze_image() -> ApiResponse<ImageAnalysisResponse> {
+    ApiResponse::not_implemented("视觉分析能力未落地：图片分析结果是按 base64 长度编造的样例，未接任何视觉模型，本次未返回分析结果")
 }
 
 #[utoipa::path(
@@ -136,28 +124,14 @@ pub async fn analyze_image(
     security(("BearerAuth" = ["ai:write"])),
     path = "/multimodal/image/caption",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 501, description = "能力缺失：多模态视觉分析未落地，返回的样例数据不接模型")
     ),
     tag = "ai"
 )]
-pub async fn generate_caption(
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    State(state): State<AppState>,
-    Json(req): Json<ImageAnalysisRequest>,
-) -> ApiResponse<ImageAnalysisResponse> {
-    let mut request = req;
-    request.analysis_type = "caption".to_string();
-    match state
-        .multimodal_service
-        .analyze_image(request, &txn_arc)
-        .await
-    {
-        Ok(response) => ApiResponse::success(response, "图片标题生成成功"),
-        Err(e) => {
-            ApiResponse::<ImageAnalysisResponse>::from(TopemsError::internal("图像描述生成失败", e))
-        }
-    }
+pub async fn generate_caption() -> ApiResponse<ImageAnalysisResponse> {
+    ApiResponse::not_implemented(
+        "视觉分析能力未落地：图片标题是硬编码样例，未接任何视觉模型，本次未返回标题",
+    )
 }
 
 #[utoipa::path(
@@ -165,28 +139,14 @@ pub async fn generate_caption(
     security(("BearerAuth" = ["ai:write"])),
     path = "/multimodal/image/objects",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 501, description = "能力缺失：多模态视觉分析未落地，返回的样例数据不接模型")
     ),
     tag = "ai"
 )]
-pub async fn detect_objects(
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    State(state): State<AppState>,
-    Json(req): Json<ImageAnalysisRequest>,
-) -> ApiResponse<ImageAnalysisResponse> {
-    let mut request = req;
-    request.analysis_type = "objects".to_string();
-    match state
-        .multimodal_service
-        .analyze_image(request, &txn_arc)
-        .await
-    {
-        Ok(response) => ApiResponse::success(response, "物体检测成功"),
-        Err(e) => {
-            ApiResponse::<ImageAnalysisResponse>::from(TopemsError::internal("目标检测失败", e))
-        }
-    }
+pub async fn detect_objects() -> ApiResponse<ImageAnalysisResponse> {
+    ApiResponse::not_implemented(
+        "视觉分析能力未落地：物体检测框是硬编码样例，未接任何检测模型，本次未返回检测结果",
+    )
 }
 
 #[utoipa::path(
@@ -194,28 +154,12 @@ pub async fn detect_objects(
     security(("BearerAuth" = ["ai:write"])),
     path = "/multimodal/image/text",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 501, description = "能力缺失：多模态视觉分析未落地，返回的样例数据不接模型")
     ),
     tag = "ai"
 )]
-pub async fn extract_text(
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    State(state): State<AppState>,
-    Json(req): Json<ImageAnalysisRequest>,
-) -> ApiResponse<ImageAnalysisResponse> {
-    let mut request = req;
-    request.analysis_type = "text".to_string();
-    match state
-        .multimodal_service
-        .analyze_image(request, &txn_arc)
-        .await
-    {
-        Ok(response) => ApiResponse::success(response, "文字提取成功"),
-        Err(e) => {
-            ApiResponse::<ImageAnalysisResponse>::from(TopemsError::internal("文字识别失败", e))
-        }
-    }
+pub async fn extract_text() -> ApiResponse<ImageAnalysisResponse> {
+    ApiResponse::not_implemented("视觉分析能力未落地：文字区域是硬编码样例（TOPEMS/企业管理系统），未接 OCR，本次未返回文字结果")
 }
 
 #[utoipa::path(
@@ -223,28 +167,12 @@ pub async fn extract_text(
     security(("BearerAuth" = ["ai:write"])),
     path = "/multimodal/image/describe",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 501, description = "能力缺失：多模态视觉分析未落地，返回的样例数据不接模型")
     ),
     tag = "ai"
 )]
-pub async fn describe_image(
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    State(state): State<AppState>,
-    Json(req): Json<ImageAnalysisRequest>,
-) -> ApiResponse<ImageAnalysisResponse> {
-    let mut request = req;
-    request.analysis_type = "describe".to_string();
-    match state
-        .multimodal_service
-        .analyze_image(request, &txn_arc)
-        .await
-    {
-        Ok(response) => ApiResponse::success(response, "图片描述成功"),
-        Err(e) => {
-            ApiResponse::<ImageAnalysisResponse>::from(TopemsError::internal("图像描述失败", e))
-        }
-    }
+pub async fn describe_image() -> ApiResponse<ImageAnalysisResponse> {
+    ApiResponse::not_implemented("视觉分析能力未落地：图片描述是把「模拟描述」拼进提示词让 LLM 复述，未接视觉模型，本次未返回描述")
 }
 
 #[utoipa::path(
@@ -252,22 +180,12 @@ pub async fn describe_image(
     security(("BearerAuth" = ["ai:write"])),
     path = "/multimodal/video/analyze",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 501, description = "能力缺失：多模态视觉分析未落地，返回的样例数据不接模型")
     ),
     tag = "ai"
 )]
-pub async fn analyze_video(
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    State(state): State<AppState>,
-    Json(req): Json<VideoAnalysisRequest>,
-) -> ApiResponse<VideoAnalysisResponse> {
-    match state.multimodal_service.analyze_video(req, &txn_arc).await {
-        Ok(response) => ApiResponse::success(response, "视频分析成功"),
-        Err(e) => {
-            ApiResponse::<VideoAnalysisResponse>::from(TopemsError::internal("视频分析失败", e))
-        }
-    }
+pub async fn analyze_video() -> ApiResponse<VideoAnalysisResponse> {
+    ApiResponse::not_implemented("视觉分析能力未落地：视频分析结果（摘要/场景/跟踪）是硬编码样例，未接视频模型，本次未返回分析结果")
 }
 
 #[utoipa::path(
@@ -275,28 +193,14 @@ pub async fn analyze_video(
     security(("BearerAuth" = ["ai:write"])),
     path = "/multimodal/video/summary",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 501, description = "能力缺失：多模态视觉分析未落地，返回的样例数据不接模型")
     ),
     tag = "ai"
 )]
-pub async fn summarize_video(
-    Extension(txn_arc): Extension<RlsTxnCell>,
-    State(state): State<AppState>,
-    Json(req): Json<VideoAnalysisRequest>,
-) -> ApiResponse<VideoAnalysisResponse> {
-    let mut request = req;
-    request.analysis_type = "summary".to_string();
-    match state
-        .multimodal_service
-        .analyze_video(request, &txn_arc)
-        .await
-    {
-        Ok(response) => ApiResponse::success(response, "视频摘要生成成功"),
-        Err(e) => {
-            ApiResponse::<VideoAnalysisResponse>::from(TopemsError::internal("视频摘要失败", e))
-        }
-    }
+pub async fn summarize_video() -> ApiResponse<VideoAnalysisResponse> {
+    ApiResponse::not_implemented(
+        "视觉分析能力未落地：视频摘要与关键场景是硬编码样例，未接视频模型，本次未返回摘要",
+    )
 }
 
 pub async fn assess_image_quality(

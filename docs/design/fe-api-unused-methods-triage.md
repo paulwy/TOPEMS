@@ -4103,6 +4103,47 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
   501 门禁双向 0（5811 handler）；`check-route-annotation-paths.py` 一致；
   `spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
 
+## 第一百六十批（多模态 7 端点硬编码样例 → 501，PR #1620）
+
+### 发现项
+
+`svc/ai/src/services/multimodal.rs` 的视觉分析未接任何模型：图片标题/物体框/文字区域
+全部是固定常量，图片描述把「（模拟）：这是一张展示...」拼进提示词让 LLM 复述，
+视频摘要/场景/跟踪同样固定，`frame_count` 恒 100；而 `svc/ai/src/modules/multimodal.rs`
+的 7 个 handler 把它们当 `success:true` 的分析结果返回。
+
+### 处理
+
+- 7 个 handler（`image/analyze|caption|objects|text|describe`、`video/analyze|summary`）统一
+  `ApiResponse::not_implemented(...)`：HTTP 501、`{success:false, code:501, data:null}`；
+  去掉无用提取器，避免 422 抢先。
+- 注解只留 501；spec 7 个 op 同步只留 501；路径/operationId/权限码不变。
+
+### 结论
+
+- `cargo check -p topems-ai` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0；`check-route-annotation-paths.py` 一致；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
+
+## 第一百六十一批（WMS 库位优化影响分析常量冒充结果 → 501，PR #1626）
+
+### 发现项
+
+`svc/wms/src/modules/slotting.rs::get_impact_analysis`（`GET /api/wms/slotting/impact-analysis`）
+查完建议聚合后，用常量当基线：`current_pick_distance=1000.0`、`current_slotting_score=60.0`，
+再按 `expected_improvement`（生成的建议里恒为 0）推出「优化后距离/分数」，
+以 `success:true` 返回一组与真实布局无关的曲线。库内无拣货距离/布局评分事实表。
+
+### 处理
+
+- 保留租户上下文与 `InventoryRead` 权限校验，随后 `ApiResponse::not_implemented(...)`：
+  HTTP 501、`{success:false, code:501, data:null}`，message 说明缺基线数据源（此前是 1000 米/60 分常量）。
+- 删掉建议聚合查询与事务锁；注解与 spec 该 op 由 200 改 501，路径/operationId/权限码不变。
+
+### 结论
+
+- `cargo check -p topems-wms` 0 warning；`cargo fmt --check` PASS；
+  501 门禁双向 0；`check-route-annotation-paths.py` 一致；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
