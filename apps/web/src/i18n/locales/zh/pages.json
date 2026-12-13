@@ -1465,6 +1465,7 @@
   "pages.audit_log_page.k6": "导出审计日志失败:",
   "pages.audit_log_page.ip_7": "IP地址",
   "pages.audit_log_page.k8": "导出中...",
+  "pages.audit_log_page.k43": "查看和筛选操作审计记录",
   "pages.bank_account_management_page.k0": "创建银行账户:",
   "pages.bank_account_management_page.k1": "更新银行账户:",
   "pages.bank_account_management_page.k2": "删除银行账户:",
