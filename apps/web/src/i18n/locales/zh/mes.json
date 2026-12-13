@@ -101,6 +101,8 @@
   "mes.energy_management_page.k31": "置信区间",
   "mes.energy_management_page.k33": "已解决",
   "mes.energy_management_page.k34": "活跃",
+  "mes.energy_management_page.k35": "能耗数据源未接入",
+  "mes.energy_management_page.k36": "能耗数据加载失败",
   "mes.equipment_detail_page.k0": "设备详情",
   "mes.equipment_management_page.k0": "设备管理",
   "mes.equipment_management_page.k1": "设备维护",

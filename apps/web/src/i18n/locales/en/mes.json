@@ -924,7 +924,9 @@
       "k30": "Energy Forecast",
       "k31": "Confidence Interval",
       "k33": "Resolved",
-      "k34": "Active"
+      "k34": "Active",
+      "k35": "Energy data source is not connected",
+      "k36": "Failed to load energy data"
     },
     "equipment_detail_page": {
       "k0": "Equipment Details",
