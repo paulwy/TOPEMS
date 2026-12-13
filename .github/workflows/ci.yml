@@ -12,6 +12,10 @@ name: CI
 #
 # paths-ignore: 纯文档/配置变更不触发 CI，节省 runner 资源。
 #               代码变更（src/, svc/, lib/, packages/）始终触发。
+#
+# pnpm store 隔离（K62）：9 个 pnpm install 步骤 + 7 个带 cache: 'pnpm' 的
+#   setup-node 步骤必须成对带 npm_config_store_dir，新增 job 时别漏——
+#   缺一处就退回「同宿主多 runner 并发写坏 store」的假红。
 # ────────────────────────────────────────────────────────────────────────────
 on:
   push:
