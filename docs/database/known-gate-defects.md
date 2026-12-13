@@ -646,3 +646,22 @@
 - **收口跟踪**：镜像追平后的基线翻转**已在 main 落地**——#1564 把该列翻成 `archived`（并给脚本加了「目标库落后迁移链即 rc=2、`STATUS_DEAD_COLUMNS_DSN` 可换库」的根治），#1569 关闭后由 #1585 接管「改名归档 / 直接删除」的区分；本 PR 只登记判据缺陷本身，不带证据文件。K64 登记合入后，issue #1571 即可关闭（关闭动作不依赖本 PR 携带 JSON/MD 改动）。
 - **根治（已随 #1564 落地）**：脚本现在先比「目标库账本 vs 仓库迁移 head」，落后就 `rc=2` 拒绝出判定，并提示用 `STATUS_DEAD_COLUMNS_DSN` 指向已到 head 的库；诊断旧库必须显式 `STATUS_DEAD_COLUMNS_ALLOW_STALE=1`。本条描述的「随所连库状态来回翻」从此不会再静默发生。
 - **边界**：不改脚本的 DSN 指向、不改基线、不把 `--check` 放宽成「缺约束就跳过」——那会把「prod 是否真落地」测不出来；库落后时应当补库或换到已到 head 的库，而不是放宽判据。
+
+## K67 有 run、0 个 job、永久 `pending`：整轮从未被调度，`ci-fast` 永远不会产出 — OPEN（2026-12-13 登记）
+
+- **现象**：`#1615` 的 CI run `49060478834` 于 `2026-12-13T03:14:21Z` 创建，`updated_at` 停在 `03:14:22Z`，`status=pending`、`conclusion=null`、`/jobs` 返回 **0 条**，两小时不动；`#1563` 的 run `49038497329` 自 `23:09:48Z` 起 `in_progress`，同样迟迟没有 job 落地。两条 PR 的 `pr-merge.sh --ci-state` 恒为 `state=incomplete missing=ci-fast`——因为整轮压根没被调度，`ci-fast` 不会产生，分支保护永远 BLOCKED。
+- **已排除**：不是 fork（`head_repository` 就是 `paulwy/TOPEMS`）；不是容量（同刻仓库全局 `queued=3`、`pending=3`，`main` 的 run `49062819559` 同时段正常跑完）；不是并发组残留（对 `#1615` 先 `gh run cancel` 再 rerun，旧 run 已 `cancelled`，组已释放）；不是 PR 本身坏了（`close`→`reopen` 生成新 run `49066792058`，仍是 0 job `pending`）。
+- **判定法**：`gh api repos/<owner>/<repo>/actions/runs/<id> --jq '{status,conclusion}'` 与 `.../runs/<id>/jobs` 并用——`status=pending`、`conclusion=null`、jobs 数为 0，且持续时间超过 10 分钟，即本条。对照：正常排队态是 `queued` 且**已经带 job 条目**（job 处于 `queued`）。0 job 说明 workflow 解析/调度这一层没过去，与 runner 无关。
+- **处置**：按 `cancel → rerun → close/reopen` 三级依次试；三级都无效只能等 GitHub 侧自愈（本次两轮均未自愈），并让作者推一个新 commit 触发第 4 条路径。**不得**把它当绿，也不得用 `--admin` 绕过——`pr-merge.sh` 已把它归 `incomplete`，语义正确，问题在调度不在判据。
+- **后续（同日 05:16 后自行恢复）**：`#1615` 经 close→reopen 生成的 run 最终产出 job，`ci-fast` / `Quality Gate` 转 success，该 PR 于 `2026-12-13T07:32:15Z` 合入——说明这一类属于调度侧临时故障，不是 PR 或判据问题；但恢复时机不可控（本轮从 03:14 卡到 05:16），四步处置照旧。
+- **边界**：本条目只登记现象与排查路径，没有自动化兜底。若后续再出现第三条同类轮次，应考虑在 PR 守望里加一条「`pending` 且 0 job 超 10 分钟即告警」的探测，而不是继续人工盯。
+
+## K65 ws10 宿主侧不可信：git 代理 `192.168.110.61:8898` 不可达 + 编译产物写坏，落该宿主的 job 全变假红 — OPEN（2026-12-13 登记）
+
+- **现象（两种指纹，同一个宿主）**：
+  - `#1621` 的 `Gate ST`（`topems-ws10-12`）与 `OpenAPI Contract Gate`（`topems-ws10-08`）：`fatal: unable to access 'https://github.com/paulwy/TOPEMS/': Failed to connect to 192.168.110.61 port 8898`，紧跟 `fatal: remote error: upload-pack: not our ref <sha>`，git 退出 128，死在 checkout。
+  - `#1615` 的 `Rust Smoke`（`topems-ws10-11`）：编到 `topems-portal` 时 `error: failed to build archive at .../libtopems_portal-*.rlib: failed to map object file: memory map must have a non-zero length`，cargo 退出 101——产物被写成 0 字节，属宿主磁盘/文件系统问题，不是编译错误。
+- **根因**：一类是出口代理单点。`.github/workflows/ci.yml`（约 159–165 行）写明「2026-12-11 起镜像/代理归宿主环境，各宿主已配 CONNECT 代理」，即 git 的 `https://github.com/` 由宿主 `192.168.110.61:8898` 承担；该端口现不可达（机器 22 端口通、8898 不通），checkout 直接死。另一类是宿主磁盘写坏，表现为 rlib 长度 0。
+- **判定法**：日志出现 `Failed to connect to 192.168.110.61 port 8898` / `upload-pack: not our ref`，或 `failed to map object file: memory map must have a non-zero length`，即本条；对照同 PR 在 `ws09-*` / `topems-win-*` 上的同名 job 是否通过——通过即为宿主问题，不算 PR 的红。
+- **处置**：代理侧在 `192.168.110.61` 上把 8898 拉回来（或临时给该宿主 runner 去掉代理直连）；磁盘侧清理 `_work-*` 下的 `target/` 并检查剩余空间与文件系统。恢复前不要把这两类红记到 PR 作者头上，也不要重跑到绿为止——重跑只会再撞同一个宿主。
+- **边界**：代理与磁盘都是单点，没有 fallback。是否给宿主加「代理不可达则直连」的兜底、以及给 ws10 的 `_work-*` 加磁盘水位门禁，需要单独评估（直连在这些宿主上历史不稳定，见 159–165 行注释）。
