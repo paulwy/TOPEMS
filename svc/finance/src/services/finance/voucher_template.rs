@@ -14,9 +14,7 @@ pub struct VoucherTemplate {
     pub tenant_id: Uuid,
     pub name: String,
     pub description: Option<String>,
-    pub voucher_type: String,
-    pub default_debit_account: Option<String>,
-    pub default_credit_account: Option<String>,
+    pub template_type: String,
     pub is_default: bool,
     pub status: String,
     pub created_at: DateTime<Utc>,
@@ -40,9 +38,7 @@ pub struct VoucherTemplateLine {
 pub struct CreateVoucherTemplateRequest {
     pub name: String,
     pub description: Option<String>,
-    pub voucher_type: String,
-    pub default_debit_account: Option<String>,
-    pub default_credit_account: Option<String>,
+    pub template_type: String,
     pub lines: Vec<CreateVoucherTemplateLineRequest>,
 }
 
@@ -59,9 +55,7 @@ pub struct CreateVoucherTemplateLineRequest {
 pub struct UpdateVoucherTemplateRequest {
     pub name: Option<String>,
     pub description: Option<String>,
-    pub voucher_type: Option<String>,
-    pub default_debit_account: Option<String>,
-    pub default_credit_account: Option<String>,
+    pub template_type: Option<String>,
     pub is_default: Option<bool>,
     pub status: Option<String>,
     pub lines: Option<Vec<CreateVoucherTemplateLineRequest>>,
@@ -72,9 +66,7 @@ pub struct VoucherTemplateResponse {
     pub id: Uuid,
     pub name: String,
     pub description: Option<String>,
-    pub voucher_type: String,
-    pub default_debit_account: Option<String>,
-    pub default_credit_account: Option<String>,
+    pub template_type: String,
     pub is_default: bool,
     pub status: String,
     pub lines: Vec<VoucherTemplateLine>,
@@ -94,18 +86,18 @@ impl FinanceService {
     pub async fn list_voucher_templates(
         &self,
         tenant_id: Uuid,
-        voucher_type: Option<String>,
+        template_type: Option<String>,
         status: Option<String>,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Vec<VoucherTemplateResponse>, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
         let mut scope = self.read_scope(txn).await?;
 
-        let query = "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR COALESCE(voucher_type, template_type) = $2) AND ($3::text IS NULL OR COALESCE(status, 'active') = $3) ORDER BY created_at DESC";
+        let query = "SELECT id, tenant_id, name, description, COALESCE(template_type, '') AS template_type, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND ($2::text IS NULL OR template_type = $2) AND ($3::text IS NULL OR COALESCE(status, 'active') = $3) ORDER BY created_at DESC";
 
         let query_builder = sqlx::query_as::<_, VoucherTemplate>(query)
             .bind(tenant_id)
-            .bind(voucher_type.as_deref())
+            .bind(template_type.as_deref())
             .bind(status.as_deref());
 
         let templates = query_builder.fetch_all(&mut scope).await?;
@@ -120,9 +112,7 @@ impl FinanceService {
                 id: template.id,
                 name: template.name,
                 description: template.description,
-                voucher_type: template.voucher_type,
-                default_debit_account: template.default_debit_account,
-                default_credit_account: template.default_credit_account,
+                template_type: template.template_type,
                 is_default: template.is_default,
                 status: template.status,
                 lines,
@@ -144,7 +134,7 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let template: VoucherTemplate = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(template_type, '') AS template_type, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND (tenant_id = $1::uuid) AND id = $2"),
         )
         .bind(tenant_id)
         .bind(template_id)
@@ -160,9 +150,7 @@ impl FinanceService {
             id: template.id,
             name: template.name,
             description: template.description,
-            voucher_type: template.voucher_type,
-            default_debit_account: template.default_debit_account,
-            default_credit_account: template.default_credit_account,
+            template_type: template.template_type,
             is_default: template.is_default,
             status: template.status,
             lines,
@@ -210,11 +198,10 @@ impl FinanceService {
         let template: VoucherTemplate = sqlx::query_as(only_own_schema_query!(
             "finance",
             r#"
-            INSERT INTO finance.finance_voucher_templates 
-                (id, tenant_id, name, description, voucher_type, 
-                 default_debit_account, default_credit_account, is_default, 
-                 status, created_at, updated_at, created_by)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, false, 'active', $8, $8, $9::uuid)
+            INSERT INTO finance.finance_voucher_templates
+                (id, tenant_id, name, description, template_type,
+                 is_default, status, created_at, updated_at, created_by)
+            VALUES ($1, $2, $3, $4, $5, false, 'active', $6, $6, $7::uuid)
             RETURNING *
             "#
         ))
@@ -222,9 +209,7 @@ impl FinanceService {
         .bind(tenant_id)
         .bind(&req.name)
         .bind(&req.description)
-        .bind(&req.voucher_type)
-        .bind(&req.default_debit_account)
-        .bind(&req.default_credit_account)
+        .bind(&req.template_type)
         .bind(now)
         .bind(created_by_uuid)
         .fetch_one(&mut scope)
@@ -263,9 +248,7 @@ impl FinanceService {
             id: template.id,
             name: template.name,
             description: template.description,
-            voucher_type: template.voucher_type,
-            default_debit_account: template.default_debit_account,
-            default_credit_account: template.default_credit_account,
+            template_type: template.template_type,
             is_default: template.is_default,
             status: template.status,
             lines,
@@ -289,7 +272,7 @@ impl FinanceService {
         let mut scope = self.write_scope(txn).await?;
 
         let existing: VoucherTemplate = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(template_type, '') AS template_type, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
         )
         .bind(tenant_id)
         .bind(template_id)
@@ -298,11 +281,7 @@ impl FinanceService {
 
         let name = req.name.unwrap_or(existing.name);
         let description = req.description.or(existing.description);
-        let voucher_type = req.voucher_type.unwrap_or(existing.voucher_type);
-        let default_debit_account = req.default_debit_account.or(existing.default_debit_account);
-        let default_credit_account = req
-            .default_credit_account
-            .or(existing.default_credit_account);
+        let template_type = req.template_type.unwrap_or(existing.template_type);
         let is_default = req.is_default.unwrap_or(existing.is_default);
         let status = req.status.unwrap_or(existing.status);
         let now = Utc::now();
@@ -311,19 +290,16 @@ impl FinanceService {
             "finance",
             r#"
             UPDATE finance.finance_voucher_templates SET
-                name = $2, description = $3, voucher_type = $4,
-                default_debit_account = $5, default_credit_account = $6,
-                is_default = $7, status = $8, updated_at = $9
-            WHERE tenant_id = $1 AND id = $10
+                name = $2, description = $3, template_type = $4,
+                is_default = $5, status = $6, updated_at = $7
+            WHERE tenant_id = $1 AND id = $8
             RETURNING *
             "#
         ))
         .bind(tenant_id)
         .bind(&name)
         .bind(&description)
-        .bind(&voucher_type)
-        .bind(&default_debit_account)
-        .bind(&default_credit_account)
+        .bind(&template_type)
         .bind(is_default)
         .bind(&status)
         .bind(now)
@@ -374,9 +350,7 @@ impl FinanceService {
             id: template.id,
             name: template.name,
             description: template.description,
-            voucher_type: template.voucher_type,
-            default_debit_account: template.default_debit_account,
-            default_credit_account: template.default_credit_account,
+            template_type: template.template_type,
             is_default: template.is_default,
             status: template.status,
             lines,
@@ -394,7 +368,7 @@ impl FinanceService {
         let mut scope = self.write_scope(txn).await?;
 
         let existing = sqlx::query_as::<_, VoucherTemplate>(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(template_type, '') AS template_type, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
         )
         .bind(tenant_id)
         .bind(template_id)
@@ -432,7 +406,7 @@ impl FinanceService {
         let mut scope = self.write_scope(txn).await?;
 
         let template: VoucherTemplate = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(voucher_type, template_type, '') AS voucher_type, default_debit_account, default_credit_account, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, name, description, COALESCE(template_type, '') AS template_type, COALESCE(is_default, false) AS is_default, COALESCE(status, 'active') AS status, created_at, updated_at, created_by FROM finance.finance_voucher_templates WHERE deleted_at IS NULL AND tenant_id = $1 AND id = $2"),
         )
         .bind(tenant_id)
         .bind(template_id)
@@ -440,10 +414,10 @@ impl FinanceService {
         .await?;
 
         sqlx::query(
-            only_own_schema_query!("finance", "UPDATE finance.finance_voucher_templates SET is_default = false WHERE tenant_id = $1 AND voucher_type = $2"),
+            only_own_schema_query!("finance", "UPDATE finance.finance_voucher_templates SET is_default = false WHERE tenant_id = $1 AND template_type = $2"),
         )
         .bind(tenant_id)
-        .bind(&template.voucher_type)
+        .bind(&template.template_type)
         .execute(&mut scope)
         .await?;
 
@@ -510,7 +484,7 @@ impl FinanceService {
         Ok(serde_json::json!({
             "template_id": template.id,
             "template_name": template.name,
-            "voucher_type": template.voucher_type,
+            "template_type": template.template_type,
             "voucher_date": voucher_date,
             "description": req.description,
             "total_debit": total_debit,
@@ -549,9 +523,7 @@ mod tests {
             tenant_id: uid(),
             name: "sales-tpl".into(),
             description: Some("desc".into()),
-            voucher_type: "sales".into(),
-            default_debit_account: Some("1001".into()),
-            default_credit_account: Some("6001".into()),
+            template_type: "sales".into(),
             is_default: true,
             status: "active".into(),
             created_at: now(),
@@ -565,9 +537,7 @@ mod tests {
             tenant_id: uid(),
             name: "x".into(),
             description: None,
-            voucher_type: "x".into(),
-            default_debit_account: None,
-            default_credit_account: None,
+            template_type: "x".into(),
             is_default: false,
             status: "inactive".into(),
             created_at: now(),
@@ -676,9 +646,7 @@ mod b3_voucher_template_db_tests {
         let req = CreateVoucherTemplateRequest {
             name: "收款模板".to_string(),
             description: Some("通用收款".to_string()),
-            voucher_type: "receipt".to_string(),
-            default_debit_account: Some("1002".to_string()),
-            default_credit_account: Some("6001".to_string()),
+            template_type: "receipt".to_string(),
             lines: vec![line_req("1002", "debit", 1), line_req("6001", "credit", 2)],
         };
 
@@ -694,9 +662,8 @@ mod b3_voucher_template_db_tests {
         .await;
 
         assert_eq!(out.name, "收款模板");
-        assert_eq!(out.voucher_type, "receipt");
+        assert_eq!(out.template_type, "receipt");
         assert_eq!(out.status, "active");
-        assert_eq!(out.default_debit_account.as_deref(), Some("1002"));
         assert_eq!(out.lines.len(), 2);
         let codes: Vec<&str> = out.lines.iter().map(|l| l.account_code.as_str()).collect();
         assert_eq!(codes, vec!["1002", "6001"]);
