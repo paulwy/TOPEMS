@@ -187,6 +187,24 @@ mod tests {
         }
     }
 
+    /// 去掉 `#[cfg(test)]` 模块及其后的全部内容。
+    ///
+    /// 测试里的 axum 桩服务同样会 `.route("/...")`，那不是本服务的路由：`qms_lims_ehs.rs`
+    /// 的 mock EHS 注册了 `/api/ehs/api/internal/ehs/{alerts,hazards}/integration`，
+    /// 被 [`walk`] 当成真实路由后 `every_route_maps_to_a_scope` 恒红
+    /// （#1719 的 run 49167986741 实测 9845 passed / 1 failed）。路由装配点都在测试模块之前，
+    /// 所以按行找到第一个独占一行的 `#[cfg(test)]` 即截断。
+    fn strip_test_modules(src: &str) -> &str {
+        let mut offset = 0usize;
+        for line in src.split_inclusive('\n') {
+            if line.trim() == "#[cfg(test)]" {
+                return &src[..offset];
+            }
+            offset += line.len();
+        }
+        src
+    }
+
     fn all_route_paths() -> Vec<String> {
         let mut out = Vec::new();
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -199,7 +217,8 @@ mod tests {
             if name == "scopes.rs" {
                 continue;
             }
-            let src = fs::read_to_string(&path).unwrap();
+            let raw = fs::read_to_string(&path).unwrap();
+            let src = strip_test_modules(&raw);
             let lets = collect_lets(&src);
             walk(&src, base_prefix(name), &lets, &mut out);
         }
