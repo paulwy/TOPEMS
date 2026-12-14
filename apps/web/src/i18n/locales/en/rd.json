@@ -937,7 +937,8 @@
       "k2": "Milestones do not support editing",
       "k3": "Milestones do not support deletion",
       "k4": "Milestone",
-      "k5": "R&D Management"
+      "k5": "R&D Management",
+      "construction_notice": "The global R&D milestone list and write APIs are not connected yet. Build records are no longer shown as milestones, and create, edit, and delete are unavailable. Project-level milestone APIs only support querying by project and do not provide a global list."
     },
     "rs_overview_page": {
       "k21": "Project Status Distribution",

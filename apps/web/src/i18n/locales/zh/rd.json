@@ -843,6 +843,7 @@
   "rd.rs_milestone_page.k3": "里程碑不支持删除",
   "rd.rs_milestone_page.k4": "里程碑",
   "rd.rs_milestone_page.k5": "研发管理",
+  "rd.rs_milestone_page.construction_notice": "研发里程碑全局列表和写接口尚未接入；当前不展示由构建记录派生的里程碑，新增、编辑和删除暂不可用。项目级里程碑接口仅支持按项目查询，暂未提供全局列表。",
   "rd.rs_overview_page.k0": "项目总数",
   "rd.rs_overview_page.k2": "进行中",
   "rd.rs_overview_page.k4": "缺陷数",
