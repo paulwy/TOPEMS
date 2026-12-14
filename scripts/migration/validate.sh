@@ -73,6 +73,35 @@ in_baseline() {
   (( 10#$v <= 10#$ANCHOR ))
 }
 
+# manifest 里登记为「已补投进生产账本」的版本（pending_forward_patches 与
+# backfilled_legacy_versions 两段中 status: applied 的条目）。
+#
+# 为什么版本序检查要认这份清单：序列检查按 git「文件首次加入的提交顺序」比较版本号，
+# 只能识别「后加的迁移版本号更小」。但按窗口票据补投的迁移天生满足这个形态——它在
+# 更新的版本之后才落进账本（例：20261211224628 于 2026-12-12 才应用，而仓库里
+# 20261212051240 更早入库），账本事实正确，判据却会把它当成误插队。
+# 这里以 manifest 的 status/ledger_evidence 为权威，而不是放宽阈值或改基线。
+MANIFEST_APPLIED_VERSIONS=""
+if [[ -f "$MANIFEST_FILE" ]]; then
+  MANIFEST_APPLIED_VERSIONS="$(awk '
+    /^[A-Za-z_]+:/ { sec = $0; sub(/:.*/, "", sec); next }
+    sec != "pending_forward_patches" && sec != "backfilled_legacy_versions" { next }
+    /^  - version:/ {
+      if (ver != "" && st == "applied") print ver
+      ver = $0; sub(/^[^"]*"/, "", ver); sub(/".*/, "", ver); st = ""; next
+    }
+    /^    status:/ { st = $0; sub(/^[^:]*:[[:space:]]*/, "", st); sub(/[[:space:]]+$/, "", st) }
+    END { if (ver != "" && st == "applied") print ver }
+  ' "$MANIFEST_FILE")"
+fi
+
+# 返回 0 表示该版本已在 manifest 登记为「补投已应用」。
+in_manifest_applied() {
+  local v="$1"
+  [[ -n "$v" && -n "$MANIFEST_APPLIED_VERSIONS" ]] || return 1
+  grep -qx -- "$v" <<<"$MANIFEST_APPLIED_VERSIONS"
+}
+
 # Counters and collectors
 ERRORS=0
 WARNINGS=0
@@ -293,7 +322,7 @@ for dir in "${MIGRATION_DIRS[@]}"; do
   if (( ${#ordered_versions[@]} > 0 )); then
     for version in "${ordered_versions[@]}"; do
       if [[ -n "$prev_version" ]] && (( 10#$version <= 10#$prev_version )); then
-        if in_baseline "$version"; then
+        if in_baseline "$version" || in_manifest_applied "$version"; then
           BASELINE_ORDER=$((BASELINE_ORDER + 1))
         else
           ORDER_ISSUES+=("$dir: $version <= previous ($prev_version)")
