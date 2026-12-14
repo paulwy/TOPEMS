@@ -43,6 +43,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
 const WEB = path.join(ROOT, 'apps/web');
 const API_DIR = path.join(WEB, 'src/api');
+// 扫描面是整个 src，不只是 src/api：页面/组件里直接 `apiClient.xxx.get(...)` 的调用
+// 同样会 404，只扫 api 层等于给这些调用开了后门（实测 55 条，其中 1 条真的是 405）。
+const SRC_DIR = path.join(WEB, 'src');
 const RUNTIME = path.join(WEB, 'src/config/runtime.ts');
 
 function arg(name, dflt = null) {
@@ -94,9 +97,9 @@ function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
-      if (e.name === '__tests__' || e.name === 'node_modules') continue;
+      if (e.name === '__tests__' || e.name === 'node_modules' || e.name === '__mocks__') continue;
       walk(p, out);
-    } else if (/\.(ts|tsx)$/.test(e.name)) out.push(p);
+    } else if (/\.(ts|tsx)$/.test(e.name) && !/\.(test|spec|stories)\./.test(e.name)) out.push(p);
   }
   return out;
 }
@@ -466,7 +469,7 @@ async function main() {
 
   // namespace 必须有 baseURL：解析不到的命名空间不能静默跳过——那等于这块调用从没被量过
   //（`apiClient.masterData` 曾因 runtime.ts 用 kebab-case `master-data` 而整体漏量 256 条）。
-  const files = walk(API_DIR);
+  const files = walk(SRC_DIR);
   const { genericKeys, synth } = resolveFactoryCalls(files);
   const calls = [];
   const unresolvedNs = [];
@@ -550,7 +553,7 @@ async function main() {
     : Object.keys(byNs).filter((k) => byNs[k].missing > 0);
 
   console.log(`契约对账  spec=${SPEC_SRC}`);
-  console.log(`扫描 ${files.length} 个前端 api 文件，抓到 ${calls.length} 条静态可解析调用`);
+  console.log(`扫描 ${files.length} 个前端文件，抓到 ${calls.length} 条静态可解析调用`);
   console.log(
     `匹配 ${ok.length}，未登记缺口 ${missing.length}，已登记缺口 ${gapList.length}，已知桩豁免 ${stubbed.length}` +
       (unresolvedNs.length ? `，命名空间未解析 ${unresolvedNs.length}` : '') +
