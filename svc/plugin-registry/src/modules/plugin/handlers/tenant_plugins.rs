@@ -150,7 +150,7 @@ pub async fn list_tenant_plugins(
             );
         }
     };
-    let installations: Vec<TenantPluginWithDetails> = sqlx::query_as(
+    let installations: Vec<TenantPluginWithDetails> = match sqlx::query_as(
         r#"
         SELECT
             tp.id, tp.tenant_id, tp.plugin_id, tp.installed_version, tp.is_active,
@@ -171,10 +171,16 @@ pub async fn list_tenant_plugins(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "installations 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("installations 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load installations",
+            );
+        }
+    };
 
     if let Err(e) = scope.commit().await {
         tracing::warn!(error = %e, "插件读事务提交失败");
@@ -195,7 +201,10 @@ pub async fn list_tenant_plugins(
     get,
     security(("BearerAuth" = ["plugin-registry:read"])),
     path = "/api/plugin/tenant/my/plugins",
-    responses((status = 200, description = "list_my_plugins OK")),
+    responses(
+        (status = 200, description = "list_my_plugins OK"),
+        (status = 500, description = "查询失败（不再把库错误伪装成空列表）")
+    ),
     tag = "tenant_plugins"
 )]
 pub async fn list_my_plugins(
@@ -234,7 +243,7 @@ pub async fn list_my_plugins(
             );
         }
     };
-    let installations: Vec<TenantPluginWithDetails> = sqlx::query_as(
+    let installations: Vec<TenantPluginWithDetails> = match sqlx::query_as(
         r#"
         SELECT
             tp.id, tp.tenant_id, tp.plugin_id, tp.installed_version, tp.is_active,
@@ -251,10 +260,16 @@ pub async fn list_my_plugins(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "installations 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("installations 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load installations",
+            );
+        }
+    };
 
     if let Err(e) = scope.commit().await {
         tracing::warn!(error = %e, "插件读事务提交失败");
@@ -583,7 +598,7 @@ async fn uninstall_plugin_inner(
         }
     };
 
-    let dependent_plugins: Vec<String> = sqlx::query_scalar(
+    let dependent_plugins: Vec<String> = match sqlx::query_scalar(
         r#"
         SELECT p.code FROM core.core_plugins p
         JOIN iam.core_tenant_plugins tp ON tp.plugin_id = p.id
@@ -598,10 +613,16 @@ async fn uninstall_plugin_inner(
     .bind(&plugin_code)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "dependent_plugins 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("dependent_plugins 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load dependent_plugins",
+            );
+        }
+    };
 
     if !dependent_plugins.is_empty() && req.uninstall_tier != UninstallTier::Disable {
         let _ = scope.rollback().await;
@@ -1238,7 +1259,7 @@ pub async fn get_available_plugins(
         }
     };
 
-    let plugins: Vec<Plugin> = sqlx::query_as(
+    let plugins: Vec<Plugin> = match sqlx::query_as(
         "SELECT id, code, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE is_published = true AND ($2::text IS NULL OR category = $2) AND ($3::text IS NULL OR (name ILIKE $3 OR description ILIKE $3)) ORDER BY is_featured DESC, install_count DESC LIMIT 50",
     )
     .bind(locale)
@@ -1246,10 +1267,16 @@ pub async fn get_available_plugins(
     .bind(search_pattern.as_deref())
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "plugins 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("plugins 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load plugins",
+            );
+        }
+    };
 
     let mut result: Vec<PluginWithStatus> = Vec::new();
 
