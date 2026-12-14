@@ -16,6 +16,28 @@ function renderCostCell(row: Record<string, unknown>, field: string) {
   return `¥${Number(val).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
 }
 
+export function getInventoryAmount(row: Record<string, unknown>): number | null {
+  const rawAmount = row.total_amount ?? row.total_cost;
+  if (rawAmount !== undefined && rawAmount !== null && rawAmount !== '') {
+    const amount = Number(rawAmount);
+    return Number.isFinite(amount) ? amount : null;
+  }
+
+  const quantity = Number(row.quantity);
+  const unitPrice = Number(row.unit_price ?? row.unit_cost);
+  if (Number.isFinite(quantity) && Number.isFinite(unitPrice) && quantity > 0 && unitPrice > 0) {
+    return quantity * unitPrice;
+  }
+
+  return null;
+}
+
+function renderInventoryAmountCell(row: Record<string, unknown>) {
+  const amount = getInventoryAmount(row);
+  if (amount === null) return '-';
+  return `¥${amount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
+}
+
 function renderStockStatusCell(row: Record<string, unknown>) {
   const quantity = Number(row.quantity) || 0;
   const safetyStock = Number(row.safety_stock) || 0;
@@ -201,13 +223,12 @@ export const inventorySchema: EntitySchema = {
         renderCostCell(row, 'unit_price'),
     },
     {
-      name: 'total_cost',
+      name: 'total_amount',
       label: i18n.t('schema:erp.inventory.total_cost.label'),
       type: 'number',
       readonly: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>, _index: number) =>
-        renderCostCell(row, 'total_cost'),
+      renderCell: (row: Record<string, unknown>, _index: number) => renderInventoryAmountCell(row),
     },
     {
       name: 'batch_no',
