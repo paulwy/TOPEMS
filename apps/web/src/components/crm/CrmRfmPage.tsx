@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Box, Button, Chip, TextField, MenuItem, Tooltip, useTheme } from '@mui/material';
 import { Activity, Layers, RefreshCw, TrendingUp, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { rfmApi } from '@/api/crm';
 import type { RfmConfig, RfmRecord, RfmSegment, SegmentStats } from '@/api/crm';
 import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
+import { getRfmSegmentLabel } from './rfmSegmentLabels';
 import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
 import type {
   StatCard,
@@ -34,15 +35,6 @@ const CrmRfmPage: React.FC = () => {
     hibernating: theme.palette.text.secondary,
     lost: theme.palette.grey[600],
   };
-
-  const getSegmentLabel = useCallback(
-    (segment: RfmSegment, fallback?: string) => {
-      const labelKey = `crm.rfm.segment_labels.${segment}`;
-      const translated = t(labelKey);
-      return translated && translated !== labelKey ? translated : fallback || segment;
-    },
-    [t]
-  );
 
   // RFM 分析配置
   const [periodDays, setPeriodDays] = useState(365);
@@ -241,7 +233,7 @@ const CrmRfmPage: React.FC = () => {
         data: segments.map((s) => ({
           segment: (
             <Chip
-              label={getSegmentLabel(s.segment, s.label)}
+              label={getRfmSegmentLabel(t, s.segment, s.label)}
               size='small'
               sx={{
                 bgcolor: `${segmentColors[s.segment]}20`,
@@ -270,7 +262,7 @@ const CrmRfmPage: React.FC = () => {
           rfm_score: r.rfm_score.toFixed(2),
           segment: (
             <Chip
-              label={getSegmentLabel(r.segment)}
+              label={getRfmSegmentLabel(t, r.segment)}
               size='small'
               variant='outlined'
               sx={{
@@ -284,15 +276,7 @@ const CrmRfmPage: React.FC = () => {
       },
     ],
 
-    [
-      segments,
-      records,
-      segmentsQuery.isLoading,
-      recordsQuery.isLoading,
-      t,
-      segmentColors,
-      getSegmentLabel,
-    ]
+    [segments, records, segmentsQuery.isLoading, recordsQuery.isLoading, t, segmentColors]
   );
 
   const customToolbar = (
