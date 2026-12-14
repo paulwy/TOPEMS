@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -73,8 +74,14 @@ ENUM_SQL = (
     "order by c.table_schema, c.table_name, c.column_name")
 
 
+def _db() -> str:
+    """目标库连接串：默认 dbname=topems_prod 快照，可用 TOPEMS_STATUS_DB 换成已到 head 的库
+    （libpq 连接串，例：'host=127.0.0.1 dbname=topems user=topems'）。"""
+    return os.environ.get('TOPEMS_STATUS_DB', 'dbname=topems_prod')
+
+
 def psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+    r = subprocess.run(['psql', '-d', _db(), '-tAc', sql],
                        capture_output=True, text=True)
     if r.returncode != 0:
         raise SystemExit(f'psql 失败：{r.stderr.strip()}\n{sql}')
@@ -331,21 +338,20 @@ def render_migration(cols: list[dict], batch: str) -> str:
 
 
 def live_tables() -> set[str]:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc',
-                        "select n.nspname||'.'||c.relname from pg_class c "
-                        "join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p')"],
-                       capture_output=True, text=True)
-    return {l.strip() for l in r.stdout.splitlines() if l.strip()}
+    # 走 psql()，连不上就显式报错：以前这里 capture_output 吞掉 psql 失败，
+    # 返回空集合 → 候选列被整批过滤掉 → 报「没有可落地的列」，把环境问题说成口径问题。
+    out = psql("select n.nspname||'.'||c.relname from pg_class c "
+               "join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p')")
+    return {l.strip() for l in out.splitlines() if l.strip()}
 
 
 def applied() -> set[str]:
-    sql = ("select c.relnamespace::regnamespace||'.'||c.relname||'.'||a.attname "
-           "from pg_constraint con "
-           "join pg_class c on c.oid=con.conrelid "
-           "join pg_attribute a on a.attrelid=c.oid and a.attnum=con.conkey[1] "
-           "where con.conname like '%\\_sc' and con.convalidated")
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql], capture_output=True, text=True)
-    return {l.strip() for l in r.stdout.splitlines() if l.strip()}
+    out = psql("select c.relnamespace::regnamespace||'.'||c.relname||'.'||a.attname "
+               "from pg_constraint con "
+               "join pg_class c on c.oid=con.conrelid "
+               "join pg_attribute a on a.attrelid=c.oid and a.attnum=con.conkey[1] "
+               "where con.conname like '%\\_sc' and con.convalidated")
+    return {l.strip() for l in out.splitlines() if l.strip()}
 
 
 def selftest() -> int:
