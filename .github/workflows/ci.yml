@@ -3806,6 +3806,7 @@ jobs:
       - desktop-build
       - changelog-gate
       - error-silent-gate
+      - api-contract-gate
       - gate-selftest
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     steps:
@@ -4148,6 +4149,36 @@ jobs:
           print('✅ 环境一致性检查通过（YAML / 工具链 / target-dir / 门禁脚本）')
           PYEOF
 
+  # 前端调用 ↔ OpenAPI spec 对账：contract-gate（pre-commit）对的是后端 live 路由，
+  # 这里对的是「文档承诺」——路由存在但 spec 没收录，前端照文档写出来照样 404。
+  # 秒级、离线、只看仓库内文件（docs/api/openapi.json + apps/web/src/api/**）。
+  # 判据见 scripts/ci/api-contract.mjs：命名空间解析不到即红（曾整块漏量 256 条）、
+  # 缺口台账条目不再命中即红、尺子自带 --selftest。
+  api-contract-gate:
+    name: API Contract Gate (web call ↔ OpenAPI spec)
+    needs: changes
+    if: (needs.changes.outputs.api_audit == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
+        with:
+          mirror: https://npmmirror.com/mirrors/node
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: Run api-contract (selftest + fail-on-missing + fail-on-stale)
+        run: |
+          set -e
+          node scripts/ci/api-contract.mjs --selftest
+          node scripts/ci/api-contract.mjs --fail-on-missing --fail-on-stale
+
   # ==========================================================================
   # [K25 · run 收敛锚点] 已合并 PR 的 CI run 长期不收敛为 completed 会占并发槽，
   # 挤压后续 Rust/DB 重作业调度（见 docs/database/known-gate-defects.md K25）。
@@ -4175,6 +4206,7 @@ jobs:
       - frontend-gate
       - i18n-quality-gate
       - error-silent-gate
+      - api-contract-gate
       - gate-selftest
       - environment-check
     # [2026-12-11] 挪到托管 runner：ci-fast 是分支保护的 required check，是整条 run 的

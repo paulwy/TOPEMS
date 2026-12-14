@@ -1679,6 +1679,19 @@ pre-push:
         fi
         bash scripts/dev/domain-probe.sh
 
+    # [Gate AC] 前端调用 ↔ OpenAPI spec 对账（秒级、离线）
+    # contract-gate 对的是「后端 live 路由」，本门禁对的是「文档承诺」：两者分开，
+    # 因为路由存在但 spec 没收录同样会让前端照着文档写出 404。
+    # 2026-12-14 起判据补三处静默失效：
+    #   ① runtime.ts 用 kebab-case（master-data）、apiClient 属性是 camelCase（masterData），
+    #      缺别名时 256 条调用在 `if (!prefix) continue` 处被整块跳过；现在解析不到即判红。
+    #   ② 缺口台账（api-contract-missing-allowlist.json）登记过却不再命中 → 判红，修好即删条目。
+    #   ③ 尺子自身带 --selftest（gate-selftest-coverage 要求）。
+    api-contract:
+      tags: contract api gates
+      glob: '{apps/web/src/api/**,apps/web/src/config/runtime.ts,docs/api/openapi.json,scripts/ci/api-contract*.mjs,scripts/ci/openapi-known-stubs.json}'
+      run: node scripts/ci/api-contract.mjs --fail-on-missing --fail-on-stale
+
     # [Gate DC] decode 契约扫描（W6-D）：交叉比对列目录与 Rust 动态解码类型
     # 输入优先级：PROD_COLS_CATALOG（显式覆盖，可指向 /tmp）> 仓库快照
     #             scripts/ci/data/prod_cols.psv > /tmp/prod_cols.psv（兼容旧路径）。

@@ -195,6 +195,10 @@ run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci
 # 「把业务红重试成绿」或「该自愈的照样红」，两种都得在这里先证一遍。
 run "pnpm store 自愈（坏 store 重试一次 / 业务红不重试）" bash scripts/ci/pnpm-install-retry.sh --selftest
 
+# 前端契约尺子：它的三层判据（路径归一 / 命名空间解析 / 台账失效）错了都不会报错，
+# 只会「一条都不缺」地放行，必须自证。
+run "前端调用 ↔ OpenAPI 对账尺子" node scripts/ci/api-contract.mjs --selftest
+
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
 
