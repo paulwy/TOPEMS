@@ -915,7 +915,7 @@ pub async fn get_dashboard_charts(
         ChartKind::Inventory => {
             sqlx::query(only_own_schema_query!(
                 "mobile",
-                "SELECT scanned_at::date AS d, COUNT(*) AS count FROM mobile.mobile_scan_records \
+                "SELECT scanned_at::date AS d, COUNT(*) AS count FROM mobile.scan_records \
                  WHERE scanned_at >= $1 AND scanned_at < $2 GROUP BY d ORDER BY d"
             ))
             .bind(start)
