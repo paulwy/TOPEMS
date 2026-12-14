@@ -215,17 +215,56 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 
 **实测**：修前 `04:38:55 / 04:53:56 / 05:08:55 / 05:23:56 / 05:38:55` 每 15 分钟一次；修后连续 21 分钟 `Shutting down runner listener` 计数为 0，8 个 `Listening for Jobs` 未再重连，同分支的 `Rust Lint`、`Gate L`、`Migration Up-Down-Up`、`Security Scan`、`Frontend Gate` 由必红转绿。
 
-## 八、验收
+## 八、sccache 的两个自建宿主坑：拉不到 tarball、服务端环境漂移
+
+自建宿主没有 GitHub 出口，而 **sccache 有两处依赖运行时环境**，两处都会把 Rust 作业压成 `exit code 101`，且换台机器就绿，极易误判成代码或工具链问题。
+
+**坑 A｜`mozilla-actions/sccache-action` 每次都去 releases 拉 tarball。** 宿主上 `/usr/local/bin/sccache` 明明已经 0.21.0，action 仍从 `github.com/mozilla/sccache/releases` 下载，在无出口网段上重试 26 分钟后以
+
+```
+try to setup sccache version: v0.21.0
+socket hang up
+connect ETIMEDOUT 140.82.113.4:443
+##[error]connect ETIMEDOUT 140.82.113.4:443
+```
+
+收场（job 151560964116 实证）。**修法**：`setup-rust` 里把 action 限定在 `runner.environment != 'self-hosted'`，自建宿主改走「存在性 + 版本校验」，缺了就红在一行明确的提示上，而不是红在 26 分钟后的网络超时。
+
+**坑 B｜sccache 服务端是常驻进程，`SCCACHE_DIR` 固定在启动它的那个 job 的环境里。** 早先某个 job 用 `/opt/gh/sccache`（root 属主）拉起服务端后，同机后续所有 job 都连这个旧服务端，编译 C/汇编依赖时：
+
+```
+cargo:warning=sccache: error: failed to create directory `/opt/gh/sccache/preprocessor`: Permission denied (os error 13)
+exit status: 254  →  cargo exit 101
+```
+
+换台机器立刻绿（job 151582428746 落在 `topems-ws07-02`）。**修法两层**：
+
+1. 宿主侧一次性：`sccache --stop-server` 让服务端按当前环境重建，`chown` 掉历史遗留目录；
+2. `setup-rust` 加「服务端守卫」：读 `/proc/<pid>/environ` 里现役服务端的 `SCCACHE_DIR`，与本次 job 想要的不一致才 `--stop-server`。**只在漂移时重启**，避免打断同机并发 lane 正在进行的编译。
+
+**判据**（两条同时出现即可定性，不必翻全量日志）：
+
+```bash
+gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|preprocessor|exit code 101"
+```
+
+- 有 `ETIMEDOUT 140.82.113.4:443` 且时间戳离 job 结束约 26 分钟 → 坑 A；
+- 有 `failed to create directory .*preprocessor.* Permission denied` → 坑 B。
+
+**排查顺手要看的**：`pgrep -u $(id -u) -x sccache` 拿到 PID 后，`tr '\0' '\n' < /proc/<pid>/environ | grep SCCACHE_DIR` 看现役服务端到底在用哪个目录 —— 这一条比任何日志都直接。
+
+## 九、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；
 - 两个 runner 并发跑前端 job，全程无 `setup-pnpm… No such file or directory`；
 - runner 被 kill 后 30 秒内回到 `online`；连续 24 小时无 `SocketException (125)` 导致的长时 offline；
 - `runner-health-guard.sh` 在全部 offline 场景返回 `1`、在缺 token 场景返回 `2`（可用 `GH_TOKEN=invalid` 自测）；
 - `find -H /home/tykj/toolcache -not -user tykj | wc -l` 在 WS04/WS09 长期为 0，且手工造一个 root 属主目录后 3 分钟内被改回 `tykj:tykj`；
+- Rust 作业的自建宿主 lane 里，`sccache --show-stats` 的 SCCACHE_DIR 与 `$HOME/.cache/sccache` 一致；同一宿主连续 3 个 Rust job 无 `preprocessor ... Permission denied` 与 `sccache-action ... ETIMEDOUT`；
 - 仓库工作区不再出现 `undefined/` 目录，workflow 里不存在 job 级 `env` 引用 `runner` / `job` 上下文（`grep -n 'env:' -A5 .github/workflows/*.yml` 抽查即可，误写会让整条 workflow 0 秒失效）；
 - 跑 WSL 的宿主连续 24 小时 `grep -c 'Shutting down runner listener'` 为 0，且 Windows 侧计划任务的重复周期里没有 `-u root` 的临时 `wsl.exe` 会话。
 
-## 九、仍不做
+## 十、仍不做
 
 - 不引入独立 PG 服务器或共享数据库实例（改变 job 隔离语义，另案）；
 - 不改分支保护 / required checks（当前 contexts 为空是有意为之，避免基础设施抖动卡合并）；
