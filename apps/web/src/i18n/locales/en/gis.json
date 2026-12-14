@@ -578,6 +578,7 @@
       "evidence_invalid_json": "Evidence is not valid JSON",
       "evidence_not_array": "Evidence must be a JSON array",
       "evidence_bad_item": "Each item needs local_id, title, evidence_type, position, recorded_by, recorded_at",
+      "evidence_recorded_by_invalid": "recorded_by must be a UUID",
       "upload_failed": "Upload failed",
       "fill_template": "Fill template",
       "evidence_sample_title": "Factory north gate inspection",
