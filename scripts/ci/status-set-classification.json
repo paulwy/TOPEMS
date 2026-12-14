@@ -1,6 +1,6 @@
 {
   "description": "状态值集分类（机器生成，勿手改）：按「等值映射」规则由 check-status-enums.mjs --update-classification 重算——值集与某基元的值完全一致才归该基元，否则 primitive=null（业务专用，不提炼、不新造基元）。一个基元只能对应一个值集。",
-  "set_count": 113,
+  "set_count": 114,
   "sets": {
     ",|active,inactive,deleted": {
       "primitive": null,
@@ -503,6 +503,12 @@
       "primitive": null,
       "tables": [
         "mes.production_schedules.status"
+      ]
+    },
+    "cancelled|confirmed|tentative": {
+      "primitive": null,
+      "tables": [
+        "mobile.oa_calendar_events.status"
       ]
     },
     "cancelled|draft|issued|overdue|paid": {

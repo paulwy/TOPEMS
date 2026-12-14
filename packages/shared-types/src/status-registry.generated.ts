@@ -333,6 +333,7 @@ export const STATUS_CONSTRAINTS = {
     'sent',
   ],
   'mobile.mobile_tasks.status': ['cancelled', 'completed', 'in_progress', 'on_hold', 'pending'],
+  'mobile.oa_calendar_events.status': ['cancelled', 'confirmed', 'tentative'],
   'mobile.push_notifications.status': ['cancelled', 'failed', 'pending', 'sent'],
   'pdm.pdm_configurations.status': ['active', 'archived', 'draft'],
   'pdm.pdm_master_data_refs.status': ['active', 'archived', 'inactive'],

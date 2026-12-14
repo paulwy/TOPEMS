@@ -1694,6 +1694,20 @@
     },
     {
       "schema": "mobile",
+      "table": "oa_calendar_events",
+      "constraint": "ck_oa_calendar_events_status_sc",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "cancelled",
+        "confirmed",
+        "tentative"
+      ],
+      "definition": "CHECK ((status = ANY (ARRAY['confirmed'::text, 'tentative'::text, 'cancelled'::text])))"
+    },
+    {
+      "schema": "mobile",
       "table": "push_notifications",
       "constraint": "ck_push_notifications_status_standard",
       "columns": [

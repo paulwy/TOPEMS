@@ -70,6 +70,8 @@ pub struct OaCalendarEvent {
     pub is_reminder: bool,
     pub reminder_minutes: Option<i32>,
     pub color: Option<String>,
+    pub status: String,
+    pub organizer_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -92,6 +94,33 @@ pub struct CreateCalendarEventRequest {
     #[serde(alias = "reminderMinutes")]
     pub reminder_minutes: Option<i32>,
     pub color: Option<String>,
+    /// 参会人（移动端 Event.attendees）；创建时一并写入 mobile.oa_calendar_attendees。
+    #[serde(alias = "attendeeIds", alias = "attendees")]
+    pub attendee_ids: Option<Vec<String>>,
+}
+
+/// 日程状态值集（与迁移 CHECK ck_oa_calendar_events_status_sc 一致）。
+const CALENDAR_STATUSES: [&str; 3] = ["confirmed", "tentative", "cancelled"];
+
+/// 解析参会人 UUID 列表：任一非法直接报错（调用方转 400），不做静默丢弃。
+fn parse_attendee_ids(raw: Option<&Vec<String>>) -> Result<Vec<Uuid>, String> {
+    let Some(values) = raw else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::with_capacity(values.len());
+    for value in values {
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        match Uuid::parse_str(trimmed) {
+            Ok(id) => out.push(id),
+            Err(e) => return Err(format!("attendee_ids 含非法用户 ID（{trimmed}）：{e}")),
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    Ok(out)
 }
 
 #[derive(Debug, Deserialize)]
@@ -102,6 +131,7 @@ pub struct CalendarEventQuery {
     pub end_date: Option<String>,
     #[serde(alias = "eventType", alias = "type")]
     pub r#type: Option<String>,
+    pub status: Option<String>,
     pub page: Option<i64>,
     #[serde(alias = "pageSize")]
     pub page_size: Option<i64>,
@@ -692,6 +722,12 @@ pub async fn list_calendar_events(
         }
     }
     let type_filter = q.r#type.unwrap_or_default();
+    let status_filter = q.status.unwrap_or_default();
+    if !status_filter.is_empty() && !CALENDAR_STATUSES.contains(&status_filter.as_str()) {
+        return ApiResponse::bad_request(
+            "status 取值非法，可选值：confirmed / tentative / cancelled",
+        );
+    }
     let page = q.page.unwrap_or(1).max(1);
     let page_size = q
         .page_size
@@ -705,12 +741,14 @@ pub async fn list_calendar_events(
          WHERE tenant_id = $1 AND deleted_at IS NULL \
            AND ($2::date IS NULL OR start_time::date >= $2) \
            AND ($3::date IS NULL OR start_time::date <= $3) \
-           AND ($4::text = '' OR type = $4)"
+           AND ($4::text = '' OR type = $4) \
+           AND ($5::text = '' OR status = $5)"
     ))
     .bind(tenant_ctx.tenant)
     .bind(start_date)
     .bind(end_date)
     .bind(&type_filter)
+    .bind(&status_filter)
     .fetch_one(&mut scope)
     .await
     {
@@ -726,12 +764,14 @@ pub async fn list_calendar_events(
                AND ($2::date IS NULL OR start_time::date >= $2) \
                AND ($3::date IS NULL OR start_time::date <= $3) \
                AND ($4::text = '' OR type = $4) \
-             ORDER BY start_time ASC LIMIT $5 OFFSET $6"
+               AND ($5::text = '' OR status = $5) \
+             ORDER BY start_time ASC LIMIT $6 OFFSET $7"
         ))
         .bind(tenant_ctx.tenant)
         .bind(start_date)
         .bind(end_date)
         .bind(&type_filter)
+        .bind(&status_filter)
         .bind(page_size)
         .bind(offset)
         .fetch_all(&mut scope)
@@ -1030,6 +1070,7 @@ pub struct MyEventsParams {
 pub async fn list_my_events(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
     Query(params): Query<MyEventsParams>,
 ) -> ApiResponse<serde_json::Value> {
     // 数据库作用域（事务级 search_path）。
@@ -1054,16 +1095,26 @@ pub async fn list_my_events(
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
-
+    let user_id = match claims.user_id() {
+        Ok(id) => id,
+        Err(_) => return ApiResponse::unauthorized("登录凭证缺少有效用户标识"),
+    };
+    // 「我的日程」= 我创建的（organizer_id）+ 我参与的（参会人表），不再返回全租户事件。
     // `total` 必须是同口径总行数，而不是「本页条数」——否则前端分页器永远只有 1 页。
     let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "mobile",
         "SELECT COUNT(*)::bigint FROM mobile.oa_calendar_events \
          WHERE tenant_id = $1 AND deleted_at IS NULL \
-           AND ($2::text = '' OR start_time::date >= $2::date) \
-           AND ($3::text = '' OR start_time::date <= $3::date)"
+           AND (organizer_id = $2 OR EXISTS ( \
+                 SELECT 1 FROM mobile.oa_calendar_attendees a \
+                  WHERE a.event_id = mobile.oa_calendar_events.id \
+                    AND a.tenant_id = mobile.oa_calendar_events.tenant_id \
+                    AND a.user_id = $2)) \
+           AND ($3::text = '' OR start_time::date >= $3::date) \
+           AND ($4::text = '' OR start_time::date <= $4::date)"
     ))
     .bind(tenant_ctx.tenant)
+    .bind(user_id)
     .bind(&start_filter)
     .bind(&end_filter)
     .fetch_one(&mut scope)
@@ -1078,11 +1129,17 @@ pub async fn list_my_events(
             "mobile",
             "SELECT * FROM mobile.oa_calendar_events \
              WHERE tenant_id = $1 AND deleted_at IS NULL \
-               AND ($2::text = '' OR start_time::date >= $2::date) \
-               AND ($3::text = '' OR start_time::date <= $3::date) \
-             ORDER BY start_time DESC LIMIT $4 OFFSET $5"
+               AND (organizer_id = $2 OR EXISTS ( \
+                     SELECT 1 FROM mobile.oa_calendar_attendees a \
+                      WHERE a.event_id = mobile.oa_calendar_events.id \
+                        AND a.tenant_id = mobile.oa_calendar_events.tenant_id \
+                        AND a.user_id = $2)) \
+               AND ($3::text = '' OR start_time::date >= $3::date) \
+               AND ($4::text = '' OR start_time::date <= $4::date) \
+             ORDER BY start_time DESC LIMIT $5 OFFSET $6"
         ))
         .bind(tenant_ctx.tenant)
+        .bind(user_id)
         .bind(&start_filter)
         .bind(&end_filter)
         .bind(page_size)
@@ -1108,7 +1165,7 @@ pub async fn list_my_events(
     __mobile_response
 }
 
-/// 我参与的事件（前端 GET /schedule/events/attending → 空列表占位，需 attendees 表）
+/// 我参与的事件（前端 GET /schedule/events/attending）
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mobile:read"])),
@@ -1120,8 +1177,99 @@ pub async fn list_my_events(
         (status = 404, description = "Not found")
     )
 )]
-pub async fn list_attending_events() -> ApiResponse<Vec<OaCalendarEvent>> {
-    ApiResponse::success(Vec::new(), "ok")
+pub async fn list_attending_events(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<MyEventsParams>,
+) -> ApiResponse<serde_json::Value> {
+    // 数据库作用域（事务级 search_path）。
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库作用域创建失败");
+    };
+    // 复用请求级 RLS 事务并叠加事务级 search_path（提交/回滚由 tenant_middleware 负责）
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("数据库作用域创建失败: {}", e);
+            return ApiResponse::server_error("数据库作用域创建失败");
+        }
+    };
+    let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
+        return ApiResponse::server_error("RLS context missing: 无租户上下文");
+    };
+    let user_id = match claims.user_id() {
+        Ok(id) => id,
+        Err(_) => return ApiResponse::unauthorized("登录凭证缺少有效用户标识"),
+    };
+    let page = params.page.unwrap_or(1).max(1);
+    let page_size = params
+        .page_size
+        .unwrap_or(CALENDAR_PAGE_SIZE_DEFAULT)
+        .clamp(1, CALENDAR_PAGE_SIZE_MAX);
+    let offset = (page - 1) * page_size;
+    let start_filter = params.start_date.unwrap_or_default();
+    let end_filter = params.end_date.unwrap_or_default();
+
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "mobile",
+        "SELECT COUNT(*)::bigint FROM mobile.oa_calendar_events e \
+         JOIN mobile.oa_calendar_attendees a \
+           ON a.event_id = e.id AND a.tenant_id = e.tenant_id \
+         WHERE e.tenant_id = $1 AND e.deleted_at IS NULL AND a.user_id = $2 \
+           AND ($3::text = '' OR e.start_time::date >= $3::date) \
+           AND ($4::text = '' OR e.start_time::date <= $4::date)"
+    ))
+    .bind(tenant_ctx.tenant)
+    .bind(user_id)
+    .bind(&start_filter)
+    .bind(&end_filter)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
+    };
+
+    let events: Vec<OaCalendarEvent> =
+        match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
+            "mobile",
+            "SELECT e.* FROM mobile.oa_calendar_events e \
+             JOIN mobile.oa_calendar_attendees a \
+               ON a.event_id = e.id AND a.tenant_id = e.tenant_id \
+             WHERE e.tenant_id = $1 AND e.deleted_at IS NULL AND a.user_id = $2 \
+               AND ($3::text = '' OR e.start_time::date >= $3::date) \
+               AND ($4::text = '' OR e.start_time::date <= $4::date) \
+             ORDER BY e.start_time ASC LIMIT $5 OFFSET $6"
+        ))
+        .bind(tenant_ctx.tenant)
+        .bind(user_id)
+        .bind(&start_filter)
+        .bind(&end_filter)
+        .bind(page_size)
+        .bind(offset)
+        .fetch_all(&mut scope)
+        .await
+        {
+            Ok(rows) => rows,
+            Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
+        };
+
+    let __mobile_response = ApiResponse::success(
+        serde_json::json!({
+            "items": events,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+        }),
+        "ok",
+    );
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
+    __mobile_response
 }
 
 /// 更新事件状态（前端 PUT /schedule/events/{id}/status → 占位兜底）
@@ -1141,7 +1289,7 @@ pub async fn update_event_status(
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(payload): Json<serde_json::Value>,
-) -> ApiResponse<()> {
+) -> ApiResponse<OaCalendarEvent> {
     // 数据库作用域（事务级 search_path）。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1159,24 +1307,33 @@ pub async fn update_event_status(
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
-    let status = payload
+    let raw_status = payload
         .get("status")
         .and_then(|v| v.as_str())
-        .unwrap_or("confirmed");
+        .map(str::trim)
+        .filter(|v| !v.is_empty());
+    let Some(status) = raw_status else {
+        return ApiResponse::bad_request("status 必填，可选值：confirmed / tentative / cancelled");
+    };
+    if !CALENDAR_STATUSES.contains(&status) {
+        return ApiResponse::bad_request(
+            "status 取值非法，可选值：confirmed / tentative / cancelled",
+        );
+    }
     let __mobile_response = {
-        match sqlx::query(only_own_schema_query!(
-        "mobile",
-        "UPDATE mobile.oa_calendar_events SET updated_at = NOW() WHERE tenant_id = $1 AND id = $2"
-    ))
+        match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
+            "mobile",
+            "UPDATE mobile.oa_calendar_events SET status = $1, updated_at = NOW() \
+         WHERE tenant_id = $2 AND id = $3 AND deleted_at IS NULL RETURNING *"
+        ))
+        .bind(status)
         .bind(tenant_ctx.tenant)
         .bind(id)
-        .execute(&mut scope)
+        .fetch_optional(&mut scope)
         .await
         {
-            Ok(_) => ApiResponse::success(
-                (),
-                &("事件状态已更新（占位：status=".to_owned() + status + "）"),
-            ),
+            Ok(Some(event)) => ApiResponse::success(event, "事件状态已更新"),
+            Ok(None) => ApiResponse::not_found("事件不存在"),
             Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
         }
     };
@@ -1187,7 +1344,15 @@ pub async fn update_event_status(
     __mobile_response
 }
 
-/// 添加参与者（前端 POST /schedule/events/{id}/attendees → 占位兜底）
+/// 添加参与者入参（前端 `POST /schedule/events/{id}/attendees { userId }`）。
+#[derive(Debug, Deserialize)]
+pub struct AddAttendeeRequest {
+    #[serde(alias = "userId")]
+    pub user_id: String,
+    pub role: Option<String>,
+}
+
+/// 添加参与者（前端 POST /schedule/events/{id}/attendees）
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["mobile:write"])),
@@ -1203,8 +1368,8 @@ pub async fn add_event_attendee(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-    Json(_payload): Json<serde_json::Value>,
-) -> ApiResponse<()> {
+    Json(payload): Json<AddAttendeeRequest>,
+) -> ApiResponse<OaCalendarEvent> {
     // 数据库作用域（事务级 search_path）。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1222,19 +1387,55 @@ pub async fn add_event_attendee(
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
-    let __mobile_response = {
-        match sqlx::query(only_own_schema_query!(
+    let attendee_id = match Uuid::parse_str(payload.user_id.trim()) {
+        Ok(id) => id,
+        Err(e) => {
+            return ApiResponse::bad_request(&format!(
+                "user_id 不是合法用户 ID（{}）：{e}",
+                payload.user_id
+            ))
+        }
+    };
+    let role = payload
+        .role
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .unwrap_or("guest")
+        .to_string();
+    // 事件必须先存在（同租户、未删）：否则 404，而不是往孤儿 event_id 上挂人。
+    // 事件本体在这里取一次，写入成功后直接返回它——写后不再有会失败的读，事务语义干净。
+    let event: OaCalendarEvent = match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
         "mobile",
-        "UPDATE mobile.oa_calendar_events SET updated_at = NOW() WHERE tenant_id = $1 AND id = $2"
+        "SELECT * FROM mobile.oa_calendar_events \
+         WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
     ))
+    .bind(tenant_ctx.tenant)
+    .bind(id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some(event)) => event,
+        Ok(None) => return ApiResponse::not_found("事件不存在"),
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询事件失败", e)),
+    };
+    let __mobile_response = {
+        let insert_outcome = sqlx::query(only_own_schema_query!(
+            "mobile",
+            "INSERT INTO mobile.oa_calendar_attendees (tenant_id, event_id, user_id, role) \
+         VALUES ($1, $2, $3, $4) \
+         ON CONFLICT (event_id, user_id) DO UPDATE SET role = EXCLUDED.role, updated_at = NOW()"
+        ))
         .bind(tenant_ctx.tenant)
         .bind(id)
+        .bind(attendee_id)
+        .bind(&role)
         .execute(&mut scope)
-        .await
-        {
-            Ok(_) => ApiResponse::success((), "参与者已添加（占位实现，待 attendees 表）"),
-            Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
+        .await;
+        if let Err(e) = insert_outcome {
+            return ApiResponse::from(TopemsError::internal("添加参会人失败", e));
         }
+        ApiResponse::success(event, "参与者已添加")
     };
     if let Err(e) = scope.commit().await {
         tracing::error!(error = %e, "OA 事务提交失败");
@@ -1258,8 +1459,8 @@ pub async fn add_event_attendee(
 pub async fn remove_event_attendee(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    axum::extract::Path((id, _user_id)): axum::extract::Path<(Uuid, String)>,
-) -> ApiResponse<()> {
+    axum::extract::Path((id, user_id)): axum::extract::Path<(Uuid, String)>,
+) -> ApiResponse<OaCalendarEvent> {
     // 数据库作用域（事务级 search_path）。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1277,19 +1478,60 @@ pub async fn remove_event_attendee(
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
+    let attendee_id = match Uuid::parse_str(user_id.trim()) {
+        Ok(id) => id,
+        Err(e) => {
+            return ApiResponse::bad_request(&format!("user_id 不是合法用户 ID（{user_id}）：{e}"))
+        }
+    };
     let __mobile_response = {
-        match sqlx::query(only_own_schema_query!(
-        "mobile",
-        "UPDATE mobile.oa_calendar_events SET updated_at = NOW() WHERE tenant_id = $1 AND id = $2"
-    ))
+        // 事件与参会行都在写前判存在：DELETE 之后不再有「非 2xx ⇒ 回滚把删除撤销」的歧义。
+        let event: OaCalendarEvent =
+            match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
+                "mobile",
+                "SELECT * FROM mobile.oa_calendar_events \
+                 WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
+            ))
+            .bind(tenant_ctx.tenant)
+            .bind(id)
+            .fetch_optional(&mut scope)
+            .await
+            {
+                Ok(Some(event)) => event,
+                Ok(None) => return ApiResponse::not_found("事件不存在"),
+                Err(e) => return ApiResponse::from(TopemsError::internal("查询事件失败", e)),
+            };
+        let attendee: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
+            "mobile",
+            "SELECT user_id FROM mobile.oa_calendar_attendees \
+             WHERE tenant_id = $1 AND event_id = $2 AND user_id = $3"
+        ))
         .bind(tenant_ctx.tenant)
         .bind(id)
-        .execute(&mut scope)
+        .bind(attendee_id)
+        .fetch_optional(&mut scope)
         .await
         {
-            Ok(_) => ApiResponse::success((), "参与者已移除（占位实现，待 attendees 表）"),
-            Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(TopemsError::internal("查询参会人失败", e)),
+        };
+        if attendee.is_none() {
+            return ApiResponse::not_found("该用户不是本事件的参会人");
         }
+        let delete_outcome = sqlx::query(only_own_schema_query!(
+            "mobile",
+            "DELETE FROM mobile.oa_calendar_attendees \
+             WHERE tenant_id = $1 AND event_id = $2 AND user_id = $3"
+        ))
+        .bind(tenant_ctx.tenant)
+        .bind(id)
+        .bind(attendee_id)
+        .execute(&mut scope)
+        .await;
+        if let Err(e) = delete_outcome {
+            return ApiResponse::from(TopemsError::internal("移除参会人失败", e));
+        }
+        ApiResponse::success(event, "参与者已移除")
     };
     if let Err(e) = scope.commit().await {
         tracing::error!(error = %e, "OA 事务提交失败");
@@ -1313,6 +1555,7 @@ pub async fn remove_event_attendee(
 pub async fn create_calendar_event(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
     Json(req): Json<CreateCalendarEventRequest>,
 ) -> ApiResponse<OaCalendarEvent> {
     // 数据库作用域（事务级 search_path）。
@@ -1345,11 +1588,17 @@ pub async fn create_calendar_event(
     if end < start || (end == start && !all_day_flag) {
         return ApiResponse::bad_request("end_time 必须晚于 start_time");
     }
+    let attendee_ids = match parse_attendee_ids(req.attendee_ids.as_ref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    // 创建人：token 里的 sub 即 organizer。解析失败不阻断建日程（历史 token 无 sub 的极端情况）。
+    let organizer_id = claims.user_id().ok();
     let __mobile_response = {
-        match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
+        let created = match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
         "mobile",
-        "INSERT INTO mobile.oa_calendar_events (id, tenant_id, title, description, type, start_time, end_time, all_day, location, is_reminder, reminder_minutes, color, created_at, updated_at) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW(),NOW()) RETURNING *"
+        "INSERT INTO mobile.oa_calendar_events (id, tenant_id, title, description, type, start_time, end_time, all_day, location, is_reminder, reminder_minutes, color, organizer_id, created_at, updated_at) \
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NOW(),NOW()) RETURNING *"
     ))
     .bind(id)
     .bind(tenant_ctx.tenant)
@@ -1363,13 +1612,32 @@ pub async fn create_calendar_event(
     .bind(req.is_reminder.unwrap_or(false))
     .bind(req.reminder_minutes)
     .bind(req.color)
+    .bind(organizer_id)
     .fetch_one(&mut scope)
 
     .await
     {
-        Ok(e) => ApiResponse::success(e, "创建成功"),
-        Err(e) => ApiResponse::from(TopemsError::internal("创建失败", e)),
-    }
+        Ok(e) => e,
+        Err(e) => return ApiResponse::from(TopemsError::internal("创建失败", e)),
+    };
+        // 参会人一次 UNNEST 批量落库；重复（同事件同人）幂等跳过。
+        if !attendee_ids.is_empty() {
+            if let Err(e) = sqlx::query(only_own_schema_query!(
+                "mobile",
+                "INSERT INTO mobile.oa_calendar_attendees (tenant_id, event_id, user_id, role) \
+             SELECT $1, $2, uid, 'guest' FROM UNNEST($3::uuid[]) AS uid \
+             ON CONFLICT (event_id, user_id) DO NOTHING"
+            ))
+            .bind(tenant_ctx.tenant)
+            .bind(id)
+            .bind(&attendee_ids)
+            .execute(&mut scope)
+            .await
+            {
+                return ApiResponse::from(TopemsError::internal("参会人写入失败", e));
+            }
+        }
+        ApiResponse::success(created, "创建成功")
     };
     if let Err(e) = scope.commit().await {
         tracing::error!(error = %e, "OA 事务提交失败");
@@ -2336,5 +2604,50 @@ mod mobile_calendar_tests {
         assert_eq!(CALENDAR_PAGE_SIZE_MAX, 100);
         let q: CalendarEventQuery = serde_json::from_str(r#"{"pageSize":5000}"#).unwrap();
         assert_eq!(q.page_size.unwrap_or(20).clamp(1, 100), 100);
+    }
+
+    #[test]
+    fn create_request_accepts_attendees_alias() {
+        let snake: CreateCalendarEventRequest = serde_json::from_str(
+            r#"{"title":"周会","start_time":"2026-12-14T10:00:00Z","end_time":"2026-12-14T11:00:00Z","attendee_ids":["6f1b3e7c-0c1f-4c1e-9c1e-2b1f6a0d9e11"]}"#,
+        )
+        .expect("snake_case 入参必须可解析");
+        assert_eq!(snake.attendee_ids.as_ref().map(Vec::len), Some(1));
+
+        let camel: CreateCalendarEventRequest = serde_json::from_str(
+            r#"{"title":"周会","startTime":"2026-12-14T10:00:00Z","endTime":"2026-12-14T11:00:00Z","attendees":["6f1b3e7c-0c1f-4c1e-9c1e-2b1f6a0d9e11","6f1b3e7c-0c1f-4c1e-9c1e-2b1f6a0d9e11"]}"#,
+        )
+        .expect("移动端 camelCase 入参必须可解析");
+        let parsed = parse_attendee_ids(camel.attendee_ids.as_ref()).expect("合法 UUID");
+        // 排序去重：同一人重复传入只落一行。
+        assert_eq!(parsed.len(), 1);
+    }
+
+    #[test]
+    fn parse_attendee_ids_rejects_invalid_and_skips_blank() {
+        assert!(parse_attendee_ids(None).unwrap().is_empty());
+        let blanks = vec!["  ".to_string(), String::new()];
+        assert!(parse_attendee_ids(Some(&blanks)).unwrap().is_empty());
+        let bad = vec!["not-a-uuid".to_string()];
+        let err = parse_attendee_ids(Some(&bad)).unwrap_err();
+        assert!(err.contains("attendee_ids"), "{err}");
+    }
+
+    #[test]
+    fn calendar_status_values_match_migration_check() {
+        // 必须与迁移 ck_oa_calendar_events_status_sc 的 CHECK 值集一致。
+        assert_eq!(CALENDAR_STATUSES, ["confirmed", "tentative", "cancelled"]);
+        assert!(CALENDAR_STATUSES.contains(&"tentative"));
+        assert!(!CALENDAR_STATUSES.contains(&"pending"));
+    }
+
+    #[test]
+    fn add_attendee_request_accepts_camel_case() {
+        let req: AddAttendeeRequest = serde_json::from_str(
+            r#"{"userId":"6f1b3e7c-0c1f-4c1e-9c1e-2b1f6a0d9e11","role":"required"}"#,
+        )
+        .expect("前端 { userId } 必须可解析");
+        assert_eq!(req.role.as_deref(), Some("required"));
+        assert!(Uuid::parse_str(&req.user_id).is_ok());
     }
 }

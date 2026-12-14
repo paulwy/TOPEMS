@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表
 
-> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-09）。
+> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-14）。
 > 校验：`node scripts/generate-module-service-map.mjs --check`（模块/服务/前缀/schema 任一新增未登记即失败）。
 
 ## 1. 模块 → 服务 → schema
@@ -55,13 +55,13 @@
 | erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 547 |
 | finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 430 |
 | gis | infrastructure | 8071 | gis | `/api/gis` | gis, public | 271 |
-| hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 337 |
+| hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 338 |
 | iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 278 |
 | integration | infrastructure | 8072 | integration | `/api/integration` | integration, public | 264 |
 | lims | quality-rd | 8051 | lims | `/api/lims` | lims, public | 297 |
 | master-data | master-data | 8090 | master-data | `/api/master-data` | master_data, public, scm, srm | 439 |
 | mes | manufacturing | 8030 | mes | `/api/mes` | mes, public, erp | 358 |
-| mobile | infrastructure | 8070 | mobile | `/api/mobile` | mobile, public, iam | 309 |
+| mobile | infrastructure | 8070 | mobile | `/api/mobile` | mobile, public, iam | 310 |
 | monitor | infrastructure | 8095 | monitor | `/api/monitor` | public | 251 |
 | pdm | manufacturing | 8031 | pdm | `/api/pdm` | pdm, public | 272 |
 | plugin-registry | infrastructure | 8096 | plugin-registry | `/api/plugin` | core, public, iam | 292 |

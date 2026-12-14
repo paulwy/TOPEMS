@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T22:30:52.077Z",
+  "generated_at": "2026-12-14T02:27:58.922Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -30,8 +30,8 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/MonitorPage.tsx:122",
             "apps/web/src/components/admin/MonitorPage.tsx:129",
+            "apps/web/src/components/admin/MonitorPage.tsx:136",
             "apps/web/src/components/admin/MonitoringAlertPage.tsx:962"
           ]
         },
@@ -50,7 +50,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/MonitorPage.tsx:230",
+            "apps/web/src/components/admin/MonitorPage.tsx:237",
             "apps/web/src/components/admin/MonitoringAlertPage.tsx:700",
             "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:220"
           ]
@@ -88,8 +88,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:251",
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:422"
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:269",
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:440"
           ]
         },
         {
@@ -106,7 +106,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/MonitorPage.tsx:124"
+            "apps/web/src/components/admin/MonitorPage.tsx:131"
           ]
         },
         {
@@ -114,7 +114,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:250"
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:268"
           ]
         },
         {
@@ -897,7 +897,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardDetailPage.tsx:323",
             "svc/ehs/src/modules/data_sync.rs:534",
-            "svc/ehs/src/modules/hazard.rs:445"
+            "svc/ehs/src/modules/hazard.rs:448"
           ]
         },
         {
@@ -2072,7 +2072,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/CapacityPage.tsx:206",
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:496",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
             "apps/web/src/components/mes/MaterialBOMPage.tsx:200"
           ]
         },
@@ -2286,7 +2286,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:196",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:212",
             "svc/mes/src/modules/equipment_inspection_overall_status.rs:16",
             "svc/mes/src/modules/equipment_inspection_status.rs:16"
           ]
@@ -2296,7 +2296,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:198"
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:214"
           ]
         },
         {
@@ -5522,7 +5522,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:477",
             "svc/communication/src/im_location.rs:684",
-            "svc/communication/src/notification.rs:7256"
+            "svc/communication/src/notification.rs:7290"
           ]
         },
         {
@@ -5567,7 +5567,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1352",
+            "svc/communication/src/mail.rs:1347",
             "svc/communication/src/notification_digest.rs:1081"
           ]
         },
@@ -5584,7 +5584,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/mail.rs:1330"
+            "svc/communication/src/mail.rs:1325"
           ]
         },
         {
@@ -5592,7 +5592,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:6264"
+            "svc/communication/src/notification.rs:6298"
           ]
         },
         {
@@ -5600,7 +5600,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7255"
+            "svc/communication/src/notification.rs:7289"
           ]
         },
         {
@@ -5608,7 +5608,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7257"
+            "svc/communication/src/notification.rs:7291"
           ]
         },
         {
@@ -5652,7 +5652,7 @@
           "samples": [
             "svc/crm/src/modules/audit.rs:361",
             "svc/crm/src/modules/audit.rs:384",
-            "svc/crm/src/modules/contact.rs:851"
+            "svc/crm/src/modules/contact.rs:855"
           ]
         },
         {
@@ -5926,7 +5926,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardDetailPage.tsx:323",
             "svc/ehs/src/modules/data_sync.rs:534",
-            "svc/ehs/src/modules/hazard.rs:445"
+            "svc/ehs/src/modules/hazard.rs:448"
           ]
         },
         {
@@ -7459,7 +7459,7 @@
           "covered": false,
           "samples": [
             "svc/hrm/src/models/attendance.rs:203",
-            "svc/hrm/src/modules/reports.rs:561"
+            "svc/hrm/src/modules/reports.rs:565"
           ]
         },
         {
@@ -7584,7 +7584,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/reports.rs:545"
+            "svc/hrm/src/modules/reports.rs:549"
           ]
         },
         {
@@ -8386,7 +8386,7 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/mes/CapacityPage.tsx:206",
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:496",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
             "apps/web/src/components/mes/MaterialBOMPage.tsx:200"
           ]
         },
@@ -8515,7 +8515,7 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:196",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:212",
             "svc/mes/src/modules/equipment_inspection_overall_status.rs:16",
             "svc/mes/src/modules/equipment_inspection_status.rs:16"
           ]
@@ -10004,7 +10004,7 @@
           "samples": [
             "svc/qms/src/modules/apqp_approval_status.rs:21",
             "svc/qms/src/modules/qms_status.rs:89",
-            "svc/qms/src/modules/quality_issue.rs:722"
+            "svc/qms/src/modules/quality_issue.rs:724"
           ]
         },
         {
@@ -10629,7 +10629,7 @@
           "samples": [
             "svc/scm/src/modules/purchase_requisition_status.rs:37",
             "svc/scm/src/modules/requisition_landing.rs:161",
-            "svc/scm/src/modules/switch_execute.rs:888"
+            "svc/scm/src/modules/switch_execute.rs:882"
           ]
         },
         {
@@ -11065,7 +11065,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1547"
+            "svc/srm/src/modules/supplier.rs:1549"
           ]
         },
         {
@@ -11073,7 +11073,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1680"
+            "svc/srm/src/modules/supplier.rs:1682"
           ]
         },
         {
@@ -11137,7 +11137,7 @@
           "samples": [
             "svc/ticket/src/handlers.rs:2441",
             "svc/ticket/src/handlers.rs:2605",
-            "svc/ticket/src/ticket_ext.rs:1306"
+            "svc/ticket/src/ticket_ext.rs:1424"
           ]
         },
         {
@@ -11278,7 +11278,7 @@
     },
     "unified-core": {
       "value_count": 26,
-      "occurrences": 189,
+      "occurrences": 190,
       "values": [
         {
           "value": "active",
@@ -11322,7 +11322,7 @@
         },
         {
           "value": "success",
-          "count": 14,
+          "count": 15,
           "covered": false,
           "samples": [
             "svc/unified-core/src/models/audit_log.rs:26",
@@ -11335,7 +11335,7 @@
           "count": 12,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/instance.rs:788",
+            "svc/unified-core/src/modules/flow/instance.rs:826",
             "svc/unified-core/src/modules/flow/monitor.rs:435",
             "svc/unified-core/src/modules/flow/monitor.rs:592"
           ]
@@ -11397,7 +11397,7 @@
           "samples": [
             "svc/unified-core/src/modules/doc/models.rs:153",
             "svc/unified-core/src/modules/flow/form.rs:628",
-            "svc/unified-core/src/modules/flow/models.rs:488"
+            "svc/unified-core/src/modules/flow/models.rs:494"
           ]
         },
         {
@@ -11463,7 +11463,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/flow/form_instance.rs:919",
-            "svc/unified-core/src/modules/flow/models.rs:726"
+            "svc/unified-core/src/modules/flow/models.rs:746"
           ]
         },
         {
@@ -11934,6 +11934,6 @@
     "frontend_values": 529,
     "backend_values": 705,
     "uncovered_values": 871,
-    "db_constrained_columns": 174
+    "db_constrained_columns": 175
   }
 }
