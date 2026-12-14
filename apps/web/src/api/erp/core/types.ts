@@ -142,11 +142,17 @@ export interface Inventory {
   reserved_quantity?: number;
   safety_stock?: number;
   max_stock?: number;
+  unit_price?: number;
+  total_amount?: number;
   unit_cost?: number;
   total_cost?: number;
+  location_code?: string;
+  batch_no?: string;
   batch_number?: string;
-  production_date?: string;
+  expire_date?: string;
   expiry_date?: string;
+  status?: string;
+  production_date?: string;
   created_at: string;
   updated_at: string;
 }

@@ -92,6 +92,9 @@ impl FinanceService {
 
             let request = CreateInstanceRequest {
                 workflow_id: wf_id,
+                // submitted_by 是用户名；只有它是 UUID 形态时才能当发起人 id，否则留空交由 Flow 侧兜底。
+                initiator_id: Uuid::parse_str(submitted_by).ok(),
+                tenant_id: Some(tenant_id),
                 title: format!("付款单审批: {}", payment.payment_no),
                 variables: Some(serde_json::json!({
                     "payment_id": payment.id.to_string(),

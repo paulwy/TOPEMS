@@ -151,6 +151,7 @@ run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-ch
 run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-status-generators.py
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 run "菜单全局租户键（零 UUID vs NULL）" node scripts/ci/check-core-menu-tenant.mjs --selftest
+run "K 缺陷登记条目结构（重号/撞编号/缺状态）" node scripts/ci/check-gate-defect-entries.mjs --selftest
 
 # 合并判定脚本：它决定「能不能合」，自证必须进 CI。判定只读 state=，退出码不承载结论；
 # 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。
