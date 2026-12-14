@@ -177,6 +177,8 @@ async fn main() -> anyhow::Result<()> {
             get(modules::pdm_plugin::plugin_health_check),
         )
         .route("/api/health/detailed", get(detailed_health))
+        // 服务间内部属主校验：不走 JWT/权限/模块门，只认 X-Internal-Token（auth_middleware 校验）。
+        .merge(modules::internal::internal_routes())
         .with_state(api_state.clone());
 
     // Protected routes（先 merge 业务路由 + tenant_middleware → build_application 再加 auth/rls/rate_limit）

@@ -142,6 +142,8 @@ async fn submit_approval(
     if let Some(workflow_id) = get_approval_workflow_id() {
         let request = CreateInstanceRequest {
             workflow_id,
+            initiator_id: Uuid::parse_str(&claims.sub).ok(),
+            tenant_id: Some(effective_tenant_id(&ctx, &claims)),
             title: format!("项目审批: {}", project_id),
             variables: Some(serde_json::json!({
                 "project_id": project_id.to_string(),
