@@ -130,7 +130,10 @@ pgrep -fc actions-runner-3/bin          # 只有 2（Listener×2）说明没在�
 
 **症状**：`pnpm install --frozen-lockfile` 打印 `Done in 7.9s`，紧接着 vitest 启动就 `Cannot find native binding`，提示里只有一句「npm 有 optional 依赖的 bug」+ `@rolldown/binding-linux-x64-gnu`，看不出是哪台机器的问题。2026-12-14 WS03（`topems-ws03-03`）上 `Frontend Tests (shard-2/5)` 就是这么红的，30~40 秒结束，看上去像测试失败。
 
-**根因**：vite 8 的原生绑定走 rolldown 的 `optionalDependencies`。当 `node_modules/.modules.yaml` 记着「已装」而虚拟 store 里那条是残的，`pnpm install` 就成了 no-op，缺的绑定永远不补。同一份 lockfile 在别的宿主上是好的，所以只在这一台红。
+**根因（两条，都在这台机器上打过）**：
+
+1. **宿主 node 太旧**——`@rolldown/binding-*` 的 `engines` 是 `^20.19.0 || >=22.12.0`，pnpm 会**按 engines 静默跳过**这些 optionalDependencies。WS03 上 `node v22.11.0` 一个绑定都不装（`pnpm install` 只装 3 个包，`Done in 940ms`）；把宿主 node 升到 `v22.23.5` 后同一份 lockfile 立刻装上 `@rolldown+binding-linux-x64-gnu@1.1.5`。`ci.yml` 里 `setup-node` 带 `if: runner.environment == 'github-hosted'`，自建宿主不参与这一步，于是 CI 直接用宿主 node —— 宿主 node 就是 CI 的 node。
+2. **`node_modules` 自认为装过**——`.modules.yaml` 记着「已装」而虚拟 store 里那条是残的时候，`pnpm install` 是 no-op，缺的绑定永远不补。
 
 **修法**：装完立刻自证一次，缺了强制重链一次，再缺就带主机名报错——`scripts/ci/ensure-native-bindings.mjs`，已接在 `Frontend Tests` 与 `Frontend Coverage` 两个 job 的 `Install dependencies` 之后：
 
