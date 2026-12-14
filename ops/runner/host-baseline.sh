@@ -8,6 +8,8 @@
 #   - WS07 上**根本没装 node**（`node: command not found`），落到它上面的 node 类 job 直接死。
 #   - 两台都出现过 `RPC failed; curl 92/56 … HTTP/2 stream … CANCEL`、`early EOF`
 #     的 clone 失败，是 HTTP/2 在弱链路上的老问题，`http.version=HTTP/1.1` + 大 postBuffer 可解。
+#   - WS07 上还缺 C 编译器：Rust job 编译第一个 build script 就 `error: linker \`cc\` not found`，
+#     Rust Lint / Gate L / Rust Smoke 全跟着红，看上去像代码编不过。
 #
 # 用法（在 runner 宿主的 WSL/终端里跑，root 或 sudo 免密）：
 #   ops/runner/host-baseline.sh --check     # 只读体检，有缺口退 1
@@ -82,6 +84,15 @@ for key in http.version:HTTP/1.1 http.postBuffer:524288000 http.lowSpeedLimit:0 
   if [[ "$got" == "$want" ]]; then ok "$k=$got"; else note "$k=${got:-未设置}（应为 $want）"; fi
 done
 
+echo "== 编译工具链（Rust job 要 cc 链 build script / 二进制）"
+if command -v cc >/dev/null 2>&1 || command -v gcc >/dev/null 2>&1; then
+  ok "cc $(command -v cc 2>/dev/null || command -v gcc)"
+else
+  note "没有 cc/gcc：Rust job 会死在 error: linker \`cc\` not found（看上去像编译失败，其实是宿主缺工具）"
+fi
+if command -v ld >/dev/null 2>&1; then ok "ld 在"; else note "没有 ld（binutils 缺失）"; fi
+if command -v pkg-config >/dev/null 2>&1; then ok "pkg-config 在"; else echo "  · pkg-config 未安装（非硬缺口）：sudo apt-get install -y pkg-config"; fi
+
 echo "== protoc（.github/actions/setup-rust 允许缺席，但缺了会走降级分支）"
 if command -v protoc >/dev/null 2>&1; then
   ok "protoc $(protoc --version 2>/dev/null | awk '{print $2}')"
@@ -117,6 +128,12 @@ if [[ -z "$have_node" ]] || ! ver_ge "${have_node:-0.0.0}" "$NODE_MIN" || [[ "$h
   done
   hash -r
   echo "  → $(node -v)"
+fi
+
+if ! command -v cc >/dev/null 2>&1 && ! command -v gcc >/dev/null 2>&1; then
+  echo "== 安装编译工具链（build-essential + pkg-config）"
+  "$SUDO" env DEBIAN_FRONTEND=noninteractive apt-get install -y -q build-essential pkg-config
+  hash -r
 fi
 
 echo "== 写 git 配置"
