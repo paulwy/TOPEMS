@@ -253,7 +253,8 @@ pub async fn list_rules(
 
     let total = sqlx::query_scalar::<_, i64>(
         r#"SELECT COUNT(*) FROM public.automation_rules
-           WHERE ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
+           WHERE deleted_at IS NULL
+             AND ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
              AND ($2::text IS NULL OR status = $2)"#,
     )
     .bind(&search)
@@ -270,7 +271,8 @@ pub async fn list_rules(
 
     let items = sqlx::query_as::<_, AutomationRule>(
         r#"SELECT * FROM public.automation_rules
-           WHERE ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
+           WHERE deleted_at IS NULL
+             AND ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
              AND ($2::text IS NULL OR status = $2)
            ORDER BY created_at DESC LIMIT $3 OFFSET $4"#,
     )
@@ -321,11 +323,12 @@ pub async fn get_rule(
         }
     };
 
-    let rule: Result<AutomationRule, _> =
-        sqlx::query_as("SELECT * FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_one(&mut scope)
-            .await;
+    let rule: Result<AutomationRule, _> = sqlx::query_as(
+        "SELECT * FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_one(&mut scope)
+    .await;
 
     match rule {
         Ok(v) => ApiResponse::success(v, "查询成功"),
@@ -367,11 +370,12 @@ pub async fn get_rule_by_code(
         }
     };
 
-    let rule: Result<AutomationRule, _> =
-        sqlx::query_as("SELECT * FROM public.automation_rules WHERE code = $1")
-            .bind(&code)
-            .fetch_one(&mut scope)
-            .await;
+    let rule: Result<AutomationRule, _> = sqlx::query_as(
+        "SELECT * FROM public.automation_rules WHERE code = $1 AND deleted_at IS NULL",
+    )
+    .bind(&code)
+    .fetch_one(&mut scope)
+    .await;
 
     match rule {
         Ok(v) => ApiResponse::success(v, "查询成功"),
@@ -480,19 +484,20 @@ pub async fn update_rule(
             ));
         }
     };
-    let exists =
-        match sqlx::query_scalar::<_, i32>("SELECT 1 FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut rls_scope)
-            .await
-        {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(e) => {
-                tracing::error!("查询规则失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal("更新规则失败".to_string()));
-            }
-        };
+    let exists = match sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut rls_scope)
+    .await
+    {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!("查询规则失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("更新规则失败".to_string()));
+        }
+    };
     if !exists {
         return ApiResponse::from(TopemsError::ResourceNotFound("规则不存在".to_string()));
     }
@@ -508,7 +513,7 @@ pub async fn update_rule(
               canvas = COALESCE($8, canvas),
               status = COALESCE($9, status),
               updated_at = NOW()
-           WHERE id = $1 RETURNING *"#,
+           WHERE id = $1 AND deleted_at IS NULL RETURNING *"#,
     )
     .bind(id)
     .bind(&payload.name)
@@ -559,29 +564,36 @@ pub async fn delete_rule(
             ));
         }
     };
-    let exists =
-        match sqlx::query_scalar::<_, i32>("SELECT 1 FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut rls_scope)
-            .await
-        {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(e) => {
-                tracing::error!("查询规则失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal("删除规则失败".to_string()));
-            }
-        };
+    let exists = match sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut rls_scope)
+    .await
+    {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!("查询规则失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("删除规则失败".to_string()));
+        }
+    };
     if !exists {
         return ApiResponse::from(TopemsError::ResourceNotFound("规则不存在".to_string()));
     }
 
-    let result = sqlx::query("DELETE FROM public.automation_rules WHERE id = $1")
-        .bind(id)
-        .execute(&mut rls_scope)
-        .await;
+    // 软删：automation_runs 仍以 rule_id 关联历史运行记录，硬删会让「这条自动化跑过什么」永久断链。
+    // 全平台其余模块（crm/wms/finance/pdm…）删除也都是 UPDATE deleted_at，此处与之对齐。
+    let result = sqlx::query(
+        "UPDATE public.automation_rules SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .execute(&mut rls_scope)
+    .await;
 
     match result {
+        // 存在性检查已在上面按 `deleted_at IS NULL` 做过；并发删除到 0 行按幂等处理（重复删除仍回成功），
+        // 避免「先写后报错」——请求事务里已经写过再来非 2xx 会让调用方以为失败而重试。
         Ok(_) => ApiResponse::success(serde_json::json!({"success": true}), "删除成功"),
         Err(e) => {
             tracing::error!("删除规则失败: {}", e);
@@ -647,25 +659,26 @@ async fn set_rule_status(
             ));
         }
     };
-    let exists =
-        match sqlx::query_scalar::<_, i32>("SELECT 1 FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut rls_scope)
-            .await
-        {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(e) => {
-                tracing::error!("查询规则失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal(err_msg.to_string()));
-            }
-        };
+    let exists = match sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut rls_scope)
+    .await
+    {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!("查询规则失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(err_msg.to_string()));
+        }
+    };
     if !exists {
         return ApiResponse::from(TopemsError::ResourceNotFound("规则不存在".to_string()));
     }
 
     let rule: Result<AutomationRule, _> = sqlx::query_as(
-        "UPDATE public.automation_rules SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *",
+        "UPDATE public.automation_rules SET status = $2, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL RETURNING *",
     )
     .bind(id)
     .bind(status)
@@ -709,19 +722,20 @@ pub async fn duplicate_rule(
             ));
         }
     };
-    let exists =
-        match sqlx::query_scalar::<_, i32>("SELECT 1 FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut rls_scope)
-            .await
-        {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(e) => {
-                tracing::error!("查询规则失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal("复制规则失败".to_string()));
-            }
-        };
+    let exists = match sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut rls_scope)
+    .await
+    {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!("查询规则失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("复制规则失败".to_string()));
+        }
+    };
     if !exists {
         return ApiResponse::from(TopemsError::ResourceNotFound("规则不存在".to_string()));
     }
@@ -730,7 +744,7 @@ pub async fn duplicate_rule(
         r#"INSERT INTO public.automation_rules (name, code, description, trigger, action, on_success, on_error, canvas, status)
            SELECT name || ' (副本)', code || '_copy_' || substr(gen_random_uuid()::text, 1, 8),
                   description, trigger, action, on_success, on_error, canvas, 'draft'
-           FROM public.automation_rules WHERE id = $1 RETURNING *"#,
+           FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL RETURNING *"#,
     )
     .bind(id)
     .fetch_one(&mut rls_scope)
@@ -775,11 +789,12 @@ pub async fn trigger_rule(
         }
     };
 
-    let rule: Result<AutomationRule, _> =
-        sqlx::query_as("SELECT * FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_one(&mut rls_scope)
-            .await;
+    let rule: Result<AutomationRule, _> = sqlx::query_as(
+        "SELECT * FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_one(&mut rls_scope)
+    .await;
 
     let rule = match rule {
         Ok(v) => v,
@@ -808,7 +823,7 @@ pub async fn trigger_rule(
     match run {
         Ok((run_id,)) => {
             if let Err(e) = sqlx::query(
-                "UPDATE public.automation_rules SET run_count = run_count + 1, last_run_at = NOW() WHERE id = $1",
+                "UPDATE public.automation_rules SET run_count = run_count + 1, last_run_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
             )
             .bind(id)
             .execute(&mut rls_scope)
@@ -1792,11 +1807,11 @@ pub async fn get_dashboard_stats(
     }
 
     let total_rules = count!(
-        "SELECT COUNT(*) FROM public.automation_rules",
+        "SELECT COUNT(*) FROM public.automation_rules WHERE deleted_at IS NULL",
         "统计规则总数"
     );
     let enabled_rules = count!(
-        "SELECT COUNT(*) FROM public.automation_rules WHERE status = 'enabled'",
+        "SELECT COUNT(*) FROM public.automation_rules WHERE deleted_at IS NULL AND status = 'enabled'",
         "统计启用规则"
     );
     let total_runs = count!(
@@ -1983,7 +1998,7 @@ pub async fn get_designer_canvas(
     };
 
     let canvas: Result<Option<Value>, _> = sqlx::query_scalar(
-        "SELECT canvas FROM public.automation_rules WHERE id::text = $1 OR code = $1",
+        "SELECT canvas FROM public.automation_rules WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .fetch_one(&mut rls_scope)
@@ -2036,7 +2051,7 @@ pub async fn save_designer_canvas(
     };
 
     let exists = match sqlx::query_scalar::<_, i32>(
-        "SELECT 1 FROM public.automation_rules WHERE id::text = $1 OR code = $1",
+        "SELECT 1 FROM public.automation_rules WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .fetch_optional(&mut rls_scope)
@@ -2054,7 +2069,7 @@ pub async fn save_designer_canvas(
     }
 
     match sqlx::query(
-        "UPDATE public.automation_rules SET canvas = $2, updated_at = NOW() WHERE id::text = $1 OR code = $1",
+        "UPDATE public.automation_rules SET canvas = $2, updated_at = NOW() WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .bind(&payload.canvas)
@@ -2117,7 +2132,7 @@ pub async fn sync_to_rule(
     };
 
     let exists = match sqlx::query_scalar::<_, i32>(
-        "SELECT 1 FROM public.automation_rules WHERE id::text = $1 OR code = $1",
+        "SELECT 1 FROM public.automation_rules WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .fetch_optional(&mut rls_scope)
@@ -2135,7 +2150,7 @@ pub async fn sync_to_rule(
     }
 
     match sqlx::query(
-        "UPDATE public.automation_rules SET updated_at = NOW() WHERE id::text = $1 OR code = $1",
+        "UPDATE public.automation_rules SET updated_at = NOW() WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .execute(&mut rls_scope)
@@ -2182,7 +2197,7 @@ pub async fn sync_from_rule(
     };
 
     let canvas: Result<Option<Value>, _> = sqlx::query_scalar(
-        "SELECT canvas FROM public.automation_rules WHERE id::text = $1 OR code = $1",
+        "SELECT canvas FROM public.automation_rules WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .fetch_one(&mut rls_scope)
