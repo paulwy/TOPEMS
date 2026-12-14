@@ -13,6 +13,9 @@
  *   R4 两条都不满足的，必须在 continue-on-error 上一行写免检指令：
  *        # nonblocking-ok: <理由>
  *      理由不能为空。这是唯一的合法放行口，且理由会随 diff 一起进评审。
+ *   R5 changed-only 步骤（if 里出现 needs.changes.outputs.<flag>）的跳过有两种：改动无关
+ *      的正常跳过，和 changes 判错导致的「该跑却没跑」。后者会被汇总判定当成非失败放过去，
+ *      所以汇总步骤必须也读同一个 needs.changes.outputs.<flag>，才有能力区分这两者。
  *
  * 用法：
  *   node scripts/ci/check-nonblocking-aggregation.mjs            # 默认扫 .github/workflows
@@ -104,6 +107,11 @@ function parseWorkflow(text) {
       else if (prev) step.allow = prev[1].trim();
     }
     if (/^\s*if:\s*always\(\)/.test(line)) step.always = true;
+    const ifm = /^\s*if:\s*(.+)$/.exec(line);
+    if (ifm && !step.ifExpr) {
+      step.ifExpr = ifm[1];
+      step.ifFlags = [...ifm[1].matchAll(/needs\.changes\.outputs\.([A-Za-z0-9_]+)/g)].map((m) => m[1]);
+    }
     if (/^\s*-?\s*(run|with|env):\s*[|>]/.test(line)) blockScalarIndent = indent;
   }
   closeJob();
@@ -152,6 +160,15 @@ function checkFile(file, text) {
       const withAlways = hit.filter((a) => a.always);
       if (withAlways.length === 0) {
         problems.push({ file, job: job.id, step: tag, line: s.coeLine, rule: 'R3', msg: `引用该步骤的汇总步骤（第 ${hit[0].line} 行）没有 if: always()，前置跳过时汇总自身也会被跳过` });
+      }
+
+      // R5：changed-only 步骤的 skipped 要能被区分「无关跳过」与「该跑没跑」
+      for (const flag of [...new Set(s.ifFlags || [])]) {
+        const token = `needs.changes.outputs.${flag}`;
+        const knows = hit.some((a) => a.body.some((l) => l.includes(token)));
+        if (!knows) {
+          problems.push({ file, job: job.id, step: tag, line: s.coeLine, rule: 'R5', msg: `if 依赖 ${token}，但汇总步骤没有读它 —— changes 判错时这一步会 skipped，而汇总会当成正常跳过` });
+        }
       }
     }
   }
@@ -289,6 +306,43 @@ function selftest() {
       ].join('\n'),
       expect: 1,
       rule: 'R3',
+    },
+    {
+      name: 'R5 changed-only 步骤：汇总没读改动标记 → 必红',
+      yaml: [
+        'jobs:',
+        '  g:',
+        '    steps:',
+        '      - name: Gate A',
+        '        id: gate_a',
+        '        if: needs.changes.outputs.rust == \'true\'',
+        '        continue-on-error: true',
+        '        run: node a.mjs',
+        '      - name: 汇总',
+        '        if: always()',
+        '        run: echo "${{ steps.gate_a.outcome }}"',
+      ].join('\n'),
+      expect: 1,
+      rule: 'R5',
+    },
+    {
+      name: 'R5 汇总读了改动标记 → 必绿',
+      yaml: [
+        'jobs:',
+        '  g:',
+        '    steps:',
+        '      - name: Gate A',
+        '        id: gate_a',
+        '        if: needs.changes.outputs.rust == \'true\'',
+        '        continue-on-error: true',
+        '        run: node a.mjs',
+        '      - name: 汇总',
+        '        if: always()',
+        '        run: |',
+        '          echo "rust=${{ needs.changes.outputs.rust }}"',
+        '          echo "${{ steps.gate_a.outcome }}"',
+      ].join('\n'),
+      expect: 0,
     },
     {
       name: '块标量里的 - 行不算新 step',

@@ -781,6 +781,34 @@ jobs:
           add "status-vocabulary" "${{ steps.status_vocab.outcome }}"
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
+          # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
+          # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
+          # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），
+          # 它们会集体 skipped，整条 Rust 门禁静默失效，而 job 仍然是绿的。
+          # 这里用与各步骤 if 相同的条件重算「本应必跑」，跑成 skipped 就计入 failed。
+          # 事件门不用重算：job 级 if 已排除 push→branch，故 (event!='push'||ref!='branch') 恒真。
+          chg() { [ "$1" = "true" ] && echo 1 || echo 0; }
+          rust_chg=$(chg "${{ needs.changes.outputs.rust }}")
+          fe_chg=$(chg "${{ needs.changes.outputs.frontend }}")
+          ci_chg=$(chg "${{ needs.changes.outputs.ci }}")
+          no_skip_rust=$([ "${{ inputs.skip_rust }}" = "true" ] && echo 0 || echo 1)
+          any_rust=$(( (rust_chg + ci_chg) > 0 ))
+          any_fe=$(( (fe_chg + rust_chg + ci_chg) > 0 ))
+          req() { # $1=label $2=outcome $3=本应必跑(0/1)
+            [ "$3" = "1" ] && [ "$2" = "skipped" ] && failed="$failed $1(该跑却skipped)"
+            return 0
+          }
+          req "date-type-audit"      "${{ steps.date_type.outcome }}"            "$(( any_rust * no_skip_rust ))"
+          req "schema-drift"         "${{ steps.schema_drift.outcome }}"         "$(( any_rust * no_skip_rust ))"
+          req "nullable-nonoption"   "${{ steps.nullable.outcome }}"             "$any_rust"
+          req "contract-501"         "${{ steps.contract_501.outcome }}"         "$any_rust"
+          req "cargo-pkg-names"      "${{ steps.cargo_pkg_names.outcome }}"      "$any_rust"
+          req "axum-layer"           "${{ steps.axum_layer.outcome }}"           "$any_rust"
+          req "group2-services"      "${{ steps.group2.outcome }}"               "$any_rust"
+          req "status-provenance"    "${{ steps.status_prov.outcome }}"          "$any_fe"
+          req "status-vocabulary"    "${{ steps.status_vocab.outcome }}"         "$any_fe"
+          req "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"   "$(( any_rust * no_skip_rust ))"
+          req "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}" "$(( any_rust * no_skip_rust ))"
           if [ -n "$failed" ]; then
             echo "✗ 失败门禁：$failed" >&2
             exit 1
