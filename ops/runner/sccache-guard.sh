@@ -7,8 +7,13 @@
 #   sccache: error: failed to execute compile
 # 表现为「同一台机器上 Rust 作业随机 1 分钟级失败」，换台机器就绿。
 #
+# 第二个坑：server 是共用的，任何一个 job 结束时的 `sccache --stop-server`
+# 都会把**同宿主其它 lane 正在编译**的任务一起打断，日志表现为某条 lane 卡住几分钟后
+# `sccache: error: failed to execute compile`。所以 wrapper 直接把 --stop-server 吞掉——
+# 停共用 server 只能由人来做。
+#
 # 这个脚本把宿主机上所有 sccache 入口（/usr/local/bin 与各 lane 的 _tool 副本）
-# 统一包一层，把 SCCACHE_DIR 钉到不随 job 清理的稳定目录。由 systemd timer
+# 统一包一层：钉 SCCACHE_DIR，并过滤 --stop-server。由 systemd timer
 # sccache-guard.timer 每分钟跑一次，新自举出来的 lane 也会被纠正。
 set -u
 
@@ -22,6 +27,8 @@ mk_wrapper() { # $1=wrapper 路径  $2=真实二进制路径
     '#!/usr/bin/env bash' \
     "export SCCACHE_DIR=$CACHE_DIR" \
     "export SCCACHE_CACHE_SIZE=$CACHE_SIZE" \
+    '# 共用 server 不允许被单个 job 停掉（会连带打断同宿主其它 lane 的在编任务）' \
+    'for a in "$@"; do [ "$a" = "--stop-server" ] && exit 0; done' \
     "exec $2 \"\$@\"" > "$1"
   chmod +x "$1"
 }
