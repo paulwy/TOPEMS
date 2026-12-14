@@ -19,6 +19,12 @@ const AUDIT_DIR = join(ROOT, 'docs', 'audit');
 const QUALITY_DIR = join(ROOT, 'docs', 'quality');
 const DATE_RE = /(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/;
 
+// 排序必须与平台/语言环境无关：localeCompare 在 Windows（zh-CN 排序规则）与
+// Linux CI（en-US / 无 LANG）上对中文文件名的结果不同，组份数与组内顺序会跟着漂，
+// 于是同一个目录能被生成出两份互不相等、且总有一边让 Gate DOCS-INDEX 红的索引
+// （2026-12-14 实测：2026-12 组 Windows 64 份 / Linux 59 份）。这里一律按 UTF-16 码元比较。
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 function walkMd(dir) {
   const out = [];
   if (!existsSync(dir)) return out;
@@ -31,7 +37,9 @@ function walkMd(dir) {
 }
 
 const monthKey = (abs) => {
-  const rel = relative(AUDIT_DIR, abs);
+  // relative() 在 Windows 上返回反斜杠，只按 '/' 匹配会让目录月份判定整体失效、
+  // 退化成「按文件名猜月份」，同一文件在两个平台上被分到不同组。先归一到 '/'。
+  const rel = relative(AUDIT_DIR, abs).split(/[\\/]/).join('/');
   const dirMonth = rel.match(/^(\d{4}-\d{2})\//);
   if (dirMonth) return dirMonth[1];
   const m = basename(abs).match(DATE_RE);
@@ -51,9 +59,9 @@ for (const abs of auditFiles) {
   if (!groups.has(k)) groups.set(k, []);
   groups.get(k).push(abs);
 }
-for (const arr of groups.values()) arr.sort((a, b) => dayKey(b).localeCompare(dayKey(a)) || basename(a).localeCompare(basename(b)));
+for (const arr of groups.values()) arr.sort((a, b) => cmp(dayKey(b), dayKey(a)) || cmp(basename(a), basename(b)));
 
-const monthOrder = [...groups.keys()].sort((a, b) => (a === 'undated' ? 1 : b === 'undated' ? -1 : b.localeCompare(a)));
+const monthOrder = [...groups.keys()].sort((a, b) => (a === 'undated' ? 1 : b === 'undated' ? -1 : cmp(b, a)));
 
 let auditMd = `# 审计与交付报告索引
 
@@ -70,7 +78,7 @@ for (const k of monthOrder) {
   const label = k === 'undated' ? '未标日期' : k;
   auditMd += `## ${label}（${arr.length}）\n\n`;
   for (const abs of arr) {
-    const rel = relative(AUDIT_DIR, abs).split('\\').join('/');
+    const rel = relative(AUDIT_DIR, abs).split(/[\\/]/).join('/');
     auditMd += `- [${basename(abs, '.md')}](<./${rel}>)\n`;
   }
   auditMd += '\n';
