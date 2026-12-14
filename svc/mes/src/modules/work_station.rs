@@ -111,7 +111,11 @@ fn datetime_to_string(dt: Option<DateTime<Utc>>) -> String {
 fn row_to_workstation_response(r: &sqlx::postgres::PgRow) -> WorkStationResponse {
     WorkStationResponse {
         id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
-        station_no: r.try_get::<String, _>("station_no").unwrap_or_default(),
+        station_no: r
+            .try_get::<Option<String>, _>("station_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         name: r.try_get::<String, _>("name").unwrap_or_default(),
         workshop_id: r
             .try_get::<Option<Uuid>, _>("workshop_id")
@@ -193,8 +197,7 @@ pub async fn list_work_stations(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListWorkStationsQuery>,
 ) -> ApiResponse<ListWorkStationsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -322,9 +325,7 @@ pub async fn create_work_station(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateWorkStationRequest>,
 ) -> ApiResponse<WorkStationResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -430,8 +431,7 @@ pub async fn get_work_station(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WorkStationResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -499,9 +499,7 @@ pub async fn update_work_station(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateWorkStationRequest>,
 ) -> ApiResponse<WorkStationResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -643,9 +641,7 @@ pub async fn delete_work_station(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -722,9 +718,7 @@ pub async fn activate_work_station(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WorkStationResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -808,9 +802,7 @@ pub async fn deactivate_work_station(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WorkStationResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 

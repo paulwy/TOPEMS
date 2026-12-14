@@ -1818,6 +1818,13 @@ pub async fn bulk_score_handler(
 
 // --- Stress Testing Handlers ---
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:risk:write"])),
+    path = "/api/finance/finance-v59/stress/scenario",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v59/stress/scenario"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_scenario_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1893,6 +1900,13 @@ pub async fn get_test_result_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:risk:read"])),
+    path = "/api/finance/finance-v59/stress/scenarios",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v59/stress/scenarios"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_scenarios_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

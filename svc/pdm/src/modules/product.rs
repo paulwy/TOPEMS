@@ -27,7 +27,7 @@ pub struct Product {
     pub name: String,
     pub description: Option<String>,
     pub version: Option<String>,
-    pub status: String,
+    pub status: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -572,7 +572,7 @@ mod tests {
             name: "测试产品".to_string(),
             description: Some("描述".to_string()),
             version: Some("1.0.0".to_string()),
-            status: "active".to_string(),
+            status: Some("active".to_string()),
             created_at: now,
             updated_at: now,
         };
@@ -580,7 +580,7 @@ mod tests {
         let decoded: Product = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded.product_no, "P-001");
         assert_eq!(decoded.name, "测试产品");
-        assert_eq!(decoded.status, "active");
+        assert_eq!(decoded.status.as_deref(), Some("active"));
         assert_eq!(decoded.version, Some("1.0.0".to_string()));
     }
 
@@ -594,7 +594,7 @@ mod tests {
             name: "最小产品".to_string(),
             description: None,
             version: None,
-            status: "draft".to_string(),
+            status: Some("draft".to_string()),
             created_at: now,
             updated_at: now,
         };

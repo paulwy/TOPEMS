@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use axum::{
     extract::{Extension, Path, Query, State},
-    http::HeaderMap,
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
 use serde::Deserialize;
@@ -13,12 +14,15 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::verify_internal_token;
 use topems_shared_db::scope::Db;
 use topems_shared_event::event::{EventPublisher, ImMessageEventPayload};
+use topems_shared_service_client::service_client::api::hrm_api::{HrmApi, HrmDirectoryQuery};
+use topems_shared_service_client::service_client::trait_api::TypedServiceClient;
 use uuid::Uuid;
 
+use crate::im_directory::{self, ContactListQuery};
 use crate::im_service as svc;
 
 /// 统一成功信封（沿用原 `Json<serde_json::Value>` 返回形态，不改契约）
-fn ok(data: serde_json::Value, message: &str) -> Json<serde_json::Value> {
+pub(crate) fn ok(data: serde_json::Value, message: &str) -> Response {
     Json(serde_json::json!({
         "code": 200,
         "success": true,
@@ -26,27 +30,31 @@ fn ok(data: serde_json::Value, message: &str) -> Json<serde_json::Value> {
         "data": data,
         "timestamp": chrono::Utc::now().to_rfc3339(),
     }))
+    .into_response()
 }
-
 /// 统一失败信封
-fn fail((code, message): (u16, String)) -> Json<serde_json::Value> {
-    Json(serde_json::json!({
-        "code": code,
-        "success": false,
-        "message": message,
-        "data": null,
-    }))
+pub(crate) fn fail((code, message): (u16, String)) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(serde_json::json!({
+            "code": code,
+            "success": false,
+            "message": message,
+            "data": null,
+        })),
+    )
+        .into_response()
 }
-
 /// 请求身份（IM 全部端点都需要）
-struct ImCtx {
-    user_id: Uuid,
-    tenant_id: Uuid,
-    system: bool,
-    username: String,
+pub(crate) struct ImCtx {
+    pub(crate) user_id: Uuid,
+    pub(crate) tenant_id: Uuid,
+    pub(crate) system: bool,
+    pub(crate) username: String,
 }
 
-fn im_ctx(claims: &Claims) -> Result<ImCtx, (u16, String)> {
+pub(crate) fn im_ctx(claims: &Claims) -> Result<ImCtx, (u16, String)> {
     let user_id = Uuid::parse_str(claims.sub.trim())
         .map_err(|_| (401u16, "当前令牌缺少有效的用户标识".to_string()))?;
     let tenant_id = claims
@@ -151,7 +159,7 @@ pub async fn list_rooms(
     State(_db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -183,7 +191,7 @@ pub async fn create_room(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -259,7 +267,7 @@ pub async fn get_room(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -301,7 +309,7 @@ pub async fn get_messages(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(q): Query<MsgQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -345,7 +353,7 @@ pub async fn send_message(
     Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -426,7 +434,7 @@ pub async fn internal_room_access(
     headers: HeaderMap,
     Path(room_id_raw): Path<String>,
     Query(q): Query<InternalAccessQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     if !verify_internal_token(&headers) {
         tracing::warn!("[communication] 内部访问校验拒绝：缺少或错误的 X-Internal-Token");
         return fail((401, "内部接口要求有效的 X-Internal-Token".to_string()));
@@ -481,37 +489,118 @@ pub async fn internal_room_access(
     get,
     security(("BearerAuth" = ["communication:read"])),
     path = "/im/contacts",
+    params(
+        ("keyword" = Option<String>, Query, description = "姓名/工号模糊搜索"),
+        ("department_id" = Option<Uuid>, Query, description = "部门 ID（UUID）"),
+        ("page" = Option<i64>, Query, description = "页码，从 1 开始"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，1-100"),
+    ),
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 200, description = "获取企业通讯录成功", body = serde_json::Value),
+        (status = 400, description = "查询参数非法"),
+        (status = 403, description = "无通讯录访问权限"),
+        (status = 503, description = "通讯录服务暂不可用"),
         (status = 500, description = "Internal server error")
     ),
     tag = "im"
 )]
-pub async fn list_contacts(State(_db): State<Db>) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人列表尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+pub async fn list_contacts(
+    State(_db): State<Db>,
+    Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
+    headers: HeaderMap,
+    Query(query): Query<ContactListQuery>,
+) -> Response {
+    let Some(client) = hrm else {
+        return fail((503, "通讯录服务暂不可用".to_string()));
+    };
+    let (keyword, department_id, page, page_size) = query.normalized();
+    // 以当前用户身份透传调用 HRM：租户/权限随真实用户走，不做服务令牌提权。
+    let user_client = im_directory::user_scoped_hrm(&client, &headers);
+    let directory_query = HrmDirectoryQuery {
+        keyword,
+        department_id,
+        page: Some(page),
+        page_size: Some(page_size),
+        include_inactive: Some(false),
+        user_id: None,
+    };
+    match user_client.list_directory(&directory_query).await {
+        Ok(page) => ok(im_directory::directory_page_data(page), "获取联系人成功"),
+        Err(err) => fail(im_directory::map_directory_error(&err)),
+    }
 }
 
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:write"])),
     path = "/im/contacts",
+    description = "发起好友申请（双向申请-接受模型）。已是好友/已有同向 pending 时幂等返回；若对方已向我发起 pending，则直接接受并建立双向好友。",
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 200, description = "申请已发送 / 幂等命中 / 已自动接受", body = serde_json::Value),
+        (status = 400, description = "参数非法、缺少目标或不能添加自己"),
+        (status = 401, description = "未认证"),
+        (status = 404, description = "目标用户不存在或已离职"),
+        (status = 503, description = "通讯录服务暂不可用"),
         (status = 500, description = "Internal server error")
     ),
     tag = "im"
 )]
 pub async fn add_contact(
     State(_db): State<Db>,
-    Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人新增尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
+    Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
+    headers: HeaderMap,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let ctx = match im_ctx(&claims) {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    if ctx.tenant_id.is_nil() {
+        return fail((400, "缺少租户上下文，无法发起好友申请".to_string()));
+    }
+    let target = match crate::im_friends::parse_target_user_id(&payload, ctx.user_id) {
+        Ok(id) => id,
+        Err(e) => return fail(e),
+    };
+
+    // 以当前用户身份校验目标真实存在且在本租户（HRM 目录默认仅返回在职用户）。
+    let Some(client) = hrm else {
+        return fail((503, "通讯录服务暂不可用".to_string()));
+    };
+    let scoped = im_directory::user_scoped_hrm(&client, &headers);
+    match scoped.get_directory_by_user(target).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return fail((404, "目标用户不存在或已离职".to_string())),
+        Err(err) => return fail(im_directory::map_directory_error(&err)),
+    }
+
+    let message =
+        crate::im_friends::normalize_message(payload.get("message").and_then(|v| v.as_str()));
+    // send_request 会按值消费 message；实时事件需要留言内容，先克隆一份。
+    let message_for_event = message.clone();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return fail((500, "数据库事务上下文缺失".to_string()));
+    };
+    let conn: &mut sqlx::PgConnection = &mut **txn;
+    match crate::im_friends::send_request(conn, ctx.tenant_id, ctx.user_id, target, message).await {
+        Ok(v) => {
+            crate::im_friends::publish_send_request_event(
+                &publisher,
+                ctx.tenant_id,
+                ctx.user_id,
+                target,
+                &v,
+                message_for_event.as_deref(),
+            );
+            ok(v, "好友申请已处理")
+        }
+        Err(e) => fail(e),
+    }
 }
 
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
@@ -525,10 +614,7 @@ pub async fn add_contact(
     ),
     responses((status = 200, description = "get /im/online-status/{id}"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn get_online_status(
-    State(_db): State<Db>,
-    Path(_user_id): Path<String>,
-) -> Json<serde_json::Value> {
+pub async fn get_online_status(State(_db): State<Db>, Path(_user_id): Path<String>) -> Response {
     fail((
         501,
         "在线状态尚未接入：无实时在线心跳存储，不能凭猜测返回在线/离线".to_string(),
@@ -554,7 +640,7 @@ pub async fn update_room(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -608,7 +694,7 @@ pub async fn delete_room(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -652,7 +738,7 @@ pub async fn add_member(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -712,7 +798,7 @@ pub async fn remove_member(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -767,7 +853,7 @@ pub async fn list_members(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -806,7 +892,7 @@ pub async fn update_message(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -849,7 +935,7 @@ pub async fn delete_message(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -885,7 +971,7 @@ pub async fn mark_messages_read(
     Extension(claims): Extension<Claims>,
     Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -938,7 +1024,7 @@ pub async fn mark_messages_read(
 pub async fn list_im_notifications(
     State(_db): State<Db>,
     Path(_user_id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     fail((
         501,
         "IM 通知尚未接入：应改用 /api/communication/notification/* 真实通知端点".to_string(),
@@ -952,7 +1038,7 @@ pub async fn list_im_notifications(
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /im/project-groups"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn list_project_groups(State(_db): State<Db>) -> Json<serde_json::Value> {
+pub async fn list_project_groups(State(_db): State<Db>) -> Response {
     fail((
         501,
         "项目群组尚未接入：待与项目主数据联动后实现".to_string(),
@@ -969,55 +1055,10 @@ pub async fn list_project_groups(State(_db): State<Db>) -> Json<serde_json::Valu
 pub async fn create_project_group(
     State(_db): State<Db>,
     Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     fail((
         501,
         "项目群组尚未接入：待与项目主数据联动后实现".to_string(),
-    ))
-}
-
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/im/contact-groups",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /im/contact-groups"), (status = 500, description = "服务内部错误")),
-)]
-pub async fn list_contact_groups(State(_db): State<Db>) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
-}
-
-pub async fn create_contact_group(
-    State(_db): State<Db>,
-    Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
-}
-
-pub async fn update_contact_group(
-    State(_db): State<Db>,
-    Path(_id): Path<String>,
-    Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
-}
-
-pub async fn delete_contact_group(
-    State(_db): State<Db>,
-    Path(_id): Path<String>,
-) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
     ))
 }
 
@@ -1037,7 +1078,7 @@ pub async fn mute_room(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1080,7 +1121,7 @@ pub async fn pin_message(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let _c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1119,7 +1160,7 @@ pub async fn search_rooms(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(q): Query<RoomSearchQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1152,7 +1193,7 @@ pub async fn search_messages(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(q): Query<RoomSearchQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let c = match im_ctx(&claims) {
         Ok(c) => c,
         Err(e) => return fail(e),
@@ -1178,43 +1219,125 @@ pub async fn search_messages(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["communication:read"])),
     path = "/im/contacts/{id}",
-    tag = "Auto-Backfill",
+    tag = "im",
     params(
-        ("id" = String, Path, description = "id"),
+        ("id" = Uuid, Path, description = "IAM 用户 ID（UUID）"),
     ),
-    responses((status = 200, description = "get /im/contacts/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "获取联系人成功", body = serde_json::Value),
+        (status = 400, description = "ID 非法"),
+        (status = 403, description = "无通讯录访问权限"),
+        (status = 404, description = "联系人不存在"),
+        (status = 503, description = "通讯录服务暂不可用"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_contact(
     State(_db): State<Db>,
-    Path(_id): Path<String>,
-) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人详情尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+    Extension(hrm): Extension<Option<TypedServiceClient<HrmApi>>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Response {
+    let user_id = match svc::parse_uuid("联系人 ID", &id) {
+        Ok(value) => value,
+        Err(err) => return fail(err),
+    };
+    let Some(client) = hrm else {
+        return fail((503, "通讯录服务暂不可用".to_string()));
+    };
+    let user_client = im_directory::user_scoped_hrm(&client, &headers);
+    match user_client.get_directory_by_user(user_id).await {
+        Ok(Some(entry)) => ok(im_directory::to_im_contact(entry), "获取联系人成功"),
+        Ok(None) => fail((404, "联系人不存在".to_string())),
+        Err(err) => fail(im_directory::map_directory_error(&err)),
+    }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["communication:write"])),
+    path = "/api/communication/im/contacts/{id}",
+    description = "解除好友关系：软删双向关系行，幂等（原本非好友也返回成功）。",
+    tag = "im",
+    params(("id" = Uuid, Path, description = "好友用户 ID")),
+    responses(
+        (status = 200, description = "已解除或原本非好友", body = serde_json::Value),
+        (status = 400, description = "ID 非法"),
+        (status = 401, description = "未认证"),
+        (status = 500, description = "服务内部错误"),
+    ),
+)]
 pub async fn remove_contact(
     State(_db): State<Db>,
-    Path(_id): Path<String>,
-) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人删除尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+) -> Response {
+    let ctx = match im_ctx(&claims) {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    let friend_id = match svc::parse_uuid("好友用户 ID", &id) {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return fail((500, "数据库事务上下文缺失".to_string()));
+    };
+    let conn: &mut sqlx::PgConnection = &mut **txn;
+    match crate::im_friends::remove_friend(conn, ctx.tenant_id, ctx.user_id, friend_id).await {
+        Ok(v) => ok(v, "已解除好友关系"),
+        Err(e) => fail(e),
+    }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["communication:write"])),
+    path = "/api/communication/im/contacts/{id}",
+    description = "更新好友备注；remark 传空字符串或 null 表示清除备注。",
+    tag = "im",
+    params(("id" = Uuid, Path, description = "好友用户 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "备注已更新", body = serde_json::Value),
+        (status = 400, description = "ID 非法"),
+        (status = 401, description = "未认证"),
+        (status = 404, description = "好友关系不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
+)]
 pub async fn update_contact(
     State(_db): State<Db>,
-    Path(_id): Path<String>,
-    Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
-    fail((
-        501,
-        "通讯录联系人修改尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
-    ))
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let ctx = match im_ctx(&claims) {
+        Ok(c) => c,
+        Err(e) => return fail(e),
+    };
+    let friend_id = match svc::parse_uuid("好友用户 ID", &id) {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
+    let remark =
+        crate::im_friends::normalize_remark(payload.get("remark").and_then(|v| v.as_str()));
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return fail((500, "数据库事务上下文缺失".to_string()));
+    };
+    let conn: &mut sqlx::PgConnection = &mut **txn;
+    match crate::im_friends::update_remark(conn, ctx.tenant_id, ctx.user_id, friend_id, remark)
+        .await
+    {
+        Ok(v) => ok(v, "备注已更新"),
+        Err(e) => fail(e),
+    }
 }
 
 #[cfg(test)]

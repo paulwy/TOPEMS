@@ -106,11 +106,6 @@ use super::master_data_quality_rules::{
     list_quality_rules, run_quality_check, update_quality_rule,
 };
 use super::master_data_quality_trend::get_quality_trend;
-use super::master_data_report_automation::{
-    create_report_template_handler, generate_report_handler, get_generated_report_handler,
-    get_report_automation_stats_handler, get_report_schedule_handler, get_report_template_handler,
-    list_generated_reports_handler, list_report_templates_handler, schedule_report_handler,
-};
 use super::master_data_service_registry::{
     mdm_service_deregister, mdm_service_health, mdm_service_heartbeat, mdm_service_list,
     mdm_service_register,
@@ -634,39 +629,6 @@ pub fn create_routes() -> axum::Router<ApiState> {
         .route(
             "/master-data-refs/dashboard/{dashboard_id}/refresh",
             post(refresh_dashboard_handler),
-        )
-        // V48.0 AC-20: 治理报告自动化
-        .route(
-            "/master-data-refs/reports/templates",
-            get(list_report_templates_handler).post(create_report_template_handler),
-        )
-        .route(
-            "/master-data-refs/reports/templates/{template_id}",
-            get(get_report_template_handler),
-        )
-        .route(
-            "/master-data-refs/reports/generate",
-            post(generate_report_handler),
-        )
-        .route(
-            "/master-data-refs/reports/generated",
-            get(list_generated_reports_handler),
-        )
-        .route(
-            "/master-data-refs/reports/generated/{report_id}",
-            get(get_generated_report_handler),
-        )
-        .route(
-            "/master-data-refs/reports/schedule",
-            post(schedule_report_handler),
-        )
-        .route(
-            "/master-data-refs/reports/schedule/{template_id}",
-            get(get_report_schedule_handler),
-        )
-        .route(
-            "/master-data-refs/reports/stats",
-            get(get_report_automation_stats_handler),
         )
         // V48.0 AC-20: 合规审计
         .route(

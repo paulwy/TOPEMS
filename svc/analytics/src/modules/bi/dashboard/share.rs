@@ -1,5 +1,6 @@
 use axum::{
     extract::{Extension, Path, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
@@ -13,13 +14,36 @@ use crate::shared::AppState;
 
 use super::models::{ShareDashboardRequest, ShareLinkResponse};
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["analytics:report:write"])),
     path = "/dashboard/{id}/share",
     tag = "Dashboard",
     operation_id = "create_share_link",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn create_share_link(
     State(state): State<AppState>,
@@ -27,7 +51,7 @@ pub async fn create_share_link(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<ShareDashboardRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating share link for dashboard: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -37,23 +61,17 @@ pub async fn create_share_link(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to create share link: {}", e),
-            ));
+            return err_json(500, &format!("Failed to create share link: {}", e));
         }
     };
 
@@ -70,17 +88,11 @@ pub async fn create_share_link(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "校验看板归属失败");
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "校验看板归属失败，请重试",
-            ));
+            return err_json(500, "校验看板归属失败，请重试");
         }
     };
     if owns_dashboard == 0 {
-        return Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        ));
+        return err_json(404, "Dashboard not found");
     }
 
     let share_id = Uuid::new_v4();
@@ -107,10 +119,7 @@ expires_at, now,
     match result {
         Ok(row) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to create share link: {}", e),
-                ));
+                return err_json(500, &format!("Failed to create share link: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -124,11 +133,9 @@ expires_at, now,
             created_at: row.created_at,
                                 }
                             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create share link: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create share link: {}", e)),
     }
 }
 
@@ -138,14 +145,20 @@ expires_at, now,
     path = "/dashboard/share/{share_id}",
     tag = "Dashboard",
     operation_id = "get_shared_dashboard",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_shared_dashboard(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(share_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting shared dashboard: {}", share_id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -155,23 +168,17 @@ pub async fn get_shared_dashboard(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get shared dashboard: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get shared dashboard: {}", e));
         }
     };
 
@@ -194,10 +201,7 @@ pub async fn get_shared_dashboard(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get shared dashboard: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get shared dashboard: {}", e));
         }
     };
 
@@ -215,11 +219,9 @@ pub async fn get_shared_dashboard(
         "created_at": row.created_at,
         "updated_at": row.updated_at,
             }
-        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Share link not found or expired",
-        )),
+        }))
+        .into_response(),
+        None => err_json(404, "Share link not found or expired"),
     }
 }
 
@@ -229,14 +231,19 @@ pub async fn get_shared_dashboard(
     path = "/dashboard/{id}/shares",
     tag = "Dashboard",
     operation_id = "list_share_links",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn list_share_links(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing share links for dashboard: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -246,23 +253,17 @@ pub async fn list_share_links(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list share links: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list share links: {}", e));
         }
     };
 
@@ -280,10 +281,7 @@ pub async fn list_share_links(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list share links: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list share links: {}", e));
         }
     };
 
@@ -307,6 +305,7 @@ pub async fn list_share_links(
             "total": items.len(),
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -315,14 +314,20 @@ pub async fn list_share_links(
     path = "/dashboard/share/{share_id}",
     tag = "Dashboard",
     operation_id = "delete_share_link",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn delete_share_link(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(share_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting share link: {}", share_id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -332,23 +337,17 @@ pub async fn delete_share_link(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to delete share link: {}", e),
-            ));
+            return err_json(500, &format!("Failed to delete share link: {}", e));
         }
     };
 
@@ -368,23 +367,15 @@ pub async fn delete_share_link(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to delete share link: {}", e),
-                ));
+                return err_json(500, &format!("Failed to delete share link: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete share link"
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Share link not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete share link: {}", e),
-        )),
+        Ok(None) => err_json(404, "Share link not found"),
+        Err(e) => err_json(500, &format!("Failed to delete share link: {}", e)),
     }
 }

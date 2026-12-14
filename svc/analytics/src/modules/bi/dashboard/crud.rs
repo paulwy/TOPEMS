@@ -1,14 +1,16 @@
 use axum::{
-    extract::{Extension, Path, State},
+    extract::{Extension, Path},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
 use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::info;
 
-use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
-use crate::shared::AppState;
+use crate::modules::bi::tenant_uuid;
+use crate::modules::bi::widget::WIDGET_CACHE;
 
 use super::models::{
     CreateDashboardRequest, DashboardListResponse, DashboardResponse, ImportDashboardRequest,
@@ -29,34 +31,42 @@ async fn load_deleted_dashboard_ids(tx: &mut sqlx::Transaction<'_, sqlx::Postgre
     })
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/dashboard",
     tag = "Dashboard",
+
     responses(
-        (status = 200, description = "List of dashboards", body = serde_json::Value),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not Found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of dashboards"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
-pub async fn list_dashboards(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+pub async fn list_dashboards(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing dashboards");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -71,10 +81,7 @@ pub async fn list_dashboards(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list dashboards: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list dashboards: {}", e));
         }
     };
 
@@ -103,6 +110,7 @@ pub async fn list_dashboards(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -115,33 +123,26 @@ pub async fn list_dashboards(
         content_type = "application/json",
         description = "创建仪表盘请求"
     ),
+
     responses(
         (status = 200, description = "OK"),
-        (status = 201, description = "创建成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 404, description = "Not Found"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn create_dashboard(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateDashboardRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating dashboard: {}", req.name);
 
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -165,10 +166,7 @@ now,
     match result {
         Ok(_) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit dashboard: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit dashboard: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
@@ -184,11 +182,9 @@ now,
                     updated_at: now,
                 }
             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create dashboard: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create dashboard: {}", e)),
     }
 }
 
@@ -200,29 +196,23 @@ now,
     params(
         ("id" = uuid::Uuid, Path, description = "Dashboard ID")
     ),
+
     responses(
         (status = 200, description = "查询成功"),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn get_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting dashboard: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -238,10 +228,7 @@ pub async fn get_dashboard(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get dashboard: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get dashboard: {}", e));
         }
     };
 
@@ -259,11 +246,9 @@ pub async fn get_dashboard(
         created_at: row.created_at.into_datetime(),
         updated_at: row.updated_at.into_datetime(),
                             }
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Dashboard not found"),
     }
 }
 
@@ -280,32 +265,26 @@ pub async fn get_dashboard(
         content_type = "application/json",
         description = "更新仪表盘请求"
     ),
+
     responses(
         (status = 200, description = "更新成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn update_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateDashboardRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating dashboard: {}", id);
 
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -332,10 +311,7 @@ pub async fn update_dashboard(
     match result {
         Ok(Some(row)) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit dashboard update: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit dashboard update: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -351,15 +327,10 @@ pub async fn update_dashboard(
             updated_at: row.updated_at.into_datetime(),
                                 }
                             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update dashboard: {}", e),
-        )),
+        Ok(None) => err_json(404, "Dashboard not found"),
+        Err(e) => err_json(500, &format!("Failed to update dashboard: {}", e)),
     }
 }
 
@@ -371,31 +342,37 @@ pub async fn update_dashboard(
     params(
         ("id" = uuid::Uuid, Path, description = "Dashboard ID")
     ),
+
     responses(
         (status = 200, description = "删除成功"),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 
 pub async fn delete_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting dashboard: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
+
+    // 先取该看板的组件 id（同一事务、真实行），提交后逐个失效进程内缓存；
+    // 否则按 widget id 命中缓存的调用方在 TTL 内仍能拿到已删看板的数据。
+    let widget_ids: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM bi.analytics_widgets WHERE dashboard_id = $1")
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "查询看板组件失败，缓存失效将只跳过组件级清理");
+                Vec::new()
+            });
 
     let result = sqlx::query!(
         r#"
@@ -411,24 +388,19 @@ pub async fn delete_dashboard(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit dashboard delete: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit dashboard delete: {}", e));
+            }
+            for wid in &widget_ids {
+                WIDGET_CACHE.invalidate(wid);
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete dashboard"
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete dashboard: {}", e),
-        )),
+        Ok(None) => err_json(404, "Dashboard not found"),
+        Err(e) => err_json(500, &format!("Failed to delete dashboard: {}", e)),
     }
 }
 
@@ -437,23 +409,20 @@ pub async fn delete_dashboard(
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/public",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
-pub async fn get_public_dashboards(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+pub async fn get_public_dashboards(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing public dashboards");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -469,10 +438,7 @@ pub async fn get_public_dashboards(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list public dashboards: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list public dashboards: {}", e));
         }
     };
 
@@ -501,6 +467,7 @@ pub async fn get_public_dashboards(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -508,24 +475,23 @@ pub async fn get_public_dashboards(
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/user/{owner_id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_user_dashboards(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(owner_id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing dashboards for user: {}", owner_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -542,10 +508,7 @@ pub async fn get_user_dashboards(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list user dashboards: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list user dashboards: {}", e));
         }
     };
 
@@ -574,6 +537,7 @@ pub async fn get_user_dashboards(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -581,23 +545,24 @@ pub async fn get_user_dashboards(
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/dashboard/{id}/clone",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn clone_dashboard(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Cloning dashboard: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -613,10 +578,7 @@ pub async fn clone_dashboard(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get dashboard: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get dashboard: {}", e));
         }
     };
 
@@ -647,11 +609,36 @@ now,
 
             match result {
                 Ok(new_row) => {
+                    // 原实现只复制看板元数据，widgets 一个都不带，克隆出来是空看板。
+                    // 同一事务内把有效组件逐行复制过去，失败则整体回滚，不留半成品。
+                    let copied = sqlx::query(
+                        "INSERT INTO bi.analytics_widgets \
+                         (id, dashboard_id, name, widget_type, config, position, datasource_id, query_config, cache_ttl_seconds, created_at, updated_at, tenant_id) \
+                         SELECT gen_random_uuid(), $1, name, widget_type, config, position, datasource_id, query_config, cache_ttl_seconds, $2, $2, $3 \
+                         FROM bi.analytics_widgets WHERE dashboard_id = $4 AND deleted_at IS NULL",
+                    )
+                    .bind(new_id)
+                    .bind(now)
+                    .bind(tenant_uuid(&claims))
+                    .bind(id)
+                    .execute(&mut *tx)
+                    .await;
+                    match copied {
+                        Ok(r) => info!(
+                            "Cloned dashboard {} -> {} with {} widgets",
+                            id,
+                            new_id,
+                            r.rows_affected()
+                        ),
+                        Err(e) => {
+                            return err_json(
+                                500,
+                                &format!("Failed to clone dashboard widgets: {}", e),
+                            );
+                        }
+                    }
                     if let Err(e) = tx.commit().await {
-                        return Json(topems_shared_core::response::error_value(
-                            500,
-                            &format!("Failed to commit dashboard clone: {}", e),
-                        ));
+                        return err_json(500, &format!("Failed to commit dashboard clone: {}", e));
                     }
                     Json(serde_json::json!({
                                                         "success": true,
@@ -667,17 +654,12 @@ now,
                     updated_at: new_row.updated_at.into_datetime(),
                                                         }
                                                     }))
+            .into_response()
                 }
-                Err(e) => Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to clone dashboard: {}", e),
-                )),
+                Err(e) => err_json(500, &format!("Failed to clone dashboard: {}", e)),
             }
         }
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        )),
+        None => err_json(404, "Dashboard not found"),
     }
 }
 
@@ -687,26 +669,26 @@ now,
     path = "/dashboard/import",
     tag = "Dashboard",
     operation_id = "import_dashboard",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn import_dashboard(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<ImportDashboardRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Importing dashboard: {}", req.name);
 
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -731,10 +713,7 @@ now,
     match result {
         Ok(row) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit dashboard import: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit dashboard import: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -750,10 +729,8 @@ now,
             updated_at: row.updated_at.into_datetime(),
                                 }
                             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to import dashboard: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to import dashboard: {}", e)),
     }
 }

@@ -649,7 +649,7 @@ pub async fn delete_warehouse(
     };
 
     // 先取主数据要素（code/name/tenant），删除成功后随事件投给下游收敛引用。
-    let mdm_snapshot = sqlx::query_as::<_, (Option<String>, String, Option<Uuid>)>(
+    let mdm_snapshot = match sqlx::query_as::<_, (Option<String>, String, Option<Uuid>)>(
         only_own_schema_query!(
             "wms",
             r#"SELECT warehouse_code, warehouse_name, tenant_id FROM wms.warehouses WHERE id = $1 AND deleted_at IS NULL"#
@@ -658,7 +658,13 @@ pub async fn delete_warehouse(
     .bind(id)
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取仓库主数据快照失败: {}", e);
+            return ApiResponse::server_error("读取仓库主数据快照失败");
+        }
+    };
 
     let result = sqlx::query(only_own_schema_query!(
         "wms",

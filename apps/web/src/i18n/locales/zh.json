@@ -350,6 +350,8 @@
     "dash_retry": "重试",
     "dash_loading": "加载中...",
     "dash_service_online": "{{svc}} 服务 {{active}}/{{total}} 实例在线",
+    "dash_service_down": "{{svc}} 服务不可用",
+    "dash_service_heartbeat_missing": "{{svc}} 服务未上报实例心跳（预期 {{total}} 个实例）",
     "dash_alerts_subtitle_hist": "系统异常与告警历史"
   },
   "hrm": {
@@ -3895,7 +3897,13 @@
       "k5": "平衡",
       "m1": "借方合计",
       "e1": "借方合计 {v1}，贷方合计 {v2}，差额",
-      "e2": "已平衡，合计 {v1}"
+      "e2": "已平衡，合计 {v1}",
+      "cash_flow_item": "现金流量项目",
+      "cash_flow_placeholder": "现金流量项目",
+      "cash_flow_operating": "经营活动",
+      "cash_flow_investing": "投资活动",
+      "cash_flow_financing": "筹资活动",
+      "cash_flow_missing": "有现金科目行未选现金流量项目，合并现金流量表将无法生成（凭证仍可保存）"
     },
     "budget_management_page": {
       "fail": "加载数据失败",
@@ -4556,6 +4564,16 @@
       "text_5ddaa7": "税务分析"
     },
     "finance_voucher_page_index": {
+      "e7": "财务凭证管理",
+      "e8": "管理财务凭证、会计科目，支持用友凭证导入",
+      "create_1": "创建成功",
+      "delete_2": "删除成功",
+      "stat_voucher_count": "凭证总数",
+      "stat_subject_count": "科目总数",
+      "stat_level1_count": "一级科目",
+      "stat_cash_flow_count": "现金流量科目",
+      "tab_vouchers": "记账凭证",
+      "tab_subjects": "会计科目",
       "fail": "加载会计科目失败",
       "fail_1": "加载凭证明细失败:",
       "hint": "提示",

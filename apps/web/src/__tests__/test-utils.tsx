@@ -21,7 +21,7 @@ const testTheme = createCustomTheme();
 export const renderWithProviders = (ui: React.ReactElement, options?: RenderOptions) => {
   const queryClient = createTestQueryClient();
 
-  return render(
+  const rendered = render(
     <ThemeProvider theme={testTheme}>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>{ui}</BrowserRouter>
@@ -29,7 +29,9 @@ export const renderWithProviders = (ui: React.ReactElement, options?: RenderOpti
     </ThemeProvider>,
     options
   );
+
+  return { ...rendered, queryClient };
 };
 
-export { screen, waitFor, fireEvent } from '@testing-library/react';
+export { screen, waitFor, fireEvent, within } from '@testing-library/react';
 export { userEvent } from '@testing-library/user-event';

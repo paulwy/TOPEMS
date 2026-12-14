@@ -293,20 +293,22 @@ async fn update_quality_check(
             check_type = COALESCE($2, check_type),
             issues = COALESCE($3, issues),
             acceptance_standard = COALESCE($4, acceptance_standard),
-            status = COALESCE($5, status),
-            check_date = COALESCE($6, check_date),
-            checker = COALESCE($7, checker),
-            result_details = COALESCE($8, result_details),
-            nonconformities = COALESCE($9, nonconformities),
-            corrective_actions = COALESCE($10, corrective_actions),
-            follow_up_date = COALESCE($11, follow_up_date),
-            updated_at = $12
-        WHERE id = $13  RETURNING *"
+            result = COALESCE($5, result),
+            status = COALESCE($6, status),
+            check_date = COALESCE($7, check_date),
+            checker = COALESCE($8, checker),
+            result_details = COALESCE($9, result_details),
+            nonconformities = COALESCE($10, nonconformities),
+            corrective_actions = COALESCE($11, corrective_actions),
+            follow_up_date = COALESCE($12, follow_up_date),
+            updated_at = $13
+        WHERE id = $14  RETURNING *"
     ))
     .bind(req.check_name)
     .bind(req.check_type)
     .bind(req.check_criteria)
     .bind(req.acceptance_standard)
+    .bind(req.result)
     .bind(req.status)
     .bind(parse_date_opt(&req.check_date))
     .bind(req.checked_by)

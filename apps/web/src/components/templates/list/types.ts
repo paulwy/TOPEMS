@@ -238,9 +238,15 @@ export interface ListPageTemplateProps<T = Record<string, unknown>> extends BoxP
 
   // 分页
   pagination?: {
+    /** 当前页码 */
     page: number;
     pageSize: number;
     total: number;
+    /**
+     * 页码基数：0 表示 page 从 0 开始，1 表示从 1 开始。
+     * 未声明时按历史契约默认 0；使用 1-based 状态的调用方必须显式声明 1。
+     */
+    pageBase?: 0 | 1;
     onPageChange: (page: number) => void;
     onPageSizeChange?: (pageSize: number) => void;
   };

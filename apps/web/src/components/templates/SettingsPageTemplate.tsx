@@ -114,6 +114,8 @@ export interface SettingsPageTemplateProps extends BoxProps {
   saving?: boolean;
   error?: string;
   success?: string;
+  /** 关闭成功提示的回调；不传则不渲染关闭按钮（success 由使用方持有，模板无法清空） */
+  onDismissAlert?: () => void;
 
   onSave?: (data: Record<string, SettingValueType>) => Promise<void> | void;
   onReset?: () => void;
@@ -144,6 +146,7 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
   saving,
   error,
   success,
+  onDismissAlert,
   onSave,
   onReset,
   showSaveButton = true,
@@ -697,13 +700,15 @@ export const SettingsPageTemplate: React.FC<SettingsPageTemplateProps> = ({
           sx={{ mb: 3 }}
           icon={<CheckCircle style={iconLg} />}
           action={
-            <IconButton
-              size='small'
-              onClick={() => {}}
-              aria-label={i18n.t('templates.settings_page_template.k9')}
-            >
-              <X style={iconSm} />
-            </IconButton>
+            onDismissAlert ? (
+              <IconButton
+                size='small'
+                onClick={onDismissAlert}
+                aria-label={i18n.t('templates.settings_page_template.k9')}
+              >
+                <X style={iconSm} />
+              </IconButton>
+            ) : undefined
           }
         >
           {success}

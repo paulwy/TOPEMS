@@ -22,11 +22,13 @@
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use topems_communication::{im, im_location, mail, notification, web_push};
+use topems_communication::{im, im_friends, im_groups, im_location, mail, notification, web_push};
 use topems_shared_auth::middleware::require_permission;
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
 use topems_shared_core::error::Result;
 use topems_shared_db::scope::Db;
+use topems_shared_service_client::service_client::api::hrm_api::HrmApi;
+use topems_shared_service_client::TypedServiceClient;
 
 /// 管理类路由动作门：仅 `communication:admin` 可访问；个人类路由不加此门（auth 即放行）。
 /// 与独立部署 `svc/communication/src/main.rs` 的 `admin_only` 同口径、同归类。
@@ -215,7 +217,9 @@ impl CommunicationRealModule {
             port: 8093,
             port_env_var: Some("COMMUNICATION_PORT"),
             max_db_connections: 10,
-            enable_events: false,
+            // 好友申请发起/接受等写操作在事务提交后发布 PortalNotificationPublished，
+            // 供 unified-core WS 桥实时投递；与 hrm/erp/crm 等业务写模块一致启用。
+            enable_events: true,
             enable_rls: true,
             enable_request_context: false,
             api_prefix: "/api/communication",
@@ -453,34 +457,25 @@ impl CommunicationRealModule {
                     "/notification-templates/{id}/render",
                     admin_only(post(notification::render_template)),
                 )
-                // --- 通知渠道（前端相对路径 /notification/channels/*，crate 已实现） ---
+                // --- 通知渠道（前端相对路径 /channels/*，本 router 已挂在 /notification 下） ---
                 // 渠道属配置类 → 管理类
+                .route("/channels", admin_only(get(notification::list_channels)))
+                .route("/channels", admin_only(post(notification::create_channel)))
+                .route("/channels/{id}", admin_only(get(notification::get_channel)))
                 .route(
-                    "/notification/channels",
-                    admin_only(get(notification::list_channels)),
-                )
-                .route(
-                    "/notification/channels",
-                    admin_only(post(notification::create_channel)),
-                )
-                .route(
-                    "/notification/channels/{id}",
-                    admin_only(get(notification::get_channel)),
-                )
-                .route(
-                    "/notification/channels/{id}",
+                    "/channels/{id}",
                     admin_only(put(notification::update_channel)),
                 )
                 .route(
-                    "/notification/channels/{id}",
+                    "/channels/{id}",
                     admin_only(delete(notification::delete_channel)),
                 )
                 .route(
-                    "/notification/channels/{id}/test",
+                    "/channels/{id}/test",
                     admin_only(post(notification::test_channel)),
                 )
                 .route(
-                    "/notification/channels/{id}/metrics",
+                    "/channels/{id}/metrics",
                     admin_only(get(notification::get_channel_metrics)),
                 );
             // --- Web Push 真实链路（B416）：配置 / 订阅 / 真投递 ---
@@ -512,6 +507,12 @@ impl CommunicationRealModule {
             r.with_state(db.clone())
         };
 
+        // HRM 企业只读目录客户端：与独立 communication main.rs 同口径，启动期构造一次。
+        // 生产 HRM_SERVICE_URL=http://localhost:8099（单体自调用）；构造失败为 None，
+        // contacts/好友列表等目录端点在 handler 内返回 503，不阻断消息/通知主链路。
+        // 运行时由 im_directory 按请求复制为携带用户 Bearer/租户头的身份客户端。
+        let hrm_directory_client = TypedServiceClient::<HrmApi>::from_env_default().ok();
+
         // ===== IM 子路由（前端 base /api/communication/im） =====
         let im_router = {
             let mut r = Router::new()
@@ -536,8 +537,43 @@ impl CommunicationRealModule {
                 .route("/messages/{id}", delete(im::delete_message))
                 .route("/contacts", get(im::list_contacts))
                 .route("/contacts", post(im::add_contact))
-                .route("/contacts/{id}", get(im::get_contact))
-                .route("/contact-groups", get(im::list_contact_groups))
+                // 与独立部署 svc/communication/src/main.rs 的 /im/contacts/{id} 对齐：
+                // GET 详情 / PUT 更新备注等 / DELETE 解除好友（软删双向）。
+                .route(
+                    "/contacts/{id}",
+                    get(im::get_contact)
+                        .put(im::update_contact)
+                        .delete(im::remove_contact),
+                )
+                // 好友关系 / 好友申请（B4）：与独立部署 svc/communication/src/main.rs
+                // 的 im_routes 对齐。pending-count 为静态段，需与 {id} 子路径共存；
+                // 本聚合层没有 /friend-requests/{id} 的 GET，accept/reject 为独立子路径。
+                .route("/friends", get(im_friends::list_friends))
+                .route("/friend-requests", get(im_friends::list_friend_requests))
+                .route(
+                    "/friend-requests/pending-count",
+                    get(im_friends::pending_request_count),
+                )
+                .route(
+                    "/friend-requests/{id}/accept",
+                    post(im_friends::accept_friend_request),
+                )
+                .route(
+                    "/friend-requests/{id}/reject",
+                    post(im_friends::reject_friend_request),
+                )
+                .route("/contact-groups", get(im_groups::list_groups))
+                .route("/contact-groups", post(im_groups::create_group))
+                .route("/contact-groups/{id}", put(im_groups::update_group))
+                .route("/contact-groups/{id}", delete(im_groups::delete_group))
+                .route(
+                    "/contact-groups/{id}/members",
+                    post(im_groups::add_group_members),
+                )
+                .route(
+                    "/contact-groups/{id}/members/{friend_user_id}",
+                    delete(im_groups::remove_group_member),
+                )
                 .route("/online-status/{id}", get(im::get_online_status))
                 .route("/notifications/{id}", get(im::list_im_notifications))
                 .route("/project-groups", get(im::list_project_groups))
@@ -599,6 +635,13 @@ impl CommunicationRealModule {
                 ctx.db.clone(),
                 topems_shared_auth::tenant_middleware(),
             ))
+            // 事件发布器经 Extension 下发（State 仍为 Db）；enable_events=true，
+            // 好友申请发起/接受等 handler 在事务提交后发布实时通知事件。
+            // 若 Redis 初始化失败，bootstrap 仅告警并返回 None，handler 静默跳过事件发布，
+            // 但站内通知仍由业务事务直写 core_notifications（best-effort，不影响 REST/轮询）。
+            .layer(axum::Extension(ctx.event_publisher.clone()))
+            // HRM 目录客户端经 Extension 下发（None 时目录端点返回 503）。
+            .layer(axum::Extension(hrm_directory_client))
             .with_state(db.clone());
         let routes = axum::Router::new()
             .nest(config.api_prefix, public_routes.merge(protected_routes))

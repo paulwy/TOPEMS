@@ -204,12 +204,15 @@ pub async fn get_faq(
 
     match faq {
         Some(faq) => {
-            let _ = sqlx::query!(
+            if let Err(e) = sqlx::query!(
                 r#"UPDATE portal.core_faqs SET views = views + 1 WHERE id = $1"#,
                 id
             )
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::warn!("FAQ 浏览量自增失败（计数偏差，不影响内容返回）: {}", e);
+            }
             if let Err(e) = scope.commit().await {
                 tracing::error!("提交FAQ作用域失败: {}", e);
                 return ApiResponse::from(TopemsError::Internal("查询FAQ详情失败".to_string()));

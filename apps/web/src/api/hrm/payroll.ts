@@ -4,6 +4,7 @@ import type {
   PayrollRun,
   PayrollItem,
   PayrollDetail,
+  CreatePayrollDetailRequest,
   SalaryAdjustment,
   ListParams,
   PaginatedResult,
@@ -45,6 +46,19 @@ export const payrollItemApi = {
 
   get(id: string): Promise<ApiResponse<{ item: PayrollItem; details: PayrollDetail[] }>> {
     return apiClient.hrm.get(`/payroll-items/${id}`);
+  },
+};
+
+export const payrollDetailApi = {
+  /** 明细列表；payroll_item_id 缺省返回全部（后端接受空过滤） */
+  list(params?: ListParams): Promise<ApiResponse<PaginatedResult<PayrollDetail>>> {
+    const queryString = buildQueryString(params);
+    return apiClient.hrm.get(`/payroll-details${queryString}`);
+  },
+
+  /** 新增明细行：id / created_at 由服务端生成，请求体只带业务字段 */
+  create(data: CreatePayrollDetailRequest): Promise<ApiResponse<PayrollDetail>> {
+    return apiClient.hrm.post('/payroll-details', data);
   },
 };
 

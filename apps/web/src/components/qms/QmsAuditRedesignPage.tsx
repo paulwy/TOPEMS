@@ -31,6 +31,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { auditApi } from '@/api/qms/audit';
 import type { AuditPlan as ApiAuditPlan } from '@/api/qms/types';
 
@@ -111,11 +112,6 @@ const mapApiAuditPlans = (apiPlans: ApiAuditPlanCompat[]): AuditPlan[] => {
     findings: p.findings || 0,
     created_at: p.created_at || new Date().toISOString(),
   }));
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
 };
 
 const QmsAuditRedesignPage: React.FC = () => {
@@ -540,7 +536,7 @@ const QmsAuditRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredAudits.length > 0 && (
+      {
         <div className={styles.il9}>
           <Pagination
             current={currentPage}
@@ -556,7 +552,7 @@ const QmsAuditRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 审核计划详情抽屉 */}
       <Drawer

@@ -240,26 +240,47 @@ try {
   allowlist = [];
 }
 const allowlisted = new Set();
+// 路径分隔符归一：扫描结果在 Windows 下是反斜杠，白名单里一律是正斜杠。
+// 不归一的话 endsWith 永远不成立，白名单条目会全部被当成「命中 0 的僵尸」。
+const toPosix = (p) => String(p || '').replace(/\\/g, '/');
+const matchEntry = (d, e) => {
+  const file = toPosix(d.file);
+  const target = toPosix(e.file);
+  return (file === target || file.endsWith(target)) && d.content.includes(e.contains);
+};
 for (const d of details) {
-  if (
-    allowlist.some(
-      (e) =>
-        (d.file === e.file || d.file.endsWith(e.file)) &&
-        d.content.includes(e.contains),
-    )
-  ) {
+  if (allowlist.some((e) => matchEntry(d, e))) {
     allowlisted.add(`${d.file}:${d.line}`);
   }
 }
 const allowedCount = details.filter((d) => allowlisted.has(`${d.file}:${d.line}`)).length;
 total = details.filter((d) => !allowlisted.has(`${d.file}:${d.line}`)).length;
 
+// 白名单防腐化：条目必须仍然命中。代码里已经不存在的中文（比如枚举改码值后）如果还挂在
+// 名单上，就是僵尸条目——它会掩盖真实的棘轮，也让人误以为还有欠账。这里直接算作失败。
+// 判定范围：只对「本次扫描覆盖到的文件」下结论。pre-commit 只扫暂存文件，未被扫描文件的条目
+// 天然 0 命中，若一并算僵尸，每次提交都会被与本次改动无关的条目误判失败（口径错误）。
+const scannedFiles = new Set(details.map((d) => toPosix(d.file)));
+const inScanScope = (e) => {
+  const target = toPosix(e.file);
+  return [...scannedFiles].some((f) => f === target || f.endsWith(target));
+};
+const allowEntryHits = allowlist.map((e) => ({
+  file: e.file,
+  contains: e.contains,
+  in_scan_scope: inScanScope(e),
+  hits: details.filter((d) => matchEntry(d, e)).length,
+}));
+const staleAllowEntries = allowEntryHits.filter((e) => e.in_scan_scope && e.hits === 0);
+report.stale_allowlist = staleAllowEntries.map((e) => ({ file: e.file, contains: e.contains }));
+report.allowlist_entries = allowEntryHits.length;
+
 if (OPTS.jsonOut) {
   fs.writeFileSync(path.resolve(OPTS.jsonOut), JSON.stringify(report, null, 2));
 }
 if (OPTS.jsonStdout) {
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
-  process.exit(OPTS.strict && report.total > baseline ? 1 : 0);
+  process.exit(OPTS.strict && (report.total > baseline || report.stale_allowlist.length > 0) ? 1 : 0);
 }
 
 console.log(`\n=== Precise Hardcoded Chinese Scan (UI only) ===`);
@@ -276,6 +297,15 @@ if (OPTS.details > 0) {
 const detailPath = path.resolve(__dirname, 'scan-precise-details.json');
 fs.writeFileSync(detailPath, JSON.stringify(details, null, 2));
 console.log(`\n💾 Full details saved to ${path.relative(process.cwd(), detailPath)} (${details.length} entries)`);
+
+// 白名单僵尸条目：命中为 0 的条目必须删掉（否则台账会越挂越多，棘轮失真）。
+if (staleAllowEntries.length > 0) {
+  console.error(
+    `\n❌ Allowlist 僵尸条目 ${staleAllowEntries.length} 条（对应中文已不在代码里，请从 scripts/ci/i18n-hardcoded-allowlist.json 删除）：`,
+  );
+  for (const e of staleAllowEntries) console.error(`   - ${e.file} :: ${e.contains}`);
+  if (OPTS.strict) process.exit(1);
+}
 
 // 棘轮基线：允许存在历史欠账，但只降不增（新代码不得再加硬编码中文）。
 if (OPTS.strict && total > baseline) {

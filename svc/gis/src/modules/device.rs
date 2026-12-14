@@ -995,7 +995,9 @@ fn sha256_token_hex(plain: &str) -> String {
         (status = 401, description = "Unauthorized"),
         (status = 404, description = "Not found")
     ),
-    security(("BearerAuth" = []))
+    // 双通道 OR：Bearer JWT（handler 内校验设备归属租户）或 X-Device-Token 设备凭证。
+    security(("BearerAuth" = [])),
+    security(("DeviceTokenAuth" = []))
 )]
 #[allow(dead_code)]
 pub async fn report_device_location(
@@ -1154,4 +1156,32 @@ mod device_token_tests {
         assert_eq!(h, sha256_token_hex("device-secret-token"));
         assert_ne!(h, sha256_token_hex("device-secret-token2"));
     }
+}
+
+/// 显式路径别名：POST `/devices/register`（embedded 路由表专用挂载，与 `POST /devices` 同 handler）
+#[utoipa::path(
+    post,
+    path = "/devices/register",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = ["gis:device:write"]))
+)]
+pub async fn register_device_by_path_alias(
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
+    Extension(claims): Extension<Claims>,
+    Json(payload): Json<RegisterDevice>,
+) -> ApiResponse<Device> {
+    register_device(
+        Extension(txn_arc),
+        State(db),
+        Extension(claims),
+        Json(payload),
+    )
+    .await
 }

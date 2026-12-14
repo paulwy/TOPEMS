@@ -714,7 +714,7 @@ pub async fn run_quality_check(
     let issues_json = serde_json::to_value(&report.issues).unwrap_or(serde_json::json!([]));
     let total_checked = records.len() as u64;
     let total_issues = report.total_issues;
-    let _ = sqlx::query(only_own_schema_query!(
+    let persisted = sqlx::query(only_own_schema_query!(
         "erp",
         r#"INSERT INTO erp.erp_master_data_quality_reports
            (id, domain, total_checked, total_issues, errors, warnings, info, issues, generated_at)
@@ -731,6 +731,11 @@ pub async fn run_quality_check(
     .bind(report.generated_at)
     .execute(&mut **txn)
     .await;
+
+    if let Err(e) = persisted {
+        tracing::error!("质量报告持久化失败: {}", e);
+        return ApiResponse::from(TopemsError::internal("质量报告持久化失败", e));
+    }
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -800,7 +805,13 @@ pub async fn get_quality_report(
         Ok(rows) => {
             let items: Vec<QualityReport> = rows
                 .iter()
-                .filter_map(|r| quality_report_from_row(r).ok())
+                .filter_map(|r| match quality_report_from_row(r) {
+                    Ok(v) => Some(v),
+                    Err(e) => {
+                        tracing::warn!("[erp-mdm] 质量报告行解析失败，已跳过: {}", e);
+                        None
+                    }
+                })
                 .collect();
             let total = items.len() as i64;
             ApiResponse::success(
@@ -809,11 +820,8 @@ pub async fn get_quality_report(
             )
         }
         Err(e) => {
-            tracing::warn!("[erp-mdm] 查询质量报告失败: {}", e);
-            ApiResponse::success(
-                PaginatedResponse::new(vec![], 0, page, page_size),
-                "质量报告列表（空）",
-            )
+            tracing::error!("[erp-mdm] 查询质量报告失败: {}", e);
+            ApiResponse::server_error("质量报告查询失败：主数据质量报告表不可用")
         }
     }
 }

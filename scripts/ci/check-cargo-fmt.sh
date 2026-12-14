@@ -35,7 +35,10 @@ run_gate() { # $1=输出文件；返回 cargo 的退出码
 
 report_failure() { # $1=输出文件
   local out="$1"
+  local head
+  head="$( cd "$ROOT" && git rev-parse --short HEAD 2>/dev/null || echo '?')"
   log_err "FAIL：全仓存在格式违规（判红口径未变：cargo fmt --all --check）"
+  log_info "口径：本次检查的提交是 ${head}；归属摘要只覆盖这一次 check 上报的文件，主干若在你修的过程中前进，请在新 tip 上复核"
   if [[ -f "$REPORT" ]] && python3 "$REPORT" --input "$out"; then
     :
   else

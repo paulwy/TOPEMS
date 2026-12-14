@@ -157,7 +157,7 @@ pub async fn list_wave_picks(
 
     match result {
         Ok(wave_picks) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.wave_picks
@@ -174,7 +174,13 @@ pub async fn list_wave_picks(
             .bind(tenant)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计波次拣货总数失败: {}", e);
+                    return ApiResponse::server_error("获取波次拣货列表失败");
+                }
+            };
 
             let total_pages = topems_shared_core::response::total_pages_of(total, page_size);
 
@@ -241,7 +247,7 @@ pub async fn create_wave_pick(
                 return ApiResponse::from(TopemsError::Internal("波次拣货创建失败".to_string()));
             }
         };
-        sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
             "wms",
             r#"SELECT org_id FROM wms.warehouses
                WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
@@ -252,7 +258,8 @@ pub async fn create_wave_pick(
         .await
     };
     let org_id = match org_id {
-        Ok(Some(v)) => v,
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
         Ok(None) => return ApiResponse::conflict("仓库不存在，无法创建波次拣货"),
         Err(e) => {
             tracing::error!("查询仓库组织失败: {}", e);

@@ -211,7 +211,7 @@ where
     post,
     security(("BearerAuth" = ["wms:inventory:write"])),
     path = "/api/wms/slotting/optimize",
-    responses((status = 200, description = "run_optimization OK")),
+    responses((status = 200, description = "run_optimization OK"), (status = 400, description = "不支持的优化策略"), (status = 500, description = "查询规则或写入建议失败")),
     tag = "WMS/slotting"
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
@@ -262,11 +262,16 @@ pub async fn run_optimization(
     .bind(params.warehouse_id)
     .bind(tenant)
     .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "rules 查询失败，按空集返回");
-        Vec::new()
-    });
+    .await;
+    // 查询失败不等于「没有启用的规则」：把 DB 错误洗成 degraded 空结果，
+    // 前端会以为规则没配，运维也看不到故障。
+    let rules = match rules {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!(error = %e, "查询启用中的库位优化规则失败");
+            return ApiResponse::server_error("查询库位优化规则失败");
+        }
+    };
 
     let suggestion_count: i64;
     let degraded: bool;
@@ -326,10 +331,15 @@ pub async fn run_optimization(
         .bind(tenant)
         .bind(&strategy)
         .execute(&mut **txn)
-        .await
-        .map(|r| r.rows_affected() as i64)
-        .unwrap_or(0);
-        suggestion_count = inserted;
+        .await;
+        // 写失败曾经被 unwrap_or(0) 洗成「生成 0 条建议」的成功回执。
+        suggestion_count = match inserted {
+            Ok(r) => r.rows_affected() as i64,
+            Err(e) => {
+                tracing::error!(error = %e, "写入库位优化建议失败");
+                return ApiResponse::server_error("生成库位优化建议失败");
+            }
+        };
     }
 
     if let Some(t) = guard.take() {
@@ -1009,75 +1019,26 @@ pub async fn create_rule(
     get,
     security(("BearerAuth" = ["wms:inventory:read"])),
     path = "/api/wms/slotting/impact-analysis",
-    responses((status = 200, description = "get_impact_analysis OK")),
+    responses((status = 501, description = "能力缺失：缺拣货距离/布局评分基线数据，无法计算影响分析")),
     tag = "WMS/slotting"
 )]
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 pub async fn get_impact_analysis(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
-    Query(params): Query<ImpactParams>,
     headers: HeaderMap,
-    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    let tenant = match tenant_of(&claims, &headers) {
+    let _tenant = match tenant_of(&claims, &headers) {
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
     };
-    let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
-    };
-    match check_permission(&state.db, &claims, &ModulePermission::InventoryRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::InventoryRead).await {
+        return e.0;
     }
-
-    let agg = match sqlx::query(
-        r#"
-        SELECT
-            COUNT(*)::bigint as total_suggestions,
-            COUNT(DISTINCT material_id)::bigint as affected_materials,
-            COALESCE(SUM(expected_improvement), 0)::float8 as total_improvement
-        FROM wms.slotting_suggestions
-        WHERE deleted_at IS NULL
-          AND tenant_id = $2
-          AND ($1::uuid IS NULL OR warehouse_id = $1)
-          AND status = ANY(ARRAY['pending','applied','rejected'])
-        "#,
-    )
-    .bind(params.warehouse_id)
-    .bind(tenant)
-    .fetch_one(&mut **txn)
-    .await
-    {
-        Ok(v) => v,
-        Err(e) => return ApiResponse::from(TopemsError::internal("分析失败", e)),
-    };
-
-    let total_suggestions = agg.try_get::<i64, _>("total_suggestions").unwrap_or(0);
-    let affected_materials = agg.try_get::<i64, _>("affected_materials").unwrap_or(0);
-    let total_improvement = agg
-        .try_get::<f64, _>("total_improvement")
-        .unwrap_or(0.0_f64);
-    let result = ImpactAnalysis {
-        current_pick_distance: 1000.0,
-        optimized_pick_distance: (1000.0 - total_improvement).max(0.0),
-        distance_reduction_percent: if total_improvement > 0.0 {
-            (total_improvement / 1000.0 * 100.0).min(100.0)
-        } else {
-            0.0
-        },
-        current_slotting_score: 60.0,
-        optimized_slotting_score: (60.0 + total_improvement / 10.0).min(100.0),
-        affected_orders: total_suggestions,
-        affected_materials,
-        implementation_cost_estimate: (total_suggestions as f64 * 50.0),
-    };
-
-    ApiResponse::success(
-        serde_json::to_value(result).unwrap_or(serde_json::Value::Null),
-        "success",
+    // 库里只有建议/分区/规则三张表，没有拣货距离与布局评分的基线事实数据；
+    // 此前用 current_pick_distance=1000.0、current_slotting_score=60.0 等常量
+    // 硬算出「优化后距离/分数」，再以 success:true 回给前端——空有曲线，没有依据。
+    ApiResponse::not_implemented(
+        "库位优化影响分析未落地：缺拣货距离/布局评分基线数据源，优化前后距离与评分无法计算（此前返回的是 1000 米/60 分常量）",
     )
 }

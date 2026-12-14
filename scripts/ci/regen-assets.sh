@@ -149,11 +149,19 @@ do_vocab() {
     fi
     return
   fi
-  if node scripts/audit-status-vocabulary.mjs --gate >"$log" 2>&1; then
+  # gate：出现基线外的新状态值（需人工确认来源，不能靠重生绕过）
+  if ! node scripts/audit-status-vocabulary.mjs --gate >"$log" 2>&1; then
+    echo "[regen] vocab: STALE（有未登记状态值，先确认来源）"
+    grep -E '未登记|超出基线' "$log" | head -5
+    STALE+=("vocab")
+    return
+  fi
+  # check：已确认的基线/候选清单必须与代码重新生成结果一致（count/samples/note）
+  if node scripts/audit-status-vocabulary.mjs --check >>"$log" 2>&1; then
     echo "[regen] vocab: OK"
   else
-    echo "[regen] vocab: STALE（有未登记状态值）"
-    grep -E '未登记|超出基线' "$log" | head -5
+    echo "[regen] vocab: STALE（count/values/note/汇总过期，跑 --write；samples 行号不参与判定）"
+    grep -E 'FAIL|不一致|缺失' "$log" | head -5
     STALE+=("vocab")
   fi
 }

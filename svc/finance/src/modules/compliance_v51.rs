@@ -1362,6 +1362,13 @@ pub async fn get_risk_summary_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/compliance-v51/reports/generate",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
 async fn generate_compliance_report_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

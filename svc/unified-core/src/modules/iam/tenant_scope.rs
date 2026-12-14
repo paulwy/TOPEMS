@@ -6,8 +6,10 @@
 
 use axum::{http::StatusCode, Json};
 use std::collections::HashMap;
+use std::sync::OnceLock;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_core::error::TopemsError;
 use topems_shared_db::scope::{Db, ScopedTxn};
 use uuid::Uuid;
 
@@ -166,20 +168,54 @@ pub fn is_reserved_role_name(name: &str) -> bool {
     RESERVED_ROLE_NAMES.contains(&name)
 }
 
+/// 平台层权限码的唯一来源：`public.core_platform_code_prefixes`。
+///
+/// 该表由 20261210130000 建立，SQL 侧的 `fn_platform_code_excluded` 读同一张表。
+/// 本进程在启动时把它加载进 [`PLATFORM_PREFIXES`]（`load_platform_prefixes`）；
+/// 加载失败或为空 → 启动直接失败，这是刻意的 fail-closed：
+/// 宁可拒绝启动，也不能让「所有码都能授给租户」这种 fail-open 生效。
+static PLATFORM_PREFIXES: OnceLock<Vec<String>> = OnceLock::new();
+
+/// 启动时加载平台码前缀。失败或为空即返回 Err，由 main 中止启动（fail-closed）。
+///
+/// 这里不用 anyhow：本文件属业务层（`modules/iam`），`check-error-handling` 只允许
+/// main.rs / bootstrap 边界用 anyhow；启动期语义由 `ConfigLoad` / `ConfigValidation` 表达。
+pub async fn load_platform_prefixes(pool: &sqlx::PgPool) -> Result<Vec<String>, TopemsError> {
+    let prefixes: Vec<String> =
+        sqlx::query_scalar("SELECT prefix FROM public.core_platform_code_prefixes ORDER BY prefix")
+            .fetch_all(pool)
+            .await
+            .map_err(|e| {
+                TopemsError::ConfigLoad(format!(
+                    "加载 public.core_platform_code_prefixes 失败: {e}"
+                ))
+            })?;
+    if prefixes.is_empty() {
+        return Err(TopemsError::ConfigValidation(
+            "public.core_platform_code_prefixes 为空：拒绝启动（fail-closed）".to_string(),
+        ));
+    }
+    let _ = PLATFORM_PREFIXES.set(prefixes.clone());
+    Ok(prefixes)
+}
+
 /// 平台层权限码：租户管理员即使自身持有，也不得再授予任何租户角色。
 ///
-/// `tenant:iam:*` 是本轮新增的租户域管理码，不属于平台层，因此显式放行；
-/// 其余 `iam:*`（read/write/delete 及细粒度码）都只用于平台 IAM 端点。
+/// `tenant:iam:*` 是租户域管理码，显式放行；其余 `tenant:*` 与 6 个平台前缀
+/// （iam/admin/system/migration/plugin/subscription）一律算平台码。
+/// 判定完全由表驱动，不在本文件保留前缀清单 —— 曾因这里多出 `plugin-registry:`
+/// 与迁移口径分歧，导致同一条码两端分类不同。
 pub fn is_platform_code(code: &str) -> bool {
-    code.starts_with("iam:")
-        || code.starts_with("admin:")
-        || code.starts_with("system:")
-        || code.starts_with("migration:")
-        || code.starts_with("plugin-registry:")
-        || code.starts_with("plugin:")
-        || code.starts_with("subscription:")
-        || code.starts_with("monitor:")
-        || (code.starts_with("tenant:") && !code.starts_with("tenant:iam:"))
+    let Some(prefixes) = PLATFORM_PREFIXES.get() else {
+        // 未加载（单测或异常进程）：fail-closed，按平台码处理，禁止授予。
+        return true;
+    };
+    if code.starts_with("tenant:") {
+        return !code.starts_with("tenant:iam:");
+    }
+    prefixes
+        .iter()
+        .any(|p| p != "tenant:" && code.starts_with(p.as_str()))
 }
 
 /// 租户管理员可授予的权限码必须同时满足：
@@ -480,6 +516,8 @@ mod tests {
 
     #[test]
     fn platform_code_classification() {
+        // 与 20261210130000 种子一致：monitor: 移出、plugin-registry: 归租户。
+        seed_platform_prefixes_for_test();
         assert!(is_platform_code("admin:iam:write"));
         assert!(is_platform_code("system:config:write"));
         assert!(is_platform_code("tenant:member:update"));
@@ -487,10 +525,31 @@ mod tests {
         assert!(is_platform_code("iam:users_read"));
         assert!(!is_platform_code("tenant:iam:user:read"));
         assert!(!is_platform_code("finance:budget:read"));
+        assert!(!is_platform_code("monitor:read"));
+        assert!(!is_platform_code("monitor:threshold:read"));
+        assert!(!is_platform_code("plugin-registry:dashboard:read"));
+        assert!(!is_platform_code("plugin-registry:plugin:write"));
+    }
+
+    #[cfg(test)]
+    fn seed_platform_prefixes_for_test() {
+        let _ = PLATFORM_PREFIXES.set(vec![
+            "admin:".to_string(),
+            "iam:".to_string(),
+            "migration:".to_string(),
+            "plugin:".to_string(),
+            "subscription:".to_string(),
+            "system:".to_string(),
+            "tenant:".to_string(),
+        ]);
     }
 
     #[test]
     fn tenant_admin_cannot_grant_platform_or_unowned_codes() {
+        // PLATFORM_PREFIXES 是进程级 OnceLock：不显式播种时 is_platform_code 走
+        // fail-closed，会把 finance:budget:read 也判成平台码，本用例就变成
+        // 「看别的用例有没有先跑到播种」的顺序相关 flake。这里自己播一次。
+        seed_platform_prefixes_for_test();
         let tenant_admin = claims(
             &[TENANT_USER_WRITE, "finance:budget:read"],
             Some("00000000-0000-0000-0000-000000000001"),

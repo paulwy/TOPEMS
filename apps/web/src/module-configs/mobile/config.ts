@@ -13,6 +13,7 @@ export const MOBILE_PATHS = {
   attendance: '/mobile/attendance',
   tasks: '/mobile/tasks',
   approvals: '/mobile/approvals',
+  delegations: '/mobile/delegations',
   inventory: '/mobile/inventory',
   quality: '/mobile/quality',
   production: '/mobile/production',
@@ -109,6 +110,24 @@ const mobileApprovalRoute: RouteConfigV2 = {
   template: 'list',
   group: 'process',
   requiredPermissions: ['mobile:approval:read', 'mobile:home:read'],
+  action: 'read',
+};
+
+const mobileDelegationsRoute: RouteConfigV2 = {
+  path: MOBILE_PATHS.delegations,
+  element: lazyWithRetry(
+    () => import('@/components/mobile/MobileDelegationPage'),
+    'MobileDelegationPage'
+  ),
+  module: 'mobile',
+  code: 'mobile-delegations',
+  get title() {
+    return i18n.t('mobile.nav.mobile-delegations');
+  },
+  titleKey: 'mobile.nav.mobile-delegations',
+  template: 'list',
+  group: 'process',
+  requiredPermissions: ['mobile:approval:read'],
   action: 'read',
 };
 
@@ -289,6 +308,7 @@ export const mobileModuleConfig: RouteModuleConfig = {
     mobileAttendanceRoute,
     mobileTaskListRoute,
     mobileApprovalRoute,
+    mobileDelegationsRoute,
     mobileInventoryRoute,
     mobileQualityRoute,
     mobileProductionRoute,
@@ -397,6 +417,21 @@ export const mobileNavConfig: ModuleNavConfig = {
       group: 'process',
       get description() {
         return i18n.t('mobile.nav.mobile-approvals_desc');
+      },
+    },
+    {
+      code: 'mobile-delegations',
+      get label() {
+        return i18n.t('mobile.nav.mobile-delegations');
+      },
+      labelKey: 'mobile.nav.mobile-delegations',
+      icon: 'UserCog',
+      path: MOBILE_PATHS.delegations,
+      permission: 'mobile:approval:read',
+      order: 3.5,
+      group: 'process',
+      get description() {
+        return i18n.t('mobile.nav.mobile-delegations_desc');
       },
     },
     {

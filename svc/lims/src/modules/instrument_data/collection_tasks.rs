@@ -137,7 +137,7 @@ pub async fn trigger_collection(
 
     match row {
         Ok(r) => {
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 r#"
                 UPDATE lims.qa_lims_collection_tasks 
                 SET last_run_at = NOW(),
@@ -149,7 +149,14 @@ pub async fn trigger_collection(
             )
             .bind(task_id)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("[lims] 回写采集任务统计失败: {}", e);
+                return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                    "回写采集任务统计失败",
+                    e,
+                ));
+            }
 
             if let Err(e) = scope.commit().await {
                 tracing::error!("[lims] 采集触发事务提交失败: {}", e);

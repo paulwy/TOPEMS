@@ -110,13 +110,13 @@ pub async fn list_orders(
             });
 
             let items_json: Vec<serde_json::Value> = items.iter().map(|row| serde_json::json!({
-                "id": row.try_get::<Uuid, _>("id").ok(),
-                "order_number": row.try_get::<String, _>("order_number").ok(),
+                "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "order_number": row.try_get::<Option<String>, _>("order_number").ok().flatten(),
                 "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok(),
                 "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
-                "status": row.try_get::<String, _>("status").ok(),
-                "total_quantity": row.try_get::<i64, _>("total_quantity").ok(),
-                "total_amount": row.try_get::<f64, _>("total_amount").ok(),
+                "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
+                "total_quantity": row.try_get::<Option<i64>, _>("total_quantity").ok().flatten(),
+                "total_amount": row.try_get::<Option<f64>, _>("total_amount").ok().flatten(),
                 "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
                 "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
             })).collect();
@@ -324,13 +324,13 @@ pub async fn get_order(
     match result {
         Ok(Some(row)) => ApiResponse::success(
             serde_json::json!({
-                "id": row.try_get::<Uuid, _>("id").ok(),
-                "order_number": row.try_get::<String, _>("order_number").ok(),
+                "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "order_number": row.try_get::<Option<String>, _>("order_number").ok().flatten(),
                 "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok(),
                 "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
-                "status": row.try_get::<String, _>("status").ok(),
-                "total_quantity": row.try_get::<i64, _>("total_quantity").ok(),
-                "total_amount": row.try_get::<f64, _>("total_amount").ok(),
+                "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
+                "total_quantity": row.try_get::<Option<i64>, _>("total_quantity").ok().flatten(),
+                "total_amount": row.try_get::<Option<f64>, _>("total_amount").ok().flatten(),
                 "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
                 "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
             }),
@@ -417,13 +417,13 @@ pub async fn update_order(
             }
             ApiResponse::success(
                 serde_json::json!({
-                    "id": row.try_get::<Uuid, _>("id").ok(),
-                    "order_number": row.try_get::<String, _>("order_number").ok(),
+                    "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                    "order_number": row.try_get::<Option<String>, _>("order_number").ok().flatten(),
                     "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok(),
                     "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
-                    "status": row.try_get::<String, _>("status").ok(),
-                    "total_quantity": row.try_get::<i64, _>("total_quantity").ok(),
-                    "total_amount": row.try_get::<f64, _>("total_amount").ok(),
+                    "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
+                    "total_quantity": row.try_get::<Option<i64>, _>("total_quantity").ok().flatten(),
+                    "total_amount": row.try_get::<Option<f64>, _>("total_amount").ok().flatten(),
                     "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
                     "updated_at": now.to_string(),
                 }),
@@ -564,17 +564,17 @@ pub async fn list_order_items(
     match result {
         Ok(items) => {
             let items_json: Vec<serde_json::Value> = items.iter().map(|row| serde_json::json!({
-                "id": row.try_get::<Uuid, _>("id").ok(),
-                "order_id": row.try_get::<Uuid, _>("order_id").ok(),
-                "line_number": row.try_get::<i32, _>("line_number").ok(),
-                "sku": row.try_get::<String, _>("sku").ok(),
-                "material_name": row.try_get::<String, _>("material_name").ok(),
+                "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "order_id": row.try_get::<Option<Uuid>, _>("order_id").ok().flatten(),
+                "line_number": row.try_get::<Option<i32>, _>("line_number").ok().flatten(),
+                "sku": row.try_get::<Option<String>, _>("sku").ok().flatten(),
+                "material_name": row.try_get::<Option<String>, _>("material_name").ok().flatten(),
                 "specification": row.try_get::<Option<String>, _>("specification").ok(),
-                "unit": row.try_get::<String, _>("unit").ok(),
-                "quantity": row.try_get::<i64, _>("quantity").ok(),
+                "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
+                "quantity": row.try_get::<Option<i64>, _>("quantity").ok().flatten(),
                 "unit_price": row.try_get::<Option<f64>, _>("unit_price").ok(),
                 "total_amount": row.try_get::<Option<f64>, _>("total_amount").ok(),
-                "status": row.try_get::<String, _>("status").ok(),
+                "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
                 "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
                 "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
             })).collect();
@@ -670,8 +670,8 @@ pub async fn confirm_order(
             }
             ApiResponse::success(
                 serde_json::json!({
-                    "id": row.try_get::<Uuid, _>("id").ok(),
-                    "order_number": row.try_get::<String, _>("order_number").ok(),
+                    "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                    "order_number": row.try_get::<Option<String>, _>("order_number").ok().flatten(),
                     "status": "confirmed",
                     "updated_at": now.to_string(),
                 }),
@@ -765,8 +765,8 @@ pub async fn complete_order(
             }
             ApiResponse::success(
                 serde_json::json!({
-                    "id": row.try_get::<Uuid, _>("id").ok(),
-                    "order_number": row.try_get::<String, _>("order_number").ok(),
+                    "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                    "order_number": row.try_get::<Option<String>, _>("order_number").ok().flatten(),
                     "status": "completed",
                     "updated_at": now.to_string(),
                 }),

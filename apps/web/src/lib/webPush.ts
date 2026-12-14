@@ -12,6 +12,8 @@
 import pushConfigApi from '@/api/notification/pushConfig';
 import { logger } from '@/utils/logger';
 
+import { SW_PATH } from './swPath';
+
 export type WebPushState =
   'unsupported' | 'denied' | 'default' | 'granted' | 'subscribed' | 'error';
 
@@ -21,9 +23,6 @@ export interface WebPushResult {
   /** 失败时给 UI 用的机器可读原因（不直接展示） */
   reason?: string;
 }
-
-
-import { SW_PATH } from './swPath';
 
 export function isWebPushSupported(): boolean {
   return (

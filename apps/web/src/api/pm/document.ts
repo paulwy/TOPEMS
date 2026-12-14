@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { DocumentFolder } from './types';
 
 export const documentApi = {
   list: async (projectId: string) => {
@@ -7,6 +8,20 @@ export const documentApi = {
 
   get: async (id: string) => {
     return apiClient.pm.get(`/documents/${id}`);
+  },
+
+  folders: async (projectId: string) => {
+    return apiClient.pm.get<DocumentFolder[]>(`/projects/${projectId}/folders`);
+  },
+
+  createFolder: async (
+    projectId: string,
+    data: { parent_id?: string; folder_name: string; description?: string }
+  ) => {
+    return apiClient.pm.post(`/projects/${projectId}/folders`, {
+      ...data,
+      parent_id: data.parent_id || null,
+    });
   },
 
   create: async (
@@ -41,60 +56,6 @@ export const documentApi = {
 
   delete: async (id: string) => {
     return apiClient.pm.delete(`/documents/${id}`);
-  },
-};
-
-export const documentVersionApi = {
-  list: async (documentId: string) => {
-    return apiClient.pm.get(`/documents/${documentId}/versions`);
-  },
-
-  create: async (
-    documentId: string,
-    data: {
-      file_path: string;
-      file_hash?: string;
-      change_note?: string;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/documents/${documentId}/versions`, data);
-  },
-};
-
-export const documentFolderApi = {
-  list: async (projectId: string) => {
-    return apiClient.pm.get(`/projects/${projectId}/folders`);
-  },
-
-  get: async (id: string) => {
-    return apiClient.pm.get(`/folders/${id}`);
-  },
-
-  create: async (
-    projectId: string,
-    data: {
-      parentId?: string;
-      folder_name: string;
-      description?: string;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/projects/${projectId}/folders`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      folder_name?: string;
-      description?: string;
-    }
-  ) => {
-    return apiClient.pm.put(`/folders/${id}`, data);
-  },
-
-  delete: async (id: string) => {
-    return apiClient.pm.delete(`/folders/${id}`);
   },
 };
 

@@ -14,6 +14,7 @@ export const DOC_PATHS = {
   documentCenter: '/doc/document-center',
   knowledgeBase: '/doc/knowledge-base',
   documentDetail: '/doc/documents/:id',
+  fileCenter: '/doc/file-center',
 } as const;
 export interface DashboardPageProps {}
 
@@ -77,6 +78,21 @@ const documentCenterRoute: RouteConfigV2 = {
   action: 'read',
 };
 
+const fileCenterRoute: RouteConfigV2 = {
+  path: DOC_PATHS.fileCenter,
+  element: lazyWithRetry(() => import('@/components/doc/FileCenterPage'), 'FileCenterPage'),
+  module: 'doc',
+  code: 'doc-file-center',
+  get title() {
+    return i18n.t('doc.nav.doc-file-center');
+  },
+  titleKey: 'doc.nav.doc-file-center',
+  template: 'list',
+  group: 'master',
+  requiredPermissions: ['file:read'],
+  action: 'read',
+};
+
 const knowledgeBaseRoute: RouteConfigV2 = {
   path: DOC_PATHS.knowledgeBase,
   element: lazyWithRetry(() => import('@/components/doc/KnowledgeBasePage'), 'KnowledgeBasePage'),
@@ -129,6 +145,7 @@ export const docModuleConfig: RouteModuleConfig = {
     documentListRoute,
     documentsRoute,
     documentCenterRoute,
+    fileCenterRoute,
     knowledgeBaseRoute,
     fileDetailRoute,
   ],
@@ -214,6 +231,22 @@ export const docNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('doc.nav.doc-document-center_desc');
+      },
+    },
+    {
+      code: 'doc-file-center',
+      get label() {
+        return i18n.t('doc.nav.doc-file-center');
+      },
+      labelKey: 'doc.nav.doc-file-center',
+      icon: 'FolderOpen',
+      path: DOC_PATHS.fileCenter,
+      permission: 'file:read',
+      order: 4,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('doc.nav.doc-file-center_desc');
       },
     },
     {

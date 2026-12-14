@@ -25,6 +25,7 @@ import {
   Rocket,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { TICKET_PATHS } from '@/module-configs/ticket/config';
 import { CardListTemplate, type CardRenderConfig } from '@/components/templates';
 import { useTranslation } from 'react-i18next';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
@@ -251,7 +252,7 @@ export const HelpCenterPage: React.FC = () => {
     {
       label: i18n.t('pages.help_center_page.k2'),
       icon: <ChevronRight size={16} />,
-      onClick: () => {},
+      onClick: () => navigate(TICKET_PATHS.center),
       color: 'primary' as const,
       variant: 'text' as const,
     },

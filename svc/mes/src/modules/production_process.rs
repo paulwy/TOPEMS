@@ -150,7 +150,7 @@ pub async fn list_processes(
     _headers: HeaderMap,
     Query(query): Query<ListProcessesQuery>,
 ) -> ApiResponse<ListProcessesResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ProcessRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProcessRead).await {
         return e;
     }
 
@@ -309,12 +309,9 @@ pub async fn create_process(
     _headers: HeaderMap,
     Json(req): Json<CreateProcessRequest>,
 ) -> Response {
-    if let Err(e) = check_permission::<ProductionProcessResponse>(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProcessWrite,
-    )
-    .await
+    if let Err(e) =
+        check_permission::<ProductionProcessResponse>(&claims, &ModulePermission::ProcessWrite)
+            .await
     {
         return e.into_response();
     }
@@ -441,7 +438,7 @@ pub async fn get_process(
     _headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionProcessResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ProcessRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProcessRead).await {
         return e;
     }
 
@@ -509,12 +506,9 @@ pub async fn update_process(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateProcessRequest>,
 ) -> Response {
-    if let Err(e) = check_permission::<ProductionProcessResponse>(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProcessWrite,
-    )
-    .await
+    if let Err(e) =
+        check_permission::<ProductionProcessResponse>(&claims, &ModulePermission::ProcessWrite)
+            .await
     {
         return e.into_response();
     }
@@ -636,7 +630,7 @@ pub async fn delete_process(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ProcessWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProcessWrite).await {
         return e;
     }
 
@@ -770,7 +764,7 @@ pub async fn deactivate_process(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionProcessResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ProcessWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProcessWrite).await {
         return e;
     }
 

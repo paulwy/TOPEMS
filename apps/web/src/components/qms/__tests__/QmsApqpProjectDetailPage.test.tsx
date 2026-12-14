@@ -34,6 +34,9 @@ vi.mock('react-router-dom', () => ({
 
 vi.mock('@/lib/reactQuery', () => ({ QUERY_KEYS: { QMS: { APQP_PROJECT: ['qms', 'apqp'] } } }));
 vi.mock('@/store', () => ({ useNotificationStore: () => ({ addNotification: vi.fn() }) }));
+vi.mock('@/hooks/useAuth', () => ({
+  useAuth: () => ({ user: { username: 'tester' }, logout: vi.fn() }),
+}));
 vi.mock('@/i18n', () => ({ default: { t: (k: string) => k, exists: () => true } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 

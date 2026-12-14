@@ -17,6 +17,7 @@ import type { User } from '@topems/shared-types';
 import { mapApiUserToUser } from '@topems/shared-types';
 import { authLogger } from '@/utils/logger';
 import { AUTH_PATHS } from '@/routes/auth';
+import { readStoredAuthContext } from '@/utils/authSessionPermissions';
 
 // Re-export User type for backward compatibility
 export type { User } from '@topems/shared-types';
@@ -490,23 +491,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const hasAnyPermission = useCallback((perms: string[]) => {
-    // 直接从 localStorage 读取权限，确保获取最新数据
-    const userStr = localStorage.getItem('user');
-    const permissionsStr = localStorage.getItem('permissions');
-
-    let user = null;
-    let permissions: string[] = [];
-
-    try {
-      if (userStr) {
-        user = JSON.parse(userStr);
-      }
-      if (permissionsStr) {
-        permissions = JSON.parse(permissionsStr);
-      }
-    } catch (e: unknown) {
-      authLogger.error('Failed to parse auth data from localStorage:', e);
-    }
+    // 直接从 localStorage 读取最新会话，并做动作层级继承展开
+    const { user, permissions } = readStoredAuthContext();
 
     // 超级用户/通配权限拥有所有权限（后端超管下发 permissions=["*"]）
     if (user?.is_superuser || user?.isSuperuser) return true;
@@ -517,23 +503,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const hasAllPermissions = useCallback((perms: string[]) => {
-    // 直接从 localStorage 读取权限
-    const userStr = localStorage.getItem('user');
-    const permissionsStr = localStorage.getItem('permissions');
-
-    let user = null;
-    let permissions: string[] = [];
-
-    try {
-      if (userStr) {
-        user = JSON.parse(userStr);
-      }
-      if (permissionsStr) {
-        permissions = JSON.parse(permissionsStr);
-      }
-    } catch (e: unknown) {
-      authLogger.error('Failed to parse auth data from localStorage:', e);
-    }
+    const { user, permissions } = readStoredAuthContext();
 
     // 超级用户/通配权限拥有所有权限（后端超管下发 permissions=["*"]）
     if (user?.is_superuser || user?.isSuperuser) return true;
@@ -544,23 +514,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, []);
 
   const hasPermission = useCallback((permission: string) => {
-    // 直接从 localStorage 读取权限
-    const userStr = localStorage.getItem('user');
-    const permissionsStr = localStorage.getItem('permissions');
-
-    let user = null;
-    let permissions: string[] = [];
-
-    try {
-      if (userStr) {
-        user = JSON.parse(userStr);
-      }
-      if (permissionsStr) {
-        permissions = JSON.parse(permissionsStr);
-      }
-    } catch (e: unknown) {
-      authLogger.error('Failed to parse auth data from localStorage:', e);
-    }
+    const { user, permissions } = readStoredAuthContext();
 
     // 超级用户/通配权限拥有所有权限（后端超管下发 permissions=["*"]）
     if (user?.is_superuser || user?.isSuperuser) return true;
@@ -575,13 +529,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (response.success && response.data) {
         const { roles, permissions } = response.data;
 
-        localStorage.setItem('roles', JSON.stringify(roles.map((r) => r.id)));
-        localStorage.setItem('permissions', JSON.stringify(permissions.map((p) => p.id)));
+        // 后端当前把 role/permission 的 id 都填成权限码（permission 另带 code 字段）。
+        // 权限码优先取 code，回退 id，避免未来 id 改为 UUID 时把 UUID 写进码集合。
+        const roleCodes = roles.map((r) => r.id);
+        const permissionCodes = permissions.map((p) => p.code ?? p.id);
+
+        localStorage.setItem('roles', JSON.stringify(roleCodes));
+        localStorage.setItem('permissions', JSON.stringify(permissionCodes));
 
         setState((prev) => ({
           ...prev,
-          roles: roles.map((r) => r.id),
-          permissions: permissions.map((p) => p.id),
+          roles: roleCodes,
+          permissions: permissionCodes,
         }));
       }
     } catch (error: unknown) {

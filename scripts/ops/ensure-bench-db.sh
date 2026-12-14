@@ -36,7 +36,7 @@ if psql "$ADMIN_DSN" -tAq -c "select 1 from pg_database where datname = '$DB'" |
     echo "[bench-db] 已存在：$DB"
 else
     psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$DB\" OWNER \"$OWNER\"" >/dev/null
-    echo "[bench-db] 已创建：$DB（owner=$OWNER）"
+    echo "[bench-db] 已创建：${DB}（owner=${OWNER}）"
 fi
 
 # 让应用角色也能在其中建 schema（bench 的 bench_wms 一次性 schema 用得到；superuser 不受限）

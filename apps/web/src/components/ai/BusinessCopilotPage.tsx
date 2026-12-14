@@ -47,7 +47,7 @@ import {
 } from '@/components/ai/business';
 import { useBusinessCopilot } from '@/hooks/features/ai/useBusinessCopilot';
 import { useTranslation } from 'react-i18next';
-import type { BusinessModuleType } from '@/api/ai/businessCopilot';
+import type { BusinessModuleType, SelectedRecord } from '@/api/ai/businessCopilot';
 import type { FormDefinition, DocumentInfo, DocumentSummary } from '@/api/ai/businessIntelligence';
 
 // ============================================================================
@@ -249,6 +249,10 @@ const BusinessCopilotPage: React.FC = () => {
     loadModuleConfig,
     clearSession,
     clearError,
+    selectedRecords,
+    updateRecords,
+    setContextField,
+    refreshSession,
   } = useBusinessCopilot('erp');
 
   // 初始化：创建会话并加载模块配置
@@ -277,6 +281,89 @@ const BusinessCopilotPage: React.FC = () => {
       e.preventDefault();
       handleSend();
     }
+  };
+
+  // ---- 会话上下文（PUT /context、PUT /records 的真实入口） ----
+  const [ctxKey, setCtxKey] = useState('');
+  const [ctxValue, setCtxValue] = useState('');
+  const [ctxError, setCtxError] = useState<string | null>(null);
+  const [ctxSaving, setCtxSaving] = useState(false);
+  const [recordsText, setRecordsText] = useState('');
+  const [recordsError, setRecordsError] = useState<string | null>(null);
+  const [recordsSaving, setRecordsSaving] = useState(false);
+  const [recordsOpen, setRecordsOpen] = useState(false);
+
+  const contextEntries = Object.entries((session?.context_data ?? {}) as Record<string, unknown>);
+
+  const handleRefreshSession = async () => {
+    setCtxError(null);
+    setRecordsError(null);
+    const info = await refreshSession();
+    if (!info) {
+      setCtxError(t('ai.business_copilot.ctx_refresh_failed'));
+      return;
+    }
+    setRecordsText(JSON.stringify(info.selected_records ?? [], null, 2));
+    setRecordsOpen(true);
+  };
+
+  const handleSaveContext = async () => {
+    const key = ctxKey.trim();
+    if (!key) {
+      setCtxError(t('ai.business_copilot.ctx_key_required'));
+      return;
+    }
+    let value: unknown;
+    try {
+      value = ctxValue.trim() ? JSON.parse(ctxValue) : null;
+    } catch {
+      setCtxError(t('ai.business_copilot.ctx_value_invalid_json'));
+      return;
+    }
+    setCtxSaving(true);
+    const ok = await setContextField(key, value);
+    setCtxSaving(false);
+    if (!ok) {
+      setCtxError(t('ai.business_copilot.ctx_save_failed'));
+      return;
+    }
+    setCtxError(null);
+    setCtxKey('');
+    setCtxValue('');
+  };
+
+  const handleSaveRecords = async () => {
+    let parsed: unknown;
+    try {
+      parsed = recordsText.trim() ? JSON.parse(recordsText) : [];
+    } catch {
+      setRecordsError(t('ai.business_copilot.records_invalid_json'));
+      return;
+    }
+    if (!Array.isArray(parsed)) {
+      setRecordsError(t('ai.business_copilot.records_not_array'));
+      return;
+    }
+    for (const item of parsed as Array<Record<string, unknown>>) {
+      if (
+        typeof item !== 'object' ||
+        item === null ||
+        typeof item.record_type !== 'string' ||
+        typeof item.record_id !== 'string'
+      ) {
+        setRecordsError(t('ai.business_copilot.records_bad_item'));
+        return;
+      }
+    }
+    setRecordsSaving(true);
+    const ok = await updateRecords(parsed as SelectedRecord[]);
+    setRecordsSaving(false);
+    if (!ok) {
+      setRecordsError(t('ai.business_copilot.records_save_failed'));
+      return;
+    }
+    setRecordsError(null);
+    setRecordsOpen(false);
   };
 
   // 处理表单提交
@@ -619,6 +706,142 @@ const BusinessCopilotPage: React.FC = () => {
                         >
                           {t('ai.business_copilot.clear_session')}
                         </Button>
+
+                        <Divider sx={{ my: 1.5 }} />
+
+                        {/* 会话上下文（PUT /context 按 key 合并落库） */}
+                        <Stack
+                          direction='row'
+                          spacing={1}
+                          sx={{ mb: 1, alignItems: 'center', justifyContent: 'space-between' }}
+                        >
+                          <Typography variant='subtitle2'>
+                            {t('ai.business_copilot.ctx_title')}
+                          </Typography>
+                          <Button
+                            size='small'
+                            startIcon={<RefreshIcon fontSize='small' />}
+                            onClick={handleRefreshSession}
+                          >
+                            {t('ai.business_copilot.ctx_refresh')}
+                          </Button>
+                        </Stack>
+
+                        {contextEntries.length === 0 ? (
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
+                            {t('ai.business_copilot.ctx_empty')}
+                          </Typography>
+                        ) : (
+                          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 1 }}>
+                            {contextEntries.map(([key, value]) => {
+                              const text = JSON.stringify(value);
+                              const short = text.length > 32 ? `${text.slice(0, 32)}…` : text;
+                              return (
+                                <Chip
+                                  key={key}
+                                  size='small'
+                                  variant='outlined'
+                                  label={`${key}: ${short}`}
+                                />
+                              );
+                            })}
+                          </Box>
+                        )}
+
+                        <Stack
+                          spacing={1}
+                          sx={{ mt: 1 }}
+                        >
+                          <TextField
+                            label={t('ai.business_copilot.ctx_key')}
+                            size='small'
+                            fullWidth
+                            value={ctxKey}
+                            onChange={(e) => setCtxKey(e.target.value)}
+                          />
+                          <TextField
+                            label={t('ai.business_copilot.ctx_value')}
+                            size='small'
+                            fullWidth
+                            multiline
+                            minRows={2}
+                            value={ctxValue}
+                            onChange={(e) => setCtxValue(e.target.value)}
+                          />
+                          {ctxError && <Alert severity='error'>{ctxError}</Alert>}
+                          <Button
+                            size='small'
+                            variant='contained'
+                            disabled={ctxSaving}
+                            startIcon={ctxSaving ? <CircularProgress size={14} /> : undefined}
+                            onClick={handleSaveContext}
+                          >
+                            {t('ai.business_copilot.ctx_save')}
+                          </Button>
+                        </Stack>
+
+                        <Divider sx={{ my: 1.5 }} />
+
+                        {/* 选中记录（PUT /records 整表覆盖落库） */}
+                        <Stack
+                          direction='row'
+                          spacing={1}
+                          sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+                        >
+                          <Typography variant='subtitle2'>
+                            {t('ai.business_copilot.records_title', {
+                              count: selectedRecords.length,
+                            })}
+                          </Typography>
+                          <Button
+                            size='small'
+                            onClick={() => {
+                              setRecordsText(JSON.stringify(selectedRecords, null, 2));
+                              setRecordsError(null);
+                              setRecordsOpen((prev) => !prev);
+                            }}
+                          >
+                            {recordsOpen
+                              ? t('ai.business_copilot.records_collapse')
+                              : t('ai.business_copilot.records_edit')}
+                          </Button>
+                        </Stack>
+
+                        {recordsOpen && (
+                          <Stack
+                            spacing={1}
+                            sx={{ mt: 1 }}
+                          >
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
+                              {t('ai.business_copilot.records_hint')}
+                            </Typography>
+                            <TextField
+                              size='small'
+                              fullWidth
+                              multiline
+                              minRows={4}
+                              value={recordsText}
+                              onChange={(e) => setRecordsText(e.target.value)}
+                              sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 12 } }}
+                            />
+                            {recordsError && <Alert severity='error'>{recordsError}</Alert>}
+                            <Button
+                              size='small'
+                              variant='contained'
+                              disabled={recordsSaving}
+                              startIcon={recordsSaving ? <CircularProgress size={14} /> : undefined}
+                              onClick={handleSaveRecords}
+                            >
+                              {t('ai.business_copilot.records_save')}
+                            </Button>
+                          </Stack>
+                        )}
                       </Box>
                     ) : (
                       <Typography

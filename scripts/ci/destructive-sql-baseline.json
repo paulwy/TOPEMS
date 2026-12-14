@@ -2,7 +2,7 @@
   "_comment": "既存破坏性语句基线（仅报告不阻断）。仅记录已存在违规的文件 sha256 + 命中数；新增/修改文件自动进入阻断档；待应用版本（manifest pending_forward_patches / to_apply）禁止进入基线。重生成：node scripts/ci/check-destructive-sql.mjs --write-baseline",
   "guardWindowLines": 60,
   "markerWindowLines": 12,
-  "generatedAt": "2026-12-07T23:56:08.036Z",
+  "generatedAt": "2026-12-08T02:44:53.605Z",
   "files": {
     "database/migrations/20260808000001_v68_1_3_add_deleted_at.sql": {
       "sha256": "bbba0973fe4d23afdf168526469274ae7d99cdd67578c2a559265b7263a98108",
@@ -946,6 +946,13 @@
       "hits": 4,
       "kinds": {
         "update_set_no_marker": 4
+      }
+    },
+    "database/migrations/20261208200000_finance_invoice_type_codes.sql": {
+      "sha256": "d52e2c33e2aba7437b80fc6ec1ab963435f4ee26b098ab52167bb36f5a35d9c0",
+      "hits": 2,
+      "kinds": {
+        "update_set_no_marker": 2
       }
     }
   }

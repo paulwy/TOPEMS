@@ -68,14 +68,18 @@ pub struct FilePermissionRequest {
     security(("BearerAuth" = ["file:read"])),
     path = "/file/files",
     tag = "Core-File",
-    responses((status = 200, description = "/file/files get"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "/file/files get"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn list_files(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<FileQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "File manage list_files called for user: {}",
         claims.username
@@ -89,12 +93,15 @@ pub async fn list_files(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -104,34 +111,43 @@ pub async fn list_files(
         match TenantScope::from_claims(&claims, "unified-core.file.list_files", "core_files") {
             Ok(scope) => scope,
             Err((_, message)) => {
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": message,
-                    "data": null,
-                    "code": 400
-                }));
+                return err_body(
+                    400,
+                    serde_json::json!({
+                        "success": false,
+                        "message": message,
+                        "data": null,
+                        "code": 400
+                    }),
+                );
             }
         };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "缺少请求事务上下文",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "缺少请求事务上下文",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to open request scope: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -230,29 +246,53 @@ pub async fn list_files(
                 },
                 "code": 0
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to fetch files: {}", e);
-            Json(serde_json::json!({
-                "success": false,
-                "message": format!("获取文件列表失败: {}", e),
-                "data": null,
-                "code": 500
-            }))
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("获取文件列表失败: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
         }
     }
+}
+
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+/// 统一 error_value body + 真实状态码。
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
 }
 
 /// 权限不足响应：必须返回真实 HTTP 403，而非 200 + body.code。
 fn forbidden_response(message: &str) -> Response {
     (
         StatusCode::FORBIDDEN,
-        Json(serde_json::json!({
-            "success": false,
-            "message": message,
-            "data": null,
-            "code": 403
-        })),
+        err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": message,
+                "data": null,
+                "code": 403
+            }),
+        ),
     )
         .into_response()
 }
@@ -268,7 +308,13 @@ fn forbidden_response(message: &str) -> Response {
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /file/files/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "get /file/files/{id}"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_file(
     State(state): State<AppState>,
@@ -286,13 +332,15 @@ pub async fn get_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid file ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的文件ID",
-                "data": null,
-                "code": 400
-            }))
-            .into_response();
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的文件ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -300,13 +348,15 @@ pub async fn get_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }))
-            .into_response();
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -314,37 +364,44 @@ pub async fn get_file(
         match TenantScope::from_claims(&claims, "unified-core.file.get_file", "core_files") {
             Ok(scope) => scope,
             Err((_, message)) => {
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": message,
-                    "data": null,
-                    "code": 400
-                }))
+                return err_body(
+                    400,
+                    serde_json::json!({
+                        "success": false,
+                        "message": message,
+                        "data": null,
+                        "code": 400
+                    }),
+                )
                 .into_response();
             }
         };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "缺少请求事务上下文",
-            "data": null,
-            "code": 500
-        }))
-        .into_response();
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "缺少请求事务上下文",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to open request scope: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }))
-            .into_response();
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -361,23 +418,21 @@ pub async fn get_file(
         Ok(Some(r)) => r,
         Ok(None) => {
             tracing::warn!("File not found: {}", id);
-            return Json(serde_json::json!({
+            return err_body(404, serde_json::json!({
                 "success": false,
                 "message": "文件不存在",
                 "data": null,
                 "code": 404
-            }))
-            .into_response();
+            }));
         }
         Err(e) => {
             tracing::error!("Failed to fetch file: {}", e);
-            return Json(serde_json::json!({
+            return err_body(500, serde_json::json!({
                 "success": false,
                 "message": format!("获取文件失败: {}", e),
                 "data": null,
                 "code": 500
-            }))
-            .into_response();
+            }));
         }
     };
 
@@ -390,7 +445,9 @@ pub async fn get_file(
         id: row.get::<Uuid, _>("id").to_string(),
         name: row.get::<String, _>("name"),
         size: row.get::<i64, _>("size") as u64,
-        mime_type: row.get::<String, _>("mime_type"),
+        mime_type: row
+            .get::<Option<String>, _>("mime_type")
+            .unwrap_or_default(),
         path: row.get::<String, _>("path"),
         folder_id: row
             .get::<Option<Uuid>, _>("folder_id")
@@ -423,7 +480,13 @@ pub async fn get_file(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "put /file/files/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "put /file/files/{id}"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn update_file(
     State(state): State<AppState>,
@@ -431,7 +494,7 @@ pub async fn update_file(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
     Json(payload): Json<UpdateFileRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "File manage update_file called with id: {} for user: {}",
         id,
@@ -442,12 +505,15 @@ pub async fn update_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid file ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的文件ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的文件ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -455,12 +521,15 @@ pub async fn update_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -468,34 +537,43 @@ pub async fn update_file(
         match TenantScope::from_claims(&claims, "unified-core.file.update_file", "core_files") {
             Ok(scope) => scope,
             Err((_, message)) => {
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": message,
-                    "data": null,
-                    "code": 400
-                }));
+                return err_body(
+                    400,
+                    serde_json::json!({
+                        "success": false,
+                        "message": message,
+                        "data": null,
+                        "code": 400
+                    }),
+                );
             }
         };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "缺少请求事务上下文",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "缺少请求事务上下文",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to open request scope: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -511,32 +589,41 @@ pub async fn update_file(
     {
         Ok(Some(r)) => r,
         Ok(None) => {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "文件不存在",
-                "data": null,
-                "code": 404
-            }));
+            return err_body(
+                404,
+                serde_json::json!({
+                    "success": false,
+                    "message": "文件不存在",
+                    "data": null,
+                    "code": 404
+                }),
+            );
         }
         Err(e) => {
             tracing::error!("Failed to fetch file: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
     let file_uploader_id: Uuid = row.get("uploader_id");
     if file_uploader_id != user_id && !claims.is_superuser && !claims.has_permission("file:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限更新此文件",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限更新此文件",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     // 构建更新语句和参数
@@ -560,12 +647,15 @@ pub async fn update_file(
     }
 
     if updates.is_empty() {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有提供更新内容",
-            "data": null,
-            "code": 400
-        }));
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "没有提供更新内容",
+                "data": null,
+                "code": 400
+            }),
+        );
     }
 
     updates.push("updated_at = NOW()");
@@ -597,21 +687,28 @@ pub async fn update_file(
             "message": "文件更新成功",
             "data": null,
             "code": 0
-        })),
-        Ok(_) => Json(serde_json::json!({
-            "success": false,
-            "message": "文件更新失败",
-            "data": null,
-            "code": 404
-        })),
+        }))
+        .into_response(),
+        Ok(_) => err_body(
+            404,
+            serde_json::json!({
+                "success": false,
+                "message": "文件更新失败",
+                "data": null,
+                "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to update file: {}", e);
-            Json(serde_json::json!({
-                "success": false,
-                "message": format!("文件更新失败: {}", e),
-                "data": null,
-                "code": 500
-            }))
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("文件更新失败: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
         }
     }
 }
@@ -626,14 +723,20 @@ pub async fn update_file(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /file/files/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "delete /file/files/{id}"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn delete_file(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "File manage delete_file called with id: {} for user: {}",
         id,
@@ -644,12 +747,15 @@ pub async fn delete_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid file ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的文件ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的文件ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -657,12 +763,15 @@ pub async fn delete_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -670,34 +779,43 @@ pub async fn delete_file(
         match TenantScope::from_claims(&claims, "unified-core.file.delete_file", "core_files") {
             Ok(scope) => scope,
             Err((_, message)) => {
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": message,
-                    "data": null,
-                    "code": 400
-                }));
+                return err_body(
+                    400,
+                    serde_json::json!({
+                        "success": false,
+                        "message": message,
+                        "data": null,
+                        "code": 400
+                    }),
+                );
             }
         };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "缺少请求事务上下文",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "缺少请求事务上下文",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to open request scope: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -713,21 +831,27 @@ pub async fn delete_file(
     {
         Ok(Some(r)) => r,
         Ok(None) => {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "文件不存在",
-                "data": null,
-                "code": 404
-            }));
+            return err_body(
+                404,
+                serde_json::json!({
+                    "success": false,
+                    "message": "文件不存在",
+                    "data": null,
+                    "code": 404
+                }),
+            );
         }
         Err(e) => {
             tracing::error!("Failed to fetch file: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -736,21 +860,27 @@ pub async fn delete_file(
     let deleted_at: Option<chrono::DateTime<chrono::Utc>> = row.get("deleted_at");
 
     if file_uploader_id != user_id && !claims.is_superuser && !claims.has_permission("file:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限删除此文件",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限删除此文件",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     if deleted_at.is_some() {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "文件已被删除",
-            "data": null,
-            "code": 400
-        }));
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "文件已被删除",
+                "data": null,
+                "code": 400
+            }),
+        );
     }
 
     // 软删除文件
@@ -775,8 +905,9 @@ pub async fn delete_file(
                 "data": null,
                 "code": 0
             }))
+            .into_response()
         }
-        Ok(_) => Json(serde_json::json!({
+        Ok(_) => err_body(404, serde_json::json!({
             "success": false,
             "message": "文件删除失败",
             "data": null,
@@ -784,7 +915,7 @@ pub async fn delete_file(
         })),
         Err(e) => {
             tracing::error!("Failed to delete file: {}", e);
-            Json(serde_json::json!({
+            err_body(500, serde_json::json!({
                 "success": false,
                 "message": format!("文件删除失败: {}", e),
                 "data": null,
@@ -804,7 +935,13 @@ pub async fn delete_file(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "post /file/files/{id}/move"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "post /file/files/{id}/move"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn move_file(
     State(state): State<AppState>,
@@ -812,7 +949,7 @@ pub async fn move_file(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     tracing::info!(
         "File manage move_file called with id: {} for user: {}",
         id,
@@ -823,12 +960,15 @@ pub async fn move_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid file ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的文件ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的文件ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -836,12 +976,15 @@ pub async fn move_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -854,12 +997,15 @@ pub async fn move_file(
                 Ok(id) => Some(id),
                 Err(e) => {
                     tracing::error!("Invalid folder ID: {}", e);
-                    return Json(serde_json::json!({
-                        "success": false,
-                        "message": "无效的文件夹ID",
-                        "data": null,
-                        "code": 400
-                    }));
+                    return err_body(
+                        400,
+                        serde_json::json!({
+                            "success": false,
+                            "message": "无效的文件夹ID",
+                            "data": null,
+                            "code": 400
+                        }),
+                    );
                 }
             }
         }
@@ -871,34 +1017,43 @@ pub async fn move_file(
         match TenantScope::from_claims(&claims, "unified-core.file.move_file", "core_files") {
             Ok(scope) => scope,
             Err((_, message)) => {
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": message,
-                    "data": null,
-                    "code": 400
-                }));
+                return err_body(
+                    400,
+                    serde_json::json!({
+                        "success": false,
+                        "message": message,
+                        "data": null,
+                        "code": 400
+                    }),
+                );
             }
         };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "缺少请求事务上下文",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "缺少请求事务上下文",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to open request scope: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -914,32 +1069,41 @@ pub async fn move_file(
     {
         Ok(Some(r)) => r,
         Ok(None) => {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "文件不存在",
-                "data": null,
-                "code": 404
-            }));
+            return err_body(
+                404,
+                serde_json::json!({
+                    "success": false,
+                    "message": "文件不存在",
+                    "data": null,
+                    "code": 404
+                }),
+            );
         }
         Err(e) => {
             tracing::error!("Failed to fetch file: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
     let file_uploader_id: Uuid = row.get("uploader_id");
     if file_uploader_id != user_id && !claims.is_superuser && !claims.has_permission("file:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限移动此文件",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限移动此文件",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     // 更新文件的文件夹ID
@@ -958,21 +1122,28 @@ pub async fn move_file(
             "message": "文件移动成功",
             "data": null,
             "code": 0
-        })),
-        Ok(_) => Json(serde_json::json!({
-            "success": false,
-            "message": "文件移动失败",
-            "data": null,
-            "code": 404
-        })),
+        }))
+        .into_response(),
+        Ok(_) => err_body(
+            404,
+            serde_json::json!({
+                "success": false,
+                "message": "文件移动失败",
+                "data": null,
+                "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to move file: {}", e);
-            Json(serde_json::json!({
-                "success": false,
-                "message": format!("文件移动失败: {}", e),
-                "data": null,
-                "code": 500
-            }))
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("文件移动失败: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
         }
     }
 }
@@ -987,7 +1158,13 @@ pub async fn move_file(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "post /file/files/{id}/copy"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "post /file/files/{id}/copy"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn copy_file(
     State(state): State<AppState>,
@@ -995,7 +1172,7 @@ pub async fn copy_file(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     // 文件写操作必须携带有效租户：缺失或零租户时返回 400，禁止把文件写入零 UUID 区间。
     let tenant_bind = match claims
         .tenant_id
@@ -1004,12 +1181,7 @@ pub async fn copy_file(
         .filter(|t| !t.is_nil())
     {
         Some(t) => t,
-        None => {
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "缺少租户上下文：拒绝文件写操作",
-            ))
-        }
+        None => return err_json(400, "缺少租户上下文：拒绝文件写操作"),
     };
     tracing::info!(
         "File manage copy_file called with id: {} for user: {}",
@@ -1021,12 +1193,15 @@ pub async fn copy_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid file ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的文件ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的文件ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1034,12 +1209,15 @@ pub async fn copy_file(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -1047,34 +1225,43 @@ pub async fn copy_file(
         match TenantScope::from_claims(&claims, "unified-core.file.copy_file", "core_files") {
             Ok(scope) => scope,
             Err((_, message)) => {
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": message,
-                    "data": null,
-                    "code": 400
-                }));
+                return err_body(
+                    400,
+                    serde_json::json!({
+                        "success": false,
+                        "message": message,
+                        "data": null,
+                        "code": 400
+                    }),
+                );
             }
         };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "缺少请求事务上下文",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "缺少请求事务上下文",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to open request scope: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "内部服务器错误",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "内部服务器错误",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
@@ -1090,7 +1277,7 @@ pub async fn copy_file(
     {
         Ok(Some(r)) => r,
         Ok(None) => {
-            return Json(serde_json::json!({
+            return err_body(404, serde_json::json!({
                 "success": false,
                 "message": "文件不存在",
                 "data": null,
@@ -1099,7 +1286,7 @@ pub async fn copy_file(
         }
         Err(e) => {
             tracing::error!("Failed to fetch file: {}", e);
-            return Json(serde_json::json!({
+            return err_body(500, serde_json::json!({
                 "success": false,
                 "message": "内部服务器错误",
                 "data": null,
@@ -1110,17 +1297,22 @@ pub async fn copy_file(
 
     let file_uploader_id: Uuid = row.get("uploader_id");
     if file_uploader_id != user_id && !claims.is_superuser && !claims.has_permission("file:admin") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限复制此文件",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限复制此文件",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let name: String = row.get("name");
     let size: i64 = row.get("size");
-    let mime_type: String = row.get("mime_type");
+    let mime_type: String = row
+        .get::<Option<String>, _>("mime_type")
+        .unwrap_or_default();
     let source_path: String = row.get("path");
 
     // 获取目标文件夹ID
@@ -1133,12 +1325,15 @@ pub async fn copy_file(
                 Ok(id) => Some(id),
                 Err(e) => {
                     tracing::error!("Invalid folder ID: {}", e);
-                    return Json(serde_json::json!({
-                        "success": false,
-                        "message": "无效的文件夹ID",
-                        "data": null,
-                        "code": 400
-                    }));
+                    return err_body(
+                        400,
+                        serde_json::json!({
+                            "success": false,
+                            "message": "无效的文件夹ID",
+                            "data": null,
+                            "code": 400
+                        }),
+                    );
                 }
             }
         }
@@ -1156,12 +1351,15 @@ pub async fn copy_file(
         Ok(_) => {}
         Err(e) => {
             tracing::error!("Failed to copy file: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "文件复制失败",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "文件复制失败",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     }
 
@@ -1191,11 +1389,12 @@ pub async fn copy_file(
                 "name": new_name
             },
             "code": 0
-        })),
+        }))
+            .into_response(),
         Err(e) => {
             tracing::error!("Failed to save copied file: {}", e);
             let _ = fs::remove_file(&new_path);
-            Json(serde_json::json!({
+            err_body(500, serde_json::json!({
                 "success": false,
                 "message": format!("文件复制失败: {}", e),
                 "data": null,
@@ -1217,25 +1416,128 @@ pub async fn copy_file(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "post /file/files/{id}/permissions"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "post /file/files/{id}/permissions"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn set_file_permissions(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
-    Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage set_file_permissions called with id: {} for user: {}",
-        id,
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "批量设置文件权限功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    Json(payload): Json<FilePermissionRequest>,
+) -> Response {
+    let file_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => {
+            return err_body(
+                400,
+                serde_json::json!({"success": false, "message": "无效的文件ID", "data": null, "code": 400}),
+            )
+        }
+    };
+    let user_id = match Uuid::parse_str(&payload.user_id) {
+        Ok(v) => v,
+        Err(_) => {
+            return err_body(
+                400,
+                serde_json::json!({"success": false, "message": "无效的用户ID", "data": null, "code": 400}),
+            )
+        }
+    };
+    if !matches!(payload.permission.as_str(), "read" | "write" | "delete") {
+        return err_body(
+            400,
+            serde_json::json!({"success": false, "message": "permission 仅支持 read/write/delete", "data": null, "code": 400}),
+        );
+    }
+    let tenant_scope = match TenantScope::from_claims(
+        &claims,
+        "unified-core.file.set_permissions",
+        "core_files",
+    ) {
+        Ok(s) => s,
+        Err((code, message)) => return Json(
+            serde_json::json!({"success": false, "message": message, "data": null, "code": code}),
+        )
+        .into_response(),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_body(
+            500,
+            serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}),
+        );
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            return err_body(
+                500,
+                serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500}),
+            )
+        }
+    };
+    // 仅允许对本租户内存在的文件授权，避免跨租户写入。
+    let exists = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) FROM public.core_files WHERE id = $1 AND deleted_at IS NULL AND {}",
+        tenant_scope.sql_predicate("tenant_id", "$2")
+    )))
+    .bind(file_id)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_one(&mut scope)
+    .await;
+    match exists {
+        Ok(0) => {
+            scope.commit().await.ok();
+            return err_body(
+                404,
+                serde_json::json!({"success": false, "message": "文件不存在", "data": null, "code": 404}),
+            );
+        }
+        Err(e) => {
+            return err_body(
+                500,
+                serde_json::json!({"success": false, "message": format!("文件校验失败: {}", e), "data": null, "code": 500}),
+            )
+        }
+        _ => {}
+    }
+    let updated = sqlx::query(
+        "UPDATE public.core_file_permissions SET permission = $3, deleted_at = NULL WHERE file_id = $1 AND user_id = $2",
+    )
+    .bind(file_id)
+    .bind(user_id)
+    .bind(&payload.permission)
+    .execute(&mut scope)
+    .await;
+    match updated {
+        Ok(r) if r.rows_affected() == 0 => {
+            if let Err(e) = sqlx::query(
+                "INSERT INTO public.core_file_permissions (file_id, user_id, permission) VALUES ($1, $2, $3)",
+            )
+            .bind(file_id)
+            .bind(user_id)
+            .bind(&payload.permission)
+            .execute(&mut scope)
+            .await
+            {
+                return err_body(500, serde_json::json!({"success": false, "message": format!("设置文件权限失败: {}", e), "data": null, "code": 500}));
+            }
+        }
+        Ok(_) => {}
+        Err(e) => return err_body(500, serde_json::json!({"success": false, "message": format!("设置文件权限失败: {}", e), "data": null, "code": 500})),
+    }
+    match scope.commit().await {
+        Ok(_) => Json(serde_json::json!({"success": true, "message": "设置文件权限成功", "data": {"file_id": file_id, "user_id": user_id, "permission": payload.permission}, "code": 200}),
+        )
+            .into_response(),
+        Err(e) => err_body(500, serde_json::json!({"success": false, "message": format!("提交失败: {}", e), "data": null, "code": 500}),
+        ),
+    }
 }
 
 /// 获取文件权限
@@ -1247,127 +1549,470 @@ pub async fn set_file_permissions(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "get /file/files/{id}/permissions"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "get /file/files/{id}/permissions"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_file_permissions(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage get_file_permissions called with id: {} for user: {}",
-        id,
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "获取文件权限功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+) -> Response {
+    let file_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => {
+            return err_body(
+                400,
+                serde_json::json!({"success": false, "message": "无效的文件ID", "data": null, "code": 400}),
+            )
+        }
+    };
+    let tenant_scope = match TenantScope::from_claims(
+        &claims,
+        "unified-core.file.get_permissions",
+        "core_files",
+    ) {
+        Ok(s) => s,
+        Err((code, message)) => return Json(
+            serde_json::json!({"success": false, "message": message, "data": null, "code": code}),
+        )
+        .into_response(),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_body(
+            500,
+            serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}),
+        );
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            return err_body(
+                500,
+                serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500}),
+            )
+        }
+    };
+    let rows = sqlx::query_as::<_, (Uuid, Uuid, String, Option<chrono::DateTime<chrono::Utc>>)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT p.id, p.user_id, p.permission, p.created_at
+             FROM public.core_file_permissions p
+             JOIN public.core_files f ON f.id = p.file_id
+             WHERE p.file_id = $1 AND p.deleted_at IS NULL AND f.deleted_at IS NULL AND {}",
+            tenant_scope.sql_predicate("f.tenant_id", "$2")
+        )),
+    )
+    .bind(file_id)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_all(&mut scope)
+    .await;
+    match rows {
+        Ok(items) => {
+            scope.commit().await.ok();
+            let data: Vec<serde_json::Value> = items
+                .into_iter()
+                .map(|(pid, uid, permission, created_at)| serde_json::json!({"id": pid, "user_id": uid, "permission": permission, "created_at": created_at}))
+                .collect();
+            Json(serde_json::json!({"success": true, "message": "查询成功", "data": data, "code": 200}),
+            )
+            .into_response()
+        }
+        Err(e) => err_body(
+            500,
+            serde_json::json!({"success": false, "message": format!("获取文件权限失败: {}", e), "data": null, "code": 500}),
+        ),
+    }
 }
 
-/// 获取我分享的文件列表
+/// 获取共享给我的文件列表（按显式授权记录）。
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["file:read"])),
     path = "/file/files/shared",
     tag = "Core-File",
-    responses((status = 200, description = "get /file/files/shared"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "get /file/files/shared"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_shared_files(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage get_shared_files called for user: {}",
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "获取我分享的文件列表功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> Response {
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(v) => v,
+        Err(_) => {
+            return err_body(
+                400,
+                serde_json::json!({"success": false, "message": "无效的用户ID", "data": null, "code": 400}),
+            )
+        }
+    };
+    let tenant_scope = match TenantScope::from_claims(
+        &claims,
+        "unified-core.file.shared",
+        "core_files",
+    ) {
+        Ok(s) => s,
+        Err((code, message)) => return Json(
+            serde_json::json!({"success": false, "message": message, "data": null, "code": code}),
+        )
+        .into_response(),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_body(
+            500,
+            serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}),
+        );
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            return err_body(
+                500,
+                serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500}),
+            )
+        }
+    };
+    let rows = sqlx::query_as::<_, (Uuid, String, i64, Option<String>, String, Option<Uuid>, Uuid, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>, Option<String>, String)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT f.id, f.name, f.size, f.mime_type, f.path, f.folder_id, f.uploader_id, f.created_at, f.updated_at, f.original_name, p.permission
+             FROM public.core_files f
+             JOIN public.core_file_permissions p ON p.file_id = f.id
+             WHERE p.user_id = $1 AND p.deleted_at IS NULL AND f.deleted_at IS NULL AND {}
+             ORDER BY f.updated_at DESC LIMIT 200",
+            tenant_scope.sql_predicate("f.tenant_id", "$2")
+        )),
+    )
+    .bind(user_id)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_all(&mut scope)
+    .await;
+    match rows {
+        Ok(items) => {
+            scope.commit().await.ok();
+            let data: Vec<serde_json::Value> = items
+                .into_iter()
+                .map(|(fid, name, size, mime_type, path, folder_id, uploader_id, created_at, updated_at, original_name, permission)| serde_json::json!({
+                    "id": fid, "name": name, "size": size, "mime_type": mime_type, "path": path,
+                    "folder_id": folder_id, "uploader_id": uploader_id, "created_at": created_at,
+                    "updated_at": updated_at, "original_name": original_name, "permission": permission
+                }))
+                .collect();
+            Json(serde_json::json!({"success": true, "message": "查询成功", "data": data, "code": 200}),
+            )
+            .into_response()
+        }
+        Err(e) => err_body(
+            500,
+            serde_json::json!({"success": false, "message": format!("获取共享文件失败: {}", e), "data": null, "code": 500}),
+        ),
+    }
 }
 
-/// 获取分享给我的文件列表
 /// 获取文件统计信息
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["file:read"])),
     path = "/file/files/stats",
     tag = "Core-File",
-    responses((status = 200, description = "get /file/files/stats"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "get /file/files/stats"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_file_stats(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage get_file_stats called for user: {}",
-        claims.username
-    );
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> Response {
+    let tenant_scope = match TenantScope::from_claims(
+        &claims,
+        "unified-core.file.stats",
+        "core_files",
+    ) {
+        Ok(s) => s,
+        Err((code, message)) => return Json(
+            serde_json::json!({"success": false, "message": message, "data": null, "code": code}),
+        )
+        .into_response(),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_body(
+            500,
+            serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}),
+        );
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            return err_body(
+                500,
+                serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500}),
+            )
+        }
+    };
+    let totals = sqlx::query_as::<_, (i64, i64)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*), COALESCE(SUM(size), 0)::bigint FROM public.core_files WHERE deleted_at IS NULL AND {}",
+            tenant_scope.sql_predicate("tenant_id", "$1")
+        )),
+    )
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_one(&mut scope)
+    .await;
+    let (total_count, total_size) = match totals {
+        Ok(v) => v,
+        Err(e) => {
+            return err_body(
+                500,
+                serde_json::json!({"success": false, "message": format!("统计文件失败: {}", e), "data": null, "code": 500}),
+            )
+        }
+    };
+    let by_type = sqlx::query_as::<_, (Option<String>, i64, i64)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT mime_type, COUNT(*), COALESCE(SUM(size), 0)::bigint FROM public.core_files WHERE deleted_at IS NULL AND {}
+             GROUP BY mime_type ORDER BY COUNT(*) DESC",
+            tenant_scope.sql_predicate("tenant_id", "$1")
+        )),
+    )
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_all(&mut scope)
+    .await;
+    let by_type = match by_type {
+        Ok(rows) => rows
+            .into_iter()
+            .map(|(mime, count, size)| serde_json::json!({"mime_type": mime, "count": count, "size": size}))
+            .collect::<Vec<_>>(),
+        Err(e) => return err_body(500, serde_json::json!({"success": false, "message": format!("按类型统计失败: {}", e), "data": null, "code": 500})),
+    };
+    scope.commit().await.ok();
     Json(serde_json::json!({
-        "success": false,
-        "message": "获取文件统计信息功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
+        "success": true,
+        "message": "查询成功",
+        "data": {"total_count": total_count, "total_size": total_size, "by_type": by_type},
+        "code": 200
     }))
+    .into_response()
 }
 
-/// 收藏文件
-/// 取消收藏
-/// 列出收藏的文件
-/// 导出文件（批量）
-// gate: admin-only
+/// 批量导出文件清单（返回逐文件下载地址，不打包二进制）。
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["file:write"])),
     path = "/file/files/export",
     tag = "Core-File",
-    responses((status = 200, description = "post /file/files/export"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "post /file/files/export"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn export_files(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-    Json(_payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage export_files called for user: {}",
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "导出文件功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(payload): Json<serde_json::Value>,
+) -> Response {
+    let ids: Vec<String> = payload
+        .get("file_ids")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    if ids.is_empty() {
+        return err_body(
+            400,
+            serde_json::json!({"success": false, "message": "file_ids 不能为空", "data": null, "code": 400}),
+        );
+    }
+    if ids.len() > 200 {
+        return err_body(
+            400,
+            serde_json::json!({"success": false, "message": "单次最多导出 200 个文件", "data": null, "code": 400}),
+        );
+    }
+    let tenant_scope = match TenantScope::from_claims(
+        &claims,
+        "unified-core.file.export",
+        "core_files",
+    ) {
+        Ok(s) => s,
+        Err((code, message)) => return Json(
+            serde_json::json!({"success": false, "message": message, "data": null, "code": code}),
+        )
+        .into_response(),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_body(
+            500,
+            serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}),
+        );
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            return err_body(
+                500,
+                serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500}),
+            )
+        }
+    };
+    let mut file_ids = Vec::new();
+    for raw in &ids {
+        match Uuid::parse_str(raw) {
+            Ok(id) => file_ids.push(id),
+            Err(_) => {
+                return err_body(
+                    400,
+                    serde_json::json!({"success": false, "message": format!("无效的文件ID: {}", raw), "data": null, "code": 400}),
+                )
+            }
+        }
+    }
+    let rows = sqlx::query_as::<_, (Uuid, String, i64, Option<String>, Option<String>)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT id, name, size, mime_type, original_name FROM public.core_files
+             WHERE id = ANY($1) AND deleted_at IS NULL AND {}",
+            tenant_scope.sql_predicate("tenant_id", "$2")
+        )),
+    )
+    .bind(&file_ids)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_all(&mut scope)
+    .await;
+    match rows {
+        Ok(items) => {
+            scope.commit().await.ok();
+            let missing: Vec<Uuid> = file_ids
+                .iter()
+                .copied()
+                .filter(|id| !items.iter().any(|(fid, ..)| fid == id))
+                .collect();
+            let files: Vec<serde_json::Value> = items
+                .into_iter()
+                .map(|(fid, name, size, mime_type, original_name)| serde_json::json!({
+                    "id": fid, "name": name, "size": size, "mime_type": mime_type, "original_name": original_name,
+                    "download_url": format!("/api/core/file/download/{}", fid)
+                }))
+                .collect();
+            Json(serde_json::json!({
+                "success": true, "message": "导出清单生成成功",
+                "data": {"files": files, "missing_ids": missing, "count": files.len()}, "code": 200
+            }))
+            .into_response()
+        }
+        Err(e) => err_body(
+            500,
+            serde_json::json!({"success": false, "message": format!("导出文件失败: {}", e), "data": null, "code": 500}),
+        ),
+    }
 }
 
-/// 搜索文件
+/// 搜索文件（按文件名/原始名模糊匹配）
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["file:read"])),
     path = "/file/files/search",
     tag = "Core-File",
-    responses((status = 200, description = "/file/files/search get"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "/file/files/search get"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn search_files(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-    Query(_params): Query<FileQuery>,
-) -> Json<serde_json::Value> {
-    tracing::info!(
-        "File manage search_files called for user: {}",
-        claims.username
-    );
-    Json(serde_json::json!({
-        "success": false,
-        "message": "搜索文件功能尚未实现 (Not Implemented)",
-        "data": null,
-        "code": 501
-    }))
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<FileQuery>,
+) -> Response {
+    let keyword = params.search.unwrap_or_default().trim().to_string();
+    if keyword.is_empty() {
+        return err_body(
+            400,
+            serde_json::json!({"success": false, "message": "search 不能为空", "data": null, "code": 400}),
+        );
+    }
+    if keyword.len() > 100 {
+        return err_body(
+            400,
+            serde_json::json!({"success": false, "message": "search 过长（最多 100 字符）", "data": null, "code": 400}),
+        );
+    }
+    let tenant_scope = match TenantScope::from_claims(
+        &claims,
+        "unified-core.file.search",
+        "core_files",
+    ) {
+        Ok(s) => s,
+        Err((code, message)) => return Json(
+            serde_json::json!({"success": false, "message": message, "data": null, "code": code}),
+        )
+        .into_response(),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_body(
+            500,
+            serde_json::json!({"success": false, "message": "缺少请求事务上下文", "data": null, "code": 500}),
+        );
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            return err_body(
+                500,
+                serde_json::json!({"success": false, "message": format!("内部服务器错误: {}", e), "data": null, "code": 500}),
+            )
+        }
+    };
+    let rows = sqlx::query_as::<_, (Uuid, String, i64, Option<String>, String, Option<Uuid>, Uuid, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>, Option<String>)>(
+        sqlx::AssertSqlSafe(format!(
+            "SELECT id, name, size, mime_type, path, folder_id, uploader_id, created_at, updated_at, original_name
+             FROM public.core_files
+             WHERE deleted_at IS NULL AND (name ILIKE '%' || $2 || '%' OR original_name ILIKE '%' || $2 || '%') AND {}
+             ORDER BY updated_at DESC LIMIT 100",
+            tenant_scope.sql_predicate("tenant_id", "$1")
+        )),
+    )
+    .bind_tenant_scope(&tenant_scope)
+    .bind(&keyword)
+    .fetch_all(&mut scope)
+    .await;
+    match rows {
+        Ok(items) => {
+            scope.commit().await.ok();
+            let data: Vec<serde_json::Value> = items
+                .into_iter()
+                .map(|(fid, name, size, mime_type, path, folder_id, uploader_id, created_at, updated_at, original_name)| serde_json::json!({
+                    "id": fid, "name": name, "size": size, "mime_type": mime_type, "path": path,
+                    "folder_id": folder_id, "uploader_id": uploader_id, "created_at": created_at,
+                    "updated_at": updated_at, "original_name": original_name
+                }))
+                .collect();
+            Json(serde_json::json!({"success": true, "message": "查询成功", "data": data, "code": 200}),
+            )
+            .into_response()
+        }
+        Err(e) => err_body(
+            500,
+            serde_json::json!({"success": false, "message": format!("搜索文件失败: {}", e), "data": null, "code": 500}),
+        ),
+    }
 }
 
 #[cfg(test)]

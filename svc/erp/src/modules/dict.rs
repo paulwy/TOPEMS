@@ -832,7 +832,8 @@ pub async fn list_dict_items(
         only_own_schema_query!("erp", r#"
         SELECT id, dict_type_id, code, name, value, sort_order, parent_id, extra_data, status, created_at, updated_at
         FROM erp.dict_items
-        WHERE dict_type_id = $1
+        WHERE deleted_at IS NULL
+          AND dict_type_id = $1
           AND ($2::text IS NULL OR name ILIKE $2 OR code ILIKE $2)
         ORDER BY sort_order ASC, created_at ASC
         LIMIT $3 OFFSET $4

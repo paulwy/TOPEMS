@@ -11,11 +11,11 @@
 /svc/erp/  @paulwy @topmap163
 
 # 线上发布链路与门禁脚本
-/scripts/release/  @paulwy
-/scripts/ops/  @paulwy
+/scripts/release/  @paulwy @topmap163
+/scripts/ops/  @paulwy @topmap163
 
 # 数据库迁移与清单
 /database/  @paulwy @topmap163
 
 # CI 门禁
-/.github/  @paulwy
+/.github/  @paulwy @topmap163

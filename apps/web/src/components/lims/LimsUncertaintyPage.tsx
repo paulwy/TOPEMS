@@ -153,11 +153,9 @@ const LimsUncertaintyPage: React.FC = () => {
   const stats = useMemo(() => {
     return {
       total: projects.length,
-      draft: projects.filter((p) => p.status === i18n.t('lims.lims_uncertainty_page.k3')).length,
-      calculating: projects.filter((p) => p.status === i18n.t('lims.lims_uncertainty_page.k4'))
-        .length,
-      completed: projects.filter((p) => p.status === i18n.t('lims.lims_uncertainty_page.k5'))
-        .length,
+      draft: projects.filter((p) => p.status === 'draft').length,
+      calculating: projects.filter((p) => p.status === 'calculating').length,
+      completed: projects.filter((p) => p.status === 'completed').length,
     };
   }, [projects]);
   const headerContent = () => (

@@ -19,6 +19,51 @@ use uuid::Uuid;
 use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
 
+/// 危化品分类唯一词表（与 ck_ehs_materials_category_codes 对齐）
+pub const MATERIAL_CATEGORY_CODES: [&str; 6] = [
+    "flammable",
+    "explosive",
+    "toxic",
+    "corrosive",
+    "oxidizing",
+    "radioactive",
+];
+
+/// 危险等级唯一词表（与 ck_ehs_materials_hazard_level_codes 对齐，level_1 最高）
+pub const MATERIAL_HAZARD_LEVEL_CODES: [&str; 4] = ["level_1", "level_2", "level_3", "level_4"];
+
+/// 计量单位唯一词表（与 ck_ehs_materials_unit_codes 对齐）
+pub const MATERIAL_UNIT_CODES: [&str; 6] = ["kg", "L", "bottle", "drum", "box", "bag"];
+
+fn validate_material_category(value: &str) -> Result<(), &'static str> {
+    if MATERIAL_CATEGORY_CODES.contains(&value) {
+        Ok(())
+    } else {
+        Err("无效的危险品分类（应为 flammable/explosive/toxic/corrosive/oxidizing/radioactive）")
+    }
+}
+
+fn validate_material_hazard_level(value: &str) -> Result<(), &'static str> {
+    if MATERIAL_HAZARD_LEVEL_CODES.contains(&value) {
+        Ok(())
+    } else {
+        Err("无效的危险等级（应为 level_1/level_2/level_3/level_4）")
+    }
+}
+
+fn validate_material_unit(value: &str) -> Result<(), &'static str> {
+    if MATERIAL_UNIT_CODES.contains(&value) {
+        Ok(())
+    } else {
+        Err("无效的计量单位（应为 kg/L/bottle/drum/box/bag）")
+    }
+}
+
+/// 空串/纯空白视为「未填」
+fn normalized_code(value: Option<&str>) -> Option<&str> {
+    value.map(str::trim).filter(|v| !v.is_empty())
+}
+
 /// 统计查询：租户通道显式绑定 tenant_id，系统通道显式不带 tenant_id 谓词。
 async fn material_count(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
@@ -110,6 +155,9 @@ pub struct HazardousMaterial {
     pub material_no: String,
     pub name: String,
     pub category: String,
+    pub hazard_level: Option<String>,
+    pub current_stock: Option<f64>,
+    pub storage_location: Option<String>,
     pub hazard_class: Option<String>,
     pub un_number: Option<String>,
     pub cas_no: Option<String>,
@@ -230,6 +278,9 @@ pub struct CreateMaterialRequest {
     pub name: String,
     pub category: String,
     pub hazard_class: Option<String>,
+    pub hazard_level: Option<String>,
+    pub current_stock: Option<f64>,
+    pub storage_location: Option<String>,
     pub un_number: Option<String>,
     pub cas_no: Option<String>,
     pub specification: Option<String>,
@@ -248,6 +299,9 @@ pub struct UpdateMaterialRequest {
     pub name: Option<String>,
     pub category: Option<String>,
     pub hazard_class: Option<String>,
+    pub hazard_level: Option<String>,
+    pub current_stock: Option<f64>,
+    pub storage_location: Option<String>,
     pub un_number: Option<String>,
     pub cas_no: Option<String>,
     pub specification: Option<String>,
@@ -296,9 +350,9 @@ pub async fn list_materials(
     let sql = format!(
         r#"
         SELECT id::text AS id, material_no, name, category,
-               CASE WHEN jsonb_typeof(hazard_class) = 'array'
-                    THEN (SELECT string_agg(elem, ', ') FROM jsonb_array_elements_text(hazard_class) elem)
-                    ELSE NULL END AS hazard_class,
+               hazard_level,
+               current_stock::float8 AS current_stock, storage_location,
+               hazard_class,
                un_number, cas_no, specification, unit, description, hazards::text AS hazards,
                storage_requirements, handling_requirements, emergency_measures,
                safety_data_sheet AS msds_url, status,
@@ -381,9 +435,9 @@ pub async fn search_materials(
     let rows = sqlx::query(
         r#"
         SELECT id::text AS id, material_no, name, category,
-               CASE WHEN jsonb_typeof(hazard_class::jsonb) = 'array'
-                    THEN (SELECT string_agg(elem, ', ') FROM jsonb_array_elements_text(hazard_class::jsonb) elem)
-                    ELSE NULL END AS hazard_class,
+               hazard_level,
+               current_stock::float8 AS current_stock, storage_location,
+               hazard_class,
                un_number, cas_no, specification, unit, description, hazards::text AS hazards,
                storage_requirements, handling_requirements, emergency_measures,
                safety_data_sheet AS msds_url, status,
@@ -393,7 +447,7 @@ pub async fn search_materials(
         WHERE deleted_at IS NULL
           AND ($1::text IS NULL OR name ILIKE $1 OR material_no ILIKE $1
                OR COALESCE(cas_no, '') ILIKE $1 OR COALESCE(un_number, '') ILIKE $1
-               OR COALESCE(hazard_class::text, '') ILIKE $1)
+               OR COALESCE(hazard_class, '') ILIKE $1)
           AND ($2::text IS NULL OR category = $2)
           AND ($3::uuid IS NULL OR tenant_id = $3)
         ORDER BY name ASC
@@ -542,6 +596,19 @@ pub async fn create_material(
         }
     };
     let tenant_id = tenant;
+    if let Err(message) = validate_material_category(&req.category) {
+        return ApiResponse::bad_request(message);
+    }
+    if let Some(level) = normalized_code(req.hazard_level.as_deref()) {
+        if let Err(message) = validate_material_hazard_level(level) {
+            return ApiResponse::bad_request(message);
+        }
+    }
+    if let Some(unit) = normalized_code(req.unit.as_deref()) {
+        if let Err(message) = validate_material_unit(unit) {
+            return ApiResponse::bad_request(message);
+        }
+    }
     let material_no = format!("HM-{}", Uuid::new_v4().to_string()[..8].to_uppercase());
     let status = match req.status.as_deref() {
         None => HazardousMaterialStatus::DEFAULT.as_db_str(),
@@ -557,12 +624,14 @@ pub async fn create_material(
         .unwrap_or_else(|| serde_json::json!([]));
     let sql = r#"
         INSERT INTO ehs.qa_ehs_hazardous_materials
-            (material_no, name, category, hazard_class, un_number, cas_no, specification,
-             unit, description, hazards, storage_requirements, handling_requirements,
-             emergency_measures, safety_data_sheet, status, tenant_id)
-        VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-        RETURNING id::text AS id, material_no, name, category,
-                  hazard_class::text AS hazard_class,
+            (material_no, name, category, hazard_class, hazard_level, current_stock,
+             storage_location, un_number, cas_no, specification, unit, description, hazards,
+             storage_requirements, handling_requirements, emergency_measures,
+             safety_data_sheet, status, tenant_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, $17, $18, $19)
+        RETURNING id::text AS id, material_no, name, category, hazard_level,
+                  current_stock::float8 AS current_stock, storage_location,
+                  hazard_class,
                   un_number, cas_no, specification, unit, description, hazards::text AS hazards,
                   storage_requirements, handling_requirements, emergency_measures,
                   safety_data_sheet AS msds_url, status,
@@ -573,16 +642,14 @@ pub async fn create_material(
         .bind(&material_no)
         .bind(&req.name)
         .bind(&req.category)
-        .bind(
-            req.hazard_class
-                .clone()
-                .map(|h| serde_json::json!([h]))
-                .unwrap_or_else(|| serde_json::json!([])),
-        )
+        .bind(normalized_code(req.hazard_class.as_deref()))
+        .bind(normalized_code(req.hazard_level.as_deref()))
+        .bind(req.current_stock)
+        .bind(normalized_code(req.storage_location.as_deref()))
         .bind(&req.un_number)
         .bind(&req.cas_no)
         .bind(&req.specification)
-        .bind(&req.unit)
+        .bind(normalized_code(req.unit.as_deref()))
         .bind(&req.description)
         .bind(hazards)
         .bind(&req.storage_requirements)
@@ -647,9 +714,9 @@ pub async fn get_material(
     let sql = format!(
         r#"
         SELECT id::text AS id, material_no, name, category,
-               CASE WHEN jsonb_typeof(hazard_class::jsonb) = 'array'
-                    THEN (SELECT string_agg(elem, ', ') FROM jsonb_array_elements_text(hazard_class::jsonb) elem)
-                    ELSE NULL END AS hazard_class,
+               hazard_level,
+               current_stock::float8 AS current_stock, storage_location,
+               hazard_class,
                un_number, cas_no, specification, unit, description, hazards::text AS hazards,
                storage_requirements, handling_requirements, emergency_measures,
                safety_data_sheet AS msds_url, status,
@@ -718,6 +785,22 @@ pub async fn update_material(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
+    if let Some(category) = req.category.as_deref() {
+        if let Err(message) = validate_material_category(category) {
+            return ApiResponse::bad_request(message);
+        }
+    }
+    if let Some(level) = normalized_code(req.hazard_level.as_deref()) {
+        if let Err(message) = validate_material_hazard_level(level) {
+            return ApiResponse::bad_request(message);
+        }
+    }
+    if let Some(unit) = normalized_code(req.unit.as_deref()) {
+        if let Err(message) = validate_material_unit(unit) {
+            return ApiResponse::bad_request(message);
+        }
+    }
+
     let mut sets: Vec<String> = Vec::new();
     let mut params: Vec<String> = Vec::new();
     if let Some(v) = &req.name {
@@ -728,10 +811,21 @@ pub async fn update_material(
         sets.push(format!("category = ${}", params.len() + 1));
         params.push(v.clone());
     }
-    if let Some(v) = &req.hazard_class {
-        let arr = serde_json::json!([v.clone()]).to_string();
-        sets.push(format!("hazard_class = ${}::jsonb", params.len() + 1));
-        params.push(arr);
+    if let Some(v) = normalized_code(req.hazard_class.as_deref()) {
+        sets.push(format!("hazard_class = ${}", params.len() + 1));
+        params.push(v.to_string());
+    }
+    if let Some(v) = normalized_code(req.hazard_level.as_deref()) {
+        sets.push(format!("hazard_level = ${}", params.len() + 1));
+        params.push(v.to_string());
+    }
+    if let Some(v) = req.current_stock {
+        sets.push(format!("current_stock = ${}::numeric", params.len() + 1));
+        params.push(v.to_string());
+    }
+    if let Some(v) = normalized_code(req.storage_location.as_deref()) {
+        sets.push(format!("storage_location = ${}", params.len() + 1));
+        params.push(v.to_string());
     }
     if let Some(v) = &req.un_number {
         sets.push(format!("un_number = ${}", params.len() + 1));
@@ -745,9 +839,9 @@ pub async fn update_material(
         sets.push(format!("specification = ${}", params.len() + 1));
         params.push(v.clone());
     }
-    if let Some(v) = &req.unit {
+    if let Some(v) = normalized_code(req.unit.as_deref()) {
         sets.push(format!("unit = ${}", params.len() + 1));
-        params.push(v.clone());
+        params.push(v.to_string());
     }
     if let Some(v) = &req.description {
         sets.push(format!("description = ${}", params.len() + 1));
@@ -798,8 +892,9 @@ pub async fn update_material(
         SET {set_clause}
         WHERE id::text = ${id_idx}{tenant_filter}
           AND deleted_at IS NULL
-        RETURNING id::text AS id, material_no, name, category,
-                  hazard_class::text AS hazard_class,
+        RETURNING id::text AS id, material_no, name, category, hazard_level,
+                  current_stock::float8 AS current_stock, storage_location,
+                  hazard_class,
                   un_number, cas_no, specification, unit, description, hazards::text AS hazards,
                   storage_requirements, handling_requirements, emergency_measures,
                   safety_data_sheet AS msds_url, status,
@@ -949,15 +1044,36 @@ pub async fn list_stock_records(
     let list: Vec<StockRecord> = rows
         .iter()
         .map(|r| StockRecord {
-            id: r.try_get("id").unwrap_or_default(),
-            record_no: r.try_get("record_no").unwrap_or_default(),
-            material_id: r
-                .try_get::<String, _>("material_id")
+            id: r
+                .try_get::<Option<String>, _>("id")
                 .ok()
+                .flatten()
                 .unwrap_or_default(),
-            material_name: r.try_get("material_name").unwrap_or_default(),
-            record_type: r.try_get("record_type").unwrap_or_default(),
-            quantity: r.try_get("quantity").unwrap_or_default(),
+            record_no: r
+                .try_get::<Option<String>, _>("record_no")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            material_id: r
+                .try_get::<Option<String>, _>("material_id")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            material_name: r
+                .try_get::<Option<String>, _>("material_name")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            record_type: r
+                .try_get::<Option<String>, _>("record_type")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            quantity: r
+                .try_get::<Option<f64>, _>("quantity")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0),
             unit: r.try_get("unit").ok().flatten(),
             batch_no: r.try_get("batch_no").ok().flatten(),
             related_order: r.try_get("related_order").ok().flatten(),
@@ -1034,15 +1150,36 @@ pub async fn get_stock_record(
         }
     };
     let rec = StockRecord {
-        id: row.try_get("id").unwrap_or_default(),
-        record_no: row.try_get("record_no").unwrap_or_default(),
-        material_id: row
-            .try_get::<String, _>("material_id")
+        id: row
+            .try_get::<Option<String>, _>("id")
             .ok()
+            .flatten()
             .unwrap_or_default(),
-        material_name: row.try_get("material_name").unwrap_or_default(),
-        record_type: row.try_get("record_type").unwrap_or_default(),
-        quantity: row.try_get("quantity").unwrap_or_default(),
+        record_no: row
+            .try_get::<Option<String>, _>("record_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        material_id: row
+            .try_get::<Option<String>, _>("material_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        material_name: row
+            .try_get::<Option<String>, _>("material_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        record_type: row
+            .try_get::<Option<String>, _>("record_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        quantity: row
+            .try_get::<Option<f64>, _>("quantity")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0),
         unit: row.try_get("unit").ok().flatten(),
         batch_no: row.try_get("batch_no").ok().flatten(),
         related_order: row.try_get("related_order").ok().flatten(),
@@ -1217,7 +1354,11 @@ pub async fn get_material_statistics(
         })
         .iter()
         .map(|r| {
-            let cat: String = r.try_get("category").unwrap_or_default();
+            let cat: String = r
+                .try_get::<Option<String>, _>("category")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
             let cnt: i32 = r.try_get("cnt").unwrap_or(0);
             serde_json::json!({ "category": cat, "count": cnt })
         })
@@ -1240,7 +1381,11 @@ pub async fn get_material_statistics(
         })
         .iter()
         .map(|r| {
-            let level: String = r.try_get("hazard_level").unwrap_or_default();
+            let level: String = r
+                .try_get::<Option<String>, _>("hazard_level")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
             let cnt: i32 = r.try_get("cnt").unwrap_or(0);
             serde_json::json!({ "level": level, "count": cnt })
         })
@@ -1392,7 +1537,11 @@ pub fn storage_compatibility(classes: &[&str]) -> bool {
 
 /// qa_ehs_hazardous_materials 行 → HazardousMaterial（jsonb 字段宽容解析）
 fn material_from_row(r: &sqlx::postgres::PgRow) -> HazardousMaterial {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let hazards: Option<serde_json::Value> = r.try_get("hazards").ok().flatten();
     let hazards = hazards.and_then(|v| {
         v.as_array().map(|arr| {
@@ -1402,10 +1551,29 @@ fn material_from_row(r: &sqlx::postgres::PgRow) -> HazardousMaterial {
         })
     });
     HazardousMaterial {
-        id: r.try_get("id").unwrap_or_default(),
-        material_no: r.try_get("material_no").unwrap_or_default(),
-        name: r.try_get("name").unwrap_or_default(),
-        category: r.try_get("category").unwrap_or_default(),
+        id: r
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        material_no: r
+            .try_get::<Option<String>, _>("material_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        name: r
+            .try_get::<Option<String>, _>("name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        category: r
+            .try_get::<Option<String>, _>("category")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        hazard_level: r.try_get("hazard_level").ok().flatten(),
+        current_stock: r.try_get("current_stock").ok().flatten(),
+        storage_location: r.try_get("storage_location").ok().flatten(),
         hazard_class: r.try_get("hazard_class").ok().flatten(),
         un_number: r.try_get("un_number").ok().flatten(),
         cas_no: r.try_get("cas_no").ok().flatten(),
@@ -1418,8 +1586,14 @@ fn material_from_row(r: &sqlx::postgres::PgRow) -> HazardousMaterial {
         emergency_measures: r.try_get("emergency_measures").ok().flatten(),
         msds_url: r.try_get("msds_url").ok().flatten(),
         status: r.try_get("status").unwrap_or_else(|_| "active".to_string()),
-        created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
-        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+        created_at: r
+            .try_get::<Option<DateTime<Utc>>, _>("created_at")
+            .ok()
+            .flatten(),
+        updated_at: r
+            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+            .ok()
+            .flatten(),
         tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
     }
 }
@@ -1489,12 +1663,36 @@ async fn hm_next_serial(
 
 fn stock_record_from_row(r: &sqlx::postgres::PgRow) -> StockRecord {
     StockRecord {
-        id: r.try_get("id").unwrap_or_default(),
-        record_no: r.try_get("record_no").unwrap_or_default(),
-        material_id: r.try_get("material_id").unwrap_or_default(),
-        material_name: r.try_get("material_name").unwrap_or_default(),
-        record_type: r.try_get("record_type").unwrap_or_default(),
-        quantity: r.try_get("quantity").unwrap_or_default(),
+        id: r
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        record_no: r
+            .try_get::<Option<String>, _>("record_no")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        material_id: r
+            .try_get::<Option<String>, _>("material_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        material_name: r
+            .try_get::<Option<String>, _>("material_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        record_type: r
+            .try_get::<Option<String>, _>("record_type")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        quantity: r
+            .try_get::<Option<f64>, _>("quantity")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0),
         unit: r.try_get("unit").ok().flatten(),
         batch_no: r.try_get("batch_no").ok().flatten(),
         related_order: r.try_get("related_order").ok().flatten(),
@@ -1504,7 +1702,10 @@ fn stock_record_from_row(r: &sqlx::postgres::PgRow) -> StockRecord {
         to_location: r.try_get("to_location").ok().flatten(),
         recipient: r.try_get("recipient").ok().flatten(),
         remarks: r.try_get("remarks").ok().flatten(),
-        created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
+        created_at: r
+            .try_get::<Option<DateTime<Utc>>, _>("created_at")
+            .ok()
+            .flatten(),
         tenant_id: r
             .try_get::<String, _>("tenant_id")
             .ok()
@@ -1549,7 +1750,7 @@ pub async fn create_stock_record(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let material: Option<(String, Option<String>)> = sqlx::query_as(
+    let material: Option<(String, Option<String>)> = match sqlx::query_as(
         "SELECT name, unit FROM ehs.qa_ehs_hazardous_materials \
          WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -1557,7 +1758,13 @@ pub async fn create_stock_record(
     .bind(tenant)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("关联危险品查询失败: {}", e);
+            return ApiResponse::server_error("查询关联危险品失败");
+        }
+    };
     let (material_name, material_unit) = match material {
         Some(v) => v,
         None => return ApiResponse::bad_request("关联的危险品不存在"),
@@ -2470,7 +2677,7 @@ pub async fn delete_material_category(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
-    let name: Option<String> = sqlx::query_scalar(
+    let name: Option<String> = match sqlx::query_scalar(
         "SELECT name FROM ehs.qa_ehs_material_categories \
          WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
     )
@@ -2478,7 +2685,13 @@ pub async fn delete_material_category(
     .bind(tenant)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("危险品分类查询失败: {}", e);
+            return ApiResponse::server_error("查询危险品分类失败");
+        }
+    };
     let name = match name {
         Some(v) => v,
         None => return ApiResponse::not_found("危险品分类不存在"),
@@ -2634,11 +2847,27 @@ pub struct UpdateMsdsRequest {
 }
 
 fn msds_from_row(r: &sqlx::postgres::PgRow) -> MsdsData {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     MsdsData {
-        id: r.try_get("id").unwrap_or_default(),
-        material_id: r.try_get("material_id").unwrap_or_default(),
-        material_name: r.try_get("material_name").unwrap_or_default(),
+        id: r
+            .try_get::<Option<String>, _>("id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        material_id: r
+            .try_get::<Option<String>, _>("material_id")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        material_name: r
+            .try_get::<Option<String>, _>("material_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         version: r.try_get("version").ok().flatten(),
         product_name: r.try_get("product_name").ok().flatten(),
         manufacturer: r.try_get("manufacturer").ok().flatten(),
@@ -2659,8 +2888,14 @@ fn msds_from_row(r: &sqlx::postgres::PgRow) -> MsdsData {
         regulatory_info: r.try_get("regulatory_info").ok().flatten(),
         other_info: r.try_get("other_info").ok().flatten(),
         file_url: None,
-        created_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+        created_at: r
+            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+            .ok()
+            .flatten(),
+        updated_at: r
+            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+            .ok()
+            .flatten(),
         tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
     }
 }

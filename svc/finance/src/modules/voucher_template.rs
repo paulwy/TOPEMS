@@ -105,9 +105,7 @@ pub async fn copy_template(
     let create_req = CreateVoucherTemplateRequest {
         name: req.new_name,
         description: source.description.clone(),
-        voucher_type: source.voucher_type.clone(),
-        default_debit_account: source.default_debit_account.clone(),
-        default_credit_account: source.default_credit_account.clone(),
+        template_type: source.template_type.clone(),
         lines,
     };
     match service
@@ -223,13 +221,19 @@ pub async fn get_usage_stats(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let rule_count: i64 = sqlx::query_scalar(
+    let rule_count: i64 = match sqlx::query_scalar(
         only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_voucher_generation_rules WHERE mapping_config::jsonb->>'template_id' = $1"),
     )
     .bind(template_id.to_string())
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取模板使用统计失败: {}", e);
+                return ApiResponse::server_error("获取模板使用统计失败");
+            }
+        };
     if let Err(e) = scope.commit().await {
         tracing::error!("get_usage_stats 提交事务失败: {}", e);
         return ApiResponse::server_error("提交事务失败");
@@ -317,7 +321,7 @@ pub async fn import_template(
     let json_str = match String::from_utf8(file_data) {
         Ok(s) => s,
         Err(e) => {
-            return ApiResponse::from(TopemsError::FileFormatError(format!("文件编码错误: {}", e)))
+            return ApiResponse::from(TopemsError::FileFormatError(format!("文件编码错误: {}", e)));
         }
     };
 
@@ -327,14 +331,14 @@ pub async fn import_template(
             return ApiResponse::from(TopemsError::FileFormatError(format!(
                 "JSON 解析失败: {}",
                 e
-            )))
+            )));
         }
     };
 
     let create_req: CreateVoucherTemplateRequest = match serde_json::from_value(template_data) {
         Ok(r) => r,
         Err(e) => {
-            return ApiResponse::from(TopemsError::ValidationFailed(format!("参数错误: {}", e)))
+            return ApiResponse::from(TopemsError::ValidationFailed(format!("参数错误: {}", e)));
         }
     };
     match service
@@ -379,7 +383,7 @@ async fn resolve_source_amounts(
         other => {
             return Err(format!(
                 "未知的 source_type：{other}；支持值：sale / purchase / payment"
-            ))
+            ));
         }
     };
 
@@ -552,9 +556,9 @@ pub async fn preview_generation(
 
         previews.push(serde_json::json!({
             "source_id": source_id,
-            "voucher_no": format!("PREVIEW-{}-{}", template.voucher_type, source_id),
+            "voucher_no": format!("PREVIEW-{}-{}", template.template_type, source_id),
             "voucher_date": voucher_date,
-            "voucher_type": template.voucher_type,
+            "template_type": template.template_type,
             "entries": entries,
             "total_amount": total_debit,
             "total_debit": total_debit,
@@ -625,7 +629,7 @@ pub async fn generate_from_source(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let voucher_type = match template.voucher_type.as_str() {
+    let voucher_type = match template.template_type.as_str() {
         "payment" => VoucherType::Payment,
         "receipt" => VoucherType::Receipt,
         "transfer" => VoucherType::Transfer,
@@ -676,6 +680,7 @@ pub async fn generate_from_source(
                     department_id: None,
                     aux_type: None,
                     aux_id: None,
+                    cash_flow_item: None,
                 }
             })
             .collect();
@@ -815,13 +820,19 @@ pub async fn auto_generate(
             Ok(s) => s,
             Err(e) => return crate::shared::err_resp(e),
         };
-        let rules: Vec<VoucherGenerationRule> = sqlx::query_as(
+        let rules: Vec<VoucherGenerationRule> = match sqlx::query_as(
             only_own_schema_query!("finance", "SELECT id, tenant_id, name, source_type, source_filter, mapping_config, output_voucher_type, status, priority, description, created_at, updated_at, created_by FROM finance.finance_voucher_generation_rules WHERE tenant_id = $1 AND status = 'active' ORDER BY priority ASC"),
         )
         .bind(tenant_id)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取凭证生成规则失败: {}", e);
+                return ApiResponse::server_error("获取凭证生成规则失败");
+            }
+        };
         if let Err(e) = scope.commit().await {
             tracing::error!("auto_generate 提交事务失败: {}", e);
             return ApiResponse::server_error("提交事务失败");
@@ -924,6 +935,7 @@ pub async fn regenerate(
             department_id: line.department_id,
             aux_type: line.aux_type.clone(),
             aux_id: line.aux_id,
+            cash_flow_item: line.cash_flow_item.clone(),
         })
         .collect();
 
@@ -956,6 +968,7 @@ pub async fn regenerate(
             department_id: line.department_id,
             aux_type: line.aux_type.clone(),
             aux_id: line.aux_id,
+            cash_flow_item: line.cash_flow_item.clone(),
         })
         .collect();
 

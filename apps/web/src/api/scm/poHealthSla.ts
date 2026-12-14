@@ -9,7 +9,10 @@ import type { ApiResponse } from '../client';
  */
 
 export interface SlaOwnerRow {
-  owner: string;
+  /** 责任人姓名；没有责任人时为 null。 */
+  owner: string | null;
+  /** 聚合键：有责任人时为姓名，没有则为 unassigned。 */
+  ownerKey: string;
   orders: number;
   open: number;
   closed: number;

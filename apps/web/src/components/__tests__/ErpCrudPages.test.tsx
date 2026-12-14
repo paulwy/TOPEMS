@@ -377,10 +377,12 @@ describe('ErpCrudPages（批次6：Supplier/VehicleRequest/MeetingRoom 纯包装
   });
 
   describe('MaterialManagementPage（headerContent 统计卡 useQuery）', () => {
-    it('经 CrudPage 渲染 + 统计卡（total/active/inactive/obsolete）', () => {
+    it('经 CrudPage 渲染 + 统计卡（total/active/inactive）', () => {
+      // 口径与 erpApi.materials.list 一致：列表在 data.items；status 只有 active/inactive
+      // （见 src/schemas/erp/material.ts 的 status options，没有 obsolete 档）。
       vi.mocked(mockUseQuery).mockReturnValue({
         data: {
-          materials: [
+          items: [
             { id: 'm1', status: 'active' },
             { id: 'm2', status: 'active' },
             { id: 'm3', status: 'inactive' },
@@ -402,8 +404,11 @@ describe('ErpCrudPages（批次6：Supplier/VehicleRequest/MeetingRoom 纯包装
       expect(screen.getByText('erp.material_management_page.k1')).toBeInTheDocument();
       expect(screen.getByText('erp.material_management_page.k2')).toBeInTheDocument();
       expect(screen.getByText('erp.material_management_page.k3')).toBeInTheDocument();
-      expect(screen.getByText('erp.material_management_page.k4')).toBeInTheDocument();
-      expect(screen.getAllByText('1')).toHaveLength(2);
+      // 四张卡变三张后 k4（已淘汰）不再渲染：schema 的状态档只有 active/inactive
+      expect(screen.queryByText('erp.material_management_page.k4')).toBeNull();
+      expect(screen.getByText('4')).toBeInTheDocument(); // total
+      expect(screen.getByText('2')).toBeInTheDocument(); // active
+      expect(screen.getByText('1')).toBeInTheDocument(); // inactive（obsolete 不计入）
     });
 
     it('list 归一化 + 三操作委托 + 错误翻译', async () => {

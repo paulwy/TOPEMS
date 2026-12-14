@@ -144,7 +144,7 @@ async fn recalculate_refund_amount(
 
     let total = total.unwrap_or(Decimal::ZERO);
 
-    let _ = sqlx::query(
+    sqlx::query(
         "UPDATE crm.returns SET refund_amount = $2, updated_at = $3 WHERE id = $1 AND tenant_id = $4",
     )
     .bind(return_id)
@@ -1582,7 +1582,10 @@ pub(crate) async fn add_return_item(
     match result {
         Ok(item) => {
             // 自动重算退款金额
-            let _ = recalculate_refund_amount(&state, txn, id, tenant_id).await;
+            if let Err(e) = recalculate_refund_amount(&state, txn, id, tenant_id).await {
+                tracing::error!("重算退款金额失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("重算退款金额失败".to_string()));
+            }
 
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {

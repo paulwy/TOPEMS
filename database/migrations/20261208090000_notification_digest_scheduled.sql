@@ -62,7 +62,9 @@ CREATE INDEX IF NOT EXISTS idx_core_notification_scheduled_tenant
 
 
 ALTER TABLE public.core_notification_digests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_digests FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.core_notification_scheduled ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_scheduled FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation ON public.core_notification_digests;
 CREATE POLICY tenant_isolation ON public.core_notification_digests

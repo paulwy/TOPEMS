@@ -1,6 +1,5 @@
 import apiClient, { downloadBlob } from '../client';
 import type { ApiResponse } from '../client';
-import config from '../../config/runtime';
 import type { AuditLog, AuditLogQueryParams } from './types';
 
 export const auditLimsApi = {
@@ -43,7 +42,6 @@ export const auditLimsApi = {
         url += `?${queryString}`;
       }
     }
-    const baseURL = apiClient.lims.defaults?.baseURL || config.services.lims;
-    return downloadBlob(baseURL, url);
+    return downloadBlob('lims', url);
   },
 };

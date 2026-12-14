@@ -54,6 +54,78 @@ ROLLBACK_RE = re.compile(r"(\.rollback\(\)|guard\.take\(\))")
 FN_RE = re.compile(r"^\s*(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)\s*[<(]")
 ALLOWLIST = ROOT / "scripts" / "ci" / "txn-write-non2xx-allowlist.json"
 
+# 判据口径（2026-12-10 修订）
+# ----------------------------
+# 旧口径用 `\b(INSERT\s+INTO|UPDATE\s+[\w.\"]+|DELETE\s+FROM)\b` 直接扫整个函数体，
+# 连 `tracing::error!("update settings failed: {}", e)` 这种日志文案都会被判成写语句：
+# main 上 21 条命中里有 9 条是这么来的（tenant handler 的只读包装与其 500 分支被误报）。
+#
+# 两条修正，都是「判据更严」而不是放宽：
+#   1. `WRITE_RE` 要求 UPDATE 表名（可带别名）后面必须跟 `SET`：日志文案是
+#      “update settings failed”，真 SQL 是 `UPDATE public.core_tenants SET …` /
+#      `UPDATE wms.wave_picks w SET …`。别名可选组必须留，仓内有 15 处这种写法。
+#   2. 扫描前抹掉注释（`//`、`/* */`），避免把注释里贴的 SQL 当成本次写入；
+#      字符串字面量原样保留——仓内 SQL 就写在字符串里，剥掉等于不检查。
+#      已知边界：字符字面量里的引号（`'"'`）会按字符串起始处理，当前被扫的 txn 函数里没有这种写法。
+# 同时补 `--selftest`：5 态反证（日志文案不算写、注释不算写、真写后 404 判红、
+# 别名 UPDATE 后 404 判红、真写后先 rollback 再 404 不判红）。
+WRITE_RE = re.compile(
+    r'\b(INSERT\s+INTO|UPDATE\s+[\w."]+(?:\s+(?:AS\s+)?[A-Za-z_][A-Za-z0-9_]*)?\s+SET\b|DELETE\s+FROM)\b',
+    re.I,
+)
+
+
+def strip_comments(text: str) -> str:
+    """抹掉 `//` 与 `/* */` 注释；字符串/raw 字符串内容原样保留（长度不变，行号可回指）。"""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "\"":
+            j = i + 1
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == "\"":
+                    j += 1
+                    break
+                j += 1
+            out.append(text[i:j])
+            i = j
+        elif ch == "r" and i + 1 < n and text[i + 1] in "#\"":
+            hashes = 0
+            k = i + 1
+            while k < n and text[k] == "#":
+                hashes += 1
+                k += 1
+            if k < n and text[k] == "\"":
+                j = k + 1
+                while j < n:
+                    if text[j] == "\"" and text[j + 1 : j + 1 + hashes] == "#" * hashes:
+                        j = j + 1 + hashes
+                        break
+                    j += 1
+            else:
+                j = i + 1
+            out.append(text[i:j])
+            i = j
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("".join("\n" if c == "\n" else " " for c in text[i:j]))
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
 
 def load_allowlist() -> set[tuple[str, str]]:
     if not ALLOWLIST.exists():
@@ -107,9 +179,8 @@ def function_bodies(text: str):
         i = j + 1
 
 
-def check_file(path: Path, allow: set[tuple[str, str]]) -> list[str]:
-    rel = path.relative_to(ROOT).as_posix()
-    text = path.read_text(encoding="utf-8", errors="ignore")
+def scan_text(rel: str, text: str, allow: set[tuple[str, str]]) -> list[str]:
+    """对一段源码文本做判定（`check_file` 与 `--selftest` 共用同一条路径）。"""
     # 跳过测试模块（从 #[cfg(test)] 起截断，仓内约定放在文件末尾）
     cut = text.find("#[cfg(test)]")
     scanned = text if cut < 0 else text[:cut]
@@ -118,10 +189,12 @@ def check_file(path: Path, allow: set[tuple[str, str]]) -> list[str]:
     for name, start, body in function_bodies(scanned):
         if not any(marker in body for marker in TXN_MARKERS):
             continue
-        write = WRITE_RE.search(body)
+        # 只看代码，不看日志文案/注释（见文件头「判据口径」）
+        code = strip_comments(body)
+        write = WRITE_RE.search(code)
         if not write:
             continue
-        after = body[write.end():]
+        after = code[write.end():]
         hit = NON_2XX_RE.search(after)
         if not hit:
             continue
@@ -145,7 +218,95 @@ def check_file(path: Path, allow: set[tuple[str, str]]) -> list[str]:
     return violations
 
 
+def check_file(path: Path, allow: set[tuple[str, str]]) -> list[str]:
+    rel = path.relative_to(ROOT).as_posix()
+    return scan_text(rel, path.read_text(encoding="utf-8", errors="ignore"), allow)
+
+
+SELFTEST_CASES = [
+    # (说明, 源码, 期望是否判红)
+    (
+        "① 日志文案里的 update 不算写语句",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    tracing::error!("update settings failed: {}", e);
+    if bad {
+        return core_err(StatusCode::INTERNAL_SERVER_ERROR, "写入失败");
+    }
+}
+''',
+        False,
+    ),
+    (
+        "② 注释里贴的 SQL 不算写语句",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    // UPDATE public.core_tenants SET deleted_at = NOW() WHERE id = $1
+    let mut scope = state.db.scope_with(txn).await?;
+    return core_err(StatusCode::NOT_FOUND, "Tenant not found");
+}
+''',
+        False,
+    ),
+    (
+        "③ 真 SQL 写入后 404 且无 rollback → 判红",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    sqlx::query(r#"UPDATE public.core_tenants SET deleted_at = NOW() WHERE id = $1"#)
+        .execute(&mut scope).await?;
+    return core_err(StatusCode::NOT_FOUND, "Tenant not found");
+}
+''',
+        True,
+    ),
+    (
+        "④ 别名 UPDATE（UPDATE <表> <别名> SET）后 404 → 判红",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    sqlx::query("UPDATE wms.wave_picks w SET status = $2 WHERE w.id = $1")
+        .execute(&mut scope).await?;
+    return core_err(StatusCode::NOT_FOUND, "Wave pick not found");
+}
+''',
+        True,
+    ),
+    (
+        "⑤ 真 SQL 写入后先 rollback 再 404 → 不判红",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    sqlx::query("DELETE FROM public.core_tenant_users WHERE user_id = $1")
+        .execute(&mut scope).await?;
+    let _ = guard.take();
+    return core_err(StatusCode::NOT_FOUND, "Member not found");
+}
+''',
+        False,
+    ),
+]
+
+
+def run_selftest() -> int:
+    ok = True
+    for label, src, expect_red in SELFTEST_CASES:
+        got = scan_text("selftest/synthetic.rs", src, set())
+        red = bool(got)
+        status = "OK" if red == expect_red else "MISMATCH"
+        if red != expect_red:
+            ok = False
+        print(f"  {status} {label} → {'判红' if red else '不判红'}")
+        if red != expect_red:
+            print("    ", got)
+    print(f"SELFTEST PASS（{len(SELFTEST_CASES)} 态）" if ok else "SELFTEST FAIL")
+    return 0 if ok else 1
+
+
 def main() -> int:
+    if "--selftest" in sys.argv:
+        return run_selftest()
     changed_only = "--changed-only" in sys.argv
     allow = load_allowlist()
     violations: list[str] = []

@@ -542,14 +542,18 @@ impl FinanceService {
                     voucher_ids.push(voucher_id);
                     success_count += 1;
                 } else {
-                    let _ = sqlx::query(only_own_schema_query!(
+                    if let Err(e) = sqlx::query(only_own_schema_query!(
                         "finance",
                         "DELETE FROM finance.core_finance_vouchers WHERE id = $1 AND tenant_id = $2"
                     ))
                     .bind(voucher_id)
                     .bind(tenant_id)
                     .execute(&mut scope)
-                    .await;
+                    .await
+                    {
+                        tracing::warn!("废弃凭证清理失败，源记录 {}: {}", source_no, e);
+                        errors.push(format!("废弃凭证清理失败，源记录 {}: {}", source_no, e));
+                    }
                     if !errors.iter().any(|e| e.contains(source_no.as_str())) {
                         errors.push(format!(
                             "源记录 {} 已删除或状态已变化，凭证已回滚",
@@ -560,14 +564,18 @@ impl FinanceService {
                 }
             } else {
                 // Clean up voucher without lines
-                let _ = sqlx::query(only_own_schema_query!(
+                if let Err(e) = sqlx::query(only_own_schema_query!(
                     "finance",
                     "DELETE FROM finance.core_finance_vouchers WHERE id = $1 AND tenant_id = $2"
                 ))
                 .bind(voucher_id)
                 .bind(tenant_id)
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::warn!("孤儿凭证清理失败，源记录 {}: {}", source_no, e);
+                    errors.push(format!("孤儿凭证清理失败，源记录 {}: {}", source_no, e));
+                }
                 failed_count += 1;
             }
         }

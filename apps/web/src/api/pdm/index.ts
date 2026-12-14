@@ -291,29 +291,19 @@ interface UpdateChangeOrderRequest {
 export interface ProductConfig {
   id: string;
   name: string;
-  code: string;
+  config_no: string;
+  description?: string | null;
+  config_items: string[];
   status: string;
-  attributes: {
-    color: string;
-    size: string;
-    material: string;
-    grade: string;
-  };
-  options: string[];
   created_at: string;
 }
 
 interface CreateProductConfigRequest {
   name: string;
-  code: string;
+  config_no: string;
+  description?: string;
+  config_items: string[];
   status: string;
-  attributes: {
-    color: string;
-    size: string;
-    material: string;
-    grade: string;
-  };
-  options: string[];
 }
 
 export const pdmApi = {

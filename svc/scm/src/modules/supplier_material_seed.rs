@@ -476,16 +476,24 @@ async fn seed_apply(
             match r {
                 Ok(_) => {
                     updated += 1;
-                    let _ = sqlx::query("RELEASE SAVEPOINT sp_seed_item")
+                    if let Err(e) = sqlx::query("RELEASE SAVEPOINT sp_seed_item")
                         .execute(&mut **txn)
-                        .await;
+                        .await
+                    {
+                        tracing::error!(error = %e, "释放物料导入保存点失败");
+                        return ApiResponse::server_error("释放物料导入保存点失败");
+                    }
                 }
                 Err(e) => {
                     tracing::error!("更新物料关系失败 {}: {}", code, e);
                     skipped += 1;
-                    let _ = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")
+                    if let Err(e) = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")
                         .execute(&mut **txn)
-                        .await;
+                        .await
+                    {
+                        tracing::error!(error = %e, "回滚物料导入保存点失败");
+                        return ApiResponse::server_error("回滚物料导入保存点失败");
+                    }
                 }
             }
         } else {
@@ -523,22 +531,30 @@ async fn seed_apply(
             match r {
                 Ok(_) => {
                     inserted += 1;
-                    let _ = sqlx::query("RELEASE SAVEPOINT sp_seed_item")
+                    if let Err(e) = sqlx::query("RELEASE SAVEPOINT sp_seed_item")
                         .execute(&mut **txn)
-                        .await;
+                        .await
+                    {
+                        tracing::error!(error = %e, "释放物料导入保存点失败");
+                        return ApiResponse::server_error("释放物料导入保存点失败");
+                    }
                 }
                 Err(e) => {
                     tracing::error!("插入物料关系失败 {}: {}", code, e);
                     skipped += 1;
-                    let _ = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")
+                    if let Err(e) = sqlx::query("ROLLBACK TO SAVEPOINT sp_seed_item")
                         .execute(&mut **txn)
-                        .await;
+                        .await
+                    {
+                        tracing::error!(error = %e, "回滚物料导入保存点失败");
+                        return ApiResponse::server_error("回滚物料导入保存点失败");
+                    }
                 }
             }
         }
     }
 
-    let linked_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let linked_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         r#"
         SELECT COUNT(*)::bigint FROM scm.supplier_products
@@ -549,7 +565,13 @@ async fn seed_apply(
     .bind(tenant)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计供应商挂料数失败: {}", e);
+            return ApiResponse::server_error("挂料失败");
+        }
+    };
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

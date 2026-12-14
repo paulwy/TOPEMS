@@ -24,9 +24,14 @@ import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 
 const employeeSchema = z.object({
-  name: z.string().min(1, i18n.t('hrm.hrm_employee_edit_page.k0')),
-  employee_no: z.string().min(1, i18n.t('hrm.hrm_employee_edit_page.k1')),
-  email: z.string().email(i18n.t('hrm.hrm_employee_edit_page.k2')).or(z.literal('')).optional(),
+  name: z.string().trim().min(1, i18n.t('hrm.hrm_employee_edit_page.k0')),
+  employee_no: z.string().trim().min(1, i18n.t('hrm.hrm_employee_edit_page.k1')),
+  email: z
+    .string()
+    .trim()
+    .email(i18n.t('hrm.hrm_employee_edit_page.k2'))
+    .or(z.literal(''))
+    .optional(),
   phone: z.string().optional(),
   gender: z.enum(['male', 'female']).or(z.literal('')).default('male'),
   birth_date: z.string().optional(),

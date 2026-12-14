@@ -538,7 +538,7 @@ const ErpInventoryRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredItems.length > 0 && (
+      {
         <div className={styles.il15}>
           <Pagination
             current={currentPage}
@@ -554,7 +554,7 @@ const ErpInventoryRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 库存详情抽屉 */}
       <Drawer

@@ -153,7 +153,7 @@ pub async fn integrity_overview(
         }
     };
 
-    let total_orders = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let total_orders = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.purchase_orders \
          WHERE tenant_id = $1::uuid AND deleted_at IS NULL"
@@ -161,7 +161,13 @@ pub async fn integrity_overview(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计采购订单总数失败: {}", e);
+            return ApiResponse::server_error("生成完整性报告失败");
+        }
+    };
 
     let rows = match sqlx::query(only_own_schema_query!(
         "scm",
@@ -533,7 +539,7 @@ pub async fn placeholder_line(
         return ApiResponse::server_error("生成占位明细失败");
     }
 
-    let recalculated = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+    let recalculated = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
         "scm",
         "UPDATE scm.purchase_orders po SET \
             total_amount = COALESCE(( \
@@ -549,7 +555,13 @@ pub async fn placeholder_line(
     .bind(Utc::now())
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(total_amount);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("重算订单总额失败: {}", e);
+            return ApiResponse::server_error("重算订单总额失败");
+        }
+    };
 
     drop(scope);
     if let Some(t) = guard.take() {

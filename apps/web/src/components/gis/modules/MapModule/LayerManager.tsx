@@ -55,6 +55,8 @@ interface LayerManagerProps {
   showPanel: boolean;
   onTogglePanel: () => void;
   drawFeaturesLength?: number;
+  showDrawFeatures?: boolean;
+  onToggleDrawFeatures: () => void;
 }
 
 const LayerManager: React.FC<LayerManagerProps> = ({
@@ -63,6 +65,8 @@ const LayerManager: React.FC<LayerManagerProps> = ({
   showPanel,
   onTogglePanel,
   drawFeaturesLength = 0,
+  showDrawFeatures = true,
+  onToggleDrawFeatures,
 }) => {
   return (
     <Paper
@@ -141,8 +145,8 @@ const LayerManager: React.FC<LayerManagerProps> = ({
               <LayerToggle
                 label={i18n.t('gis.layer_manager.k3')}
                 icon={<Pencil size={16} />}
-                checked={true}
-                onChange={() => {}}
+                checked={showDrawFeatures}
+                onChange={onToggleDrawFeatures}
                 color='error.main'
               />
             </Box>

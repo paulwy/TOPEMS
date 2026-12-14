@@ -21,6 +21,7 @@ import { poHealthOwnerPingApi } from '@/api/scm/poHealthOwnerPing';
 import type { PingBoard, PingCandidate, PingRow } from '@/api/scm/poHealthOwnerPing';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthOwnerPingDialogProps {
   open: boolean;
@@ -202,7 +203,7 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
                           variant='body2'
                           sx={{ fontWeight: 500 }}
                         >
-                          {c.ownerName}
+                          {ownerLabel(c.ownerName, t('scm.po_health_owner.unassigned_label'))}
                         </Typography>
                         <Chip
                           size='small'
@@ -263,7 +264,7 @@ export default function PoHealthOwnerPingDialog({ open, onClose }: PoHealthOwner
                       variant='body2'
                       sx={{ fontWeight: 500, minWidth: 56, whiteSpace: 'nowrap' }}
                     >
-                      {row.ownerName}
+                      {ownerLabel(row.ownerName, t('scm.po_health_owner.unassigned_label'))}
                     </Typography>
                     <Chip
                       size='small'

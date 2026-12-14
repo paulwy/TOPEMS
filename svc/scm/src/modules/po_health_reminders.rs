@@ -590,7 +590,10 @@ pub async fn register(
     }
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("催办登记提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("催办登记提交失败", e));
+        }
     }
 
     let hint = if skipped.is_empty() {

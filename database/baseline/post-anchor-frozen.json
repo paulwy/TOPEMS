@@ -4,6 +4,10 @@
     {
       "file": "20261004000001_u3c_public_qa_lab_tasks_skeleton.sql",
       "reason": "补建 public.qa_lab_tasks 骨架，只有插在历史链 20261004000000 之后才能让空库重放越过 E-03（300→542/909）；改成当前时间戳会失去这个顺序语义"
+    },
+    {
+      "file": "20261203000000_scm_demo_delivery_method_code.sql",
+      "reason": "非生产空库重放顺序修复：必须插在 20261202000100（非 prod 保留 demo）之后、20261208480000（加 CHECK 前 fail-closed 越界检查）之前，把 DA-DEMO-T60 的中文 delivery_method 幂等转成码；版本号早于锚点 20261208070000，apply-forward 正常模式不前向投递。生产由 20261202000100 清退且本迁移 prod 守卫 RETURN，不补投生产账本。"
     }
   ]
 }

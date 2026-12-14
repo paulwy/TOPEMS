@@ -10,7 +10,7 @@ import type {
 export const materialApi = {
   async list(params?: PaginationParams): Promise<
     ApiResponse<{
-      materials: Material[];
+      items: Material[];
       total: number;
       page: number;
       page_size: number;

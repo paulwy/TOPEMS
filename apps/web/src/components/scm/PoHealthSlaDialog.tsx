@@ -28,6 +28,7 @@ import type { SlaBoard, SlaOwnerRow } from '@/api/scm/poHealthSla';
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthSlaDialogProps {
   open: boolean;
@@ -234,10 +235,12 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
                   <TableBody>
                     {rows.map((r: SlaOwnerRow) => (
                       <TableRow
-                        key={r.owner}
+                        key={r.ownerKey}
                         hover
                       >
-                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.owner}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {ownerLabel(r.owner, t('scm.po_health_owner.unassigned_label'))}
+                        </TableCell>
                         <TableCell align='right'>{formatNumber(r.orders, 0)}</TableCell>
                         <TableCell align='right'>
                           {formatNumber(r.open, 0)}

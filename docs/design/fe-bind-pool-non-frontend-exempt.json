@@ -32,6 +32,10 @@
     {
       "contains": "/ws/",
       "reason": "WebSocket 推送通道：前端由 ws 客户端而非 apiClient 建立连接，api 调用扫描天然抓不到"
+    },
+    {
+      "contains": "/api/internal/",
+      "reason": "服务间内部契约端点：路由注册为 /api/internal/<svc>/...，且因 nest 到 /api/<svc> 形成 /api/<svc>/api/internal/... 双重前缀（2026-12-08 已核实 lims/qms 四条即此形态）。消费方是另一个服务（svc/integration/src/qms_lims_ehs.rs 等），apps/web/src 对 api/internal 零引用，不属于前端该绑的业务缺口。不加这条时这四条会被算成 P1，是纯口径失真"
     }
   ],
   "extra_paths": [
@@ -63,6 +67,13 @@
         "POST /sync/suppliers-from-srm"
       ],
       "reason": "服务间集成/数据同步入口，消费方是另一个服务而不是浏览器：integration 服务在 svc/integration/src/qms_lims_ehs.rs 主动调用 ehs/lims/qms 的 /api/internal/*/integration；wms/srm/scm 的 /sync/* 由对端服务同步数据（svc/*/src/modules/data_sync.rs）。前端 api 扫描天然抓不到，不是业务缺口。"
+    },
+    {
+      "paths": [
+        "POST /internal/usage/collect",
+        "/internal/usage/collect"
+      ],
+      "reason": "unified-core 租户用量聚合采集（core_tenant_usage 当前月快照，svc/unified-core/src/modules/tenant/handlers.rs:4821）。消费方是运维脚本 scripts/dev/collect-usage-daily.sh（每日定时）与 domain-probe.sh，非业务前端"
     },
     {
       "paths": [
@@ -101,6 +112,35 @@
         "POST /api/finance/cqrs/views/replay/{view_name}"
       ],
       "reason": "finance 域技术端点：CQRS 读写分离（cqrs/*）、审计引擎（audit-v52/*）、Saga 编排（sagas/*、events/process）、流水线统计（pipeline/stats）。消费方是内部编排与事件总线，不是业务前端；部分 utoipa 写成相对路径（/finance/cqrs/*、/sagas/*、/pipeline/stats），故同一端点两种写法都列，避免前缀修正后豁免失效"
+    },
+    {
+      "paths": [
+        "GET /api/core/iam/auth/verify",
+        "POST /api/core/iam/auth/verify",
+        "PUT /api/core/iam/auth/verify",
+        "PATCH /api/core/iam/auth/verify",
+        "DELETE /api/core/iam/auth/verify"
+      ],
+      "reason": "API 网关 forwardAuth 专用：handler 注释明确「供 API 网关 Traefik jwt-auth forwardAuth 调用」（svc/unified-core/src/modules/iam/auth.rs:1823-1830），仅回写 X-Auth-* 透传头；同路径 GET/POST/PUT/PATCH/DELETE 五个方法都委托同一个 verify_token、无业务语义。消费方是 Traefik 中间件而非浏览器，前端 api 扫描天然抓不到，不是前端该绑的缺口。"
+    },
+    {
+      "paths": [
+        "POST /login-log/logs"
+      ],
+      "reason": "登录留痕记账端点：服务端登录流程内部直接调用 `record_login_event`（svc/unified-core/src/modules/iam/auth.rs:128），前端登录只调 `/iam/auth/login`，不会反过来调此端点写日志。留给外部/兼容写入，非前端契约面。注意同路径的 GET list 已由 admin 登录日志页 `GET /login-log/logs` 绑定，仅 POST 记账属豁免。"
+    },
+    {
+      "paths": [
+        "POST /api/erp/master-data/graphql"
+      ],
+      "reason": "ERP MDM GraphQL 统一查询入口（V44.0 AC-16，svc/erp/src/modules/master_data_graphql.rs）：消费方是数据域/第三方集成与脚本，不是 web 前端；apps/web/src 零引用，docs/architecture/modular-monolith-design.md 明确它与 portal BFF GraphQL「服务对象不同」"
+    },
+    {
+      "paths": [
+        "GET /api/core/business-tools",
+        "POST /api/core/business-tools/{tool}/execute"
+      ],
+      "reason": "unified-core 业务工具注册表的根级两个端点（list_tools 列清单、execute_tool 按工具执行，后端 state.business_tool_registry）。前端确实在用 /api/core/business-tools/permissions/* 这套权限 CRUD（api/admin/businessTools.ts，属于同一前缀下的另一个分支），但工具清单与执行入口 apps/web 零引用——它们是给 AI/自动化与内部调用方的能力网关，不是浏览器业务面。admin 的业务工具权限页走的是 permissions 分支，不能据此判定 list/execute 已被前端绑定"
     }
   ]
 }

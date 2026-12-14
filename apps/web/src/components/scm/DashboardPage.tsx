@@ -20,7 +20,10 @@ import {
   type QuickAction,
 } from '@/components/templates';
 import { PageContainer } from '@/components/common';
-import { scmApi, scmAnalyticsApi } from '@/api/scm';
+import { scmApi, scmAnalyticsApi, supplyChainDashboardApi } from '@/api/scm';
+import { useNotificationStore } from '@/store';
+import { useOptionalPermission } from '@/hooks/useOptionalPermission';
+import { extractErrorMessage } from '@/utils/errors';
 import { formatNumber, formatMoney } from '@/utils/format';
 import type {
   SupplyChainRealTimeStatus,
@@ -30,7 +33,7 @@ import type {
   PriceComparison,
 } from '@/api/scm';
 import { SCM_PATHS } from '@/module-configs/scm/config';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { LazyChart } from '@/components/charts';
 import { useTranslation } from 'react-i18next';
@@ -39,6 +42,27 @@ import i18n from '@/i18n';
 export const DashboardPage: React.FC = () => {
   const { t } = useTranslation('scm');
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const addNotification = useNotificationStore((state) => state.addNotification);
+  const checkPermission = useOptionalPermission();
+  const canWrite = checkPermission('scm:dashboard:write');
+
+  const replenishmentSnapshotMutation = useMutation({
+    mutationFn: () => supplyChainDashboardApi.generateReplenishmentSnapshots(),
+    onSuccess: (res) => {
+      addNotification({
+        type: 'success',
+        message: i18n.t('scm.dashboard_page.k45', { count: res.data?.generated ?? 0 }),
+      });
+      void queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.SCM.OVERVIEW] });
+    },
+    onError: (error) => {
+      addNotification({
+        type: 'error',
+        message: `${i18n.t('scm.dashboard_page.k46')}: ${extractErrorMessage(error)}`,
+      });
+    },
+  });
 
   const { data: trendData } = useQuery({
     queryKey: [QUERY_KEYS.SCM.OVERVIEW, 'trend'],
@@ -320,6 +344,16 @@ export const DashboardPage: React.FC = () => {
 
   const quickActions: QuickAction[] = useMemo(
     () => [
+      ...(canWrite
+        ? [
+            {
+              id: 'replenishment-snapshot',
+              label: i18n.t('scm.dashboard_page.k44'),
+              icon: <RefreshCw size={18} />,
+              onClick: () => replenishmentSnapshotMutation.mutate(),
+            },
+          ]
+        : []),
       {
         id: 'new-supplier',
         label: i18n.t('scm.dashboard_page.k29'),
@@ -327,7 +361,7 @@ export const DashboardPage: React.FC = () => {
         onClick: () => navigate(SCM_PATHS.suppliers),
       },
     ],
-    [navigate]
+    [navigate, canWrite, replenishmentSnapshotMutation]
   );
 
   return (

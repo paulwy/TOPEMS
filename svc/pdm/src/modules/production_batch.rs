@@ -20,6 +20,28 @@ pub fn create_routes() -> Router<AppState> {
         )
 }
 
+/// `pdm.pdm_production_batches.unit` 的唯一取值集合（批次单位码值）。
+const PRODUCTION_BATCH_UNIT_CODES: [&str; 4] = ["kg", "pcs", "box", "bottle"];
+
+fn normalize_production_batch_unit(
+    raw: Option<&str>,
+) -> std::result::Result<Option<String>, String> {
+    let Some(value) = raw else { return Ok(None) };
+    let v = value.trim();
+    if v.is_empty() {
+        return Ok(None);
+    }
+    if PRODUCTION_BATCH_UNIT_CODES.contains(&v) {
+        Ok(Some(v.to_string()))
+    } else {
+        Err(format!(
+            "无效的批次单位 \"{}\", 允许: {}",
+            v,
+            PRODUCTION_BATCH_UNIT_CODES.join("/")
+        ))
+    }
+}
+
 /// 兼容前端 `type: 'date'` 只发 `YYYY-MM-DD` 的口径（原仅接受 RFC3339）
 fn de_opt_datetime<'de, D>(deserializer: D) -> Result<Option<DateTime<Utc>>, D::Error>
 where
@@ -56,7 +78,7 @@ pub struct ProductionBatch {
     pub unit: Option<String>,
     pub start_date: Option<chrono::DateTime<chrono::Utc>>,
     pub end_date: Option<chrono::DateTime<chrono::Utc>>,
-    pub status: String,
+    pub status: Option<String>,
     pub notes: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
@@ -254,6 +276,10 @@ pub async fn create_batch(
     }
 
     let status = req.status.unwrap_or_else(|| "pending".to_string());
+    let unit = match normalize_production_batch_unit(req.unit.as_deref()) {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::bad_request(&hint),
+    };
 
     let result = sqlx::query_as::<_, ProductionBatch>(
         r#"
@@ -270,7 +296,7 @@ pub async fn create_batch(
     .bind(req.product_id)
     .bind(&req.product_name)
     .bind(&req.quantity)
-    .bind(&req.unit)
+    .bind(&unit)
     .bind(req.start_date)
     .bind(req.end_date)
     .bind(&status)
@@ -403,6 +429,10 @@ pub async fn update_batch(
         return ApiResponse::bad_request("缺少租户上下文");
     };
     let now = Utc::now();
+    let unit = match normalize_production_batch_unit(req.unit.as_deref()) {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::bad_request(&hint),
+    };
 
     let result = sqlx::query_as::<_, ProductionBatch>(
         r#"
@@ -427,7 +457,7 @@ pub async fn update_batch(
     .bind(req.product_id)
     .bind(&req.product_name)
     .bind(&req.quantity)
-    .bind(&req.unit)
+    .bind(&unit)
     .bind(req.start_date)
     .bind(req.end_date)
     .bind(&req.status)
@@ -607,7 +637,7 @@ mod tests {
             unit: Some("个".to_string()),
             start_date: Some(now),
             end_date: None,
-            status: "running".to_string(),
+            status: Some("running".to_string()),
             notes: Some("备注".to_string()),
             created_at: now,
             updated_at: now,
@@ -615,7 +645,7 @@ mod tests {
         let json = serde_json::to_string(&b).unwrap();
         let decoded: ProductionBatch = serde_json::from_str(&json).unwrap();
         assert_eq!(decoded.batch_no, "B-001");
-        assert_eq!(decoded.status, "running");
+        assert_eq!(decoded.status.as_deref(), Some("running"));
         assert_eq!(decoded.unit, Some("个".to_string()));
         assert!(decoded.quantity.is_some());
     }
@@ -633,7 +663,7 @@ mod tests {
             unit: None,
             start_date: None,
             end_date: None,
-            status: "draft".to_string(),
+            status: Some("draft".to_string()),
             notes: None,
             created_at: now,
             updated_at: now,
@@ -687,5 +717,16 @@ mod tests {
         assert_eq!(q.page, Some(1));
         assert_eq!(q.search.as_deref(), Some("B"));
         assert!(q.product_id.is_some());
+    }
+
+    #[test]
+    fn production_batch_unit_accepts_codes_rejects_chinese() {
+        assert_eq!(super::normalize_production_batch_unit(None).unwrap(), None);
+        assert_eq!(
+            super::normalize_production_batch_unit(Some("box")).unwrap(),
+            Some("box".to_string())
+        );
+        assert!(super::normalize_production_batch_unit(Some("盒")).is_err());
+        assert!(super::normalize_production_batch_unit(Some("件")).is_err());
     }
 }

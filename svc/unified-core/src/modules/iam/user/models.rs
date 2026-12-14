@@ -28,8 +28,13 @@ pub struct ListUsersParams {
     pub(crate) search: Option<String>,
 }
 
+/// 写审计日志（`public.audit_logs`，shared 表）。
+///
+/// 入参是模块的受守卫句柄 [`Db`] 而不是裸 `PgPool`：审计走 `scope_system()`
+/// 显式系统通道（nil 租户 + `app.rls_system='on'`），模块不再需要自己 `Db::new`
+/// 造一个平行句柄，也拿不到裸池。
 pub(crate) async fn record_audit_log(
-    pool: &sqlx::PgPool,
+    db: &Db,
     user_id: &str,
     action: &str,
     resource_type: &str,
@@ -38,7 +43,6 @@ pub(crate) async fn record_audit_log(
     response_body: Option<serde_json::Value>,
     status: i16,
 ) {
-    let db = Db::new(pool.clone(), "public, shared");
     let mut scope = match db.scope_system().await {
         Ok(scope) => scope,
         Err(e) => {
@@ -80,10 +84,15 @@ pub(crate) async fn record_audit_log(
     .execute(&mut scope)
     .await;
 
-    let _ = scope.commit().await;
-
-    if let Err(e) = result {
-        tracing::error!("Failed to record audit log: {}", e);
+    match scope.commit().await {
+        Ok(()) => {
+            if let Err(e) = result {
+                tracing::error!("Failed to record audit log: {}", e);
+            }
+        }
+        Err(e) => {
+            tracing::error!("Failed to commit audit log transaction: {}", e);
+        }
     }
 }
 
@@ -243,11 +252,18 @@ pub(crate) async fn superuser_permission_codes(db: &Db) -> Vec<String> {
             return Vec::new();
         }
     };
-    let codes =
-        sqlx::query_scalar::<_, String>("SELECT code FROM public.core_permissions ORDER BY code")
-            .fetch_all(&mut scope)
-            .await
-            .unwrap_or_default();
+    let codes = match sqlx::query_scalar::<_, String>(
+        "SELECT code FROM public.core_permissions ORDER BY code",
+    )
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("解析超管权限目录失败（查询权限码）: {}", e);
+            return Vec::new();
+        }
+    };
     let _ = scope.commit().await;
     if !codes.is_empty() {
         *cache.write().await = Some((Instant::now(), codes.clone()));
@@ -282,12 +298,18 @@ pub(crate) async fn superuser_role_names(db: &Db) -> Vec<String> {
             return Vec::new();
         }
     };
-    let names = sqlx::query_scalar::<_, String>(
+    let names = match sqlx::query_scalar::<_, String>(
         "SELECT name FROM public.core_roles WHERE deleted_at IS NULL ORDER BY name",
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("解析超管角色目录失败（查询角色名）: {}", e);
+            return Vec::new();
+        }
+    };
     let _ = scope.commit().await;
     if !names.is_empty() {
         *cache.write().await = Some((Instant::now(), names.clone()));
@@ -425,9 +447,11 @@ mod tests {
             ..Default::default()
         };
 
+        let db = Db::new(pool.clone(), "public, shared");
+
         topems_shared_auth::security::audit_logger::scope_audit_context(ctx, async {
             record_audit_log(
-                &pool,
+                &db,
                 operator,
                 "create",
                 "user",

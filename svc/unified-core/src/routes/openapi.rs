@@ -5,7 +5,8 @@
 //! - `/api-docs`：Redoc 渲染页（CDN）
 //! - `/api-docs/openapi.json`：OpenAPI 3.0 JSON 规范
 
-use axum::response::{Html, Json};
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Json, Response};
 use axum::routing::get;
 use axum::Router;
 use utoipa::OpenApi;
@@ -21,9 +22,24 @@ use crate::AppState;
 /// - Swagger UI / Redoc / Postman 等工具导入
 /// - 前端代码生成
 /// - API 文档自动化
-async fn openapi_json() -> Json<serde_json::Value> {
+async fn openapi_json() -> Response {
     let spec = IamApiDoc::openapi();
-    Json(serde_json::to_value(&spec).unwrap_or_default())
+    // 序列化失败不能回一个空 `{}` 冒充「规范就长这样」
+    match serde_json::to_value(&spec) {
+        Ok(v) => Json(v).into_response(),
+        Err(e) => {
+            tracing::error!("序列化 OpenAPI 规范失败: {}", e);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "code": 500,
+                    "success": false,
+                    "message": "序列化 OpenAPI 规范失败"
+                })),
+            )
+                .into_response()
+        }
+    }
 }
 
 /// 交互式 API 文档查看器（Redoc）

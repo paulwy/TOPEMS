@@ -116,27 +116,18 @@ export const inventorySchema: EntitySchema = {
     {
       name: 'warehouse_name',
       label: i18n.t('schema:erp.inventory.warehouse_name.label'),
-      type: 'select',
+      // 仓库名是上游同步过来的自由文本（生产实际值：华东一号库 / 苏州二库 / 华南三库），
+      // 不是枚举：create 时后端固定写空串、update 不维护它。
+      // 原先把「原材料仓库 / 成品仓库 / 半成品仓库」当码值映射，既匹配不到任何真实行，
+      // 也把一个自由文本列伪装成枚举。这里恢复为只读文本展示。
+      type: 'text',
+      readonly: true,
       hideInForm: true,
-      options: {
-        type: 'static',
-        options: [
-          {
-            value: i18n.t('shared.inventory.k3'),
-            label: i18n.t('schema:erp.inventory.warehouse_name.option.原材料仓库'),
-          },
-          {
-            value: i18n.t('shared.inventory.k4'),
-            label: i18n.t('schema:erp.inventory.warehouse_name.option.成品仓库'),
-          },
-          {
-            value: i18n.t('shared.inventory.k5'),
-            label: i18n.t('schema:erp.inventory.warehouse_name.option.半成品仓库'),
-          },
-        ],
-      },
       listWidth: 120,
-      validation: [{ type: 'maxLength', value: 200 }],
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        const name = (row.warehouse_name as string | null | undefined) || '';
+        return name.trim() ? name : '-';
+      },
     },
     {
       name: 'warehouse_id',
@@ -276,20 +267,10 @@ export const inventorySchema: EntitySchema = {
   list: {
     pageSize: 10,
     searchFields: ['material_code', 'material_name', 'batch_number'],
-    filters: [
-      {
-        id: 'warehouse',
-        label: i18n.t('schema:erp.inventory.filter.warehouse.label'),
-        type: 'select',
-        options: [
-          { label: i18n.t('schema:erp.inventory.filter.warehouse.option.all'), value: 'all' },
-          { label: i18n.t('schema:erp.inventory.filter.warehouse.option.W001'), value: 'W001' },
-          { label: i18n.t('schema:erp.inventory.filter.warehouse.option.W002'), value: 'W002' },
-          { label: i18n.t('schema:erp.inventory.filter.warehouse.option.W003'), value: 'W003' },
-        ],
-        defaultValue: 'all',
-      },
-    ],
+    // 原「仓库」筛选 W001/W002/W003 去掉了：后端 list_inventory 只认 page/page_size/search/status，
+    // 且 erp.inventory.warehouse_id 生产 5 行全为 NULL（warehouse_name 是自由文本「华东一号库」等），
+    // 真实仓库主数据在 wms.warehouses（warehouse_code = QA26-WH-001）。等库存行按 warehouse_id 关联仓库后，
+    // 再接 dynamicOptions（wms warehouses）并把 warehouse_id 补进后端查询参数。
   },
 
   formSections: [

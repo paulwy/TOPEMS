@@ -1,10 +1,20 @@
 use crate::AppState;
+use axum::response::{IntoResponse, Response};
 use axum::{extract::Path, extract::State, Extension, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use uuid::Uuid;
+
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssignPositionRequest {
@@ -17,7 +27,7 @@ pub struct BatchAssignPositionsRequest {
     pub position_id: Uuid,
 }
 
-fn user_positions_response(rows: Vec<sqlx::postgres::PgRow>) -> Json<serde_json::Value> {
+fn user_positions_response(rows: Vec<sqlx::postgres::PgRow>) -> Response {
     let result: Vec<serde_json::Value> = rows
         .into_iter()
         .map(|r| {
@@ -36,6 +46,7 @@ fn user_positions_response(rows: Vec<sqlx::postgres::PgRow>) -> Json<serde_json:
         "data": result,
         "code": 200,
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -46,28 +57,25 @@ fn user_positions_response(rows: Vec<sqlx::postgres::PgRow>) -> Json<serde_json:
     params(
         ("user_id" = String, Path, description = "user_id"),
     ),
-    responses((status = 200, description = "Core users/{user_id}/positions GET"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "用户岗位列表"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_user_positions(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(user_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位分配事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位分配事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位分配事务作用域失败");
         }
     };
 
@@ -88,10 +96,7 @@ pub async fn get_user_positions(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("查询用户岗位失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "查询用户岗位失败",
-            ));
+            return err_json(500, "查询用户岗位失败");
         }
     };
 
@@ -106,7 +111,10 @@ pub async fn get_user_positions(
     params(
         ("user_id" = String, Path, description = "user_id"),
     ),
-    responses((status = 200, description = "Core users/{user_id}/positions POST"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "岗位已分配"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn assign_position(
     State(state): State<AppState>,
@@ -114,7 +122,7 @@ pub async fn assign_position(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(user_id): Path<Uuid>,
     Json(req): Json<AssignPositionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_id = claims
         .tenant_id
         .as_deref()
@@ -123,19 +131,13 @@ pub async fn assign_position(
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位分配事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位分配事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位分配事务作用域失败");
         }
     };
     if let Err(e) = sqlx::query(
@@ -152,10 +154,7 @@ pub async fn assign_position(
     .await
     {
         tracing::error!("分配岗位失败: {}", e);
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "分配岗位失败",
-        ));
+        return err_json(500, "分配岗位失败");
     }
 
     let rows = match sqlx::query(
@@ -174,10 +173,7 @@ pub async fn assign_position(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("查询用户岗位失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "查询用户岗位失败",
-            ));
+            return err_json(500, "查询用户岗位失败");
         }
     };
 
@@ -189,29 +185,26 @@ pub async fn assign_position(
     security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/users/batch-positions",
     tag = "Core-IAM",
-    responses((status = 200, description = "Core users/batch-positions POST"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "批量分配完成"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn batch_assign_positions(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<BatchAssignPositionsRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位分配事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位分配事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位分配事务作用域失败");
         }
     };
     let tenant_id = claims
@@ -235,10 +228,7 @@ pub async fn batch_assign_positions(
         .await
         {
             tracing::error!("批量分配岗位失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "批量分配岗位失败",
-            ));
+            return err_json(500, "批量分配岗位失败");
         }
     }
 
@@ -247,6 +237,7 @@ pub async fn batch_assign_positions(
         "message": "批量分配成功",
         "code": 200,
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -258,28 +249,26 @@ pub async fn batch_assign_positions(
         ("user_id" = String, Path, description = "user_id"),
         ("position_id" = String, Path, description = "position_id"),
     ),
-    responses((status = 200, description = "Core users/{user_id}/positions/{position_id} DELETE"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "岗位关联已解除"),
+        (status = 404, description = "用户岗位关联不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn unassign_position(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((user_id, position_id)): Path<(Uuid, Uuid)>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化取消岗位分配事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化取消岗位分配事务作用域失败",
-            ));
+            return err_json(500, "初始化取消岗位分配事务作用域失败");
         }
     };
     let result = sqlx::query(
@@ -313,10 +302,7 @@ pub async fn unassign_position(
             });
             user_positions_response(rows)
         }
-        _ => Json(topems_shared_core::response::error_value(
-            404,
-            "取消分配失败",
-        )),
+        _ => err_json(404, "取消分配失败"),
     }
 }
 
@@ -328,28 +314,25 @@ pub async fn unassign_position(
     params(
         ("position_id" = String, Path, description = "position_id"),
     ),
-    responses((status = 200, description = "Core positions/{position_id}/users GET"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "岗位下的用户列表"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn get_position_users(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(position_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("初始化岗位分配事务作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "初始化岗位分配事务作用域失败",
-            ));
+            return err_json(500, "初始化岗位分配事务作用域失败");
         }
     };
     let rows = sqlx::query(
@@ -369,10 +352,7 @@ pub async fn get_position_users(
         Ok(r) => r,
         Err(e) => {
             tracing::error!("查询岗位用户失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "查询岗位用户失败",
-            ));
+            return err_json(500, "查询岗位用户失败");
         }
     };
 
@@ -394,6 +374,7 @@ pub async fn get_position_users(
         "data": result,
         "code": 200,
     }))
+    .into_response()
 }
 
 #[cfg(test)]

@@ -60,6 +60,7 @@ pub async fn list_transfers(
     Extension(claims): Extension<Claims>,
     Query(params): Query<TransferOrderQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -90,7 +91,7 @@ pub async fn list_transfers(
 
     let result = sqlx::query_as::<_, TransferOrder>(
         only_own_schema_query!("wms", r#"
-        SELECT id, tenant_id, order_number, transfer_type, from_warehouse_id, to_warehouse_id, status, created_by, created_at, updated_at FROM wms.transfer_orders
+        SELECT id, tenant_id, order_number, transfer_type, from_warehouse_id, to_warehouse_id, status, created_by, approved_by, approved_at, created_at, updated_at FROM wms.transfer_orders
         WHERE deleted_at IS NULL AND ($1::text IS NULL OR transfer_type = $1)
           AND ($2::uuid IS NULL OR from_warehouse_id = $2)
           AND ($3::uuid IS NULL OR to_warehouse_id = $3)
@@ -112,7 +113,7 @@ pub async fn list_transfers(
 
     match result {
         Ok(transfers) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.transfer_orders
@@ -130,8 +131,26 @@ pub async fn list_transfers(
             .bind(&canonical_statuses)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("获取调拨单总数失败: {}", e);
+                    return ApiResponse::server_error("获取调拨单总数失败");
+                }
+            };
 
+            // 姓名解析是一次外部只读调用，先释放 RLS 事务锁再解析，避免把 HTTP 拖进事务。
+            drop(guard);
+            let mut transfers = transfers;
+            let approver_ids: Vec<Uuid> =
+                transfers.iter().filter_map(|row| row.approved_by).collect();
+            let approver_names =
+                crate::shared::user_directory::resolve_names(&headers, &approver_ids).await;
+            for row in &mut transfers {
+                row.approved_by_name = row
+                    .approved_by
+                    .and_then(|id| approver_names.get(&id).cloned());
+            }
             ApiResponse::success(
                 serde_json::json!({
                     "items": transfers,
@@ -310,6 +329,7 @@ pub async fn get_transfer(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
 ) -> ApiResponse<TransferOrder> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -333,7 +353,7 @@ pub async fn get_transfer(
         .map(|value| (*value).to_string())
         .collect();
     let result = sqlx::query_as::<_, TransferOrder>(
-        only_own_schema_query!("wms", "SELECT id, tenant_id, order_number, transfer_type, from_warehouse_id, to_warehouse_id, status, created_by, created_at, updated_at FROM wms.transfer_orders WHERE deleted_at IS NULL AND status = ANY($2::text[]) AND id = $1"),
+        only_own_schema_query!("wms", "SELECT id, tenant_id, order_number, transfer_type, from_warehouse_id, to_warehouse_id, status, created_by, approved_by, approved_at, created_at, updated_at FROM wms.transfer_orders WHERE deleted_at IS NULL AND status = ANY($2::text[]) AND id = $1"),
     )
     .bind(transfer_id)
     .bind(&canonical_statuses)
@@ -341,7 +361,16 @@ pub async fn get_transfer(
     .await;
 
     match result {
-        Ok(Some(transfer)) => ApiResponse::success(transfer, "获取调拨单成功"),
+        Ok(Some(mut transfer)) => {
+            drop(guard);
+            let approver_ids: Vec<Uuid> = transfer.approved_by.into_iter().collect();
+            let approver_names =
+                crate::shared::user_directory::resolve_names(&headers, &approver_ids).await;
+            transfer.approved_by_name = transfer
+                .approved_by
+                .and_then(|id| approver_names.get(&id).cloned());
+            ApiResponse::success(transfer, "获取调拨单成功")
+        }
         Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound("调拨单不存在".to_string())),
         Err(e) => {
             tracing::error!("获取调拨单失败: {}", e);
@@ -744,7 +773,7 @@ pub async fn ship_transfer(
     }
 
     // D1：发货真正扣减来源仓库存（带行锁，一次只锁一行）。
-    let organization_id = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    let organization_id = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "wms",
         r#"SELECT organization_id FROM wms.warehouses WHERE id = $1 AND tenant_id = $2"#
     ))
@@ -753,7 +782,8 @@ pub async fn ship_transfer(
     .fetch_optional(&mut scope)
     .await;
     let organization_id = match organization_id {
-        Ok(Some(v)) => v,
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
         Ok(None) => {
             let _ = scope.rollback().await;
             return ApiResponse::conflict("来源仓库不存在，无法发货");
@@ -1094,7 +1124,7 @@ pub async fn receive_transfer(
         return ApiResponse::conflict(&format!("调拨单当前状态不允许收货: {}", status));
     }
 
-    let organization_id = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    let organization_id = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "wms",
         r#"SELECT organization_id FROM wms.warehouses WHERE id = $1 AND tenant_id = $2"#
     ))
@@ -1103,7 +1133,8 @@ pub async fn receive_transfer(
     .fetch_optional(&mut scope)
     .await;
     let organization_id = match organization_id {
-        Ok(Some(v)) => v,
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
         Ok(None) => {
             let _ = scope.rollback().await;
             return ApiResponse::conflict("目的仓库不存在，无法收货");
@@ -1653,6 +1684,14 @@ pub async fn approve_transfer(
 
     // 审批只记录批准痕迹，不直接改 shipped：库存扣减只能发生在 ship，
     // 否则会出现“状态已发货、库存未动”的幽灵流转。
+    // approved_by 是 uuid 列，claims.sub 是 String：先解析再绑定，
+    // 否则 sqlx 以 TEXT 下发参数，PREPARE 阶段即报类型错。
+    let approved_by = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => {
+            return ApiResponse::bad_request("无法识别当前操作人，请重新登录后重试");
+        }
+    };
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
@@ -1664,7 +1703,7 @@ pub async fn approve_transfer(
         RETURNING id, status
         "#
     ))
-    .bind(&req.operator)
+    .bind(approved_by)
     .bind(transfer_id)
     .bind(tenant_id)
     .bind(TransferOrderStatus::Confirmed.as_db_str())

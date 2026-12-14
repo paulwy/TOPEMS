@@ -165,14 +165,20 @@ vi.mock('@/api/crm/customer', () => ({
 // 全 mock react-query：useQuery 返数据；useMutation 记录并执行 mutationFn+onSuccess；
 // useQueryClient 返 invalidateQueries
 const mutationCalls = vi.hoisted(() => ({ delete: 0, create: 0, update: 0 }));
+const mockQueryFn = vi.hoisted(() => ({
+  current: undefined as undefined | (() => Promise<unknown>),
+}));
 
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({
-    data: { customers: mockCustomers, total: 2 },
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
-  }),
+  useQuery: (opts?: { queryFn?: () => Promise<unknown> }) => {
+    mockQueryFn.current = opts?.queryFn;
+    return {
+      data: { customers: mockCustomers, total: 2 },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+  },
   useMutation: (opts: {
     mutationFn: (arg: unknown) => Promise<unknown>;
     onSuccess?: (r: unknown) => void;
@@ -196,6 +202,7 @@ describe('CrmCustomerRedesignPage（redesign 形态：ListPageTemplate + 4 StatT
     mutationCalls.delete = 0;
     mutationCalls.create = 0;
     mutationCalls.update = 0;
+    mockQueryFn.current = undefined;
   });
 
   it('渲染 ListPageTemplate（header 3 层 breadcrumbs + data 2 行 + rowKey + columns）', async () => {
@@ -255,6 +262,25 @@ describe('CrmCustomerRedesignPage（redesign 形态：ListPageTemplate + 4 StatT
     const { getByText } = render(<>{props.toolbar}</>);
     expect(getByText('crm.customer_list_page.btn_refresh')).toBeInTheDocument();
     expect(getByText('crm.customer_list_page.btn_create')).toBeInTheDocument();
+  });
+
+  it('等级筛选以 rating 进入服务端分页参数，不再发送 level', async () => {
+    render(<CrmCustomerRedesignPage />);
+    await screen.findByTestId('list-page-template');
+
+    const props = mockListPage.mock.calls.at(-1)[0];
+    const toolbar = render(<>{props.toolbar}</>);
+    fireEvent.change(toolbar.getByTestId('level-select'), {
+      target: { value: 'A' },
+    });
+    await waitFor(() => expect(mockQueryFn.current).toBeDefined());
+    await act(async () => {
+      await mockQueryFn.current?.();
+    });
+
+    const params = (customerApi.list as vi.Mock).mock.calls[0][0];
+    expect(params).toMatchObject({ page: 1, pageSize: 10, rating: 'A' });
+    expect(params.level).toBeUndefined();
   });
 
   it('删除确认闭环：确认后调 customerApi.delete + invalidate + toast', async () => {

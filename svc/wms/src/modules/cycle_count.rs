@@ -206,7 +206,7 @@ pub async fn create_cycle_count_config(
                 ));
             }
         };
-        sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
             "wms",
             r#"SELECT org_id FROM wms.warehouses
                WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
@@ -217,7 +217,8 @@ pub async fn create_cycle_count_config(
         .await
     };
     let org_id = match org_id {
-        Ok(Some(v)) => v,
+        Ok(Some(Some(v))) => v,
+        Ok(Some(None)) => return ApiResponse::conflict("仓库组织为空，无法继续"),
         Ok(None) => return ApiResponse::conflict("仓库不存在，无法创建循环盘点配置"),
         Err(e) => {
             tracing::error!("查询仓库组织失败: {}", e);

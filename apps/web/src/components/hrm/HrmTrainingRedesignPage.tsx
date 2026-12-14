@@ -751,7 +751,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
           />
         )}
 
-        {totalItems > 0 && (
+        {
           <Pagination
             current={currentPage}
             total={totalPages}
@@ -765,7 +765,7 @@ const HrmTrainingRedesignPage: React.FC = () => {
               setCurrentPage(1);
             }}
           />
-        )}
+        }
       </div>
 
       {/* 课程详情抽屉 */}

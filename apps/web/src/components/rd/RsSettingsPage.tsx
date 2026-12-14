@@ -13,10 +13,9 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  Button,
 } from '@mui/material';
 import i18n from '@/i18n';
-import { GitBranch, Layers, Code2, Plug, Plus, ArrowRight } from 'lucide-react';
+import { GitBranch, Layers, Code2, Plug, ArrowRight } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { CrudPage } from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
@@ -364,15 +363,6 @@ const RsSettingsPage: React.FC = () => {
                   }}
                 >
                   <Typography variant='h6'>{getTabTitle()}</Typography>
-                  {activeTab === 'repo' && (
-                    <Button
-                      variant='contained'
-                      startIcon={<Plus size={18} />}
-                      onClick={() => {}}
-                    >
-                      {i18n.t('pages.rs_settings_page.k5')}
-                    </Button>
-                  )}
                 </Box>
               }
             />

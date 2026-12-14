@@ -1642,7 +1642,28 @@
       "k23": "Sync Statistics",
       "k24": "Create New Connection",
       "k25": "Edit Connection",
-      "k26": "Connection Details"
+      "k26": "Connection Details",
+      "k27": "API URL",
+      "k28": "API Version",
+      "k29": "App Key",
+      "k30": "App Secret",
+      "k31": "Secret Status",
+      "k33": "Not Configured",
+      "k34": "Sync Direction",
+      "k35": "Sync Mode",
+      "k36": "Sync Interval (minutes)",
+      "k37": "Enabled",
+      "k39": "Authentication",
+      "k40": "Status & Toggle",
+      "k48": "Enabled",
+      "k49": "Disabled",
+      "k51": "Inbound",
+      "k52": "Outbound",
+      "k53": "Bidirectional",
+      "k54": "Manual",
+      "k55": "Scheduled",
+      "k56": "Realtime",
+      "k57": "Fill in when creating; leave blank to keep unchanged"
     },
     "event": {
       "k21": "All Types",
@@ -1764,6 +1785,7 @@
       "k18": "Sync Details"
     },
     "instrument": {
+      "status_calibrated": "Calibrated",
       "k17": "Disabled",
       "k18": "Disabled",
       "k23": "Remarks",
@@ -1885,7 +1907,10 @@
       "k30": "Are you sure you want to confirm selected alerts?",
       "k31": "Quantity",
       "k32": "Are you sure you want to mark selected alerts as resolved?",
-      "k33": "Alert Details"
+      "k33": "Alert Details",
+      "batch_ack_success": "Alerts acknowledged",
+      "batch_resolve_success": "Alerts resolved",
+      "batch_failed": "Batch alert operation failed"
     },
     "alert_history": {
       "k26": "All Statuses",
@@ -3486,6 +3511,7 @@
   "shared.nav_group.setting": "Settings",
   "shared.nav_group.other": "Other",
   "shared.contract.k41": "Rejected",
+  "shared.contract.k42": "Project",
   "shared.attachments_page.columns.file": "File",
   "shared.attachments_page.columns.type": "Type",
   "shared.attachments_page.columns.upload_time": "Upload Time",

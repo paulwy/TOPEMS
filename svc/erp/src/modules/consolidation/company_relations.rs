@@ -46,7 +46,7 @@ pub async fn list_company_relations(
         Err(_) => {
             return ApiResponse::from(TopemsError::PermissionDenied {
                 required: "company-scope".to_string(),
-            })
+            });
         }
     };
     let result = sqlx::query_as::<_, CompanyRelation>(
@@ -104,7 +104,7 @@ pub async fn get_company_tree(
         Err(_) => {
             return ApiResponse::from(TopemsError::PermissionDenied {
                 required: "company-scope".to_string(),
-            })
+            });
         }
     };
     let relations: Vec<CompanyRelation> = sqlx::query_as::<_, CompanyRelation>(
@@ -429,21 +429,32 @@ pub async fn get_company_financial_data(
     Path(company_id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_params): Query<ConsolidationListParams>,
+    Query(params): Query<ConsolidationListParams>,
 ) -> ApiResponse<CompanyFinancialData> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => unreachable!("rls txn missing"),
     };
-    // P1：先做主体范围校验（区分「主体不存在」与「无权限」），再返回未接入。
     if let Err(e) = ensure_company_scope(&mut **txn, &claims, company_id, CompanyAccess::Read).await
     {
         return company_scope_error(e);
     }
-    // P0 止血：此前返回整组硬编码金额（current_assets=500000 等），会被前端当成
-    // 真实子公司财务数据展示。财务总账尚无 company_id 维度，无法按主体归集。
-    ApiResponse::not_implemented(
-        "公司财务数据未接入：财务账簿尚无法人主体维度，无法按公司归集报表数据",
-    )
+
+    // 期间口径：`period_to` 为期末（yyyyMM），缺省当月；利润表与资产负债表同用本年区间。
+    let period = params
+        .period_to
+        .clone()
+        .filter(|p| p.len() == 6 && p.chars().all(|c| c.is_ascii_digit()))
+        .unwrap_or_else(|| chrono::Utc::now().format("%Y%m").to_string());
+    let year_from = params
+        .period_from
+        .clone()
+        .unwrap_or_else(|| format!("{}01", &period[..4]));
+
+    // 取数算法单点在 financials::compute，与合并汇总共用，避免两处口径漂移。
+    match super::financials::compute(&mut **txn, company_id, &period, &year_from).await {
+        Ok(data) => ApiResponse::success(data, "公司财务数据"),
+        Err(e) => ApiResponse::from(e),
+    }
 }

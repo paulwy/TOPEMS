@@ -54,6 +54,15 @@ vi.mock('@/components/templates', () => ({
       <span data-testid='supplier-subtitle'>
         {props.stats?.find((s: any) => s.id === 'suppliers')?.subtitle}
       </span>
+      {(props.quickActions ?? []).map((qa: any) => (
+        <button
+          key={qa.id}
+          data-testid={`qa-${qa.id}`}
+          onClick={qa.onClick}
+        >
+          {qa.label}
+        </button>
+      ))}
     </div>
   ),
 }));
@@ -64,10 +73,25 @@ vi.mock('@/api/scm', () => {
       get: (_t, key) => (key === 'then' ? undefined : makeApi()),
       apply: () => Promise.resolve({ success: true, data: null }),
     });
-  return { scmApi: makeApi(), scmAnalyticsApi: makeApi() };
+  return {
+    scmApi: makeApi(),
+    scmAnalyticsApi: makeApi(),
+    supplyChainDashboardApi: { generateReplenishmentSnapshots: vi.fn() },
+  };
 });
 
+const mockInvalidate = vi.fn();
 vi.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
+  useMutation: (opts: any) => ({
+    mutate: (vars?: unknown) => {
+      Promise.resolve(opts?.mutationFn?.(vars)).then(
+        (data: unknown) => opts?.onSuccess?.(data),
+        (err: unknown) => opts?.onError?.(err)
+      );
+    },
+    isPending: false,
+  }),
   useQuery: (opts: any) => {
     const key = JSON.stringify(opts?.queryKey ?? []);
     if (key.includes('kpi')) {
@@ -110,5 +134,18 @@ describe('ScmDashboardPage（供应链概览）', () => {
   it('供应商卡副标题带总数口径', () => {
     render(<DashboardPage />);
     expect(screen.getByTestId('supplier-subtitle').textContent).toContain('198');
+  });
+
+  it('生成补货建议快照走 dashboard 接口并刷新概览查询', async () => {
+    const { supplyChainDashboardApi } = await import('@/api/scm');
+    (
+      supplyChainDashboardApi.generateReplenishmentSnapshots as unknown as JSR.Mock
+    ).mockResolvedValue({ success: true, code: 0, message: '', data: { generated: 4 } });
+    render(<DashboardPage />);
+    screen.getByTestId('qa-replenishment-snapshot').click();
+    await vi.waitFor(() =>
+      expect(supplyChainDashboardApi.generateReplenishmentSnapshots).toHaveBeenCalledTimes(1)
+    );
+    await vi.waitFor(() => expect(mockInvalidate).toHaveBeenCalled());
   });
 });

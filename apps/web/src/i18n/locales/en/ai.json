@@ -788,6 +788,29 @@
       "error": {
         "delete_conv_title": "Delete failed"
       }
+    },
+    "nav": {
+      "ai-copilotFaq": "Copilot FAQ Admin",
+      "ai-copilotFaq_desc": "Maintain business Copilot FAQ knowledge"
+    },
+    "copilot_faq_page": {
+      "k0": "Enabled",
+      "k1": "Disabled",
+      "k2": "FAQ Management",
+      "k3": "Business copilot questions and answers",
+      "k4": "Module",
+      "k5": "Question",
+      "k6": "Answer",
+      "k7": "Keywords",
+      "k8": "Comma separated, e.g. \"expense,travel\"",
+      "k9": "Category",
+      "k10": "Status",
+      "k11": "Created At",
+      "k12": "Copilot FAQ Admin",
+      "k13": "Maintain the business copilot Q&A knowledge base for employee self-service",
+      "k14": "Home",
+      "k15": "AI Center",
+      "k16": "Copilot FAQ Admin"
     }
   },
   "v59-devex-panel": {
@@ -1027,7 +1050,7 @@
   "ai.governance_dashboard.pending": "Pending",
   "ai.governance_dashboard.cost_details": "Cost Analysis Details",
   "ai.governance_dashboard.total_cost": "Total Cost",
-  "ai.governance_dashboard.budget_usage": "Budget Usage: {{percent}}",
+  "ai.governance_dashboard.budget_usage": "Budget Usage: {{percent}}%",
   "ai.governance_dashboard.performance_details": "Performance Metrics Details",
   "ai.governance_dashboard.avg_response_time": "Average Response Time",
   "ai.governance_dashboard.p95_response_time": "P95 Response Time",
@@ -1200,5 +1223,28 @@
   "ai.ai_prompt_library_page.columns.created_by": "Created By",
   "ai.dashboard.stat.messages": "Messages",
   "ai.dashboard.stat.active_users": "Active users",
-  "ai.dashboard.trend.empty": "No daily series yet"
+  "ai.dashboard.trend.empty": "No daily series yet",
+  "ai.business_copilot.ctx_title": "Session context",
+  "ai.business_copilot.ctx_refresh": "Reload from server",
+  "ai.business_copilot.ctx_empty": "No context fields yet",
+  "ai.business_copilot.ctx_key": "Field name",
+  "ai.business_copilot.ctx_value": "Value (JSON, empty means null)",
+  "ai.business_copilot.ctx_save": "Save context field",
+  "ai.business_copilot.ctx_key_required": "Field name is required",
+  "ai.business_copilot.ctx_value_invalid_json": "Value is not valid JSON",
+  "ai.business_copilot.ctx_save_failed": "Failed to save context field",
+  "ai.business_copilot.ctx_refresh_failed": "Failed to load session",
+  "ai.business_copilot.records_title": "Selected records ({{count}})",
+  "ai.business_copilot.records_edit": "Edit",
+  "ai.business_copilot.records_collapse": "Collapse",
+  "ai.business_copilot.records_hint": "JSON array; each item needs record_type and record_id. Saving overwrites records stored on the server",
+  "ai.business_copilot.records_save": "Save selected records",
+  "ai.business_copilot.records_invalid_json": "Selected records are not valid JSON",
+  "ai.business_copilot.records_not_array": "Selected records must be a JSON array",
+  "ai.business_copilot.records_bad_item": "Each item needs string record_type and record_id",
+  "ai.business_copilot.records_save_failed": "Failed to save selected records",
+  "ai.governance_dashboard.export_report": "Export report",
+  "ai.governance_dashboard.exporting": "Exporting…",
+  "ai.governance_dashboard.export_ok": "Governance report exported",
+  "ai.governance_dashboard.export_fail": "Failed to export the governance report"
 }

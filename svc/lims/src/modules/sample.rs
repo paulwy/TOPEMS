@@ -31,7 +31,10 @@ pub fn create_routes() -> Router<AppState> {
         .route("/samples/lifecycle", post(record_lifecycle_event))
         // 前端 apps/web api/lims/sample.ts 调 /samples/lifecycle-event（契约同名），
         // 历史路由是 /samples/lifecycle。保留别名，避免前端 404。
-        .route("/samples/lifecycle-event", post(record_lifecycle_event))
+        .route(
+            "/samples/lifecycle-event",
+            post(record_lifecycle_event_alias),
+        )
         .route(
             "/samples/{id}/stage/{to_stage}",
             post(transition_sample_stage),
@@ -1169,7 +1172,7 @@ pub async fn record_lifecycle_event(
     let (sample_no, sample_tenant_id) = match sample_row {
         Ok(Some(row)) => (
             row.get::<String, _>("sample_no"),
-            row.try_get::<Uuid, _>("tenant_id").ok(),
+            row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
         ),
         Ok(None) => return ApiResponse::not_found("样品不存在"),
         Err(e) => return ApiResponse::from(TopemsError::internal("查询样品失败", e)),
@@ -1207,13 +1210,17 @@ pub async fn record_lifecycle_event(
 
     match row {
         Ok(r) => {
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 "UPDATE public.qa_lab_samples SET status = $2, updated_at = NOW() WHERE id = $1",
             )
             .bind(sample_id)
             .bind(lifecycle_stage.as_db_str())
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("回写样品状态失败: {}", e);
+                return ApiResponse::server_error("回写样品状态失败");
+            }
 
             if let Err(e) = scope.commit().await {
                 tracing::error!("[lims] 记录生命周期事件事务提交失败: {}", e);
@@ -1305,7 +1312,7 @@ pub async fn transition_sample_stage(
     let (sample_no, current_stage) = match current_row {
         Ok(Some(row)) => (
             row.get::<String, _>("sample_no"),
-            row.get::<String, _>("status"),
+            row.get::<Option<String>, _>("status").unwrap_or_default(),
         ),
         Ok(None) => return ApiResponse::not_found("样品不存在"),
         Err(e) => return ApiResponse::from(TopemsError::internal("查询样品失败", e)),
@@ -1366,13 +1373,17 @@ pub async fn transition_sample_stage(
 
     match row {
         Ok(r) => {
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 "UPDATE public.qa_lab_samples SET status = $2, updated_at = NOW() WHERE id = $1",
             )
             .bind(sample_uuid)
             .bind(target_stage.as_db_str())
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("回写样品状态失败: {}", e);
+                return ApiResponse::server_error("回写样品状态失败");
+            }
 
             if let Err(e) = scope.commit().await {
                 tracing::error!("[lims] 样品阶段转换事务提交失败: {}", e);
@@ -1513,14 +1524,14 @@ pub async fn get_sample_traceability(
     let sample = match sample_row {
         Ok(Some(row)) => serde_json::json!({
             "id": row.get::<String, _>("id"),
-            "tenant_id": row.get::<String, _>("tenant_id"),
+            "tenant_id": row.get::<Option<String>, _>("tenant_id"),
             "sample_no": row.get::<String, _>("sample_no"),
             "sample_name": row.get::<String, _>("sample_name"),
             "sample_type": row.get::<Option<String>, _>("sample_type"),
             "source": row.get::<Option<String>, _>("source"),
             "quantity": row.get::<Option<f64>, _>("quantity"),
             "unit": row.get::<Option<String>, _>("unit"),
-            "status": row.get::<String, _>("status"),
+            "status": row.get::<Option<String>, _>("status"),
             "received_at": row.get::<Option<String>, _>("received_at"),
             "expired_at": row.get::<Option<String>, _>("expired_at"),
             "created_at": row.get::<Option<String>, _>("created_at"),
@@ -1731,4 +1742,29 @@ mod tests {
         // 终态后不可再转
         assert!(!SAMPLE_STAGE_EDGES.contains(&("destroyed", "disposed")));
     }
+}
+
+/// 前端契约别名：`POST /api/lims/samples/lifecycle-event`（与 `/samples/lifecycle` 同 handler）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["lims:sample:write"])),
+    path = "/api/lims/samples/lifecycle-event",
+    tag = "sample",
+    responses((status = 200, description = "记录样本生命周期事件"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn record_lifecycle_event_alias(
+    State(state): State<crate::shared::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(ctx): Extension<TenantContext>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<CreateLifecycleRecordRequest>,
+) -> ApiResponse<SampleLifecycleRecord> {
+    record_lifecycle_event(
+        State(state),
+        Extension(txn_arc),
+        Extension(ctx),
+        Extension(claims),
+        Json(req),
+    )
+    .await
 }

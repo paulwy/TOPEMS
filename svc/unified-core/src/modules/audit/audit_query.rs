@@ -180,9 +180,12 @@ async fn sp_finish(scope: &mut ScopedTxn<'_>, name: &'static str, ok: bool) {
         return;
     }
     if !ok {
-        let _ = sqlx::query(sqlx::AssertSqlSafe(format!("RELEASE SAVEPOINT {name}")))
+        if let Err(e) = sqlx::query(sqlx::AssertSqlSafe(format!("RELEASE SAVEPOINT {name}")))
             .execute(&mut *scope)
-            .await;
+            .await
+        {
+            tracing::warn!(savepoint = name, error = %e, "审计子查询 savepoint 释放失败");
+        }
     }
 }
 

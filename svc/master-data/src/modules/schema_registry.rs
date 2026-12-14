@@ -728,7 +728,7 @@ pub async fn create_data(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/schema-registry/schemas/{id}/data",
     tag = "Schema Registry",
     params(
@@ -887,7 +887,7 @@ pub async fn list_data(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/schema-registry/schemas/{id}/data/{record_id}",
     tag = "Schema Registry",
     params(

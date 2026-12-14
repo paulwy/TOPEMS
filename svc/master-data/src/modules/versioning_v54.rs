@@ -599,7 +599,7 @@ fn compute_diff(from: &serde_json::Value, to: &serde_json::Value) -> VersionDiff
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/version/snapshot",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -715,7 +715,7 @@ pub async fn create_snapshot(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     path = "/mdm-v54/version/{entity_type}/{entity_id}",
     params(
         ("entity_type" = String, Path, description = "entity_type"),
@@ -914,7 +914,7 @@ async fn run_version_diff(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/version/restore",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1047,7 +1047,7 @@ pub async fn restore_version(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     path = "/mdm-v54/version/history/{entity_type}/{entity_id}",
     params(
         ("entity_type" = String, Path, description = "entity_type"),
@@ -1132,7 +1132,7 @@ pub async fn list_history(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/version/branch",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1208,7 +1208,7 @@ pub async fn create_branch(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/version/merge",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1278,7 +1278,7 @@ pub async fn merge_branch(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     path = "/mdm-v54/audit/log",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1372,7 +1372,7 @@ pub async fn query_audit_log(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     path = "/mdm-v54/audit/user/{user_id}",
     params(
         ("user_id" = String, Path, description = "user_id")
@@ -1455,7 +1455,7 @@ pub async fn get_user_activity(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     path = "/mdm-v54/audit/entity/{entity_type}/{entity_id}",
     params(
         ("entity_type" = String, Path, description = "entity_type"),
@@ -1541,7 +1541,7 @@ pub async fn get_entity_history(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/audit/export",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1625,7 +1625,7 @@ pub async fn export_audit_log(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     path = "/mdm-v54/audit/compliance",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1710,7 +1710,7 @@ pub async fn get_compliance_audit(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/permissions/grant",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1776,7 +1776,7 @@ pub async fn grant_permission(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/permissions/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1823,7 +1823,7 @@ pub async fn revoke_permission(
 // gate: admin-only
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     path = "/mdm-v54/permissions/check",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1930,7 +1930,7 @@ pub async fn check_permission(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:versioning:read"])),
+    security(("BearerAuth" = ["master-data:versioning:read"])),
     path = "/mdm-v54/permissions/user/{user_id}",
     params(
         ("user_id" = String, Path, description = "user_id")
@@ -2123,7 +2123,7 @@ pub async fn get_resource_permission(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/roles",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2187,7 +2187,7 @@ pub async fn create_role(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/roles/assign",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2249,7 +2249,7 @@ pub async fn assign_role(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["master_data:versioning:write"])),
+    security(("BearerAuth" = ["master-data:versioning:write"])),
     path = "/mdm-v54/roles/revoke",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -3314,4 +3314,38 @@ mod tests {
         assert_eq!(cloned.id, e.id);
         assert_eq!(cloned.event_type, e.event_type);
     }
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v54/permissions/resource`（与 `get_resource_permissions` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:versioning:read"])),
+    description = "`/mdm-v54` 版本前缀别名，同源 `get_resource_permissions`。",
+    path = "/api/master-data/mdm-v54/permissions/resource",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_resource_permissions_v54_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<ResourcePermissionsQuery>,
+) -> ApiResponse<Vec<DataPermission>> {
+    get_resource_permissions(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v54/version/diff`（与 `diff_versions` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:versioning:read"])),
+    description = "`/mdm-v54` 版本前缀别名，同源 `diff_versions`。",
+    path = "/api/master-data/mdm-v54/version/diff",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn diff_versions_v54_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<VersionDiffQuery>,
+) -> ApiResponse<VersionDiff> {
+    diff_versions(State(state), Extension(txn_arc), Query(params)).await
 }

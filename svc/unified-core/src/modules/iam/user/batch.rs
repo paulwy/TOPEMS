@@ -305,7 +305,7 @@ pub async fn batch_delete_users(
     });
 
     record_audit_log(
-        &state.pool,
+        &state.db,
         operator_id,
         "batch_delete",
         "user",
@@ -451,7 +451,7 @@ pub async fn batch_update_users(
     });
 
     record_audit_log(
-        &state.pool,
+        &state.db,
         operator_id,
         "batch_update",
         "user",

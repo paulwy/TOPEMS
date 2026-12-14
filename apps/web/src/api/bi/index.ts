@@ -2,6 +2,25 @@ import apiClient from '../client';
 
 export * from './types';
 
+export { generateGaugeChart } from './visualization';
+export type { GenerateGaugeChartInput, GaugeChartResult } from './visualization';
+
+export { annotationApi } from './annotation';
+export type {
+  ChartAnnotation,
+  ChartAnnotationType,
+  CreateChartAnnotationInput,
+} from './annotation';
+
+export { chartLinkApi } from './chartLink';
+export type { ChartLinkRule, ChartLinkPayload } from './chartLink';
+
+export { widgetDrilldownApi } from './widgetDrilldown';
+export type { WidgetDrilldownConfig, WidgetDrilldownLevel } from './widgetDrilldown';
+
+export { drilldownApi } from './drilldown';
+export type { DrilldownPath, DrilldownResult, DrilldownQueryRequest } from './drilldown';
+
 export {
   fetchDashboards,
   fetchDashboard,
@@ -17,7 +36,14 @@ export {
   updateDashboardTemplate,
   deleteDashboardTemplate,
   createDashboardFromTemplate,
+  refreshDashboard,
+  shareDashboard,
+  listDashboardShares,
+  deleteShareLink,
+  importDashboard,
 } from './dashboard';
+
+export type { ShareDashboardInput, DashboardShareLink, ImportDashboardInput } from './dashboard';
 
 export {
   fetchWidgets,
@@ -27,7 +53,10 @@ export {
   updateWidget,
   deleteWidget,
   fetchWidgetData,
+  fetchWidgetRealtimeData,
 } from './widget';
+
+export type { WidgetRealtimeData } from './widget';
 
 export {
   listDatasets,
@@ -39,36 +68,18 @@ export {
   testSqlQuery,
   publishDataset,
   refreshDataset,
-  getDatasetPreview,
   datasetCrudApi,
 } from './dataset';
 
 export {
   listRowLevelPermissions,
-  getRowLevelPermission,
   createRowLevelPermission,
   updateRowLevelPermission,
   deleteRowLevelPermission,
   testRowLevelPermission,
   listDataPermissions,
-  createDataPermission,
-  updateDataPermission,
-  deleteDataPermission,
   checkPermission,
 } from './permission';
-
-export {
-  getDrillDownConfig,
-  updateDrillDownConfig,
-  executeDrillDown,
-  getChartLinkConfig,
-  updateChartLinkConfig,
-  getChartAnnotations,
-  createChartAnnotation,
-  deleteChartAnnotation,
-  exportChart,
-  getFullscreenChart,
-} from './visualization';
 
 export {
   fetchSummaryDashboard,
@@ -77,31 +88,20 @@ export {
   fetchProductionAnalytics,
   fetchLaboratoryAnalytics,
   fetchAnalyticsOverview,
-  fetchModuleAnalytics,
   fetchModuleData,
-  fetchModuleDetailData,
   fetchRsSummary,
   fetchRsProjectTimeline,
   fetchRsExperimentSuccessRate,
-  fetchRsMaterialUsage,
-  fetchRsProjectRanking,
   fetchLimsSummary,
   fetchLimsSampleTimeline,
-  fetchLimsTestPassRate,
-  fetchLimsInstrumentUsage,
-  fetchLimsSampleStatusDistribution,
   fetchQmsSummary,
   fetchQmsQualityTrend,
-  fetchQmsIssueDistribution,
   fetchEhsSummary,
-  fetchEhsRiskDistribution,
   fetchEhsIncidentTrend,
   fetchSrmSummary,
-  fetchSrmSupplierRanking,
   fetchSrmOrderTimeline,
   fetchPdmSummary,
   fetchPdmProductionTrend,
-  fetchPdmBatchStatusDistribution,
 } from './analytics';
 
 export {
@@ -124,15 +124,6 @@ export {
   runComparison,
   getComparisonResult,
 } from './comparison';
-
-export {
-  listSyncRecords,
-  getSyncRecord,
-  createSyncRecord,
-  updateSyncRecord,
-  deleteSyncRecord,
-  retrySync,
-} from './sync';
 
 // report 子域（原 api/report，2026-11-30 并入）；只导出运行入口，类型以 './types' 为准，避免重名歧义
 export {

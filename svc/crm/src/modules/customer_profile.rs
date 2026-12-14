@@ -88,7 +88,7 @@ pub struct InteractionSummary {
     pub content: Option<String>,
     pub scheduled_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
-    pub status: String,
+    pub status: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 

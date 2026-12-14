@@ -209,7 +209,8 @@ pub async fn list_leave_requests(
                start_half_day, end_half_day, days, reason, status,
                approved_by, approved_at, rejected_reason, tenant_id, created_at, updated_at
         FROM erp.leave_requests
-        WHERE ($1::text IS NULL OR employee_name ILIKE $1 OR reason ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR employee_name ILIKE $1 OR reason ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::text IS NULL OR leave_type = $3)
           AND ($4::uuid IS NULL OR employee_id = $4)

@@ -36,8 +36,17 @@ function selftest() {
       encoding: 'utf8',
       env: { ...process.env, GATE_REPO_ROOT: dir },
     });
-  const write = (order) =>
-    fs.writeFileSync(
+  const clean = () => {
+    for (const f of fs.readdirSync(src)) fs.unlinkSync(path.join(src, f));
+  };
+  const writeRaw = (name, body) => {
+    clean();
+    fs.writeFileSync(path.join(src, name), body.join('\n'));
+  };
+  const stat = (stdout, re) => (stdout.match(re) || [])[1];
+  const write = (order) => {
+    clean();
+    return fs.writeFileSync(
       path.join(src, 'routes.rs'),
       [
         'pub fn build() {',
@@ -53,6 +62,7 @@ function selftest() {
         '',
       ].join('\n')
     );
+  };
   try {
     fs.mkdirSync(src, { recursive: true });
 
@@ -64,6 +74,64 @@ function selftest() {
     const bad = run();
     if (bad.status !== 1) fails.push(`tenant 在 auth 之后未置红 exit=${bad.status}`);
     else if (!/R1/.test(bad.stdout)) fails.push('未报 R1 层序错误');
+
+    // 夹具 A：零 layer 的链必须在 `;` 处终止。否则它后面的 tenant 会被算到前一个
+    // router 头上（analytics/ticket 的 R3 假红就是这个串味）。
+    writeRaw('zero_layer.rs', [
+      'pub fn build() {',
+      '    let public_routes = axum::Router::new()',
+      '        .route("/health", axum::routing::get(handler));',
+      '    let protected_routes = axum::Router::new()',
+      '        .route("/x", axum::routing::get(handler))',
+      '        .layer(axum::middleware::from_fn_with_state(state, tenant_middleware));',
+      '    let routes = axum::Router::new()',
+      '        .nest("/api", protected_routes)',
+      '        .merge(public_routes)',
+      '        .layer(axum::middleware::from_fn_with_state(state, auth_middleware));',
+      '    let _ = routes;',
+      '}',
+      '',
+    ]);
+    const zeroLayer = run();
+    const r3zero = stat(zeroLayer.stdout, /R3:\s+(\d+)/);
+    if (r3zero !== '0') fails.push(`零 layer 链未在 ';' 处终止：R3=${r3zero}（后面 router 的 layer 串到前人头上）`);
+
+    // 夹具 B：tenant 挂在内层 router、auth 挂在外层 nest 它的 router —— 正形状，
+    // R3 应为 0，R2 也应该被「子路由带 tenant」豁免掉。
+    writeRaw('composed_good.rs', [
+      'pub fn build() {',
+      '    let protected_routes = axum::Router::new()',
+      '        .route("/x", axum::routing::get(handler))',
+      '        .layer(axum::middleware::from_fn_with_state(state, tenant_middleware));',
+      '    let routes = axum::Router::new()',
+      '        .nest("/api", protected_routes)',
+      '        .layer(axum::middleware::from_fn_with_state(state, auth_middleware));',
+      '    let _ = routes;',
+      '}',
+      '',
+    ]);
+    const composedGood = run();
+    const r3good = stat(composedGood.stdout, /R3:\s+(\d+)/);
+    const r2good = stat(composedGood.stdout, /R2:\s+(\d+)/);
+    if (r3good !== '0') fails.push(`tenant 在子 / auth 在父未豁免 R3：R3=${r3good}`);
+    if (r2good !== '0') fails.push(`父路由带 auth 包裹 tenant 子路由未豁免 R2：R2=${r2good}`);
+
+    // 夹具 C：同样是 nest，但父路由既不挂 auth、也没交给 build_application ——
+    // 这时 tenant 子路由确实没有 auth 兜底，必须仍然置红（防止豁免放得过宽）。
+    writeRaw('composed_bad.rs', [
+      'pub fn build() {',
+      '    let protected_routes = axum::Router::new()',
+      '        .route("/x", axum::routing::get(handler))',
+      '        .layer(axum::middleware::from_fn_with_state(state, tenant_middleware));',
+      '    let routes = axum::Router::new()',
+      '        .nest("/api", protected_routes);',
+      '    let _ = routes;',
+      '}',
+      '',
+    ]);
+    const composedBad = run();
+    const r3bad = stat(composedBad.stdout, /R3:\s+(\d+)/);
+    if (r3bad !== '1') fails.push(`父路由无 auth 时 tenant 子路由未被置红：R3=${r3bad}（豁免过宽）`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -336,6 +404,7 @@ function SCAN_ROUTERS(filePaths) {
       const newRouterMatch = line.match(routerDefRegex);
       if (newRouterMatch) {
         if (activeCtx) {
+          activeCtx.endLine = lineNo - 1;
           routers.push(activeCtx);
           REPORT.scanners.foundRouters++;
         }
@@ -362,6 +431,7 @@ function SCAN_ROUTERS(filePaths) {
       const currentIndent = baseIndentOfLine(rawLines[ln]);
       const trimmed = line.trim();
       if (currentIndent < activeCtx.startIndent && currentIndent > 0 && trimmed.length > 0) {
+        activeCtx.endLine = lineNo - 1;
         routers.push(activeCtx);
         REPORT.scanners.foundRouters++;
         activeCtx = null;
@@ -376,11 +446,15 @@ function SCAN_ROUTERS(filePaths) {
         }
       }
 
+      // 链终止：语句以 `;` 结尾就结束，**不要求这个 ctx 已经挂到 layer**。
+      // 旧条件要求 `layers.length > 0`，于是「先声明一个无 layer 的 public_routes，再声
+      // 明 protected_routes 并挂 tenant」时，public_routes 的 ctx 不会在 `;` 处关闭，
+      // 后面 protected 的 tenant 被算到 public 头上（analytics/ticket 的 R3 假红就是这么来的）。
       const endOfChain =
-        (withStateRegex.test(line) && currentIndent <= activeCtx.startIndent + 8) ||
-        trimmed.endsWith(';');
+        trimmed.endsWith(';') ||
+        (withStateRegex.test(line) && currentIndent <= activeCtx.startIndent + 8);
 
-      if (endOfChain && (activeCtx.layers.length > 0 || withStateRegex.test(line))) {
+      if (endOfChain) {
         activeCtx.endLine = lineNo;
         routers.push(activeCtx);
         REPORT.scanners.foundRouters++;
@@ -400,9 +474,156 @@ function SCAN_ROUTERS(filePaths) {
   return { routers, protectedVarByFile, publicVarByFile, fileHasGlobalAuth };
 }
 
+/* ---------- Composition graph（nest/merge 的父路由） ----------
+ * 为什么需要：大量 service 把「挂 tenant 的业务路由」nest/merge 进一个只挂 auth 的外层
+ * router（`let routes = Router::new().nest(prefix, protected).layer(auth)`），
+ * 或 merge 成 protected_routes 后交给 build_application。只看单个 router 的局部 layer
+ * 会把这种「auth 在父亲、tenant 在儿子」的正形状误报成 R3（tenant 无 auth）。
+ * 这里把 nest/merge 关系连成图：儿子的 auth 可以由父亲提供，父亲也可以因儿子带 tenant
+ * 而不再是「无租户隔离」。只认结构性证据，不做名字白名单。
+ */
+function BUILD_COMPOSITION(routers, extra = {}) {
+  const protectedVarByFile = extra.protectedVarByFile || {};
+  const fileHasGlobalAuth = extra.fileHasGlobalAuth || {};
+
+  const knownByFile = new Map();
+  const known = (f) => {
+    if (!knownByFile.has(f)) knownByFile.set(f, new Set());
+    return knownByFile.get(f);
+  };
+  for (const r of routers) known(r.file).add(r.routerVar);
+  for (const [f, set] of Object.entries(protectedVarByFile)) for (const v of set) known(f).add(v);
+
+  const meta = new Map();
+  const ensure = (f, v) => {
+    const k = `${f}|${v}`;
+    if (!meta.has(k)) {
+      meta.set(k, { file: f, var: v, hasAuth: false, hasTenant: false, buildApp: false, children: new Set(), span: null });
+    }
+    return meta.get(k);
+  };
+  for (const r of routers) {
+    const m = ensure(r.file, r.routerVar);
+    m.hasAuth = r.layers.some((l) => l.kind === 'auth');
+    m.hasTenant = r.layers.some((l) => l.kind === 'tenant');
+    m.buildApp = !!(protectedVarByFile[r.file] && protectedVarByFile[r.file].has(r.routerVar));
+    m.span = [r.startLine, r.endLine || r.startLine];
+  }
+
+  const fileLines = new Map();
+  const linesOf = (f) => {
+    if (!fileLines.has(f)) {
+      try {
+        fileLines.set(f, fs.readFileSync(path.resolve(TOPEMS_ROOT, f), 'utf8').split('\n'));
+      } catch (e) {
+        fileLines.set(f, []);
+      }
+    }
+    return fileLines.get(f);
+  };
+
+  // 只按语法取名字，不用「已知变量表」过滤：nest/merge 的目标通常就是我们要豁免的那个
+  // router 变量（如 `protected_routes`），它恰恰不在 Router::new 列表里，过滤掉就断图。
+  // 非变量的参数（函数调用、路径、链式表达式）正则命中不到；命中了但找不到 `let` 的，
+  // hydrate 会返回 false，不会无限扩图。
+  const childrenOfText = (text) => {
+    const out = new Set();
+    const base = text.match(/=\s*([A-Za-z_]\w*)\b/);
+    if (base) out.add(base[1]);
+    for (const mm of text.matchAll(/\.merge\(\s*([A-Za-z_]\w*)/g)) out.add(mm[1]);
+    for (const mm of text.matchAll(/\.nest\(\s*[^,]+,\s*([A-Za-z_]\w*)/g)) out.add(mm[1]);
+    return out;
+  };
+
+  // 每个已知变量的 `let <v> = …;` 语句文本：既用来找 nest/merge 子路由，也用来补
+  // 「不是 Router::new 起步」的组装变量（如 `let protected_routes =\n  create_protected_routes(..).layer(tenant)`）。
+  const letText = (f, v) => {
+    const lines = linesOf(f);
+    const start = lines.slice(0, 4000).findIndex((l) => new RegExp(`^\\s*let\\s+(?:mut\\s+)?${v}\\b`).test(l));
+    if (start === -1) return null;
+    let end = start;
+    while (end < lines.length && !lines[end].trim().endsWith(';')) end += 1;
+    return lines.slice(start, Math.min(end + 1, lines.length)).join(' ');
+  };
+
+  // 不动点：nest/merge 的目标不一定是 Router::new 起步（`let protected_routes =\n create_x(..).layer(tenant)`），
+  // 所以把发现的子路由补成节点，再让它们继续贡献自己的子节点（上限 3 轮）。
+  const hydrate = (m) => {
+    const text = m.span ? linesOf(m.file).slice(m.span[0] - 1, m.span[1]).join(' ') : letText(m.file, m.var);
+    if (!text) return false;
+    let added = false;
+    for (const c of childrenOfText(text)) {
+      if (!m.children.has(c)) { m.children.add(c); added = true; }
+      ensure(m.file, c);
+    }
+    if (!m.hasAuth && /auth_middleware/.test(text)) { m.hasAuth = true; added = true; }
+    if (!m.hasTenant && /tenant_middleware/.test(text)) { m.hasTenant = true; added = true; }
+    return added;
+  };
+  for (let round = 0; round < 3; round++) {
+    let changed = false;
+    for (const m of [...meta.values()]) if (hydrate(m)) changed = true;
+    if (!changed) break;
+  }
+
+  // 不是 Router::new 声明、但作为 build_application 的 protected 参数被组装的变量
+  //（形如 `let protected_routes = admin_routes.merge(portal_routes);`）
+  for (const [f, set] of Object.entries(protectedVarByFile)) {
+    for (const v of set) {
+      const m = ensure(f, v);
+      m.buildApp = true;
+      hydrate(m);
+    }
+  }
+
+  const parentOf = new Map();
+  for (const m of meta.values()) {
+    for (const c of m.children) {
+      const k = `${m.file}|${c}`;
+      if (!parentOf.has(k)) parentOf.set(k, new Set());
+      parentOf.get(k).add(m.var);
+    }
+  }
+
+  const authedBy = (f, v, seen = new Set(), depth = 0) => {
+    const k = `${f}|${v}`;
+    if (seen.has(k) || depth > 4) return null;
+    seen.add(k);
+    const m = meta.get(k);
+    if (!m) return null;
+    if (m.hasAuth) return { via: 'auth_middleware on this router' };
+    if (m.buildApp) return { via: 'build_application wraps auth globally' };
+    if (fileHasGlobalAuth[f] === true) return { via: 'file-level global auth_middleware' };
+    for (const p of parentOf.get(k) || []) {
+      const r = authedBy(f, p, seen, depth + 1);
+      if (r) return { via: `parent router '${p}' → ${r.via}` };
+    }
+    return null;
+  };
+
+  const tenantBelow = (f, v, seen = new Set(), depth = 0) => {
+    const k = `${f}|${v}`;
+    if (seen.has(k) || depth > 4) return null;
+    seen.add(k);
+    const m = meta.get(k);
+    if (!m) return null;
+    for (const c of m.children) {
+      const cm = meta.get(`${f}|${c}`);
+      if (!cm) continue;
+      if (cm.hasTenant) return { via: `nested router '${c}' carries tenant_middleware` };
+      const deep = tenantBelow(f, c, seen, depth + 1);
+      if (deep) return { via: `nested router '${c}' → ${deep.via}` };
+    }
+    return null;
+  };
+
+  return { authedBy, tenantBelow };
+}
+
 /* ---------- Validator: 3 Rules ---------- */
 function RUN_VALIDATORS(routers, extra = {}) {
   const { fileHasGlobalAuth = {} } = extra;
+  const composition = extra.composition || { authedBy: () => null, tenantBelow: () => null };
   REPORT.routers = routers.slice(0, 500);
 
   let bothCount = 0;
@@ -440,16 +661,21 @@ function RUN_VALIDATORS(routers, extra = {}) {
       const dismiss_by_fileVar = R2_WHITELIST_FILE_VAR.has(`${r.file}|${r.routerVar}`);
       const dismiss_by_buildAppPublic = extra.publicVarByFile && extra.publicVarByFile[r.file] && extra.publicVarByFile[r.file].has(r.routerVar) === true;
       const dismiss_by_ignoreComment = !!r.ignoreR2;
-      if (dismiss_by_var || dismiss_by_fileVar || dismiss_by_buildAppPublic || dismiss_by_ignoreComment) {
+      const nestedTenant = (dismiss_by_var || dismiss_by_fileVar || dismiss_by_buildAppPublic || dismiss_by_ignoreComment)
+        ? null
+        : composition.tenantBelow(r.file, r.routerVar);
+      if (dismiss_by_var || dismiss_by_fileVar || dismiss_by_buildAppPublic || dismiss_by_ignoreComment || nestedTenant) {
+        const reason =
+          dismiss_by_var ? `routerVar in R2_WHITELIST_ROUTER_VARS (${r.routerVar})` :
+          dismiss_by_fileVar ? 'file|var in R2_WHITELIST_FILE_VAR' :
+          dismiss_by_buildAppPublic ? 'build_application public_routes arg (3rd parameter)' :
+          nestedTenant ? `auth here wraps a tenant-carrying child: ${nestedTenant.via}` :
+          'checker:ignore R2 inline comment';
         REPORT.warnings.push({
           rule: 'R2', level: 'INFO', file: r.file, line: r.startLine,
           routerVar: r.routerVar, dismissed: true,
-          reason:
-            dismiss_by_var ? `routerVar in R2_WHITELIST_ROUTER_VARS (${r.routerVar})` :
-            dismiss_by_fileVar ? 'file|var in R2_WHITELIST_FILE_VAR' :
-            dismiss_by_buildAppPublic ? 'build_application public_routes arg (3rd parameter)' :
-            'checker:ignore R2 inline comment',
-          msg: `[DISMISSED R2] Router '${r.routerVar}' intentionally bypasses tenant isolation.`
+          reason,
+          msg: `[DISMISSED R2] Router '${r.routerVar}' has auth_middleware but no local tenant_middleware — ${reason}.`
         });
       } else {
         REPORT.summary.R2++;
@@ -465,7 +691,10 @@ function RUN_VALIDATORS(routers, extra = {}) {
     } else if (!hasAuth && hasTenant) {
       const isBuildAppProtected = r.buildAppProtected === true;
       const globalAuthDismiss = fileHasGlobalAuth[r.file] === true;
-      if (isBuildAppProtected || globalAuthDismiss) {
+      const parentAuth = (isBuildAppProtected || globalAuthDismiss)
+        ? null
+        : composition.authedBy(r.file, r.routerVar);
+      if (isBuildAppProtected || globalAuthDismiss || parentAuth) {
         REPORT.warnings.push({
           rule: 'R3', level: 'INFO', file: r.file, line: r.startLine,
           routerVar: r.routerVar,
@@ -473,8 +702,14 @@ function RUN_VALIDATORS(routers, extra = {}) {
           dismissed: true,
           reason: isBuildAppProtected
             ? 'build_application wraps auth globally'
-            : 'file has global auth_middleware near Application construction',
-          msg: `[DISMISSED] Router '${r.routerVar}' has tenant_middleware but NO auth_middleware locally — dismissed because ${isBuildAppProtected ? 'build_application wraps auth globally' : 'file appears to apply auth_middleware at Application level'}.`
+            : globalAuthDismiss
+              ? 'file has global auth_middleware near Application construction'
+              : `tenant-only router is nested/merged into an authed parent: ${parentAuth.via}`,
+          msg: `[DISMISSED] Router '${r.routerVar}' has tenant_middleware but NO auth_middleware locally — dismissed because ${
+            isBuildAppProtected ? 'build_application wraps auth globally'
+            : globalAuthDismiss ? 'file appears to apply auth_middleware at Application level'
+            : `它被 nest/merge 进已挂 auth 的父路由（${parentAuth.via}）`
+          }.`
         });
       } else {
         REPORT.summary.R3++;
@@ -513,7 +748,15 @@ async function runGate(config = {}) {
   REPORT.integrity.weakPass = integrityFails.length > 0;
   REPORT.integrity.violations = integrityFails;
 
-  RUN_VALIDATORS(routers, { fileHasGlobalAuth: routersResult.fileHasGlobalAuth, publicVarByFile: routersResult.publicVarByFile });
+  const composition = BUILD_COMPOSITION(routers, {
+    protectedVarByFile: routersResult.protectedVarByFile,
+    fileHasGlobalAuth: routersResult.fileHasGlobalAuth,
+  });
+  RUN_VALIDATORS(routers, {
+    fileHasGlobalAuth: routersResult.fileHasGlobalAuth,
+    publicVarByFile: routersResult.publicVarByFile,
+    composition,
+  });
 
   if (REPORT_JSON) {
     const outPath = path.resolve(TOPEMS_ROOT, REPORT_JSON);

@@ -291,7 +291,7 @@ fn spawn_srm_supplier_to_mdm(db: PgPool, srm_supplier_id: Uuid, tenant_id: Uuid)
                 row.supplier_no,
                 e
             );
-            let _ = sqlx::query(only_own_schema_query!(
+            if let Err(dl) = sqlx::query(only_own_schema_query!(
                 "srm",
                 r#"
                     INSERT INTO master_data.mdm_sync_dead_letter
@@ -304,7 +304,14 @@ fn spawn_srm_supplier_to_mdm(db: PgPool, srm_supplier_id: Uuid, tenant_id: Uuid)
             .bind(e.to_string())
             .bind(row.tenant_id)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::warn!(
+                    "[srm→mdm] 写同步死信失败: supplier_no={}, err={}",
+                    row.supplier_no,
+                    dl
+                );
+            }
         }
 
         if let Err(e) = scope.commit().await {

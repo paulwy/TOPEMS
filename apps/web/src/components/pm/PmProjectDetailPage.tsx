@@ -22,6 +22,15 @@ import { pmApi } from '@/api/pm';
 import type { ProjectPhase, ProjectMilestone, GanttPhase, GanttMilestone } from '@/api/pm';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { ActionButton, StatusBadge, PageContainer } from '@/components/common';
+import PmSettlementPanel from './PmSettlementPanel';
+import PmAcceptancePanel from './PmAcceptancePanel';
+import PmDefectPanel from './PmDefectPanel';
+import PmQualityPanel from './PmQualityPanel';
+import PmRiskPanel from './PmRiskPanel';
+import PmBudgetPanel from './PmBudgetPanel';
+import PmContractPanel from './PmContractPanel';
+import PmDocumentPanel from './PmDocumentPanel';
+import PmNotificationSettingsPanel from './PmNotificationSettingsPanel';
 import { designTokens } from '@/theme/tokens';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1171,6 +1180,51 @@ const PmProjectDetailPage: React.FC = () => {
         id: 'finance',
         label: t('pm.project_detail.tab_finance'),
         content: financeContent,
+      },
+      {
+        id: 'settlement',
+        label: t('pm.settlement_page.k0'),
+        content: <PmSettlementPanel projectId={id || ''} />,
+      },
+      {
+        id: 'acceptance',
+        label: t('pm.acceptance_page.k0'),
+        content: <PmAcceptancePanel projectId={id || ''} />,
+      },
+      {
+        id: 'defects',
+        label: t('pm.defect_page.k0'),
+        content: <PmDefectPanel projectId={id || ''} />,
+      },
+      {
+        id: 'quality',
+        label: t('pm.quality_page.k0'),
+        content: <PmQualityPanel projectId={id || ''} />,
+      },
+      {
+        id: 'risks',
+        label: t('pm.risk_page.k0'),
+        content: <PmRiskPanel projectId={id || ''} />,
+      },
+      {
+        id: 'budgets',
+        label: t('pm.budget_page.k0'),
+        content: <PmBudgetPanel projectId={id || ''} />,
+      },
+      {
+        id: 'contracts',
+        label: t('pm.contract_page.k0'),
+        content: <PmContractPanel projectId={id || ''} />,
+      },
+      {
+        id: 'documents',
+        label: t('pm.document_page.k0'),
+        content: <PmDocumentPanel projectId={id || ''} />,
+      },
+      {
+        id: 'notification-settings',
+        label: t('pm.notification_settings_page.k0'),
+        content: <PmNotificationSettingsPanel projectId={id || ''} />,
       },
     ],
     [

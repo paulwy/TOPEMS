@@ -86,7 +86,12 @@ pub async fn record_login(
             return ApiResponse::from(TopemsError::Internal("记录登录日志失败".to_string()));
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("记录登录日志事务提交失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal(
+            "记录登录日志事务提交失败".to_string(),
+        ));
+    }
 
     api_success(log)
 }
@@ -309,7 +314,12 @@ pub async fn delete_login_log(
     .bind(tenant_id)
     .execute(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除登录日志事务提交失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal(
+            "删除登录日志事务提交失败".to_string(),
+        ));
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => api_success(true),
@@ -380,7 +390,12 @@ pub async fn batch_delete_login_logs(
             return ApiResponse::from(TopemsError::Internal("批量删除登录日志失败".to_string()));
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("批量删除登录日志事务提交失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal(
+            "批量删除登录日志事务提交失败".to_string(),
+        ));
+    }
 
     api_success(json!({
         "deleted_count": result.rows_affected(),

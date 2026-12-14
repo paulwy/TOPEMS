@@ -1,103 +1,40 @@
-import { apiClient } from '../client';
+import apiClient from '../client';
+import type {
+  CreateSettlementAdjustmentInput,
+  CreateSettlementInput,
+  CreateSettlementItemInput,
+  Settlement,
+  SettlementAdjustment,
+  SettlementItem,
+  UpdateSettlementInput,
+  UpdateSettlementItemInput,
+} from './types';
 
+/**
+ * 项目决算。
+ * 写口径：create 的 settlement_code→settlement_no、description→remarks；update 的 actual_amount→amount，
+ * status 仅 draft↔pending / rejected→draft；注意后端不接受 approved 回退。
+ */
 export const settlementApi = {
-  list: async (projectId: string) => {
-    return apiClient.pm.get(`/projects/${projectId}/settlements`);
-  },
-
-  get: async (id: string) => {
-    return apiClient.pm.get(`/settlements/${id}`);
-  },
-
-  create: async (
-    projectId: string,
-    data: {
-      settlement_code?: string;
-      settlement_name: string;
-      settlement_type: string;
-      settlement_period_start?: string;
-      settlement_period_end?: string;
-      description?: string;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/projects/${projectId}/settlements`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      settlement_name?: string;
-      status?: string;
-      actual_amount?: number;
-      description?: string;
-    }
-  ) => {
-    return apiClient.pm.put(`/settlements/${id}`, data);
-  },
-
-  approve: async (id: string) => {
-    return apiClient.pm.post(`/settlements/${id}/approve`);
-  },
-};
-
-export const settlementItemApi = {
-  list: async (settlementId: string) => {
-    return apiClient.pm.get(`/settlements/${settlementId}/items`);
-  },
-
-  create: async (
-    settlementId: string,
-    data: {
-      item_code?: string;
-      item_name: string;
-      category?: string;
-      budget_amount: number;
-      actual_amount: number;
-      description?: string;
-      expense_ref_id?: string;
-      contract_ref_id?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/settlements/${settlementId}/items`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      item_name?: string;
-      category?: string;
-      actual_amount?: number;
-      description?: string;
-    }
-  ) => {
-    return apiClient.pm.put(`/settlement-items/${id}`, data);
-  },
-
-  delete: async (id: string) => {
-    return apiClient.pm.delete(`/settlement-items/${id}`);
-  },
-};
-
-export const settlementAdjustmentApi = {
-  list: async (settlementId: string) => {
-    return apiClient.pm.get(`/settlements/${settlementId}/adjustments`);
-  },
-
-  create: async (
-    settlementId: string,
-    data: {
-      adjustment_type: string;
-      adjustment_code?: string;
-      description?: string;
-      amount: number;
-      reason?: string;
-      supporting_documents?: Record<string, unknown>;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/settlements/${settlementId}/adjustments`, data);
-  },
+  list: (projectId: string) => apiClient.pm.get<Settlement[]>(`/projects/${projectId}/settlements`),
+  create: (projectId: string, data: CreateSettlementInput) =>
+    apiClient.pm.post<Settlement>(`/projects/${projectId}/settlements`, data),
+  get: (id: string) => apiClient.pm.get<Settlement>(`/settlements/${id}`),
+  update: (id: string, data: UpdateSettlementInput) =>
+    apiClient.pm.put<Settlement>(`/settlements/${id}`, data),
+  /** 审批：后端仅接受 draft/pending，成功后置 approved 并回写项目 settled_amount；scope pm:write。 */
+  approve: (id: string) => apiClient.pm.post<Settlement>(`/settlements/${id}/approve`),
+  items: (settlementId: string) =>
+    apiClient.pm.get<SettlementItem[]>(`/settlements/${settlementId}/items`),
+  createItem: (settlementId: string, data: CreateSettlementItemInput) =>
+    apiClient.pm.post<SettlementItem>(`/settlements/${settlementId}/items`, data),
+  updateItem: (id: string, data: UpdateSettlementItemInput) =>
+    apiClient.pm.put<SettlementItem>(`/settlement-items/${id}`, data),
+  deleteItem: (id: string) => apiClient.pm.delete(`/settlement-items/${id}`),
+  adjustments: (settlementId: string) =>
+    apiClient.pm.get<SettlementAdjustment[]>(`/settlements/${settlementId}/adjustments`),
+  createAdjustment: (settlementId: string, data: CreateSettlementAdjustmentInput) =>
+    apiClient.pm.post<SettlementAdjustment>(`/settlements/${settlementId}/adjustments`, data),
 };
 
 export default settlementApi;

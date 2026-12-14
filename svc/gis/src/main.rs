@@ -1,5 +1,5 @@
 use anyhow::Result;
-use axum::{extract::State, routing::get, Json, Router};
+use axum::{extract::State, routing::get, Router};
 use axum_prometheus::PrometheusMetricLayer;
 use prometheus::{default_registry, Gauge};
 use std::sync::Arc;
@@ -138,7 +138,7 @@ async fn main() -> Result<()> {
 
 use topems_shared_core::health::{DependencyHealth, HealthStatus, ServiceHealth};
 
-async fn health_check(State(state): State<AppState>) -> Json<ApiResponse<String>> {
+async fn health_check(State(state): State<AppState>) -> ApiResponse<String> {
     let database_health = if state.pool.check_health().await.is_ok() {
         HealthStatus::Healthy
     } else {
@@ -147,10 +147,10 @@ async fn health_check(State(state): State<AppState>) -> Json<ApiResponse<String>
     let iam_health = check_iam_health().await;
     let overall_status = rollup_health_status(&[database_health, iam_health.status]);
     let status_str = health_status_str(&overall_status).to_string();
-    Json(ApiResponse::success(status_str, "健康检查"))
+    ApiResponse::success(status_str, "健康检查")
 }
 
-async fn health_check_detailed(State(state): State<AppState>) -> Json<ApiResponse<ServiceHealth>> {
+async fn health_check_detailed(State(state): State<AppState>) -> ApiResponse<ServiceHealth> {
     let database_health = match state.pool.check_health().await {
         Ok(_) => DependencyHealth {
             name: "database".to_string(),
@@ -172,5 +172,5 @@ async fn health_check_detailed(State(state): State<AppState>) -> Json<ApiRespons
     let health =
         ServiceHealth::healthy_with_message("topems-gis", overall_health_message(&overall_status))
             .with_dependencies(dependencies);
-    Json(ApiResponse::success(health, "详细健康检查"))
+    ApiResponse::success(health, "详细健康检查")
 }

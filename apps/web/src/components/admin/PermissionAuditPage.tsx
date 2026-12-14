@@ -38,6 +38,15 @@ type TabType = 'permissionChanges' | 'accessControl';
 
 const PER_PAGE = 20;
 
+const formatStatValue = (value?: number | null): string =>
+  typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString() : '-';
+
+const getLocalDateKey = (date: Date): string => {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
 const PERMISSION_CHANGE_TYPES = [
   'role_assignment',
   'role_removal',
@@ -56,19 +65,21 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PER_PAGE);
   const debouncedSearch = useDebounce(searchQuery, 300);
 
   const permissionChangesQuery = useQuery<{ items: PermissionChange[]; total: number }>({
     queryKey: [
       ...QUERY_KEYS.AD_HOC.ADMIN_PERMISSION_CHANGES_BASE,
       currentPage,
+      pageSize,
       debouncedSearch,
       filterType,
     ],
     queryFn: async () => {
       const response = await permissionAuditApi.listPermissionChanges({
         page: currentPage,
-        page_size: PER_PAGE,
+        page_size: pageSize,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
         ...(filterType !== 'all' ? { change_type: filterType } : {}),
       });
@@ -85,13 +96,14 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
     queryKey: [
       ...QUERY_KEYS.AD_HOC.ADMIN_ACCESS_LOGS_BASE,
       currentPage,
+      pageSize,
       debouncedSearch,
       filterType,
     ],
     queryFn: async () => {
       const response = await permissionAuditApi.listAccessLogs({
         page: currentPage,
-        page_size: PER_PAGE,
+        page_size: pageSize,
         ...(debouncedSearch ? { search: debouncedSearch } : {}),
         ...(filterType !== 'all' ? { action: filterType } : {}),
       });
@@ -126,6 +138,15 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
   const accessLogs = accessLogsQuery.data?.items ?? [];
   const permissionStats = permissionStatsQuery.data ?? null;
   const accessStats = accessStatsQuery.data ?? null;
+  const totalAccess =
+    accessStats?.total_access ?? accessStats?.total_logs ?? accessStats?.total_requests;
+  const todayAccess =
+    accessStats?.today_access ??
+    accessStats?.today_total ??
+    accessStats?.trend?.find((item) => item.date === getLocalDateKey(new Date()))?.count;
+  const loginCount = accessStats?.login_count;
+  const deniedCount =
+    accessStats?.denied_count ?? accessStats?.denied ?? accessStats?.denied_requests;
 
   // 切换 Tab 时重置分页、搜索和筛选类型
   useEffect(() => {
@@ -138,6 +159,11 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
   useEffect(() => {
     setCurrentPage(1);
   }, [filterType]);
+
+  const handlePageSizeChange = useCallback((size: number) => {
+    setPageSize(size);
+    setCurrentPage(1);
+  }, []);
 
   useEffect(() => {
     if (permissionChangesQuery.isError) {
@@ -537,7 +563,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                       variant='h4'
                       sx={{ fontWeight: 'bold' }}
                     >
-                      {accessStats.total_access}
+                      {formatStatValue(totalAccess)}
                     </Typography>
                   </Grid>
                   <Grid size={{ xs: 6 }}>
@@ -552,7 +578,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                       sx={{ fontWeight: 'bold' }}
                       color='primary'
                     >
-                      {accessStats.today_access}
+                      {formatStatValue(todayAccess)}
                     </Typography>
                   </Grid>
                   <Grid size={{ xs: 6 }}>
@@ -566,7 +592,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                       variant='h4'
                       sx={{ fontWeight: 'bold' }}
                     >
-                      {accessStats.login_count}
+                      {formatStatValue(loginCount)}
                     </Typography>
                   </Grid>
                   <Grid size={{ xs: 6 }}>
@@ -581,7 +607,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                       sx={{ fontWeight: 'bold' }}
                       color='error'
                     >
-                      {accessStats.denied_count}
+                      {formatStatValue(deniedCount)}
                     </Typography>
                   </Grid>
                 </Grid>
@@ -705,9 +731,11 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
           filterContent={renderFilter}
           pagination={{
             page: currentPage,
-            pageSize: PER_PAGE,
+            pageSize,
             total: permissionChangesQuery.data?.total ?? 0,
+            pageBase: 1,
             onPageChange: (page) => setCurrentPage(page),
+            onPageSizeChange: handlePageSizeChange,
           }}
           {...commonSearchProps}
         />
@@ -724,9 +752,11 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
           filterContent={renderFilter}
           pagination={{
             page: currentPage,
-            pageSize: PER_PAGE,
+            pageSize,
             total: accessLogsQuery.data?.total ?? 0,
+            pageBase: 1,
             onPageChange: (page) => setCurrentPage(page),
+            onPageSizeChange: handlePageSizeChange,
           }}
           {...commonSearchProps}
         />

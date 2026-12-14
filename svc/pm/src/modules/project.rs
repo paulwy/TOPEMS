@@ -597,24 +597,27 @@ async fn update_project(
         r#"
         UPDATE pm.projects
         SET name = COALESCE($1, name),
-            description = COALESCE($2, description),
-            status = COALESCE($3, status),
-            leader = COALESCE($4, leader),
-            end_date = COALESCE($5, end_date),
-            budget = COALESCE($6, budget),
-            progress = COALESCE($7, progress),
-            project_config = COALESCE($8, project_config),
-            benefit_target = COALESCE($9, benefit_target),
-            risk_level = COALESCE($10, risk_level),
-            priority = COALESCE($11, priority),
-            tags = COALESCE($12::jsonb, tags),
-            parent_id = COALESCE($13, parent_id),
-            workspace_id = COALESCE($14, workspace_id),
-            name_en = COALESCE($15, name_en),
-            updated_at = $16
-        WHERE id = $17 AND deleted_at IS NULL
+            code = COALESCE($2, code),
+            project_type = COALESCE($3, project_type),
+            description = COALESCE($4, description),
+            status = COALESCE($5, status),
+            leader = COALESCE($6, leader),
+            start_date = COALESCE($7, start_date),
+            end_date = COALESCE($8, end_date),
+            budget = COALESCE($9, budget),
+            progress = COALESCE($10, progress),
+            project_config = COALESCE($11, project_config),
+            benefit_target = COALESCE($12, benefit_target),
+            risk_level = COALESCE($13, risk_level),
+            priority = COALESCE($14, priority),
+            tags = COALESCE($15::jsonb, tags),
+            parent_id = COALESCE($16, parent_id),
+            workspace_id = COALESCE($17, workspace_id),
+            name_en = COALESCE($18, name_en),
+            updated_at = $19
+        WHERE id = $20 AND deleted_at IS NULL
         RETURNING id,
-                  CASE WHEN $18 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+                  CASE WHEN $21 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                   code, description, project_type, status, leader, start_date, end_date,
                   budget, progress, project_config, benefit_target, risk_level, priority, tags,
                   parent_id, workspace_id, cost_center_id, cost_center_name,
@@ -622,9 +625,12 @@ async fn update_project(
         "#
     ))
     .bind(&req.name)
+    .bind(&req.code)
+    .bind(&req.project_type)
     .bind(&req.description)
     .bind(requested_status.map(|s| s.as_db_str()))
     .bind(&req.leader)
+    .bind(req.start_date)
     .bind(req.end_date)
     .bind(req.budget)
     .bind(req.progress)

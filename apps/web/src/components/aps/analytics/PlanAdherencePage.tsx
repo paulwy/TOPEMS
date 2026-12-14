@@ -162,8 +162,7 @@ export default function PlanAdherencePage() {
         severity='info'
         sx={{ mb: 3 }}
       >
-        Actual quantity is estimated based on plan status (completed=100%, in_progress=50%,
-        approved=80%, pending_approval=30%, others=0%)
+        {t('aps.plan_adherence_page.estimate_note')}
       </Alert>
 
       <Paper sx={{ p: 3, borderRadius: 3 }}>

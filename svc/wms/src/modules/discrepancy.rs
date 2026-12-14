@@ -297,7 +297,7 @@ async fn fetch_stock_take_org(
         .scope_with(txn)
         .await
         .map_err(|e| format!("建立 RLS 事务作用域失败: {e}"))?;
-    sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "wms",
         r#"SELECT org_id FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
     ))
@@ -306,7 +306,8 @@ async fn fetch_stock_take_org(
     .fetch_optional(&mut scope)
     .await
     .map_err(|e| format!("查询盘点单组织失败: {e}"))?
-    .ok_or_else(|| "盘点单不存在".to_string())
+    .flatten()
+    .ok_or_else(|| "盘点单不存在或组织为空".to_string())
 }
 
 /// 创建差异处理记录
@@ -544,6 +545,14 @@ pub async fn approve_discrepancy(
         _ => return ApiResponse::from(TopemsError::ValidationFailed("无效的操作类型".to_string())),
     };
 
+    // approved_by 是 uuid 列，claims.sub 是 String：先解析再绑定，
+    // 否则 sqlx 以 TEXT 下发参数，PREPARE 阶段即报类型错。
+    let approved_by = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => {
+            return ApiResponse::bad_request("无法识别当前操作人，请重新登录后重试");
+        }
+    };
     let result = sqlx::query_as::<_, DiscrepancyRecord>(
         only_own_schema_query!("wms", r#"
         UPDATE wms.discrepancy_records SET
@@ -557,7 +566,7 @@ pub async fn approve_discrepancy(
     )
     .bind(id)
     .bind(approval_status.as_db_str())
-    .bind(claims.sub.to_string())
+    .bind(approved_by)
     .bind(now)
     .bind(&req.notes)
     .bind(now)

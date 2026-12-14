@@ -128,7 +128,7 @@ describe('FinanceInvoicePage', () => {
       amount: 100,
       tax_amount: 13,
       totalAmount: 113,
-      invoice_type: '普通发票',
+      invoice_type: 'vat_general',
     });
   });
 

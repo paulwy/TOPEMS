@@ -362,15 +362,14 @@ export interface Barcode {
   id: string;
   barcode: string;
   barcode_type: string;
-  sample_id?: string;
-  sample_name?: string;
-  format: string;
-  content?: string;
+  sample_id?: string | null;
+  sample_no?: string | null;
+  rfid_tag?: string | null;
+  print_count?: number;
   status: string;
-  generated_at: string;
-  printed_at?: string;
-  scanned_at?: string;
-  created_by?: string;
+  generated_by?: string | null;
+  generated_at?: string | null;
+  last_printed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -378,10 +377,11 @@ export interface Barcode {
 export interface CreateBarcodeRequest {
   barcode_type: string;
   sample_id?: string;
-  format: string;
-  content?: string;
-  quantity?: number;
-  prefix?: string;
+  /** 生成数量（1-100），后端字段名是 count */
+  count?: number;
+  custom_barcode?: string;
+  status?: string;
+  rfid_tag?: string;
 }
 
 export interface UpdateBarcodeRequest {

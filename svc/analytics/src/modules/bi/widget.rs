@@ -1,15 +1,16 @@
-use axum::{extract::Extension, extract::Path, extract::State, Json};
+use axum::response::{IntoResponse, Response};
+use axum::{extract::Extension, extract::Path, Json};
 use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::{info, warn};
 use utoipa::ToSchema;
 
 use crate::modules::bi::chart_service::{ChartQuery, ChartService, ChartType};
-use crate::modules::bi::{begin_tenant_txn, tenant_uuid};
-use crate::shared::AppState;
+use crate::modules::bi::tenant_uuid;
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateWidgetRequest {
@@ -105,18 +106,6 @@ impl WidgetCache {
         self.cache.remove(widget_id);
     }
 
-    pub fn invalidate_by_dashboard(&self, _dashboard_id: &Uuid) {
-        let to_remove: Vec<Uuid> = self
-            .cache
-            .iter()
-            .filter(|_entry| false)
-            .map(|entry| *entry.key())
-            .collect();
-        for id in to_remove {
-            self.cache.remove(&id);
-        }
-    }
-
     pub fn clear(&self) {
         self.cache.clear();
     }
@@ -132,31 +121,42 @@ impl Default for WidgetCache {
 use once_cell::sync::Lazy;
 pub static WIDGET_CACHE: Lazy<WidgetCache> = Lazy::new(WidgetCache::new);
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:widget:read"])),
     path = "/api/bi/widget",
     tag = "Visualization",
+
     responses(
-        (status = 200, description = "List of widgets", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of widgets"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
-pub async fn list_widgets(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+pub async fn list_widgets(Extension(txn_cell): Extension<RlsTxnCell>) -> Response {
     info!("Listing widgets");
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -171,7 +171,7 @@ pub async fn list_widgets(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to list widgets: {}", e)));
+            return err_json(500, &format!("Failed to list widgets: {}", e));
         }
     };
 
@@ -201,6 +201,7 @@ pub async fn list_widgets(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -208,24 +209,23 @@ pub async fn list_widgets(
     security(("BearerAuth" = ["analytics:dashboard:read"])),
     path = "/api/bi/widget/dashboard/{dashboard_id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_widgets_by_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(dashboard_id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing widgets for dashboard: {}", dashboard_id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let rows = match sqlx::query!(
@@ -242,7 +242,7 @@ pub async fn get_widgets_by_dashboard(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to list widgets: {}", e)));
+            return err_json(500, &format!("Failed to list widgets: {}", e));
         }
     };
 
@@ -272,6 +272,7 @@ pub async fn get_widgets_by_dashboard(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -292,10 +293,10 @@ pub async fn get_widgets_by_dashboard(
     )
 )]
 pub async fn create_widget(
-    State(state): State<AppState>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateWidgetRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!(
         "Creating widget: {} for dashboard: {}",
         req.name, req.dashboard_id
@@ -304,14 +305,10 @@ pub async fn create_widget(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -339,10 +336,7 @@ now,
     match result {
         Ok(row) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit widget: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit widget: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -361,11 +355,9 @@ now,
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create widget: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create widget: {}", e)),
     }
 }
 
@@ -377,26 +369,23 @@ now,
     params(
         ("id" = uuid::Uuid, Path, description = "Widget ID")
     ),
+
     responses(
-        (status = 200, description = "Widget details", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Widget details"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn get_widget(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting widget: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -412,7 +401,7 @@ pub async fn get_widget(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(500, &format!("Failed to get widget: {}", e)));
+            return err_json(500, &format!("Failed to get widget: {}", e));
         }
     };
 
@@ -433,11 +422,9 @@ pub async fn get_widget(
         created_at: row.created_at,
         updated_at: row.updated_at,
                             }
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Widget not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Widget not found"),
     }
 }
 
@@ -454,32 +441,26 @@ pub async fn get_widget(
         content_type = "application/json",
         description = "更新组件请求"
     ),
+
     responses(
         (status = 200, description = "更新成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn update_widget(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateWidgetRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating widget: {}", id);
 
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -512,10 +493,7 @@ now,
     match result {
         Ok(Some(row)) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit widget update: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit widget update: {}", e));
             }
             // Invalidate cache when widget is updated
             WIDGET_CACHE.invalidate(&id);
@@ -536,15 +514,10 @@ now,
             updated_at: row.updated_at,
                                         }
                                     }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Widget not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update widget: {}", e),
-        )),
+        Ok(None) => err_json(404, "Widget not found"),
+        Err(e) => err_json(500, &format!("Failed to update widget: {}", e)),
     }
 }
 
@@ -556,28 +529,23 @@ now,
     params(
         ("id" = uuid::Uuid, Path, description = "Widget ID")
     ),
+
     responses(
         (status = 200, description = "删除成功"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn delete_widget(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting widget: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -594,25 +562,17 @@ pub async fn delete_widget(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit widget delete: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit widget delete: {}", e));
             }
             WIDGET_CACHE.invalidate(&id);
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete widget"
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Widget not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete widget: {}", e),
-        )),
+        Ok(None) => err_json(404, "Widget not found"),
+        Err(e) => err_json(500, &format!("Failed to delete widget: {}", e)),
     }
 }
 
@@ -621,24 +581,24 @@ pub async fn delete_widget(
     security(("BearerAuth" = ["analytics:widget:read"])),
     path = "/api/bi/widget/{id}/data",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions)]
 pub async fn get_widget_data(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting widget data: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -654,13 +614,9 @@ pub async fn get_widget_data(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get widget: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get widget: {}", e));
         }
     };
-    drop(tx);
 
     match row {
         Some(row) => {
@@ -708,7 +664,7 @@ pub async fn get_widget_data(
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string());
 
-            let chart_service = ChartService::new(state.pool.clone());
+            let chart_service = ChartService::new();
             #[allow(deprecated)]
             let chart_query = ChartQuery {
                 chart_type,
@@ -721,11 +677,13 @@ pub async fn get_widget_data(
                 columns: vec![],
             };
 
-            let payload = match chart_service.generate_chart(chart_query).await {
+            // 查询失败时不能再以 success:true 回一个带 error 的 payload：
+            // 调用方只看 success 就会把空图表当正常结果存下来。
+            let payload = match chart_service.generate_chart(&mut *tx, chart_query).await {
                 Ok(chart_result) => serde_json::to_value(&chart_result).unwrap_or_default(),
                 Err(e) => {
                     warn!("Failed to generate chart for widget {}: {}", id, e);
-                    serde_json::json!({ "error": e.to_string() })
+                    return err_json(500, &format!("Failed to generate chart data: {}", e));
                 }
             };
 
@@ -744,11 +702,9 @@ pub async fn get_widget_data(
                     "payload": payload,
                 }
             }))
+            .into_response()
         }
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Widget not found",
-        )),
+        None => err_json(404, "Widget not found"),
     }
 }
 
@@ -758,15 +714,19 @@ pub async fn get_widget_data(
     path = "/widget/{id}/data/realtime",
     tag = "Visualization",
     operation_id = "get_widget_data_realtime",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions)]
 /// Query real-time data for a widget using ChartService with caching
 pub async fn get_widget_data_realtime(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting real-time widget data: {}", id);
 
     // Check cache first
@@ -781,17 +741,14 @@ pub async fn get_widget_data_realtime(
                 "cached": true,
                 "cached_at": cached.cached_at.to_rfc3339(),
             }
-        }));
+        }))
+        .into_response();
     }
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -807,17 +764,13 @@ pub async fn get_widget_data_realtime(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get widget: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get widget: {}", e));
         }
     };
-    drop(tx);
 
     match row {
         Some(row) => {
-            let chart_service = ChartService::new(state.pool.clone());
+            let chart_service = ChartService::new();
 
             let chart_type = match row.widget_type.as_str() {
                 "chart-bar" => ChartType::Bar,
@@ -869,7 +822,9 @@ pub async fn get_widget_data_realtime(
                 columns: vec![],
             };
 
-            match chart_service.generate_chart(chart_query).await {
+            let chart_outcome = chart_service.generate_chart(&mut *tx, chart_query).await;
+            let _ = tx.rollback().await;
+            match chart_outcome {
                 Ok(chart_result) => {
                     let payload = serde_json::to_value(&chart_result).unwrap_or_default();
                     let ttl = row.cache_ttl_seconds.unwrap_or(60) as i64;
@@ -888,57 +843,16 @@ pub async fn get_widget_data_realtime(
                             "cached": false,
                         }
                     }))
+                    .into_response()
                 }
                 Err(e) => {
                     tracing::error!("Failed to generate chart for widget {}: {}", id, e);
-                    Json(topems_shared_core::response::error_value(
-                        500,
-                        &format!("Failed to generate chart data: {}", e),
-                    ))
+                    err_json(500, &format!("Failed to generate chart data: {}", e))
                 }
             }
         }
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Widget not found",
-        )),
+        None => err_json(404, "Widget not found"),
     }
-}
-
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["analytics:widget:write"])),
-    path = "/widget/{id}/cache/invalidate",
-    tag = "Visualization",
-    operation_id = "invalidate_widget_cache",
-    responses((status = 200, description = "OK")),
-)]
-/// Invalidate widget cache
-pub async fn invalidate_widget_cache(Path(id): Path<Uuid>) -> Json<serde_json::Value> {
-    info!("Invalidating cache for widget: {}", id);
-    WIDGET_CACHE.invalidate(&id);
-    Json(serde_json::json!({
-        "success": true,
-        "message": "Widget cache invalidated"
-    }))
-}
-
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["analytics:widget:write"])),
-    path = "/widget/cache/invalidate-all",
-    tag = "Visualization",
-    operation_id = "invalidate_all_widget_cache",
-    responses((status = 200, description = "OK")),
-)]
-/// Invalidate all widget cache
-pub async fn invalidate_all_widget_cache() -> Json<serde_json::Value> {
-    info!("Invalidating all widget cache");
-    WIDGET_CACHE.clear();
-    Json(serde_json::json!({
-        "success": true,
-        "message": "All widget cache invalidated"
-    }))
 }
 
 #[cfg(test)]

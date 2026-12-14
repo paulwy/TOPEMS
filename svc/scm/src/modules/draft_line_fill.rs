@@ -222,7 +222,7 @@ async fn add_line(
         return ApiResponse::server_error("补明细失败");
     }
 
-    let item_amount = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+    let item_amount = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
         "scm",
         "SELECT COALESCE(SUM(COALESCE(amount, total_price, 0)), 0)::float8
           FROM scm.purchase_items WHERE order_id = $1 AND deleted_at IS NULL"
@@ -230,15 +230,27 @@ async fn add_line(
     .bind(id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(total);
-    let line_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计订单明细金额失败: {}", e);
+            return ApiResponse::server_error("补明细失败");
+        }
+    };
+    let line_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*)::bigint FROM scm.purchase_items WHERE order_id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(1);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计订单明细行数失败: {}", e);
+            return ApiResponse::server_error("补明细失败");
+        }
+    };
 
     let head_amount = item_amount;
     let synced = sqlx::query(only_own_schema_query!(

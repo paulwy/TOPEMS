@@ -2117,6 +2117,13 @@ pub async fn get_suggestions_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:read"])),
+    path = "/api/finance/finance-v56/tax/comparison",
+    tag = "finance",
+    responses((status = 200, description = "OK"))
+)]
 async fn compare_scenarios_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

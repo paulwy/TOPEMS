@@ -1512,7 +1512,7 @@ pub async fn list_attachments(
                 "id": r.get::<Uuid, _>("id"),
                 "file_name": r.get::<String, _>("file_name"),
                 "mime_type": r.get::<Option<String>, _>("mime_type"),
-                "file_size": r.get::<i64, _>("file_size"),
+                "file_size": r.get::<Option<i64>, _>("file_size"),
                 "file_type": r.get::<Option<String>, _>("file_type"),
                 "created_by": r.get::<Option<Uuid>, _>("created_by"),
                 "created_at": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
@@ -1657,7 +1657,7 @@ pub async fn get_attachment(
             "id": row.get::<Uuid, _>("id"),
             "file_name": row.get::<String, _>("file_name"),
             "mime_type": row.get::<Option<String>, _>("mime_type"),
-            "file_size": row.get::<i64, _>("file_size"),
+            "file_size": row.get::<Option<i64>, _>("file_size"),
             "file_type": row.get::<Option<String>, _>("file_type"),
             "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
         }),
@@ -1979,7 +1979,7 @@ pub async fn get_attachment_stats(
     ApiResponse::success(
         json!({
             "total": row.get::<i64, _>("total"),
-            "total_bytes": row.get::<i64, _>("total_bytes"),
+            "total_bytes": row.get::<Option<i64>, _>("total_bytes"),
         }),
         "附件统计",
     )
@@ -2043,7 +2043,7 @@ pub async fn get_attachments_by_type(
                 "id": r.get::<Uuid, _>("id"),
                 "file_name": r.get::<String, _>("file_name"),
                 "mime_type": r.get::<Option<String>, _>("mime_type"),
-                "file_size": r.get::<i64, _>("file_size"),
+                "file_size": r.get::<Option<i64>, _>("file_size"),
                 "created_at": r.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
             })
         })

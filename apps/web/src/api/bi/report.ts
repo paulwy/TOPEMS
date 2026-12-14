@@ -369,6 +369,11 @@ export const reportApi = {
     return apiClient.bi.delete<boolean>(`/schedules/${id}`);
   },
 
+  /** 后端 `POST /schedules/{id}/toggle`：status = CASE WHEN 'active' THEN 'paused' ELSE 'active' 单值翻转。 */
+  toggleSchedule: async (id: string): Promise<ApiResponse<unknown>> => {
+    return apiClient.bi.post<unknown>(`/schedules/${id}/toggle`);
+  },
+
   executeSchedule: async (id: string): Promise<ApiResponse<boolean>> => {
     return apiClient.bi.post<boolean>(`/schedules/${id}/execute`);
   },

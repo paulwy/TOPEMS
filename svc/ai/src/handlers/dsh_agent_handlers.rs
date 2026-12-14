@@ -78,11 +78,11 @@ pub struct SessionInfoResponse {
 pub async fn execute_agent(
     State(state): State<AppState>,
     Json(req): Json<DshAgentExecuteRequest>,
-) -> Json<ApiResponse<DshAgentExecuteResponse>> {
+) -> ApiResponse<DshAgentExecuteResponse> {
     let orchestrator = match &state.dsh_agent_orchestrator {
         Some(o) => o,
         None => {
-            return Json(ApiResponse::unavailable("DSH Agent 编排器未初始化"));
+            return ApiResponse::unavailable("DSH Agent 编排器未初始化");
         }
     };
 
@@ -118,7 +118,7 @@ pub async fn execute_agent(
         iterations: response.total_iterations,
     };
 
-    Json(ApiResponse::success(result, "Agent 执行成功"))
+    ApiResponse::success(result, "Agent 执行成功")
 }
 
 /// 流式执行 Agent（SSE）
@@ -185,11 +185,11 @@ pub async fn stream_agent(
 pub async fn get_session(
     State(state): State<AppState>,
     Path(session_id): Path<String>,
-) -> Json<ApiResponse<Option<SessionInfoResponse>>> {
+) -> ApiResponse<Option<SessionInfoResponse>> {
     let orchestrator = match &state.dsh_agent_orchestrator {
         Some(o) => o,
         None => {
-            return Json(ApiResponse::unavailable("DSH Agent 编排器未初始化"));
+            return ApiResponse::unavailable("DSH Agent 编排器未初始化");
         }
     };
 
@@ -200,9 +200,9 @@ pub async fn get_session(
                 message_count: context.messages.len(),
                 variables: serde_json::to_value(&context.variables).unwrap_or_default(),
             };
-            Json(ApiResponse::success(Some(info), "获取会话成功"))
+            ApiResponse::success(Some(info), "获取会话成功")
         }
-        None => Json(ApiResponse::success(None, "会话不存在")),
+        None => ApiResponse::success(None, "会话不存在"),
     }
 }
 
@@ -219,16 +219,16 @@ pub async fn get_session(
 pub async fn clear_session(
     State(state): State<AppState>,
     Path(session_id): Path<String>,
-) -> Json<ApiResponse<bool>> {
+) -> ApiResponse<bool> {
     let orchestrator = match &state.dsh_agent_orchestrator {
         Some(o) => o,
         None => {
-            return Json(ApiResponse::unavailable("DSH Agent 编排器未初始化"));
+            return ApiResponse::unavailable("DSH Agent 编排器未初始化");
         }
     };
 
     let cleared = orchestrator.clear_session(&session_id).await;
-    Json(ApiResponse::success(cleared, "会话清除操作完成"))
+    ApiResponse::success(cleared, "会话清除操作完成")
 }
 
 /// 列出可用工具
@@ -241,13 +241,11 @@ pub async fn clear_session(
         (status = 200, description = "可用工具列表"),
     ),
 )]
-pub async fn list_tools(
-    State(state): State<AppState>,
-) -> Json<ApiResponse<Vec<serde_json::Value>>> {
+pub async fn list_tools(State(state): State<AppState>) -> ApiResponse<Vec<serde_json::Value>> {
     let orchestrator = match &state.dsh_agent_orchestrator {
         Some(o) => o,
         None => {
-            return Json(ApiResponse::unavailable("DSH Agent 编排器未初始化"));
+            return ApiResponse::unavailable("DSH Agent 编排器未初始化");
         }
     };
 
@@ -265,7 +263,7 @@ pub async fn list_tools(
         })
         .collect::<Vec<_>>();
 
-    Json(ApiResponse::success(tools, "获取工具列表成功"))
+    ApiResponse::success(tools, "获取工具列表成功")
 }
 
 /// 获取活跃会话数
@@ -278,15 +276,15 @@ pub async fn list_tools(
         (status = 200, description = "活跃会话数"),
     ),
 )]
-pub async fn active_sessions(State(state): State<AppState>) -> Json<ApiResponse<usize>> {
+pub async fn active_sessions(State(state): State<AppState>) -> ApiResponse<usize> {
     let orchestrator = match &state.dsh_agent_orchestrator {
         Some(o) => o,
         None => {
-            return Json(ApiResponse::unavailable("DSH Agent 编排器未初始化"));
+            return ApiResponse::unavailable("DSH Agent 编排器未初始化");
         }
     };
 
     let count = orchestrator.active_sessions().await;
-    Json(ApiResponse::success(count, "获取活跃会话数成功"))
+    ApiResponse::success(count, "获取活跃会话数成功")
 }
 use utoipa::ToSchema;

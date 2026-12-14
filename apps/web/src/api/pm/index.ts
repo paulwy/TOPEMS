@@ -1,4 +1,5 @@
 import { projectApi, phaseApi, milestoneApi, approvalApi } from './project';
+import { taskApi } from './task';
 import { memberApi } from './team';
 import { resourceApi, expenseApi } from './resource';
 import { benefitApi } from './benefit';
@@ -6,23 +7,23 @@ import {
   contractApi,
   contractMilestoneApi,
   contractPaymentApi,
-  projectContractApi,
   contractTemplateApi,
 } from './contract';
-import { budgetApi, budgetItemApi } from './budget';
-import { riskApi, riskEventApi } from './risk';
-import { qualityCheckApi, defectApi } from './quality';
-import { acceptancePlanApi, acceptanceItemApi, acceptanceRecordApi } from './acceptance';
-import { settlementApi, settlementItemApi, settlementAdjustmentApi } from './settlement';
-import { documentApi, documentVersionApi, documentFolderApi } from './document';
+import { budgetApi } from './budget';
+import { riskApi } from './risk';
+import { documentApi } from './document';
 import { reportApi, reportTemplateApi } from './report';
-import { notificationApi, notificationSettingApi, notificationTypeApi } from './notification';
+import { notificationApi } from './notification';
 import { dashboardApi } from './dashboard';
 import { pmStatisticsApi } from './statistics';
+import { settlementApi } from './settlement';
+import { acceptanceApi } from './acceptance';
+import { defectApi, qualityCheckApi } from './quality';
 
 export * from './types';
 
 export { projectApi, approvalApi } from './project';
+export { taskApi } from './task';
 export { expenseApi } from './resource';
 export { benefitApi } from './benefit';
 export { pmAnalyticsApi } from './analytics';
@@ -31,20 +32,26 @@ export {
   contractApi,
   contractMilestoneApi,
   contractPaymentApi,
-  projectContractApi,
   contractTemplateApi,
 } from './contract';
-export { budgetApi, budgetItemApi } from './budget';
+export { budgetApi } from './budget';
 export { riskApi } from './risk';
-export { acceptancePlanApi, acceptanceItemApi, acceptanceRecordApi } from './acceptance';
-export { documentApi, documentVersionApi, documentFolderApi } from './document';
-export { reportApi } from './report';
+export { documentApi } from './document';
+export { reportApi, reportTemplateApi } from './report';
 export { notificationApi } from './notification';
 export { dashboardApi } from './dashboard';
 export { pmStatisticsApi } from './statistics';
+export { settlementApi } from './settlement';
+export { acceptanceApi } from './acceptance';
+export { defectApi, qualityCheckApi } from './quality';
 
 export const pmApi = {
   projects: projectApi,
+  settlements: settlementApi,
+  acceptance: acceptanceApi,
+  defects: defectApi,
+  qualityChecks: qualityCheckApi,
+  tasks: taskApi,
   phases: phaseApi,
   milestones: milestoneApi,
   members: memberApi,
@@ -56,44 +63,25 @@ export const pmApi = {
     ...contractApi,
     milestones: contractMilestoneApi,
     payments: contractPaymentApi,
-    projectContracts: projectContractApi,
   },
   contractTemplates: contractTemplateApi,
   budgets: {
     ...budgetApi,
-    items: budgetItemApi,
   },
   risks: {
     ...riskApi,
-    events: riskEventApi,
-  },
-  quality: {
-    checks: qualityCheckApi,
-    defects: defectApi,
-  },
-  acceptance: {
-    plans: acceptancePlanApi,
-    items: acceptanceItemApi,
-    records: acceptanceRecordApi,
-  },
-  settlement: {
-    ...settlementApi,
-    items: settlementItemApi,
-    adjustments: settlementAdjustmentApi,
   },
   document: {
     ...documentApi,
-    versions: documentVersionApi,
-    folders: documentFolderApi,
+  },
+  reportTemplates: {
+    ...reportTemplateApi,
   },
   report: {
     ...reportApi,
-    templates: reportTemplateApi,
   },
   notification: {
     ...notificationApi,
-    settings: notificationSettingApi,
-    types: notificationTypeApi,
   },
 
   getStatistics: dashboardApi.getStatistics,

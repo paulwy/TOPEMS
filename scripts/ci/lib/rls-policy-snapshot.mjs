@@ -43,8 +43,8 @@ export function dbLabel(value) {
  * 无口令时回落 socket（与 ledger 门禁一致），但门禁随后仍会拒绝特权身份。
  * 完整口径见 docs/quality/environment-provisioning.md §12.1。
  */
-export function resolveDbUrl(explicitDsn) {
-  const target = resolveDbTarget({ hook: "rls-policy-snapshot", explicitDsn });
+export function resolveDbUrl(explicitDsn, hook = "rls-policy-snapshot") {
+  const target = resolveDbTarget({ hook, explicitDsn });
   if (!target.ok) return { url: null, source: null };
   if (target.password && !process.env.PGPASSWORD) process.env.PGPASSWORD = target.password;
   return { url: target.urlWithPassword, source: target.source };

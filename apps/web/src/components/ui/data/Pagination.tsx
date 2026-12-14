@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import styles from './Pagination.module.css';
 import { clsx as cx, clsx } from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { PageSizeSelect, PAGE_SIZE_OPTIONS } from './PageSizeSelect';
 
 export interface PaginationProps {
   /** 当前页码（从1开始） */
@@ -69,7 +70,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   totalItems,
   onChange,
   showSizeChanger = false,
-  pageSizeOptions = [10, 20, 50, 100],
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
   onPageSizeChange,
   showQuickJumper = false,
   showTotal = true,
@@ -77,10 +78,24 @@ export const Pagination: React.FC<PaginationProps> = ({
   className,
 }) => {
   const { t } = useTranslation();
-  const pages = useMemo(() => getPageNumbers(current, total), [current, total]);
+  const pageCount = Math.max(1, total);
+  const displayCurrent = Math.min(Math.max(1, current), pageCount);
+  const pages = useMemo(
+    () => getPageNumbers(displayCurrent, pageCount),
+    [displayCurrent, pageCount]
+  );
+
+  // 删除数据/筛选后总页数变少时，把越界页码拉回最后一页。
+  // 必须同时有正的总条数才收敛：切换页码时 data 尚未返回，totalItems 可能是 0，
+  // 此时 total 会被 Math.max(1, …) 兜底成 1，不能据此把用户重置回第一页。
+  useEffect(() => {
+    if (totalItems !== undefined && totalItems > 0 && total > 0 && current > total) {
+      onChange(total);
+    }
+  }, [current, onChange, total, totalItems]);
 
   const handlePageClick = (page: number) => {
-    if (disabled || page < 1 || page > total || page === current) return;
+    if (disabled || page < 1 || page > pageCount || page === current) return;
     onChange(page);
   };
 
@@ -107,7 +122,11 @@ export const Pagination: React.FC<PaginationProps> = ({
       {/* 左侧：总数信息 */}
       {showTotal && totalItems !== undefined && (
         <span className={styles.il2}>
-          {t('components.pagination.total', { total: totalItems, current, pageCount: total })}
+          {t('components.pagination.total', {
+            total: totalItems,
+            current: displayCurrent,
+            pageCount,
+          })}
         </span>
       )}
 
@@ -118,7 +137,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           data-testid='pagination-first'
           type='button'
           style={buttonBaseStyle}
-          disabled={disabled || current === 1}
+          disabled={disabled || displayCurrent === 1}
           onClick={() => handlePageClick(1)}
           aria-label={t('components.pagination.first_page')}
         >
@@ -130,7 +149,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           data-testid='pagination-prev'
           type='button'
           style={buttonBaseStyle}
-          disabled={disabled || current === 1}
+          disabled={disabled || displayCurrent === 1}
           onClick={() => handlePageClick(current - 1)}
           aria-label={t('components.pagination.prev_page')}
         >
@@ -153,14 +172,17 @@ export const Pagination: React.FC<PaginationProps> = ({
               type='button'
               style={{
                 ...buttonBaseStyle,
-                backgroundColor: page === current ? 'var(--accent-primary)' : 'var(--surface-1)',
-                color: page === current ? 'var(--text-on-accent)' : 'var(--text-primary)',
-                borderColor: page === current ? 'var(--accent-primary)' : 'var(--border-default)',
-                fontWeight: page === current ? 'var(--font-semibold)' : 'var(--font-regular)',
+                backgroundColor:
+                  page === displayCurrent ? 'var(--accent-primary)' : 'var(--surface-1)',
+                color: page === displayCurrent ? 'var(--text-on-accent)' : 'var(--text-primary)',
+                borderColor:
+                  page === displayCurrent ? 'var(--accent-primary)' : 'var(--border-default)',
+                fontWeight:
+                  page === displayCurrent ? 'var(--font-semibold)' : 'var(--font-regular)',
               }}
               disabled={disabled}
               onClick={() => handlePageClick(page)}
-              aria-current={page === current ? 'page' : undefined}
+              aria-current={page === displayCurrent ? 'page' : undefined}
             >
               {page}
             </button>
@@ -172,7 +194,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           data-testid='pagination-next'
           type='button'
           style={buttonBaseStyle}
-          disabled={disabled || current === total}
+          disabled={disabled || displayCurrent === pageCount}
           onClick={() => handlePageClick(current + 1)}
           aria-label={t('components.pagination.next_page')}
         >
@@ -184,41 +206,27 @@ export const Pagination: React.FC<PaginationProps> = ({
           data-testid='pagination-last'
           type='button'
           style={buttonBaseStyle}
-          disabled={disabled || current === total}
-          onClick={() => handlePageClick(total)}
+          disabled={disabled || displayCurrent === pageCount}
+          onClick={() => handlePageClick(pageCount)}
           aria-label={t('components.pagination.last_page')}
         >
           <ChevronsRight size={16} />
         </button>
 
-        {/* 每页条数选择 */}
+        {/* 每页条数选择：与列表模板共用同一个 PageSizeSelect，避免两套控件两种外观 */}
         {showSizeChanger && onPageSizeChange && (
-          <select
-            data-testid='pagination-page-size'
-            aria-label={t('components.pagination.page_size')}
+          <PageSizeSelect
             value={pageSize}
-            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            onChange={onPageSizeChange}
+            options={pageSizeOptions}
             disabled={disabled}
-            style={{
-              height: 32,
-              padding: '0 8px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border-default)',
-              backgroundColor: 'var(--surface-1)',
-              color: 'var(--text-primary)',
-              fontSize: 'var(--text-sm)',
-              cursor: disabled ? 'not-allowed' : 'pointer',
+            hideLabel
+            testId='pagination-page-size'
+            sx={{
+              '& .MuiSelect-select': { py: 0.25, fontSize: 'var(--text-sm)' },
+              minWidth: 72,
             }}
-          >
-            {pageSizeOptions.map((size) => (
-              <option
-                key={size}
-                value={size}
-              >
-                {t('components.pagination.rows_per_page', { count: size })}
-              </option>
-            ))}
-          </select>
+          />
         )}
 
         {/* 快速跳转 */}

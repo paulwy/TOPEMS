@@ -31,7 +31,8 @@ import { voucherApi } from '@/api/finance/voucher';
 import { accountApi } from '@/api/finance/account';
 import { auxAccountApi } from '@/api/finance/auxAccount';
 import type { Account } from '@/types/finance';
-import type { VoucherItemRequest, AuxAccount } from '@/api/finance';
+import type { VoucherItemRequest, AuxAccount, CashFlowItem } from '@/api/finance';
+import { initCashAccountPrefixes, isCashAccount } from '@/utils/finance/cashFlow';
 import { localizedName } from '@/utils/i18n';
 import { useNotificationStore } from '@/store';
 
@@ -44,6 +45,11 @@ const VoucherCreatePage: React.FC = () => {
   const queryClient = useQueryClient();
 
   const [submitting, setSubmitting] = useState(false);
+
+  // 现金类科目前缀以科目映射配置为准，进页面拉一次（失败沿用默认兜底）
+  useEffect(() => {
+    void initCashAccountPrefixes();
+  }, []);
 
   const [formData, setFormData] = useState({
     voucher_number: '',
@@ -113,6 +119,12 @@ const VoucherCreatePage: React.FC = () => {
     { value: 'employee', label: t('finance.voucher_create_page.aux_employee') },
   ];
 
+  const cashFlowOptions: { value: CashFlowItem; label: string }[] = [
+    { value: 'operating', label: t('finance.voucher_create_page.cash_flow_operating') },
+    { value: 'investing', label: t('finance.voucher_create_page.cash_flow_investing') },
+    { value: 'financing', label: t('finance.voucher_create_page.cash_flow_financing') },
+  ];
+
   const auxAccountsQuery = useQuery<AuxAccount[]>({
     queryKey: QUERY_KEYS.FINANCE.AUX_ACCOUNTS,
     queryFn: async () => {
@@ -145,6 +157,7 @@ const VoucherCreatePage: React.FC = () => {
         credit_amount: 0,
         aux_type: '',
         aux_id: '',
+        cash_flow_item: '',
       };
       return [...prev, newItem];
     });
@@ -186,10 +199,13 @@ const VoucherCreatePage: React.FC = () => {
 
     if (field === 'subject_code') {
       const subject = subjects.find((s) => s.code === value);
+      const code = String(value);
       items[index] = {
         ...items[index],
-        subject_code: String(value),
+        subject_code: code,
         subject_name: subject?.name || '',
+        // 换成非现金科目时清掉现金流量项目，避免把标记挂在无关科目上。
+        cash_flow_item: isCashAccount(code) ? items[index].cash_flow_item : '',
       };
     } else if (field === 'aux_type') {
       // 切换核算类型时清空已选对象，防止类型不匹配
@@ -207,7 +223,7 @@ const VoucherCreatePage: React.FC = () => {
   };
 
   const validateForm = (): boolean => {
-    if (!formData.voucher_number) {
+    if (!formData.voucher_number?.trim()) {
       addNotification({
         title: t('finance.voucher_create_page.error'),
         message: t('finance.voucher_create_page.please_input'),
@@ -225,7 +241,7 @@ const VoucherCreatePage: React.FC = () => {
       return false;
     }
 
-    if (!formData.period) {
+    if (!formData.period?.trim()) {
       addNotification({
         title: t('finance.voucher_create_page.error'),
         message: t('finance.voucher_create_page.please_input_2'),
@@ -273,6 +289,7 @@ const VoucherCreatePage: React.FC = () => {
       return result;
     },
     onSuccess: () => {
+      setSubmitting(false);
       addNotification({
         title: t('finance.voucher_create_page.success'),
         message: t('finance.voucher_create_page.create_1'),
@@ -286,6 +303,7 @@ const VoucherCreatePage: React.FC = () => {
       navigate(FINANCE_PATHS.vouchers);
     },
     onError: (err: Error) => {
+      setSubmitting(false);
       addNotification({
         title: t('finance.voucher_create_page.error_1'),
         message: err.message || t('finance.voucher_create_page.create'),
@@ -315,6 +333,7 @@ const VoucherCreatePage: React.FC = () => {
             credit: Number(item.credit_amount) || 0,
             ...(item.aux_type ? { aux_type: item.aux_type } : {}),
             ...(item.aux_id ? { aux_id: item.aux_id } : {}),
+            ...(item.cash_flow_item ? { cash_flow_item: item.cash_flow_item } : {}),
           })),
       },
       {
@@ -333,6 +352,13 @@ const VoucherCreatePage: React.FC = () => {
     0
   );
   const isBalanced = totalDebit === totalCredit && totalDebit > 0;
+  // 现金行没打现金流量项目标记时，后端会让整张合并现金流量表不可用；这里提前提示。
+  const cashRowsMissingTag = voucherItems.filter(
+    (item) =>
+      isCashAccount(item.subject_code) &&
+      ((Number(item.debit_amount) || 0) > 0 || (Number(item.credit_amount) || 0) > 0) &&
+      !item.cash_flow_item
+  ).length;
 
   const basicInfoSection = (
     <Card>
@@ -470,6 +496,15 @@ const VoucherCreatePage: React.FC = () => {
           </Button>
         </Box>
 
+        {cashRowsMissingTag > 0 && (
+          <Alert
+            severity='warning'
+            sx={{ mb: 2 }}
+          >
+            {t('finance.voucher_create_page.cash_flow_missing')}
+          </Alert>
+        )}
+
         <TableContainer
           component={Paper}
           variant='outlined'
@@ -491,6 +526,9 @@ const VoucherCreatePage: React.FC = () => {
                 </TableCell>
                 <TableCell sx={{ fontWeight: 600, width: 180 }}>
                   {t('finance.voucher_create_page.aux_object')}
+                </TableCell>
+                <TableCell sx={{ fontWeight: 600, width: 140 }}>
+                  {t('finance.voucher_create_page.cash_flow_item')}
                 </TableCell>
                 <TableCell sx={{ fontWeight: 600, width: 180, textAlign: 'right' }}>
                   {t('finance.voucher_create_page.e4')}
@@ -573,6 +611,29 @@ const VoucherCreatePage: React.FC = () => {
                         <TextField
                           {...params}
                           placeholder={t('finance.voucher_create_page.aux_object_placeholder')}
+                          size='small'
+                        />
+                      )}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Autocomplete
+                      size='small'
+                      options={cashFlowOptions}
+                      getOptionLabel={(option) => option.label}
+                      value={cashFlowOptions.find((o) => o.value === item.cash_flow_item) || null}
+                      onChange={(_, newValue) => {
+                        updateVoucherItem(index, 'cash_flow_item', newValue?.value || '');
+                      }}
+                      disabled={!isCashAccount(item.subject_code)}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          placeholder={
+                            isCashAccount(item.subject_code)
+                              ? t('finance.voucher_create_page.cash_flow_placeholder')
+                              : ''
+                          }
                           size='small'
                         />
                       )}

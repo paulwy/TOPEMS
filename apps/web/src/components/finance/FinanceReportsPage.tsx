@@ -32,6 +32,13 @@ import { formatMoney } from '@/utils/format';
 
 import { useTranslation } from 'react-i18next';
 
+/** 期间 YYYY-MM → 去年同月；解析不出就不查（后端按 period 字符串直查，不做格式猜测）。 */
+const previousYearPeriod = (period: string): string | null => {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(period);
+  if (!match) return null;
+  return `${Number(match[1]) - 1}-${match[2]}`;
+};
+
 const FinanceReportsPage: React.FC = () => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -42,11 +49,18 @@ const FinanceReportsPage: React.FC = () => {
   const reportsQuery = useQuery({
     queryKey: [...QUERY_KEYS.FINANCE.FINANCIAL_REPORT, { period }],
     queryFn: async () => {
-      const [overview, projects, trends, departments] = await Promise.all([
+      const previousYear = previousYearPeriod(period);
+      const [overview, projects, trends, departments, yearOverYear] = await Promise.all([
         reportApi.getBusinessOverview(period ? { period } : undefined),
         reportApi.getProjectSummary(),
         reportApi.getMonthlyTrend(),
         reportApi.getDepartmentSummary(),
+        previousYear
+          ? reportApi.getReportYearOverYear({
+              current_period: period,
+              previous_year_period: previousYear,
+            })
+          : Promise.resolve(null),
       ]);
 
       return {
@@ -54,6 +68,8 @@ const FinanceReportsPage: React.FC = () => {
         projectSummaries: projects.success && projects.data ? projects.data : [],
         monthlyTrends: trends.success && trends.data ? trends.data : [],
         departmentSummaries: departments.success && departments.data ? departments.data : [],
+        yearOverYear:
+          yearOverYear && yearOverYear.success && yearOverYear.data ? yearOverYear.data : null,
       };
     },
 
@@ -78,6 +94,7 @@ const FinanceReportsPage: React.FC = () => {
     [reportsQuery]
   );
   const loading = reportsQuery.isLoading;
+  const yearOverYear = reportsQuery.data?.yearOverYear ?? null;
   const error = reportsQuery.error ? t('finance.finance_reports_page.fail') : null;
 
   const statCards = useMemo(() => {
@@ -119,10 +136,10 @@ const FinanceReportsPage: React.FC = () => {
   }, [businessOverview, t]);
 
   const charts = useMemo<ChartConfig[]>(() => {
-    if (!monthlyTrends.length) return [];
+    const items: ChartConfig[] = [];
 
-    return [
-      {
+    if (monthlyTrends.length) {
+      items.push({
         id: 'monthly-trend',
         title: t('finance.finance_reports_page.chart_monthly_trend'),
         type: 'line',
@@ -134,9 +151,32 @@ const FinanceReportsPage: React.FC = () => {
           { name: m.month, value: Number(m.profit ?? 0), type: 'profit' },
         ]),
         height: 280,
-      },
-    ];
-  }, [monthlyTrends, t]);
+      });
+    }
+
+    if (yearOverYear) {
+      items.push({
+        id: 'year-over-year',
+        title: t('finance.finance_reports_page.chart_year_over_year', { period }),
+        type: 'bar',
+        dataKey: 'value',
+        nameKey: 'name',
+        data: [
+          {
+            name: t('finance.finance_reports_page.series_current_period'),
+            value: Number(yearOverYear.current.net ?? 0),
+          },
+          {
+            name: t('finance.finance_reports_page.series_last_year_period'),
+            value: Number(yearOverYear.previous_year.net ?? 0),
+          },
+        ],
+        height: 280,
+      });
+    }
+
+    return items;
+  }, [monthlyTrends, yearOverYear, period, t]);
 
   const tables = useMemo<DataTable[]>(() => {
     if (activeTab === 'overview') {

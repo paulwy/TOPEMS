@@ -39,7 +39,7 @@ pub struct SupplierCategory {
 /// GET /api/master-data/supplier-categories —— 只读列表（未软删、按 sort_order/code 排序）。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/supplier-categories",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

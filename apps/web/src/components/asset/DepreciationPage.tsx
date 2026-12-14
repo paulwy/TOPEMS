@@ -10,7 +10,7 @@ import {
   Button,
   InputLabel,
 } from '@mui/material';
-import { Calculator, RefreshCw, BarChart3, TrendingUp, Eye } from 'lucide-react';
+import { Calculator, RefreshCw, BarChart3, TrendingUp } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -147,12 +147,6 @@ const DepreciationPage: React.FC = () => {
 
   const customRowActions: RowAction[] = useMemo(
     () => [
-      {
-        key: 'view-detail',
-        label: t('asset.depreciation_page.view_detail'),
-        icon: <Eye size={16} />,
-        onClick: () => {},
-      },
       {
         key: 'depreciate',
         label: t('asset.depreciation_page.depreciate'),

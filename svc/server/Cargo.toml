@@ -68,6 +68,9 @@ dotenv.workspace = true
 # 模块化单体 Feature Flags（与根 Cargo.toml 对齐）
 # 详见 docs/architecture/modular-monolith-design.md
 # ================================================
+[dev-dependencies]
+axum-test.workspace = true
+
 [features]
 default = [
     "module-core",

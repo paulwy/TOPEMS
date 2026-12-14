@@ -1016,6 +1016,7 @@ const LimsInstrumentDataPage: React.FC = () => {
             page: dataPage,
             pageSize: dataRowsPerPage,
             total: statistics.total_data_count,
+            pageBase: 0,
             onPageChange: setDataPage,
             onPageSizeChange: (size) => {
               setDataRowsPerPage(size);
@@ -1042,6 +1043,7 @@ const LimsInstrumentDataPage: React.FC = () => {
             page: taskPage,
             pageSize: taskRowsPerPage,
             total: statistics.total_tasks,
+            pageBase: 0,
             onPageChange: setTaskPage,
             onPageSizeChange: (size) => {
               setTaskRowsPerPage(size);
@@ -1067,6 +1069,7 @@ const LimsInstrumentDataPage: React.FC = () => {
             page: rulePage,
             pageSize: ruleRowsPerPage,
             total: statistics.total_rules,
+            pageBase: 0,
             onPageChange: setRulePage,
             onPageSizeChange: (size) => {
               setRuleRowsPerPage(size);

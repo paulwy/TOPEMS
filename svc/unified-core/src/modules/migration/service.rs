@@ -1,15 +1,14 @@
-use sqlx::PgPool;
+use sqlx::{Postgres, Transaction};
 use tracing::info;
 
 use super::models::*;
 
-pub struct MigrationServiceLayer {
-    pool: PgPool,
-}
+pub struct MigrationServiceLayer;
 
 impl MigrationServiceLayer {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    /// 服务不持连接池：写路径用调用方传入的请求事务，`list_services` 为纯静态数据。
+    pub fn new() -> Self {
+        Self
     }
 
     pub async fn list_services(&self) -> Result<Vec<MigrationService>, sqlx::Error> {
@@ -199,6 +198,7 @@ impl MigrationServiceLayer {
     #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
     pub async fn apply_migration(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         service_name: &str,
         migration_type: &str,
     ) -> Result<MigrationApplyResult, sqlx::Error> {
@@ -238,7 +238,7 @@ impl MigrationServiceLayer {
             .bind(&name)
             .bind(format!("{} migration", migration_type))
             .bind(100 + i as i64 * 50)
-            .execute(&self.pool)
+            .execute(txn.as_mut())
             .await?;
         }
 
@@ -247,6 +247,7 @@ impl MigrationServiceLayer {
 
     pub async fn rollback_migration(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         service_name: &str,
         version: Option<&str>,
     ) -> Result<RollbackResult, sqlx::Error> {
@@ -263,7 +264,7 @@ impl MigrationServiceLayer {
             "#,
         )
         .bind(service_name)
-        .fetch_optional(&self.pool)
+        .fetch_optional(txn.as_mut())
         .await?;
 
         match latest_migration {
@@ -276,7 +277,7 @@ impl MigrationServiceLayer {
                     "#,
                 )
                 .bind(migration.id)
-                .execute(&self.pool)
+                .execute(txn.as_mut())
                 .await?;
 
                 Ok(RollbackResult {

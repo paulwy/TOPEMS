@@ -80,8 +80,7 @@ pub async fn list_patrols(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<ListPatrolsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -251,8 +250,7 @@ pub async fn get_patrol(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<PatrolResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -287,14 +285,20 @@ pub async fn get_patrol(
                 return ApiResponse::server_error("获取巡检记录失败");
             }
         };
-        let own = sqlx::query_scalar::<_, i64>(
+        let own = match sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM mes.quality_patrols WHERE id = $1 AND tenant_id = $2::uuid",
         )
         .bind(uuid)
         .bind(get_tenant_id(&claims))
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询巡检记录归属失败: {}", e);
+                return ApiResponse::server_error("获取巡检记录失败");
+            }
+        };
         if own == 0 {
             return ApiResponse::not_found("巡检记录不存在");
         }
@@ -357,9 +361,7 @@ pub async fn create_patrol(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(body): Json<CreatePatrolRequest>,
 ) -> ApiResponse<PatrolResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -493,9 +495,7 @@ pub async fn update_patrol(
     Path(id): Path<String>,
     Json(body): Json<UpdatePatrolRequest>,
 ) -> ApiResponse<PatrolResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -632,9 +632,7 @@ pub async fn delete_patrol(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -719,8 +717,7 @@ pub async fn list_patrol_items(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(patrol_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -755,14 +752,20 @@ pub async fn list_patrol_items(
                 return ApiResponse::server_error("获取巡检明细失败");
             }
         };
-        let own = sqlx::query_scalar::<_, i64>(
+        let own = match sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM mes.quality_patrols WHERE id = $1 AND tenant_id = $2::uuid",
         )
         .bind(patrol_uuid)
         .bind(get_tenant_id(&claims))
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询巡检记录归属失败: {}", e);
+                return ApiResponse::server_error("获取巡检明细失败");
+            }
+        };
         if own == 0 {
             return ApiResponse::not_found("巡检记录不存在");
         }
@@ -825,9 +828,7 @@ pub async fn add_patrol_item(
     Path(patrol_id): Path<String>,
     Json(body): Json<AddPatrolItemRequest>,
 ) -> ApiResponse<PatrolItemResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -956,9 +957,7 @@ pub async fn update_patrol_item(
     Path(id): Path<String>,
     Json(body): Json<UpdatePatrolItemRequest>,
 ) -> ApiResponse<PatrolItemResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -1082,9 +1081,7 @@ pub async fn delete_patrol_item(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;

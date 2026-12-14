@@ -1060,7 +1060,7 @@ pub(crate) async fn insert_order_from_requisition(
         }
     }
 
-    let (order_id, po_no, total_amount) = match created {
+    let (order_id, po_no, _total_amount) = match created {
         Some(row) => row,
         None => {
             tracing::error!("采购单号连续冲突: {:?}", last_error);
@@ -1094,7 +1094,7 @@ pub(crate) async fn insert_order_from_requisition(
         ));
     }
 
-    let total_amount = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
+    let total_amount = match sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
         "scm",
         "UPDATE scm.purchase_orders po SET \
             total_amount = COALESCE((SELECT SUM(poi.total_price) \
@@ -1108,7 +1108,13 @@ pub(crate) async fn insert_order_from_requisition(
     .bind(order_id)
     .fetch_one(&mut *scope)
     .await
-    .unwrap_or(total_amount);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("更新订单总额失败: {}", e);
+            return Err(OrderInsertError::Failed("更新订单总额失败".to_string()));
+        }
+    };
 
     let updated = sqlx::query(only_own_schema_query!(
         "scm",

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import { Eye, Edit, Check, Trash2, BookOpen, FileText } from 'lucide-react';
 import { StatusBadge } from '@/components/common';
 import {
@@ -14,7 +15,6 @@ import {
   TableRow,
   IconButton,
   Tooltip,
-  TablePagination,
 } from '@mui/material';
 import i18n from '@/i18n';
 import type { VoucherManagementReturn } from '../hooks/useVoucherManagement';
@@ -141,12 +141,7 @@ const VoucherTable: React.FC<VoucherTableProps> = (vm) => {
                       {voucher.voucher_number}
                     </Typography>
                   </TableCell>
-                  <TableCell>
-                    {renderVoucherTypeBadge(
-                      voucher.voucher_number?.split('-')[0] ||
-                        i18n.t('erp.voucher_mgmt.voucher_type_short.accounting')
-                    )}
-                  </TableCell>
+                  <TableCell>{renderVoucherTypeBadge(voucher.voucher_type)}</TableCell>
                   <TableCell>{voucher.voucher_date?.split('T')[0] || '-'}</TableCell>
                   <TableCell>{voucher.period}</TableCell>
                   <TableCell>
@@ -241,7 +236,7 @@ const VoucherTable: React.FC<VoucherTableProps> = (vm) => {
           </TableBody>
         </Table>
       </TableContainer>
-      <TablePagination
+      <ClampedTablePagination
         component='div'
         count={totalCount}
         page={page}

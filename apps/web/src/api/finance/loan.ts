@@ -2,14 +2,7 @@ import apiClient from '../client';
 import type { ApiResponse, PaginatedResponse } from '../client';
 
 export type LoanStatus =
-  | 'draft'
-  | 'pending'
-  | 'approved'
-  | 'disbursed'
-  | 'repaying'
-  | 'closed'
-  | 'rejected'
-  | 'cancelled';
+  'draft' | 'pending' | 'approved' | 'disbursed' | 'repaying' | 'closed' | 'rejected' | 'cancelled';
 
 export interface LoanRepayment {
   id?: string;

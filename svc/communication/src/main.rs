@@ -2,6 +2,8 @@ use axum::{routing::delete, routing::get, routing::post, routing::put, Router};
 use topems_shared_auth::middleware::require_permission;
 use topems_shared_bootstrap::{bootstrap_service_shared, build_application, run, ServiceConfig};
 use topems_shared_db::scope::Db;
+use topems_shared_service_client::service_client::api::hrm_api::HrmApi;
+use topems_shared_service_client::service_client::trait_api::TypedServiceClient;
 
 /// 管理类路由动作门：仅 `communication:admin` 可访问；个人类路由不加此门（auth 即放行）。
 /// 以 MethodRouter 粒度挂载，同一路径的读/写可分别归类（如 `/notifications` 的 GET
@@ -16,7 +18,10 @@ where
 }
 
 mod im;
+mod im_directory;
 mod im_event;
+mod im_friends;
+mod im_groups;
 mod im_location;
 mod im_service;
 mod mail;
@@ -150,7 +155,10 @@ async fn main() -> anyhow::Result<()> {
             "/notify/broadcast",
             admin_only(post(notification::broadcast_notification)),
         )
-        .route("/notify/{id}/read", post(notification::mark_as_read))
+        .route(
+            "/notify/{id}/read",
+            post(notification::mark_as_read_post_alias),
+        )
         .route("/notify/read-all", post(notification::mark_all_as_read))
         .route(
             "/notification/notifications/{id}",
@@ -254,6 +262,13 @@ async fn main() -> anyhow::Result<()> {
     // ===== IM 路由（需要认证） =====
     // 同一 path 的读/写必须在**同一个** MethodRouter 上合并：此前拆成 im_read / im_write
     // 两个 Router 再 merge，PUT/DELETE 与 /im/rooms/search 会被覆盖成 405/误匹配 {id}。
+    //
+    // 口径（B4 好友申请角标验收拍板）：会话/消息/好友/好友申请/通讯录等个人自助资源，
+    // 服务端只要求 JWT 认证 + 租户中间件 + 行级 RLS/资源归属，不校验 im:read/im:write；
+    // 后者是前端模块/动作可见性码（默认 employee 角色已授予），并非这些个人路由的服务端
+    // 硬门，管理类动作（地理位置写、通知广播等）另挂 admin_only。若日后要加服务端纵深门，
+    // 正确顺序是先完成 employee 角色回填并确认全员持码，再作为独立安全批次评审，不与前端
+    // 可见性收敛捆绑。
     let im_routes = Router::new()
         .route("/im/rooms", get(im::list_rooms).post(im::create_room))
         .route("/im/rooms/search", get(im::search_rooms))
@@ -288,13 +303,35 @@ async fn main() -> anyhow::Result<()> {
                 .put(im::update_contact)
                 .delete(im::remove_contact),
         )
+        .route("/im/friends", get(im_friends::list_friends))
+        .route("/im/friend-requests", get(im_friends::list_friend_requests))
+        .route(
+            "/im/friend-requests/pending-count",
+            get(im_friends::pending_request_count),
+        )
+        .route(
+            "/im/friend-requests/{id}/accept",
+            post(im_friends::accept_friend_request),
+        )
+        .route(
+            "/im/friend-requests/{id}/reject",
+            post(im_friends::reject_friend_request),
+        )
         .route(
             "/im/contact-groups",
-            get(im::list_contact_groups).post(im::create_contact_group),
+            get(im_groups::list_groups).post(im_groups::create_group),
         )
         .route(
             "/im/contact-groups/{id}",
-            put(im::update_contact_group).delete(im::delete_contact_group),
+            put(im_groups::update_group).delete(im_groups::delete_group),
+        )
+        .route(
+            "/im/contact-groups/{id}/members",
+            post(im_groups::add_group_members),
+        )
+        .route(
+            "/im/contact-groups/{id}/members/{friend_user_id}",
+            delete(im_groups::remove_group_member),
         )
         .route("/im/online-status/{user_id}", get(im::get_online_status))
         .route(
@@ -601,6 +638,11 @@ async fn main() -> anyhow::Result<()> {
         post(notification_batch::broadcast_with_template),
     );
 
+    // HRM 企业只读目录客户端：启动期构造一次（连接池复用）。构造失败（如 URL 非法）
+    // 时为 None，通讯录 handler 统一返回 503，不阻断 IM 消息/通知等核心链路；运行时按
+    // 请求复制为携带用户 Bearer/租户头的身份客户端（见 im_directory）。
+    let hrm_directory_client = TypedServiceClient::<HrmApi>::from_env_default().ok();
+
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
@@ -628,6 +670,8 @@ async fn main() -> anyhow::Result<()> {
         // 事件发布器经 Extension 下发给业务 handler（State 仍为 Db，最小侵入）；
         // 事件总线未启用 / 初始化失败时为 None，handler 静默跳过发布。
         .layer(axum::Extension(ctx.event_publisher.clone()))
+        // HRM 目录客户端经 Extension 下发（State 仍为 Db）；None 时通讯录端点返回 503。
+        .layer(axum::Extension(hrm_directory_client))
         // 个人类路由仅需认证；管理类路由在各自的 MethodRouter 上挂 admin_only。
         .with_state(db.clone());
 

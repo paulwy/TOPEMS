@@ -29,7 +29,7 @@ use crate::shared::cast::{count_i64, ratio_i64};
 use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 没有责任人的单归到这个桶，前端不允许改名，避免出现「其他人」这种模棱两可的桶。
-pub const UNASSIGNED: &str = "未指派";
+pub const UNASSIGNED: &str = "unassigned";
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-orders/health-actions/owners", get(owners))
@@ -38,7 +38,10 @@ pub fn create_routes() -> Router<ApiState> {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OwnerRow {
-    pub owner: String,
+    /// 责任人姓名；没有责任人时为 None（不再拿哨兵字符串当名字）。
+    pub owner: Option<String>,
+    /// 聚合键：有责任人时为姓名，没有则为 unassigned。前端按这个分组/做 key。
+    pub owner_key: String,
     /// 应闭环：名下在途问题单数。
     pub total: i64,
     pub closed: i64,
@@ -68,13 +71,19 @@ pub struct OwnerBoard {
     pub hint: String,
 }
 
-/// 责任人归一化：空串、纯空格都归到「未指派」。
+/// 责任人归一化：空串、纯空格、以及历史上写进业务表的字面量 `unassigned`
+/// 都视为「没有责任人」，返回 `None`；有名字的返回去空格后的名字。
+#[must_use]
+pub fn owner_name_of(raw: Option<&str>) -> Option<String> {
+    raw.map(str::trim)
+        .filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case(UNASSIGNED))
+        .map(str::to_string)
+}
+
+/// 桶键归一化：有责任人用名字，没有归到「未指派」。
 #[must_use]
 pub fn owner_of(raw: Option<&str>) -> String {
-    raw.map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(str::to_string)
-        .unwrap_or_else(|| UNASSIGNED.to_string())
+    owner_name_of(raw).unwrap_or_else(|| UNASSIGNED.to_string())
 }
 
 /// 一轮聚合的中间态，避免在闭包里反复构造。
@@ -239,7 +248,7 @@ pub async fn owners(
 
     let mut rows: Vec<OwnerRow> = buckets
         .into_iter()
-        .map(|(owner, b)| {
+        .map(|(owner_key, b)| {
             let unclosed = b.total - b.closed;
             let hint = if unclosed == 0 {
                 format!("{} 张问题单全部闭环", b.total)
@@ -252,8 +261,14 @@ pub async fn owners(
             } else {
                 format!("{unclosed} 张未闭环，暂无逾期")
             };
+            let owner = if owner_key == UNASSIGNED {
+                None
+            } else {
+                Some(owner_key.clone())
+            };
             OwnerRow {
                 owner,
+                owner_key,
                 total: b.total,
                 closed: b.closed,
                 notified: b.notified,
@@ -276,7 +291,7 @@ pub async fn owners(
             .then(b.overdue.cmp(&a.overdue))
             .then(b.high_unclosed.cmp(&a.high_unclosed))
             .then(b.total.cmp(&a.total))
-            .then(a.owner.cmp(&b.owner))
+            .then(a.owner_key.cmp(&b.owner_key))
     });
 
     let owners = count_i64(rows.len());
@@ -285,7 +300,7 @@ pub async fn owners(
     let overdue: i64 = rows.iter().map(|r| r.overdue).sum();
     let unassigned: i64 = rows
         .iter()
-        .find(|r| r.owner == UNASSIGNED)
+        .find(|r| r.owner_key == UNASSIGNED)
         .map(|r| r.total - r.closed)
         .unwrap_or(0);
     let closure_rate = if total == 0 {
@@ -327,6 +342,16 @@ mod tests {
         assert_eq!(owner_of(None), UNASSIGNED);
         assert_eq!(owner_of(Some("   ")), UNASSIGNED);
         assert_eq!(owner_of(Some(" 王强 ")), "王强");
+        assert_eq!(owner_of(Some("unassigned")), UNASSIGNED);
+    }
+
+    #[test]
+    fn owner_name_of_treats_literal_unassigned_as_missing() {
+        assert_eq!(owner_name_of(None), None);
+        assert_eq!(owner_name_of(Some("   ")), None);
+        assert_eq!(owner_name_of(Some("unassigned")), None);
+        assert_eq!(owner_name_of(Some("Unassigned")), None);
+        assert_eq!(owner_name_of(Some(" 王强 ")), Some("王强".to_string()));
     }
 
     #[test]

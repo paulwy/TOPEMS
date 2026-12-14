@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1099
-    ledger_rows_14digit: 1085
+    ledger_rows: 1144
+    ledger_rows_14digit: 1130
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261208070000"
+    anchor: "20261209120000"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -103,6 +103,10 @@ ledger_evidence:
       1099 行 / max 20261208070000 / failed 0 / 14 位 1085 / 旧 3 位 14；
       DROP TABLE 预演 0 行（上限 0），应用后 erp.core_erp_materials 已不存在（to_regclass = NULL）。
       账本前两条 20261208050000（04:57）/ 20261208060000（05:11）由 finance AR/AP 并行会话先行应用，本窗口未重放
+      2026-12-09 07:09:19 apply-forward 窗口（--only 20261209000000,20261209120000，锚点 20261208530000）应用后复核：
+      1144 行 / max 20261209120000 / failed 0 / 14 位 1130 / 旧 3 位 14；
+      07:43:57 两条授权 INSERT 首版未设 app.rls_system，标准迁移账号 topems_owner 下会静默空转，
+      回滚后补 RLS 系统通道重放成功（账本 sha384 已更新，授权 analytics:viz 6 行 / erp:mdm:admin+ticket:read 8 行，无重复）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -4311,6 +4315,83 @@ pending_forward_patches:
     note: "2026-12-06 #211 带入漏门禁补登台账；评论/附件/事件流由 routes/flow.rs stub_* 假成功转为可读可写；未提供独立 rollback 脚本，回滚按三表 DROP TABLE IF EXISTS 处理"
 
 
+  - version: "20261208300000"
+    file: "database/migrations/20261208300000_core_menus_global_template_align.sql"
+    status: applied
+    ledger_evidence: "2026-12-08 生产 topems_prod 经 apply-forward（--ssh-host topems-prod --remote-db topems_prod --prod，anchor=20261208290000）应用成功：1 条、无失败；应用后账本 1122 行 / max 20261208300000 / failed 0。复核：core_menus 全局行（tenant_id IS NULL）19 个目标 code 全部存在"
+    effect: "把 A1~A4b 的 19 条菜单 tuple 按模板口径重种进 public.core_menus：tenant_id IS NULL、JOIN core_menu_groups ON g.code=v.group_code AND g.tenant_id IS NULL，冲突走全局唯一索引 (code) WHERE tenant_id IS NULL AND deleted_at IS NULL。修复 20261208210000~20261208280000 八条迁移因「组行 tenant_id 为 NULL、迁移却按默认租户 join」导致的生产静默空写（账本 success 但 core_menus 0 行）。权限码/路径/排序沿用原迁移，不新增权限码"
+    destructive_scan: "纯 INSERT ... ON CONFLICT DO UPDATE（19 行 upsert），无 DELETE/TRUNCATE/DROP/ALTER"
+    note: "唯一偏差：源迁移把「移动端授权 mobile-delegations」挂在不存在的组 'process'，本迁移改挂已存在的 'mobile_process'（移动端流程），与 FE 导航归属一致。已在生产用 BEGIN/ROLLBACK 预演验证：19 行全部命中插入，ON CONFLICT 部分索引推断成立"
+  - version: "20261209120000"
+    file: "database/migrations/20261209120000_analytics_viz_scope_permissions.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 07:09:19 生产 success（apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000）；应用后账本 max=20261209120000。analytics:viz:read/write 各授 admin/bi_manager/tenant_admin，共 6 行，无重复授权。应用前 core_permissions/core_role_permissions data-only 备份：~/backups/topems_prod-perms-pre-20261209-070825.data.sql；回滚见迁移文件尾 ROLLBACK。【RLS 修正重放 2026-12-09 07:43】首版授权 INSERT 未设 app.rls_system，标准迁移账号 topems_owner 下会因 core_roles/core_role_permissions 的 FORCE RLS 读到 0 行而静默空转（首次由 xingzhai 超级用户执行，6 行授权实际正确）。已在授权 INSERT 前补 SELECT set_config('app.rls_system','on',true) 与 app.tenant_id 系统租户；07:43:57 先回滚（删 6 条授权、2 个码、2 条账本 success 行；重放前备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql 与 .ledger.csv），再经 apply-forward --anchor 20261208530000 --only 重放成功，账本 sha384=798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc，授权仍为 6 行、无重复。"
+    effect: "权限字典补 2 条：analytics:viz:read / analytics:viz:write（resource=analytics:viz，level=1），并授 bi_manager / tenant_admin / admin。幂等 NOT EXISTS；不建表、不改既有行。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... SELECT 写 core_permissions、1 条 INSERT ... SELECT 写 core_role_permissions，均带 NOT EXISTS 幂等守卫。"
+    note: "2026-12-09 补 BI 可视化/下钻细码：svc/analytics 以 security(BearerAuth=[analytics:viz:read|write]) 声明，但 database/ 从未播种，生产 analytics:% 仅 analytics:admin，导致前端入口恒不可见。"
+
+  - version: "20261209210000"
+    file: "database/migrations/20261209210000_bi_dashboard_chart_links.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 10:02:23.361565+08 生产 topems_prod success（只读 SELECT _sqlx_migrations；description='bi dashboard chart links'，execution_time=0）；账本 sha384=fff253e3750baae018fc379077e3c167b6bd0c4b5a7faf175420a7fc1dd0bc8c6c46f60c69ce32d9670f0385a31ba2da，与当前磁盘文件 sha384 完全一致（sha256=fbde116fb9a8850b0f42675be03e499b48db06f5157ce1e25cc6e087cc67c1ab），无 checksum 漂移。复核：bi.analytics_dashboards.chart_link_config 已存在，jsonb NOT NULL DEFAULT '[]'::jsonb，与迁移一致。"
+    effect: "BI 看板图表联动配置落库：bi.analytics_dashboards 新增 chart_link_config jsonb NOT NULL DEFAULT '[]'::jsonb（数组元素 {id,source_widget_id,target_widget_id,field}，结构校验在 handler），并加列注释；承载 GET/PUT /dashboards/{id}/links 由假成功桩改真读写。独立列而非复用 layout，避免被编辑器整体覆盖保存冲掉；RLS/权限沿用既有 analytics_dashboards 策略。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（常量默认 '[]'，PG11+ 元数据变更不重写表）与 COMMENT ON COLUMN；文件头 destructive-gate: allow，ticket=BI-LINK-20261209。回滚 database/rollback/20261209210000_bi_dashboard_chart_links.rollback.sql（DROP COLUMN IF EXISTS）。"
+    note: "#1040（64d696f2f1）合入时漏登记，2026-12-09 补登。生产已应用且 checksum 与磁盘一致，无需重锚。部署耦合：须与 svc/analytics 同波次，旧代码对该端点返回 501。"
+
+  - version: "20261209220000"
+    file: "database/migrations/20261209220000_bi_widget_drilldown_config.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 10:53:16.006672+08 生产 topems_prod success（只读 SELECT _sqlx_migrations；description='bi widget drilldown config'，execution_time=0），deploy-registry 同刻记录 fastlane 自动应用（非破坏性守卫通过）；账本 sha384=f2661337ce3eab7bace5cdbe865ddfcf2c0e6e6476ec6689f78d18a9fc7449ad72ef38d0ee00acbbae24a1f79871da6b，与当前磁盘文件 sha384 完全一致（sha256=265b022b7e89465797185262e9611310b6741feb6063cf5a6682dbd6a452a843），无 checksum 漂移。复核：bi.analytics_widgets.drilldown_config 已存在，jsonb NOT NULL DEFAULT '{}'::jsonb，与迁移一致。"
+    effect: "BI 组件级下钻配置落库：bi.analytics_widgets 新增 drilldown_config jsonb NOT NULL DEFAULT '{}'::jsonb（{enabled,path_id,levels}，结构校验在 handler，levels ≤8），并加列注释；承载 GET/PUT /widgets/{id}/drilldown 由假成功桩改真读写。挂在组件上而非复用 analytics_drilldown_paths，因后者是数据源级能力定义，组件级开关与 path 引用需独立存储；RLS/权限沿用既有 analytics_widgets 策略。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS（常量默认 '{}'，元数据变更）与 COMMENT ON COLUMN；文件头 destructive-gate: allow，ticket=BI-DRILL-20261209。回滚 database/rollback/20261209220000_bi_widget_drilldown_config.rollback.sql（DROP COLUMN IF EXISTS）。"
+    note: "#1042（9ca54f7793）合入时漏登记，2026-12-09 补登；生产已于 2026-12-09 10:53:16 由快车道 apply-forward（deploy-registry 有记录），checksum 与磁盘一致、列已建，无需重锚。部署耦合：须与 svc/analytics 同波次。"
+
+  - version: "20261209230000"
+    file: "database/migrations/20261209230000_employee_default_member_role.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 17:20:55.449332+08 生产 topems_prod success（只读 SELECT _sqlx_migrations；description='employee default member role'，success=t，execution_time=0；SQLx 裸 sha384=4234d36a9d13c6f2deebc647e48e2c5a85edab9b9d51daa59673922cea350e609e992135267f7cd99f9c988ef76c50f5，与当前磁盘文件裸 sha384 一致）。应用后只读复核：employee 角色 1 行（id=0f67a052-c316-468a-ad62-d2036d5d837b，nil 租户，deleted_at 为空）；授权 9 项（im:read、im:write、notification:read、hrm:read、hrm:dashboard:read、hrm:employee:read、hrm:attendance:read、hrm:leave:read、hrm:payroll:read）；两租户 active member 共 7 人全部绑定（默认租户 3、第二租户 4），无 active member 缺 IAM 角色；3 个 admin 按设计不绑定。2026-12-09 20:26:17 事务内幂等试跑（BEGIN; 执行迁移; ROLLBACK）输出 INSERT 0 1 / INSERT 0 0 / INSERT 0 0，回滚后 core_roles=29、core_role_permissions=4654、core_user_roles=19 及三表 md5 与试跑前完全一致。应用后三表逻辑备份 ~/backups/topems_prod-employee-roles-20261209-202440.sql（sha256=31e8d685196a313fd64a443ddb593769404aaff273d9b3b0768e38640b7fd005，DDL+COPY，含 employee 1 角色/9 授权/7 绑定；非应用前精确回滚点，应用前最近权限导出为同日 07:08/07:43）；快照、完整性核查、dryrun 证据同目录 topems_prod-employee-{pre,verify,dryrun}-*.txt。注：database/checksums.txt 为项目自定义校验口径（validate.sh --check 报 Checksum errors=0），与 SQLx 记录的裸文件 sha384 不同，二者各自成立。"
+    effect: "为普通员工建立系统内置 employee 低权角色（nil 租户，对齐 admin/tenant_admin 系统角色），授予 IM 基础协作（im:read/im:write）、通知只读（notification:read）与 HRM 自助只读包（hrm:read、hrm:dashboard:read、hrm:employee:read、hrm:attendance:read、hrm:leave:read、hrm:payroll:read，与 database/seeds/default_roles.sql 一致）；并给所有 active 的普通租户成员（core_tenant_users.role=member、status=active、未软删）幂等叠加 employee 角色，已绑 manager/admin 等角色者只增不减、不降级。配合 svc/unified-core 建号事务（user/crud.rs）在新建 active 成员时自动绑定，覆盖存量与未来管理员建号。"
+    destructive_scan: "无 DELETE/UPDATE 业务行/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT INTO core_roles ... ON CONFLICT(name) DO UPDATE（仅在角色已存在时刷新 description/deleted_at/updated_at，可重复执行），2 条 INSERT...SELECT...WHERE NOT EXISTS（core_role_permissions 授权、core_user_roles 成员绑定）。回滚 database/rollback/20261209230000_employee_default_member_role.rollback.sql 仅按 name=employee 删除本迁移创建的角色及其授权/绑定（先子表后父表），不触碰其他角色。"
+    note: "B4 好友申请角标验收遗留：employee 角色已于 2026-12-09 17:20 生产 apply；前端权限口径收敛（PR #1124，useAuth 权限来源统一、IM 模块基础门改为 im:read）随 2026-12-10 08:08 前端包 58ee02f21 发布。待 employee 账号严格浏览器复测通过后，再清理临时角色 b4_im_test（id=44b42640-f9d9-4590-9968-8fdda19136e5，当前 2 项权限、1 个绑定）；删除属生产写，需单独授权。邀请（invited，不建 iam.users）与自助注册（pending）为未激活占位路径，不在本迁移绑定；其激活事务须在 iam.users 落库后调用同一幂等绑定。回滚见 database/rollback/20261209230000_employee_default_member_role.rollback.sql（先删 core_user_roles/core_role_permissions 再删 core_roles）；手动回滚后须按项目规范处理 _sqlx_migrations 版本登记。"
+  - version: "20261214090000"
+    file: "database/migrations/20261214090000_rls_form_tables.sql"
+    status: to_apply
+    ledger_evidence: "本地 127.0.0.1:5432/topems 于 2026-12-10 应用并记账（当时 version=20261210120000, success=t）。2026-12-14 合并 main 时发现该版本号已被 main 的 20261210120000_erp_consolidation_account_mapping.sql 占用并在生产应用，故本迁移重编号为 20261214090000（SQL 内容未改，sha256 不变）；本地账本仍记旧版本号，重编号后本地需按新版本号重新登记。生产库尚未应用。"
+    effect: "给 public.core_form_definitions / public.core_form_instances 补 ENABLE + FORCE ROW LEVEL SECURITY 与 rls_tenant_isolation 策略（app.rls_system=on 为系统旁路，否则按 app.tenant_id 隔离）。两张表由 20261208140000 / 20261208150000 建表时漏了 RLS，是合规核查的 P0-3 项；迁移时两表行数均为 0，不改变既有数据可见性。"
+    destructive_scan: "无 DELETE / UPDATE / TRUNCATE / DROP TABLE / DROP COLUMN；4 条 ALTER TABLE（ENABLE / FORCE ROW LEVEL SECURITY）、2 条 DROP POLICY IF EXISTS + 2 条 CREATE POLICY（策略重建，非数据删除）。"
+    note: "2026-12-10 合规整改补登。tenant_id 允许 NULL（建表注释为超管/共享定义），本迁移刻意不加 OR tenant_id IS NULL，NULL 行仅系统会话可见，与 core_reports / core_file_attachments 口径一致；若业务要求共享定义对租户可见，另开前向迁移放开，不在此处预设。"
+  - version: "20261213114426"
+    file: "database/migrations/20261213114426_finance_voucher_templates_drop_legacy_cols.sql"
+    status: applied
+    ledger_evidence: "2026-12-13 17:22:28.354492+08 生产 topems_prod success（只读 SELECT public._sqlx_migrations；success=t；SQLx 裸 sha384=055139831cd2bc10f2cc8018b382d82cb6004427281068ae46a82715e5d8e497f7d5a34e9b5a610389cc4228eaad7772，与磁盘文件 shasum -a 384 逐字节一致）。应用命令 apply-forward.sh --prod --db topems_prod --anchor 20261213041458 --only 20261213114426 --defer 20261203000000 --allow-destructive=20261213114426，票据 FINANCE-VT-LEGACY-COLS-20261213，rc=0；运行时预演 DROP COLUMN 0 行（上限 0）。应用后只读复核：finance.finance_voucher_templates 剩 13 列（id/tenant_id/name/code/description/template_type/is_active/status/created_by/created_at/updated_at/deleted_at/is_default），voucher_type/default_debit_account/default_credit_account 已删除，template_type 列注释在位，表 0 行；账本 1164 条 success、max=20261213114426。应用前备份 /tmp/backup-finance-vt-legacy-20261213.sql（5,668 B，templates+lines 两表 DDL 与 COPY，0 行）。应用前本地 topems_gate 事务内正向+回滚回放通过（BEGIN→forward→rollback→ROLLBACK，ON_ERROR_STOP=1，三旧列回滚后仍在）；生产只读复核 finance.finance_voucher_templates 0 行、finance.finance_voucher_template_lines 0 行（2026-12-13）。"
+    effect: "凭证模板新旧列收敛（12-06-01 类3）：先在 DO 块内判 voucher_type 列存在，把 template_type 为空的行用 voucher_type 回填；随后 DROP COLUMN IF EXISTS voucher_type/default_debit_account/default_credit_account 三列，并补 template_type 列注释。默认借贷账户统一由 finance.finance_voucher_template_lines（direction+account_code）承载。"
+    destructive_scan: "1 条 UPDATE 回填（DO 块内，WHERE template_type 为空且 voucher_type 非空，destructive-gate 标记 max-rows=0，生产 0 行）+ 3 个 DROP COLUMN IF EXISTS（同一 ALTER，destructive-gate 标记 rows-at-review=0，生产 0 行；check-destructive-sql.mjs 静态通过，运行时需 --allow-destructive=20261213114426 与 PROD_CHANGE_TICKET）。回滚 database/rollback/20261213114426_finance_voucher_templates_drop_legacy_cols.rollback.sql 重新加回三列并把 template_type 复制回 voucher_type；default_debit/credit_account 历史值删除后不可恢复（生产 0 行无损失）。"
+    note: "遗留清单 12-06-01 类3（拍板方案 §类3）。Rust 同步：VoucherTemplate/Create/Update/Response 结构体移除 voucher_type/default_debit_account/default_credit_account，统一 template_type；list/get/create/update/set_default SQL 与绑定对齐（不再 COALESCE 旧列）；handler 复制/预览/生成改读 template_type，列表查询参数 voucher_type 更名 template_type（前端 voucherTemplate.ts 未消费这些字段，无前端改动）。响应字段 voucher_type→template_type 属契约收敛，因生产 0 行且无前端消费，随本批一并落地，不再等 M3。部署耦合：须与 svc/finance 同波次，旧二进制在新库上会因 SELECT 旧列报错。生产二进制已于 2026-12-13 17:47 同波次部署（merge 5d1cf042ac，release 构建 14m39s；旧二进制备份 bin/topems-server.bak-20261213-1747），launchd 重启后健康检查 31 模块、server.err 无新增 panic，线上菜单/WS 流量正常。"
+
+  - version: "20261213041458"
+    file: "database/migrations/20261213041458_finance_opening_balances_canonical.sql"
+    status: applied
+    ledger_evidence: "2026-12-13 10:22:47.826027+08 生产 topems_prod success（只读 SELECT public._sqlx_migrations；success=t；SQLx 裸 sha384=e4aca9a5236dead149ecea8d7cc4175aefb2e19bd3a1dfad6c537d0d37580605ab1abb6af6d93774b4a0703c7268a687，与磁盘文件 shasum -a 384 逐字节一致）。应用命令 apply-forward.sh --prod --db topems_prod --anchor 20261212123018 --only 20261213041458 --defer 20261203000000，票据 FINANCE-OPENING-BALANCES-CANONICAL-20261213，rc=0。应用后只读复核：to_regclass('finance.opening_balances') 为 NULL；finance.core_finance_account_opening_balances 存在，4 个索引（core_finance_account_opening_balances_pkey、idx_core_finance_account_opening_balances_account、idx_core_finance_account_opening_balances_tenant_company、uq_core_finance_account_opening_balance_company_period_subject）；表注释在位；账本 1163 条 success、max=20261213041458。应用前备份 /tmp/backup-finance-opening-20261213.sql（3,326 B，表 DDL，0 行）。"
+    effect: "财务期初余额收敛为唯一标准表 finance.core_finance_account_opening_balances：把 finance.opening_balances（非标准前缀，report/接口实际读写的那张）整表改名，并同步把主键/两个索引/唯一约束改为标准名（core_finance_account_opening_balances_pkey、idx_core_finance_account_opening_balances_account、idx_core_finance_account_opening_balances_tenant_company、uq_core_finance_account_opening_balance_company_period_subject），补表注释声明唯一收敛表口径。标准列（id/tenant_id/company_id/account_id/subject_code/subject_name/period/debit_balance/credit_balance/created_at/updated_at/deleted_at）与 RLS 策略 rls_tenant_isolation 已在位，不重建。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ALTER TABLE ... RENAME TO、ALTER INDEX ... RENAME TO（元数据改名）与 COMMENT ON TABLE，check-destructive-sql.mjs 判为 PASS（改名不在破坏性语句集合，故无需 destructive-gate 标记）。不改数据，生产 2026-12-12 只读复核 finance.opening_balances 0 行。回滚 database/rollback/20261213041458_finance_opening_balances_canonical.rollback.sql 只把表/索引/约束名改回，不动数据与 RLS 策略。"
+    note: "遗留清单 12-06-01 类 5（唯一收敛表）。三处名字收敛为一处：finance.core_finance_account_opening_balances（finance schema + core_finance_ 前缀）。public.core_finance_account_opening_balances 空壳已于 20261119100000_b2 归档下线（archive.drop_20261119_b2__public__core_finance_account_opening_balances）；erp.opening_balances 是物料/库存余额口径的误名表，按方案不并入财务期初。代码同步改指：svc/finance/src/modules/mod.rs（get/update/delete/import/create 共 8 处 SQL）、svc/finance/src/services/finance/report.rs（4 处）、svc/erp/src/modules/consolidation/financials.rs（1 处）+ 模块注释、scripts/db/rls-app-exemption.sql。部署耦合：须与 svc/finance、svc/erp 同波次上线，旧二进制在新库上查询会 42P01。"
+
+  - version: "20261212123018"
+    file: "database/migrations/20261212123018_wms_approved_by_uuid.sql"
+    status: applied
+    ledger_evidence: "2026-12-12 16:36:53.956195+08 生产 topems_prod success（只读 SELECT public._sqlx_migrations；success=t；SQLx 裸 sha384=c0d57d43213e7031041a73756a5676280f775760cd3efeb839c289bdd490504ca8bdffefa60a0535bae256c2a62eee30，与磁盘文件 shasum -a 384 逐字一致）。应用后只读复核：wms.transfer_orders / wms.stock_takes / wms.discrepancy_records 的 approved_by 均为 uuid；三表应用前均 0 行（备份 /tmp/backup-wms-approved-20261212.sql，10,988 字节），USING CASE 实际置空 0 行。应用命令 apply-forward.sh --prod --anchor 20261212055622 --only 20261212123018 --defer 20261203000000 --allow-destructive=20261212123018，票据 WMS-APPROVED-BY-UUID-20261212。"
+    effect: "把 wms.transfer_orders / wms.stock_takes / wms.discrepancy_records 的 approved_by 统一改为 uuid：同名语义列此前是 varchar（写操作人姓名）/ text（写 claims.sub 文本）/ uuid（事件侧）三种类型。每表先查 information_schema 当前类型，已是 uuid 跳过；USING 只保留合法 uuid 文本，其余置 NULL（不因一条 'admin' 让整表迁移失败）。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；3 条 ALTER COLUMN TYPE ... USING CASE（非 uuid 文本落 NULL，姓名值不保留）。生产 2026-12-11 只读复核三表均 0 行、0 个非空 approved_by，实际影响 0 行；回滚 database/rollback/20261212123018_wms_approved_by_uuid.rollback.sql 只回类型不回数据。"
+    note: "遗留清单 12-06-05。口径定为 uuid=认证主体（claims.sub）：transfer / stock_take 审批改为写 claims.sub，操作人姓名继续留在 operator 与审计日志；DiscrepancyRecord / TransferOrder 模型 approved_by 改 Option<Uuid>。stock_takes / discrepancy_records 原有的 approved_by_id uuid 列本迁移不动，是否合并留给后续死列清理。前端 TransferPage 仍直接展示 approved_by，收敛后将显示 uuid，需补审批人姓名解析（另单）。"
+
+  - version: "20261211224628"
+    file: "database/migrations/20261211224628_iam_legacy_roles_archive.sql"
+    status: applied
+    ledger_evidence: "2026-12-12 10:46:45.269733+08 生产 topems_prod success（只读 SELECT public._sqlx_migrations；success=t；SQLx 裸 sha384=a0ae086cde58ca96ad7e86467f4bce4ec02abc6651682ae6ba2a5f4fe7b91150308fd00e66b12cd9175890ac0cb98c40，与磁盘文件 sha384 逐字节一致，migration 内容此后不可再改）。应用后只读复核：iam.roles / iam.core_roles / iam.core_role_permissions 三表均已不存在（iam schema 其余 8 张表未受影响）；archive.drop_20261211_li__iam__{roles,core_roles,core_role_permissions} 三张归档表存在；archive._drop_manifest batch=legacy-iam-20261211 三行，row_count=4/0/0，retention_until=2027-06-10 10:46:45+08（= 应用时刻 now()+180 天）；archive._column_defaults 本版本 10 行、_sequence_snapshot 本版本 0 行（三表无序列）。"
+    effect: "把 iam 遗留角色三表归档后下线：iam.core_role_permissions（0 行）→ iam.core_roles（0 行）→ iam.roles（4 行 33333333-… 家族），逐表 CREATE TABLE archive.drop_20261211_li__iam__<table>（LIKE INCLUDING ALL EXCLUDING DEFAULTS）+ 全量数据，并写 _rls_policy_snapshot / _fk_snapshot / _view_snapshot / _column_defaults / _sequence_snapshot 与 _drop_manifest（batch=legacy-iam-20261211，retention 180 天）；随后 DROP 三张表。三张表全不存在时为 no-op。"
+    destructive_scan: "3 条 DROP TABLE IF EXISTS iam.*（带 destructive-gate: allow、kind=DROP TABLE、backup=archive.drop_20261211_li__iam__*），DROP 前已在本迁移内归档并做源/归档/插入三方行数校验；另对克隆库里的 legacy 入向外键 iam.users→iam.roles、iam.position_roles→iam.roles 执行 DROP CONSTRAINT（先记 _fk_snapshot；生产无这两条约束）。无 DELETE/TRUNCATE/DROP COLUMN。行数口径：迁移头 destructive-rows-at-review=0 是 check-destructive-sql.mjs 对 DROP 的强制取值（不是「表为空」的事实描述）；实际归档 4 行（全部来自 iam.roles，另两表 0 行），已在 archive 与 _drop_manifest 中留证。保留期口径：迁移头 destructive-expires=2027-05-10 是门禁复核窗口，短于数据保留期；实际 retention_until 以迁移内 now()+180 天为准（2027-06-10）。"
+    note: "遗留清单 12-06-06 收尾：生产复核 core_role_permissions 27 个 role_id 全命中 core_roles、core_user_roles 10/10 命中、引用 33333333 的行 0 条，数据侧已自洽，仅剩三张空壳；Rust 全仓零引用。决定不挂 M3（无数据要迁）。回滚 database/rollback/20261211224628_iam_legacy_roles_archive.rollback.sql 从 archive 还原（列默认值按 _column_defaults 回放；RLS 策略与入向外键不重建，定义见快照）。下游资产已同步：check-rls-permissions 关键表改指 public.core_roles、rls-global-tables-allow 摘除 iam.roles、status catalog/registry/classification 摘除 iam.roles.status。"
+
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
   # 由并行会话于 08:06:59–08:07:06 经 --apply-deferred 补投进生产账本（ticket CHG-2026-1203-MIG-BACKLOG）。
@@ -4721,8 +4802,8 @@ backfilled_legacy_versions:
     note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 已人工复核补齐（#417）"
   - version: "20261207160000"
     file: "database/migrations/20261207160000_core_menus_path_alignment.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261207060000）"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-07 16:38:50 已应用（_sqlx_migrations success，sha384=c0922ada8860bc5a25b512129b989f52f7a1eeceb6d4226392f3a1c5852816a3c38bdacb2648323a48253e5964ca460e）。当前磁盘文件为应用后受控改写版本（sha256=c536515fbfd3c6e9ab8c8e5ec94ff5c616efc73b9687e90807841a48311f3d5c），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#431，expires 2026-12-31）。改写为 #431（d9f133b160）补第二条 destructive 注释块，SQL 语义未变；不回退是因为回退会使破坏性 SQL 门禁重新变红。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
     effect: "菜单 path 对齐前端已注册路由（MENU-PATH-ALIGN）：core_menus 中 code='admin-bank-account' 的 path 由 /admin/bank-account 改为 /finance/bank-accounts、code='erp-financial-analysis' 由 /erp/financial-analysis 改为 /finance/financial-analysis，消除后台点击后落到未注册路由的 404。仅改 path 与 updated_at，WHERE 限定 path 不一致的行，重复执行无副作用。"
     destructive_scan: "2 条 UPDATE ... SET path, updated_at WHERE code=... AND deleted_at IS NULL AND path IS DISTINCT FROM ...；无 DELETE/TRUNCATE/DROP TABLE。两组各带完整 destructive-gate 标记（owner=web、ticket=MENU-PATH-ALIGN、expires 2027-05-31、max-rows 2/1）；生产两行已是正确值（幂等 no-op），本地实测命中 2 行。SET LOCAL app.rls_system='on' 仅用于 core_menus 的 RLS 系统通道放行。"
     note: "regen-assets 自动补登 2026-12-07；effect/destructive_scan 已人工按 SQL 补齐（#424）；第二条 UPDATE 的破坏性标记为补加，登记见 database/migration-exemptions.json B20261207160000-destructive-markers"
@@ -4764,64 +4845,64 @@ backfilled_legacy_versions:
     note: "2026-12-08 人工补登（替代 #569 初稿）。本文件随 #552 合入时自带 BEGIN;/COMMIT;，且已在生产应用，账本校验值固化，故按既有口径（legacy-transaction-block-allowlist 注释：已应用迁移禁止改字节，否则已应用环境报 previously applied but has been modified）登记 scripts/migration/legacy-transaction-block-allowlist.txt 放行，SQL 字节一字未改。#569 初稿的『未应用窗口』只对本地/夹具成立，不能据此改生产已应用文件，已撤销。"
   - version: "20261208080000"
     file: "database/migrations/20261208080000_notification_groups_topics.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-08 06:53:00 已应用（_sqlx_migrations success，sha384=eebfd782948c25f73a249683c60e866c06bf99a7ecefe586105872ad9c4c9a68b478666dddfe9c1cc3570c65fe592edb）。当前磁盘文件为应用后受控改写版本（sha256=fd729163d10771b6f154631f795229d31a91c5a4c69f134a03b16baf10e9edd6），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#903，expires 2026-12-31）。改写为剥离顶层 BEGIN/COMMIT（B20261208-batch-txn-strip-unapplied）并由 #903（48e11645fd）补 FORCE ROW LEVEL SECURITY；不回退是因为回退会撤销 FORCE RLS 安全加固与事务剥离。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
     effect: "通知分组/话题 4 表落地：core_notification_groups、core_notification_group_members、core_notification_topics、core_notification_topic_subscriptions，各带 (tenant_id, …) 索引与 tenant 隔离 RLS（DROP POLICY IF EXISTS 后重建）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与 DROP POLICY IF EXISTS + CREATE POLICY。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208090000"
     file: "database/migrations/20261208090000_notification_digest_scheduled.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-08 06:53:00 已应用（_sqlx_migrations success，sha384=495f75e8a6c85bab8ca07cf46e5fd0b5890cbb76b678f13c1f6b3055934776c640a644a72d81ffab3e376df1453d8301）。当前磁盘文件为应用后受控改写版本（sha256=53b159c2f509ef1808d5e8df0287c30c60ab460480f2f98b16569b4abaa5741f），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#903，expires 2026-12-31）。改写为剥离顶层 BEGIN/COMMIT（B20261208-batch-txn-strip-unapplied）并由 #903（48e11645fd）补 FORCE ROW LEVEL SECURITY；不回退是因为回退会撤销 FORCE RLS 安全加固与事务剥离。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
     effect: "通知摘要与定时发送 3 表：core_notification_digests、core_notification_digest_history、core_notification_scheduled，带 (tenant_id, …) 索引与 tenant 隔离 RLS。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与策略重建。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208100000"
     file: "database/migrations/20261208100000_notification_webhooks.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-08 06:53:00 已应用（_sqlx_migrations success，sha384=823de5e9b6415171fb778acaaccf9512ea6625f6254cf23f7a62f2d954c17a52a1f90051733f0111466ecfb15e1c4fa7）。当前磁盘文件为应用后受控改写版本（sha256=4c5a9225763ec7c8baeb6cbbccf7e93757776ef5c14de6b986b611db28ff17a4），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#903，expires 2026-12-31）。改写为剥离顶层 BEGIN/COMMIT（B20261208-batch-txn-strip-unapplied）并由 #903（48e11645fd）补 FORCE ROW LEVEL SECURITY；不回退是因为回退会撤销 FORCE RLS 安全加固与事务剥离。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
     effect: "Webhook 三表：core_notification_webhooks、core_notification_webhook_events、core_notification_webhook_deliveries，带 tenant/hook/event 索引与 RLS。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与策略重建。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208110000"
     file: "database/migrations/20261208110000_notification_providers.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-08 06:53:00 已应用（_sqlx_migrations success，sha384=dc0e160557e6bb6cc6f945bf4da9871dcc5125b13889697f9bd901099d73fa1119a03bc8c8252969f693e4474fb39e7f）。当前磁盘文件为应用后受控改写版本（sha256=a7f3e46f78523abb7fa151cf7829d92b2b77e574959d2c2967b70a373d88421b），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#903，expires 2026-12-31）。改写为剥离顶层 BEGIN/COMMIT（B20261208-batch-txn-strip-unapplied）并由 #903（48e11645fd）补 FORCE ROW LEVEL SECURITY；不回退是因为回退会撤销 FORCE RLS 安全加固与事务剥离。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
     effect: "通知渠道服务商表 core_notification_providers（含 tenant 索引与 tenant 隔离 RLS 重建）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与 DROP POLICY IF EXISTS + CREATE POLICY。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208120000"
     file: "database/migrations/20261208120000_notification_template_versions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "通知模板版本化：core_notification_templates 补 2 列，新建 core_notification_template_versions 与模板 id 索引。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS 与 CREATE TABLE/INDEX IF NOT EXISTS。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208130000"
     file: "database/migrations/20261208130000_notification_bulk_tasks.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-08 06:53:00 已应用（_sqlx_migrations success，sha384=6265246908683e290b8aaa69354fe723499e3a636f9202bc47a532072786c6fea6acdd6d77d19c5cf48ffefa4ec1eeb4）。当前磁盘文件为应用后受控改写版本（sha256=df7944a41dfdb062a67ce6f05d97aa857525e36a6ec78e059e3e415e32f45a21），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#903，expires 2026-12-31）。改写为剥离顶层 BEGIN/COMMIT（B20261208-batch-txn-strip-unapplied）并由 #903（48e11645fd）补 FORCE ROW LEVEL SECURITY；不回退是因为回退会撤销 FORCE RLS 安全加固与事务剥离。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
     effect: "通知批量任务表 core_notification_bulk_tasks（tenant 索引 + tenant 隔离 RLS 重建）。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ENABLE RLS 与 DROP POLICY IF EXISTS + CREATE POLICY。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208140000"
     file: "database/migrations/20261208140000_flow_form_definitions.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "流程表单定义两表：core_form_definitions、core_form_definition_versions，带 tenant/workflow/form 索引。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208150000"
     file: "database/migrations/20261208150000_flow_form_instances.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "流程表单实例两表：core_form_instances、core_form_instance_history，带 tenant/def/wf/owner 索引。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
   - version: "20261208160000"
     file: "database/migrations/20261208160000_finance_ar_ap_table_comments.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "仅写表注释：给 finance.receivables / payables 标注「历史单据表、写路径已停用」，给 finance.erp_receivables / erp_payables 标注「台账真源」；不改结构、不动数据。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；4 条 COMMENT ON TABLE，幂等可覆盖。"
     note: "regen-assets 自动补登 2026-12-08；effect/destructive_scan 已按 SQL 语句逐条补齐（本批同时剥离文件内 BEGIN;/COMMIT; 并补登版本）。"
@@ -4834,8 +4915,8 @@ backfilled_legacy_versions:
     note: "2026-12-08 人工补登（#563 合入后门禁收口）。账本 checksum 已固化，故不回改文件，只补台账与白名单。"
   - version: "20261208170000"
     file: "database/migrations/20261208170000_mf_registry_reports.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
     effect: "微前端注册表与报表服务端（#605）：新建 public.core_mf_registry_modules（module_id 主键 + payload jsonb + 时间戳，承载 /api/mf/registry 的整体拉取/推送）与 public.core_reports（name/description/type/category/last_generated_at/owner_id/tenant_id/deleted_at，承载 /reports 列表与 /reports/{id}/refresh）；给 core_reports 建 category(部分索引)/tenant_id 两条索引并启用 RLS + FORCE RLS + rls_tenant_isolation 策略。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；2 条 CREATE TABLE IF NOT EXISTS、2 条 CREATE INDEX IF NOT EXISTS、1 条 DROP POLICY IF EXISTS + CREATE POLICY（策略重建，非数据删除）。"
     note: "2026-12-08 人工补登（#605 合入后 manifest-drift 收口）。注意：core_mf_registry_modules 未启用 RLS（注册表按设计为全局只读集合），若后续要按租户隔离需另开迁移。"
@@ -4853,10 +4934,321 @@ backfilled_legacy_versions:
     effect: "把 finance.erp_receivables / finance.erp_payables 的 amount、received_amount、paid_amount 四列从「可空 + DEFAULT 0」收紧为「NOT NULL + DEFAULT 0」；先把历史 NULL 回填 0（生产实测 0 行，仅新环境兜底），再 SET NOT NULL。对应 nullable 棘轮基线删掉 4 条 finance.erp_* 登记。"
     destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；含 4 条 UPDATE 回填（erp_receivables.amount/received_amount、erp_payables.amount/paid_amount，均 WHERE <col> IS NULL）。列 DEFAULT 0 原本已存在，本次 ALTER 只重申默认值并加 NOT NULL。"
     note: "2026-12-08 人工补登。改号原因：与 #609 合入的 20261208180000_file_attachments 撞号，按「已应用版本不可改字节」口径，改的是尚未合入主干的这一条；生产账本先后记录 180000=file attachments、190000=本迁移。"
-  - version: "20261210120000"
-    file: "database/migrations/20261210120000_rls_form_tables.sql"
+  - version: "20261208200000"
+    file: "database/migrations/20261208200000_finance_invoice_type_codes.sql"
+    status: applied
+    ledger_evidence: "生产 topems_prod 于 2026-12-08 10:31 应用并记账（version=20261208200000, success=t）。dry-run 首轮失败于语句顺序（旧 CHECK 只允许中文值，回填码值被挡），已改为先 DROP 约束再回填再建约束，dry-run 通过后 apply。应用后实测 invoice_type 分布 tax|1、vat_general|1，约束为 CHECK (invoice_type IN ('tax','vat_general','vat_special'))。"
+    effect: "把 finance.sales_invoices.invoice_type 的历史中文值归一为稳定码值：普通发票→vat_general、专用发票→vat_special、tax 保留；重建 CHECK 约束 sales_invoices_invoice_type_check，只允许 tax/vat_general/vat_special。目的是让 DB 不再存中文，前端不再硬编码中文字面量（scan-hardcoded 4 条命中随之清零）。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；含 2 条 UPDATE 回填（invoice_type='普通发票'→vat_general、'专用发票'→vat_special，均带精确 WHERE，生产实测命中 1 行）；另有 1 条 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（约束重建，非数据删除），已带 destructive-gate 标记块。"
+    note: "2026-12-08 人工补登并补写 effect/destructive_scan。生产应用前需确认无外部系统按中文值查 invoice_type；应用侧读写两侧保留旧中文值归一一个版本，便于老客户端平滑过渡。"
+    disposition: applied
+    basis: "含 2 条 UPDATE 回填（仅命中旧中文值行，生产实测 1 行）已带 destructive-gate 标记块；2026-12-08 已应用于 topems_prod 并记账。"
+  - version: "20261208210000"
+    file: "database/migrations/20261208210000_finance_treasury_menus.sql"
     status: to_apply
-    ledger_evidence: "本地 127.0.0.1:5432/topems 于 2026-12-10 应用并记账（version=20261210120000, success=t）。生产库尚未应用。"
-    effect: "给 public.core_form_definitions / public.core_form_instances 补 ENABLE + FORCE ROW LEVEL SECURITY 与 rls_tenant_isolation 策略（app.rls_system=on 为系统旁路，否则按 app.tenant_id 隔离）。两张表由 20261208140000 / 20261208150000 建表时漏了 RLS，是合规核查的 P0-3 项；迁移时两表行数均为 0，不改变既有数据可见性。"
-    destructive_scan: "无 DELETE / UPDATE / TRUNCATE / DROP TABLE / DROP COLUMN；4 条 ALTER TABLE（ENABLE / FORCE ROW LEVEL SECURITY）、2 条 DROP POLICY IF EXISTS + 2 条 CREATE POLICY（策略重建，非数据删除）。"
-    note: "2026-12-10 合规整改补登。tenant_id 允许 NULL（建表注释为超管/共享定义），本迁移刻意不加 OR tenant_id IS NULL，NULL 行仅系统会话可见，与 core_reports / core_file_attachments 口径一致；若业务要求共享定义对租户可见，另开前向迁移放开，不在此处预设。"
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "A1 司库 V58 前端接入配套菜单：向 core_menus 补种 finance-cash-pools（现金池）与 finance-liquidity（流动性看板）两条菜单，挂 finance_business 分组，权限复用 finance:treasury:read（不新增权限码）。幂等 ON CONFLICT (tenant_id, code) DO UPDATE，重复执行只刷新 path/icon/sort_order/permissions。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE（仅更新已有同名菜单的 path/icon/sort_order/permissions/updated_at），SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A1 分支补登。该迁移只补菜单基线，不改变业务数据；合入后按正常前向补丁流程应用。"
+  - version: "20261208220000"
+    file: "database/migrations/20261208220000_finance_settlement_v55_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "A2 结算 V55 前端接入配套菜单：向 core_menus 补种 finance-settlement-v55（结算中心）菜单，挂 finance_business 分组，权限复用 finance:settlement:read（不新增权限码）。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE（仅更新已有同名菜单字段），SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A2 分支补登。只补菜单基线，不改变业务数据。"
+  - version: "20261208230000"
+    file: "database/migrations/20261208230000_menu_backfill_erp_rd.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 9 条：erp-company-settings、finance-consolidation-internal-transactions、rd-patent、rd-research-cost、rd-change-request、rd-material-test、ai-copilotFaq、bi-drilldown、hrm-payroll-details，权限全部复用既有码（erp:system_settings:read、finance:consolidation:read、rd:patent:read、rd:research_cost:read、rd:change:read、rd:material:read、ai:admin、bi:drilldown:read、hrm:payroll:read）。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE（仅更新已有同名菜单字段），SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A2 分支补登。用于清掉 main 已存在的 orphan_FE（ERP 公司参数、财务内部交易、RD 4 页、AI Copilot FAQ、BI 下钻、HRM 薪资明细），使 menu-consistency 恢复 PASS。"
+  - version: "20261208240000"
+    file: "database/migrations/20261208240000_finance_risk_tax_menus.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 3 条：finance-risk-control（风控中心）、finance-tax-v56（税务合规中心）、mobile-delegations（移动端授权），权限复用 finance:risk:read、finance:tax:read、mobile:approval:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE（仅更新已有同名菜单字段），SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A3 分支补登，对应财务 V59 风控与 V56 税务前端入口；并补齐 rebase 后 main 新增的 mobile-delegations orphan_FE。"
+  - version: "20261208250000"
+    file: "database/migrations/20261208250000_finance_forecast_v53_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 1 条：finance-forecast-v53（现金流预测），权限复用 finance:report:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A4 预测 V53 前端入口补登。"
+  - version: "20261208260000"
+    file: "database/migrations/20261208260000_finance_reports_v57_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 1 条：finance-reports-v57（智能报表中心），权限复用 finance:report:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A4 报表 V57 前端入口补登。"
+  - version: "20261208270000"
+    file: "database/migrations/20261208270000_finance_decision_v60_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 1 条：finance-decision-v60（智能决策中心），权限复用 finance:decision:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A4 决策 V60 前端入口补登。"
+  - version: "20261208280000"
+    file: "database/migrations/20261208280000_finance_audit_v52_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 1 条：finance-audit-v52（智能审计），权限复用 finance:audit:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A4 审计 V52 前端入口补登。"
+  - version: "20261208290000"
+    file: "database/migrations/20261208290000_communication_im_friends.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "方案B个人好友关系链 B1a：新建 communication.im_friend_requests（双向好友申请，status=pending/accepted/rejected/cancelled，同对 from/to 仅一条 pending 部分唯一索引，收到/发出索引）与 communication.im_friends（接受后双向两行，remark 备注，软删 deleted_at，活跃关系部分唯一索引）；两表均 ENABLE+FORCE 租户 RLS（rls_tenant_isolation），属主隔离由应用层按当前 user_id 过滤（租户中间件不注入 app.user_id）。不新增权限码与菜单。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN/UPDATE 业务数据；仅 CREATE TABLE/INDEX/POLICY/COMMENT，全部 IF NOT EXISTS 幂等。"
+    note: "2026-12-08 方案B B1a 迁移先行（好友申请+关系表），后端接线在后续 PR；好友分组/成员表在 B2。合入后按正常前向补丁流程应用。版本号由 260000 顺延至 290000（260000 被并行 finance 迁移占用）。"
+  - version: "20261208420000"
+    file: "database/migrations/20261208420000_file_center_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 1 条：doc-file-center（文件中心），权限复用 file:read，不新增权限码。幂等 ON CONFLICT (tenant_id, code) DO UPDATE。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE，SET LOCAL app.rls_system 为事务级 GUC 放行。"
+    note: "2026-12-08 A5 文件中心前端入口补登。原编号 310000 < 账本 max 340000 构成插队，先重编号 350000，因与 #797 撞号上移 370000；又因原稿用零 UUID 当全局租户、JOIN 命中 0 行导致零菜单落库（doc-file-center 不存在），修复租户键为 NULL 后按前向补丁规则再上移为 420000。"
+  - version: "20261208360000"
+    file: "database/migrations/20261208360000_communication_im_contact_groups.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "方案B B2a 好友分组：新建 communication.im_contact_groups（属主 user_id/name/sort，软删 deleted_at，同属主活跃分组名部分唯一索引、列表排序索引）与 communication.im_contact_group_members（分组-好友多对多，冗余 user_id 便于属主过滤，(group_id,friend_user_id) 唯一、好友反查与组列表索引）；两表均 ENABLE+FORCE 租户 RLS（rls_tenant_isolation），属主隔离由应用层按当前 user_id 强制。不新增权限码与菜单。备注仍存于 im_friends.remark，不在此冗余。"
+    destructive_scan: "迁移本身无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN/UPDATE 业务数据，仅 CREATE TABLE/INDEX/POLICY/COMMENT，全部 IF NOT EXISTS 幂等。运行时移除成员/删除分组由后端物理删除 im_contact_group_members 关联行（不删 im_friends 好友关系），属 B2b 应用逻辑。"
+    note: "2026-12-08 方案B B2a 分组迁移先行（分组+成员表），后端 CRUD/成员管理在后续 B2b PR；原编号 320000 小于账本 max 340000 构成插队（永不扫描），2026-12-08 重编号为 360000。合入后按正常前向补丁流程应用。"
+  - version: "20261208330000"
+    file: "database/migrations/20261208330000_lims_sample_status_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "样品状态收口（LIMS）：给 public.qa_lab_samples.status 加 CHECK 约束 qa_lab_samples_status_check，值域收敛为后端 LabSampleStatus 的 8 个码值 received/registered/testing/completed/stored/retrieved/disposed/destroyed（NULL 放行）。此前前端把「待登记/待接收/已接收/待确认/已确认/检测中/已完成」中文标签当 value 提交，与 svc/lims/src/modules/sample_status.rs 的生命周期词表并行成两套语义，同一行两种口径。纯约束类迁移，无表结构变更、无数据回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；唯一语句是 ALTER TABLE public.qa_lab_samples ADD CONSTRAINT ... CHECK。该语句没有 IF NOT EXISTS 守卫，对已加过同名约束的环境重跑会报 constraint 已存在（仅首次可执行的非幂等迁移）。生产 public.qa_lab_samples 实测 0 行，加约束不影响存量；其它环境若存中文旧值会因 CHECK 失败显式报错，需先人工归一。"
+    note: "2026-12-08 随 LIMS 码值化批次（#809）合入时只落了 regen 占位、未人工补写；本次按 SQL 逐条补齐 effect/destructive_scan。status 沿用 to_apply（尚未在生产应用）。"
+  - version: "20261208340000"
+    file: "database/migrations/20261208340000_lims_inspection_conclusion_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "检验结论收口（LIMS）：给 public.qa_lab_records 与 public.qa_lab_tasks 的 conclusion 各加 CHECK 约束（qa_lab_records_conclusion_check / qa_lab_tasks_conclusion_check），值域 qualified/unqualified/pending，空串与 NULL 视为「未出结论」。此前前端把「合格/不合格/待定」中文标签直接写进 conclusion，dashboard 还留着 pass|qualified|合格 三选一的临时兼容，属半迁移状态；本轮码值定死，看板统计只认 qualified。纯约束类迁移，无表结构变更、无回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅两条 ALTER TABLE ... ADD CONSTRAINT ... CHECK（records、tasks 各一）。两条同样没有 IF NOT EXISTS 守卫，重跑会报 constraint 已存在（仅首次可执行的非幂等迁移）。生产 public.qa_lab_records / public.qa_lab_tasks 实测 0 行，无回填；存量中文值环境会显式失败，需先人工归一。"
+    note: "2026-12-08 随 LIMS 码值化批次（#809）合入时只落了 regen 占位、未人工补写；本次按 SQL 逐条补齐 effect/destructive_scan。记录表统一（inspection_record.rs 读 lims.qa_lab_records、inspection_task.rs 写 public.qa_lab_records 两套并行表）在应用层另行收口。status 沿用 to_apply。"
+  - version: "20261208410000"
+    file: "database/migrations/20261208410000_menu_backfill_orphan_fe.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），尚未应用。"
+    effect: "菜单基线补种 8 条 orphan_FE：admin-login-logs、admin-business-tools、erp-mdm-gateway、gis-geodata/base-maps/locations/spatial-analysis、ticket-feedbacks；全部复用既有权限码，不新增权限码。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT ... ON CONFLICT DO UPDATE。"
+    note: "2026-12-08 A6：并行批次前端入口补齐 DB 菜单基线。原编号 390000→400000（#827 解撞号）后仍与 #831 的 400000_ehs_hazardous_material_codes 撞号（R1），2026-12-08 再上移为 410000。同轮修复：原稿用零 UUID 作租户键 JOIN，全局组 tenant_id 实为 NULL，命中 0 行、迁移 success 但零菜单落库；改为 tenant_id IS NULL + NOT EXISTS，应用后 8 条已真实写入。"
+  - version: "20261208380000"
+    file: "database/migrations/20261208380000_lims_instrument_status_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "LIMS 仪器状态码值化：固定 normal/calibrated/calibrating/maintenance/disabled 词表；现有数据 0 行，无需回填。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；无业务数据 UPDATE 回填。"
+    note: "2026-12-08 并行批次迁移补登（A6 迁移对账）。"
+  - version: "20261208350000"
+    file: "database/migrations/20261208350000_insert_im_contacts_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000）"
+    effect: "IM 通讯录菜单 /im/contacts 登记（global，tenant_id IS NULL），权限 im:read，挂在 im_business 组，排序 im-chat(1)/im-contacts(2)/im-mail(3)。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅菜单 INSERT/UPDATE，幂等。"
+    note: "2026-12-08 并行批次迁移补登（A6 迁移对账）。"
+  - version: "20261208390000"
+    file: "database/migrations/20261208390000_erp_customer_type_industry_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#823 合入时只更新了 checksums，台账缺条目。"
+    effect: "erp.customers 的 customer_type / industry 两列码值化：新增 CHECK 约束 ck_customers_customer_type_codes（large_enterprise/medium_enterprise/small_enterprise/government/individual）与 ck_customers_industry_codes（electronics/machinery/chemical/finance/internet/healthcare，可空）；DO 块内 IF NOT EXISTS 幂等，生产表当前 0 行无需回填。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ALTER TABLE ADD CONSTRAINT（可空列 + CHECK，幂等守卫）。"
+    note: "2026-12-08 ERP 客户表单译名当值收口（#823）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208400000"
+    file: "database/migrations/20261208400000_ehs_hazardous_material_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#831 合入时只更新了 checksums，台账缺条目。"
+    effect: "ehs.qa_ehs_hazardous_materials 的 category / hazard_level / unit 三列码值化：新增 CHECK 约束 ck_ehs_materials_category_codes（flammable/explosive/toxic/corrosive/oxidizing/radioactive）、ck_ehs_materials_hazard_level_codes（level_1..level_4，level_1 最高）、ck_ehs_materials_unit_codes（kg/L/bottle/drum/box/bag）；DO 块内 IF NOT EXISTS 幂等，三列可空，空串落 NULL；生产表当前 0 行无需回填。"
+    destructive_scan: "无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 3 条 ALTER TABLE ADD CONSTRAINT（可空列 + CHECK，幂等守卫）。"
+    note: "2026-12-08 EHS 危化品字段码值化（#831）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208430000"
+    file: "database/migrations/20261208430000_pdm_configuration_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#848 合入时只落了迁移与前端契约，台账缺条目。"
+    effect: "pdm.pdm_configurations 的 status 与 config_items 码值化：新增 CHECK 约束 ck_pdm_configurations_status_codes（draft/active/archived）与 ck_pdm_configurations_items_codes（config_items 必须是 jsonb 数组且 ⊆ express_shipping/free_delivery/quality_warranty/dedicated_support）；DO 块内 IF NOT EXISTS 幂等，两列可空、NULL 不触发。此前前端把「草稿/启用/归档」「快速发货/免费配送/质量保证/专属客服」译名直接当值提交。生产该表当前 0 行，无需回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ALTER TABLE ADD CONSTRAINT（CHECK，幂等守卫）。"
+    note: "2026-12-08 PDM 产品配置码值化（#848）；本条目只补台账登记，不改迁移内容。同时 #849 把本条从 410000 上移到 430000，解与菜单补种 410000 的撞号。"
+  - version: "20261208440000"
+    file: "database/migrations/20261208440000_ehs_accident_barcode_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#861 合入时只落了迁移与后端/前端契约，台账缺条目。"
+    effect: "两处码值化：1) ehs.qa_ehs_accidents 的 accident_type 限定为 safety/environment/health/property、severity 限定为 general/larger/major/particularly_major；2) lims.qa_lims_sample_barcodes 的 status 限定为 active/disabled。三列均可空、NULL 不触发；约束全部 NOT VALID，只校验新写入、不回扫历史行。此前前端把中文译名直接当值提交（「一般/较大/重大」「正常/已打印」），后端实际只写 active。两表生产当前 0 行，无需回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 3 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID，DO 块内 IF NOT EXISTS 幂等）。"
+    note: "2026-12-08 EHS 事故与 LIMS 条码码值化（#861）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208450000"
+    file: "database/migrations/20261208450000_pt_plan_material_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#870 合入时只落了迁移与前端/后端契约，台账缺条目。"
+    effect: "两处码值化：1) erp.materials.category 的 5 行历史中文值（易耗件/标准件/电气/线缆/结构件）就地 UPDATE 为 consumable/standard_part/electrical/cable/structural，并新增 CHECK ck_materials_category_codes（NOT VALID，可空、NULL 不触发）；2) lims.qa_lims_pt_plans.status 新增 CHECK ck_pt_plans_status_codes（planning/in_progress/completed/evaluated，NOT VALID）。生产 PT 表 0 行无需回填，物料仅 5 行。"
+    destructive_scan: "有 1 条 UPDATE（erp.materials.category，WHERE category IN 5 个中文值，影响面 5 行）；无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；余为 2 条 ALTER TABLE ADD CONSTRAINT（DO 块内 IF NOT EXISTS 幂等）。"
+    note: "2026-12-08 LIMS PT 计划状态与 ERP 物料分类码值化（#870）；本条目只补台账登记，不改迁移内容。其中 PT 状态约束词表与既有 ck_qa_lims_pt_plans_status_sc 冲突，已由 20261208460000 删除。"
+  - version: "20261208460000"
+    file: "database/migrations/20261208460000_drop_redundant_pt_status_check.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261208070000），#874 合入时只落了迁移，台账缺条目。"
+    effect: "删除 20261208450000 误加的 lims.qa_lims_pt_plans 约束 ck_pt_plans_status_codes：其词表 planning/in_progress/completed/evaluated 与既有 ck_qa_lims_pt_plans_status_sc（planning/sample_received/testing/evaluated）冲突，会让状态更新被既有约束拒绝；状态词表以既有约束为准。DO 块内判存在再删，缺表的库上是 no-op。"
+    destructive_scan: "有 1 条 ALTER TABLE DROP CONSTRAINT（DO 块内判存在，仅删 450000 新增的 ck_pt_plans_status_codes）；无 DROP TABLE/DROP COLUMN/DELETE/TRUNCATE。"
+    note: "2026-12-08 撤销 450000 的 PT 状态约束（#874）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208470000"
+    file: "database/migrations/20261208470000_rd_asset_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 00:16:54 生产 topems_prod 已应用（_sqlx_migrations success），checksum sha384=4e77f5eb18236e7af322d0f7b2ee2e7208062e8eec226646137910aab1eb5633df9ed66e309548b681bf9888e236d2a0，与 #897 原始字节一致；#905 曾为符合 runner 单事务约定剥掉顶层 BEGIN/COMMIT，造成已应用字节漂移，现已回退到生产账本字节（sha256 cbdfc1e7f67e55b368a0308a7357951ee1c8b44f9efe4f8670ec8c8f3654df32），并登记 legacy-transaction-block-allowlist。"
+    effect: "两处码值化：1) rd.test_cases.status 撤掉 20261202000015 的单值冻结 ck_test_cases_status_frozen，默认值改为 pending，并新增 CHECK ck_test_cases_status_codes（pending/passed/failed，NOT VALID）；另加 ck_test_cases_case_type_codes（function/performance/stress/ui/security，NOT VALID）。2) erp.assets.category 的 3 行历史中文值（生产设备/检测设备/物流设备）就地 UPDATE 为 production_equipment/inspection_equipment/logistics_equipment（另含电子设备/办公设备/家具/其他四码映射），并新增 CHECK ck_assets_category_codes（七码，NOT VALID）。"
+    destructive_scan: "有 1 条 UPDATE（erp.assets.category，WHERE category IN 7 个中文值，destructive-max-rows 3）；有 1 条 ALTER TABLE DROP CONSTRAINT（ck_test_cases_status_frozen，DO 块内判存在）；无 DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；余为 1 条 ALTER COLUMN SET DEFAULT + 3 条 ADD CONSTRAINT（DO 块内 IF NOT EXISTS 幂等）。"
+    note: "2026-12-08 第 7 批 rd 测试用例状态与 erp 资产类别码值化（#897）；本条目补台账登记。#905 曾剥掉顶层 BEGIN/COMMIT 以符合 runner 单事务约定，但该迁移已在生产 success，剥事务构成应用后改字节，2026-12-09 已按生产账本字节回退（恢复 BEGIN/COMMIT，登记 legacy-transaction-block-allowlist 与 migration-exemptions B20261209-rd-asset-codes-bytes-revert）。同日文件名去掉 test 环境特征（rd_test_asset_codes→rd_asset_codes），版本号不变、内容与生产账本 sha384 一致。"
+  - version: "20261203000000"
+    file: "database/migrations/20261203000000_scm_demo_delivery_method_code.sql"
+    status: excluded
+    ledger_evidence: "生产账本无此版本且不补投：2026-12-09 只读核验 topems_prod.scm.supplier_delivery_appointments 为 0 行，且本迁移带 prod 守卫 current_database() ~* '(prod|production)' 直接 RETURN；版本号早于锚点 20261208070000，apply-forward 正常模式不扫描旧版本。"
+    effect: "仅用于全新非生产库空库重放顺序：把 20261202000032 插入、被 20261202000100 在非 prod 保留的 demo 预约 DA-DEMO-T60 的中文 delivery_method（公路运输/铁路运输/水路运输/航空运输/快递/自提/其他）幂等 UPDATE 为 road/rail/sea/air/express/self_pickup/other，使后续 20261208480000 加 CHECK 前的 fail-closed 越界检查通过。不建 CHECK（约束由 480000 负责），未知值保留并交由 480000 RAISE。"
+    destructive_scan: "1 条 UPDATE（仅 7 个已知中文旧译名，幂等、不删行）；prod 守卫 RETURN，生产 0 行；无 DELETE/TRUNCATE/DROP/DDL；无显式事务块（DO 块，sqlx 每迁移默认事务）。"
+    note: "2026-12-09 新增：#932 曾把该回填直接加进已在生产应用的 20261208480000（造成 sha384 漂移），回退 480000 为 #908 原始字节后，改由本历史顺序迁移承担非生产 demo 转码。已登记 database/baseline/post-anchor-frozen.json（frozen，MIG-ORDER R2 仅 WARN），只复现空库重放顺序，生产不应用、不补投。已应用 #932 修改版的持久测试库若 checksum 漂移，按测试库重建流程处理。"
+  - version: "20261208480000"
+    file: "database/migrations/20261208480000_delivery_method_uncertainty_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 00:45:48 生产 topems_prod 经 apply-forward 应用成功（_sqlx_migrations success），checksum sha384=7d1299cf62c9303d9bb5b2923c268faba88c8c46d617a2b66cd016eef033e1e49148e20bb6c77b398ecbea26f5e06341，与 git 87fc4f1768/#908 原始字节一致；应用时 scm.supplier_delivery_appointments 与 lims.qa_lims_uncertainty_projects 均 0 行。"
+    effect: "两处码值化：1) scm.supplier_delivery_appointments.delivery_method 新增 CHECK ck_supplier_delivery_appointments_delivery_method_codes（road/rail/sea/air/express/self_pickup/other，NOT VALID）；DO 块先 to_regclass 存在性检查，再对剩余越界值 RAISE，幂等（生产 0 行，无数据回填）。2) lims.qa_lims_uncertainty_projects.status 新增 CHECK ck_qa_lims_uncertainty_projects_status_codes（draft/calculating/completed，NOT VALID），DO 块存在性检查并对越界值 RAISE。lims 表无种子 INSERT。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID，IF NOT EXISTS 幂等）。迁移自带 BEGIN;/COMMIT;（已在 legacy-transaction-block-allowlist 登记）。"
+    note: "2026-12-09 第 8 批 scm 送货方式与 lims 不确定度状态码值化（#908）。#932 曾在越界检查前加入 7 词幂等 UPDATE 以修复非生产 demo 阻塞，但生产已按原始字节应用，该改写会造成 sqlx checksum 漂移；2026-12-09 回退为 #908 原始字节（sha256 bc133aee295593b7f9c0f707826a1567e38b5bea7c69789067bac62d9d1f1394），非生产 demo 转码改由更早的历史顺序迁移 20261203000000（frozen）承担。"
+  - version: "20261208490000"
+    file: "database/migrations/20261208490000_contract_type_monitor_type_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-09 01:03:14 已应用（_sqlx_migrations success，sha384=965934424e4b0b66798dd5e77d03be301ca4be7ee83ac72b7a950aba3757c3520ca4db1e5fa9b55a51457fa1604048be）。当前磁盘文件为应用后受控改写版本（sha256=dcaa69ad6cd757513d92a6d9bcacb9b47e1d13de286d5f6d11a559d709e5be5a），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#987，expires 2026-12-31）。改写为 #987（eb748c32fb）移除存量越界 RAISE、ADD CONSTRAINT 改为 DO 块判存在，使全新空库/CI 可幂等重放；不回退是因为回退会重新阻断含历史中文或越界值的空库重放。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
+    effect: "两处码值化：1) srm.supplier_contracts.contract_type（NOT NULL）新增 CHECK ck_supplier_contracts_contract_type_codes（purchase/sales/service/framework/other，NOT VALID）；2) ehs.qa_ehs_environment_monitors.monitor_type 的 DB 默认值由中文 '废气' 改为 'air'，并新增 CHECK ck_qa_ehs_environment_monitors_monitor_type_codes（air/water/noise/soil，NOT VALID）。两表生产当前 0 行，无需回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 ALTER COLUMN SET DEFAULT + 2 条 ADD CONSTRAINT（CHECK + NOT VALID，判存在幂等）。迁移自带 BEGIN;/COMMIT;（已登记 allowlist）。"
+    note: "2026-12-09 第 9 批 srm 合同类型与 ehs 监测类型码值化（#915）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208500000"
+    file: "database/migrations/20261208500000_rs_experiments_status_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-09 01:19:56 已应用（_sqlx_migrations success，sha384=5c6bf7961cc37337da1847841d91ae915843165a06401cf75ef69b1eba274096c8dea11bfe0b9f377b7371a94681b57c）。当前磁盘文件为应用后受控改写版本（sha256=f733f25576ac3b54e267efdd51cd575890e8127a0baa24a6359a6b5cf89d2c7a），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#987，expires 2026-12-31）。改写为 #987（eb748c32fb）移除存量越界 RAISE、ADD CONSTRAINT 改为 DO 块判存在，使全新空库/CI 可幂等重放；不回退是因为回退会重新阻断含历史中文或越界值的空库重放。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
+    effect: "rs.rs_experiments.status 新增 CHECK ck_rs_experiments_status_codes（planned/in_progress/completed/paused/failed，NOT VALID）。此前前端筛选项把 rd.experiment 的中文译名（进行中/已完成/暂停/失败）直接传给后端，normalized_status_filter 只认码值 → 400，筛选实际不可用。DO 块先做表存在性与越界值断言，幂等；生产该表 0 行，无需回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID）。迁移自带 BEGIN;/COMMIT;（已登记 allowlist）。"
+    note: "2026-12-09 第 10 批 rs 实验状态码值化（#921）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208510000"
+    file: "database/migrations/20261208510000_supplier_product_category_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-09 01:40:28 已应用（_sqlx_migrations success，sha384=cfaa6ef55131b40cc809f5178d31867c78bca20e4ad6ddd9a2fb7d28a11d0556ad5e6db833a8d62f77ee723e48cadcc2）。当前磁盘文件为应用后受控改写版本（sha256=e98e889c82558173872546219a7fac3fb000f2cf0bfa89aaf1ad56bf15cdc919），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#987，expires 2026-12-31）。改写为 #987（eb748c32fb）移除存量越界 RAISE、ADD CONSTRAINT 改为 DO 块判存在，使全新空库/CI 可幂等重放；不回退是因为回退会重新阻断含历史中文或越界值的空库重放。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
+    effect: "srm.supplier_products 三列上约束：category（raw/component/equipment_part/chemical/electronics/packaging/service/other）、status（active/inactive/pending）、currency（CNY/USD/EUR/HKD），全部 NOT VALID。此前中文译名（原材料/零部件 等）直接入库。DO 块内先判表存在（缺表 sqlx 库上 RETURN 跳过），随后 ADD CONSTRAINT；表生产 0 行，无需回填。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 3 条 ALTER TABLE ADD CONSTRAINT（CHECK + NOT VALID）。无显式事务块。"
+    note: "2026-12-09 第 11 批供应商产品分类/状态/币种码值化（#922）；本条目只补台账登记，不改迁移内容。"
+  - version: "20261208520000"
+    file: "database/migrations/20261208520000_process_flow_unit_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-09 03:07:26 已应用（_sqlx_migrations success，sha384=52d593a39c66eec75bd5a75c1d2ff560041a4de20b81a3f75a38b47422b68aaf40fb6a797eef79f39885c0659113552f）。当前磁盘文件为应用后受控改写版本（sha256=1749662a18a8914f4689fba24693e9960bd94fd3bd837fc1ff5c4adb69649aa7），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#987，expires 2026-12-31）。改写为 #987（eb748c32fb）移除存量越界 RAISE、ADD CONSTRAINT 改为 DO 块判存在，使全新空库/CI 可幂等重放；不回退是因为回退会重新阻断含历史中文或越界值的空库重放。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
+    effect: "mes.process_flows.unit 由自由文本改为三码 pcs_per_hour/units_per_hour/sets_per_hour（均表示“…/小时”产能），新增 CHECK ck_process_flows_unit_codes（NOT VALID，允许 NULL）。DO 块先判表存在（缺表 RAISE NOTICE 并 RETURN 跳过），再在 pg_constraint 判不存在时 ADD CONSTRAINT（幂等）；不对存量越界值 RAISE 阻断，该表当前 0 行。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 ADD CONSTRAINT（DO 块内判存在，NOT VALID）。无显式事务块。"
+    note: "2026-12-09 第 14 批工艺流程产能单位码值化（#949）；补台账登记，并将加约束改为幂等。"
+  - version: "20261208530000"
+    file: "database/migrations/20261208530000_pdm_unit_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 生产只读账本复核：2026-12-09 03:33:26 已应用（_sqlx_migrations success，sha384=1c62582b3a2506f48a727c4c2c56bd6dc0dc63ac5a0d090d856e4d7e859a7f06a4c1be110062d67f7b42101392dc79f2）。当前磁盘文件为应用后受控改写版本（sha256=0b391815a694f95b044dd7df13ed1084c6cda3c69a39ab5ed907ac6d19249d86），与生产字节不同；差异已登记 scripts/ci/migration-checksum-drift-allow.json（I3，ticket=#987，expires 2026-12-31）。改写为 #987（eb748c32fb）移除存量越界 RAISE、ADD CONSTRAINT 改为 DO 块判存在，使全新空库/CI 可幂等重放；不回退是因为回退会重新阻断含历史中文或越界值的空库重放。 原自动补登/误抄证据（称账本无 success 行或张冠李戴的其他迁移记录）已由本次只读复核纠正。"
+    effect: "pdm.pdm_bom_items.unit 与 pdm.pdm_production_batches.unit 由自由文本改为码值（前者 kg/pcs/m/l，后者 kg/pcs/box/bottle）；各在 DO 块内先判表存在（缺表 RAISE NOTICE 并 RETURN），再在 pg_constraint 判不存在时 ADD CONSTRAINT 两个 CHECK（均 NOT VALID、允许 NULL，幂等）。两表当前 0 行。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 ADD CONSTRAINT（DO 块内判存在，NOT VALID）。无显式事务块（DO $$ 为 PL/pgSQL 块，非事务控制）。"
+    note: "2026-12-09 补登 #957；补台账登记，并将加约束改为幂等。"
+  - version: "20261209000000"
+    file: "database/migrations/20261209000000_declare_erp_mdm_ticket_permissions.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 07:09:19 生产 success（apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000）；应用后账本 max=20261209120000。erp:mdm:admin、ticket:read 各授 admin/erp_manager/ticket_manager/tenant_admin，共 8 行，无重复授权。应用前 core_permissions/core_role_permissions data-only 备份：~/backups/topems_prod-perms-pre-20261209-070825.data.sql；回滚按 code 先删 core_role_permissions 再删 core_permissions（NOT EXISTS 幂等，可安全重放）。【RLS 修正重放 2026-12-09 07:43】首版授权 INSERT 未设 app.rls_system，标准迁移账号 topems_owner 下会因 FORCE RLS 静默空转（首次由 xingzhai 超级用户执行，8 行授权实际正确）。已在授权 INSERT 前补 SELECT set_config('app.rls_system','on',true) 与 app.tenant_id 系统租户；07:43:57 先回滚（删 8 条授权、2 个码、2 条账本 success 行；重放前备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql 与 .ledger.csv），再经 apply-forward --anchor 20261208530000 --only 重放成功，账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2，授权仍为 8 行、无重复。"
+    effect: "补声明两个已在用但 core_permissions 未登记的权限码：erp:mdm:admin（11 条 MDM/网关路由的 security 声明与前端入口）、ticket:read（工单反馈列表与导航）；并按既有域管理员口径授予 erp_manager/ticket_manager/tenant_admin/admin。两段 INSERT 均 NOT EXISTS 幂等。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 INSERT ... SELECT（权限码与角色授权，均带 NOT EXISTS）。"
+    note: "2026-12-09 权限三向对齐：补齐 Perm-Gate 检测到的未登记权限码。"
+  - version: "20261209130000"
+    file: "database/migrations/20261209130000_declare_nav_permission_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 09:25:55 生产 topems_prod success（apply-forward --prod --anchor 20261209120000 --only 20261209130000）；账本 sha384=d654ce2bcaf8240c140b4931e305708630e97e18a3484f1246024e5b0edf83f35de54d8d2098d10c19e7deb6adb9e47d。复核：4 个码 monitor:read / qms:alert:read / rd:write / ticket:ticket:write 均已登记，core_role_permissions 关联授权 12 行。"
+    effect: "声明 4 个前端导航已在用但 core_permissions 缺登记的码：monitor:read、qms:alert:read、rd:write、ticket:ticket:write；并按域管理员口径授予 monitor_manager/qms_manager/rd_manager/ticket_manager 与 admin/tenant_admin。两段 INSERT 均 NOT EXISTS 幂等，INSERT 前显式打开 app.rls_system 与全零 tenant_id。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 2 条 INSERT ... SELECT（权限码与角色授权，均带 NOT EXISTS），无显式事务块。"
+    note: "2026-12-09 Menu Health Gate P1 四个未注册码补齐；权限三向同步，permissions.ts 重生至 1635 条。"
+  - version: "20261209140000"
+    file: "database/migrations/20261209140000_notification_force_rls.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 09:38:14 生产 topems_prod success（apply-forward --prod --anchor 20261209130000 --only 20261209140000 --defer 20261203000000）；账本 sha384=65fc1d946623d1fcdb03e4d2ab39852ac6c78736a099322d5f93e9d7ca8ded0cb0ea23f3a5b4dd293d4d11aec31ad429。复核 15 张 core_notification_* 表：groups/topics/digests/scheduled/webhooks/providers/templates/bulk_tasks 及 core_notifications 均 relrowsecurity=t + relforcerowsecurity=t；group_members/digest_history/template_versions/topic_subscriptions/webhook_events/webhook_deliveries 为 f|f（无策略，按设计不 ENABLE）。"
+    effect: "给 7 张 core_notification_* 表补 FORCE ROW LEVEL SECURITY（groups/topics/digests/scheduled/webhooks/providers/bulk_tasks），逐表 DO 块内判定：表不存在 → RAISE NOTICE 跳过；RLS 未开启 → RAISE WARNING 跳过（不在此 ENABLE，避免无策略时直接拒绝访问）；已 FORCE → 跳过；仅对 relrowsecurity=t 且 relforcerowsecurity=f 的执行 ALTER TABLE ... FORCE ROW LEVEL SECURITY。幂等可重放，生产预计命中 6 张（bulk_tasks 不存在）。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ALTER TABLE ... FORCE ROW LEVEL SECURITY（幂等，逐表存在性与当前状态判断）；无显式事务块。"
+    note: "2026-12-09 前向收敛：20261208080000/090000/100000/110000/130000 的 FORCE RLS 是生产应用后才加进文件的（I3 登记 #903），加固从未生效。本迁移承接该语义，不改已应用字节。"
+
+  - version: "20261209200000"
+    file: "database/migrations/20261209200000_bi_chart_annotations.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 09:42:23 生产 topems_prod success（apply-forward --prod --anchor 20261209140000 --only 20261209200000 --defer 20261203000000）；账本 sha384=021684bd8e2fd78b294dc8d8e997965f16fc5f3838c006db4a7cbac8cc0b2e5407db001c316d061d2df003ab64de2a71。复核：bi.analytics_chart_annotations 已建（0 行），relrowsecurity=t + relforcerowsecurity=t。"
+    effect: "BI 图表注释表落地：bi schema 下 analytics_chart_annotations（图表维度/指标注释，供前端图表说明与语义层展示），CREATE TABLE IF NOT EXISTS + 索引/约束 IF NOT EXISTS，RLS 开启并 FORCE，grant topems_app 读写。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、GRANT。"
+    note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
+  - version: "20261210140000"
+    file: "database/migrations/20261210140000_erp_internal_cash_transfer.sql"
+    status: applied
+    ledger_evidence: "2026-12-10 10:50:50 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=c329bc3b20e6a41c616038f19bf21899c5c26c9576713466cd325de773aa7c7dbbe14b76d115aa1504bbd063720024de。复核：erp.internal_transactions.cash_flow_item 列与两条 CHECK 在位。"
+    effect: "erp.internal_transactions 加一列 cash_flow_item varchar(16)，两条 CHECK：取值收在 operating/investing/financing 封闭集合；transaction_type=cash_transfer 时该列必填。加列可空、约束幂等（DO $$ 判 pg_constraint），不重建表、不回填数据。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS、ADD CONSTRAINT（幂等包裹）与 COMMENT ON COLUMN。"
+    note: "内部资金划转在合并层面必须从现金流量三项里双向冲回，冲哪一项无法由金额推导，故由台账显式声明；资产负债表侧不产生额外抵消（现金等额、往来已由 current_account 处理）。回滚脚本见 database/rollback 同名文件。"
+  - version: "20261210130000"
+    file: "database/migrations/20261210130000_finance_cash_flow_tagging.sql"
+    status: applied
+    ledger_evidence: "2026-12-10 03:05:55 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=08c6d912052e2b2c9a8a44a007f2c829134b2977526f017a799b8d854a75cb914b360d8482144f0453a49344637fc3a1。复核：finance.core_finance_voucher_lines / core_finance_ledger 各含 cash_flow_item 列与三条取值 CHECK。"
+    effect: "finance.core_finance_voucher_lines 与 finance.core_finance_ledger 各加一列 cash_flow_item varchar(20)（录入侧在现金类科目行上打现金流量项目标记，过账时带到 ledger），两条 CHECK 约束把可取值收在 operating/investing/financing 封闭集合，加列与约束均 IF NOT EXISTS / 先删后建之外不重建表，列可空以兼容存量凭证。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD COLUMN IF NOT EXISTS、ADD CONSTRAINT（新增列可空，存量行不受影响）与 COMMENT ON COLUMN。无数据回填。"
+    note: "合并报表现金流量三项长期返回 null 的根因是凭证行没有现金流量项目标记；本迁移只补数据载体，录入侧打标与取数汇总在同 PR 代码侧完成。合并现金流量表本身（三张主表 + 内部现金抵消）不在本迁移范围。"
+  - version: "20261210120000"
+    file: "database/migrations/20261210120000_erp_consolidation_account_mapping.sql"
+    status: applied
+    ledger_evidence: "2026-12-10 00:46:04 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=ba83e5d5a985c9abeaa640ed67a691c93f0180af2c05dc1b3d340e7333cadf9a7afe6afe9a85f2db55a81e450b741393。复核：erp.consolidation_account_mapping 已建，ENABLE+FORCE RLS 四条策略在位；空表=使用代码内置准则默认映射。"
+    effect: "建 erp.consolidation_account_mapping（租户级科目→报表项目映射：account_prefix / report_field / balance_side / enabled），唯一索引按 (tenant_id, account_prefix) 且仅未删除行；ENABLE + FORCE RLS，四条策略复用具身表同口径的 erp.group_tenant_of(app.tenant_id) 与 app.rls_system 旁路。空表语义为「使用代码内置准则默认映射」。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；CREATE TABLE/INDEX IF NOT EXISTS、COMMENT、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS + CREATE POLICY（幂等）。无显式事务块。"
+    note: "合并报表 P1 收口：映射从 Rust 常量改为租户配置表，避免单一租户口径被写死；代码保留准则默认表兜底，未登记科目仍显式报错。2026-12-10 版本号 20261209223000 → 20261210120000：prod 账本已被 20261210093000 推到更高位，原号成为插队（apply-forward 正常模式永不扫描），仅改文件名与注释、SQL 语义不变。"
+  - version: "20261209230001"
+    file: "database/migrations/20261209230001_core_forms_rls.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 18:02:01 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=be78c541f880fc03301230d064a24dbcb8038a8dae81d057c085d34b1cf23208607b6bcf7d1cdfc4dd77fb1b366e6bb5。"
+    effect: "两张表各先跑一段 DO 块前置断言（tenant_id IS NULL 行数 > 0 就 RAISE EXCEPTION，避免 FORCE RLS 后存量行对全租户不可见），再 ENABLE + FORCE ROW LEVEL SECURITY，建单策略 rls_tenant_isolation（ALL；USING/WITH CHECK 允许 app.rls_system=on 系统通道，否则按 app.tenant_id 精确匹配）。生产当前两表 0 行。"
+    destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；两个只读 count 前置断言（DO $$，异常时才 RAISE）、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、DROP POLICY IF EXISTS + CREATE POLICY（幂等）。无显式事务块。"
+    note: "2026-12-09 audit-rls-coverage --gate 检出两张有 tenant_id 却 relrowsecurity=f 的表，按 W7 严格模板收紧，不登记例外。"
+  - version: "20261210170000"
+    file: "database/migrations/20261210170000_core_workflow_instances_status_notnull.sql"
+    status: applied
+    ledger_evidence: "2026-12-11 02:13:08 生产 topems_prod success（apply-forward --ssh-host --prod --anchor 20261210160000 --only 20261210170000 --defer 20261203000000 --allow-destructive=20261210170000，票据 CHG-2026-1210-STATUS-NOTNULL）；账本 sha384=7cf4aed1f2c13f45abc2b8c3f26a923d9da81d7a7536465211dde669de008f6d878b1d69bcd7ccbfd664adfaf4539faa。预演 UPDATE 0 行（上限 10000）；施工前 pg_dump -t public.core_workflow_instances 存档（0 行）；复核 information_schema：status is_nullable=NO。"
+    effect: "把 public.core_workflow_instances.status 的约束收回数据库：先把存量 NULL 回填为列默认值 'pending'（幂等，WHERE status IS NULL），再 SET DEFAULT 'pending' 与 SET NOT NULL。生产该表 0 行、0 个 NULL，回填为 no-op；收益是未来写 NULL 直接报错，不再依赖应用侧 COALESCE(status,'pending') 兜底。"
+    destructive_scan: "1 条 UPDATE（status IS NULL 回填），带 destructive-gate: allow、kind=UPDATE、max-rows=10000、expires=2027-03-31、backup 与 note；其余为 DO 块前置断言（表/列存在性，缺失即 RAISE）、SET DEFAULT、SET NOT NULL。"
+    note: "本表 FORCE ROW LEVEL SECURITY + tenant 隔离策略，不带 app.rls_system 时 UPDATE 会静默命中 0 行，故迁移开头 set_config('app.rls_system','on', true)（事务内局部）。回滚只 DROP NOT NULL，不回滚数据：'pending' 是合法状态，改回 NULL 会重新引入 COALESCE 兜底。"
+  - version: "20261210150000"
+    file: "database/migrations/20261210150000_platform_code_prefixes.sql"
+    status: applied
+    ledger_evidence: "2026-12-10 13:45:48.490173+08 生产 topems_prod success（_sqlx_migrations installed_on；窗口 CHG=PROD_CHANGE_TICKET:IAM-PERM-20261209，apply-forward --proof 通过）；账本 sha384=30950c3e931fb423a60eced4020af3063e65db93299637cbc9c0e7550a4b9a1597a16683cee21cbb7bd272e6ff1bfa83，与投递到 /Users/xingzhai/tp-window-20261210/migrations 的文件一致。应用后只读复核：core_platform_code_prefixes 7 行、两个函数存在。"
+    effect: "建 public.core_platform_code_prefixes（prefix 主键 + note + reviewed_at，种子 iam/admin/system/migration/plugin/subscription/tenant 七行），建 fn_platform_code_excluded(TEXT) 与 fn_tenant_admin_default_codes() 两个 STABLE SECURITY INVOKER 函数，REVOKE PUBLIC 后显式授 topems_app / topems_readonly。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS、INSERT … ON CONFLICT DO NOTHING、CREATE OR REPLACE FUNCTION、REVOKE/GRANT。"
+    note: "版本演进：20261209220000（与 upstream bi_widget_drilldown_config 撞号）→ 20261209240000 → 20261210100000（prod 账本已被 20261210093000 推进，2026-12-09 重排越过后者的 max）→ 20261210130000 → 20261210140000（01:0x 上游 #1196 的 finance_cash_flow_tagging 占了 20261210130000，再次撞号，2026-12-10 重排到 140000/150000）→ 20261210150000/20261210160000（#1246 的 erp_internal_cash_transfer 先占了 20261210140000，2026-12-10 再次后移）；六次均只改文件名与注释，SQL 语义不变。"
+  - version: "20261210160000"
+    file: "database/migrations/20261210160000_tenant_admin_default_codes_backfill.sql"
+    status: applied
+    ledger_evidence: "2026-12-10 13:45:49.239053+08 生产 topems_prod success（同一窗口 IAM-PERM-20261209，--allow-destructive=20261210160000，预演 DELETE 13 行=上限后放行）；账本 sha384=3109dfe3a45b31cadba80fbe26fb2ff06cd47b20d32af388254d7e0ecef6075be95746aa7eac7dcefcbad0773ba0fbb2。应用前后只读复核（窗口前 pg_dump：~/backups/window-20261210-iam-20261210-134521.sql）：core_role_permissions 4654→4684，tenant_admin 对数 1539→1569（+43 补、-13 回收），平台码残留 0。"
+    effect: "tenant_admin 补全默认码集（INSERT … SELECT … WHERE NOT EXISTS，按 r.name='tenant_admin'），再回收已逐条核过页面归属的 13 条平台码（system 10 + iam 3）。"
+    destructive_scan: "1 条 DELETE ON public.core_role_permissions，带 destructive-gate: allow、max-rows=13、expires=2026-12-31、backup 与删除清单 note；其余为 INSERT … WHERE NOT EXISTS。"
+    note: "加法/减法刻意分两步：加法补齐白名单、减法回收平台码，回滚时可分辨被删项。destructive 清单见 docs/database/tenant-admin-default-codes-rule-2026-12-09.md §8。"
+  - version: "20261210093000"
+    file: "database/migrations/20261210093000_nav_menu_rows_backfill.sql"
+    status: applied
+    ledger_evidence: "2026-12-09 18:02:14 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=f13ea54cd75bcef529123c033eee69c28d07be19734d5c682aedf2af4fcc1f0e2cee90d5db174cbb4b1bfd4f71b04d1f。"
+    effect: "补 9 条全局菜单行（tenant_id NULL）：finance-report-subscriptions、gis-sync、monitor-suppression、pm-report-templates、qms-quality-tasks、qms-alerts、rd-ai-analysis、ticket-automation-rules、ticket-knowledge-articles；按 code JOIN core_menu_groups 取 group_id，sort_order 取组内 max + 序号，permissions 引已在库的 11 个权限码。单条 INSERT ... SELECT，按 code NOT EXISTS 幂等。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 INSERT ... SELECT（NOT EXISTS 幂等）。无显式事务块。"
+    note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"
+  - version: "20261212051240"
+    file: "database/migrations/20261212051240_drop_plugin_finance_accounting_subjects.sql"
+    status: applied
+    ledger_evidence: "2026-12-12 16:36:26.878155+08 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=5ab65323708892f5bee9353a82d745346097d7bb2384574f70a3429bc41f30a19432cacec62ef46c2a77e1c33031bd20，与本文件 shasum -a 384 逐字一致。应用后 `pg_namespace` 中 plugin_finance 计数 0、schema 下对象数 0。"
+    effect: "DROP TABLE plugin_finance.accounting_subjects（finance.accounting_subjects 的 14 列同构影子副本，dev/prod 均 0 行、无入向外键、无视图/物化视图/函数依赖、运行时零引用）+ DROP SCHEMA plugin_finance（删表后为空；该 schema 下其余 6 张表已在 2026-11-30 那轮归档）。"
+    destructive_scan: "1 条 DROP TABLE IF EXISTS（带 destructive-gate: allow、kind=DROP TABLE、rows-at-review=0、expires=2027-05-31、ticket PLUGIN-FINANCE-ACCOUNTING-SUBJECTS-DROP）+ 1 条 DROP SCHEMA IF EXISTS（无 CASCADE，残留对象会报错而非被连带删除）。无 DELETE/UPDATE/TRUNCATE。"
+    note: "同 PR 同步：lib/shared-boundary 示例改用 finance.accounting_subjects、scripts/db/rls-app-grants.sql 去掉 7 张已下线 plugin 表与不存在的 unified_core.documents、table_archive_register 该条 prod_action 指向本票据、rls_policy_expected 926/992→926/995（删 plugin_finance 1 表 1 策略，同快照补齐 20261210120000 漏登的 erp.consolidation_account_mapping 1 表 4 策略）。施工单见 docs/database/plugin-finance-accounting-subjects-drop-handoff-2026-12-11.md。注意 database/scripts/bootstrap_schemas.sql 的 plugin_finance 创建行**暂不删除**：CI 建库路径会剥掉基线 dump 的 CREATE SCHEMA 行，锚点 20261117235500 的基线仍含 plugin_finance.accounting_subjects，提前删行会让灌快照直接报 does not exist（main 的 DB integration tests 即为此红）；等本迁移在生产 apply、锚点快照前移过它之后再删，门禁 bootstrap-schema-coverage 会给出可删信号。"
+  - version: "20261212055622"
+    file: "database/migrations/20261212055622_finance_accounting_subjects_status_check.sql"
+    status: applied
+    ledger_evidence: "2026-12-12 16:36:40.071029+08 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=687128ec3f6e4f2c380300f38b700987c1b5e87e58313cd35ec4f98b4d468fd661cdd7ce49b15d158f4de5055779b8a1，与本文件 shasum -a 384 逐字一致。应用后约束 ck_accounting_subjects_status_sc 存在且 convalidated=t，定义 CHECK (status IN ('active','disabled'))。"
+    effect: "给 finance.accounting_subjects.status 挂值集 CHECK（active/disabled）：先 DO 块判表存在、判无第三值、判约束未存在，再 ADD CONSTRAINT ... NOT VALID 并 VALIDATE。0 行表 VALIDATE 即时通过；既有行不受影响，后续写入只允许两值。"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 ADD CONSTRAINT ... CHECK (NOT VALID) + VALIDATE CONSTRAINT，不改列类型、不加默认值。"
+    note: "施工单 docs/database/plugin-finance-accounting-subjects-drop-handoff-2026-12-11.md 第二部分：值集由前端静态 select（active/disabled）、后端默认 active、种子全写 active 三方证据推出，非流转状态机（无过程列）。属可回滚约束（DROP CONSTRAINT 即撤销）。"

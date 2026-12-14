@@ -6,6 +6,7 @@
 
 use axum::{
     extract::{Extension, Path, Query, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -13,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::types::Uuid;
 use std::time::Duration;
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::TenantScope;
 use topems_shared_core::response::PaginatedResponse;
 use tracing::{info, warn};
@@ -225,18 +227,39 @@ async fn test_connection_result(
 // ==================== Handlers ====================
 
 /// List datasources with optional pagination and filtering.
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:datasource:read"])),
     path = "/api/bi/data-sources",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn list_datasources(
     State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<ListDatasourceQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing datasources");
 
     let page = query.page.unwrap_or(1).max(1);
@@ -248,30 +271,18 @@ pub async fn list_datasources(
     let source_type = query.source_type.unwrap_or_default();
     let status = query.status.unwrap_or_default();
 
-    // RLS 连接级隔离：事务内设置租户上下文，确保 set_config 与 SELECT 同连接
-    // （tenant_middleware 在 pool 连接上设置的 GUC 不保证与本查询取到同一连接）；
-    // 只读事务，结束后直接 drop（回滚），不提交。只读路径不兜底写数据：缺失/非法
-    // 租户 → 显式平台哨兵，严格 RLS 下 fail-closed 为 0 行。
-    let tenant_id = topems_shared_auth::middleware::get_tenant_id_from_claims(&claims);
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
+    // 复用 tenant_middleware 开在连接上的请求事务；GUC 已由中间件在事务内设好。
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_json(500, "数据库事务上下文缺失");
+    };
+    // 复用 tenant_middleware 开的请求事务（GUC 已在事务内设好），不再自开连接
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to attach RLS scope: {}", e));
         }
     };
-    if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-        .bind(tenant_id.to_string())
-        .execute(&mut *tx)
-        .await
-    {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
-    }
 
     let rows = match sqlx::query!(
         r#"
@@ -291,15 +302,12 @@ pub async fn list_datasources(
         page_size,
         offset,
     )
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut scope)
     .await
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list datasources: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list datasources: {}", e));
         }
     };
 
@@ -315,15 +323,12 @@ pub async fn list_datasources(
         source_type,
         status,
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut scope)
     .await
     {
         Ok(c) => c,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to count datasources: {}", e),
-            ));
+            return err_json(500, &format!("Failed to count datasources: {}", e));
         }
     };
 
@@ -356,6 +361,7 @@ pub async fn list_datasources(
         "message": "List datasources",
         "data": PaginatedResponse::new(items, total, page, page_size)
     }))
+    .into_response()
 }
 
 /// Create a new datasource.
@@ -373,9 +379,10 @@ pub async fn list_datasources(
 )]
 pub async fn create_datasource(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateDatasourceRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating datasource: {}", req.name);
 
     let id = Uuid::new_v4();
@@ -390,7 +397,7 @@ pub async fn create_datasource(
             "status",
         );
         if let Some(err) = sv.get_errors().first() {
-            return Json(topems_shared_core::response::error_value(400, &err.message));
+            return err_json(400, &err.message);
         }
     }
     let status = req.status.unwrap_or_else(|| "inactive".to_string());
@@ -407,29 +414,21 @@ pub async fn create_datasource(
     ) {
         Ok(scope) => scope,
         Err((code, message)) => {
-            return Json(topems_shared_core::response::error_value(code, &message));
+            return err_json(code, &message);
         }
     };
     let tenant_id = tenant_scope.create_tenant_id();
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_json(500, "数据库事务上下文缺失");
+    };
+    // 复用 tenant_middleware 开的请求事务（GUC 已在事务内设好），不再自开连接
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to attach RLS scope: {}", e));
         }
     };
-    if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-        .bind(tenant_id.to_string())
-        .execute(&mut *tx)
-        .await
-    {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
-    }
 
     let result = sqlx::query!(
         r#"
@@ -462,24 +461,13 @@ pub async fn create_datasource(
         now,
         tenant_id,
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut scope)
     .await;
 
     let row = match result {
-        Ok(r) => {
-            if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit create datasource: {}", e),
-                ));
-            }
-            r
-        }
+        Ok(r) => r,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to create datasource: {}", e),
-            ));
+            return err_json(500, &format!("Failed to create datasource: {}", e));
         }
     };
 
@@ -505,6 +493,7 @@ pub async fn create_datasource(
             row.updated_at,
         )
     }))
+    .into_response()
 }
 
 /// Get a single datasource by id.
@@ -513,38 +502,32 @@ pub async fn create_datasource(
     security(("BearerAuth" = ["analytics:datasource:read"])),
     path = "/api/bi/data-sources/{id}",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 pub async fn get_datasource(
     State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting datasource: {}", id);
 
-    // RLS 连接级隔离：事务内设置租户上下文，确保 SELECT 与 set_config 同连接
-    // （tenant_middleware 在 pool 连接上设置的 GUC 不保证与本查询取到同一连接）；
-    // 只读事务，结束后直接 drop（回滚），不提交。
-    let tenant_id = topems_shared_auth::middleware::get_tenant_id_from_claims(&claims);
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
+    // 复用 tenant_middleware 开在连接上的请求事务；GUC 已由中间件在事务内设好。
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_json(500, "数据库事务上下文缺失");
+    };
+    // 复用 tenant_middleware 开的请求事务（GUC 已在事务内设好），不再自开连接
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to attach RLS scope: {}", e));
         }
     };
-    if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-        .bind(tenant_id.to_string())
-        .execute(&mut *tx)
-        .await
-    {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
-    }
 
     let row = match sqlx::query!(
         r#"
@@ -556,15 +539,12 @@ pub async fn get_datasource(
         "#,
         id,
     )
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut scope)
     .await
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get datasource: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get datasource: {}", e));
         }
     };
 
@@ -590,11 +570,9 @@ pub async fn get_datasource(
         r.created_at,
         r.updated_at,
                             )
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Datasource not found"),
     }
 }
 
@@ -604,25 +582,25 @@ pub async fn get_datasource(
     security(("BearerAuth" = ["analytics:datasource:admin"])),
     path = "/api/bi/data-sources/{id}",
     tag = "BI",
+
     responses(
         (status = 200, description = "更新成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn update_datasource(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateDatasourceRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating datasource: {}", id);
 
     let now = Utc::now();
 
-    // RLS 连接级隔离：事务内设置租户上下文，确保 set_config 与 UPDATE 同连接
+    // 复用 tenant_middleware 开在连接上的请求事务；GUC 已由中间件在事务内设好
     // （tenant_middleware 在 pool 连接上设置的 GUC 不保证与本查询取到同一连接）。
     // 写路径禁止静默兜底：普通用户缺租户 400；超管/服务身份走显式系统通道。
     let tenant_scope = match TenantScope::from_claims(
@@ -632,29 +610,22 @@ pub async fn update_datasource(
     ) {
         Ok(scope) => scope,
         Err((code, message)) => {
-            return Json(topems_shared_core::response::error_value(code, &message));
+            return err_json(code, &message);
         }
     };
-    let tenant_id = tenant_scope.create_tenant_id();
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
+    // GUC 由 tenant_middleware 在请求事务内写入；此值不再绑定进 SQL，只保留 `from_claims` 的 400 守卫
+    let _tenant_id = tenant_scope.create_tenant_id();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_json(500, "数据库事务上下文缺失");
+    };
+    // 复用 tenant_middleware 开的请求事务（GUC 已在事务内设好），不再自开连接
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to attach RLS scope: {}", e));
         }
     };
-    if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-        .bind(tenant_id.to_string())
-        .execute(&mut *tx)
-        .await
-    {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
-    }
 
     let result = sqlx::query!(
         r#"
@@ -700,48 +671,35 @@ pub async fn update_datasource(
         now,
         id,
     )
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut scope)
     .await;
 
     match result {
-        Ok(Some(r)) => {
-            if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit update datasource: {}", e),
-                ));
-            }
-            Json(serde_json::json!({
-                                "success": true,
-                                "message": "Update datasource",
-                                "data": row_to_response(
-                                    r.id,
-                                    r.name,
-                                    r.source_type,
-                                    r.status,
-                                    r.host,
-                                    r.database,
-                                    r.port,
-                                    r.username,
-                                    r.connection_string,
-            r.last_sync,
-                                    r.data_volume,
-                                    r.sync_frequency,
-                                    r.description,
-                                    r.is_enabled,
-                                    r.created_at,
-                                    r.updated_at,
-                                )
-                            }))
-        }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update datasource: {}", e),
-        )),
+        Ok(Some(r)) => Json(serde_json::json!({
+                            "success": true,
+                            "message": "Update datasource",
+                            "data": row_to_response(
+                                r.id,
+                                r.name,
+                                r.source_type,
+                                r.status,
+                                r.host,
+                                r.database,
+                                r.port,
+                                r.username,
+                                r.connection_string,
+        r.last_sync,
+                                r.data_volume,
+                                r.sync_frequency,
+                                r.description,
+                                r.is_enabled,
+                                r.created_at,
+                                r.updated_at,
+                            )
+                        }))
+        .into_response(),
+        Ok(None) => err_json(404, "Datasource not found"),
+        Err(e) => err_json(500, &format!("Failed to update datasource: {}", e)),
     }
 }
 
@@ -751,21 +709,22 @@ pub async fn update_datasource(
     security(("BearerAuth" = ["analytics:datasource:admin"])),
     path = "/api/bi/data-sources/{id}",
     tag = "BI",
+
     responses(
         (status = 200, description = "删除成功"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn delete_datasource(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting datasource: {}", id);
 
-    // RLS 连接级隔离：事务内设置租户上下文，确保 set_config 与软删 UPDATE 同连接
+    // 复用 tenant_middleware 开在连接上的请求事务；GUC 已由中间件在事务内设好
     // （tenant_middleware 在 pool 连接上设置的 GUC 不保证与本查询取到同一连接）。
     // 写路径禁止静默兜底：普通用户缺租户 400；超管/服务身份走显式系统通道。
     let tenant_scope = match TenantScope::from_claims(
@@ -775,29 +734,22 @@ pub async fn delete_datasource(
     ) {
         Ok(scope) => scope,
         Err((code, message)) => {
-            return Json(topems_shared_core::response::error_value(code, &message));
+            return err_json(code, &message);
         }
     };
-    let tenant_id = tenant_scope.create_tenant_id();
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
+    // GUC 由 tenant_middleware 在请求事务内写入；此值不再绑定进 SQL，只保留 `from_claims` 的 400 守卫
+    let _tenant_id = tenant_scope.create_tenant_id();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_json(500, "数据库事务上下文缺失");
+    };
+    // 复用 tenant_middleware 开的请求事务（GUC 已在事务内设好），不再自开连接
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to attach RLS scope: {}", e));
         }
     };
-    if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-        .bind(tenant_id.to_string())
-        .execute(&mut *tx)
-        .await
-    {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
-    }
 
     let result = sqlx::query!(
         r#"
@@ -807,30 +759,17 @@ pub async fn delete_datasource(
         "#,
         id,
     )
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut scope)
     .await;
 
     match result {
-        Ok(Some(_)) => {
-            if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit delete datasource: {}", e),
-                ));
-            }
-            Json(serde_json::json!({
-                "success": true,
-                "message": "Delete datasource"
-            }))
-        }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete datasource: {}", e),
-        )),
+        Ok(Some(_)) => Json(serde_json::json!({
+            "success": true,
+            "message": "Delete datasource"
+        }))
+        .into_response(),
+        Ok(None) => err_json(404, "Datasource not found"),
+        Err(e) => err_json(500, &format!("Failed to delete datasource: {}", e)),
     }
 }
 
@@ -848,41 +787,35 @@ pub async fn delete_datasource(
     security(("BearerAuth" = ["analytics:datasource:admin"])),
     path = "/api/bi/data-sources/{id}/test",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn test_datasource(
     State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Testing datasource connection: {}", id);
 
     let started = std::time::Instant::now();
 
-    // RLS 连接级隔离：事务内设置租户上下文，确保 set_config 与 SELECT/UPDATE 同连接
-    // （tenant_middleware 在 pool 连接上设置的 GUC 不保证与本查询取到同一连接）。
-    // 连接测试只读不写数据，缺失/非法租户 → 显式平台哨兵，fail-closed 为 0 行。
-    let tenant_id = topems_shared_auth::middleware::get_tenant_id_from_claims(&claims);
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
+    // 复用 tenant_middleware 开在连接上的请求事务；GUC 已由中间件在事务内设好。
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_json(500, "数据库事务上下文缺失");
+    };
+    // 复用 tenant_middleware 开的请求事务（GUC 已在事务内设好），不再自开连接
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to attach RLS scope: {}", e));
         }
     };
-    if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-        .bind(tenant_id.to_string())
-        .execute(&mut *tx)
-        .await
-    {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
-    }
 
     let row = match sqlx::query!(
         r#"
@@ -893,30 +826,21 @@ pub async fn test_datasource(
         "#,
         id,
     )
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut scope)
     .await
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to load datasource: {}", e),
-            ));
+            return err_json(500, &format!("Failed to load datasource: {}", e));
         }
     };
 
     let Some(r) = row else {
-        return Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        ));
+        return err_json(404, "Datasource not found");
     };
 
     if !r.is_enabled.unwrap_or(true) {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "Datasource is disabled",
-        ));
+        return err_json(500, "Datasource is disabled");
     }
 
     let probe = ConnectionProbe {
@@ -942,17 +866,10 @@ pub async fn test_datasource(
         new_status,
         id,
     )
-    .execute(&mut *tx)
+    .execute(&mut scope)
     .await
     {
         warn!("Failed to update status after test: {}", e);
-    }
-
-    if let Err(e) = tx.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to commit test datasource: {}", e),
-        ));
     }
 
     Json(serde_json::json!({
@@ -965,6 +882,7 @@ pub async fn test_datasource(
             tested_at: Utc::now().to_rfc3339(),
         }
     }))
+    .into_response()
 }
 
 /// Trigger a manual refresh/sync for a datasource.
@@ -977,20 +895,26 @@ pub async fn test_datasource(
     security(("BearerAuth" = ["analytics:datasource:admin"])),
     path = "/api/bi/data-sources/{id}/refresh",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    )
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn refresh_datasource(
     State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Refreshing datasource: {}", id);
 
     let started = std::time::Instant::now();
     let now = Utc::now();
 
-    // RLS 连接级隔离：事务内设置租户上下文，确保 set_config 与 SELECT/UPDATE 同连接
+    // 复用 tenant_middleware 开在连接上的请求事务；GUC 已由中间件在事务内设好
     // （tenant_middleware 在 pool 连接上设置的 GUC 不保证与本查询取到同一连接）。
     // 刷新会写 last_sync，按写路径处理：普通用户缺租户 400；超管/服务身份走系统通道。
     let tenant_scope = match TenantScope::from_claims(
@@ -1000,29 +924,22 @@ pub async fn refresh_datasource(
     ) {
         Ok(scope) => scope,
         Err((code, message)) => {
-            return Json(topems_shared_core::response::error_value(code, &message));
+            return err_json(code, &message);
         }
     };
-    let tenant_id = tenant_scope.create_tenant_id();
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
+    // GUC 由 tenant_middleware 在请求事务内写入；此值不再绑定进 SQL，只保留 `from_claims` 的 400 守卫
+    let _tenant_id = tenant_scope.create_tenant_id();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return err_json(500, "数据库事务上下文缺失");
+    };
+    // 复用 tenant_middleware 开的请求事务（GUC 已在事务内设好），不再自开连接
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to begin RLS txn: {}", e),
-            ));
+            return err_json(500, &format!("Failed to attach RLS scope: {}", e));
         }
     };
-    if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-        .bind(tenant_id.to_string())
-        .execute(&mut *tx)
-        .await
-    {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set RLS context: {}", e),
-        ));
-    }
 
     let row = match sqlx::query!(
         r#"
@@ -1032,23 +949,17 @@ pub async fn refresh_datasource(
         "#,
         id,
     )
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut scope)
     .await
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to load datasource: {}", e),
-            ));
+            return err_json(500, &format!("Failed to load datasource: {}", e));
         }
     };
 
     let Some(r) = row else {
-        return Json(topems_shared_core::response::error_value(
-            404,
-            "Datasource not found",
-        ));
+        return err_json(404, "Datasource not found");
     };
 
     // Heuristic record count. Real sync logic would dispatch by source_type
@@ -1072,20 +983,10 @@ pub async fn refresh_datasource(
         records_processed,
         id,
     )
-    .execute(&mut *tx)
+    .execute(&mut scope)
     .await
     {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update refresh state: {}", e),
-        ));
-    }
-
-    if let Err(e) = tx.commit().await {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to commit refresh datasource: {}", e),
-        ));
+        return err_json(500, &format!("Failed to update refresh state: {}", e));
     }
 
     let duration_ms = started.elapsed().as_millis() as u64;
@@ -1102,4 +1003,5 @@ pub async fn refresh_datasource(
             duration_ms,
         }
     }))
+    .into_response()
 }

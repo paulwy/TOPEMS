@@ -78,7 +78,7 @@ async fn list_audit_logs(
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListAuditLogsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    match check_permission(&state.pool, &claims, &MesPermission::All).await {
+    match check_permission(&claims, &MesPermission::All).await {
         Ok(_) => {}
         Err(e) => return e,
     }
@@ -195,7 +195,7 @@ async fn get_audit_log(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    match check_permission(&state.pool, &claims, &MesPermission::All).await {
+    match check_permission(&claims, &MesPermission::All).await {
         Ok(_) => {}
         Err(e) => return e,
     }

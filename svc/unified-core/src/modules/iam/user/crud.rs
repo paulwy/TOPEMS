@@ -22,7 +22,7 @@ use super::models::{
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:user:read"])),
+    security(("BearerAuth" = ["iam:user:read"])),
     path = "/iam/users",
     tag = "IAM-User",
     responses(
@@ -261,9 +261,36 @@ struct CreateUserRequest {
     full_name: Option<String>,
 }
 
+/// 新建成的租户成员默认绑定 `employee` 基础角色（IM 协作 / 通知 / HRM 自助）。
+///
+/// - 角色由迁移 `20261209230000_employee_default_member_role` 创建；若该迁移尚未在
+///   当前库执行，`INSERT ... SELECT` 命中 0 行，不阻断建号（与离线/测试库兼容）。
+/// - `ON CONFLICT DO NOTHING` 保证重复绑定幂等；绑定失败（如缺表、约束错误）向上传播，
+///   由调用方回滚整个建号事务，避免出现「有成员身份、无基础权限」的半成品。
+async fn bind_default_employee_role(
+    executor: impl sqlx::Executor<'_, Database = sqlx::Postgres>,
+    user_id: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        INSERT INTO public.core_user_roles (user_id, role_id, created_at)
+        SELECT $1, r.id, NOW()
+        FROM public.core_roles r
+        WHERE r.name = 'employee'
+          AND r.deleted_at IS NULL
+        ON CONFLICT (user_id, role_id) DO NOTHING
+        "#,
+    )
+    .bind(user_id)
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+// perm: 路由层 require_any_permission([admin:iam:write, tenant:iam:user:write])，注解写平台粗码
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:user:write"])),
+    security(("BearerAuth" = ["admin:iam:write"])),
     path = "/iam/users",
     tag = "IAM-User",
     request_body = serde_json::Value,
@@ -501,6 +528,10 @@ pub async fn create_user(
                 {
                     let _ = tx.rollback().await;
                     Err(e)
+                } else if let Err(e) = bind_default_employee_role(&mut tx, user_id).await {
+                    // 成员关系已写但默认角色绑定失败：整体回滚，避免出现「有成员身份、无基础权限」的半成品。
+                    let _ = tx.rollback().await;
+                    Err(e)
                 } else {
                     tx.commit().await
                 }
@@ -531,7 +562,7 @@ pub async fn create_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "create",
                 "user",
@@ -550,7 +581,7 @@ pub async fn create_user(
                     tracing::warn!("Create user failed: unique constraint violation");
                     let response_body = topems_shared_core::response::error_value(409, "数据重复");
                     record_audit_log(
-                        &state.pool,
+                        &state.db,
                         operator_id,
                         "create",
                         "user",
@@ -567,7 +598,7 @@ pub async fn create_user(
             let response_body =
                 topems_shared_core::response::error_value(500, &format!("创建用户失败: {}", e));
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "create",
                 "user",
@@ -677,13 +708,25 @@ pub async fn get_user(
     match user {
         Some(u) => {
             // BE-09 P1-4：单用户详情同样查真实角色名。
-            let real_roles: Vec<String> = sqlx::query_scalar::<_, String>(
+            let real_roles: Vec<String> = match sqlx::query_scalar::<_, String>(
                 "SELECT r.name FROM public.core_user_roles ur JOIN public.core_roles r ON r.id = ur.role_id WHERE ur.user_id = $1 AND r.deleted_at IS NULL ORDER BY r.name",
             )
             .bind(u.id)
             .fetch_all(&mut rls_scope)
             .await
-            .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询用户角色失败: {}", e);
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(topems_shared_core::response::error_value(
+                        500,
+                        "查询用户角色失败",
+                    )),
+                );
+            }
+        };
 
             // 对称查真实权限码（关联表规范化授权），替代非超管硬编码占位方言码。
             let real_permissions: Vec<String> = sqlx::query_scalar::<_, String>(
@@ -923,7 +966,7 @@ pub async fn update_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update",
                 "user",
@@ -942,7 +985,7 @@ pub async fn update_user(
                 topems_shared_core::response::error_value(500, &format!("更新用户失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update",
                 "user",
@@ -1067,7 +1110,7 @@ pub async fn delete_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "delete",
                 "user",
@@ -1086,7 +1129,7 @@ pub async fn delete_user(
                 topems_shared_core::response::error_value(500, &format!("删除用户失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "delete",
                 "user",

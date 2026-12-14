@@ -438,9 +438,10 @@ async fn calculate_work_order_cost_detail_db(
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("查询库存单价失败: {e}")))?;
         for r in price_rows {
-            let code: String = r.try_get("material_code").map_err(|e| {
+            let code: Option<String> = r.try_get("material_code").map_err(|e| {
                 TopemsError::DatabaseQuery(format!("读取库存单价物料编码失败: {e}"))
             })?;
+            let Some(code) = code else { continue };
             let price: Option<f64> = r
                 .try_get("unit_price")
                 .map_err(|e| TopemsError::DatabaseQuery(format!("读取库存单价失败: {e}")))?;
@@ -567,9 +568,7 @@ pub async fn calculate_work_order_cost(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WorkOrderCostResult> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionCostRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
@@ -619,9 +618,7 @@ pub async fn get_work_order_cost_detail(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WorkOrderCostResult> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionCostRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
@@ -670,9 +667,7 @@ pub async fn calculate_production_order_cost(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionOrderCostResult> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionCostRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
@@ -827,9 +822,7 @@ pub async fn get_period_cost_report(
     Extension(claims): Extension<Claims>,
     Query(params): Query<PeriodQuery>,
 ) -> ApiResponse<PeriodCostReport> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionCostRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
@@ -1076,9 +1069,7 @@ pub async fn get_cost_trend(
     Extension(claims): Extension<Claims>,
     Query(params): Query<PeriodQuery>,
 ) -> ApiResponse<CostTrendData> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionCostRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
@@ -1225,13 +1216,11 @@ pub async fn get_cost_trend(
     tag = "Cost"
 )]
 pub async fn get_cost_comparison(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(_req): Json<CostComparisonRequest>,
 ) -> ApiResponse<CostComparisonResult> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionCostRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 
@@ -1255,13 +1244,11 @@ pub async fn get_cost_comparison(
     tag = "Cost"
 )]
 pub async fn get_cost_forecast(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PeriodQuery>,
 ) -> ApiResponse<CostForecastResult> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionCostRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionCostRead).await {
         return e;
     }
 

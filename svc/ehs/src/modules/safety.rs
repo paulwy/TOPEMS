@@ -251,13 +251,13 @@ pub async fn list_plan_items(
                 .map(|row| {
                     serde_json::json!({
                         "id": row.try_get::<String, _>("id").unwrap_or_default(),
-                        "plan_id": row.try_get::<String, _>("plan_id").unwrap_or_default(),
+                        "plan_id": row.try_get::<Option<String>, _>("plan_id").ok().flatten(),
                         "item_no": row.try_get::<String, _>("item_no").unwrap_or_default(),
                         "title": row.try_get::<String, _>("title").unwrap_or_default(),
                         "category": row.try_get::<Option<String>, _>("category").unwrap_or_default(),
                         "description": row.try_get::<Option<String>, _>("description").unwrap_or_default(),
                         "standard": row.try_get::<Option<String>, _>("standard").unwrap_or_default(),
-                        "order_num": row.try_get::<i32, _>("order_num").unwrap_or(0),
+                        "order_num": row.try_get::<Option<i32>, _>("order_num").ok().flatten().unwrap_or(0),
                         "created_at": row.try_get::<Option<DateTime<Utc>>, _>("created_at").unwrap_or_default(),
                         "updated_at": row.try_get::<Option<DateTime<Utc>>, _>("updated_at").unwrap_or_default(),
                     })
@@ -364,13 +364,13 @@ pub async fn create_plan_item(
         Ok(Some(row)) => {
             let obj: serde_json::Value = serde_json::json!({
                 "id": row.try_get::<String, _>("id").unwrap_or_default(),
-                "plan_id": row.try_get::<String, _>("plan_id").unwrap_or_default(),
+                "plan_id": row.try_get::<Option<String>, _>("plan_id").ok().flatten(),
                 "item_no": row.try_get::<String, _>("item_no").unwrap_or_default(),
                 "title": row.try_get::<String, _>("title").unwrap_or_default(),
                 "category": row.try_get::<Option<String>, _>("category").unwrap_or_default(),
                 "description": row.try_get::<Option<String>, _>("description").unwrap_or_default(),
                 "standard": row.try_get::<Option<String>, _>("standard").unwrap_or_default(),
-                "order_num": row.try_get::<i32, _>("order_num").unwrap_or(0),
+                "order_num": row.try_get::<Option<i32>, _>("order_num").ok().flatten().unwrap_or(0),
                 "created_at": row.try_get::<DateTime<Utc>, _>("created_at").unwrap_or_default(),
                 "updated_at": row.try_get::<DateTime<Utc>, _>("updated_at").unwrap_or_default(),
             });
@@ -537,15 +537,15 @@ pub async fn create_safety_check(
             ApiResponse::success(
                 serde_json::json!({
                     "id": r.get::<uuid::Uuid, _>("id"),
-                    "check_no": r.get::<String, _>("check_no"),
-                    "check_type": r.get::<String, _>("check_type"),
-                    "inspector": r.get::<String, _>("inspector"),
+                    "check_no": r.try_get::<Option<String>, _>("check_no").ok().flatten(),
+                    "check_type": r.try_get::<Option<String>, _>("check_type").ok().flatten(),
+                    "inspector": r.try_get::<Option<String>, _>("inspector").ok().flatten(),
                     "check_date": r.get::<Option<String>, _>("check_date"),
                     "location": r.get::<Option<String>, _>("location"),
-                    "result": r.get::<String, _>("result"),
+                    "result": r.try_get::<Option<String>, _>("result").ok().flatten(),
                     "issues": r.get::<serde_json::Value, _>("issues"),
                     "attachments": r.get::<Option<serde_json::Value>, _>("attachments"),
-                    "status": r.get::<String, _>("status"),
+                    "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
                     "created_at": r.try_get::<DateTime<Utc>, _>("created_at").ok(),
                     "updated_at": r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
                 }),
@@ -1695,15 +1695,15 @@ pub async fn delete_safety_check_db(
 fn safety_check_to_json(r: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": r.get::<uuid::Uuid, _>("id"),
-        "check_no": r.get::<String, _>("check_no"),
-        "check_type": r.get::<String, _>("check_type"),
-        "inspector": r.get::<String, _>("inspector"),
+        "check_no": r.try_get::<Option<String>, _>("check_no").ok().flatten(),
+        "check_type": r.try_get::<Option<String>, _>("check_type").ok().flatten(),
+        "inspector": r.try_get::<Option<String>, _>("inspector").ok().flatten(),
         "check_date": r.get::<Option<String>, _>("check_date"),
         "location": r.get::<Option<String>, _>("location"),
-        "result": r.get::<String, _>("result"),
+        "result": r.try_get::<Option<String>, _>("result").ok().flatten(),
         "issues": r.get::<serde_json::Value, _>("issues"),
         "attachments": r.get::<Option<serde_json::Value>, _>("attachments"),
-        "status": r.get::<String, _>("status"),
+        "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
         "created_at": r.try_get::<DateTime<Utc>, _>("created_at").ok(),
         "updated_at": r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
     })
@@ -1711,7 +1711,8 @@ fn safety_check_to_json(r: &sqlx::postgres::PgRow) -> serde_json::Value {
 
 /// qa_ehs_inspection_plans 行 → InspectionPlan
 fn inspection_plan_from_row(r: &sqlx::postgres::PgRow) -> InspectionPlan {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    // tenant_id 列可空（超管公共行）：显式按 Option 解码，解析失败回落 Nil
+    let tenant_id: Option<String> = r.try_get("tenant_id").ok().flatten();
     InspectionPlan {
         id: r.try_get("id").unwrap_or_default(),
         plan_no: r.try_get("plan_no").unwrap_or_default(),
@@ -1725,13 +1726,16 @@ fn inspection_plan_from_row(r: &sqlx::postgres::PgRow) -> InspectionPlan {
         status: r.try_get("status").unwrap_or_else(|_| "active".to_string()),
         created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
         updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-        tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
+        tenant_id: tenant_id
+            .as_deref()
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .unwrap_or_default(),
     }
 }
 
 /// qa_ehs_inspection_records 行 → InspectionRecord
 fn inspection_record_from_row(r: &sqlx::postgres::PgRow) -> InspectionRecord {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: Option<String> = r.try_get("tenant_id").ok().flatten();
     let issues: Option<serde_json::Value> = r.try_get("issues").ok().flatten();
     let issues = issues.and_then(|v| {
         v.as_array().map(|arr| {
@@ -1765,6 +1769,9 @@ fn inspection_record_from_row(r: &sqlx::postgres::PgRow) -> InspectionRecord {
             .unwrap_or_else(|_| "in_progress".to_string()),
         created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
         updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-        tenant_id: Uuid::parse_str(&tenant_id).unwrap_or_default(),
+        tenant_id: tenant_id
+            .as_deref()
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .unwrap_or_default(),
     }
 }

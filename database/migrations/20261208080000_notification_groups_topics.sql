@@ -61,7 +61,9 @@ CREATE TABLE IF NOT EXISTS public.core_notification_topic_subscriptions (
 
 
 ALTER TABLE public.core_notification_groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_groups FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.core_notification_topics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_topics FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation ON public.core_notification_groups;
 CREATE POLICY tenant_isolation ON public.core_notification_groups

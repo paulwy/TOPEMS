@@ -1,5 +1,6 @@
 use axum::{
     extract::{Extension, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use serde::{Deserialize, Serialize};
@@ -38,6 +39,24 @@ fn validate_sort_order(order: &str) -> Result<String, TopemsError> {
 async fn validate_columns_meta(state: &AppState, columns: &[String]) -> Result<(), TopemsError> {
     let AppState { pool, .. } = state;
     validate_columns(pool, DEFAULT_BI_TABLE, columns).await
+}
+
+/// 把 JSON 标量转成展示用字符串（字符串原样、数字/bool 转字面量、null 空串）。
+fn json_scalar_to_string(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Null => String::new(),
+        other => other.to_string(),
+    }
+}
+
+/// 把 JSON 标量转成 f64（数字直接取，字符串尝试解析，其余 None）。
+fn json_scalar_to_f64(v: &serde_json::Value) -> Option<f64> {
+    match v {
+        serde_json::Value::Number(n) => n.as_f64(),
+        serde_json::Value::String(s) => s.trim().parse::<f64>().ok(),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -117,13 +136,35 @@ pub struct RankItem {
     pub percentage: Option<f64>,
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["analytics:mda:read"])),
     path = "/multidim/cube",
     tag = "Multidim",
     operation_id = "query_cube",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(
     clippy::as_conversions,
@@ -135,7 +176,7 @@ pub async fn query_cube(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CubeQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Querying cube with dimensions: {:?}", req.dimensions);
 
     let start_time = std::time::Instant::now();
@@ -147,23 +188,17 @@ pub async fn query_cube(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to query cube: {}", e),
-            ));
+            return err_json(500, &format!("Failed to query cube: {}", e));
         }
     };
 
@@ -177,10 +212,7 @@ pub async fn query_cube(
         match validate_identifiers(&select_cols) {
             Ok(quoted) => quoted.join(", "),
             Err(e) => {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid column name: {}", e),
-                ));
+                return err_json(500, &format!("Invalid column name: {}", e));
             }
         }
     };
@@ -197,63 +229,47 @@ pub async fn query_cube(
         let mut whitelist_cols: Vec<String> = select_cols.clone();
         whitelist_cols.push(sort_by_raw.clone());
         if let Err(msg) = validate_columns_meta(&state, &whitelist_cols).await {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &msg.to_string(),
-            ));
+            return err_json(500, &msg.to_string());
         }
     }
 
     let sort_by = match quote_identifier(&sort_by_raw) {
         Ok(q) => q,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid sort column: {}", e),
-            ));
+            return err_json(500, &format!("Invalid sort column: {}", e));
         }
     };
     let sort_order = req.sort_order.unwrap_or_else(|| "DESC".to_string());
     let sort_order = match validate_sort_order(&sort_order) {
         Ok(o) => o,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &e.to_string(),
-            ));
+            return err_json(500, &e.to_string());
         }
     };
     let limit = req.limit.unwrap_or(100);
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(limit)
         .bind(offset)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<serde_json::Value> = rows
-                .iter()
-                .map(|_| {
-                    let mut map = serde_json::Map::new();
-                    for dim in &req.dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for meas in &req.measures {
-                        map.insert(meas.clone(), serde_json::Value::Null);
-                    }
-                    serde_json::Value::Object(map)
-                })
-                .collect();
+        Ok(row) => {
+            let data = match crate::shared::read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return err_json(500, &format!("读取多维查询结果失败: {}", e));
+                }
+            };
 
             let total = data.len() as i64;
             let query_time_ms = start_time.elapsed().as_millis() as i64;
@@ -270,11 +286,9 @@ pub async fn query_cube(
                     query_time_ms,
                 }
             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to query cube: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to query cube: {}", e)),
     }
 }
 
@@ -284,7 +298,12 @@ pub async fn query_cube(
     path = "/multidim/slice",
     tag = "Multidim",
     operation_id = "slice_cube",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(
     clippy::as_conversions,
@@ -296,7 +315,7 @@ pub async fn slice_cube(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CubeQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Slicing cube on dimension");
 
     let start_time = std::time::Instant::now();
@@ -308,23 +327,17 @@ pub async fn slice_cube(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to slice cube: {}", e),
-            ));
+            return err_json(500, &format!("Failed to slice cube: {}", e));
         }
     };
 
@@ -340,10 +353,7 @@ pub async fn slice_cube(
         match validate_identifiers(&select_cols) {
             Ok(quoted) => quoted.join(", "),
             Err(e) => {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid column name: {}", e),
-                ));
+                return err_json(500, &format!("Invalid column name: {}", e));
             }
         }
     };
@@ -360,63 +370,47 @@ pub async fn slice_cube(
         let mut whitelist_cols: Vec<String> = select_cols.clone();
         whitelist_cols.push(sort_by_raw.clone());
         if let Err(msg) = validate_columns_meta(&state, &whitelist_cols).await {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &msg.to_string(),
-            ));
+            return err_json(500, &msg.to_string());
         }
     }
 
     let sort_by = match quote_identifier(&sort_by_raw) {
         Ok(q) => q,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid sort column: {}", e),
-            ));
+            return err_json(500, &format!("Invalid sort column: {}", e));
         }
     };
     let sort_order = req.sort_order.unwrap_or_else(|| "DESC".to_string());
     let sort_order = match validate_sort_order(&sort_order) {
         Ok(o) => o,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &e.to_string(),
-            ));
+            return err_json(500, &e.to_string());
         }
     };
     let limit = req.limit.unwrap_or(100);
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(limit)
         .bind(offset)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<serde_json::Value> = rows
-                .iter()
-                .map(|_| {
-                    let mut map = serde_json::Map::new();
-                    for dim in &req.dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for meas in &req.measures {
-                        map.insert(meas.clone(), serde_json::Value::Null);
-                    }
-                    serde_json::Value::Object(map)
-                })
-                .collect();
+        Ok(row) => {
+            let data = match crate::shared::read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return err_json(500, &format!("读取多维查询结果失败: {}", e));
+                }
+            };
 
             let total = data.len() as i64;
             let query_time_ms = start_time.elapsed().as_millis() as i64;
@@ -434,11 +428,9 @@ pub async fn slice_cube(
                     "query_time_ms": query_time_ms,
                 }
             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to slice cube: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to slice cube: {}", e)),
     }
 }
 
@@ -448,7 +440,12 @@ pub async fn slice_cube(
     path = "/multidim/dice",
     tag = "Multidim",
     operation_id = "dice_cube",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(
     clippy::as_conversions,
@@ -460,7 +457,7 @@ pub async fn dice_cube(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CubeQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Dicing cube");
 
     let start_time = std::time::Instant::now();
@@ -472,23 +469,17 @@ pub async fn dice_cube(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to dice cube: {}", e),
-            ));
+            return err_json(500, &format!("Failed to dice cube: {}", e));
         }
     };
 
@@ -504,10 +495,7 @@ pub async fn dice_cube(
         match validate_identifiers(&select_cols) {
             Ok(quoted) => quoted.join(", "),
             Err(e) => {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid column name: {}", e),
-                ));
+                return err_json(500, &format!("Invalid column name: {}", e));
             }
         }
     };
@@ -524,63 +512,47 @@ pub async fn dice_cube(
         let mut whitelist_cols: Vec<String> = select_cols.clone();
         whitelist_cols.push(sort_by_raw.clone());
         if let Err(msg) = validate_columns_meta(&state, &whitelist_cols).await {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &msg.to_string(),
-            ));
+            return err_json(500, &msg.to_string());
         }
     }
 
     let sort_by = match quote_identifier(&sort_by_raw) {
         Ok(q) => q,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid sort column: {}", e),
-            ));
+            return err_json(500, &format!("Invalid sort column: {}", e));
         }
     };
     let sort_order = req.sort_order.unwrap_or_else(|| "DESC".to_string());
     let sort_order = match validate_sort_order(&sort_order) {
         Ok(o) => o,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &e.to_string(),
-            ));
+            return err_json(500, &e.to_string());
         }
     };
     let limit = req.limit.unwrap_or(100);
     let offset = req.offset.unwrap_or(0);
 
     // S1.1: 使用参数化绑定 LIMIT/OFFSET，避免通过 format! 拼接用户可控数值
-    let query = format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($3::uuid IS NULL OR tenant_id = $3::uuid) ORDER BY {} {} LIMIT $1 OFFSET $2",
         select_clause, sort_by, sort_order
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(limit)
         .bind(offset)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<serde_json::Value> = rows
-                .iter()
-                .map(|_| {
-                    let mut map = serde_json::Map::new();
-                    for dim in &req.dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for meas in &req.measures {
-                        map.insert(meas.clone(), serde_json::Value::Null);
-                    }
-                    serde_json::Value::Object(map)
-                })
-                .collect();
+        Ok(row) => {
+            let data = match crate::shared::read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return err_json(500, &format!("读取多维查询结果失败: {}", e));
+                }
+            };
 
             let total = data.len() as i64;
             let query_time_ms = start_time.elapsed().as_millis() as i64;
@@ -598,11 +570,9 @@ pub async fn dice_cube(
                     "query_time_ms": query_time_ms,
                 }
             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to dice cube: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to dice cube: {}", e)),
     }
 }
 
@@ -612,7 +582,12 @@ pub async fn dice_cube(
     path = "/multidim/pivot",
     tag = "Multidim",
     operation_id = "pivot_table",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn pivot_table(
@@ -620,7 +595,7 @@ pub async fn pivot_table(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<PivotQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Generating pivot table");
 
     let start_time = std::time::Instant::now();
@@ -632,23 +607,17 @@ pub async fn pivot_table(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to generate pivot table: {}", e),
-            ));
+            return err_json(500, &format!("Failed to generate pivot table: {}", e));
         }
     };
 
@@ -663,10 +632,7 @@ pub async fn pivot_table(
         match validate_identifiers(&all_dims) {
             Ok(quoted) => quoted.join(", "),
             Err(e) => {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Invalid column name: {}", e),
-                ));
+                return err_json(500, &format!("Invalid column name: {}", e));
             }
         }
     };
@@ -674,51 +640,56 @@ pub async fn pivot_table(
     // S1.3: 第二层白名单校验
     if !all_dims.is_empty() {
         if let Err(msg) = validate_columns_meta(&state, &all_dims).await {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &msg.to_string(),
-            ));
+            return err_json(500, &msg.to_string());
         }
     }
 
     let limit = req.limit.unwrap_or(100).clamp(1, 10_000);
 
     // S1.1: LIMIT 参数化绑定，杜绝 format! 硬编码数字。
-    let query = format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) LIMIT $1",
         select_clause
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(limit)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let row_data: Vec<serde_json::Value> = rows
-                .iter()
-                .map(|_| {
-                    let mut map = serde_json::Map::new();
-                    for dim in &req.row_dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for dim in &req.column_dimensions {
-                        map.insert(dim.clone(), serde_json::Value::Null);
-                    }
-                    for meas in &req.measures {
-                        map.insert(meas.clone(), serde_json::Value::Null);
-                    }
-                    serde_json::Value::Object(map)
-                })
-                .collect();
+        Ok(row) => {
+            let rows_json = match crate::shared::read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return err_json(500, &format!("读取透视表结果失败: {}", e));
+                }
+            };
 
-            let columns: Vec<String> = req.column_dimensions.clone();
-            let values: Vec<Vec<serde_json::Value>> = vec![];
+            // 列值矩阵按 column_dimensions 从真实行投影；列维度为空时不构造矩阵。
+            let values: Vec<Vec<serde_json::Value>> = if req.column_dimensions.is_empty() {
+                vec![]
+            } else {
+                rows_json
+                    .iter()
+                    .map(|r| {
+                        req.column_dimensions
+                            .iter()
+                            .map(|c| {
+                                r.get(c.as_str())
+                                    .cloned()
+                                    .unwrap_or(serde_json::Value::Null)
+                            })
+                            .collect()
+                    })
+                    .collect()
+            };
 
             let query_time_ms = start_time.elapsed().as_millis() as i64;
 
+            // 响应里的 columns 与 column_dimensions 是同一份列维度，先拷一份再 move。
+            let columns: Vec<String> = req.column_dimensions.clone();
             Json(serde_json::json!({
                 "success": true,
                 "message": "Pivot table",
@@ -727,17 +698,15 @@ pub async fn pivot_table(
                     row_dimensions: req.row_dimensions,
                     column_dimensions: req.column_dimensions,
                     measures: req.measures,
-                    rows: row_data,
+                    rows: rows_json,
                     columns,
                     values,
                     query_time_ms,
                 }
             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to generate pivot table: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to generate pivot table: {}", e)),
     }
 }
 
@@ -747,7 +716,12 @@ pub async fn pivot_table(
     path = "/multidim/rank",
     tag = "Multidim",
     operation_id = "rank_data",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(
     clippy::as_conversions,
@@ -759,7 +733,7 @@ pub async fn rank_data(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<RankQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!(
         "Ranking data by dimension: {}, measure: {}",
         req.dimension, req.measure
@@ -774,23 +748,17 @@ pub async fn rank_data(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to rank data: {}", e),
-            ));
+            return err_json(500, &format!("Failed to rank data: {}", e));
         }
     };
     let top_n = req.top_n.unwrap_or(10);
@@ -799,28 +767,19 @@ pub async fn rank_data(
     let dimension = match quote_identifier(&req.dimension) {
         Ok(q) => q,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid dimension: {}", e),
-            ));
+            return err_json(500, &format!("Invalid dimension: {}", e));
         }
     };
     let measure = match quote_identifier(&req.measure) {
         Ok(q) => q,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Invalid measure: {}", e),
-            ));
+            return err_json(500, &format!("Invalid measure: {}", e));
         }
     };
     let sort_order = match validate_sort_order(&rank_by) {
         Ok(o) => o,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &e.to_string(),
-            ));
+            return err_json(500, &e.to_string());
         }
     };
 
@@ -828,34 +787,43 @@ pub async fn rank_data(
     {
         let whitelist_cols = vec![req.dimension.clone(), req.measure.clone()];
         if let Err(msg) = validate_columns_meta(&state, &whitelist_cols).await {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &msg.to_string(),
-            ));
+            return err_json(500, &msg.to_string());
         }
     }
 
     // S1.1: 使用参数化绑定 LIMIT，避免通过 format! 拼接用户可控数值
-    let query = format!(
+    let query = crate::shared::wrap_rows_as_json(&format!(
         "SELECT {}, {} FROM bi.analytics_data WHERE ($2::uuid IS NULL OR tenant_id = $2::uuid) ORDER BY {} {} LIMIT $1",
         dimension, measure, measure, sort_order
-    );
+    ));
 
     let data_result = sqlx::query(sqlx::AssertSqlSafe(query))
         .bind(top_n)
         .bind(tenant_scope.tenant_id())
-        .fetch_all(&mut db_scope)
+        .fetch_one(&mut db_scope)
         .await;
 
     match data_result {
-        Ok(rows) => {
-            let data: Vec<RankItem> = rows
+        Ok(row) => {
+            let rows_json = match crate::shared::read_json_rows(&row) {
+                Ok(v) => v,
+                Err(e) => {
+                    return err_json(500, &format!("读取排名结果失败: {}", e));
+                }
+            };
+            let data: Vec<RankItem> = rows_json
                 .iter()
                 .enumerate()
-                .map(|(i, _)| RankItem {
+                .map(|(i, r)| RankItem {
                     rank: (i as i64) + 1,
-                    dimension_value: format!("value_{}", i),
-                    measure_value: 0.0,
+                    dimension_value: r
+                        .get(req.dimension.as_str())
+                        .map(json_scalar_to_string)
+                        .unwrap_or_default(),
+                    measure_value: r
+                        .get(req.measure.as_str())
+                        .and_then(json_scalar_to_f64)
+                        .unwrap_or(0.0),
                     percentage: None,
                 })
                 .collect();
@@ -874,11 +842,9 @@ pub async fn rank_data(
                     query_time_ms,
                 }
             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to rank data: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to rank data: {}", e)),
     }
 }
 

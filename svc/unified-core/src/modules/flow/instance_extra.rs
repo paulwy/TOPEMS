@@ -4,8 +4,10 @@
 //! 前端 `apps/web/src/api/workflow/instance.ts` 与 `monitor.ts` 里这 8 个调用
 //! （monitor 侧同样 4 个）后端都没有路由。这里一次补齐，monitor 路由直接复用同一 handler。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, Query, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -17,15 +19,20 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "code": code, "message": msg, "data": null }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "code": code, "message": msg, "data": null })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "code": 0, "message": "", "data": data }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "code": 0, "message": "", "data": data })).into_response()
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -73,7 +80,7 @@ impl PageQuery {
 async fn instance_status(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     id: Uuid,
-) -> Result<String, Json<Value>> {
+) -> Result<String, Response> {
     match sqlx::query(
         "SELECT COALESCE(status, '') AS status FROM public.core_workflow_instances WHERE id = $1 AND deleted_at IS NULL",
     )
@@ -92,7 +99,7 @@ async fn instance_status(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/activate",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -103,7 +110,7 @@ pub async fn activate_instance(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -135,7 +142,7 @@ pub async fn activate_instance(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/terminate",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -147,7 +154,7 @@ pub async fn terminate_instance(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<TerminateBody>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -184,7 +191,7 @@ pub async fn terminate_instance(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/variables",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -195,7 +202,7 @@ pub async fn get_instance_variables(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -218,7 +225,7 @@ pub async fn get_instance_variables(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:instance:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/instances/{id}/variables",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -230,7 +237,7 @@ pub async fn set_instance_variables(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<Value>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -263,7 +270,7 @@ pub async fn set_instance_variables(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/tasks",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -275,7 +282,7 @@ pub async fn get_instance_tasks(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(q): Query<PageQuery>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -359,7 +366,7 @@ fn task_events(rows: &[sqlx::postgres::PgRow]) -> Vec<Value> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/history",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -370,7 +377,7 @@ pub async fn get_instance_history(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -391,14 +398,20 @@ pub async fn get_instance_history(
                 return fail(500, "查询实例历史失败");
             }
         };
-        let rows = sqlx::query(
+        let rows = match sqlx::query(
             "SELECT id, node_id, assignee_id, COALESCE(status, '') AS status, created_at, completed_at, comment \
              FROM public.core_workflow_tasks WHERE instance_id = $1 AND deleted_at IS NULL",
         )
         .bind(iid)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询实例任务历史失败: {}", e);
+                return fail(500, "查询实例任务历史失败");
+            }
+        };
         let mut events: Vec<Value> = vec![json!({
             "at": head.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
             "event": "instance_created", "source": "core_workflow_instances",
@@ -435,7 +448,7 @@ pub async fn get_instance_history(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/logs",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -447,7 +460,7 @@ pub async fn get_instance_logs(
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(q): Query<PageQuery>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -470,11 +483,15 @@ pub async fn get_instance_logs(
             Vec::<sqlx::postgres::PgRow>::new()
         });
         let events = task_events(&rows);
-        // bounds() 已把 limit 夹到 [1,500]、offset 夹到 >=0，转换不会失真
         let total = i64::try_from(events.len()).unwrap_or(i64::MAX);
-        let skip = usize::try_from(offset).unwrap_or(0);
-        let take = usize::try_from(limit).unwrap_or(usize::MAX);
-        let items: Vec<Value> = events.into_iter().skip(skip).take(take).collect();
+        // q.bounds() 已把 limit clamp 到 1..=500、offset 压到 >=0，这里只是补类型转换。
+        let offset_usize = usize::try_from(offset).unwrap_or(0);
+        let limit_usize = usize::try_from(limit).unwrap_or(500);
+        let items: Vec<Value> = events
+            .into_iter()
+            .skip(offset_usize)
+            .take(limit_usize)
+            .collect();
         ok(
             json!({ "items": items, "total": total, "limit": limit, "offset": offset,
                    "note": "日志由任务表派生" }),
@@ -484,7 +501,7 @@ pub async fn get_instance_logs(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/instances/{id}/diagram",
     tag = "Flow-Instance",
     params(("id" = String, Path, description = "实例 ID")),
@@ -495,7 +512,7 @@ pub async fn get_instance_diagram(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -540,7 +557,7 @@ pub async fn get_instance_diagram(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}/diagram",
     tag = "Flow-Monitor",
     params(("id" = String, Path, description = "实例 ID")),
@@ -551,7 +568,7 @@ pub async fn monitor_instance_diagram(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     get_instance_diagram(
         State(state),
         Extension(txn_arc),
@@ -563,7 +580,7 @@ pub async fn monitor_instance_diagram(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}/history",
     tag = "Flow-Monitor",
     params(("id" = String, Path, description = "实例 ID")),
@@ -574,7 +591,7 @@ pub async fn monitor_instance_history(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     get_instance_history(
         State(state),
         Extension(txn_arc),
@@ -586,7 +603,7 @@ pub async fn monitor_instance_history(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}/tasks",
     tag = "Flow-Monitor",
     params(("id" = String, Path, description = "实例 ID")),
@@ -598,7 +615,7 @@ pub async fn monitor_instance_tasks(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(q): Query<PageQuery>,
-) -> Json<Value> {
+) -> Response {
     get_instance_tasks(
         State(state),
         Extension(txn_arc),
@@ -611,7 +628,7 @@ pub async fn monitor_instance_tasks(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/monitor/instances/{id}/variables",
     tag = "Flow-Monitor",
     params(("id" = String, Path, description = "实例 ID")),
@@ -622,7 +639,7 @@ pub async fn monitor_instance_variables(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     get_instance_variables(
         State(state),
         Extension(txn_arc),

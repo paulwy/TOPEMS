@@ -100,8 +100,7 @@ pub async fn list_inspections(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<ListInspectionsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -311,8 +310,7 @@ pub async fn get_inspection(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<InspectionResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -347,14 +345,20 @@ pub async fn get_inspection(
                 return ApiResponse::server_error("获取检验记录失败");
             }
         };
-        let own = sqlx::query_scalar::<_, i64>(
+        let own = match sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM mes.quality_inspections WHERE id = $1 AND tenant_id = $2::uuid",
         )
         .bind(uuid)
         .bind(get_tenant_id(&claims))
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询检验记录归属失败: {}", e);
+                return ApiResponse::server_error("获取检验记录失败");
+            }
+        };
         if own == 0 {
             return ApiResponse::not_found("检验记录不存在");
         }
@@ -424,9 +428,7 @@ pub async fn create_inspection(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(body): Json<CreateInspectionRequest>,
 ) -> ApiResponse<InspectionResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -618,9 +620,7 @@ pub async fn update_inspection(
     Path(id): Path<String>,
     Json(body): Json<UpdateInspectionRequest>,
 ) -> ApiResponse<InspectionResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -766,9 +766,7 @@ pub async fn delete_inspection(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let mut txn_guard = txn_arc.lock().await;
@@ -852,13 +850,7 @@ pub async fn start_concession_approval(
     Path(id): Path<String>,
     Json(req): Json<ConcessionApprovalStartRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::MesConcessionApprove,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesConcessionApprove).await {
         return e;
     }
     // 校验当前 status=failed，创建 approval 记录并写入 audit log
@@ -907,13 +899,7 @@ pub async fn approve_concession(
     Path(id): Path<String>,
     Json(req): Json<ConcessionApprovalDecisionRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::MesConcessionApprove,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesConcessionApprove).await {
         return e;
     }
     // 校验 approval_id 与版本，执行 failed→concession_received 转换并写入 audit log
@@ -956,13 +942,7 @@ pub async fn reject_concession(
     Path(id): Path<String>,
     Json(req): Json<ConcessionApprovalDecisionRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::MesConcessionApprove,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesConcessionApprove).await {
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log

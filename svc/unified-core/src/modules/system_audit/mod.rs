@@ -13,7 +13,6 @@ use uuid::Uuid;
 
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginatedResponse;
-use topems_shared_db::scope::Db;
 
 // ─── Models ──────────────────────────────────────────────────────────────────
 
@@ -112,7 +111,9 @@ pub async fn list_audit_logs(
         .and_then(|s| Uuid::parse_str(&s).ok());
     let search = params.search.clone().unwrap_or_default();
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -126,7 +127,7 @@ pub async fn list_audit_logs(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         r#"SELECT COUNT(*) FROM public.audit_logs
            WHERE ($1::uuid IS NULL OR user_id = $1)
              AND ($2::text IS NULL OR user_name ILIKE '%' || $2 || '%')
@@ -147,7 +148,13 @@ pub async fn list_audit_logs(
     .bind(&search)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询审计日志总数失败: {}", e);
+                return ApiResponse::server_error("查询审计日志总数失败");
+            }
+        };
 
     let items: Vec<AuditLog> = sqlx::query_as(
         r#"SELECT * FROM public.audit_logs
@@ -201,7 +208,9 @@ pub async fn get_audit_log(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<AuditLog> {
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -263,7 +272,9 @@ pub async fn export_audit_logs(
         .and_then(|s| Uuid::parse_str(&s).ok());
     let search = params.search.clone().unwrap_or_default();
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -354,7 +365,9 @@ pub async fn get_audit_stats(
         .clone()
         .unwrap_or_else(|| "action".to_string());
 
-    let db = Db::new(state.pool.clone(), "public, shared");
+    // 复用 AppState 上的受守卫句柄（同一 "public, shared" search_path），
+    // 不再从裸池另造平行 Db。
+    let db = &state.db;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -368,7 +381,7 @@ pub async fn get_audit_stats(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         r#"SELECT COUNT(*) FROM public.audit_logs
            WHERE ($1::timestamptz IS NULL OR created_at >= $1::timestamptz)
              AND ($2::timestamptz IS NULL OR created_at <= $2::timestamptz)"#,
@@ -377,7 +390,13 @@ pub async fn get_audit_stats(
     .bind(&params.end_date)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询审计统计总数失败: {}", e);
+            return ApiResponse::server_error("查询审计统计总数失败");
+        }
+    };
 
     let success_count: i64 = sqlx::query_scalar(
         r#"SELECT COUNT(*) FROM public.audit_logs WHERE status = 'success'

@@ -8,18 +8,25 @@ import { bugApi } from './bug';
 import { testApi } from './test';
 import { buildApi } from './build';
 import { deployApi } from './deploy';
+import { rdAiAnalysisApi } from './aiAnalysis';
 
 export * from './types';
 
 export { projectApi } from './project';
 export { experimentApi } from './experiment';
 export { formulaApi } from './formula';
+export { patentApi } from './patent';
+export { researchCostApi } from './researchCost';
+export { materialTestApi } from './materialTest';
+export { changeRequestApi } from './changeRequest';
 export { materialApi } from './material';
 export { auditRdApi } from './audit';
 export { bugApi } from './bug';
 export { buildApi } from './build';
 export { deployApi } from './deploy';
 export { rdSettingsApi } from './settings';
+export { rdAiAnalysisApi } from './aiAnalysis';
+export type { RdAiAnalysis, RdAiAnalysisPage, CreateRdAiAnalysisInput } from './aiAnalysis';
 
 export const rdApi = {
   listProjects: projectApi.listProjects,
@@ -74,6 +81,9 @@ export const rdApi = {
   listDeploys: deployApi.listDeploys,
   getDeploy: deployApi.getDeploy,
   createDeploy: deployApi.createDeploy,
+
+  listAiAnalyses: rdAiAnalysisApi.list,
+  createAiAnalysis: rdAiAnalysisApi.create,
 };
 
 export default rdApi;

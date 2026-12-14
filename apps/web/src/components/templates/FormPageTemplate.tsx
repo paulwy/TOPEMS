@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFormSections } from './useFormSections';
 import { useFormDynamicFields } from './useFormDynamicFields';
 import { useFormMisc } from './useFormMisc';
@@ -307,6 +307,17 @@ export interface FormPageTemplateProps extends Omit<BoxProps, 'onSubmit'> {
     canDelete?: boolean;
     canViewHistory?: boolean;
   };
+  /**
+   * 查看态点击「编辑」的回调。
+   * 不传则不渲染编辑按钮——mode 是受控 prop，模板自己无法切态，
+   * 之前这里挂的是空 onClick，点了没有任何反应。
+   */
+  onEdit?: () => void;
+  /**
+   * 关闭错误/成功提示的回调。
+   * 不传则不渲染关闭按钮（提示状态由使用方持有，模板无法自行清空）。
+   */
+  onDismissAlert?: () => void;
 
   /** 返回兜底路由 */
   backHref?: string;
@@ -412,6 +423,8 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
   showProgress = false,
   mode = 'edit',
   permissions = { canEdit: true, canDelete: false, canViewHistory: false },
+  onEdit,
+  onDismissAlert,
   backHref,
   onBack,
   detailItemName,
@@ -465,6 +478,28 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
     getValues,
     formState: { errors, isDirty, dirtyFields },
   } = methods;
+
+  // 异步详情页：数据到达前 defaultValues 为空，useForm 只在首次挂载时读取默认值。
+  // 这里按「数据签名」补一次 reset，避免详情已返回但表单仍为空白；用户已输入后不再覆盖。
+  const defaultValuesSignature = useMemo(
+    () => (defaultValues ? JSON.stringify(defaultValues) : ''),
+    [defaultValues]
+  );
+  const appliedDefaultValues = useRef(false);
+  const lastDefaultValuesSignature = useRef('');
+  useEffect(() => {
+    if (loading || !defaultValues) return;
+    if (
+      appliedDefaultValues.current &&
+      defaultValuesSignature === lastDefaultValuesSignature.current
+    ) {
+      return;
+    }
+    if (appliedDefaultValues.current && isDirty) return;
+    reset(defaultValues);
+    appliedDefaultValues.current = true;
+    lastDefaultValuesSignature.current = defaultValuesSignature;
+  }, [defaultValues, defaultValuesSignature, isDirty, loading, reset]);
 
   // 监听表单值变化，处理字段联动
   const formValues = watch();
@@ -667,6 +702,15 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
         const errorToast = validationToasts.find((t) => t.type === 'error');
         if (errorToast) {
           displayValidationHint(errorToast);
+        } else {
+          // 页面未显式提示时给一次兜底反馈，避免“点保存没反应”。
+          displayValidationHint({
+            message:
+              err instanceof Error && err.message.trim()
+                ? err.message
+                : i18n.t('templates.form_page_template.k3'),
+            type: 'error',
+          });
         }
         logger.error('Form submit error:', err);
       }
@@ -1202,7 +1246,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
             variant='body2'
             color='text.secondary'
           >
-            {i18n.t('components.form_page_template.k0')}
+            {i18n.t('components.form_page_template.progress')}
           </Typography>
           <Typography
             variant='body2'
@@ -1230,7 +1274,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
 
     return (
       <Tooltip
-        title={`${i18n.t('components.form_page_template.k2')}${drafts.length}${i18n.t('components.form_page_template.k3')}`}
+        title={i18n.t('components.form_page_template.draft_count', { count: drafts.length })}
       >
         <Button
           variant='outlined'
@@ -1238,8 +1282,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
           onClick={() => setShowDraftDialog(true)}
           startIcon={<FileText style={iconSm} />}
         >
-          {i18n.t('components.form_page_template.k0')}
-          {drafts.length})
+          {i18n.t('components.form_page_template.draft_button', { count: drafts.length })}
         </Button>
       </Tooltip>
     );
@@ -1293,10 +1336,10 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
         {renderDraftButton()}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        {mode === 'view' && permissions.canEdit && (
+        {mode === 'view' && permissions.canEdit && onEdit && (
           <Button
             variant='outlined'
-            onClick={() => {}}
+            onClick={onEdit}
             startIcon={<Unlock style={iconSm} />}
           >
             {i18n.t('components.form_page_template.k2')}
@@ -1382,13 +1425,15 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
             sx={{ mb: 3 }}
             icon={<AlertCircle style={iconLg} />}
             action={
-              <IconButton
-                size='small'
-                onClick={() => {}}
-                aria-label={i18n.t('templates.form_page_template.k11')}
-              >
-                <X style={iconSm} />
-              </IconButton>
+              onDismissAlert ? (
+                <IconButton
+                  size='small'
+                  onClick={onDismissAlert}
+                  aria-label={i18n.t('templates.form_page_template.k11')}
+                >
+                  <X style={iconSm} />
+                </IconButton>
+              ) : undefined
             }
           >
             {error}
@@ -1402,13 +1447,15 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
             sx={{ mb: 3 }}
             icon={<CheckCircle style={iconLg} />}
             action={
-              <IconButton
-                size='small'
-                onClick={() => {}}
-                aria-label={i18n.t('templates.form_page_template.k12')}
-              >
-                <X style={iconSm} />
-              </IconButton>
+              onDismissAlert ? (
+                <IconButton
+                  size='small'
+                  onClick={onDismissAlert}
+                  aria-label={i18n.t('templates.form_page_template.k12')}
+                >
+                  <X style={iconSm} />
+                </IconButton>
+              ) : undefined
             }
           >
             {success}

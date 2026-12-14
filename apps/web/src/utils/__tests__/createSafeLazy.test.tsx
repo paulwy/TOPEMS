@@ -3,6 +3,16 @@ import React from 'react';
 
 import { createSafeLazy, lazyWithPreload } from '../createSafeLazy';
 import { logger } from '../logger';
+import { reloadOnceForChunkError } from '../chunkReload';
+
+// 不真正触发 jsdom 的 location.reload（未实现导航）；只验证「识别 chunk 错误 → 调刷新」的接线。
+vi.mock('../chunkReload', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../chunkReload')>();
+  return {
+    ...actual,
+    reloadOnceForChunkError: vi.fn(() => true),
+  };
+});
 
 // ── Capture the async factory passed to React.lazy ────────────────────────
 let capturedFactory: (() => Promise<{ default: unknown }>) | null = null;
@@ -82,6 +92,38 @@ describe('utils/createSafeLazy', () => {
     expect(logger.error).toHaveBeenCalled();
     const rendered = (result.default as () => React.ReactNode)();
     expect(rendered).toBeNull();
+  });
+
+  it('on chunk load failure: reloads once and stays suspended (no fallback flash)', async () => {
+    createSafeLazy(
+      () =>
+        Promise.reject(
+          new Error('Failed to fetch dynamically imported module: /assets/VehiclePage-B1a2b3c4.js')
+        ),
+      { moduleName: 'VehiclePage' }
+    );
+
+    const factoryPromise = capturedFactory!();
+    // 触发刷新时返回永不 resolve 的 Promise，Suspense 保持 loading，不渲染 fallback。
+    const outcome = await Promise.race([
+      factoryPromise.then(() => 'resolved'),
+      new Promise((resolve) => setTimeout(() => resolve('pending'), 50)),
+    ]);
+
+    expect(outcome).toBe('pending');
+    expect(reloadOnceForChunkError).toHaveBeenCalledWith('VehiclePage');
+  });
+
+  it('without moduleName: derives identity from the chunk URL', async () => {
+    createSafeLazy(() =>
+      Promise.reject(
+        new Error('error loading dynamically imported module: /assets/MeetingPage-c0ffee12.js')
+      )
+    );
+
+    await Promise.race([capturedFactory!(), new Promise((resolve) => setTimeout(resolve, 50))]);
+
+    expect(reloadOnceForChunkError).toHaveBeenCalledWith('MeetingPage.js');
   });
 });
 

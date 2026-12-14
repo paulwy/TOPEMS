@@ -37,7 +37,7 @@ struct UserPermissionRow {
 /// GET /users/{userId}/permissions — 返回指定用户权限（与已有 /user-permissions/{user_id} 不同路径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:user:read"])),
+    security(("BearerAuth" = ["iam:user:read"])),
     path = "/iam/users/{user_id}/permissions",
     tag = "IAM-Permissions",
     params(("user_id" = String, Path, description = "用户 ID")),
@@ -638,7 +638,7 @@ pub async fn assign_user_role(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "assign_role",
                 "user_role",
@@ -657,7 +657,7 @@ pub async fn assign_user_role(
                 topems_shared_core::response::error_value(500, &format!("分配角色失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "assign_role",
                 "user_role",
@@ -831,7 +831,7 @@ pub async fn remove_user_role(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "remove_role",
                 "user_role",
@@ -850,7 +850,7 @@ pub async fn remove_user_role(
                 topems_shared_core::response::error_value(500, &format!("移除角色失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "remove_role",
                 "user_role",

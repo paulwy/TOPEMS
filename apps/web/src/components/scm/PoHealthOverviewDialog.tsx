@@ -31,10 +31,7 @@ import { poHealthOverviewApi } from '@/api/scm/poHealthOverview';
 import PoHealthTrendDialog from '@/components/scm/PoHealthTrendDialog';
 import PoHealthWeeklyReportDialog from '@/components/scm/PoHealthWeeklyReportDialog';
 import PoHealthSupplierScorecardDialog from '@/components/scm/PoHealthSupplierScorecardDialog';
-import type {
-  ReviewFilter,
-  ReviewSort,
-} from '@/components/scm/PoHealthSupplierScorecardDialog';
+import type { ReviewFilter, ReviewSort } from '@/components/scm/PoHealthSupplierScorecardDialog';
 import PoHealthOwnerLedgerDialog from '@/components/scm/PoHealthOwnerLedgerDialog';
 import PoHealthAlertDialog from '@/components/scm/PoHealthAlertDialog';
 import PoHealthCommitmentDialog from '@/components/scm/PoHealthCommitmentDialog';
@@ -101,13 +98,13 @@ export default function PoHealthOverviewDialog({ open, onClose }: PoHealthOvervi
     return 'error';
   };
   /** 可从总览点进考核榜的因子：定级到期/即将到期看名单，低分整改未闭环看分数。 */
-const REVIEW_ENTRY_KEYS = [
-  'supplier_reviews_expired',
-  'supplier_reviews_expiring',
-  'supplier_actions_open',
-];
+  const REVIEW_ENTRY_KEYS = [
+    'supplier_reviews_expired',
+    'supplier_reviews_expiring',
+    'supplier_actions_open',
+  ];
 
-const sevColor = (s: string): 'error' | 'warning' | 'success' => {
+  const sevColor = (s: string): 'error' | 'warning' | 'success' => {
     if (s === 'alert') return 'error';
     if (s === 'watch') return 'warning';
     return 'success';

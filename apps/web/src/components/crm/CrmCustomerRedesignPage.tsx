@@ -30,8 +30,9 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { customerApi } from '@/api/crm/customer';
-import type { Customer as ApiCustomer } from '@/api/crm/types';
+import type { Customer as ApiCustomer, CustomerQueryParams } from '@/api/crm/types';
 import { localizedName } from '@/utils/i18n';
 
 import '@/theme/redesign-tokens.css';
@@ -128,11 +129,6 @@ const mapApiCustomers = (apiCustomers: ApiCustomer[]): Customer[] => {
   }));
 };
 
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
-};
-
 const formatAmount = (value: number, t: (key: string) => string) => {
   if (value >= 10000) {
     return `¥${(value / 10000).toFixed(1)}${t('common.unit_wan')}`;
@@ -189,8 +185,8 @@ const CrmCustomerRedesignPage: React.FC = () => {
     queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, levelFilter],
     queryFn: async () => {
       try {
-        // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; level?: string } = {
+        // 服务端分页：等级筛选使用后端规范字段 rating，level 仅由后端做兼容别名
+        const params: CustomerQueryParams = {
           page: currentPage,
           pageSize,
         };
@@ -198,7 +194,7 @@ const CrmCustomerRedesignPage: React.FC = () => {
           params.search = debouncedSearch;
         }
         if (levelFilter !== 'all') {
-          params.level = levelFilter;
+          params.rating = levelFilter;
         }
         const res = await customerApi.list(params);
         const resData = res as unknown as {
@@ -616,7 +612,7 @@ const CrmCustomerRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredCustomers.length > 0 && (
+      {
         <div className={styles.il9}>
           <Pagination
             current={currentPage}
@@ -632,7 +628,7 @@ const CrmCustomerRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 客户详情抽屉 */}
       <Drawer

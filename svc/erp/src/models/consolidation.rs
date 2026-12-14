@@ -135,6 +135,8 @@ pub struct InternalTransaction {
     pub to_company_id: uuid::Uuid,
     pub to_company_name: Option<String>,
     pub transaction_type: String,
+    /// 资金划转类交易必填：这笔内部划转在现金流量表里算经营/投资/筹资哪一项
+    pub cash_flow_item: Option<String>,
     pub description: Option<String>,
     pub amount: rust_decimal::Decimal,
     pub currency: String,
@@ -159,8 +161,10 @@ pub struct CreateInternalTransactionRequest {
     pub period: String,
     pub from_company_id: uuid::Uuid,
     pub to_company_id: uuid::Uuid,
-    /// `current_account`（往来）或 `sale_purchase`（购销）
+    /// `current_account`（往来）、`sale_purchase`（购销）或 `cash_transfer`（资金划转）
     pub transaction_type: String,
+    /// 仅 `cash_transfer` 允许填写：`operating` / `investing` / `financing`
+    pub cash_flow_item: Option<String>,
     pub description: Option<String>,
     pub amount: rust_decimal::Decimal,
     pub currency: Option<String>,
@@ -172,6 +176,8 @@ pub struct UpdateInternalTransactionRequest {
     pub transaction_date: Option<chrono::NaiveDate>,
     pub period: Option<String>,
     pub transaction_type: Option<String>,
+    /// 仅 `cash_transfer` 允许填写：`operating` / `investing` / `financing`
+    pub cash_flow_item: Option<String>,
     pub description: Option<String>,
     pub amount: Option<rust_decimal::Decimal>,
     pub voucher_id: Option<uuid::Uuid>,
@@ -355,7 +361,7 @@ pub struct ConsolidationReport {
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct GenerateConsolidationReportRequest {
     pub scope_id: uuid::Uuid,
     pub report_type: String,
@@ -453,10 +459,12 @@ pub struct CompanyFinancialData {
     pub operating_profit: f64,
     pub profit_before_tax: f64,
     pub net_profit: f64,
-    pub operating_cash_flow: f64,
-    pub investing_cash_flow: f64,
-    pub financing_cash_flow: f64,
-    pub net_cash_flow: f64,
+    /// 现金流量表三项：`None` 表示该账套尚未接入现金流量项目标记，
+    /// 与「本期恰好为 0」不可混同，因此不用 0 兜底。
+    pub operating_cash_flow: Option<f64>,
+    pub investing_cash_flow: Option<f64>,
+    pub financing_cash_flow: Option<f64>,
+    pub net_cash_flow: Option<f64>,
 }
 
 #[cfg(test)]
@@ -718,10 +726,10 @@ mod tests {
             operating_profit: 150000.0,
             profit_before_tax: 140000.0,
             net_profit: 100000.0,
-            operating_cash_flow: 120000.0,
-            investing_cash_flow: -50000.0,
-            financing_cash_flow: -20000.0,
-            net_cash_flow: 50000.0,
+            operating_cash_flow: Some(120000.0),
+            investing_cash_flow: Some(-50000.0),
+            financing_cash_flow: Some(-20000.0),
+            net_cash_flow: Some(50000.0),
         });
     }
 }

@@ -259,7 +259,11 @@ pub async fn quota_board(
     let total_contracts = crate::shared::cast::count_i64(rows.len());
 
     for r in rows {
-        let total: f64 = r.try_get("total_amount").unwrap_or(0.0);
+        let total: f64 = r
+            .try_get::<Option<f64>, _>("total_amount")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0);
         let used: f64 = r.try_get("used_amount").unwrap_or(0.0);
         let expired: bool = r.try_get("expired").unwrap_or(false);
         let expiry_date: Option<String> = r.try_get("expiry_date").ok().flatten();
@@ -414,7 +418,11 @@ pub async fn attached_orders(
     let mut total_amount = 0.0_f64;
     let mut orders = Vec::with_capacity(rows.len());
     for r in rows {
-        let amount: f64 = r.try_get("amount").unwrap_or(0.0);
+        let amount: f64 = r
+            .try_get::<Option<f64>, _>("amount")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0);
         let status: String = r.try_get("status").unwrap_or_default();
         let block = detach_blocker(&status, true);
         total_amount += amount;
@@ -581,7 +589,10 @@ pub async fn detach_contract(
     };
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("解挂提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("解挂提交失败", e));
+        }
     }
     ApiResponse::success(
         DetachReceipt {

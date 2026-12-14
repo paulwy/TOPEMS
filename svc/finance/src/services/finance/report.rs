@@ -32,6 +32,40 @@ impl FinanceService {
         Ok(entries)
     }
 
+    /// 明细账区间查询：报表页「明细账」按科目 + 期间范围出凭证明细行。
+    /// 与 `get_ledger` 同一张 `finance.core_finance_ledger`，只把单期间换成闭区间。
+    pub async fn get_account_ledger_range(
+        &self,
+        tenant_id: Uuid,
+        account_id: Option<Uuid>,
+        account_code: Option<String>,
+        start_period: Option<String>,
+        end_period: Option<String>,
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<Vec<LedgerEntry>, TopemsError> {
+        let tenant_id = super::require_tenant(tenant_id)?;
+        let mut scope = self.read_scope(txn).await?;
+        let entries = sqlx::query_as(
+            "SELECT id, tenant_id, account_id, account_code, account_name, voucher_id, voucher_no, voucher_date, period, description, debit, credit, balance, created_at \
+             FROM finance.core_finance_ledger \
+             WHERE (tenant_id = $1::uuid) \
+               AND ($2::uuid IS NULL OR account_id = $2) \
+               AND ($3::text IS NULL OR account_code = $3) \
+               AND ($4::text IS NULL OR period >= $4) \
+               AND ($5::text IS NULL OR period <= $5) \
+             ORDER BY voucher_date, id",
+        )
+        .bind(tenant_id)
+        .bind(account_id)
+        .bind(account_code.as_deref())
+        .bind(start_period.as_deref())
+        .bind(end_period.as_deref())
+        .fetch_all(&mut scope)
+        .await?;
+        scope.commit().await.ok();
+        Ok(entries)
+    }
+
     pub async fn get_trial_balance(
         &self,
         tenant_id: Uuid,
@@ -302,7 +336,7 @@ impl FinanceService {
                 SELECT ob.account_id,
                        ob.period AS base_period,
                        (ob.debit_balance - ob.credit_balance) AS base_net
-                FROM finance.opening_balances ob
+                FROM finance.core_finance_account_opening_balances ob
                 WHERE ob.tenant_id = $1
                   AND ob.company_id = $2
                   AND ob.deleted_at IS NULL
@@ -310,7 +344,7 @@ impl FinanceService {
                   AND ob.period <= $3
                   AND ob.period = (
                       SELECT max(ob2.period)
-                      FROM finance.opening_balances ob2
+                      FROM finance.core_finance_account_opening_balances ob2
                       WHERE ob2.tenant_id = ob.tenant_id
                         AND ob2.company_id = ob.company_id
                         AND ob2.account_id = ob.account_id
@@ -415,7 +449,7 @@ impl FinanceService {
 
         let unlinked: i64 = sqlx::query_scalar(only_own_schema_query!(
             "finance",
-            r#"SELECT COUNT(*) FROM finance.opening_balances
+            r#"SELECT COUNT(*) FROM finance.core_finance_account_opening_balances
                WHERE tenant_id = $1 AND company_id = $2
                  AND deleted_at IS NULL AND account_id IS NULL"#,
             "finance"
@@ -568,12 +602,12 @@ impl FinanceService {
             WITH base AS (
                 SELECT ob.account_id, ob.period AS base_period,
                        (ob.debit_balance - ob.credit_balance) AS base_net
-                FROM finance.opening_balances ob
+                FROM finance.core_finance_account_opening_balances ob
                 WHERE ob.tenant_id = $1 AND ob.company_id = $2
                   AND ob.deleted_at IS NULL AND ob.account_id IS NOT NULL
                   AND ob.period <= $3
                   AND ob.period = (
-                      SELECT max(ob2.period) FROM finance.opening_balances ob2
+                      SELECT max(ob2.period) FROM finance.core_finance_account_opening_balances ob2
                       WHERE ob2.tenant_id = ob.tenant_id AND ob2.company_id = ob.company_id
                         AND ob2.account_id = ob.account_id AND ob2.deleted_at IS NULL
                         AND ob2.period <= $3

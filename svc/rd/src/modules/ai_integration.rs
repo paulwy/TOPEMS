@@ -62,7 +62,9 @@ pub struct CreateAnalysisRequest {
     pub entity_id: Uuid,
     pub analysis_type: String,
     pub prompt: String,
-    pub created_by: String,
+    /// 分析发起人（UUID）。留空时取当前登录用户；显式传入时必须是合法 UUID。
+    #[serde(default)]
+    pub created_by: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -176,8 +178,35 @@ async fn list_analyses(
 async fn create_analysis(
     State(_state): State<super::ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<topems_shared_auth::auth::Claims>,
     Json(request): Json<CreateAnalysisRequest>,
 ) -> impl IntoResponse {
+    // created_by 落库列是 uuid：未传时用当前登录用户，显式传入时先校验格式，
+    // 避免非法字符串直接被 `$8::uuid` 抛成 500。
+    let created_by = match request
+        .created_by
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        Some(v) => match Uuid::parse_str(v) {
+            Ok(u) => u.to_string(),
+            Err(_) => {
+                let response = ApiResponse::<AiAnalysis>::from(TopemsError::ValidationFailed(
+                    "created_by 必须是合法 UUID".to_string(),
+                ));
+                return (StatusCode::BAD_REQUEST, response);
+            }
+        },
+        None => match claims.user_id() {
+            Ok(u) => u.to_string(),
+            Err(e) => {
+                let response = ApiResponse::<AiAnalysis>::from(e);
+                return (StatusCode::UNAUTHORIZED, response);
+            }
+        },
+    };
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -216,7 +245,7 @@ async fn create_analysis(
     .bind(&request.prompt)
     .bind(&ai_response)
     .bind(&ai_service_url)
-    .bind(&request.created_by)
+    .bind(&created_by)
     .bind(now)
     .fetch_one(&mut **txn)
     .await;

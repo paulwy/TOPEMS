@@ -1250,7 +1250,7 @@ pub async fn build_lineage_graph(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v60/lineage/graph/{id}",
     params(
         ("id" = String, Path, description = "id"),
@@ -1290,7 +1290,7 @@ pub async fn get_lineage_graph(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v60/lineage/{id}/upstream",
     params(
         ("id" = String, Path, description = "id"),
@@ -1324,7 +1324,7 @@ pub async fn get_upstream(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v60/lineage/{id}/downstream",
     params(
         ("id" = String, Path, description = "id"),
@@ -1567,7 +1567,7 @@ pub async fn get_lineage_dashboard(
 }
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/mdm-v60/lineage/export",
     responses((status = 200, description = "export_lineage OK")),
     tag = "metadata_v60"
@@ -1916,6 +1916,14 @@ pub async fn get_policies(
 }
 
 /// 扁平契约 `GET /lifecycle/policies/{id}`：单条策略查询，不存在返回业务 404（非 catch-all）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    description = "路由已挂载、handler 暂无注解；T215 契约补登记占位，签名以线上为准。",
+    path = "/api/master-data/lifecycle/policies/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_policy(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1932,13 +1940,19 @@ pub async fn get_policy(
             return ApiResponse::from(TopemsError::Internal("数据库上下文初始化失败".to_string()));
         }
     };
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let row = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {POLICY_COLS} FROM master_data.mdm_lifecycle_policies WHERE id = $1 LIMIT 1"
     )))
     .bind(&id)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询生命周期策略失败: {}", e);
+            return ApiResponse::server_error("获取生命周期策略失败");
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(lifecycle_policy_from_row(&r), "生命周期策略"),
@@ -2605,4 +2619,79 @@ mod tests {
         assert!(!is_valid_lifecycle_transition("", "draft"));
         assert!(!is_valid_lifecycle_transition("draft", ""));
     }
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v60/lifecycle/policies`（与 `get_policies` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    description = "`/mdm-v60` 版本前缀别名，同源 `get_policies`。",
+    path = "/api/master-data/mdm-v60/lifecycle/policies",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_policies_v60_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<GetPoliciesQuery>,
+) -> ApiResponse<Vec<LifecyclePolicy>> {
+    get_policies(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v60/metadata/search`（与 `search_metadata` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    description = "`/mdm-v60` 版本前缀别名，同源 `search_metadata`。",
+    path = "/api/master-data/mdm-v60/metadata/search",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn search_metadata_v60_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<SearchMetadataQuery>,
+) -> ApiResponse<Vec<MetadataObject>> {
+    search_metadata(State(state), Extension(txn_arc), Query(params)).await
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v60/metadata/{id}`（与 `get_metadata` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    description = "`/mdm-v60` 版本前缀别名，同源 `get_metadata`。",
+    path = "/mdm-v60/metadata/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn get_metadata_v60_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<String>,
+) -> ApiResponse<MetadataObject> {
+    get_metadata(State(state), Extension(txn_arc), Path(id)).await
+}
+
+/// 契约别名：POST `/api/master-data/mdm-v60/metadata`（与 `create_metadata` 同 handler，仅补文档路径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:schema:write"])),
+    description = "`/mdm-v60` 版本前缀别名，同源 `create_metadata`。",
+    path = "/mdm-v60/metadata",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn create_metadata_v60_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<CreateMetadataRequest>,
+) -> ApiResponse<MetadataObject> {
+    create_metadata(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Json(req),
+    )
+    .await
 }

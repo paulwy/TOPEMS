@@ -7,8 +7,10 @@
 //! 底层沿用已有表：`communication.core_notification_preferences`（按用户一行）与
 //! `communication.notification_channels`（渠道开关写 enabled/status）。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -19,15 +21,20 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "success": false, "message": msg, "data": null, "code": code }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "success": false, "message": msg, "data": null, "code": code })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "success": true, "message": "", "data": data, "code": 0 }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "success": true, "message": "", "data": data, "code": 0 })).into_response()
 }
 
-fn user_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
+fn user_uuid(claims: &Claims) -> Result<Uuid, Response> {
     Uuid::parse_str(&claims.sub).map_err(|_| fail(400, "无效的用户ID"))
 }
 
@@ -77,7 +84,7 @@ pub struct QuietHoursBody {
 async fn preferences_json(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     user_id: Uuid,
-) -> Json<Value> {
+) -> Response {
     let row = sqlx::query(
         "SELECT categories, quiet_hours, global_mute, default_channels, language, timezone \
          FROM communication.core_notification_preferences WHERE user_id = $1",
@@ -134,7 +141,7 @@ pub async fn get_push_preferences(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let user_id = match user_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -156,7 +163,7 @@ pub async fn put_push_preferences(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<PreferencesBody>,
-) -> Json<Value> {
+) -> Response {
     let user_id = match user_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -224,7 +231,7 @@ pub async fn put_quiet_hours(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<QuietHoursBody>,
-) -> Json<Value> {
+) -> Response {
     let user_id = match user_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -270,7 +277,7 @@ pub async fn delete_quiet_hours(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let user_id = match user_uuid(&claims) {
         Ok(v) => v,
         Err(e) => return e,
@@ -305,7 +312,7 @@ pub async fn enable_push_channel(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     toggle_channel(db, txn_arc, claims, id, true).await
 }
 
@@ -322,7 +329,7 @@ pub async fn disable_push_channel(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     toggle_channel(db, txn_arc, claims, id, false).await
 }
 
@@ -332,7 +339,7 @@ async fn toggle_channel(
     _claims: Claims,
     id: String,
     enabled: bool,
-) -> Json<Value> {
+) -> Response {
     let cid = match Uuid::parse_str(&id) {
         Ok(v) => v,
         Err(_) => return fail(400, "无效的渠道 ID"),

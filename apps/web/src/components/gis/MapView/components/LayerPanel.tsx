@@ -14,6 +14,8 @@ interface LayerPanelProps {
   visibleLayers: VisibleLayers;
   toggleLayer: (layer: 'devices' | 'pipelines' | 'storage') => void;
   drawFeaturesLength: number;
+  showDrawFeatures: boolean;
+  onToggleDrawFeatures: () => void;
 }
 
 const LayerPanel: React.FC<LayerPanelProps> = ({
@@ -22,6 +24,8 @@ const LayerPanel: React.FC<LayerPanelProps> = ({
   visibleLayers,
   toggleLayer,
   drawFeaturesLength,
+  showDrawFeatures,
+  onToggleDrawFeatures,
 }) => {
   const theme = useTheme();
 
@@ -116,8 +120,8 @@ const LayerPanel: React.FC<LayerPanelProps> = ({
               <LayerToggle
                 label={i18n.t('gis.layer_panel.k3')}
                 icon={<Pencil size={16} />}
-                checked={true}
-                onChange={() => {}}
+                checked={showDrawFeatures}
+                onChange={onToggleDrawFeatures}
                 color='error.main'
               />
             </MuiBox>

@@ -1,0 +1,203 @@
+# 权限码使用面分级（B4）
+
+> 状态：BI 权限码补种已入库（迁移 + manifest + checksums），但**未在生产验证**。待非超管 `bi_manager` 账号重新登录、确认 `/bi/drilldown` 执行按钮出现后，才算真正闭环。
+>
+> 自动生成：`python3 scripts/audit-permission-usage.py --write-report`（2026-12-09）
+> 口径：BE = 字面量实参 + `&XxxPermission::Y` 枚举（经 to_shared 还原成码）；菜单 = core_menus.permissions->>permission；
+> FE = apps/web/src 字符串字面量（排除 config/permissions.ts 常量表，含注释噪声）。
+
+## 结论
+
+库内 1628 条权限码，按"谁在用"只有三类值得动作：
+
+| 分类 | 条数 | 怎么处理 |
+| --- | ---: | --- |
+| `be` 后端强制点 | 129 | 正常，是鉴权真源 |
+| `menu_only` 仅菜单 | 332 | 正常，别删（删了菜单就藏了） |
+| `module_config` 仅模块配置 | 69 | 合规：module-configs 是能力声明，不是运行时判断 |
+| `fe_only` 页面运行时 | 6 | 前后端粒度不一致：前端按资源细码藏按钮，后端只校验模块粗码。要么统一到粗码，要么后端补细码校验（需拍板） |
+| `unused` 零引用 | 1092 | 退役候选，删前确认没有动态拼接 |
+
+## fe_only（前后端粒度不一致）
+
+这些码被前端页面用来判断"要不要显示"，但后端对应端点校验的是**模块级粗码**
+（如 `mes:write`），不认资源级细码。后果是双向的：
+
+- 只有 `mes:write` 的账号：后端放行，但界面按细码把按钮藏了 → 功能不可达
+- 只有 `mes:equipment:create` 的账号：界面显示按钮，后端 403 → 点了报错
+
+这不是补一行 `require_permission` 就能修的：后端 MES/WMS/SCM 全域只有
+`read/write/admin/approve` 四档，前端却按 342 个资源动作细码渲染。
+要么后端下沉到资源级（改动面大），要么前端统一用模块级码（损失按钮级控制），
+中间态也可以只对高风险资源（合同、盘点、工单）补细码校验。属架构拍板项。
+
+- `erp:consolidation-ledger:approve` — apps/web/src/components/finance/InternalTransactionsPage.tsx
+- `erp:consolidation-ledger:write` — apps/web/src/components/finance/InternalTransactionsPage.tsx
+- `erp:system_settings:update` — apps/web/src/components/erp/ErpCompanySettingsPage.tsx
+- `mobile:approval:write` — apps/web/src/components/mobile/MobileDelegationPage.tsx
+- `scm:dashboard:write` — apps/web/src/components/scm/DashboardPage.tsx
+- `scm:write` — apps/web/src/components/scm/ScmSupplierQuotePage.tsx, apps/web/src/components/scm/ScmPurchaseContractPage.tsx, apps/web/src/components/scm/ScmPurchaseInquiryPage.tsx
+
+## unused（退役候选，前 60 条）
+
+- `admin:bank:read`
+- `admin:dashboard:write`
+- `admin:iam:read`
+- `ai:delete`
+- `ai:write`
+- `analytics:admin`
+- `aps:capacity:create`
+- `aps:capacity:delete`
+- `aps:capacity:update`
+- `aps:forecast:create`
+- `aps:forecast:delete`
+- `aps:forecast:update`
+- `aps:material_plan:create`
+- `aps:material_plan:delete`
+- `aps:material_plan:update`
+- `aps:production_plan:create`
+- `aps:production_plan:delete`
+- `aps:production_plan:update`
+- `aps:schedule:create`
+- `aps:schedule:delete`
+- `aps:schedule:update`
+- `bi:comparison:write`
+- `bi:dashboard:write`
+- `bi:data_source:create`
+- `bi:data_source:delete`
+- `bi:data_source:update`
+- `bi:data_source:write`
+- `bi:dataset:write`
+- `bi:drilldown:write`
+- `bi:multidim:read`
+- `bi:multidim:write`
+- `bi:permission_rule:read`
+- `bi:permission_rule:write`
+- `bi:prediction:read`
+- `bi:prediction:write`
+- `bi:report:create`
+- `bi:report:delete`
+- `bi:report:update`
+- `bi:sync_record:read`
+- `bi:sync_record:write`
+- `bi:visualization:write`
+- `bi:widget:read`
+- `bi:widget:write`
+- `crm:billing:create`
+- `crm:billing:delete`
+- `crm:billing:update`
+- `crm:contact:create`
+- `crm:contact:delete`
+- `crm:contact:update`
+- `crm:customer:delete`
+- `crm:customer_scoring:create`
+- `crm:customer_scoring:delete`
+- `crm:customer_scoring:update`
+- `crm:customer_segmentation:create`
+- `crm:customer_segmentation:delete`
+- `crm:customer_segmentation:update`
+- `crm:dashboard:write`
+- `crm:delete`
+- `crm:forecast:create`
+- `crm:interaction:create`
+- … 其余 1032 条见 `--json`
+
+## 复跑
+
+```bash
+python3 scripts/audit-permission-usage.py --write-report
+python3 scripts/audit-permission-usage.py --json > /tmp/perm-usage.json
+```
+# permission-code-usage-2026-12-09 补充章节
+
+> 追加在脚本自动生成的正文之后。正文用 `--write-report` 出，这一节是人写的复核与对比。
+
+## 本轮补充（2026-12-09，生产库实测）
+
+### 库与口径
+
+- 库：`topems_prod`（418 MB / 1628 条）
+- 线上服务确认：`~/Library/LaunchAgents/com.topems.server.plist`，`PROFILE=production`；活进程的 `DATABASE_URL` 指向 `topems_prod`
+- 同机另一个库 `topems`（87 MB / 362 条）没有线上消费者，不作为口径
+
+### 与 11-30 的对比
+
+| 分类 | 11-30 | 12-09 | 差 |
+| --- | ---: | ---: | ---: |
+| `be` 后端强制点 | 124 | 129 | +5 |
+| `menu_only` 仅菜单 | 319 | 332 | +13 |
+| `module_config` 仅模块配置 | 70 | 69 | -1 |
+| `fe_only` 页面运行时 | 8 | 6 | -2 |
+| `unused` 零引用 | 653 | 1092 | +439 |
+| 合计 | 1174 | 1628 | +454 |
+
+增量主要在 `unused`：两个月里权限字典净增 454 条，多数新增码还没接线。这不等于使用面退化，但意味着"待接线积压"在扩大。`fe_only` 从 8 降到 6，具体哪两条转出、转到哪一类，用 `--json` 逐条对，不在本文猜。
+
+### 字典漏种：`analytics:viz`
+
+这一条不属于 `fe_only`，因为码本身不在库里。
+
+- 前端：`apps/web/src/components/bi/DrilldownPathPage.tsx:62` 调 `checkPermission('analytics:viz:write')`
+- 后端：`svc/analytics/src/modules/bi/visualization.rs` 与 `data_drilldown.rs` 以 `security(("BearerAuth" = ["analytics:viz:read|write"]))` 声明，全仓 `read` 9 处、`write` 15 处
+- 库内：`analytics:viz:*` 两条都不存在，`analytics:%` 只有 `analytics:admin`；`database/` 下没有任何播种
+- 佐证：`docs/quality/permission-codes-snapshot-20261120.json` 早就登记了这两条，属"快照认了、字典漏种"
+
+影响面要说准：那些 `security(...)` 只是 OpenAPI 注解，`svc/analytics` 内没有 `check_permission` 运行时校验（唯一一处是 `row_level_permission` 的 501 占位），所以接口不会因为缺码返回 403。真正的损失是两处——前端入口恒隐藏（下钻页只剩"仅可查看路径"），以及 swagger 声明了一个字典里不存在的 scope。
+
+处理：`database/migrations/20261209120000_analytics_viz_scope_permissions.sql` 补 `analytics:viz:read` / `analytics:viz:write` 两条，授 `bi_manager` / `tenant_admin` / `admin`。
+
+### 口径说明
+
+`scripts/audit-permission-usage.py` 没有基线比对逻辑（`grep baseline` 无命中），本文即人读基线。要看漂移只能拿本文件对比，或用 `--json` 做结构化 diff；别指望脚本自己报警。
+
+## 附：`tenant_admin` 默认码集的度量与门禁改判（2026-12-10）
+
+这一节记的是三件在复核过程中被推翻/重建的口径，避免后来人拿旧的数字办事。
+
+### 1. A/B 指标作废：那些差值是假读数
+
+首轮用「逐语句 autocommit 回填」对拍，得 `3209 / 4656 / 差 1447`；二轮把整份文件塞进 `--single-transaction`，链路中途崩在 642。两种跑法都不是迁移的真实语义。
+
+真实语义是**一个文件一个事务、`set_config(..., true)` 覆盖整个文件**（`is_local=true` 在事务结束时复位）。按这个语义在空库重建：A=B=4656、差 0；`A′`（不设 `tenant_id`）同样 4656。
+
+根因：`core_role_permissions` 没有 RLS，取「角色 → 权限」的语句发生在自注入的那个事务里，所以「有没有注入 tenant」「注入几条」都不会改变结果。
+
+结论：**438 / 442 / 1447 全部作废，不要再作为差异基线引用**。
+
+### 2. 门禁从「注入了没有」改判成「授权有没有真的落库」
+
+原判据只看迁移里有没有 `set_config`，注入写了但赋值错、角色取空、重复插入都能过。现在 `scripts/ci/check-rls-grant-replay.sh` 单次无上下文重放后断言四件事：
+
+- 非平台码条数 == `count(fn_tenant_admin_default_codes())`
+- 平台码残留 0
+- `(role_id, permission_id)` 无重复
+- 每个角色至少 1 条
+
+外加两条迁移**各自单独**重放验幂等（4578 → 4578）。正面读数：`tenant_admin` 1569 / 默认 1569、总 4578、重复 0。负控（拔掉全部 `set_config(...,true)`）：1569 → 122、4656 → 2247，四项断言红。硬依赖 GUC 的 87 个文件 / 241 处登记在 `scripts/ci/rls-tenant-guc-baseline.txt`，基线外新增即拦。
+
+### 3. 路径矩阵：63 个文件，红 30 / 绿 31 / 灰 2
+
+`scripts/ci/rls-grant-path-matrix.sh` 按「依赖哪个 GUC × 哪条执行路径」出矩阵，前三列是注入路径（apply-forward / `migrate-local.sh` 正式入口 / `sqlx-cli`+`PGOPTIONS`），最后一列是进程内 `from_url`（不注入）。
+
+红的 30 个只在进程内 `from_url` 失败。仓库里 `sqlx::migrate!` 为 0 处，所以**不是今天的债**，而是「将来引入进程内迁移前必须先自注入」的约束，静态侧由 `scripts/ci/check-rls-grant-context.cjs` 兜。产物见 `rls-grant-path-matrix-2026-12-09.csv` / `.md`。
+
+## 附：`tenant-context` R2 存量清零（2026-12-11）
+
+`scripts/ci/check-tenant-context.cjs` 的 R2（`svc/*/src/modules/**` 内裸 `state.pool`）在 2026-12-11 归零：基线 `scripts/ci/tenant-context-baseline.json` 的 R1–R4 全部为 0 处 / 0 文件，门禁从此只做「防新增」。累计 7 刀、逐服务分批（每批一个 PR，推前手工跑门禁，基线只下调）：
+
+| PR | 范围 | 处数 | 改法要点 |
+|----|------|------|----------|
+| #1266 | analytics `report` | 28 | handler 改收请求事务（`Extension(txn_arc)` + `txn_guard.take()` + `&mut *tx`）；删 `report/mod.rs` 的 `begin_tenant_txn` |
+| #1274 | analytics `bi` | 25 | 同上；顺带修 `refresh_dashboard_data` 半写 |
+| #1280 | 判据修正（非清存量） | −4 | `AppState.pool` 类型为 `Db`（受守卫句柄）不再判红；按 handler 解析 `State` 类型，解析不出则 fail-closed；`--selftest` 5 态入 `run-gate-selftests.sh` |
+| #1293 | unified-core IAM | 40 | 审计走 `scope_system()` 写 `audit_logs`；`access_log`/`system_audit` 改 `&state.db`；`update_user_permissions` 复用请求事务；`iam/auth.rs` 7 条预认证事务逐条 `// tenant-system:` |
+| #1302 | unified-core doc/治理/迁移 | 33 | 服务层去 `pool` 字段，写方法统一收 `txn: &mut Transaction<'static, Postgres>`；查询用 `txn.as_mut()`（`&mut *txn` 因生命周期不成立）；`governance.rs` 23 个方法透传同一事务 |
+| #1325 | mes | 17 | `check_perm_or_internal` 的 db 参数本就没用 → 改 claims-only；BOM 回落读用 `AppState::without_erp_client`；插件探针走 `scope_read_system` |
+| #1329 | analytics 剩余 + qms + server | 14 | datasource 7 个 handler 复用请求事务并删 5 个显式 commit；三个 `/api/plugins/health` 探针走 `scope_read_system`；server 两个 real_module 的中间件取池改 `ctx.db.clone()`、`db_stats` 改 `state.db.stats()` |
+
+两条踩过的坑，写进判据常识：
+
+- `ScopedTxn` 不可解引用，`&mut *scope` 编译失败，只能用 `&mut scope`（`lib/shared-db/src/scope.rs` 只对 `&mut ScopedTxn` 实现 `Executor`）。
+- `Transaction<'static, Postgres>` 上 `&mut *txn` 同样不成立（`Executor` 的 impl 要求同一生命周期），改 `txn.as_mut()`。
+
+服务侧事务口径（`lib/shared-auth/src/middleware/tenant.rs`）：`tenant_middleware` 已开请求事务并在事务内设好 `app.tenant_id` / `app.rls_system` / `statement_timeout`，2xx commit、非 2xx rollback。所以 handler 里自开 `pool.begin()` + `set_config` 是第二条连接 + 第二份事务，改复用请求事务既省连接也避免半写；需要系统通道的读写用 `Db::scope_system` / `scope_read_system`，不受「禁止请求内再开租户作用域」守卫拦截。

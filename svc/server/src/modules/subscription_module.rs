@@ -71,6 +71,13 @@ const SUB_RETURN: &str =
     r#"id, tenant_id, tier, status, started_at, expires_at, created_at, updated_at"#;
 
 /// 查询当前订阅 + 生效 tier（订阅过期/取消 → 降级 free）
+#[utoipa::path(
+    get,
+    path = "/api/subscriptions/current",
+    security(("BearerAuth" = ["subscription:read"])),
+    tag = "subscription",
+    responses((status = 200, description = "当前订阅与生效 tier（过期自动降级 free）"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_current_subscription(
     State(state): State<SubscriptionState>,
     Extension(claims): Extension<Claims>,
@@ -134,6 +141,14 @@ pub async fn get_current_subscription(
 }
 
 /// 开通/变更订阅（upsert：同租户仅一条，tier/status 校验）
+// gate: admin-only
+#[utoipa::path(
+    post,
+    path = "/api/subscriptions",
+    security(("BearerAuth" = ["subscription:admin"])),
+    tag = "subscription",
+    responses((status = 200, description = "创建/变更订阅（同租户 upsert）"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn upsert_subscription(
     State(state): State<SubscriptionState>,
     Extension(claims): Extension<Claims>,
@@ -198,6 +213,15 @@ pub async fn upsert_subscription(
 }
 
 /// 取消订阅（status → canceled，生效 tier 将降级 free）
+// gate: admin-only
+#[utoipa::path(
+    post,
+    path = "/api/subscriptions/{id}/cancel",
+    security(("BearerAuth" = ["subscription:admin"])),
+    tag = "subscription",
+    params(("id" = String, Path, description = "订阅 ID")),
+    responses((status = 200, description = "取消订阅（生效 tier 降级 free）"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn cancel_subscription(
     State(state): State<SubscriptionState>,
     Extension(claims): Extension<Claims>,

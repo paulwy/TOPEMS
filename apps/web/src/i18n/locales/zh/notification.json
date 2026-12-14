@@ -22,7 +22,6 @@
   "notification.notification_archive_page.k9": "已启用",
   "notification.notification_archive_page.k10": "通知归档管理",
   "notification.notification_archive_page.k11": "查看和管理已归档的通知",
-  "notification.notification_archive_page.k12": "归档设置",
   "notification.notification_archive_page.k13": "取消",
   "notification.notification_archive_page.k14": "系统通知",
   "notification.notification_archive_page.k15": "审批通知",
@@ -386,5 +385,7 @@
   "notification.web_push.test_ok": "测试通知已投递，请查看系统通知",
   "notification.web_push.test_none": "还没有可用的订阅，请先开启浏览器通知",
   "notification.web_push.test_fail": "测试通知发送失败",
-  "notification.web_push.devices": "已订阅设备"
+  "notification.web_push.devices": "已订阅设备",
+  "notification.notification_archive_page.k29": "取消归档失败",
+  "notification.notification_archive_page.k30": "已取消归档："
 }

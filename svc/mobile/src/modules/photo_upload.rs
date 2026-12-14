@@ -773,7 +773,13 @@ pub async fn delete_photo(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除照片提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("删除照片提交失败"),
+        );
+    }
     __mobile_response
 }
 

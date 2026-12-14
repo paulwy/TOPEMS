@@ -99,6 +99,41 @@ TOPEMS CI 已采用业界主流的"动作组合"方案，而非手写 `actions/c
 - **sccache 上限**：`~/.sccache/config` 已配置 `[general] cache_size = 5368709120`（5GiB）。注意：sccache 0.16.0 存在不读取配置/环境变量的缺陷（实测 Max cache size 仍为 10GiB），升级 sccache ≥ 0.17 后生效。
 - **独立阈值工具**：`scripts/clean_target.sh`（`--check/--auto/--full`，默认阈值 25G）适合脚本/CI 接入。
 
+### 1.5 Windows 本机前置条件（2026-12-12 实测）
+
+Windows 机器首次接手仓库时会在同一处卡住，踩坑记录如下，新机器按此检查可免重走。
+
+**① sccache 版本要求 ≥ 0.21.0，0.18.0 在 Windows 上不可用**
+
+- 现象：`rustc-wrapper = "sccache"` 生效后，任何 cargo 命令都失败在
+  `sccache: error: failed to execute compile / Failed to read response header / failed to fill whole buffer`，
+  连 `rustc -vV` 探针都过不去。
+- 对照实验：手工执行 `sccache <rustc> -vV` 完全正常（单次、并发 4 次均通过），只有 cargo 驱动的编译失败 —— 是客户端与服务端的会话问题，不是配置写错。
+- 实测结论：0.18.0 握手不稳定；0.21.0 正常（`cargo check -p topems-shared-db` 38s、`cargo check -p topems-portal` 101 个 crate / 2m21s，sccache 零报错）。
+- 安装：`cargo install sccache --version 0.21.0 --locked`（约 20 分钟。GitHub Releases 打不开时走 crates.io 源码编译即可）。
+- 应急开关：确实要临时绕开 sccache 时用 `CARGO_BUILD_RUSTC_WRAPPER=''`。注意 `set RUSTC_WRAPPER=` 这类**清空变量**的做法不生效 —— 空值会被 cargo 视为未设置，回退到 `config.toml` 的 `rustc-wrapper`。
+
+**② protoc 是 `etcd-client` 的编译期硬依赖**
+
+`etcd-client 0.21.1` 的 `build.rs` 用 prost-build 编译 `.proto`，缺 protoc 时直接 panic：
+`Failed to compile proto files: ... Could not find protoc`。
+
+- 安装：官方 zip 在 `github.com/protocolbuffers/protobuf/releases`，GitHub 不通时可用 crates.io 的 vendored 包
+  `protoc-bin-vendored-win32`（`https://static.crates.io/crates/protoc-bin-vendored-win32/protoc-bin-vendored-win32-3.3.0.crate`），
+  解包后把 `bin/protoc.exe` 放到 `~/.cargo/bin`（libprotoc 36.2）。
+- **必须同时配 include**：vendored 的 protoc 不自带 `google/protobuf/*.proto`，否则报
+  `google/protobuf/descriptor.proto: File not found`。把包内 `include/` 拷到 `~/.cargo/protoc/include`，再设**用户级**环境变量：
+
+  ```
+  PROTOC_INCLUDE = C:\Users\<user>\.cargo\protoc\include
+  ```
+
+  若改用官方完整 zip（自带 include），该变量保留亦无害。
+
+**③ 依赖安装与 bin 链接**
+
+`pnpm install` 的 `prepare` 脚本走 `bash scripts/ci/install-git-hooks.sh`，在 Windows 上会被解析到 WSL 的 bash，其中若找不到 `lefthook` 会导致整次 install 非 0 退出。解法：在 WSL 内 `npm i -g lefthook` 并确保其 `bin` 在 `PATH`（WSL 的 npm 全局 bin 目录可能不在默认 PATH，需要软链到 `/usr/local/bin`）。
+
 ---
 
 ## 2. CI 变量与 Profile 规范
@@ -268,6 +303,7 @@ cargo tarpaulin --workspace \
 - [x] `svc/unified-core/tests/smoke.rs` 已创建（5/5 独立服务补齐）
 - [x] CI 中 `CARGO_INCREMENTAL=0` + `SCCACHE_CACHE_SIZE=50G`（`.github/workflows/ci.yml:53-56`）
 - [x] 5 服务 cache key 按 `Swatinem/rust-cache` + prefix-key + toolchain 前缀配置（§1.1）
+- [x] Windows 本机：sccache ≥ 0.21.0、protoc + `PROTOC_INCLUDE`、WSL 内 lefthook 就绪（§1.5）
 - [x] Phase 1.0 准入：`cargo test -p <crate> --test smoke` 5/5 全绿
 - [x] `.cargo/config.toml` `[profile.release]` 兜底 `lto = "thin"` + `codegen-units = 16`（与 workspace Cargo.toml 对齐）
 - [x] Phase 1.5：CI `rust-smoke` 独立 job（`.github/workflows/ci.yml:124-157`），5 服务 `--test smoke` 并行，lint/test 之前快反失败

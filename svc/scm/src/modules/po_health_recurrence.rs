@@ -10,6 +10,7 @@
 //! - 两者都大于 0 判为复发；
 //! - 另外点出「闭环了但备注为空」的单：没留复盘，下次还得重新查。
 
+use crate::modules::po_health_owner_closure::owner_name_of;
 use axum::{
     extract::{Extension, State},
     routing::get,
@@ -90,7 +91,8 @@ pub struct RecurrenceToken {
 #[serde(rename_all = "camelCase")]
 pub struct ClosedWithoutNote {
     pub po_no: String,
-    pub owner_name: String,
+    /// 责任人姓名；没有责任人时为 None。
+    pub owner_name: Option<String>,
     pub closed_on: Option<String>,
 }
 
@@ -319,11 +321,7 @@ pub(crate) async fn board(
         if closed {
             closed_count += 1;
             if note.trim().is_empty() {
-                let owner = if raw_owner.trim().is_empty() {
-                    "未指派".to_string()
-                } else {
-                    raw_owner.trim().to_string()
-                };
+                let owner = owner_name_of(Some(raw_owner.as_str()));
                 no_note_list.push(ClosedWithoutNote {
                     po_no: po_no.clone(),
                     owner_name: owner,

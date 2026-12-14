@@ -6,6 +6,7 @@ import {
   getArchivedNotifications,
   getArchiveConfig,
   updateArchiveConfig,
+  unarchiveNotification,
 } from '@/api/notification';
 
 // NotificationArchivePage 手写 CrudApiAdapter（list 走 getArchivedNotifications + 客户端 search 过滤；
@@ -28,8 +29,14 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
     useQuery: () => ({
       data: { enabled: true, auto_archive_days: 30, retention_days: 90 },
     }),
-    useMutation: () => ({
-      mutate: vi.fn(),
+    // 让 mutate 真正跑 mutationFn → onSuccess，便于断言「恢复」是否真的发了请求
+    useMutation: (opts: {
+      mutationFn: (v: unknown) => Promise<unknown>;
+      onSuccess?: (r: unknown, v: unknown) => void;
+    }) => ({
+      mutate: (v: unknown) => {
+        void opts.mutationFn(v).then((r) => opts.onSuccess?.(r, v));
+      },
       isPending: false,
     }),
     useQueryClient: () => ({
@@ -90,6 +97,7 @@ vi.mock('@/api/notification', () => ({
     data: { enabled: true, auto_archive_days: 30, retention_days: 90 },
   }),
   updateArchiveConfig: vi.fn().mockResolvedValue({ success: true, data: {} }),
+  unarchiveNotification: vi.fn().mockResolvedValue({ success: true, data: { id: 'n1' } }),
 }));
 
 describe('NotificationArchivePage（手写 adapter + 配置 headerContent + 空桩操作）', () => {
@@ -153,14 +161,15 @@ describe('NotificationArchivePage（手写 adapter + 配置 headerContent + 空�
     await expect(props.apiAdapter.delete('n1')).resolves.toBeUndefined();
   });
 
-  it('customRowActions 含查看/恢复两操作（恢复调 success）', () => {
+  it('customRowActions 含查看/恢复两操作（恢复真的发取消归档请求）', async () => {
     render(<NotificationArchivePage />);
     const props = mockCrudPage.mock.calls[0][0];
 
     expect(props.customRowActions[0].label).toBe('notification.notification_archive_page.k6');
     expect(props.customRowActions[1].label).toBe('notification.notification_archive_page.k7');
-    props.customRowActions[1].onClick({ title: '通知甲' });
-    expect(notifMock.success).toHaveBeenCalled();
+    props.customRowActions[1].onClick({ id: 'n1', title: '通知甲' });
+    await vi.waitFor(() => expect(unarchiveNotification).toHaveBeenCalledWith('n1'));
+    await vi.waitFor(() => expect(notifMock.success).toHaveBeenCalled());
   });
 
   it('headerContent 为 useMemo JSX（配置存在时非 null）', () => {

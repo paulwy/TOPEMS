@@ -818,3 +818,53 @@ mod tests {
         });
     }
 }
+
+/// 前端 `clock-in` 别名：POST /api/mobile/attendance/clock-in（与 check-in 同 handler）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/attendance/clock-in",
+    tag = "mobile",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn check_in_clock_alias(
+    State(auth_state): State<AuthState>,
+    State(client): State<TypedServiceClient<HrmApi>>,
+    headers: HeaderMap,
+    Json(req): Json<MobileCheckInRequest>,
+) -> impl IntoResponse {
+    check_in(State(auth_state), State(client), headers, Json(req)).await
+}
+
+/// 前端 `clock-out` 别名：POST /api/mobile/attendance/clock-out（与 check-out 同 handler）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/attendance/clock-out",
+    tag = "mobile",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn check_out_clock_alias(
+    State(auth_state): State<AuthState>,
+    State(client): State<TypedServiceClient<HrmApi>>,
+    headers: HeaderMap,
+    Json(req): Json<MobileCheckOutRequest>,
+) -> impl IntoResponse {
+    check_out(State(auth_state), State(client), headers, Json(req)).await
+}
+
+/// 前端 `/attendance/overview` 别名：GET（与 `/attendance` 同 handler）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/attendance/overview",
+    tag = "mobile",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn attendance_overview_alias(
+    State(auth_state): State<AuthState>,
+    State(client): State<TypedServiceClient<HrmApi>>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    get_attendance_overview(State(auth_state), State(client), headers).await
+}

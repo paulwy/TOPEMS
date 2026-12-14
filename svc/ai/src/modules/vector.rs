@@ -33,7 +33,7 @@ pub async fn store(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Json(req): Json<StoreVectorRequest>,
-) -> Json<ApiResponse<StoreVectorResponse>> {
+) -> ApiResponse<StoreVectorResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let user_id = headers.get("x-username").and_then(|v| v.to_str().ok());
     let details =
@@ -66,13 +66,13 @@ pub async fn store(
             {
                 tracing::warn!("ai audit failed: {e}");
             }
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 StoreVectorResponse {
                     vector_id: Uuid::new_v4(),
                     message: "向量存储成功".to_string(),
                 },
                 "Success",
-            ))
+            )
         }
         Err(e) => {
             let err_msg = e.to_string();
@@ -90,9 +90,7 @@ pub async fn store(
             {
                 tracing::warn!("ai audit failed: {audit_err}");
             }
-            Json(ApiResponse::<StoreVectorResponse>::from(
-                TopemsError::internal("存储向量失败", e),
-            ))
+            ApiResponse::<StoreVectorResponse>::from(TopemsError::internal("存储向量失败", e))
         }
     }
 }
@@ -114,7 +112,7 @@ pub async fn search(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<VectorSearchRequest>,
-) -> Json<ApiResponse<VectorSearchResponse>> {
+) -> ApiResponse<VectorSearchResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let start = Instant::now();
 
@@ -132,17 +130,17 @@ pub async fn search(
         Ok(results) => {
             let query_time_ms = start.elapsed().as_millis() as u64;
 
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 VectorSearchResponse {
                     results,
                     query_time_ms,
                 },
                 "Success",
-            ))
+            )
         }
-        Err(e) => Json(ApiResponse::<VectorSearchResponse>::from(
-            TopemsError::internal("向量检索失败", e),
-        )),
+        Err(e) => {
+            ApiResponse::<VectorSearchResponse>::from(TopemsError::internal("向量检索失败", e))
+        }
     }
 }
 
@@ -159,22 +157,19 @@ pub async fn get(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<crate::services::vector::VectorEmbedding>> {
+) -> ApiResponse<crate::services::vector::VectorEmbedding> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match state
         .vector_service
         .get_vector(id, tenant_id, &txn_arc)
         .await
     {
-        Ok(Some(vec)) => Json(ApiResponse::success(vec, "Success")),
+        Ok(Some(vec)) => ApiResponse::success(vec, "Success"),
         Ok(None) => {
-            Json(ApiResponse::<crate::services::vector::VectorEmbedding>::not_found("向量不存在"))
+            ApiResponse::<crate::services::vector::VectorEmbedding>::not_found("向量不存在")
         }
-        Err(e) => Json(
-            ApiResponse::<crate::services::vector::VectorEmbedding>::from(TopemsError::internal(
-                "获取向量失败",
-                e,
-            )),
+        Err(e) => ApiResponse::<crate::services::vector::VectorEmbedding>::from(
+            TopemsError::internal("获取向量失败", e),
         ),
     }
 }
@@ -199,7 +194,7 @@ pub async fn delete(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<ApiResponse<String>> {
+) -> ApiResponse<String> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let user_id = headers.get("x-username").and_then(|v| v.to_str().ok());
     match state
@@ -215,7 +210,7 @@ pub async fn delete(
             {
                 tracing::warn!("ai audit failed: {e}");
             }
-            Json(ApiResponse::success("向量已删除".to_string(), "Success"))
+            ApiResponse::success("向量已删除".to_string(), "Success")
         }
         Ok(false) => {
             if let Err(e) = state
@@ -232,7 +227,7 @@ pub async fn delete(
             {
                 tracing::warn!("ai audit failed: {e}");
             }
-            Json(ApiResponse::<String>::not_found("向量不存在"))
+            ApiResponse::<String>::not_found("向量不存在")
         }
         Err(e) => {
             let err_msg = e.to_string();
@@ -250,10 +245,7 @@ pub async fn delete(
             {
                 tracing::warn!("ai audit failed: {audit_err}");
             }
-            Json(ApiResponse::<String>::from(TopemsError::internal(
-                "删除向量失败",
-                e,
-            )))
+            ApiResponse::<String>::from(TopemsError::internal("删除向量失败", e))
         }
     }
 }
@@ -280,7 +272,7 @@ pub async fn batch_store(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Json(req): Json<BatchStoreVectorsRequest>,
-) -> Json<ApiResponse<BatchStoreVectorsResponse>> {
+) -> ApiResponse<BatchStoreVectorsResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let user_id = headers.get("x-username").and_then(|v| v.to_str().ok());
     let count = req.vectors.len();
@@ -317,13 +309,13 @@ pub async fn batch_store(
             {
                 tracing::warn!("ai audit failed: {e}");
             }
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 BatchStoreVectorsResponse {
                     stored_count: vectors.len() as i32,
                     message: format!("成功存储 {} 个向量", vectors.len()),
                 },
                 "Success",
-            ))
+            )
         }
         Err(e) => {
             let err_msg = e.to_string();
@@ -341,8 +333,9 @@ pub async fn batch_store(
             {
                 tracing::warn!("ai audit failed: {audit_err}");
             }
-            Json(ApiResponse::<BatchStoreVectorsResponse>::from(
-                TopemsError::internal("批量存储向量失败", e),
+            ApiResponse::<BatchStoreVectorsResponse>::from(TopemsError::internal(
+                "批量存储向量失败",
+                e,
             ))
         }
     }
@@ -365,7 +358,7 @@ pub async fn hybrid_search(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<HybridSearchRequest>,
-) -> Json<ApiResponse<HybridSearchResponse>> {
+) -> ApiResponse<HybridSearchResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let start = Instant::now();
 
@@ -392,17 +385,17 @@ pub async fn hybrid_search(
         Ok(results) => {
             let query_time_ms = start.elapsed().as_millis() as u64;
 
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 HybridSearchResponse {
                     results,
                     query_time_ms,
                 },
                 "Success",
-            ))
+            )
         }
-        Err(e) => Json(ApiResponse::<HybridSearchResponse>::from(
-            TopemsError::internal("混合检索失败", e),
-        )),
+        Err(e) => {
+            ApiResponse::<HybridSearchResponse>::from(TopemsError::internal("混合检索失败", e))
+        }
     }
 }
 
@@ -417,9 +410,9 @@ pub async fn hybrid_search(
 pub async fn stats(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
-) -> Json<ApiResponse<VectorStats>> {
+) -> ApiResponse<VectorStats> {
     match state.vector_service.get_stats(&txn_arc).await {
-        Ok(stats) => Json(ApiResponse::success(
+        Ok(stats) => ApiResponse::success(
             VectorStats {
                 total_documents: stats.total_documents,
                 total_chunks: stats.total_chunks,
@@ -427,11 +420,8 @@ pub async fn stats(
                 vector_dimension: stats.vector_dimension,
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<VectorStats>::from(TopemsError::internal(
-            "获取向量统计失败",
-            e,
-        ))),
+        ),
+        Err(e) => ApiResponse::<VectorStats>::from(TopemsError::internal("获取向量统计失败", e)),
     }
 }
 
@@ -449,16 +439,10 @@ pub async fn stats(
 pub async fn clear_all(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
-) -> Json<ApiResponse<String>> {
+) -> ApiResponse<String> {
     match state.vector_service.clear_all(&txn_arc).await {
-        Ok(_) => Json(ApiResponse::success(
-            "所有向量数据已清空".to_string(),
-            "Success",
-        )),
-        Err(e) => Json(ApiResponse::<String>::from(TopemsError::internal(
-            "清空向量失败",
-            e,
-        ))),
+        Ok(_) => ApiResponse::success("所有向量数据已清空".to_string(), "Success"),
+        Err(e) => ApiResponse::<String>::from(TopemsError::internal("清空向量失败", e)),
     }
 }
 
@@ -478,11 +462,8 @@ pub async fn clear_all(
 pub async fn list_collections(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-) -> Json<ApiResponse<Vec<serde_json::Value>>> {
-    Json(ApiResponse::success(
-        Vec::new(),
-        "向量集合列表（待上游支持）",
-    ))
+) -> ApiResponse<Vec<serde_json::Value>> {
+    ApiResponse::success(Vec::new(), "向量集合列表（待上游支持）")
 }
 
 /// POST /api/ai/vector/collections - 创建向量集合（待上游支持，回显 name）
@@ -497,9 +478,9 @@ pub async fn create_collection(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let name = req.get("description").and_then(|v| v.as_str());
-    Json(ApiResponse::success(
+    ApiResponse::success(
         serde_json::json!({
             "id": Uuid::new_v4().to_string(),
             "name": req.get("name").and_then(|v| v.as_str()).unwrap_or_default(),
@@ -507,7 +488,7 @@ pub async fn create_collection(
             "_note": "待上游支持"
         }),
         "Success",
-    ))
+    )
 }
 
 /// DELETE /api/ai/vector/collections/{id} - 删除向量集合（待上游支持）
@@ -522,11 +503,8 @@ pub async fn delete_collection(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<Uuid>,
-) -> Json<ApiResponse<String>> {
-    Json(ApiResponse::success(
-        format!("集合 {id} 已删除（待上游支持）"),
-        "Success",
-    ))
+) -> ApiResponse<String> {
+    ApiResponse::success(format!("集合 {id} 已删除（待上游支持）"), "Success")
 }
 
 /// POST /api/ai/vector/index/{document_id} - 重建文档索引（待上游支持）
@@ -541,8 +519,8 @@ pub async fn index_document(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(document_id): Path<Uuid>,
-) -> Json<ApiResponse<serde_json::Value>> {
-    Json(ApiResponse::success(
+) -> ApiResponse<serde_json::Value> {
+    ApiResponse::success(
         serde_json::json!({
             "document_id": document_id.to_string(),
             "chunks_indexed": 0,
@@ -550,5 +528,5 @@ pub async fn index_document(
             "_note": "待上游支持"
         }),
         "Success",
-    ))
+    )
 }

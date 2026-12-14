@@ -1125,7 +1125,7 @@ pub async fn get_sla_stats_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["ticket:ticket:write"])),
+    security(("BearerAuth" = ["ticket:sla:create"])),
     path = "/sla-policies",
     tag = "sla",
     request_body = CreateSlaPolicyRequest,
@@ -1368,7 +1368,7 @@ pub async fn delete_sla_policy_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["ticket:ticket:write"])),
+    security(("BearerAuth" = ["ticket:automation:create"])),
     path = "/automation-rules",
     tag = "tickets",
     request_body = CreateAutomationRuleRequest,
@@ -1540,7 +1540,7 @@ pub async fn get_automation_rule_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["ticket:ticket:write"])),
+    security(("BearerAuth" = ["ticket:automation:update"])),
     path = "/automation-rules/{id}",
     tag = "tickets",
     params(
@@ -1681,7 +1681,7 @@ pub async fn delete_automation_rule_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["ticket:ticket:write"])),
+    security(("BearerAuth" = ["ticket:knowledge:create"])),
     path = "/knowledge-articles",
     tag = "tickets",
     request_body = CreateKnowledgeArticleRequest,
@@ -1865,7 +1865,7 @@ pub async fn get_knowledge_article_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["ticket:ticket:write"])),
+    security(("BearerAuth" = ["ticket:knowledge:update"])),
     path = "/knowledge-articles/{id}",
     tag = "tickets",
     params(

@@ -209,15 +209,17 @@ pub async fn list_departments(
     let result = sqlx::query_as::<_, Department>(only_own_schema_query!(
         "hrm",
         r#"
-        SELECT id, tenant_id, org_id,
-               CASE WHEN $6 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
-               code, parent_id, manager_id, description, status, created_at, updated_at
-        FROM hrm.departments
-        WHERE deleted_at IS NULL
-          AND ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
-          AND ($2::text IS NULL OR status = $2)
-          AND ($3::uuid IS NULL OR org_id = $3)
-        ORDER BY created_at DESC
+        SELECT d.id, d.tenant_id, d.org_id,
+               CASE WHEN $6 = 'en' THEN COALESCE(d.name_en, d.name) ELSE d.name END AS name,
+               d.code, d.parent_id, d.manager_id, d.description, d.status, c.name AS company_name,
+               d.created_at, d.updated_at
+        FROM hrm.departments d
+        LEFT JOIN hrm.companies c ON c.id = d.org_id AND c.deleted_at IS NULL
+        WHERE d.deleted_at IS NULL
+          AND ($1::text IS NULL OR d.name ILIKE $1 OR d.code ILIKE $1)
+          AND ($2::text IS NULL OR d.status = $2)
+          AND ($3::uuid IS NULL OR d.org_id = $3)
+        ORDER BY d.created_at DESC
         LIMIT $4 OFFSET $5
         "#
     ))

@@ -3,7 +3,7 @@
 # 门禁自证统一入口（Gate ST）
 #
 # 「门禁自己静默失效」是这个仓库踩过最多的一类坑（恒 SKIP、假红、空转）。
-# 每条门禁补 --selftest 只解决一半：没人跑就等于没有。本脚本把 6 条自证
+# 每条门禁补 --selftest 只解决一半：没人跑就等于没有。本脚本把各门禁的自证
 # 串成一条命令，CI 与本地共用：
 #
 #   bash scripts/ci/run-gate-selftests.sh
@@ -15,12 +15,14 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 
 fails=0
+total=0
 # 自证标记：自证输出必须自己声明是自证，否则「静默忽略 --selftest、rc=0」的空转项
 # 会被当成通过（2026-12-07 实测 audit_menu_consistency.py 就是这么空转的）。
 SELFTEST_MARK_RE='selftest|自证|probe|探针|判红|双向'
 run() {
     local label="$1"
     shift
+    total=$((total + 1))
     echo "── ${label}"
     local out rc
     out=$("$@" 2>&1)
@@ -39,6 +41,9 @@ run() {
 }
 
 run "自证覆盖率基线（不得回退）" python3 scripts/ci/gate-selftest-coverage.py --check
+run "CI 测试库初始化（参数契约 / 锚点资产 / 角色标识符）" bash scripts/ci/init-test-db.sh --selftest
+run "请求事务内写入后返回非 2xx（日志文案/注释不算写、别名 UPDATE 算写）" python3 scripts/ci/check-txn-write-non2xx.py --selftest
+run "租户上下文 R2（受守卫 Db 池豁免 / 裸池仍判红）" node scripts/ci/check-tenant-context.cjs --selftest
 run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
 run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
@@ -77,10 +82,16 @@ run "可空×非Option" node scripts/ci/check-nullable-mapping.mjs --selftest
 run "prod 迁移入口" node scripts/ci/check-prod-migration-entry.mjs --selftest
 run "OpenAPI 空 security 棘轮" python3 scripts/ci/check-openapi-security-ratchet.py --selftest
 run "注解路径↔挂载" python3 scripts/ci/check-route-annotation-paths.py --selftest
+run "cargo -p 包名" python3 scripts/ci/check-cargo-pkg-names.py --selftest
 run "legacy 清单差额" node scripts/ci/spec-legacy-check.mjs --selftest
 run "_doc_ 占位清单" node scripts/ci/spec-doc-placeholder-check.mjs --selftest
+run "operationId 唯一性" node scripts/ci/spec-operation-id-check.mjs --selftest
+run "空 handler" node scripts/ci/check-empty-handlers.mjs --selftest
+run "翻译表单值" node scripts/ci/check-translated-form-values.mjs --selftest
+run "schema 翻译值" node scripts/ci/check-schema-translated-values.mjs --selftest
 run "axum 层序" node scripts/ci/check-axum-layer-order.cjs --selftest
 run "基线完整性" node scripts/ci/check-baseline-integrity.mjs --selftest
+run "受影响 crate 收窄（浅仓两点差分，PR 上不得恒回落 workspace）" node scripts/ci/rust-affected.mjs --selftest
 run "聚合 OpenAPI 棘轮" node scripts/ci/check-openapi-aggregated.cjs --selftest
 run "GROUP2 三向端口" node scripts/ci/check-group2-services.cjs --selftest
 run "零租户写入源" node scripts/ci/check-tenant-write-sources.cjs --selftest
@@ -96,6 +107,7 @@ run "rust 审计不变量" python3 scripts/ci/check-rust-audit-invariants.py --s
 run "前端 mock 兜底" node scripts/ci/check-frontend-mock-fallback.mjs --selftest
 run "静默兜底" node scripts/ci/check-silent-fallback.mjs --selftest
 run "stale base" bash scripts/ci/check-stale-base.sh --selftest < /dev/null
+run "本次变更判据（merge 上不把上游当新增）" bash scripts/ci/diff-base.sh --selftest
 run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs --selftest
 run "账本核销（owner/超期/陈旧键）" node scripts/ci/check-ledger-staleness.mjs --selftest
 run "launchd 明文密钥" bash scripts/ci/check-launchd-secrets.sh --selftest
@@ -107,8 +119,10 @@ run "配置一致性" python3 scripts/dev/check-config-consistency.py --selftest
 run "迁移清单生成" bash scripts/migration/gen-manifest.sh --selftest
 run "账本 DDL 漂移" bash scripts/ci/check-ledger-ddl-drift.sh --selftest
 run "迁移插入形态" bash scripts/ci/check-migration-insert-shape.sh --selftest
+run "bootstrap schema 覆盖" python3 scripts/db/check-bootstrap-schema-coverage.py --selftest
 run "cargo 变更执行器" bash scripts/ci/run-cargo-changed.sh --selftest
 run "status 词表" node scripts/audit-status-vocabulary.mjs --selftest
+run "status 出处" node scripts/ci/check-status-provenance.mjs --selftest
 run "status 前后端一致" python3 scripts/audit-status-fe-be-parity.py --selftest
 run "status 流转闭环" python3 scripts/audit-status-flow-closure.py --selftest
 run "影子副本" node scripts/check-shadow-copies.mjs --selftest
@@ -116,6 +130,9 @@ run "auth cookie 加固" node scripts/check-auth-cookie-hardening.mjs --selftest
 run "RLS grant 上下文" node scripts/ci/check-rls-grant-context.cjs --selftest
 run "复用路由前缀" python3 scripts/ci/check-reused-route-prefix.py --selftest
 run "迁移顺序" python3 scripts/ci/check-migration-order.py --selftest
+run "workflow 禁止注入 git 镜像地址" python3 scripts/ci/check-no-git-mirror-env.py --selftest
+run "501 契约⇄实现" python3 scripts/ci/check-501-contract-coverage.py --selftest
+run "P6 页面→API 声明解析" node scripts/p6-api-audit-v5.cjs --selftest
 run "decode 契约" node scripts/ci/check-decode-contract.mjs --selftest
 run "schema 防御" node scripts/migration/check-schema-defense.mjs --selftest
 run "design tokens 全量" node scripts/check-design-tokens.mjs --selftest
@@ -133,6 +150,15 @@ run "shell pipefail+grep -q（反证）" python3 scripts/ci/check-shell-pipefail
 run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-check.py --probe
 run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-status-generators.py
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
+run "菜单全局租户键（零 UUID vs NULL）" node scripts/ci/check-core-menu-tenant.mjs --selftest
+
+# 合并判定脚本：它决定「能不能合」，自证必须进 CI。判定只读 state=，退出码不承载结论；
+# 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。
+run "合并脚本 CI 四分类（cancelled≠红 / 读不到算 error）" bash scripts/pr-merge.sh 0 --selftest
+
+run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
+
+run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci/tag-ledger-attestation.sh --selftest
 
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支
 run "mutation 抽查（23 类外部坏输入）" python3 scripts/ci/mutation-spot-check.py
@@ -141,4 +167,4 @@ if [[ $fails -ne 0 ]]; then
     echo "GATE_SELFTEST_FAIL（${fails} 项）" >&2
     exit 1
 fi
-echo "GATE_SELFTEST_OK（97 项自证全部通过）"
+echo "GATE_SELFTEST_OK（${total} 项自证全部通过）"

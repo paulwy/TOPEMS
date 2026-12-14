@@ -14,7 +14,7 @@ import {
   Tab,
 } from '@mui/material';
 import i18n from '@/i18n';
-import { FlaskConical, AlertTriangle, Package, Clock, FileWarning } from 'lucide-react';
+import { FlaskConical, Package, Clock, FileWarning } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
@@ -46,11 +46,10 @@ import { useTranslation } from 'react-i18next';
 // 用于统计计算的字段（原页面使用的字段集合）
 interface HazardousMaterialItem {
   id: string;
-  material_code?: string;
+  material_no?: string;
   name?: string;
   category?: string;
-  danger_level?: string;
-  expiry_date?: string;
+  hazard_level?: string;
   created_at?: string;
 }
 
@@ -186,20 +185,11 @@ const EhsHazardousMaterialPage: React.FC = () => {
   );
 
   const stats = useMemo(() => {
-    const isExpiring = (m: HazardousMaterialItem) => {
-      if (!m.expiry_date) return false;
-      const expiry = new Date(m.expiry_date);
-      if (Number.isNaN(expiry.getTime())) return false;
-      const daysDiff = Math.ceil((expiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-      return daysDiff <= 30;
-    };
     return {
       total: allMaterials.length,
-      expiring: allMaterials.filter(isExpiring).length,
+      // 危险品主表没有有效期字段（批次效期在出入库流水里），这里按「一级/二级」高危统计
       severe: allMaterials.filter(
-        (m) =>
-          m.danger_level === t('ehs.ehs_hazardous_material_page.k1') ||
-          m.danger_level === t('ehs.ehs_hazardous_material_page.k0')
+        (m) => m.hazard_level === 'level_1' || m.hazard_level === 'level_2'
       ).length,
       thisMonth: allMaterials.filter((m) => {
         if (!m.created_at) return false;
@@ -269,14 +259,6 @@ const EhsHazardousMaterialPage: React.FC = () => {
         bgColor='error.light'
         iconBgColor='error.50'
         iconColor='error.main'
-      />
-      <StatCard
-        label={t('ehs.ehs_hazardous_material_page.expiring_soon')}
-        value={stats.expiring}
-        icon={<AlertTriangle />}
-        bgColor='background.paper'
-        iconBgColor='warning.100'
-        iconColor={theme.palette.yellow[600]}
       />
       <StatCard
         label={t('ehs.ehs_hazardous_material_page.high_hazard')}

@@ -45,7 +45,7 @@ pub struct Capacity {
     pub available_hours: Option<f64>,
     pub used_hours: Option<f64>,
     pub utilization_rate: Option<f64>,
-    pub status: String,
+    pub status: Option<String>,
     pub tenant_id: Option<Uuid>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
@@ -486,7 +486,7 @@ pub async fn update_capacity(
     let used_hours = req.used_hours.or(existing.used_hours);
     if let Some(raw) = req.status.as_deref() {
         match CapacityStatus::from_db_str(raw) {
-            Some(v) if v.as_db_str() == existing.status => {}
+            Some(v) if existing.status.as_deref() == Some(v.as_db_str()) => {}
             Some(_) => return ApiResponse::bad_request("产能状态只能通过分配/释放/维护流程变更"),
             None => return ApiResponse::bad_request("无效的产能状态"),
         }
@@ -667,8 +667,9 @@ pub async fn allocate_capacity(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "allocated") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许分配产能", existing.status));
+    let current_status = existing.status.as_deref().unwrap_or("(空)").to_string();
+    if !can_transition(&current_status, "allocated") {
+        return ApiResponse::bad_request(&format!("当前状态 {} 不允许分配产能", current_status));
     }
 
     let available = existing.available_hours.unwrap_or(0.0);
@@ -762,8 +763,9 @@ pub async fn release_capacity(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "released") {
-        return ApiResponse::bad_request(&format!("当前状态 {} 不允许释放产能", existing.status));
+    let current_status = existing.status.as_deref().unwrap_or("(空)").to_string();
+    if !can_transition(&current_status, "released") {
+        return ApiResponse::bad_request(&format!("当前状态 {} 不允许释放产能", current_status));
     }
 
     let available = existing.available_hours.unwrap_or(0.0);
@@ -848,16 +850,17 @@ pub async fn maintenance_capacity(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    let (target_status, allowed_from) = if existing.status == "maintenance" {
+    let current_status = existing.status.as_deref().unwrap_or("(空)").to_string();
+    let (target_status, allowed_from) = if current_status == "maintenance" {
         ("available", CapacityStatus::restore_from())
     } else {
         ("maintenance", CapacityStatus::maintenance_from())
     };
 
-    if !can_transition(&existing.status, target_status) {
+    if !can_transition(&current_status, target_status) {
         return ApiResponse::bad_request(&format!(
             "当前状态 {} 不允许切换到 {}",
-            existing.status, target_status
+            current_status, target_status
         ));
     }
 
@@ -986,8 +989,9 @@ pub async fn submit_capacity(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
     };
 
-    if !can_transition(&existing.status, "allocated") {
-        return ApiResponse::conflict(&format!("当前状态 {} 不允许提交产能", existing.status));
+    let current_status = existing.status.as_deref().unwrap_or("(空)").to_string();
+    if !can_transition(&current_status, "allocated") {
+        return ApiResponse::conflict(&format!("当前状态 {} 不允许提交产能", current_status));
     }
 
     let now = Utc::now();

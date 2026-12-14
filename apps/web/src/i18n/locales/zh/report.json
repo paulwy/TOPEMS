@@ -1,51 +1,27 @@
 {
   "title": "报表中心",
   "menu": {
-    "template": "报表模板",
-    "datasource": "数据源",
-    "generate": "生成",
-    "subscribe": "订阅",
-    "export": "导出"
+    "template": "报表模板"
   },
   "status": {
     "draft": "草稿",
     "published": "已发布",
     "archived": "已归档",
     "generating": "生成中",
-    "generated": "已生成",
     "failed": "生成失败"
   },
   "action": {
     "create": "创建",
     "edit": "编辑",
     "delete": "删除",
-    "view": "查看",
-    "generate": "生成",
-    "subscribe": "订阅",
-    "unsubscribe": "取消订阅",
-    "export": "导出"
+    "view": "查看"
   },
   "field": {
-    "report_name": "报表名称",
-    "report_code": "报表编码",
-    "template": "模板",
-    "datasource": "数据源",
-    "category": "分类",
-    "frequency": "频率",
-    "format": "格式",
-    "owner": "负责人",
-    "created_at": "创建时间",
-    "last_generated_at": "最近生成时间"
+    "category": "分类"
   },
   "message": {
-    "create_success": "创建成功",
-    "update_success": "更新成功",
     "delete_success": "删除成功",
-    "generate_success": "报表生成成功",
-    "generate_failed": "报表生成失败",
-    "subscribe_success": "订阅成功",
-    "confirm_delete": "确认删除？",
-    "no_data": "暂无数据"
+    "confirm_delete": "确认删除？"
   },
   "report_viewer.k0": "{{v0}} 至 {{v1}}",
   "report_viewer.k1": "显示 {{v0}} - {{v2}}，共 {{v4}} 条",
@@ -71,5 +47,21 @@
   "report.nav.report-report_desc": "我的报表",
   "report.nav.report-viewer": "报表查看",
   "report.nav.report-viewer_desc": "报表查看",
-  "report.template_management.category_label": "分类："
+  "report.template_management.category_label": "分类：",
+  "report.template_management.search_placeholder": "搜索模板名称或编码",
+  "report.template_management.refresh": "刷新",
+  "report.template_management.name": "模板名称",
+  "report.template_management.code": "模板编码",
+  "report.template_management.category": "分类",
+  "report.template_management.module": "所属模块",
+  "report.template_management.variables": "变量数",
+  "report.template_management.content": "模板内容",
+  "report.template_management.content_placeholder": "请输入模板内容",
+  "report.template_management.variable_hint_prefix": "使用",
+  "report.template_management.variable_hint_suffix": "作为变量占位符",
+  "report.template_management.grid_view": "网格视图",
+  "report.template_management.list_view": "列表视图",
+  "report.template_management.all_categories": "全部分类",
+  "report.template_management.module_label": "所属模块：",
+  "report.template_management.variables_label": "变量数："
 }

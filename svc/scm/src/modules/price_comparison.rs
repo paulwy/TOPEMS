@@ -1042,7 +1042,7 @@ pub async fn update_quote(
                 Ok(v) => v,
                 Err(e) => return ApiResponse::from(e),
             };
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "scm",
             "UPDATE scm.supplier_quote_items SET deleted_at = $1 \
              WHERE quote_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
@@ -1051,7 +1051,11 @@ pub async fn update_quote(
         .bind(id)
         .bind(tenant_bind)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("清空报价明细失败: {}", e);
+            return ApiResponse::server_error("清空报价明细失败");
+        }
         if let Err(e) = insert_quote_lines(&mut scope, id, tenant_bind, &lines, now).await {
             drop(scope);
             if let Some(t) = guard.take() {
@@ -1168,7 +1172,7 @@ pub async fn submit_quote(
     };
 
     // 没有明细的报价单提交后在比价里没法用，先挡掉
-    let item_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let item_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.supplier_quote_items \
          WHERE quote_id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
@@ -1177,7 +1181,13 @@ pub async fn submit_quote(
     .bind(tenant_bind)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计报价明细数失败: {}", e);
+            return ApiResponse::server_error("获取报价单失败");
+        }
+    };
     if item_count == 0 {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "报价单没有明细，不能提交；请先补全报价行".to_string(),
@@ -1276,7 +1286,7 @@ pub async fn delete_quote(
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {
-            let _ = sqlx::query(only_own_schema_query!(
+            if let Err(e) = sqlx::query(only_own_schema_query!(
                 "scm",
                 "UPDATE scm.supplier_quote_items SET deleted_at = $1 \
                  WHERE quote_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
@@ -1285,7 +1295,11 @@ pub async fn delete_quote(
             .bind(id)
             .bind(tenant_bind)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("清空报价单明细失败: {}", e);
+                return ApiResponse::server_error("清空报价单明细失败");
+            }
 
             drop(scope);
             if let Some(t) = guard.take() {

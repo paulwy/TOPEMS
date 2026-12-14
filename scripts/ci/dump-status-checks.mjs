@@ -322,6 +322,42 @@ function describeDiff(expected, actual, kind) {
   return parts.join("；");
 }
 
+
+// 全量比对按**结构**比：schema/table/constraint、columns、values、not_null 等，
+// 不比对 definition 的文本形态。原因：pg_get_constraintdef 的输出随 PG 版本变化
+// （同一约束在 17/18 上一个渲染成 (ARRAY['a'::text, …])::text[]，另一个渲染成
+// ARRAY[('a'::character varying)::text, …]），字节比对会让本地与 CI 因版本不同而互斥，
+// 而语义完全一致。真正的取值变化仍会被 values 抓到。
+function stripVolatile(row, kind) {
+  if (kind !== "constraints") return row;
+  const { definition, ...rest } = row;
+  return rest;
+}
+
+function fullDiff(expected, actual) {
+  const keyOf = (kind, r) => {
+    if (kind === "constraints") return `${r.schema}.${r.table}.${r.constraint}`;
+    if (kind === "enum_types") return `${r.schema}.${r.name}`;
+    return `${r.schema}.${r.table}.${r.column}`;
+  };
+  const problems = [];
+  for (const kind of ["constraints", "enum_types", "uncovered"]) {
+    const exp = new Map((expected[kind] ?? []).map((r) => [keyOf(kind, r), JSON.stringify(stripVolatile(r, kind))]));
+    const act = new Map((actual[kind] ?? []).map((r) => [keyOf(kind, r), JSON.stringify(stripVolatile(r, kind))]));
+    const missing = [...exp.keys()].filter((k) => !act.has(k));
+    const extra = [...act.keys()].filter((k) => !exp.has(k));
+    const changed = [...exp.keys()].filter((k) => act.has(k) && exp.get(k) !== act.get(k));
+    if (!missing.length && !extra.length && !changed.length) continue;
+    const brief = (arr) => `${arr.slice(0, 3).join("、")}${arr.length > 3 ? "…" : ""}`;
+    const parts = [];
+    if (missing.length) parts.push(`目录有库中无 ${missing.length}（${brief(missing)}）`);
+    if (extra.length) parts.push(`库中有目录无 ${extra.length}（${brief(extra)}）`);
+    if (changed.length) parts.push(`取值/列不一致 ${changed.length}（${brief(changed)}）`);
+    problems.push(`${kind}: ${parts.join("；")}`);
+  }
+  return problems;
+}
+
 function resolveCatalogDbUrl(explicitDsn) {
   const target = resolveDbTarget({ hook: "status-catalog", explicitDsn });
   if (!target.ok) return { url: null, source: null };
@@ -387,11 +423,23 @@ function main() {
   }
 
   if (mode === "full") {
-    if (currentRaw !== body) {
+    let expected;
+    try {
+      expected = JSON.parse(currentRaw);
+    } catch (error) {
+      console.error(`${TAG} FAIL: 目录 JSON 解析失败（${error.message}）`);
+      process.exit(1);
+    }
+    const problems = fullDiff(expected, catalog);
+    if (problems.length > 0) {
       const why = args.changedOnly ? `（--changed-only 已回退全量：${scopeNote}）` : "";
       console.error(`${TAG} FAIL: 状态目录与 DB CHECK 漂移${why}（db=${dbLabel(url)}，连接来源=${source}）`);
+      for (const p of problems) console.error(`${TAG}  - ${p}`);
       console.error(`${TAG} 修复：node scripts/ci/dump-status-checks.mjs --dsn '<url>' 后复核并提交`);
       process.exit(1);
+    }
+    if (currentRaw !== body) {
+      console.log(`${TAG} 注：definition 文本形态与目录不同（PG 版本渲染差异），结构一致，按结构判定通过`);
     }
     console.log(
       `${TAG} PASS: ${catalog.constraints.length} 条状态 CHECK + ${catalog.enum_types.length} 个枚举类型 + ${catalog.uncovered.length} 个无约束列与目录一致（db=${dbLabel(url)}，全量）`,

@@ -49,8 +49,7 @@ pub async fn list_material_boms(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListMaterialBomsQuery>,
 ) -> ApiResponse<ListMaterialBomsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::MaterialBomRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomRead).await {
         return e;
     }
 
@@ -203,9 +202,7 @@ pub async fn create_material_bom(
     headers: HeaderMap,
     Json(req): Json<CreateMaterialBomRequest>,
 ) -> ApiResponse<BomDetailResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomWrite).await {
         return e;
     }
 
@@ -451,8 +448,7 @@ pub async fn get_material_bom(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<BomDetailResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::MaterialBomRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomRead).await {
         return e;
     }
 
@@ -573,9 +569,7 @@ pub async fn update_material_bom(
     headers: HeaderMap,
     Json(req): Json<UpdateMaterialBomRequest>,
 ) -> ApiResponse<BomDetailResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomWrite).await {
         return e;
     }
 
@@ -644,9 +638,13 @@ pub async fn update_material_bom(
     };
 
     if let Some(items) = req.items {
-        let _ = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)
+        if let Err(e) = sqlx::query!("DELETE FROM mes.bom_items WHERE bom_id = $1", id)
             .execute(&mut scope)
-            .await;
+            .await
+        {
+            tracing::error!("清空物料BOM明细失败: {}", e);
+            return ApiResponse::server_error("清空物料BOM明细失败");
+        }
 
         // 子表从父行继承租户：以父行当前租户为准（服务身份更新他人租户行时也不会写出 nil 子行）。
         let parent_tenant_row = sqlx::query_scalar::<_, Option<Uuid>>(
@@ -665,7 +663,7 @@ pub async fn update_material_bom(
         let item_tenant = parent_tenant.or(Some(tenant_id));
 
         for (idx, item) in items.iter().enumerate() {
-            let _ = sqlx::query!(
+            if let Err(e) = sqlx::query!(
                 r#"
                 INSERT INTO mes.bom_items (
                     bom_id, material_id, material_code, material_name,
@@ -694,7 +692,11 @@ pub async fn update_material_bom(
                 item_tenant,
             )
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("保存物料BOM明细失败: {}", e);
+                return ApiResponse::server_error("保存物料BOM明细失败");
+            }
         }
     }
 
@@ -706,15 +708,7 @@ pub async fn update_material_bom(
     drop(guard);
 
     get_material_bom(
-        State(AppState {
-            auth_state: state.auth_state.clone(),
-            pool: state.pool.clone(),
-            db: state.db.clone(),
-            health_config: state.health_config.clone(),
-            event_publisher: state.event_publisher.clone(),
-            erp_client: None,
-            dict_cache: state.dict_cache.clone(),
-        }),
+        State(state.without_erp_client()),
         Extension(txn_arc),
         Extension(claims),
         Path(id),
@@ -735,9 +729,7 @@ pub async fn delete_material_bom(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomWrite).await {
         return e;
     }
 

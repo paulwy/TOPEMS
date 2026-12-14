@@ -126,13 +126,18 @@ pub struct CreateFormulaRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateFormulaRequest {
     pub name: Option<String>,
+    pub code: Option<String>,
+    pub project_id: Option<Uuid>,
+    pub version: Option<String>,
     pub category: Option<String>,
     pub description: Option<String>,
     pub status: Option<String>,
     pub approval_status: Option<String>,
     pub ingredients: Option<Vec<FormulaIngredient>>,
     pub process_steps: Option<String>,
+    #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
     pub effective_date: Option<DateTime<Utc>>,
+    #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
     pub expiration_date: Option<DateTime<Utc>>,
     pub properties: Option<serde_json::Value>,
 }
@@ -312,6 +317,9 @@ mod tests {
     fn test_update_formula_request_all_none_roundtrip() {
         let req = UpdateFormulaRequest {
             name: None,
+            code: None,
+            project_id: None,
+            version: None,
             category: None,
             description: None,
             status: None,

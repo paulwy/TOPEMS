@@ -109,8 +109,7 @@ pub async fn list_standards(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListStandardsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -244,7 +243,11 @@ pub async fn list_standards(
             let values = values_map.remove(&sid).unwrap_or_default();
             StandardResponse {
                 id: sid.to_string(),
-                code: r.try_get::<String, _>("code").unwrap_or_default(),
+                code: r
+                    .try_get::<Option<String>, _>("code")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
                 name: r.try_get::<String, _>("name").unwrap_or_default(),
                 product_code: r
                     .try_get::<Option<String>, _>("product_code")
@@ -255,7 +258,9 @@ pub async fn list_standards(
                     .ok()
                     .flatten(),
                 inspection_type: r
-                    .try_get::<String, _>("inspection_type")
+                    .try_get::<Option<String>, _>("inspection_type")
+                    .ok()
+                    .flatten()
                     .unwrap_or_default(),
                 standard_values: values,
                 status: r
@@ -313,8 +318,7 @@ pub async fn get_standard(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<StandardResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -431,9 +435,7 @@ pub async fn create_standard(
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateStandardRequest>,
 ) -> ApiResponse<StandardResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -626,9 +628,7 @@ pub async fn update_standard(
     Path(id): Path<String>,
     Json(body): Json<UpdateStandardRequest>,
 ) -> ApiResponse<StandardResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -880,9 +880,7 @@ pub async fn delete_standard(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 

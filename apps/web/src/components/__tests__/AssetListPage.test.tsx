@@ -151,15 +151,15 @@ describe('AssetListPage（createCrudPageAdapter + useQuery 统计 + 状态流转
     render(<AssetListPage />);
     const props = mockCrudPage.mock.calls[0][0];
 
+    // 状态词表以 src/schemas/erp/asset.ts 为准：in_stock / in_use / maintenance / scrapped / transferred
     const [putInUse, repair, retire] = props.customRowActions;
-    expect(putInUse.show({ status: 'idle' })).toBe(true);
+    expect(putInUse.show({ status: 'in_stock' })).toBe(true);
     expect(putInUse.show({ status: 'in_use' })).toBe(false);
     expect(repair.show({ status: 'in_use' })).toBe(true);
-    expect(repair.show({ status: 'active' })).toBe(true);
-    expect(repair.show({ status: 'idle' })).toBe(false);
-    expect(retire.show({ status: 'active' })).toBe(true);
-    expect(retire.show({ status: 'retired' })).toBe(false);
-    expect(retire.show({ status: 'disposed' })).toBe(false);
+    expect(repair.show({ status: 'in_stock' })).toBe(false);
+    expect(retire.show({ status: 'in_stock' })).toBe(true);
+    expect(retire.show({ status: 'transferred' })).toBe(true);
+    expect(retire.show({ status: 'scrapped' })).toBe(false);
   });
 
   it('投用 onClick → assetApi.update(id,{status:in_use}) + addNotification', async () => {
@@ -178,12 +178,12 @@ describe('AssetListPage（createCrudPageAdapter + useQuery 统计 + 状态流转
     expect(assetApi.update).toHaveBeenCalledWith('a1', { status: 'maintenance' });
   });
 
-  it('退役 onClick → assetApi.update(id,{status:retired})', async () => {
+  it('退役 onClick → assetApi.update(id,{status:scrapped})', async () => {
     render(<AssetListPage />);
     const props = mockCrudPage.mock.calls[0][0];
 
     await props.customRowActions[2].onClick({ id: 'a3', status: 'maintenance' });
-    expect(assetApi.update).toHaveBeenCalledWith('a3', { status: 'retired' });
+    expect(assetApi.update).toHaveBeenCalledWith('a3', { status: 'scrapped' });
   });
 
   it('detailContent(asset) 渲染详情 JSX（自绘详情非 null）', () => {

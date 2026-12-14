@@ -2,10 +2,13 @@ use axum::{routing::*, Router};
 
 use super::ApiState;
 
+pub mod account_mapping;
+pub mod account_mapping_api;
 pub mod common;
 pub mod company_relations;
 pub mod elimination_flow;
 pub mod elimination_rules;
+pub mod financials;
 pub mod internal_transactions;
 pub mod reports;
 pub mod scope_companies;
@@ -47,6 +50,15 @@ pub use company_relations::{
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
+        .route(
+            "/consolidation/account-mappings",
+            get(account_mapping_api::list_account_mappings)
+                .post(account_mapping_api::upsert_account_mapping),
+        )
+        .route(
+            "/consolidation/account-mappings/{prefix}",
+            delete(account_mapping_api::delete_account_mapping),
+        )
         .route("/consolidation/scopes", get(list_scopes).post(create_scope))
         .route(
             "/consolidation/scopes/{scopeId}",

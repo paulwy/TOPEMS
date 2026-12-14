@@ -62,10 +62,11 @@ async fn record_lifecycle_audit(
     old_status: &str,
     new_status: &str,
     reason: Option<&str>,
-) {
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return;
-    };
+) -> Result<(), TopemsError> {
+    let mut scope = db
+        .scope_with(txn)
+        .await
+        .map_err(|e| TopemsError::internal("获取租户作用域失败", e))?;
     let id = uuid::Uuid::new_v4();
     let now = chrono::Utc::now();
     let old_values = serde_json::json!({
@@ -78,7 +79,7 @@ async fn record_lifecycle_audit(
         new_values["reason"] = serde_json::json!(r);
     }
 
-    let _ = sqlx::query(only_own_schema_query!(
+    sqlx::query(only_own_schema_query!(
         "erp",
         r#"INSERT INTO erp.erp_master_data_audit_trail
            (id, master_data_id, domain, action, source_service, target_service,
@@ -96,7 +97,9 @@ async fn record_lifecycle_audit(
     .bind(new_values)
     .bind(now)
     .execute(&mut scope)
-    .await;
+    .await
+    .map_err(|e| TopemsError::internal("记录生命周期审计事件失败", e))?;
+    Ok(())
 }
 
 /// V38.0 AC-10: 归档主数据引用
@@ -162,7 +165,7 @@ pub async fn archive_master_data_ref(
 
             match result {
                 Ok(_) => {
-                    record_lifecycle_audit(
+                    if let Err(e) = record_lifecycle_audit(
                         txn,
                         &state.db,
                         &master_data_id,
@@ -173,7 +176,14 @@ pub async fn archive_master_data_ref(
                         "archived",
                         Some(&req.reason),
                     )
-                    .await;
+                    .await
+                    {
+                        tracing::error!("记录生命周期审计事件失败: {}", e);
+                        return ApiResponse::from(TopemsError::internal(
+                            "记录生命周期审计事件失败",
+                            e,
+                        ));
+                    }
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
@@ -270,7 +280,7 @@ pub async fn restore_master_data_ref(
 
             match result {
                 Ok(_) => {
-                    record_lifecycle_audit(
+                    if let Err(e) = record_lifecycle_audit(
                         txn,
                         &state.db,
                         &master_data_id,
@@ -281,7 +291,14 @@ pub async fn restore_master_data_ref(
                         "active",
                         req.reason.as_deref(),
                     )
-                    .await;
+                    .await
+                    {
+                        tracing::error!("记录生命周期审计事件失败: {}", e);
+                        return ApiResponse::from(TopemsError::internal(
+                            "记录生命周期审计事件失败",
+                            e,
+                        ));
+                    }
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
@@ -384,7 +401,7 @@ pub async fn schedule_destruction(
 
             match result {
                 Ok(_) => {
-                    record_lifecycle_audit(
+                    if let Err(e) = record_lifecycle_audit(
                         txn,
                         &state.db,
                         &master_data_id,
@@ -395,7 +412,14 @@ pub async fn schedule_destruction(
                         "pending_destruction",
                         Some(&req.reason),
                     )
-                    .await;
+                    .await
+                    {
+                        tracing::error!("记录生命周期审计事件失败: {}", e);
+                        return ApiResponse::from(TopemsError::internal(
+                            "记录生命周期审计事件失败",
+                            e,
+                        ));
+                    }
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
@@ -491,7 +515,7 @@ pub async fn cancel_destruction(
 
             match result {
                 Ok(_) => {
-                    record_lifecycle_audit(
+                    if let Err(e) = record_lifecycle_audit(
                         txn,
                         &state.db,
                         &master_data_id,
@@ -502,7 +526,14 @@ pub async fn cancel_destruction(
                         "active",
                         None,
                     )
-                    .await;
+                    .await
+                    {
+                        tracing::error!("记录生命周期审计事件失败: {}", e);
+                        return ApiResponse::from(TopemsError::internal(
+                            "记录生命周期审计事件失败",
+                            e,
+                        ));
+                    }
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",
@@ -622,7 +653,7 @@ pub async fn destroy_master_data_ref(
 
             match result {
                 Ok(_) => {
-                    record_lifecycle_audit(
+                    if let Err(e) = record_lifecycle_audit(
                         txn,
                         &state.db,
                         &master_data_id,
@@ -633,7 +664,14 @@ pub async fn destroy_master_data_ref(
                         "destroyed",
                         req.reason.as_deref(),
                     )
-                    .await;
+                    .await
+                    {
+                        tracing::error!("记录生命周期审计事件失败: {}", e);
+                        return ApiResponse::from(TopemsError::internal(
+                            "记录生命周期审计事件失败",
+                            e,
+                        ));
+                    }
 
                     let updated = sqlx::query_as::<_, MasterDataRow>(only_own_schema_query!(
                         "erp",

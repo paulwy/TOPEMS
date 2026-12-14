@@ -73,7 +73,7 @@ async fn stub_wip_transfer_detail(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<Vec<serde_json::Value>> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 
@@ -113,7 +113,7 @@ async fn stub_wip_transfer_detail(
                 "quantity": big_decimal_to_f64_non_opt(r.get::<BigDecimal, _>("quantity")),
                 "transfer_time": r.get::<DateTime<Utc>, _>("transfer_time"),
                 "operator": r.get::<Option<String>, _>("operator"),
-                "transfer_type": r.get::<String, _>("transfer_type"),
+                "transfer_type": r.get::<Option<String>, _>("transfer_type"),
                 "notes": r.get::<Option<String>, _>("notes"),
             });
             ApiResponse::success(vec![record], "调拨记录查询成功")
@@ -301,7 +301,7 @@ pub async fn list_wips(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListWipsQuery>,
 ) -> ApiResponse<ListWipResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 
@@ -485,7 +485,7 @@ pub async fn create_wip(
     headers: HeaderMap,
     Json(req): Json<CreateWipRequest>,
 ) -> ApiResponse<WipResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipWrite).await {
         return e;
     }
 
@@ -682,7 +682,7 @@ pub async fn get_wip(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<WipResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 
@@ -743,9 +743,7 @@ pub async fn get_wip(
                 current_process_name: r.process_name,
                 current_work_station_id: r.current_work_station_id,
                 current_work_station_name: r.work_station_name,
-                status: r
-                    .status
-                    .unwrap_or_else(|| WipStatus::DEFAULT.as_db_str().to_string()),
+                status: r.status,
                 batch_no: r.batch_no,
                 start_time: r.start_time,
                 last_transfer_time: r.last_transfer_time,
@@ -781,7 +779,7 @@ pub async fn update_wip(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateWipRequest>,
 ) -> ApiResponse<WipResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipWrite).await {
         return e;
     }
 
@@ -953,7 +951,7 @@ pub async fn delete_wip(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipWrite).await {
         return e;
     }
 
@@ -1030,7 +1028,7 @@ pub async fn transfer_wip(
     headers: HeaderMap,
     Json(req): Json<CreateWipTransferRequest>,
 ) -> ApiResponse<WipTransferResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipTransfer).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipTransfer).await {
         return e;
     }
     // 写路径必须有确定租户：先于父行查询判定，服务身份缺租户头一律 400。
@@ -1335,7 +1333,7 @@ pub async fn list_all_wip_transfers(
     Query(q): Query<WipTransferListQuery>,
 ) -> ApiResponse<serde_json::Value> {
     // tenant-system: 权限校验读 core 权限表（系统通道），不涉及业务租户数据
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
     let page = q.page.unwrap_or(1).max(1);
@@ -1392,7 +1390,7 @@ pub async fn list_all_wip_transfers(
         }
     };
 
-    let total = sqlx::query_scalar::<_, i64>(
+    let total = match sqlx::query_scalar::<_, i64>(
         r#"
         SELECT COUNT(*) FROM mes.wip_transfers wt
         WHERE wt.deleted_at IS NULL
@@ -1404,7 +1402,13 @@ pub async fn list_all_wip_transfers(
     .bind(q.transfer_type.as_deref())
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计WIP调拨流水总数失败: {}", e);
+            return ApiResponse::server_error("获取WIP调拨流水失败");
+        }
+    };
 
     let items: Vec<WipTransferResponse> = rows
         .into_iter()
@@ -1455,7 +1459,7 @@ pub async fn list_wip_transfers(
     Extension(claims): Extension<Claims>,
     Path(wip_id): Path<Uuid>,
 ) -> ApiResponse<Vec<WipTransferResponse>> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 
@@ -1547,7 +1551,7 @@ pub async fn get_wip_statistics(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<WipStatisticsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WipRead).await {
         return e;
     }
 

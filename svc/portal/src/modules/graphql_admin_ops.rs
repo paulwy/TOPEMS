@@ -6,6 +6,13 @@
 
 use axum::response::{IntoResponse, Response};
 
+/// GraphQL JSON 数字是 i64，策略字段（次数/深度/复杂度/数量/小时）落到 i32：
+/// 越界按符号饱和，避免静默截断（负数翻正、大数翻负）。
+fn saturating_i32(v: i64) -> i32 {
+    i32::try_from(v).unwrap_or(if v.is_negative() { i32::MIN } else { i32::MAX })
+}
+
+// gate: admin-only
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["portal:admin"])),
@@ -39,6 +46,7 @@ pub async fn graphql_security_field_permissions_delete(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["portal:admin"])),
@@ -72,6 +80,7 @@ pub async fn graphql_security_masking_rules_delete(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -100,6 +109,7 @@ pub async fn graphql_audit_logs_get(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -119,6 +129,7 @@ pub async fn graphql_cache_version_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -164,6 +175,7 @@ pub async fn graphql_events_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -180,6 +192,7 @@ pub async fn graphql_ops_auto_approval_policy_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -209,6 +222,7 @@ pub async fn graphql_ops_discovered_queries_get(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -225,6 +239,7 @@ pub async fn graphql_ops_performance_analysis_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -244,6 +259,7 @@ pub async fn graphql_ops_performance_tuning_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -266,6 +282,7 @@ pub async fn graphql_ops_security_report_get(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -282,6 +299,7 @@ pub async fn graphql_ops_whitelist_health_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -302,6 +320,7 @@ pub async fn graphql_security_blacklist_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -318,6 +337,7 @@ pub async fn graphql_security_config_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -347,6 +367,7 @@ pub async fn graphql_security_data_change_audits_get(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -375,6 +396,7 @@ pub async fn graphql_security_events_get(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -404,6 +426,7 @@ pub async fn graphql_security_field_access_audits_get(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -427,6 +450,7 @@ pub async fn graphql_security_field_permissions_get(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -449,6 +473,7 @@ pub async fn graphql_security_masking_rules_get(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -465,6 +490,7 @@ pub async fn graphql_security_stats_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -486,6 +512,7 @@ pub async fn graphql_subscription_stats_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),
@@ -508,6 +535,7 @@ pub async fn graphql_whitelist_get() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -527,6 +555,7 @@ pub async fn graphql_ops_auto_approval_scan_post() -> Response {
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -549,6 +578,7 @@ pub async fn graphql_ops_discovered_queries_hash_approve_post(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -570,12 +600,26 @@ pub async fn graphql_ops_discovered_queries_hash_reject_post(
     __resp.into_response()
 }
 
+fn bad_request(message: &str) -> Response {
+    (
+        axum::http::StatusCode::BAD_REQUEST,
+        axum::Json(serde_json::json!({
+            "success": false,
+            "message": message,
+            "data": null,
+            "code": 400
+        })),
+    )
+        .into_response()
+}
+
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/blacklist/add",
     tag = "Portal",
-    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/add"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/add"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_blacklist_add_post(body: axum::Json<serde_json::Value>) -> Response {
     let __resp = (async move {
@@ -591,23 +635,22 @@ pub async fn graphql_security_blacklist_add_post(body: axum::Json<serde_json::Va
                     "ip": ip_addr,
                     "size": crate::modules::graphql_schema::get_ip_blacklist_size(),
                 }))
+                .into_response()
             }
-            None => axum::Json(serde_json::json!({
-                "success": false,
-                "error": "Missing 'ip' field in request body",
-            })),
+            None => bad_request("请求体缺少 ip 字段"),
         }
     })
     .await;
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/security/blacklist/remove",
     tag = "Portal",
-    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/remove"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/portal/graphql/security/blacklist/remove"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_security_blacklist_remove_post(
     body: axum::Json<serde_json::Value>,
@@ -625,17 +668,16 @@ pub async fn graphql_security_blacklist_remove_post(
                     "ip": ip_addr,
                     "size": crate::modules::graphql_schema::get_ip_blacklist_size(),
                 }))
+                .into_response()
             }
-            None => axum::Json(serde_json::json!({
-                "success": false,
-                "error": "Missing 'ip' field in request body",
-            })),
+            None => bad_request("请求体缺少 ip 字段"),
         }
     })
     .await;
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -694,6 +736,7 @@ pub async fn graphql_security_field_permissions_post(
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
@@ -741,12 +784,13 @@ pub async fn graphql_security_masking_rules_post(body: axum::Json<serde_json::Va
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),
     path = "/api/portal/graphql/whitelist/add",
     tag = "Portal",
-    responses((status = 200, description = "post /api/portal/graphql/whitelist/add"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "post /api/portal/graphql/whitelist/add"), (status = 400, description = "请求参数错误"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn graphql_whitelist_add_post(body: axum::Json<serde_json::Value>) -> Response {
     let __resp = (async move {
@@ -762,17 +806,16 @@ pub async fn graphql_whitelist_add_post(body: axum::Json<serde_json::Value>) -> 
                     "hash": h,
                     "size": crate::modules::graphql_schema::get_whitelist_size(),
                 }))
+                .into_response()
             }
-            None => axum::Json(serde_json::json!({
-                "success": false,
-                "error": "Missing 'hash' field in request body",
-            })),
+            None => bad_request("请求体缺少 hash 字段"),
         }
     })
     .await;
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["portal:admin"])),
@@ -788,20 +831,20 @@ pub async fn graphql_ops_auto_approval_policy_put(body: axum::Json<serde_json::V
             min_calls_for_auto: body
                 .get("min_calls_for_auto")
                 .and_then(|v| v.as_i64())
-                .map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })),
+                .map(saturating_i32),
             max_depth_for_auto: body
                 .get("max_depth_for_auto")
                 .and_then(|v| v.as_i64())
-                .map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })),
+                .map(saturating_i32),
             max_complexity_for_auto: body.get("max_complexity_for_auto").and_then(|v| v.as_f64()),
             unique_sources_min: body
                 .get("unique_sources_min")
                 .and_then(|v| v.as_i64())
-                .map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })),
+                .map(saturating_i32),
             min_age_hours: body
                 .get("min_age_hours")
                 .and_then(|v| v.as_i64())
-                .map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })),
+                .map(saturating_i32),
         };
         let success = crate::modules::graphql_schema::update_auto_approval_policy(input);
         let policy = crate::modules::graphql_schema::get_auto_approval_policy();
@@ -814,6 +857,7 @@ pub async fn graphql_ops_auto_approval_policy_put(body: axum::Json<serde_json::V
     __resp.into_response()
 }
 
+// gate: admin-only
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["portal:admin"])),

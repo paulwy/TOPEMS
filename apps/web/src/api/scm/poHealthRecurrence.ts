@@ -19,7 +19,8 @@ export interface RecurrenceToken {
 
 export interface ClosedWithoutNote {
   poNo: string;
-  ownerName: string;
+  /** 责任人姓名；数据缺失时为 null。 */
+  ownerName: string | null;
   closedOn: string | null;
 }
 

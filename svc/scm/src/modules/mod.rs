@@ -29,6 +29,7 @@ pub mod dashboard_kpi;
 pub mod dashboard_summary;
 pub mod data_sync;
 pub mod delivery_appointment_status;
+pub mod delivery_method;
 pub mod delivery_overview;
 pub mod delivery_receipt;
 pub mod delivery_reliability;

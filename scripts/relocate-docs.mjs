@@ -18,7 +18,7 @@
  * 冲突策略：目标已存在同名文件 → 加 `<来源目录>-` 前缀；仍冲突则跳过并报错，不覆盖任何文件。
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, renameSync } from 'node:fs';
-import { join, resolve, basename, dirname, relative } from 'node:path';
+import { join, resolve, basename, dirname, relative, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -237,8 +237,8 @@ function fixStale() {
   let fixed = 0;
   let lost = 0;
   for (const abs of collectRefFiles()) {
-    const rel = relative(ROOT, abs);
-    if (rel.startsWith('docs/archive/') || rel.startsWith('scripts/.relocate-docs')) continue;
+    const rel = relative(ROOT, abs).split(sep).join('/');
+    if (isSkippedRel(rel)) continue;
     let txt = readFileSync(abs, 'utf8');
     const before = txt;
     for (const [re] of OLD_PATTERNS) {
@@ -264,6 +264,12 @@ function fixStale() {
   console.log(`死链修复：${changed} 个文件更新（命中 ${fixed}，其中标失存 ${lost}）`);
 }
 
+// 归档目录 docs/archive/ 属历史快照：不改写、不检查。
+// rel 必须先归一成正斜杠——Windows 上 relative() 返回反斜杠，直接 startsWith('docs/archive/')
+// 恒不成立，会把归档快照当成"旧路径残留"报红（口径错误，不是文档问题）。
+const isSkippedRel = (rel) =>
+  rel.startsWith('docs/archive/') || rel.startsWith('scripts/.relocate-docs');
+
 if (FIX_STALE) fixStale();
 
 if (CHECK) {
@@ -279,8 +285,8 @@ if (CHECK) {
   ];
   const stale = [];
   for (const abs of collectRefFiles()) {
-    const rel = relative(ROOT, abs);
-    if (rel.startsWith('docs/archive/') || rel.startsWith('scripts/.relocate-docs')) continue;
+    const rel = relative(ROOT, abs).split(sep).join('/');
+    if (isSkippedRel(rel)) continue;
     const txt = readFileSync(abs, 'utf8');
     for (const [re, label] of OLD_PATTERNS) {
       const hits = txt.match(re);

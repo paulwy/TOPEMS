@@ -3,28 +3,38 @@ import { Chip } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
+// 能力验证计划状态码（DB 列 status，与 ck_qa_lims_pt_plans_status_sc 保持一致）：
+// planning / sample_received / testing / evaluated
+export const PT_PLAN_STATUS_CODES = [
+  'planning',
+  'sample_received',
+  'testing',
+  'evaluated',
+] as const;
+
 const ptPlanStatusColorMap: Record<
   string,
   'default' | 'primary' | 'success' | 'warning' | 'error' | 'info'
 > = {
-  [i18n.t('schemas.pt_plan.k0')]: 'default',
-  [i18n.t('schemas.pt_plan.k1')]: 'primary',
-  [i18n.t('schemas.pt_plan.k2')]: 'success',
-  [i18n.t('schemas.pt_plan.k3')]: 'info',
+  planning: 'default',
+  sample_received: 'primary',
+  testing: 'warning',
+  evaluated: 'info',
 };
 
 const ptPlanStatusLabelMap: Record<string, string> = {
-  [i18n.t('schemas.pt_plan.k4')]: i18n.t('lims.pt_plan.k0'),
-  [i18n.t('schemas.pt_plan.k5')]: i18n.t('lims.pt_plan.k1'),
-  [i18n.t('schemas.pt_plan.k6')]: i18n.t('lims.pt_plan.k2'),
-  [i18n.t('schemas.pt_plan.k7')]: i18n.t('lims.pt_plan.k3'),
+  planning: i18n.t('lims.pt_plan.k0'),
+  sample_received: i18n.t('lims.pt_plan.k1'),
+  testing: i18n.t('lims.pt_plan.k2'),
+  evaluated: i18n.t('lims.pt_plan.k3'),
 };
 
 function renderPtPlanStatusCell(row: Record<string, unknown>) {
   const status = String(row.status ?? '');
   const color = ptPlanStatusColorMap[status] || 'default';
   return React.createElement(Chip, {
-    label: status,
+    // 未知码原样回显，方便一眼看出库里的脏值
+    label: ptPlanStatusLabelMap[status] || status,
     size: 'small',
     color,
     variant: color === 'default' ? 'outlined' : 'filled',
@@ -79,7 +89,7 @@ export const ptPlanSchema: EntitySchema = {
       placeholder: i18n.t('lims.pt_plan.k11'),
     },
     {
-      name: 'testitem',
+      name: 'test_item',
       label: i18n.t('lims.pt_plan.k12'),
       type: 'text',
       listWidth: 140,
@@ -95,18 +105,13 @@ export const ptPlanSchema: EntitySchema = {
       placeholder: i18n.t('lims.pt_plan.k15'),
     },
     {
+      // 表列 plan_year varchar(16) 存的是年度（如 2026），原来错做成「月度/季度/年度」周期选择
       name: 'plan_year',
       label: i18n.t('lims.pt_plan.k16'),
-      type: 'select',
-      options: {
-        type: 'static',
-        options: [
-          { value: i18n.t('lims.pt_plan.k17'), label: i18n.t('lims.pt_plan.k18') },
-          { value: i18n.t('lims.pt_plan.k19'), label: i18n.t('lims.pt_plan.k20') },
-          { value: i18n.t('lims.pt_plan.k21'), label: i18n.t('lims.pt_plan.k22') },
-        ],
-      },
+      type: 'text',
+      placeholder: i18n.t('lims.pt_plan.k17'),
       listWidth: 100,
+      validation: [{ type: 'maxLength', value: 16 }],
     },
     {
       name: 'sample_type',
@@ -120,14 +125,14 @@ export const ptPlanSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('lims.pt_plan.k25'),
       type: 'select',
-      defaultValue: i18n.t('lims.pt_plan.k26'),
+      defaultValue: 'planning',
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('lims.pt_plan.k27'), label: i18n.t('lims.pt_plan.k28') },
-          { value: i18n.t('lims.pt_plan.k29'), label: i18n.t('lims.pt_plan.k30') },
-          { value: i18n.t('lims.pt_plan.k31'), label: i18n.t('lims.pt_plan.k32') },
-          { value: i18n.t('lims.pt_plan.k33'), label: i18n.t('lims.pt_plan.k34') },
+          { value: 'planning', label: i18n.t('lims.pt_plan.k28') },
+          { value: 'sample_received', label: i18n.t('lims.pt_plan.k30') },
+          { value: 'testing', label: i18n.t('lims.pt_plan.k32') },
+          { value: 'evaluated', label: i18n.t('lims.pt_plan.k34') },
         ],
       },
       listWidth: 100,
@@ -213,22 +218,12 @@ export const ptPlanSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('lims.pt_plan.k47'), value: 'all' },
-          { label: i18n.t('lims.pt_plan.k48'), value: i18n.t('lims.pt_plan.k49') },
-          { label: i18n.t('lims.pt_plan.k50'), value: i18n.t('lims.pt_plan.k51') },
-          { label: i18n.t('lims.pt_plan.k52'), value: i18n.t('lims.pt_plan.k53') },
-          { label: i18n.t('lims.pt_plan.k54'), value: i18n.t('lims.pt_plan.k55') },
-        ],
-        defaultValue: 'all',
-      },
-      {
-        id: 'cycle',
-        label: i18n.t('lims.pt_plan.k56'),
-        type: 'select',
-        options: [
-          { label: i18n.t('lims.pt_plan.k57'), value: 'all' },
-          { label: i18n.t('lims.pt_plan.k58'), value: i18n.t('lims.pt_plan.k59') },
-          { label: i18n.t('lims.pt_plan.k60'), value: i18n.t('lims.pt_plan.k61') },
-          { label: i18n.t('lims.pt_plan.k62'), value: i18n.t('lims.pt_plan.k63') },
+          // 筛选项必须与后端 PT_PLAN_STATUS_CODES 一致（planning/sample_received/testing/evaluated）；
+          // 原 in_progress/completed 永远命中 0 行。
+          { label: i18n.t('lims.pt_plan.k48'), value: 'planning' },
+          { label: i18n.t('lims.pt_plan.k30'), value: 'sample_received' },
+          { label: i18n.t('lims.pt_plan.k32'), value: 'testing' },
+          { label: i18n.t('lims.pt_plan.k54'), value: 'evaluated' },
         ],
         defaultValue: 'all',
       },
@@ -247,7 +242,7 @@ export const ptPlanSchema: EntitySchema = {
     },
     {
       title: i18n.t('lims.pt_plan.k65'),
-      fields: ['provider', 'testitem', 'test_method', 'sample_type'],
+      fields: ['provider', 'test_item', 'test_method', 'sample_type'],
     },
     {
       title: i18n.t('lims.pt_plan.k66'),

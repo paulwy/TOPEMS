@@ -325,7 +325,10 @@ pub(crate) async fn list(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!(error = %e, "会议待办读取提交失败");
+            return ApiResponse::server_error("会议待办事务提交失败");
+        }
     }
     ApiResponse::success(board, "ok")
 }
@@ -424,7 +427,10 @@ pub(crate) async fn create(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!(error = %e, "会议待办创建提交失败");
+            return ApiResponse::server_error("会议待办事务提交失败");
+        }
     }
     ApiResponse::success(board, "已登记待办")
 }
@@ -530,7 +536,9 @@ pub(crate) async fn done(
     match res {
         Ok(r) if r.rows_affected() == 0 => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "待办的提前退出分支提交失败（已返回 400，事务随 drop 回滚）");
+                }
             }
             return ApiResponse::bad_request("这条待办不存在或已完成");
         }
@@ -554,7 +562,10 @@ pub(crate) async fn done(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!(error = %e, "会议待办完成提交失败");
+            return ApiResponse::server_error("会议待办事务提交失败");
+        }
     }
     ApiResponse::success(board, "已标记完成")
 }
@@ -644,7 +655,7 @@ pub(crate) async fn generate(
             for r in &rows {
                 let raw: String = r.try_get("owner_name").unwrap_or_default();
                 let owner = if raw.trim().is_empty() {
-                    "未指派".to_string()
+                    "unassigned".to_string()
                 } else {
                     raw.trim().to_string()
                 };
@@ -655,6 +666,10 @@ pub(crate) async fn generate(
                 }
             }
             for (owner, list) in by_owner {
+                // 没有责任人的单不生成待办：催「未指派」等于没催，先把人指派了再说。
+                if owner == super::po_health_owner_closure::UNASSIGNED {
+                    continue;
+                }
                 let n = list.len();
                 let worst = list
                     .iter()
@@ -706,7 +721,7 @@ pub(crate) async fn generate(
                 let status: String = r.try_get("status").unwrap_or_default();
                 let raw: String = r.try_get("owner_name").unwrap_or_default();
                 let owner = if raw.trim().is_empty() {
-                    "未指派".to_string()
+                    "unassigned".to_string()
                 } else {
                     raw.trim().to_string()
                 };
@@ -732,7 +747,11 @@ pub(crate) async fn generate(
                     .iter()
                     .max_by_key(|(_, c)| *c)
                     .map(|(o, _)| o.clone())
-                    .unwrap_or_else(|| "未指派".to_string());
+                    .unwrap_or_else(|| super::po_health_owner_closure::UNASSIGNED.to_string());
+                // 同上：没有责任人就不生成待办。
+                if owner == super::po_health_owner_closure::UNASSIGNED {
+                    continue;
+                }
                 let label = super::po_health_recurrence::flag_label(&flag);
                 let title = format!(
                     "复盘「{label}」复发（在办 {} 张、已销号过）",
@@ -744,7 +763,9 @@ pub(crate) async fn generate(
         }
         other => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "不支持来源分支提交失败（已返回 400，事务随 drop 回滚）");
+                }
             }
             return ApiResponse::bad_request(&format!("不支持的来源：{other}"));
         }
@@ -821,7 +842,10 @@ pub(crate) async fn generate(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!(error = %e, "会议待办生成提交失败");
+            return ApiResponse::server_error("会议待办事务提交失败");
+        }
     }
     ApiResponse::success(board, &format!("已生成 {created} 条待办"))
 }

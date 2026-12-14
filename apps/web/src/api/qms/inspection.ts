@@ -12,6 +12,7 @@ import type {
   InspectionAudit,
   QmsPaginatedResponse,
   ReportDefectRequestBackend,
+  DefectRecord,
   ApprovalRequestBackend,
 } from './types';
 import {
@@ -176,6 +177,16 @@ export const inspectionApi = {
     data: ApprovalRequestBackend
   ): Promise<ApiResponse<QualityCheck>> => {
     return apiClient.qms.post<QualityCheck>(`/checks/${id}/reject`, data);
+  },
+
+  /** 缺陷记录列表（GET /defect-records，数据源 qa_inspection_results 中不合格行） */
+  listDefectRecords: async (params?: {
+    page?: number;
+    page_size?: number;
+  }): Promise<
+    ApiResponse<{ items: DefectRecord[]; total: number; page: number; page_size: number }>
+  > => {
+    return apiClient.qms.get('/defect-records', { params });
   },
 
   /** 检验过程中追加单条不合格项（POST /defect-records，不推动检验单状态） */

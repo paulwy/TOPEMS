@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import i18n from '@/i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,6 @@ import {
   TableCell,
   TableContainer,
   TableHead,
-  TablePagination,
   TableRow,
   TextField,
   Typography,
@@ -252,7 +252,7 @@ const PdmDrawingPage: React.FC = () => {
               </TableBody>
             </Table>
           </TableContainer>
-          <TablePagination
+          <ClampedTablePagination
             component='div'
             count={total}
             page={page}

@@ -1,5 +1,6 @@
 use axum::{
     extract::{Extension, Path, Query, State},
+    response::{IntoResponse, Response},
     routing::{get, post, put},
     Json, Router,
 };
@@ -80,7 +81,7 @@ pub struct Dataset {
     pub filters: Option<serde_json::Value>,
     pub config: Option<serde_json::Value>,
     pub status: String,
-    pub is_public: bool,
+    pub is_public: Option<bool>,
     pub published_at: Option<DateTime<Utc>>,
     pub last_refreshed_at: Option<DateTime<Utc>>,
     pub owner_id: String,
@@ -106,6 +107,23 @@ pub fn create_write_routes() -> Router<AppState> {
         .route("/datasets/{id}", put(update_dataset).delete(delete_dataset))
         .route("/datasets/{id}/publish", post(publish_dataset))
         .route("/datasets/{id}/refresh", post(refresh_dataset))
+}
+
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
 }
 
 #[utoipa::path(
@@ -169,7 +187,7 @@ pub async fn list_datasets(
     match result {
         Ok(datasets) => {
             let count_tenant_pred = tenant_scope.sql_predicate("tenant_id", "$4");
-            let total = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+            let total = match sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
                 "SELECT COUNT(*) FROM bi.analytics_datasets WHERE deleted_at IS NULL AND ($1::text IS NULL OR name ILIKE $1) AND ($2::text IS NULL OR status = $2) AND ($3::uuid IS NULL OR datasource_id = $3) AND {}",
                 count_tenant_pred
             )))
@@ -179,7 +197,13 @@ pub async fn list_datasets(
             .bind_tenant_scope(&tenant_scope)
             .fetch_one(&mut db_scope)
             .await
-            .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("数据集列表统计失败: {}", e);
+            return ApiResponse::server_error("获取数据集列表失败");
+        }
+    };
 
             ApiResponse::success(
                 ListResponse::with_pagination(datasets, total, page, page_size),
@@ -201,8 +225,12 @@ pub async fn list_datasets(
     params(
         ("id" = uuid::Uuid, Path, description = "Dataset ID")
     ),
+
     responses(
-        (status = 200, description = "Dataset details", body = serde_json::Value),
+        (status = 200, description = "Dataset details"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn get_dataset(
@@ -210,7 +238,7 @@ pub async fn get_dataset(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.bi.get_dataset",
@@ -218,24 +246,18 @@ pub async fn get_dataset(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
             warn!("打开只读作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "获取数据集失败",
-            ));
+            return err_json(500, "获取数据集失败");
         }
     };
     let result = sqlx::query_as::<_, Dataset>(sqlx::AssertSqlSafe(format!(
@@ -252,17 +274,12 @@ pub async fn get_dataset(
             "success": true,
             "data": dataset,
             "message": "获取数据集成功"
-        })),
-        Err(sqlx::Error::RowNotFound) => Json(topems_shared_core::response::error_value(
-            404,
-            "数据集不存在",
-        )),
+        }))
+        .into_response(),
+        Err(sqlx::Error::RowNotFound) => err_json(404, "数据集不存在"),
         Err(e) => {
             warn!("获取数据集失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "获取数据集失败",
-            ))
+            err_json(500, "获取数据集失败")
         }
     }
 }
@@ -284,7 +301,7 @@ pub async fn create_dataset(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CreateDatasetRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let owner_id = "system".to_string();
     let now = Utc::now();
     let tenant_scope = match TenantScope::from_claims(
@@ -294,24 +311,18 @@ pub async fn create_dataset(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
             warn!("打开写作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "创建数据集失败",
-            ));
+            return err_json(500, "创建数据集失败");
         }
     };
 
@@ -338,10 +349,7 @@ pub async fn create_dataset(
         Ok(row) => {
             if let Err(e) = db_scope.commit().await {
                 warn!("创建数据集提交失败: {}", e);
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    "创建数据集失败",
-                ));
+                return err_json(500, "创建数据集失败");
             }
             let id: Uuid = row.get("id");
             info!("创建数据集成功: id={}", id);
@@ -350,13 +358,11 @@ pub async fn create_dataset(
                 "data": {"id": id},
                 "message": "创建数据集成功"
             }))
+            .into_response()
         }
         Err(e) => {
             warn!("创建数据集失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "创建数据集失败",
-            ))
+            err_json(500, "创建数据集失败")
         }
     }
 }
@@ -369,12 +375,12 @@ pub async fn create_dataset(
     params(
         ("id" = uuid::Uuid, Path, description = "Dataset ID")
     ),
+
     responses(
         (status = 200, description = "更新成功"),
         (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn update_dataset(
@@ -383,7 +389,7 @@ pub async fn update_dataset(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateDatasetRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.bi.update_dataset",
@@ -391,24 +397,18 @@ pub async fn update_dataset(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
             warn!("打开写作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "更新数据集失败",
-            ));
+            return err_json(500, "更新数据集失败");
         }
     };
     let result = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -431,17 +431,11 @@ pub async fn update_dataset(
     match result {
         Ok(done) => {
             if done.rows_affected() == 0 {
-                return Json(topems_shared_core::response::error_value(
-                    404,
-                    "数据集不存在",
-                ));
+                return err_json(404, "数据集不存在");
             }
             if let Err(e) = db_scope.commit().await {
                 warn!("更新数据集提交失败: {}", e);
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    "更新数据集失败",
-                ));
+                return err_json(500, "更新数据集失败");
             }
             info!("更新数据集成功: id={}", id);
             Json(serde_json::json!({
@@ -449,13 +443,11 @@ pub async fn update_dataset(
                 "data": null,
                 "message": "更新数据集成功"
             }))
+            .into_response()
         }
         Err(e) => {
             warn!("更新数据集失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "更新数据集失败",
-            ))
+            err_json(500, "更新数据集失败")
         }
     }
 }
@@ -468,11 +460,12 @@ pub async fn update_dataset(
     params(
         ("id" = uuid::Uuid, Path, description = "Dataset ID")
     ),
+
     responses(
         (status = 200, description = "删除成功"),
-        (status = 401, description = "未授权"),
+        (status = 400, description = "请求参数错误"),
         (status = 404, description = "资源不存在"),
-        (status = 500, description = "服务内部错误")
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn delete_dataset(
@@ -480,7 +473,7 @@ pub async fn delete_dataset(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.bi.delete_dataset",
@@ -488,24 +481,18 @@ pub async fn delete_dataset(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
             warn!("打开写作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "删除数据集失败",
-            ));
+            return err_json(500, "删除数据集失败");
         }
     };
     let result = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -520,17 +507,11 @@ pub async fn delete_dataset(
     match result {
         Ok(done) => {
             if done.rows_affected() == 0 {
-                return Json(topems_shared_core::response::error_value(
-                    404,
-                    "数据集不存在",
-                ));
+                return err_json(404, "数据集不存在");
             }
             if let Err(e) = db_scope.commit().await {
                 warn!("删除数据集提交失败: {}", e);
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    "删除数据集失败",
-                ));
+                return err_json(500, "删除数据集失败");
             }
             info!("删除数据集成功: id={}", id);
             Json(serde_json::json!({
@@ -538,13 +519,11 @@ pub async fn delete_dataset(
                 "data": null,
                 "message": "删除数据集成功"
             }))
+            .into_response()
         }
         Err(e) => {
             warn!("删除数据集失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "删除数据集失败",
-            ))
+            err_json(500, "删除数据集失败")
         }
     }
 }
@@ -557,8 +536,12 @@ pub async fn delete_dataset(
     params(
         ("id" = uuid::Uuid, Path, description = "Dataset ID")
     ),
+
     responses(
-        (status = 200, description = "Dataset published", body = serde_json::Value),
+        (status = 200, description = "Dataset published"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn publish_dataset(
@@ -566,7 +549,7 @@ pub async fn publish_dataset(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.bi.publish_dataset",
@@ -574,24 +557,18 @@ pub async fn publish_dataset(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
             warn!("打开写作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "发布数据集失败",
-            ));
+            return err_json(500, "发布数据集失败");
         }
     };
     let result = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -608,17 +585,11 @@ pub async fn publish_dataset(
     match result {
         Ok(done) => {
             if done.rows_affected() == 0 {
-                return Json(topems_shared_core::response::error_value(
-                    404,
-                    "数据集不存在",
-                ));
+                return err_json(404, "数据集不存在");
             }
             if let Err(e) = db_scope.commit().await {
                 warn!("发布数据集提交失败: {}", e);
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    "发布数据集失败",
-                ));
+                return err_json(500, "发布数据集失败");
             }
             info!("发布数据集成功: id={}", id);
             Json(serde_json::json!({
@@ -626,13 +597,11 @@ pub async fn publish_dataset(
                 "data": null,
                 "message": "发布数据集成功"
             }))
+            .into_response()
         }
         Err(e) => {
             warn!("发布数据集失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "发布数据集失败",
-            ))
+            err_json(500, "发布数据集失败")
         }
     }
 }
@@ -645,8 +614,12 @@ pub async fn publish_dataset(
     params(
         ("id" = uuid::Uuid, Path, description = "Dataset ID")
     ),
+
     responses(
-        (status = 200, description = "Dataset refreshed", body = serde_json::Value),
+        (status = 200, description = "Dataset refreshed"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn refresh_dataset(
@@ -654,7 +627,7 @@ pub async fn refresh_dataset(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let tenant_scope = match TenantScope::from_claims(
         &claims,
         "analytics.bi.refresh_dataset",
@@ -662,24 +635,18 @@ pub async fn refresh_dataset(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
             warn!("打开写作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "刷新数据集失败",
-            ));
+            return err_json(500, "刷新数据集失败");
         }
     };
     let result = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -696,17 +663,11 @@ pub async fn refresh_dataset(
     match result {
         Ok(done) => {
             if done.rows_affected() == 0 {
-                return Json(topems_shared_core::response::error_value(
-                    404,
-                    "数据集不存在",
-                ));
+                return err_json(404, "数据集不存在");
             }
             if let Err(e) = db_scope.commit().await {
                 warn!("刷新数据集提交失败: {}", e);
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    "刷新数据集失败",
-                ));
+                return err_json(500, "刷新数据集失败");
             }
             info!("刷新数据集成功: id={}", id);
             Json(serde_json::json!({
@@ -714,13 +675,11 @@ pub async fn refresh_dataset(
                 "data": null,
                 "message": "刷新数据集成功"
             }))
+            .into_response()
         }
         Err(e) => {
             warn!("刷新数据集失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "刷新数据集失败",
-            ))
+            err_json(500, "刷新数据集失败")
         }
     }
 }
@@ -733,8 +692,13 @@ pub async fn refresh_dataset(
     params(
         ("id" = uuid::Uuid, Path, description = "Dataset ID")
     ),
+
     responses(
-        (status = 200, description = "Dataset preview", body = serde_json::Value),
+        (status = 200, description = "Dataset preview"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+        (status = 504, description = "SQL 执行超时（>15s）"),
     ),
 )]
 pub async fn get_dataset_preview(
@@ -743,8 +707,8 @@ pub async fn get_dataset_preview(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Query(params): Query<LimitQuery>,
-) -> Json<serde_json::Value> {
-    let _limit = params.limit.unwrap_or(10);
+) -> Response {
+    let limit = params.limit.unwrap_or(10).clamp(1, 100);
 
     let tenant_scope = match TenantScope::from_claims(
         &claims,
@@ -753,60 +717,86 @@ pub async fn get_dataset_preview(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
             warn!("打开只读作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "获取数据集预览失败",
-            ));
+            return err_json(500, "获取数据集预览失败");
         }
     };
 
-    let dataset = sqlx::query_as::<_, Dataset>(sqlx::AssertSqlSafe(format!(
-        "SELECT id, name, description, datasource_id, sql_query, fields, filters, config, status, is_public, published_at, last_refreshed_at, owner_id, created_at, updated_at FROM bi.analytics_datasets WHERE deleted_at IS NULL AND id = $1 AND {}",
+    // 只取 sql_query：预览要执行真实 SQL，字段清单由执行结果给出，不再用配置里的 fields 冒充列名。
+    let sql_query = match sqlx::query_scalar::<_, Option<String>>(sqlx::AssertSqlSafe(format!(
+        "SELECT sql_query FROM bi.analytics_datasets WHERE deleted_at IS NULL AND id = $1 AND {}",
         tenant_scope.sql_predicate("tenant_id", "$2")
     )))
     .bind(id)
     .bind_tenant_scope(&tenant_scope)
-    .fetch_one(&mut db_scope)
-    .await;
-
-    match dataset {
-        Ok(dataset) => {
-            let preview_data: Vec<serde_json::Value> = vec![];
-            Json(serde_json::json!({
-                "success": true,
-                "data": {
-                    "columns": dataset.fields.unwrap_or(serde_json::json!([])),
-                    "data": preview_data,
-                    "total": 0
-                },
-                "message": "获取数据集预览成功"
-            }))
+    .fetch_optional(&mut db_scope)
+    .await
+    {
+        Ok(Some(Some(sql))) if !sql.trim().is_empty() => sql,
+        Ok(Some(Some(_))) | Ok(Some(None)) => {
+            return err_json(400, "数据集未配置 SQL，无法预览");
         }
-        Err(sqlx::Error::RowNotFound) => Json(topems_shared_core::response::error_value(
-            404,
-            "数据集不存在",
-        )),
+        Ok(None) => {
+            return err_json(404, "数据集不存在");
+        }
         Err(e) => {
-            warn!("获取数据集预览失败: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                "获取数据集预览失败",
-            ))
+            warn!("查询数据集配置失败: {}", e);
+            return err_json(500, "查询数据集配置失败");
         }
+    };
+
+    let tenant_id = tenant_id_from_claims(&claims);
+    let started = std::time::Instant::now();
+    // 与 /api/bi/datasets/query 同一条执行路径：只读事务 + 15s 超时 + limit，不返回假成功。
+    match tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        // tenant-system: BI 用户 SQL 必须独立只读事务执行；execute_bi_sql 在拿到连接后立即 set_config('app.tenant_id', …, is_local=true) 并在出口强制 ROLLBACK，租户绑定不依赖请求事务
+        execute_bi_sql(&state.pool, &sql_query, limit, 0, tenant_id),
+    )
+    .await
+    {
+        Ok(Ok((columns, rows))) => Json(serde_json::json!({
+            "success": true,
+            "data": {
+                "columns": columns,
+                "rows": rows,
+                "total": rows.len(),
+                "execution_time": started.elapsed().as_millis(),
+            },
+            "message": "获取数据集预览成功",
+        }))
+        .into_response(),
+        Ok(Err(e)) => {
+            let (status, msg, _) = e.classify();
+            (
+                status,
+                Json(serde_json::json!({
+                    "success": false,
+                    "data": { "columns": [], "rows": [], "total": 0 },
+                    "message": msg,
+                })),
+            )
+                .into_response()
+        }
+        Err(_) => (
+            axum::http::StatusCode::GATEWAY_TIMEOUT,
+            Json(serde_json::json!({
+                "success": false,
+                "data": { "columns": [], "data": [], "total": 0 },
+                "message": "SQL 执行超时（>15s）",
+            })),
+        )
+            .into_response(),
     }
 }
 
@@ -815,8 +805,12 @@ pub async fn get_dataset_preview(
     security(("BearerAuth" = ["analytics:write"])),
     path = "/api/bi/datasets/query",
     tag = "BI",
+
     responses(
-        (status = 200, description = "Dataset query result", body = serde_json::Value),
+        (status = 200, description = "Dataset query result"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+        (status = 504, description = "SQL 执行超时（>15s）"),
     ),
 )]
 pub async fn query_dataset(
@@ -824,7 +818,7 @@ pub async fn query_dataset(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(params): Json<DatasetQueryParams>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let dataset_id = match params.dataset_id {
         Some(id) => id,
         None => {
@@ -833,6 +827,7 @@ pub async fn query_dataset(
                 "data": { "columns": [], "rows": [], "total": 0 },
                 "message": "dataset_id 必填",
             }))
+            .into_response()
         }
     };
     // 取已注册数据集的 sql_query（软删除过滤 + 租户隔离）
@@ -843,24 +838,18 @@ pub async fn query_dataset(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
             warn!("打开只读作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "查询数据集配置失败",
-            ));
+            return err_json(500, "查询数据集配置失败");
         }
     };
     let sql_query: Option<String> = match sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -879,7 +868,8 @@ pub async fn query_dataset(
                 "success": false,
                 "data": { "columns": [], "rows": [], "total": 0 },
                 "message": "查询数据集配置失败",
-            }));
+            }))
+            .into_response();
         }
     };
     let sql = match sql_query {
@@ -890,6 +880,7 @@ pub async fn query_dataset(
                 "data": { "columns": [], "rows": [], "total": 0 },
                 "message": "数据集不存在或已删除",
             }))
+            .into_response()
         }
     };
     let limit = params.limit.unwrap_or(100).clamp(1, 500);
@@ -898,6 +889,7 @@ pub async fn query_dataset(
     let started = std::time::Instant::now();
     match tokio::time::timeout(
         std::time::Duration::from_secs(15),
+        // tenant-system: BI 用户 SQL 必须独立只读事务执行；execute_bi_sql 在拿到连接后立即 set_config('app.tenant_id', …, is_local=true) 并在出口强制 ROLLBACK，租户绑定不依赖请求事务
         execute_bi_sql(&state.pool, &sql, limit, offset, tenant_id),
     )
     .await
@@ -911,20 +903,29 @@ pub async fn query_dataset(
                 "execution_time": started.elapsed().as_millis(),
             },
             "message": "查询数据集成功",
-        })),
+        }))
+        .into_response(),
         Ok(Err(e)) => {
-            let (_, msg, _) = e.classify();
+            let (status, msg, _) = e.classify();
+            (
+                status,
+                Json(serde_json::json!({
+                    "success": false,
+                    "data": { "columns": [], "rows": [], "total": 0 },
+                    "message": msg,
+                })),
+            )
+                .into_response()
+        }
+        Err(_) => (
+            axum::http::StatusCode::GATEWAY_TIMEOUT,
             Json(serde_json::json!({
                 "success": false,
                 "data": { "columns": [], "rows": [], "total": 0 },
-                "message": msg,
-            }))
-        }
-        Err(_) => Json(serde_json::json!({
-            "success": false,
-            "data": { "columns": [], "rows": [], "total": 0 },
-            "message": "SQL 执行超时（>15s）",
-        })),
+                "message": "SQL 执行超时（>15s）",
+            })),
+        )
+            .into_response(),
     }
 }
 
@@ -995,7 +996,10 @@ async fn check_bi_sql_allowed(pool: &sqlx::PgPool, sql: &str) -> Result<(), Tope
     )
     .fetch_all(pool)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!("BI 注册表查询失败，按默认值处理: {}", e);
+        Default::default()
+    });
     let missing: Vec<&str> = tables
         .iter()
         .map(|(_, t)| t.as_str())
@@ -1077,7 +1081,9 @@ async fn execute_bi_sql(
         .execute(&mut *conn)
         .await
     {
-        let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
+        if let Err(e) = sqlx::query("ROLLBACK").execute(&mut *conn).await {
+            tracing::warn!("租户上下文设置失败后的回滚也失败（连接将被丢弃）: {}", e);
+        }
         return Err(TopemsError::internal("租户上下文设置失败", e));
     }
     let outcome = async {
@@ -1109,7 +1115,9 @@ async fn execute_bi_sql(
     }
     .await;
     // 无论成败都结束只读事务（查询报错时连接处于 aborted 状态，必须 ROLLBACK 恢复才能归还池）
-    let _ = sqlx::query("ROLLBACK").execute(&mut *conn).await;
+    if let Err(e) = sqlx::query("ROLLBACK").execute(&mut *conn).await {
+        tracing::warn!("只读事务回滚失败（连接将被丢弃）: {}", e);
+    }
     drop(conn);
 
     let value = outcome?;
@@ -1128,26 +1136,31 @@ async fn execute_bi_sql(
     security(("BearerAuth" = ["analytics:write"])),
     path = "/api/bi/datasets/test-sql",
     tag = "BI",
+
     responses(
-        (status = 200, description = "SQL query test result", body = serde_json::Value),
+        (status = 200, description = "SQL query test result"),
+        (status = 400, description = "请求参数错误或 SQL 执行失败（语法错误、权限或数据集不可查询）"),
+        (status = 504, description = "SQL 执行超时（>15s）"),
     ),
 )]
 pub async fn test_sql_query(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<TestSqlQueryRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let sql = req.sql.trim();
     if sql.is_empty() {
         return Json(serde_json::json!({
             "success": false,
             "data": { "columns": [], "data": [], "valid": false },
             "message": "SQL 不能为空",
-        }));
+        }))
+        .into_response();
     }
     let tenant_id = tenant_id_from_claims(&claims);
     match tokio::time::timeout(
         std::time::Duration::from_secs(15),
+        // tenant-system: BI 用户 SQL 必须独立只读事务执行；execute_bi_sql 在拿到连接后立即 set_config('app.tenant_id', …, is_local=true) 并在出口强制 ROLLBACK，租户绑定不依赖请求事务
         execute_bi_sql(&state.pool, sql, 100, 0, tenant_id),
     )
     .await
@@ -1156,20 +1169,29 @@ pub async fn test_sql_query(
             "success": true,
             "data": { "columns": columns, "data": data, "valid": true, "rows": data.len() },
             "message": "SQL测试成功",
-        })),
+        }))
+        .into_response(),
         Ok(Err(e)) => {
-            let (_, msg, _) = e.classify();
+            let (status, msg, _) = e.classify();
+            (
+                status,
+                Json(serde_json::json!({
+                    "success": false,
+                    "data": { "columns": [], "data": [], "valid": false },
+                    "message": msg,
+                })),
+            )
+                .into_response()
+        }
+        Err(_) => (
+            axum::http::StatusCode::GATEWAY_TIMEOUT,
             Json(serde_json::json!({
                 "success": false,
                 "data": { "columns": [], "data": [], "valid": false },
-                "message": msg,
-            }))
-        }
-        Err(_) => Json(serde_json::json!({
-            "success": false,
-            "data": { "columns": [], "data": [], "valid": false },
-            "message": "SQL 执行超时（>15s）",
-        })),
+                "message": "SQL 执行超时（>15s）",
+            })),
+        )
+            .into_response(),
     }
 }
 

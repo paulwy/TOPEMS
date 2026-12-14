@@ -15,15 +15,21 @@ import type {
   TreatmentAction,
 } from './types';
 
+export interface AccidentListQueryParams extends ListQueryParams {
+  accident_type?: string;
+  severity?: string;
+}
+
 export const accidentApi = {
   listAccidents: async (
-    params?: ListQueryParams
+    params?: AccidentListQueryParams
   ): Promise<ApiResponse<PaginatedResponse<Accident>>> => {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.search) queryParams.append('search', params.search);
     if (params?.status) queryParams.append('status', params.status);
+    if (params?.accident_type) queryParams.append('accident_type', String(params.accident_type));
+    if (params?.severity) queryParams.append('severity', String(params.severity));
 
     return apiClient.ehs.get<PaginatedResponse<Accident>>(`/accidents?${queryParams.toString()}`);
   },
@@ -33,19 +39,16 @@ export const accidentApi = {
   },
 
   createAccident: async (data: CreateAccidentRequest): Promise<ApiResponse<Accident>> => {
-    // /incidents 的 DTO（CreateAccidentRequest）字段是 accident_type/severity/
-    // occurred_at/economic_loss，而事故表单用的是 category/level/accident_date/
-    // direct_loss —— 直接透传会 422 missing field `severity`
-    const src = data as unknown as Record<string, unknown>;
+    // 表单字段名已与 /incidents DTO 对齐（accident_type/severity/occurred_at/economic_loss）
     return apiClient.ehs.post<Accident>('/incidents', {
       title: data.title,
       description: data.description ?? undefined,
-      accident_type: data.accident_type ?? (src.category as string | undefined) ?? undefined,
-      severity: data.severity ?? String(src.level ?? ''),
+      accident_type: data.accident_type ?? undefined,
+      severity: data.severity,
       location: data.location ?? undefined,
-      occurred_at: data.occurred_at ?? (src.accident_date as string | undefined),
+      occurred_at: data.occurred_at ?? undefined,
       casualties: data.casualties ?? undefined,
-      economic_loss: data.economic_loss ?? (src.direct_loss as number | undefined),
+      economic_loss: data.economic_loss ?? undefined,
       reported_by: data.reported_by ?? undefined,
     });
   },

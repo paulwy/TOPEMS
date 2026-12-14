@@ -2,7 +2,6 @@
   "title": "System Management",
   "user_management": "User Management",
   "role_management": "Role Management",
-  "permission_management": "Permission Management",
   "system_settings": "System Settings",
   "audit_log": "Audit Log",
   "user": "User",
@@ -11,10 +10,7 @@
   "admin": "Admin",
   "settings": "Settings",
   "logs": "Logs",
-  "add_user": "Add User",
-  "add_role": "Add Role",
   "total_users": "Total Users",
-  "total_roles": "Total Roles",
   "online_users": "Online Users",
   "system": {
     "index": {
@@ -185,7 +181,6 @@
       "operation_type": "Action Type",
       "entity_type": "Entity Type",
       "status": "Status",
-      "operation": "Actions",
       "time": "Time",
       "ip_address": "IP Address",
       "detail": "Details"

@@ -124,7 +124,7 @@ pub async fn list_approval_tasks(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*)::bigint FROM public.core_workflow_tasks t \
          LEFT JOIN public.core_workflow_instances i ON i.id = t.instance_id \
          WHERE t.deleted_at IS NULL AND t.assignee_id = $1 \
@@ -136,7 +136,13 @@ pub async fn list_approval_tasks(
     .bind(&workflow_type)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("审批任务列表总数统计失败: {}", e);
+            return server_error("查询审批任务列表失败");
+        }
+    };
 
     let rows = sqlx::query(assert_sql(format!(
         "SELECT {TASK_ITEM_JSON} AS item FROM public.core_workflow_tasks t \
@@ -531,7 +537,7 @@ pub async fn get_approval_history(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*)::bigint FROM public.core_workflow_tasks t \
          WHERE t.deleted_at IS NULL AND t.assignee_id = $1 \
            AND t.status IN ('approved','rejected','completed')",
@@ -539,7 +545,13 @@ pub async fn get_approval_history(
     .bind(user_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("审批历史总数统计失败: {}", e);
+            return server_error("查询审批历史失败");
+        }
+    };
 
     let rows = sqlx::query(assert_sql(format!(
         "SELECT {TASK_ITEM_JSON} AS item FROM public.core_workflow_tasks t \
@@ -640,7 +652,7 @@ pub async fn list_my_approvals(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*)::bigint FROM public.core_workflow_tasks t \
          WHERE t.deleted_at IS NULL AND t.assignee_id = $1 \
            AND ($2::text IS NULL OR t.status = $2) \
@@ -651,7 +663,13 @@ pub async fn list_my_approvals(
     .bind(&priority)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("我的审批总数统计失败: {}", e);
+            return server_error("查询我的审批失败");
+        }
+    };
 
     let rows = sqlx::query(
         "SELECT jsonb_build_object( \
@@ -735,7 +753,7 @@ pub async fn list_my_requests(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*)::bigint FROM public.core_workflow_instances i \
          WHERE i.deleted_at IS NULL AND i.initiator_id = $1 \
            AND ($2::text IS NULL OR i.status = $2)",
@@ -744,7 +762,13 @@ pub async fn list_my_requests(
     .bind(&status)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("我的申请总数统计失败: {}", e);
+            return server_error("查询我的申请失败");
+        }
+    };
 
     let rows = sqlx::query(
         "SELECT jsonb_build_object( \

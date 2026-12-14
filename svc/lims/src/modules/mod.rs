@@ -1,5 +1,6 @@
 pub mod analyte;
 pub mod audit;
+pub mod conclusion;
 pub mod dashboard;
 pub mod data_sync;
 pub mod health;

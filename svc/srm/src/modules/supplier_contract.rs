@@ -18,6 +18,7 @@ use crate::models::{
     UpdateSupplierContractRequest,
 };
 use crate::modules::supplier_contract_status::SupplierContractStatus;
+use crate::modules::supplier_contract_type::SupplierContractType;
 use crate::shared::permission::{check_permission, require_write_tenant, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::error::TopemsError;
@@ -278,6 +279,19 @@ pub async fn create_contract(
         Some(v) => v,
         None => return ApiResponse::<SupplierContract>::bad_request("无效的合同状态"),
     };
+    let contract_type = match req.contract_type.trim() {
+        "" => SupplierContractType::DEFAULT.as_db_str().to_string(),
+        raw => match SupplierContractType::from_db_str(raw) {
+            Some(v) => v.as_db_str().to_string(),
+            None => {
+                return ApiResponse::<SupplierContract>::bad_request(&format!(
+                    "无效的合同类型 \"{}\", 允许: {}",
+                    raw.trim(),
+                    SupplierContractType::allowed_hint()
+                ))
+            }
+        },
+    };
 
     let result = sqlx::query_as::<_, SupplierContract>(
         only_own_schema_query!("srm", r#"
@@ -292,7 +306,7 @@ pub async fn create_contract(
     .bind(supplier_id)
     .bind(&req.supplier_name)
     .bind(&req.title)
-    .bind(&req.contract_type)
+    .bind(&contract_type)
     .bind(req.total_amount)
     .bind(&req.currency)
     .bind(sign_date)
@@ -469,7 +483,19 @@ pub async fn update_contract(
     let contract_no = req.contract_no.unwrap_or(existing.contract_no);
     let supplier_name = req.supplier_name.or(existing.supplier_name);
     let title = req.title.unwrap_or(existing.title);
-    let contract_type = req.contract_type.unwrap_or(existing.contract_type);
+    let contract_type = match req.contract_type.as_deref() {
+        None | Some("") => existing.contract_type,
+        Some(raw) => match SupplierContractType::from_db_str(raw) {
+            Some(v) => v.as_db_str().to_string(),
+            None => {
+                return ApiResponse::<SupplierContract>::bad_request(&format!(
+                    "无效的合同类型 \"{}\", 允许: {}",
+                    raw.trim(),
+                    SupplierContractType::allowed_hint()
+                ))
+            }
+        },
+    };
     let total_amount = req.total_amount.or(existing.total_amount);
     let currency = req.currency.unwrap_or(existing.currency);
     let status = match req.status.as_deref() {

@@ -22,6 +22,26 @@ use topems_shared_core::response::ApiResponse;
 /// `mes.process_flows.status` 的唯一取值集合。
 const PROCESS_FLOW_STATUSES: [&str; 3] = ["active", "inactive", "archived"];
 
+/// `mes.process_flows.unit` 的唯一取值集合（产能单位码值）。
+const PROCESS_FLOW_UNIT_CODES: [&str; 3] = ["pcs_per_hour", "units_per_hour", "sets_per_hour"];
+
+fn normalize_process_flow_unit(raw: Option<&str>) -> std::result::Result<Option<String>, String> {
+    let Some(value) = raw else { return Ok(None) };
+    let v = value.trim();
+    if v.is_empty() {
+        return Ok(None);
+    }
+    if PROCESS_FLOW_UNIT_CODES.contains(&v) {
+        Ok(Some(v.to_string()))
+    } else {
+        Err(format!(
+            "无效的产能单位 \"{}\", 允许: {}",
+            v,
+            PROCESS_FLOW_UNIT_CODES.join("/")
+        ))
+    }
+}
+
 fn normalize_process_flow_status(raw: &str) -> Option<&'static str> {
     let normalized = raw.trim().to_ascii_lowercase();
     PROCESS_FLOW_STATUSES
@@ -222,8 +242,7 @@ pub async fn list_process_flows(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListProcessFlowsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -254,6 +273,7 @@ pub async fn list_process_flows(
     macro_rules! pf_where {
         () => {
             " WHERE pf.tenant_id = $1::uuid \
+             AND pf.deleted_at IS NULL \
              AND ($2::text IS NULL OR pf.status = $2::text) \
              AND ($3::text IS NULL OR pf.code ILIKE $3::text OR pf.name ILIKE $3::text)"
         };
@@ -380,8 +400,7 @@ pub async fn get_process_flow(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<ProcessFlowResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -415,7 +434,7 @@ pub async fn get_process_flow(
             pr.route_name as route_name
         FROM mes.process_flows pf
         LEFT JOIN mes.process_routes pr ON pf.route_id = pr.id
-        WHERE pf.id = $1
+        WHERE pf.id = $1 AND pf.deleted_at IS NULL
         "#,
         uuid,
     )
@@ -464,9 +483,7 @@ pub async fn create_process_flow(
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateProcessFlowRequest>,
 ) -> ApiResponse<ProcessFlowResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -479,6 +496,10 @@ pub async fn create_process_flow(
     let capacity_value = capacity
         .map(|v| v.to_string().parse::<f64>().unwrap_or_default())
         .unwrap_or_default();
+    let unit = match normalize_process_flow_unit(body.unit.as_deref()) {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::bad_request(&hint),
+    };
     let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
         Ok(t) => t,
         Err(resp) => return resp,
@@ -516,7 +537,7 @@ pub async fn create_process_flow(
         route_id,
         body.production_line,
         capacity_value,
-        body.unit,
+        unit,
         tenant_id,
     )
     .fetch_one(&mut scope)
@@ -586,9 +607,7 @@ pub async fn update_process_flow(
     Path(id): Path<String>,
     Json(body): Json<UpdateProcessFlowRequest>,
 ) -> ApiResponse<ProcessFlowResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -625,6 +644,11 @@ pub async fn update_process_flow(
             tracing::error!("建立写作用域失败: {}", e);
             return ApiResponse::server_error("更新工艺流程失败");
         }
+    };
+
+    let unit_value = match normalize_process_flow_unit(body.unit.as_deref()) {
+        Ok(v) => v,
+        Err(hint) => return ApiResponse::bad_request(&hint),
     };
 
     let requested_status = match body.status.as_deref() {
@@ -688,7 +712,7 @@ pub async fn update_process_flow(
     .bind(route_id)
     .bind(body.production_line)
     .bind(capacity_value)
-    .bind(body.unit)
+    .bind(unit_value)
     .bind(requested_status)
     .bind(uuid)
     .bind(tenant_id)
@@ -744,9 +768,7 @@ pub async fn delete_process_flow(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -821,8 +843,7 @@ pub async fn get_flow_steps(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -922,9 +943,7 @@ pub async fn add_flow_step(
     Path(id): Path<String>,
     Json(body): Json<AddProcessFlowStepRequest>,
 ) -> ApiResponse<ProcessFlowStepResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1081,9 +1100,7 @@ pub async fn update_flow_step(
     Path((_id, step_id)): Path<(String, String)>,
     Json(body): Json<UpdateProcessFlowStepRequest>,
 ) -> ApiResponse<ProcessFlowStepResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1223,9 +1240,7 @@ pub async fn remove_flow_step(
     Extension(claims): Extension<Claims>,
     Path((_id, step_id)): Path<(String, String)>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1299,9 +1314,7 @@ pub async fn reorder_flow_steps(
     Path(id): Path<String>,
     Json(body): Json<ReorderFlowStepsRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1449,8 +1462,7 @@ pub async fn analyze_capacity(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<CapacityAnalysisResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -1644,7 +1656,7 @@ mod tests {
 }
 #[cfg(test)]
 mod lifecycle_tests {
-    use super::normalize_process_flow_status;
+    use super::{normalize_process_flow_status, normalize_process_flow_unit};
 
     #[test]
     fn process_flow_status_is_strict() {
@@ -1652,5 +1664,22 @@ mod lifecycle_tests {
         assert_eq!(normalize_process_flow_status("ACTIVE"), Some("active"));
         assert_eq!(normalize_process_flow_status("archived"), Some("archived"));
         assert_eq!(normalize_process_flow_status("bogus"), None);
+    }
+
+    #[test]
+    fn unit_codes_default_and_reject_chinese() {
+        assert_eq!(
+            normalize_process_flow_unit(None).unwrap_or_else(|e| panic!("{e}")),
+            None
+        );
+        assert_eq!(
+            normalize_process_flow_unit(Some(" ")).unwrap_or_else(|e| panic!("{e}")),
+            None
+        );
+        assert_eq!(
+            normalize_process_flow_unit(Some("pcs_per_hour")).unwrap_or_else(|e| panic!("{e}")),
+            Some("pcs_per_hour".to_string())
+        );
+        assert!(normalize_process_flow_unit(Some("件/小时")).is_err());
     }
 }

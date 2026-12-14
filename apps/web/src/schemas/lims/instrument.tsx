@@ -1,10 +1,39 @@
 /**
  * 仪器管理 Schema — 驱动 InstrumentPage 的完整 CRUD
+ *
+ * 字段名必须与 lims.qa_lab_instruments 的实际列一致：
+ *   instrument_no / name / model / manufacturer / status / location /
+ *   last_calibration_at / next_calibration_at
+ * 此前 schema 用的 code / type / serial_number / purchase_date / calibration_date /
+ * next_calibration_date / responsible_person / description 后端一个都不认，
+ * 新建时只有 name/model/manufacturer/location 能落库，其余填了等于没填。
  */
-
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+
+/**
+ * 仪器状态码。
+ * 库内 CHECK：normal / calibrated / calibrating / maintenance / disabled。
+ * normal 由创建接口写入，calibrated 由「校准」动作写入，其余由人工在编辑里选。
+ */
+export const LIMS_INSTRUMENT_STATUS_CODES = [
+  'normal',
+  'calibrated',
+  'calibrating',
+  'maintenance',
+  'disabled',
+] as const;
+
+export type LimsInstrumentStatusCode = (typeof LIMS_INSTRUMENT_STATUS_CODES)[number];
+
+export const LIMS_INSTRUMENT_STATUS_LABEL_KEY: Record<LimsInstrumentStatusCode, string> = {
+  normal: 'shared.instrument.k24',
+  calibrated: 'shared.instrument.status_calibrated',
+  calibrating: 'shared.instrument.k25',
+  maintenance: 'shared.instrument.k26',
+  disabled: 'shared.instrument.k27',
+};
 
 export const instrumentSchema: EntitySchema = {
   entity: 'limsInstrument',
@@ -21,11 +50,12 @@ export const instrumentSchema: EntitySchema = {
 
   fields: [
     {
-      name: 'code',
+      // 后端自动生成 INS-xxxxxxxx，不进新建表单
+      name: 'instrument_no',
       label: i18n.t('shared.instrument.k2'),
       type: 'text',
-      required: true,
       readonlyOnEdit: true,
+      showInForm: false,
       sortable: true,
       listWidth: 140,
     },
@@ -36,12 +66,6 @@ export const instrumentSchema: EntitySchema = {
       required: true,
       sortable: true,
       listWidth: 160,
-    },
-    {
-      name: 'type',
-      label: i18n.t('shared.instrument.k4'),
-      type: 'text',
-      listWidth: 100,
     },
     {
       name: 'model',
@@ -58,12 +82,6 @@ export const instrumentSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
-      name: 'serial_number',
-      label: i18n.t('shared.instrument.k7'),
-      type: 'text',
-      listWidth: 130,
-    },
-    {
       name: 'location',
       label: i18n.t('shared.instrument.k8'),
       type: 'text',
@@ -74,42 +92,33 @@ export const instrumentSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('shared.instrument.k9'),
       type: 'select',
-      defaultValue: i18n.t('shared.instrument.k10'),
+      defaultValue: 'normal',
       options: {
         type: 'static',
-        options: [
-          { value: i18n.t('shared.instrument.k11'), label: i18n.t('shared.instrument.k12') },
-          { value: i18n.t('shared.instrument.k13'), label: i18n.t('shared.instrument.k14') },
-          { value: i18n.t('shared.instrument.k15'), label: i18n.t('shared.instrument.k16') },
-          { value: i18n.t('shared.instrument.k17'), label: i18n.t('shared.instrument.k18') },
-        ],
+        options: LIMS_INSTRUMENT_STATUS_CODES.map((code) => ({
+          value: code,
+          label: i18n.t(LIMS_INSTRUMENT_STATUS_LABEL_KEY[code]),
+        })),
       },
       listWidth: 100,
-      validation: [{ type: 'maxLength', value: 50 }],
     },
     {
-      name: 'purchase_date',
-      label: i18n.t('shared.instrument.k19'),
-      type: 'date',
-      listWidth: 120,
-    },
-    {
-      name: 'calibration_date',
+      name: 'last_calibration_at',
       label: i18n.t('shared.instrument.k20'),
-      type: 'date',
-      listWidth: 130,
+      type: 'datetime',
+      readonlyOnEdit: true,
+      listWidth: 140,
     },
     {
-      name: 'next_calibration_date',
+      name: 'next_calibration_at',
       label: i18n.t('shared.instrument.k21'),
-      type: 'date',
-      listWidth: 130,
+      type: 'datetime',
+      listWidth: 140,
       renderCell: (row: Record<string, unknown>, _index: number) => {
-        const value = row.next_calibration_date;
+        const value = row.next_calibration_at;
         if (!value) return '-';
         const date = new Date(value as string);
-        const now = new Date();
-        const needsCalibration = date < now;
+        const needsCalibration = date < new Date();
         return React.createElement(
           'span',
           {
@@ -117,50 +126,41 @@ export const instrumentSchema: EntitySchema = {
               color: needsCalibration ? 'var(--mui-palette-warning-main)' : 'inherit',
             },
           },
-          date.toLocaleDateString('zh-CN')
+          date.toLocaleDateString()
         );
       },
-    },
-    {
-      name: 'responsible_person',
-      label: i18n.t('shared.instrument.k22'),
-      type: 'text',
-      listWidth: 100,
-      validation: [{ type: 'maxLength', value: 100 }],
-    },
-    {
-      name: 'description',
-      label: i18n.t('shared.instrument.k23'),
-      type: 'textarea',
-      showInList: false,
     },
   ],
 
   list: {
     columns: [
-      'code',
+      'instrument_no',
       'name',
-      'type',
+      'model',
       'manufacturer',
       'location',
       'status',
-      'next_calibration_date',
+      'next_calibration_at',
     ],
-    searchFields: ['code', 'name', 'type'],
+    // 后端只按 name 做模糊查询
+    searchFields: ['name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
+      // 键必须是库内码值（normal/calibrated/calibrating/maintenance/disabled）
       colorMap: {
-        [i18n.t('schemas.instrument.k0')]: 'success',
-        [i18n.t('schemas.instrument.k1')]: 'info',
-        [i18n.t('schemas.instrument.k2')]: 'warning',
-        [i18n.t('schemas.instrument.k3')]: 'default',
+        normal: 'success',
+        calibrated: 'info',
+        calibrating: 'info',
+        maintenance: 'warning',
+        disabled: 'default',
       },
       labelMap: {
-        [i18n.t('schemas.instrument.k4')]: i18n.t('shared.instrument.k24'),
-        [i18n.t('schemas.instrument.k5')]: i18n.t('shared.instrument.k25'),
-        [i18n.t('schemas.instrument.k6')]: i18n.t('shared.instrument.k26'),
-        [i18n.t('schemas.instrument.k7')]: i18n.t('shared.instrument.k27'),
+        normal: i18n.t('shared.instrument.k24'),
+        calibrated: i18n.t('shared.instrument.status_calibrated'),
+        calibrating: i18n.t('shared.instrument.k25'),
+        maintenance: i18n.t('shared.instrument.k26'),
+        disabled: i18n.t('shared.instrument.k27'),
       },
     },
     filters: [
@@ -170,10 +170,11 @@ export const instrumentSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('shared.instrument.k29'), value: 'all' },
-          { label: i18n.t('shared.instrument.k30'), value: i18n.t('shared.instrument.k31') },
-          { label: i18n.t('shared.instrument.k32'), value: i18n.t('shared.instrument.k33') },
-          { label: i18n.t('shared.instrument.k34'), value: i18n.t('shared.instrument.k35') },
-          { label: i18n.t('shared.instrument.k36'), value: i18n.t('shared.instrument.k37') },
+          { label: i18n.t('shared.instrument.k30'), value: 'normal' },
+          { label: i18n.t('shared.instrument.k32'), value: 'calibrating' },
+          { label: i18n.t('shared.instrument.status_calibrated'), value: 'calibrated' },
+          { label: i18n.t('shared.instrument.k34'), value: 'maintenance' },
+          { label: i18n.t('shared.instrument.k36'), value: 'disabled' },
         ],
       },
     ],
@@ -184,19 +185,15 @@ export const instrumentSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('shared.instrument.k38'),
-      fields: ['code', 'name', 'type', 'model'],
+      fields: ['instrument_no', 'name', 'model', 'manufacturer'],
     },
     {
       title: i18n.t('shared.instrument.k39'),
-      fields: ['manufacturer', 'serial_number', 'location', 'responsible_person'],
+      fields: ['location'],
     },
     {
       title: i18n.t('shared.instrument.k40'),
-      fields: ['status', 'purchase_date', 'calibration_date', 'next_calibration_date'],
-    },
-    {
-      title: i18n.t('shared.instrument.k41'),
-      fields: ['description'],
+      fields: ['status', 'last_calibration_at', 'next_calibration_at'],
     },
   ],
 

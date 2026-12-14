@@ -4,8 +4,10 @@
 //! 对应前端 `apps/web/src/api/workflow/form.ts` 的 form-instances 相关调用。
 //! 表结构见 `database/migrations/20261208150000_flow_form_instances.sql`。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, Query, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -17,12 +19,17 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "code": code, "message": msg, "data": null }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "code": code, "message": msg, "data": null })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "code": 0, "message": "", "data": data }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "code": 0, "message": "", "data": data })).into_response()
 }
 
 fn tenant_of(claims: &Claims) -> Option<Uuid> {
@@ -36,7 +43,7 @@ fn user_of(claims: &Claims) -> Option<Uuid> {
     Uuid::parse_str(&claims.sub).ok()
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -110,8 +117,8 @@ async fn write_history(
     status_after: Option<&str>,
     snapshot: &Value,
     operator: Option<Uuid>,
-) {
-    let _ = sqlx::query(
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
         "INSERT INTO public.core_form_instance_history (instance_id, action, status_before, status_after, snapshot, operator) \
          VALUES ($1, $2, $3, $4, $5, $6)",
     )
@@ -122,7 +129,8 @@ async fn write_history(
     .bind(snapshot)
     .bind(operator)
     .execute(&mut *scope)
-    .await;
+    .await
+    .map(|_| ())
 }
 
 #[utoipa::path(
@@ -137,7 +145,7 @@ pub async fn list_instances(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     let tenant = tenant_of(&claims);
     let me = user_of(&claims);
     with_scope!(state, txn_arc, |scope| {
@@ -166,7 +174,7 @@ pub async fn list_instances(
         .bind(offset)
         .fetch_all(&mut scope)
         .await;
-        let total: i64 = sqlx::query_scalar(
+        let total: i64 = match sqlx::query_scalar(
             "SELECT COUNT(*) FROM public.core_form_instances WHERE deleted_at IS NULL \
                AND (tenant_id = $1 OR ($1::uuid IS NULL AND tenant_id IS NULL)) \
                AND ($2::text IS NULL OR status = $2) \
@@ -192,7 +200,13 @@ pub async fn list_instances(
         .bind(me)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询表单实例总数失败: {}", e);
+                return fail(500, "查询表单实例总数失败");
+            }
+        };
         match rows {
             Ok(rows) => ok(json!({
                 "items": rows.iter().map(instance_row).collect::<Vec<_>>(),
@@ -220,7 +234,7 @@ pub async fn create_instance(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&body.form_definition_id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -295,7 +309,7 @@ pub async fn get_instance(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -337,7 +351,7 @@ pub async fn update_instance(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<UpdateBody>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -392,7 +406,7 @@ pub async fn update_instance(
         let status_after: String = row.get("status");
         let snapshot: Value = row.get("data");
         if body.data.is_some() || status_before != status_after {
-            write_history(
+            if let Err(e) = write_history(
                 &mut scope,
                 iid,
                 "update",
@@ -401,7 +415,11 @@ pub async fn update_instance(
                 &snapshot,
                 me,
             )
-            .await;
+            .await
+            {
+                tracing::error!("update_instance 历史写入失败: {}", e);
+                return fail(500, "写入表单实例历史失败");
+            }
         }
         ok(instance_row(&row))
     })
@@ -420,7 +438,7 @@ pub async fn delete_instance(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -461,7 +479,7 @@ pub async fn instances_by_definition(
     Extension(claims): Extension<Claims>,
     Path(form_definition_id): Path<String>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&form_definition_id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -514,7 +532,7 @@ pub async fn instances_by_workflow(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(workflow_instance_id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&workflow_instance_id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -554,7 +572,7 @@ pub async fn my_instances(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     let tenant = tenant_of(&claims);
     let me = user_of(&claims);
     with_scope!(state, txn_arc, |scope| {
@@ -596,7 +614,7 @@ pub async fn my_drafts(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     let tenant = tenant_of(&claims);
     let me = user_of(&claims);
     with_scope!(state, txn_arc, |scope| {
@@ -639,7 +657,7 @@ pub async fn get_instance_data(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -679,7 +697,7 @@ pub async fn put_instance_data(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<DataBody>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -700,7 +718,12 @@ pub async fn put_instance_data(
         .await;
         match res {
             Ok(r) if r.rows_affected() > 0 => {
-                write_history(&mut scope, iid, "save_data", None, None, &data, me).await;
+                if let Err(e) =
+                    write_history(&mut scope, iid, "save_data", None, None, &data, me).await
+                {
+                    tracing::error!("put_instance_data 历史写入失败: {}", e);
+                    return fail(500, "写入表单实例历史失败");
+                }
                 ok(json!({ "data": data }))
             }
             Ok(_) => fail(404, "表单实例不存在"),
@@ -726,7 +749,7 @@ pub async fn save_draft(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<DataBody>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -767,7 +790,11 @@ pub async fn save_draft(
         .await
         {
             Ok(row) => {
-                write_history(&mut scope, iid, "save_draft", Some(&status_before), Some("draft"), &data, me).await;
+                if let Err(e) = write_history(&mut scope, iid, "save_draft", Some(&status_before), Some("draft"), &data, me).await
+                {
+                    tracing::error!("save_draft 历史写入失败: {}", e);
+                    return fail(500, "写入表单实例历史失败");
+                }
                 ok(instance_row(&row))
             }
             Err(e) => {
@@ -791,7 +818,7 @@ pub async fn instance_history(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -858,7 +885,7 @@ pub async fn submit_instance(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<DataBody>,
-) -> Json<Value> {
+) -> Response {
     let iid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -901,7 +928,11 @@ pub async fn submit_instance(
         .await
         {
             Ok(row) => {
-                write_history(&mut scope, iid, "submit", Some(&status_before), Some("submitted"), &payload, me).await;
+                if let Err(e) = write_history(&mut scope, iid, "submit", Some(&status_before), Some("submitted"), &payload, me).await
+                {
+                    tracing::error!("submit_instance 历史写入失败: {}", e);
+                    return fail(500, "写入表单实例历史失败");
+                }
                 ok(instance_row(&row))
             }
             Err(e) => {

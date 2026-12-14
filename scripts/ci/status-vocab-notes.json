@@ -1,0 +1,4 @@
+{
+  "_comment": "人工维护的 domain 级 note。audit-status-vocabulary.mjs --write-report 生成 baseline/candidates 时，用这里的 note 覆盖自动生成的 domain.note；key 格式为 <frontend|backend>.<domain>。自动 note（如“该 schema 无任何 status 约束”）无需登记。新增/修改人工说明后随基线一起提交。",
+  "frontend.report": "2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。"
+}

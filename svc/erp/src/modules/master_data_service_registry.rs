@@ -3,7 +3,6 @@
 use axum::extract::{Path, Query, State};
 use axum::Json;
 use serde::Deserialize;
-use std::collections::HashMap;
 
 use topems_shared_core::response::ApiResponse;
 
@@ -41,64 +40,13 @@ pub struct MdmServiceQuery {
     pub domain: Option<String>,
 }
 
-lazy_static::lazy_static! {
-    static ref SERVICE_REGISTRY: tokio::sync::Mutex<ServiceRegistryStore> =
-        tokio::sync::Mutex::new(ServiceRegistryStore::new());
-}
+// 本模块 6 条端点在进程内 SERVICE_REGISTRY（lazy_static Mutex<ServiceRegistryStore>）里跑，
+// 文件内 sqlx 出现 0 次；ServiceRegistryStore::new() 预置 4 个服务（svc-erp / svc-crm /
+// svc-finance / svc-hr，endpoint 写死 http://erp:8080 等，状态一律 "healthy"），
+// 注册、注销、心跳、健康检查全部只改内存，重启即丢，没有真实服务发现与健康探测。
+// 现统一诚实 501，store 与种子删除；类型与请求 DTO 保留待整模块下线清理。
 
-pub struct ServiceRegistryStore {
-    pub services: HashMap<String, MdmServiceInfo>,
-    pub health_check_interval: i32,
-}
-
-impl ServiceRegistryStore {
-    fn new() -> Self {
-        let mut services = HashMap::new();
-        let now = chrono::Utc::now().to_rfc3339();
-
-        let default_services = vec![
-            (
-                "svc-erp",
-                "ERP 服务",
-                "http://erp:8080",
-                vec!["customer", "supplier", "material"],
-            ),
-            ("svc-crm", "CRM 服务", "http://crm:8081", vec!["customer"]),
-            (
-                "svc-finance",
-                "财务服务",
-                "http://finance:8082",
-                vec!["account_subject"],
-            ),
-            (
-                "svc-hr",
-                "人力资源",
-                "http://hr:8083",
-                vec!["employee", "organization"],
-            ),
-        ];
-
-        for (id, name, endpoint, domains) in default_services {
-            services.insert(
-                id.to_string(),
-                MdmServiceInfo {
-                    service_id: id.to_string(),
-                    service_name: name.to_string(),
-                    endpoint: endpoint.to_string(),
-                    domains: domains.into_iter().map(String::from).collect(),
-                    status: "healthy".to_string(),
-                    last_heartbeat: now.clone(),
-                    capabilities: vec!["read".to_string(), "write".to_string()],
-                },
-            );
-        }
-
-        Self {
-            services,
-            health_check_interval: 30,
-        }
-    }
-}
+const SERVICE_REGISTRY_NOT_IMPLEMENTED: &str = "MDM 服务注册未接入真实数据：服务清单是启动时按硬编码名单预置的 4 条（svc-erp/svc-crm/svc-finance/svc-hr，endpoint 与 domains 都写死在代码里），注册、注销、心跳、健康检查只改进程内 HashMap，重启即丢，没有任何真实的服务发现或探测。";
 
 // gate: admin-only
 #[utoipa::path(
@@ -106,33 +54,13 @@ impl ServiceRegistryStore {
     security(("BearerAuth" = ["erp:mdm:admin"])),
     path = "/erp/master-data/services/register",
     tag = "Master Data",
-    responses((status = 200, description = "注册 MDM 服务成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存服务清单：4 个服务按硬编码名单预置，心跳只改内存时间戳"),(status = 500, description = "服务内部错误"))
 )]
 pub async fn mdm_service_register(
-    State(state): State<ApiState>,
-    Json(req): Json<MdmServiceRegisterRequest>,
+    State(_state): State<ApiState>,
+    Json(_req): Json<MdmServiceRegisterRequest>,
 ) -> ApiResponse<MdmServiceInfo> {
-    let _ = &state;
-    let mut registry = SERVICE_REGISTRY.lock().await;
-
-    let service_id = req
-        .service_id
-        .unwrap_or_else(|| format!("svc-{}", uuid::Uuid::new_v4()));
-    let now = chrono::Utc::now().to_rfc3339();
-
-    let service = MdmServiceInfo {
-        service_id: service_id.clone(),
-        service_name: req.service_name,
-        endpoint: req.endpoint,
-        domains: req.domains,
-        status: "healthy".to_string(),
-        last_heartbeat: now,
-        capabilities: req.capabilities.unwrap_or_else(|| vec!["read".to_string()]),
-    };
-
-    registry.services.insert(service_id, service.clone());
-
-    ApiResponse::success(service, "服务注册成功")
+    ApiResponse::not_implemented(SERVICE_REGISTRY_NOT_IMPLEMENTED)
 }
 
 // gate: admin-only
@@ -142,13 +70,13 @@ pub async fn mdm_service_register(
     path = "/master-data/services/{service_id}/deregister",
     tag = "Master Data",
     params(("serviceId" = String, Path, description = "服务ID")),
-    responses((status = 200, description = "注销 MDM 服务成功（DELETE 语义同 POST）", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存服务清单：4 个服务按硬编码名单预置，心跳只改内存时间戳"),(status = 500, description = "服务内部错误"))
 )]
 pub async fn mdm_service_deregister_delete(
-    state: State<ApiState>,
-    path: Path<String>,
+    _state: State<ApiState>,
+    _path: Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    mdm_service_deregister(state, path).await
+    ApiResponse::not_implemented(SERVICE_REGISTRY_NOT_IMPLEMENTED)
 }
 
 // gate: admin-only
@@ -158,22 +86,13 @@ pub async fn mdm_service_deregister_delete(
     path = "/master-data/services/{service_id}/deregister",
     tag = "Master Data",
     params(("serviceId" = String, Path, description = "服务ID")),
-    responses((status = 200, description = "注销 MDM 服务成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存服务清单：4 个服务按硬编码名单预置，心跳只改内存时间戳"),(status = 500, description = "服务内部错误"))
 )]
 pub async fn mdm_service_deregister(
-    State(state): State<ApiState>,
-    Path(service_id): Path<String>,
+    State(_state): State<ApiState>,
+    Path(_service_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    let _ = &state;
-    let mut registry = SERVICE_REGISTRY.lock().await;
-
-    match registry.services.remove(&service_id) {
-        Some(_) => ApiResponse::success(
-            serde_json::json!({ "service_id": service_id, "deregistered": true }),
-            "服务注销成功",
-        ),
-        None => ApiResponse::not_found("未找到该服务"),
-    }
+    ApiResponse::not_implemented(SERVICE_REGISTRY_NOT_IMPLEMENTED)
 }
 
 // gate: admin-only
@@ -183,23 +102,13 @@ pub async fn mdm_service_deregister(
     path = "/api/erp/master-data/services/{service_id}/heartbeat",
     tag = "Master Data",
     params(("serviceId" = String, Path, description = "服务ID")),
-    responses((status = 200, description = "MDM 服务心跳成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存服务清单：4 个服务按硬编码名单预置，心跳只改内存时间戳"),(status = 500, description = "服务内部错误"))
 )]
 pub async fn mdm_service_heartbeat(
-    State(state): State<ApiState>,
-    Path(service_id): Path<String>,
+    State(_state): State<ApiState>,
+    Path(_service_id): Path<String>,
 ) -> ApiResponse<MdmServiceInfo> {
-    let _ = &state;
-    let mut registry = SERVICE_REGISTRY.lock().await;
-
-    match registry.services.get_mut(&service_id) {
-        Some(service) => {
-            service.last_heartbeat = chrono::Utc::now().to_rfc3339();
-            service.status = "healthy".to_string();
-            ApiResponse::success(service.clone(), "心跳更新成功")
-        }
-        None => ApiResponse::not_found("未找到该服务"),
-    }
+    ApiResponse::not_implemented(SERVICE_REGISTRY_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -207,35 +116,13 @@ pub async fn mdm_service_heartbeat(
     security(("BearerAuth" = ["erp:mdm:read"])),
     path = "/erp/master-data/services",
     tag = "Master Data",
-    responses((status = 200, description = "获取 MDM 服务列表成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存服务清单：4 个服务按硬编码名单预置，心跳只改内存时间戳"),(status = 500, description = "服务内部错误"))
 )]
 pub async fn mdm_service_list(
-    State(state): State<ApiState>,
-    Query(params): Query<MdmServiceQuery>,
+    State(_state): State<ApiState>,
+    Query(_params): Query<MdmServiceQuery>,
 ) -> ApiResponse<Vec<MdmServiceInfo>> {
-    let _ = &state;
-    let registry = SERVICE_REGISTRY.lock().await;
-
-    let filtered: Vec<MdmServiceInfo> = registry
-        .services
-        .values()
-        .filter(|s| {
-            if let Some(ref status) = params.status {
-                if &s.status != status {
-                    return false;
-                }
-            }
-            if let Some(ref domain) = params.domain {
-                if !s.domains.contains(domain) {
-                    return false;
-                }
-            }
-            true
-        })
-        .cloned()
-        .collect();
-
-    ApiResponse::success(filtered, "服务列表")
+    ApiResponse::not_implemented(SERVICE_REGISTRY_NOT_IMPLEMENTED)
 }
 
 #[utoipa::path(
@@ -244,19 +131,13 @@ pub async fn mdm_service_list(
     path = "/api/erp/master-data/services/{service_id}/health",
     tag = "Master Data",
     params(("serviceId" = String, Path, description = "服务ID")),
-    responses((status = 200, description = "获取 MDM 服务健康状态成功", body = ApiResponse<serde_json::Value>))
+    responses((status = 200, description = "（当前未实现）"),(status = 501, description = "内存服务清单：4 个服务按硬编码名单预置，心跳只改内存时间戳"),(status = 500, description = "服务内部错误"))
 )]
 pub async fn mdm_service_health(
-    State(state): State<ApiState>,
-    Path(service_id): Path<String>,
+    State(_state): State<ApiState>,
+    Path(_service_id): Path<String>,
 ) -> ApiResponse<MdmServiceInfo> {
-    let _ = &state;
-    let registry = SERVICE_REGISTRY.lock().await;
-
-    match registry.services.get(&service_id) {
-        Some(service) => ApiResponse::success(service.clone(), "服务健康状态"),
-        None => ApiResponse::not_found("未找到该服务"),
-    }
+    ApiResponse::not_implemented(SERVICE_REGISTRY_NOT_IMPLEMENTED)
 }
 
 #[cfg(test)]

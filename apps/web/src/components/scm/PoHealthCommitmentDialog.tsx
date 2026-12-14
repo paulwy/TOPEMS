@@ -35,6 +35,7 @@ import type {
 import { formatNumber } from '@/utils/format';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthCommitmentDialogProps {
   open: boolean;
@@ -230,7 +231,7 @@ export default function PoHealthCommitmentDialog({ open, onClose }: PoHealthComm
                           variant='body2'
                           sx={{ fontWeight: 600 }}
                         >
-                          {o.ownerName}
+                          {ownerLabel(o.ownerName, t('scm.po_health_owner.unassigned_label'))}
                         </Typography>
                         <Chip
                           size='small'
@@ -326,7 +327,7 @@ export default function PoHealthCommitmentDialog({ open, onClose }: PoHealthComm
                         <Chip
                           size='small'
                           variant='outlined'
-                          label={r.ownerName}
+                          label={ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}
                         />
                         <Chip
                           size='small'
@@ -379,7 +380,7 @@ export default function PoHealthCommitmentDialog({ open, onClose }: PoHealthComm
                         <Chip
                           size='small'
                           variant='outlined'
-                          label={r.ownerName}
+                          label={ownerLabel(r.ownerName, t('scm.po_health_owner.unassigned_label'))}
                         />
                         <Box sx={{ flex: 1 }} />
                         <Typography

@@ -218,6 +218,7 @@ pub fn canonical_transaction_type(value: &str) -> Option<&'static str> {
     match value {
         "current_account" | "receivable_payable" | "往来" => Some("current_account"),
         "sale_purchase" | "internal_sales" | "购销" => Some("sale_purchase"),
+        "cash_transfer" | "资金划转" => Some("cash_transfer"),
         _ => None,
     }
 }

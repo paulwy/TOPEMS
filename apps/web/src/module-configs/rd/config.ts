@@ -17,6 +17,10 @@ export const RD_PATHS = {
   formula: '/rd/formula',
   formulaCreate: '/rd/formula/create',
   material: '/rd/material',
+  patent: '/rd/patent',
+  researchCost: '/rd/research-cost',
+  changeRequest: '/rd/change-request',
+  materialTest: '/rd/material-test',
   code: '/rd/code',
   build: '/rd/build',
   test: '/rd/test',
@@ -28,6 +32,7 @@ export const RD_PATHS = {
   doc: '/rd/doc',
   report: '/rd/report',
   settings: '/rd/settings',
+  aiAnalysis: '/rd/ai-analyses',
 } as const;
 export interface DashboardPageProps {}
 
@@ -232,6 +237,75 @@ const rsMaterialListRoute: RouteConfigV2 = {
   group: 'master',
 };
 
+const rsPatentListRoute: RouteConfigV2 = {
+  path: RD_PATHS.patent,
+  element: lazyWithRetry(() => import('@/components/rd/RsPatentListPage'), 'RsPatentListPage'),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-patent');
+  },
+  titleKey: 'rd.nav.rd-patent',
+  code: 'rd-patent',
+  requiredPermissions: ['rd:patent:read', 'rd:dashboard:read'],
+  action: 'read',
+  template: 'list',
+  group: 'master',
+};
+
+const rsResearchCostListRoute: RouteConfigV2 = {
+  path: RD_PATHS.researchCost,
+  element: lazyWithRetry(
+    () => import('@/components/rd/RsResearchCostListPage'),
+    'RsResearchCostListPage'
+  ),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-research-cost');
+  },
+  titleKey: 'rd.nav.rd-research-cost',
+  code: 'rd-research-cost',
+  requiredPermissions: ['rd:research_cost:read', 'rd:dashboard:read'],
+  action: 'read',
+  template: 'list',
+  group: 'master',
+};
+
+const rsChangeRequestListRoute: RouteConfigV2 = {
+  path: RD_PATHS.changeRequest,
+  element: lazyWithRetry(
+    () => import('@/components/rd/RsChangeRequestListPage'),
+    'RsChangeRequestListPage'
+  ),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-change-request');
+  },
+  titleKey: 'rd.nav.rd-change-request',
+  code: 'rd-change-request',
+  requiredPermissions: ['rd:change:read', 'rd:dashboard:read'],
+  action: 'read',
+  template: 'list',
+  group: 'master',
+};
+
+const rsMaterialTestListRoute: RouteConfigV2 = {
+  path: RD_PATHS.materialTest,
+  element: lazyWithRetry(
+    () => import('@/components/rd/RsMaterialTestListPage'),
+    'RsMaterialTestListPage'
+  ),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-material-test');
+  },
+  titleKey: 'rd.nav.rd-material-test',
+  code: 'rd-material-test',
+  requiredPermissions: ['rd:material:read', 'rd:dashboard:read'],
+  action: 'read',
+  template: 'list',
+  group: 'master',
+};
+
 const rsCodeRoute: RouteConfigV2 = {
   path: RD_PATHS.code,
   element: lazyWithRetry(() => import('@/components/rd/RsCodePage'), 'RsCodePage'),
@@ -397,6 +471,21 @@ const rsSettingsRoute: RouteConfigV2 = {
   group: 'setting',
 };
 
+const rsAiAnalysisRoute: RouteConfigV2 = {
+  path: RD_PATHS.aiAnalysis,
+  element: lazyWithRetry(() => import('@/components/rd/RDAiAnalysisPage'), 'RDAiAnalysisPage'),
+  module: 'rd',
+  get title() {
+    return i18n.t('rd.nav.rd-ai-analysis');
+  },
+  titleKey: 'rd.nav.rd-ai-analysis',
+  code: 'rd-ai-analysis',
+  requiredPermissions: ['rd:read', 'rd:write'],
+  action: 'write',
+  template: 'list',
+  group: 'analytics',
+};
+
 // ---- 路由配置（供路由系统使用） ----
 export const rdModuleConfig: RouteModuleConfig = {
   code: 'rd',
@@ -427,6 +516,10 @@ export const rdModuleConfig: RouteModuleConfig = {
     rsFormulaCreateRoute,
     rsFormulaDetailRoute,
     rsMaterialListRoute,
+    rsPatentListRoute,
+    rsResearchCostListRoute,
+    rsChangeRequestListRoute,
+    rsMaterialTestListRoute,
     rsCodeRoute,
     rsBuildRoute,
     rsTestRoute,
@@ -438,6 +531,7 @@ export const rdModuleConfig: RouteModuleConfig = {
     rsDocRoute,
     rsReportRoute,
     rsSettingsRoute,
+    rsAiAnalysisRoute,
   ],
 };
 
@@ -558,6 +652,70 @@ export const rdNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('rd.nav.rd-material_desc');
+      },
+    },
+    {
+      code: 'rd-patent',
+      get label() {
+        return i18n.t('rd.nav.rd-patent');
+      },
+      labelKey: 'rd.nav.rd-patent',
+      icon: 'BadgeCheck',
+      path: RD_PATHS.patent,
+      permission: 'rd:patent:read',
+      order: 9,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('rd.nav.rd-patent_desc');
+      },
+    },
+    {
+      code: 'rd-research-cost',
+      get label() {
+        return i18n.t('rd.nav.rd-research-cost');
+      },
+      labelKey: 'rd.nav.rd-research-cost',
+      icon: 'Receipt',
+      path: RD_PATHS.researchCost,
+      permission: 'rd:research_cost:read',
+      order: 10,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('rd.nav.rd-research-cost_desc');
+      },
+    },
+    {
+      code: 'rd-change-request',
+      get label() {
+        return i18n.t('rd.nav.rd-change-request');
+      },
+      labelKey: 'rd.nav.rd-change-request',
+      icon: 'GitPullRequest',
+      path: RD_PATHS.changeRequest,
+      permission: 'rd:change:read',
+      order: 12,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('rd.nav.rd-change-request_desc');
+      },
+    },
+    {
+      code: 'rd-material-test',
+      get label() {
+        return i18n.t('rd.nav.rd-material-test');
+      },
+      labelKey: 'rd.nav.rd-material-test',
+      icon: 'FlaskConical',
+      path: RD_PATHS.materialTest,
+      permission: 'rd:material:read',
+      order: 13,
+      group: 'master',
+      showInTabs: true,
+      get description() {
+        return i18n.t('rd.nav.rd-material-test_desc');
       },
     },
     {
@@ -740,6 +898,21 @@ export const rdNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('rd.nav.rd-settings_desc');
+      },
+    },
+    {
+      code: 'rd-ai-analysis',
+      get label() {
+        return i18n.t('rd.nav.rd-ai-analysis');
+      },
+      labelKey: 'rd.nav.rd-ai-analysis',
+      icon: 'Brain',
+      path: RD_PATHS.aiAnalysis,
+      permission: 'rd:write',
+      order: 2,
+      group: 'analytics',
+      get description() {
+        return i18n.t('rd.nav.rd-ai-analysis_desc');
       },
     },
   ],

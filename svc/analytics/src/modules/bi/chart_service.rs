@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::{PgPool, Row};
+use sqlx::{Postgres, Row};
 use std::collections::HashMap;
 use topems_shared_core::error::TopemsError;
 use tracing::warn;
@@ -92,10 +92,11 @@ pub struct TimeRange {
     pub end_date: Option<DateTime<Utc>>,
 }
 
-#[allow(dead_code)]
-pub struct ChartService {
-    pool: PgPool,
-}
+/// BI 图表服务。所有读库路径都必须由调用方传入**已开好租户作用域**的连接
+/// （请求路径复用 `RLS` 请求事务，后台路径用 `Db::scope_read_for_tenant`），
+/// 服务自身不再持有 `PgPool`——裸池查询会拿不到 `app.tenant_id`，在严格 RLS 下 fail-closed 成空集。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ChartService;
 
 /// Validates a SQL identifier (table or column name) to prevent SQL injection.
 ///
@@ -243,22 +244,33 @@ pub fn validate_dataset(
 }
 
 impl ChartService {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new() -> Self {
+        Self
     }
 
-    pub async fn generate_chart(&self, query: ChartQuery) -> Result<ChartResult, TopemsError> {
-        let data = self.execute_query(&query).await?;
+    pub async fn generate_chart<'e, E>(
+        &self,
+        exec: E,
+        query: ChartQuery,
+    ) -> Result<ChartResult, TopemsError>
+    where
+        E: sqlx::Executor<'e, Database = Postgres>,
+    {
+        let data = self.execute_query(exec, &query).await?;
         self.build_chart(query, data).await
     }
 
-    pub async fn generate_line_chart(
+    pub async fn generate_line_chart<'e, E>(
         &self,
+        exec: E,
         data_source: &str,
         x_column: &str,
         y_columns: &[String],
         title: Option<String>,
-    ) -> Result<ChartResult, TopemsError> {
+    ) -> Result<ChartResult, TopemsError>
+    where
+        E: sqlx::Executor<'e, Database = Postgres>,
+    {
         let mut all_columns = vec![x_column.to_string()];
         all_columns.extend(y_columns.iter().cloned());
         let (table, cols) = validate_dataset(data_source, &all_columns)?;
@@ -276,16 +288,20 @@ impl ChartService {
             columns: all_columns,
         };
         let _ = (table, cols); // 已验证通过，供未来真实查询参数化使用
-        self.generate_chart(query).await
+        self.generate_chart(exec, query).await
     }
 
-    pub async fn generate_bar_chart(
+    pub async fn generate_bar_chart<'e, E>(
         &self,
+        exec: E,
         data_source: &str,
         x_column: &str,
         y_columns: &[String],
         title: Option<String>,
-    ) -> Result<ChartResult, TopemsError> {
+    ) -> Result<ChartResult, TopemsError>
+    where
+        E: sqlx::Executor<'e, Database = Postgres>,
+    {
         let mut all_columns = vec![x_column.to_string()];
         all_columns.extend(y_columns.iter().cloned());
         let (table, cols) = validate_dataset(data_source, &all_columns)?;
@@ -302,16 +318,20 @@ impl ChartService {
             columns: all_columns,
         };
         let _ = (table, cols);
-        self.generate_chart(query).await
+        self.generate_chart(exec, query).await
     }
 
-    pub async fn generate_pie_chart(
+    pub async fn generate_pie_chart<'e, E>(
         &self,
+        exec: E,
         data_source: &str,
         label_column: &str,
         _value_column: &str,
         title: Option<String>,
-    ) -> Result<ChartResult, TopemsError> {
+    ) -> Result<ChartResult, TopemsError>
+    where
+        E: sqlx::Executor<'e, Database = Postgres>,
+    {
         let columns = vec![label_column.to_string()];
         let (table, cols) = validate_dataset(data_source, &columns)?;
         // S1.2: 不再拼接 SQL 字符串到 ChartQuery.query；改用结构化 columns 传递列信息。
@@ -327,7 +347,7 @@ impl ChartService {
             columns,
         };
         let _ = (table, cols);
-        self.generate_chart(query).await
+        self.generate_chart(exec, query).await
     }
 
     pub async fn generate_gauge_chart(
@@ -370,15 +390,19 @@ impl ChartService {
         })
     }
 
-    async fn execute_query(
+    async fn execute_query<'e, E>(
         &self,
+        exec: E,
         query: &ChartQuery,
-    ) -> Result<Vec<HashMap<String, serde_json::Value>>, TopemsError> {
+    ) -> Result<Vec<HashMap<String, serde_json::Value>>, TopemsError>
+    where
+        E: sqlx::Executor<'e, Database = Postgres>,
+    {
         // ① 结构化数据集路径：调用方显式提供了 (table, columns)（如 line/bar/pie）。
         //    直接跑真实参数化查询（见 query_real_dataset），数据来源 = 调用方指定、
         //    且经 validate_dataset 白名单校验的表；不新建任何表/视图。
         if !query.columns.is_empty() {
-            return Ok(self.query_real_dataset(query).await);
+            return Ok(self.query_real_dataset(exec, query).await);
         }
 
         // ② 无结构化数据集绑定路径（通用 visualization / widget 占位，columns 为空）：
@@ -404,10 +428,14 @@ impl ChartService {
     /// - 租户隔离依赖请求级 `app.tenant_id` GUC（服务 enable_rls=true），与 BI 层
     ///   其它读路径一致；本通用查询不臆测目标表是否含 tenant_id 列，故不硬编码谓词。
     /// - 任何失败（表不存在 / 列不存在 / SQL 错误）一律记 warn 并返回空集，绝不回退到假数据。
-    async fn query_real_dataset(
+    async fn query_real_dataset<'e, E>(
         &self,
+        exec: E,
         query: &ChartQuery,
-    ) -> Vec<HashMap<String, serde_json::Value>> {
+    ) -> Vec<HashMap<String, serde_json::Value>>
+    where
+        E: sqlx::Executor<'e, Database = Postgres>,
+    {
         let (table, cols) = match validate_dataset(&query.data_source, &query.columns) {
             Ok(v) => v,
             Err(e) => {
@@ -423,10 +451,7 @@ impl ChartService {
             .join(", ");
         let sql = format!("SELECT {} FROM {} LIMIT 500", select_list, table);
 
-        let rows = match sqlx::query(sqlx::AssertSqlSafe(sql))
-            .fetch_all(&self.pool)
-            .await
-        {
+        let rows = match sqlx::query(sqlx::AssertSqlSafe(sql)).fetch_all(exec).await {
             Ok(rows) => rows,
             Err(e) => {
                 warn!("real dataset query failed（返回空集，不造假）: {}", e);

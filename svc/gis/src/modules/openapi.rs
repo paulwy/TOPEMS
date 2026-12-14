@@ -247,6 +247,7 @@ pub struct OfflineDataDownload {
         crate::modules::device::report_device_location,
         crate::modules::device::get_device_tracking,
         crate::modules::geodata::list_geodata,
+        crate::modules::geodata::create_geodata,
         crate::modules::geodata::upload_geodata,
         crate::modules::geodata::get_geodata,
         crate::modules::geodata::update_geodata,
@@ -315,6 +316,7 @@ pub struct OfflineDataDownload {
         crate::modules::device::list_device_locations,
         crate::modules::device::get_device_location,
         crate::modules::device::register_device,
+        crate::modules::device::register_device_by_path_alias,
         crate::modules::device::update_device,
         crate::modules::device::delete_device,
         crate::modules::device::list_device_tracks,
@@ -338,8 +340,6 @@ pub struct OfflineDataDownload {
         crate::embedded::create_device_location,
         crate::embedded::update_device_location,
         crate::embedded::delete_device_location,
-
-        crate::modules::openapi::_doc_devices_register_post,
     ),
     components(
         schemas(
@@ -394,18 +394,22 @@ pub struct OfflineDataDownload {
 )]
 pub struct GisApiDoc;
 
-/// 文档用：/devices/register（POST）
-#[utoipa::path(
-    post,
-    path = "/devices/register",
-    tag = "GIS",
-    responses(
-        (status = 200, description = "OK"),
-        (status = 400, description = "Bad request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not found")
-    ),
-    security(("BearerAuth" = ["gis:device:write"]))
-)]
-#[allow(dead_code)]
-fn _doc_devices_register_post() {}
+impl utoipa::Modify for GisApiDoc {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let components = openapi.components.get_or_insert_with(Default::default);
+        // 设备上报双通道中的设备凭证通道（X-Device-Token）；与 Bearer JWT 为 OR 关系。
+        components.security_schemes.insert(
+            "DeviceTokenAuth".to_string(),
+            utoipa::openapi::security::SecurityScheme::ApiKey(
+                utoipa::openapi::security::ApiKey::Header(
+                    utoipa::openapi::security::ApiKeyValue::with_description(
+                        "X-Device-Token",
+                        "设备凭证：明文 token 的 sha256 摘要与 gis.devices.device_token 比对；\
+                         与 Bearer JWT 通道满足其一即可（OR）。",
+                    ),
+                ),
+            )
+            .into(),
+        );
+    }
+}

@@ -221,7 +221,9 @@ pub async fn list_meetings(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -271,7 +273,9 @@ pub async fn get_meeting(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -344,7 +348,10 @@ pub async fn create_meeting(
         Err(e) => ApiResponse::from(TopemsError::internal("创建失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -417,7 +424,10 @@ pub async fn update_meeting(
         Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -470,7 +480,10 @@ pub async fn delete_meeting(
             Err(e) => ApiResponse::from(TopemsError::internal("删除失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -525,7 +538,10 @@ pub async fn join_meeting(
         Err(e) => ApiResponse::from(TopemsError::internal("操作失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -580,7 +596,10 @@ pub async fn leave_meeting(
         Err(e) => ApiResponse::from(TopemsError::internal("操作失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -627,7 +646,9 @@ pub async fn list_calendar_events(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -692,7 +713,9 @@ pub async fn get_schedule_event(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -739,7 +762,9 @@ pub async fn list_today_events(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -787,7 +812,9 @@ pub async fn list_week_events(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -869,7 +896,9 @@ pub async fn list_month_events(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -945,7 +974,9 @@ pub async fn list_my_events(
             "ok",
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1021,7 +1052,10 @@ pub async fn update_event_status(
             Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1074,7 +1108,10 @@ pub async fn add_event_attendee(
             Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1126,7 +1163,10 @@ pub async fn remove_event_attendee(
             Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1197,7 +1237,10 @@ pub async fn create_calendar_event(
         Err(e) => ApiResponse::from(TopemsError::internal("创建失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1266,7 +1309,10 @@ pub async fn update_calendar_event(
         Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1319,7 +1365,10 @@ pub async fn delete_calendar_event(
             Err(e) => ApiResponse::from(TopemsError::internal("删除失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1394,7 +1443,9 @@ pub async fn list_oa_tasks(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1444,7 +1495,9 @@ pub async fn get_oa_task(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1515,7 +1568,10 @@ pub async fn create_oa_task(
         Err(e) => ApiResponse::from(TopemsError::internal("创建失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1588,7 +1644,10 @@ pub async fn update_oa_task(
         Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1641,7 +1700,10 @@ pub async fn delete_oa_task(
             Err(e) => ApiResponse::from(TopemsError::internal("删除失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1696,7 +1758,10 @@ pub async fn complete_oa_task(
         Err(e) => ApiResponse::from(TopemsError::internal("操作失败", e)),
     }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1769,7 +1834,9 @@ pub async fn list_announcements(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1819,7 +1886,9 @@ pub async fn get_announcement(
             Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1862,7 +1931,7 @@ pub async fn mark_announcement_read(
         tracing::error!("announcement read rejected: claims 缺少有效 tenant_id");
         return ApiResponse::unauthorized("缺少租户上下文");
     };
-    let _ = sqlx::query(only_own_schema_query!(
+    if let Err(e) = sqlx::query(only_own_schema_query!(
         "mobile",
         "INSERT INTO mobile.oa_announcement_reads (announcement_id, user_id, tenant_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"
     ))
@@ -1870,10 +1939,18 @@ pub async fn mark_announcement_read(
     .bind(&user_id)
     .bind(tenant_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("标记公告已读失败: {}", e);
+        let _ = scope.rollback().await;
+        return ApiResponse::server_error("标记公告已读失败");
+    }
 
     let __mobile_response = { ApiResponse::success((), "已标记已读") };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "OA 事务提交失败");
+        return ApiResponse::server_error("事务提交失败");
+    }
     __mobile_response
 }
 
@@ -1967,6 +2044,43 @@ pub async fn get_oa_stats(
             "ok",
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "OA 读事务提交失败");
+    }
     __mobile_response
+}
+
+/// 前端 `/schedule/events/{id}` 别名：PUT（与 `/calendar/events/{id}` 同 handler）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/schedule/events/{id}",
+    params(("id" = Uuid, Path, description = "日程 ID")),
+    tag = "Mobile",
+    responses((status = 200, description = "更新日程成功"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn update_calendar_event_schedule_alias(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<serde_json::Value>,
+) -> ApiResponse<OaCalendarEvent> {
+    update_calendar_event(State(db), Extension(txn_arc), Path(id), Json(req)).await
+}
+
+/// 前端 `/schedule/events/{id}` 别名：DELETE（与 `/calendar/events/{id}` 同 handler）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/schedule/events/{id}",
+    params(("id" = Uuid, Path, description = "日程 ID")),
+    tag = "Mobile",
+    responses((status = 200, description = "删除日程成功"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn delete_calendar_event_schedule_alias(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<()> {
+    delete_calendar_event(State(db), Extension(txn_arc), Path(id)).await
 }

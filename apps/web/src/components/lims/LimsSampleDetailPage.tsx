@@ -42,6 +42,7 @@ import {
 import dayjs from 'dayjs';
 import { designTokens } from '@/theme/tokens';
 import { LIMS_PATHS } from '@/module-configs/lims/config';
+import { buildConclusionOptions, conclusionLabel } from '@/schemas/lims/conclusion';
 
 interface SampleTestRecord {
   id: string;
@@ -226,13 +227,9 @@ const LimsSampleDetailPage: React.FC = () => {
   const getTestStatistics = () => {
     const stats = {
       total: records.length,
-      passed: records.filter((r) => r.conclusion === i18n.t('pages.lims_sample_detail_page.k18'))
-        .length,
-      failed: records.filter((r) => r.conclusion === i18n.t('pages.lims_sample_detail_page.k19'))
-        .length,
-      pending: records.filter(
-        (r) => r.conclusion === i18n.t('pages.lims_sample_detail_page.k20') || r.conclusion === '-'
-      ).length,
+      passed: records.filter((r) => r.conclusion === 'qualified').length,
+      failed: records.filter((r) => r.conclusion === 'unqualified').length,
+      pending: records.filter((r) => r.conclusion === 'pending' || !r.conclusion).length,
     };
     return stats;
   };
@@ -245,21 +242,17 @@ const LimsSampleDetailPage: React.FC = () => {
     },
     {
       name: i18n.t('pages.lims_sample_detail_page.k22'),
-      value: records.filter((r) => r.conclusion === i18n.t('pages.lims_sample_detail_page.k23'))
-        .length,
+      value: records.filter((r) => r.conclusion === 'qualified').length,
       fill: 'success.dark',
     },
     {
       name: i18n.t('pages.lims_sample_detail_page.k24'),
-      value: records.filter((r) => r.conclusion === i18n.t('pages.lims_sample_detail_page.k25'))
-        .length,
+      value: records.filter((r) => r.conclusion === 'unqualified').length,
       fill: 'error.main',
     },
     {
       name: i18n.t('pages.lims_sample_detail_page.k26'),
-      value: records.filter(
-        (r) => r.conclusion === i18n.t('pages.lims_sample_detail_page.k27') || r.conclusion === '-'
-      ).length,
+      value: records.filter((r) => r.conclusion === 'pending' || !r.conclusion).length,
       fill: 'warning.main',
     },
   ];
@@ -268,7 +261,11 @@ const LimsSampleDetailPage: React.FC = () => {
     { accessorKey: 'step_name', header: i18n.t('pages.lims_sample_detail_page.k28') },
     { accessorKey: 'inspector', header: i18n.t('pages.lims_sample_detail_page.k29') },
     { accessorKey: 'result', header: i18n.t('pages.lims_sample_detail_page.k30') },
-    { accessorKey: 'conclusion', header: i18n.t('pages.lims_sample_detail_page.k31') },
+    {
+      accessorKey: 'conclusion',
+      header: i18n.t('pages.lims_sample_detail_page.k31'),
+      cell: ({ row }) => <span>{conclusionLabel(row.original.conclusion)}</span>,
+    },
     { accessorKey: 'tested_at', header: i18n.t('pages.lims_sample_detail_page.k32') },
   ];
 
@@ -700,18 +697,11 @@ const LimsSampleDetailPage: React.FC = () => {
                 fullWidth
                 size='small'
               >
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k59')}>
-                  {i18n.t('pages.lims_sample_detail_page.k60')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k61')}>
-                  {i18n.t('pages.lims_sample_detail_page.k62')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k63')}>
-                  {i18n.t('pages.lims_sample_detail_page.k64')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k65')}>
-                  {i18n.t('pages.lims_sample_detail_page.k66')}
-                </MenuItem>
+                {/* 值与后端 LabSampleStatus 对齐（码值），文案走词条 */}
+                <MenuItem value='received'>{i18n.t('lims.sample.k31')}</MenuItem>
+                <MenuItem value='testing'>{i18n.t('lims.sample.k34')}</MenuItem>
+                <MenuItem value='completed'>{i18n.t('lims.sample.k35')}</MenuItem>
+                <MenuItem value='disposed'>{i18n.t('lims.sample.status_disposed')}</MenuItem>
               </TextField>
             </Box>
           </DialogContent>
@@ -768,15 +758,14 @@ const LimsSampleDetailPage: React.FC = () => {
                 fullWidth
                 size='small'
               >
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k76')}>
-                  {i18n.t('pages.lims_sample_detail_page.k77')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k78')}>
-                  {i18n.t('pages.lims_sample_detail_page.k79')}
-                </MenuItem>
-                <MenuItem value={i18n.t('pages.lims_sample_detail_page.k80')}>
-                  {i18n.t('pages.lims_sample_detail_page.k81')}
-                </MenuItem>
+                {buildConclusionOptions(i18n.t('pages.lims_sample_detail_page.k77')).map((opt) => (
+                  <MenuItem
+                    key={opt.value || 'none'}
+                    value={opt.value}
+                  >
+                    {opt.label}
+                  </MenuItem>
+                ))}
               </TextField>
             </Box>
           </DialogContent>

@@ -1,9 +1,1 @@
-{
-  "design_system_panel": {
-    "k0": "\n        (Requires {{v0}}:1)\n       ",
-    "k1": "\n         Toggle {{v0}} mode\n       ",
-    "k2": " Spacing & Border Radius\n     ",
-    "k3": " Typography\n     ",
-    "k4": " Color Palette\n   "
-  }
-}
+{}

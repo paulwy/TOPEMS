@@ -19,7 +19,7 @@ const testApiAdapter = createCrudPageAdapter(
     update: (id, data) => rdApi.updateTest(id, data),
     delete: (id: string) => rdApi.deleteTest(id),
   },
-  { itemsField: 'test_cases' }
+  { itemsField: 'items' }
 );
 const RsTestPage: React.FC = () => {
   const queryClient = useQueryClient();

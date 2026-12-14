@@ -32,6 +32,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { performanceReviewApi } from '@/api/hrm/performance';
 import type { PerformanceReview as ApiPerformanceReview } from '@/api/hrm/types';
 
@@ -131,11 +132,6 @@ const statusConfig: Record<
   pending: { label: i18n.t('hrm.performance_redesign_page.k15'), variant: 'warning' },
   in_review: { label: i18n.t('hrm.performance_redesign_page.k16'), variant: 'info' },
   completed: { label: i18n.t('hrm.performance_redesign_page.k17'), variant: 'success' },
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
 };
 
 const HrmPerformanceRedesignPage: React.FC = () => {
@@ -565,7 +561,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredReviews.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -581,7 +577,7 @@ const HrmPerformanceRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 绩效详情抽屉 */}
       <Drawer

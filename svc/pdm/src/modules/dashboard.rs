@@ -110,12 +110,19 @@ pub async fn get_dashboard(
         }
     };
 
-    let total_boms =
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM pdm.pdm_boms WHERE tenant_id = $1")
-            .bind(tenant_id)
-            .fetch_one(&mut scope)
-            .await
-            .unwrap_or(0);
+    let total_boms = match sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM pdm.pdm_boms WHERE tenant_id = $1",
+    )
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计 BOM 总数失败: {}", e);
+            return ApiResponse::server_error("获取 PDM 仪表盘失败");
+        }
+    };
 
     let document_types = fetch_named_counts(
         &mut scope,

@@ -29,7 +29,7 @@ pub struct ProductionStep {
     pub standard_time: Option<BigDecimal>,
     pub equipment_requirement: Option<String>,
     pub quality_check: Option<String>,
-    pub status: String,
+    pub status: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -475,7 +475,7 @@ mod tests {
             standard_time: Some(BigDecimal::from(5)),
             equipment_requirement: Some("Laser cutter".to_string()),
             quality_check: Some("Visual inspection".to_string()),
-            status: "active".to_string(),
+            status: Some("active".to_string()),
         };
         let serialized = serde_json::to_string(&step).unwrap();
         let d: ProductionStep = serde_json::from_str(&serialized).unwrap();
@@ -486,7 +486,7 @@ mod tests {
         assert_eq!(d.description.as_deref(), Some("Cut metal sheet"));
         assert_eq!(d.equipment_requirement.as_deref(), Some("Laser cutter"));
         assert_eq!(d.quality_check.as_deref(), Some("Visual inspection"));
-        assert_eq!(d.status, "active");
+        assert_eq!(d.status.as_deref(), Some("active"));
     }
 
     #[test]
@@ -501,7 +501,7 @@ mod tests {
             standard_time: None,
             equipment_requirement: None,
             quality_check: None,
-            status: "inactive".to_string(),
+            status: Some("inactive".to_string()),
         };
         let v = serde_json::to_value(&step).unwrap();
         assert!(v["description"].is_null());

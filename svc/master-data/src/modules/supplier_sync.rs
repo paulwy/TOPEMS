@@ -97,13 +97,19 @@ async fn load_category_dict(db: &Db) -> CategoryDict {
             return HashMap::new();
         }
     };
-    let rows: Vec<(String, Option<serde_json::Value>)> = sqlx::query_as(
+    let rows: Vec<(String, Option<serde_json::Value>)> = match sqlx::query_as(
         r#"SELECT code, source_values FROM master_data.mdm_supplier_categories
            WHERE status = 'active' AND deleted_at IS NULL"#,
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("tracing_warn: {}", e);
+            Vec::new()
+        }
+    };
     let _ = scope.commit().await;
     let mut map = HashMap::new();
     for (code, sv) in rows {

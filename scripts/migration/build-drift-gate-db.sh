@@ -96,6 +96,12 @@ gunzip -dc "$SCHEMA_GZ" | grep -v '^COMMENT ON EXTENSION ' \
   | psql -X -d "$DB" -q -v ON_ERROR_STOP=1 >/dev/null
 echo "== [2] schema restored"
 
+# 基线快照生成时排除了 archive（归档区不进 dump），而创建该 schema 的 20260831 迁移
+# 早于基线锚点、前向重放不会再跑它 —— 缺 schema 会让 2026-11-19 起的归档批次在
+# 破坏性预演里报「schema "archive" does not exist」而整体中止。
+# 按 20260831190500_archive_schema.sql 的定义补建空 schema；归档表由各批次自建。
+psql -X -d "$DB" -q -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS archive"
+
 # 恢复数据前临时关闭 FORCE RLS，避免 DDL owner 受策略限制；结束后按原集合恢复。
 psql -X -d "$DB" -Atq -v ON_ERROR_STOP=1 -c "
   SELECT format('ALTER TABLE %I.%I FORCE ROW LEVEL SECURITY;', n.nspname, c.relname)

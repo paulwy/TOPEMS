@@ -258,8 +258,10 @@ async fn draft_readiness(
         match avg_rows {
             Ok(list) => {
                 for r in list {
-                    if let (Ok(code), Ok(avg)) = (
-                        r.try_get::<String, _>("product_code"),
+                    if let (Some(code), Ok(avg)) = (
+                        r.try_get::<Option<String>, _>("product_code")
+                            .ok()
+                            .flatten(),
                         r.try_get::<f64, _>("avg_price"),
                     ) {
                         history_avg.insert(code, avg);

@@ -101,6 +101,25 @@ export const formatDate = (dateString: string, format: string = 'YYYY-MM-DD HH:m
   return result;
 };
 
+/**
+ * 时间戳统一口径（列表 / 详情页共用，替代各页各自实现的 formatDateTime）。
+ *
+ * 后端返回的是 RFC3339 UTC（含 6 位微秒，如 2026-12-10T05:21:21.387066Z）：
+ * - 直接渲染会出现原始串，且比本地时间早 8 小时；
+ * - 各页此前各写一套，其中不少是 `return value` 的空实现，同一个字段在不同页面显示不一致。
+ *
+ * 口径：显式空 → '-'；可解析 → 本地时区 `YYYY-MM-DD HH:mm`；不可解析 → 原样返回（便于发现脏数据）。
+ */
+export const formatDateTime = (value?: string | Date | null): string => {
+  if (value === null || value === undefined || value === '') return EMPTY_DISPLAY;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return typeof value === 'string' ? value : EMPTY_DISPLAY;
+  }
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 // 基于 shared-utils 的 formatNumber
 export const formatNumber = (num: NumericInput, decimals: number = 2): string => {
   const number = toFiniteNumber(num);

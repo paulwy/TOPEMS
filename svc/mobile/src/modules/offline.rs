@@ -188,7 +188,13 @@ pub async fn sync_offline_data(
             ApiResponse::success(response, "离线数据同步成功"),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("离线数据同步提交失败: {}", e);
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("离线数据同步提交失败"),
+        );
+    }
     __mobile_response
 }
 

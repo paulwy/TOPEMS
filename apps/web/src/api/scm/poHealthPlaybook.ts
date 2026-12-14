@@ -7,7 +7,8 @@ import type { ApiResponse } from '../client';
 
 export interface PlaybookSample {
   poNo: string;
-  ownerName: string;
+  /** 责任人姓名；数据缺失时为 null。 */
+  ownerName: string | null;
   note: string;
   closedOn: string | null;
 }

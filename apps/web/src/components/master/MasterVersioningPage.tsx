@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import styles from './MasterVersioningPage.module.css';
 import { formatDateTime } from '@/utils/date';
 import { formatNumber } from '@/utils/format';
@@ -21,7 +22,6 @@ import {
   TableCell,
   TableContainer,
   TableHead,
-  TablePagination,
   TableRow,
   Tabs,
   TextField,
@@ -275,7 +275,7 @@ const MasterVersioningPage: React.FC = () => {
                 </TableBody>
               </Table>
             </TableContainer>
-            <TablePagination
+            <ClampedTablePagination
               component='div'
               count={historyTotal}
               page={page}
@@ -363,7 +363,7 @@ const MasterVersioningPage: React.FC = () => {
               </TableBody>
             </Table>
           </TableContainer>
-          <TablePagination
+          <ClampedTablePagination
             component='div'
             count={auditTotal}
             page={auditPage}

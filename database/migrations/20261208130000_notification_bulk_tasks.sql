@@ -26,6 +26,7 @@ CREATE INDEX IF NOT EXISTS idx_core_notification_bulk_tasks_tenant
 
 
 ALTER TABLE public.core_notification_bulk_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.core_notification_bulk_tasks FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS tenant_isolation ON public.core_notification_bulk_tasks;
 CREATE POLICY tenant_isolation ON public.core_notification_bulk_tasks

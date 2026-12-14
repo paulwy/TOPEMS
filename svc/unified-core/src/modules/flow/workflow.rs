@@ -27,7 +27,7 @@ pub struct WorkflowQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:workflow:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows",
     tag = "Flow-Workflow",
     params(
@@ -156,7 +156,7 @@ pub async fn list_workflows(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:workflow:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows/{id}",
     tag = "Flow-Workflow",
     params(
@@ -208,7 +208,7 @@ pub async fn get_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows",
     tag = "Flow-Workflow",
     request_body = CreateWorkflowRequest,
@@ -284,7 +284,7 @@ pub async fn create_workflow(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:flow:workflow:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}",
     tag = "Flow-Workflow",
     params(
@@ -358,7 +358,7 @@ pub async fn update_workflow(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["unified-core:flow:workflow:admin"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}",
     tag = "Flow-Workflow",
     params(
@@ -408,7 +408,7 @@ pub async fn delete_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:admin"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}/publish",
     tag = "Flow-Workflow",
     params(
@@ -461,7 +461,7 @@ pub async fn publish_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:admin"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}/unpublish",
     tag = "Flow-Workflow",
     params(
@@ -514,7 +514,7 @@ pub async fn unpublish_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:admin"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}/activate",
     tag = "Flow-Workflow",
     params(
@@ -567,7 +567,7 @@ pub async fn activate_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:admin"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}/deactivate",
     tag = "Flow-Workflow",
     params(
@@ -620,7 +620,7 @@ pub async fn deactivate_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:admin"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}/deploy",
     tag = "Flow-Workflow",
     params(
@@ -673,7 +673,7 @@ pub async fn deploy_workflow(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:admin"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{workflow_id}/rollback",
     tag = "Flow-Workflow",
     params(
@@ -792,7 +792,7 @@ pub struct CreateWorkflowVersionRequest {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:workflow:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows/{workflow_id}/versions",
     tag = "Flow-Workflow",
     params(
@@ -845,7 +845,7 @@ pub async fn list_workflow_versions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{workflow_id}/versions",
     tag = "Flow-Workflow",
     params(
@@ -981,7 +981,7 @@ pub async fn create_workflow_version(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:workflow:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows/{workflow_id}/versions/{version_id}",
     tag = "Flow-Workflow",
     params(
@@ -1041,7 +1041,7 @@ pub async fn get_workflow_version(
 /// 激活工作流版本（同工作流其他版本置为非激活）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:workflow:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{workflow_id}/versions/{version_id}/activate",
     tag = "Flow-Workflow",
     params(
@@ -1132,7 +1132,7 @@ pub async fn activate_workflow_version(
 /// 删除工作流版本（软删除）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["unified-core:flow:workflow:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{workflow_id}/versions/{version_id}",
     tag = "Flow-Workflow",
     params(

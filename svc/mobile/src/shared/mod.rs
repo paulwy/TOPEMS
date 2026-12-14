@@ -101,7 +101,8 @@ use crate::modules::approval_enhanced::{
     list_approval_templates, update_approval_delegation, update_approval_template,
 };
 use crate::modules::attendance::{
-    apply_leave, check_in, check_out, create_attendance_record, delete_attendance_record,
+    apply_leave, attendance_overview_alias, check_in, check_in_clock_alias, check_out,
+    check_out_clock_alias, create_attendance_record, delete_attendance_record,
     get_attendance_overview, get_attendance_record_by_id, get_attendance_statistics,
     get_attendance_stats, get_today_attendance, list_attendance_records, list_attendance_shifts,
     list_leave_applications, update_attendance_record,
@@ -122,8 +123,9 @@ use crate::modules::document::{
 };
 use crate::modules::inventory::{
     create_inventory_item, create_stocktake_record, create_stocktake_task, delete_inventory_item,
-    get_inventory_item, list_inbound_orders, list_inventory_items, list_low_stock_items,
-    list_outbound_orders, list_stocktake_tasks, scan_inventory, update_inventory_item,
+    get_inventory_item, get_inventory_item_route_alias, list_inbound_orders, list_inventory_items,
+    list_low_stock_items, list_outbound_orders, list_stocktake_tasks, scan_inventory,
+    update_inventory_item,
 };
 use crate::modules::media::{delete_media, get_audio, get_photos, get_video, upload_media};
 use crate::modules::missing_endpoints::{
@@ -136,12 +138,12 @@ use crate::modules::notifications::{
 };
 use crate::modules::oa::{
     add_event_attendee, complete_oa_task, create_calendar_event, create_meeting, create_oa_task,
-    delete_calendar_event, delete_meeting, delete_oa_task, get_announcement, get_meeting,
-    get_oa_stats, get_oa_task, get_schedule_event, join_meeting, leave_meeting, list_announcements,
-    list_attending_events, list_calendar_events, list_meetings, list_month_events, list_my_events,
-    list_oa_tasks, list_today_events, list_week_events, mark_announcement_read,
-    remove_event_attendee, update_calendar_event, update_event_status, update_meeting,
-    update_oa_task,
+    delete_calendar_event, delete_calendar_event_schedule_alias, delete_meeting, delete_oa_task,
+    get_announcement, get_meeting, get_oa_stats, get_oa_task, get_schedule_event, join_meeting,
+    leave_meeting, list_announcements, list_attending_events, list_calendar_events, list_meetings,
+    list_month_events, list_my_events, list_oa_tasks, list_today_events, list_week_events,
+    mark_announcement_read, remove_event_attendee, update_calendar_event,
+    update_calendar_event_schedule_alias, update_event_status, update_meeting, update_oa_task,
 };
 use crate::modules::offline::{get_offline_status, sync_offline_data};
 use crate::modules::offline_records::{
@@ -179,9 +181,9 @@ use crate::modules::quality::{
 use crate::modules::scan::{image_ocr, scan_qrcode};
 use crate::modules::shortcut::{create_shortcut, get_shortcuts};
 use crate::modules::stats::{
-    acknowledge_alert, get_dashboard_alerts, get_dashboard_charts, get_dashboard_kpis,
-    get_dashboard_stats, get_patrol_stats, get_quick_actions, get_recent_activities,
-    get_task_stats,
+    acknowledge_alert, dashboard_stats_alias, get_dashboard_alerts, get_dashboard_charts,
+    get_dashboard_kpis, get_dashboard_stats, get_patrol_stats, get_quick_actions,
+    get_recent_activities, get_task_stats,
 };
 use crate::modules::task::{
     batch_update_status, complete_task, create_task, delete_task, get_all_tasks, get_my_tasks,
@@ -527,7 +529,7 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         // 前端契约 /attendance/overview 别名（页面 MobileAttendancePage 使用）
         .route(
             "/attendance/overview",
-            axum::routing::get(get_attendance_overview),
+            axum::routing::get(attendance_overview_alias),
         )
         .route(
             "/attendance/stats",
@@ -540,8 +542,14 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         .route("/attendance/check-in", axum::routing::post(check_in))
         .route("/attendance/check-out", axum::routing::post(check_out))
         // 前端 attendance.ts 声明的是 clock-in / clock-out（与 check-in/out 同一动作）
-        .route("/attendance/clock-in", axum::routing::post(check_in))
-        .route("/attendance/clock-out", axum::routing::post(check_out))
+        .route(
+            "/attendance/clock-in",
+            axum::routing::post(check_in_clock_alias),
+        )
+        .route(
+            "/attendance/clock-out",
+            axum::routing::post(check_out_clock_alias),
+        )
         .route(
             "/attendance/leaves",
             axum::routing::get(list_leave_applications).post(apply_leave),
@@ -568,7 +576,10 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
             axum::routing::delete(delete_media),
         )
         // Legacy Routes
-        .route("/dashboard/stats", axum::routing::get(get_dashboard_stats))
+        .route(
+            "/dashboard/stats",
+            axum::routing::get(dashboard_stats_alias),
+        )
         .route(
             "/scan-records",
             axum::routing::get(list_scan_records).post(create_scan_record),
@@ -916,8 +927,8 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         .route(
             "/schedule/events/{id}",
             axum::routing::get(get_schedule_event)
-                .put(update_calendar_event)
-                .delete(delete_calendar_event),
+                .put(update_calendar_event_schedule_alias)
+                .delete(delete_calendar_event_schedule_alias),
         )
         // schedule 死代码兜底（前端 today/week/month/my/attending/status/attendees）
         .route(
@@ -983,7 +994,7 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         )
         .route(
             "/inventory/{id}",
-            axum::routing::get(get_inventory_item)
+            axum::routing::get(get_inventory_item_route_alias)
                 .put(update_inventory_item)
                 .delete(delete_inventory_item),
         )

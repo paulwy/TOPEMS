@@ -22,7 +22,6 @@
       "k7": "Restore Notifications",
       "k10": "Notifications Archive Management",
       "k11": "View and manage archived notifications",
-      "k12": "Archive Settings",
       "k16": "Reminder Notifications",
       "k19": "Info Notifications",
       "k23": "Archived Notifications Details",
@@ -40,7 +39,9 @@
       "k24": "Urgent",
       "k25": "High",
       "k26": "Medium",
-      "k27": "Low"
+      "k27": "Low",
+      "k29": "Failed to unarchive notification",
+      "k30": "Unarchived: "
     },
     "notification_list_page": {
       "k4": "Operation succeeded",

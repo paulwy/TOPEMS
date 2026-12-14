@@ -114,8 +114,8 @@ impl FinanceService {
             let account = &accounts[i];
 
             let voucher_line = sqlx::query_as(
-                only_own_schema_query!("finance", "INSERT INTO finance.core_finance_voucher_lines (voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, aux_type, aux_id, tenant_id, company_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                only_own_schema_query!("finance", "INSERT INTO finance.core_finance_voucher_lines (voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, aux_type, aux_id, tenant_id, company_id, cash_flow_item)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
                  RETURNING *"),
             )
             .bind(voucher.id)
@@ -132,6 +132,7 @@ impl FinanceService {
             .bind(line.aux_id)
                 .bind(tenant_id)
             .bind(company_id)
+            .bind(line.cash_flow_item.clone())
             .fetch_one(&mut scope)
             .await?;
 
@@ -382,7 +383,7 @@ impl FinanceService {
         }
 
         let lines: Vec<VoucherLine> = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, aux_type, aux_id, created_at FROM finance.core_finance_voucher_lines WHERE voucher_id = $1 ORDER BY line_no"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, aux_type, aux_id, cash_flow_item, created_at FROM finance.core_finance_voucher_lines WHERE voucher_id = $1 ORDER BY line_no"),
         )
         .bind(voucher.id)
         .fetch_all(&mut scope)
@@ -404,8 +405,8 @@ impl FinanceService {
             };
 
             sqlx::query(
-                only_own_schema_query!("finance", "INSERT INTO finance.core_finance_ledger (tenant_id, company_id, account_id, account_code, account_name, voucher_id, voucher_no, voucher_date, period, description, debit, credit, balance, aux_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)"),
+                only_own_schema_query!("finance", "INSERT INTO finance.core_finance_ledger (tenant_id, company_id, account_id, account_code, account_name, voucher_id, voucher_no, voucher_date, period, description, debit, credit, balance, aux_id, cash_flow_item)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)"),
             )
             .bind(tenant_id)
             .bind(company_id)
@@ -421,6 +422,7 @@ impl FinanceService {
             .bind(line.credit)
             .bind(new_balance)
             .bind(line.aux_id)
+            .bind(line.cash_flow_item.clone())
             .execute(&mut scope)
             .await?;
 
@@ -523,7 +525,7 @@ impl FinanceService {
                 .await?;
 
         let lines: Vec<VoucherLine> = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, aux_type, aux_id, created_at FROM finance.core_finance_voucher_lines WHERE voucher_id = $1 ORDER BY line_no"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, aux_type, aux_id, cash_flow_item, created_at FROM finance.core_finance_voucher_lines WHERE voucher_id = $1 ORDER BY line_no"),
         )
         .bind(voucher.id)
         .fetch_all(&mut scope)
@@ -883,8 +885,8 @@ impl FinanceService {
                 let account = &accounts[i];
 
                 let voucher_line = sqlx::query_as(
-                    only_own_schema_query!("finance", "INSERT INTO finance.core_finance_voucher_lines (voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, tenant_id, company_id)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                    only_own_schema_query!("finance", "INSERT INTO finance.core_finance_voucher_lines (voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, tenant_id, company_id, cash_flow_item)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
                      RETURNING *"),
                 )
                 .bind(voucher_id)
@@ -899,6 +901,7 @@ impl FinanceService {
                 .bind(line.department_id)
                 .bind(tenant_id)
                 .bind(company_id)
+                .bind(line.cash_flow_item.clone())
                 .fetch_one(&mut scope)
                 .await?;
 
@@ -947,7 +950,7 @@ impl FinanceService {
             };
 
             let existing_lines: Vec<VoucherLine> = sqlx::query_as(
-                only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, aux_type, aux_id, created_at FROM finance.core_finance_voucher_lines WHERE voucher_id = $1 ORDER BY line_no"),
+                only_own_schema_query!("finance", "SELECT id, tenant_id, voucher_id, line_no, account_id, account_code, account_name, description, debit, credit, project_id, department_id, aux_type, aux_id, cash_flow_item, created_at FROM finance.core_finance_voucher_lines WHERE voucher_id = $1 ORDER BY line_no"),
             )
             .bind(voucher_id)
             .fetch_all(&mut scope)
@@ -2309,6 +2312,7 @@ mod b3_voucher_db_tests {
             department_id: None,
             aux_type: None,
             aux_id: None,
+            cash_flow_item: None,
         }
     }
 

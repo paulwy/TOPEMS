@@ -95,7 +95,15 @@ export interface VoucherItemRequest {
   aux_type?: string;
   /** 辅助核算对象 id（aux_accounts.id） */
   aux_id?: string;
+  /**
+   * 现金流量项目：仅现金类科目行（1001/1002/1012 前缀）需要标记。
+   * 未标记的现金行会让合并现金流量表整体不可用（后端按完整性优先，不出部分数）。
+   */
+  cash_flow_item?: CashFlowItem | '';
 }
+
+/** 现金流量项目封闭集合，与 finance.core_finance_ledger.cash_flow_item 的 CHECK 一致。 */
+export type CashFlowItem = 'operating' | 'investing' | 'financing';
 
 export interface AuxAccount {
   id: string;

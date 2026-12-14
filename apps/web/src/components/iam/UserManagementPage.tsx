@@ -1,7 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import styles from './UserManagementPage.module.css';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Edit2, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
+import { formatDateTime } from '@/utils/format';
+import {
+  Briefcase,
+  Building2,
+  Edit2,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Ban,
+  UserCheck,
+  Users,
+} from 'lucide-react';
 
 import {
   Avatar,
@@ -18,26 +30,19 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
-import { authApi } from '@/api/iam';
+import { authApi, userApi } from '@/api/iam';
 import type { User } from '@/api/iam';
+import { getUserDisplayName } from '@topems/shared-types';
 import { IAM_PATHS } from '@/module-configs/iam/config';
 import i18n from '@/i18n';
+import CompanyScopeDialog from './CompanyScopeDialog';
+import PositionDialog from './PositionDialog';
+import BatchPositionDialog from './BatchPositionDialog';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
 
 const QUERY_KEY = ['iam', 'users'];
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  try {
-    const d = new Date(value);
-    const pad = (n: number) => n.toString().padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  } catch {
-    return value;
-  }
-};
 
 const UserManagementPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -52,6 +57,10 @@ const UserManagementPage: React.FC = () => {
   const [editingUser, setEditingUser] = useState<User | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
+  const [scopeTarget, setScopeTarget] = useState<User | null>(null);
+  const [positionTarget, setPositionTarget] = useState<User | null>(null);
+  const [batchPositionOpen, setBatchPositionOpen] = useState(false);
+  const [toggleTarget, setToggleTarget] = useState<User | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   useEffect(() => {
@@ -153,6 +162,24 @@ const UserManagementPage: React.FC = () => {
     }
   };
 
+  const toggleMutation = useMutation({
+    mutationFn: async (user: User) => {
+      if (user.isactive) {
+        await userApi.disableUser(user.id);
+      } else {
+        await userApi.enableUser(user.id);
+      }
+    },
+    onSuccess: () => {
+      setToggleTarget(null);
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      pushToast('success', i18n.t('iam.user_management.toggle_success'));
+    },
+    onError: () => {
+      pushToast('error', i18n.t('iam.user_management.toggle_failed'));
+    },
+  });
+
   const columns: DataTableColumn<User>[] = useMemo(
     () => [
       {
@@ -161,7 +188,7 @@ const UserManagementPage: React.FC = () => {
         render: (row) => (
           <div className={styles.il1}>
             <Avatar
-              name={row.full_name || row.username}
+              name={getUserDisplayName(row)}
               size='sm'
               status={row.isactive ? 'online' : 'offline'}
             />
@@ -199,6 +226,34 @@ const UserManagementPage: React.FC = () => {
         align: 'right',
         render: (row) => (
           <div className={styles.il6}>
+            <Button
+              variant='ghost'
+              size='sm'
+              onClick={() => setScopeTarget(row)}
+              aria-label={i18n.t('iam.company_scope_dialog.open')}
+            >
+              <Building2 size={14} />
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
+              onClick={() => setPositionTarget(row)}
+              aria-label={i18n.t('iam.user_management.position_button')}
+            >
+              <Briefcase size={14} />
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
+              onClick={() => setToggleTarget(row)}
+              aria-label={
+                row.isactive
+                  ? i18n.t('iam.user_management.disable_button')
+                  : i18n.t('iam.user_management.enable_button')
+              }
+            >
+              {row.isactive ? <Ban size={14} /> : <UserCheck size={14} />}
+            </Button>
             <Button
               variant='ghost'
               size='sm'
@@ -278,6 +333,13 @@ const UserManagementPage: React.FC = () => {
           {i18n.t('iam.user_management_page.k13')}
         </Button>
         <Button
+          variant='secondary'
+          leftIcon={<Users size={16} />}
+          onClick={() => setBatchPositionOpen(true)}
+        >
+          {i18n.t('iam.user_management.batch_position')}
+        </Button>
+        <Button
           variant='primary'
           leftIcon={<Plus size={16} />}
           onClick={handleCreate}
@@ -311,7 +373,7 @@ const UserManagementPage: React.FC = () => {
         emptyAction={{ label: i18n.t('iam.user_management_page.k14'), onClick: handleCreate }}
       />
 
-      {allUsers.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -327,7 +389,7 @@ const UserManagementPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       <UserDrawer
         open={drawerOpen}
@@ -335,6 +397,13 @@ const UserManagementPage: React.FC = () => {
         user={editingUser}
         onSubmit={handleSubmit}
         loading={createMutation.isPending || updateMutation.isPending}
+      />
+
+      <CompanyScopeDialog
+        open={scopeTarget !== null}
+        user={scopeTarget ? { id: scopeTarget.id, username: scopeTarget.username } : null}
+        onClose={() => setScopeTarget(null)}
+        onSaved={() => void refetch()}
       />
 
       <Modal
@@ -367,6 +436,59 @@ const UserManagementPage: React.FC = () => {
       >
         <></>
       </Modal>
+
+      <Modal
+        open={!!toggleTarget}
+        onClose={() => setToggleTarget(null)}
+        title={
+          toggleTarget?.isactive
+            ? i18n.t('iam.user_management.disable_title')
+            : i18n.t('iam.user_management.enable_title')
+        }
+        description={
+          toggleTarget
+            ? (toggleTarget.isactive
+                ? i18n.t('iam.user_management.disable_confirm')
+                : i18n.t('iam.user_management.enable_confirm')
+              ).replace('{name}', toggleTarget.username)
+            : ''
+        }
+        size='sm'
+        footer={
+          <>
+            <Button
+              variant='secondary'
+              onClick={() => setToggleTarget(null)}
+            >
+              {i18n.t('iam.user_management.cancel')}
+            </Button>
+            <Button
+              variant='danger'
+              loading={toggleMutation.isPending}
+              onClick={() => toggleTarget && toggleMutation.mutate(toggleTarget)}
+            >
+              {toggleTarget?.isactive
+                ? i18n.t('iam.user_management.disable_button')
+                : i18n.t('iam.user_management.enable_button')}
+            </Button>
+          </>
+        }
+      >
+        <></>
+      </Modal>
+
+      <PositionDialog
+        open={!!positionTarget}
+        user={positionTarget}
+        onClose={() => setPositionTarget(null)}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: QUERY_KEY })}
+      />
+
+      <BatchPositionDialog
+        open={batchPositionOpen}
+        onClose={() => setBatchPositionOpen(false)}
+        onSaved={() => queryClient.invalidateQueries({ queryKey: QUERY_KEY })}
+      />
 
       <ToastContainer
         toasts={toasts}

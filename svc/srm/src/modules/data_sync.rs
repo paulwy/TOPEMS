@@ -164,7 +164,7 @@ pub async fn sync_supplier_from_scm(
         }
     };
 
-    let existing_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let existing_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "srm",
         "SELECT COUNT(*) FROM srm.suppliers WHERE id = $1",
         "srm"
@@ -172,7 +172,13 @@ pub async fn sync_supplier_from_scm(
     .bind(id)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询供应商是否存在失败: {}", e);
+            return ApiResponse::server_error("同步供应商失败");
+        }
+    };
 
     let now = Utc::now();
     let action = if existing_count > 0 {
@@ -875,9 +881,9 @@ pub async fn get_sync_logs(
                         "target_id": row.get::<Option<Uuid>, _>("target_id"),
                         "target_code": row.get::<Option<String>, _>("target_code"),
                         "operation": row.get::<String, _>("operation"),
-                        "status": row.get::<String, _>("status"),
+                        "status": row.get::<Option<String>, _>("status"),
                         "error_message": row.get::<Option<String>, _>("error_message"),
-                        "retry_count": row.get::<i32, _>("retry_count"),
+                        "retry_count": row.get::<Option<i32>, _>("retry_count"),
                         "executed_at": row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("executed_at"),
                         "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                     })

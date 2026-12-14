@@ -3,8 +3,10 @@
 //! 对应前端 `apps/web/src/api/notification/template.ts` 缺失的 5 个调用。
 //! 模板表本身由 `notification.rs` 维护，本模块只做增量能力。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, Query, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -16,15 +18,20 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "success": false, "message": msg, "data": null, "code": code }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "success": false, "message": msg, "data": null, "code": code })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "success": true, "message": "", "data": data, "code": 0 }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "success": true, "message": "", "data": data, "code": 0 })).into_response()
 }
 
-fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
+fn tenant_uuid(claims: &Claims) -> Result<Uuid, Response> {
     claims
         .tenant_id
         .as_deref()
@@ -32,7 +39,7 @@ fn tenant_uuid(claims: &Claims) -> Result<Uuid, Json<Value>> {
         .ok_or_else(|| fail(400, "缺少租户上下文"))
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -140,7 +147,7 @@ pub async fn test_template(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<TestBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -198,7 +205,7 @@ pub async fn template_versions(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Query(params): Query<VersionsQuery>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -309,7 +316,7 @@ pub async fn template_variables(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -369,7 +376,7 @@ pub async fn clone_template(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<CloneBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -455,7 +462,7 @@ pub async fn set_template_status(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<StatusBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,

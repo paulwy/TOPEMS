@@ -26,6 +26,8 @@ export interface Department {
   code?: string;
   parentId?: string;
   org_id?: string;
+  /** 列表接口 LEFT JOIN 公司表带出的名称，用于展示而不是回退渲染 UUID */
+  company_name?: string;
   description?: string;
   status: string;
   created_at: string;
@@ -65,6 +67,15 @@ export interface Employee {
   created_at: string;
   updated_at: string;
   tenant_id: string;
+  salary?: number;
+}
+
+export interface EmployeeStats {
+  total: number;
+  active: number;
+  probation: number;
+  resigned: number;
+  monthly_salary_total: number;
 }
 
 export interface Role {
@@ -98,7 +109,10 @@ export interface LeaveRequest {
 export interface AttendanceRecord {
   id: string;
   employee_id: string;
-  employee_name?: string;
+  /** 列表接口 LEFT JOIN 带出的员工工号/姓名/部门；详情、写入接口不返回 */
+  employee_no?: string | null;
+  employee_name?: string | null;
+  department_name?: string | null;
   date: string;
   check_in?: string;
   check_out?: string;
@@ -107,8 +121,18 @@ export interface AttendanceRecord {
   status: string;
   attendance_status?: string;
   work_hours?: number;
+  notes?: string;
   created_at: string;
   updated_at: string;
+}
+
+/** 租户级考勤统计（GET /hrm/attendance/summary） */
+export interface AttendanceSummary {
+  total: number;
+  normal: number;
+  late: number;
+  early_leave: number;
+  total_work_hours: number;
 }
 
 export interface Position {
@@ -202,16 +226,29 @@ export interface PayrollItem {
   updated_at: string;
 }
 
+/**
+ * 工资明细行（对齐后端 `hrm.payroll_details`）
+ *
+ * 旧类型写成 `payrollitem_id / item_name / is_deduction / is_tax`，与后端
+ * `payroll_item_id / item_type / category / description / amount` 完全不一致，
+ * 展示与新增都会拿不到值 —— 按后端结构重写。
+ */
 export interface PayrollDetail {
   id: string;
-  payrollitem_id: string;
+  payroll_item_id: string;
   item_type: string;
-  item_name: string;
+  category: string;
+  description: string;
   amount: number;
-  is_deduction?: boolean;
-  is_tax?: boolean;
-  description?: string;
   created_at: string;
+}
+
+export interface CreatePayrollDetailRequest {
+  payroll_item_id: string;
+  item_type: string;
+  category: string;
+  description: string;
+  amount: number;
 }
 
 export interface PerformanceReview {

@@ -158,9 +158,7 @@ export default function PoHealthSupplierScorecardDialog({
   const expiredCount = rows.filter(isExpired).length;
   const expiringCount = rows.filter(isExpiring).length;
   const kw = keyword.trim().toLowerCase();
-  const matchedRows = kw
-    ? rows.filter((r) => r.supplierName.toLowerCase().includes(kw))
-    : rows;
+  const matchedRows = kw ? rows.filter((r) => r.supplierName.toLowerCase().includes(kw)) : rows;
   const filteredRows =
     filter === 'expired'
       ? matchedRows.filter(isExpired)

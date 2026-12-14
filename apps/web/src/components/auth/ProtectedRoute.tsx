@@ -104,7 +104,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
               variant='h5'
               sx={{ fontWeight: 700, color: 'grey.900', mb: 1 }}
             >
-              {i18n.t('components.protected_route.k0')}
+              {i18n.t('components.protected_route.k8')}
             </Typography>
             <Typography
               variant='body2'

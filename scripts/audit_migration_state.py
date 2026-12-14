@@ -176,6 +176,10 @@ PATS = [
     # 漂移判定直接落到「无效应可核」，94 条历史 RLS 迁移因此无法验证。
     ('policy', re.compile(r'CREATE\s+POLICY\s+([a-zA-Z_][\w]*)\s+ON\s+([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)', re.I)),
     ('trigger', re.compile(r'CREATE\s+(?:OR\s+REPLACE\s+)?TRIGGER\s+([a-zA-Z_][\w]*)\s+.*?\s+ON\s+([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)', re.I | re.S)),
+    # 2026-12-14 补：剩下 83 条无可核效应里 65 条是 INSERT 播种、7 条是 ALTER TABLE ... ENABLE RLS。
+    # 数据类效应无法靠"对象存在"判断，改为对「种子行 / 行安全开关」取证。
+    ('rls_on', re.compile(r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY', re.I)),
+    ('permcode', re.compile(r"INSERT\s+INTO\s+(?:public\.)?core_permissions\s*\(\s*code\s*[,)]\s*[^)]*\)\s*VALUES\s*\(\s*'([^']+)'", re.I | re.S)),
 ]
 
 
@@ -203,6 +207,11 @@ def effect_targets(sql):
                 present.append(('policy', g[1], g[2], g[0]))
             elif kind == 'trigger':
                 present.append(('trigger', g[1], g[2], g[0]))
+            elif kind == 'rls_on':
+                present.append(('rls_on', g[0], g[1]))
+            elif kind == 'permcode':
+                # 只认列清单首列就是 code 的播种语句（VALUES 首字面量即权限码）。
+                present.append(('permcode', g[0]))
     # 去重，保持顺序
     def dedup(seq):
         seen, out = set(), []
@@ -231,6 +240,12 @@ SELECT json_build_object(
       SELECT event_object_schema AS schemaname, event_object_table AS tablename,
              trigger_name AS triggername
         FROM information_schema.triggers) g),
+  'rls_tables', (SELECT coalesce(json_agg(r), '[]'::json) FROM (
+      SELECT n.nspname AS schemaname, c.relname AS tablename
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE c.relkind = 'r' AND c.relrowsecurity) r),
+  'perm_codes', (SELECT coalesce(json_agg(p.code), '[]'::json)
+                   FROM core_permissions p),
   'schemas', (SELECT coalesce(json_agg(n), '[]'::json) FROM (
       SELECT nspname AS n FROM pg_namespace) q)
 );"""
@@ -246,6 +261,9 @@ def probe(sql, cat):
                 for r in cat.get('policies') or []}
     triggers = {(r['schemaname'], r['tablename'], r['triggername'])
                 for r in cat.get('triggers') or []}
+    rls_tables = {(r['schemaname'], r['tablename'])
+                  for r in cat.get('rls_tables') or []}
+    perm_codes = set(cat.get('perm_codes') or [])
     schemas = set(cat['schemas'])
 
     ok = miss = 0
@@ -261,6 +279,10 @@ def probe(sql, cat):
             hit = (item[1], item[2], item[3]) in policies
         elif item[0] == 'trigger':
             hit = (item[1], item[2], item[3]) in triggers
+        elif item[0] == 'rls_on':
+            hit = (item[1], item[2]) in rls_tables
+        elif item[0] == 'permcode':
+            hit = item[1] in perm_codes
         else:
             hit = item[1] in cons
         if hit:

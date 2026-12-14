@@ -362,7 +362,8 @@ async fn get_document_versions(
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),
-        (status = 404, description = "Not found")
+        (status = 404, description = "Not found"),
+        (status = 500, description = "服务内部错误")
     )
 )]
 async fn create_document_version(
@@ -423,19 +424,23 @@ async fn create_document_version(
     .fetch_one(&mut scope)
     .await;
 
-    if version.is_ok() {
-        let _ = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file_path = $2, file_hash = $3, updated_at = $4 WHERE id = $5 "))
-            .bind(new_version)
-            .bind(&req.file_path)
-            .bind(file_hash)
-            .bind(now)
-            .bind(id)
-            .execute(&mut scope)
-            .await;
-    }
-
     match version {
-        Ok(v) => ApiResponse::success(v, "创建版本成功"),
+        Ok(v) => {
+            // 版本行已写入，主表版本号与路径必须同步回写；回写失败则整笔回滚（非 2xx 由中间件 rollback）
+            if let Err(e) = sqlx::query(only_own_schema_query!("pm", "UPDATE pm.project_documents SET version = $1, file_path = $2, file_hash = $3, updated_at = $4 WHERE id = $5 "))
+                .bind(new_version)
+                .bind(&req.file_path)
+                .bind(file_hash)
+                .bind(now)
+                .bind(id)
+                .execute(&mut scope)
+                .await
+            {
+                tracing::error!("回写文档版本失败: {}", e);
+                return ApiResponse::server_error("回写文档版本失败");
+            }
+            ApiResponse::success(v, "创建版本成功")
+        }
         Err(e) => {
             tracing::error!("创建版本失败: {}", e);
             ApiResponse::server_error("创建版本失败")

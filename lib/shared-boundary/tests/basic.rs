@@ -36,12 +36,12 @@ fn macro_accepts_explicit_extra_schema() {
     // 跨 schema 只读引用必须显式声明白名单
     let sql = only_own_schema_query!(
         "erp",
-        "SELECT * FROM plugin_finance.accounting_subjects WHERE id = $1",
-        "plugin_finance"
+        "SELECT * FROM finance.accounting_subjects WHERE id = $1",
+        "finance"
     );
     assert_eq!(
         sql,
-        "SELECT * FROM plugin_finance.accounting_subjects WHERE id = $1"
+        "SELECT * FROM finance.accounting_subjects WHERE id = $1"
     );
 }
 

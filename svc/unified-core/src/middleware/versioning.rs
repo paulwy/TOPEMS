@@ -732,6 +732,7 @@ pub async fn update_version_status(
     }
 }
 
+// gate: admin-only — 运行时真实门以 routes/mod.rs 对 PUT/DELETE /versions/{version} 的 require_permission("system:write") 为准；本处 utoipa security 的 doc:admin 仅为 OpenAPI 声明，与真实门不一致，契约对齐（改 security 码并重生 spec）另开 PR。
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["doc:admin"])),
@@ -911,11 +912,16 @@ async fn reload_version_config(state: &AppState) {
         return;
     }
 
-    let current: Option<String> =
-        sqlx::query_scalar("SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL AND is_current = true")
+    let current: Option<String> = match sqlx::query_scalar("SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL AND is_current = true")
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("[Versioning] 读取当前版本失败，沿用默认配置: {}", e);
+            None
+        }
+    };
 
     let default: Option<String> =
         sqlx::query_scalar("SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL AND is_default = true")

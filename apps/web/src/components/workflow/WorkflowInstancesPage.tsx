@@ -143,6 +143,40 @@ export const WorkflowInstancesPage: React.FC = () => {
     },
     [addNotification, openConfirm, queryClient]
   );
+  const handleStart = useCallback(
+    (row: Record<string, unknown>) => {
+      const instance = row as unknown as WorkflowInstance;
+      openConfirm({
+        title: i18n.t('workflow.workflow_instances_page.start_title'),
+        message: `${localizedName(instance.workflow_name ?? instance.name, instance.workflow_name_en)} ${i18n.t('workflow.workflow_instances_page.start_message')}`,
+        onConfirm: async () => {
+          try {
+            await instanceApi.startInstance(instance.id);
+            queryClient.invalidateQueries({
+              queryKey: [workflowInstanceSchema.entity],
+              exact: false,
+              refetchType: 'active',
+            });
+            addNotification({
+              title: i18n.t('workflow.workflow_instances_page.start_ok_title'),
+              message: i18n.t('workflow.workflow_instances_page.start_ok_message'),
+              type: 'success',
+            });
+          } catch (err: unknown) {
+            addNotification({
+              title: i18n.t('workflow.workflow_instances_page.start_fail_title'),
+              message: extractErrorMessage(
+                err,
+                i18n.t('workflow.workflow_instances_page.start_fail_message')
+              ),
+              type: 'error',
+            });
+          }
+        },
+      });
+    },
+    [addNotification, openConfirm, queryClient]
+  );
   const customRowActions: RowAction[] = [
     {
       key: 'viewDetail',
@@ -157,6 +191,15 @@ export const WorkflowInstancesPage: React.FC = () => {
       icon: <GitBranch size={16} />,
       color: 'secondary',
       onClick: handleViewDiagram,
+    },
+    {
+      key: 'start',
+      label: i18n.t('workflow.workflow_instances_page.start_action'),
+      icon: <PlaySquare size={16} />,
+      color: 'success',
+      onClick: handleStart,
+      show: (row) =>
+        row.status === 'pending' || row.status === 'suspended' || row.status === 'error',
     },
     {
       key: 'suspend',

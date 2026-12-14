@@ -581,7 +581,9 @@ pub(crate) async fn scorecard(
     let hint = build_hint(total_suppliers, below_threshold, worst);
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::warn!("供应商评分看板读事务提交失败: {}", e);
+        }
     }
     ApiResponse::success(
         Scorecard {
@@ -733,7 +735,13 @@ pub(crate) async fn to_actions(
     }
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("供应商动作待办生成事务提交失败: {}", e);
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "供应商动作待办生成事务提交失败",
+                e,
+            ));
+        }
     }
     let message = if low_count == 0 {
         "没有低于考核线的供应商，无需生成整改。".to_string()
@@ -863,7 +871,13 @@ pub(crate) async fn relapse_followups(
     }
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("复评待办生成事务提交失败: {}", e);
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "复评待办生成事务提交失败",
+                e,
+            ));
+        }
     }
     let message = if supplier_count == 0 {
         "没有销号后再次低于考核线的供应商，无需复评。".to_string()
@@ -1005,7 +1019,13 @@ pub(crate) async fn review(
     };
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("供应商定级事务提交失败: {}", e);
+            return ApiResponse::from(topems_shared_core::TopemsError::internal(
+                "供应商定级事务提交失败",
+                e,
+            ));
+        }
     }
     let label = verdict_label(&payload.verdict);
     let mut message = format!("{name} 已定级为「{label}」（定级分 {score}，有效期 {days} 天）。");
@@ -1148,7 +1168,9 @@ pub(crate) async fn review_history(
         .collect();
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::warn!("供应商复评历史读事务提交失败: {}", e);
+        }
     }
     ApiResponse::success(items, "ok")
 }

@@ -1,18 +1,16 @@
 //! 文档模板治理与工作区：版本链、审批单、分配、依赖、克隆/导出/渲染、工作区与回收站恢复。
 //!
 //! 设计口径：
-//! - 所有方法都以 `tenant_id` 开事务并设置 `app.tenant_id`，RLS 谓词因此对每条语句生效；
+//! - 所有方法都复用调用方传入的请求事务（`RlsTxnCell` 里那条连接，`app.tenant_id` 已由 tenant 中间件设好），RLS 谓词因此对每条语句生效；
 //! - 返回 `Option::None` = 目标对象在该租户下不存在（handler 映射 404）；
 //! - 版本链只有一条 `active`：激活/回滚都会把同模板其它版本置为 `archived`，
 //!   并把该版本内容回写到 `core_doc_templates`，保证「模板当前内容 = 激活版本内容」。
 
 use chrono::{DateTime, Utc};
-use sqlx::{PgPool, Postgres, Result, Transaction};
+use sqlx::{Postgres, Result, Transaction};
 use uuid::Uuid;
 
-pub struct DocGovernanceService {
-    pool: PgPool,
-}
+pub struct DocGovernanceService;
 
 #[derive(Debug)]
 pub enum DecideOutcome {
@@ -23,38 +21,31 @@ pub enum DecideOutcome {
 }
 
 impl DocGovernanceService {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
-    }
-
-    async fn tenant_txn(&self, tenant_id: Uuid) -> Result<Transaction<'static, Postgres>> {
-        let mut tx = self.pool.begin().await?;
-        sqlx::query(
-            "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'off', true)",
-        )
-        .bind(tenant_id.to_string())
-        .execute(&mut *tx)
-        .await?;
-        Ok(tx)
+    /// 服务不持连接池：所有方法用调用方传入的请求事务，GUC 由 tenant 中间件在事务内设好。
+    pub fn new() -> Self {
+        Self
     }
 
     async fn template_exists(
-        tx: &mut Transaction<'static, Postgres>,
+        txn: &mut Transaction<'static, Postgres>,
         template_id: Uuid,
     ) -> Result<bool> {
         let hit: Option<Uuid> = sqlx::query_scalar(
             "SELECT id FROM public.core_doc_templates WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_optional(&mut **tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         Ok(hit.is_some())
     }
 
     // ---------- 工作区 ----------
 
-    pub async fn list_workspaces(&self, tenant_id: Uuid) -> Result<Vec<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
+    pub async fn list_workspaces(
+        &self,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
+    ) -> Result<Vec<serde_json::Value>> {
         let rows: Vec<(
             Uuid,
             String,
@@ -74,9 +65,8 @@ impl DocGovernanceService {
                  ORDER BY w.created_at DESC
                 "#,
         )
-        .fetch_all(&mut *tx)
+        .fetch_all(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(rows
             .into_iter()
             .map(
@@ -93,13 +83,13 @@ impl DocGovernanceService {
 
     pub async fn create_workspace(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         name: &str,
         description: Option<String>,
         color: Option<String>,
         created_by: &str,
     ) -> Result<serde_json::Value> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: (Uuid, String, Option<String>, Option<String>, DateTime<Utc>) = sqlx::query_as(
             r#"
             INSERT INTO public.core_doc_workspaces (id, tenant_id, name, description, color, owner, created_by)
@@ -113,9 +103,8 @@ impl DocGovernanceService {
         .bind(description)
         .bind(color)
         .bind(created_by)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(serde_json::json!({
             "id": row.0, "name": row.1, "description": row.2, "color": row.3,
             "owner": created_by, "item_count": 0, "created_at": row.4,
@@ -124,10 +113,10 @@ impl DocGovernanceService {
 
     pub async fn get_workspace(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         workspace_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(
             Uuid,
             String,
@@ -144,7 +133,7 @@ impl DocGovernanceService {
                 "#,
         )
         .bind(workspace_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         let items: Vec<(String, Uuid, String)> = sqlx::query_as(
             r#"
@@ -156,9 +145,8 @@ impl DocGovernanceService {
             "#,
         )
         .bind(workspace_id)
-        .fetch_all(&mut *tx)
+        .fetch_all(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(|(id, name, description, owner, color, created_at, updated_at)| {
             serde_json::json!({
                 "id": id, "name": name, "description": description, "owner": owner, "color": color,
@@ -172,13 +160,13 @@ impl DocGovernanceService {
 
     pub async fn update_workspace(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         workspace_id: Uuid,
         name: Option<String>,
         description: Option<String>,
         color: Option<String>,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(
             Uuid,
             String,
@@ -201,9 +189,8 @@ impl DocGovernanceService {
         .bind(name)
         .bind(description)
         .bind(color)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(
             row.map(|(id, name, description, color, created_at, updated_at)| {
                 serde_json::json!({
@@ -217,11 +204,11 @@ impl DocGovernanceService {
     /// 从工作区回收站恢复条目：清掉条目的软删标记，并同步恢复被删除的文档。
     pub async fn restore_workspace_item(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         workspace_id: Uuid,
         item_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(String, Uuid)> = sqlx::query_as(
             r#"
             UPDATE public.core_doc_workspace_items
@@ -232,7 +219,7 @@ impl DocGovernanceService {
         )
         .bind(workspace_id)
         .bind(item_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         if let Some((item_type, id)) = &row {
             if item_type == "document" {
@@ -240,11 +227,10 @@ impl DocGovernanceService {
                     "UPDATE public.core_doc_documents SET deleted_at = NULL, updated_at = NOW() WHERE id = $1",
                 )
                 .bind(id)
-                .execute(&mut *tx)
+                .execute(txn.as_mut())
                 .await?;
             }
         }
-        tx.commit().await?;
         Ok(row.map(|(item_type, item_id)| {
             serde_json::json!({
                 "workspace_id": workspace_id,
@@ -259,12 +245,11 @@ impl DocGovernanceService {
 
     pub async fn list_template_versions(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
     ) -> Result<Option<Vec<serde_json::Value>>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
-        if !Self::template_exists(&mut tx, template_id).await? {
-            tx.commit().await?;
+        if !Self::template_exists(txn, template_id).await? {
             return Ok(None);
         }
         let rows: Vec<(
@@ -286,9 +271,8 @@ impl DocGovernanceService {
                 "#,
         )
         .bind(template_id)
-        .fetch_all(&mut *tx)
+        .fetch_all(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Some(rows
             .into_iter()
             .map(|(id, version, status, changelog, content, created_by, created_at, activated_at)| {
@@ -303,11 +287,11 @@ impl DocGovernanceService {
 
     pub async fn get_template_version(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
         version: i32,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(
             Uuid,
             i32,
@@ -330,9 +314,8 @@ impl DocGovernanceService {
         )
         .bind(template_id)
         .bind(version)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(|r| {
             serde_json::json!({
                 "id": r.0, "template_id": template_id, "version": r.1, "status": r.2,
@@ -345,6 +328,7 @@ impl DocGovernanceService {
     /// 新建版本：版本号 = 该模板当前最大版本 + 1；首个版本自动成为 active。
     pub async fn create_template_version(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         template_id: Uuid,
         content: Option<String>,
@@ -354,7 +338,6 @@ impl DocGovernanceService {
         name: Option<String>,
         created_by: &str,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let tpl: Option<(
             String,
             Option<String>,
@@ -365,24 +348,23 @@ impl DocGovernanceService {
                  WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         let Some((tpl_name, tpl_content, tpl_content_type, tpl_fields)) = tpl else {
-            tx.commit().await?;
             return Ok(None);
         };
         let next: i32 = sqlx::query_scalar(
             "SELECT COALESCE(MAX(version), 0) + 1 FROM public.core_doc_template_versions WHERE template_id = $1",
         )
         .bind(template_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
         let has_active: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM public.core_doc_template_versions \
              WHERE template_id = $1 AND status = 'active' AND deleted_at IS NULL)",
         )
         .bind(template_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
         let status = if has_active { "draft" } else { "active" };
         let row: (Uuid, i32, String, DateTime<Utc>) = sqlx::query_as(
@@ -405,9 +387,8 @@ impl DocGovernanceService {
         .bind(changelog)
         .bind(status)
         .bind(created_by)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Some(serde_json::json!({
             "id": row.0, "template_id": template_id, "version": row.1,
             "status": row.2, "created_at": row.3,
@@ -416,28 +397,26 @@ impl DocGovernanceService {
 
     pub async fn update_template_version(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
         version: i32,
         content: Option<String>,
         fields: Option<serde_json::Value>,
         changelog: Option<String>,
     ) -> Result<std::result::Result<Option<serde_json::Value>, String>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let current: Option<(Uuid, String)> = sqlx::query_as(
             "SELECT id, COALESCE(status, 'draft') FROM public.core_doc_template_versions \
              WHERE template_id = $1 AND version = $2 AND deleted_at IS NULL",
         )
         .bind(template_id)
         .bind(version)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         let Some((id, status)) = current else {
-            tx.commit().await?;
             return Ok(Ok(None));
         };
         if status == "active" {
-            tx.commit().await?;
             return Ok(Err(format!(
                 "v{version} 已是生效版本，不能原地修改；请新建版本或先回滚到草稿版本"
             )));
@@ -456,9 +435,8 @@ impl DocGovernanceService {
         .bind(content)
         .bind(fields)
         .bind(changelog)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Ok(Some(serde_json::json!({
             "id": id, "template_id": template_id, "version": row.0,
             "status": row.1, "created_at": row.2,
@@ -468,11 +446,11 @@ impl DocGovernanceService {
     /// 激活指定版本（回滚与激活同一实现：都把内容回写模板 + 版本状态切换）。
     pub async fn activate_template_version(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
         version: i32,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(
             String,
             Option<String>,
@@ -485,10 +463,9 @@ impl DocGovernanceService {
         )
         .bind(template_id)
         .bind(version)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         let Some((name, content, content_type, fields)) = row else {
-            tx.commit().await?;
             return Ok(None);
         };
         sqlx::query(
@@ -497,7 +474,7 @@ impl DocGovernanceService {
         )
         .bind(template_id)
         .bind(version)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
         sqlx::query(
             "UPDATE public.core_doc_template_versions \
@@ -505,7 +482,7 @@ impl DocGovernanceService {
         )
         .bind(template_id)
         .bind(version)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
         sqlx::query(
             r#"
@@ -523,9 +500,8 @@ impl DocGovernanceService {
         .bind(content)
         .bind(content_type)
         .bind(fields)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Some(serde_json::json!({
             "template_id": template_id, "version": version, "status": "active",
         })))
@@ -534,13 +510,13 @@ impl DocGovernanceService {
     /// 从指定版本 fork 出一个新模板（新模板 v1 = 源版本的快照）。
     pub async fn fork_template_version(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         template_id: Uuid,
         version: i32,
         name: Option<String>,
         created_by: &str,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let src: Option<(Option<String>, String, Option<String>, Option<String>, Option<String>, Option<serde_json::Value>)> =
             sqlx::query_as(
                 r#"
@@ -552,10 +528,9 @@ impl DocGovernanceService {
             )
             .bind(template_id)
             .bind(version)
-            .fetch_optional(&mut *tx)
+            .fetch_optional(txn.as_mut())
             .await?;
         let Some((src_name, content, content_type, category, description, fields)) = src else {
-            tx.commit().await?;
             return Ok(None);
         };
         let new_id = Uuid::new_v4();
@@ -582,7 +557,7 @@ impl DocGovernanceService {
         .bind(content_type.clone().unwrap_or_else(|| "html".to_string()))
         .bind(fields.clone())
         .bind(created_by)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
         sqlx::query(
             r#"
@@ -601,9 +576,8 @@ impl DocGovernanceService {
         .bind(fields)
         .bind(format!("fork 自模板 {template_id} 的 v{version}"))
         .bind(created_by)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Some(serde_json::json!({
             "id": new_id, "name": new_name, "source_template_id": template_id,
             "source_version": version, "version": 1, "status": "active",
@@ -613,12 +587,12 @@ impl DocGovernanceService {
     /// 模板版本对比：任一版本与「另一版本」的行级多重集差异。
     pub async fn diff_template_versions(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
         version: i32,
         against: Option<i32>,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let other = match against {
             Some(v) => v,
             None => sqlx::query_scalar(
@@ -627,7 +601,7 @@ impl DocGovernanceService {
             )
             .bind(template_id)
             .bind(version)
-            .fetch_optional(&mut *tx)
+            .fetch_optional(txn.as_mut())
             .await?
             .unwrap_or(version),
         };
@@ -637,9 +611,8 @@ impl DocGovernanceService {
         )
         .bind(template_id)
         .bind(vec![version, other])
-        .fetch_all(&mut *tx)
+        .fetch_all(txn.as_mut())
         .await?;
-        tx.commit().await?;
         let a = rows
             .iter()
             .find(|(v, _)| *v == version)
@@ -670,6 +643,7 @@ impl DocGovernanceService {
 
     pub async fn create_approval(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         template_id: Uuid,
         version: Option<i32>,
@@ -677,9 +651,7 @@ impl DocGovernanceService {
         submitter: &str,
         submitter_name: &str,
     ) -> Result<std::result::Result<Option<serde_json::Value>, String>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
-        if !Self::template_exists(&mut tx, template_id).await? {
-            tx.commit().await?;
+        if !Self::template_exists(txn, template_id).await? {
             return Ok(Ok(None));
         }
         let target: Option<i32> = match version {
@@ -690,7 +662,7 @@ impl DocGovernanceService {
                 )
                 .bind(template_id)
                 .bind(v)
-                .fetch_optional(&mut *tx)
+                .fetch_optional(txn.as_mut())
                 .await?;
                 hit
             }
@@ -700,12 +672,11 @@ impl DocGovernanceService {
                  WHERE template_id = $1 AND deleted_at IS NULL",
                 )
                 .bind(template_id)
-                .fetch_optional(&mut *tx)
+                .fetch_optional(txn.as_mut())
                 .await?
             }
         };
         let Some(version) = target.filter(|v| *v > 0) else {
-            tx.commit().await?;
             return Ok(Err("该模板还没有任何版本，无法提交审批".to_string()));
         };
         let pending: Option<Uuid> = sqlx::query_scalar(
@@ -714,10 +685,9 @@ impl DocGovernanceService {
         )
         .bind(template_id)
         .bind(version)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         if pending.is_some() {
-            tx.commit().await?;
             return Ok(Err(format!("v{version} 已有待审批单，请等待处理")));
         }
         let row: (Uuid, String, DateTime<Utc>) = sqlx::query_as(
@@ -735,9 +705,8 @@ impl DocGovernanceService {
         .bind(submitter)
         .bind(submitter_name)
         .bind(comment)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Ok(Some(serde_json::json!({
             "id": row.0, "template_id": template_id, "version": version,
             "status": row.1, "submitter": submitter, "created_at": row.2,
@@ -746,10 +715,10 @@ impl DocGovernanceService {
 
     pub async fn get_approval(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         approval_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(
             Uuid,
             Uuid,
@@ -771,9 +740,8 @@ impl DocGovernanceService {
                 "#,
         )
         .bind(approval_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(|r| {
             serde_json::json!({
                 "id": r.0, "template_id": r.1, "version": r.2, "status": r.3,
@@ -787,6 +755,7 @@ impl DocGovernanceService {
     /// 审批决策：approve / reject 共用。审批通过会把该版本激活（内容回写模板）。
     pub async fn decide_approval(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         approval_id: Uuid,
         approve: bool,
@@ -794,24 +763,20 @@ impl DocGovernanceService {
         reviewer: &str,
         reviewer_name: &str,
     ) -> Result<DecideOutcome> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let current: Option<(Uuid, i32, String, Option<String>)> = sqlx::query_as(
             "SELECT template_id, version, status, submitter FROM public.core_doc_template_approvals \
              WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(approval_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         let Some((template_id, version, status, submitter)) = current else {
-            tx.commit().await?;
             return Ok(DecideOutcome::NotFound);
         };
         if status != "pending" {
-            tx.commit().await?;
             return Ok(DecideOutcome::NotPending(status));
         }
         if submitter.as_deref() == Some(reviewer) {
-            tx.commit().await?;
             return Ok(DecideOutcome::Forbidden);
         }
         let new_status = if approve { "approved" } else { "rejected" };
@@ -829,11 +794,10 @@ impl DocGovernanceService {
         .bind(reviewer)
         .bind(reviewer_name)
         .bind(comment)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
-        tx.commit().await?;
         if approve {
-            self.activate_template_version(tenant_id, template_id, version)
+            self.activate_template_version(txn, tenant_id, template_id, version)
                 .await
                 .ok();
         }
@@ -845,37 +809,33 @@ impl DocGovernanceService {
 
     pub async fn cancel_approval(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         approval_id: Uuid,
         operator: &str,
     ) -> Result<DecideOutcome> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let current: Option<(String, Option<String>)> = sqlx::query_as(
             "SELECT status, submitter FROM public.core_doc_template_approvals \
              WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(approval_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         let Some((status, submitter)) = current else {
-            tx.commit().await?;
             return Ok(DecideOutcome::NotFound);
         };
         if status != "pending" {
-            tx.commit().await?;
             return Ok(DecideOutcome::NotPending(status));
         }
         if submitter.as_deref() != Some(operator) {
-            tx.commit().await?;
             return Ok(DecideOutcome::Forbidden);
         }
         sqlx::query(
             "UPDATE public.core_doc_template_approvals SET status = 'cancelled', decided_at = NOW() WHERE id = $1",
         )
         .bind(approval_id)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(DecideOutcome::Decided(serde_json::json!({
             "id": approval_id, "status": "cancelled",
         })))
@@ -885,6 +845,7 @@ impl DocGovernanceService {
 
     pub async fn create_assignment(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         template_id: Uuid,
         assignee_type: &str,
@@ -893,9 +854,7 @@ impl DocGovernanceService {
         role: &str,
         created_by: &str,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
-        if !Self::template_exists(&mut tx, template_id).await? {
-            tx.commit().await?;
+        if !Self::template_exists(txn, template_id).await? {
             return Ok(None);
         }
         let row: (Uuid, String, Option<String>, Option<String>, String, DateTime<Utc>) =
@@ -915,9 +874,8 @@ impl DocGovernanceService {
             .bind(assignee_name)
             .bind(role)
             .bind(created_by)
-            .fetch_one(&mut *tx)
+            .fetch_one(txn.as_mut())
             .await?;
-        tx.commit().await?;
         Ok(Some(serde_json::json!({
             "id": row.0, "template_id": template_id, "assignee_type": row.1,
             "assignee_id": row.2, "assignee_name": row.3, "role": row.4, "created_at": row.5,
@@ -926,12 +884,11 @@ impl DocGovernanceService {
 
     pub async fn template_usage(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
-        if !Self::template_exists(&mut tx, template_id).await? {
-            tx.commit().await?;
+        if !Self::template_exists(txn, template_id).await? {
             return Ok(None);
         }
         let documents: i64 = sqlx::query_scalar(
@@ -939,33 +896,32 @@ impl DocGovernanceService {
              WHERE template_id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
         let versions: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM public.core_doc_template_versions WHERE template_id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
         let assignments: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM public.core_doc_template_assignments WHERE template_id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
         let approvals: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM public.core_doc_template_approvals WHERE template_id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
         let dependents: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM public.core_doc_template_dependencies WHERE template_id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Some(serde_json::json!({
             "template_id": template_id,
             "documents": documents,
@@ -981,12 +937,12 @@ impl DocGovernanceService {
 
     pub async fn clone_template(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         template_id: Uuid,
         name: Option<String>,
         created_by: &str,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let src: Option<(
             String,
             Option<String>,
@@ -999,10 +955,9 @@ impl DocGovernanceService {
                    FROM public.core_doc_templates WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
         let Some((src_name, category, description, content, content_type, fields)) = src else {
-            tx.commit().await?;
             return Ok(None);
         };
         let new_id = Uuid::new_v4();
@@ -1023,7 +978,7 @@ impl DocGovernanceService {
         .bind(content_type.clone().unwrap_or_else(|| "html".to_string()))
         .bind(fields.clone())
         .bind(created_by)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
         sqlx::query(
             r#"
@@ -1042,9 +997,8 @@ impl DocGovernanceService {
         .bind(fields)
         .bind(format!("克隆自模板 {template_id}"))
         .bind(created_by)
-        .execute(&mut *tx)
+        .execute(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Some(serde_json::json!({
             "id": new_id, "name": new_name, "source_template_id": template_id, "version": 1,
         })))
@@ -1052,10 +1006,10 @@ impl DocGovernanceService {
 
     pub async fn export_template(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(
             String,
             Option<String>,
@@ -1068,9 +1022,8 @@ impl DocGovernanceService {
                    FROM public.core_doc_templates WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(
             |(name, category, description, content, fields, content_type)| {
                 serde_json::json!({
@@ -1091,19 +1044,18 @@ impl DocGovernanceService {
     /// 渲染：把 `{{字段名}}` 按 `data` 替换。缺失字段保留占位符并在 `missing` 里列出。
     pub async fn render_template(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
         data: serde_json::Map<String, serde_json::Value>,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(String, Option<String>, Option<String>)> = sqlx::query_as(
             "SELECT name, content, content_type FROM public.core_doc_templates \
              WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(template_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(|(name, content, content_type)| {
             let source = content.unwrap_or_default();
             let mut missing: Vec<String> = Vec::new();
@@ -1148,21 +1100,19 @@ impl DocGovernanceService {
     /// 登记依赖：拒绝自依赖与二节点环（A→B 已存在时不允许 B→A）。
     pub async fn add_dependency(
         &self,
+        txn: &mut Transaction<'static, Postgres>,
         tenant_id: Uuid,
         template_id: Uuid,
         depends_on_template_id: Uuid,
         dependency_type: &str,
         created_by: &str,
     ) -> Result<std::result::Result<Option<serde_json::Value>, String>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         if template_id == depends_on_template_id {
-            tx.commit().await?;
             return Ok(Err("模板不能依赖自身".to_string()));
         }
-        if !Self::template_exists(&mut tx, template_id).await?
-            || !Self::template_exists(&mut tx, depends_on_template_id).await?
+        if !Self::template_exists(txn, template_id).await?
+            || !Self::template_exists(txn, depends_on_template_id).await?
         {
-            tx.commit().await?;
             return Ok(Ok(None));
         }
         let cycle: bool = sqlx::query_scalar(
@@ -1171,10 +1121,9 @@ impl DocGovernanceService {
         )
         .bind(depends_on_template_id)
         .bind(template_id)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
         if cycle {
-            tx.commit().await?;
             return Ok(Err("检测到循环依赖：对方已依赖本模板".to_string()));
         }
         let row: (Uuid, DateTime<Utc>) = sqlx::query_as(
@@ -1193,9 +1142,8 @@ impl DocGovernanceService {
         .bind(depends_on_template_id)
         .bind(dependency_type)
         .bind(created_by)
-        .fetch_one(&mut *tx)
+        .fetch_one(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(Ok(Some(serde_json::json!({
             "id": row.0, "template_id": template_id,
             "depends_on_template_id": depends_on_template_id,
@@ -1205,11 +1153,11 @@ impl DocGovernanceService {
 
     pub async fn toggle_template_status(
         &self,
-        tenant_id: Uuid,
+        txn: &mut Transaction<'static, Postgres>,
+        _tenant_id: Uuid,
         template_id: Uuid,
         is_enabled: Option<bool>,
     ) -> Result<Option<serde_json::Value>> {
-        let mut tx = self.tenant_txn(tenant_id).await?;
         let row: Option<(Uuid, String, bool)> = sqlx::query_as(
             r#"
             UPDATE public.core_doc_templates
@@ -1220,9 +1168,8 @@ impl DocGovernanceService {
         )
         .bind(template_id)
         .bind(is_enabled)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(txn.as_mut())
         .await?;
-        tx.commit().await?;
         Ok(row.map(|(id, name, enabled)| {
             serde_json::json!({ "id": id, "name": name, "is_enabled": enabled })
         }))

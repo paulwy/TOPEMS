@@ -55,29 +55,18 @@ export const materialSchema: EntitySchema = {
       label: i18n.t('schema:erp.material.category.label'),
       type: 'select',
       required: true,
+      // 分类码：库里原有 5 条中文分类已由迁移 20261208450000 换成这五个码
       options: {
         type: 'static',
         options: [
+          { value: 'consumable', label: i18n.t('schema:erp.material.category.option.consumable') },
           {
-            value: i18n.t('shared.material.k0'),
-            label: i18n.t('schema:erp.material.category.option.电子元件'),
+            value: 'standard_part',
+            label: i18n.t('schema:erp.material.category.option.standard_part'),
           },
-          {
-            value: i18n.t('shared.material.k1'),
-            label: i18n.t('schema:erp.material.category.option.机械零件'),
-          },
-          {
-            value: i18n.t('shared.material.k2'),
-            label: i18n.t('schema:erp.material.category.option.原材料'),
-          },
-          {
-            value: i18n.t('shared.material.k3'),
-            label: i18n.t('schema:erp.material.category.option.包装材料'),
-          },
-          {
-            value: i18n.t('shared.material.k4'),
-            label: i18n.t('schema:erp.material.category.option.辅助材料'),
-          },
+          { value: 'electrical', label: i18n.t('schema:erp.material.category.option.electrical') },
+          { value: 'cable', label: i18n.t('schema:erp.material.category.option.cable') },
+          { value: 'structural', label: i18n.t('schema:erp.material.category.option.structural') },
         ],
       },
       listWidth: 100,
@@ -103,18 +92,19 @@ export const materialSchema: EntitySchema = {
       },
     },
     {
-      name: 'supplier_id',
-      label: i18n.t('schema:erp.material.supplier_id.label'),
+      // erp.materials 没有 supplier 列，采购关系走采购单；这里换回真实列 brand/model
+      name: 'brand',
+      label: i18n.t('schema:erp.material.brand.label'),
       type: 'text',
       showInList: false,
-      showInDetail: false,
-      hideInForm: true,
+      validation: [{ type: 'maxLength', value: 100 }],
     },
     {
-      name: 'supplier_name',
-      label: i18n.t('schema:erp.material.supplier_name.label'),
+      name: 'model',
+      label: i18n.t('schema:erp.material.model.label'),
       type: 'text',
-      listWidth: 120,
+      showInList: false,
+      validation: [{ type: 'maxLength', value: 100 }],
     },
     {
       name: 'status',
@@ -126,7 +116,6 @@ export const materialSchema: EntitySchema = {
         options: [
           { value: 'active', label: i18n.t('schema:erp.material.status.option.active') },
           { value: 'inactive', label: i18n.t('schema:erp.material.status.option.inactive') },
-          { value: 'obsolete', label: i18n.t('schema:erp.material.status.option.obsolete') },
         ],
       },
       listWidth: 80,
@@ -140,15 +129,15 @@ export const materialSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
-      name: 'weight',
-      label: i18n.t('schema:erp.material.weight.label'),
+      name: 'safety_stock',
+      label: i18n.t('schema:erp.material.safety_stock.label'),
       type: 'number',
       defaultValue: 0,
-      showInList: false,
+      listWidth: 100,
     },
     {
-      name: 'volume',
-      label: i18n.t('schema:erp.material.volume.label'),
+      name: 'tax_rate',
+      label: i18n.t('schema:erp.material.tax_rate.label'),
       type: 'number',
       defaultValue: 0,
       showInList: false,
@@ -169,22 +158,20 @@ export const materialSchema: EntitySchema = {
       'category',
       'unit',
       'unit_price',
-      'supplier_name',
+      'safety_stock',
       'status',
     ],
-    searchFields: ['code', 'name', 'barcode'],
+    searchFields: ['code', 'name', 'specification'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
       colorMap: {
         active: 'success',
         inactive: 'default',
-        obsolete: 'error',
       },
       labelMap: {
         active: i18n.t('schema:erp.material.status.option.active'),
         inactive: i18n.t('schema:erp.material.status.option.inactive'),
-        obsolete: i18n.t('schema:erp.material.status.option.obsolete'),
       },
     },
     filters: [
@@ -196,7 +183,6 @@ export const materialSchema: EntitySchema = {
           { label: i18n.t('schema:erp.material.filter.status.option.all'), value: 'all' },
           { label: i18n.t('schema:erp.material.filter.status.option.active'), value: 'active' },
           { label: i18n.t('schema:erp.material.filter.status.option.inactive'), value: 'inactive' },
-          { label: i18n.t('schema:erp.material.filter.status.option.obsolete'), value: 'obsolete' },
         ],
       },
       {
@@ -206,24 +192,24 @@ export const materialSchema: EntitySchema = {
         options: [
           { label: i18n.t('schema:erp.material.filter.category.option.all'), value: 'all' },
           {
-            label: i18n.t('schema:erp.material.filter.category.option.电子元件'),
-            value: i18n.t('shared.material.k0'),
+            label: i18n.t('schema:erp.material.filter.category.option.consumable'),
+            value: 'consumable',
           },
           {
-            label: i18n.t('schema:erp.material.filter.category.option.机械零件'),
-            value: i18n.t('shared.material.k1'),
+            label: i18n.t('schema:erp.material.filter.category.option.standard_part'),
+            value: 'standard_part',
           },
           {
-            label: i18n.t('schema:erp.material.filter.category.option.原材料'),
-            value: i18n.t('shared.material.k5'),
+            label: i18n.t('schema:erp.material.filter.category.option.electrical'),
+            value: 'electrical',
           },
           {
-            label: i18n.t('schema:erp.material.filter.category.option.包装材料'),
-            value: i18n.t('shared.material.k2'),
+            label: i18n.t('schema:erp.material.filter.category.option.cable'),
+            value: 'cable',
           },
           {
-            label: i18n.t('schema:erp.material.filter.category.option.辅助材料'),
-            value: i18n.t('shared.material.k3'),
+            label: i18n.t('schema:erp.material.filter.category.option.structural'),
+            value: 'structural',
           },
         ],
       },
@@ -239,11 +225,11 @@ export const materialSchema: EntitySchema = {
     },
     {
       title: i18n.t('schema:erp.material.section.1.title'),
-      fields: ['unit_price', 'supplier_name', 'barcode'],
+      fields: ['unit_price', 'tax_rate', 'brand', 'model', 'barcode'],
     },
     {
       title: i18n.t('schema:erp.material.section.2.title'),
-      fields: ['weight', 'volume'],
+      fields: ['safety_stock'],
     },
     {
       title: i18n.t('schema:erp.material.section.3.title'),

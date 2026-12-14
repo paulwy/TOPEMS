@@ -19,6 +19,31 @@ use topems_shared_core::{response::ApiResponse, TopemsError};
 use super::common::{log_audit, require_action_permission, ConsolidationListParams};
 use super::ApiState;
 
+/// 资金划转与现金流量项目必须成对出现，其余类型不允许带标记。
+///
+/// 理由：`cash_transfer` 只在合并现金流量表里起作用（资产负债表上两侧现金等额，
+/// 不产生抵消），不带活动项就无法决定冲减哪一项，带错项会把经营流量挪到投资流量。
+fn cash_flow_tag<'a>(
+    transaction_type: &str,
+    tag: Option<&'a str>,
+) -> Result<Option<&'a str>, String> {
+    match (transaction_type, tag) {
+        ("cash_transfer", Some(t)) => match t {
+            "operating" | "investing" | "financing" => Ok(Some(t)),
+            _ => Err(
+                "cash_transfer 的 cash_flow_item 仅支持 operating / investing / financing"
+                    .to_string(),
+            ),
+        },
+        ("cash_transfer", None) => Err(
+            "cash_transfer（资金划转）必须指定 cash_flow_item，否则合并现金流量表无法抵消"
+                .to_string(),
+        ),
+        (_, Some(_)) => Err("只有 cash_transfer 可以填写 cash_flow_item".to_string()),
+        (_, None) => Ok(None),
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
@@ -188,7 +213,7 @@ pub async fn create_internal_transaction(
     };
     let Some(transaction_type) = canonical_transaction_type(&req.transaction_type) else {
         return ApiResponse::bad_request(
-            "transaction_type 仅支持 current_account（往来）或 sale_purchase（购销）",
+            "transaction_type 仅支持 current_account（往来）、sale_purchase（购销）或 cash_transfer（资金划转）",
         );
     };
     if req.from_company_id == req.to_company_id {
@@ -197,6 +222,10 @@ pub async fn create_internal_transaction(
     if req.amount <= Decimal::ZERO {
         return ApiResponse::bad_request("amount 必须大于 0");
     }
+    let cash_flow_item = match cash_flow_tag(transaction_type, req.cash_flow_item.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(msg.as_str()),
+    };
     let amount = quantize_money(req.amount);
 
     let mut guard = txn_arc.lock().await;
@@ -257,11 +286,11 @@ pub async fn create_internal_transaction(
         INSERT INTO erp.internal_transactions
         (id, tenant_id, transaction_no, transaction_date, period,
          from_company_id, from_company_name, to_company_id, to_company_name,
-         transaction_type, description, amount, currency,
+         transaction_type, cash_flow_item, description, amount, currency,
          elimination_status, eliminated_amount, remaining_amount, voucher_id, created_at)
         VALUES ($1,
                 erp.group_tenant_of(NULLIF(current_setting('app.tenant_id', true), '')::UUID),
-                $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                $2, $3, $4, $5, $6, $7, $8, $9, $14, $10, $11, $12,
                 'unmatched', 0, $11, $13, NOW())
         RETURNING *
         "#,
@@ -275,6 +304,7 @@ pub async fn create_internal_transaction(
     .bind(req.to_company_id)
     .bind(&to_name)
     .bind(transaction_type)
+    .bind(cash_flow_item)
     .bind(&req.description)
     .bind(amount)
     .bind(currency)
@@ -344,7 +374,7 @@ pub async fn update_internal_transaction(
             Some(v) => Some(v),
             None => {
                 return ApiResponse::bad_request(
-                    "transaction_type 仅支持 current_account（往来）或 sale_purchase（购销）",
+                    "transaction_type 仅支持 current_account（往来）、sale_purchase（购销）或 cash_transfer（资金划转）",
                 )
             }
         },
@@ -393,6 +423,16 @@ pub async fn update_internal_transaction(
         _ => return ApiResponse::conflict("当前状态不允许编辑"),
     }
 
+    let effective_type = transaction_type.unwrap_or(existing.transaction_type.as_str());
+    let effective_tag = req
+        .cash_flow_item
+        .as_deref()
+        .or(existing.cash_flow_item.as_deref());
+    let cash_flow_item = match cash_flow_tag(effective_type, effective_tag) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(msg.as_str()),
+    };
+
     let new_amount = req.amount.map(quantize_money).unwrap_or(existing.amount);
     if new_amount < existing.eliminated_amount {
         return ApiResponse::conflict("amount 不能小于已抵消金额");
@@ -405,6 +445,7 @@ pub async fn update_internal_transaction(
         SET transaction_date = COALESCE($2, transaction_date),
             period = COALESCE($3, period),
             transaction_type = COALESCE($4, transaction_type),
+            cash_flow_item = $9,
             description = COALESCE($5, description),
             amount = $6,
             remaining_amount = $7,
@@ -421,6 +462,7 @@ pub async fn update_internal_transaction(
     .bind(new_amount)
     .bind(remaining)
     .bind(req.voucher_id)
+    .bind(cash_flow_item)
     .fetch_one(&mut **txn)
     .await;
 

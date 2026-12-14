@@ -626,7 +626,7 @@ fn deploy_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
         "project_name": row.get::<Option<String>, _>("project_name"),
         "build_id": row.get::<Option<Uuid>, _>("build_id").map(|v| v.to_string()),
         "env": row.get::<Option<String>, _>("env"),
-        "deploy_type": row.get::<String, _>("deploy_type"),
+        "deploy_type": row.get::<Option<String>, _>("deploy_type"),
         "environment": row.get::<Option<String>, _>("environment"),
         "app_name": row.get::<Option<String>, _>("app_name"),
         "version": row.get::<Option<String>, _>("version"),
@@ -699,7 +699,7 @@ pub async fn list_deploys(
             return Err(internal_error("查询部署列表失败"));
         }
     };
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         r#"
         SELECT COUNT(*) FROM rd.deploys d
         WHERE ($1::text IS NULL OR d.status = $1)
@@ -713,7 +713,13 @@ pub async fn list_deploys(
     .bind(&params.search)
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计部署总数失败: {}", e);
+            return Err(internal_error("查询部署列表总数失败"));
+        }
+    };
     let items: Vec<serde_json::Value> = rows.iter().map(deploy_to_json).collect();
     Ok(ApiResponse::success(
         serde_json::json!({ "items": items, "total": total, "page": page, "page_size": page_size }),
@@ -828,11 +834,58 @@ pub async fn create_deploy(
 
 // ==================== 测试用例 TestCase ====================
 
+/// `rd.test_cases.status` 唯一值源（迁移 20261208470000 放开 frozen 后立的码表）。
+pub const TEST_CASE_STATUS_CODES: [&str; 3] = ["pending", "passed", "failed"];
+
+/// `rd.test_cases.case_type` 唯一值源，与迁移 20261208470000 的 CHECK 一致。
+pub const TEST_CASE_TYPE_CODES: [&str; 5] = ["function", "performance", "stress", "ui", "security"];
+
+fn normalize_case_type(raw: Option<&str>) -> Result<String, String> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok("function".to_string()),
+        Some(s) => {
+            let lower = s.to_ascii_lowercase();
+            if TEST_CASE_TYPE_CODES.contains(&lower.as_str()) {
+                Ok(lower)
+            } else {
+                Err(format!(
+                    "无效的测试用例类型 \"{}\", 允许: {}",
+                    s,
+                    TEST_CASE_TYPE_CODES.join("/")
+                ))
+            }
+        }
+    }
+}
+
+fn invalid_test_status(raw: &str) -> String {
+    format!(
+        "无效的测试用例状态 \"{}\", 允许: {}",
+        raw,
+        TEST_CASE_STATUS_CODES.join("/")
+    )
+}
+
+fn normalize_test_status(raw: Option<&str>) -> Result<Option<String>, String> {
+    match raw.map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(s) => {
+            let lower = s.to_ascii_lowercase();
+            if TEST_CASE_STATUS_CODES.contains(&lower.as_str()) {
+                Ok(Some(lower))
+            } else {
+                Err(invalid_test_status(raw.unwrap_or_default()))
+            }
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct CreateTestCaseRequest {
     pub case_name: String,
     pub case_type: Option<String>,
     pub priority: Option<String>,
+    pub status: Option<String>,
     pub related_requirement: Option<String>,
 }
 
@@ -952,18 +1005,26 @@ pub async fn create_test(
         Some(txn) => txn,
         None => return Err(internal_error("rls transaction unavailable")),
     };
-    let case_type = req.case_type.unwrap_or_else(|| "function".to_string());
+    let case_type = match normalize_case_type(req.case_type.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
+    };
     let priority = req.priority.unwrap_or_else(|| "medium".to_string());
+    let status = match normalize_test_status(req.status.as_deref()) {
+        Ok(v) => v.unwrap_or_else(|| "pending".to_string()),
+        Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
+    };
     let case_no = format!("TC-{:X}", Uuid::new_v4().as_u128() % 1_000_000);
     let row = sqlx::query(
-        "INSERT INTO rd.test_cases (case_no, case_name, case_type, priority, related_requirement) \
-         VALUES ($1, $2, $3, $4, $5) \
+        "INSERT INTO rd.test_cases (case_no, case_name, case_type, priority, status, related_requirement) \
+         VALUES ($1, $2, $3, $4, $5, $6) \
          RETURNING *",
     )
     .bind(&case_no)
     .bind(&req.case_name)
     .bind(&case_type)
     .bind(&priority)
+    .bind(&status)
     .bind(&req.related_requirement)
     .fetch_one(&mut **txn)
     .await;
@@ -1010,6 +1071,17 @@ pub async fn update_test(
         Some(txn) => txn,
         None => return Err(internal_error("rls transaction unavailable")),
     };
+    let case_type = match req.case_type.as_deref() {
+        Some(raw) => match normalize_case_type(Some(raw)) {
+            Ok(v) => Some(v),
+            Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
+        },
+        None => None,
+    };
+    let status = match normalize_test_status(req.status.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return Err((StatusCode::BAD_REQUEST, ApiResponse::error(400, &msg))),
+    };
     let row = sqlx::query(
         "UPDATE rd.test_cases SET \
          case_name = COALESCE($2, case_name), \
@@ -1022,9 +1094,9 @@ pub async fn update_test(
     )
     .bind(id)
     .bind(&req.case_name)
-    .bind(&req.case_type)
+    .bind(&case_type)
     .bind(&req.priority)
-    .bind(&req.status)
+    .bind(&status)
     .bind(&req.related_requirement)
     .fetch_optional(&mut **txn)
     .await;

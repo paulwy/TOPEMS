@@ -378,10 +378,18 @@ pub async fn get_monitor_statistics(
         }
     };
     let total_instances: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_instances")
+        match sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_instances")
             .fetch_one(&mut db_scope)
             .await
-            .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("total_instances 查询失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal(
+                    "total_instances 查询失败".to_string(),
+                ));
+            }
+        };
 
     let running_instances: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status IN ('running','pending')",
@@ -434,7 +442,7 @@ pub async fn get_monitor_statistics(
     });
 
     let avg_duration: f64 = sqlx::query_scalar(
-        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
+        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8
            FROM public.core_workflow_instances WHERE completed_at IS NOT NULL"#,
     )
     .fetch_one(&mut db_scope)
@@ -561,7 +569,7 @@ pub async fn get_workflow_analysis(
     });
 
     let avg_duration: f64 = sqlx::query_scalar(
-        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
+        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8
            FROM public.core_workflow_instances WHERE workflow_id = $1 AND completed_at IS NOT NULL"#,
     )
     .bind(workflow_id)
@@ -580,7 +588,7 @@ pub async fn get_workflow_analysis(
 
     let node_stats: Vec<NodeStat> = sqlx::query_as(
         r#"SELECT t.node_id, NULL as node_name, COUNT(DISTINCT t.instance_id) as instance_count,
-                  COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(t.completed_at, NOW()) - t.created_at))), 0) as avg_duration_seconds,
+                  COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(t.completed_at, NOW()) - t.created_at))), 0)::float8 as avg_duration_seconds,
                   COUNT(*) FILTER (WHERE t.status = 'error') as error_count
            FROM public.core_workflow_tasks t
            JOIN public.core_workflow_instances i ON i.id = t.instance_id
@@ -653,9 +661,9 @@ pub async fn get_node_statistics(
             ));
         }
     };
-    let nodes: Vec<NodeStat> = sqlx::query_as(
+    let nodes: Vec<NodeStat> = match sqlx::query_as(
         r#"SELECT t.node_id, NULL as node_name, COUNT(DISTINCT t.instance_id) as instance_count,
-                  COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(t.completed_at, NOW()) - t.created_at))), 0) as avg_duration_seconds,
+                  COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(t.completed_at, NOW()) - t.created_at))), 0)::float8 as avg_duration_seconds,
                   COUNT(*) FILTER (WHERE t.status = 'error') as error_count
            FROM public.core_workflow_tasks t
            JOIN public.core_workflow_instances i ON i.id = t.instance_id
@@ -665,7 +673,15 @@ pub async fn get_node_statistics(
     .bind(workflow_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("nodes 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "nodes 查询失败".to_string(),
+            ));
+        }
+    };
 
     ApiResponse::success(nodes, "查询成功")
 }
@@ -696,9 +712,9 @@ pub async fn get_bottleneck_analysis(
             ));
         }
     };
-    let nodes: Vec<NodeStat> = sqlx::query_as(
+    let nodes: Vec<NodeStat> = match sqlx::query_as(
         r#"SELECT t.node_id, NULL as node_name, COUNT(DISTINCT t.instance_id) as instance_count,
-                  COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(t.completed_at, NOW()) - t.created_at))), 0) as avg_duration_seconds,
+                  COALESCE(AVG(EXTRACT(EPOCH FROM (COALESCE(t.completed_at, NOW()) - t.created_at))), 0)::float8 as avg_duration_seconds,
                   COUNT(*) FILTER (WHERE t.status = 'error') as error_count
            FROM public.core_workflow_tasks t
            JOIN public.core_workflow_instances i ON i.id = t.instance_id
@@ -709,7 +725,15 @@ pub async fn get_bottleneck_analysis(
     .bind(workflow_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("nodes 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "nodes 查询失败".to_string(),
+            ));
+        }
+    };
 
     let bottlenecks: Vec<Bottleneck> = nodes
         .into_iter()
@@ -756,15 +780,21 @@ pub async fn get_efficiency_analysis(
             ));
         }
     };
-    let total: i64 = sqlx::query_scalar(
+    let total: i64 = match sqlx::query_scalar(
         "SELECT COUNT(*) FROM public.core_workflow_instances WHERE completed_at IS NOT NULL",
     )
     .fetch_one(&mut db_scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("total 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("total 查询失败".to_string()));
+        }
+    };
 
     let avg_duration: f64 = sqlx::query_scalar(
-        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
+        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8
            FROM public.core_workflow_instances WHERE completed_at IS NOT NULL"#,
     )
     .fetch_one(&mut db_scope)
@@ -801,7 +831,7 @@ pub async fn get_efficiency_analysis(
     let by_workflow: Vec<WorkflowEfficiency> = sqlx::query_as(
         r#"SELECT w.id::text as workflow_id, w.name as workflow_name,
                   COUNT(i.id) as instance_count,
-                  COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0) as avg_duration_seconds,
+                  COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0)::float8 as avg_duration_seconds,
                   CASE WHEN COUNT(i.id) > 0
                        THEN ROUND((COUNT(*) FILTER (WHERE i.status = 'completed')::numeric / COUNT(i.id)::numeric) * 100, 2)
                        ELSE 0 END as completion_rate
@@ -872,11 +902,11 @@ pub async fn get_trend_data(
             ));
         }
     };
-    let trends: Vec<TrendData> = sqlx::query_as(
+    let trends: Vec<TrendData> = match sqlx::query_as(
         r#"SELECT d.date as date,
                   COALESCE(s.count, 0) as instances_started,
                   COALESCE(c.count, 0) as instances_completed,
-                  COALESCE(c.avg_dur, 0) as avg_duration_seconds
+                  COALESCE(c.avg_dur, 0)::float8 as avg_duration_seconds
            FROM (
                SELECT generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, INTERVAL '1 day')::date as date
            ) d
@@ -895,7 +925,15 @@ pub async fn get_trend_data(
     )
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("trends 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "trends 查询失败".to_string(),
+            ));
+        }
+    };
 
     ApiResponse::success(trends, "查询成功")
 }
@@ -942,17 +980,25 @@ pub async fn get_user_stats(
             ));
         }
     };
-    let stats: Vec<UserWorkflowStat> = sqlx::query_as(
+    let stats: Vec<UserWorkflowStat> = match sqlx::query_as(
         r#"SELECT i.initiator_id::text as user_id, NULL as user_name,
                   COUNT(*) as initiated_count,
                   COUNT(*) FILTER (WHERE i.status = 'completed') as completed_count,
-                  COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0) as avg_duration_seconds
+                  COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0)::float8 as avg_duration_seconds
            FROM public.core_workflow_instances i
            GROUP BY i.initiator_id ORDER BY initiated_count DESC LIMIT 20"#,
     )
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("stats 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "stats 查询失败".to_string(),
+            ));
+        }
+    };
 
     ApiResponse::success(stats, "查询成功")
 }
@@ -1003,7 +1049,7 @@ pub async fn get_department_stats(
     let stats: Vec<DepartmentWorkflowStat> = sqlx::query_as(
         r#"SELECT w.name as department,
                   COUNT(i.id) as instance_count,
-                  COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0) as avg_duration_seconds,
+                  COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0)::float8 as avg_duration_seconds,
                   CASE WHEN COUNT(i.id) > 0
                        THEN ROUND((COUNT(*) FILTER (WHERE i.status = 'completed')::numeric / COUNT(i.id)::numeric) * 100, 2)
                        ELSE 0 END as completion_rate
@@ -1750,7 +1796,7 @@ pub async fn get_dashboard_data(
     });
 
     let avg_duration: f64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
+        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8
            FROM public.core_workflow_instances WHERE completed_at IS NOT NULL AND {}"#,
         scope.sql_predicate("tenant_id", "$1")
     )))
@@ -1923,7 +1969,7 @@ pub async fn get_performance_metrics(
     });
 
     let avg_duration: f64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)
+        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8
            FROM public.core_workflow_instances WHERE completed_at IS NOT NULL AND {}"#,
         scope.sql_predicate("tenant_id", "$1")
     )))
@@ -1968,7 +2014,7 @@ pub async fn get_performance_metrics(
     let by_workflow: Vec<WorkflowPerformance> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         r#"SELECT w.id::text as workflow_id, w.name as workflow_name,
                   COUNT(i.id) as instance_count,
-                  COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0) as avg_duration_seconds,
+                  COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0)::float8 as avg_duration_seconds,
                   CASE WHEN COUNT(i.id) > 0
                        THEN ROUND((COUNT(*) FILTER (WHERE i.status = 'error')::numeric / COUNT(i.id)::numeric) * 100, 2)
                        ELSE 0 END as error_rate

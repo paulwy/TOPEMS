@@ -2886,7 +2886,11 @@ pub async fn delete_monitor_type(
 
 /// qa_ehs_environmental_regulations 行 → EnvironmentalRegulation（SELECT 列别名对齐本函数字段）
 fn environmental_regulation_from_row(r: &sqlx::postgres::PgRow) -> EnvironmentalRegulation {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let keywords: Option<serde_json::Value> = r.try_get("keywords").ok().flatten();
     let keywords = keywords.and_then(|v| {
         v.as_array().map(|arr| {
@@ -2937,7 +2941,11 @@ fn environmental_regulation_from_row(r: &sqlx::postgres::PgRow) -> Environmental
 
 /// qa_ehs_compliance_evaluations 行 → ComplianceAssessment（SELECT 列别名对齐本函数字段）
 fn compliance_assessment_from_row(r: &sqlx::postgres::PgRow) -> ComplianceAssessment {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let non_complianceitems: Option<serde_json::Value> =
         r.try_get("non_complianceitems").ok().flatten();
     let non_complianceitems = non_complianceitems.and_then(|v| {
@@ -2982,7 +2990,11 @@ fn compliance_assessment_from_row(r: &sqlx::postgres::PgRow) -> ComplianceAssess
 
 /// qa_ehs_discharge_permits 行 → DischargePermit（SELECT 列别名对齐本函数字段）
 fn discharge_permit_from_row(r: &sqlx::postgres::PgRow) -> DischargePermit {
-    let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
+    let tenant_id: String = r
+        .try_get::<Option<String>, _>("tenant_id")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     let discharge_limits: Option<serde_json::Value> = r.try_get("discharge_limits").ok().flatten();
     let discharge_limits = discharge_limits.and_then(|v| {
         v.as_array().map(|arr| {

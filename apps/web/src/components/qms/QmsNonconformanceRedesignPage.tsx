@@ -32,6 +32,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { issueApi } from '@/api/qms/issue';
 import type { QualityIssue as ApiQualityIssue, CreateQualityIssueRequest } from '@/api/qms/types';
 
@@ -120,11 +121,6 @@ const mapApiNonconformances = (apiIssues: ApiQualityIssueCompat[]): Nonconforman
     description: issue.description || '',
     created_at: issue.created_at || new Date().toISOString(),
   }));
-};
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
 };
 
 const QmsNonconformancePage: React.FC = () => {
@@ -610,7 +606,7 @@ const QmsNonconformancePage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredItems.length > 0 && (
+      {
         <div className={styles.il8}>
           <Pagination
             current={currentPage}
@@ -626,7 +622,7 @@ const QmsNonconformancePage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 不合格单详情抽屉 */}
       <Drawer

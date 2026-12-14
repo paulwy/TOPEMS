@@ -36,16 +36,125 @@ const CODE_SHAPE = /^[a-z][a-z0-9_-]*(?::[a-z0-9_-]+){1,3}$/;
 const args = process.argv.slice(2);
 const APPLY = args.includes('--apply');
 const CHECK = args.includes('--check');
+const SELFTEST = args.includes('--selftest');
 
 function stripComments(sql) {
   return sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, '');
 }
+
+if (SELFTEST) runSelftest();
 
 function quotedCodes(text) {
   const out = new Set();
   for (const m of text.matchAll(/'([^']{3,90})'/g)) {
     const v = m[1];
     if (CODE_SHAPE.test(v)) out.add(v);
+  }
+  return out;
+}
+
+// 列感知抽取（2026-12-09 修）：INSERT 带显式列清单时，只认 `code` 列的字面量。
+// 起因：20261209130000 的 tuple 是 (code='ticket:ticket:write', resource='ticket', action='ticket:write')，
+// action 值 `ticket:write` 形态合规、又不是任何码的「前缀」，被旧逻辑（全量扫形似码的字符串 +
+// 剔除前缀）当成码收了进去，于是 permissions.ts 多出一条库里根本不存在的 ticket:write，
+// perm-codegen 认为「文件少一条」，perm-3way 认为「前端多一条」，两边对不上。
+// 现按列清单取 code 列；解析不出列清单或 VALUES 时退回旧逻辑（历史兜底，不收紧覆盖面）。
+function splitTopLevelCommas(text) {
+  const out = [];
+  let buf = '';
+  let depth = 0;
+  let inQuote = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuote) {
+      buf += ch;
+      if (ch === "'") {
+        if (text[i + 1] === "'") buf += text[++i];
+        else inQuote = false;
+      }
+      continue;
+    }
+    if (ch === "'") {
+      inQuote = true;
+      buf += ch;
+      continue;
+    }
+    if (ch === '(' || ch === '[') {
+      depth++;
+      buf += ch;
+      continue;
+    }
+    if (ch === ')' || ch === ']') {
+      depth--;
+      buf += ch;
+      continue;
+    }
+    if (ch === ',' && depth === 0) {
+      out.push(buf);
+      buf = '';
+      continue;
+    }
+    buf += ch;
+  }
+  out.push(buf);
+  return out.map((s) => s.trim());
+}
+
+function parseTupleValues(row) {
+  return splitTopLevelCommas(row).map((piece) => {
+    const m = piece.match(/^'((?:[^']|'')*)'$/);
+    return m ? m[1].replace(/''/g, "'") : null;
+  });
+}
+
+// 取 VALUES 之后的第一个层级括号行；嵌套函数调用不切行，交给 splitTopLevelCommas 处理。
+function tupleRows(text) {
+  const rows = [];
+  let depth = 0;
+  let inQuote = false;
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuote) {
+      if (ch === "'") {
+        if (text[i + 1] === "'") i++;
+        else inQuote = false;
+      }
+      continue;
+    }
+    if (ch === "'") {
+      inQuote = true;
+      continue;
+    }
+    if (ch === '(') {
+      depth++;
+      if (depth === 1) start = i;
+      continue;
+    }
+    if (ch === ')') {
+      if (depth === 1 && start >= 0) {
+        rows.push(text.slice(start + 1, i));
+        start = -1;
+      }
+      depth--;
+    }
+  }
+  return rows;
+}
+
+function insertCodesFromStatement(stmt) {
+  const head = stmt.match(/INSERT\s+INTO\s+(?:public\.|iam\.)?core_permissions\b\s*\(([^)]*)\)/i);
+  if (!head) return null;
+  const cols = head[1].split(',').map((c) => c.trim().replace(/^"|"$/g, '').toLowerCase());
+  const codeIdx = cols.indexOf('code');
+  if (codeIdx < 0) return null;
+  const tail = stmt.slice(head.index + head[0].length);
+  const kw = tail.search(/\bVALUES\b/i);
+  if (kw < 0) return null;
+  const out = new Set();
+  for (const row of tupleRows(tail.slice(kw + 6))) {
+    const v = parseTupleValues(row)[codeIdx];
+    if (v && CODE_SHAPE.test(v)) out.add(v);
   }
   return out;
 }
@@ -71,7 +180,9 @@ function collectFromMigrations() {
     for (const stmt of sql.match(/INSERT\s+INTO\s+(?:public\.|iam\.)?core_permissions\b[\s\S]*?;/gi) || []) {
       insStmts++;
       touched = true;
-      for (const c of quotedCodes(stmt)) codes.add(c);
+      const fromCols = insertCodesFromStatement(stmt);
+      const picked = fromCols && fromCols.size > 0 ? fromCols : quotedCodes(stmt);
+      for (const c of picked) codes.add(c);
     }
     for (const stmt of sql.match(/DELETE\s+FROM\s+(?:public\.|iam\.)?core_permissions\b[\s\S]*?;/gi) || []) {
       delStmts++;
@@ -150,6 +261,50 @@ function spliceBlock(text, block) {
     process.exit(2);
   }
   return `${text.slice(0, ai)}${block}\n\n${text.slice(ai)}`;
+}
+
+// 自证：action 列不得被当成码、列顺序变化要认列名、解析失败要回退而不是漏码。
+function runSelftest() {
+  const cases = [
+    [
+      'action 列不吃',
+      "INSERT INTO public.core_permissions (code, name, resource, action, level) VALUES ('ticket:ticket:write', '工单-写', 'ticket', 'ticket:write', 1);",
+      ['ticket:ticket:write'],
+    ],
+    [
+      '名称含逗号与转义引号',
+      "INSERT INTO public.core_permissions (code, name, resource, action, level) VALUES ('a:b:read', '名, 含 ''引号''', 'a', 'read', 1), ('a:b:write', '名2', 'a', 'write', 1);",
+      ['a:b:read', 'a:b:write'],
+    ],
+    [
+      '列顺序变化按列名取',
+      "INSERT INTO core_permissions (name, code, resource, action, level) VALUES ('n', 'c:d:read', 'c', 'read', 1);",
+      ['c:d:read'],
+    ],
+    [
+      '无列清单时回退（不静默漏码）',
+      'INSERT INTO public.core_permissions VALUES (1);',
+      null,
+    ],
+  ];
+  let bad = 0;
+  for (const [label, stmt, expect] of cases) {
+    const got = insertCodesFromStatement(stmt);
+    const gotArr = got ? [...got].sort() : null;
+    const ok = expect === null ? gotArr === null : JSON.stringify(gotArr) === JSON.stringify([...expect].sort());
+    if (!ok) {
+      bad++;
+      console.error(`[selftest] FAIL ${label}：期望 ${JSON.stringify(expect)}，实际 ${JSON.stringify(gotArr)}`);
+    } else {
+      console.error(`[selftest] PASS ${label}`);
+    }
+  }
+  if (bad) {
+    console.error(`[selftest] ${bad} 条失败`);
+    process.exit(1);
+  }
+  console.error('[selftest] 全部通过');
+  process.exit(0);
 }
 
 const { codes, stats } = collectFromMigrations();

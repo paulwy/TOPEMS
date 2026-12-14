@@ -356,7 +356,10 @@ pub(crate) async fn list(
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "回执升级台账事务提交失败");
+                    return ApiResponse::server_error("回执升级台账事务提交失败");
+                }
             }
             ApiResponse::success(b, "ok")
         }
@@ -503,7 +506,10 @@ pub(crate) async fn run(
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "回执升级台账事务提交失败");
+                    return ApiResponse::server_error("回执升级台账事务提交失败");
+                }
             }
             let msg = if created == 0 {
                 "没有够格升级的超时回执".to_string()
@@ -599,7 +605,10 @@ pub(crate) async fn ack(
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "回执升级台账事务提交失败");
+                    return ApiResponse::server_error("回执升级台账事务提交失败");
+                }
             }
             ApiResponse::success(b, "已确认")
         }
@@ -686,7 +695,10 @@ pub(crate) async fn remind(
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "回执升级台账事务提交失败");
+                    return ApiResponse::server_error("回执升级台账事务提交失败");
+                }
             }
             ApiResponse::success(b, "已再次提醒")
         }
@@ -730,7 +742,10 @@ pub(crate) async fn sweep(
     match super::po_health_receipt_escalation_sweep::sweep_for_tenant(&mut **txn, tenant).await {
         Ok(n) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "回执升级台账事务提交失败");
+                    return ApiResponse::server_error("回执升级台账事务提交失败");
+                }
             }
             ApiResponse::success(serde_json::json!({ "escalated": n }), "巡检完成")
         }
@@ -803,7 +818,10 @@ pub(crate) async fn lead_escalate(
     match load_board(&mut **txn, tenant, today).await {
         Ok(b) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!(error = %e, "回执升级台账事务提交失败");
+                    return ApiResponse::server_error("回执升级台账事务提交失败");
+                }
             }
             let msg = if changed == 0 {
                 format!("没有超过 {LEAD_AFTER_HOURS} 小时未确认的升级")

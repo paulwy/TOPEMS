@@ -338,7 +338,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const effectiveTreeAdapter = hasTree ? treeDataAdapter : undefined;
 
   // ── 状态 ──
-  const { page, setPage, pageSize, setPageSize, search, setSearch } = useCrudPagination({
+  const { page, setPage, pageSize, handlePageSizeChange, search, setSearch } = useCrudPagination({
     defaultPageSize: schema.list?.pageSize ?? 10,
     initialSearch,
   });
@@ -1102,8 +1102,9 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                         page,
                         pageSize,
                         total,
+                        pageBase: 1 as const,
                         onPageChange: setPage,
-                        onPageSizeChange: setPageSize,
+                        onPageSizeChange: handlePageSizeChange,
                       }
                 }
                 rowActions={rowActions}

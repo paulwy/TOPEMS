@@ -5,6 +5,7 @@
 use axum::Extension;
 use axum::{
     extract::{Path, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use dashmap::DashMap;
@@ -167,41 +168,66 @@ lazy_static::lazy_static! {
     static ref EMAIL_QUEUE: DashMap<String, QueuedEmail> = DashMap::new();
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["communication:mail:read"])),
     path = "/mail/emails",
     tag = "email",
+
     responses(
-        (status = 200, description = "List of emails", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of emails"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn list_emails(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -213,12 +239,15 @@ pub async fn list_emails(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -247,9 +276,9 @@ pub async fn list_emails(
                         "id": row.get::<Uuid, _>("id").to_string(),
                         "from_email": row.get::<String, _>("from_email"),
                         "to_email": row.get::<String, _>("to_email"),
-                        "subject": row.get::<String, _>("subject"),
+                        "subject": row.try_get::<Option<String>, _>("subject").ok().flatten().unwrap_or_default(),
                         "sent_at": row.get::<chrono::DateTime<chrono::Utc>, _>("sent_at"),
-                        "is_read": row.get::<bool, _>("is_read"),
+                        "is_read": row.try_get::<Option<bool>, _>("is_read").ok().flatten().unwrap_or(false),
                     })
                 })
                 .collect();
@@ -259,14 +288,11 @@ pub async fn list_emails(
                 "message": "list_emails success",
                 "data": emails
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to list emails: {}", e);
-            Json(serde_json::json!({
-                "success": false,
-                "message": format!("Failed to list emails: {}", e),
-                "data": []
-            }))
+            err_json(500, "查询邮件列表失败")
         }
     }
 }
@@ -277,9 +303,12 @@ pub async fn list_emails(
     path = "/mail/emails",
     tag = "email",
     request_body = SendEmailRequest,
+
     responses(
-        (status = 200, description = "Email sent", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Email sent"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 500, description = "服务内部错误"),
     )
 )]
 pub async fn send_email(
@@ -287,27 +316,33 @@ pub async fn send_email(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<SendEmailRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -317,21 +352,27 @@ pub async fn send_email(
     );
 
     if payload.to.is_empty() || payload.subject.is_empty() || payload.body.is_empty() {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "收件人、主题和正文不能为空",
-            "data": null,
-            "code": 400
-        }));
+        return err_body(
+            400,
+            serde_json::json!({
+                "success": false,
+                "message": "收件人、主题和正文不能为空",
+                "data": null,
+                "code": 400
+            }),
+        );
     }
 
     if !claims.is_superuser && !claims.has_permission("notification:write") {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限发送邮件",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限发送邮件",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     let sender_email = match sqlx::query_scalar(only_own_schema_query!(
@@ -373,15 +414,18 @@ pub async fn send_email(
             {
                 Some(t) => t,
                 None => {
-                    return Json(serde_json::json!({
-                        "success": false,
-                        "message": "缺少租户上下文：拒绝发送邮件",
-                        "data": null,
-                        "code": 400
-                    }));
+                    return err_body(
+                        400,
+                        serde_json::json!({
+                            "success": false,
+                            "message": "缺少租户上下文：拒绝发送邮件",
+                            "data": null,
+                            "code": 400
+                        }),
+                    );
                 }
             };
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 only_own_schema_query!("public", r#"
                 INSERT INTO public.core_emails (id, from_email, to_email, subject, body, html_body, tenant_id, sent_at)
                 VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
@@ -395,7 +439,10 @@ pub async fn send_email(
             .bind(&payload.html_body)
             .bind(tenant_bind)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!(error = %e, "邮件发送记录写入失败");
+            }
 
             Json(serde_json::json!({
                 "success": true,
@@ -407,15 +454,19 @@ pub async fn send_email(
                 },
                 "code": 0
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to send email: {}", e);
-            Json(serde_json::json!({
-                "success": false,
-                "message": format!("邮件发送失败: {}", e),
-                "data": null,
-                "code": 500
-            }))
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("邮件发送失败: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
         }
     }
 }
@@ -424,9 +475,12 @@ pub async fn send_email(
     get,
     security(("BearerAuth" = ["communication:email:read"])),
     path = "/mail/emails/{id}",
+
     responses(
-        (status = 200, description = "Get email", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Get email"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "email"
 )]
@@ -435,27 +489,33 @@ pub async fn get_email(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -468,12 +528,15 @@ pub async fn get_email(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid email ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的邮件ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的邮件ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -481,12 +544,15 @@ pub async fn get_email(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -516,14 +582,15 @@ pub async fn get_email(
                 "id": row.get::<Uuid, _>("id").to_string(),
                 "from_email": row.get::<String, _>("from_email"),
                 "to_email": row.get::<String, _>("to_email"),
-                "subject": row.get::<String, _>("subject"),
-                "body": row.get::<String, _>("body"),
+                "subject": row.try_get::<Option<String>, _>("subject").ok().flatten().unwrap_or_default(),
+                "body": row.try_get::<Option<String>, _>("body").ok().flatten().unwrap_or_default(),
                 "html_body": row.get::<Option<String>, _>("html_body"),
                 "sent_at": row.get::<chrono::DateTime<chrono::Utc>, _>("sent_at"),
-                "is_read": row.get::<bool, _>("is_read"),
+                "is_read": row.try_get::<Option<bool>, _>("is_read").ok().flatten().unwrap_or(false),
             }
-        })),
-        Ok(None) => Json(serde_json::json!({
+        }))
+            .into_response(),
+        Ok(None) => err_body(404, serde_json::json!({
             "success": false,
             "message": "邮件不存在或没有权限查看",
             "data": null,
@@ -531,7 +598,7 @@ pub async fn get_email(
         })),
         Err(e) => {
             tracing::error!("Failed to get email: {}", e);
-            Json(serde_json::json!({
+            err_body(500, serde_json::json!({
                 "success": false,
                 "message": format!("获取邮件失败: {}", e),
                 "data": null,
@@ -546,9 +613,13 @@ pub async fn get_email(
     delete,
     security(("BearerAuth" = ["communication:email:write"])),
     path = "/mail/emails/{id}",
+
     responses(
-        (status = 200, description = "Delete email", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Delete email"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "email"
 )]
@@ -557,27 +628,33 @@ pub async fn delete_email(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -590,12 +667,15 @@ pub async fn delete_email(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid email ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的邮件ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的邮件ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -603,12 +683,15 @@ pub async fn delete_email(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -634,22 +717,28 @@ pub async fn delete_email(
             Ok(v) => v,
             Err(e) => {
                 tracing::error!(error = %e, "校验邮件归属失败");
-                return Json(serde_json::json!({
-                    "success": false,
-                    "message": "校验邮件归属失败，请重试",
-                    "data": null,
-                    "code": 500
-                }));
+                return err_body(
+                    500,
+                    serde_json::json!({
+                        "success": false,
+                        "message": "校验邮件归属失败，请重试",
+                        "data": null,
+                        "code": 500
+                    }),
+                );
             }
         };
 
         if !belongs_to_user {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "没有权限删除此邮件",
-                "data": null,
-                "code": 403
-            }));
+            return err_body(
+                403,
+                serde_json::json!({
+                    "success": false,
+                    "message": "没有权限删除此邮件",
+                    "data": null,
+                    "code": 403
+                }),
+            );
         }
     }
 
@@ -666,21 +755,28 @@ pub async fn delete_email(
             "message": "邮件删除成功",
             "data": null,
             "code": 0
-        })),
-        Ok(_) => Json(serde_json::json!({
-            "success": false,
-            "message": "邮件不存在",
-            "data": null,
-            "code": 404
-        })),
+        }))
+        .into_response(),
+        Ok(_) => err_body(
+            404,
+            serde_json::json!({
+                "success": false,
+                "message": "邮件不存在",
+                "data": null,
+                "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to delete email: {}", e);
-            Json(serde_json::json!({
-                "success": false,
-                "message": format!("邮件删除失败: {}", e),
-                "data": null,
-                "code": 500
-            }))
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("邮件删除失败: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
         }
     }
 }
@@ -689,9 +785,13 @@ pub async fn delete_email(
     post,
     security(("BearerAuth" = ["communication:email:write"])),
     path = "/mail/emails/{id}/read",
+
     responses(
-        (status = 200, description = "Mark email read", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Mark email read"),
+        (status = 400, description = "请求参数错误"),
+        (status = 403, description = "权限不足"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "email"
 )]
@@ -700,27 +800,33 @@ pub async fn mark_as_read(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!(
@@ -733,12 +839,15 @@ pub async fn mark_as_read(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid email ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的邮件ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的邮件ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -746,12 +855,15 @@ pub async fn mark_as_read(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "无效的用户ID",
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": "无效的用户ID",
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
 
@@ -775,22 +887,28 @@ pub async fn mark_as_read(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "校验邮件归属失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "校验邮件归属失败，请重试",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "校验邮件归属失败，请重试",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
 
     if !belongs_to_user {
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "没有权限标记此邮件",
-            "data": null,
-            "code": 403
-        }));
+        return err_body(
+            403,
+            serde_json::json!({
+                "success": false,
+                "message": "没有权限标记此邮件",
+                "data": null,
+                "code": 403
+            }),
+        );
     }
 
     match sqlx::query(only_own_schema_query!(
@@ -806,21 +924,28 @@ pub async fn mark_as_read(
             "message": "邮件已标记为已读",
             "data": null,
             "code": 0
-        })),
-        Ok(_) => Json(serde_json::json!({
-            "success": false,
-            "message": "邮件不存在",
-            "data": null,
-            "code": 404
-        })),
+        }))
+        .into_response(),
+        Ok(_) => err_body(
+            404,
+            serde_json::json!({
+                "success": false,
+                "message": "邮件不存在",
+                "data": null,
+                "code": 404
+            }),
+        ),
         Err(e) => {
             tracing::error!("Failed to mark email as read: {}", e);
-            Json(serde_json::json!({
-                "success": false,
-                "message": format!("标记邮件失败: {}", e),
-                "data": null,
-                "code": 500
-            }))
+            err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": format!("标记邮件失败: {}", e),
+                    "data": null,
+                    "code": 500
+                }),
+            )
         }
     }
 }
@@ -1195,13 +1320,17 @@ async fn process_persisted_queue(db: &Db) {
         let (id, from, to, subject, body, html_body, cc, bcc, attempts, max_attempts) = row;
 
         // 标记 sending（防止并发重复发送）
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "public",
             "UPDATE public.core_email_queue SET status = 'sending', updated_at = NOW() WHERE id = $1"
         ))
         .bind(&id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "标记 sending 失败，跳过本条以避免重复发送");
+            continue;
+        }
 
         match send_email_with_lettre(
             &from,
@@ -1213,13 +1342,16 @@ async fn process_persisted_queue(db: &Db) {
             bcc.as_ref(),
         ) {
             Ok(_) => {
-                let _ = sqlx::query(only_own_schema_query!(
+                if let Err(e) = sqlx::query(only_own_schema_query!(
                     "public",
                     "UPDATE public.core_email_queue SET status = 'sent', sent_at = NOW(), updated_at = NOW() WHERE id = $1"
                 ))
                 .bind(&id)
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::error!(error = %e, "队列标记 sent 失败");
+                }
                 tracing::info!("Email queued {} sent successfully (persisted)", id);
             }
             Err(e) => {
@@ -1229,7 +1361,7 @@ async fn process_persisted_queue(db: &Db) {
                 } else {
                     "pending"
                 };
-                let _ = sqlx::query(only_own_schema_query!(
+                if let Err(e) = sqlx::query(only_own_schema_query!(
                     "public",
                     "UPDATE public.core_email_queue SET attempts = $2, status = $3, error_message = $4, updated_at = NOW() WHERE id = $1"
                 ))
@@ -1238,7 +1370,10 @@ async fn process_persisted_queue(db: &Db) {
                 .bind(status)
                 .bind(e.to_string())
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::error!(error = %e, "邮件失败回写状态失败");
+                }
                 if status == "failed" {
                     tracing::error!(
                         "Email queued {} failed after {} attempts (待人工重发): {}",
@@ -1362,12 +1497,13 @@ pub fn get_queue_stats() -> serde_json::Value {
     security(("BearerAuth" = ["communication:mail:read"])),
     path = "/api/communication/mail/health",
     tag = "email",
+
     responses(
-        (status = 200, description = "Mail module health", body = serde_json::Value)
+        (status = 200, description = "Mail module health"),
     )
 )]
-pub async fn mail_health() -> Json<serde_json::Value> {
-    Json(serde_json::json!({"service": "mail", "status": "up"}))
+pub async fn mail_health() -> Response {
+    Json(serde_json::json!({"service": "mail", "status": "up"})).into_response()
 }
 
 /// GET /mail/emails/stats
@@ -1375,9 +1511,10 @@ pub async fn mail_health() -> Json<serde_json::Value> {
     get,
     security(("BearerAuth" = ["communication:mail:read"])),
     path = "/mail/emails/stats",
+
     responses(
-        (status = 200, description = "Email stats", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Email stats"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "email"
 )]
@@ -1385,27 +1522,33 @@ pub async fn get_stats(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("mail get_stats by user: {}", claims.username);
@@ -1419,12 +1562,15 @@ pub async fn get_stats(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "统计邮件总数失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "统计邮件总数失败",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "统计邮件总数失败",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let sent_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
@@ -1437,12 +1583,15 @@ pub async fn get_stats(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "统计已发送邮件数失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "统计已发送邮件数失败",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "统计已发送邮件数失败",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let pending_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
@@ -1455,12 +1604,15 @@ pub async fn get_stats(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "统计待发送邮件数失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "统计待发送邮件数失败",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "统计待发送邮件数失败",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let today_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!("public",
@@ -1470,12 +1622,15 @@ pub async fn get_stats(
         Ok(v) => v,
         Err(e) => {
             tracing::error!(error = %e, "统计今日邮件数失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "统计今日邮件数失败",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "统计今日邮件数失败",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     let last_sent_at_row = sqlx::query_scalar::<_, Option<chrono::DateTime<chrono::Utc>>>(
@@ -1490,12 +1645,15 @@ pub async fn get_stats(
         Ok(v) => v.flatten(),
         Err(e) => {
             tracing::error!(error = %e, "统计最近发送时间失败");
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "统计最近发送时间失败",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "统计最近发送时间失败",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     Json(serde_json::json!({
@@ -1503,6 +1661,7 @@ pub async fn get_stats(
         "data": { "total": total, "sent_count": sent_count, "failed_count": 0,
             "pending_count": pending_count, "today_count": today_count, "last_sent_at": last_sent_at }
     }))
+            .into_response()
 }
 
 /// POST /mail/emails/resend
@@ -1510,9 +1669,11 @@ pub async fn get_stats(
     post,
     security(("BearerAuth" = ["communication:mail:write"])),
     path = "/mail/emails/resend",
+
     responses(
-        (status = 200, description = "Resend emails", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Resend emails"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
     tag = "email"
 )]
@@ -1521,27 +1682,33 @@ pub async fn resend_emails(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(serde_json::json!({
-            "success": false,
-            "message": "数据库事务不可用",
-            "data": null,
-            "code": 500
-        }));
+        return err_body(
+            500,
+            serde_json::json!({
+                "success": false,
+                "message": "数据库事务不可用",
+                "data": null,
+                "code": 500
+            }),
+        );
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("建立 RLS 事务作用域失败: {}", e);
-            return Json(serde_json::json!({
-                "success": false,
-                "message": "数据库事务不可用",
-                "data": null,
-                "code": 500
-            }));
+            return err_body(
+                500,
+                serde_json::json!({
+                    "success": false,
+                    "message": "数据库事务不可用",
+                    "data": null,
+                    "code": 500
+                }),
+            );
         }
     };
     tracing::info!("mail resend_emails by user: {}", claims.username);
@@ -1550,12 +1717,15 @@ pub async fn resend_emails(
     let tenant_scope = match TenantScope::require_tenant(&claims) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(serde_json::json!({
-                "success": false,
-                "message": message,
-                "data": null,
-                "code": 400
-            }));
+            return err_body(
+                400,
+                serde_json::json!({
+                    "success": false,
+                    "message": message,
+                    "data": null,
+                    "code": 400
+                }),
+            );
         }
     };
     let email_ids: Vec<String> = payload
@@ -1568,7 +1738,8 @@ pub async fn resend_emails(
         })
         .unwrap_or_default();
     if email_ids.is_empty() {
-        return Json(
+        return err_body(
+            400,
             serde_json::json!({"success":false,"message":"email_ids 不能为空","data":null,"code":400}),
         );
     }
@@ -1591,13 +1762,20 @@ pub async fn resend_emails(
             Ok(Some(row)) => {
                 let from_email = row.get::<String,_>("from_email");
                 let to_email = row.get::<String,_>("to_email");
-                let subject = row.get::<String,_>("subject");
-                let body = row.get::<String,_>("body");
+                let subject = row.try_get::<Option<String>, _>("subject").ok().flatten().unwrap_or_default();
+                let body = row.try_get::<Option<String>, _>("body").ok().flatten().unwrap_or_default();
                 match send_email_with_lettre(&from_email, &to_email, &subject, &body, None, None, None) {
                     Ok(_) => {
-                        success += 1;
-                        let _ = sqlx::query(only_own_schema_query!("public","UPDATE public.core_emails SET sent_at = NOW() WHERE id = $1"))
-                            .bind(email_id).execute(&mut scope).await;
+                        match sqlx::query(only_own_schema_query!("public","UPDATE public.core_emails SET sent_at = NOW() WHERE id = $1"))
+                            .bind(email_id).execute(&mut scope).await
+                        {
+                            Ok(_) => success += 1,
+                            Err(e) => {
+                                tracing::error!(error = %e, "重发后标记 sent_at 失败");
+                                failed += 1;
+                                failed_ids.push(id_str.clone());
+                            }
+                        }
                     }
                     Err(_) => { failed += 1; failed_ids.push(id_str.clone()); }
                 }
@@ -1605,10 +1783,10 @@ pub async fn resend_emails(
             _ => { failed += 1; failed_ids.push(id_str.clone()); }
         }
     }
-    Json(
-        serde_json::json!({"success":true,"message":"重发完成","code":200,
+    Json(serde_json::json!({"success":true,"message":"重发完成","code":200,
         "data":{"total":email_ids.len(),"success":success,"failed":failed,"failed_ids":failed_ids}}),
     )
+            .into_response()
 }
 
 #[cfg(test)]

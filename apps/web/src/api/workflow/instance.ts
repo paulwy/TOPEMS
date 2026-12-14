@@ -26,6 +26,11 @@ export const instanceApi = {
     return apiClient.workflow.get(`/instances/${id}`);
   },
 
+  /** 启动 / 恢复实例（POST /instances/{id}/start，仅 pending/suspended/error 可启动） */
+  startInstance: (id: string) => {
+    return apiClient.workflow.post(`/instances/${id}/start`);
+  },
+
   cancelInstance: (id: string) => {
     return apiClient.workflow.post(`/instances/${id}/cancel`);
   },

@@ -64,8 +64,16 @@ fn conflict_from_row(r: &sqlx::postgres::PgRow) -> Result<MasterDataConflict, sq
         remote_value: r
             .try_get::<serde_json::Value, _>("remote_value")
             .unwrap_or_default(),
-        remote_service: r.try_get::<String, _>("remote_service").unwrap_or_default(),
-        status: r.try_get::<String, _>("status").unwrap_or_default(),
+        remote_service: r
+            .try_get::<Option<String>, _>("remote_service")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        status: r
+            .try_get::<Option<String>, _>("status")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         merge_strategy: r.try_get::<String, _>("merge_strategy").unwrap_or_default(),
         resolved_value: r
             .try_get::<Option<serde_json::Value>, _>("resolved_value")
@@ -124,13 +132,156 @@ pub struct AutoMergeRequest {
 /// 比较本地主数据引用与远程服务传入的数据，识别字段级冲突。
 /// 冲突字段包括：name、status、code、local_entity_type
 /// 根据合并策略自动解决部分冲突，或标记为需要手动审查。
+/// `detect_conflicts` 的写路径（自动解决 + 持久化 + 刷新同步时间）。
+///
+/// 单独抽出来是为了让失败分支能就地回滚：handler 里的 `txn` 是从 `guard` 借出的，
+/// 借用期间无法 `guard.take()`；函数返回后借用结束，handler 才能取回事务并丢弃。
+async fn apply_conflicts(
+    txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    state: &ApiState,
+    master_data_id: &str,
+    conflicts: &mut [MasterDataConflict],
+    now: chrono::DateTime<chrono::Utc>,
+    strategy: MergeStrategy,
+    strategy_str: &str,
+) -> Result<(usize, usize), &'static str> {
+    let mut auto_resolved = 0;
+    let mut manual_review_required = 0;
+
+    for conflict in conflicts.iter_mut() {
+        let should_auto_resolve = match strategy {
+            MergeStrategy::LastWriteWins => true,
+            MergeStrategy::SourcePriority => true,
+            MergeStrategy::ManualReview => false,
+        };
+
+        if should_auto_resolve {
+            conflict.status = "auto_resolved".into();
+            conflict.resolved_value = Some(conflict.remote_value.clone());
+            conflict.resolved_at = Some(now);
+            conflict.resolved_by = Some(format!("auto:{}", strategy_str));
+            auto_resolved += 1;
+
+            // 持久化冲突记录到数据库（复用请求事务，并用 scope_with 固定模块 search_path）
+            let persisted: Result<(), sqlx::Error> = async {
+                let mut scope = state.db.scope_with(txn).await?;
+                sqlx::query(only_own_schema_query!(
+                    "erp",
+                    r#"INSERT INTO erp.erp_master_data_conflicts
+                       (id, master_data_id, domain, conflict_type, field_name,
+                        local_value, remote_value, remote_service, status,
+                        merge_strategy, resolved_value, detected_at, resolved_at, resolved_by)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)"#
+                ))
+                .bind(uuid::Uuid::parse_str(&conflict.id).unwrap_or_else(|_| uuid::Uuid::new_v4()))
+                .bind(&conflict.master_data_id)
+                .bind(&conflict.domain)
+                .bind(&conflict.conflict_type)
+                .bind(&conflict.field_name)
+                .bind(&conflict.local_value)
+                .bind(&conflict.remote_value)
+                .bind(&conflict.remote_service)
+                .bind(&conflict.status)
+                .bind(&conflict.merge_strategy)
+                .bind(&conflict.resolved_value)
+                .bind(now)
+                .bind(now)
+                .bind(&conflict.resolved_by)
+                .execute(&mut scope)
+                .await?;
+                Ok(())
+            }
+            .await;
+            if let Err(e) = persisted {
+                tracing::error!(error = %e, "持久化自动解决冲突失败");
+                return Err("持久化自动解决冲突失败");
+            }
+
+            // 应用解决值到本地主数据引用
+            if let Err(e) = apply_resolved_value(
+                txn,
+                &state.db,
+                &conflict.master_data_id,
+                &conflict.field_name,
+                &conflict.remote_value,
+            )
+            .await
+            {
+                tracing::error!(error = %e, "应用解决值失败（冲突检测）");
+                return Err("应用解决值失败（冲突检测）");
+            }
+        } else {
+            conflict.status = "pending_review".into();
+            manual_review_required += 1;
+
+            // 持久化待审查冲突（复用请求事务，并用 scope_with 固定模块 search_path）
+            let persisted: Result<(), sqlx::Error> = async {
+                let mut scope = state.db.scope_with(txn).await?;
+                sqlx::query(only_own_schema_query!(
+                    "erp",
+                    r#"INSERT INTO erp.erp_master_data_conflicts
+                       (id, master_data_id, domain, conflict_type, field_name,
+                        local_value, remote_value, remote_service, status,
+                        merge_strategy, resolved_value, detected_at, resolved_at, resolved_by)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, $11, NULL, NULL)"#
+                ))
+                .bind(uuid::Uuid::parse_str(&conflict.id).unwrap_or_else(|_| uuid::Uuid::new_v4()))
+                .bind(&conflict.master_data_id)
+                .bind(&conflict.domain)
+                .bind(&conflict.conflict_type)
+                .bind(&conflict.field_name)
+                .bind(&conflict.local_value)
+                .bind(&conflict.remote_value)
+                .bind(&conflict.remote_service)
+                .bind(&conflict.status)
+                .bind(&conflict.merge_strategy)
+                .bind(now)
+                .execute(&mut scope)
+                .await?;
+                Ok(())
+            }
+            .await;
+            if let Err(e) = persisted {
+                tracing::error!(error = %e, "持久化待审查冲突失败");
+                return Err("持久化待审查冲突失败");
+            }
+        }
+    }
+
+    // 4. 如果有自动解决的冲突，更新本地数据的 last_synced_at（同样走 scope_with）
+    if auto_resolved > 0 {
+        let refreshed: Result<(), sqlx::Error> = async {
+            let mut scope = state.db.scope_with(txn).await?;
+            sqlx::query(only_own_schema_query!(
+                "erp",
+                r#"UPDATE erp.erp_master_data_refs SET last_synced_at = $1, updated_at = $1
+                   WHERE master_data_id = $2 AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)"#
+            ))
+            .bind(now)
+            .bind(master_data_id)
+            .execute(&mut scope)
+            .await?;
+            Ok(())
+        }
+        .await;
+        if let Err(e) = refreshed {
+            tracing::error!(error = %e, "更新主数据引用同步时间失败");
+            return Err("更新主数据引用同步时间失败");
+        }
+    }
+    Ok((auto_resolved, manual_review_required))
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
     path = "/api/erp/master-data-refs/conflicts/detect",
     tag = "Master Data",
     operation_id = "detect_conflicts",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "内部错误（写库/应用解决值/提交失败）"),
+    ),
 )]
 pub async fn detect_conflicts(
     State(state): State<ApiState>,
@@ -163,7 +314,10 @@ pub async fn detect_conflicts(
         Ok(Some(row)) => (
             row.try_get::<String, _>("domain").unwrap_or_default(),
             row.try_get::<Option<String>, _>("name").ok().flatten(),
-            row.try_get::<String, _>("status").unwrap_or_default(),
+            row.try_get::<Option<String>, _>("status")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             row.try_get::<String, _>("code").unwrap_or_default(),
             row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at")
                 .unwrap_or_else(|_| chrono::Utc::now()),
@@ -253,100 +407,28 @@ pub async fn detect_conflicts(
         }
     }
 
-    // 3. 根据合并策略自动解决冲突
-    let mut auto_resolved = 0;
-    let mut manual_review_required = 0;
-
-    for conflict in &mut conflicts {
-        let should_auto_resolve = match strategy {
-            MergeStrategy::LastWriteWins => true,
-            MergeStrategy::SourcePriority => true,
-            MergeStrategy::ManualReview => false,
-        };
-
-        if should_auto_resolve {
-            conflict.status = "auto_resolved".into();
-            conflict.resolved_value = Some(conflict.remote_value.clone());
-            conflict.resolved_at = Some(now);
-            conflict.resolved_by = Some(format!("auto:{}", strategy_str));
-            auto_resolved += 1;
-
-            // 持久化冲突记录到数据库
-            let _ = sqlx::query(only_own_schema_query!(
-                "erp",
-                r#"INSERT INTO erp.erp_master_data_conflicts
-                   (id, master_data_id, domain, conflict_type, field_name,
-                    local_value, remote_value, remote_service, status,
-                    merge_strategy, resolved_value, detected_at, resolved_at, resolved_by)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)"#
-            ))
-            .bind(uuid::Uuid::parse_str(&conflict.id).unwrap_or_else(|_| uuid::Uuid::new_v4()))
-            .bind(&conflict.master_data_id)
-            .bind(&conflict.domain)
-            .bind(&conflict.conflict_type)
-            .bind(&conflict.field_name)
-            .bind(&conflict.local_value)
-            .bind(&conflict.remote_value)
-            .bind(&conflict.remote_service)
-            .bind(&conflict.status)
-            .bind(&conflict.merge_strategy)
-            .bind(&conflict.resolved_value)
-            .bind(now)
-            .bind(now)
-            .bind(&conflict.resolved_by)
-            .execute(&mut **txn)
-            .await;
-
-            // 应用解决值到本地主数据引用
-            let _ = apply_resolved_value(
-                txn,
-                &state.db,
-                &conflict.master_data_id,
-                &conflict.field_name,
-                &conflict.remote_value,
-            )
-            .await;
-        } else {
-            conflict.status = "pending_review".into();
-            manual_review_required += 1;
-
-            // 持久化待审查冲突
-            let _ = sqlx::query(only_own_schema_query!(
-                "erp",
-                r#"INSERT INTO erp.erp_master_data_conflicts
-                   (id, master_data_id, domain, conflict_type, field_name,
-                    local_value, remote_value, remote_service, status,
-                    merge_strategy, resolved_value, detected_at, resolved_at, resolved_by)
-                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, $11, NULL, NULL)"#
-            ))
-            .bind(uuid::Uuid::parse_str(&conflict.id).unwrap_or_else(|_| uuid::Uuid::new_v4()))
-            .bind(&conflict.master_data_id)
-            .bind(&conflict.domain)
-            .bind(&conflict.conflict_type)
-            .bind(&conflict.field_name)
-            .bind(&conflict.local_value)
-            .bind(&conflict.remote_value)
-            .bind(&conflict.remote_service)
-            .bind(&conflict.status)
-            .bind(&conflict.merge_strategy)
-            .bind(now)
-            .execute(&mut **txn)
-            .await;
+    let (auto_resolved, manual_review_required) = match apply_conflicts(
+        txn,
+        &state,
+        &req.master_data_id,
+        &mut conflicts,
+        now,
+        strategy,
+        strategy_str,
+    )
+    .await
+    {
+        Ok(counts) => counts,
+        Err(msg) => {
+            tracing::error!(error = %msg, "冲突检测写路径失败，回滚请求事务");
+            // 就地中止：取回并丢弃请求事务（drop 即 ROLLBACK），不让 5xx 把它带到
+            // 中间件的回滚分支，留下「写了又被回滚」的不可辨状态。
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::server_error(msg);
         }
-    }
-
-    // 4. 如果有自动解决的冲突，更新本地数据的 last_synced_at
-    if auto_resolved > 0 {
-        let _ = sqlx::query(only_own_schema_query!(
-            "erp",
-            r#"UPDATE erp.erp_master_data_refs SET last_synced_at = $1, updated_at = $1
-               WHERE master_data_id = $2 AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)"#
-        ))
-        .bind(now)
-        .bind(&req.master_data_id)
-        .execute(&mut **txn)
-        .await;
-    }
+    };
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -547,7 +629,10 @@ pub async fn get_conflict(
     path = "/api/erp/master-data-refs/conflicts/{conflict_id}/resolve",
     tag = "Master Data",
     operation_id = "resolve_conflict",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "内部错误（写库/应用解决值/提交失败）"),
+    ),
 )]
 pub async fn resolve_conflict(
     State(state): State<ApiState>,
@@ -603,14 +688,18 @@ pub async fn resolve_conflict(
     }
 
     // 3. 应用解决值到本地主数据引用
-    let _ = apply_resolved_value(
+    if let Err(e) = apply_resolved_value(
         txn,
         &state.db,
         &master_data_id,
         &field_name,
         &req.resolved_value,
     )
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "应用解决值失败（手工解决）");
+        return ApiResponse::server_error("应用解决值失败（手工解决）");
+    }
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -640,7 +729,10 @@ pub async fn resolve_conflict(
     path = "/api/erp/master-data-refs/conflicts/{conflict_id}/auto-merge",
     tag = "Master Data",
     operation_id = "auto_merge_conflict",
-    responses((status = 200, description = "OK")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 500, description = "内部错误（写库/应用解决值/提交失败）"),
+    ),
 )]
 pub async fn auto_merge_conflict(
     State(state): State<ApiState>,
@@ -677,7 +769,10 @@ pub async fn auto_merge_conflict(
                 .unwrap_or_default(),
             r.try_get::<serde_json::Value, _>("remote_value")
                 .unwrap_or_default(),
-            r.try_get::<String, _>("remote_service").unwrap_or_default(),
+            r.try_get::<Option<String>, _>("remote_service")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
         ),
         _ => return ApiResponse::not_found("未找到待合并的冲突记录"),
     };
@@ -725,14 +820,18 @@ pub async fn auto_merge_conflict(
     }
 
     // 4. 应用解决值
-    let _ = apply_resolved_value(
+    if let Err(e) = apply_resolved_value(
         txn,
         &state.db,
         &master_data_id,
         &field_name,
         &resolved_value,
     )
-    .await;
+    .await
+    {
+        tracing::error!(error = %e, "应用解决值失败（自动合并）");
+        return ApiResponse::server_error("应用解决值失败（自动合并）");
+    }
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

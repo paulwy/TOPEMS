@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { Home, Settings, BarChart3, FileText } from 'lucide-react';
+import { Home, Settings, BarChart3, FileText, MessageSquare, Users } from 'lucide-react';
 
 import { SideRail } from '../SideRail';
 
@@ -111,5 +111,84 @@ describe('SideRail', () => {
     expect(screen.getByText('参数配置')).toBeInTheDocument();
     // 未存储展开的 analytics 组默认折叠
     expect(screen.queryByText('OEE 看板')).not.toBeInTheDocument();
+  });
+
+  it('renders badge on third-level leaf (IM contacts) and hides zero', () => {
+    const items = [
+      {
+        id: 'collab',
+        label: '协同办公',
+        icon: Home,
+        children: [
+          {
+            id: 'im',
+            label: '即时通讯',
+            icon: MessageSquare,
+            group: 'business',
+            children: [
+              {
+                id: 'im:im-contacts',
+                label: '通讯录',
+                icon: Users,
+                group: 'business',
+                badge: 4,
+              },
+              {
+                id: 'im:im-chat',
+                label: '消息',
+                icon: MessageSquare,
+                group: 'business',
+                badge: 0,
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    render(
+      <SideRail
+        items={items}
+        activeId='im:im-contacts'
+      />
+    );
+
+    // 激活三级叶子后自动展开，通讯录可见
+    expect(screen.getByText('通讯录')).toBeInTheDocument();
+    expect(screen.getByText('消息')).toBeInTheDocument();
+
+    // 仅正数角标渲染；badge=0 归一为不渲染
+    const badges = screen.getAllByTestId('nav-leaf-badge');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toHaveTextContent('4');
+  });
+
+  it('renders badge on second-level module leaf', () => {
+    const items = [
+      {
+        id: 'mes',
+        label: '制造执行',
+        icon: Home,
+        children: [
+          {
+            id: 'mes:mes-work-order',
+            label: '工单管理',
+            icon: FileText,
+            group: 'business',
+            badge: 2,
+          },
+        ],
+      },
+    ];
+
+    render(
+      <SideRail
+        items={items}
+        activeId='mes:mes-work-order'
+      />
+    );
+
+    expect(screen.getByText('工单管理')).toBeInTheDocument();
+    expect(screen.getByTestId('nav-leaf-badge')).toHaveTextContent('2');
   });
 });

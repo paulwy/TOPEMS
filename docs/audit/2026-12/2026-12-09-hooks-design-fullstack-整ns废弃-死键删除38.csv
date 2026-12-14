@@ -1,0 +1,65 @@
+﻿"序号","命名空间","逻辑键","zh值","en值","分类","引用核查","处置备注"
+"1","hooks","hooks.use_performance_monitor.k0","
+                {{v0}}: {{v1}}ms (更新: {{v2}}次)
+              ","
+        {{v0}}: {{v1}}ms (updates: {{v2}} times)
+       ","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"2","hooks","hooks.use_performance_monitor.v0_1","
+            慢组件渲染 ({{v0}}):
+          ","
+       Slow component render ({{v0}}):
+     ","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"3","hooks","hooks.use_performance_monitor.k2","
+            慢 API 调用 ({{v0}}):
+          ","
+       Slow API call ({{v0}}):
+     ","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"4","hooks","hooks.use_performance_monitor.k3","⚠️ 性能警告","⚠️ Performance warning","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"5","design_system","design_system.design_system_panel.k0","
+                (要求 {{v0}}:1)
+              ","
+        (Requires {{v0}}:1)
+       ","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"6","design_system","design_system.design_system_panel.k1","
+                切换 {{v0}} 模式
+              ","
+         Toggle {{v0}} mode
+       ","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"7","design_system","design_system.design_system_panel.k2"," 间距 & 圆角
+          "," Spacing & Border Radius
+     ","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"8","design_system","design_system.design_system_panel.k3"," 排版
+          "," Typography
+     ","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"9","design_system","design_system.design_system_panel.k4"," 颜色调色板
+      "," Color Palette
+   ","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"10","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.cicd_0","CI/CD 流水线","CI/CD Pipeline","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"11","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.v550_1","V55.0 全栈自动化平台","V55.0 Full-Stack Automation Platform","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"12","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k2","CI/CD · 智能部署 · 自动回滚 · 健康监控","CI/CD · Smart Deployment · Auto Rollback · Health Monitoring","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"13","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.cicd_3","CI/CD 流水线","CI/CD Pipeline","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"14","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k4","个流水线","pipelines","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"15","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k5","新建流水线","New Pipeline","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"16","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k6","暂无流水线，点击右上角创建","No pipelines, click the top right to create","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"17","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k7","流水线详情:","Pipeline details:","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"18","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k8","阶段配置","Stage Configuration","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"19","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k9","运行历史","Run History","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"20","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k10","暂无运行记录","No run records","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"21","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k11","暂无运行记录","No run records","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"22","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k12","新建部署","New Deployment","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"23","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k13","暂无部署记录","No deployment records","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"24","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k14","次","times","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"25","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k15","重置条件","Reset Conditions","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"26","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k16","触发条件","Trigger Conditions","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"27","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k17","暂无配置条件","No configured conditions","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"28","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k18","暂无回滚事件","No rollback events","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"29","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.p99_19","P99 延迟","P99 Latency","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"30","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.cpu_20","CPU 使用率","CPU Usage","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"31","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k21","暂无部署","No deployments","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"32","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k22","阶段配置","Stage Configuration","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"33","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k23","添加阶段","Add Stage","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"34","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k24","取消","Cancel","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"35","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k25","创建","Create","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"36","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.v100_26","如：v1.0.0","e.g. v1.0.0","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"37","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k27","取消","Cancel","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"
+"38","fullstack_automation","fullstack_automation.fullstack_automation.v55_automation_panel.k28","开始部署","Start Deployment","死键（整命名空间废弃）","apps/web 与 packages 零静态/相对/动态引用；仅 i18n/index.ts FRAMEWORK_NAMESPACES 注册与 setup-mocks.ts 测试桩（保留）","整 ns 叶子清零，locale 文件保留为 {}；移除 FRAMEWORK 注册/测试桩/空文件另批评估"

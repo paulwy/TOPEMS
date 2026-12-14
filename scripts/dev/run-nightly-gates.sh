@@ -135,5 +135,17 @@ else
   echo "保留 ${NIGHTLY_TARGET} 供排查（体积 $(du -sg "$NIGHTLY_TARGET" 2>/dev/null | awk '{print $1}') GiB，超 ${NIGHTLY_KEEP_DAYS} 天自动回收）"
 fi
 
+# RLS 授权落库对照（2026-12-09 新增）：空库 A/B 重放，验「历史授权迁移是否真的落库」。
+# 分钟级、需要可建库的本地 PG；无 createdb 或 RLS_REPLAY_SKIP=1 时跳过而非失败。
+if command -v createdb >/dev/null 2>&1 && [ "${RLS_REPLAY_SKIP:-0}" != "1" ]; then
+  if bash scripts/ci/check-rls-grant-replay.sh; then
+    echo "✔ RLS 授权 A/B 对照通过"
+  else
+    echo "✗ RLS 授权 A/B 对照失败（差值超出存量基线，见上方定位提示）"; RC=1
+  fi
+else
+  echo "… RLS 授权 A/B 对照跳过（无 createdb 或 RLS_REPLAY_SKIP=1）"
+fi
+
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] nightly gates 结束（RC=${RC}）"
 exit "$RC"

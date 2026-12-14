@@ -330,7 +330,9 @@ elif [ "$MODE" = test ]; then
     exit "$rc"
   fi
 elif [ "$MODE" = fmt ]; then
+  # 硬门禁：显式 exit 透传 rc，杜绝将来在此分支追加命令（如 `|| true`、tee、清理）把失败吞成 0。
   "${CARGO:-cargo}" fmt --check $PKGS
+  exit $?
 else
   "${CARGO:-cargo}" check $PKGS
 fi

@@ -214,21 +214,25 @@ export const supplierSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('schema:erp.supplier.filter.category.option.all'), value: 'all' },
+          // 值必须是 master-data 供应分类字典（mdm_supplier_categories）的 code：
+          // 后端 filters 参数名仍叫 category，但实际按 category_code 过滤（见
+          // svc/master-data/src/modules/supplier_master.rs SUPPLIER_FILTER），
+          // 传中文译名会一条都命中不了。
           {
             label: i18n.t('schema:erp.supplier.filter.category.option.原材料供应商'),
-            value: i18n.t('shared.supplier.k2'),
+            value: 'raw_material',
           },
           {
             label: i18n.t('schema:erp.supplier.filter.category.option.配件供应商'),
-            value: i18n.t('shared.supplier.k3'),
+            value: 'accessory',
           },
           {
             label: i18n.t('schema:erp.supplier.filter.category.option.设备供应商'),
-            value: i18n.t('shared.supplier.k4'),
+            value: 'equipment',
           },
           {
             label: i18n.t('schema:erp.supplier.filter.category.option.服务供应商'),
-            value: i18n.t('shared.supplier.k5'),
+            value: 'service',
           },
         ],
       },

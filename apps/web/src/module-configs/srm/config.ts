@@ -3,6 +3,7 @@ import type { RouteConfigV2, RouteModuleConfig, ListPageProps } from '@/routes/v
 import type { ModuleNavConfig } from '@/lib/navigation/types';
 import type { SupplierCategoryQuery, SupplierProductQuery } from '@/api/srm';
 import i18n from '@/i18n';
+
 export const SRM_PATHS = {
   root: '/srm',
   dashboard: '/srm/dashboard',

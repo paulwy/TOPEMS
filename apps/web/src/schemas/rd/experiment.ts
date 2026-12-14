@@ -26,6 +26,15 @@ const STATUS_COLOR_MAP: Record<string, 'default' | 'primary' | 'success' | 'warn
   failed: 'error',
 };
 
+// 状态码 → 展示文案（与后端 ExperimentStatus 一致：planned/in_progress/completed/paused/failed）
+const STATUS_LABEL_MAP: Record<string, string> = {
+  planned: i18n.t('schemas.experiment.k7'),
+  in_progress: i18n.t('schemas.experiment.k3'),
+  completed: i18n.t('schemas.experiment.k4'),
+  paused: i18n.t('schemas.experiment.k5'),
+  failed: i18n.t('schemas.experiment.k6'),
+};
+
 export const experimentSchema: EntitySchema = {
   entity: 'rd_experiment',
   title: i18n.t('rd.experiment.k0'),
@@ -116,7 +125,11 @@ export const experimentSchema: EntitySchema = {
       renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.status ?? '');
         const color = STATUS_COLOR_MAP[val] || 'default';
-        return React.createElement(Chip, { label: val, size: 'small', color });
+        return React.createElement(Chip, {
+          label: STATUS_LABEL_MAP[val] ?? val,
+          size: 'small',
+          color,
+        });
       },
     },
     {
@@ -236,10 +249,10 @@ export const experimentSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('rd.experiment.k37'), value: 'all' },
-          { label: i18n.t('rd.experiment.k38'), value: i18n.t('rd.experiment.k39') },
-          { label: i18n.t('rd.experiment.k40'), value: i18n.t('rd.experiment.k41') },
-          { label: i18n.t('rd.experiment.k42'), value: i18n.t('rd.experiment.k43') },
-          { label: i18n.t('rd.experiment.k44'), value: i18n.t('rd.experiment.k45') },
+          { label: i18n.t('rd.experiment.k38'), value: 'in_progress' },
+          { label: i18n.t('rd.experiment.k40'), value: 'completed' },
+          { label: i18n.t('rd.experiment.k42'), value: 'paused' },
+          { label: i18n.t('rd.experiment.k44'), value: 'failed' },
         ],
         defaultValue: 'all',
       },

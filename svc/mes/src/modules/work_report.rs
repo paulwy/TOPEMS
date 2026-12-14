@@ -281,8 +281,7 @@ pub async fn list_work_reports(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListWorkReportsQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -384,7 +383,11 @@ pub async fn list_work_reports(
         .into_iter()
         .map(|r| WorkReportResponse {
             id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
-            report_no: r.try_get::<String, _>("report_no").unwrap_or_default(),
+            report_no: r
+                .try_get::<Option<String>, _>("report_no")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             work_order_id: r
                 .try_get::<Option<Uuid>, _>("work_order_id")
                 .ok()
@@ -409,7 +412,11 @@ pub async fn list_work_reports(
                 .try_get::<Option<String>, _>("work_station_name")
                 .ok()
                 .flatten(),
-            reporter_name: r.try_get::<String, _>("reporter_name").unwrap_or_default(),
+            reporter_name: r
+                .try_get::<Option<String>, _>("reporter_name")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             report_date: r
                 .try_get::<Option<NaiveDate>, _>("report_date")
                 .ok()
@@ -491,8 +498,7 @@ pub async fn get_work_report(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkReportResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -586,9 +592,7 @@ pub async fn create_work_report(
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateWorkReportRequest>,
 ) -> ApiResponse<WorkReportResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
     let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
@@ -803,9 +807,7 @@ pub async fn update_work_report(
     Path(id): Path<String>,
     Json(body): Json<UpdateWorkReportRequest>,
 ) -> ApiResponse<WorkReportResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1018,9 +1020,7 @@ pub async fn delete_work_report(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1101,9 +1101,7 @@ pub async fn approve_work_report(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkReportResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1225,9 +1223,7 @@ pub async fn reject_work_report(
     Path(id): Path<String>,
     Json(body): Json<RejectWorkReportRequest>,
 ) -> ApiResponse<WorkReportResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1368,9 +1364,7 @@ pub async fn start_rework_approval(
     Path(id): Path<String>,
     Json(req): Json<ReworkApprovalStartRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MesReworkApprove).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesReworkApprove).await {
         return e;
     }
     // 校验当前 status=rejected，创建 approval 记录并写入 audit log
@@ -1419,9 +1413,7 @@ pub async fn approve_rework(
     Path(id): Path<String>,
     Json(req): Json<ReworkApprovalDecisionRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MesReworkApprove).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesReworkApprove).await {
         return e;
     }
     // 校验 approval_id 与版本，执行 rejected→reworking 转换并写入 audit log
@@ -1464,9 +1456,7 @@ pub async fn reject_rework(
     Path(id): Path<String>,
     Json(req): Json<ReworkApprovalDecisionRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MesReworkApprove).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MesReworkApprove).await {
         return e;
     }
     // 校验 approval_id 与版本，记录驳回并写入 audit log

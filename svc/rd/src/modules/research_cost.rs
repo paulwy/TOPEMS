@@ -17,7 +17,7 @@ pub struct ResearchCost {
     pub id: Uuid,
     pub project_id: Uuid,
     pub category: String,
-    pub sub_category: String,
+    pub sub_category: Option<String>,
     pub amount: f64,
     pub currency: String,
     pub description: Option<String>,
@@ -429,7 +429,7 @@ pub async fn update_cost(
     };
 
     let category = req.category.unwrap_or(existing.category);
-    let sub_category = req.sub_category.unwrap_or(existing.sub_category);
+    let sub_category = req.sub_category.or(existing.sub_category);
     let amount = req.amount.unwrap_or(existing.amount);
     let currency = req.currency.or(existing.currency.into());
     let description = req.description.or(existing.description);

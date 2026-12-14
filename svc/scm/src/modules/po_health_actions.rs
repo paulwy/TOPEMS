@@ -531,13 +531,17 @@ pub async fn save(
 
     let updated = is_update;
     let outcome = result;
-    if let Some(t) = guard.take() {
-        let _ = t.commit().await;
-    }
 
     if let Err(e) = outcome {
         tracing::error!("保存处置记录失败: {}", e);
         return ApiResponse::from(TopemsError::internal("保存处置记录失败", e));
+    }
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("保存处置记录提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("保存处置记录提交失败", e));
+        }
     }
 
     ApiResponse::success(

@@ -1,19 +1,33 @@
 use axum::{
-    extract::{Extension, Path, Query, State},
+    extract::{Extension, Path, Query},
     http::{header, StatusCode},
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
 use lopdf::{Dictionary, Document, Object, Stream};
 use sqlx::types::Uuid;
-use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::{info, warn};
 
-use crate::modules::bi::begin_tenant_txn;
-use crate::shared::AppState;
-
 use super::models::ExportFormatQuery;
+
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
 
 #[utoipa::path(
     get,
@@ -21,24 +35,25 @@ use super::models::ExportFormatQuery;
     path = "/dashboard/{id}/export",
     tag = "Dashboard",
     operation_id = "export_dashboard",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn export_dashboard(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Query(query): Query<ExportFormatQuery>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Exporting dashboard: {} format: {:?}", id, query.format);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let row = match sqlx::query!(
@@ -54,13 +69,19 @@ pub async fn export_dashboard(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get dashboard: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get dashboard: {}", e));
         }
     };
     drop(tx);
+
+    // 该端点只产出 JSON 结构；pdf / excel 有各自端点，避免「format=pdf 却拿到 json」。
+    let format = query.format.clone().unwrap_or_else(|| "json".to_string());
+    if format != "json" {
+        return err_json(
+            400,
+            "该端点仅支持 format=json；PDF 用 /dashboard/{id}/export/pdf，表格用 /dashboard/{id}/export/excel",
+        );
+    }
 
     match row {
         Some(row) => {
@@ -83,13 +104,11 @@ pub async fn export_dashboard(
                 "success": true,
                 "message": "Export dashboard",
                 "data": export_data,
-                "format": query.format.unwrap_or_else(|| "json".to_string()),
+                "format": format,
             }))
+            .into_response()
         }
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        )),
+        None => err_json(404, "Dashboard not found"),
     }
 }
 
@@ -102,18 +121,15 @@ pub async fn export_dashboard(
     responses((status = 200, description = "OK")),
 )]
 pub async fn export_dashboard_pdf(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, StatusCode> {
     info!("Exporting dashboard as PDF: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            warn!("Failed to open tenant txn for PDF export: {}", e);
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return Err(StatusCode::INTERNAL_SERVER_ERROR),
     };
 
     let row = match sqlx::query!(
@@ -153,7 +169,7 @@ pub async fn export_dashboard_pdf(
         Ok(rows) => rows,
         Err(e) => {
             warn!("Failed to get widgets for PDF export: {}", e);
-            vec![]
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
         }
     };
 
@@ -279,18 +295,18 @@ fn escape_pdf_string(s: &str) -> String {
     responses((status = 200, description = "OK")),
 )]
 pub async fn export_dashboard_excel(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, StatusCode> {
-    info!("Exporting dashboard as Excel/CSV: {}", id);
+    info!(
+        "Exporting dashboard as CSV (endpoint name says excel): {}",
+        id
+    );
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            warn!("Failed to open tenant txn for Excel export: {}", e);
-            return Err(StatusCode::INTERNAL_SERVER_ERROR);
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return Err(StatusCode::INTERNAL_SERVER_ERROR),
     };
 
     let row = match sqlx::query!(
@@ -330,7 +346,7 @@ pub async fn export_dashboard_excel(
         Ok(rows) => rows,
         Err(e) => {
             warn!("Failed to get widgets for Excel export: {}", e);
-            vec![]
+            return Err(StatusCode::INTERNAL_SERVER_ERROR);
         }
     };
 

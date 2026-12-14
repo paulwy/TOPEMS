@@ -7,7 +7,7 @@
 
 - **L1 有 tenant 列却无策略（真裸奔）**：0 张
 - L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：54 张
-- L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：155 张
+- L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：163 张
 
 口径说明：`topems_app` 不是表 owner、不是 superuser、不走 BYPASSRLS，而这些表对它有完整 DML 权限——所以 L1 的每一张都是**真实的跨租户可读写面**，不是「策略写了但没生效」这种伪问题。
 
@@ -79,16 +79,16 @@
 | schema | 表数 |
 | --- | --- |
 | portal | 78 |
+| public | 19 |
 | erp | 10 |
-| public | 10 |
 | core | 6 |
 | rs | 6 |
 | master_data | 5 |
 | finance | 4 |
-| iam | 4 |
 | rd | 4 |
 | ai | 3 |
 | bi | 3 |
+| iam | 3 |
 | qms | 3 |
 | communication | 2 |
 | integration | 2 |
@@ -114,9 +114,7 @@
 
 | 表 | 策略 | 状态 |
 | --- | --- | --- |
-| `erp.core_erp_materials` | `erp_allow_all_core_erp_materials` | 已登记 |
 | `gis.track_positions` | `gis_allow_all_track_positions` | 已登记 |
-| `iam.roles` | `rls_global_read` | 已登记 |
 | `public.core_migration_history` | `rls_platform_read` | 已登记 |
 | `public.core_permissions` | `rls_platform_read` | 已登记 |
 | `public.core_role_permissions` | `rls_platform_read` | 已登记 |

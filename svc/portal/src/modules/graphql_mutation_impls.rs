@@ -134,7 +134,9 @@ pub async fn impl_create_todo(
 
     use sqlx::Row;
     let id: uuid::Uuid = row.try_get("id")?;
-    let title: String = row.try_get("title")?;
+    let title: String = row
+        .try_get::<Option<String>, _>("title")?
+        .unwrap_or_default();
     let created_at: chrono::DateTime<chrono::Utc> = row
         .try_get("created_at")
         .unwrap_or_else(|_| chrono::Utc::now());

@@ -94,36 +94,36 @@ export const deliveryAppointmentSchema: EntitySchema = {
       label: i18n.t('scm.delivery_appointment.k9'),
       type: 'select',
       required: true,
-      defaultValue: i18n.t('scm.delivery_appointment.k10'),
+      defaultValue: 'road',
       options: {
         type: 'static',
         options: [
           {
-            value: i18n.t('scm.delivery_appointment.k11'),
+            value: 'road',
             label: i18n.t('scm.delivery_appointment.k12'),
           },
           {
-            value: i18n.t('scm.delivery_appointment.k13'),
+            value: 'rail',
             label: i18n.t('scm.delivery_appointment.k14'),
           },
           {
-            value: i18n.t('scm.delivery_appointment.k15'),
+            value: 'sea',
             label: i18n.t('scm.delivery_appointment.k16'),
           },
           {
-            value: i18n.t('scm.delivery_appointment.k17'),
+            value: 'air',
             label: i18n.t('scm.delivery_appointment.k18'),
           },
           {
-            value: i18n.t('scm.delivery_appointment.k19'),
+            value: 'express',
             label: i18n.t('scm.delivery_appointment.k20'),
           },
           {
-            value: i18n.t('scm.delivery_appointment.k21'),
+            value: 'self_pickup',
             label: i18n.t('scm.delivery_appointment.k22'),
           },
           {
-            value: i18n.t('scm.delivery_appointment.k23'),
+            value: 'other',
             label: i18n.t('scm.delivery_appointment.k24'),
           },
         ],

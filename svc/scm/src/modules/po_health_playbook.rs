@@ -10,6 +10,7 @@
 //! - 备注样例只取已闭环且有备注的单，按最近闭环优先，最多 2 条；
 //! - 规避动作按命中项类型给固定建议，未收录的命中项给兜底建议，不静默吞掉。
 
+use crate::modules::po_health_owner_closure::owner_name_of;
 use axum::{
     extract::{Extension, State},
     routing::get,
@@ -57,7 +58,8 @@ pub fn playbook_tip(code: &str) -> &'static str {
 #[serde(rename_all = "camelCase")]
 pub struct PlaybookSample {
     pub po_no: String,
-    pub owner_name: String,
+    /// 责任人姓名；没有责任人时为 None。
+    pub owner_name: Option<String>,
     pub note: String,
     pub closed_on: Option<String>,
 }
@@ -209,11 +211,7 @@ pub(crate) async fn board(
                 documented_count += 1;
             }
         }
-        let owner = if raw_owner.trim().is_empty() {
-            "未指派".to_string()
-        } else {
-            raw_owner.trim().to_string()
-        };
+        let owner = owner_name_of(Some(raw_owner.as_str()));
 
         for flag in normalize_flags(&flags) {
             let entry = acc.entry(flag.clone()).or_insert(Acc {

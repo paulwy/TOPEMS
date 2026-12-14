@@ -417,6 +417,35 @@ git push -u origin feat/your-feature-name
 - 合并方式推荐使用 `Squash and merge`（压缩合并）
 - 合并后删除 feature 分支
 
+**合并必须过闸门**，不要直接 `gh pr merge`：
+
+```bash
+scripts/pr-merge.sh <PR号>              # 审批闸 + CI 闸都过才 squash 合并
+scripts/pr-merge.sh <PR号> --check-only # 只看结论，不合并
+scripts/pr-merge.sh <PR号> --require-ci # 不接受本地替代：CI 没跑完就拒绝
+scripts/pr-merge.sh <PR号> --ci-state   # 只输出 CI 判定：state=green|red|pending|cancelled|empty|incomplete|error
+scripts/pr-merge.sh 0 --selftest        # 判据自证：14 条夹具（9 条 CI 判定 + 5 条放行门禁）
+node scripts/ci/check-merge-protection.mjs  # 核对 main 的保护没被放松（需 admin 身份的 token）
+```
+
+- **默认只认 `state=green`**。非绿态（`pending` / `cancelled` / `empty`）不再自动改跑本地门禁——2026-12-12 之前是那样，结果 `#1535`、`#1553` 在 `ci-fast` 没出结论时被合进 main，连红两轮。
+- 要拿本地门禁替代，必须显式 `--allow-local-gates`，且该 head 最近一条 check-run 已满 60 分钟（`TOPEMS_LOCAL_GATE_MINUTES` 可调，见上面的「唯一例外」）。合并成功后脚本自动在 PR 留逐条门禁与结果的评论——没有这条评论的合并，事后无法区分「等过」和「跳过」。
+- **保护侧硬门**：main 的 `enforce_admins=true`。admin 身份也不能用 `gh pr merge --admin` 绕过红 check；`--admin` 紧急放行改成「临时关闭 `enforce_admins` → 合并 → 无论成败恢复」，并强制写放行台账。设置本身由 `scripts/ci/check-merge-protection.mjs` 核对（required 含 `ci-fast`、`enforce_admins=true`、审批数 ≥1、CODEOWNERS、必须解决评论、禁强推），改 `pr-merge.sh` 时 `preflight` 会顺手跑一遍。
+
+- 审批闸：从未有 APPROVED（零审批）；任一评审人的最新结论仍是 CHANGES_REQUESTED；唯一审批人就是作者本人（自审自合）。
+- CI 闸：**只有 `state=green` 才自动合并**。head 上出现失败检查 → 拒绝；仍停在 queued/pending/cancelled（runner 掉线、并发组掐轮）→ 视为「未判定」，本轮不合并，下一轮重判；不允许在没有结论的情况下裸合，也不允许拿本地等价门禁替代 CI 结论（见下面的唯一例外）。
+- **`cancelled` 是「未判定」，不是「红」**：runner 掉线/重启、或并发组掐掉整轮时，该轮全部 job 都记成 `cancelled`，`gh pr checks` 把它显示成 `fail`。按红处理会把同一 head sha 永久钉在「已判不合入」，重试也没用（2026-12-11 #1364 就这么躺了 6 小时）。自动化不要解析 `gh pr checks` 文本，直接读 `--ci-state` 的 `state=` 字段；`cancelled` 与 `pending` 同级处理：都算「未判定」，本轮只记「等 CI」，不批准、不合并，也不用本地门禁替代放行——按绿放行等于无 CI 合入，按红处理等于永久钉死，两头都错。
+- 只有 `state=red` 才允许记「不合入」结论；`state=error` 是状态未知，同样不合入并在 PR 留评论。`cancelled`/`pending`/`empty` 属环境未判定，不得进入「同 sha 不重复处理」的去重，下一轮必须重判。
+- **唯一例外：同一 head sha 连续两轮（间隔 ≥60 分钟）仍是 `pending`/`cancelled`/`empty`**，且本地等价门禁全绿、改动不命中上面「不接受替代」的路径时，才可以合并，并必须在 PR 留一条评论写明「CI 排队超 60 分钟 + 逐条门禁命令与结果」。没有这条评论的合并，事后无法区分「等过」和「跳过」。
+- **`actions/checkout` 的 `upload-pack: not our ref <sha>` / `Proxy CONNECT aborted` 也是「未判定」**：base 分支一有新合并，GitHub 会重建 `refs/pull/N/merge`，job 排队久了开跑那一刻手上还是旧 sha，checkout 直接失败、一行代码都没跑（2026-12-11 #1438 三次重复命中）。这种红不是代码问题，别记进「不合入」；处置是 `git rebase origin/main` 推一轮让 run 重开，或按上面的 60 分钟例外处理并在 PR 写明「CI 未实际执行」。
+- 需要保留合并权时给 PR 打 `hold-merge`：守望只审查 + 评论，不批准、不合并。
+- **`error` 不等于 `empty`**：`gh api` 取 check-run 失败（网络/鉴权）或返回非 JSON 时判 `error`，直接拒绝合并——「不知道有没有检查」不能当「确实没有检查」去走本地替代。`--ci-state` 的输出带 `source=api|fixture|api-error|…`，夹具结果看得见。
+- `--ci-state` 退出码恒 0（red/error 都是 0）：判定只能读 `state=` 字段，不要拿退出码当结论。
+- 本地等价门禁的覆盖面是有边界的：只对 `docs/`、`database` 迁移台账、`apps/web/src/i18n/`、`svc|lib` 的 Rust 源码生效。触及业务前端、`packages/`、`scripts/`、`.github/`、`Cargo.toml` 等路径的 PR 一律拒绝替代——这些只有 CI 能给出结论。
+- 本地门禁在 `git worktree add` 出来的干净 head 上执行，不跑评审人的工作区；迁移类门禁需要带 PyYAML 的 python，可用 `TOPEMS_PYTHON` 指定解释器。
+- 确属基础设施阻塞（例如 mac/linux required checks 无 runner 可用）时才允许紧急放行：`TOPEMS_MERGE_BYPASS="原因" scripts/pr-merge.sh <PR号> --admin`。放行会写一行到 `docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md`，合并后必须提交该文件，否则等于没有留痕。
+- 放行是例外而非常态；同一个原因连续出现三次，先修 runner 或收敛 required checks，不要继续放行。
+
 #### 10. 清理本地分支
 
 ```bash
@@ -541,6 +570,15 @@ git push origin develop
 - [ ] 复杂逻辑有说明
 - [ ] README 或相关文档已更新
 - [ ] 变更日志已更新（如需要）
+
+### CODEOWNERS 归属约定
+
+`main` 保护同时开了 `Require review from Code Owners` 与 `Require approval of the most recent reviewable push`，因此**每条 CODEOWNERS pattern 至少要有 2 个不同 owner**：
+
+- 作者本人的 approve 既不算 `required_approving_review_count`，也不算 code-owner 复审。某条路径只有 1 个 owner 时，一旦该作者就是 PR 作者，这条 PR 结构上永远合不进去（#1234、#1236 都撞在这里）。
+- 新增或收窄路径前先读 `.github/CODEOWNERS`，确认目标 pattern 已有 ≥2 个 handle；不足就同一条 PR 里把对侧账号补上，再提交。
+- 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
+- 推送身份与作者一致：`paulwy` 作者的分支以 `paulwy` 身份推送（`topems-push-as-author <branch>`），否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
 
 ### 审查意见格式
 

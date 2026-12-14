@@ -271,7 +271,7 @@ pub async fn list_plans(
         }
     };
 
-    let total: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.mrp_plans
          WHERE deleted_at IS NULL
@@ -284,7 +284,13 @@ pub async fn list_plans(
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("获取 MRP 计划总数失败: {}", e);
+            return ApiResponse::server_error("获取 MRP 计划总数失败");
+        }
+    };
 
     let items: Vec<MrpPlan> = rows.iter().map(row_to_plan).collect();
     ApiResponse::success(

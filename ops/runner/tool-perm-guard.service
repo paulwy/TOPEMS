@@ -1,0 +1,5 @@
+[Unit]
+Description=runner _tool/_actions/_work owner guard
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/tool-perm-guard.sh

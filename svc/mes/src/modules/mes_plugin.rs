@@ -147,7 +147,17 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
 )]
 
 pub async fn plugin_health_check(State(state): State<AppState>) -> ApiResponse<()> {
-    match sqlx::query("SELECT 1").fetch_one(&state.pool).await {
+    // 探针只验连通性，不读租户数据；走受守卫句柄的显式系统作用域，不借裸池。
+    let mut scope = match state.db.scope_read_system().await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::warn!("Database error: {}", e);
+            return ApiResponse::from(TopemsError::ServiceUnavailable(
+                "Database error".to_string(),
+            ));
+        }
+    };
+    match sqlx::query("SELECT 1").fetch_one(&mut scope).await {
         Ok(_) => ApiResponse::success((), "Healthy"),
         Err(e) => ApiResponse::from({
             tracing::warn!("Database error: {}", e);

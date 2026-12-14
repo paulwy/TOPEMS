@@ -9,6 +9,7 @@ import { templateApi } from './template';
 import { thresholdApi } from './threshold';
 import { pluginApi } from './plugin';
 import { dashboardApi } from './dashboard';
+import { suppressionApi } from './suppression';
 
 export interface SystemMetrics {
   cpu_usage: number;
@@ -16,7 +17,7 @@ export interface SystemMetrics {
   disk_usage: number;
   network_in: number;
   network_out: number;
-  uptime: number;
+  uptime?: number | string | null;
   timestamp: string;
 }
 
@@ -201,6 +202,7 @@ export interface SystemMetricHistory {
 }
 
 export const monitorApi = {
+  suppression: suppressionApi,
   /** 真实系统指标历史（后端 sysinfo 每 5s 采样，24h 环形缓冲） */
   getSystemMetricsHistory: async (minutes = 60): Promise<ApiResponse<SystemMetricHistory>> => {
     return apiClient.monitor.get<SystemMetricHistory>('/metrics/history', {
@@ -350,7 +352,7 @@ export const monitorApi = {
 
 export default monitorApi;
 
-export { alertBatchApi, templateApi, pluginApi, dashboardApi };
+export { alertBatchApi, templateApi, pluginApi, dashboardApi, suppressionApi };
 
 export type { AlertStatistics, AlertTimelinePoint, AlertSeverity, AlertStatus } from './alert';
 

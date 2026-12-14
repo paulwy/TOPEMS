@@ -9,7 +9,8 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Box, Grid, Paper, Typography } from '@mui/material';
 import { vehicleApi } from '@/api/tms';
-import type { Vehicle } from '@/api/tms/types';
+import type { Vehicle, UpdateVehicleRequest } from '@/api/tms/types';
+import { useNotificationStore } from '@/store';
 import { StatusBadge } from '@/components/tms/StatusBadge';
 import { FSMActionButtons } from '@/components/tms/FSMActionButtons';
 import { DetailPageTemplate } from '@/components/templates';
@@ -23,6 +24,8 @@ export default function VehicleDetailPage() {
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const addNotification = useNotificationStore((state) => state.addNotification);
 
   useEffect(() => {
     if (!id) return;
@@ -40,9 +43,33 @@ export default function VehicleDetailPage() {
       .finally(() => setLoading(false));
   }, [id, t]);
 
-  const handleAction = (targetStatus: string, requiresApproval: boolean) => {
-    void targetStatus;
-    void requiresApproval;
+  const handleAction = async (targetStatus: string, requiresApproval: boolean) => {
+    if (!vehicle || busy) return;
+    // 审批类转换（requiresApproval）不在这里直写状态：后端 approve/reject 是独立端点且有审批人语义，
+    // 详情页只提示走审批入口，避免绕过审批。
+    if (requiresApproval) {
+      addNotification({ type: 'info', message: t('tms.fsm_action.approval_required') });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await vehicleApi.update(vehicle.id, {
+        status: targetStatus,
+      } as UpdateVehicleRequest);
+      if (res.success && res.data) {
+        setVehicle(res.data);
+        addNotification({ type: 'success', message: t('tms.fsm_action.updated') });
+      } else {
+        addNotification({
+          type: 'error',
+          message: res.message || t('tms.fsm_action.update_failed'),
+        });
+      }
+    } catch {
+      addNotification({ type: 'error', message: t('tms.fsm_action.update_failed') });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const headerContent = vehicle ? (
@@ -133,6 +160,7 @@ export default function VehicleDetailPage() {
               fsm='vehicle'
               currentStatus={vehicle.status ?? 'active'}
               onAction={handleAction}
+              disabled={busy}
             />
           ),
         },

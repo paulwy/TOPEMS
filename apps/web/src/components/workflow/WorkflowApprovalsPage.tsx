@@ -427,7 +427,7 @@ const WorkflowApprovalsPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredTasks.length > 0 && (
+      {
         <div className={styles.il13}>
           <Pagination
             current={currentPage}
@@ -443,7 +443,7 @@ const WorkflowApprovalsPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 审批详情抽屉 */}
       <Drawer

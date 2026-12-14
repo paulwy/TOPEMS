@@ -19,12 +19,6 @@ interface VehicleRankingItem {
   shipment_count: number;
 }
 
-interface StatusDistributionItem {
-  status: string;
-  count: number;
-  percentage: number;
-}
-
 export interface CarrierPerformanceItem {
   carrier_id: string;
   carrier_name: string;
@@ -95,14 +89,6 @@ export async function getVehicleRanking(): Promise<ApiResponse<VehicleRankingIte
 }
 
 /**
- * 获取运单状态分布
- * GET /tms/analytics/status-distribution
- */
-export async function getStatusDistribution(): Promise<ApiResponse<StatusDistributionItem[]>> {
-  return apiClient.tms.get('/analytics/status-distribution');
-}
-
-/**
  * 获取承运商绩效
  * GET /tms/analytics/carrier-performance
  */
@@ -157,7 +143,6 @@ export async function getFreightCostTrend(): Promise<ApiResponse<FreightCostTren
 export const tmsAnalyticsApi = {
   getShipmentTrend,
   getVehicleRanking,
-  getStatusDistribution,
   getCarrierPerformance,
   getRouteEfficiency,
   getDriverPerformance,

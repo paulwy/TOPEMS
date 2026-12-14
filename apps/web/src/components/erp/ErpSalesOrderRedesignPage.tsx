@@ -547,7 +547,7 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredOrders.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -563,7 +563,7 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 订单详情抽屉 */}
       <Drawer

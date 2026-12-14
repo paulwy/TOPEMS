@@ -52,10 +52,13 @@ pub const WRITE_SCOPES: &[(&str, &str)] = &[
     // 只读视图（写门对 GET 放行）
     ("/reports", "report"),
     ("/dashboard", "dashboard"),
+    // 企业通讯录：员工/部门聚合只读视图（`GET /directory` 是唯一端点，无写侧），
+    // 底层数据属 `employee` 域，对外也供 `GET /im/contacts/{user_id}` 复用。
+    ("/directory", "employee"),
 ];
 
-/// 插件信息与健康检查走 public 路由。
-pub const EXEMPT_PREFIXES: &[&str] = &["/api", "/health"];
+/// 插件信息与健康检查走 public 路由（`GET /plugins/info`、`GET /plugins/health`）。
+pub const EXEMPT_PREFIXES: &[&str] = &["/api", "/health", "/plugins"];
 
 #[cfg(test)]
 mod tests {
@@ -163,6 +166,7 @@ mod tests {
         assert_eq!(pick("/performance-goals"), Some("performance"));
         assert_eq!(pick("/roles/1"), Some("role"));
         assert_eq!(pick("/setup"), Some("setup"));
+        assert_eq!(pick("/directory"), Some("employee"));
         assert_eq!(pick("/unknown"), None);
     }
 }

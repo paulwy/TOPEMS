@@ -178,7 +178,7 @@ async fn coverage(
         }
     };
 
-    let contracts = sqlx::query(only_own_schema_query!(
+    let contracts = match sqlx::query(only_own_schema_query!(
         "scm",
         r#"
         SELECT c.id, c.contract_no, COALESCE(c.title, c.contract_no, '') AS title,
@@ -200,7 +200,13 @@ async fn coverage(
     .bind(tenant)
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_default();
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询合同覆盖列表失败: {}", e);
+            return ApiResponse::server_error("获取合同覆盖列表失败");
+        }
+    };
 
     let mut by_supplier: BTreeMap<String, Vec<ContractOption>> = BTreeMap::new();
     for c in contracts {

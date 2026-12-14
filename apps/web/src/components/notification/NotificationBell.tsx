@@ -1,11 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Bell } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import NotificationPanel from './NotificationPanel';
 import { useNotificationWebSocket } from '../../hooks/useNotificationWebSocket';
 import { useNotificationState } from '../../hooks/useNotificationState';
 import { useAuth } from '../../hooks/useAuth';
 import type { Notification } from '../../api/notification';
+import { isFriendAcceptedFrame, isIncomingFriendRequestFrame } from '@/utils/imFriendRequestFrame';
 import i18n from '@/i18n';
+
+// 帧判定已抽到 utils 供全局 badge hook 复用；保留 re-export 兼容既有导入路径。
+export { isIncomingFriendRequestFrame };
 
 interface NotificationBellProps {
   onNotificationClick?: () => void;
@@ -15,6 +20,7 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ onNotificationClick
   const [showPanel, setShowPanel] = useState(false);
   const [hasNewNotification, setHasNewNotification] = useState(false);
   const { user, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
 
   const { unreadCount, addNotification, fetchNotifications, fetchUnreadCount } =
     useNotificationState();
@@ -24,8 +30,20 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ onNotificationClick
       addNotification(notification);
       setHasNewNotification(true);
       setTimeout(() => setHasNewNotification(false), 3000);
+
+      // IM 好友申请相关帧：失效通讯录查询并刷新铃铛未读；挂载中的 Tab/角标自动 refetch，
+      // 未挂载时仅标记 stale，供后续进入页面时取最新值。
+      if (isIncomingFriendRequestFrame(notification)) {
+        void queryClient.invalidateQueries({ queryKey: ['im-contacts'] });
+        void fetchUnreadCount();
+      } else if (isFriendAcceptedFrame(notification)) {
+        // 申请人侧：好友关系已建立，刷新好友列表与「我发出的」申请状态。
+        void queryClient.invalidateQueries({ queryKey: ['im-contacts', 'friends'] });
+        void queryClient.invalidateQueries({ queryKey: ['im-contacts', 'requests'] });
+        void fetchUnreadCount();
+      }
     },
-    [addNotification]
+    [addNotification, queryClient, fetchUnreadCount]
   );
 
   const userId = user?.id;
@@ -99,10 +117,8 @@ const NotificationBell: React.FC<NotificationBellProps> = ({ onNotificationClick
             aria-label={i18n.t('shared.notification_bell.k2')}
             onClick={handleClose}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleClose();
-              }
+              e.preventDefault();
+              handleClose();
             }}
           />
           <NotificationPanel

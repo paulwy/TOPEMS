@@ -616,8 +616,9 @@ impl TierPermissionService {
         let modules = TierFeatureMatrix::modules_for_tier(tier);
         let mut permissions = Vec::new();
 
-        // 基础权限
-        permissions.push("system:read".to_string());
+        // 基础权限。注意：不得再把 `system:read` 之类的平台码放进套餐默认集 —
+        // `system:*` 整段是平台台面（见 docs/database/tenant-admin-default-codes-rule-2026-12-09.md §8），
+        // 发给租户等于越权授予。
         permissions.push("profile:read".to_string());
         permissions.push("profile:write".to_string());
 

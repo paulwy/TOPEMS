@@ -16,8 +16,8 @@
 //! // 带额外白名单：显式声明允许引用的共享只读 schema
 //! let sql = only_own_schema_query!(
 //!     "erp",
-//!     "SELECT * FROM plugin_finance.accounting_subjects WHERE id = $1",
-//!     "plugin_finance"
+//!     "SELECT * FROM finance.accounting_subjects WHERE id = $1",
+//!     "finance"
 //! );
 //! ```
 //!

@@ -1,0 +1,78 @@
+name: Sweep Stale Runs
+
+# K31 方向 B：清扫「已被同分支更新 run 取代」的 queued / pending run。
+# 这些 run 不是 K25 的僵尸（它们是如实排队），但会一直占队头与并发组，
+# 让同 ref 的新 run 只能 pending。口径与守卫全在 scripts/ci/sweep-stale-runs.py。
+on:
+  # [K40] 2026-12-11 实测：workflow 已注册（id 447971774、state=active），但 GitHub 侧的
+  # `*/15` schedule 投递根本没落到本仓——`gh run list --workflow sweep-stale-runs.yml` 全量
+  # 只有 3 条（21:24Z schedule/cancelled + 两次手工 dispatch），#1360 去掉并发组后到 02:43Z
+  # 仍无一条 schedule run，而当时队列只有 queued=4 / in_progress=6，不是高负载丢事件。
+  # schedule 不该是唯一入口：main 上每轮 CI 结束时兜底扫一次（见 workflow_run 段），
+  # schedule 保留，哪天它恢复了也只是多扫一次（脚本幂等）。
+  schedule:
+    - cron: '*/15 * * * *'
+  # 兜底：main 的 CI 每次收敛（含 cancelled/failure）就扫一次。选 CI 是因为 main 的每次
+  # 合并都会产生一条全新全量 run，也就是「旧 queued run 被更新 sha 取代」的源头。
+  # 注意 workflow_run 触发时 `github.ref` 是 refs/heads/main、`github.sha` 是被触发的那个
+  # head commit，checkout 默认取的就是 main 上这一提交，无需显式 ref。
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    # [K41] 2026-12-11：原来限定 branches: [main]。池被判满时 main 的 CI 也排不上，
+    # 于是「等 main 收敛再清扫」= 恰好在最需要清扫的时候永不触发（自锁）。去掉分支限定，
+    # 任何一条 CI run 收敛都能带起一轮清扫。
+  pull_request:
+    # [K41] 新 push 正是队列增长的时刻，直接从 PR 事件触发，不依赖任何 CI 收敛。
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只打印计划，不真取消'
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+
+# [K37] 不开 workflow 级 concurrency：2026-12-11 实测，`group: sweep-stale-runs` +
+# `cancel-in-progress: false` 会让「组里那条旧 queued run」把新 run 挡成 pending，
+# 而 cancel API 对 queued run 要几分钟才落状态，等于清扫器又被自己挡住一次。
+# 清扫脚本本身幂等（同一批 run 重复提交 cancel 只会拿到 409/404，脚本已容错），
+# 多轮并发执行无副作用，故直接去掉并发组，宁可重叠也不要排队。
+
+jobs:
+  sweep:
+    name: Sweep · 旧 queued run 清扫
+    # [K36] 清扫器不能排在它要清扫的那条队列里。2026-12-11 实测：sweeper 跑在
+    # self-hosted/topems-ci 上，池被 86 条 queued run 占满后 sweeper 自身也变成 queued
+    # （`Sweep Stale Runs` 1 条），于是「队列需要它 → 它在队列里」自我死锁，main 的 CI
+    # 连续 35 条 queued、一条都没起跑。改用 GitHub 托管 runner（公开仓库免费额度、
+    # 单 job 秒级）后清扫与业务池彻底解耦；脚本只调 REST，不需要内网、数据库或自建工具链。
+    runs-on: ubuntu-latest
+    # [K41] fork PR 的 pull_request 事件里 GITHUB_TOKEN 是只读的，cancel API 必然 403；
+    # 这类事件直接跳过，别把它变成一条与清理无关的红灯。
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # [K41] 固定取 main 的脚本本体，绝不取 PR/分支提交：本 workflow 触发源现在包含
+          # `pull_request` 与「任意分支的 CI 收敛」，而 job 持有 actions: write。若按
+          # 触发 sha 检出，等于让外部提交的脚本拿取消权限跑（fork PR 尤其危险）。
+          ref: main
+          fetch-depth: 1
+          # 只取脚本本体：托管 runner 上没有 node_modules / Rust 工具链，全量 checkout 白白拉几百 MB
+          sparse-checkout: scripts/ci/sweep-stale-runs.py
+          sparse-checkout-cone-mode: false
+
+      - name: Sweep superseded queued runs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            python3 scripts/ci/sweep-stale-runs.py -v
+          else
+            python3 scripts/ci/sweep-stale-runs.py --apply -v
+          fi

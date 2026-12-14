@@ -31,3 +31,29 @@ pub async fn array(State(_s): State<AppState>) -> ApiResponse<Value> {
 pub async fn ok(State(_s): State<AppState>) -> ApiResponse<Value> {
     api_success(json!({ "success": true }))
 }
+
+/// 契约别名：GET /api/master-data/mdm-v59/governance/entity/{entity_type}/{entity_id}
+/// 前端按两段路径调用，实体类型维度建议待落地，暂以空列表兜底（不裸 404）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v59/governance/entity/{entity_type}/{entity_id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn governance_entity_pair_alias(State(s): State<AppState>) -> ApiResponse<Value> {
+    list(State(s)).await
+}
+
+/// 契约别名：GET /api/master-data/mdm-v60/lifecycle/policies/{id}
+/// mdm-v60 单条策略尾段待落地，暂以空列表兜底；扁平 `/lifecycle/policies/{id}` 走真实 handler。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:schema:read"])),
+    path = "/api/master-data/mdm-v60/lifecycle/policies/{id}",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn lifecycle_policy_v60_alias(State(s): State<AppState>) -> ApiResponse<Value> {
+    list(State(s)).await
+}

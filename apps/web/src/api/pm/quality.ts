@@ -1,95 +1,41 @@
-import { apiClient } from '../client';
+import apiClient from '../client';
+import type {
+  CreateDefectInput,
+  CreateQualityCheckInput,
+  Defect,
+  QualityCheck,
+  UpdateDefectInput,
+  UpdateQualityCheckInput,
+} from './types';
 
-export const qualityCheckApi = {
-  list: async (projectId: string) => {
-    return apiClient.pm.get(`/projects/${projectId}/quality-checks`);
-  },
-
-  get: async (id: string) => {
-    return apiClient.pm.get(`/quality-checks/${id}`);
-  },
-
-  create: async (
-    projectId: string,
-    data: {
-      check_code?: string;
-      check_name: string;
-      check_type?: string;
-      phase_id?: string;
-      milestone_id?: string;
-      check_criteria?: string;
-      acceptance_standard?: string;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/projects/${projectId}/quality-checks`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      check_name?: string;
-      check_type?: string;
-      check_criteria?: string;
-      acceptance_standard?: string;
-      status?: string;
-      check_date?: string;
-      checked_by?: string;
-      result_details?: Record<string, unknown>;
-      nonconformities?: Record<string, unknown>;
-      corrective_actions?: Record<string, unknown>;
-      follow_up_date?: string;
-    }
-  ) => {
-    return apiClient.pm.put(`/quality-checks/${id}`, data);
-  },
-};
-
+/**
+ * 项目缺陷（pm.defects）。
+ * 状态由后端 defect_status 状态机校验：open→in_progress/resolved/closed，
+ * in_progress→resolved/closed，resolved→closed，closed 终态。
+ * delete 为软删（deleted_at），列表按 deleted_at IS NULL 过滤。
+ */
 export const defectApi = {
-  list: async (projectId: string) => {
-    return apiClient.pm.get(`/projects/${projectId}/defects`);
-  },
-
-  get: async (id: string) => {
-    return apiClient.pm.get(`/defects/${id}`);
-  },
-
-  create: async (
-    projectId: string,
-    data: {
-      defect_code?: string;
-      defect_name: string;
-      defect_description?: string;
-      severity: string;
-      priority: string;
-      check_id?: string;
-      assignee?: string;
-      due_date?: string;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/projects/${projectId}/defects`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      defect_name?: string;
-      defect_description?: string;
-      severity?: string;
-      priority?: string;
-      status?: string;
-      assignee?: string;
-      due_date?: string;
-      resolution?: string;
-    }
-  ) => {
-    return apiClient.pm.put(`/defects/${id}`, data);
-  },
-
-  delete: async (id: string) => {
-    return apiClient.pm.delete(`/defects/${id}`);
-  },
+  list: (projectId: string) => apiClient.pm.get<Defect[]>(`/projects/${projectId}/defects`),
+  create: (projectId: string, data: CreateDefectInput) =>
+    apiClient.pm.post<Defect>(`/projects/${projectId}/defects`, data),
+  get: (id: string) => apiClient.pm.get<Defect>(`/defects/${id}`),
+  update: (id: string, data: UpdateDefectInput) => apiClient.pm.put<Defect>(`/defects/${id}`, data),
+  remove: (id: string) => apiClient.pm.delete(`/defects/${id}`),
 };
 
-export default qualityCheckApi;
+export default defectApi;
+
+/**
+ * 项目质量检查（pm.quality_checks）。
+ * create 的 check_criteria 落 issues、created_by 落 checker，result/status 初始 pending；
+ * update 可写 result（2026-12 补字段）与 status（后端无枚举校验，按 create 默认值约定四态）。
+ */
+export const qualityCheckApi = {
+  list: (projectId: string) =>
+    apiClient.pm.get<QualityCheck[]>(`/projects/${projectId}/quality-checks`),
+  create: (projectId: string, data: CreateQualityCheckInput) =>
+    apiClient.pm.post<QualityCheck>(`/projects/${projectId}/quality-checks`, data),
+  get: (id: string) => apiClient.pm.get<QualityCheck>(`/quality-checks/${id}`),
+  update: (id: string, data: UpdateQualityCheckInput) =>
+    apiClient.pm.put<QualityCheck>(`/quality-checks/${id}`, data),
+};

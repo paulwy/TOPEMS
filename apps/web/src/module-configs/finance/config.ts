@@ -4,15 +4,6 @@ import type { ModuleNavConfig } from '@/lib/navigation/types';
 import { FINANCE_PATHS } from './paths';
 import i18n from '@/i18n';
 
-/** BudgetManagementPage 路由 Props · 模板=list */
-interface BudgetManagementPageProps {
-  /** 分页页码，默认 1 */
-  page?: number;
-  /** 分页大小，默认 20 */
-  pageSize?: number;
-  /** 列表筛选条件键值对 */
-  filters?: Record<string, unknown>;
-}
 export const financeModuleConfig: RouteModuleConfig = {
   code: 'finance',
   get name() {
@@ -391,6 +382,156 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.cashPools,
+      element: lazyWithRetry(() => import('@/components/finance/CashPoolPage'), 'CashPoolPage'),
+      module: 'finance',
+      code: 'finance-cash-pools',
+      get title() {
+        return i18n.t('finance.nav.finance-cash-pools');
+      },
+      titleKey: 'finance.nav.finance-cash-pools',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:treasury:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.liquidity,
+      element: lazyWithRetry(
+        () => import('@/components/finance/LiquidityBoardPage'),
+        'LiquidityBoardPage'
+      ),
+      module: 'finance',
+      code: 'finance-liquidity',
+      get title() {
+        return i18n.t('finance.nav.finance-liquidity');
+      },
+      titleKey: 'finance.nav.finance-liquidity',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:treasury:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.settlementV55,
+      element: lazyWithRetry(
+        () => import('@/components/finance/SettlementWorkbenchPage'),
+        'SettlementWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-settlement-v55',
+      get title() {
+        return i18n.t('finance.nav.finance-settlement-v55');
+      },
+      titleKey: 'finance.nav.finance-settlement-v55',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:settlement:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.riskControl,
+      element: lazyWithRetry(
+        () => import('@/components/finance/RiskControlWorkbenchPage'),
+        'RiskControlWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-risk-control',
+      get title() {
+        return i18n.t('finance.nav.finance-risk-control');
+      },
+      titleKey: 'finance.nav.finance-risk-control',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:risk:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.taxV56,
+      element: lazyWithRetry(
+        () => import('@/components/finance/TaxCompliancePage'),
+        'TaxCompliancePage'
+      ),
+      module: 'finance',
+      code: 'finance-tax-v56',
+      get title() {
+        return i18n.t('finance.nav.finance-tax-v56');
+      },
+      titleKey: 'finance.nav.finance-tax-v56',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:tax:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.forecastV53,
+      element: lazyWithRetry(
+        () => import('@/components/finance/ForecastWorkbenchPage'),
+        'ForecastWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-forecast-v53',
+      get title() {
+        return i18n.t('finance.nav.finance-forecast-v53');
+      },
+      titleKey: 'finance.nav.finance-forecast-v53',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:report:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.reportsV57,
+      element: lazyWithRetry(
+        () => import('@/components/finance/ReportsWorkbenchPage'),
+        'ReportsWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-reports-v57',
+      get title() {
+        return i18n.t('finance.nav.finance-reports-v57');
+      },
+      titleKey: 'finance.nav.finance-reports-v57',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:report:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.auditV52,
+      element: lazyWithRetry(
+        () => import('@/components/finance/AuditWorkbenchPage'),
+        'AuditWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-audit-v52',
+      get title() {
+        return i18n.t('finance.nav.finance-audit-v52');
+      },
+      titleKey: 'finance.nav.finance-audit-v52',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:audit:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.decisionV60,
+      element: lazyWithRetry(
+        () => import('@/components/finance/DecisionWorkbenchPage'),
+        'DecisionWorkbenchPage'
+      ),
+      module: 'finance',
+      code: 'finance-decision-v60',
+      get title() {
+        return i18n.t('finance.nav.finance-decision-v60');
+      },
+      titleKey: 'finance.nav.finance-decision-v60',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['finance:decision:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.cost,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceCostPage'),
@@ -510,6 +651,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      path: FINANCE_PATHS.consolidationInternalTransactions,
+      element: lazyWithRetry(
+        () => import('@/components/finance/InternalTransactionsPage'),
+        'InternalTransactionsPage'
+      ),
+      module: 'finance',
+      code: 'finance-consolidation-internal-transactions',
+      get title() {
+        return i18n.t('finance.nav.finance-internal-transactions');
+      },
+      titleKey: 'finance.nav.finance-internal-transactions',
+      template: 'list',
+      group: 'analytics',
+      requiredPermissions: ['finance:consolidation:read', 'finance:dashboard:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
       path: FINANCE_PATHS.reports,
       element: lazyWithRetry(
         () => import('@/components/finance/FinanceReportsPage'),
@@ -525,6 +683,23 @@ export const financeModuleConfig: RouteModuleConfig = {
       group: 'analytics',
       requiredPermissions: ['finance:report:read', 'finance:dashboard:read'],
       action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: FINANCE_PATHS.reportSubscriptions,
+      element: lazyWithRetry(
+        () => import('@/components/finance/ReportSubscriptionsPage'),
+        'ReportSubscriptionsPage'
+      ),
+      module: 'finance',
+      code: 'finance-report-subscriptions',
+      get title() {
+        return i18n.t('finance.nav.finance-report-subscriptions');
+      },
+      titleKey: 'finance.nav.finance-report-subscriptions',
+      template: 'list',
+      group: 'analytics',
+      requiredPermissions: ['finance:report:read', 'finance:admin'],
+      action: 'write',
     } satisfies RouteConfigV2,
     {
       path: FINANCE_PATHS.financialAnalysis,
@@ -849,6 +1024,54 @@ export const financeNavConfig: ModuleNavConfig = {
       },
     },
     {
+      code: 'finance-cash-pools',
+      get label() {
+        return i18n.t('finance.nav.finance-cash-pools');
+      },
+      labelKey: 'finance.nav.finance-cash-pools',
+      icon: 'Wallet',
+      path: FINANCE_PATHS.cashPools,
+      permission: 'finance:treasury:read',
+      order: 11,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-cash-pools_desc');
+      },
+    },
+    {
+      code: 'finance-liquidity',
+      get label() {
+        return i18n.t('finance.nav.finance-liquidity');
+      },
+      labelKey: 'finance.nav.finance-liquidity',
+      icon: 'Gauge',
+      path: FINANCE_PATHS.liquidity,
+      permission: 'finance:treasury:read',
+      order: 12,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-liquidity_desc');
+      },
+    },
+    {
+      code: 'finance-settlement-v55',
+      get label() {
+        return i18n.t('finance.nav.finance-settlement-v55');
+      },
+      labelKey: 'finance.nav.finance-settlement-v55',
+      icon: 'Receipt',
+      path: FINANCE_PATHS.settlementV55,
+      permission: 'finance:settlement:read',
+      order: 13,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-settlement-v55_desc');
+      },
+    },
+    {
       code: 'finance-budget',
       get label() {
         return i18n.t('finance.nav.finance-budget');
@@ -878,6 +1101,102 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('finance.nav.finance-assets_desc');
+      },
+    },
+    {
+      code: 'finance-risk-control',
+      get label() {
+        return i18n.t('finance.nav.finance-risk-control');
+      },
+      labelKey: 'finance.nav.finance-risk-control',
+      icon: 'Shield',
+      path: FINANCE_PATHS.riskControl,
+      permission: 'finance:risk:read',
+      order: 14,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-risk-control_desc');
+      },
+    },
+    {
+      code: 'finance-tax-v56',
+      get label() {
+        return i18n.t('finance.nav.finance-tax-v56');
+      },
+      labelKey: 'finance.nav.finance-tax-v56',
+      icon: 'FileText',
+      path: FINANCE_PATHS.taxV56,
+      permission: 'finance:tax:read',
+      order: 15,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-tax-v56_desc');
+      },
+    },
+    {
+      code: 'finance-forecast-v53',
+      get label() {
+        return i18n.t('finance.nav.finance-forecast-v53');
+      },
+      labelKey: 'finance.nav.finance-forecast-v53',
+      icon: 'TrendingUp',
+      path: FINANCE_PATHS.forecastV53,
+      permission: 'finance:report:read',
+      order: 16,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-forecast-v53_desc');
+      },
+    },
+    {
+      code: 'finance-reports-v57',
+      get label() {
+        return i18n.t('finance.nav.finance-reports-v57');
+      },
+      labelKey: 'finance.nav.finance-reports-v57',
+      icon: 'BarChart3',
+      path: FINANCE_PATHS.reportsV57,
+      permission: 'finance:report:read',
+      order: 17,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-reports-v57_desc');
+      },
+    },
+    {
+      code: 'finance-audit-v52',
+      get label() {
+        return i18n.t('finance.nav.finance-audit-v52');
+      },
+      labelKey: 'finance.nav.finance-audit-v52',
+      icon: 'ShieldCheck',
+      path: FINANCE_PATHS.auditV52,
+      permission: 'finance:audit:read',
+      order: 17,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-audit-v52_desc');
+      },
+    },
+    {
+      code: 'finance-decision-v60',
+      get label() {
+        return i18n.t('finance.nav.finance-decision-v60');
+      },
+      labelKey: 'finance.nav.finance-decision-v60',
+      icon: 'Brain',
+      path: FINANCE_PATHS.decisionV60,
+      permission: 'finance:decision:read',
+      order: 18,
+      group: 'business',
+      showInSidebar: true,
+      get description() {
+        return i18n.t('finance.nav.finance-decision-v60_desc');
       },
     },
     {
@@ -926,6 +1245,21 @@ export const financeNavConfig: ModuleNavConfig = {
       showInTabs: true,
       get description() {
         return i18n.t('finance.nav.finance-reports_desc');
+      },
+    },
+    {
+      code: 'finance-report-subscriptions',
+      get label() {
+        return i18n.t('finance.nav.finance-report-subscriptions');
+      },
+      labelKey: 'finance.nav.finance-report-subscriptions',
+      icon: 'Bell',
+      path: FINANCE_PATHS.reportSubscriptions,
+      permission: 'finance:admin',
+      order: 3,
+      group: 'analytics',
+      get description() {
+        return i18n.t('finance.nav.finance-report-subscriptions_desc');
       },
     },
     {
@@ -1037,6 +1371,21 @@ export const financeNavConfig: ModuleNavConfig = {
       showInSidebar: false,
       get description() {
         return i18n.t('finance.nav.finance-consolidation-reports_desc');
+      },
+    },
+    {
+      code: 'finance-consolidation-internal-transactions',
+      get label() {
+        return i18n.t('finance.nav.finance-internal-transactions');
+      },
+      labelKey: 'finance.nav.finance-internal-transactions',
+      icon: 'ArrowLeftRight',
+      path: FINANCE_PATHS.consolidationInternalTransactions,
+      permission: 'finance:consolidation:read',
+      order: 5,
+      group: 'analytics',
+      get description() {
+        return i18n.t('finance.nav.finance-internal-transactions_desc');
       },
     },
     {

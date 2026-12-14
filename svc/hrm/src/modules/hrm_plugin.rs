@@ -2,13 +2,8 @@
 //!
 //! Implements the plugin interface protocol for integration with unified-core
 
-use axum::{
-    extract::{Extension, State},
-    routing::get,
-    Router,
-};
+use axum::{extract::State, routing::get, Router};
 use serde::{Deserialize, Serialize};
-use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 
 use crate::modules::ApiState;
@@ -44,7 +39,7 @@ pub struct PermissionDef {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["hrm:read"])),
-    path = "/api/plugins/info",
+    path = "/api/hrm/plugins/info",
     responses((status = 200, description = "get_plugin_info OK")),
     tag = "hrm_plugin"
 )]
@@ -112,18 +107,15 @@ pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["hrm:read"])),
-    path = "/api/plugins/health",
+    path = "/api/hrm/plugins/health",
     responses((status = 200, description = "plugin_health_check OK")),
     tag = "hrm_plugin"
 )]
-pub async fn plugin_health_check(
-    State(_state): State<ApiState>,
-    Extension(txn_arc): Extension<RlsTxnCell>,
-) -> ApiResponse<String> {
-    let mut guard = txn_arc.lock().await;
-    let txn = guard.as_mut().expect("rls txn missing");
+pub async fn plugin_health_check(State(state): State<ApiState>) -> ApiResponse<String> {
+    // 系统通道：健康探针不参与租户请求事务，直接走原始池（与 ApiState::system_pool 约定一致），
+    // 否则 BFF 聚合层没有 request-scope 的 RlsTxnCell 扩展，运行期报 Missing request extension → 500。
     let db_healthy = sqlx::query(only_own_schema_query!("hrm", "SELECT 1"))
-        .fetch_one(&mut **txn)
+        .fetch_one(&state.system_pool)
         .await
         .is_ok();
 
@@ -136,8 +128,8 @@ pub async fn plugin_health_check(
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
-        .route("/api/plugins/info", get(get_plugin_info))
-        .route("/api/plugins/health", get(plugin_health_check))
+        .route("/plugins/info", get(get_plugin_info))
+        .route("/plugins/health", get(plugin_health_check))
 }
 
 /// 启动时自动注册到统一核心

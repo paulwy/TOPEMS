@@ -1,15 +1,15 @@
 {
-  "exported_at": "2026-12-07T23:26:27Z",
-  "baseline_date": "2026-12-07",
+  "exported_at": "2026-12-13T09:23:24Z",
+  "baseline_date": "2026-12-13",
   "database": "topems_prod",
-  "ledger_max": "20261208190000",
-  "ledger_rows": 1111,
-  "source_host": "topems-prod",
-  "row_count": 19363,
-  "sha256": "8ca3820789fc55c0ac8504823f96daa50ad668ba0e2758e983107e703d21b20d",
+  "ledger_max": "20261213114426",
+  "ledger_rows": 1164,
+  "source_host": "local-socket",
+  "row_count": 19406,
+  "sha256": "a9e3216a1144441eaaef7a52a1504a03d725dc3afbf0d3d9bc1023af1e43b653",
   "max_age_days": 7,
   "generator": "scripts/ci/refresh-prod-cols.sh",
-  "generator_cmd": "bash scripts/ci/refresh-prod-cols.sh（PROD_SSH_HOST=topems-prod PROD_DB=topems_prod）",
+  "generator_cmd": "bash scripts/ci/refresh-prod-cols.sh（PROD_SSH_HOST=local-socket PROD_DB=topems_prod）",
   "server_version": "18.4(Homebrew)",
   "client_version": "psql (PostgreSQL) 18.4 (Homebrew)"
 }

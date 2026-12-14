@@ -167,7 +167,8 @@ pub fn build_business_router(state: &AppState, rls_pool: sqlx::PgPool) -> Router
         )
         .route(
             "/geodata",
-            axum::routing::get(modules::geodata::list_geodata),
+            axum::routing::get(modules::geodata::list_geodata)
+                .post(modules::geodata::create_geodata),
         )
         .route(
             "/geodata/{id}",
@@ -314,15 +315,13 @@ pub fn build_business_router(state: &AppState, rls_pool: sqlx::PgPool) -> Router
         )
         .route(
             "/geodata/upload",
-            axum::routing::post(modules::geodata::upload_geodata),
+            axum::routing::post(modules::geodata::upload_geodata)
+                .layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024)),
         )
         .route(
             "/geodata/{id}",
-            axum::routing::put(modules::geodata::update_geodata),
-        )
-        .route(
-            "/geodata/{id}",
-            axum::routing::delete(modules::geodata::delete_geodata),
+            axum::routing::put(modules::geodata::update_geodata)
+                .delete(modules::geodata::delete_geodata),
         )
         .route(
             "/geodata/{id}/convert",
@@ -386,7 +385,7 @@ pub fn build_business_router(state: &AppState, rls_pool: sqlx::PgPool) -> Router
         )
         .route(
             "/devices/register",
-            axum::routing::post(modules::device::register_device),
+            axum::routing::post(modules::device::register_device_by_path_alias),
         )
         .route(
             "/devices/{id}",

@@ -370,7 +370,7 @@ async fn update_settlement(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["pm:settlement:write"])),
+    security(("BearerAuth" = ["pm:write"])),
     path = "/settlements/{id}/approve",
     params(
 ("id" = String, Path, description = "id")

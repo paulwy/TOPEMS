@@ -99,7 +99,11 @@ pub async fn list_processes(
             let items: Vec<InspectionProcess> = data
                 .into_iter()
                 .map(|row| {
-                    let is_active: bool = row.get("is_active");
+                    let is_active: bool = row
+                        .try_get::<Option<bool>, _>("is_active")
+                        .ok()
+                        .flatten()
+                        .unwrap_or(false);
                     InspectionProcess {
                         id: row.get("id"),
                         tenant_id: row.get("tenant_id"),

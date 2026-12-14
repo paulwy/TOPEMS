@@ -12,118 +12,24 @@
 use serde_json::{Map, Value};
 use utoipa::OpenApi;
 
-/// 进程内 dashboard 模块（svc/server/src/modules/dashboard_module.rs）的契约文档。
+/// 进程内模块契约文档登记：真实 handler 上的 `#[utoipa::path]` 注解在此集中引用。
 ///
-/// 该模块直接挂 `/api/dashboard/*`，不走各域 crate，也没有 utoipa 注解；
-/// 这里用影子函数集中登记，避免这 3 条真实端点长期游离在契约之外。
+/// 覆盖 dashboard（进程内 trait 调用 finance）、平台模块（server/modules、server/ready）、
+/// 注册表 canary 配置、订阅模块与 search 尾斜杠别名。原 `_doc_*` 影子占位已全部迁到
+/// 真实 handler 上（2026-12-08）。
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
-    _doc_dashboard_financial_summary,
-    _doc_dashboard_account_balance,
-    _doc_dashboard_info,
-    _doc_server_modules,
-    _doc_communication_subscriptions_create,
-    _doc_canary_config,
-    _doc_bf_api_info_get,
-    _doc_bf_api_server_ready_get,
-    _doc_search_trailing_slash_get,
-    _doc_subscriptions_current_get,
-    _doc_subscriptions_id_cancel_post,
+    topems_server::modules::dashboard_module::financial_summary,
+    topems_server::modules::dashboard_module::account_balance,
+    topems_server::modules::dashboard_module::dashboard_info,
+    topems_server::platform_module::server_modules,
+    topems_server::platform_module::server_ready,
+    topems_server::registry::canary_config,
+    topems_server::modules::subscription_module::upsert_subscription,
+    topems_server::modules::subscription_module::get_current_subscription,
+    topems_server::modules::subscription_module::cancel_subscription,
 ))]
 struct DashboardDoc;
-
-#[utoipa::path(
-    get,
-    path = "/api/dashboard/financial-summary",
-    tag = "dashboard",
-    responses((status = 200, description = "总资产看板（进程内调用 finance AccountBalanceProvider）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_dashboard_financial_summary() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/dashboard/account/{code}",
-    tag = "dashboard",
-    params(("code" = String, Path, description = "科目编码")),
-    responses((status = 200, description = "指定科目余额（进程内调用）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_dashboard_account_balance() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/dashboard/info",
-    tag = "dashboard",
-    responses((status = 200, description = "进程内调用链路说明"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_dashboard_info() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/server/modules",
-    tag = "server",
-    responses((status = 200, description = "已注册模块清单与健康状态"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_server_modules() {}
-
-#[utoipa::path(
-    post,
-    path = "/api/subscriptions",
-    tag = "communication",
-    responses((status = 200, description = "创建订阅"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_communication_subscriptions_create() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/canary/config",
-    tag = "server",
-    responses((status = 200, description = "微前端灰度配置（当前返回空数组，前端期望裸数组）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_canary_config() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/info",
-    tag = "server",
-    responses((status = 200, description = "服务名与版本信息"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_bf_api_info_get() {}
-
-#[utoipa::path(
-    get,
-    path = "/api/server/ready",
-    tag = "server",
-    responses((status = 200, description = "就绪探针（依赖连通的模块清单）"), (status = 503, description = "依赖未就绪")),
-)]
-fn _doc_bf_api_server_ready_get() {}
-
-/// 文档用：GET /api/search/（与 /api/search 同一 handler 的尾斜杠别名）
-#[utoipa::path(
-    get,
-    path = "/api/search/",
-    tag = "search",
-    responses((status = 200, description = "全局检索（尾斜杠别名）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_search_trailing_slash_get() {}
-
-/// 文档用：GET /api/subscriptions/current
-#[utoipa::path(
-    get,
-    path = "/api/subscriptions/current",
-    tag = "communication",
-    responses((status = 200, description = "当前订阅与生效 tier（过期自动降级 free）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_subscriptions_current_get() {}
-
-/// 文档用：POST /api/subscriptions/{id}/cancel
-#[utoipa::path(
-    post,
-    path = "/api/subscriptions/{id}/cancel",
-    tag = "communication",
-    params(("id" = String, Path, description = "订阅 ID")),
-    responses((status = 200, description = "取消订阅"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_subscriptions_id_cancel_post() {}
 
 fn normalize_path(path: &str, domain: &str) -> String {
     // 已带完整前缀（/api/... 或非域路径如 /mcp）保留
@@ -141,6 +47,129 @@ fn normalize_path(path: &str, domain: &str) -> String {
     } else {
         // 相对路径：/projects/... → /api/pm/projects/...
         format!("/api/{domain}{path}")
+    }
+}
+
+static REFRESH_META: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn is_shadow_operation_id(s: &str) -> bool {
+    s.trim().is_empty() || s.contains("_doc_") || s.starts_with("_doc")
+}
+
+fn is_shadow_summary(s: &str) -> bool {
+    s.trim().is_empty() || s.starts_with("文档用：")
+}
+
+/// operationId 去重：OpenAPI 要求全局唯一，但同一 service 内不同模块常有同名 handler
+/// （`classify`/`generate`/`history` 等）。重名项统一改为 `<原 id>__<path 派生后缀>`，
+/// 仅在重名集合内生效，唯一 id 保持原样，避免无谓 churn。
+fn dedupe_operation_ids(paths: &mut Map<String, Value>) -> (usize, usize) {
+    use std::collections::{HashMap, HashSet};
+    let methods = [
+        "get", "post", "put", "delete", "patch", "head", "options", "trace",
+    ];
+    let mut owners: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for (path, ops) in paths.iter() {
+        if let Some(obj) = ops.as_object() {
+            for m in methods {
+                if let Some(op) = obj.get(m) {
+                    if let Some(id) = op.get("operationId").and_then(|v| v.as_str()) {
+                        owners
+                            .entry(id.to_string())
+                            .or_default()
+                            .push((path.clone(), m.to_string()));
+                    }
+                }
+            }
+        }
+    }
+    let dups: HashMap<String, Vec<(String, String)>> =
+        owners.into_iter().filter(|(_, v)| v.len() > 1).collect();
+    if dups.is_empty() {
+        return (0, 0);
+    }
+    // 固定顺序，保证多次生成结果稳定
+    let mut groups: Vec<(String, Vec<(String, String)>)> = dups.into_iter().collect();
+    groups.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut used: HashSet<String> = {
+        let mut h = HashSet::new();
+        for ops in paths.values() {
+            if let Some(obj) = ops.as_object() {
+                for m in methods {
+                    if let Some(id) = obj
+                        .get(m)
+                        .and_then(|o| o.get("operationId"))
+                        .and_then(|v| v.as_str())
+                    {
+                        if !id.is_empty() {
+                            h.insert(id.to_string());
+                        }
+                    }
+                }
+            }
+        }
+        h
+    };
+    let group_count = groups.len();
+    let mut renamed = 0usize;
+    for (orig, members) in groups {
+        let mut members = members;
+        members.sort();
+        for (path, method) in members {
+            let base_id = format!("{orig}__{}", path_slug(&path));
+            let mut candidate = base_id.clone();
+            let mut n = 2;
+            while used.contains(&candidate) {
+                candidate = format!("{base_id}_{n}");
+                n += 1;
+            }
+            used.insert(candidate.clone());
+            if let Some(op) = paths
+                .get_mut(&path)
+                .and_then(|v| v.as_object_mut())
+                .and_then(|o| o.get_mut(&method))
+            {
+                op["operationId"] = Value::String(candidate);
+                renamed += 1;
+            }
+        }
+    }
+    (group_count, renamed)
+}
+
+/// 路径派生后缀：/api/ai/documents/{id}/classify → ai_documents_by_id_classify
+fn path_slug(path: &str) -> String {
+    let mut s = path.trim_start_matches('/').to_string();
+    if let Some(rest) = s.strip_prefix("api/") {
+        s = rest.to_string();
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '{' => {
+                out.push_str("by_");
+                while let Some(&n) = chars.peek() {
+                    if n == '}' {
+                        chars.next();
+                        break;
+                    }
+                    let n = chars.next().unwrap();
+                    if n.is_ascii_alphanumeric() {
+                        out.push(n);
+                    }
+                }
+            }
+            '/' | '-' | '.' => out.push('_'),
+            _ if c.is_ascii_alphanumeric() => out.push(c),
+            _ => out.push('_'),
+        }
+    }
+    let trimmed = out.trim_matches('_').to_string();
+    if trimmed.is_empty() {
+        "root".to_string()
+    } else {
+        trimmed
     }
 }
 
@@ -166,6 +195,33 @@ fn merge_paths(
                                         existing
                                             .entry("requestBody".to_string())
                                             .or_insert_with(|| rb.clone());
+                                    }
+                                    if REFRESH_META.load(std::sync::atomic::Ordering::Relaxed) {
+                                        // 仅替换"影子/空"operationId，保持既有手工/历史命名稳定
+                                        let cur_oid = existing
+                                            .get("operationId")
+                                            .and_then(|v| v.as_str())
+                                            .unwrap_or("");
+                                        if is_shadow_operation_id(cur_oid) {
+                                            if let Some(oid) = op.get("operationId") {
+                                                existing
+                                                    .insert("operationId".to_string(), oid.clone());
+                                            }
+                                        }
+                                        if let Some(sum) =
+                                            op.get("summary").and_then(|v| v.as_str())
+                                        {
+                                            let cur = existing
+                                                .get("summary")
+                                                .and_then(|v| v.as_str())
+                                                .unwrap_or("");
+                                            if is_shadow_summary(cur) && !is_shadow_summary(sum) {
+                                                existing.insert(
+                                                    "summary".to_string(),
+                                                    Value::String(sum.to_string()),
+                                                );
+                                            }
+                                        }
                                     }
                                 }
                                 _ => {
@@ -393,6 +449,14 @@ fn main() {
     // （legacy 清单一律保留，不会误删真实但未注解的端点）。
     let args: Vec<String> = std::env::args().skip(1).collect();
     let prune = !args.iter().any(|a| a == "--no-prune");
+    // --refresh-meta：base 已有 method 的 operationId 用注解覆盖；summary 仅在
+    // base 为空或仍是「文档用：」影子模板时替换，保留人工精选描述。
+    // --no-dedupe-operation-ids：关闭 operationId 去重（默认开启，OpenAPI 要求全局唯一）
+    let dedupe = !args.iter().any(|a| a == "--no-dedupe-operation-ids");
+    REFRESH_META.store(
+        args.iter().any(|a| a == "--refresh-meta"),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     let legacy = load_legacy();
     let out_path = args
         .iter()
@@ -675,6 +739,12 @@ fn main() {
         }
     }
 
+    if dedupe {
+        let (groups, renamed) = dedupe_operation_ids(&mut merged_paths);
+        if renamed > 0 {
+            println!("operationId 去重：{groups} 组同名、{renamed} 个端点已改为路径派生 id");
+        }
+    }
     merged["paths"] = Value::Object(merged_paths);
     merged["components"] = Value::Object(merged_components);
 

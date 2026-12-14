@@ -13,6 +13,10 @@ WHERE status='A'` 这种语句就是一条现成的迁移边。本脚本把这�
   初始值    INSERT INTO 里该列的字面量（按列名定位，不靠位置猜）
   迁移边    UPDATE ... SET col='B' 的窗口内，WHERE 里同一列的 col='A'  → A→B
   判断点    代码里 `col == "x"` / `col = 'x'` 的比较处，说明该值有分支语义
+
+引用只写「文件 + 函数名」，不写行号：行号会随任意一次编辑漂移，`--check` 逐字比对
+会让这份生成文档在每次批量改动后都假红一次（2026-12 的 90+ 批收口期间反复触发）。
+`fn()` 名足够 grep 到落点。
   孤立值    enum 里声明了，但既没有写入边、也没被判断过
 
 孤立值最值得看：声明了却从来没被写、也没被读的值，多半是设计期的遗留。
@@ -156,6 +160,41 @@ def set_clause_assignments(body: str) -> list[tuple[str, str]]:
     return out
 
 
+def placeholder_index(v: str) -> int | None:
+    """`$6` → 6；不是占位符返回 None。"""
+    m = re.fullmatch(r'\$\s*(\d+)', v.strip())
+    return int(m.group(1)) if m else None
+
+
+def bind_exprs_after(text: str, pos: int) -> list[str]:
+    """从 pos 起按出现顺序取 `.bind(<expr>)` 的表达式（按括号配平截取）。"""
+    out: list[str] = []
+    for m in re.finditer(r'\.bind\s*\(', text[pos:]):
+        start = pos + m.end() - 1
+        depth, i = 0, start
+        while i < len(text):
+            ch = text[i]
+            if ch == '(':
+                depth += 1
+            elif ch == ')':
+                depth -= 1
+                if depth == 0:
+                    break
+            i += 1
+        out.append(text[start + 1:i])
+    return out
+
+
+def bind_default_literal(expr: str) -> str | None:
+    """`req.status.as_deref().unwrap_or("planning")` → planning。
+
+    只认「列默认值被 unwrap_or 挪出 SQL 字面量」这一种写法。`unwrap_or_else`、
+    变量/常量引用、三元表达式一律不猜——宁可漏判，也不把不相关的默认值算到这一列头上。
+    """
+    m = re.search(r'unwrap_or\s*\(\s*(?:Some\s*\(\s*)?["\']([a-z_][a-z_0-9]*)["\']', expr)
+    return m.group(1) if m else None
+
+
 def scan_column(full: str, col: str, src: dict[str, str], real: str | None = None) -> dict:
     """在「包含该表的 SQL 字面量」内部取证据。
 
@@ -195,6 +234,17 @@ def scan_column(full: str, col: str, src: dict[str, str], real: str | None = Non
                     v = unquote(vals[cols.index(col.lower())])
                     if v is not None:
                         ins.append((path, ln, fn, v))
+                    else:
+                        # 该列是 $n 占位符时，真正的默认值可能挪到了 Rust 侧的 bind 表达式里：
+                        #   .bind(req.status.as_deref().unwrap_or("planning"))
+                        # 只认 unwrap_or 里的字面量，不猜 ENUM / 常量数组（那部分由 status-evidence 提供）。
+                        ph = placeholder_index(vals[cols.index(col.lower())])
+                        if ph is not None:
+                            binds = bind_exprs_after(text, sm.start())
+                            if 0 < ph <= len(binds):
+                                lit = bind_default_literal(binds[ph - 1])
+                                if lit is not None:
+                                    ins.append((path, ln, fn, lit))
 
             assigns = set_clause_assignments(body)
             to = next((v for lhs, v in assigns if lhs == col.lower()), None)
@@ -326,12 +376,12 @@ def build() -> tuple[str, dict]:
         if sc['insert']:
             L += ['', '初始值：']
             for p, ln, fn, v in sc['insert']:
-                L.append(f'- `{v}` ← `{p}:{ln}` · `{fn}()`')
+                L.append(f'- `{v}` ← `{p}` · `{fn}()`')
         if sc['edges']:
             L += ['', '迁移边：']
             for p, ln, fn, a, b in sc['edges']:
                 arrow = '任意 →' if a == '*' else f'{a} →'
-                L.append(f'- {arrow} `{b}` ← `{p}:{ln}` · `{fn}()`')
+                L.append(f'- {arrow} `{b}` ← `{p}` · `{fn}()`')
         if sc['checks']:
             vs = list(dict.fromkeys(v for _, _, _, v in sc['checks']))
             L += ['', '被判断过（说明有分支语义）：' + '、'.join(f'`{v}`' for v in vs)]
@@ -353,7 +403,7 @@ def build() -> tuple[str, dict]:
         'columns': [
             {'key': r['key'], 'tier': r['tier'], 'values': r['values'],
              'insert_values': [v for _, _, _, v in r['scan']['insert']],
-             'edges': [{'from': a, 'to': b, 'where': f'{p}:{ln}', 'fn': fn}
+             'edges': [{'from': a, 'to': b, 'where': p, 'fn': fn}
                        for p, ln, fn, a, b in r['scan']['edges']],
              'read_values': sorted({v for _, _, _, v in r['scan']['checks']})}
             for r in rows

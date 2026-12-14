@@ -11,30 +11,46 @@ name: Glossary Gate
 #
 # 注意：刻意不加 paths-ignore / paths 过滤 —— required 检查必须在每个 PR 上
 # 都产出结论，被路径过滤跳过就会出现"永远 pending"的死锁。
+#
+# [K37] 2026-12-11：main/develop 的 push 不再触发。这是 required 检查，PR 上
+# 已经产出结论（分支保护要求 PR 绿才可合），main 再跑一遍只占槽不产生「阻止
+# 合并」价值——实测队列里 10 条 main 上的 Glossary Gate 在排队，最老的排了
+# 数小时。PR 侧行为完全不变；标签 push（v*）仍跑，发布前保留独立校验。
+# tips：改这里不影响分支保护里登记的 context 名（仍由 PR 运行提供）。
 # ────────────────────────────────────────────────────────────────────────────
 
 on:
   pull_request:
     branches: [main, develop]
   push:
-    branches: [main, develop]
+    tags: ['v*']
   workflow_dispatch:
 
-# 同一 ref 上新的推送取消旧的一次（门禁只关心最新提交）
+# PR 上同一分支新的推送取消旧的一次（门禁只关心最新提交）；
+# [K32] push 改按 sha 分组且不取消——按 ref 分组时 main 每次推送都会把上一条在跑的
+# 门禁取消（2026-12-10 实测 30 条 cancelled），main 上这条门禁长期没有结论。
 concurrency:
-  group: glossary-gate-${{ github.ref }}
-  cancel-in-progress: true
+  # [K42] 2026-12-11：push 从按 sha 改为按 ref，同 ref 只留最新（顶掉排队中的那条，不掐 running）。
+  group: glossary-gate-${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 env:
-  NODE_VERSION: '22'
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+  # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
+  # NODE_MIRROR 环境变量自 setup-node v4 起已不再读取，别再用。
+  # 网络：git 传输由宿主侧 shim 负责（局域网只读镜像 → 代理兜底），workflow 不再注入镜像地址。
+  # 钉精确版本：自托管 runner toolcache 已有 22.23.5，写 '22' 会触发 manifest 探测 + 冷缓存下载
+  NODE_VERSION: '22.23.5'
 
 jobs:
   glossary-gate:
     name: Glossary Gate
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci"]') }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -46,6 +62,7 @@ jobs:
       # 本就不需要任何包管理器缓存）。
       - uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 

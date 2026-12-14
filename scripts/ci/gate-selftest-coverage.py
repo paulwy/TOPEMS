@@ -85,6 +85,19 @@ ORPHAN_EXCLUDE = {
         "迁移投放前闸门，需 --check-file <迁移文件> 显式入口，不适合常规 CI",
     "scripts/ci/check-openapi-routes-runtime.cjs":
         "运行时校验，需起服务 + 活 DSN（语义 404 / 405 才能被发现），不进静态门禁",
+    "scripts/ci/check-api-call-sites.mjs":
+        "人工 triage 工具：产出 docs/design/fe-api-unused-methods-triage.md 的"
+        "「导出面无人用」清单，无判定阈值；硬接进门禁只会造出恒绿假门禁（#911）",
+    "scripts/ci/check-rls-grant-replay.sh":
+        "RLS 授权链 A/B 重放需真实迁移库与 app.rls_system 系统通道，由夜间门禁 "
+        "run-nightly-gates.sh 与手动 apply-forward 流程执行，不进静态 push/CI",
+    "scripts/ci/check-prod-ledger-drift.py":
+        "生产账本与 SQL 字节的只读漂移审计，需 prod 只读 ssh 通道或离线 ledger 快照"
+        "（--ledger-json），发布前手动执行，不进静态 push/CI",
+    "scripts/ci/check-merge-protection.mjs":
+        "分支保护设置核对（enforce_admins / required contexts），只有 admin 身份的 token 才读得到；"
+        "CI 的 GITHUB_TOKEN 读该接口恒 404，硬接只会造出恒 SKIP 的假门禁。"
+        "执行点是本地 scripts/dev/preflight.sh（改 pr-merge / 本脚本时自动跑）与人工巡检（K59）",
 }
 
 

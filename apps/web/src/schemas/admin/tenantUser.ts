@@ -1,5 +1,5 @@
 import React from 'react';
-import { Chip, Avatar, Box, Typography, FormControl, Select, MenuItem } from '@mui/material';
+import { Chip, Avatar, Box, Typography } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
@@ -49,28 +49,17 @@ function renderMemberCell(row: Record<string, unknown>) {
   });
 }
 
+/**
+ * 角色列只读展示：这里是列表单元格，不承载交互。
+ * 真实改角色走 `tenantApi.updateMemberRole`（TenantMembersTab 的 adapter.update），
+ * 原先的内联 Select 的 onChange 是空函数，点了会静默无效，故改为 Chip。
+ */
 function renderRoleCell(row: Record<string, unknown>) {
   const role = String(row.role ?? 'member');
-  return React.createElement(FormControl, {
+  return React.createElement(Chip, {
+    label: roleLabels[role] || role,
     size: 'small',
-    sx: { minWidth: 100 },
-    children: React.createElement(Select, {
-      value: role,
-      size: 'small',
-      onChange: () => {},
-      children: [
-        React.createElement(MenuItem, { value: 'owner', children: i18n.t('admin.tenant_user.k7') }),
-        React.createElement(MenuItem, { value: 'admin', children: i18n.t('admin.tenant_user.k8') }),
-        React.createElement(MenuItem, {
-          value: 'member',
-          children: i18n.t('admin.tenant_user.k9'),
-        }),
-        React.createElement(MenuItem, {
-          value: 'guest',
-          children: i18n.t('admin.tenant_user.k10'),
-        }),
-      ],
-    }),
+    variant: 'outlined',
   });
 }
 

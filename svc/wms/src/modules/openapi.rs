@@ -80,6 +80,10 @@ pub struct OutboundOrder {
         crate::modules::inventory::get_turnover,
         crate::modules::inventory::get_value_by_warehouse,
         crate::modules::inventory_alert::list_alerts,
+        crate::modules::inventory_alert::list_alerts_short_alias,
+        crate::modules::inventory_alert::alert_statistics_short_alias,
+        crate::modules::inventory_alert::get_alert_short_alias,
+        crate::modules::inventory_alert::acknowledge_alert_short_alias,
         crate::modules::inventory_alert::get_alert,
         crate::modules::inventory_alert::acknowledge_alert,
         crate::modules::inventory_alert::get_alert_statistics,
@@ -295,10 +299,6 @@ pub struct OutboundOrder {
         crate::modules::smart_replenishment::suggestions::compute_replenishment,
         crate::modules::smart_replenishment::suggestions::confirm_suggestion,
         crate::modules::smart_replenishment::suggestions::get_statistics,
-        crate::modules::openapi::_doc_api_wms_alerts_get,
-        crate::modules::openapi::_doc_api_wms_alerts_statistics_get,
-        crate::modules::openapi::_doc_api_wms_alerts_id_get,
-        crate::modules::openapi::_doc_api_wms_alerts_id_acknowledge_post,
 ),
     components(
         schemas(
@@ -528,43 +528,3 @@ mod tests {
         assert!(json["customer_id"].is_null());
     }
 }
-
-/// 文档用：GET /api/wms/alerts（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["wms:read"])),
-    path = "/api/wms/alerts",
-    tag = "wms",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_wms_alerts_get() {}
-
-/// 文档用：GET /api/wms/alerts/statistics（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["wms:read"])),
-    path = "/api/wms/alerts/statistics",
-    tag = "wms",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_wms_alerts_statistics_get() {}
-
-/// 文档用：GET /api/wms/alerts/{id}（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["wms:read"])),
-    path = "/api/wms/alerts/{id}",
-    tag = "wms",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_wms_alerts_id_get() {}
-
-/// 文档用：POST /api/wms/alerts/{id}/acknowledge（别名/兼容路径，handler 已另行声明）
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["wms:read"])),
-    path = "/api/wms/alerts/{id}/acknowledge",
-    tag = "wms",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_wms_alerts_id_acknowledge_post() {}

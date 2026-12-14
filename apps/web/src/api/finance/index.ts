@@ -12,17 +12,19 @@ import { expenseLimitApi } from './expenseLimit';
 import { cashFlowApi } from './cashFlow';
 import { voucherTemplateApi } from './voucherTemplate';
 import { auxAccountApi } from './auxAccount';
-import { settlementCenterApi } from './settlementCenter';
 import { expenseApi } from './expense';
 import { budgetApi } from './budget';
 import { reconciliationApi } from './reconciliation';
 import { riskV54Api } from './riskV54';
+import { treasuryV58Api } from './treasuryV58';
+import { settlementV55Api } from './settlementV55';
+import { riskV59Api } from './riskV59';
 import { taxApi } from './tax';
 import { currencyApi } from './currency';
 import { openingBalanceApi } from './openingBalance';
-import { bankAccountApi } from './bankAccount';
 import { prepaymentApi } from './prepayment';
 import { refundApi } from './refund';
+import { reportSubscriptionApi } from './reportSubscription';
 
 export { accountApi } from './account';
 // 客户财务（原 api/crmFinance，2026-11-30 并入；实际打 finance 服务）
@@ -40,6 +42,9 @@ export { cashFlowApi } from './cashFlow';
 export { expenseApi } from './expense';
 export { budgetApi } from './budget';
 export { taxApi } from './tax';
+export { treasuryV58Api } from './treasuryV58';
+export { settlementV55Api } from './settlementV55';
+export { riskV59Api } from './riskV59';
 export { accountingSubjectApi } from './accountingSubject';
 export { openingBalanceApi } from './openingBalance';
 export { bankAccountApi } from './bankAccount';
@@ -55,6 +60,16 @@ export type {
   PrepaymentReconcileCustomer,
 } from './prepayment';
 export { refundApi } from './refund';
+export { reportSubscriptionApi } from './reportSubscription';
+export type {
+  ReportSubscription,
+  ReportSubscriptionPage,
+  ReportSubscriptionQuery,
+  ReportSubscriptionInput,
+  ReportSubscriptionType,
+  ReportSubscriptionFrequency,
+  ReportSubscriptionFormat,
+} from './reportSubscription';
 export type {
   RefundRecord,
   RefundStatus,
@@ -75,7 +90,13 @@ export { auxAccountApi } from './auxAccount';
 // types.ts 的 Budget 为展示模型（id/status 必填），页面数据流以 API 模型为准。
 // ============================================================================
 export type { Budget, BudgetItem } from './budget';
-export type { AccountingSubject, FinancialVoucher, VoucherItemRequest, AuxAccount } from './types';
+export type {
+  AccountingSubject,
+  FinancialVoucher,
+  VoucherItemRequest,
+  AuxAccount,
+  CashFlowItem,
+} from './types';
 
 export type {
   VoucherEntry,
@@ -112,16 +133,19 @@ export const financeApi = {
   cashFlow: cashFlowApi,
   voucherTemplate: voucherTemplateApi,
   auxAccount: auxAccountApi,
-  settlementCenter: settlementCenterApi,
   expense: expenseApi,
   budget: budgetApi,
   reconciliation: reconciliationApi,
   riskV54: riskV54Api,
+  treasuryV58: treasuryV58Api,
+  settlementV55: settlementV55Api,
+  riskV59: riskV59Api,
   tax: taxApi,
   currency: currencyApi,
   openingBalance: openingBalanceApi,
   prepayment: prepaymentApi,
   refund: refundApi,
+  reportSubscription: reportSubscriptionApi,
 
   async getDashboard(): Promise<ApiResponse<FinanceDashboardStats>> {
     return apiClient.finance.get<FinanceDashboardStats>('/dashboard');

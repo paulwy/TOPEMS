@@ -2,6 +2,7 @@ import React from 'react';
 import { Chip, LinearProgress, Stack, Typography } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { projectApi } from '@/api/rd';
 
 const STATUS_COLOR_MAP: Record<string, 'default' | 'primary' | 'success' | 'warning' | 'error'> = {
   pending: 'default',
@@ -232,4 +233,19 @@ export const projectSchema: EntitySchema = {
   detailTitle: i18n.t('rd.project.k46'),
 
   actions: ['create', 'edit', 'detail', 'delete'],
+
+  // 导出：走后端 GET /projects/export（csv::Writer 全量项目），前端落文件
+  exportConfig: {
+    enabled: true,
+    fileName: 'rd-projects.csv',
+    onExport: async () => {
+      const blob = await projectApi.exportProjects();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `rd-projects-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    },
+  },
 };

@@ -22,6 +22,7 @@ import PoHealthSupplierScorecardDialog from '@/components/scm/PoHealthSupplierSc
 import type { FollowupBoard, FollowupRow } from '@/api/scm/poHealthFollowup';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import { ownerLabel } from '@/components/scm/poHealthOwner';
 
 interface PoHealthFollowupDialogProps {
   open: boolean;
@@ -316,7 +317,7 @@ export default function PoHealthFollowupDialog({ open, onClose }: PoHealthFollow
                         variant='caption'
                         color='text.secondary'
                       >
-                        {row.ownerName}
+                        {ownerLabel(row.ownerName, t('scm.po_health_owner.unassigned_label'))}
                         {row.poNo ? ` · ${row.poNo}` : ''}
                         {` · ${t('scm.po_health_followup.k20', { date: row.dueDate })}`}
                         {row.status !== 'done' ? ` · ${daysText(row)}` : ''}

@@ -1,31 +1,4 @@
 {
-  "help_center_page": {
-    "employee_manage_attendance_hr": "Employee management, attendance, leave, and other HR functions",
-    "voucher_report_budget_finance": "Vouchers, reports, budgets, and other financial functions",
-    "": "Bug Fixes",
-    "home": "Home Overview",
-    "info_set": "Profile Settings",
-    "employee_process": "Employee Onboarding",
-    "attendance": "Attendance Guide",
-    "request_process": "Leave Application",
-    "finance_manage": "Financial Management",
-    "voucher": "Voucher Entry",
-    "report": "Optimized report export performance",
-    "budget_manage": "Budget Management",
-    "process": "Flow Monitoring",
-    "process_set": "Flow design, approval operations, delegation settings",
-    "stats": "Approval Statistics",
-    "manage": "Data security, permission management, audit logs",
-    "request": "Permission Request",
-    "ai": "AI Q&A",
-    "document_analytics": "Document Analysis",
-    "attendance_stats_bug": "Fixed attendance statistics bug",
-    "faqlist_fail": "Failed to get FAQ list:",
-    "loading_fail": "Load failed",
-    "loading_faqlist": "Unable to load FAQ list",
-    "list_fail": "Failed to get guide list:",
-    "loading_list": "Unable to load guide list"
-  },
   "help": {
     "help_center_page": {
       "hr_8": "Employee management, attendance, leave, and other HR functions",
@@ -99,25 +72,6 @@
       "k10": "Having Issues"
     },
     "help_center": "Help Center"
-  },
-  "faq_page": {
-    "": "Human Resources",
-    "process": "Approval Flow",
-    "finance_manage": "Financial Management",
-    "set": "System Settings",
-    "faqlist_fail": "Failed to get FAQ list:",
-    "loading_fail": "Load failed",
-    "loading_faqlist": "Unable to load FAQ list",
-    "faq_fail": "Failed to get FAQ categories:"
-  },
-  "guide_page": {
-    "": "Review Course",
-    "high": "Expert Tips",
-    "list_fail": "Failed to get guide list:",
-    "loading_fail": "Load failed",
-    "loading_list": "Unable to load guide list",
-    "fail": "Failed to get guide categories:",
-    "start": "Start Learning"
   },
   "help_center.guide": "User Guide",
   "help.guide_page.sequence_tip": "Recommended learning order: Beginner → Intermediate → Advanced"

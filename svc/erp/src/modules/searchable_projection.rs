@@ -59,19 +59,34 @@ async fn fetch_snapshot_with_tenant(
             Ok(match row {
                 Some(r) => {
                     let snap = Snapshot {
-                        company_id: r.try_get::<Uuid, _>("group_company_id").ok(),
-                        name: r.try_get::<String, _>("name").ok(),
-                        contact_person: r.try_get::<String, _>("contact_person").ok(),
-                        contact_phone: r.try_get::<String, _>("contact_phone").ok(),
-                        email: r.try_get::<String, _>("email").ok(),
-                        address: r.try_get::<String, _>("address").ok(),
-                        status: r.try_get::<String, _>("status").ok(),
+                        company_id: r
+                            .try_get::<Option<Uuid>, _>("group_company_id")
+                            .ok()
+                            .flatten(),
+                        name: r.try_get::<Option<String>, _>("name").ok().flatten(),
+                        contact_person: r
+                            .try_get::<Option<String>, _>("contact_person")
+                            .ok()
+                            .flatten(),
+                        contact_phone: r
+                            .try_get::<Option<String>, _>("contact_phone")
+                            .ok()
+                            .flatten(),
+                        email: r.try_get::<Option<String>, _>("email").ok().flatten(),
+                        address: r.try_get::<Option<String>, _>("address").ok().flatten(),
+                        status: r.try_get::<Option<String>, _>("status").ok().flatten(),
                         remark: None,
                         category: None,
                         credit_rating: None,
-                        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+                        updated_at: r
+                            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                            .ok()
+                            .flatten(),
                     };
-                    (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
+                    (
+                        Some(snap),
+                        r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+                    )
                 }
                 None => (None, None),
             })
@@ -94,19 +109,25 @@ async fn fetch_snapshot_with_tenant(
             Ok(match row {
                 Some(r) => {
                     let snap = Snapshot {
-                        company_id: r.try_get::<Uuid, _>("company_id").ok(),
-                        name: r.try_get::<String, _>("order_no").ok(),
+                        company_id: r.try_get::<Option<Uuid>, _>("company_id").ok().flatten(),
+                        name: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
                         contact_person: None,
                         contact_phone: None,
                         email: None,
                         address: None,
-                        status: r.try_get::<String, _>("status").ok(),
-                        remark: r.try_get::<String, _>("remark").ok(),
+                        status: r.try_get::<Option<String>, _>("status").ok().flatten(),
+                        remark: r.try_get::<Option<String>, _>("remark").ok().flatten(),
                         category: None,
                         credit_rating: None,
-                        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+                        updated_at: r
+                            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                            .ok()
+                            .flatten(),
                     };
-                    (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
+                    (
+                        Some(snap),
+                        r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+                    )
                 }
                 None => (None, None),
             })
@@ -127,18 +148,27 @@ async fn fetch_snapshot_with_tenant(
                 Some(r) => {
                     let snap = Snapshot {
                         company_id: None,
-                        name: r.try_get::<String, _>("name").ok(),
-                        contact_person: r.try_get::<String, _>("code").ok(),
+                        name: r.try_get::<Option<String>, _>("name").ok().flatten(),
+                        contact_person: r.try_get::<Option<String>, _>("code").ok().flatten(),
                         contact_phone: None,
                         email: None,
-                        address: r.try_get::<String, _>("specification").ok(),
-                        status: r.try_get::<String, _>("status").ok(),
-                        remark: r.try_get::<String, _>("description").ok(),
+                        address: r
+                            .try_get::<Option<String>, _>("specification")
+                            .ok()
+                            .flatten(),
+                        status: r.try_get::<Option<String>, _>("status").ok().flatten(),
+                        remark: r.try_get::<Option<String>, _>("description").ok().flatten(),
                         category: None,
                         credit_rating: None,
-                        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+                        updated_at: r
+                            .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                            .ok()
+                            .flatten(),
                     };
-                    (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
+                    (
+                        Some(snap),
+                        r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+                    )
                 }
                 None => (None, None),
             })
@@ -267,15 +297,41 @@ pub async fn retry_due_events(db: &PgPool, publisher: &Option<Arc<EventPublisher
 // 未发事件"造成的差距。不占用事件流，幂等可重复调用。
 
 use axum::extract::State;
+use axum::Extension;
+use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
 
 /// GET /internal/searchable-snapshot —— 返回全部可搜索实体当前快照（upsert）。
 /// 供 search 启动 backfill；返回扁平列表，每项即一条 SearchableEntityChangedPayload。
+///
+/// 跨租户系统只读通道：仅服务间身份（search backfill 服务令牌）或超级管理员可访问。
+/// 普通 erp 模块用户即使持有 erp:read，也不得经此 system_pool 通道拉取全租户快照。
+// 文档注解迁移：原 _doc_internal_searchable_snapshot_get 影子
+#[utoipa::path(
+    get,
+    path = "/api/erp/internal/searchable-snapshot",
+    tag = "ERP",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
 pub async fn searchable_snapshot(
     State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<SearchableEntityChangedPayload>> {
+    if !claims.is_superuser && !topems_shared_auth::service::is_service_claims(&claims) {
+        tracing::warn!(
+            user = %claims.username,
+            "[erp] searchable-snapshot 拒绝非服务/非超管身份访问跨租户快照"
+        );
+        return ApiResponse::forbidden("搜索快照仅允许服务间回填身份或超级管理员访问");
+    }
     // 内部 backfill 入口没有请求租户，需要全量快照：显式系统只读通道。
     let scoped_db = topems_shared_db::scope::Db::new(state.system_pool.clone(), "public, shared");
     let mut scope = match scoped_db.scope_read_system().await {
@@ -309,19 +365,31 @@ pub async fn searchable_snapshot(
         out.push(SearchableEntityChangedPayload {
             entity_type: "customer".to_string(),
             entity_id,
-            tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
-            company_id: r.try_get::<Uuid, _>("group_company_id").ok(),
+            tenant_id: r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+            company_id: r
+                .try_get::<Option<Uuid>, _>("group_company_id")
+                .ok()
+                .flatten(),
             op: "upsert".to_string(),
-            name: r.try_get::<String, _>("name").ok(),
-            contact_person: r.try_get::<String, _>("contact_person").ok(),
-            contact_phone: r.try_get::<String, _>("contact_phone").ok(),
-            email: r.try_get::<String, _>("email").ok(),
-            address: r.try_get::<String, _>("address").ok(),
-            status: r.try_get::<String, _>("status").ok(),
+            name: r.try_get::<Option<String>, _>("name").ok().flatten(),
+            contact_person: r
+                .try_get::<Option<String>, _>("contact_person")
+                .ok()
+                .flatten(),
+            contact_phone: r
+                .try_get::<Option<String>, _>("contact_phone")
+                .ok()
+                .flatten(),
+            email: r.try_get::<Option<String>, _>("email").ok().flatten(),
+            address: r.try_get::<Option<String>, _>("address").ok().flatten(),
+            status: r.try_get::<Option<String>, _>("status").ok().flatten(),
             remark: None,
             category: None,
             credit_rating: None,
-            source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+            source_updated_at: r
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         });
     }
 
@@ -347,19 +415,22 @@ pub async fn searchable_snapshot(
         out.push(SearchableEntityChangedPayload {
             entity_type: "sales_order".to_string(),
             entity_id,
-            tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
-            company_id: r.try_get::<Uuid, _>("company_id").ok(),
+            tenant_id: r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+            company_id: r.try_get::<Option<Uuid>, _>("company_id").ok().flatten(),
             op: "upsert".to_string(),
-            name: r.try_get::<String, _>("order_no").ok(),
+            name: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
             contact_person: None,
             contact_phone: None,
             email: None,
             address: None,
-            status: r.try_get::<String, _>("status").ok(),
-            remark: r.try_get::<String, _>("remark").ok(),
+            status: r.try_get::<Option<String>, _>("status").ok().flatten(),
+            remark: r.try_get::<Option<String>, _>("remark").ok().flatten(),
             category: None,
             credit_rating: None,
-            source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+            source_updated_at: r
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         });
     }
 
@@ -385,19 +456,22 @@ pub async fn searchable_snapshot(
         out.push(SearchableEntityChangedPayload {
             entity_type: "purchase_order".to_string(),
             entity_id,
-            tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
-            company_id: r.try_get::<Uuid, _>("company_id").ok(),
+            tenant_id: r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
+            company_id: r.try_get::<Option<Uuid>, _>("company_id").ok().flatten(),
             op: "upsert".to_string(),
-            name: r.try_get::<String, _>("order_no").ok(),
+            name: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
             contact_person: None,
             contact_phone: None,
             email: None,
             address: None,
-            status: r.try_get::<String, _>("status").ok(),
-            remark: r.try_get::<String, _>("remark").ok(),
+            status: r.try_get::<Option<String>, _>("status").ok().flatten(),
+            remark: r.try_get::<Option<String>, _>("remark").ok().flatten(),
             category: None,
             credit_rating: None,
-            source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+            source_updated_at: r
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         });
     }
 
@@ -423,19 +497,25 @@ pub async fn searchable_snapshot(
         out.push(SearchableEntityChangedPayload {
             entity_type: "material".to_string(),
             entity_id,
-            tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
+            tenant_id: r.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
             company_id: None,
             op: "upsert".to_string(),
-            name: r.try_get::<String, _>("name").ok(),
-            contact_person: r.try_get::<String, _>("code").ok(),
+            name: r.try_get::<Option<String>, _>("name").ok().flatten(),
+            contact_person: r.try_get::<Option<String>, _>("code").ok().flatten(),
             contact_phone: None,
             email: None,
-            address: r.try_get::<String, _>("specification").ok(),
-            status: r.try_get::<String, _>("status").ok(),
-            remark: r.try_get::<String, _>("description").ok(),
+            address: r
+                .try_get::<Option<String>, _>("specification")
+                .ok()
+                .flatten(),
+            status: r.try_get::<Option<String>, _>("status").ok().flatten(),
+            remark: r.try_get::<Option<String>, _>("description").ok().flatten(),
             category: None,
             credit_rating: None,
-            source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+            source_updated_at: r
+                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                .ok()
+                .flatten(),
         });
     }
 

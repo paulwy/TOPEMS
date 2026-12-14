@@ -58,7 +58,7 @@ pub struct MobileSyncFailedItem {
     post,
     security(("BearerAuth" = ["mobile:offline:write"])),
     path = "/offline/records",
-    responses((status = 200, description = "sync_records OK")),
+    responses((status = 500, description = "Internal server error"), (status = 200, description = "sync_records OK")),
     tag = "offline_records"
 )]
 pub async fn sync_records(
@@ -135,7 +135,12 @@ pub async fn sync_records(
             ApiResponse::success(response, "部分同步成功")
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("同步离线记录事务提交失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal(
+            "同步离线记录事务提交失败".to_string(),
+        ));
+    }
     __mobile_response
 }
 
@@ -190,9 +195,9 @@ pub async fn get_pending_records(
                             "module": row.get::<String, _>("module"),
                             "action": row.get::<String, _>("action"),
                             "data": row.get::<serde_json::Value, _>("data"),
-                            "status": row.get::<String, _>("status"),
-                            "retry_count": row.get::<i32, _>("retry_count"),
-                            "max_retries": row.get::<i32, _>("max_retries"),
+                            "status": row.get::<Option<String>, _>("status"),
+                            "retry_count": row.get::<Option<i32>, _>("retry_count"),
+                            "max_retries": row.get::<Option<i32>, _>("max_retries"),
                             "error_message": row.get::<Option<String>, _>("error_message"),
                             "created_at": row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
                             "updated_at": row.get::<chrono::DateTime<chrono::Utc>, _>("updated_at"),
@@ -207,7 +212,9 @@ pub async fn get_pending_records(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!("查询待同步记录读事务提交失败: {}", e);
+    }
     __mobile_response
 }
 
@@ -216,7 +223,7 @@ pub async fn get_pending_records(
     post,
     security(("BearerAuth" = ["mobile:offline:write"])),
     path = "/offline/records/{record_id}/synced",
-    responses((status = 200, description = "mark_synced OK")),
+    responses((status = 500, description = "Internal server error"), (status = 200, description = "mark_synced OK")),
     tag = "offline_records"
 )]
 pub async fn mark_synced(
@@ -266,7 +273,12 @@ pub async fn mark_synced(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("标记离线记录同步状态事务提交失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal(
+            "标记同步状态事务提交失败".to_string(),
+        ));
+    }
     __mobile_response
 }
 
@@ -275,7 +287,7 @@ pub async fn mark_synced(
     delete,
     security(("BearerAuth" = ["mobile:offline:write"])),
     path = "/offline/records/synced/clear",
-    responses((status = 200, description = "clear_synced OK")),
+    responses((status = 500, description = "Internal server error"), (status = 200, description = "clear_synced OK")),
     tag = "offline_records"
 )]
 pub async fn clear_synced(
@@ -315,7 +327,12 @@ pub async fn clear_synced(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("清理已同步记录事务提交失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal(
+            "清理已同步记录事务提交失败".to_string(),
+        ));
+    }
     __mobile_response
 }
 

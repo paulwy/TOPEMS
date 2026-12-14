@@ -13,11 +13,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/bi/dataset.rs:598 SET(param)"
+        "svc/analytics/src/modules/bi/dataset.rs:575 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/bi/dataset.rs:156 SELECT"
+        "svc/analytics/src/modules/bi/dataset.rs:174 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -34,11 +34,13 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/bi/datasource.rs:662 SET(param)"
+        "svc/analytics/src/modules/bi/sync_records.rs:720 SET(literal)",
+        "svc/analytics/src/modules/bi/datasource.rs:633 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/bi/datasource.rs:281 SELECT"
+        "svc/analytics/src/modules/bi/sync_records.rs:406 SELECT",
+        "svc/analytics/src/modules/bi/datasource.rs:292 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -55,11 +57,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/report/report.rs:393 SET(param)"
+        "svc/analytics/src/modules/report/report.rs:391 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/analytics/src/modules/report/report.rs:77 SELECT"
+        "svc/analytics/src/modules/report/report.rs:95 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -117,7 +119,7 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 13,
+      "rows": 15,
       "nonnull": 0,
       "writes": [],
       "fe": [],
@@ -157,7 +159,9 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "archived",
+      "disposition": "renamed",
+      "disposition_ref": "lims._deprecated_inspection_tasks_20261130"
     },
     {
       "key": "lims.instruments.status",
@@ -174,7 +178,9 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "archived",
+      "disposition": "renamed",
+      "disposition_ref": "lims._deprecated_instruments_20261130"
     },
     {
       "key": "lims.qa_lab_instruments.status",
@@ -188,14 +194,14 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/instrument.rs:412 SET(param)"
+        "svc/lims/src/modules/instrument.rs:449 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/instrument.rs:124 SELECT"
+        "svc/lims/src/modules/instrument.rs:144 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "lims.qa_lab_processes.status",
@@ -247,11 +253,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/analyte.rs:387 SET(literal)"
+        "svc/lims/src/modules/analyte.rs:380 SET(literal)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/analyte.rs:136 SELECT"
+        "svc/lims/src/modules/analyte.rs:128 SELECT"
       ],
       "enum": null,
       "verdict": "code_ready_literal"
@@ -287,11 +293,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/test_method.rs:993 SET(param)"
+        "svc/lims/src/modules/test_method.rs:983 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/test_method.rs:803 SELECT"
+        "svc/lims/src/modules/test_method.rs:793 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -305,14 +311,14 @@
       "ui": "apps/web/src/schemas/lims/ptPlan.ts",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 1,
+      "nonnull": 1,
       "writes": [
-        "svc/lims/src/modules/proficiency_testing.rs:919 SET(param)"
+        "svc/lims/src/modules/proficiency_testing.rs:944 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/proficiency_testing.rs:271 SELECT"
+        "svc/lims/src/modules/proficiency_testing.rs:285 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -329,11 +335,11 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/test_method.rs:369 INSERT"
+        "svc/lims/src/modules/test_method.rs:359 INSERT"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/test_method.rs:247 SELECT"
+        "svc/lims/src/modules/test_method.rs:235 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -353,7 +359,9 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "archived",
+      "disposition": "renamed",
+      "disposition_ref": "lims._deprecated_samples_20261130"
     },
     {
       "key": "plugin_finance.accounting_subjects.status",
@@ -366,13 +374,13 @@
       "owner": "",
       "rows": 0,
       "nonnull": 0,
-      "writes": [
-        "svc/finance/src/modules/accounting_subjects.rs:424 SET(param)"
-      ],
+      "writes": [],
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "archived",
+      "disposition": "dropped",
+      "disposition_ref": "20261212051240"
     },
     {
       "key": "wms.inbound_orders.inspection_status",

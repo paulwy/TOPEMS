@@ -324,6 +324,19 @@ async fn check_geofence_triggers(
         .collect()
 }
 
+/// 房间位置消息列表
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["communication:read"])),
+    path = "/im/locations/rooms/{chat_id}/messages",
+    params(("chat_id" = String, Path, description = "聊天房间 ID")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 401, description = "Unauthorized"),
+        (status = 500, description = "服务内部错误"),
+    ),
+    tag = "im"
+)]
 pub async fn list_location_messages(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -441,14 +454,18 @@ pub async fn create_geofence(
                 sync_result.gis_sync_status = "synced".to_string();
                 sync_result.gis_fence_id = Some(gis_id);
 
-                let _ = sqlx::query(only_own_schema_query!(
+                if let Err(e) = sqlx::query(only_own_schema_query!(
                     "public",
                     "UPDATE public.core_geofences SET gis_fence_id = $1 WHERE id = $2"
                 ))
                 .bind(gis_id)
                 .bind(created.id)
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::error!("回写 GIS 围栏 ID 失败: {}", e);
+                    return ApiResponse::from(TopemsError::internal("回写 GIS 围栏关联失败", e));
+                }
 
                 sync_result.geofence.gis_fence_id = Some(gis_id);
             }

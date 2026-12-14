@@ -23,6 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+  # 网络：git 传输由宿主侧 shim 负责（局域网只读镜像 → 代理兜底），workflow 不再注入镜像地址。
   CARGO_TERM_COLOR: always
   RUSTC_WRAPPER: sccache
   SCCACHE_DIR: ${{ github.workspace }}/.sccache
@@ -32,6 +35,8 @@ env:
 jobs:
   generate:
     name: Generate aggregated OpenAPI + manifest
+    # 故意留 hosted：要跑 `cargo run openapi-gen` 并重新生成 spec（build 级耗时，timeout 240 分钟），
+    # 迁到只有 2 条 lane 的池会把门禁与主线 CI 长期挤在后面；只在 push/dispatch 跑。
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:

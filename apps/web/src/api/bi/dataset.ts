@@ -67,9 +67,3 @@ export async function publishDataset(id: string) {
 export async function refreshDataset(id: string) {
   return await apiClient.bi.post(`/datasets/${id}/refresh`);
 }
-
-export async function getDatasetPreview(id: string, limit?: number) {
-  return await apiClient.bi.get(`/datasets/${id}/preview`, {
-    params: { limit },
-  });
-}

@@ -232,15 +232,6 @@ describe('BI Module API Tests', () => {
       const { apiClient } = await import('../client');
       expect(apiClient.bi.post).toHaveBeenCalledWith('/datasets/ds-001/refresh');
     });
-
-    it('getDatasetPreview should call GET /datasets/:id/preview with limit', async () => {
-      const { getDatasetPreview } = await import('../bi/dataset');
-      await getDatasetPreview('ds-001', 100);
-      const { apiClient } = await import('../client');
-      expect(apiClient.bi.get).toHaveBeenCalledWith('/datasets/ds-001/preview', {
-        params: { limit: 100 },
-      });
-    });
   });
 
   describe('DataSource API', () => {
@@ -366,13 +357,6 @@ describe('BI Module API Tests', () => {
       await fetchAnalyticsOverview();
       const { apiClient } = await import('../client');
       expect(apiClient.bi.get).toHaveBeenCalledWith('/overview');
-    });
-
-    it('fetchModuleAnalytics should call GET /analytics/:moduleId', async () => {
-      const { fetchModuleAnalytics } = await import('../bi/analytics');
-      await fetchModuleAnalytics('quality');
-      const { apiClient } = await import('../client');
-      expect(apiClient.bi.get).toHaveBeenCalledWith('/quality');
     });
 
     it('fetchRsSummary should call GET /rs/summary', async () => {

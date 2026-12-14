@@ -221,7 +221,13 @@ pub async fn register_device(
             tracing::error!("更新设备信息失败: {}", e);
             return (StatusCode::INTERNAL_SERVER_ERROR, ApiResponse::server_error("更新设备信息失败"));
         }
-        let _ = scope.commit().await;
+        if let Err(e) = scope.commit().await {
+            tracing::error!(error = %e, "事务提交失败");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("事务提交失败"),
+            );
+        }
         return (StatusCode::OK, ApiResponse::success((), "设备更新成功"));
     }
 
@@ -252,7 +258,13 @@ pub async fn register_device(
             ApiResponse::success((), "设备注册成功"),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -342,7 +354,13 @@ pub async fn update_push_token(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -422,7 +440,9 @@ pub async fn list_my_devices(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -508,7 +528,9 @@ pub async fn get_device_by_id(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -595,7 +617,13 @@ pub async fn update_device(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -672,7 +700,13 @@ pub async fn unregister_device(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -749,7 +783,13 @@ pub async fn activate_device(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -826,7 +866,13 @@ pub async fn disable_device(
             }
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            ApiResponse::server_error("事务提交失败"),
+        );
+    }
     __mobile_response
 }
 
@@ -898,7 +944,9 @@ pub async fn test_push_device(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 
@@ -981,7 +1029,9 @@ pub async fn get_device_stats(
             ),
         )
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     __mobile_response
 }
 

@@ -5,8 +5,10 @@
 //! 设计原则：只做「当前引擎能表达的动作」——加签/会签就是在同节点追加待办任务，
 //! 退回/跳转就是在新节点生成待办任务；不伪造流程引擎的节点流转。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -18,15 +20,20 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "code": code, "message": msg, "data": null }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "code": code, "message": msg, "data": null })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "code": 0, "message": "", "data": data }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "code": 0, "message": "", "data": data })).into_response()
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -108,7 +115,7 @@ struct TaskCtx {
 async fn load_task(
     scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
     task_id: Uuid,
-) -> Result<TaskCtx, Json<Value>> {
+) -> Result<TaskCtx, Response> {
     match sqlx::query(
         "SELECT instance_id, node_id, assignee_id, status FROM public.core_workflow_tasks WHERE id = $1 AND deleted_at IS NULL",
     )
@@ -160,7 +167,7 @@ fn parse_assignees(raw: &[String]) -> Vec<Uuid> {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/add-sign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -172,7 +179,7 @@ pub async fn add_sign(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<AddSignBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -225,20 +232,24 @@ pub async fn add_sign(
                 .map(|c| format!("：{c}"))
                 .unwrap_or_default()
         );
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_workflow_tasks SET comment = COALESCE(comment || ' | ', '') || $2, updated_at = now() WHERE id = $1",
         )
         .bind(tid)
         .bind(&note)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "加签备注写入失败");
+            return fail(500, "加签备注写入失败");
+        }
         ok(json!({ "created_task_ids": created, "sign_type": sign_type }))
     })
 }
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/counter-sign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -250,7 +261,7 @@ pub async fn counter_sign(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<CounterSignBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -298,20 +309,24 @@ pub async fn counter_sign(
                 .map(|c| format!("：{c}"))
                 .unwrap_or_default()
         );
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_workflow_tasks SET comment = COALESCE(comment || ' | ', '') || $2, updated_at = now() WHERE id = $1",
         )
         .bind(tid)
         .bind(&note)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "会签备注写入失败");
+            return fail(500, "会签备注写入失败");
+        }
         ok(json!({ "created_task_ids": created }))
     })
 }
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/reassign",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -323,7 +338,7 @@ pub async fn reassign(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<ReassignBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -370,7 +385,7 @@ pub async fn reassign(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/transfer",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -382,7 +397,7 @@ pub async fn transfer(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<TransferBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -431,7 +446,7 @@ pub async fn transfer(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/withdraw",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -443,7 +458,7 @@ pub async fn withdraw(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<WithdrawBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -490,7 +505,7 @@ pub async fn withdraw(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/return",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -502,7 +517,7 @@ pub async fn return_task(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<ReturnBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -557,14 +572,18 @@ pub async fn return_task(
                 .map(|c| format!("：{c}"))
                 .unwrap_or_default()
         );
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_workflow_tasks SET status = 'rejected', completed_at = now(), \
                     comment = COALESCE(comment || ' | ', '') || $2, updated_at = now() WHERE id = $1",
         )
         .bind(tid)
         .bind(&note)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "退回任务状态更新失败");
+            return fail(500, "退回任务状态更新失败");
+        }
         match spawn_task(
             &mut scope,
             task.instance_id,
@@ -586,7 +605,7 @@ pub async fn return_task(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/jump",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -598,7 +617,7 @@ pub async fn jump(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<JumpBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -627,14 +646,18 @@ pub async fn jump(
                 .map(|c| format!("：{c}"))
                 .unwrap_or_default()
         );
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_workflow_tasks SET status = 'completed', completed_at = now(), \
                     comment = COALESCE(comment || ' | ', '') || $2, updated_at = now() WHERE id = $1",
         )
         .bind(tid)
         .bind(&note)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!(error = %e, "跳转任务状态更新失败");
+            return fail(500, "跳转任务状态更新失败");
+        }
         match spawn_task(
             &mut scope,
             task.instance_id,
@@ -656,7 +679,7 @@ pub async fn jump(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/tasks/{id}/form",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -667,7 +690,7 @@ pub async fn task_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -708,7 +731,7 @@ pub async fn task_form(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:task:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/tasks/{id}/form",
     tag = "Flow-Task",
     params(("id" = String, Path, description = "任务 ID")),
@@ -720,7 +743,7 @@ pub async fn save_task_form(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<FormBody>,
-) -> Json<Value> {
+) -> Response {
     let tid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -762,7 +785,7 @@ pub async fn save_task_form(
         .await;
         match res {
             Ok(_) => {
-                let _ = sqlx::query(
+                if let Err(e) = sqlx::query(
                     "INSERT INTO public.core_form_instance_history (instance_id, action, snapshot, operator) \
                      VALUES ($1, 'task_save', $2, $3)",
                 )
@@ -770,7 +793,11 @@ pub async fn save_task_form(
                 .bind(&data)
                 .bind(me)
                 .execute(&mut scope)
-                .await;
+                .await
+                {
+                    tracing::error!(error = %e, "任务表单历史写入失败");
+                    return fail(500, "任务表单历史写入失败");
+                }
                 ok(json!({ "form_instance_id": instance_id, "data": data }))
             }
             Err(e) => {

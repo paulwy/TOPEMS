@@ -24,10 +24,12 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::Db;
 use uuid::Uuid;
 
+use crate::services::FinanceService;
 use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
 // ==================== 枚举类型 ====================
@@ -366,6 +368,16 @@ pub struct ScheduleReportRequest {
 }
 
 impl AutomatedReportEngine {
+    /// 有真实账务数据源、可诚实编制的报表类型。
+    fn is_supported_report_type(report_type: &str) -> bool {
+        matches!(report_type, "balance_sheet" | "income_statement")
+    }
+
+    /// 账务期间口径：`finance.core_finance_ledger.period` 为 `YYYY-MM` 文本，取期间结束月。
+    fn report_period(period_end: DateTime<Utc>) -> String {
+        period_end.format("%Y-%m").to_string()
+    }
+
     pub async fn create_template(
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
@@ -418,18 +430,27 @@ impl AutomatedReportEngine {
     }
 
     pub async fn generate_report(
+        service: &FinanceService,
         db: &Db,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
         tenant_id: Uuid,
         req: GenerateReportRequest,
-    ) -> Result<GeneratedReport, sqlx::Error> {
+    ) -> Result<GeneratedReport, TopemsError> {
         let id = Uuid::new_v4();
         let format = req
             .format
             .unwrap_or_else(|| ReportLayout::JSON.as_str().to_string());
         let now = Utc::now();
 
-        let data = Self::build_report_data(&req.report_type, req.period_start, req.period_end);
+        let data = Self::build_report_data(
+            service,
+            tenant_id,
+            &req.report_type,
+            req.period_start,
+            req.period_end,
+            txn,
+        )
+        .await?;
 
         let mut scope = db.scope_with(txn).await?;
         let report = sqlx::query_as::<_, GeneratedReport>(
@@ -537,19 +558,48 @@ impl AutomatedReportEngine {
         Ok(template)
     }
 
-    fn build_report_data(
+    async fn build_report_data(
+        service: &FinanceService,
+        tenant_id: Uuid,
         report_type: &Option<String>,
         period_start: DateTime<Utc>,
         period_end: DateTime<Utc>,
-    ) -> serde_json::Value {
+        txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    ) -> Result<serde_json::Value, TopemsError> {
+        // 报表内容必须来自真实账务聚合（`finance.core_finance_accounts` LEFT JOIN
+        // `finance.core_finance_ledger`，按租户 + 期间过滤）。此前这里返回 `"data": []`
+        // 并把 `status='completed'` 写库，等于「生成成功但内容为空」的假报表。
         let rt = report_type.as_deref().unwrap_or("balance_sheet");
-        serde_json::json!({
+        let period = Self::report_period(period_end);
+        let statement = match rt {
+            "balance_sheet" => {
+                serde_json::to_value(service.get_balance_sheet(tenant_id, &period, txn).await?)
+                    .map_err(|e| {
+                        TopemsError::internal("finance.reports_v57.balance_sheet.serialize", e)
+                    })?
+            }
+            "income_statement" => serde_json::to_value(
+                service
+                    .get_income_statement(tenant_id, &period, txn)
+                    .await?,
+            )
+            .map_err(|e| {
+                TopemsError::internal("finance.reports_v57.income_statement.serialize", e)
+            })?,
+            other => {
+                return Err(TopemsError::ValidationFailed(format!(
+                    "报表类型 {other} 尚未接入真实账务聚合，未生成报表"
+                )))
+            }
+        };
+        Ok(serde_json::json!({
             "report_type": rt,
+            "period": period,
             "period_start": period_start,
             "period_end": period_end,
             "generated_at": Utc::now(),
-            "data": [],
-        })
+            "data": statement,
+        }))
     }
 }
 
@@ -1380,7 +1430,12 @@ pub async fn get_templates_handler(
     security(("BearerAuth" = ["finance:report:create"])),
     path = "/api/finance/finance-v57/report/generate",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/finance/finance-v57/report/generate"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "报表已按真实账务聚合生成"),
+        (status = 400, description = "账务期间无效（period_start 晚于 period_end）"),
+        (status = 500, description = "服务内部错误"),
+        (status = 501, description = "该报表类型尚未接入真实账务聚合（仅 balance_sheet / income_statement）"),
+    ),
 )]
 pub async fn generate_report_handler(
     State(state): State<AppState>,
@@ -1392,9 +1447,29 @@ pub async fn generate_report_handler(
     let Some(txn) = txn_guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失");
     };
+    // 期间反向（start > end）会让 `report_period(period_end)` 生成一个调用方
+    // 并不期望的月份，直接拒绝，而不是静默按 end 所在月聚合。
+    if req.period_start > req.period_end {
+        return crate::shared::err_resp(TopemsError::ValidationFailed(
+            "账务期间无效：period_start 晚于 period_end".to_string(),
+        ));
+    }
+    let report_type = req
+        .report_type
+        .clone()
+        .unwrap_or_else(|| "balance_sheet".to_string());
+    // 只有这两类报表有真实账务数据源（`FinanceService::get_balance_sheet` /
+    // `get_income_statement`）。现金流量表等增强报表库内没有按活动分类的账务数据，
+    // 诚实返回 501，而不是生成一份空报表。
+    if !AutomatedReportEngine::is_supported_report_type(&report_type) {
+        return ApiResponse::not_implemented(
+            "该报表类型尚未接入真实账务聚合（当前支持 balance_sheet / income_statement），未生成报表",
+        );
+    }
     let db = state.db.clone();
+    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match AutomatedReportEngine::generate_report(&db, txn, tenant_id, req).await {
+    match AutomatedReportEngine::generate_report(&service, &db, txn, tenant_id, req).await {
         Ok(report) => ApiResponse::success(report, "报表生成成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -1771,6 +1846,13 @@ pub async fn generate_forecast_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:report:create"])),
+    path = "/api/finance/finance-v57/anomaly/detect",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v57/anomaly/detect"), (status = 500, description = "服务内部错误")),
+)]
 async fn detect_anomalies_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2381,21 +2463,30 @@ mod tests {
     // ===== business logic pure function tests =====
 
     #[test]
-    fn build_report_data_default_balance_sheet() {
-        let now = Utc::now();
-        let data = AutomatedReportEngine::build_report_data(&None, now, now);
-        assert_eq!(data["report_type"], "balance_sheet");
-        assert!(data["period_start"].is_string());
-        assert!(data["period_end"].is_string());
-        assert!(data["data"].is_array());
-        assert!(data["data"].as_array().unwrap().is_empty());
+    fn supported_report_types_are_only_real_sources() {
+        // 只有这两类有真实账务聚合；其余类型必须在 handler 前置 501，不得生成空报表。
+        assert!(AutomatedReportEngine::is_supported_report_type(
+            "balance_sheet"
+        ));
+        assert!(AutomatedReportEngine::is_supported_report_type(
+            "income_statement"
+        ));
+        assert!(!AutomatedReportEngine::is_supported_report_type(
+            "cash_flow"
+        ));
+        assert!(!AutomatedReportEngine::is_supported_report_type(""));
     }
 
     #[test]
-    fn build_report_data_with_custom_type() {
-        let now = Utc::now();
-        let data = AutomatedReportEngine::build_report_data(&Some("cash_flow".into()), now, now);
-        assert_eq!(data["report_type"], "cash_flow");
+    fn report_period_uses_month_of_period_end() {
+        let end = DateTime::parse_from_rfc3339("2026-06-30T23:59:59Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        assert_eq!(AutomatedReportEngine::report_period(end), "2026-06");
+        let end2 = DateTime::parse_from_rfc3339("2026-01-15T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        assert_eq!(AutomatedReportEngine::report_period(end2), "2026-01");
     }
 
     #[test]

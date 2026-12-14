@@ -65,7 +65,6 @@ pub mod master_data_quality_loop;
 pub mod master_data_quality_rules;
 pub mod master_data_quality_trend;
 pub mod master_data_refs;
-pub mod master_data_report_automation;
 pub mod master_data_service_registry;
 pub mod master_data_sync;
 pub mod master_data_sync_v2;

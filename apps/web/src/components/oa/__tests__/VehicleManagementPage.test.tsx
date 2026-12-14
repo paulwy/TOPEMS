@@ -4,6 +4,16 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import { VehicleManagementPage } from '../VehicleManagementPage';
 
+// #1544 给页面接了权限判断（canDeleteModule('erp') 决定「已删除」筛选是否可见），
+// 而 renderWithProviders 不挂 AuthProvider，usePermission 会抛 useAuth must be used within AuthProvider。
+// 与 useImFriendRequestBadge.test.tsx 同惯例：直接 mock 掉 hook，只测页面行为。
+vi.mock('@/hooks/usePermission', () => ({
+  usePermission: () => ({
+    canDeleteModule: () => true,
+    checkPermission: () => true,
+  }),
+}));
+
 vi.mock('@/api/erp/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/erp/core')>();
   return {

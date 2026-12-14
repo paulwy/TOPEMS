@@ -31,6 +31,7 @@ import {
   ToastContainer,
 } from '@/components/ui';
 import type { DataTableColumn, Toast } from '@/components/ui';
+import { formatDateTime } from '@/utils/format';
 import { opportunityApi } from '@/api/crm/opportunity';
 import type { Opportunity as ApiOpportunity } from '@/api/crm/types';
 
@@ -126,11 +127,6 @@ const buildOpportunityPayload = (data: Partial<Opportunity>, isCreate: boolean) 
   win_rate: Number(data.probability ?? 0),
   close_date: toRfc3339Date(data.expected_date),
 });
-
-const formatDateTime = (value?: string) => {
-  if (!value) return '-';
-  return value;
-};
 
 const CrmOpportunityRedesignPage: React.FC = () => {
   const { t } = useTranslation();
@@ -549,7 +545,7 @@ const CrmOpportunityRedesignPage: React.FC = () => {
         />
       </ListPageTemplate>
 
-      {filteredOpportunities.length > 0 && (
+      {
         <div className={styles.il12}>
           <Pagination
             current={currentPage}
@@ -565,7 +561,7 @@ const CrmOpportunityRedesignPage: React.FC = () => {
             }}
           />
         </div>
-      )}
+      }
 
       {/* 商机详情抽屉 */}
       <Drawer

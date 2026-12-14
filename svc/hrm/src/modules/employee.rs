@@ -7,7 +7,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::models::{CreateEmployeeRequest, Employee, UpdateEmployeeRequest};
+use crate::models::{CreateEmployeeRequest, Employee, EmployeeStats, UpdateEmployeeRequest};
 use crate::modules::audit::log_audit_event;
 use crate::services::employee_service::EmployeeService;
 use crate::shared::permission::{check_permission, ModulePermission};
@@ -27,6 +27,9 @@ use topems_shared_event::event::MasterDataAction;
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/employees", get(list_employees).post(create_employee))
+        .route("/employees/stats", get(get_employee_stats))
+        // 必须注册在 "/employees/{id}" 之前/同级：axum 0.8 静态段优先，
+        // 但缺这条路由时请求会被 {id} 捕获并报 UUID 解析 400。
         .route(
             "/employees/{id}",
             get(get_employee)
@@ -64,7 +67,7 @@ async fn employee_tenant_by_id(
         .scope_with(txn)
         .await
         .map_err(|e| TopemsError::Internal(format!("建立员工租户解析作用域失败: {e}")))?;
-    let tenant = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+    let tenant = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "hrm",
         "SELECT tenant_id FROM hrm.employees WHERE id = $1 AND deleted_at IS NULL"
     ))
@@ -72,7 +75,8 @@ async fn employee_tenant_by_id(
     .fetch_optional(&mut scope)
     .await
     .map_err(|e| TopemsError::Internal(format!("查询员工租户失败: {e}")))?
-    .ok_or_else(|| TopemsError::ResourceNotFound("员工不存在".to_string()))?;
+    .flatten()
+    .ok_or_else(|| TopemsError::ResourceNotFound("员工不存在或租户为空".to_string()))?;
 
     // 语义显式化：知道 id 即可按行回退租户读取（用户已批准的 by-id 读语义），
     // 必须逐次留痕，不能作为隐含行为。
@@ -182,6 +186,46 @@ pub async fn list_employees(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["hrm:employee:read"])),
+    path = "/employees/stats",
+    tag = "employees",
+    responses(
+        (status = 200, description = "获取员工统计成功", body = EmployeeStats),
+        (status = 401, description = "未授权"),
+        (status = 403, description = "权限不足")
+    )
+)]
+pub async fn get_employee_stats(
+    axum::extract::State(state): axum::extract::State<ApiState>,
+    axum::extract::Extension(claims): axum::extract::Extension<Claims>,
+    headers: axum::http::HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<EmployeeStats> {
+    let mut guard = txn_arc.lock().await;
+    let txn = guard.as_mut().expect("rls txn missing");
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::EmployeeRead).await {
+        return e;
+    }
+
+    let tenant_id = if claims.is_superuser {
+        Uuid::nil()
+    } else {
+        match require_tenant(&claims, &headers) {
+            Ok(tenant) => tenant,
+            Err((code, msg)) => return ApiResponse::error(code, &msg),
+        }
+    };
+    let service = EmployeeService::new(
+        (*state.encryption).clone(),
+        tenant_id,
+        Locale::from_headers(&headers).as_sql(),
+    );
+
+    service.employee_stats(&mut *txn).await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["hrm:employee:read"])),
     path = "/employees/{id}",
     tag = "employees",
     params(
@@ -192,7 +236,8 @@ pub async fn list_employees(
         (status = 200, description = "获取员工成功", body = Employee),
         (status = 401, description = "未授权"),
         (status = 403, description = "权限不足"),
-        (status = 404, description = "员工不存在")
+        (status = 404, description = "员工不存在"),
+        (status = 500, description = "服务内部错误")
     )
 )]
 pub async fn get_employee(

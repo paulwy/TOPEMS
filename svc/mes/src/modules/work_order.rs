@@ -159,8 +159,16 @@ fn row_to_work_order(r: &sqlx::postgres::PgRow) -> WorkOrderResponse {
             .flatten()
             .map(|u| u.to_string()),
         order_no: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
-        product_code: r.try_get::<String, _>("product_code").unwrap_or_default(),
-        product_name: r.try_get::<String, _>("product_name").unwrap_or_default(),
+        product_code: r
+            .try_get::<Option<String>, _>("product_code")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
+        product_name: r
+            .try_get::<Option<String>, _>("product_name")
+            .ok()
+            .flatten()
+            .unwrap_or_default(),
         work_station_id: r
             .try_get::<Option<Uuid>, _>("work_station_id")
             .ok()
@@ -294,8 +302,7 @@ pub async fn list_work_stations(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -359,8 +366,7 @@ pub async fn list_work_orders(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListWorkOrdersQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -569,8 +575,16 @@ pub async fn list_work_orders(
                 .flatten()
                 .map(|u| u.to_string()),
             order_no: r.try_get::<Option<String>, _>("order_no").ok().flatten(),
-            product_code: r.try_get::<String, _>("product_code").unwrap_or_default(),
-            product_name: r.try_get::<String, _>("product_name").unwrap_or_default(),
+            product_code: r
+                .try_get::<Option<String>, _>("product_code")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            product_name: r
+                .try_get::<Option<String>, _>("product_name")
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
             work_station_id: r
                 .try_get::<Option<Uuid>, _>("work_station_id")
                 .ok()
@@ -677,8 +691,7 @@ pub async fn get_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkStationRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationRead).await {
         return e;
     }
 
@@ -755,9 +768,7 @@ pub async fn create_work_order(
     headers: HeaderMap,
     Json(body): Json<CreateWorkOrderRequest>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -854,7 +865,7 @@ pub async fn create_work_order(
             let product_name: Option<String> = r.get("product_name");
             let work_station_id: Option<Uuid> = r.get("work_station_id");
             let process_id: Option<Uuid> = r.get("process_id");
-            let planned_quantity: BigDecimal = r.get("planned_quantity");
+            let planned_quantity: Option<BigDecimal> = r.get("planned_quantity");
             let completed_quantity: Option<BigDecimal> = r.get("completed_quantity");
             let plan_start_date: Option<DateTime<Utc>> = r.get("plan_start_date");
             let plan_end_date: Option<DateTime<Utc>> = r.get("plan_end_date");
@@ -877,7 +888,7 @@ pub async fn create_work_order(
                     product_name: product_name.unwrap_or_default(),
                     work_station_id: work_station_id.map(|u| u.to_string()),
                     process_id: process_id.map(|u| u.to_string()),
-                    planned_quantity: big_decimal_to_f64(Some(planned_quantity)),
+                    planned_quantity: big_decimal_to_f64(planned_quantity),
                     completed_quantity: big_decimal_to_f64(completed_quantity),
                     plan_start_date: opt_datetime_to_string(plan_start_date),
                     plan_end_date: opt_datetime_to_string(plan_end_date),
@@ -930,9 +941,7 @@ pub async fn update_work_order(
     Path(id): Path<String>,
     Json(body): Json<UpdateWorkOrderRequest>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1088,9 +1097,7 @@ pub async fn delete_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1176,9 +1183,7 @@ pub async fn start_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1274,9 +1279,7 @@ pub async fn complete_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1372,9 +1375,7 @@ pub async fn cancel_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1470,9 +1471,7 @@ pub async fn pause_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 
@@ -1568,9 +1567,7 @@ pub async fn resume_work_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
 ) -> ApiResponse<WorkOrderResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkStationWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkStationWrite).await {
         return e;
     }
 

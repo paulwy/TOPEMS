@@ -114,7 +114,10 @@ pub async fn run_relay<F, Fut>(
         .arg("WITHSCORES")
         .query_async(&mut con)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::warn!("[{}] 重试队列操作失败: {}", service_name, e);
+            Default::default()
+        });
     for (member, _score) in due {
         let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&member) else {
             continue;
@@ -174,7 +177,10 @@ pub async fn run_relay<F, Fut>(
                 .arg(&member)
                 .query_async(&mut con)
                 .await
-                .unwrap_or(0);
+                .unwrap_or_else(|e| {
+                    tracing::warn!("[{}] 重试队列操作失败: {}", service_name, e);
+                    Default::default()
+                });
             tracing::info!("[{}] 重试发布成功 {}", service_name, label);
         } else if attempts + 1 >= MAX_ATTEMPTS {
             let _: i64 = redis::cmd("ZREM")
@@ -182,7 +188,10 @@ pub async fn run_relay<F, Fut>(
                 .arg(&member)
                 .query_async(&mut con)
                 .await
-                .unwrap_or(0);
+                .unwrap_or_else(|e| {
+                    tracing::warn!("[{}] 重试队列操作失败: {}", service_name, e);
+                    Default::default()
+                });
             tracing::error!(
                 "[{}] 事件重试超上限（{} 次），放弃 {}——需 backfill 补拉",
                 service_name,

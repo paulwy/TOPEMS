@@ -299,7 +299,9 @@ pub async fn list_approval_templates(
                     }
                 }
             }
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::warn!(error = %e, "审批读事务提交失败");
+            }
             (
                 StatusCode::OK,
                 ApiResponse::success(serde_json::json!(items), "获取审批模板成功"),
@@ -416,7 +418,10 @@ pub async fn create_approval_template(
     match row {
         Ok(row) => match template_from_row(&row) {
             Ok(v) => {
-                let _ = scope.commit().await;
+                if let Err(e) = scope.commit().await {
+                    tracing::error!(error = %e, "审批事务提交失败");
+                    return server_error("事务提交失败");
+                }
                 (StatusCode::OK, ApiResponse::success(v, "创建审批模板成功"))
             }
             Err(e) => {
@@ -474,7 +479,9 @@ pub async fn get_approval_template(
     match row {
         Ok(Some(row)) => match template_from_row(&row) {
             Ok(v) => {
-                let _ = scope.commit().await;
+                if let Err(e) = scope.commit().await {
+                    tracing::warn!(error = %e, "审批读事务提交失败");
+                }
                 (StatusCode::OK, ApiResponse::success(v, "获取审批模板成功"))
             }
             Err(e) => {
@@ -611,7 +618,10 @@ pub async fn update_approval_template(
     match row {
         Ok(Some(row)) => match template_from_row(&row) {
             Ok(v) => {
-                let _ = scope.commit().await;
+                if let Err(e) = scope.commit().await {
+                    tracing::error!(error = %e, "审批事务提交失败");
+                    return server_error("事务提交失败");
+                }
                 (StatusCode::OK, ApiResponse::success(v, "更新审批模板成功"))
             }
             Err(e) => {
@@ -667,7 +677,10 @@ pub async fn delete_approval_template(
 
     match affected {
         Ok(r) if r.rows_affected() > 0 => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "审批事务提交失败");
+                return server_error("事务提交失败");
+            }
             (
                 StatusCode::OK,
                 ApiResponse::success(
@@ -791,14 +804,17 @@ pub async fn list_approval_delegations(
     };
 
     // 真实状态推进：过期未撤回的委托落成 expired，避免列表长期显示 active
-    let _ = sqlx::query(
+    if let Err(e) = sqlx::query(
         "UPDATE mobile.approval_delegations SET status = 'expired', updated_at = NOW() \
          WHERE tenant_id = $1::uuid AND deleted_at IS NULL AND status = 'active' \
            AND end_date IS NOT NULL AND end_date < NOW()",
     )
     .bind(tenant_id)
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::warn!(error = %e, "委托过期状态推进失败");
+    }
 
     let status_filter = q
         .status
@@ -845,7 +861,10 @@ pub async fn list_approval_delegations(
                     }
                 }
             }
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "审批事务提交失败");
+                return server_error("事务提交失败");
+            }
             (
                 StatusCode::OK,
                 ApiResponse::success(serde_json::json!(items), "获取审批委托成功"),
@@ -1019,7 +1038,10 @@ pub async fn create_approval_delegation(
     match row {
         Ok(row) => match delegation_from_row(&row) {
             Ok(v) => {
-                let _ = scope.commit().await;
+                if let Err(e) = scope.commit().await {
+                    tracing::error!(error = %e, "审批事务提交失败");
+                    return server_error("事务提交失败");
+                }
                 (StatusCode::OK, ApiResponse::success(v, "创建审批委托成功"))
             }
             Err(e) => {
@@ -1167,7 +1189,10 @@ pub async fn update_approval_delegation(
     match row {
         Ok(Some(row)) => match delegation_from_row(&row) {
             Ok(v) => {
-                let _ = scope.commit().await;
+                if let Err(e) = scope.commit().await {
+                    tracing::error!(error = %e, "审批事务提交失败");
+                    return server_error("事务提交失败");
+                }
                 (StatusCode::OK, ApiResponse::success(v, "更新审批委托成功"))
             }
             Err(e) => {
@@ -1231,7 +1256,10 @@ pub async fn delete_approval_delegation(
 
     match affected {
         Ok(r) if r.rows_affected() > 0 => {
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "审批事务提交失败");
+                return server_error("事务提交失败");
+            }
             (
                 StatusCode::OK,
                 ApiResponse::success(

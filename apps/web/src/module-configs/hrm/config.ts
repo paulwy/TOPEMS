@@ -22,6 +22,7 @@ export const HRM_PATHS = {
   attendance: '/hrm/attendance',
   leave: '/hrm/leave',
   payroll: '/hrm/payroll',
+  payrollDetails: '/hrm/payroll-details',
   salaryAdjustment: '/hrm/salary-adjustment',
   recruitment: '/hrm/recruitment',
   training: '/hrm/training',
@@ -285,6 +286,23 @@ export const hrmModuleConfig: RouteModuleConfig = {
         return i18n.t('hrm.nav.hrm-payroll');
       },
       titleKey: 'hrm.nav.hrm-payroll',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['hrm:payroll:read'],
+      action: 'read',
+    } as RouteConfigV2,
+    {
+      path: HRM_PATHS.payrollDetails,
+      element: lazyWithRetry(
+        () => import('@/components/hrm/HrmPayrollDetailPage'),
+        'HrmPayrollDetailPage'
+      ),
+      module: 'hrm',
+      code: 'hrm-payroll-details',
+      get title() {
+        return i18n.t('hrm.nav.hrm-payroll-details');
+      },
+      titleKey: 'hrm.nav.hrm-payroll-details',
       template: 'list',
       group: 'process',
       requiredPermissions: ['hrm:payroll:read'],
@@ -630,6 +648,21 @@ export const hrmNavConfig: ModuleNavConfig = {
       group: 'process',
       get description() {
         return i18n.t('hrm.nav.hrm-payroll_desc');
+      },
+    },
+    {
+      code: 'hrm-payroll-details',
+      get label() {
+        return i18n.t('hrm.nav.hrm-payroll-details');
+      },
+      labelKey: 'hrm.nav.hrm-payroll-details',
+      icon: 'ListTree',
+      path: HRM_PATHS.payrollDetails,
+      permission: 'hrm:payroll:read',
+      order: 5,
+      group: 'process',
+      get description() {
+        return i18n.t('hrm.nav.hrm-payroll-details_desc');
       },
     },
     {

@@ -2,6 +2,7 @@ import type { ModuleNavConfig, NavItemConfig, NavItem, ModuleCardConfig, NavGrou
 import { NAV_GROUPS } from './types';
 import { logger } from '@/utils/logger';
 import i18n from '@/i18n';
+import { resolveNavLabel } from './navLabel';
 
 type EventListener = (...args: unknown[]) => void;
 
@@ -118,7 +119,7 @@ export class NavigationRegistryV2 {
       if (!this.isModuleVisible(module, hasPermission)) {
         return;
       }
-      const resolvedName = module.nameKey ? i18n.t(module.nameKey) : module.name;
+      const resolvedName = resolveNavLabel(module.nameKey, module.name);
       items.push({
         code: module.code,
         label: resolvedName,
@@ -147,7 +148,7 @@ export class NavigationRegistryV2 {
     module: ModuleNavConfig,
     hasPermission?: (perm: string) => boolean
   ): ModuleCardConfig {
-    const resolvedName = module.nameKey ? i18n.t(module.nameKey) : module.name;
+    const resolvedName = resolveNavLabel(module.nameKey, module.name);
     const resolvedDescription =
       module.description && module.description.includes('.')
         ? i18n.t(module.description, { defaultValue: module.description })
@@ -233,7 +234,7 @@ export class NavigationRegistryV2 {
     const module = this.findModuleByPath(path);
     if (!module) return [];
 
-    const resolvedName = module.nameKey ? i18n.t(module.nameKey) : module.name;
+    const resolvedName = resolveNavLabel(module.nameKey, module.name);
     const baseItem: NavItem = {
       code: module.code,
       label: resolvedName,
@@ -352,12 +353,12 @@ export class NavigationRegistryV2 {
   }
 
   private enrichNavItem(item: NavItemConfig, module: ModuleNavConfig): NavItem {
-    const resolvedLabel = item.labelKey ? i18n.t(item.labelKey) : item.label;
+    const resolvedLabel = resolveNavLabel(item.labelKey, item.label);
     return {
       ...item,
       label: resolvedLabel,
       moduleCode: module.code,
-      moduleName: module.nameKey ? i18n.t(module.nameKey) : module.name,
+      moduleName: resolveNavLabel(module.nameKey, module.name),
       showInSidebar: item.showInSidebar !== false,
       showInBreadcrumb: item.showInBreadcrumb !== false,
       showInTabs: item.showInTabs !== false,

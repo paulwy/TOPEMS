@@ -123,6 +123,14 @@ impl<T: Serialize> ApiResponse<T> {
     }
 }
 
+impl<T: Serialize> axum::response::IntoResponse for ApiResponse<T> {
+    fn into_response(self) -> axum::response::Response {
+        let status = axum::http::StatusCode::from_u16(self.code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+        (status, Json(self)).into_response()
+    }
+}
+
 /// 添加实体
 #[utoipa::path(
     post,
@@ -137,10 +145,10 @@ impl<T: Serialize> ApiResponse<T> {
 pub async fn add_entity(
     State(state): State<AppState>,
     Json(req): Json<AddEntityRequest>,
-) -> Json<ApiResponse<crate::dsh::knowledge_graph::Entity>> {
+) -> ApiResponse<crate::dsh::knowledge_graph::Entity> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let entity_type = crate::dsh::knowledge_graph::EntityType::from_str(&req.entity_type);
@@ -162,7 +170,7 @@ pub async fn add_entity(
     graph.add_entity(entity.clone());
     info!(entity_id = %id, entity_name = %req.name, "Entity added via API");
 
-    Json(ApiResponse::ok(entity))
+    ApiResponse::ok(entity)
 }
 
 /// 获取实体
@@ -182,15 +190,15 @@ pub async fn add_entity(
 pub async fn get_entity(
     State(state): State<AppState>,
     Path(entity_id): Path<String>,
-) -> Json<ApiResponse<crate::dsh::knowledge_graph::Entity>> {
+) -> ApiResponse<crate::dsh::knowledge_graph::Entity> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     match graph.get_entity(&entity_id) {
-        Some(entity) => Json(ApiResponse::ok(entity)),
-        None => Json(ApiResponse::error(&format!("实体 {} 不存在", entity_id))),
+        Some(entity) => ApiResponse::ok(entity),
+        None => ApiResponse::error(&format!("实体 {} 不存在", entity_id)),
     }
 }
 
@@ -205,18 +213,18 @@ pub async fn get_entity(
 pub async fn delete_entity(
     State(state): State<AppState>,
     Path(entity_id): Path<String>,
-) -> Json<ApiResponse<String>> {
+) -> ApiResponse<String> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     match graph.remove_entity(&entity_id) {
         Some(_) => {
             info!(entity_id = %entity_id, "Entity deleted via API");
-            Json(ApiResponse::ok(format!("实体 {} 已删除", entity_id)))
+            ApiResponse::ok(format!("实体 {} 已删除", entity_id))
         }
-        None => Json(ApiResponse::error(&format!("实体 {} 不存在", entity_id))),
+        None => ApiResponse::error(&format!("实体 {} 不存在", entity_id)),
     }
 }
 
@@ -230,14 +238,14 @@ pub async fn delete_entity(
 )]
 pub async fn list_entities(
     State(state): State<AppState>,
-) -> Json<ApiResponse<Vec<crate::dsh::knowledge_graph::Entity>>> {
+) -> ApiResponse<Vec<crate::dsh::knowledge_graph::Entity>> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let entities = graph.list_entities();
-    Json(ApiResponse::ok(entities))
+    ApiResponse::ok(entities)
 }
 
 /// 添加关系
@@ -254,10 +262,10 @@ pub async fn list_entities(
 pub async fn add_relation(
     State(state): State<AppState>,
     Json(req): Json<AddRelationRequest>,
-) -> Json<ApiResponse<crate::dsh::knowledge_graph::Relation>> {
+) -> ApiResponse<crate::dsh::knowledge_graph::Relation> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let relation_type = match req.relation_type.as_str() {
@@ -284,7 +292,7 @@ pub async fn add_relation(
 
     let relation_id = graph.add_relation(relation.clone());
     if relation_id.is_empty() {
-        return Json(ApiResponse::error("添加关系失败：源实体或目标实体不存在"));
+        return ApiResponse::error("添加关系失败：源实体或目标实体不存在");
     }
 
     info!(
@@ -294,7 +302,7 @@ pub async fn add_relation(
         "Relation added via API"
     );
 
-    Json(ApiResponse::ok(relation))
+    ApiResponse::ok(relation)
 }
 
 /// 列出所有关系
@@ -307,14 +315,14 @@ pub async fn add_relation(
 )]
 pub async fn list_relations(
     State(state): State<AppState>,
-) -> Json<ApiResponse<Vec<crate::dsh::knowledge_graph::Relation>>> {
+) -> ApiResponse<Vec<crate::dsh::knowledge_graph::Relation>> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let relations = graph.list_relations();
-    Json(ApiResponse::ok(relations))
+    ApiResponse::ok(relations)
 }
 
 /// 获取实体邻居
@@ -334,14 +342,14 @@ pub async fn list_relations(
 pub async fn get_entity_neighbors(
     State(state): State<AppState>,
     Path(entity_id): Path<String>,
-) -> Json<ApiResponse<Vec<crate::dsh::knowledge_graph::Entity>>> {
+) -> ApiResponse<Vec<crate::dsh::knowledge_graph::Entity>> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let neighbors = graph.get_neighbors(&entity_id);
-    Json(ApiResponse::ok(neighbors))
+    ApiResponse::ok(neighbors)
 }
 
 /// 最短路径查询
@@ -358,15 +366,15 @@ pub async fn get_entity_neighbors(
 pub async fn shortest_path(
     State(state): State<AppState>,
     Json(req): Json<ShortestPathRequest>,
-) -> Json<ApiResponse<crate::dsh::knowledge_graph::PathResult>> {
+) -> ApiResponse<crate::dsh::knowledge_graph::PathResult> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     match graph.shortest_path(&req.source_id, &req.target_id) {
-        Some(path) => Json(ApiResponse::ok(path)),
-        None => Json(ApiResponse::error("未找到路径")),
+        Some(path) => ApiResponse::ok(path),
+        None => ApiResponse::error("未找到路径"),
     }
 }
 
@@ -384,14 +392,14 @@ pub async fn shortest_path(
 pub async fn link_entity(
     State(state): State<AppState>,
     Json(req): Json<LinkEntityRequest>,
-) -> Json<ApiResponse<Vec<crate::dsh::knowledge_graph::Entity>>> {
+) -> ApiResponse<Vec<crate::dsh::knowledge_graph::Entity>> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let linked = graph.link_entity(&req.name);
-    Json(ApiResponse::ok(linked))
+    ApiResponse::ok(linked)
 }
 
 /// 社区发现
@@ -407,14 +415,14 @@ pub async fn link_entity(
 )]
 pub async fn detect_communities(
     State(state): State<AppState>,
-) -> Json<ApiResponse<Vec<crate::dsh::knowledge_graph::CommunityResult>>> {
+) -> ApiResponse<Vec<crate::dsh::knowledge_graph::CommunityResult>> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let communities = graph.detect_communities();
-    Json(ApiResponse::ok(communities))
+    ApiResponse::ok(communities)
 }
 
 /// 获取知识图谱统计
@@ -430,14 +438,14 @@ pub async fn detect_communities(
 )]
 pub async fn get_graph_stats(
     State(state): State<AppState>,
-) -> Json<ApiResponse<crate::dsh::knowledge_graph::KnowledgeGraphStats>> {
+) -> ApiResponse<crate::dsh::knowledge_graph::KnowledgeGraphStats> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let stats = graph.get_stats();
-    Json(ApiResponse::ok(stats))
+    ApiResponse::ok(stats)
 }
 
 /// 从文本中提取实体和关系
@@ -451,10 +459,10 @@ pub async fn get_graph_stats(
 pub async fn extract_entities(
     State(state): State<AppState>,
     Json(req): Json<ExtractEntitiesRequest>,
-) -> Json<ApiResponse<crate::dsh::knowledge_graph::ExtractionResult>> {
+) -> ApiResponse<crate::dsh::knowledge_graph::ExtractionResult> {
     let graph = match &state.dsh_knowledge_graph {
         Some(g) => g,
-        None => return Json(ApiResponse::error("知识图谱未初始化")),
+        None => return ApiResponse::error("知识图谱未初始化"),
     };
 
     let extractor = crate::dsh::knowledge_graph::EntityRelationExtractor::with_defaults();
@@ -470,7 +478,7 @@ pub async fn extract_entities(
         "Entities extracted via API"
     );
 
-    Json(ApiResponse::ok(result))
+    ApiResponse::ok(result)
 }
 
 // ============================================================================
@@ -505,10 +513,10 @@ pub async fn rag_retrieve(
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     State(state): State<AppState>,
     Json(req): Json<RagRetrieveRequest>,
-) -> Json<ApiResponse<crate::dsh::rag::RetrievalResponse>> {
+) -> ApiResponse<crate::dsh::rag::RetrievalResponse> {
     let rag_engine = match &state.dsh_rag_engine {
         Some(e) => e,
-        None => return Json(ApiResponse::error("RAG 引擎未初始化")),
+        None => return ApiResponse::error("RAG 引擎未初始化"),
     };
 
     let query = req.query.clone();
@@ -537,7 +545,7 @@ pub async fn rag_retrieve(
         "RAG retrieval via API"
     );
 
-    Json(ApiResponse::ok(response))
+    ApiResponse::ok(response)
 }
 
 /// 获取 RAG 统计
@@ -553,14 +561,14 @@ pub async fn rag_retrieve(
 )]
 pub async fn get_rag_stats(
     State(state): State<AppState>,
-) -> Json<ApiResponse<crate::dsh::rag::RagStats>> {
+) -> ApiResponse<crate::dsh::rag::RagStats> {
     let rag_engine = match &state.dsh_rag_engine {
         Some(e) => e,
-        None => return Json(ApiResponse::error("RAG 引擎未初始化")),
+        None => return ApiResponse::error("RAG 引擎未初始化"),
     };
 
     let stats = rag_engine.get_stats();
-    Json(ApiResponse::ok(stats))
+    ApiResponse::ok(stats)
 }
 
 // ============================================================================
@@ -609,10 +617,10 @@ pub struct MultiAgentResponse {
 pub async fn multi_agent_execute(
     State(state): State<AppState>,
     Json(req): Json<MultiAgentRequest>,
-) -> Json<ApiResponse<MultiAgentResponse>> {
+) -> ApiResponse<MultiAgentResponse> {
     let _coordinator = match &state.dsh_multi_agent_coordinator {
         Some(c) => c,
-        None => return Json(ApiResponse::error("多 Agent 协调器未初始化")),
+        None => return ApiResponse::error("多 Agent 协调器未初始化"),
     };
 
     // 简化实现：返回模拟结果
@@ -641,5 +649,5 @@ pub async fn multi_agent_execute(
         "Multi-agent collaboration via API"
     );
 
-    Json(ApiResponse::ok(response))
+    ApiResponse::ok(response)
 }

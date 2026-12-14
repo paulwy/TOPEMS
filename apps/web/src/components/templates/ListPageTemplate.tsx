@@ -31,6 +31,8 @@ import {
   LinearProgress,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { usePaginationClamp } from '@/hooks/usePaginationClamp';
+import { PAGE_SIZE_OPTIONS } from '@/components/ui/data/PageSizeSelect';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { resolveDetailPathPattern } from '@/routes/detailPathMap';
 import {
@@ -887,13 +889,15 @@ export function ListPageTemplate<
     };
   }, [emptyActionButton, hasForm, crud, openCreateForm]);
   // 兼容旧版扁平化分页属性；启用 internalListState 时用内部状态补全
-  const resolvedPagination =
-    pagination ||
-    (page !== undefined && pageSize !== undefined && total !== undefined
+  const resolvedPagination = pagination
+    ? { ...pagination, pageBase: pagination.pageBase ?? 0 }
+    : page !== undefined && pageSize !== undefined && total !== undefined
       ? {
           page,
           pageSize,
           total,
+          // 旧版扁平属性历史上按 1-based 使用（展示时统一减 1）
+          pageBase: 1 as const,
           onPageChange: onPageChange || (() => {}),
           onPageSizeChange,
         }
@@ -902,6 +906,7 @@ export function ListPageTemplate<
             page: internalListStateResult.currentPage,
             pageSize: internalListStateResult.pageSize,
             total: resolvedTotal,
+            pageBase: (internalListStateResult.baseIndex ?? 1) as 0 | 1,
             onPageChange: (p: number) => {
               internalListStateResult.setCurrentPage(p);
               onPageChange?.(p);
@@ -913,7 +918,16 @@ export function ListPageTemplate<
               if (crud) crudResult.fetch(buildCrudFetchParams());
             },
           }
-        : undefined);
+        : undefined;
+  // 删除数据 / 缩小每页条数 / 筛选后总数变少时，把越界页码拉回最后一页。
+  usePaginationClamp({
+    page: resolvedPagination?.page ?? 1,
+    total: resolvedPagination?.total ?? 0,
+    pageSize: resolvedPagination?.pageSize ?? 10,
+    pageBase: resolvedPagination?.pageBase ?? 0,
+    onChange: (p) => resolvedPagination?.onPageChange(p),
+    enabled: Boolean(resolvedPagination) && !loading,
+  });
   // 兼容旧版 onSearchChange
   const resolvedOnSearch = onSearch || onSearchChange;
   // 兼容旧版 filterContent
@@ -1644,15 +1658,23 @@ export function ListPageTemplate<
   // 渲染分页
   const renderPagination = () => {
     if (!resolvedPagination) return null;
+    const paginationBase = resolvedPagination.pageBase ?? 0;
     return (
       <TablePagination
         component='div'
         count={resolvedPagination.total}
-        page={resolvedPagination.page - ((effectiveListState?.baseIndex ?? 1) === 1 ? 1 : 0)}
-        onPageChange={(_, page) => resolvedPagination.onPageChange(page)}
+        page={Math.max(0, resolvedPagination.page - paginationBase)}
+        onPageChange={(_, page) => resolvedPagination.onPageChange(page + paginationBase)}
         rowsPerPage={resolvedPagination.pageSize}
-        onRowsPerPageChange={(e) => resolvedPagination.onPageSizeChange?.(Number(e.target.value))}
-        rowsPerPageOptions={[10, 20, 50, 100]}
+        onRowsPerPageChange={(e) => {
+          // 改条数一律回到第一页：不同步发一次越界请求、也不靠 clamp 落回最后一页。
+          resolvedPagination.onPageSizeChange?.(Number(e.target.value));
+          resolvedPagination.onPageChange(paginationBase);
+        }}
+        showFirstButton
+        showLastButton
+        // 没有 onPageSizeChange 时不渲染每页条数选择器，避免出现“能选但不生效”的死控件。
+        rowsPerPageOptions={resolvedPagination.onPageSizeChange ? PAGE_SIZE_OPTIONS : []}
         labelRowsPerPage={i18n.t('templates.list_page_template.k26')}
         labelDisplayedRows={({ from, to, count }) =>
           `${from}-${to} ${i18n.t('components.list_page_template.k15')} ${count} ${i18n.t('components.list_page_template.k16')}`

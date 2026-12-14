@@ -21,9 +21,18 @@ import {
   TableCell,
   LinearProgress,
   useTheme,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  TextField,
+  Snackbar,
 } from '@mui/material';
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, Radar } from 'recharts';
 import { apqpApi } from '@/api/qms/apqp';
+import { useAuth } from '@/hooks/useAuth';
+import { extractErrorMessage } from '@/utils/errors';
 import type { ApqpProject, ApqpPhase, ApqpTask, ApqpRisk, ApqpApproval } from '@/api/qms/types';
 import { StatusBadge } from '@/components/qms/StatusBadge';
 import { FSMActionButtons } from '@/components/qms/FSMActionButtons';
@@ -66,6 +75,19 @@ export default function QmsApqpProjectDetailPage() {
   const [approvals, setApprovals] = useState<ApqpApproval[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // FSM 操作：选中的转换 + 审批意见 + 提交态
+  const [pendingAction, setPendingAction] = useState<{
+    targetStatus: string;
+    requiresApproval: boolean;
+  } | null>(null);
+  const [actionComment, setActionComment] = useState('');
+  const [actionSubmitting, setActionSubmitting] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const { user } = useAuth();
 
   useEffect(() => {
     if (!id) {
@@ -105,7 +127,7 @@ export default function QmsApqpProjectDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   const radarData = useMemo(
     () =>
@@ -153,9 +175,48 @@ export default function QmsApqpProjectDetailPage() {
     );
   }
 
+  /**
+   * FSM 按钮点击：先收集审批意见，再按目标状态分派。
+   * 后端四个写端点语义不同（transition 接受任意 target_status；approve 固定
+   * in_pilot → in_production；complete 固定 in_production → completed；cancel 固定 → cancelled），
+   * 所以不能一律走 transition。
+   */
   const handleAction = (targetStatus: string, requiresApproval: boolean) => {
-    void targetStatus;
-    void requiresApproval;
+    setActionComment('');
+    setPendingAction({ targetStatus, requiresApproval });
+  };
+
+  const handleSubmitAction = async () => {
+    if (!pendingAction || !id) return;
+    const operator = user?.username ?? '';
+    if (!operator) {
+      setFeedback({ type: 'error', message: i18n.t('qms.qms_apqp_project_detail_page.k40') });
+      return;
+    }
+    setActionSubmitting(true);
+    try {
+      const payload = { operator, comment: actionComment.trim() || undefined };
+      const { targetStatus } = pendingAction;
+      if (targetStatus === 'cancelled') {
+        await apqpApi.cancelApqpProject(id, payload);
+      } else if (targetStatus === 'in_production') {
+        await apqpApi.approveApqpProject(id, payload);
+      } else if (targetStatus === 'completed') {
+        await apqpApi.completeApqpProject(id, payload);
+      } else {
+        await apqpApi.transitionApqpStatus(id, { target_status: targetStatus, ...payload });
+      }
+      setPendingAction(null);
+      setReloadKey((k) => k + 1);
+      setFeedback({ type: 'success', message: i18n.t('qms.qms_apqp_project_detail_page.k36') });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: extractErrorMessage(err) || i18n.t('qms.qms_apqp_project_detail_page.k41'),
+      });
+    } finally {
+      setActionSubmitting(false);
+    }
   };
 
   const infoFields = [
@@ -449,27 +510,85 @@ export default function QmsApqpProjectDetailPage() {
   ];
 
   return (
-    <DetailPageTemplate
-      emptyState={{ show: !loading && !project }}
-      title={project.project_no}
-      subtitle={project.project_name}
-      detailItemName={project.project_no}
-      onBack={() => navigate(QMS_PATHS.apqp)}
-      headerContent={
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <StatusBadge
-            fsm='apqp'
-            status={project.status ?? 'planning'}
+    <>
+      <DetailPageTemplate
+        emptyState={{ show: !loading && !project }}
+        title={project.project_no}
+        subtitle={project.project_name}
+        detailItemName={project.project_no}
+        onBack={() => navigate(QMS_PATHS.apqp)}
+        headerContent={
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <StatusBadge
+              fsm='apqp'
+              status={project.status ?? 'planning'}
+            />
+            <FSMActionButtons
+              fsm='apqp'
+              currentStatus={project.status ?? 'planning'}
+              onAction={handleAction}
+            />
+          </Box>
+        }
+        tabs={tabs}
+        defaultTab='phases'
+      />
+
+      <Dialog
+        open={!!pendingAction}
+        onClose={() => {
+          if (!actionSubmitting) setPendingAction(null);
+        }}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('qms.qms_apqp_project_detail_page.k37')}</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>
+            {i18n.t('qms.qms_apqp_project_detail_page.k38')}
+            <strong>{pendingAction?.targetStatus ?? ''}</strong>
+          </DialogContentText>
+          <TextField
+            fullWidth
+            multiline
+            minRows={2}
+            label={i18n.t('qms.qms_apqp_project_detail_page.k39')}
+            value={actionComment}
+            onChange={(e) => setActionComment(e.target.value)}
+            disabled={actionSubmitting}
           />
-          <FSMActionButtons
-            fsm='apqp'
-            currentStatus={project.status ?? 'planning'}
-            onAction={handleAction}
-          />
-        </Box>
-      }
-      tabs={tabs}
-      defaultTab='phases'
-    />
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setPendingAction(null)}
+            disabled={actionSubmitting}
+          >
+            {i18n.t('qms.qms_apqp_project_detail_page.k42')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={() => void handleSubmitAction()}
+            disabled={actionSubmitting}
+          >
+            {i18n.t('qms.qms_apqp_project_detail_page.k43')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={!!feedback}
+        autoHideDuration={6000}
+        onClose={() => setFeedback(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          severity={feedback?.type ?? 'info'}
+          onClose={() => setFeedback(null)}
+          variant='filled'
+        >
+          {feedback?.message ?? ''}
+        </Alert>
+      </Snackbar>
+    </>
   );
 }

@@ -2,7 +2,7 @@
 // AI 插件接口实现
 
 use crate::shared::AppState;
-use axum::{extract::State, routing::get, Json, Router};
+use axum::{extract::State, routing::get, Router};
 use serde::{Deserialize, Serialize};
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
@@ -48,7 +48,7 @@ pub struct PluginHealth {
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn get_plugin_info() -> Json<ApiResponse<PluginInfo>> {
+pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
     let runtime_url =
         std::env::var("RUNTIME_URL").unwrap_or_else(|_| "http://localhost:8013".to_string());
 
@@ -131,7 +131,7 @@ pub async fn get_plugin_info() -> Json<ApiResponse<PluginInfo>> {
         ])),
     };
 
-    Json(ApiResponse::success(plugin_info, "AI plugin info"))
+    ApiResponse::success(plugin_info, "AI plugin info")
 }
 
 // Plugin health check endpoint
@@ -144,7 +144,7 @@ pub async fn get_plugin_info() -> Json<ApiResponse<PluginInfo>> {
         (status = 200, description = "OK"),
     ),
 )]
-pub async fn plugin_health_check(State(state): State<AppState>) -> Json<ApiResponse<PluginHealth>> {
+pub async fn plugin_health_check(State(state): State<AppState>) -> ApiResponse<PluginHealth> {
     // 公开健康探针（无 tenant_middleware）：走系统通读，不参与请求事务门禁
     let db_status = match state.db.scope_read_system().await {
         Ok(mut scope) => sqlx::query(only_own_schema_query!("ai", "SELECT 1", "plugin_ai"))
@@ -164,7 +164,7 @@ pub async fn plugin_health_check(State(state): State<AppState>) -> Json<ApiRespo
         vector_service: true, // Vector service is in-memory, always healthy if db is ok
     };
 
-    Json(ApiResponse::success(health, "AI plugin health check"))
+    ApiResponse::success(health, "AI plugin health check")
 }
 
 // Create plugin routes
@@ -360,7 +360,7 @@ mod tests {
     async fn test_get_plugin_info_returns_response() {
         // 直接调用 handler（不依赖 State）
         let resp = get_plugin_info().await;
-        let body = resp.0.data.expect("plugin info should be present");
+        let body = resp.data.expect("plugin info should be present");
         assert_eq!(body.code, "ai");
         assert!(!body.permissions.is_empty());
     }

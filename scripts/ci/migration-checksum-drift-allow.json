@@ -1,4 +1,60 @@
 {
-  "_comment": "已应用迁移 checksum 漂移的登记表（过渡用）。entries: {版本: {ticket, reason, expires}}，expires 过期即重新判红。首选修法是回滚文件内容；豁免标记属于 scripts/ci/destructive-sql-baseline.json，不属于迁移本体。",
-  "entries": {}
+  "_comment": "已应用迁移 checksum 漂移的登记表（过渡用）。entries: {版本: {ticket, reason, expires}}，expires 过期即重新判红。首选修法是回滚文件内容；豁免标记属于 scripts/ci/destructive-sql-baseline.json，不属于迁移本体。2026-12-09 登记：下列 11 条生产已按原始字节应用、其后被受控改写（FORCE RLS/去事务/幂等化/破坏性注释），业务豁免 B 编号在登记时误判为未应用；经生产只读账本复核后在此补 I3 技术漂移登记。",
+  "entries": {
+    "20261207160000": {
+      "ticket": "#431",
+      "reason": "生产 2026-12-07 16:38 按原始字节应用（sha384 c0922ada8860bc5a25b512129b989f52f7a1eeceb6d4226392f3a1c5852816a3c38bdacb2648323a48253e5964ca460e）；#431（d9f133b160，17:30）仅补第二条 destructive 注释块，SQL 语义未变。业务豁免 B20261207160000-destructive-markers 登记时仅查 dev 账本、误判为未应用。注释改动不能回退（回退会使 destructive 门禁重新变红），故登记 I3 技术漂移。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208080000": {
+      "ticket": "#903",
+      "reason": "生产 2026-12-08 06:53 按原始字节应用（sha384 eebfd782948c25f73a249683c60e866c06bf99a7ecefe586105872ad9c4c9a68b478666dddfe9c1cc3570c65fe592edb）；其后 B20261208-batch-txn-strip-unapplied 删除顶层 BEGIN/COMMIT，#903（48e11645fd，2026-12-09 04:46）补 FORCE ROW LEVEL SECURITY。B20261209-notification-force-rls-unapplied 以 anchor 水位判断为未应用，未覆盖生产提前应用的事实。不回退（回退会撤销 FORCE RLS 安全加固与事务剥离），登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208090000": {
+      "ticket": "#903",
+      "reason": "生产 2026-12-08 06:53 按原始字节应用（sha384 495f75e8a6c85bab8ca07cf46e5fd0b5890cbb76b678f13c1f6b3055934776c640a644a72d81ffab3e376df1453d8301）；其后 B20261208-batch-txn-strip-unapplied 删除顶层事务，#903 补 FORCE RLS。B20261209-notification-force-rls-unapplied 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208100000": {
+      "ticket": "#903",
+      "reason": "生产 2026-12-08 06:53 按原始字节应用（sha384 823de5e9b6415171fb778acaaccf9512ea6625f6254cf23f7a62f2d954c17a52a1f90051733f0111466ecfb15e1c4fa7）；其后 B20261208-batch-txn-strip-unapplied 删除顶层事务，#903 补 FORCE RLS。B20261209-notification-force-rls-unapplied 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208110000": {
+      "ticket": "#903",
+      "reason": "生产 2026-12-08 06:53 按原始字节应用（sha384 dc0e160557e6bb6cc6f945bf4da9871dcc5125b13889697f9bd901099d73fa1119a03bc8c8252969f693e4474fb39e7f）；其后 B20261208-batch-txn-strip-unapplied 删除顶层事务，#903 补 FORCE RLS。B20261209-notification-force-rls-unapplied 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208130000": {
+      "ticket": "#903",
+      "reason": "生产 2026-12-08 06:53 按原始字节应用（sha384 6265246908683e290b8aaa69354fe723499e3a636f9202bc47a532072786c6fea6acdd6d77d19c5cf48ffefa4ec1eeb4）；其后 B20261208-batch-txn-strip-unapplied 删除顶层事务，#903 补 FORCE RLS。B20261209-notification-force-rls-unapplied 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208490000": {
+      "ticket": "#987",
+      "reason": "生产 2026-12-09 01:03:14 按原始 PR 字节应用（sha384 965934424e4b0b66798dd5e77d03be301ca4be7ee83ac72b7a950aba3757c3520ca4db1e5fa9b55a51457fa1604048be）；#987（eb748c32fb，06:28）移除存量越界 RAISE、ADD CONSTRAINT 改 DO 块判存在，服务全新空库/CI 重放。B20261209-codevalue-unblock-490-530 登记时误判未应用。不回退（回退会重新阻断含历史中文值的空库重放），登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208500000": {
+      "ticket": "#987",
+      "reason": "生产 2026-12-09 01:19:56 按原始 PR 字节应用（sha384 5c6bf7961cc37337da1847841d91ae915843165a06401cf75ef69b1eba274096c8dea11bfe0b9f377b7371a94681b57c）；#987 幂等化（去存量 RAISE、约束 DO 块判存在）。B20261209-codevalue-unblock-490-530 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208510000": {
+      "ticket": "#987",
+      "reason": "生产 2026-12-09 01:40:28 按原始 PR 字节应用（sha384 cfaa6ef55131b40cc809f5178d31867c78bca20e4ad6ddd9a2fb7d28a11d0556ad5e6db833a8d62f77ee723e48cadcc2）；#987 幂等化。B20261209-codevalue-unblock-490-530 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208520000": {
+      "ticket": "#987",
+      "reason": "生产 2026-12-09 03:07:26 按原始 PR 字节应用（sha384 52d593a39c66eec75bd5a75c1d2ff560041a4de20b81a3f75a38b47422b68aaf40fb6a797eef79f39885c0659113552f）；#987 幂等化并把 ADD CONSTRAINT 改 DO 块。B20261209-codevalue-unblock-490-530 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    },
+    "20261208530000": {
+      "ticket": "#987",
+      "reason": "生产 2026-12-09 03:33:26 按原始 PR 字节应用（sha384 1c62582b3a2506f48a727c4c2c56bd6dc0dc63ac5a0d090d856e4d7e859a7f06a4c1be110062d67f7b42101392dc79f2）；#987 幂等化。B20261209-pdm-unit-unblock / B20261209-codevalue-unblock-490-530 误判未应用。不回退，登记 I3。 生产发布走 scripts/db/apply-pending.sh（按 version 跳过、不校验 checksum），不中断；但直接 sqlx migrate run 会在首个漂移版本报 previously applied but modified 中止。到期前以生产基线重建或 sqlx 全量校验核销；若需前向收敛应新增增量迁移，不得回退已应用字节。",
+      "expires": "2026-12-31"
+    }
+  }
 }

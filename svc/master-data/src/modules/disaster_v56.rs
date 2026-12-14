@@ -708,7 +708,7 @@ pub struct SwitchRegionsRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/recovery/point",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -890,13 +890,19 @@ pub async fn get_recovery_point(
             return ApiResponse::from(TopemsError::Internal("数据库上下文初始化失败".to_string()));
         }
     };
-    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let row = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {RECOVERY_POINT_COLS} FROM master_data.mdm_recovery_points WHERE id = $1 LIMIT 1"
     )))
     .bind(&id)
     .fetch_optional(&mut db_scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询恢复点失败: {}", e);
+            return ApiResponse::server_error("获取恢复点详情失败");
+        }
+    };
 
     match row {
         Some(r) => ApiResponse::success(recovery_point_from_row(&r), "恢复点详情"),
@@ -906,7 +912,7 @@ pub async fn get_recovery_point(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/recovery/restore",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -960,7 +966,7 @@ pub async fn restore_from_point(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     path = "/mdm-v56/recovery/status",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1042,7 +1048,7 @@ pub async fn get_recovery_status(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/recovery/plan",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1140,7 +1146,7 @@ pub async fn create_recovery_plan(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/recovery/plan/execute",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1232,7 +1238,7 @@ pub async fn execute_plan(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     path = "/mdm-v56/recovery/plan/{id}/progress",
     params(
         ("id" = String, Path, description = "id")
@@ -1305,7 +1311,7 @@ pub async fn get_plan_progress(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/recovery/test",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1383,7 +1389,7 @@ pub async fn test_recovery(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/continuity/plan",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1506,7 +1512,7 @@ pub async fn list_plans(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     path = "/mdm-v56/continuity/plan/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1549,7 +1555,7 @@ pub async fn get_plan(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/continuity/plan/{id}",
     params(
         ("id" = String, Path, description = "id")
@@ -1649,7 +1655,7 @@ pub async fn update_plan(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/continuity/plan/{id}/test",
     params(
         ("id" = String, Path, description = "id")
@@ -1790,7 +1796,7 @@ pub async fn get_test_results(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     path = "/mdm-v56/continuity/impact",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1885,7 +1891,7 @@ pub async fn assess_impact(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     path = "/mdm-v56/continuity/score",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1989,7 +1995,7 @@ pub async fn get_continuity_score(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/dr/replication",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2058,7 +2064,7 @@ pub async fn configure_replication(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/dr/replication/start",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2128,7 +2134,7 @@ pub async fn start_replication(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/dr/replication/stop",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2191,7 +2197,7 @@ pub async fn stop_replication(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     path = "/mdm-v56/dr/replication/status",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2255,7 +2261,7 @@ pub async fn get_replication_status(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/dr/failover",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2332,7 +2338,7 @@ pub async fn initiate_failover(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/dr/failover/{id}/complete",
     params(
         ("id" = String, Path, description = "id")
@@ -2443,7 +2449,7 @@ pub async fn complete_failover(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     path = "/mdm-v56/dr/failover/history",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2478,7 +2484,7 @@ pub async fn get_failover_history(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:disaster:write"])),
+    security(("BearerAuth" = ["master-data:disaster:write"])),
     path = "/mdm-v56/dr/switch",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2576,7 +2582,7 @@ pub async fn switch_regions(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:disaster:read"])),
+    security(("BearerAuth" = ["master-data:disaster:read"])),
     path = "/mdm-v56/dr/region-health",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -3312,4 +3318,37 @@ mod db_values_tests {
             ["initiated", "in_progress", "completed", "rolled_back"]
         );
     }
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v56/continuity/plans`（与 `list_plans` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:disaster:read"])),
+    description = "`/mdm-v56` 版本前缀别名，同源 `list_plans`。",
+    path = "/api/master-data/mdm-v56/continuity/plans",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_plans_v56_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<Vec<ContinuityPlan>> {
+    list_plans(State(state), Extension(txn_arc)).await
+}
+
+/// 契约别名：GET `/api/master-data/mdm-v56/recovery/points`（与 `list_recovery_points` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:disaster:read"])),
+    description = "`/mdm-v56` 版本前缀别名，同源 `list_recovery_points`。",
+    path = "/api/master-data/mdm-v56/recovery/points",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_recovery_points_v56_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<ListRecoveryPointsQuery>,
+) -> ApiResponse<PaginatedResponse<RecoveryPoint>> {
+    list_recovery_points(State(state), Extension(txn_arc), Query(params)).await
 }

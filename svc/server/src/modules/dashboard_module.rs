@@ -11,7 +11,11 @@
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use crate::providers::AccountBalanceProvider;
 use crate::registry::ModuleRegistry;
-use axum::{Json, Router};
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json, Router,
+};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -44,9 +48,30 @@ fn get_balance_provider(
 // ================================================
 
 /// 财务汇总看板：进程内调用 `AccountBalanceProvider::get_total_assets`
-async fn financial_summary(provider: Arc<dyn AccountBalanceProvider>) -> Json<Value> {
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/financial-summary",
+    security(()),
+    tag = "dashboard",
+    responses((status = 200, description = "总资产看板（进程内调用 finance AccountBalanceProvider）"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn financial_summary(provider: Arc<dyn AccountBalanceProvider>) -> Response {
     let start = Instant::now();
-    let total_assets = provider.get_total_assets().await.unwrap_or(0.0);
+    let total_assets = match provider.get_total_assets().await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("dashboard financial_summary 取总资产失败: {}", e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "status": "error",
+                    "error": "财务汇总数据获取失败",
+                    "call_mode": "in_proc_trait"
+                })),
+            )
+                .into_response();
+        }
+    };
     let duration_us = start.elapsed().as_micros();
     Json(json!({
         "status": "ok",
@@ -58,10 +83,19 @@ async fn financial_summary(provider: Arc<dyn AccountBalanceProvider>) -> Json<Va
         "duration_us": duration_us,
         "note": "本次调用通过进程内 trait 完成（非 HTTP）"
     }))
+    .into_response()
 }
 
 /// 指定科目余额：进程内调用 `AccountBalanceProvider::get_account_balance`
-async fn account_balance(provider: Arc<dyn AccountBalanceProvider>, code: String) -> Json<Value> {
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/account/{code}",
+    security(()),
+    tag = "dashboard",
+    params(("code" = String, Path, description = "科目编码")),
+    responses((status = 200, description = "指定科目余额（进程内调用）"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn account_balance(provider: Arc<dyn AccountBalanceProvider>, code: String) -> Response {
     let start = Instant::now();
     let balance = provider.get_account_balance(&code).await;
     let duration_us = start.elapsed().as_micros();
@@ -75,17 +109,32 @@ async fn account_balance(provider: Arc<dyn AccountBalanceProvider>, code: String
             "callee": "finance",
             "capability": "AccountBalanceProvider::get_account_balance",
             "duration_us": duration_us
-        })),
-        Err(e) => Json(json!({
-            "status": "error",
-            "error": e.to_string(),
-            "call_mode": "in_proc_trait"
-        })),
+        }))
+        .into_response(),
+        Err(e) => {
+            tracing::error!("dashboard account_balance({}) 取余额失败: {}", code, e);
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({
+                    "status": "error",
+                    "error": "科目余额获取失败",
+                    "call_mode": "in_proc_trait"
+                })),
+            )
+                .into_response()
+        }
     }
 }
 
 /// 看板模块元信息
-fn dashboard_info(registry: &Arc<Mutex<ModuleRegistry>>) -> Json<Value> {
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/info",
+    security(()),
+    tag = "dashboard",
+    responses((status = 200, description = "进程内调用链路说明"), (status = 500, description = "服务内部错误")),
+)]
+pub fn dashboard_info(registry: &Arc<Mutex<ModuleRegistry>>) -> Json<Value> {
     let reg = registry.lock().unwrap();
     let in_proc_calls = reg.provider_count();
     Json(json!({
@@ -126,11 +175,15 @@ impl Module for DashboardModule {
                         // 同步获取 provider（立即释放锁），再进程内调用
                         match get_balance_provider(&registry) {
                             Some(provider) => financial_summary(provider).await,
-                            None => Json(json!({
-                                "status": "degraded",
-                                "error": "AccountBalanceProvider 未注册（finance 模块未启用或被裁剪）",
-                                "call_mode": "n/a"
-                            })),
+                            None => (
+                                StatusCode::SERVICE_UNAVAILABLE,
+                                Json(json!({
+                                    "status": "degraded",
+                                    "error": "AccountBalanceProvider 未注册（finance 模块未启用或被裁剪）",
+                                    "call_mode": "n/a"
+                                })),
+                            )
+                                .into_response(),
                         }
                     }
                 }),
@@ -144,11 +197,15 @@ impl Module for DashboardModule {
                         async move {
                             match get_balance_provider(&registry) {
                                 Some(provider) => account_balance(provider, code).await,
-                                None => Json(json!({
-                                    "status": "degraded",
-                                    "error": "AccountBalanceProvider 未注册",
-                                    "call_mode": "n/a"
-                                })),
+                                None => (
+                                    StatusCode::SERVICE_UNAVAILABLE,
+                                    Json(json!({
+                                        "status": "degraded",
+                                        "error": "AccountBalanceProvider 未注册",
+                                        "call_mode": "n/a"
+                                    })),
+                                )
+                                    .into_response(),
                             }
                         }
                     },

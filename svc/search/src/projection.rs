@@ -829,13 +829,17 @@ pub async fn backfill_projections_with(
 
     // 墓碑只用于挡住迟到的旧事件，保留 7 天足够；更老的清掉避免无限增长。
     if let Ok(mut scope) = db.scope_system().await {
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "DELETE FROM public.search_entity_tombstones
              WHERE deleted_at < NOW() - INTERVAL '7 days'",
         )
         .execute(&mut scope)
-        .await;
-        let _ = scope.commit().await;
+        .await
+        {
+            tracing::warn!(error = %e, "清理过期投影墓碑失败，下一轮对账再试");
+        } else if let Err(e) = scope.commit().await {
+            tracing::warn!(error = %e, "提交投影墓碑清理失败，下一轮对账再试");
+        }
     }
     tracing::info!(
         "[search] backfill 对账完成: 源快照 {} 条, 投影补写 {} 行, 失败 {} 行, 清理过期 {} 行（清理失败 {} 行）, 投影行数 {} -> {}",

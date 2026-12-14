@@ -395,6 +395,92 @@
       ],
       "evidence": "未应用证明：本地 dev topems max(version)=20261207190000，上述 8 个版本均无 success 行；夹具库 topems_status_baseline_verify max=20261205100000，同样无行。核对：每文件 git diff 仅为删除 BEGIN; / COMMIT; 行（部分文件两组，共删 28 行中含这些行），无 DDL/数据语句变动；strip 后 validate.sh Errors 0（Invalid filenames 0 / Version ordering 0 / Explicit transaction 0 / Duplicate 0 / Checksum 0），check-destructive-sql PASS，gen-manifest --check 无漂移。",
       "approved": true
+    },
+    {
+      "id": "B20261209-480000-demo-backfill-unapplied",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "20261208480000（#908，scm 送货方式 / lims 不确定度状态码值化）曾在 #932 中于加 CHECK 前新增幂等中文回填 UPDATE，以修复全新非生产库 demo 种子（20261202000032 插入、20261202000100 仅 prod 清退）触发的越界 RAISE。2026-12-09 生产只读核验（SET default_transaction_read_only=on，仅 SELECT _sqlx_migrations 与业务表计数）确认：该版本已于 2026-12-09 00:45:48 按 #908 原始字节应用（sha384 7d1299cf62c9303d9bb5b2923c268faba88c8c46d617a2b66cd016eef033e1e49148e20bb6c77b398ecbea26f5e06341，与 git 87fc4f1768 一致），生产 scm.supplier_delivery_appointments 与 lims.qa_lims_uncertainty_projects 均 0 行。#932 的 UPDATE 改写（sha384 a932d8a4505f0d1723de77cbb7a59a50c77c11901a89fcc25e160e87323e3924b7b009606b754048d79b3721ee3e3dae）会使下次发布被 sqlx 判为 previously applied but has been modified 而中止，故本修复把该文件回退为生产已应用的原始字节（sha256 bc133aee295593b7f9c0f707826a1567e38b5bea7c69789067bac62d9d1f1394），并把非生产 demo 转码移到版本号更早的历史顺序迁移 20261203000000_scm_demo_delivery_method_code.sql（post-anchor-frozen.json 冻结、prod 守卫 RETURN、不补投生产账本）。本次对已提交迁移的 M 操作是回退到生产账本字节的受控纠正，不是改写已执行历史；checksums.txt 仅同步该文件一行。",
+      "files": [
+        "20261208480000_delivery_method_uncertainty_codes.sql"
+      ],
+      "evidence": "生产只读账本（2026-12-09，psql -d topems_prod，SET default_transaction_read_only=on；未取/未回显 DSN、无任何写操作）：20261208480000 success 于 00:45:48，checksum sha384=7d1299cf62c9303d9bb5b2923c268faba88c8c46d617a2b66cd016eef033e1e49148e20bb6c77b398ecbea26f5e06341，与 git 87fc4f1768/#908 原始字节一致；scm.supplier_delivery_appointments total=0/chinese=0/badcode=0，lims.qa_lims_uncertainty_projects total=0/badstatus=0。20261208520000/530000 亦 success 且字节未改、sha384 与生产一致。回退后静态校验：validate.sh --check、gen-manifest.sh --check、check-migrations.mjs（命中本 approved 豁免仅 WARN）、check-migration-order.py（20261203000000 经 post-anchor-frozen.json 冻结，仅 WARN）。全新非生产库重放顺序：20261202000032 插中文 → 20261202000100 非 prod 保留 → 20261203000000 幂等转码 → 20261208480000 越界检查通过。已应用 #932 修改版的持久测试库（若有）在字节回退后会反向 checksum 漂移，按测试库重建流程处理；生产无需执行新迁移（prod 守卫直接 RETURN，且版本早于锚点、apply-forward 正常模式不扫旧版本）。",
+      "approved": true
+    },
+    {
+      "id": "B20261209-notification-force-rls-unapplied",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "通知中心 5 条迁移（20261208080000/090000/100000/110000/130000）此前只 ENABLE ROW LEVEL SECURITY、未 FORCE，契约门禁报 relforcerowsecurity=false，通知 7 张表实际未对表属主强制隔离。本次在投放前补 FORCE ROW LEVEL SECURITY 语句，属未应用迁移的受控输入修正（账本水位最高 20261208070000，均未在该版本之后执行过），不改 DDL 结构、不改策略定义、不改版本号。",
+      "files": [
+        "20261208080000_notification_groups_topics.sql",
+        "20261208090000_notification_digest_scheduled.sql",
+        "20261208100000_notification_webhooks.sql",
+        "20261208110000_notification_providers.sql",
+        "20261208130000_notification_bulk_tasks.sql"
+      ],
+      "evidence": "diff 仅为在既有 ENABLE ROW LEVEL SECURITY 之后各增一行 FORCE ROW LEVEL SECURITY（08080000/090000 各 2 行，其余各 1 行）；无新增/删除表列、无策略变更、无事务块变动。validate.sh Errors 0 / Checksum 0 / Duplicate 0；gen-manifest --check 无漂移；check-migrations 命中本豁免仅告警。本地无 prod DSN（AGENTS.md 禁止连接 *_prod），投放前需维护者只读确认上述 5 个版本在目标库 _sqlx_migrations 无 success 行且 checksum 未锁定。",
+      "approved": true
+    },
+    {
+      "id": "B20261209-pdm-unit-unblock",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "#957 第 15 批 PDM 单位码值化在两条迁移里用 IF EXISTS ... RAISE EXCEPTION 阻断存量越界 unit，DB integration 的种子/历史数据可能直接中止迁移链；同时两条 ADD CONSTRAINT 无幂等判断。本 PR 受控修正：移除存量 RAISE，ADD CONSTRAINT 改为 DO 块内 pg_constraint 判存在，约束仍为 NOT VALID 只挡后续写入。版本 > anchor 20261208070000，尚未在任何生产库应用；表/列/单位码集合均未改。",
+      "files": [
+        "20261208530000_pdm_unit_codes.sql"
+      ],
+      "evidence": "本地 diff 仅删两段 RAISE 与把 ADD CONSTRAINT 包进 IF NOT EXISTS；pdm.pdm_bom_items 与 pdm.pdm_production_batches 在契约 fixture 中均 0 行，NOT VALID 不校验存量。",
+      "approved": true
+    },
+    {
+      "id": "B20261209-codevalue-unblock-490-530",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "490000/500000/510000/520000/530000 码值迁移在 DO 块里用 IF EXISTS ... RAISE EXCEPTION 阻断存量越界值；DB integration 的种子/历史数据在 490 合同类型等表上可能命中，迁移链会直接中止。520000/530000 的 ADD CONSTRAINT 还缺少幂等判断。受控修正：移除 490–530 的存量 RAISE，ADD CONSTRAINT 改为 DO 块内 pg_constraint 判存在，约束保持 NOT VALID 只挡后续写入；版本均 > 账本 anchor 20261208070000，尚未在任何生产库应用。表/列/码值集合未改。",
+      "files": [
+        "20261208490000_contract_type_monitor_type_codes.sql",
+        "20261208500000_rs_experiments_status_codes.sql",
+        "20261208510000_supplier_product_category_codes.sql",
+        "20261208520000_process_flow_unit_codes.sql",
+        "20261208530000_pdm_unit_codes.sql"
+      ],
+      "evidence": "本地临时库 topems_fixture_check_20261209 重放 fixture 后契约检查全模块 hard=0；490–530 在含历史中文值的迁移链上不再中止，约束 NOT VALID 不校验存量。git diff 仅删 RAISE 块、将 ADD CONSTRAINT 包进 IF NOT EXISTS，无表/列/索引变更。",
+      "approved": true
+    },
+    {
+      "id": "B20261209-000000-rls-system-channel-replay",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "#903（commit 48e11645fd）合入 main 的 20261209000000_erp_mdm_ticket_permissions.sql 在 INSERT core_role_permissions 前未设 app.rls_system；core_roles/core_role_permissions 均为 FORCE RLS，标准迁移账号 topems_owner 下 SELECT core_roles 读到 0 行，授权会静默写入 0 条（权限码建了但无人被授权）。生产 07:09 由 xingzhai 超级用户（BYPASSRLS）首次应用，erp:mdm:admin/ticket:read 共 8 条授权实际正确；为让标准通道与全新库重放一致，07:43 回滚（删 8 条授权、2 个码、2 条账本 success 行）后在授权 INSERT 前补 SELECT set_config('app.rls_system','on',true) 与系统租户并经 apply-forward 重放。属已应用迁移的受控内容修正（生产已回滚重放、账本 sha384 与磁盘逐字节一致），不是未应用窗口，故登记本豁免而非仅改 checksums。同批 20261209120000 为分支新增文件（origin 无），直接带 RLS 通道，不在本豁免 files 内。",
+      "files": [
+        "20261209000000_declare_erp_mdm_ticket_permissions.sql"
+      ],
+      "evidence": "重放前 data-only 备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql（6308 行）与 .ledger.csv（旧 sha384 83949b5c…/bb08e0e1…）；回滚事务 DELETE 14/4/2 后账本 max 回到 20261208530000；apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000 成功；重放后账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2（000000）/798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc（120000），与磁盘一致；4 码 resource/action/level 正确，14 条授权（erp/ticket 8、analytics 6）无重复，账本 max=20261209120000。validate.sh --check Errors=0/Checksum errors=0，check-rls-grant-context PASS，regen-derived PASS；manifest 两条 ledger_evidence 已补回滚重放链。PR 合并前由 paulwy 复核本豁免与生产重放记录。",
+
+      "approved": true
+    },
+    {
+      "id": "B20261209-rd-asset-codes-bytes-revert",
+      "date": "2026-12-09",
+      "committer": "topmap163",
+      "reason": "20261208470000（#897 第 7 批 rd 测试用例状态 / erp 资产类别码值化）生产已于 2026-12-09 00:16:54 应用；合入 #905 时为符合 apply-forward 单事务约定剥掉了文件顶层 BEGIN/COMMIT，使已应用迁移字节变化（sha384 d5292dfa…）。发布时 sqlx 会判 previously applied but has been modified 而中止，故本 PR 将其回退为生产账本原始字节（sha384 4e77f5eb…），并在 legacy-transaction-block-allowlist 登记；同一 PR 只做改名（rd_test_asset_codes→rd_asset_codes，去掉 test 环境特征），版本号与内容回到生产字节。",
+      "files": [
+        "20261208470000_rd_asset_codes.sql"
+      ],
+      "evidence": "生产只读账本核验（2026-12-09，psql -d topems_prod）：20261208470000 success，installed_on 2026-12-09 00:16:54.544942+08，checksum sha384=4e77f5eb18236e7af322d0f7b2ee2e7208062e8eec226646137910aab1eb5633df9ed66e309548b681bf9888e236d2a0；回退后本地文件 sha384 与账本一致、sha256=cbdfc1e7f67e55b368a0308a7357951ee1c8b44f9efe4f8670ec8c8f3654df32。回退后静态校验：check-migration-txn-blocks PASS（豁免 +1）、gen-manifest.sh --check 无漂移、check-directed-migrations PASS、check-rls-grant-context PASS。生产无需补投（版本已 success，apply-forward 不重复应用）。",
+      "approved": true
+    }
+,    {
+      "id": "B20261209-000000-rls-system-channel-replay",
+      "date": "2026-12-09",
+      "committer": "paulwy",
+      "reason": "#903（commit 48e11645fd）合入 main 的 20261209000000_erp_mdm_ticket_permissions.sql 在 INSERT core_role_permissions 前未设 app.rls_system；core_roles/core_role_permissions 均为 FORCE RLS，标准迁移账号 topems_owner 下 SELECT core_roles 读到 0 行，授权会静默写入 0 条（权限码建了但无人被授权）。生产 07:09 由 xingzhai 超级用户（BYPASSRLS）首次应用，erp:mdm:admin/ticket:read 共 8 条授权实际正确；为让标准通道与全新库重放一致，07:43 回滚（删 8 条授权、2 个码、2 条账本 success 行）后在授权 INSERT 前补 SELECT set_config('app.rls_system','on',true) 与系统租户并经 apply-forward 重放。属已应用迁移的受控内容修正（生产已回滚重放、账本 sha384 与磁盘逐字节一致），不是未应用窗口，故登记本豁免而非仅改 checksums。同批 20261209120000 为分支新增文件（origin 无），直接带 RLS 通道，不在本豁免 files 内。",
+      "files": [
+        "20261209000000_declare_erp_mdm_ticket_permissions.sql"
+      ],
+      "evidence": "重放前 data-only 备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql（6308 行）与 .ledger.csv（旧 sha384 83949b5c…/bb08e0e1…）；回滚事务 DELETE 14/4/2 后账本 max 回到 20261208530000；apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000 成功；重放后账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2（000000）/798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc（120000），与磁盘一致；4 码 resource/action/level 正确，14 条授权（erp/ticket 8、analytics 6）无重复，账本 max=20261209120000。validate.sh --check Errors=0/Checksum errors=0，check-rls-grant-context PASS，regen-derived PASS；manifest 两条 ledger_evidence 已补回滚重放链。PR 合并前由 paulwy 复核本豁免与生产重放记录。",
+      "approved": true
     }
   ]
 }

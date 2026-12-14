@@ -131,7 +131,7 @@ pub async fn list_inquiries(
 
     match result {
         Ok(items) => {
-            let total = sqlx::query_scalar::<_, i64>(
+            let total = match sqlx::query_scalar::<_, i64>(
                 r#"
                 SELECT COUNT(*) FROM srm.inquiries
                 WHERE status IN ('draft','published','in_progress','closed','awarded','cancelled')
@@ -144,7 +144,13 @@ pub async fn list_inquiries(
             .bind(&status_filter)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("获取询价单总数失败: {}", e);
+                    return ApiResponse::server_error("获取询价单总数失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({

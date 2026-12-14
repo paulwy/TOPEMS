@@ -380,7 +380,7 @@ pub(crate) async fn get_inspection_item(
                 "unit": r.get::<Option<String>, _>("unit"),
                 "standard_value": r.get::<Option<String>, _>("standard_value"),
                 "tolerance": r.get::<Option<String>, _>("tolerance"),
-                "status": r.get::<String, _>("status"),
+                "status": r.get::<Option<String>, _>("status"),
                 "description": r.get::<Option<String>, _>("description"),
             }),
             "查询成功",
@@ -779,7 +779,7 @@ pub(crate) async fn get_sampling_plan(
                 "sample_size": r.get::<Option<i32>, _>("sample_size"),
                 "aql": r.get::<Option<String>, _>("aql"),
                 "inspection_level": r.get::<Option<String>, _>("inspection_level"),
-                "status": r.get::<String, _>("status"),
+                "status": r.get::<Option<String>, _>("status"),
                 "description": r.get::<Option<String>, _>("description"),
             }),
             "查询成功",
@@ -1166,7 +1166,7 @@ pub(crate) async fn get_inspection_plan(
                 "product_code": r.get::<Option<String>, _>("product_code"),
                 "product_name": r.get::<Option<String>, _>("product_name"),
                 "sampling_plan_id": r.get::<Option<Uuid>, _>("sampling_plan_id"),
-                "status": r.get::<String, _>("status"),
+                "status": r.get::<Option<String>, _>("status"),
                 "description": r.get::<Option<String>, _>("description"),
             }),
             "查询成功",
@@ -1496,14 +1496,20 @@ pub(crate) async fn add_plan_item(
     };
     // 校验方案与检验项归属（非超管按租户隔离）
     if let Some(t) = filter {
-        let ok = sqlx::query_scalar::<_, i64>(
+        let ok = match sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM qms.qa_inspection_plans WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
         )
         .bind(id)
         .bind(t)
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询检验方案失败: {}", e);
+            return ApiResponse::server_error("查询检验方案失败");
+        }
+    };
         if ok == 0 {
             return ApiResponse::not_found("检验方案不存在");
         }

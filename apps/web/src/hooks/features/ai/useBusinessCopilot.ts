@@ -17,6 +17,9 @@ import {
   getModuleConfig,
   getAllModuleConfigs,
   searchFAQ,
+  getSessionInfo,
+  updateSelectedRecords as putSelectedRecords,
+  setContextData as putContextData,
   type CopilotSession,
   type SendMessageRequest,
   type CopilotResponse,
@@ -26,6 +29,7 @@ import {
   type FAQItem,
   type ConversationMessage,
   type SelectedRecord,
+  type CopilotSessionInfo,
 } from '@/api/ai/businessCopilot';
 
 // ============================================================================
@@ -81,8 +85,12 @@ interface UseBusinessCopilotReturn extends UseBusinessCopilotState {
   loadAllModuleConfigs: () => Promise<BusinessModuleConfig[]>;
   /** 搜索 FAQ */
   searchFaq: (query: string) => Promise<FAQItem[]>;
-  /** 更新选中记录 */
-  updateRecords: (records: SelectedRecord[]) => void;
+  /** 覆盖会话的选中记录并落库（PUT /records） */
+  updateRecords: (records: SelectedRecord[]) => Promise<boolean>;
+  /** 写入会话上下文字段并落库（PUT /context，按 key 合并） */
+  setContextField: (key: string, value: unknown) => Promise<boolean>;
+  /** 从后端读回会话的选中记录与上下文 */
+  refreshSession: () => Promise<CopilotSessionInfo | null>;
   /** 清除会话 */
   clearSession: () => Promise<boolean>;
   /** 清除错误 */
@@ -270,10 +278,106 @@ export function useBusinessCopilot(
     [state.currentModule]
   );
 
-  /** 更新选中记录 */
-  const updateRecords = useCallback((records: SelectedRecord[]) => {
-    setState((s) => ({ ...s, selectedRecords: records }));
-  }, []);
+  /**
+   * 覆盖会话的选中记录
+   *
+   * 后端 `PUT /dsh/copilot/sessions/{id}/records` 整表覆盖 `core.ai_conversations.selected_records`，
+   * 所以这里只有落库成功才更新本地状态，避免界面显示「已选中」但后端仍是旧值。
+   */
+  const updateRecords = useCallback(
+    async (records: SelectedRecord[]) => {
+      const sessionId = state.session?.session_id;
+      if (!sessionId) {
+        return false;
+      }
+      try {
+        const res = await putSelectedRecords(sessionId, records);
+        if (!res.success) {
+          throw new Error('Failed to save selected records');
+        }
+        setState((s) => ({
+          ...s,
+          selectedRecords: records,
+          session: s.session ? { ...s.session, selected_records: records } : s.session,
+          error: null,
+        }));
+        return true;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unknown error';
+        setState((s) => ({ ...s, error: message }));
+        return false;
+      }
+    },
+    [state.session]
+  );
+
+  /**
+   * 写入会话上下文字段
+   *
+   * 后端 `PUT /dsh/copilot/sessions/{id}/context` 用 `context_data || jsonb_build_object(key, value)`
+   * 按 key 合并，不覆盖其它 key，所以本地也只合并这一个 key。
+   */
+  const setContextField = useCallback(
+    async (key: string, value: unknown) => {
+      const sessionId = state.session?.session_id;
+      if (!sessionId) {
+        return false;
+      }
+      try {
+        const res = await putContextData(sessionId, key, value);
+        if (!res.success) {
+          throw new Error('Failed to save session context');
+        }
+        setState((s) => ({
+          ...s,
+          session: s.session
+            ? {
+                ...s.session,
+                context_data: { ...(s.session.context_data ?? {}), [key]: value },
+              }
+            : s.session,
+          error: null,
+        }));
+        return true;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unknown error';
+        setState((s) => ({ ...s, error: message }));
+        return false;
+      }
+    },
+    [state.session]
+  );
+
+  /** 从后端读回会话的选中记录与上下文（GET /sessions/{id} 现已返回两列 jsonb） */
+  const refreshSession = useCallback(async () => {
+    const sessionId = state.session?.session_id;
+    if (!sessionId) {
+      return null;
+    }
+    try {
+      const info = await getSessionInfo(sessionId);
+      const records = info.selected_records ?? [];
+      const context = (info.context_data ?? {}) as Record<string, unknown>;
+      setState((s) => ({
+        ...s,
+        selectedRecords: records,
+        session: s.session
+          ? {
+              ...s.session,
+              selected_records: records,
+              context_data: context,
+              updated_at: info.updated_at,
+            }
+          : s.session,
+        error: null,
+      }));
+      return info;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      setState((s) => ({ ...s, error: message }));
+      return null;
+    }
+  }, [state.session]);
 
   /** 清除会话 */
   const clearSession = useCallback(async () => {
@@ -322,6 +426,8 @@ export function useBusinessCopilot(
     loadAllModuleConfigs,
     searchFaq,
     updateRecords,
+    setContextField,
+    refreshSession,
     clearSession,
     clearError,
     reset,

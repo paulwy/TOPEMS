@@ -41,7 +41,7 @@ pub fn create_routes() -> Router<AppState> {
         .route("/schedules/{id}/adjust", put(adjust_schedule))
         .route("/schedules/gantt", get(get_gantt_data))
         // 前端契约兜底：模板带可选路径段 — 待上游支持
-        .route("/schedules/gantt/{_id}", get(get_gantt_data))
+        .route("/schedules/gantt/{_id}", get(get_gantt_data_alias))
         .route("/schedules/{id}/submit", post(submit_schedule))
         .route("/schedules/{id}/release", post(release_schedule))
         .route("/schedules/{id}/hold", post(hold_schedule))
@@ -260,13 +260,7 @@ pub async fn list_production_schedules(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListProductionSchedulesQuery>,
 ) -> ApiResponse<ListProductionSchedulesResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -481,13 +475,7 @@ pub async fn create_production_schedule(
     Extension(claims): Extension<Claims>,
     Json(req): Json<CreateProductionScheduleRequest>,
 ) -> ApiResponse<ProductionScheduleResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -648,7 +636,7 @@ Utc::now(),
         planned_end_time: result.planned_end_time,
         actual_start_time: result.actual_start_time,
         actual_end_time: result.actual_end_time,
-        status: result.status.unwrap_or_else(|| "pending".to_string()),
+        status: result.status,
         priority: result.priority.unwrap_or(0),
         sequence: result.sequence.unwrap_or(0),
         notes: result.notes,
@@ -678,13 +666,7 @@ pub async fn get_production_schedule(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<ProductionScheduleResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -743,7 +725,7 @@ pub async fn get_production_schedule(
 
     match result {
         Some(r) => {
-            if ProductionScheduleStatus::from_db_str(r.status.as_deref().unwrap_or("")).is_none() {
+            if ProductionScheduleStatus::from_db_str(&r.status).is_none() {
                 return ApiResponse::not_found("生产排产不存在");
             }
             let schedule = ProductionScheduleResponse {
@@ -765,7 +747,7 @@ pub async fn get_production_schedule(
                 planned_end_time: r.planned_end_time,
                 actual_start_time: r.actual_start_time,
                 actual_end_time: r.actual_end_time,
-                status: r.status.unwrap_or_else(|| "pending".to_string()),
+                status: r.status,
                 priority: r.priority.unwrap_or(0),
                 sequence: r.sequence.unwrap_or(0),
                 notes: r.notes,
@@ -799,13 +781,7 @@ pub async fn update_production_schedule(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateProductionScheduleRequest>,
 ) -> ApiResponse<ProductionScheduleResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -981,13 +957,7 @@ pub async fn delete_production_schedule(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -1064,13 +1034,7 @@ pub async fn adjust_schedule(
     Path(_id): Path<String>,
     Json(req): Json<AdjustScheduleRequest>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingAdjust,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingAdjust).await {
         return e;
     }
 
@@ -1167,13 +1131,7 @@ pub async fn get_gantt_data(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<GanttDataResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -1217,9 +1175,7 @@ pub async fn get_gantt_data(
     let schedules = match schedules {
         Ok(s) => s
             .into_iter()
-            .filter(|row| {
-                ProductionScheduleStatus::from_db_str(row.status.as_deref().unwrap_or("")).is_some()
-            })
+            .filter(|row| ProductionScheduleStatus::from_db_str(&row.status).is_some())
             .collect::<Vec<_>>(),
         Err(e) => {
             tracing::error!("Failed to fetch gantt data: {}", e);
@@ -1261,7 +1217,7 @@ pub async fn get_gantt_data(
             start,
             end,
             progress,
-            status: s.status.clone().unwrap_or_else(|| "pending".to_string()),
+            status: s.status.clone(),
             resource: Some(resource_name),
             parent: None,
         });
@@ -1419,13 +1375,7 @@ async fn transition_schedule(
     to_status: &str,
     comment: Option<String>,
 ) -> ApiResponse<ScheduleActionResponse> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -1670,4 +1620,20 @@ pub async fn cancel_schedule(
     Json(req): Json<ScheduleActionRequest>,
 ) -> ApiResponse<ScheduleActionResponse> {
     transition_schedule(&state, &claims, &txn_arc, id, "cancelled", req.comment).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:production_schedule:read"])),
+    path = "/api/mes/schedules/gantt/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/schedules/gantt/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_gantt_data_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<GanttDataResponse> {
+    get_gantt_data(State(state), Extension(txn_arc), Extension(claims)).await
 }

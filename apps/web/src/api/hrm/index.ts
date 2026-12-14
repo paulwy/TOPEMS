@@ -8,7 +8,7 @@ import { employeeApi, roleApi, positionApi, employeePerformanceApi } from './emp
 import { attendanceApi } from './attendance';
 import { leaveApi } from './leave';
 import { jobOpeningApi, candidateApi, interviewApi } from './recruitment';
-import { payrollApi, payrollItemApi, salaryAdjustmentApi } from './payroll';
+import { payrollApi, payrollItemApi, payrollDetailApi, salaryAdjustmentApi } from './payroll';
 import { performanceReviewApi, performanceGoalApi } from './performance';
 import { contractApi, contractRenewalApi } from './contract';
 import { trainingPlanApi, trainingCourseApi, trainingRecordApi } from './training';
@@ -25,7 +25,7 @@ export { departmentApi } from './department';
 export { employeeApi, roleApi, positionApi, employeePerformanceApi } from './employee';
 export { attendanceApi } from './attendance';
 export { leaveApi } from './leave';
-export { payrollApi, salaryAdjustmentApi } from './payroll';
+export { payrollApi, payrollItemApi, payrollDetailApi, salaryAdjustmentApi } from './payroll';
 export { performanceReviewApi } from './performance';
 export { contractApi, contractRenewalApi } from './contract';
 export { trainingCourseApi, trainingRecordApi } from './training';
@@ -48,6 +48,7 @@ export const hrmApi = {
   interviews: interviewApi,
   payroll: payrollApi,
   payrollItems: payrollItemApi,
+  payrollDetails: payrollDetailApi,
   salaryAdjustments: salaryAdjustmentApi,
   performanceReviews: performanceReviewApi,
   performanceGoals: performanceGoalApi,

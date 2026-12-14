@@ -41,6 +41,10 @@ tests/e2e/.auth/
 .secrets/
 # 本机明文口令暂存目录（曾出现 secret/pg.txt 存生产口令，禁止入库）
 secret/
+# 本机 SSH 私钥目录（2026-12-11 仓库根目录出现 skssh/id_ed25519_topems，未跟踪但会被 git add -A 带走）
+skssh/
+id_ed25519_*
+id_rsa*
 
 # Frontend
 frontend/node_modules/
@@ -406,6 +410,9 @@ ops/*.out
 ops/*.root
 ops/*.state
 ops/logs/
+# launchd 巡检的运行态目录（日志/上次退出码，由 wrapper 写入）
+ops/patrol/
+ops/ledger/
 
 # relocate-docs 的移动留痕（生成物，门禁已改模式扫描，不依赖它）
 scripts/.relocate-docs.map.json
@@ -418,3 +425,6 @@ target-web-smoke/
 
 # 生产部署台账（运行时文件，落在部署树根，不入库）
 deploy-registry.tsv
+
+# SwiftPM 本机构建缓存（.build/CACHEDIR.TAG 为 SwiftPM 生成的缓存标记，不入库）
+.build/

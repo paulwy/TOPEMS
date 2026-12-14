@@ -67,7 +67,8 @@ export const getDepartmentSchema = (): EntitySchema => {
           resolver: 'companies',
         },
         renderCell: (row: Record<string, unknown>, _index: number) => {
-          return (row.company_name as string) || (row.org_id as string) || '-';
+          // 后端列表已带 company_name；缺失时不要回退渲染 org_id（UUID 对用户无意义）
+          return (row.company_name as string) || '-';
         },
       },
       {

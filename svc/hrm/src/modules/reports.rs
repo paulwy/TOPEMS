@@ -115,35 +115,35 @@ pub async fn employee_summary(
 
     let total_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.employees"#
+        r#"SELECT COUNT(*) FROM hrm.employees WHERE deleted_at IS NULL"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let active_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.employees WHERE status = 'active'"#
+        r#"SELECT COUNT(*) FROM hrm.employees WHERE deleted_at IS NULL AND status = 'active'"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let inactive_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.employees WHERE status = 'inactive'"#
+        r#"SELECT COUNT(*) FROM hrm.employees WHERE deleted_at IS NULL AND status = 'inactive'"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let male_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.employees WHERE gender = 'male'"#
+        r#"SELECT COUNT(*) FROM hrm.employees WHERE deleted_at IS NULL AND gender = 'male'"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let female_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.employees WHERE gender = 'female'"#
+        r#"SELECT COUNT(*) FROM hrm.employees WHERE deleted_at IS NULL AND gender = 'female'"#
     ))
     .fetch_one(&mut **txn)
     .await;
@@ -153,7 +153,7 @@ pub async fn employee_summary(
         r#"
         SELECT AVG((CURRENT_DATE - hire_date)::DOUBLE PRECISION)
         FROM hrm.employees
-        WHERE hire_date IS NOT NULL AND status = 'active'
+        WHERE deleted_at IS NULL AND hire_date IS NOT NULL AND status = 'active'
         "#
     ))
     .fetch_one(&mut **txn)
@@ -165,8 +165,8 @@ pub async fn employee_summary(
     let new_hires_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
         r#"
-        SELECT COUNT(*) FROM hrm.employees 
-        WHERE TO_CHAR(hire_date, 'YYYY-MM') = $1
+        SELECT COUNT(*) FROM hrm.employees
+        WHERE deleted_at IS NULL AND TO_CHAR(hire_date, 'YYYY-MM') = $1
         "#
     ))
     .bind(&current_month)
@@ -176,9 +176,10 @@ pub async fn employee_summary(
     let terminations_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
         r#"
-        SELECT COUNT(*) FROM hrm.employees 
-        WHERE status = 'inactive' 
-        AND TO_CHAR(updated_at, 'YYYY-MM') = $1
+        SELECT COUNT(*) FROM hrm.employees
+        WHERE deleted_at IS NULL
+          AND status = 'inactive'
+          AND TO_CHAR(updated_at, 'YYYY-MM') = $1
         "#
     ))
     .bind(&current_month)
@@ -263,7 +264,10 @@ pub async fn department_summary(
             COUNT(e.id) as employee_count,
             SUM(CASE WHEN e.status = 'active' THEN 1 ELSE 0 END) as active_count
         FROM hrm.departments d
-        LEFT JOIN hrm.employees e ON d.id = e.department_id
+        LEFT JOIN hrm.employees e
+          ON d.id = e.department_id
+         AND e.deleted_at IS NULL
+        WHERE d.deleted_at IS NULL
         GROUP BY d.id, d.name
         ORDER BY d.name
         "#
@@ -331,27 +335,27 @@ pub async fn contract_summary(
 
     let total_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.contracts"#
+        r#"SELECT COUNT(*) FROM hrm.contracts WHERE deleted_at IS NULL"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let active_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.contracts WHERE end_date > CURRENT_DATE"#
+        r#"SELECT COUNT(*) FROM hrm.contracts WHERE deleted_at IS NULL AND end_date > CURRENT_DATE"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let expired_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.contracts WHERE end_date <= CURRENT_DATE"#
+        r#"SELECT COUNT(*) FROM hrm.contracts WHERE deleted_at IS NULL AND end_date <= CURRENT_DATE"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let expiring_this_month_result = sqlx::query_scalar::<_, i64>(
-        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.contracts WHERE TO_CHAR(end_date, 'YYYY-MM') = $1 AND end_date > CURRENT_DATE"#),
+        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.contracts WHERE deleted_at IS NULL AND TO_CHAR(end_date, 'YYYY-MM') = $1 AND end_date > CURRENT_DATE"#),
     )
     .bind(&current_month)
     .fetch_one(&mut **txn)
@@ -359,7 +363,7 @@ pub async fn contract_summary(
 
     let expiring_next_month_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.contracts WHERE TO_CHAR(end_date, 'YYYY-MM') = $1"#
+        r#"SELECT COUNT(*) FROM hrm.contracts WHERE deleted_at IS NULL AND TO_CHAR(end_date, 'YYYY-MM') = $1"#
     ))
     .bind(&next_month)
     .fetch_one(&mut **txn)
@@ -422,42 +426,42 @@ pub async fn training_summary(
     let txn = guard.as_mut().expect("rls txn missing");
     let total_plans_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.training_plans"#
+        r#"SELECT COUNT(*) FROM hrm.training_plans WHERE deleted_at IS NULL"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let active_plans_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.training_plans WHERE status = 'active'"#
+        r#"SELECT COUNT(*) FROM hrm.training_plans WHERE deleted_at IS NULL AND status = 'active'"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let total_courses_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.training_courses"#
+        r#"SELECT COUNT(*) FROM hrm.training_courses WHERE deleted_at IS NULL"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let completed_courses_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.training_courses WHERE status = 'completed'"#
+        r#"SELECT COUNT(*) FROM hrm.training_courses WHERE deleted_at IS NULL AND status = 'completed'"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let total_records_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.training_records"#
+        r#"SELECT COUNT(*) FROM hrm.training_records WHERE deleted_at IS NULL"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let completed_records_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.training_records WHERE status = 'completed'"#
+        r#"SELECT COUNT(*) FROM hrm.training_records WHERE deleted_at IS NULL AND status = 'completed'"#
     ))
     .fetch_one(&mut **txn)
     .await;
@@ -534,7 +538,7 @@ pub async fn attendance_summary(
 
     let total_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE date BETWEEN $1::DATE AND $2::DATE"#
+        r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE deleted_at IS NULL AND date BETWEEN $1::DATE AND $2::DATE"#
     ))
     .bind(&start_date)
     .bind(&end_date)
@@ -542,7 +546,7 @@ pub async fn attendance_summary(
     .await;
 
     let on_time_result = sqlx::query_scalar::<_, i64>(
-        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE date BETWEEN $1::DATE AND $2::DATE AND status = 'on_time'"#),
+        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE deleted_at IS NULL AND date BETWEEN $1::DATE AND $2::DATE AND status = 'on_time'"#),
     )
     .bind(&start_date)
     .bind(&end_date)
@@ -550,7 +554,7 @@ pub async fn attendance_summary(
     .await;
 
     let late_result = sqlx::query_scalar::<_, i64>(
-        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE date BETWEEN $1::DATE AND $2::DATE AND status = 'late'"#),
+        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE deleted_at IS NULL AND date BETWEEN $1::DATE AND $2::DATE AND status = 'late'"#),
     )
     .bind(&start_date)
     .bind(&end_date)
@@ -558,7 +562,7 @@ pub async fn attendance_summary(
     .await;
 
     let absent_result = sqlx::query_scalar::<_, i64>(
-        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE date BETWEEN $1::DATE AND $2::DATE AND status = 'absent'"#),
+        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.attendance_records WHERE deleted_at IS NULL AND date BETWEEN $1::DATE AND $2::DATE AND status = 'absent'"#),
     )
     .bind(&start_date)
     .bind(&end_date)
@@ -566,7 +570,7 @@ pub async fn attendance_summary(
     .await;
 
     let leave_result = sqlx::query_scalar::<_, i64>(
-        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.leave_records WHERE start_date <= $2::DATE AND end_date >= $1::DATE AND approval_status = 'approved'"#),
+        only_own_schema_query!("hrm", r#"SELECT COUNT(*) FROM hrm.leave_records WHERE deleted_at IS NULL AND start_date <= $2::DATE AND end_date >= $1::DATE AND approval_status = 'approved'"#),
     )
     .bind(&start_date)
     .bind(&end_date)
@@ -642,7 +646,7 @@ pub async fn payroll_summary(
     let total_payroll_result =
         sqlx::query_scalar::<_, Option<bigdecimal::BigDecimal>>(only_own_schema_query!(
             "hrm",
-            r#"SELECT COALESCE(SUM(net_amount), 0) FROM hrm.payroll_items"#
+            r#"SELECT COALESCE(SUM(net_amount), 0) FROM hrm.payroll_items WHERE deleted_at IS NULL"#
         ))
         .fetch_one(&mut **txn)
         .await;
@@ -650,32 +654,32 @@ pub async fn payroll_summary(
     let avg_salary_result =
         sqlx::query_scalar::<_, Option<bigdecimal::BigDecimal>>(only_own_schema_query!(
             "hrm",
-            r#"SELECT COALESCE(AVG(salary), 0) FROM hrm.contracts WHERE status = 'active'"#
+            r#"SELECT COALESCE(AVG(salary), 0) FROM hrm.contracts WHERE deleted_at IS NULL AND status = 'active'"#
         ))
         .fetch_one(&mut **txn)
         .await;
 
     let min_salary_result = sqlx::query_scalar::<_, Option<bigdecimal::BigDecimal>>(
-        only_own_schema_query!("hrm", r#"SELECT COALESCE(MIN(salary), 0) FROM hrm.contracts WHERE status = 'active' AND salary IS NOT NULL"#),
+        only_own_schema_query!("hrm", r#"SELECT COALESCE(MIN(salary), 0) FROM hrm.contracts WHERE deleted_at IS NULL AND status = 'active' AND salary IS NOT NULL"#),
     )
     .fetch_one(&mut **txn)
     .await;
 
     let max_salary_result = sqlx::query_scalar::<_, Option<bigdecimal::BigDecimal>>(
-        only_own_schema_query!("hrm", r#"SELECT COALESCE(MAX(salary), 0) FROM hrm.contracts WHERE status = 'active' AND salary IS NOT NULL"#),
+        only_own_schema_query!("hrm", r#"SELECT COALESCE(MAX(salary), 0) FROM hrm.contracts WHERE deleted_at IS NULL AND status = 'active' AND salary IS NOT NULL"#),
     )
     .fetch_one(&mut **txn)
     .await;
 
     let employee_count_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "hrm",
-        r#"SELECT COUNT(*) FROM hrm.employees WHERE status = 'active'"#
+        r#"SELECT COUNT(*) FROM hrm.employees WHERE deleted_at IS NULL AND status = 'active'"#
     ))
     .fetch_one(&mut **txn)
     .await;
 
     let bonus_total_result = sqlx::query_scalar::<_, Option<bigdecimal::BigDecimal>>(
-        only_own_schema_query!("hrm", r#"SELECT COALESCE(SUM(CASE WHEN item_type = 'bonus' THEN amount ELSE 0 END), 0) FROM hrm.payroll_details"#),
+        only_own_schema_query!("hrm", r#"SELECT COALESCE(SUM(CASE WHEN item_type = 'bonus' THEN amount ELSE 0 END), 0) FROM hrm.payroll_details WHERE deleted_at IS NULL"#),
     )
     .fetch_one(&mut **txn)
     .await;

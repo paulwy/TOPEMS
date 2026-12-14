@@ -230,23 +230,50 @@ const DashboardPage: React.FC = () => {
   }, [data]);
 
   const alerts = useMemo<AlertItem[]>(() => {
-    if (!data?.stats) return [];
+    if (!data) return [];
     const list: AlertItem[] = [];
-    const entries = Object.entries(data.stats);
-    for (const [svc, st] of entries) {
-      if (st.total > 0 && st.active < st.total) {
-        list.push({
-          id: svc,
-          level: 'error',
-          message: i18n.t('dashboard.dash_service_online', {
-            svc: svc.toUpperCase(),
-            active: st.active,
-            total: st.total,
-          }),
-          time: i18n.t('dashboard.dash_realtime'),
-        });
-      }
-    }
+    const services = data.services ?? [];
+    const isHealthy = (service: string) =>
+      services.find((s) => s.service === service)?.healthy ?? true;
+
+    // 口径（与模块卡同源）：健康检查是"服务是否可用"的唯一判据，实例心跳只作为容量补充信息。
+    // 1) 健康检查失败 → 错误级；这是页面唯一会出现红色告警的来源。
+    services.forEach((svc) => {
+      if (svc.healthy) return;
+      list.push({
+        id: `down-${svc.service}`,
+        level: 'error',
+        message: i18n.t('dashboard.dash_service_down', { svc: svc.service.toUpperCase() }),
+        time: i18n.t('dashboard.dash_realtime'),
+      });
+    });
+
+    // 2) 实例数不足：健康时最多是告警级；健康但心跳为 0 说明监控数据没上报，
+    //    降为提示级，避免单实例部署长期顶着一条红色误报（ERP 0/2、CRM 0/8 就是这么来的）。
+    Object.entries(data.stats ?? {}).forEach(([svc, raw]) => {
+      const st = raw as { total?: number; active?: number } | undefined;
+      const total = Number(st?.total ?? 0);
+      const active = Number(st?.active ?? 0);
+      if (total <= 0 || active >= total) return;
+      if (!isHealthy(svc)) return; // 已在错误级里覆盖，不重复
+      list.push({
+        id: `degraded-${svc}`,
+        level: active === 0 ? 'info' : 'warning',
+        message:
+          active === 0
+            ? i18n.t('dashboard.dash_service_heartbeat_missing', {
+                svc: svc.toUpperCase(),
+                total,
+              })
+            : i18n.t('dashboard.dash_service_online', {
+                svc: svc.toUpperCase(),
+                active,
+                total,
+              }),
+        time: i18n.t('dashboard.dash_realtime'),
+      });
+    });
+
     return list;
   }, [data]);
 

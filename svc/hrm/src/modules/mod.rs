@@ -19,6 +19,7 @@ pub mod contract_renewal_status;
 pub mod contract_status;
 pub mod dashboard;
 pub mod department;
+pub mod directory;
 pub mod employee;
 pub mod health;
 pub mod hrm_plugin;

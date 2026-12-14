@@ -1,7 +1,4 @@
 {
-  "utils.test-generator.k0": "Test cases based on decision table",
-  "utils.test-generator.k1": "Test cases based on state transition",
-  "utils.test-generator.k2": " * Auto-generated test file",
   "utils": {
     "status": {
       "k0": "Pending Registration",

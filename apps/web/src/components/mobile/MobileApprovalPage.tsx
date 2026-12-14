@@ -323,20 +323,21 @@ const MobileApprovalPage: React.FC = () => {
     rejectMutation.mutate(approval);
   };
   const processing = approveMutation.isPending || rejectMutation.isPending;
-  const rightSwipeActions: SwipeActionItem[] = [
+  // 右滑动作按当前审批项生成，直接落到 approve / reject 的真实 mutation
+  const getSwipeActions = (approval: ApprovalItem): SwipeActionItem[] => [
     {
       id: 'approve',
       icon: <Check className={styles.il6} />,
       label: i18n.t('mobile.mobile_approval_page.k15'),
       color: theme.palette.success[700],
-      onClick: () => {},
+      onClick: () => handleApprove(approval),
     },
     {
       id: 'reject',
       icon: <X className={styles.il7} />,
       label: i18n.t('mobile.mobile_approval_page.k16'),
       color: theme.palette.error.main,
-      onClick: () => {},
+      onClick: () => handleReject(approval),
     },
   ];
   const filteredApprovals = approvals.filter((approval) => {
@@ -843,7 +844,7 @@ const MobileApprovalPage: React.FC = () => {
               const typeColor = getTypeColor(approval.type);
               return (
                 <React.Fragment key={approval.id}>
-                  <SwipeAction rightActions={rightSwipeActions}>
+                  <SwipeAction rightActions={getSwipeActions(approval)}>
                     <ListItem
                       sx={{
                         px: 2,

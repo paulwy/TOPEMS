@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { ClampedTablePagination } from '@/components/ui/data/ClampedTablePagination';
 import {
   Box,
   Card,
@@ -10,7 +11,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TablePagination,
   Button,
   Chip,
   IconButton,
@@ -391,7 +391,7 @@ const SchemaRegistryPage: React.FC = () => {
               </TableBody>
             </Table>
           </TableContainer>
-          <TablePagination
+          <ClampedTablePagination
             component='div'
             count={total}
             page={page}
@@ -580,7 +580,7 @@ const SchemaRegistryPage: React.FC = () => {
                         </Tooltip>
                       </Box>
                     ))}
-                    <TablePagination
+                    <ClampedTablePagination
                       component='div'
                       count={recordsTotal}
                       page={recordsPage}

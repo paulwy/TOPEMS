@@ -35,7 +35,7 @@ pub async fn upload(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     mut multipart: Multipart,
-) -> Json<ApiResponse<UploadDocumentResponse>> {
+) -> ApiResponse<UploadDocumentResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let user_id = headers.get("x-username").and_then(|v| v.to_str().ok());
     // 处理 multipart 上传
@@ -54,14 +54,14 @@ pub async fn upload(
             // 外层 timeout Result<_, Elapsed>；内层 multipart Result<Option<Field>, MultipartError>
             Ok(Ok(Some(field))) => Some(field),
             Ok(Ok(None)) | Ok(Err(_)) => {
-                return Json(ApiResponse::<UploadDocumentResponse>::bad_request(
+                return ApiResponse::<UploadDocumentResponse>::bad_request(
                     "malformed multipart body: no form field",
-                ));
+                );
             }
             Err(_) => {
-                return Json(ApiResponse::<UploadDocumentResponse>::bad_request(
+                return ApiResponse::<UploadDocumentResponse>::bad_request(
                     "multipart handshake timeout: no field within 5s",
-                ));
+                );
             }
         };
 
@@ -97,9 +97,7 @@ pub async fn upload(
                     {
                         tracing::warn!("ai audit failed: {audit_err}");
                     }
-                    return Json(ApiResponse::<UploadDocumentResponse>::server_error(
-                        &err_msg,
-                    ));
+                    return ApiResponse::<UploadDocumentResponse>::server_error(&err_msg);
                 }
                 if let Err(e) = std::fs::write(&path, &data) {
                     let err_msg = format!("保存文件失败: {}", e);
@@ -117,9 +115,7 @@ pub async fn upload(
                     {
                         tracing::warn!("ai audit failed: {audit_err}");
                     }
-                    return Json(ApiResponse::<UploadDocumentResponse>::server_error(
-                        &err_msg,
-                    ));
+                    return ApiResponse::<UploadDocumentResponse>::server_error(&err_msg);
                 }
                 file_path = path.to_string_lossy().to_string();
 
@@ -161,9 +157,7 @@ pub async fn upload(
         {
             tracing::warn!("ai audit failed: {e}");
         }
-        return Json(ApiResponse::<UploadDocumentResponse>::bad_request(
-            "未提供文件",
-        ));
+        return ApiResponse::<UploadDocumentResponse>::bad_request("未提供文件");
     }
     let details = Some(serde_json::json!({"filename": filename, "file_size": file_size}));
 
@@ -236,13 +230,13 @@ pub async fn upload(
                 });
             }
 
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 UploadDocumentResponse {
                     document_id,
                     message: format!("文档 '{}' 上传成功", filename),
                 },
                 "Success",
-            ))
+            )
         }
         Err(e) => {
             let err_msg = e.to_string();
@@ -260,9 +254,7 @@ pub async fn upload(
             {
                 tracing::warn!("ai audit failed: {audit_err}");
             }
-            Json(ApiResponse::<UploadDocumentResponse>::from(
-                TopemsError::internal("上传文档失败", e),
-            ))
+            ApiResponse::<UploadDocumentResponse>::from(TopemsError::internal("上传文档失败", e))
         }
     }
 }
@@ -286,7 +278,7 @@ pub async fn process(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<ProcessDocumentRequest>,
-) -> Json<ApiResponse<ProcessDocumentResponse>> {
+) -> ApiResponse<ProcessDocumentResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     // 获取文档
     match state
@@ -297,7 +289,7 @@ pub async fn process(
         Ok(Some(_doc)) => {
             // 处理文档（分块和向量化）
             // 这里需要调用向量服务生成向量
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 ProcessDocumentResponse {
                     document_id: req.document_id,
                     chunks_count: 0,
@@ -305,14 +297,12 @@ pub async fn process(
                     status: "processed".to_string(),
                 },
                 "文档处理完成",
-            ))
+            )
         }
-        Ok(None) => Json(ApiResponse::<ProcessDocumentResponse>::not_found(
-            "文档不存在",
-        )),
-        Err(e) => Json(ApiResponse::<ProcessDocumentResponse>::from(
-            TopemsError::internal("处理文档失败", e),
-        )),
+        Ok(None) => ApiResponse::<ProcessDocumentResponse>::not_found("文档不存在"),
+        Err(e) => {
+            ApiResponse::<ProcessDocumentResponse>::from(TopemsError::internal("处理文档失败", e))
+        }
     }
 }
 
@@ -329,19 +319,18 @@ pub async fn get(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<crate::services::vector::Document>> {
+) -> ApiResponse<crate::services::vector::Document> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match state
         .document_service
         .get_document(id, tenant_id, &txn_arc)
         .await
     {
-        Ok(Some(doc)) => Json(ApiResponse::success(doc, "Success")),
-        Ok(None) => Json(ApiResponse::<crate::services::vector::Document>::not_found(
-            "文档不存在",
-        )),
-        Err(e) => Json(ApiResponse::<crate::services::vector::Document>::from(
-            TopemsError::internal("获取文档失败", e),
+        Ok(Some(doc)) => ApiResponse::success(doc, "Success"),
+        Ok(None) => ApiResponse::<crate::services::vector::Document>::not_found("文档不存在"),
+        Err(e) => ApiResponse::<crate::services::vector::Document>::from(TopemsError::internal(
+            "获取文档失败",
+            e,
         )),
     }
 }
@@ -373,13 +362,11 @@ pub async fn download(
     {
         Ok(Some(doc)) => doc,
         Ok(None) => {
-            return Json(ApiResponse::<serde_json::Value>::not_found("文档不存在")).into_response()
+            return ApiResponse::<serde_json::Value>::not_found("文档不存在").into_response()
         }
         Err(e) => {
-            return Json(ApiResponse::<serde_json::Value>::from(
-                TopemsError::internal("下载文档失败", e),
-            ))
-            .into_response()
+            return ApiResponse::<serde_json::Value>::from(TopemsError::internal("下载文档失败", e))
+                .into_response()
         }
     };
 
@@ -391,9 +378,7 @@ pub async fn download(
         .unwrap_or_else(|| crate::models::docs_dir().join(&doc.filename));
     let bytes = match std::fs::read(&file_path) {
         Ok(b) => b,
-        Err(_) => {
-            return Json(ApiResponse::<serde_json::Value>::not_found("文件不存在")).into_response()
-        }
+        Err(_) => return ApiResponse::<serde_json::Value>::not_found("文件不存在").into_response(),
     };
 
     let mut headers = HeaderMap::new();
@@ -432,7 +417,7 @@ pub async fn delete(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<ApiResponse<String>> {
+) -> ApiResponse<String> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let user_id = headers.get("x-username").and_then(|v| v.to_str().ok());
     match state
@@ -448,7 +433,7 @@ pub async fn delete(
             {
                 tracing::warn!("ai audit failed: {e}");
             }
-            Json(ApiResponse::success("文档已删除".to_string(), "Success"))
+            ApiResponse::success("文档已删除".to_string(), "Success")
         }
         Ok(false) => {
             if let Err(e) = state
@@ -465,7 +450,7 @@ pub async fn delete(
             {
                 tracing::warn!("ai audit failed: {e}");
             }
-            Json(ApiResponse::<String>::not_found("文档不存在"))
+            ApiResponse::<String>::not_found("文档不存在")
         }
         Err(e) => {
             let err_msg = e.to_string();
@@ -483,10 +468,7 @@ pub async fn delete(
             {
                 tracing::warn!("ai audit failed: {audit_err}");
             }
-            Json(ApiResponse::<String>::from(TopemsError::internal(
-                "删除文档失败",
-                e,
-            )))
+            ApiResponse::<String>::from(TopemsError::internal("删除文档失败", e))
         }
     }
 }
@@ -503,17 +485,17 @@ pub async fn list(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<Vec<crate::services::vector::Document>>> {
+) -> ApiResponse<Vec<crate::services::vector::Document>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match state
         .document_service
         .list_documents(tenant_id, &txn_arc)
         .await
     {
-        Ok(docs) => Json(ApiResponse::success(docs, "Success")),
-        Err(e) => Json(ApiResponse::<Vec<crate::services::vector::Document>>::from(
+        Ok(docs) => ApiResponse::success(docs, "Success"),
+        Err(e) => ApiResponse::<Vec<crate::services::vector::Document>>::from(
             TopemsError::internal("获取文档列表失败", e),
-        )),
+        ),
     }
 }
 
@@ -529,9 +511,9 @@ pub async fn create(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     tracing::debug!("Creating document: {:?}", req);
-    Json(ApiResponse::success(req, "文档创建成功"))
+    ApiResponse::success(req, "文档创建成功")
 }
 
 /// PUT /api/documents/{id} - 更新文档元数据
@@ -547,12 +529,12 @@ pub async fn update(
     Path(id): Path<Uuid>,
     Extension(_claims): Extension<Claims>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     tracing::debug!("Updating document {}: {:?}", id, req);
-    Json(ApiResponse::success(
+    ApiResponse::success(
         serde_json::json!({ "id": id, "updated": req }),
         "文档更新成功",
-    ))
+    )
 }
 
 /// POST /api/documents/{id}/extract - 提取文档关键信息（增强版）
@@ -575,7 +557,7 @@ pub async fn extract(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<ExtractDocumentRequest>,
-) -> Json<ApiResponse<ExtractDocumentResponse>> {
+) -> ApiResponse<ExtractDocumentResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match state
         .document_service
@@ -590,16 +572,15 @@ pub async fn extract(
             {
                 Ok(c) => c,
                 Err(e) => {
-                    return Json(ApiResponse::<ExtractDocumentResponse>::from(
-                        TopemsError::internal("获取文档分块失败", e),
+                    return ApiResponse::<ExtractDocumentResponse>::from(TopemsError::internal(
+                        "获取文档分块失败",
+                        e,
                     ));
                 }
             };
 
             if chunks.is_empty() {
-                return Json(ApiResponse::<ExtractDocumentResponse>::bad_request(
-                    "文档内容为空",
-                ));
+                return ApiResponse::<ExtractDocumentResponse>::bad_request("文档内容为空");
             }
 
             let content = chunks
@@ -611,9 +592,9 @@ pub async fn extract(
             let config = match state.document_service.get_qa_config() {
                 Some(c) => c,
                 None => {
-                    return Json(ApiResponse::<ExtractDocumentResponse>::server_error(
+                    return ApiResponse::<ExtractDocumentResponse>::server_error(
                         "文档问答配置未初始化",
-                    ));
+                    );
                 }
             };
 
@@ -633,9 +614,9 @@ pub async fn extract(
                             serde_json::from_str(&cleaned_response).unwrap_or(serde_json::json!({}))
                         }
                         Err(e) => {
-                            return Json(ApiResponse::<ExtractDocumentResponse>::from(
+                            return ApiResponse::<ExtractDocumentResponse>::from(
                                 TopemsError::internal("调用 AI 服务失败", e),
-                            ));
+                            );
                         }
                     }
                 }
@@ -654,9 +635,9 @@ pub async fn extract(
                             serde_json::from_str(&cleaned_response).unwrap_or(serde_json::json!({}))
                         }
                         Err(e) => {
-                            return Json(ApiResponse::<ExtractDocumentResponse>::from(
+                            return ApiResponse::<ExtractDocumentResponse>::from(
                                 TopemsError::internal("调用 AI 服务失败", e),
-                            ));
+                            );
                         }
                     }
                 }
@@ -675,9 +656,9 @@ pub async fn extract(
                             serde_json::from_str(&cleaned_response).unwrap_or(serde_json::json!({}))
                         }
                         Err(e) => {
-                            return Json(ApiResponse::<ExtractDocumentResponse>::from(
+                            return ApiResponse::<ExtractDocumentResponse>::from(
                                 TopemsError::internal("调用 AI 服务失败", e),
-                            ));
+                            );
                         }
                     }
                 }
@@ -696,9 +677,9 @@ pub async fn extract(
                             serde_json::from_str(&cleaned_response).unwrap_or(serde_json::json!({}))
                         }
                         Err(e) => {
-                            return Json(ApiResponse::<ExtractDocumentResponse>::from(
+                            return ApiResponse::<ExtractDocumentResponse>::from(
                                 TopemsError::internal("调用 AI 服务失败", e),
-                            ));
+                            );
                         }
                     }
                 }
@@ -718,20 +699,19 @@ pub async fn extract(
                 _ => serde_json::json!({ "error": "不支持的提取类型" }),
             };
 
-            Json(ApiResponse::success(
+            ApiResponse::success(
                 ExtractDocumentResponse {
                     document_id: id,
                     extract_type: req.extract_type,
                     result,
                 },
                 "Success",
-            ))
+            )
         }
-        Ok(None) => Json(ApiResponse::<ExtractDocumentResponse>::not_found(
-            "文档不存在",
-        )),
-        Err(e) => Json(ApiResponse::<ExtractDocumentResponse>::from(
-            TopemsError::internal("提取文档内容失败", e),
+        Ok(None) => ApiResponse::<ExtractDocumentResponse>::not_found("文档不存在"),
+        Err(e) => ApiResponse::<ExtractDocumentResponse>::from(TopemsError::internal(
+            "提取文档内容失败",
+            e,
         )),
     }
 }
@@ -752,14 +732,14 @@ pub async fn vectorize_from_file(
     State(state): State<AppState>,
     Extension(claims): Extension<topems_shared_auth::auth::Claims>,
     Json(req): Json<VectorizeFromFileRequest>,
-) -> Json<ApiResponse<VectorizeFromFileResponse>> {
+) -> ApiResponse<VectorizeFromFileResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match state
         .document_service
         .vectorize_from_file_service(req.file_id, tenant_id, &txn_arc)
         .await
     {
-        Ok(result) => Json(ApiResponse::success(
+        Ok(result) => ApiResponse::success(
             VectorizeFromFileResponse {
                 document_id: result.document_id,
                 file_id: result.file_id,
@@ -767,11 +747,12 @@ pub async fn vectorize_from_file(
                 message: format!("文档向量化成功，共 {} 个分块", result.chunks_count),
             },
             "Success",
-        )),
+        ),
         Err(e) => {
             tracing::error!("从 File 服务向量化失败: {}", e);
-            Json(ApiResponse::<VectorizeFromFileResponse>::from(
-                TopemsError::internal("文档向量化失败", e),
+            ApiResponse::<VectorizeFromFileResponse>::from(TopemsError::internal(
+                "文档向量化失败",
+                e,
             ))
         }
     }
@@ -791,22 +772,23 @@ pub async fn summarize(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<topems_shared_auth::auth::Claims>,
     Json(req): Json<SummarizeDocumentRequest>,
-) -> Json<ApiResponse<SummarizeDocumentResponse>> {
+) -> ApiResponse<SummarizeDocumentResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match state
         .document_service
         .generate_document_summary(id, req.max_length, tenant_id, &txn_arc)
         .await
     {
-        Ok(summary) => Json(ApiResponse::success(
+        Ok(summary) => ApiResponse::success(
             SummarizeDocumentResponse {
                 document_id: id,
                 summary,
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<SummarizeDocumentResponse>::from(
-            TopemsError::internal("生成文档摘要失败", e),
+        ),
+        Err(e) => ApiResponse::<SummarizeDocumentResponse>::from(TopemsError::internal(
+            "生成文档摘要失败",
+            e,
         )),
     }
 }
@@ -831,29 +813,27 @@ pub async fn extract_key_points(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<topems_shared_auth::auth::Claims>,
     Json(req): Json<ExtractKeyPointsRequest>,
-) -> Json<ApiResponse<ExtractKeyPointsResponse>> {
+) -> ApiResponse<ExtractKeyPointsResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match state
         .document_service
         .extract_document_key_points(id, req.max_points, tenant_id, &txn_arc)
         .await
     {
-        Ok(points) => Json(ApiResponse::success(
+        Ok(points) => ApiResponse::success(
             ExtractKeyPointsResponse {
                 document_id: id,
                 key_points: points,
             },
             "Success",
-        )),
+        ),
         Err(e) => {
             // 文档不存在 / 无内容（RowNotFound 语义）→ 内层 404，而非 500（web 契约收口）
             let msg = e.to_string();
             if msg.contains("文档内容为空") || msg.contains("文档不存在") {
-                Json(ApiResponse::<ExtractKeyPointsResponse>::not_found(
-                    "文档不存在",
-                ))
+                ApiResponse::<ExtractKeyPointsResponse>::not_found("文档不存在")
             } else {
-                Json(ApiResponse::<ExtractKeyPointsResponse>::server_error(&msg))
+                ApiResponse::<ExtractKeyPointsResponse>::server_error(&msg)
             }
         }
     }
@@ -875,7 +855,7 @@ pub async fn document_qa(
     State(state): State<AppState>,
     Extension(claims): Extension<topems_shared_auth::auth::Claims>,
     Json(req): Json<DocumentQAQuestionRequest>,
-) -> Json<ApiResponse<DocumentQAAnswerResponse>> {
+) -> ApiResponse<DocumentQAAnswerResponse> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let top_k = req.top_k.unwrap_or(5);
 
@@ -890,7 +870,7 @@ pub async fn document_qa(
         )
         .await
     {
-        Ok(result) => Json(ApiResponse::success(
+        Ok(result) => ApiResponse::success(
             DocumentQAAnswerResponse {
                 answer: result.answer,
                 confidence: result.confidence,
@@ -907,10 +887,10 @@ pub async fn document_qa(
                 follow_up_questions: result.follow_up_questions,
             },
             "Success",
-        )),
-        Err(e) => Json(ApiResponse::<DocumentQAAnswerResponse>::from(
-            TopemsError::internal("文档问答失败", e),
-        )),
+        ),
+        Err(e) => {
+            ApiResponse::<DocumentQAAnswerResponse>::from(TopemsError::internal("文档问答失败", e))
+        }
     }
 }
 
@@ -929,11 +909,12 @@ macro_rules! doc_not_found_or_ok {
         {
             Ok(Some(_)) => {}
             Ok(None) => {
-                return Json(ApiResponse::<serde_json::Value>::not_found("文档不存在"));
+                return ApiResponse::<serde_json::Value>::not_found("文档不存在");
             }
             Err(e) => {
-                return Json(ApiResponse::<serde_json::Value>::from(
-                    TopemsError::internal("文档问答失败", e),
+                return ApiResponse::<serde_json::Value>::from(TopemsError::internal(
+                    "文档问答失败",
+                    e,
                 ));
             }
         }
@@ -954,10 +935,10 @@ pub async fn translate(
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<serde_json::Value>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     doc_not_found_or_ok!(state, id, tenant_id, &txn_arc);
-    Json(ApiResponse::success(
+    ApiResponse::success(
         serde_json::json!({
             "document_id": id,
             "translated_content": "",
@@ -966,7 +947,7 @@ pub async fn translate(
             "_note": "待上游支持"
         }),
         "Success",
-    ))
+    )
 }
 
 /// POST /api/documents/{id}/ocr - 文档 OCR（待上游支持）
@@ -982,10 +963,10 @@ pub async fn ocr(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     doc_not_found_or_ok!(state, id, tenant_id, &txn_arc);
-    Json(ApiResponse::success(
+    ApiResponse::success(
         serde_json::json!({
             "document_id": id,
             "text": "",
@@ -994,7 +975,7 @@ pub async fn ocr(
             "_note": "待上游支持"
         }),
         "Success",
-    ))
+    )
 }
 
 /// POST /api/documents/{id}/classify - 文档分类（待上游支持）
@@ -1010,10 +991,10 @@ pub async fn classify(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     doc_not_found_or_ok!(state, id, tenant_id, &txn_arc);
-    Json(ApiResponse::success(
+    ApiResponse::success(
         serde_json::json!({
             "document_id": id,
             "category": "uncategorized",
@@ -1022,7 +1003,7 @@ pub async fn classify(
             "_note": "待上游支持"
         }),
         "Success",
-    ))
+    )
 }
 
 /// POST /api/documents/{id}/entities - 文档实体抽取（待上游支持）
@@ -1038,15 +1019,15 @@ pub async fn entities(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Extension(claims): Extension<Claims>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     doc_not_found_or_ok!(state, id, tenant_id, &txn_arc);
-    Json(ApiResponse::success(
+    ApiResponse::success(
         serde_json::json!({
             "document_id": id,
             "entities": [],
             "_note": "待上游支持"
         }),
         "Success",
-    ))
+    )
 }

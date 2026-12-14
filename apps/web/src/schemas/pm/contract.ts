@@ -1,5 +1,25 @@
 import type { EntitySchema } from '@/schema-dsl';
+import { projectApi } from '@/api/pm/project';
 import i18n from '@/i18n';
+
+/**
+ * 合同必须挂在项目下（后端 CreateContractRequest.project_id 是 Uuid 且必填），
+ * 所以新建表单的「所属项目」选项从项目接口实时取，不再让用户凭空填。
+ */
+async function loadProjectOptions(): Promise<{ value: string; label: string }[]> {
+  try {
+    const res = await projectApi.list({ page: 1, page_size: 200 });
+    const payload = res.data as
+      { projects?: { id: string; name: string; code?: string }[]; items?: unknown[] } | undefined;
+    const projects = (payload?.projects ?? []) as { id: string; name: string; code?: string }[];
+    return projects.map((project) => ({
+      value: project.id,
+      label: project.code ? `${project.code} ${project.name}` : project.name,
+    }));
+  } catch {
+    return [];
+  }
+}
 
 const STATUS_COLOR_MAP: Record<string, 'default' | 'primary' | 'success' | 'warning' | 'error'> = {
   draft: 'default',
@@ -44,7 +64,9 @@ const CURRENCY_FORMATTER = new Intl.NumberFormat('zh-CN', {
 
 export const contractSchema: EntitySchema = {
   entity: 'pm_contract',
-  title: i18n.t('shared.contract.k41'),
+  // k41 是「已驳回」状态名，曾被错当实体名，导致按钮出现「新建已驳回」。
+  // 实体名统一用「合同管理」，CrudPage 会去掉「管理」得到「新建合同」。
+  title: i18n.t('shared.contract.k16'),
   description: i18n.t('shared.contract.k17'),
 
   api: {
@@ -56,6 +78,16 @@ export const contractSchema: EntitySchema = {
   permissionResource: 'pm:contract',
 
   fields: [
+    {
+      name: 'project_id',
+      label: i18n.t('shared.contract.k42'),
+      type: 'select',
+      required: true,
+      readonlyOnEdit: true,
+      // 列表接口只回 project_id（没有项目名），直接展示会是裸 UUID，故列表不展示该列。
+      hideInList: true,
+      options: { type: 'api', loader: loadProjectOptions },
+    },
     {
       name: 'contract_name',
       label: i18n.t('shared.contract.k18'),
@@ -79,6 +111,7 @@ export const contractSchema: EntitySchema = {
       label: i18n.t('shared.contract.k20'),
       type: 'select',
       required: true,
+      readonlyOnEdit: true,
       options: { type: 'static', options: CONTRACT_TYPE_OPTIONS },
       listWidth: 100,
       validation: [{ type: 'maxLength', value: 50 }],

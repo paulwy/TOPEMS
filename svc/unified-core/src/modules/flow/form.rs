@@ -4,8 +4,10 @@
 //! 对应前端 `apps/web/src/api/workflow/form.ts` 的 19 个 `flow/form-definitions/*`
 //! 调用。表结构见 `database/migrations/20261208140000_flow_form_definitions.sql`。
 
+use axum::response::{IntoResponse, Response};
 use axum::{
     extract::{Path, Query, State},
+    http::StatusCode,
     Extension, Json,
 };
 use serde::Deserialize;
@@ -17,12 +19,17 @@ use uuid::Uuid;
 
 use crate::AppState;
 
-fn fail(code: u16, msg: &str) -> Json<Value> {
-    Json(json!({ "code": code, "message": msg, "data": null }))
+fn fail(code: u16, msg: &str) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    (
+        status,
+        Json(json!({ "code": code, "message": msg, "data": null })),
+    )
+        .into_response()
 }
 
-fn ok(data: Value) -> Json<Value> {
-    Json(json!({ "code": 0, "message": "", "data": data }))
+fn ok(data: Value) -> Response {
+    Json(json!({ "code": 0, "message": "", "data": data })).into_response()
 }
 
 fn tenant_of(claims: &Claims) -> Option<Uuid> {
@@ -32,7 +39,7 @@ fn tenant_of(claims: &Claims) -> Option<Uuid> {
         .and_then(|t| Uuid::parse_str(t).ok())
 }
 
-fn parse_id(raw: &str) -> Result<Uuid, Json<Value>> {
+fn parse_id(raw: &str) -> Result<Uuid, Response> {
     Uuid::parse_str(raw).map_err(|_| fail(400, "无效的 ID"))
 }
 
@@ -144,7 +151,7 @@ pub async fn list_form_definitions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListQuery>,
-) -> Json<Value> {
+) -> Response {
     let tenant = tenant_of(&claims);
     with_scope!(state, txn_arc, |scope| {
         let page = params.page.unwrap_or(1).max(1);
@@ -172,7 +179,7 @@ pub async fn list_form_definitions(
         .bind(offset)
         .fetch_all(&mut scope)
         .await;
-        let total: i64 = sqlx::query_scalar(
+        let total: i64 = match sqlx::query_scalar(
             "SELECT COUNT(*) FROM public.core_form_definitions \
              WHERE deleted_at IS NULL \
                AND (tenant_id = $1 OR ($1::uuid IS NULL AND tenant_id IS NULL)) \
@@ -195,7 +202,13 @@ pub async fn list_form_definitions(
         )
         .fetch_one(&mut scope)
         .await
-        .unwrap_or(0);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询表单定义总数失败: {}", e);
+                return fail(500, "查询表单定义总数失败");
+            }
+        };
         match rows {
             Ok(rows) => ok(json!({
                 "items": rows.iter().map(form_row).collect::<Vec<_>>(),
@@ -222,7 +235,7 @@ pub async fn form_categories(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<Value> {
+) -> Response {
     let tenant = tenant_of(&claims);
     with_scope!(state, txn_arc, |scope| {
         let rows = sqlx::query(
@@ -263,7 +276,7 @@ pub async fn forms_by_workflow(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(workflow_id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let wid = match parse_id(&workflow_id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -303,7 +316,7 @@ pub async fn create_form_definition(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<CreateBody>,
-) -> Json<Value> {
+) -> Response {
     let name = body.name.trim().to_string();
     if name.is_empty() {
         return fail(400, "名称不能为空");
@@ -356,7 +369,7 @@ pub async fn get_form_definition(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -397,7 +410,7 @@ pub async fn update_form_definition(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<UpdateBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -456,7 +469,7 @@ pub async fn delete_form_definition(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -489,7 +502,7 @@ async fn toggle_active(
     claims: Claims,
     id: String,
     active: bool,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -531,7 +544,7 @@ pub async fn activate_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     toggle_active(state, txn_arc, claims, id, true).await
 }
 
@@ -548,7 +561,7 @@ pub async fn deactivate_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     toggle_active(state, txn_arc, claims, id, false).await
 }
 
@@ -565,7 +578,7 @@ pub async fn publish_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -595,7 +608,7 @@ pub async fn publish_form(
         let layout: Option<Value> = cur.try_get("layout").ok();
         let version: String = cur.get("version");
         // 发布即落一条版本快照，后续回滚有据可依。
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "INSERT INTO public.core_form_definition_versions (form_id, version, name, fields, layout, status, isactive, change_note, created_by) \
              VALUES ($1, $2, $3, $4, $5, 'published', TRUE, 'publish', $6)",
         )
@@ -606,7 +619,11 @@ pub async fn publish_form(
         .bind(layout.as_ref())
         .bind(user_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("publish_form 版本快照写入失败: {}", e);
+            return fail(500, "写入表单版本快照失败");
+        }
         match sqlx::query(
             "UPDATE public.core_form_definitions SET status = 'published', isactive = TRUE, updated_at = now() \
              WHERE id = $1 RETURNING id, name, description, category, fields, layout, isactive, status, version, workflow_id, created_by, created_at, updated_at",
@@ -638,7 +655,7 @@ pub async fn copy_form(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<CopyBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -714,7 +731,7 @@ pub async fn list_versions(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -783,7 +800,7 @@ pub async fn get_version(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((id, version_id)): Path<(String, String)>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -852,7 +869,7 @@ pub async fn rollback_version(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path((id, version_id)): Path<(String, String)>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -900,7 +917,7 @@ pub async fn rollback_version(
         let layout: Option<Value> = ver.try_get("layout").ok();
         // 回滚不覆盖历史：把目标版本内容写成一条新版本，主表更新到该内容。
         let new_version = bump_version(&src_version);
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "INSERT INTO public.core_form_definition_versions (form_id, version, name, fields, layout, status, isactive, change_note, created_by) \
              VALUES ($1, $2, $3, $4, $5, 'rollback', FALSE, $6, $7)",
         )
@@ -912,7 +929,11 @@ pub async fn rollback_version(
         .bind(format!("rollback to {src_version}"))
         .bind(user_id)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("rollback_version 版本记录写入失败: {}", e);
+            return fail(500, "写入回滚版本记录失败");
+        }
         match sqlx::query(
             "UPDATE public.core_form_definitions SET fields = $2, layout = $3, version = $4, updated_at = now() \
              WHERE id = $1 RETURNING id, name, description, category, fields, layout, isactive, status, version, workflow_id, created_by, created_at, updated_at",
@@ -947,7 +968,7 @@ pub async fn preview_form(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<DataBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1003,7 +1024,7 @@ pub async fn validate_form(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Json(body): Json<DataBody>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1079,7 +1100,7 @@ pub async fn export_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
-) -> Json<Value> {
+) -> Response {
     let fid = match parse_id(&id) {
         Ok(v) => v,
         Err(e) => return e,
@@ -1129,7 +1150,7 @@ pub async fn import_form(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
     Json(body): Json<ImportBody>,
-) -> Json<Value> {
+) -> Response {
     let name = body.name.trim().to_string();
     if name.is_empty() {
         return fail(400, "名称不能为空");

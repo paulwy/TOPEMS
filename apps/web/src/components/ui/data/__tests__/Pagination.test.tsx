@@ -44,8 +44,7 @@ describe('Pagination', () => {
       />
     );
 
-    // 每页条数选择器应该显示
-    const selectElement = document.querySelector('select');
-    expect(selectElement).toBeInTheDocument();
+    // 每页条数选择器改为 PageSizeSelect（MUI Select，渲染成 role=combobox，不再是原生 select）
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
   });
 });

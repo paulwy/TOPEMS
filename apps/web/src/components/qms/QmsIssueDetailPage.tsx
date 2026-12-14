@@ -30,6 +30,7 @@ import type { QualityIssue, QualityImprovement, EightDReport } from '@/api/qms/t
 import { StatusBadge } from '@/components/qms/StatusBadge';
 import { FSMActionButtons } from '@/components/qms/FSMActionButtons';
 import { QMS_PATHS } from '@/module-configs/qms/config';
+import { useNotificationStore } from '@/store';
 import {
   DetailPageTemplate,
   type TabConfig,
@@ -115,9 +116,45 @@ export default function QmsIssueDetailPage() {
     };
   }, [id]);
 
-  const handleAction = (targetStatus: string, requiresApproval: boolean) => {
-    void targetStatus;
-    void requiresApproval;
+  const { addNotification } = useNotificationStore();
+  const [busy, setBusy] = useState(false);
+
+  const handleAction = async (targetStatus: string, requiresApproval: boolean) => {
+    if (!issue) return;
+    if (requiresApproval) {
+      // resolved → closed 需审批（后端 /issues/{id}/approval/approve），详情页不绕过审批
+      addNotification({
+        type: 'info',
+        message: i18n.t('qms.qms_issue_detail_page.approval_required'),
+      });
+      return;
+    }
+    setBusy(true);
+    try {
+      // resolved 有专用端点（会写 resolved_at），其余状态走 PUT 的 status 字段
+      const res =
+        targetStatus === 'resolved'
+          ? await issueApi.resolveIssue(issue.id)
+          : await issueApi.updateIssue(issue.id, { ...issue, status: targetStatus });
+      if (!res.success || !res.data) {
+        throw new Error(res.message || i18n.t('qms.qms_issue_detail_page.status_update_failed'));
+      }
+      setIssue(res.data);
+      addNotification({
+        type: 'success',
+        message: i18n.t('qms.qms_issue_detail_page.status_updated'),
+      });
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : i18n.t('qms.qms_issue_detail_page.status_update_failed'),
+      });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleBack = () => {
@@ -308,6 +345,7 @@ export default function QmsIssueDetailPage() {
             fsm='issue'
             currentStatus={issue.status}
             onAction={handleAction}
+            disabled={busy}
           />
         </Box>
       }

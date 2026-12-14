@@ -33,9 +33,16 @@ concurrency:
   group: cache-cleanup
   cancel-in-progress: false
 
+env:
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+  # 网络：git 传输由宿主侧 shim 负责（局域网只读镜像 → 代理兜底），workflow 不再注入镜像地址。
+
 jobs:
   prune:
     name: Prune Actions caches
+    # 故意留 hosted：整条 job 依赖 gh CLI（gh cache list/delete），而自托管池（WS04 WSL2）
+    # 上 gh 的可用性从未验证过；这是周级 + 事件级低频作业，占一个托管槽不值得冒险。
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

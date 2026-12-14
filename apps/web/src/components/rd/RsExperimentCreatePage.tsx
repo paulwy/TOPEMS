@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { FormPageTemplate, type FormSection } from '@/components/templates/FormPageTemplate';
 import { PageContainer } from '@/components/common';
 import { rdApi, formulaApi } from '@/api/rd';
@@ -26,6 +27,41 @@ const getPhases = () => [
   { value: 'lab', label: i18n.t('rd.rs_experiment_create_page.k9') },
 ];
 const scaleUnits = ['g', 'kg', 't', 'mL', 'L'];
+const requiredMsg = (field: string) => i18n.t('rd.form_validation.required', { field });
+const experimentSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k26'))),
+  code: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k28'))),
+  project_id: z.string().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k30'))),
+  formula_id: z.string().optional(),
+  experiment_type: z.string().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k33'))),
+  phase: z.string().min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k34'))),
+  objective: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k37'))),
+  method: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k39'))),
+  experimenter: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.rs_experiment_create_page.k43'))),
+  batch_number: z.string().optional(),
+  scale: z.string().refine(
+    (val) => !val || parseFloat(val) >= 0,
+    i18n.t('rd.form_validation.non_negative', {
+      field: i18n.t('rd.rs_experiment_create_page.k46'),
+    })
+  ),
+  scale_unit: z.string().optional(),
+});
 const RsExperimentCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -133,20 +169,39 @@ const RsExperimentCreatePage: React.FC = () => {
   const loading = experimentQuery.isLoading;
   const submitting = submitMutation.isPending;
   const error = experimentQuery.error ? i18n.t('rd.rs_experiment_create_page.k21') : undefined;
-  const defaultValues = {
-    name: '',
-    code: '',
-    project_id: '',
-    formula_id: '',
-    experiment_type: i18n.t('rd.rs_experiment_create_page.k22'),
-    phase: 'lab',
-    objective: '',
-    method: '',
-    experimenter: '',
-    batch_number: '',
-    scale: '',
-    scale_unit: 'kg',
-  };
+  const defaultValues = useMemo(() => {
+    if (!isEdit || !experimentQuery.data) {
+      return {
+        name: '',
+        code: '',
+        project_id: '',
+        formula_id: '',
+        experiment_type: i18n.t('rd.rs_experiment_create_page.k22'),
+        phase: 'lab',
+        objective: '',
+        method: '',
+        experimenter: '',
+        batch_number: '',
+        scale: '',
+        scale_unit: 'kg',
+      };
+    }
+    const experiment = experimentQuery.data;
+    return {
+      name: experiment.name || '',
+      code: experiment.code || '',
+      project_id: experiment.project_id || '',
+      formula_id: experiment.formula_id || '',
+      experiment_type: experiment.experiment_type || '',
+      phase: experiment.phase || 'lab',
+      objective: experiment.objective || '',
+      method: experiment.method || '',
+      experimenter: experiment.experimenter || '',
+      batch_number: experiment.batch_number || '',
+      scale: experiment.scale != null ? String(experiment.scale) : '',
+      scale_unit: experiment.scale_unit || 'kg',
+    };
+  }, [isEdit, experimentQuery.data]);
   const sections: FormSection[] = useMemo(
     () => [
       {
@@ -310,6 +365,7 @@ const RsExperimentCreatePage: React.FC = () => {
         subtitle=''
         backHref={RD_PATHS.experiment}
         sections={sections}
+        schema={experimentSchema}
         defaultValues={defaultValues}
         loading={loading}
         submitting={submitting}

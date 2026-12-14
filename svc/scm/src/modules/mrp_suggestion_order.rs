@@ -288,7 +288,7 @@ pub struct ToOrdersReceipt {
     security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/mrp-suggestions/to-orders",
     tag = "scm",
-    responses((status = 200, description = "OK"))
+    responses((status = 500, description = "Internal server error"), (status = 200, description = "OK"))
 )]
 async fn to_orders(
     State(_state): State<ApiState>,
@@ -541,13 +541,16 @@ async fn to_orders(
         .await;
         if let Err(e) = insert_item {
             tracing::error!("MRP 转单写明细失败: {}", e);
-            let _ = sqlx::query(only_own_schema_query!(
+            if let Err(e) = sqlx::query(only_own_schema_query!(
                 "scm",
                 "DELETE FROM scm.purchase_orders WHERE id = $1"
             ))
             .bind(order_id)
             .execute(&mut **txn)
-            .await;
+            .await
+            {
+                tracing::warn!("写明细失败后回删采购单也失败（需人工清理）: {}", e);
+            }
             skipped.push(SkippedMaterial {
                 material_code: g.code,
                 reason: "写明细失败，已回滚这张单".to_string(),
@@ -556,7 +559,7 @@ async fn to_orders(
         }
 
         // 建议收口成 completed，备注里记下落到哪张单
-        let _ = sqlx::query(only_own_schema_query!(
+        if let Err(e) = sqlx::query(only_own_schema_query!(
             "scm",
             r#"
             UPDATE scm.mrp_suggestions
@@ -570,7 +573,11 @@ async fn to_orders(
         .bind(format!("[转采购单 {order_no}]"))
         .bind(tenant)
         .execute(&mut **txn)
-        .await;
+        .await
+        {
+            tracing::error!("MRP 建议状态回写失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("MRP 建议状态回写失败", e));
+        }
 
         created.push(CreatedOrder {
             order_id: order_id.to_string(),

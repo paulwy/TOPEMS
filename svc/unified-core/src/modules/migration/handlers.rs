@@ -1,9 +1,17 @@
-use axum::extract::{Json, Path, State};
+use axum::extract::{Extension, Json, Path, State};
+use axum::response::IntoResponse;
 use std::time::Instant;
 
 use super::models::*;
 use super::service::MigrationServiceLayer;
 use crate::{AppState, CoreResponse};
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
+
+/// 错误分支必须带回真实 HTTP 状态：CoreResponse 自身不带状态码，外面套 Json 恒为 200。
+fn core_err(status: axum::http::StatusCode, message: &str) -> axum::response::Response {
+    let body = CoreResponse::<serde_json::Value>::error(message);
+    (status, Json(body)).into_response()
+}
 
 #[utoipa::path(
     get,
@@ -15,13 +23,11 @@ use crate::{AppState, CoreResponse};
     ),
     tag = "Migration"
 )]
-pub async fn list_services(
-    State(state): State<AppState>,
-) -> Json<CoreResponse<Vec<MigrationService>>> {
+pub async fn list_services(State(_state): State<AppState>) -> axum::response::Response {
     let start_time = Instant::now();
     tracing::info!("[Migration] list_services START");
 
-    let service_layer = MigrationServiceLayer::new(state.pool.clone());
+    let service_layer = MigrationServiceLayer::new();
 
     let result = match service_layer.list_services().await {
         Ok(services) => {
@@ -31,7 +37,11 @@ pub async fn list_services(
                 services.len(),
                 elapsed
             );
-            Json(CoreResponse::success(services, "Services retrieved"))
+            (
+                axum::http::StatusCode::OK,
+                Json(CoreResponse::success(services, "Services retrieved")),
+            )
+                .into_response()
         }
         Err(e) => {
             let elapsed = start_time.elapsed();
@@ -40,10 +50,10 @@ pub async fn list_services(
                 elapsed,
                 e
             );
-            Json(CoreResponse::error(&format!(
-                "Failed to list services: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to list services: {}", e),
+            )
         }
     };
 
@@ -64,34 +74,46 @@ pub async fn list_services(
     tag = "Migration"
 )]
 pub async fn apply_migration(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(service_name): Path<String>,
     Json(req): Json<ApplyMigrationRequest>,
-) -> Json<CoreResponse<MigrationApplyResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Migration] Applying migration for service: {}, type: {}",
         service_name,
         req.r#type
     );
 
-    let service_layer = MigrationServiceLayer::new(state.pool.clone());
+    let service_layer = MigrationServiceLayer::new();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
+    };
     let migration_type = req.r#type.as_str();
 
     match service_layer
-        .apply_migration(&service_name, migration_type)
+        .apply_migration(txn, &service_name, migration_type)
         .await
     {
-        Ok(result) => Json(CoreResponse::success(result, "Migration applied")),
+        Ok(result) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(result, "Migration applied")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!(
                 "[Migration] Failed to apply migration for {}: {}",
                 service_name,
                 e
             );
-            Json(CoreResponse::error(&format!(
-                "Failed to apply migration: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to apply migration: {}", e),
+            )
         }
     }
 }
@@ -110,33 +132,45 @@ pub async fn apply_migration(
     tag = "Migration"
 )]
 pub async fn rollback_migration(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(service_name): Path<String>,
     Json(req): Json<RollbackMigrationRequest>,
-) -> Json<CoreResponse<RollbackResult>> {
+) -> axum::response::Response {
     tracing::info!(
         "[Migration] Rolling back migration for service: {}, version: {:?}",
         service_name,
         req.version
     );
 
-    let service_layer = MigrationServiceLayer::new(state.pool.clone());
+    let service_layer = MigrationServiceLayer::new();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return core_err(
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "数据库事务上下文缺失",
+        );
+    };
 
     match service_layer
-        .rollback_migration(&service_name, req.version.as_deref())
+        .rollback_migration(txn, &service_name, req.version.as_deref())
         .await
     {
-        Ok(result) => Json(CoreResponse::success(result, "Rollback completed")),
+        Ok(result) => (
+            axum::http::StatusCode::OK,
+            Json(CoreResponse::success(result, "Rollback completed")),
+        )
+            .into_response(),
         Err(e) => {
             tracing::error!(
                 "[Migration] Failed to rollback migration for {}: {}",
                 service_name,
                 e
             );
-            Json(CoreResponse::error(&format!(
-                "Failed to rollback migration: {}",
-                e
-            )))
+            core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("Failed to rollback migration: {}", e),
+            )
         }
     }
 }

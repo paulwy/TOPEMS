@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { FormPageTemplate, type FormSection } from '@/components/templates/FormPageTemplate';
 import { PageContainer } from '@/components/common';
 import { rdApi } from '@/api/rd';
@@ -8,9 +9,48 @@ import { useNotificationStore } from '@/store';
 import type { TeamMember, CreateProjectRequest, UpdateProjectRequest } from '@/api/rd';
 import { RD_PATHS } from '@/module-configs/rd/config';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
+import { toDateInputValue, toIsoDateTime } from '@/lib/formDate';
 import { logger } from '@/utils/logger';
 import i18n from '@/i18n';
 
+const toApiProjectType = (raw?: string): string => {
+  const value = (raw || '').trim().toUpperCase();
+  if (value === 'R&D' || value === 'RD' || value === 'RESEARCH') return 'RD';
+  if (['PRODUCTION', 'DESIGN', 'CONSTRUCTION', 'SERVICE'].includes(value)) return value;
+  return 'RD';
+};
+const toApiRiskLevel = (raw?: string): string => {
+  const value = (raw || '').trim().toUpperCase();
+  if (['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].includes(value)) return value;
+  return 'MEDIUM';
+};
+const requiredMsg = (field: string) => i18n.t('rd.form_validation.required', { field });
+const projectSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.project_create_page.field.name'))),
+  code: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.project_create_page.field.code'))),
+  project_type: z.enum(['RD', 'PRODUCTION', 'DESIGN', 'CONSTRUCTION', 'SERVICE']),
+  description: z.string().optional(),
+  leader: z
+    .string()
+    .trim()
+    .min(1, requiredMsg(i18n.t('rd.project_create_page.field.leader'))),
+  start_date: z.string().min(1, requiredMsg(i18n.t('rd.project_create_page.field.start_date'))),
+  end_date: z.string().optional(),
+  budget: z.string().refine(
+    (val) => !val || parseFloat(val) >= 0,
+    i18n.t('rd.form_validation.non_negative', {
+      field: i18n.t('rd.project_create_page.field.budget'),
+    })
+  ),
+  risklevel: z.string().optional(),
+  priority: z.union([z.string(), z.number()]).optional(),
+});
 const RsProjectCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -19,20 +59,25 @@ const RsProjectCreatePage: React.FC = () => {
   const { addNotification } = useNotificationStore();
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [tags, setTags] = useState<string[]>([]);
-  const projectTypes = [
-    i18n.t('rd.project_type.new_product'),
-    i18n.t('rd.project_type.process_improvement'),
-    i18n.t('rd.project_type.formula_optimization'),
-    i18n.t('rd.project_type.technical_breakthrough'),
-    i18n.t('rd.project_type.equipment_modification'),
-    i18n.t('rd.project_type.other'),
-  ];
-  const riskLevels = [
-    i18n.t('rd.risk_level.low'),
-    i18n.t('rd.risk_level.medium'),
-    i18n.t('rd.risk_level.high'),
-    i18n.t('rd.risk_level.extreme'),
-  ];
+  const projectTypes = useMemo(
+    () => [
+      { value: 'RD', label: i18n.t('rd.project_type.backend_rd') },
+      { value: 'PRODUCTION', label: i18n.t('rd.project_type.backend_production') },
+      { value: 'DESIGN', label: i18n.t('rd.project_type.backend_design') },
+      { value: 'CONSTRUCTION', label: i18n.t('rd.project_type.backend_construction') },
+      { value: 'SERVICE', label: i18n.t('rd.project_type.backend_service') },
+    ],
+    []
+  );
+  const riskLevels = useMemo(
+    () => [
+      { value: 'LOW', label: i18n.t('rd.risk_level.low') },
+      { value: 'MEDIUM', label: i18n.t('rd.risk_level.medium') },
+      { value: 'HIGH', label: i18n.t('rd.risk_level.high') },
+      { value: 'CRITICAL', label: i18n.t('rd.risk_level.extreme') },
+    ],
+    []
+  );
   const priorities = [
     { label: i18n.t('rd.priority.normal'), value: 2 },
     { label: i18n.t('rd.priority.important'), value: 3 },
@@ -119,18 +164,35 @@ const RsProjectCreatePage: React.FC = () => {
   const error = projectQuery.error
     ? i18n.t('rd.project_create_page.error.load_project_failed')
     : undefined;
-  const defaultValues = {
-    name: '',
-    code: '',
-    description: '',
-    project_type: i18n.t('rd.project_type.new_product'),
-    leader: '',
-    start_date: '',
-    end_date: '',
-    budget: '',
-    risklevel: i18n.t('rd.risk_level.medium'),
-    priority: 2,
-  };
+  const defaultValues = useMemo(() => {
+    if (!isEdit || !projectQuery.data) {
+      return {
+        name: '',
+        code: '',
+        description: '',
+        project_type: 'RD',
+        leader: '',
+        start_date: '',
+        end_date: '',
+        budget: '',
+        risklevel: 'MEDIUM',
+        priority: 2,
+      };
+    }
+    const project = projectQuery.data;
+    return {
+      name: project.name || project.project_name || '',
+      code: project.code || '',
+      description: project.description || '',
+      project_type: toApiProjectType(project.project_type),
+      leader: project.leader || '',
+      start_date: toDateInputValue(project.start_date),
+      end_date: toDateInputValue(project.end_date),
+      budget: project.budget != null ? String(project.budget) : '',
+      risklevel: toApiRiskLevel(project.risk_level ?? project.risklevel),
+      priority: project.priority ?? 2,
+    };
+  }, [isEdit, projectQuery.data]);
   const sections: FormSection[] = [
     {
       id: 'basic',
@@ -160,7 +222,7 @@ const RsProjectCreatePage: React.FC = () => {
           label: i18n.t('rd.project_create_page.field.project_type'),
           type: 'select',
           required: true,
-          options: projectTypes.map((type) => ({ label: type, value: type })),
+          options: projectTypes,
         },
         {
           name: 'leader',
@@ -216,7 +278,7 @@ const RsProjectCreatePage: React.FC = () => {
           name: 'risklevel',
           label: i18n.t('rd.project_create_page.field.risklevel'),
           type: 'select',
-          options: riskLevels.map((level) => ({ label: level, value: level })),
+          options: riskLevels,
         },
         {
           name: 'priority',
@@ -233,14 +295,14 @@ const RsProjectCreatePage: React.FC = () => {
       name: formData.name as string,
       code: formData.code as string,
       description: (formData.description as string) || undefined,
-      project_type: formData.project_type as string,
+      project_type: toApiProjectType(formData.project_type as string),
       leader: formData.leader as string,
       team_members: teamMembers.length > 0 ? teamMembers : undefined,
-      start_date: formData.start_date as string,
-      end_date: (formData.end_date as string) || undefined,
+      start_date: toIsoDateTime(formData.start_date as string) ?? '',
+      end_date: toIsoDateTime((formData.end_date as string) || undefined),
       budget: formData.budget ? Number(formData.budget) : undefined,
-      risklevel: formData.risklevel as string,
-      priority: formData.priority as number,
+      risk_level: formData.risklevel as string,
+      priority: formData.priority ? Number(formData.priority) : undefined,
       tags: tags.length > 0 ? tags : undefined,
     };
     await submitMutation.mutateAsync({ isEdit, id, requestData });
@@ -266,6 +328,7 @@ const RsProjectCreatePage: React.FC = () => {
         subtitle=''
         backHref={RD_PATHS.project}
         sections={sections}
+        schema={projectSchema}
         defaultValues={defaultValues}
         loading={loading}
         submitting={submitting}

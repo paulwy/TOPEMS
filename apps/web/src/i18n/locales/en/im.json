@@ -1,51 +1,18 @@
 {
   "title": "Instant Messaging",
   "menu": {
-    "conversation": "Conversations",
-    "message": "Messages",
-    "group": "Groups",
-    "mail": "Email",
-    "template": "Templates",
-    "contact": "Contacts"
-  },
-  "status": {
-    "online": "Online",
-    "offline": "Offline",
-    "away": "Away",
-    "busy": "Busy",
-    "invisible": "Invisible"
+    "template": "Templates"
   },
   "action": {
     "create": "Create",
     "edit": "Edit",
     "delete": "Delete",
     "view": "View",
-    "send": "Send",
-    "reply": "Reply",
-    "forward": "Forward",
-    "invite": "Invite",
     "back": "Back"
   },
-  "field": {
-    "conversation_name": "Conversation Name",
-    "group_name": "Group Name",
-    "member": "Members",
-    "owner": "Group Owner",
-    "admin": "Admin",
-    "last_message": "Latest Message",
-    "unread_count": "Unread Count",
-    "subject": "Subject",
-    "content": "Content",
-    "attachment": "Attachments"
-  },
   "message": {
-    "create_success": "Created successfully",
-    "update_success": "Updated successfully",
     "delete_success": "Deleted successfully",
-    "send_success": "Sent successfully",
-    "send_failed": "Send Failed",
-    "confirm_delete": "Confirm delete?",
-    "no_data": "No data"
+    "confirm_delete": "Confirm delete?"
   },
   "im": {
     "template_list": {
@@ -59,32 +26,24 @@
       "k7": "Edit",
       "k8": "Enable Template",
       "k9": "Disable Template",
-      "k10": "Delete",
-      "k11": "Previous"
+      "k10": "Delete"
     },
     "hooks": {
-      "k37": "Enabled",
       "k12": "Enter Email Subject...",
       "k13": "Enter Recipient Email...",
       "k14": "Enter Email Content...",
       "k31": "Batch Resend Failed",
       "k34": "Batch Resend Failed",
-      "k38": "Update Status Failed",
-      "k41": "Update Status Failed",
-      "k45": "Update Templates Failed",
       "k0": "Load failed",
       "k1": "Failed to load statistics",
       "k2": "Load failed",
       "k3": "Failed to load email list",
-      "k4": "Load failed",
-      "k5": "Failed to load template list",
       "k6": "Email sent successfully",
       "k7": "Success",
       "k8": "Send Email failed",
       "k9": "Failed",
       "k10": "Failed",
       "k11": "Send Email failed",
-      "json_15": "Invalid JSON format",
       "k16": "Email record deleted successfully",
       "k17": "Success",
       "k18": "Delete failed",
@@ -101,16 +60,7 @@
       "k29": "Complete",
       "k30": "Complete",
       "k32": "Failed",
-      "k33": "Failed",
-      "k35": "Success",
-      "k36": "Disable",
-      "k39": "Failed",
-      "k40": "Failed",
-      "k42": "Failed",
-      "k43": "Preview Templates failed",
-      "k44": "Create Templates failed",
-      "k46": "Delete Templates failed",
-      "k47": "Templates"
+      "k33": "Failed"
     },
     "mail_page_components_email_detail_dialog": {
       "e10": "Close",
@@ -134,22 +84,7 @@
       "e2": "Are you sure you want to resend the selected {{v1}} emails?"
     },
     "mail_page_components_create_template_dialog": {
-      "e1": "Create new email templates, supports variable substitution",
-      "e2": "Select Category",
-      "e4": "format variables, pass in data when sending email to replace.",
-      "r4": "Body Templates *",
-      "r5": "Use {{v1}} in templates",
-      "m2": "e.g.: Process Approval Notifications",
-      "m4": "Supports variable substitution, e.g.: Dear {{user_name}}",
-      "m5": "HTML format email content",
-      "m3": "Supports variable substitution, e.g.: 【TOPEMS】{{title}}",
-      "e3": "Variable Usage Instructions",
-      "e5": "Cancel",
-      "r1": "Templates Code *",
-      "r2": "Templates Name *",
-      "r3": "Subject Templates *",
-      "m1": "e.g. workflow_approval",
-      "l1": "{{variableName}}"
+      "e5": "Cancel"
     },
     "mail_page_components_email_list": {
       "e2": "Batch Delete",
@@ -163,16 +98,10 @@
       "m2": "Loading..."
     },
     "mail_page_components_send_email_dialog": {
-      "e2": "Select Email Templates",
       "e1": "Send Email",
       "r1": "Subject *",
       "r2": "Recipients *",
       "r3": "Email Content *"
-    },
-    "mail_page_components_template_preview_dialog": {
-      "e2": "Below is the preview of the rendered template",
-      "e4": "Body Content",
-      "e1": "Templates Preview"
     },
     "mail_page_hooks": {
       "e2": "Invalid CC email: {{v1}}",
@@ -183,32 +112,16 @@
     },
     "mail_page_index": {
       "e1": "Email Management",
-      "e2": "Manage email sending and email templates",
-      "e4": "Create Template"
+      "e2": "Manage email sending and email templates"
     },
     "mail_page_constants": {
-      "l13": "System Alert",
-      "l19": "Test Title",
       "l1": "Pending",
       "l2": "Sent",
       "l3": "Send Failed",
       "l4": "Low",
       "l5": "Normal",
       "l6": "High",
-      "l7": "Urgent",
-      "l8": "Zhang San",
-      "l9": "Expense Request",
-      "l10": "Approved",
-      "l11": "Li Si",
-      "l12": "Approve Reimbursement",
-      "l15": "Insufficient disk space",
-      "l16": "Service Contract",
-      "l17": "Signed",
-      "l18": "24 hours",
-      "l20": "Test Content"
-    },
-    "mail_page_components_edit_template_dialog": {
-      "e1": "HTML Body Templates"
+      "l7": "Urgent"
     },
     "dashboard_page": {
       "k0": "IM Overview",
@@ -225,32 +138,7 @@
       "k6": "Confirm Batch Delete",
       "k7": "Confirm Batch Resend",
       "k8": "Batch Resend",
-      "k9": "Cancel",
-      "k10": "Confirm Delete",
-      "k11": "Are you sure you want to delete this template?"
-    },
-    "create_template_dialog": {
-      "k0": "Create Email Template",
-      "k1": "Description",
-      "k2": "Briefly describe the purpose of this template",
-      "k3": "Category",
-      "k4": "Tags",
-      "k5": "Separate multiple tags with commas",
-      "k6": "Create Template"
-    },
-    "edit_template_dialog": {
-      "k0": "Edit Email Template",
-      "k1": "Template Code",
-      "k2": "Template Name",
-      "k3": "Description",
-      "k4": "Briefly describe the purpose of this template",
-      "k5": "Category",
-      "k6": "Tags",
-      "k7": "Separate multiple tags with commas",
-      "k8": "Subject Template",
-      "k9": "Supports variable substitution",
-      "k10": "Body Template",
-      "k11": "Save Changes"
+      "k9": "Cancel"
     },
     "email_list": {
       "k0": "Status",
@@ -272,13 +160,6 @@
       "k2": "Send Failed"
     },
     "send_email_dialog": {
-      "k0": "Use Template",
-      "k1": "Use Template",
-      "k2": "Don't Use Template",
-      "k3": "Select Template",
-      "json_4": "Template Data (JSON format)",
-      "k5": "Expense Request",
-      "k6": "Zhang San",
       "k7": "Enter email subject",
       "k8": "Separate multiple emails with commas",
       "k9": "CC",
@@ -291,13 +172,7 @@
     "mail_page_components_email_stats_cards": {
       "e1": "Email Total"
     },
-    "mail_page_components_template_list": {
-      "e1": "Name",
-      "e2": "Code",
-      "e3": "Category",
-      "e4": "Subject Template",
-      "m1": "Search Templates Name, Code..."
-    }
+    "contacts_page": {}
   },
   "im.nav.module_name": "IM",
   "im.nav.im-dashboard": "IM Overview",
@@ -328,5 +203,98 @@
   "im.chat_page.k10": "{{count}} messages",
   "im.chat_page.k11": "Failed to send, please retry",
   "im.chat_page.k12": "Search rooms",
-  "im.chat_page.k13": "No matching rooms"
+  "im.chat_page.k13": "No matching rooms",
+  "im.location_page.k0": "Send Location",
+  "im.location_page.k1": "Fill in the place and coordinates; coordinates are shared with the room and can be opened in a map",
+  "im.location_page.k2": "Place name (optional)",
+  "im.location_page.k3": "Address (optional)",
+  "im.location_page.k4": "Latitude (-90 ~ 90)",
+  "im.location_page.k5": "Longitude (-180 ~ 180)",
+  "im.location_page.k6": "Use current location",
+  "im.location_page.k7": "Note (optional)",
+  "im.location_page.k8": "Cancel",
+  "im.location_page.k9": "Send",
+  "im.location_page.k10": "Geolocation is not supported by this browser",
+  "im.location_page.k11": "Locate failed, please enter coordinates manually or check permission",
+  "im.location_page.k12": "Please enter a valid latitude and longitude",
+  "im.location_page.k13": "Latitude must be -90~90 and longitude -180~180",
+  "im.location_page.k14": "Failed to send location message",
+  "im.location_page.k15": "Unnamed location",
+  "im.location_page.k16": "View on map",
+  "im.location_page.k17": "Send Location",
+  "im.nav.im-contacts": "Contacts",
+  "im.nav.im-contacts_desc": "Company directory, friends and requests",
+  "im.contacts_page.title": "Contacts",
+  "im.contacts_page.subtitle": "Search colleagues, manage friends and friend requests",
+  "im.contacts_page.tab_directory": "Directory",
+  "im.contacts_page.tab_friends": "Friends",
+  "im.contacts_page.tab_requests": "Requests",
+  "im.contacts_page.search_placeholder": "Search by name, department or position",
+  "im.contacts_page.load_failed": "Failed to load. Please try again later.",
+  "im.contacts_page.empty_directory": "No matching colleagues found",
+  "im.contacts_page.empty_friends": "No friends yet. Add colleagues from the directory.",
+  "im.contacts_page.empty_requests": "No friend requests",
+  "im.contacts_page.add_friend": "Add",
+  "im.contacts_page.add_message_label": "Request message (optional)",
+  "im.contacts_page.add_message_placeholder": "e.g. I'm from the XX team…",
+  "im.contacts_page.send": "Send request",
+  "im.contacts_page.sending": "Sending…",
+  "im.contacts_page.send_success_pending": "Friend request sent",
+  "im.contacts_page.send_success_accepted": "They already requested you; you are now friends",
+  "im.contacts_page.send_success_already": "You are already friends",
+  "im.contacts_page.send_failed": "Failed to send. Please try again later.",
+  "im.contacts_page.edit_remark": "Edit remark",
+  "im.contacts_page.remark_label": "Friend remark",
+  "im.contacts_page.remark_placeholder": "Enter a remark; leave empty to clear",
+  "im.contacts_page.save": "Save",
+  "im.contacts_page.remark_saved": "Remark saved",
+  "im.contacts_page.remove_friend": "Remove friend",
+  "im.contacts_page.remove_confirm": "Remove \"{{name}}\" from friends? Both sides will lose the friendship.",
+  "im.contacts_page.remove_success": "Friend removed",
+  "im.contacts_page.accept": "Accept",
+  "im.contacts_page.reject": "Reject",
+  "im.contacts_page.accept_failed": "Failed to accept. Please try again later.",
+  "im.contacts_page.reject_failed": "Failed to reject. Please try again later.",
+  "im.contacts_page.incoming": "Received",
+  "im.contacts_page.outgoing": "Sent",
+  "im.contacts_page.pending": "Pending",
+  "im.contacts_page.no_message": "No message",
+  "im.contacts_page.cancel": "Cancel",
+  "im.contacts_page.confirm": "Confirm",
+  "im.contacts_page.status_pending": "Pending",
+  "im.contacts_page.status_accepted": "Accepted",
+  "im.contacts_page.status_rejected": "Rejected",
+  "im.contacts_page.status_cancelled": "Cancelled",
+  "im.contacts_page.tab_groups": "Groups",
+  "im.contacts_page.group_new": "New group",
+  "im.contacts_page.group_create_title": "New group",
+  "im.contacts_page.group_rename_title": "Rename group",
+  "im.contacts_page.group_name_label": "Group name",
+  "im.contacts_page.group_name_placeholder": "e.g. Colleagues, Project team",
+  "im.contacts_page.group_name_required": "Please enter a group name",
+  "im.contacts_page.group_name_too_long": "Group name must be at most 50 characters",
+  "im.contacts_page.group_create_success": "Group created",
+  "im.contacts_page.group_rename_success": "Group updated",
+  "im.contacts_page.group_delete_success": "Group deleted",
+  "im.contacts_page.group_action_failed": "Action failed. Please try again later.",
+  "im.contacts_page.group_empty": "No groups yet. Create one to organize your friends.",
+  "im.contacts_page.group_select_hint": "Select a group on the left to view and manage its members.",
+  "im.contacts_page.group_members_count": "{{count}} members",
+  "im.contacts_page.group_add_members": "Add members",
+  "im.contacts_page.group_add_title": "Add friends to \"{{name}}\"",
+  "im.contacts_page.group_add_selected": "Add selected ({{count}})",
+  "im.contacts_page.group_add_success": "Added {{count}} members",
+  "im.contacts_page.group_no_candidates": "No friends available to add",
+  "im.contacts_page.group_search_placeholder": "Search friends by name, department, position or remark",
+  "im.contacts_page.group_remove_member": "Remove from group",
+  "im.contacts_page.group_remove_confirm": "Remove \"{{name}}\" from this group? Only the group association is removed; the friendship stays.",
+  "im.contacts_page.group_remove_success": "Removed from group",
+  "im.contacts_page.group_delete": "Delete group",
+  "im.contacts_page.group_delete_confirm": "Delete group \"{{name}}\"? This removes {{count}} member associations, but does not delete friendships.",
+  "im.contacts_page.group_rename": "Rename",
+  "im.contacts_page.group_member_empty": "This group has no members yet",
+  "im.contacts_page.group_sort_label": "Sort order",
+  "im.contacts_page.group_sort_placeholder": "e.g. 10",
+  "im.contacts_page.group_sort_hint": "Smaller numbers appear first. Default 0.",
+  "im.contacts_page.group_sort_invalid": "Enter an integer between -2147483648 and 2147483647"
 }

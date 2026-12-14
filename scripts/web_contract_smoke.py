@@ -102,34 +102,66 @@ def detect_instance() -> str:
     return "dev"
 
 
+def _run_probe(cmd: list[str], timeout: float = 3.0) -> str | None:
+    """跑只读探测命令返回 stdout；**超时或回收不掉返回 None**（区别于「命令物正常结束、
+    输出为空」的 ""），绝不阻塞调用方。
+
+    为什么不直接 `subprocess.run(timeout=...)`：macOS 上 `lsof -iTCP` 在存在 SMB /
+    外接盘挂载时会无限阻塞（遗留 12-11-01，实测 >30 分钟不返回）。run() 超时后只发
+    SIGKILL 就同步等回收，而卡在不可中断内核等待的进程收不到信号、waitpid 永不返回，
+    整个 pre-commit 钩子跟着挂死（2026-12-11 复现：web-contract-smoke 卡 13 分钟）。
+    这里 kill 之后再等最多 2s，等不到就放弃并返回 None，由调用方决定 fail-closed。
+    """
+    try:
+        proc = subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+    except OSError:
+        return None
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+        return out or ""
+    except subprocess.TimeoutExpired:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        try:
+            proc.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
+        return None
+
+
 def detect_target_instance(host: str, port: int) -> str:
-    """只读探测 loopback 监听进程实际连接的库名，返回 prod / dev / unknown。
+    """只读探测 loopback 监听进程实际连接的库名，返回 prod / dev / unknown / unverified。
 
     为什么需要这一层：prod 仓库的 `.env` 可能指向 topems_test（实测 2026-11-06），
     但 8099 由 launchd 以 DATABASE_URL=…/topems_prod 启动；只看仓库文件会漏判。
     这里只读 `lsof` 监听表与 `ps eww` 进程环境，不建连、不发 HTTP，零请求外发；
     不打印 DSN，只取库名。
+
+    `unverified`：lsof 探测超时，**有监听但不认识**，无法核对库名——调用方必须
+    fail-closed（不得静默当成 unknown 放行；unknown 只用于「端口根本没监听」）。
     """
     if not _is_loopback(host):
         return "unknown"
     lsof = shutil.which("lsof") or ("/usr/sbin/lsof" if os.path.exists("/usr/sbin/lsof") else None)
     if not lsof:
         return "unknown"
-    try:
-        out = subprocess.run(
-            [lsof, "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
-            capture_output=True, text=True, timeout=3,
-        ).stdout
-        pids = [p for p in out.split() if p.isdigit()]
-    except (OSError, subprocess.SubprocessError):
+    out = _run_probe([lsof, "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"])
+    if out is None:
+        print(f"[web-smoke] WARN lsof 探测超时（本机 lsof 可能因 SMB/外接盘挂死），"
+              f"无法核对目标库名: {host}:{port}", file=sys.stderr)
+        return "unverified"
+    pids = list(dict.fromkeys(p for p in out.split() if p.isdigit()))
+    if not pids:
+        # 端口无监听：check_reachable 会给出更准确的「不可达」失败原因。
         return "unknown"
     saw_db = False
     for pid in pids:
-        try:
-            env = subprocess.run(
-                ["ps", "eww", "-p", pid], capture_output=True, text=True, timeout=3,
-            ).stdout
-        except (OSError, subprocess.SubprocessError):
+        env = _run_probe(["ps", "eww", "-p", pid])
+        if not env:
             continue
         for token in env.split():
             if not token.startswith(("DATABASE_URL=", "MIGRATE_URL=")):
@@ -200,11 +232,19 @@ def resolve_target(dry_run: bool = False):
         return env, instance, url
     if instance != "prod":
         port = urlparse(url).port or (443 if urlparse(url).scheme == "https" else 80)
-        if detect_target_instance(host, port) == "prod":
+        probe = detect_target_instance(host, port)
+        if probe == "prod":
             _fail(EXIT_PROD_GUARD, "目标 BFF 进程实际连接 *_prod 数据库，默认拒绝",
                   [f"目标: {url}（只读探测监听进程的 DATABASE_URL 库名，未建立任何连接）",
                    "当前仓库位不是 prod，但目标服务连的是 prod 库：不发送任何契约请求。",
                    "请把 WEB_BFF_URL 指向测试服务，或在 prod 仓库位按三重授权执行。"])
+        if probe == "unverified" and os.environ.get("WEB_SMOKE_TARGET_TRUSTED") != "1":
+            _fail(EXIT_PROD_GUARD, "目标 BFF 的库名无法核对（lsof 探测超时），默认拒绝",
+                  [f"目标: {url}（有监听进程，但 lsof 在 3s 内没返回，无法排除 *_prod）",
+                   "不静默放行：宁可失败，也不把契约请求打到可能连 prod 库的进程上。",
+                   "隔离冒烟（由 web_smoke_precommit.sh 以测试库自建 BFF）会自带 "
+                   "WEB_SMOKE_TARGET_TRUSTED=1 跳过该核对；手工指向已知测试服务时同理显式设置。",
+                   "排查 lsof：`lsof -nP -iTCP:<port> -sTCP:LISTEN -t` 是否会挂（SMB/外接盘遗留）。"])
     if not _is_loopback(host) and os.environ.get("WEB_SMOKE_ALLOW_REMOTE") != "1":
         _fail(EXIT_CONFIG, "非 loopback 目标需要显式 WEB_SMOKE_ALLOW_REMOTE=1",
               [f"当前目标: {url}", "默认只允许本机/测试服务，防止误打远端 prod。"])

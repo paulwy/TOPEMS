@@ -125,7 +125,7 @@ const SUPPLIER_FILTER: &str = r#"deleted_at IS NULL
 /// GET /api/master-data/suppliers —— 分页只读列表（可选 keyword/status/category 过滤）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/suppliers",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -238,7 +238,7 @@ pub async fn list_suppliers(
 /// GET /api/master-data/suppliers/:id —— 按主键读单条
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/suppliers/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -431,7 +431,7 @@ fn map_write_error(e: sqlx::Error, ctx: &str) -> TopemsError {
 /// `source_system` 强制写死为 `'mdm'`，`source_id` 为 NULL（本接口直接在权威表建档）。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/suppliers",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -620,7 +620,7 @@ pub async fn create_supplier(
 /// PATCH /api/master-data/suppliers/:id —— 部分更新（只更新请求里给出的字段）。
 #[utoipa::path(
     patch,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/suppliers/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -830,7 +830,7 @@ fn defer_searchable_emit(state: &AppState, supplier_id: Uuid) {
 /// DELETE /api/master-data/suppliers/:id —— 软删（只置 deleted_at，绝不物理删除）。
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/suppliers/{id}",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

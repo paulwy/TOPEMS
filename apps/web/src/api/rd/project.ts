@@ -1,6 +1,5 @@
 import apiClient, { downloadBlob } from '../client';
 import type { ApiResponse } from '../client';
-import config from '../../config/runtime';
 import type {
   Project,
   CreateProjectRequest,
@@ -66,8 +65,9 @@ export const projectApi = {
   },
 
   exportProjects: async (): Promise<Blob> => {
-    const baseURL = config.services.rd;
-    return downloadBlob(baseURL, '/projects/export');
+    // downloadBlob 第一参数是服务名（getClient 的 key），不是 baseURL；
+    // 之前传 URL 会拿到 undefined client，导出点击即 TypeError。
+    return downloadBlob('rd', '/projects/export');
   },
 
   importProjects: async (file: File): Promise<ApiResponse<BatchOperationResult>> => {

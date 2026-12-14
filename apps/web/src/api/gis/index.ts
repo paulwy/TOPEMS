@@ -3,6 +3,7 @@ import { pipelineApi } from './pipeline';
 import { storageApi } from './storage';
 import { mapApi } from './map';
 import { businessApi } from './business';
+import { syncApi } from './sync';
 
 export * from './types';
 
@@ -11,9 +12,11 @@ export { businessApi } from './business';
 export { mapApi } from './map';
 export { pipelineApi } from './pipeline';
 export { storageApi } from './storage';
+export { syncApi } from './sync';
 
 export const gisApi = {
   devices: deviceApi,
+  sync: syncApi,
   pipelines: pipelineApi,
   storage: storageApi,
   maps: mapApi,

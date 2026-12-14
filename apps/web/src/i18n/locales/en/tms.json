@@ -304,5 +304,9 @@
   "tms.nav.tms-routes_desc": "Routes",
   "tms.nav.tms-shipments_desc": "Shipments",
   "tms.transport_plan_detail_page.8_0": "Transport Plan",
-  "tms.transport_plan_detail_page.loading": "Loading..."
+  "tms.transport_plan_detail_page.loading": "Loading...",
+  "tms.fsm_action.approval_required": "This transition belongs to the approval flow (submit / approve); it is not performed here",
+  "tms.fsm_action.updated": "Status updated",
+  "tms.fsm_action.update_failed": "Failed to update status",
+  "tms.transport_plan_detail_page.status_derived": "Plan status is derived from its shipments and cannot be changed here"
 }

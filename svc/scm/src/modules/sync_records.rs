@@ -206,7 +206,7 @@ pub async fn list_sync_records(
 
     match result {
         Ok(items) => {
-            let total = sqlx::query_scalar::<_, i64>(
+            let total = match sqlx::query_scalar::<_, i64>(
                 r#"
                 SELECT COUNT(*) FROM scm.sync_records
                 WHERE ($1::text IS NULL OR source_system = $1)
@@ -223,11 +223,13 @@ pub async fn list_sync_records(
             .bind(tenant_bind)
             .fetch_one(&mut scope)
             .await
-            .map_err(|e| {
-                tracing::error!("获取同步记录总数失败: {}", e);
-                e
-            })
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计同步记录总数失败: {}", e);
+                    return ApiResponse::server_error("同步记录列表获取失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -560,14 +562,20 @@ pub async fn list_sync_details(
 
     match items {
         Ok(items) => {
-            let total = sqlx::query_scalar::<_, i64>(
+            let total = match sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM scm.sync_record_details WHERE sync_id = $1 AND tenant_id = $2::uuid",
             )
             .bind(sync_id)
             .bind(tenant_bind)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计同步明细总数失败: {}", e);
+                    return ApiResponse::server_error("同步明细获取失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({

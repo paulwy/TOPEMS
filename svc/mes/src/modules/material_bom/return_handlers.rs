@@ -46,9 +46,7 @@ pub async fn create_material_return(
     headers: HeaderMap,
     Json(req): Json<CreateMaterialReturnRequest>,
 ) -> ApiResponse<MaterialReturnResponse> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomReturn).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomReturn).await {
         return e;
     }
 
@@ -129,7 +127,7 @@ pub async fn create_material_return(
     };
 
     for item in &req.items {
-        let _ = sqlx::query!(
+        if let Err(e) = sqlx::query!(
             r#"
             INSERT INTO mes.material_return_items (
                 return_id, material_id, material_code, material_name,
@@ -152,7 +150,11 @@ pub async fn create_material_return(
             tenant_id,
         )
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::error!("保存物料退库明细失败: {}", e);
+            return ApiResponse::server_error("保存物料退库明细失败");
+        }
     }
 
     if let Err(e) = scope.commit().await {
@@ -196,8 +198,7 @@ pub async fn list_material_returns(
     Extension(claims): Extension<Claims>,
     Query(query): Query<ListMaterialReturnsQuery>,
 ) -> ApiResponse<ListMaterialReturnsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::MaterialBomRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomRead).await {
         return e;
     }
 
@@ -358,8 +359,7 @@ pub async fn get_material_return(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::MaterialBomRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomRead).await {
         return e;
     }
 
@@ -463,9 +463,7 @@ pub async fn update_material_return(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateMaterialReturnRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomReturn).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomReturn).await {
         return e;
     }
 
@@ -566,9 +564,7 @@ pub async fn delete_material_return(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::MaterialBomReturn).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::MaterialBomReturn).await {
         return e;
     }
 
@@ -586,12 +582,17 @@ pub async fn delete_material_return(
         }
     };
 
-    let _ = sqlx::query!(
+    if let Err(e) = sqlx::query!(
         "DELETE FROM mes.material_return_items WHERE return_id = $1",
         id
     )
     .execute(&mut scope)
-    .await;
+    .await
+    {
+        tracing::error!("清空物料退库明细失败: {}", e);
+        let _ = scope.rollback().await;
+        return ApiResponse::server_error("清空物料退库明细失败");
+    }
 
     let result = sqlx::query!(
         "UPDATE mes.material_returns SET deleted_at = NOW() WHERE id = $1 AND status = 'pending'",

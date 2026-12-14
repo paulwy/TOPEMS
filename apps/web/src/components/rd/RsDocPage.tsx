@@ -11,6 +11,7 @@ import {
   Paper,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { useNotificationStore } from '@/store';
 import { History, Shield } from 'lucide-react';
 import { CrudPage, type CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -29,16 +30,16 @@ interface Doc {
 }
 const buildDocsFromStatistics = (stats: RsStatistics): Doc[] => {
   const docTypes = [
-    { type: i18n.t('rd.rs_doc_page.k0'), count: stats.total_projects || 0 },
-    { type: i18n.t('rd.rs_doc_page.k1'), count: stats.total_experiments || 0 },
-    { type: i18n.t('rd.rs_doc_page.k2'), count: stats.total_formulas || 0 },
-    { type: i18n.t('rd.rs_doc_page.k3'), count: stats.total_tasks || 0 },
+    { code: 'project', type: i18n.t('rd.rs_doc_page.k0'), count: stats.total_projects || 0 },
+    { code: 'experiment', type: i18n.t('rd.rs_doc_page.k1'), count: stats.total_experiments || 0 },
+    { code: 'formula', type: i18n.t('rd.rs_doc_page.k2'), count: stats.total_formulas || 0 },
+    { code: 'task', type: i18n.t('rd.rs_doc_page.k3'), count: stats.total_tasks || 0 },
   ];
   return docTypes.flatMap((dt, index) =>
     Array.from({ length: Math.min(dt.count, 3) }, (_, i) => ({
       id: `${index}-${i}`,
       doc_name: `${dt.type}${i18n.t('pages.rs_doc_page.k0')}${i + 1}`,
-      doc_type: dt.type,
+      doc_type: dt.code,
       version: `v${index + 1}.${i}.0`,
       author: i18n.t('rd.rs_doc_page.k4'),
       update_time: new Date().toISOString(),
@@ -102,6 +103,7 @@ const getVersionHistory = () => [
   },
 ];
 const RsDocPage: React.FC = () => {
+  const { addNotification } = useNotificationStore();
   const [versionDialogOpen, setVersionDialogOpen] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<Doc | null>(null);
   const handleViewVersion = (row: Record<string, unknown>) => {
@@ -119,7 +121,12 @@ const RsDocPage: React.FC = () => {
       key: 'permission',
       label: i18n.t('rd.rs_doc_page.k13'),
       icon: <Shield size={16} />,
-      onClick: () => {},
+      onClick: () =>
+        addNotification({
+          type: 'info',
+          title: i18n.t('rd.rs_doc_page.k13'),
+          message: i18n.t('rd.rs_doc_page.permission_unavailable'),
+        }),
     },
   ];
   return (

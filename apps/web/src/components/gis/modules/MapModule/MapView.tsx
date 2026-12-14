@@ -390,6 +390,7 @@ const MapView: React.FC<MapViewProps> = ({
   const [currentDrawing, setCurrentDrawing] = useState<DrawFeature | null>(null);
   const [showTrackPanel, setShowTrackPanel] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(false);
+  const [showDrawFeatures, setShowDrawFeatures] = useState(true);
   const [heatmapMode, setHeatmapMode] = useState<'density' | 'status'>('density');
   const [mapType, setMapType] = useState<'osm' | 'amap'>('osm');
   const [show3DView, setShow3DView] = useState(false);
@@ -937,50 +938,51 @@ const MapView: React.FC<MapViewProps> = ({
           )}
 
           {/* Draw Features */}
-          {drawFeatures.map((feature) => {
-            if (feature.type === 'point') {
-              return (
-                <Marker
-                  key={feature.id}
-                  position={[feature.points[0].lat, feature.points[0].lng]}
-                  icon={
-                    new L.Icon({
-                      iconUrl: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='${feature.color}'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E`,
-                      iconSize: [20, 20],
-                      iconAnchor: [10, 10],
-                    })
-                  }
-                />
-              );
-            }
-            const coords = feature.points.map((p) => [p.lat, p.lng] as [number, number]);
-            if (feature.type === 'line') {
-              return (
-                <Polyline
-                  key={feature.id}
-                  positions={coords}
-                  color={feature.color}
-                  weight={3}
-                />
-              );
-            }
-            if (feature.type === 'polygon') {
-              return (
-                <Polyline
-                  key={feature.id}
-                  positions={[...coords, coords[0]]}
-                  color={feature.color}
-                  weight={3}
-                  fill={true}
-                  fillOpacity={0.2}
-                />
-              );
-            }
-            return null;
-          })}
+          {showDrawFeatures &&
+            drawFeatures.map((feature) => {
+              if (feature.type === 'point') {
+                return (
+                  <Marker
+                    key={feature.id}
+                    position={[feature.points[0].lat, feature.points[0].lng]}
+                    icon={
+                      new L.Icon({
+                        iconUrl: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='${feature.color}'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E`,
+                        iconSize: [20, 20],
+                        iconAnchor: [10, 10],
+                      })
+                    }
+                  />
+                );
+              }
+              const coords = feature.points.map((p) => [p.lat, p.lng] as [number, number]);
+              if (feature.type === 'line') {
+                return (
+                  <Polyline
+                    key={feature.id}
+                    positions={coords}
+                    color={feature.color}
+                    weight={3}
+                  />
+                );
+              }
+              if (feature.type === 'polygon') {
+                return (
+                  <Polyline
+                    key={feature.id}
+                    positions={[...coords, coords[0]]}
+                    color={feature.color}
+                    weight={3}
+                    fill={true}
+                    fillOpacity={0.2}
+                  />
+                );
+              }
+              return null;
+            })}
 
           {/* Current Drawing */}
-          {currentDrawing && (
+          {showDrawFeatures && currentDrawing && (
             <>
               {currentDrawing.type === 'line' && (
                 <Polyline
@@ -1115,6 +1117,8 @@ const MapView: React.FC<MapViewProps> = ({
         showPanel={showLayerPanel}
         onTogglePanel={() => setShowLayerPanel(!showLayerPanel)}
         drawFeaturesLength={drawFeatures.length}
+        showDrawFeatures={showDrawFeatures}
+        onToggleDrawFeatures={() => setShowDrawFeatures((v) => !v)}
       />
 
       {/* Details Panel */}

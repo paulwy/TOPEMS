@@ -256,7 +256,7 @@ pub async fn schedule_audit_plan(
         }
     };
 
-    let current = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "qms",
         "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
     ))
@@ -265,7 +265,8 @@ pub async fn schedule_audit_plan(
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(status)) => status,
+        Ok(Some(Some(status))) => status,
+        Ok(Some(None)) => return ApiResponse::conflict("计划状态为空，需人工核对"),
         Ok(None) => return ApiResponse::conflict("计划不存在或状态已变更"),
         Err(e) => {
             tracing::error!("Failed to read audit plan status: {}", e);
@@ -341,7 +342,7 @@ pub async fn start_audit_plan(
         }
     };
 
-    let current = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "qms",
         "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
     ))
@@ -350,7 +351,8 @@ pub async fn start_audit_plan(
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(status)) => status,
+        Ok(Some(Some(status))) => status,
+        Ok(Some(None)) => return ApiResponse::conflict("计划状态为空，需人工核对"),
         Ok(None) => return ApiResponse::conflict("计划不存在或状态已变更"),
         Err(e) => {
             tracing::error!("Failed to read audit plan status: {}", e);
@@ -426,7 +428,7 @@ pub async fn complete_audit_plan(
         }
     };
 
-    let current = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "qms",
         "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
     ))
@@ -435,7 +437,8 @@ pub async fn complete_audit_plan(
     .fetch_optional(&mut scope)
     .await
     {
-        Ok(Some(status)) => status,
+        Ok(Some(Some(status))) => status,
+        Ok(Some(None)) => return ApiResponse::conflict("计划状态为空，需人工核对"),
         Ok(None) => return ApiResponse::conflict("计划不存在或状态已变更"),
         Err(e) => {
             tracing::error!("Failed to read audit plan status: {}", e);

@@ -94,6 +94,15 @@ async fn main() -> Result<()> {
     let health_state = create_health_state(&ctx, &config);
     let public_routes = create_standard_health_routes(health_state);
 
+    // 企业通讯录目录：JWT（build_application 统一挂载）+ 租户即可读，不要求 hrm 模块权限。
+    // 必须在下方三层模块中间件之后 merge，使 directory 路由不继承 require_module_access
+    // 与 require_scope_write；directory 自带 tenant_middleware 注入 RLS 事务。
+    let directory_routes =
+        modules::directory::create_routes().layer(axum::middleware::from_fn_with_state(
+            ctx.db.clone(),
+            topems_shared_auth::tenant_middleware(),
+        ));
+
     // 业务路由
     let protected_routes = modules::create_routes()
         .layer(axum::middleware::from_fn_with_state(
@@ -107,6 +116,7 @@ async fn main() -> Result<()> {
             modules::scopes::WRITE_SCOPES,
         )))
         .layer(axum::middleware::from_fn(require_module_access("hrm")))
+        .merge(directory_routes)
         .with_state(api_state);
 
     // OpenAPI 文档

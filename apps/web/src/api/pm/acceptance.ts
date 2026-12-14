@@ -1,120 +1,46 @@
-import { apiClient } from '../client';
+import apiClient from '../client';
+import type {
+  AcceptanceItem,
+  AcceptancePlan,
+  AcceptanceRecord,
+  CreateAcceptanceItemInput,
+  CreateAcceptancePlanInput,
+  CreateAcceptanceRecordInput,
+  UpdateAcceptanceItemInput,
+  UpdateAcceptancePlanInput,
+  UpdateAcceptanceRecordInput,
+} from './types';
 
-export const acceptancePlanApi = {
-  list: async (projectId: string) => {
-    return apiClient.pm.get(`/projects/${projectId}/acceptance-plans`);
-  },
+/**
+ * 项目验收（计划 / 条目 / 记录）。
+ * 计划状态机：pending→in_progress/cancelled，in_progress→completed/cancelled；completed/cancelled 终态冻结。
+ * 记录状态机：pending→passed/failed，failed→pending；passed 终态冻结。
+ * 注意：记录只有项目级列表（GET /projects/{id}/acceptance-records），没有按计划列举的端点。
+ */
+export const acceptanceApi = {
+  listPlans: (projectId: string) =>
+    apiClient.pm.get<AcceptancePlan[]>(`/projects/${projectId}/acceptance-plans`),
+  createPlan: (projectId: string, data: CreateAcceptancePlanInput) =>
+    apiClient.pm.post<AcceptancePlan>(`/projects/${projectId}/acceptance-plans`, data),
+  getPlan: (id: string) => apiClient.pm.get<AcceptancePlan>(`/acceptance-plans/${id}`),
+  updatePlan: (id: string, data: UpdateAcceptancePlanInput) =>
+    apiClient.pm.put<AcceptancePlan>(`/acceptance-plans/${id}`, data),
 
-  get: async (id: string) => {
-    return apiClient.pm.get(`/acceptance-plans/${id}`);
-  },
+  listItems: (planId: string) =>
+    apiClient.pm.get<AcceptanceItem[]>(`/acceptance-plans/${planId}/items`),
+  createItem: (planId: string, data: CreateAcceptanceItemInput) =>
+    apiClient.pm.post<AcceptanceItem>(`/acceptance-plans/${planId}/items`, data),
+  updateItem: (id: string, data: UpdateAcceptanceItemInput) =>
+    apiClient.pm.put<AcceptanceItem>(`/acceptance-items/${id}`, data),
+  deleteItem: (id: string) => apiClient.pm.delete(`/acceptance-items/${id}`),
 
-  create: async (
-    projectId: string,
-    data: {
-      plan_code?: string;
-      plan_name: string;
-      acceptance_type: string;
-      milestone_id?: string;
-      phase_id?: string;
-      acceptance_criteria?: string;
-      expected_date?: string;
-      participants?: Record<string, unknown>;
-      documents_required?: Record<string, unknown>;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/projects/${projectId}/acceptance-plans`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      plan_name?: string;
-      acceptance_type?: string;
-      acceptance_criteria?: string;
-      expected_date?: string;
-      status?: string;
-      participants?: Record<string, unknown>;
-      documents_required?: Record<string, unknown>;
-    }
-  ) => {
-    return apiClient.pm.put(`/acceptance-plans/${id}`, data);
-  },
+  listRecords: (projectId: string) =>
+    apiClient.pm.get<AcceptanceRecord[]>(`/projects/${projectId}/acceptance-records`),
+  getRecord: (id: string) => apiClient.pm.get<AcceptanceRecord>(`/acceptance-records/${id}`),
+  createRecord: (planId: string, data: CreateAcceptanceRecordInput) =>
+    apiClient.pm.post<AcceptanceRecord>(`/acceptance-plans/${planId}/records`, data),
+  updateRecord: (id: string, data: UpdateAcceptanceRecordInput) =>
+    apiClient.pm.put<AcceptanceRecord>(`/acceptance-records/${id}`, data),
 };
 
-export const acceptanceItemApi = {
-  list: async (planId: string) => {
-    return apiClient.pm.get(`/acceptance-plans/${planId}/items`);
-  },
-
-  create: async (
-    planId: string,
-    data: {
-      item_code?: string;
-      item_name: string;
-      item_description?: string;
-      required_standard?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/acceptance-plans/${planId}/items`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      actual_result?: string;
-      is_passed?: boolean;
-      comments?: string;
-    }
-  ) => {
-    return apiClient.pm.put(`/acceptance-items/${id}`, data);
-  },
-
-  delete: async (id: string) => {
-    return apiClient.pm.delete(`/acceptance-items/${id}`);
-  },
-};
-
-export const acceptanceRecordApi = {
-  list: async (projectId: string) => {
-    return apiClient.pm.get(`/projects/${projectId}/acceptance-records`);
-  },
-
-  get: async (id: string) => {
-    return apiClient.pm.get(`/acceptance-records/${id}`);
-  },
-
-  create: async (
-    planId: string,
-    data: {
-      acceptance_date: string;
-      status: string;
-      conclusion?: string;
-      score?: number;
-      accepted_by?: string;
-      attendees?: Record<string, unknown>;
-      findings?: Record<string, unknown>;
-      recommendations?: Record<string, unknown>;
-      created_by?: string;
-    }
-  ) => {
-    return apiClient.pm.post(`/acceptance-plans/${planId}/records`, data);
-  },
-
-  update: async (
-    id: string,
-    data: {
-      status?: string;
-      conclusion?: string;
-      score?: number;
-      attendees?: Record<string, unknown>;
-      findings?: Record<string, unknown>;
-      recommendations?: Record<string, unknown>;
-    }
-  ) => {
-    return apiClient.pm.put(`/acceptance-records/${id}`, data);
-  },
-};
-
-export default acceptancePlanApi;
+export default acceptanceApi;

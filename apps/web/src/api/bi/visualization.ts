@@ -1,91 +1,47 @@
 import apiClient from '../client';
-import type { DrillDownConfig, ChartLinkConfig } from './types';
-
-export async function getDrillDownConfig(widgetId: string) {
-  return await apiClient.bi.get(`/widgets/${widgetId}/drilldown`);
-}
-
-export async function updateDrillDownConfig(widgetId: string, config: DrillDownConfig) {
-  return await apiClient.bi.put(`/widgets/${widgetId}/drilldown`, config);
-}
-
-export async function executeDrillDown(
-  widgetId: string,
-  level: number,
-  filters?: Record<string, unknown>
-) {
-  return await apiClient.bi.post(`/widgets/${widgetId}/drilldown/execute`, {
-    level,
-    filters,
-  });
-}
-
-export async function getChartLinkConfig(dashboardId: string) {
-  return await apiClient.bi.get(`/dashboards/${dashboardId}/links`);
-}
-
-export async function updateChartLinkConfig(dashboardId: string, config: ChartLinkConfig) {
-  return await apiClient.bi.put(`/dashboards/${dashboardId}/links`, config);
-}
-
-export async function getChartAnnotations(widgetId: string) {
-  return await apiClient.bi.get(`/widgets/${widgetId}/annotations`);
-}
-
-export async function createChartAnnotation(
-  widgetId: string,
-  data: {
-    type: string;
-    position: Record<string, number>;
-    content: string;
-    color?: string;
-  }
-) {
-  return await apiClient.bi.post(`/widgets/${widgetId}/annotations`, data);
-}
-
-export async function deleteChartAnnotation(annotationId: string) {
-  return await apiClient.bi.delete(`/annotations/${annotationId}`);
-}
-
-export async function exportChart(widgetId: string, format: 'png' | 'svg' | 'pdf') {
-  return await apiClient.bi.post(`/widgets/${widgetId}/export`, { format });
-}
-
-export async function getFullscreenChart(widgetId: string) {
-  return await apiClient.bi.get(`/widgets/${widgetId}/fullscreen`);
-}
-
-// ── v74 to_bind 补绑（2026-10-29）──
-export async function generateGaugeChart(data: Record<string, unknown>) {
-  return await apiClient.bi.post('/visualization/gauge', data);
-}
-
-export async function createDrilldownPath(data: Record<string, unknown>) {
-  return await apiClient.bi.post('/drilldown/path', data);
-}
-
-export async function getDrilldownPath(id: string) {
-  return await apiClient.bi.get(`/drilldown/path/${id}`);
-}
-
-export async function updateDrilldownPath(id: string, data: Record<string, unknown>) {
-  return await apiClient.bi.put(`/drilldown/path/${id}`, data);
-}
-
-export async function deleteDrilldownPath(id: string) {
-  return await apiClient.bi.delete(`/drilldown/path/${id}`);
-}
 
 export async function rollUp(data: Record<string, unknown>) {
   return await apiClient.bi.post('/drilldown/roll-up', data);
 }
 
-// ── v74 to_bind 补绑（2026-10-29，P2）──
-export async function listVisualizations() {
-  return await apiClient.bi.get('/visualization');
+export interface GenerateGaugeChartInput {
+  value: number;
+  min: number;
+  max: number;
+  title?: string;
 }
 
-export async function createVisualization(data: Record<string, unknown>) {
-  return await apiClient.bi.post('/visualization', data);
+export interface GaugePoint {
+  x: string;
+  y: number[];
+  label?: string | null;
+}
+
+export interface GaugeSeries {
+  name: string;
+  data: GaugePoint[];
+  color?: string | null;
+  type_?: string | null;
+}
+
+/** 后端 ChartResult：donut/gauge 类图表返回的结构，summary 里带 min/max/avg/sum。 */
+export interface GaugeChartResult {
+  chart_type: string;
+  title?: string | null;
+  datasets: GaugeSeries[];
+  x_axis_label?: string | null;
+  y_axis_label?: string | null;
+  legend: string[];
+  summary: {
+    total_count: number;
+    min_value: number;
+    max_value: number;
+    avg_value: number;
+    sum_value: number;
+    generated_at: string;
+  };
+}
+
+export async function generateGaugeChart(data: GenerateGaugeChartInput) {
+  return await apiClient.bi.post('/visualization/gauge', data);
 }

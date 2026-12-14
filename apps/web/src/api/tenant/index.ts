@@ -12,6 +12,9 @@ import type {
   InviteMemberRequest,
   UpdateMemberRoleRequest,
   TenantContext,
+  TenantModule,
+  OnboardTenantRequest,
+  OnboardTenantResponse,
 } from './types';
 import { tenantConfigApi } from './config';
 import { tenantSecurityApi } from './security';
@@ -118,6 +121,40 @@ export const tenantApi = {
   },
 
   // ==================== 上下文 ====================
+
+  /**
+   * 原子开通租户：建租户 + 初始化管理员（用户/成员/角色）+ 默认部门。
+   * 后端 POST /tenant/onboard 单事务执行，任一步失败整体回滚 —— 所以这里不让前端分步补写。
+   */
+  onboardTenant: async (
+    data: OnboardTenantRequest
+  ): Promise<ApiResponse<OnboardTenantResponse>> => {
+    return apiClient.core.post(`${API_BASE}/onboard`, data);
+  },
+
+  /** 租户已开通模块；路径用 /tenant/tenants/{id}/modules（master.rs tenant_read 组） */
+  listTenantModules: async (tenantId: string): Promise<ApiResponse<TenantModule[]>> => {
+    return apiClient.core.get(`${API_BASE}/tenants/${tenantId}/modules`);
+  },
+
+  /** 模块启停：POST 无请求体，tenant_id 与 module_code 都在路径里 */
+  activateTenantModule: async (
+    tenantId: string,
+    moduleCode: string
+  ): Promise<ApiResponse<TenantModule>> => {
+    return apiClient.core.post(
+      `${API_BASE}/tenants/${tenantId}/modules/${encodeURIComponent(moduleCode)}/activate`
+    );
+  },
+
+  deactivateTenantModule: async (
+    tenantId: string,
+    moduleCode: string
+  ): Promise<ApiResponse<TenantModule>> => {
+    return apiClient.core.post(
+      `${API_BASE}/tenants/${tenantId}/modules/${encodeURIComponent(moduleCode)}/deactivate`
+    );
+  },
 
   getCurrentTenantContext: async (): Promise<ApiResponse<TenantContext>> => {
     return apiClient.core.get(`${API_BASE}/context`);

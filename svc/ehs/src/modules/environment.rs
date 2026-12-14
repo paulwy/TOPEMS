@@ -6,7 +6,12 @@
 
 use crate::modules::environment_monitor_status::EnvironmentMonitorStatus;
 
-use axum::{extract::State, http::HeaderMap, routing::*, Extension, Json, Router};
+use axum::{
+    extract::{Query, State},
+    http::HeaderMap,
+    routing::*,
+    Extension, Json, Router,
+};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -15,6 +20,25 @@ use topems_shared_core::response::ApiResponse;
 
 use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
+
+/// 环境监测类型唯一值集（落库 `ehs.qa_ehs_environment_monitors.monitor_type`）。
+/// 映射：空气质量 / 水质监测 / 噪声监测 / 土壤监测；展示文案走 i18n，库内只存码值。
+const MONITOR_TYPE_CODES: [&str; 4] = ["air", "water", "noise", "soil"];
+
+fn normalize_monitor_type(raw: &str) -> Option<&'static str> {
+    let key = raw.trim().to_ascii_lowercase();
+    MONITOR_TYPE_CODES.iter().copied().find(|c| *c == key)
+}
+
+fn monitor_type_hint() -> String {
+    MONITOR_TYPE_CODES.join("/")
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct EnvironmentRecordQuery {
+    #[serde(default)]
+    pub monitor_type: Option<String>,
+}
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -75,8 +99,9 @@ pub async fn list_environment_overview(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
+    Query(query): Query<EnvironmentRecordQuery>,
 ) -> ApiResponse<Vec<EnvironmentMonitor>> {
-    list_records(State(state), Extension(claims), headers).await
+    list_records(State(state), Extension(claims), headers, Query(query)).await
 }
 
 /// GET /environment/monitors —— 前端监测点列表入口（与 /environment/records 同源）。
@@ -91,8 +116,9 @@ pub async fn list_environment_monitors(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
+    Query(query): Query<EnvironmentRecordQuery>,
 ) -> ApiResponse<Vec<EnvironmentMonitor>> {
-    list_records(State(state), Extension(claims), headers).await
+    list_records(State(state), Extension(claims), headers, Query(query)).await
 }
 
 #[utoipa::path(
@@ -106,6 +132,7 @@ pub async fn list_records(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
+    Query(query): Query<EnvironmentRecordQuery>,
 ) -> ApiResponse<Vec<EnvironmentMonitor>> {
     let tenant_scope = match dual_scope(
         &claims,
@@ -131,6 +158,7 @@ pub async fn list_records(
                   created_at AS created_at, updated_at AS updated_at
            FROM ehs.qa_ehs_environment_monitors
            WHERE tenant_id = $1::uuid AND deleted_at IS NULL
+             AND ($2::text IS NULL OR monitor_type = $2)
            ORDER BY created_at DESC"#
     } else {
         r#"SELECT id::text AS id, monitor_no, name, monitor_type, location, status,
@@ -141,11 +169,27 @@ pub async fn list_records(
                   created_at AS created_at, updated_at AS updated_at
            FROM ehs.qa_ehs_environment_monitors
            WHERE deleted_at IS NULL
+             AND ($1::text IS NULL OR monitor_type = $1)
            ORDER BY created_at DESC"#
+    };
+    let monitor_type_filter = match query.monitor_type.as_deref() {
+        None | Some("") => None,
+        Some(raw) => match normalize_monitor_type(raw) {
+            Some(code) => Some(code.to_string()),
+            None => {
+                return ApiResponse::bad_request(&format!(
+                    "无效的监测类型 \"{}\", 允许: {}",
+                    raw.trim(),
+                    monitor_type_hint()
+                ))
+            }
+        },
     };
     let mut query = sqlx::query(sql);
     if let Some(tenant) = tenant_scope.tenant_id() {
-        query = query.bind(tenant);
+        query = query.bind(tenant).bind(monitor_type_filter);
+    } else {
+        query = query.bind(monitor_type_filter);
     }
     let rows = query.fetch_all(&mut scope).await;
     match rows {
@@ -257,11 +301,19 @@ pub async fn create_record(
         Some(n) if !n.trim().is_empty() => n.trim().to_string(),
         _ => return ApiResponse::bad_request("监测点名称不能为空"),
     };
-    let monitor_type = req
-        .get("monitor_type")
-        .and_then(|v| v.as_str())
-        .unwrap_or("废气")
-        .to_string();
+    let monitor_type = match req.get("monitor_type").and_then(|v| v.as_str()) {
+        None | Some("") => "air".to_string(),
+        Some(raw) => match normalize_monitor_type(raw) {
+            Some(code) => code.to_string(),
+            None => {
+                return ApiResponse::bad_request(&format!(
+                    "无效的监测类型 \"{}\", 允许: {}",
+                    raw.trim(),
+                    monitor_type_hint()
+                ))
+            }
+        },
+    };
     let location = req
         .get("location")
         .and_then(|v| v.as_str())
@@ -513,7 +565,19 @@ pub async fn update_record(
         .and_then(|s| EnvironmentMonitorStatus::normalize(&s));
 
     let name = req.get("name").and_then(|v| v.as_str());
-    let monitor_type = req.get("monitor_type").and_then(|v| v.as_str());
+    let monitor_type = match req.get("monitor_type").and_then(|v| v.as_str()) {
+        None | Some("") => None,
+        Some(raw) => match normalize_monitor_type(raw) {
+            Some(code) => Some(code.to_string()),
+            None => {
+                return ApiResponse::bad_request(&format!(
+                    "无效的监测类型 \"{}\", 允许: {}",
+                    raw.trim(),
+                    monitor_type_hint()
+                ))
+            }
+        },
+    };
     let location = req.get("location").and_then(|v| v.as_str());
     let normalized_status = match req.get("status").and_then(|v| v.as_str()) {
         None => None,
@@ -560,7 +624,7 @@ pub async fn update_record(
     };
     let mut update_query = sqlx::query(update_sql)
         .bind(name)
-        .bind(monitor_type)
+        .bind(monitor_type.clone())
         .bind(location)
         .bind(normalized_status)
         .bind(description)
@@ -587,7 +651,7 @@ pub async fn update_record(
             id,
             monitor_no: None,
             name: name.unwrap_or("").to_string(),
-            monitor_type: monitor_type.unwrap_or("").to_string(),
+            monitor_type: monitor_type.clone().unwrap_or_default(),
             location: location.map(|s| s.to_string()),
             status: normalized_status
                 .or(current_status)

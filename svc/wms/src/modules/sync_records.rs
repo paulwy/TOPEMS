@@ -213,7 +213,7 @@ pub async fn list_sync_records(
 
     match result {
         Ok(items) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.sync_records
@@ -231,7 +231,13 @@ pub async fn list_sync_records(
             .bind(tenant_bind)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计同步记录总数失败: {}", e);
+                    return ApiResponse::server_error("同步记录列表获取失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -443,7 +449,7 @@ pub async fn list_sync_items(
 
     match items {
         Ok(items) => {
-            let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+            let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "wms",
                 "SELECT COUNT(*) FROM wms.sync_record_details WHERE sync_record_id = $1 AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR tenant_id = $2::uuid)"
             ))
@@ -451,7 +457,13 @@ pub async fn list_sync_items(
             .bind(tenant_bind)
             .fetch_one(&mut **txn)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("统计同步明细总数失败: {}", e);
+                    return ApiResponse::server_error("同步明细获取失败");
+                }
+            };
 
             ApiResponse::success(
                 serde_json::json!({

@@ -13,7 +13,9 @@
 //! 地址并宣称「导出成功 / completed」，该路径无文件、无存储。
 //!
 //! 现全部改为：订阅真落 `finance.finance_report_subscriptions`（tenant_id + 软删 + FORCE RLS），
-//! 投递/历史/导出按 `.not_implemented(..)` 诚实下线。本棘轮把这些口径钉死。
+//! 投递/历史/批量导出按 `.not_implemented(..)` 诚实下线；单报表导出（`GET /reports/export`）
+//! 改走真实 CSV 生成器 `build_statutory_report_csv`（真实账务查询，不再拼 `/exports/...` 假地址）。
+//! 本棘轮把这些口径钉死。
 
 const FINANCIAL_REPORTS: &str = include_str!("modules/financial_reports.rs");
 
@@ -89,10 +91,21 @@ fn exports_never_return_fabricated_urls() {
             "导出不得伪造文件地址/任务状态（发现 `{forbidden}`）"
         );
     }
+    // 单报表导出（GET /reports/export）已接入真实 CSV 生成器 build_statutory_report_csv，
+    // 数据来自身份表/利润表的真实账务查询，不再要求“尚未实现”声明；
+    // 因此改为正向断言：必须引用真实生成器，不得退回伪造下载地址。
+    // 批量导出（POST /reports/export/batch）仍未实现真实文件生成与存储，必须保留显式声明。
     assert!(
-        FINANCIAL_REPORTS.contains("批量导出尚未实现真实文件生成与存储")
-            && FINANCIAL_REPORTS.contains("单报表导出尚未实现真实文件生成与存储"),
-        "批量导出与单报表导出都必须显式声明真实文件生成未实现"
+        FINANCIAL_REPORTS.contains("批量导出尚未实现真实文件生成与存储"),
+        "批量导出仍未实现真实文件生成与存储时，必须显式声明（不得伪造 200）"
+    );
+    assert!(
+        FINANCIAL_REPORTS.contains("build_statutory_report_csv"),
+        "单报表导出必须走真实 CSV 生成器 build_statutory_report_csv，不得退回伪造下载地址"
+    );
+    assert!(
+        FINANCIAL_REPORTS.contains("ApiResponse::not_implemented"),
+        "未实现的导出必须返回 not_implemented（501），不得用 200 掩盖"
     );
 }
 

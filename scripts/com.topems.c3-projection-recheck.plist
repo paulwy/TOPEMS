@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.topems.c3-projection-recheck</string>
+
+    <!-- 运行时目录刻意放在 git 克隆（/Users/xingzhai/topems）之外：
+         2026-12-11 一次仓库内清理把未入库的 perf/ 整目录扫掉，采集停了 3 天无人察觉。
+         由 scripts/perf/install-c3-recheck.sh 安装。 -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/xingzhai/topems-runtime/perf/c3-projection-recheck.sh</string>
+    </array>
+
+    <!-- 每 15 分钟采样一次 -->
+    <key>StartInterval</key>
+    <integer>900</integer>
+
+    <!-- 脚本幂等：无变化不写日志，因此登录/加载时跑一次是安全的 -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/xingzhai/topems-runtime/perf/c3-recheck.out</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/xingzhai/topems-runtime/perf/c3-recheck.err</string>
+</dict>
+</plist>

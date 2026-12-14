@@ -420,7 +420,7 @@ pub async fn get_defect_distribution(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["qms:alert:read"])),
+    security(("BearerAuth" = ["qms:dashboard:read"])),
     path = "/alert-rules",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -459,7 +459,7 @@ pub async fn list_alert_rules(
         (None, Some(st)) => sqlx::query_as::<_, AlertRule>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_name, alert_type, metric, condition, threshold, duration, severity, status, notification_type, recipients, description, created_by, created_at, updated_at FROM qms.qa_alert_rules WHERE deleted_at IS NULL AND status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, None) => sqlx::query_as::<_, AlertRule>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_name, alert_type, metric, condition, threshold, duration, severity, status, notification_type, recipients, description, created_by, created_at, updated_at FROM qms.qa_alert_rules ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
+        (None, None) => sqlx::query_as::<_, AlertRule>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_name, alert_type, metric, condition, threshold, duration, severity, status, notification_type, recipients, description, created_by, created_at, updated_at FROM qms.qa_alert_rules WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
     };
@@ -475,7 +475,7 @@ pub async fn list_alert_rules(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-rules",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -528,7 +528,7 @@ pub async fn create_alert_rule(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["qms:alert:read"])),
+    security(("BearerAuth" = ["qms:dashboard:read"])),
     path = "/alert-rules/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -578,7 +578,7 @@ pub async fn get_alert_rule(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-rules/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -640,7 +640,7 @@ pub async fn update_alert_rule(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-rules/{id}",
     params(
 ("id" = String, Path, description = "id")
@@ -706,7 +706,7 @@ pub async fn delete_alert_rule(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["qms:alert:read"])),
+    security(("BearerAuth" = ["qms:dashboard:read"])),
     path = "/alert-messages",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -736,16 +736,16 @@ pub async fn list_alert_messages(
     let offset = (page - 1) * page_size;
 
     let messages = match (query.severity.as_ref(), query.status.as_ref()) {
-        (Some(sv), Some(st)) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE severity = $1 AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(sv).bind(st).bind(page_size).bind(offset)
+        (Some(sv), Some(st)) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE deleted_at IS NULL AND severity = $1 AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(sv).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (Some(sv), None) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE severity = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(sv).bind(page_size).bind(offset)
+        (Some(sv), None) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE deleted_at IS NULL AND severity = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(sv).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, Some(st)) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
+        (None, Some(st)) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE deleted_at IS NULL AND status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, None) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
+        (None, None) => sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at FROM qms.qa_alert_messages WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
     };
@@ -761,7 +761,7 @@ pub async fn list_alert_messages(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-messages",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -835,7 +835,7 @@ pub async fn create_alert_message(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["qms:alert:write"])),
+    security(("BearerAuth" = ["qms:dashboard:write"])),
     path = "/alert-messages/{id}/acknowledge",
     params(
 ("id" = String, Path, description = "id")
@@ -875,7 +875,8 @@ pub async fn acknowledge_alert(
         }
     };
 
-    let message = sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"UPDATE qms.qa_alert_messages SET status = 'acknowledged', acknowledged_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = 'active' RETURNING id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at"#)).bind(id).bind(tenant_id)
+    let message = sqlx::query_as::<_, AlertMessage>(only_own_schema_query!("qms", r#"UPDATE qms.qa_alert_messages SET status = 'archived', acknowledged_by = $3, acknowledged_at = NOW() WHERE id = $1 AND tenant_id = $2 AND status = 'active' RETURNING id::TEXT, tenant_id::TEXT, rule_id::TEXT, rule_name, alert_type, severity, title, message, metric_value, threshold, status, acknowledged_by, acknowledged_at, created_at"#)).bind(id).bind(tenant_id)
+    .bind(claims.username.chars().take(64).collect::<String>())
     .fetch_one(&mut scope)
     .await;
 

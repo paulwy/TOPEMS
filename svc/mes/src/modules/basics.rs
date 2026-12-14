@@ -214,7 +214,7 @@ async fn list_workshops(
     Extension(claims): Extension<Claims>,
     Query(q): Query<ListQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkshopRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkshopRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -319,7 +319,7 @@ async fn get_workshop(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkshopRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkshopRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -351,12 +351,12 @@ async fn get_workshop(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "code": r.get::<String, _>("code"),
-                "name": r.get::<String, _>("name"),
+                "id": r.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
                 "location": r.get::<Option<String>, _>("location"),
                 "manager": r.get::<Option<String>, _>("manager"),
-                "status": r.get::<String, _>("status"),
+                "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
                 "description": r.get::<Option<String>, _>("description"),
             }),
             "查询成功",
@@ -383,7 +383,7 @@ async fn create_workshop(
     headers: HeaderMap,
     Json(req): Json<CreateWorkshopRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkshopWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkshopWrite).await {
         return e;
     }
     // workshops 写路径必须有确定租户：服务身份缺租户头一律 400（例外清单 #7 已收回）。
@@ -455,7 +455,7 @@ async fn update_workshop(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateWorkshopRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkshopWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkshopWrite).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -523,7 +523,7 @@ async fn delete_workshop(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WorkshopWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkshopWrite).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -584,9 +584,7 @@ async fn list_production_lines(
     Extension(claims): Extension<Claims>,
     Query(q): Query<ListQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionLineRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionLineRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -690,9 +688,7 @@ async fn get_production_line(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionLineRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionLineRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -724,12 +720,12 @@ async fn get_production_line(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "code": r.get::<String, _>("code"),
-                "name": r.get::<String, _>("name"),
+                "id": r.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
                 "workshop_id": r.get::<Option<Uuid>, _>("workshop_id"),
                 "description": r.get::<Option<String>, _>("description"),
-                "status": r.get::<String, _>("status"),
+                "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
             }),
             "查询成功",
         ),
@@ -755,9 +751,7 @@ async fn create_production_line(
     headers: HeaderMap,
     Json(req): Json<CreateProductionLineRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionLineWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionLineWrite).await {
         return e;
     }
     // production_lines 写路径必须有确定租户：服务身份缺租户头一律 400（例外清单 #7 已收回）。
@@ -846,9 +840,7 @@ async fn update_production_line(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateProductionLineRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionLineWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionLineWrite).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -933,9 +925,7 @@ async fn delete_production_line(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::ProductionLineWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionLineWrite).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -996,7 +986,7 @@ async fn list_shifts(
     Extension(claims): Extension<Claims>,
     Query(q): Query<ListQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ShiftRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ShiftRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -1102,7 +1092,7 @@ async fn get_shift(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ShiftRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ShiftRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -1134,13 +1124,13 @@ async fn get_shift(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "code": r.get::<String, _>("code"),
-                "name": r.get::<String, _>("name"),
-                "start_time": r.get::<NaiveTime, _>("start_time").to_string(),
-                "end_time": r.get::<NaiveTime, _>("end_time").to_string(),
-                "is_overnight": r.get::<bool, _>("is_overnight"),
-                "status": r.get::<String, _>("status"),
+                "id": r.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
+                "start_time": r.try_get::<Option<NaiveTime>, _>("start_time").ok().flatten().map(|t| t.format("%H:%M:%S").to_string()).unwrap_or_default(),
+                "end_time": r.try_get::<Option<NaiveTime>, _>("end_time").ok().flatten().map(|t| t.format("%H:%M:%S").to_string()).unwrap_or_default(),
+                "is_overnight": r.try_get::<Option<bool>, _>("is_overnight").ok().flatten(),
+                "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
                 "description": r.get::<Option<String>, _>("description"),
             }),
             "查询成功",
@@ -1167,7 +1157,7 @@ async fn create_shift(
     headers: HeaderMap,
     Json(req): Json<CreateShiftRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ShiftWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ShiftWrite).await {
         return e;
     }
     // 写路径必须有确定租户：服务身份缺租户头一律 400（例外清单 #7 已收回）。
@@ -1240,7 +1230,7 @@ async fn update_shift(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateShiftRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ShiftWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ShiftWrite).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -1310,7 +1300,7 @@ async fn delete_shift(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::ShiftWrite).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ShiftWrite).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -1371,9 +1361,7 @@ async fn list_work_calendars(
     Extension(claims): Extension<Claims>,
     Query(q): Query<ListQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkCalendarRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkCalendarRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -1479,9 +1467,7 @@ async fn get_work_calendar(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkCalendarRead).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkCalendarRead).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -1513,13 +1499,13 @@ async fn get_work_calendar(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             serde_json::json!({
-                "id": r.get::<Uuid, _>("id"),
-                "code": r.get::<String, _>("code"),
-                "name": r.get::<String, _>("name"),
-                "calendar_type": r.get::<String, _>("calendar_type"),
+                "id": r.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
+                "calendar_type": r.try_get::<Option<String>, _>("calendar_type").ok().flatten(),
                 "work_date": r.get::<chrono::NaiveDate, _>("work_date").to_string(),
                 "shift_id": r.get::<Option<Uuid>, _>("shift_id"),
-                "is_working": r.get::<bool, _>("is_working"),
+                "is_working": r.try_get::<Option<bool>, _>("is_working").ok().flatten(),
                 "remark": r.get::<Option<String>, _>("remark"),
             }),
             "查询成功",
@@ -1546,9 +1532,7 @@ async fn create_work_calendar(
     headers: HeaderMap,
     Json(req): Json<CreateWorkCalendarRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkCalendarWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkCalendarWrite).await {
         return e;
     }
     // 写路径必须有确定租户：服务身份缺租户头一律 400（例外清单 #7 已收回）。
@@ -1621,9 +1605,7 @@ async fn update_work_calendar(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateWorkCalendarRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkCalendarWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkCalendarWrite).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;
@@ -1693,9 +1675,7 @@ async fn delete_work_calendar(
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
-    if let Err(e) =
-        check_permission(&state.pool, &claims, &ModulePermission::WorkCalendarWrite).await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::WorkCalendarWrite).await {
         return e;
     }
     let mut guard = txn_arc.lock().await;

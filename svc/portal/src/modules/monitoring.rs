@@ -233,6 +233,7 @@ pub async fn acknowledge_alert(
     }
 }
 
+// gate: admin-only
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["portal:admin"])),

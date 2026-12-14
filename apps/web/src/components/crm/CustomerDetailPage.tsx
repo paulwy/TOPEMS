@@ -13,7 +13,7 @@ import {
   useTheme,
 } from '@mui/material';
 import React, { useMemo, useCallback, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { designTokens } from '@/theme/tokens';
 import { Building2, Receipt, Wallet, Download } from 'lucide-react';
@@ -64,6 +64,7 @@ const CustomerDetailPage: React.FC = () => {
     page_size: 10,
   });
 
+  const navigate = useNavigate();
   const customer =
     customerQuery.data?.success && customerQuery.data.data ? customerQuery.data.data : null;
   const loading = customerQuery.isLoading;
@@ -938,12 +939,8 @@ const CustomerDetailPage: React.FC = () => {
           onChange={(e) => setInvoiceDraft({ ...invoiceDraft, invoice_type: e.target.value })}
         >
           <MenuItem value='tax'>{t('crm.customerDetail.invoice_type_tax')}</MenuItem>
-          <MenuItem value={t('crm.customerDetail.invoice_type_normal')}>
-            {t('crm.customerDetail.invoice_type_normal')}
-          </MenuItem>
-          <MenuItem value={t('crm.customerDetail.invoice_type_special')}>
-            {t('crm.customerDetail.invoice_type_special')}
-          </MenuItem>
+          <MenuItem value='vat_general'>{t('crm.customerDetail.invoice_type_normal')}</MenuItem>
+          <MenuItem value='vat_special'>{t('crm.customerDetail.invoice_type_special')}</MenuItem>
         </TextField>
       </DialogContent>
       <DialogActions>
@@ -1068,7 +1065,9 @@ const CustomerDetailPage: React.FC = () => {
         backHref={CRM_PATHS.customers}
         loading={loading}
         emptyState={{ show: !loading && !customer }}
-        onEdit={() => {}}
+        onEdit={
+          customer ? () => navigate(CRM_PATHS.customerEdit.replace(':id', customer.id)) : undefined
+        }
         infoCard={infoCard}
         tabs={tabs}
         sections={sections}

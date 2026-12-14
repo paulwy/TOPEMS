@@ -182,10 +182,10 @@ pub struct ForecastParams {
     tag = "Energy"
 )]
 async fn get_real_time_consumption(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<RealTimeConsumption>> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
     energy_source_unavailable("GET /energy/realtime")
@@ -203,11 +203,11 @@ async fn get_real_time_consumption(
     tag = "Energy"
 )]
 async fn get_consumption_history(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Query(_params): Query<QueryParams>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<EnergyConsumptionRecord>> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
     energy_source_unavailable("GET /energy/history")
@@ -225,11 +225,11 @@ async fn get_consumption_history(
     tag = "Energy"
 )]
 async fn get_energy_report(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Query(_params): Query<ReportParams>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<EnergyReportResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
     energy_source_unavailable("GET /energy/report")
@@ -247,11 +247,11 @@ async fn get_energy_report(
     tag = "Energy"
 )]
 async fn get_energy_forecast(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Query(_params): Query<ForecastParams>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<EnergyForecastResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
     energy_source_unavailable("GET /energy/forecast")
@@ -269,11 +269,11 @@ async fn get_energy_forecast(
     tag = "Energy"
 )]
 async fn get_energy_alerts(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Query(_params): Query<QueryParams>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<EnergyAlertsResponse> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
     energy_source_unavailable("GET /energy/alerts")
@@ -294,12 +294,12 @@ async fn get_energy_alerts(
     tag = "Energy"
 )]
 async fn get_equipment_consumption(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Path(_equipment_id): Path<Uuid>,
     Query(_params): Query<QueryParams>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<EnergyConsumptionRecord>> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
     energy_source_unavailable("GET /energy/equipment/{equipment_id}")
@@ -317,11 +317,11 @@ async fn get_equipment_consumption(
     tag = "Energy"
 )]
 async fn export_energy_report(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     Query(_params): Query<ReportParams>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::EquipmentRead).await {
+    if let Err(e) = check_permission(&claims, &ModulePermission::EquipmentRead).await {
         return e;
     }
     energy_source_unavailable("GET /energy/export")

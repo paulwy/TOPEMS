@@ -10,6 +10,7 @@ export const IM_PATHS = {
   root: '/im',
   dashboard: '/im/dashboard',
   chat: '/im/chat',
+  contacts: '/im/contacts',
   mail: '/im/mail',
 } as const;
 export interface DashboardPageProps {}
@@ -33,9 +34,26 @@ const chatRoute: RouteConfigV2 = {
   path: IM_PATHS.chat,
   element: lazyWithRetry(() => import('@/components/im/ChatPage'), 'ChatPage'),
   module: 'im',
-  title: i18n.t('im.nav.im-chat'),
+  get title() {
+    return i18n.t('im.nav.im-chat');
+  },
   titleKey: 'im.nav.im-chat',
   code: 'im-chat',
+  requiredPermissions: ['im:read'],
+  action: 'read',
+  template: 'list',
+  group: 'business',
+};
+
+const contactsRoute: RouteConfigV2 = {
+  path: IM_PATHS.contacts,
+  element: lazyWithRetry(() => import('@/components/im/ContactsPage'), 'ContactsPage'),
+  module: 'im',
+  get title() {
+    return i18n.t('im.nav.im-contacts');
+  },
+  titleKey: 'im.nav.im-contacts',
+  code: 'im-contacts',
   requiredPermissions: ['im:read'],
   action: 'read',
   template: 'list',
@@ -51,7 +69,7 @@ const mailRoute: RouteConfigV2 = {
   },
   titleKey: 'im.nav.im-mail',
   code: 'im-mail',
-  requiredPermissions: ['im:mail:read', 'im:mail:read'],
+  requiredPermissions: ['im:mail:read'],
   action: 'read',
   template: 'list',
   group: 'business',
@@ -78,8 +96,10 @@ export const imModuleConfig: RouteModuleConfig = {
   get description() {
     return i18n.t('im.nav.module_name_desc');
   },
-  permission: 'im:mail:read',
-  routes: [dashboardRoute, chatRoute, mailRoute],
+  // 模块基础门 = IM 协作只读（聊天/通讯录/好友申请），普通员工 employee 角色即授予；
+  // 邮件是独立子域，其叶子路由/导航仍单独要求 im:mail:read。
+  permission: 'im:read',
+  routes: [dashboardRoute, chatRoute, contactsRoute, mailRoute],
 };
 
 // ---- 导航配置（供导航注册表使用） ----
@@ -91,7 +111,8 @@ export const imNavConfig: ModuleNavConfig = {
   nameKey: 'im.nav.module_name',
   icon: 'MessageSquare',
   path: IM_PATHS.root,
-  permission: 'im:mail:read',
+  // 与 imModuleConfig 对齐：模块/导航基础门用 im:read；邮件叶子另用 im:mail:read。
+  permission: 'im:read',
   source: 'plugin',
   suite: 'collaboration',
   status: 'online',
@@ -118,7 +139,9 @@ export const imNavConfig: ModuleNavConfig = {
     },
     {
       code: 'im-chat',
-      label: i18n.t('im.nav.im-chat'),
+      get label() {
+        return i18n.t('im.nav.im-chat');
+      },
       labelKey: 'im.nav.im-chat',
       icon: 'MessagesSquare',
       path: IM_PATHS.chat,
@@ -126,7 +149,25 @@ export const imNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('im.nav.im-chat_desc'),
+      get description() {
+        return i18n.t('im.nav.im-chat_desc');
+      },
+    },
+    {
+      code: 'im-contacts',
+      get label() {
+        return i18n.t('im.nav.im-contacts');
+      },
+      labelKey: 'im.nav.im-contacts',
+      icon: 'Users',
+      path: IM_PATHS.contacts,
+      permission: 'im:read',
+      order: 2,
+      group: 'business',
+      showInTabs: true,
+      get description() {
+        return i18n.t('im.nav.im-contacts_desc');
+      },
     },
     {
       code: 'im-mail',
@@ -137,7 +178,7 @@ export const imNavConfig: ModuleNavConfig = {
       icon: 'Mail',
       path: IM_PATHS.mail,
       permission: 'im:mail:read',
-      order: 2,
+      order: 3,
       group: 'business',
       showInTabs: true,
       get description() {

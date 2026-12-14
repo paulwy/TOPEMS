@@ -15,6 +15,11 @@ pub struct Department {
     pub manager_id: Option<Uuid>,
     pub description: Option<String>,
     pub status: String,
+    /// 所属公司名称：由列表查询 LEFT JOIN hrm.companies 带出，
+    /// 其余按主键读写的查询不查这一列，故允许缺省。
+    #[sqlx(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_name: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -63,6 +68,7 @@ mod tests {
             manager_id: None,
             description: Some("Engineering Department".to_string()),
             status: "active".to_string(),
+            company_name: Some("示例公司".to_string()),
             created_at,
             updated_at,
         };
@@ -71,6 +77,7 @@ mod tests {
         assert_eq!(department.name, "Engineering");
         assert_eq!(department.code, Some("ENG".to_string()));
         assert_eq!(department.status, "active");
+        assert_eq!(department.company_name.as_deref(), Some("示例公司"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
-import { loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
+import { loadEhsHazardFactorOptions, loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
 
 export const occupationalDiseaseSchema: EntitySchema = {
   entity: 'ehsOccupationalDiseaseCase',
@@ -21,6 +21,13 @@ export const occupationalDiseaseSchema: EntitySchema = {
       field: 'employee_id',
       queryKey: ['hrm', 'employees', 'forEhs'],
       loader: loadHrmEmployeeOptions,
+    },
+    // 危害因素此前是 4 个静态译名选项（粉尘/化学/物理/生物），落库值即中文类别，
+    // 与职业危害因素主表（ehs.qa_ehs_hazard_factors）对不上 → 改拉主表因素名
+    {
+      field: 'hazard_factor',
+      queryKey: ['ehs', 'hazardFactors', 'forOccupationalDisease'],
+      loader: loadEhsHazardFactorOptions,
     },
   ],
 
@@ -70,27 +77,6 @@ export const occupationalDiseaseSchema: EntitySchema = {
       name: 'hazard_factor',
       label: i18n.t('ehs.occupational_disease.k6'),
       type: 'select',
-      options: {
-        type: 'static',
-        options: [
-          {
-            value: i18n.t('ehs.occupational_disease.k7'),
-            label: i18n.t('ehs.occupational_disease.k8'),
-          },
-          {
-            value: i18n.t('ehs.occupational_disease.k9'),
-            label: i18n.t('ehs.occupational_disease.k10'),
-          },
-          {
-            value: i18n.t('ehs.occupational_disease.k11'),
-            label: i18n.t('ehs.occupational_disease.k12'),
-          },
-          {
-            value: i18n.t('ehs.occupational_disease.k13'),
-            label: i18n.t('ehs.occupational_disease.k14'),
-          },
-        ],
-      },
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.hazard_factor as string | null | undefined;

@@ -1,9 +1,19 @@
 use crate::AppState;
 use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use axum::Extension;
 use axum::{extract::State, Json};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
 use uuid::Uuid;
 
 use crate::modules::iam::auth::validate_password_strength;
@@ -16,11 +26,13 @@ use super::models::{
 /// GET /users/me/permissions — 返回当前用户权限（与已有 /permissions/my-permissions 不同路径）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["unified-core:iam:permission:read"])),
+    security(("BearerAuth" = ["iam:permission:read"])),
     path = "/iam/permissions/my-permissions",
     tag = "IAM-Permissions",
     responses(
         (status = 200, description = "当前用户权限列表"),
+        (status = 400, description = "令牌中用户ID非法"),
+        (status = 404, description = "用户不存在"),
         (status = 500, description = "服务内部错误"),
     )
 )]
@@ -28,22 +40,16 @@ pub async fn get_my_permissions(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut rls_scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("打开 IAM 用户作用域失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("查询用户失败: {}", e),
-            ));
+            return err_json(500, &format!("查询用户失败: {}", e));
         }
     };
 
@@ -56,10 +62,7 @@ pub async fn get_my_permissions(
         Ok(id) => id,
         Err(e) => {
             tracing::error!("Invalid user ID format: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "无效的用户ID",
-            ));
+            return err_json(400, "无效的用户ID");
         }
     };
 
@@ -78,7 +81,7 @@ pub async fn get_my_permissions(
         Some(u) => u,
         None => {
             tracing::warn!("User not found: {}", claims.sub);
-            return Json(topems_shared_core::response::error_value(404, "用户不存在"));
+            return err_json(404, "用户不存在");
         }
     };
 
@@ -148,6 +151,7 @@ pub async fn get_my_permissions(
         },
         "code": 200
     }))
+    .into_response()
 }
 
 /// POST /users/me/permissions/check — 检查当前用户是否有指定权限
@@ -371,7 +375,7 @@ pub async fn update_current_user(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update",
                 "user",
@@ -390,7 +394,7 @@ pub async fn update_current_user(
                 topems_shared_core::response::error_value(500, &format!("更新当前用户失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update",
                 "user",
@@ -575,7 +579,7 @@ pub async fn change_my_password(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "change_password",
                 "user",
@@ -594,7 +598,7 @@ pub async fn change_my_password(
                 topems_shared_core::response::error_value(500, &format!("修改密码失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "change_password",
                 "user",
@@ -740,7 +744,7 @@ pub async fn update_my_avatar(
             });
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update_avatar",
                 "user",
@@ -759,7 +763,7 @@ pub async fn update_my_avatar(
                 topems_shared_core::response::error_value(500, &format!("更新头像失败: {}", e));
 
             record_audit_log(
-                &state.pool,
+                &state.db,
                 operator_id,
                 "update_avatar",
                 "user",

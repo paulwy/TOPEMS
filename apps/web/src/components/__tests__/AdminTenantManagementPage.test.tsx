@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import TenantManagementPage from '../admin/TenantManagementPage';
 import { tenantApi } from '@/api/tenant';
@@ -24,14 +24,61 @@ vi.hoisted(() => {
 
 vi.mock('@/api/tenant', () => ({
   tenantApi: {
-    listTenants: vi
-      .fn()
-      .mockResolvedValue({ success: true, data: { items: [], total: 0, page: 1, pageSize: 10 } }),
+    listTenants: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        items: [
+          {
+            id: 't-1',
+            name: '示范租户',
+            code: 'demo',
+            slug: 'demo',
+            tenant_type: 'standard',
+            plan: 'basic',
+            license_type: 'standard',
+            status: 'active',
+            quota_users: 10,
+            created_at: '2026-01-01T00:00:00Z',
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      },
+    }),
     createTenant: vi.fn(),
     updateTenant: vi.fn(),
     deleteTenant: vi.fn(),
     suspendTenant: vi.fn(),
     activateTenant: vi.fn(),
+    onboardTenant: vi
+      .fn()
+      .mockResolvedValue({ success: true, data: { tenant: {}, admin_user_id: 'u-1' } }),
+    listTenantModules: vi.fn().mockResolvedValue({
+      success: true,
+      data: [
+        {
+          id: 'm-1',
+          tenant_id: 't-1',
+          module_code: 'mes',
+          module_name: '制造执行',
+          tier: 'basic',
+          is_active: true,
+          activated_at: '2026-01-01T00:00:00Z',
+        },
+        {
+          id: 'm-2',
+          tenant_id: 't-1',
+          module_code: 'wms',
+          module_name: '仓储管理',
+          tier: 'basic',
+          is_active: false,
+          activated_at: '2026-01-01T00:00:00Z',
+        },
+      ],
+    }),
+    activateTenantModule: vi.fn().mockResolvedValue({ success: true, data: {} }),
+    deactivateTenantModule: vi.fn().mockResolvedValue({ success: true, data: {} }),
   },
 }));
 
@@ -134,6 +181,54 @@ describe('AdminTenantManagementPage', () => {
       </BrowserRouter>
     );
     expect(container).toBeDefined();
+  });
+
+  it('onboards a tenant with admin credentials via /tenant/onboard', async () => {
+    render(
+      <BrowserRouter>
+        <TenantManagementPage />
+      </BrowserRouter>
+    );
+    fireEvent.click(await screen.findByText('开通租户'));
+    await screen.findByText('开通租户（含管理员）');
+
+    fireEvent.change(screen.getByLabelText(/租户名称/), { target: { value: '新租户' } });
+    fireEvent.change(screen.getByLabelText(/租户编码/), { target: { value: 'newco' } });
+    fireEvent.change(screen.getByLabelText(/管理员用户名/), { target: { value: 'admin2' } });
+    fireEvent.change(screen.getByLabelText(/管理员邮箱/), { target: { value: 'a@b.com' } });
+    fireEvent.change(screen.getByLabelText(/管理员初始密码/), { target: { value: 'P@ssw0rd!' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '开通' }));
+
+    await waitFor(() => {
+      expect(tenantApi.onboardTenant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: '新租户',
+          code: 'newco',
+          admin_username: 'admin2',
+          admin_email: 'a@b.com',
+          admin_password: 'P@ssw0rd!',
+        })
+      );
+    });
+  });
+
+  it('lists tenant modules and toggles activation', async () => {
+    render(
+      <BrowserRouter>
+        <TenantManagementPage />
+      </BrowserRouter>
+    );
+    await waitFor(() => expect(screen.getByText('示范租户')).toBeInTheDocument());
+
+    fireEvent.click(screen.getByText('模块'));
+    await waitFor(() => expect(tenantApi.listTenantModules).toHaveBeenCalledWith('t-1'));
+    await screen.findByText('制造执行');
+
+    fireEvent.click(screen.getAllByText('停用')[0]);
+    await waitFor(() =>
+      expect(tenantApi.deactivateTenantModule).toHaveBeenCalledWith('t-1', 'mes')
+    );
   });
 
   it('should have tenant management API methods', async () => {

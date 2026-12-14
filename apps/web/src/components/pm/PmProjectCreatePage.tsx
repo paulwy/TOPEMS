@@ -16,8 +16,8 @@ import i18n from '@/i18n';
 
 const getProjectSchema = () =>
   z.object({
-    name: z.string().min(1, i18n.t('pm.pm_project_create_page.k0')),
-    code: z.string().min(1, i18n.t('pm.pm_project_create_page.k1')),
+    name: z.string().trim().min(1, i18n.t('pm.pm_project_create_page.k0')),
+    code: z.string().trim().min(1, i18n.t('pm.pm_project_create_page.k1')),
     project_type: z.enum(['RESEARCH', 'PRODUCTION', 'CONSTRUCTION', 'DESIGN', 'SERVICE']),
     description: z.string().optional(),
     budget: z
@@ -172,9 +172,8 @@ const PmProjectCreatePage: React.FC = () => {
         {
           name: 'leader',
           label: i18n.t('pm.pm_project_create_page.k32'),
-          type: 'select',
+          type: 'text',
           placeholder: i18n.t('pm.pm_project_create_page.k33'),
-          options: [],
         },
       ],
     },

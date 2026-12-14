@@ -1,34 +1,56 @@
 import { designTokens } from '@topems/tokens';
 import React from 'react';
-import { Box, Chip, Typography } from '@mui/material';
-import { Clock } from 'lucide-react';
+import { Chip, Typography } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
-// ============ 分类与等级配色 ============
+// ============ 码表（与 ehs.qa_ehs_hazardous_materials 的 CHECK 及后端词表对齐） ============
+
+/** 危化品分类：flammable / explosive / toxic / corrosive / oxidizing / radioactive */
+export const EHS_MATERIAL_CATEGORY_CODES = [
+  'flammable',
+  'explosive',
+  'toxic',
+  'corrosive',
+  'oxidizing',
+  'radioactive',
+] as const;
+
+/** 危险等级：level_1 ~ level_4（level_1 最高） */
+export const EHS_HAZARD_LEVEL_CODES = ['level_1', 'level_2', 'level_3', 'level_4'] as const;
+
+/** 计量单位：kg / L / bottle 瓶 / drum 桶 / box 箱 / bag 袋 */
+export const EHS_MATERIAL_UNIT_CODES = ['kg', 'L', 'bottle', 'drum', 'box', 'bag'] as const;
+
+// ============ 分类配色 ============
 
 const categoryColorMap: Record<string, 'error' | 'warning' | 'secondary' | 'info'> = {
-  [i18n.t('schemas.hazardous_material.k0')]: 'error',
-  [i18n.t('schemas.hazardous_material.k1')]: 'warning',
-  [i18n.t('schemas.hazardous_material.k2')]: 'secondary',
-  [i18n.t('schemas.hazardous_material.k3')]: 'info',
-  [i18n.t('schemas.hazardous_material.k4')]: 'warning',
-  [i18n.t('schemas.hazardous_material.k5')]: 'secondary',
+  flammable: 'error',
+  explosive: 'warning',
+  toxic: 'secondary',
+  corrosive: 'info',
+  oxidizing: 'warning',
+  radioactive: 'secondary',
 };
 
 function renderCategoryCell(row: Record<string, unknown>, _index: number) {
   const category = row.category as string | null | undefined;
   if (!category) return '-';
+  const labelKey: Record<string, string> = {
+    flammable: 'schemas.hazardous_material.k0',
+    explosive: 'schemas.hazardous_material.k1',
+    toxic: 'schemas.hazardous_material.k2',
+    corrosive: 'schemas.hazardous_material.k3',
+    oxidizing: 'schemas.hazardous_material.k4',
+    radioactive: 'schemas.hazardous_material.k5',
+  };
+  const label = labelKey[category] ? i18n.t(labelKey[category]) : category;
   const color = categoryColorMap[category];
   if (!color) {
-    return React.createElement(Chip, {
-      label: category,
-      size: 'small',
-      variant: 'outlined',
-    });
+    return React.createElement(Chip, { label, size: 'small', variant: 'outlined' });
   }
   return React.createElement(Chip, {
-    label: category,
+    label,
     size: 'small',
     color,
     variant: 'filled',
@@ -45,8 +67,9 @@ function renderCasNoCell(row: Record<string, unknown>, _index: number) {
   });
 }
 
+/** 库存量 + 单位（current_stock 是库内真实列，不是批次流水里的 quantity） */
 function renderQuantityCell(row: Record<string, unknown>, _index: number) {
-  const q = row.quantity as number | null | undefined;
+  const q = row.current_stock as number | null | undefined;
   const u = row.unit as string | null | undefined;
   return React.createElement(Typography, {
     sx: { fontWeight: 500 },
@@ -55,7 +78,7 @@ function renderQuantityCell(row: Record<string, unknown>, _index: number) {
 }
 
 function renderMaterialCodeCell(row: Record<string, unknown>, _index: number) {
-  const v = row.material_code as string | null | undefined;
+  const v = row.material_no as string | null | undefined;
   if (!v) return '-';
   return React.createElement(Typography, {
     sx: { fontFamily: 'monospace', fontSize: designTokens.typography.fontSize.scale['0.875rem'] },
@@ -71,61 +94,6 @@ function renderNameCell(row: Record<string, unknown>, _index: number) {
 function renderStorageLocationCell(row: Record<string, unknown>, _index: number) {
   const v = row.storage_location as string | null | undefined;
   return v || '-';
-}
-
-// ============ 有效期状态 ============
-
-function getExpiryStatus(
-  expiryDate: string | null | undefined
-): { text: string; color: 'error' | 'warning' } | null {
-  if (!expiryDate) return null;
-  const now = new Date();
-  const expiry = new Date(expiryDate);
-  if (Number.isNaN(expiry.getTime())) return null;
-  const daysDiff = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  if (daysDiff <= 0) return { text: i18n.t('ehs.hazardous_material.k0'), color: 'error' };
-  if (daysDiff <= 30) return { text: i18n.t('ehs.hazardous_material.k1'), color: 'warning' };
-  return null;
-}
-
-function renderExpiryCell(row: Record<string, unknown>, _index: number) {
-  const expiryDate = row.expiry_date as string | null | undefined;
-  const status = getExpiryStatus(expiryDate);
-  const dateText = expiryDate ? new Date(expiryDate).toLocaleDateString('zh-CN') : '-';
-
-  const children: React.ReactNode[] = [
-    React.createElement(Clock, {
-      key: 'icon',
-      style: { width: 14, height: 14 },
-    }),
-    React.createElement(
-      Typography,
-      { key: 'date', sx: { fontSize: designTokens.typography.fontSize.scale['0.875rem'] } },
-      dateText
-    ),
-  ];
-
-  if (status) {
-    children.push(
-      React.createElement(Chip, {
-        key: 'status',
-        label: status.text,
-        size: 'small',
-        color: status.color,
-        sx: {
-          height: 20,
-          fontSize: designTokens.typography.fontSize.scale['0.7rem'],
-          fontWeight: 500,
-        },
-      })
-    );
-  }
-
-  return React.createElement(
-    Box,
-    { sx: { display: 'flex', alignItems: 'center', gap: 0.5 } },
-    ...children
-  );
 }
 
 // ============ Schema 定义 ============
@@ -145,7 +113,8 @@ export const hazardousMaterialSchema: EntitySchema = {
 
   fields: [
     {
-      name: 'material_code',
+      // 后端列表/详情返回的是 material_no（自动生成 HM-XXXXXXXX），没有 material_code 字段
+      name: 'material_no',
       label: i18n.t('ehs.hazardous_material.k4'),
       type: 'text',
       readonlyOnEdit: true,
@@ -167,34 +136,16 @@ export const hazardousMaterialSchema: EntitySchema = {
       label: i18n.t('ehs.hazardous_material.k6'),
       type: 'select',
       required: true,
-      defaultValue: i18n.t('ehs.hazardous_material.k7'),
+      defaultValue: 'flammable',
       options: {
         type: 'static',
         options: [
-          {
-            value: i18n.t('ehs.hazardous_material.k8'),
-            label: i18n.t('ehs.hazardous_material.k9'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k10'),
-            label: i18n.t('ehs.hazardous_material.k11'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k12'),
-            label: i18n.t('ehs.hazardous_material.k13'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k14'),
-            label: i18n.t('ehs.hazardous_material.k15'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k16'),
-            label: i18n.t('ehs.hazardous_material.k17'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k18'),
-            label: i18n.t('ehs.hazardous_material.k19'),
-          },
+          { value: 'flammable', label: i18n.t('ehs.hazardous_material.k9') },
+          { value: 'explosive', label: i18n.t('ehs.hazardous_material.k11') },
+          { value: 'toxic', label: i18n.t('ehs.hazardous_material.k13') },
+          { value: 'corrosive', label: i18n.t('ehs.hazardous_material.k15') },
+          { value: 'oxidizing', label: i18n.t('ehs.hazardous_material.k17') },
+          { value: 'radioactive', label: i18n.t('ehs.hazardous_material.k19') },
         ],
       },
       listWidth: 100,
@@ -211,9 +162,11 @@ export const hazardousMaterialSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 64 }],
     },
     {
-      name: 'quantity',
+      // 库列 current_stock（numeric）；原来叫 quantity 的那个字段后端根本不收，也从来不落库
+      name: 'current_stock',
       label: i18n.t('ehs.hazardous_material.k20'),
       type: 'number',
+      defaultValue: 0,
       listWidth: 100,
       align: 'right',
       renderCell: renderQuantityCell,
@@ -228,22 +181,10 @@ export const hazardousMaterialSchema: EntitySchema = {
         options: [
           { value: 'kg', label: 'kg' },
           { value: 'L', label: 'L' },
-          {
-            value: i18n.t('ehs.hazardous_material.k22'),
-            label: i18n.t('ehs.hazardous_material.k23'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k24'),
-            label: i18n.t('ehs.hazardous_material.k25'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k26'),
-            label: i18n.t('ehs.hazardous_material.k27'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k28'),
-            label: i18n.t('ehs.hazardous_material.k29'),
-          },
+          { value: 'bottle', label: i18n.t('ehs.hazardous_material.k23') },
+          { value: 'drum', label: i18n.t('ehs.hazardous_material.k25') },
+          { value: 'box', label: i18n.t('ehs.hazardous_material.k27') },
+          { value: 'bag', label: i18n.t('ehs.hazardous_material.k29') },
         ],
       },
       showInList: false,
@@ -259,47 +200,29 @@ export const hazardousMaterialSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 256 }],
     },
     {
-      name: 'danger_level',
+      // 库列 hazard_level（varchar(32)）；此前字段名 danger_level、库和请求结构里都不存在
+      name: 'hazard_level',
       label: i18n.t('ehs.hazardous_material.k31'),
       type: 'select',
-      defaultValue: i18n.t('ehs.hazardous_material.k32'),
+      defaultValue: 'level_3',
       options: {
         type: 'static',
         options: [
-          {
-            value: i18n.t('ehs.hazardous_material.k33'),
-            label: i18n.t('ehs.hazardous_material.k34'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k35'),
-            label: i18n.t('ehs.hazardous_material.k36'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k37'),
-            label: i18n.t('ehs.hazardous_material.k38'),
-          },
-          {
-            value: i18n.t('ehs.hazardous_material.k39'),
-            label: i18n.t('ehs.hazardous_material.k40'),
-          },
+          { value: 'level_1', label: i18n.t('ehs.hazardous_material.k34') },
+          { value: 'level_2', label: i18n.t('ehs.hazardous_material.k36') },
+          { value: 'level_3', label: i18n.t('ehs.hazardous_material.k38') },
+          { value: 'level_4', label: i18n.t('ehs.hazardous_material.k40') },
         ],
       },
       listWidth: 100,
       align: 'center',
     },
     {
-      name: 'expiry_date',
-      label: i18n.t('ehs.hazardous_material.k41'),
-      type: 'date',
-      listWidth: 130,
-      sortable: true,
-      renderCell: renderExpiryCell,
-    },
-    {
       name: 'hazard_class',
       label: i18n.t('ehs.hazardous_material.k42'),
       type: 'text',
       showInList: false,
+      validation: [{ type: 'maxLength', value: 32 }],
     },
     {
       name: 'description',
@@ -311,30 +234,29 @@ export const hazardousMaterialSchema: EntitySchema = {
 
   list: {
     columns: [
-      'material_code',
+      'material_no',
       'name',
       'category',
       'cas_no',
-      'quantity',
+      'current_stock',
       'storage_location',
-      'danger_level',
-      'expiry_date',
+      'hazard_level',
     ],
-    searchFields: ['material_code', 'name', 'cas_no', 'storage_location'],
+    searchFields: ['material_no', 'name', 'cas_no', 'storage_location'],
     pageSize: 10,
     statusBadge: {
-      field: 'danger_level',
+      field: 'hazard_level',
       colorMap: {
-        [i18n.t('schemas.hazardous_material.k6')]: 'error',
-        [i18n.t('schemas.hazardous_material.k7')]: 'warning',
-        [i18n.t('schemas.hazardous_material.k8')]: 'primary',
-        [i18n.t('schemas.hazardous_material.k9')]: 'success',
+        level_1: 'error',
+        level_2: 'warning',
+        level_3: 'primary',
+        level_4: 'success',
       },
       labelMap: {
-        [i18n.t('schemas.hazardous_material.k10')]: i18n.t('ehs.hazardous_material.k44'),
-        [i18n.t('schemas.hazardous_material.k11')]: i18n.t('ehs.hazardous_material.k45'),
-        [i18n.t('schemas.hazardous_material.k12')]: i18n.t('ehs.hazardous_material.k46'),
-        [i18n.t('schemas.hazardous_material.k13')]: i18n.t('ehs.hazardous_material.k47'),
+        level_1: i18n.t('ehs.hazardous_material.k44'),
+        level_2: i18n.t('ehs.hazardous_material.k45'),
+        level_3: i18n.t('ehs.hazardous_material.k46'),
+        level_4: i18n.t('ehs.hazardous_material.k47'),
       },
     },
     filters: [
@@ -344,54 +266,25 @@ export const hazardousMaterialSchema: EntitySchema = {
         type: 'select',
         options: [
           { label: i18n.t('ehs.hazardous_material.k49'), value: 'all' },
-          {
-            label: i18n.t('ehs.hazardous_material.k50'),
-            value: i18n.t('ehs.hazardous_material.k51'),
-          },
-          {
-            label: i18n.t('ehs.hazardous_material.k52'),
-            value: i18n.t('ehs.hazardous_material.k53'),
-          },
-          {
-            label: i18n.t('ehs.hazardous_material.k54'),
-            value: i18n.t('ehs.hazardous_material.k55'),
-          },
-          {
-            label: i18n.t('ehs.hazardous_material.k56'),
-            value: i18n.t('ehs.hazardous_material.k57'),
-          },
-          {
-            label: i18n.t('ehs.hazardous_material.k58'),
-            value: i18n.t('ehs.hazardous_material.k59'),
-          },
-          {
-            label: i18n.t('ehs.hazardous_material.k60'),
-            value: i18n.t('ehs.hazardous_material.k61'),
-          },
+          { label: i18n.t('ehs.hazardous_material.k50'), value: 'flammable' },
+          { label: i18n.t('ehs.hazardous_material.k52'), value: 'explosive' },
+          { label: i18n.t('ehs.hazardous_material.k54'), value: 'toxic' },
+          { label: i18n.t('ehs.hazardous_material.k56'), value: 'corrosive' },
+          { label: i18n.t('ehs.hazardous_material.k58'), value: 'oxidizing' },
+          { label: i18n.t('ehs.hazardous_material.k60'), value: 'radioactive' },
         ],
       },
       {
-        id: 'danger_level',
+        // 后端查询参数叫 hazard_level（原来叫 danger_level，被直接忽略，过滤不生效）
+        id: 'hazard_level',
         label: i18n.t('ehs.hazardous_material.k62'),
         type: 'select',
         options: [
           { label: i18n.t('ehs.hazardous_material.k63'), value: 'all' },
-          {
-            label: i18n.t('ehs.hazardous_material.k64'),
-            value: i18n.t('ehs.hazardous_material.k65'),
-          },
-          {
-            label: i18n.t('ehs.hazardous_material.k66'),
-            value: i18n.t('ehs.hazardous_material.k67'),
-          },
-          {
-            label: i18n.t('ehs.hazardous_material.k68'),
-            value: i18n.t('ehs.hazardous_material.k69'),
-          },
-          {
-            label: i18n.t('ehs.hazardous_material.k70'),
-            value: i18n.t('ehs.hazardous_material.k71'),
-          },
+          { label: i18n.t('ehs.hazardous_material.k64'), value: 'level_1' },
+          { label: i18n.t('ehs.hazardous_material.k66'), value: 'level_2' },
+          { label: i18n.t('ehs.hazardous_material.k68'), value: 'level_3' },
+          { label: i18n.t('ehs.hazardous_material.k70'), value: 'level_4' },
         ],
       },
     ],
@@ -402,15 +295,15 @@ export const hazardousMaterialSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('ehs.hazardous_material.k72'),
-      fields: ['material_code', 'name', 'category', 'hazard_class'],
+      fields: ['material_no', 'name', 'category', 'hazard_class'],
     },
     {
       title: i18n.t('ehs.hazardous_material.k73'),
-      fields: ['cas_no', 'quantity', 'unit', 'storage_location'],
+      fields: ['cas_no', 'current_stock', 'unit', 'storage_location'],
     },
     {
       title: i18n.t('ehs.hazardous_material.k74'),
-      fields: ['danger_level', 'expiry_date'],
+      fields: ['hazard_level'],
     },
     {
       title: i18n.t('ehs.hazardous_material.k75'),

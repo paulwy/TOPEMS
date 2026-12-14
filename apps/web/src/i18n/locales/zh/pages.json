@@ -1465,6 +1465,7 @@
   "pages.audit_log_page.k6": "导出审计日志失败:",
   "pages.audit_log_page.ip_7": "IP地址",
   "pages.audit_log_page.k8": "导出中...",
+  "pages.audit_log_page.k43": "查看和筛选操作审计记录",
   "pages.bank_account_management_page.k0": "创建银行账户:",
   "pages.bank_account_management_page.k1": "更新银行账户:",
   "pages.bank_account_management_page.k2": "删除银行账户:",
@@ -3362,11 +3363,11 @@
   "pages.barcode_page.k10": "条码类型",
   "pages.barcode_page.k11": "格式",
   "pages.barcode_page.k12": "关联样品",
-  "pages.barcode_page.k13": "内容",
+  "pages.barcode_page.k13": "RFID 标签",
   "pages.barcode_page.k14": "生成时间",
-  "pages.barcode_page.k15": "打印时间",
+  "pages.barcode_page.k15": "最后打印时间",
   "pages.barcode_page.k16": "扫描时间",
-  "pages.barcode_page.k17": "创建人",
+  "pages.barcode_page.k17": "生成人",
   "pages.inspection_task_page.k0": "当前步骤",
   "pages.inspection_task_page.k1": "取消",
   "pages.inspection_task_page.k2": "完成步骤",
@@ -3952,8 +3953,8 @@
   "pages.template_management_page.templatecode_0": "编码：{template.code}",
   "pages.template_management_page.templatemodule_1": "模块：{template.module}",
   "pages.wms_inbound_detail_page.k1": "创建于 {order.created_at.slice(0, 10)}",
-  "pages.wms_flow_trend_page.totalsdays_0": "{totals.days} 天",
-  "pages.wms_inventory_turnover_page.summaryavgdays_0": "{summary.avgDays} 天",
+  "pages.wms_flow_trend_page.totalsdays_0": "天",
+  "pages.wms_inventory_turnover_page.summaryavgdays_0": "天",
   "pages.integration_settings.ep_0": "ERP 系统类型",
   "pages.tenant_billing_page.strong_1": "</strong> - 下次计费日期：",
   "pages.tenant_billing_page.k3": "次/天",
@@ -4113,8 +4114,25 @@
   "pages.mobile_attendance_page.k3": "公司总部 · 北京市xxx区xxx路xxx号",
   "pages": {
     "fifo_policy_page": {
-      "k0": "Strategy",
-      "k2": "Strategy"
+      "k0": "出库批次顺序",
+      "k2": "出库批次顺序策略"
     }
-  }
+  },
+  "pages.srm_contract_detail_page.terms_title": "合同条款",
+  "pages.srm_contract_detail_page.terms_hint": "条款按排序号展示；后端一次可提交多条",
+  "pages.srm_contract_detail_page.terms_empty": "暂无条款",
+  "pages.srm_contract_detail_page.terms_col_type": "条款类型",
+  "pages.srm_contract_detail_page.terms_col_title": "标题",
+  "pages.srm_contract_detail_page.terms_col_content": "内容",
+  "pages.srm_contract_detail_page.terms_col_order": "排序",
+  "pages.srm_contract_detail_page.terms_add": "新增条款",
+  "pages.srm_contract_detail_page.terms_add_title": "新增合同条款",
+  "pages.srm_contract_detail_page.terms_add_row": "添加一行",
+  "pages.srm_contract_detail_page.terms_remove_row": "删除该行",
+  "pages.srm_contract_detail_page.terms_submit": "提交",
+  "pages.srm_contract_detail_page.terms_cancel": "取消",
+  "pages.srm_contract_detail_page.terms_added": "条款已添加",
+  "pages.report_schedule_page.k59": "启用",
+  "pages.report_schedule_page.k60": "暂停",
+  "pages.report_schedule_page.k63": "切换调度状态失败"
 }

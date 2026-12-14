@@ -23,6 +23,8 @@ interface MonitoringAlertTableProps {
   onEscalate: (alertId: string) => void;
   onRefresh: () => void;
   onPageChange: (page: number) => void;
+  pageSize?: number;
+  onPageSizeChange?: (pageSize: number) => void;
   filterContent: React.ReactNode;
   headerContent: React.ReactNode;
 }
@@ -70,6 +72,8 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
   onEscalate,
   onRefresh,
   onPageChange,
+  pageSize = PER_PAGE,
+  onPageSizeChange,
   filterContent,
   headerContent,
 }) => {
@@ -228,11 +232,12 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
       actions={[]}
       rowActions={alertRowActions}
       pagination={{
-        page: currentPage - 1,
-        pageSize: PER_PAGE,
+        page: currentPage,
+        pageSize,
         total,
-        onPageChange: (newPage0) => onPageChange(newPage0 + 1),
-        onPageSizeChange: () => {},
+        pageBase: 1,
+        onPageChange,
+        onPageSizeChange,
       }}
       headerContent={headerContent}
       filterContent={filterContent}

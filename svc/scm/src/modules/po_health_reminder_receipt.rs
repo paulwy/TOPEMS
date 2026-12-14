@@ -416,7 +416,10 @@ pub(crate) async fn ack(
     }
 
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("催办回执提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("催办回执提交失败", e));
+        }
     }
 
     ApiResponse::success(

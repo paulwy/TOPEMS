@@ -2,6 +2,7 @@ import { logger } from '@/utils/logger';
 import i18n from '@/i18n';
 
 import { SW_PATH } from './swPath';
+
 const UPDATE_CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 
 let registration: ServiceWorkerRegistration | null = null;

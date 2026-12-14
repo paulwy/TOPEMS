@@ -1,9 +1,7 @@
 import React from 'react';
 import { Box, Chip, Stack, Typography, Paper } from '@mui/material';
-import { Eye } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
-import type { RowAction } from '@/components/templates';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { releaseSchema } from '@/schemas/rd';
 import { deployApi } from '@/api/rd';
@@ -85,14 +83,6 @@ function getEnvColor(env: string): 'error' | 'warning' | 'success' | 'default' {
 }
 
 const RsReleasePage: React.FC = () => {
-  const customRowActions: RowAction<Record<string, unknown>>[] = [
-    {
-      label: i18n.t('rd.rs_release_page.k11'),
-      icon: <Eye size={16} />,
-      onClick: () => {},
-    },
-  ];
-
   const detailContent = (row: Record<string, unknown>) => {
     const statusRaw = String(row.status ?? '');
     const statusLabel = getDeployStatusLabel(statusRaw);
@@ -193,7 +183,6 @@ const RsReleasePage: React.FC = () => {
           { label: i18n.t('rd.rs_release_page.k16'), href: '/rs' },
           { label: i18n.t('rd.rs_release_page.k17') },
         ]}
-        customRowActions={customRowActions}
         detailContent={detailContent}
         detailMaxWidth='md'
       />

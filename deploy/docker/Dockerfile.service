@@ -73,6 +73,11 @@ COPY vendor ./vendor
 # portal / server 的 embedded.rs|registry.rs 用 include_str! 内嵌 API 文档，缺了编译直接报错
 COPY docs/api/openapi.json ./docs/api/openapi.json
 COPY docs/api/index.html ./docs/api/index.html
+# mes/mobile/finance 等服务的 *_ratchet.rs 在顶层 const 用 include_str! 内嵌
+# database/migrations/*.sql（非 #[cfg(test)]，cargo build --release 同样会读取）；
+# 缺了会报 "couldn't read ... No such file or directory (os error 2)"。
+# 仅 builder 阶段需要（多阶段不进运行时镜像），与 Dockerfile.server 的 COPY database 对齐。
+COPY database ./database
 ENV SQLX_OFFLINE=true
 # protoc 的 well-known 类型搜索路径（protobuf-dev 装在 /usr/include）
 ENV PROTOC_INCLUDE=/usr/include

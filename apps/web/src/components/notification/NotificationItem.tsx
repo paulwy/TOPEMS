@@ -199,7 +199,13 @@ const getPriorityLabel = (priority: number) => {
   return i18n.t('shared.notification_item.k3');
 };
 
-const getLink = (notification: Notification) => notification.data?.link;
+// 兼容两种链接字段：REST 通知 data.link（IM 好友申请/接受），以及 WS 实时帧
+// 经事件桥白名单保留的 data.link_url。优先 link，缺失时回退 link_url。
+export const getLink = (notification: Notification): string | undefined => {
+  const data = notification.data as Record<string, unknown> | undefined;
+  const link = data?.link ?? data?.link_url;
+  return typeof link === 'string' && link.length > 0 ? link : undefined;
+};
 
 const NotificationItem: React.FC<NotificationItemProps> = ({
   notification,

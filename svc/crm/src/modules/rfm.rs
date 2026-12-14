@@ -323,6 +323,47 @@ pub fn create_routes() -> Router<ApiState> {
 // Handlers
 // ---------------------------------------------------------------------------
 
+/// 把 RFM 结果写进 `crm.rfm_results`（先按租户清空，再逐条插入）。
+#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
+async fn cache_rfm_results(
+    conn: &mut sqlx::PgConnection,
+    tenant_id: Uuid,
+    records: &[RfmRecord],
+) -> Result<(), sqlx::Error> {
+    let now = chrono::Utc::now();
+    sqlx::query("DELETE FROM crm.rfm_results WHERE tenant_id = $1")
+        .bind(tenant_id)
+        .execute(&mut *conn)
+        .await?;
+
+    for rec in records {
+        sqlx::query(
+            r#"
+            INSERT INTO crm.rfm_results
+                (tenant_id, customer_id, recency_days, frequency, monetary,
+                 r_score, f_score, m_score, rfm_score, segment, analyzed_at, created_at, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+            "#,
+        )
+        .bind(tenant_id)
+        .bind(rec.customer_id)
+        .bind(rec.recency_days)
+        .bind(rec.frequency)
+        .bind(rec.monetary)
+        .bind(rec.r_score as i32)
+        .bind(rec.f_score as i32)
+        .bind(rec.m_score as i32)
+        .bind(rec.rfm_score)
+        .bind(rec.segment.as_str())
+        .bind(now)
+        .bind(now)
+        .bind(now)
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
+}
+
 /// POST /rfm/analyze — 执行 RFM 分析
 #[utoipa::path(
     post,
@@ -398,37 +439,14 @@ pub async fn analyze_rfm(
 
     let records = compute_rfm_records(raw, &req);
 
-    // 缓存结果到 rfm_results 表（先删后插）
-    let now = chrono::Utc::now();
-    let _ = sqlx::query("DELETE FROM crm.rfm_results WHERE tenant_id = $1")
-        .bind(tenant_id)
-        .execute(&mut **txn)
-        .await;
-
-    for rec in &records {
-        let _ = sqlx::query(
-            r#"
-            INSERT INTO crm.rfm_results
-                (tenant_id, customer_id, recency_days, frequency, monetary,
-                 r_score, f_score, m_score, rfm_score, segment, analyzed_at, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-            "#,
-        )
-        .bind(tenant_id)
-        .bind(rec.customer_id)
-        .bind(rec.recency_days)
-        .bind(rec.frequency)
-        .bind(rec.monetary)
-        .bind(rec.r_score as i32)
-        .bind(rec.f_score as i32)
-        .bind(rec.m_score as i32)
-        .bind(rec.rfm_score)
-        .bind(rec.segment.as_str())
-        .bind(now)
-        .bind(now)
-        .bind(now)
-        .execute(&mut **txn)
-        .await;
+    // 缓存结果到 rfm_results 表（先删后插）。写路径抽成独立函数：
+    // 失败时才能先取得 guard 回滚再返回 500（txn 借用期间拿不到 guard）。
+    if let Err(e) = cache_rfm_results(&mut **txn, tenant_id, &records).await {
+        tracing::error!("缓存 RFM 结果失败: {}", e);
+        if let Some(t) = guard.take() {
+            let _ = t.rollback().await;
+        }
+        return ApiResponse::from(TopemsError::Internal("RFM 结果缓存失败".to_string()));
     }
 
     if let Some(t) = guard.take() {
@@ -469,12 +487,12 @@ pub async fn get_segments(
 
     #[derive(sqlx::FromRow)]
     struct SegmentRow {
-        segment: String,
+        segment: Option<String>,
         customer_count: i64,
-        avg_monetary: f64,
-        avg_frequency: f64,
-        avg_recency_days: f64,
-        avg_rfm_score: f64,
+        avg_monetary: Option<f64>,
+        avg_frequency: Option<f64>,
+        avg_recency_days: Option<f64>,
+        avg_rfm_score: Option<f64>,
     }
 
     let rows_result = sqlx::query_as::<_, SegmentRow>(
@@ -495,7 +513,10 @@ pub async fn get_segments(
 
     let mut stats: Vec<SegmentStats> = Vec::new();
     let found: std::collections::HashMap<String, SegmentRow> = match rows_result {
-        Ok(rows) => rows.into_iter().map(|r| (r.segment.clone(), r)).collect(),
+        Ok(rows) => rows
+            .into_iter()
+            .map(|r| (r.segment.clone().unwrap_or_default(), r))
+            .collect(),
         Err(e) => {
             tracing::error!("[rfm] 查询分群统计失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("获取分群统计失败".to_string()));
@@ -509,10 +530,10 @@ pub async fn get_segments(
                 segment: seg.clone(),
                 label: seg.label().to_string(),
                 customer_count: row.customer_count,
-                avg_monetary: row.avg_monetary,
-                avg_frequency: row.avg_frequency,
-                avg_recency_days: row.avg_recency_days,
-                avg_rfm_score: row.avg_rfm_score,
+                avg_monetary: row.avg_monetary.unwrap_or(0.0),
+                avg_frequency: row.avg_frequency.unwrap_or(0.0),
+                avg_recency_days: row.avg_recency_days.unwrap_or(0.0),
+                avg_rfm_score: row.avg_rfm_score.unwrap_or(0.0),
             });
         } else {
             stats.push(SegmentStats {
@@ -565,14 +586,14 @@ async fn get_customer_rfm(
     #[derive(sqlx::FromRow)]
     struct RfmResultRow {
         customer_id: Uuid,
-        recency_days: i32,
-        frequency: i32,
-        monetary: f64,
-        r_score: i32,
-        f_score: i32,
-        m_score: i32,
-        rfm_score: f64,
-        segment: String,
+        recency_days: Option<i32>,
+        frequency: Option<i32>,
+        monetary: Option<f64>,
+        r_score: Option<i32>,
+        f_score: Option<i32>,
+        m_score: Option<i32>,
+        rfm_score: Option<f64>,
+        segment: Option<String>,
     }
 
     let row_result = sqlx::query_as::<_, RfmResultRow>(
@@ -604,14 +625,14 @@ async fn get_customer_rfm(
             let record = RfmRecord {
                 customer_id: row.customer_id,
                 customer_name,
-                recency_days: row.recency_days,
-                frequency: row.frequency,
-                monetary: row.monetary,
-                r_score: row.r_score as u32,
-                f_score: row.f_score as u32,
-                m_score: row.m_score as u32,
-                rfm_score: row.rfm_score,
-                segment: RfmSegment::from_str(&row.segment),
+                recency_days: row.recency_days.unwrap_or(0),
+                frequency: row.frequency.unwrap_or(0),
+                monetary: row.monetary.unwrap_or(0.0),
+                r_score: row.r_score.unwrap_or(0) as u32,
+                f_score: row.f_score.unwrap_or(0) as u32,
+                m_score: row.m_score.unwrap_or(0) as u32,
+                rfm_score: row.rfm_score.unwrap_or(0.0),
+                segment: RfmSegment::from_str(row.segment.as_deref().unwrap_or("")),
             };
             ApiResponse::success(record, "获取客户 RFM 记录成功")
         }

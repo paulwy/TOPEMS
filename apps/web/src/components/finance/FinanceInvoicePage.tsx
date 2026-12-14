@@ -1,4 +1,5 @@
 import CrudPage from '@/components/templates/CrudPage';
+import { isInvoiceTypeCode, type InvoiceTypeCode } from '@topems/shared-types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { invoiceSchema } from '@/schemas/finance';
 import { crmFinanceApi } from '@/api/finance';
@@ -37,9 +38,21 @@ async function toCreatePayload(data: InvoiceFormData) {
     amount,
     tax_amount: taxAmount,
     totalAmount: amount + taxAmount,
-    invoice_type: ((data.invoice_type as string | undefined) || '普通发票') as
-      'tax' | '普通发票' | '专用发票',
+    invoice_type: normalizeInvoiceType(data.invoice_type as string | undefined),
   };
+}
+
+/** 发票类型码（DB 只存码值）：单一来源在 @topems/shared-types。 */
+export type { InvoiceTypeCode };
+
+/**
+ * 发票类型码归一：只认码值，未知值兜底到普通发票。
+ * 历史中文值由后端读写两侧统一归一（svc/finance/src/modules/sales_invoice.rs），
+ * 前端不再重复一份中文映射。
+ */
+function normalizeInvoiceType(v?: string): InvoiceTypeCode {
+  const code = (v ?? '').trim();
+  return isInvoiceTypeCode(code) ? code : 'vat_general';
 }
 
 function toUpdatePayload(data: InvoiceFormData) {
@@ -50,7 +63,7 @@ function toUpdatePayload(data: InvoiceFormData) {
     due_date: (data.due_date as string | undefined) || undefined,
     amount,
     tax_amount: taxAmount,
-    invoice_type: (data.invoice_type as 'tax' | '普通发票' | '专用发票' | undefined) || undefined,
+    invoice_type: (data.invoice_type as InvoiceTypeCode | undefined) || undefined,
   };
 }
 

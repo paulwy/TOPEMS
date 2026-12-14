@@ -197,7 +197,7 @@ export const fetchAllPluginInfo = async (): Promise<PluginRuntimeInfo[]> => {
 
 const checkPluginHealth = async (
   code: string
-): Promise<{ healthy: boolean; status?: string; latency?: number }> => {
+): Promise<{ healthy: boolean; status?: string; latency?: number; unknown?: boolean }> => {
   const config = getPluginRegistry()[code];
   if (!config) return { healthy: false };
 
@@ -205,8 +205,23 @@ const checkPluginHealth = async (
   try {
     const response = await runtimeAxios.get(`/plugin-health/${code}/api/plugins/health`);
     const latency = Date.now() - startTime;
-    if (response.data?.data?.status) {
-      return { healthy: true, status: response.data.data.status, latency };
+    const payload = response.data as unknown;
+    // 网关未把 /plugin-health 转发到后端时，SPA 兜底会返回 index.html（HTTP 200 + text/html）。
+    // 这种情况既不是健康数据，也不代表模块故障——是探活链路没打通。判为「未知」并打上 unknown 标记，
+    // 由 checkAllPluginsHealth 剔除，前端因此不渲染状态点；若判 healthy 会继续骗人，判 unhealthy 会让
+    // 管理页把所有模块同时刷成红色（2026-12-11 生产实测：20 个模块全部落这条分支）。
+    if (!payload || typeof payload !== 'object') {
+      apiLogger.warn(
+        `Plugin health for ${code} returned non-JSON payload (probe path not wired), treat as unknown`
+      );
+      return { healthy: false, latency, unknown: true };
+    }
+    const envelope = payload as { data?: { status?: string }; status?: string };
+    if (envelope.data?.status) {
+      return { healthy: true, status: envelope.data.status, latency };
+    }
+    if (envelope.status) {
+      return { healthy: true, status: envelope.status, latency };
     }
     return { healthy: true, status: 'running', latency };
   } catch (error: unknown) {
@@ -239,6 +254,9 @@ export const checkAllPluginsHealth = async (): Promise<
   const healthMap: Record<string, { healthy: boolean; status?: string; latency?: number }> = {};
   results.forEach((r) => {
     if (r.status === 'fulfilled') {
+      // unknown 项（探活链路未打通）不写入 map，前端拿不到值就不渲染状态点，
+      // 避免把「无法判定」显示成红色故障。
+      if (r.value.unknown) return;
       healthMap[r.value.code] = {
         healthy: r.value.healthy,
         status: r.value.status,

@@ -32,6 +32,7 @@ import {
   Button,
 } from '@mui/material';
 import { PageContainer } from '@/components/common';
+import { PageSizeSelect } from '@/components/ui/data/PageSizeSelect';
 import { ReportViewerTemplate } from '@/components/templates/ReportViewerTemplate';
 import { reportApi } from '@/api/bi/report';
 import type { ReportData } from '@/api/bi/report';
@@ -92,7 +93,12 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [showAllColumns, setShowAllColumns] = useState(false);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  const handlePageSizeChange = (size: number) => {
+    setItemsPerPage(size);
+    setCurrentPage(1);
+  };
 
   const filteredData = useMemo(() => {
     if (!searchTerm) return report.data;
@@ -424,7 +430,7 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
         </Box>
 
         {/* Pagination */}
-        {totalPages > 1 && (
+        {filteredData.length > 0 && (
           <Box
             sx={{
               bgcolor: 'background.paper',
@@ -451,6 +457,11 @@ const ReportViewerContent: React.FC<ReportViewerProps> = ({ report, onClose }) =
                 })}
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <PageSizeSelect
+                  value={itemsPerPage}
+                  onChange={handlePageSizeChange}
+                  sx={{ mr: 1 }}
+                />
                 <IconButton
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={currentPage === 1}

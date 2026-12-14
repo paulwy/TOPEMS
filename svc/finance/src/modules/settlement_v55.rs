@@ -2618,6 +2618,29 @@ pub async fn list_payments_handler(
     }
 }
 
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持 /api/finance/finance-v55/payments 口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:settlement:read"])),
+    path = "/api/finance/finance-v55/payments",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v55/payments"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn list_payments_v55_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<PaymentListQueryParams>,
+) -> ApiResponse<Vec<PaymentRequest>> {
+    list_payments_handler(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(params),
+    )
+    .await
+}
+
 // gate: admin-only
 #[utoipa::path(
     post,
@@ -2776,7 +2799,7 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/finance-v55/payments",
-            axum::routing::get(list_payments_handler),
+            axum::routing::get(list_payments_v55_alias),
         )
         .route(
             "/finance-v55/payment/schedule",

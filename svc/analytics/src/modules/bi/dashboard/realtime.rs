@@ -1,18 +1,34 @@
 use axum::{
-    extract::{Extension, Path, State},
+    extract::{Extension, Path},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::Utc;
 use sqlx::types::Uuid;
-use topems_shared_auth::auth::Claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use tracing::{info, warn};
 
-use crate::modules::bi::begin_tenant_txn;
 use crate::modules::bi::chart_service::{ChartQuery, ChartService, ChartType};
 use crate::modules::bi::widget::WIDGET_CACHE;
-use crate::shared::AppState;
 
 use super::models::SetAutoRefreshRequest;
+
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
 
 #[utoipa::path(
     get,
@@ -20,24 +36,24 @@ use super::models::SetAutoRefreshRequest;
     path = "/dashboard/{id}/realtime",
     tag = "Dashboard",
     operation_id = "query_dashboard_realtime_data",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions)]
 pub async fn query_dashboard_realtime_data(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Querying real-time data for dashboard: {}", id);
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let dashboard = match sqlx::query!(
@@ -49,18 +65,12 @@ pub async fn query_dashboard_realtime_data(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get dashboard: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get dashboard: {}", e));
         }
     };
 
     if dashboard.is_none() {
-        return Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        ));
+        return err_json(404, "Dashboard not found");
     }
 
     let dashboard = dashboard.unwrap();
@@ -78,15 +88,10 @@ pub async fn query_dashboard_realtime_data(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get widgets: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get widgets: {}", e));
         }
     };
-    drop(tx);
-
-    let chart_service = ChartService::new(state.pool.clone());
+    let chart_service = ChartService::new();
     let mut widget_data = Vec::new();
 
     for widget in widgets {
@@ -140,7 +145,7 @@ pub async fn query_dashboard_realtime_data(
             columns: vec![],
         };
 
-        let payload = match chart_service.generate_chart(chart_query).await {
+        let payload = match chart_service.generate_chart(&mut *tx, chart_query).await {
             Ok(chart_result) => serde_json::to_value(&chart_result).unwrap_or_default(),
             Err(e) => {
                 warn!("Failed to generate chart for widget {}: {}", widget.id, e);
@@ -169,6 +174,7 @@ pub async fn query_dashboard_realtime_data(
             "queried_at": Utc::now().to_rfc3339(),
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -177,25 +183,25 @@ pub async fn query_dashboard_realtime_data(
     path = "/dashboard/{id}/refresh",
     tag = "Dashboard",
     operation_id = "refresh_dashboard_data",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn refresh_dashboard_data(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Refreshing dashboard data: {}", id);
 
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -213,33 +219,25 @@ pub async fn refresh_dashboard_data(
 
     match result {
         Ok(Some(row)) => {
-            if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit dashboard refresh: {}", e),
-                ));
-            }
-            let mut wtx = match begin_tenant_txn(&state.pool, &claims).await {
-                Ok(wtx) => wtx,
-                Err(_) => {
-                    return Json(serde_json::json!({
-                        "success": true,
-                        "message": "Refresh dashboard data",
-                        "data": { "id": row.id, "name": row.name, "last_refreshed": now }
-                    }));
-                }
-            };
+            // 组件清单与主更新落在同一请求事务内：原来先 commit 再另开一条事务查组件，
+            // 请求事务化后第二次 take 必然为空，故改为读完再提交（查询失败整体回滚）。
+            // 查询失败同样不能吞掉：原来 vec![] 后仍回 widgets_refreshed:true，等于谎报刷新。
             let widgets = match sqlx::query!(
                 r#"SELECT id FROM bi.analytics_widgets WHERE dashboard_id = $1"#,
                 id,
             )
-            .fetch_all(&mut *wtx)
+            .fetch_all(&mut *tx)
             .await
             {
                 Ok(rows) => rows,
-                Err(_) => vec![],
+                Err(e) => {
+                    warn!("Failed to list widgets for refresh: {}", e);
+                    return err_json(500, &format!("Failed to list dashboard widgets: {}", e));
+                }
             };
-            drop(wtx);
+            if let Err(e) = tx.commit().await {
+                return err_json(500, &format!("Failed to commit dashboard refresh: {}", e));
+            }
 
             for widget in widgets {
                 WIDGET_CACHE.invalidate(&widget.id);
@@ -255,15 +253,10 @@ pub async fn refresh_dashboard_data(
                     "widgets_refreshed": true,
                 }
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to refresh dashboard: {}", e),
-        )),
+        Ok(None) => err_json(404, "Dashboard not found"),
+        Err(e) => err_json(500, &format!("Failed to refresh dashboard: {}", e)),
     }
 }
 
@@ -273,26 +266,26 @@ pub async fn refresh_dashboard_data(
     path = "/dashboard/{id}/auto-refresh",
     tag = "Dashboard",
     operation_id = "set_auto_refresh",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn set_auto_refresh(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<SetAutoRefreshRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Setting auto-refresh for dashboard: {}", id);
 
     let now = Utc::now();
 
-    let mut tx = match begin_tenant_txn(&state.pool, &claims).await {
-        Ok(tx) => tx,
-        Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to open tenant txn: {}", e),
-            ));
-        }
+    let mut txn_guard = txn_cell.lock().await;
+    let mut tx = match txn_guard.take() {
+        Some(tx) => tx,
+        None => return err_json(500, "请求级 RLS 事务不可用"),
     };
 
     let result = sqlx::query!(
@@ -315,10 +308,7 @@ pub async fn set_auto_refresh(
     match result {
         Ok(Some(row)) => {
             if let Err(e) = tx.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to commit auto-refresh: {}", e),
-                ));
+                return err_json(500, &format!("Failed to commit auto-refresh: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
@@ -329,14 +319,9 @@ pub async fn set_auto_refresh(
                     "auto_refresh_interval": row.auto_refresh_interval,
                 }
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Dashboard not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to set auto-refresh: {}", e),
-        )),
+        Ok(None) => err_json(404, "Dashboard not found"),
+        Err(e) => err_json(500, &format!("Failed to set auto-refresh: {}", e)),
     }
 }

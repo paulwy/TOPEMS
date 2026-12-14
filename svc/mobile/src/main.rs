@@ -8,7 +8,7 @@ mod shared;
 
 use anyhow::Result;
 use axum::response::IntoResponse;
-use axum::{extract::State, Extension, Json, Router};
+use axum::{extract::State, Extension, Router};
 use axum_prometheus::PrometheusMetricLayer;
 use serde_json::json;
 use std::sync::Arc;
@@ -192,24 +192,24 @@ async fn health_check() -> ServiceHealth {
 async fn list_mobile_tasks(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-) -> Json<ApiResponse<serde_json::Value>> {
+) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(ApiResponse::success(
+        return ApiResponse::success(
             json!({ "items": Vec::<serde_json::Value>::new(), "total": 0 }),
             "获取移动任务成功",
-        ));
+        );
     };
     // 复用请求级 RLS 事务并叠加事务级 search_path（提交/回滚由 tenant_middleware 负责）
     let mut scope = match state.pool.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("获取移动任务失败: {}", e);
-            return Json(ApiResponse::success(
+            return ApiResponse::success(
                 json!({ "items": Vec::<serde_json::Value>::new(), "total": 0 }),
                 "获取移动任务成功",
-            ));
+            );
         }
     };
     let records = match db_get_mobile_tasks(&mut scope, None).await {
@@ -221,10 +221,10 @@ async fn list_mobile_tasks(
     };
     let _ = scope.commit().await;
     let total = records.len() as i64;
-    Json(ApiResponse::success(
+    ApiResponse::success(
         json!({ "items": records, "total": total }),
         "获取移动任务成功",
-    ))
+    )
 }
 
 /// 移动端写操作的独立权限点：模块门（`require_module_access("mobile")`）只负责

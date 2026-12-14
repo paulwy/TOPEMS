@@ -81,13 +81,19 @@ pub async fn list_entries(
                 Ok(s) => s,
                 Err(e) => return crate::shared::err_resp(e),
             };
-            let lines: Vec<VoucherTemplateLine> = sqlx::query_as(
+            let lines: Vec<VoucherTemplateLine> = match sqlx::query_as(
                 only_own_schema_query!("finance", "SELECT id, template_id, description, account_code, direction, amount_formula, sort_order, created_at FROM finance.finance_voucher_template_lines WHERE template_id = $1  ORDER BY sort_order, created_at"),
             )
             .bind(template_id)
         .fetch_all(&mut scope)
             .await
-            .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("获取模板分录列表失败: {}", e);
+                return ApiResponse::server_error("获取模板分录列表失败");
+            }
+        };
             if let Err(e) = scope.commit().await {
                 tracing::error!("list_entries 提交事务失败: {}", e);
                 return ApiResponse::server_error("提交事务失败");
@@ -124,14 +130,20 @@ pub async fn get_entry(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let line: Option<VoucherTemplateLine> = sqlx::query_as(
+    let line: Option<VoucherTemplateLine> = match sqlx::query_as(
         only_own_schema_query!("finance", "SELECT l.id, l.template_id, l.description, l.account_code, l.direction, l.amount_formula, l.sort_order, l.created_at FROM finance.finance_voucher_template_lines l JOIN finance.finance_voucher_templates t ON l.template_id = t.id WHERE l.template_id = $1 AND l.id = $2"),
     )
     .bind(template_id)
     .bind(entry_id)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询模板分录失败: {}", e);
+                return ApiResponse::server_error("查询模板分录失败");
+            }
+        };
     if let Err(e) = scope.commit().await {
         tracing::error!("get_entry 提交事务失败: {}", e);
         return ApiResponse::server_error("提交事务失败");

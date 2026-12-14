@@ -663,7 +663,7 @@ async fn revise_one(
         return fail_item(&item.item_id, "更新订单总额失败".to_string());
     }
 
-    let change_no: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let change_no: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "scm",
         r#"
         SELECT COALESCE(MAX(change_no), 0) + 1 FROM scm.po_change_logs WHERE po_id = $1
@@ -672,7 +672,13 @@ async fn revise_one(
     .bind(ctx.order_id)
     .fetch_one(&mut *txn)
     .await
-    .unwrap_or(1);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("计算变更单号失败: {}", e);
+            return fail_item(&item.item_id, "计算变更单号失败".to_string());
+        }
+    };
 
     let snapshot = serde_json::json!([{
         "lineNo": ctx.line_no,

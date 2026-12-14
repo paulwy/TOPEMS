@@ -1,14 +1,15 @@
 use crate::models::{
-    AttendanceRecord, Company, Contract, ContractRenewal, CreateAttendanceRequest,
-    CreateCompanyRequest, CreateContractRequest, CreateDepartmentRequest, CreateEmployeeRequest,
-    CreateSalaryAdjustmentRequest, CreateTrainingCourseRequest, CreateTrainingPlanRequest,
-    CreateTrainingRecordRequest, Department, Employee, SalaryAdjustment, TrainingCourse,
-    TrainingPaginationParams, TrainingPlan, TrainingRecord, UpdateAttendanceRequest,
-    UpdateCompanyRequest, UpdateContractRequest, UpdateDepartmentRequest, UpdateEmployeeRequest,
-    UpdateSalaryAdjustmentRequest, UpdateTrainingCourseRequest, UpdateTrainingPlanRequest,
-    UpdateTrainingRecordRequest,
+    AttendanceRecord, AttendanceSummary, Company, Contract, ContractRenewal,
+    CreateAttendanceRequest, CreateCompanyRequest, CreateContractRequest, CreateDepartmentRequest,
+    CreateEmployeeRequest, CreateSalaryAdjustmentRequest, CreateTrainingCourseRequest,
+    CreateTrainingPlanRequest, CreateTrainingRecordRequest, Department, Employee, EmployeeStats,
+    SalaryAdjustment, TrainingCourse, TrainingPaginationParams, TrainingPlan, TrainingRecord,
+    UpdateAttendanceRequest, UpdateCompanyRequest, UpdateContractRequest, UpdateDepartmentRequest,
+    UpdateEmployeeRequest, UpdateSalaryAdjustmentRequest, UpdateTrainingCourseRequest,
+    UpdateTrainingPlanRequest, UpdateTrainingRecordRequest,
 };
 use crate::modules::audit::ListAuditLogsQuery;
+use crate::modules::directory::DirectoryEntry;
 use crate::modules::leave::{CreateLeaveRequest, LeaveRequest, UpdateLeaveRequest};
 use crate::modules::position::{CreatePositionRequest, Position, UpdatePositionRequest};
 use crate::modules::recruitment::JobOpeningQueryParams;
@@ -18,6 +19,11 @@ use utoipa::OpenApi;
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        crate::modules::roles::list_roles,
+        crate::modules::roles::create_role,
+        crate::modules::roles::get_role,
+        crate::modules::roles::update_role,
+        crate::modules::roles::delete_role,
         crate::modules::performance::create_review,
         crate::modules::performance::update_review,
         crate::modules::performance::delete_review,
@@ -25,9 +31,11 @@ use utoipa::OpenApi;
         crate::modules::performance::update_goal,
         crate::modules::performance::delete_goal,
         crate::modules::payroll::create_payroll_detail,
+        crate::modules::directory::list_directory,
         crate::modules::employee::list_employees,
         crate::modules::employee::create_employee,
         crate::modules::employee::get_employee,
+        crate::modules::employee::get_employee_stats,
         crate::modules::employee::update_employee,
         crate::modules::employee::delete_employee,
         crate::modules::department::list_departments,
@@ -137,6 +145,7 @@ use utoipa::OpenApi;
         crate::modules::health::health_check,
         crate::modules::attendance::list_attendance_records,
         crate::modules::attendance::get_attendance_stats,
+        crate::modules::attendance::get_attendance_summary,
         crate::modules::recruitment::create_job_opening,
         crate::modules::recruitment::update_job_opening,
         crate::modules::recruitment::delete_job_opening,
@@ -164,15 +173,12 @@ use utoipa::OpenApi;
         crate::modules::dashboard::get_dashboard,
         crate::modules::payroll::create_payroll_run,
         crate::modules::payroll::delete_payroll_run,
-            _doc_hrm_roles_list,
-        _doc_hrm_roles_create,
-        _doc_hrm_roles_get,
-        _doc_hrm_roles_update,
-        _doc_hrm_roles_delete,
 ),
     components(
         schemas(
             Employee,
+            EmployeeStats,
+            DirectoryEntry,
             CreateEmployeeRequest,
             UpdateEmployeeRequest,
             Department,
@@ -182,6 +188,7 @@ use utoipa::OpenApi;
             CreateCompanyRequest,
             UpdateCompanyRequest,
             AttendanceRecord,
+            AttendanceSummary,
             CreateAttendanceRequest,
             UpdateAttendanceRequest,
             Contract,
@@ -249,59 +256,6 @@ use utoipa::OpenApi;
     )
 )]
 pub struct ApiDoc;
-
-// ==================== /roles 文档补齐（2026-12-02）====================
-// roles 路由已挂、handler 无注解；实现为「待上游支持」的轻量兜底（空列表 / 200+内层404）。
-// 路径与方法都是对外契约，补文档并如实描述行为。
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["hrm:role:read"])),
-    path = "/api/hrm/roles",
-    tag = "roles",
-    responses((status = 200, description = "get /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_hrm_roles_list() {}
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["hrm:role:create"])),
-    path = "/api/hrm/roles",
-    tag = "roles",
-    responses((status = 200, description = "post /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_hrm_roles_create() {}
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["hrm:role:read"])),
-    path = "/api/hrm/roles/{id}",
-    tag = "roles",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_hrm_roles_get() {}
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["hrm:role:update"])),
-    path = "/api/hrm/roles/{id}",
-    tag = "roles",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "put /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_hrm_roles_update() {}
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["hrm:role:delete"])),
-    path = "/api/hrm/roles/{id}",
-    tag = "roles",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "delete /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
-)]
-fn _doc_hrm_roles_delete() {}
 
 #[cfg(test)]
 mod tests {

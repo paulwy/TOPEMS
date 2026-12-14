@@ -18,6 +18,10 @@ import {
   Button,
   Snackbar,
   Alert,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from '@mui/material';
 import i18n from '@/i18n';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -115,6 +119,7 @@ const MobileTaskListPage: React.FC = () => {
     severity: 'success' | 'error';
     message: string;
   } | null>(null);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const tabs = [
     i18n.t('mobile.mobile_task_list_page.k5'),
@@ -216,7 +221,8 @@ const MobileTaskListPage: React.FC = () => {
   const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setActiveTab(newValue);
   };
-  const handleTaskClick = (_task: Task) => {};
+  // 任务列表为空壳点击：点开后展示任务详情（数据已在列表内，不额外请求）
+  const handleTaskClick = (task: Task) => setSelectedTask(task);
   const handleDeleteTask = async (task: Task) => {
     if (!window.confirm(i18n.t('mobile.mobile_task_list_page.k24'))) {
       return;
@@ -596,6 +602,52 @@ const MobileTaskListPage: React.FC = () => {
           )}
         </Box>
       </PullToRefresh>
+      <Dialog
+        open={!!selectedTask}
+        onClose={() => setSelectedTask(null)}
+        fullWidth
+        maxWidth='xs'
+      >
+        <DialogTitle>{selectedTask?.title}</DialogTitle>
+        <DialogContent dividers>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+            sx={{ mb: 1 }}
+          >
+            {selectedTask?.description || '-'}
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+            {selectedTask && (
+              <Chip
+                size='small'
+                label={getPriorityConfig(selectedTask.priority).label}
+                color={getPriorityConfig(selectedTask.priority).color}
+              />
+            )}
+            {selectedTask?.tag && (
+              <Chip
+                size='small'
+                variant='outlined'
+                label={selectedTask.tag}
+              />
+            )}
+          </Box>
+          {selectedTask && (
+            <Typography
+              variant='caption'
+              color='text.secondary'
+            >
+              {`${selectedTask.assignee} · ${selectedTask.dueDate}`}
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setSelectedTask(null)}>
+            {i18n.t('mobile.mobile_task_list_page.detail_close')}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Snackbar
         open={!!feedback}
         autoHideDuration={3000}

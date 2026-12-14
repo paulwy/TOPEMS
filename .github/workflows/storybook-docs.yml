@@ -45,6 +45,13 @@ concurrency:
   group: pages-storybook
   cancel-in-progress: true
 
+env:
+  # node 依赖走国内镜像（self-hosted lane 直连 registry.npmjs.org 慢）
+  NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+  # node 二进制走 npmmirror：由各 setup-node 步骤的 `mirror:` 输入指定；
+  # NODE_MIRROR 环境变量自 setup-node v4 起已不再读取，别再用。
+  # 网络：git 传输由宿主侧 shim 负责（局域网只读镜像 → 代理兜底），workflow 不再注入镜像地址。
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -52,16 +59,18 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     env:
-      NODE_VERSION: '22'
+      # 钉精确版本，与 ci.yml 主门禁一致；写 '22' 会触发 manifest 探测 + 冷缓存下载
+      NODE_VERSION: '22.23.5'
     steps:
       # [P3-10 2026-10-24] checkout@v4→v5 与仓内其余 workflow 统一；
-      # NODE_VERSION 保留 22（与 ci.yml 主门禁一致；e2e/ai-tests 的 NODE20 属历史差异，另行对齐）
+      # NODE_VERSION 与 ci.yml 同为 22.23.5（e2e/ai-tests 的 NODE 20 属历史差异，另行对齐）
       - uses: actions/checkout@v5
 
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v5
         with:
+          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 

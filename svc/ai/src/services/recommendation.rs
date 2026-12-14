@@ -485,7 +485,7 @@ impl RecommendationService {
             .scope_with(txn)
             .await
             .map_err(|e| TopemsError::DatabaseQuery(format!("更新用户画像失败: {}", e)))?;
-        let _ = sqlx::query(
+        sqlx::query(
             only_own_schema_query!("ai", r#"
             INSERT INTO ai.user_profiles (user_id, preferences, recent_interactions, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5)
@@ -555,7 +555,7 @@ impl RecommendationService {
             let doc_id: Uuid = row.get("id");
             let title: String = row.get("title");
             let description: Option<String> = row.get("description");
-            let category: String = row.get("category");
+            let category: Option<String> = row.get("category");
 
             items.push(RecommendationItem {
                 id: doc_id.to_string(),

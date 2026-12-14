@@ -59,6 +59,7 @@ impl FinanceService {
                 department_id: None,
                 aux_type: None,
                 aux_id: None,
+                cash_flow_item: None,
             },
             VoucherLineRequest {
                 account_code: "1002".to_string(),
@@ -72,6 +73,7 @@ impl FinanceService {
                 department_id: None,
                 aux_type: None,
                 aux_id: None,
+                cash_flow_item: None,
             },
         ];
 
@@ -425,6 +427,7 @@ impl FinanceService {
                 department_id: None,
                 aux_type: None,
                 aux_id: None,
+                cash_flow_item: None,
             },
             VoucherLineRequest {
                 account_code: "1002".to_string(),
@@ -438,6 +441,7 @@ impl FinanceService {
                 department_id: None,
                 aux_type: None,
                 aux_id: None,
+                cash_flow_item: None,
             },
         ];
 

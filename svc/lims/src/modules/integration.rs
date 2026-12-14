@@ -87,7 +87,7 @@ pub async fn create_integration_sample(
                     "id": row.try_get::<Uuid, _>("id").ok(),
                     "sample_no": row.try_get::<String, _>("sample_no").ok(),
                     "sample_name": row.try_get::<String, _>("sample_name").ok(),
-                    "status": row.try_get::<String, _>("status").ok(),
+                    "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
                 }),
                 "集成样本创建成功",
             )
@@ -128,13 +128,19 @@ pub async fn create_integration_task(
             return ApiResponse::server_error("集成任务创建失败");
         }
     };
-    let sample_id: Option<Uuid> = sqlx::query_scalar(
+    let sample_id: Option<Uuid> = match sqlx::query_scalar(
         "SELECT id FROM public.qa_lab_samples WHERE sample_no = $1 AND deleted_at IS NULL",
     )
     .bind(&req.sample_no)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询关联样本失败: {}", e);
+            return ApiResponse::server_error("查询关联样本失败");
+        }
+    };
 
     let Some(sample_id) = sample_id else {
         return ApiResponse::not_found("关联样本不存在，无法创建集成任务");
@@ -169,7 +175,7 @@ pub async fn create_integration_task(
                     "id": row.try_get::<Uuid, _>("id").ok(),
                     "task_no": row.try_get::<String, _>("task_no").ok(),
                     "sample_no": row.try_get::<String, _>("sample_no").ok(),
-                    "status": row.try_get::<String, _>("status").ok(),
+                    "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
                 }),
                 "集成任务创建成功",
             )

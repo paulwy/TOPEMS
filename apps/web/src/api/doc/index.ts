@@ -167,7 +167,7 @@ export const docApi = {
   },
 
   download: async (id: string): Promise<Blob> => {
-    return downloadBlob(config.services.file, `/download/${id}`);
+    return downloadBlob('doc', `/download/${id}`);
   },
 
   preview: async (id: string): Promise<string> => {

@@ -212,6 +212,14 @@ pub struct CreateExperimentRequest {
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct UpdateExperimentRequest {
     pub name: Option<String>,
+    pub code: Option<String>,
+    pub project_id: Option<Uuid>,
+    pub formula_id: Option<Uuid>,
+    pub experiment_type: Option<String>,
+    pub phase: Option<String>,
+    pub objective: Option<String>,
+    pub method: Option<String>,
+    pub experimenter: Option<String>,
     pub status: Option<String>,
     pub results: Option<serde_json::Value>,
     pub conclusions: Option<String>,
@@ -341,6 +349,14 @@ mod tests {
     fn test_update_experiment_request_roundtrip_all_none() {
         let req = UpdateExperimentRequest {
             name: None,
+            code: None,
+            project_id: None,
+            formula_id: None,
+            experiment_type: None,
+            phase: None,
+            objective: None,
+            method: None,
+            experimenter: None,
             status: None,
             results: None,
             conclusions: None,

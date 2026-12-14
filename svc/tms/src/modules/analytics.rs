@@ -15,6 +15,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
+use topems_shared_core::TopemsError;
 
 // ===== 数据类型 =====
 
@@ -129,7 +130,7 @@ pub async fn get_shipment_trend(
         }
     };
 
-    let rows: Vec<(Option<String>, Option<i64>)> = sqlx::query_as(
+    let rows: Vec<(Option<String>, Option<i64>)> = match sqlx::query_as(
         "SELECT 
             dates.date::text as date,
             COALESCE(s.count, 0) as count
@@ -145,9 +146,13 @@ pub async fn get_shipment_trend(
          ORDER BY dates.date"
     )
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
-
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("运输趋势查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("运输趋势查询失败".to_string()));
+        }
+    };
     let items: Vec<ShipmentTrendItem> = rows
         .into_iter()
         .map(|(date, count)| ShipmentTrendItem {
@@ -191,7 +196,7 @@ pub async fn get_vehicle_ranking(
         }
     };
 
-    let rows: Vec<(Option<String>, Option<String>, Option<i64>)> = sqlx::query_as(
+    let rows: Vec<(Option<String>, Option<String>, Option<i64>)> = match sqlx::query_as(
         "SELECT s.vehicle_id::text as vehicle_id, v.vehicle_no, COUNT(*) as shipment_count
          FROM tms.tms_shipments s
          LEFT JOIN tms.tms_vehicles v ON s.vehicle_id = v.id
@@ -202,8 +207,13 @@ pub async fn get_vehicle_ranking(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("车辆运单排行查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("车辆运单排行查询失败".to_string()));
+        }
+    };
     let items: Vec<VehicleRankingItem> = rows
         .into_iter()
         .map(
@@ -339,7 +349,7 @@ pub async fn get_carrier_performance(
         Option<i64>,
         Option<i64>,
         Option<f64>,
-    )> = sqlx::query_as(
+    )> = match sqlx::query_as(
         "SELECT 
             c.id::text as carrier_id,
             c.name as carrier_name,
@@ -354,8 +364,13 @@ pub async fn get_carrier_performance(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("承运商表现查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("承运商表现查询失败".to_string()));
+        }
+    };
     let items: Vec<CarrierPerformanceItem> = rows
         .into_iter()
         .map(
@@ -422,7 +437,7 @@ pub async fn get_route_efficiency(
         Option<f64>,
         Option<i64>,
         Option<f64>,
-    )> = sqlx::query_as(
+    )> = match sqlx::query_as(
         "SELECT
             r.id::text as route_id,
             COALESCE(CASE WHEN $1 = 'en' THEN COALESCE(r.name_en, r.name) ELSE r.name END, r.route_no) as route_name,
@@ -438,9 +453,13 @@ pub async fn get_route_efficiency(
     )
     .bind(locale)
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
-
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("路线效率查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("路线效率查询失败".to_string()));
+        }
+    };
     let items: Vec<RouteEfficiencyItem> = rows
         .into_iter()
         .map(
@@ -506,7 +525,7 @@ pub async fn get_driver_performance(
         Option<i64>,
         Option<i64>,
         Option<f64>,
-    )> = sqlx::query_as(
+    )> = match sqlx::query_as(
         "SELECT 
             d.id::text as driver_id,
             d.name as driver_name,
@@ -521,8 +540,13 @@ pub async fn get_driver_performance(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("司机表现查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("司机表现查询失败".to_string()));
+        }
+    };
     let items: Vec<DriverPerformanceItem> = rows
         .into_iter()
         .map(
@@ -587,7 +611,7 @@ pub async fn get_shipment_trend_enhanced(
         Option<i64>,
         Option<i64>,
         Option<i64>,
-    )> = sqlx::query_as(
+    )> = match sqlx::query_as(
         "SELECT 
             TO_CHAR(months.month, 'YYYY-MM') as month,
             COALESCE(s.total, 0) as total,
@@ -618,8 +642,13 @@ pub async fn get_shipment_trend_enhanced(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("增强运输趋势查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("增强运输趋势查询失败".to_string()));
+        }
+    };
     let items: Vec<ShipmentTrendEnhancedItem> = rows
         .into_iter()
         .map(
@@ -761,7 +790,7 @@ pub async fn get_freight_cost_trend(
         }
     };
 
-    let rows: Vec<(Option<String>, Option<f64>, Option<i64>)> = sqlx::query_as(
+    let rows: Vec<(Option<String>, Option<f64>, Option<i64>)> = match sqlx::query_as(
         "SELECT 
             TO_CHAR(months.month, 'YYYY-MM') as month,
             COALESCE(s.total_freight, 0)::float8 as total_freight,
@@ -787,8 +816,13 @@ pub async fn get_freight_cost_trend(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("运费成本趋势查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("运费成本趋势查询失败".to_string()));
+        }
+    };
     let items: Vec<FreightCostTrendItem> = rows
         .into_iter()
         .map(|(month, total_freight, shipment_count)| {

@@ -709,7 +709,7 @@ async fn post_one_in(
     // 物料 id 尽量按编码/名称对上库存快照，对不上就留空。
     let mut item_id: Option<Uuid> = None;
     if let Some(code) = material_code.as_deref() {
-        item_id = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        item_id = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
             "scm",
             r#"
             SELECT item_id FROM scm.wms_inventory_snapshots
@@ -724,11 +724,12 @@ async fn post_one_in(
         .unwrap_or_else(|e| {
             tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
             None
-        });
+        })
+        .flatten();
     }
     if item_id.is_none() {
         if let Some(name) = material_name.as_deref() {
-            item_id = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+            item_id = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
                 "scm",
                 r#"
                 SELECT item_id FROM scm.wms_inventory_snapshots
@@ -743,7 +744,8 @@ async fn post_one_in(
             .unwrap_or_else(|e| {
                 tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
                 None
-            });
+            })
+            .flatten();
         }
     }
 

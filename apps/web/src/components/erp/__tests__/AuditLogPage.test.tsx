@@ -7,13 +7,15 @@ import AuditLogPage from '@/components/erp/AuditLogPage';
 vi.mock('@/components/templates/ListPageTemplate', () => ({
   default: (props: any) => (
     <div data-testid='list-page'>
-      <span data-testid='title'>{props.header?.title}</span>
+      <span data-testid='title'>{props.title ?? props.header?.title}</span>
+      <span data-testid='subtitle'>{props.subtitle}</span>
       <span data-testid='breadcrumbs'>{props.header?.breadcrumbs?.length ?? 0}</span>
     </div>
   ),
   ListPageTemplate: (props: any) => (
     <div data-testid='list-page'>
-      <span data-testid='title'>{props.header?.title}</span>
+      <span data-testid='title'>{props.title ?? props.header?.title}</span>
+      <span data-testid='subtitle'>{props.subtitle}</span>
       <span data-testid='breadcrumbs'>{props.header?.breadcrumbs?.length ?? 0}</span>
     </div>
   ),
@@ -76,8 +78,11 @@ vi.mock('@/i18n', () => ({ default: { t: (k: string) => k, exists: () => true } 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
 describe('AuditLogPage', () => {
-  it('渲染 ListPageTemplate', () => {
+  it('渲染 ListPageTemplate，并使用正式审计日志副标题', () => {
     render(<AuditLogPage />);
     expect(document.querySelector('[data-testid="list-page"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="subtitle"]')?.textContent).toBe(
+      'pages.audit_log_page.k43'
+    );
   });
 });

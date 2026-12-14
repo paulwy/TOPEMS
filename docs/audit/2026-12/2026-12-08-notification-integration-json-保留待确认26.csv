@@ -1,0 +1,27 @@
+﻿module,category,leaf,path,zh,en,判定,证据与现行替代
+all,WEAK_TAIL2,all,all,全部,All,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 all 裸命中x1230（WEAK_FIELD_OR_METHOD）
+unread,WEAK_TAIL2,unread,unread,未读,Unread,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 unread 裸命中x82（WEAK_FIELD_OR_METHOD）
+mark_all_read,WEAK_TAIL2,mark_all_read,mark_all_read,全部已读,Mark All as Read,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 mark_all_read 裸命中x1（WEAK_I18N_OTHER_NS）
+clear,WEAK_TAIL2,clear,clear,清空,Clear,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 clear 裸命中x151（WEAK_FIELD_OR_METHOD）
+settings,WEAK_TAIL2,settings,settings,通知设置,Notification Settings,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 settings 裸命中x748（WEAK_FIELD_OR_METHOD）
+channels,WEAK_TAIL2,channels,channels,通知渠道,Notification Channels,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 channels 裸命中x58（WEAK_FIELD_OR_METHOD）
+email,WEAK_TAIL2,email,email,邮件,Email,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 email 裸命中x576（WEAK_FIELD_OR_METHOD）
+sms,WEAK_TAIL2,sms,sms,短信,SMS,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 sms 裸命中x29（WEAK_FIELD_OR_METHOD）
+push,WEAK_TAIL2,push,push,推送,Push,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 push 裸命中x636（WEAK_FIELD_OR_METHOD）
+in_app,WEAK_TAIL2,in_app,in_app,应用内,Apply In,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 in_app 裸命中x6（WEAK_FIELD_OR_METHOD）
+nav,DEAD_STRONG,notification-templates_desc,notification.nav.notification-templates_desc,消息模板,Templates,保留（菜单描述预留：DB active，前端仅配主标题）,"#660 保守保留。DB 种子 20261102170000:152 active（code=notification-templates, path=/notification/templates）；module-configs/notification/config.ts:106-108 仅配 title/titleKey（主标题 notification-templates 为 LIVE），无 description getter；core_menus 无 description 列。描述键待菜单描述能力或业务确认后再删。"
+nav,DEAD_STRONG,notification-settings,notification.nav.notification-settings,消息设置,Settings,保留（菜单字典：DB 仍 active + 前端未启用，前后端不一致，待业务确认）,"#660 保守保留待 DB/菜单种子确认。本次核查 database/migrations/20261102170000_menu_seed_iam_ai_integration_rd_notification_oa.sql:154 core_menus 仍为 active（code=notification-settings, path=/notification/settings, 权限 notification:dashboard:read），无后续 DELETE/停用迁移；但 module-configs/notification/config.ts:151 注释“未启用：notification-settings”，无 titleKey/description/静态路由。core_menus 无 title_key/description 列（name 为中文硬编码），菜单渲染器无通用 nav.<code>_desc 自动拼接。需业务确认“下线 DB 菜单”或“恢复前端设置页”后再删。"
+nav,DEAD_STRONG,notification-settings_desc,notification.nav.notification-settings_desc,消息设置,Settings,保留（菜单描述预留：同 settings，待前后端一致性确认）,同 notification-settings。DB core_menus 无 description 列，前端 config 未注册该路由/描述；属未启用菜单的描述预留，随 settings 主标题一并保留，待业务确认。
+title,WEAK_TAIL2,title,title,集成管理,Integration Management,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 title 裸命中x7552（WEAK_FIELD_OR_METHOD）
+status,WEAK_TAIL2,pending,status.pending,待执行,Pending,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 status.pending 裸命中x5（WEAK_I18N_OTHER_NS）
+status,WEAK_TAIL2,running,status.running,执行中,Executing,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 status.running 裸命中x3（WEAK_I18N_OTHER_NS）
+status,WEAK_TAIL2,success,status.success,成功,Success,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 status.success 裸命中x3（WEAK_I18N_OTHER_NS）
+status,WEAK_TAIL2,failed,status.failed,失败,Failed,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 status.failed 裸命中x4（WEAK_I18N_OTHER_NS）
+action,WEAK_TAIL2,create,action.create,创建,Create,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 action.create 裸命中x2（WEAK_I18N_OTHER_NS）
+action,WEAK_TAIL2,edit,action.edit,编辑,Edit,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 action.edit 裸命中x5（WEAK_I18N_OTHER_NS）
+action,WEAK_TAIL2,delete,action.delete,删除,Delete,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 action.delete 裸命中x6（WEAK_I18N_OTHER_NS）
+action,WEAK_TAIL2,view,action.view,查看,View,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 action.view 裸命中x1（WEAK_I18N_OTHER_NS）
+action,WEAK_TAIL2,start,action.start,启动,Start,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 action.start 裸命中x3（WEAK_I18N_OTHER_NS）
+field,WEAK_TAIL2,description,field.description,描述,Description,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 field.description 裸命中x5（WEAK_I18N_OTHER_NS）
+message,WEAK_TAIL2,delete_success,message.delete_success,删除成功,Deleted successfully,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 message.delete_success 裸命中x2（WEAK_I18N_OTHER_NS）
+message,WEAK_TAIL2,confirm_delete,message.confirm_delete,确认删除？,Confirm delete?,保留（WEAK：通用字段/方法名或跨 ns 撞名，需业务/动态闭环）,末两段 message.confirm_delete 裸命中x2（WEAK_I18N_OTHER_NS）

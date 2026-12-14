@@ -33,7 +33,7 @@ pub struct ProductionProcess {
     pub process_type: Option<String>,
     pub standard_time: Option<BigDecimal>,
     pub unit: Option<String>,
-    pub status: String,
+    pub status: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -496,7 +496,7 @@ mod tests {
             process_type: Some("manufacturing".to_string()),
             standard_time: Some(BigDecimal::from(10)),
             unit: Some("hours".to_string()),
-            status: "active".to_string(),
+            status: Some("active".to_string()),
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };
@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(d.id, p.id);
         assert_eq!(d.process_no, "PROC-001");
         assert_eq!(d.name, "Assembly");
-        assert_eq!(d.status, "active");
+        assert_eq!(d.status.as_deref(), Some("active"));
         assert_eq!(d.description.as_deref(), Some("Assemble parts"));
         assert_eq!(d.process_type.as_deref(), Some("manufacturing"));
         assert_eq!(d.unit.as_deref(), Some("hours"));
@@ -522,7 +522,7 @@ mod tests {
             process_type: None,
             standard_time: None,
             unit: None,
-            status: "inactive".to_string(),
+            status: Some("inactive".to_string()),
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };

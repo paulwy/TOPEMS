@@ -36,5 +36,5 @@ pub use migration::{AddColumnRequest, ColumnInfo, DbChange, ModifyColumnRequest,
 pub use office_supplies::{CreateOfficeSupplyRequest, OfficeSupply, UpdateOfficeSupplyRequest};
 pub use vehicle::{
     CreateVehicleRequest, CreateVehicleRequestRequest, UpdateVehicleRequest,
-    UpdateVehicleRequestRequest, Vehicle, VehicleRequest as VehicleApplication,
+    UpdateVehicleRequestRequest, Vehicle, VehicleListItem, VehicleRequest as VehicleApplication,
 };

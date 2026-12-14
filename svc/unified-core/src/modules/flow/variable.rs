@@ -38,7 +38,7 @@ pub struct VariableRow {
     pub workflow_id: Option<Uuid>,
     pub var_key: String,
     pub var_value: serde_json::Value,
-    pub value_type: String,
+    pub value_type: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -67,7 +67,7 @@ impl From<VariableRow> for WorkflowVariable {
             workflow_id: r.workflow_id,
             key: r.var_key,
             value: r.var_value,
-            value_type: r.value_type,
+            value_type: r.value_type.unwrap_or_else(|| "string".to_string()),
             created_at: r.created_at,
             updated_at: r.updated_at,
         }
@@ -138,7 +138,7 @@ pub(crate) async fn upsert_variable(
 ) -> Result<Option<VariableRow>, sqlx::Error> {
     let vt = value_type.unwrap_or_else(|| infer_value_type(&value));
     // 先写历史（旧值快照）
-    let _ = sqlx::query(
+    sqlx::query(
         r#"INSERT INTO public.core_flow_variable_history (tenant_id, variable_id, var_key, var_value, value_type, changed_by)
            SELECT (NULLIF(current_setting('app.tenant_id', true), ''))::uuid,
                   id, var_key, var_value, value_type, NULL
@@ -155,7 +155,7 @@ pub(crate) async fn upsert_variable(
     .bind(workflow_id)
     .bind(key)
     .execute(&mut *tx)
-    .await;
+    .await?;
 
     sqlx::query_as::<_, VariableRow>(
         r#"INSERT INTO public.core_flow_variables (tenant_id, scope, instance_id, task_id, workflow_id, var_key, var_value, value_type)

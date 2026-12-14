@@ -58,12 +58,11 @@ const baseAdapter = createCrudPageAdapter<Asset>({
 });
 
 const statusColorMap: Record<string, { bg: string; color: string }> = {
-  active: { bg: 'success.50', color: 'success.700' },
-  idle: { bg: 'info.50', color: 'info.700' },
+  in_stock: { bg: 'info.50', color: 'info.700' },
   in_use: { bg: 'primary.50', color: 'primary.700' },
   maintenance: { bg: 'warning.50', color: 'warning.700' },
-  retired: { bg: 'grey.100', color: 'text.secondary' },
-  disposed: { bg: 'error.50', color: 'error.700' },
+  scrapped: { bg: 'grey.100', color: 'text.secondary' },
+  transferred: { bg: 'success.50', color: 'success.700' },
 };
 
 function extractListData(response: unknown): AssetRow[] {
@@ -87,12 +86,11 @@ export const AssetListPage: React.FC = () => {
   const addNotification = useNotificationStore((state) => state.addNotification);
 
   const statusLabelMap: Record<string, string> = {
-    active: t('asset:assetlist.status_active'),
-    idle: t('asset:assetlist.status_idle'),
+    in_stock: t('asset:assetlist.status_in_stock'),
     in_use: t('asset:assetlist.status_in_use'),
     maintenance: t('asset:assetlist.status_maintenance'),
-    retired: t('asset:assetlist.status_retired'),
-    disposed: t('asset:assetlist.status_disposed'),
+    scrapped: t('asset:assetlist.status_scrapped'),
+    transferred: t('asset:assetlist.status_transferred'),
   };
 
   const { data: assetsResp } = useQuery({
@@ -106,9 +104,8 @@ export const AssetListPage: React.FC = () => {
   const stats = useMemo(() => {
     return {
       total: assets.length,
-      active: assets.filter((a) => a.status === 'active' || a.status === 'in_use').length,
+      active: assets.filter((a) => a.status === 'in_use').length,
       maintenance: assets.filter((a) => a.status === 'maintenance').length,
-      idle: assets.filter((a) => a.status === 'idle').length,
       totalValue: assets.reduce((sum, a) => {
         const val =
           typeof a.purchase_price === 'string'
@@ -154,7 +151,7 @@ export const AssetListPage: React.FC = () => {
       },
       show: (row: Record<string, unknown>) => {
         const asset = row as unknown as AssetRow;
-        return asset.status === 'idle';
+        return asset.status === 'in_stock';
       },
     },
     {
@@ -167,7 +164,7 @@ export const AssetListPage: React.FC = () => {
       },
       show: (row: Record<string, unknown>) => {
         const asset = row as unknown as AssetRow;
-        return asset.status === 'in_use' || asset.status === 'active';
+        return asset.status === 'in_use';
       },
     },
     {
@@ -176,11 +173,11 @@ export const AssetListPage: React.FC = () => {
       color: 'error' as const,
       onClick: (row: Record<string, unknown>) => {
         const asset = row as unknown as AssetRow;
-        updateStatusMutation.mutate({ id: asset.id, status: 'retired' });
+        updateStatusMutation.mutate({ id: asset.id, status: 'scrapped' });
       },
       show: (row: Record<string, unknown>) => {
         const asset = row as unknown as AssetRow;
-        return asset.status !== 'retired' && asset.status !== 'disposed';
+        return asset.status !== 'scrapped';
       },
       divider: true,
     },

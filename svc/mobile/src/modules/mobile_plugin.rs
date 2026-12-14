@@ -46,7 +46,7 @@ pub struct PluginHealth {
     responses((status = 200, description = "get_plugin_info OK")),
     tag = "mobile_plugin"
 )]
-pub async fn get_plugin_info() -> Json<ApiResponse<PluginInfo>> {
+pub async fn get_plugin_info() -> ApiResponse<PluginInfo> {
     let runtime_url = get_runtime_url();
     let plugin_info = PluginInfo {
         code: "mobile".to_string(),
@@ -132,7 +132,7 @@ pub async fn get_plugin_info() -> Json<ApiResponse<PluginInfo>> {
         ])),
     };
 
-    Json(ApiResponse::success(plugin_info, "获取插件信息成功"))
+    ApiResponse::success(plugin_info, "获取插件信息成功")
 }
 
 // Plugin health check endpoint

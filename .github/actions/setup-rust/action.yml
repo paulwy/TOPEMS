@@ -50,14 +50,56 @@ runs:
       run: |
         if ! command -v protoc >/dev/null 2>&1; then
           case "${RUNNER_OS:-Linux}" in
-            Linux) sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler ;;
+            Linux)
+              # self-hosted lane：apt 不可用/被墙，protoc 从 ghfast 镜像取官方 release
+              if [ "${RUNNER_ENVIRONMENT:-github-hosted}" = "self-hosted" ]; then
+                # [K54] 镜像随时会下线（ghfast.top 已下过一次），原来单源 curl 没有超时：
+                # 一旦挂住，job 会静默吊到 6 小时上限占着 lane（2026-12-12 Rust Tests 卡在
+                # setup-rust 30 分钟即此形态）。改成多源 + 连接/总时长硬上限，最坏 3 分钟内
+                # 失败并给出可执行下一步，而不是无声占用。
+                PROTOC_OK=0
+                for base in \
+                  "https://ghfast.top/https://github.com/protocolbuffers/protobuf/releases/download" \
+                  "https://github.com/protocolbuffers/protobuf/releases/download"; do
+                  if curl -fsSL --connect-timeout 8 --max-time 90 \
+                      -o "$RUNNER_TEMP/protoc.zip" "$base/v28.3/protoc-28.3-linux-x86_64.zip"; then
+                    PROTOC_OK=1
+                    break
+                  fi
+                  echo "protoc 源不可用，换下一个：$base"
+                done
+                if [ "$PROTOC_OK" != 1 ]; then
+                  # [K54 补] 不再 exit 1：宿主缺 protoc 时会把整条 CI 的前置拖红（实测 ws10
+                  # 8 个 runner 的宿主都没有 protoc，且 ghfast/直连双挂，Rust 与 HRM 两条
+                  # gate 都在本步直接红，与改动内容无关）。改为降级：真正需要 protoc 的
+                  # crate（prost-build 类）会在 cargo 阶段自己报错，责任边界更清楚。
+                  echo "WARN: protoc 的镜像与 GitHub 直连都不可用，跳过安装；依赖 protoc 的 crate 将在编译阶段报错。请在自建宿主预装 protoc 以消除本告警。" >&2
+                  echo "protoc_skipped=1" >> "$GITHUB_ENV"
+                fi
+                if [ "$PROTOC_OK" = 1 ]; then
+                  python3 -c "import zipfile; zipfile.ZipFile('$RUNNER_TEMP/protoc.zip').extractall('$RUNNER_TEMP/protoc')"
+                  chmod +x "$RUNNER_TEMP/protoc/bin/protoc"
+                  echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+                  export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
+                fi
+              else
+                sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
+              fi
+              ;;
             macOS) brew install protobuf ;;
             Windows)
               # Chocolatey 的 protoc 包在部分 runner 源不可解析；直接从官方 release 下载，
               # 避免 Windows Desktop Build 在 setup-rust 阶段 127。
               curl -fsSL -o "$RUNNER_TEMP/protoc.zip" \
                 https://github.com/protocolbuffers/protobuf/releases/download/v28.3/protoc-28.3-win64.zip
-              unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+              # windows-latest 没有 unzip（127: unzip: command not found），
+              # 有就用，没有走 python 的 zipfile（与 Linux 分支同口径）。
+              if command -v unzip >/dev/null 2>&1; then
+                unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+              else
+                python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" \
+                  "$RUNNER_TEMP/protoc.zip" "$RUNNER_TEMP/protoc"
+              fi
               echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
               export PATH="$RUNNER_TEMP/protoc/bin:$PATH"
               ;;
@@ -69,8 +111,23 @@ runs:
       if: ${{ inputs.enable-sccache == 'true' }}
       uses: mozilla-actions/sccache-action@v0.0.9
 
+    - name: Share sccache across lanes (self-hosted)
+      # 工作区里的 ${{ github.workspace }}/.sccache 活不过一个 job：actions/checkout
+      # 默认 clean=true 会在 job 开头执行 `git clean -ffdx`，把这份缓存整目录删掉，
+      # 于是每条 lane、每个 job 的 Rust 编译都从零开始跑（43 个 crate 的全量编译）。
+      # self-hosted 三台机的 runner 用户都是 tykj，改指家目录下的固定路径，
+      # 同一台机器的所有 lane 共用一份编译产物缓存，跨 job 累积命中。
+      if: ${{ inputs.enable-sccache == 'true' && runner.environment == 'self-hosted' }}
+      shell: bash
+      run: |
+        dir="${HOME}/.cache/sccache"
+        mkdir -p "$dir"
+        echo "SCCACHE_DIR=$dir" >> "$GITHUB_ENV"
+        echo "sccache 共享目录: $dir"
+
     - name: Cache Rust dependencies
-      if: ${{ inputs.enable-cache == 'true' }}
+      # self-hosted lane：Swatinem/rust-cache 依赖 codeload 拉元数据，出口不通会卡住
+      if: ${{ inputs.enable-cache == 'true' && runner.environment != 'self-hosted' }}
       uses: Swatinem/rust-cache@v2
       with:
         prefix-key: ${{ inputs.cache-prefix }}

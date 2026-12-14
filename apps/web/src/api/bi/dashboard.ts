@@ -57,27 +57,50 @@ export async function createDashboardFromTemplate(templateId: string, data: Part
   return await apiClient.bi.post(`/dashboard/template/${templateId}/create`, data);
 }
 
-// ── v74 to_bind 补绑（2026-10-29）──
-export async function refreshDashboardData(id: string) {
-  return await apiClient.bi.post(`/dashboard/${id}/refresh`);
-}
-
 export async function setAutoRefresh(id: string, data: Record<string, unknown>) {
   return await apiClient.bi.post(`/dashboard/${id}/auto-refresh`, data);
 }
 
-export async function importDashboard(data: Record<string, unknown>) {
-  return await apiClient.bi.post('/dashboard/import', data);
+export interface ShareDashboardInput {
+  shared_with: string[];
+  permission: string;
+  expires_at?: string;
 }
 
-export async function createShareLink(id: string, data: Record<string, unknown>) {
+export interface DashboardShareLink {
+  id: string;
+  dashboard_id: string;
+  share_url: string;
+  permission: string;
+  expires_at?: string | null;
+}
+
+/** 后端只把 analytics_dashboards.updated_at 推到当前时间并返回 id/name，不做真实重算。 */
+export async function refreshDashboard(id: string) {
+  return await apiClient.bi.post(`/dashboard/${id}/refresh`);
+}
+
+export async function shareDashboard(id: string, data: ShareDashboardInput) {
   return await apiClient.bi.post(`/dashboard/${id}/share`, data);
 }
 
-export async function listShareLinks(id: string) {
+export async function listDashboardShares(id: string) {
   return await apiClient.bi.get(`/dashboard/${id}/shares`);
 }
 
 export async function deleteShareLink(shareId: string) {
   return await apiClient.bi.delete(`/dashboard/share/${shareId}`);
+}
+
+export interface ImportDashboardInput {
+  name: string;
+  description?: string;
+  layout: Record<string, unknown>;
+  owner_id: string;
+  is_public?: boolean;
+}
+
+/** 后端 ImportDashboardRequest：name/layout/owner_id 必填，直接 INSERT 一条新看板。 */
+export async function importDashboard(data: ImportDashboardInput) {
+  return await apiClient.bi.post('/dashboard/import', data);
 }

@@ -269,7 +269,9 @@ pub(crate) async fn list(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::warn!("读取定向提醒读事务提交失败: {}", e);
+        }
     }
 
     ApiResponse::success(
@@ -384,7 +386,10 @@ pub(crate) async fn send(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("生成定向提醒事务提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("生成定向提醒事务提交失败", e));
+        }
     }
 
     let note = payload.note.unwrap_or_default();
@@ -468,7 +473,9 @@ pub(crate) async fn ack(
     match res {
         Ok(r) if r.rows_affected() == 0 => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("确认定向提醒（早退分支）事务提交失败: {}", e);
+                }
             }
             return ApiResponse::bad_request("这条提醒不存在或已经确认过了");
         }
@@ -491,7 +498,10 @@ pub(crate) async fn ack(
         }
     };
     if let Some(t) = guard.take() {
-        let _ = t.commit().await;
+        if let Err(e) = t.commit().await {
+            tracing::error!("确认定向提醒事务提交失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("确认定向提醒事务提交失败", e));
+        }
     }
 
     ApiResponse::success(

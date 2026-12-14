@@ -264,6 +264,14 @@ pub async fn get_quality_task(
 }
 
 /// PUT /quality-tasks/{id}/status —— 更新质检任务状态
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["qms:quality_task:write"])),
+    path = "/api/qms/quality-tasks/{id}/status",
+    tag = "qms",
+    params(("id" = String, Path, description = "质检任务 ID")),
+    responses((status = 200, description = "更新质检任务状态"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_quality_task_status(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

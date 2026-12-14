@@ -94,7 +94,8 @@ export const expenseLimitSchema: EntitySchema = {
       required: true,
       defaultValue: 0,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>, _index: number) => formatMoney(row.limit_amount as number),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        formatMoney(row.limit_amount as number),
     },
     {
       name: 'currency',

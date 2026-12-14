@@ -85,7 +85,8 @@ pub async fn list_supplies(
         r#"
         SELECT id, name, category, quantity, unit, price, location, status, created_at, updated_at
         FROM erp.office_supplies
-        WHERE ($1::text IS NULL OR name ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::text IS NULL OR category = $3)
         ORDER BY created_at DESC

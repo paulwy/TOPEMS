@@ -1,4 +1,4 @@
-use axum::{routing::get, Json, Router};
+use axum::{routing::get, Router};
 use prometheus::{default_registry, Gauge};
 use serde::Serialize;
 use topems_shared_auth::middleware::{
@@ -203,13 +203,13 @@ async fn main() -> anyhow::Result<()> {
 
 async fn health_check(
     axum::extract::State(state): axum::extract::State<ApiState>,
-) -> Json<ApiResponse<String>> {
+) -> ApiResponse<String> {
     build_simple_status_response(&state.system_pool).await
 }
 
 async fn health_check_detailed(
     axum::extract::State(state): axum::extract::State<ApiState>,
-) -> Json<ApiResponse<topems_shared_core::health::ServiceHealth>> {
+) -> ApiResponse<topems_shared_core::health::ServiceHealth> {
     build_detailed_service_health(
         &state.system_pool,
         "topems-rd",
@@ -243,7 +243,7 @@ struct RdServiceMetrics {
 )]
 async fn get_metrics(
     axum::extract::State(state): axum::extract::State<ApiState>,
-) -> Json<ApiResponse<RdServiceMetrics>> {
+) -> ApiResponse<RdServiceMetrics> {
     let pool_stats = state.db.stats();
     let metrics = RdServiceMetrics {
         service_name: "topems-rd".to_string(),
@@ -256,5 +256,5 @@ async fn get_metrics(
         database_pool_idle: pool_stats.idle,
     };
 
-    Json(ApiResponse::success(metrics, "服务指标"))
+    ApiResponse::success(metrics, "服务指标")
 }

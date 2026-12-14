@@ -533,7 +533,7 @@ const AuditLogPage: React.FC = () => {
   return (
     <ListPageTemplate<AuditLog>
       title={i18n.t('pages.audit_log_page.k7')}
-      subtitle={i18n.t('pages.audit_log_page.k8')}
+      subtitle={i18n.t('pages.audit_log_page.k43')}
       backButton={{
         onClick: () => navigate(ERP_PATHS.dashboard),
       }}
@@ -552,6 +552,7 @@ const AuditLogPage: React.FC = () => {
         page,
         pageSize: rowsPerPage,
         total,
+        pageBase: 0,
         onPageChange: setPage,
         onPageSizeChange: handlePageSizeChange,
       }}

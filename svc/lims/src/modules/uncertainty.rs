@@ -12,6 +12,15 @@ use topems_shared_core::{response::ApiResponse, TopemsError};
 
 use crate::shared::AppState;
 
+/// 不确定度评定项目状态码值集（落库 `lims.qa_lims_uncertainty_projects.status`，DB 默认 `draft`）。
+/// 映射：草稿 / 计算中 / 已完成；展示文案走 i18n，库内只存码值。
+const UNCERTAINTY_STATUS_CODES: [&str; 3] = ["draft", "calculating", "completed"];
+
+fn normalize_uncertainty_status(raw: &str) -> Option<&'static str> {
+    let key = raw.trim().to_ascii_lowercase().replace('-', "_");
+    UNCERTAINTY_STATUS_CODES.iter().copied().find(|c| *c == key)
+}
+
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -579,6 +588,20 @@ pub async fn update_project(
         Err(_) => return ApiResponse::bad_request("无效的项目ID"),
     };
 
+    let status = match req.status.as_deref() {
+        None | Some("") => None,
+        Some(raw) => match normalize_uncertainty_status(raw) {
+            Some(code) => Some(code.to_string()),
+            None => {
+                return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                    "无效的不确定度项目状态 \"{}\", 允许: {}",
+                    raw.trim(),
+                    UNCERTAINTY_STATUS_CODES.join("/")
+                )))
+            }
+        },
+    };
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -603,7 +626,7 @@ pub async fn update_project(
             measurand = COALESCE($6, measurand),
             measurement_range = COALESCE($7, measurement_range),
             unit = COALESCE($8, unit),
-            status = COALESCE($9, status),
+            status = COALESCE($9::varchar, status),
             evaluator = COALESCE($10, evaluator),
             evaluation_date = COALESCE($11::timestamp, evaluation_date),
             coverage_factor = COALESCE($12, coverage_factor),
@@ -625,7 +648,7 @@ pub async fn update_project(
     .bind(&req.measurand)
     .bind(&req.measurement_range)
     .bind(&req.unit)
-    .bind(&req.status)
+    .bind(&status)
     .bind(&req.evaluator)
     .bind(&req.evaluation_date)
     .bind(req.coverage_factor)
@@ -1843,6 +1866,19 @@ pub async fn calculate_combined(
     ApiResponse::success(result, "合成不确定度计算完成")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:uncertainty:write"])),
+    path = "/uncertainty-projects/{id}/report",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "uncertainty"
+)]
 pub async fn generate_report(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1886,7 +1922,7 @@ pub async fn generate_report(
                 "measurand": row.get::<Option<String>, _>("measurand"),
                 "measurement_range": row.get::<Option<String>, _>("measurement_range"),
                 "unit": row.get::<Option<String>, _>("unit"),
-                "status": row.get::<String, _>("status"),
+                "status": row.get::<Option<String>, _>("status"),
                 "evaluator": row.get::<Option<String>, _>("evaluator"),
                 "evaluation_date": row.get::<Option<String>, _>("evaluation_date"),
                 "combined_uncertainty": row.get::<Option<f64>, _>("combined_uncertainty"),

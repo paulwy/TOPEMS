@@ -68,6 +68,20 @@ pub struct PayrollDetail {
     pub created_at: chrono::DateTime<chrono::Utc>,
 }
 
+/// 新增工资明细请求
+///
+/// 之前 `create_payroll_detail` 直接反序列化 `PayrollDetail`：客户端必须伪造 `id` 与 `created_at`
+/// 才能过 serde，而服务端又会忽略 id、用 NOW() 覆盖 created_at —— 请求体形状与语义都不对。
+/// 这里收成专用请求体，id / created_at 完全由服务端决定。
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct CreatePayrollDetailRequest {
+    pub payroll_item_id: Uuid,
+    pub item_type: String,
+    pub category: String,
+    pub description: String,
+    pub amount: BigDecimal,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CreatePayrollRunRequest {
     pub pay_period: String,
@@ -358,13 +372,19 @@ pub async fn get_payroll_run(
 
     match result {
         Ok(Some(run)) => {
-            let items = sqlx::query_as::<_, PayrollItem>(
+            let items = match sqlx::query_as::<_, PayrollItem>(
                 only_own_schema_query!("hrm", "SELECT id, payroll_run_id, employee_id, gross_amount, net_amount, deductions, taxes, status, bank_account, paid_at, created_at, updated_at FROM hrm.payroll_items WHERE payroll_run_id = $1")
             )
             .bind(id)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询工资批次明细失败: {}", e);
+                return ApiResponse::server_error("查询工资批次明细失败");
+            }
+        };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -848,13 +868,19 @@ pub async fn get_payroll_item(
 
     match result {
         Ok(Some(item)) => {
-            let details = sqlx::query_as::<_, PayrollDetail>(
+            let details = match sqlx::query_as::<_, PayrollDetail>(
                 only_own_schema_query!("hrm", "SELECT id, payroll_item_id, item_type, category, description, amount, created_at FROM hrm.payroll_details WHERE payroll_item_id = $1")
             )
             .bind(id)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("查询工资明细失败: {}", e);
+                return ApiResponse::server_error("查询工资明细失败");
+            }
+        };
 
             ApiResponse::success(
                 serde_json::json!({
@@ -953,7 +979,7 @@ pub async fn create_payroll_detail(
     State(_state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
-    Json(req): Json<PayrollDetail>,
+    Json(req): Json<CreatePayrollDetailRequest>,
 ) -> ApiResponse<PayrollDetail> {
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");

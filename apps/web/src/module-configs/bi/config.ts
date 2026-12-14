@@ -22,6 +22,7 @@ export const BI_PATHS = {
   module: '/bi/module/:moduleId',
   dataAnalysis: '/bi/data-analysis',
   gis: '/bi/gis',
+  drilldown: '/bi/drilldown',
 } as const;
 
 interface ReportBuilderPageProps {
@@ -228,6 +229,21 @@ const gisRoute: RouteConfigV2 = {
 };
 
 // ---- 路由配置（供路由系统使用） ----
+const biDrilldownRoute: RouteConfigV2 = {
+  path: BI_PATHS.drilldown,
+  element: lazyWithRetry(() => import('@/components/bi/DrilldownPathPage'), 'DrilldownPathPage'),
+  module: 'bi',
+  code: 'bi-drilldown',
+  get title() {
+    return i18n.t('bi.nav.bi-drilldown');
+  },
+  titleKey: 'bi.nav.bi-drilldown',
+  template: 'list',
+  group: 'analytics',
+  requiredPermissions: ['bi:drilldown:read'],
+  action: 'read',
+};
+
 export const biModuleConfig: RouteModuleConfig = {
   code: 'bi',
   get name() {
@@ -260,6 +276,7 @@ export const biModuleConfig: RouteModuleConfig = {
     bIModuleDetailRoute,
     dataAnalysisRoute,
     gisRoute,
+    biDrilldownRoute,
   ],
 };
 
@@ -453,6 +470,21 @@ export const biNavConfig: ModuleNavConfig = {
       group: 'analytics',
       get description() {
         return i18n.t('bi.nav.bi-gis_desc');
+      },
+    },
+    {
+      code: 'bi-drilldown',
+      get label() {
+        return i18n.t('bi.nav.bi-drilldown');
+      },
+      labelKey: 'bi.nav.bi-drilldown',
+      icon: 'ArrowDownRight',
+      path: BI_PATHS.drilldown,
+      permission: 'bi:drilldown:read',
+      order: 8,
+      group: 'analytics',
+      get description() {
+        return i18n.t('bi.nav.bi-drilldown_desc');
       },
     },
     {

@@ -74,6 +74,26 @@ pub struct CreateInstrumentRequest {
     pub model: Option<String>,
     pub manufacturer: Option<String>,
     pub location: Option<String>,
+    /// 状态码（normal/calibrated/calibrating/maintenance/disabled）；缺省 normal。
+    /// 此前创建接口写死 'normal'，用户在新建表单里选了「停用」也会被静默丢掉。
+    pub status: Option<String>,
+}
+
+/// 仪器状态唯一词表（与 ck_qa_lab_instruments_status_sc 对齐）
+pub const INSTRUMENT_STATUS_CODES: [&str; 5] = [
+    "normal",
+    "calibrated",
+    "calibrating",
+    "maintenance",
+    "disabled",
+];
+
+fn validate_instrument_status(status: &str) -> Result<(), &'static str> {
+    if INSTRUMENT_STATUS_CODES.contains(&status) {
+        Ok(())
+    } else {
+        Err("无效的仪器状态（应为 normal/calibrated/calibrating/maintenance/disabled）")
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -238,8 +258,18 @@ pub async fn create_instrument(
         }
     };
 
+    let status = match req.status.as_deref() {
+        Some(value) => {
+            if let Err(message) = validate_instrument_status(value) {
+                return ApiResponse::bad_request(message);
+            }
+            value
+        }
+        None => "normal",
+    };
+
     let row = sqlx::query(
-        "INSERT INTO lims.qa_lab_instruments (tenant_id, instrument_no, name, model, manufacturer, status, location) VALUES ($1, $2, $3, $4, $5, 'normal', $6) RETURNING id::TEXT, tenant_id::TEXT, instrument_no, name, model, manufacturer, status, location, last_calibration_at, next_calibration_at, created_at, updated_at"
+        "INSERT INTO lims.qa_lab_instruments (tenant_id, instrument_no, name, model, manufacturer, status, location) VALUES ($1, $2, $3, $4, $5, $7, $6) RETURNING id::TEXT, tenant_id::TEXT, instrument_no, name, model, manufacturer, status, location, last_calibration_at, next_calibration_at, created_at, updated_at"
     )
     .bind(tenant_id)
     .bind(instrument_no)
@@ -247,6 +277,7 @@ pub async fn create_instrument(
     .bind(&req.model)
     .bind(&req.manufacturer)
     .bind(&req.location)
+    .bind(status)
     .fetch_one(&mut scope)
     .await;
 
@@ -407,6 +438,12 @@ pub async fn update_instrument(
             return ApiResponse::server_error("仪器更新失败");
         }
     };
+
+    if let Some(status) = req.status.as_deref() {
+        if let Err(message) = validate_instrument_status(status) {
+            return ApiResponse::bad_request(message);
+        }
+    }
 
     let row = sqlx::query(
         "UPDATE lims.qa_lab_instruments SET name = COALESCE($2, name), model = COALESCE($3, model), manufacturer = COALESCE($4, manufacturer), status = COALESCE($5, status), location = COALESCE($6, location), next_calibration_at = COALESCE($7::timestamp, next_calibration_at), updated_at = NOW() WHERE id = $1 AND tenant_id = $8 RETURNING id::TEXT, tenant_id::TEXT, instrument_no, name, model, manufacturer, status, location, last_calibration_at, next_calibration_at, created_at, updated_at"
@@ -838,14 +875,18 @@ pub async fn create_calibration_record(
     match row {
         Ok(r) => {
             // Update instrument's calibration dates
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 "UPDATE lims.qa_lab_instruments SET last_calibration_at = $2::timestamptz, next_calibration_at = $3::timestamptz, updated_at = NOW() WHERE id = $1"
             )
             .bind(instrument_id)
             .bind(&calibration_date)
             .bind(&req.next_calibration_date)
             .execute(&mut scope)
-            .await;
+            .await
+            {
+                tracing::error!("[lims] 回写仪器校准时间失败: {}", e);
+                return ApiResponse::from(TopemsError::internal("回写仪器校准时间失败", e));
+            }
 
             if let Err(e) = scope.commit().await {
                 tracing::error!("[lims] 创建校准记录事务提交失败: {}", e);

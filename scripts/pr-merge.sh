@@ -1,0 +1,560 @@
+#!/usr/bin/env bash
+# 合并闸门：拒绝「零审批」「存在未解决 CHANGES_REQUESTED」「CI 红」「CI 未完成且本地等价门禁未过」的 PR 进入 main。
+# 用法：scripts/pr-merge.sh <PR号> [--squash|--merge|--rebase] [--repo owner/name] [--require-ci] [--allow-local-gates] [--check-only]
+#       scripts/pr-merge.sh <PR号> --ci-state [--from-file <check-runs.json>]   # 只输出 CI 判定，不做任何合并动作
+# 紧急放行：TOPEMS_MERGE_BYPASS="原因（≥10 字）" scripts/pr-merge.sh <PR号> --admin
+#
+# CI 语义（四分类，`--ci-state` 打印同一判定，供守望等自动化直接用，不要再用 `gh pr checks` 的文本猜）：
+#   - red       有 completed 且 conclusion ∉ {success, skipped, neutral, cancelled} → 拒绝
+#   - empty     该 head 无任何 check-run → 未验证，走本地等价门禁（--require-ci 时拒绝）
+#   - pending   有 queued/in_progress → 未判定，走本地等价门禁
+#   - cancelled 全部已完成、无红，但存在 conclusion=cancelled → **未判定，不是红**
+#               （runner 掉线/重启/被并发组掐掉整轮时，GitHub 把整轮记成 cancelled，
+#                `gh pr checks` 把它显示成 fail；据此判红会让同一 sha 永久卡在「已判不合入」）
+#   - green     全部完成且绿，且 required context（默认 ci-fast，可被 TOPEMS_REQUIRED_CONTEXTS 覆盖）
+#               真的跑过并成功 → 放行
+#   - incomplete 无失败、无未完成，但缺 required context（最常见：ci.yml 因 paths 过滤没触发，
+#               只剩 Gitleaks/Glossary 几条旁路检查）。分支保护会以 BLOCKED 拒绝合并，
+#               所以它和 empty 一样是「未判定」，不许当绿（#1468 就曾被判成 green 却合不了）
+#   - error     读不到 check-run（网络/鉴权失败）或返回非 JSON → 状态未知，拒绝；
+#               **不能并进 empty**：empty 是「确实没有检查」，error 是「不知道有没有」
+#   - --require-ci      → 不允许本地替代，CI 没跑完（pending/cancelled/empty）就拒绝
+#   - 默认（不带 --allow-local-gates）：pending/cancelled/empty 一律拒绝。
+#     这是 2026-12-12 的收紧：脚本原先默认在 pending 时立刻改跑本地门禁，与 git-workflow.md
+#     写的「同一 head 连续两轮（≥60 分钟）才允许替代」不一致，#1535/#1553 就是这样在 ci-fast
+#     未出结论时被合进 main 的。现在只有 --allow-local-gates 且该 head 最近一条 check-run
+#     已满 60 分钟（TOPEMS_LOCAL_GATE_MINUTES 可调）才走本地替代，并强制在 PR 留证据评论。
+#   --ci-state 只输出一行 state=/source=/…，退出码恒 0：判定一律读 state 字段，不要看退出码。
+# 本地等价门禁只覆盖能真出结论的面：文档 / 迁移台账 / i18n 资源 / Rust crate。
+# 越界路径（apps/web 业务代码、packages、scripts、.github、Cargo.toml 等）一律拒绝替代。
+set -euo pipefail
+
+PR="${1:?用法: scripts/pr-merge.sh <PR号> [--squash] [-repo o/n]}"; shift || true
+METHOD="--squash"
+REPO_ARGS=()
+ADMIN=0
+CHECK_ONLY=0
+REQUIRE_CI=0
+ALLOW_LOCAL=0
+CI_STATE_ONLY=0
+SELFTEST=0
+CI_FROM_FILE=""
+# 本地替代的等待门槛（分钟）：对齐 git-workflow.md 的「连续两轮、间隔 ≥60 分钟」
+LOCAL_GATE_MIN=${TOPEMS_LOCAL_GATE_MINUTES:-60}
+# 注意：bash 3.2 + set -u 下空数组直接展开会报 unbound，凡用到都写成 ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --squash|--merge|--rebase) METHOD="$1"; shift ;;
+    --admin) ADMIN=1; shift ;;
+    --check-only) CHECK_ONLY=1; shift ;;
+    --require-ci) REQUIRE_CI=1; shift ;;
+    --allow-local-gates) ALLOW_LOCAL=1; shift ;;
+    --ci-state) CI_STATE_ONLY=1; shift ;;
+    --selftest) SELFTEST=1; shift ;;
+    --from-file) CI_FROM_FILE="${2:-}"; shift 2 ;;
+    --repo) REPO_ARGS=(--repo "$2"); shift 2 ;;
+    *) echo "未知参数: $1" >&2; exit 64 ;;
+  esac
+done
+
+if [[ -n "$CI_FROM_FILE" || "$SELFTEST" -eq 1 ]]; then
+  # 离线夹具模式：只做判定，不碰 GitHub（供 --ci-state 自证与回归测试）
+  REPO="fixture"
+  HEAD_SHA="fixture"
+  PR_STATE="fixture"
+  BASE_REF="${TOPEMS_BASE_REF:-main}"
+else
+  REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner ${REPO_ARGS[@]+"${REPO_ARGS[@]}"})
+  HEAD_SHA=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+  PR_STATE=$(gh api "repos/$REPO/pulls/$PR" --jq .state)
+  BASE_REF=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
+fi
+
+# required context 清单：优先 TOPEMS_REQUIRED_CONTEXTS（逗号分隔），其次读分支保护，
+# 读不到（topmap163 读 legacy protection 会 404）就回落到 ci-fast —— 本仓 required 只有它。
+required_contexts() {
+  local prot=""
+  if [[ -n "${TOPEMS_REQUIRED_CONTEXTS:-}" ]]; then
+    printf '%s\n' "$TOPEMS_REQUIRED_CONTEXTS" | tr ',' '\n' | sed '/^[[:space:]]*$/d'
+    return 0
+  fi
+  if [[ "$REPO" != "fixture" ]]; then
+    # 读失败（404/网络）必须当「没有」，否则 gh 的错误 JSON 会被当成 context 名
+    if ! prot=$(gh api "repos/$REPO/branches/${BASE_REF}/protection/required_status_checks" \
+      --jq '.contexts[]?' 2>/dev/null); then
+      prot=""
+    fi
+  fi
+  if [[ -z "$prot" ]]; then
+    echo "ci-fast"
+  else
+    printf '%s\n' "$prot"
+  fi
+}
+
+# CI 判定：green / red / pending / cancelled / empty / error （口径见文件头）
+CI_STATE=""
+CI_FAILS=""
+CI_TOTAL=0
+CI_PENDING=0
+CI_CANCELLED=0
+CI_SOURCE="api"
+CI_MISSING=""
+CI_AGE_MIN=-1
+ci_load() {
+  CI_FAILS=""
+  CI_TOTAL=0
+  CI_PENDING=0
+  CI_CANCELLED=0
+  CI_MISSING=""
+  if [[ -n "$CI_FROM_FILE" ]]; then
+    CI_SOURCE="fixture"
+    [[ -f "$CI_FROM_FILE" ]] || { echo "✗ --from-file 不存在: $CI_FROM_FILE" >&2; exit 64; }
+    CI_JSON=$(cat "$CI_FROM_FILE")
+  else
+    CI_SOURCE="api"
+    # 查询失败必须与「真的没有 check-run」区分开：前者是状态未知，不能当成 empty 继续走本地门禁
+    if ! CI_JSON=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
+      --jq '[.check_runs[] | {name:.name, status:.status, conclusion:(.conclusion // ""), created_at:(.created_at // null)}]' 2>/dev/null); then
+      CI_STATE="error"
+      CI_SOURCE="api-error"
+      return 0
+    fi
+  fi
+  if ! printf '%s' "$CI_JSON" | jq -e 'type == "array"' >/dev/null 2>&1; then
+    CI_STATE="error"
+    CI_SOURCE="${CI_SOURCE}-unparsable"
+    return 0
+  fi
+  CI_TOTAL=$(printf '%s' "$CI_JSON" | jq -r 'length')
+  # 该 head 最近一条 check-run 距今多少分钟：本地替代的 60 分钟门槛依据（没有检查记 -1）
+  CI_AGE_MIN=$(printf '%s' "$CI_JSON" | jq -r '([.[] | select(.created_at != null) | .created_at | fromdateiso8601] | max // 0) as $t | if $t == 0 then -1 else ((now - $t) / 60 | floor) end' 2>/dev/null || echo -1)
+  CI_PENDING=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status != "completed")] | length')
+  CI_CANCELLED=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status == "completed" and .conclusion == "cancelled")] | length')
+  # cancelled 单列，不进 red：整轮被 runner 终止/并发取消时所有 job 都会是 cancelled
+  CI_FAILS=$(printf '%s' "$CI_JSON" | jq -r '[.[] | select(.status == "completed" and (.conclusion | test("^(success|skipped|neutral|cancelled)$") | not)) | "\(.name)[\(.conclusion)]"] | join("，")')
+  if [[ "$CI_TOTAL" -eq 0 ]]; then
+    CI_STATE="empty"
+  elif [[ -n "$CI_FAILS" ]]; then
+    CI_STATE="red"
+  elif [[ "$CI_PENDING" -gt 0 ]]; then
+    CI_STATE="pending"
+  elif [[ "$CI_CANCELLED" -gt 0 ]]; then
+    CI_STATE="cancelled"
+  else
+    # 「无失败」不等于「可合」：required context 没跑过时分支保护照样 BLOCKED。
+    # 只认 completed 且 success/neutral；skipped 不算过（GitHub 对 required 的 skipped 也卡）。
+    local ctx
+    while IFS= read -r ctx; do
+      if [[ -z "$ctx" ]]; then continue; fi
+      if ! printf '%s' "$CI_JSON" | jq -e --arg n "$ctx" \
+        '[.[] | select(.name == $n and .status == "completed" and (.conclusion == "success" or .conclusion == "neutral"))] | length > 0' \
+        >/dev/null 2>&1; then
+        CI_MISSING="${CI_MISSING:+$CI_MISSING,}$ctx"
+      fi
+    done < <(required_contexts)
+    if [[ -n "$CI_MISSING" ]]; then
+      CI_STATE="incomplete"
+    else
+      CI_STATE="green"
+    fi
+  fi
+}
+
+# 本地门禁替代的唯一入口：必须显式 --allow-local-gates，且该 head 最近一条 check-run
+# 已满 N 分钟（默认 60，对齐 git-workflow.md 的「连续两轮、间隔 ≥60 分钟」）。
+# 不满足就拒绝——「CI 没出结论」既不是「CI 过了」，也不是「CI 红了」。
+local_gate_allowed() { # local_gate_allowed <场景说明>
+  local why="$1"
+  if [[ "$REQUIRE_CI" -eq 1 ]]; then
+    echo "✗ --require-ci：拒绝在 CI 未判定时合并（${why}）" >&2; return 1
+  fi
+  if [[ "$ALLOW_LOCAL" -ne 1 ]]; then
+    echo "✗ CI 未判定（${why}）：默认不合并，等 CI 出结论" >&2
+    echo "  该 head 最近一条 check-run 距今 ${CI_AGE_MIN} 分钟；确认是排队/取消而非代码问题后才可以：" >&2
+    echo "  scripts/pr-merge.sh $PR --allow-local-gates   # 需满 ${LOCAL_GATE_MIN} 分钟，合并后自动留证据评论" >&2
+    return 1
+  fi
+  if [[ "$CI_AGE_MIN" -lt 0 ]]; then
+    echo "✗ 该 head 没有任何 check-run 时间戳，无法证明「等满 ${LOCAL_GATE_MIN} 分钟」，拒绝本地替代" >&2
+    return 1
+  fi
+  if [[ "$CI_AGE_MIN" -lt "$LOCAL_GATE_MIN" ]]; then
+    echo "✗ 该 head 最近一条 check-run 才 ${CI_AGE_MIN} 分钟，未满 ${LOCAL_GATE_MIN} 分钟门槛" >&2
+    echo "  「刚推上去还没跑」不是「CI 卡住」；等满门槛再重判，不要现在就改跑本地门禁" >&2
+    return 1
+  fi
+  return 0
+}
+
+if [[ "$SELFTEST" -eq 1 ]]; then
+  # 反证九条：cancelled 不得判红、真红不得被 cancelled 掩盖、pending 优先于 cancelled、超时算红、
+  # 空集不算绿、全绿放行、读不到 check-run 算 error 而非 empty、
+  # 缺 required context 不算绿（incomplete）、required 为 skipped 也不算过
+  TOPEMS_REQUIRED_CONTEXTS="ci-fast"
+  st_tmp=$(mktemp -d "${TMPDIR:-/tmp}/pr-merge-selftest-XXXXXX")
+  trap 'rm -rf "$st_tmp"' EXIT
+  ST_FAIL=0
+  st_case() {  # st_case <名称> <期望 state> <check-runs json> [期望 missing]
+    printf '%s' "$3" > "$st_tmp/case.json"
+    CI_FROM_FILE="$st_tmp/case.json"
+    ci_load
+    local want_missing="${4-__any__}"
+    local m="${CI_MISSING-}"
+    local suffix=""
+    if [[ -n "$m" ]]; then suffix="（缺 ${m}）"; fi
+    if [[ "$CI_STATE" == "$2" && ( "$want_missing" == "__any__" || "$m" == "$want_missing" ) ]]; then
+      printf '  ✓ %-28s → %s%s\n' "$1" "$CI_STATE" "$suffix"
+    else
+      printf '  ✗ %-28s → %s missing=%s（期望 %s missing=%s）\n' "$1" "$CI_STATE" "$m" "$2" "$want_missing"
+      ST_FAIL=1
+    fi
+  }
+  st_case "整轮被取消（cancelled≠红）" cancelled \
+    '[{"name":"CI","status":"completed","conclusion":"cancelled"},{"name":"Glossary","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"}]'
+  st_case "真红不得被 cancelled 掩盖" red \
+    '[{"name":"Gate ST","status":"completed","conclusion":"cancelled"},{"name":"Lint","status":"completed","conclusion":"failure"}]'
+  st_case "pending 优先于 cancelled" pending \
+    '[{"name":"CI","status":"in_progress","conclusion":""},{"name":"E2E","status":"completed","conclusion":"cancelled"}]'
+  st_case "超时算红" red \
+    '[{"name":"Rust Tests","status":"completed","conclusion":"timed_out"}]'
+  st_case "无 check-run 不算绿" empty \
+    '[]'
+  st_case "全绿" green \
+    '[{"name":"ci-fast","status":"completed","conclusion":"success"},{"name":"E2E","status":"completed","conclusion":"skipped"},{"name":"Lint","status":"completed","conclusion":"neutral"}]'
+  st_case "全绿但缺 ci-fast" incomplete \
+    '[{"name":"Gitleaks Scan","status":"completed","conclusion":"success"},{"name":"Glossary Gate","status":"completed","conclusion":"success"}]' \
+    "ci-fast"
+  st_case "ci-fast 被 skipped 不算过" incomplete \
+    '[{"name":"ci-fast","status":"completed","conclusion":"skipped"}]' \
+    "ci-fast"
+  st_case "读不到/非 JSON 算 error" error \
+    'not-a-json'
+  # 放行门禁的收紧判据（非绿态默认拒绝，本地替代要显式开关 + 满 60 分钟）
+  st_gate() {  # st_gate <名称> <期望 pass|deny> <ALLOW_LOCAL> <AGE_MIN> [REQUIRE_CI]
+    ALLOW_LOCAL="$3"; CI_AGE_MIN="$4"; REQUIRE_CI="${5:-0}"
+    if local_gate_allowed "fixture" >/dev/null 2>&1; then got=pass; else got=deny; fi
+    if [[ "$got" == "$2" ]]; then
+      printf '  ✓ %-28s → %s\n' "$1" "$got"
+    else
+      printf '  ✗ %-28s → %s（期望 %s）\n' "$1" "$got" "$2"; ST_FAIL=1
+    fi
+  }
+  st_gate "非绿态默认拒绝（无开关）" deny 0 120
+  st_gate "显式开关但未满 60 分钟" deny 1 30
+  st_gate "显式开关且满 60 分钟才放行" pass 1 61
+  st_gate "无 check-run 时间戳不放行" deny 1 -1
+  st_gate "--require-ci 一律拒绝替代" deny 1 300 1
+  ALLOW_LOCAL=0; REQUIRE_CI=0; CI_AGE_MIN=-1
+  if [[ "$ST_FAIL" -ne 0 ]]; then
+    echo "SELFTEST FAIL：CI 判据或放行门禁不成立" >&2
+    exit 1
+  fi
+  echo "SELFTEST PASS：14 条判据（cancelled / 真红 / pending / 超时 / 空集 / 全绿 / 缺 required / required skipped / error + 放行门禁 5 条）"
+  exit 0
+fi
+
+if [[ "$CI_STATE_ONLY" -eq 1 ]]; then
+  ci_load
+  # 只读 state= 字段：退出码恒 0（green/red/pending/cancelled/empty/incomplete/error 一律 0），不要拿退出码当结论
+  printf 'state=%s source=%s total=%s pending=%s cancelled=%s missing=%s fails=%s\n' \
+    "$CI_STATE" "$CI_SOURCE" "$CI_TOTAL" "$CI_PENDING" "$CI_CANCELLED" "${CI_MISSING:-none}" "${CI_FAILS:-none}"
+  exit 0
+fi
+
+if [[ "$PR_STATE" != "open" ]]; then
+  echo "PR #$PR 状态为 ${PR_STATE}，无需合并" >&2
+  exit 0
+fi
+
+# 按登录名取各自最新一条 review，判断是否存在「有审批、且无更晚的 CHANGES_REQUESTED」
+VERDICT=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
+  --jq '[.[] | {login:.user.login, state:.state, at:.submitted_at}] | group_by(.login) | map(sort_by(.at) | last)')
+
+APPROVERS=$(echo "$VERDICT" | jq -r '[.[] | select(.state=="APPROVED") | .login] | join(",")')
+BLOCKERS=$(echo "$VERDICT" | jq -r '[.[] | select(.state=="CHANGES_REQUESTED") | .login] | join(",")')
+AUTHOR=$(gh api "repos/$REPO/pulls/$PR" --jq .user.login)
+
+FAIL=0
+if [[ -z "$APPROVERS" ]]; then
+  echo "✗ 零审批：该 PR 从未有过 APPROVED，禁止合并" >&2; FAIL=1
+else
+  echo "✓ 审批人: $APPROVERS"
+fi
+if [[ -n "$BLOCKERS" ]]; then
+  echo "✗ 存在未解决的 CHANGES_REQUESTED: ${BLOCKERS}（需作者推送新提交或评审人再次 APPROVE）" >&2; FAIL=1
+fi
+SELF_APPROVE=$(echo "$APPROVERS" | tr ',' '\n' | grep -Fx "$AUTHOR" || true)
+if [[ -n "$SELF_APPROVE" ]]; then
+  echo "✗ 仅作者本人审批（${AUTHOR}），不得自审自合" >&2; FAIL=1
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 本地等价门禁
+# ─────────────────────────────────────────────────────────────────────────────
+ROOT=$(git rev-parse --show-toplevel)
+WORKTREE=""
+GATE_FAILED=0
+LOCAL_GATES_USED=0
+GATE_LOG=()
+COMMENT_FILE=""
+
+cleanup() {
+  if [[ -n "$COMMENT_FILE" && -f "$COMMENT_FILE" ]]; then rm -f "$COMMENT_FILE"; fi
+  if [[ -n "$WORKTREE" && -d "$WORKTREE" ]]; then
+    cd "$ROOT" >/dev/null 2>&1 || true
+    git -C "$ROOT" worktree remove --force "$WORKTREE" >/dev/null 2>&1 || rm -rf "$WORKTREE"
+  fi
+  WORKTREE=""
+}
+
+run_gate() {  # run_gate <显示名> <命令...>
+  local name="$1"; shift
+  local log
+  log=$(mktemp "${TMPDIR:-/tmp}/topems-gate-XXXXXX")
+  printf '  · %s ... ' "$name"
+  if "$@" >"$log" 2>&1; then
+    echo "PASS"
+    GATE_LOG+=("$name: PASS")
+  else
+    echo "FAIL"
+    tail -25 "$log" | sed 's/^/      /' >&2
+    GATE_FAILED=1
+    GATE_LOG+=("$name: FAIL")
+  fi
+  rm -f "$log"
+}
+
+resolve_python() {
+  local cand
+  for cand in "${TOPEMS_PYTHON:-}" python3 python; do
+    if [[ -z "$cand" ]]; then continue; fi
+    if ! command -v "$cand" >/dev/null 2>&1; then continue; fi
+    if "$cand" -c 'import yaml' >/dev/null 2>&1; then echo "$cand"; return 0; fi
+  done
+  return 1
+}
+
+dedupe() {  # 参数去重后逐行输出（bash 3.2 无关联数组）
+  local x y seen
+  for x in "$@"; do
+    seen=0
+    for y in "${DEDUPED[@]+"${DEDUPED[@]}"}"; do
+      if [[ "$y" == "$x" ]]; then seen=1; fi
+    done
+    if [[ "$seen" -eq 0 ]]; then DEDUPED+=("$x"); echo "$x"; fi
+  done
+}
+
+run_local_gates() {
+  local files="" f need_migration=0 need_i18n=0 c
+  local -a uncovered=() crates=() uniq_crates=()
+  files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename' 2>/dev/null || echo "")
+
+  while IFS= read -r f; do
+    if [[ -z "$f" ]]; then continue; fi
+    case "$f" in
+      database/migrations/*|database/rollback/*|database/migration_manifest.yaml|database/checksums.txt) need_migration=1 ;;
+      apps/web/src/i18n/*) need_i18n=1 ;;
+      svc/*/*) crates+=("topems-$(printf '%s' "${f#svc/}" | cut -d/ -f1)") ;;
+      lib/*/*) crates+=("topems-$(printf '%s' "${f#lib/}" | cut -d/ -f1)") ;;
+      docs/*|*.md|*.mdx) ;;
+      *) uncovered+=("$f") ;;
+    esac
+  done <<< "$files"
+
+  if [[ ${#uncovered[@]} -gt 0 ]]; then
+    echo "✗ 改动面超出本地门禁覆盖范围，CI 未完成前不允许替代：" >&2
+    printf '    %s\n' "${uncovered[@]:0:8}" >&2
+    if [[ ${#uncovered[@]} -gt 8 ]]; then
+      echo "    …（共 ${#uncovered[@]} 个文件）" >&2
+    fi
+    echo "  覆盖范围：docs / database 迁移台账 / apps/web/src/i18n / svc|lib 的 Rust 源码。" >&2
+    return 1
+  fi
+
+  if [[ ${#crates[@]} -gt 0 ]]; then
+    DEDUPED=()
+    while IFS= read -r c; do uniq_crates+=("$c"); done < <(dedupe "${crates[@]}")
+  fi
+
+  if [[ "$need_migration" -eq 0 && "$need_i18n" -eq 0 && ${#uniq_crates[@]} -eq 0 ]]; then
+    echo "  · 改动面只有文档，无可执行门禁"
+    LOCAL_GATES_USED=1
+    return 0
+  fi
+
+  echo "→ 建立干净 worktree（head ${HEAD_SHA:0:9}）执行本地等价门禁"
+  WORKTREE=$(mktemp -d "${TMPDIR:-/tmp}/topems-merge-XXXXXX")
+  trap cleanup EXIT INT TERM
+  git -C "$ROOT" fetch --no-tags --quiet origin "refs/pull/$PR/head" >/dev/null 2>&1 || true
+  local wt_err=""
+  if ! wt_err=$(git -C "$ROOT" worktree add --detach --quiet "$WORKTREE" "$HEAD_SHA" 2>&1); then
+    # 钩子（如 Git LFS）失败会让 worktree add 返回非 0，但只要 HEAD 已就位就继续
+    if [[ "$(git -C "$WORKTREE" rev-parse HEAD 2>/dev/null || true)" != "$HEAD_SHA" ]]; then
+      echo "✗ 无法为 head $HEAD_SHA 建立 worktree：$wt_err" >&2
+      return 1
+    fi
+    echo "  · worktree add 退出码非 0（钩子失败），但 HEAD 已就位，继续：$(printf '%s' "$wt_err" | tr '\n' ' ')"
+  fi
+  cd "$WORKTREE"
+  export SQLX_OFFLINE="${SQLX_OFFLINE:-true}"
+  export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
+
+  run_gate "glossary 术语一致性" node scripts/ci/verify-glossary.cjs --strict
+
+  if [[ "$need_migration" -eq 1 ]]; then
+    local py=""
+    if py=$(resolve_python); then
+      run_gate "migration validate --check" bash scripts/migration/validate.sh --check
+      run_gate "manifest yaml" "$py" scripts/ci/check-manifest-yaml.py
+      run_gate "migration txn blocks" "$py" scripts/ci/check-migration-txn-blocks.py
+    else
+      echo "  · 迁移类门禁 ... FAIL（找不到带 PyYAML 的 python；可用 TOPEMS_PYTHON 指定解释器）" >&2
+      GATE_FAILED=1
+      GATE_LOG+=("migration 类门禁: FAIL(缺 PyYAML)")
+    fi
+  fi
+
+  if [[ "$need_i18n" -eq 1 ]]; then
+    run_gate "i18n 7-in-1" node scripts/ci/check-i18n.cjs --mode=quality --strict
+  fi
+
+  for c in "${uniq_crates[@]+"${uniq_crates[@]}"}"; do
+    run_gate "cargo check -p $c" cargo check -p "$c"
+  done
+
+  LOCAL_GATES_USED=1
+  [[ "$GATE_FAILED" -eq 0 ]]
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CI 状态判定
+# ─────────────────────────────────────────────────────────────────────────────
+# 分支保护的 enforce_admins 开关：--admin 放行必须临时关掉再恢复，
+# 否则 2026-12-12 起 main 上 enforce_admins=true 会让 `gh pr merge --admin` 直接报错。
+protection_enforce_admins() {
+  gh api "repos/$REPO/branches/$BASE_REF/protection" --jq '.enforce_admins.enabled' 2>/dev/null || echo "unknown"
+}
+protection_set_enforce_admins() { # protection_set_enforce_admins true|false
+  # 这个子资源是 POST（开启）/ DELETE（关闭），没有 PATCH —— 用 PATCH 会 404，
+  # 而 --admin 路径会把 404 当成「关不掉」直接拒绝放行（2026-12-13 实测）。
+  if [[ "$1" == "true" ]]; then
+    gh api -X POST "repos/$REPO/branches/$BASE_REF/protection/enforce_admins" >/dev/null 2>&1
+  else
+    gh api -X DELETE "repos/$REPO/branches/$BASE_REF/protection/enforce_admins" >/dev/null 2>&1
+  fi
+}
+
+ci_load
+
+case "$CI_STATE" in
+  red)
+    echo "✗ CI 存在失败检查：$CI_FAILS" >&2; FAIL=1
+    ;;
+  empty)
+    echo "⚠ 该 head 没有任何 CI 检查记录，按未验证处理" >&2
+    if local_gate_allowed "empty：该 head 无 check-run"; then
+      if ! run_local_gates; then FAIL=1; fi
+    else
+      FAIL=1
+    fi
+    ;;
+  incomplete)
+    echo "✗ CI 检查全绿，但缺 required context：$CI_MISSING" >&2
+    echo "  分支保护会以 BLOCKED 拒绝合并（通常是 ci.yml 被 paths 过滤或触发链断掉，没跑起来）" >&2
+    echo "  不用本地门禁替代：required context 缺失是触发器问题，本地再绿也过不了保护规则" >&2
+    FAIL=1
+    ;;
+  error)
+    echo "✗ 无法读取该 head 的 check-run（${CI_SOURCE}）：状态未知，不等于未验证，拒绝合并" >&2
+    echo "  先修网络/鉴权，或显式用 gh 复核该 sha；不要把它当 empty 走本地替代" >&2
+    FAIL=1
+    ;;
+  pending)
+    echo "⚠ CI 未完成（$CI_PENDING/$CI_TOTAL 项 queued/in_progress，另有 ${CI_CANCELLED} 项 cancelled）" >&2
+    if local_gate_allowed "pending：还有 $CI_PENDING 项没跑完"; then
+      if ! run_local_gates; then FAIL=1; fi
+    else
+      FAIL=1
+    fi
+    ;;
+  cancelled)
+    echo "⚠ CI 无失败项，但有 $CI_CANCELLED/$CI_TOTAL 项被 cancelled（runner 掉线/重启或并发取消整轮，非代码问题）；按未判定处理" >&2
+    if local_gate_allowed "cancelled：整轮被取消，未取得结论"; then
+      if ! run_local_gates; then FAIL=1; fi
+    else
+      FAIL=1
+    fi
+    ;;
+  *)
+    echo "✓ CI 全绿（$CI_TOTAL 项）"
+    ;;
+esac
+
+if [[ "$FAIL" -ne 0 ]]; then
+  REASON="${TOPEMS_MERGE_BYPASS:-}"
+  if [[ "$ADMIN" -eq 1 && ${#REASON} -ge 10 ]]; then
+    echo "⚠ 走紧急放行，原因: $REASON" >&2
+    LEDGER="docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md"
+    [[ -f "$LEDGER" ]] || { echo "# 合并放行留痕（2026-12）" > "$LEDGER"; echo "" >> "$LEDGER"; echo "| 时间 | PR | 身份 | 原因 | 合并 commit |" >> "$LEDGER"; echo "| --- | --- | --- | --- | --- |" >> "$LEDGER"; }
+    echo "| $(date -u +%Y-%m-%dT%H:%M:%SZ) | #$PR | $(gh api user --jq .login) | $REASON | 待补 |" >> "$LEDGER"
+    echo "→ 已写入 ${LEDGER}，合完请补 commit 并提交该文件" >&2
+    # enforce_admins=true 时 --admin 会被 GitHub 拒（Cannot merge because admin enforcement
+    # is enabled）。放行语义改成：先临时关掉 → 合并 → 无论成败都恢复，避免「关掉了忘了开」。
+    prot_was=$(protection_enforce_admins)
+    if [[ "$prot_was" == "unknown" ]]; then
+      echo "✗ 读不到 $REPO 的分支保护（无 admin 权限？），拒绝放行" >&2; exit 65
+    fi
+    RESTORE_PROT=0
+    if [[ "$prot_was" == "true" ]]; then
+      protection_set_enforce_admins false || { echo "✗ 临时关闭 enforce_admins 失败，未合并" >&2; exit 65; }
+      RESTORE_PROT=1
+      trap 'if [[ "${RESTORE_PROT:-0}" -eq 1 ]]; then protection_set_enforce_admins true || echo "⚠ enforce_admins 未恢复为 true，立即手工恢复并记进台账" >&2; fi' EXIT INT TERM
+      echo "⚠ 已临时关闭 enforce_admins（合并后自动恢复）" >&2
+    fi
+    set +e
+    gh pr merge "$PR" "$METHOD" --admin --delete-branch=false ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
+    MERGE_RC=$?
+    set -e
+    if [[ "$RESTORE_PROT" -eq 1 ]]; then
+      if protection_set_enforce_admins true; then
+        RESTORE_PROT=0; trap - EXIT INT TERM
+        echo "→ enforce_admins 已恢复为 true" >&2
+      else
+        echo "✗ enforce_admins 恢复失败！立即手工 PATCH 回去，并记进台账" >&2
+        RESTORE_PROT=0   # 避免 trap 重复尝试；此处必须人工介入
+        exit 66
+      fi
+    fi
+    exit "$MERGE_RC"
+  fi
+  echo "拒绝合并（审批或门禁未过）。若确属基础设施阻塞，使用：TOPEMS_MERGE_BYPASS=\"原因\" scripts/pr-merge.sh $PR --admin" >&2
+  exit 65
+fi
+
+echo "→ 闸门通过，head=${HEAD_SHA:0:9}"
+if [[ "$CHECK_ONLY" -eq 1 ]]; then
+  if [[ "$LOCAL_GATES_USED" -eq 1 ]]; then
+    for l in "${GATE_LOG[@]+"${GATE_LOG[@]}"}"; do echo "  本地门禁 $l"; done
+  fi
+  echo "（--check-only，不执行合并）"
+  exit 0
+fi
+
+gh pr merge "$PR" "$METHOD" --delete-branch=false ${REPO_ARGS[@]+"${REPO_ARGS[@]}"}
+
+# CI 卡住时靠本地门禁放的，把证据留在 PR 上，避免「合并即无门禁」无据可查
+if [[ "$LOCAL_GATES_USED" -eq 1 && ${#GATE_LOG[@]} -gt 0 ]]; then
+  COMMENT_FILE=$(mktemp "${TMPDIR:-/tmp}/topems-merge-comment-XXXXXX")
+  {
+    echo "## 合并前门禁（CI 未完成，本地等价执行）"
+    echo ""
+    echo "- head: \`$HEAD_SHA\`"
+    echo "- 执行人: $(gh api user --jq .login)"
+    echo "- 环境: 干净 worktree（\`git worktree add\` 到该 head），非评审人工作区"
+    echo ""
+    for l in "${GATE_LOG[@]+"${GATE_LOG[@]}"}"; do echo "- $l"; done
+  } > "$COMMENT_FILE"
+  gh pr comment "$PR" --body-file "$COMMENT_FILE" ${REPO_ARGS[@]+"${REPO_ARGS[@]}"} >/dev/null 2>&1 || true
+fi

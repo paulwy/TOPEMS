@@ -1,5 +1,6 @@
 use axum::{
     extract::{Extension, Path, Query, State},
+    response::{IntoResponse, Response},
     Json,
 };
 use chrono::{DateTime, Utc};
@@ -11,6 +12,8 @@ use topems_shared_auth::middleware::TenantScope;
 use topems_shared_core::error::TopemsError;
 use tracing::{info, warn};
 use utoipa::ToSchema;
+
+use topems_shared_core::response::ApiResponse;
 
 use crate::shared::AppState;
 
@@ -140,17 +143,33 @@ pub struct FilteredDataResponse {
     pub page_size: i64,
 }
 
+/// 错误分支必须带回真实 HTTP 状态，前端 axios 拦截器只按状态判错。
+fn err_body(status: u16, body: serde_json::Value) -> Response {
+    (
+        axum::http::StatusCode::from_u16(status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(body),
+    )
+        .into_response()
+}
+
+fn err_json(code: u16, message: &str) -> Response {
+    err_body(
+        code,
+        topems_shared_core::response::error_value(code, message),
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:acl:read"])),
     path = "/permissions/row-level",
     tag = "Permission",
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not Found"),
-        (status = 500, description = "Internal Server Error"),
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
@@ -158,7 +177,7 @@ pub async fn list_permission_rules(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Listing row-level permission rules");
 
     let tenant_scope = match TenantScope::from_claims(
@@ -168,23 +187,17 @@ pub async fn list_permission_rules(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list permission rules: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list permission rules: {}", e));
         }
     };
 
@@ -201,10 +214,7 @@ pub async fn list_permission_rules(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to list permission rules: {}", e),
-            ));
+            return err_json(500, &format!("Failed to list permission rules: {}", e));
         }
     };
 
@@ -236,6 +246,7 @@ pub async fn list_permission_rules(
             total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -248,13 +259,11 @@ pub async fn list_permission_rules(
         content_type = "application/json",
         description = "创建行级权限规则请求（前端对齐路径）"
     ),
+
     responses(
         (status = 200, description = "OK"),
-        (status = 201, description = "创建成功"),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not Found"),
-        (status = 500, description = "Internal Server Error"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn create_permission_rule(
@@ -262,7 +271,7 @@ pub async fn create_permission_rule(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<CreatePermissionRuleRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Creating permission rule: {}", req.name);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -272,23 +281,17 @@ pub async fn create_permission_rule(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to create permission rule: {}", e),
-            ));
+            return err_json(500, &format!("Failed to create permission rule: {}", e));
         }
     };
 
@@ -325,10 +328,7 @@ pub async fn create_permission_rule(
     match result {
         Ok(row) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to create permission rule: {}", e),
-                ));
+                return err_json(500, &format!("Failed to create permission rule: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -349,11 +349,9 @@ pub async fn create_permission_rule(
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to create permission rule: {}", e),
-        )),
+        Err(e) => err_json(500, &format!("Failed to create permission rule: {}", e)),
     }
 }
 
@@ -365,12 +363,12 @@ pub async fn create_permission_rule(
     params(
         ("id" = uuid::Uuid, Path, description = "Permission Rule ID")
     ),
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not Found"),
-        (status = 500, description = "Internal Server Error"),
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn get_permission_rule(
@@ -378,7 +376,7 @@ pub async fn get_permission_rule(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting permission rule: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -388,23 +386,17 @@ pub async fn get_permission_rule(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get permission rule: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get permission rule: {}", e));
         }
     };
 
@@ -422,10 +414,7 @@ pub async fn get_permission_rule(
     {
         Ok(row) => row,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get permission rule: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get permission rule: {}", e));
         }
     };
 
@@ -448,11 +437,9 @@ pub async fn get_permission_rule(
         created_at: row.created_at,
         updated_at: row.updated_at,
                             }
-                        })),
-        None => Json(topems_shared_core::response::error_value(
-            404,
-            "Permission rule not found",
-        )),
+                        }))
+        .into_response(),
+        None => err_json(404, "Permission rule not found"),
     }
 }
 
@@ -469,12 +456,12 @@ pub async fn get_permission_rule(
         content_type = "application/json",
         description = "更新行级权限规则请求（前端对齐路径）"
     ),
+
     responses(
         (status = 200, description = "更新成功"),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not Found"),
-        (status = 500, description = "Internal Server Error"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn update_permission_rule(
@@ -483,7 +470,7 @@ pub async fn update_permission_rule(
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdatePermissionRuleRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Updating permission rule: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -493,23 +480,17 @@ pub async fn update_permission_rule(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to update permission rule: {}", e),
-            ));
+            return err_json(500, &format!("Failed to update permission rule: {}", e));
         }
     };
 
@@ -546,10 +527,7 @@ pub async fn update_permission_rule(
     match result {
         Ok(Some(row)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to update permission rule: {}", e),
-                ));
+                return err_json(500, &format!("Failed to update permission rule: {}", e));
             }
             Json(serde_json::json!({
                                 "success": true,
@@ -570,15 +548,10 @@ pub async fn update_permission_rule(
             updated_at: row.updated_at,
                                 }
                             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Permission rule not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to update permission rule: {}", e),
-        )),
+        Ok(None) => err_json(404, "Permission rule not found"),
+        Err(e) => err_json(500, &format!("Failed to update permission rule: {}", e)),
     }
 }
 
@@ -590,12 +563,12 @@ pub async fn update_permission_rule(
     params(
         ("id" = uuid::Uuid, Path, description = "Permission Rule ID")
     ),
+
     responses(
         (status = 200, description = "删除成功"),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not Found"),
-        (status = 500, description = "Internal Server Error"),
+        (status = 400, description = "请求参数错误"),
+        (status = 404, description = "资源不存在"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn delete_permission_rule(
@@ -603,7 +576,7 @@ pub async fn delete_permission_rule(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Deleting permission rule: {}", id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -613,23 +586,17 @@ pub async fn delete_permission_rule(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_write_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to delete permission rule: {}", e),
-            ));
+            return err_json(500, &format!("Failed to delete permission rule: {}", e));
         }
     };
 
@@ -649,24 +616,16 @@ pub async fn delete_permission_rule(
     match result {
         Ok(Some(_)) => {
             if let Err(e) = db_scope.commit().await {
-                return Json(topems_shared_core::response::error_value(
-                    500,
-                    &format!("Failed to delete permission rule: {}", e),
-                ));
+                return err_json(500, &format!("Failed to delete permission rule: {}", e));
             }
             Json(serde_json::json!({
                 "success": true,
                 "message": "Delete permission rule"
             }))
+            .into_response()
         }
-        Ok(None) => Json(topems_shared_core::response::error_value(
-            404,
-            "Permission rule not found",
-        )),
-        Err(e) => Json(topems_shared_core::response::error_value(
-            500,
-            &format!("Failed to delete permission rule: {}", e),
-        )),
+        Ok(None) => err_json(404, "Permission rule not found"),
+        Err(e) => err_json(500, &format!("Failed to delete permission rule: {}", e)),
     }
 }
 
@@ -676,12 +635,11 @@ pub async fn delete_permission_rule(
     path = "/permissions/row-level/{id}/test",
     tag = "Permission",
     operation_id = "validate_permission",
+
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 400, description = "Bad Request"),
-        (status = 401, description = "Unauthorized"),
-        (status = 404, description = "Not Found"),
-        (status = 500, description = "Internal Server Error"),
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
     ),
 )]
 pub async fn validate_permission(
@@ -689,7 +647,7 @@ pub async fn validate_permission(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Json(req): Json<ValidatePermissionRequest>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!(
         "Validating permission for user: {} on table: {}",
         req.user_id, req.table_name
@@ -702,23 +660,17 @@ pub async fn validate_permission(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to validate permission: {}", e),
-            ));
+            return err_json(500, &format!("Failed to validate permission: {}", e));
         }
     };
 
@@ -748,10 +700,7 @@ pub async fn validate_permission(
         Ok(rows) => rows,
         Err(e) => {
             warn!("Failed to validate permission: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to validate permission: {}", e),
-            ));
+            return err_json(500, &format!("Failed to validate permission: {}", e));
         }
     };
 
@@ -788,6 +737,7 @@ pub async fn validate_permission(
             filtered_columns: None,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -796,18 +746,15 @@ pub async fn validate_permission(
     path = "/permission/filter",
     tag = "Permission",
     operation_id = "filter_data",
-    responses((status = 200, description = "OK")),
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 400, description = "请求参数错误"), (status = 401, description = "未授权")),
 )]
 pub async fn filter_data(
     State(_state): State<AppState>,
     Json(req): Json<FilterDataRequest>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     if let Err(e) = validate_table_name(&req.table_name) {
         warn!("Invalid table name '{}': {}", req.table_name, e);
-        return Json(topems_shared_core::response::error_value(
-            400,
-            &format!("Invalid table name: {}", e),
-        ));
+        return ApiResponse::bad_request(&format!("Invalid table name: {}", e));
     }
     // RLP 规则未注入实际查询执行层：此前 SELECT 1 + applied_filters=[] 属假过滤
     // （返回空过滤集的空数据）。已停止返回伪造结果，诚实 501（enforcement 未接线，规则仅做管理存储）。
@@ -815,10 +762,9 @@ pub async fn filter_data(
         "filter_data called but RLP enforcement not wired for table '{}'; returning 501",
         req.table_name
     );
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "行级权限数据过滤尚未在查询执行层接线：规则条件未注入实际 SQL，已停止返回伪造的过滤结果；当前规则仅做管理存储。",
-    ))
+    )
 }
 
 #[utoipa::path(
@@ -827,7 +773,12 @@ pub async fn filter_data(
     path = "/permission/user/{user_id}",
     tag = "Permission",
     operation_id = "get_user_permissions",
-    responses((status = 200, description = "OK")),
+
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "请求参数错误"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_user_permissions(
@@ -835,7 +786,7 @@ pub async fn get_user_permissions(
     Extension(claims): Extension<Claims>,
     Extension(txn_cell): Extension<RlsTxnCell>,
     Path(user_id): Path<String>,
-) -> Json<serde_json::Value> {
+) -> Response {
     info!("Getting permissions for user: {}", user_id);
 
     let tenant_scope = match TenantScope::from_claims(
@@ -845,23 +796,17 @@ pub async fn get_user_permissions(
     ) {
         Ok(scope) => scope,
         Err((_, message)) => {
-            return Json(topems_shared_core::response::error_value(400, &message));
+            return err_json(400, &message);
         }
     };
     let mut txn_guard = txn_cell.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return err_json(500, "数据库事务上下文缺失");
     };
     let mut db_scope = match crate::shared::open_read_scope(&state.db, &tenant_scope, txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get user permissions: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get user permissions: {}", e));
         }
     };
 
@@ -881,10 +826,7 @@ pub async fn get_user_permissions(
     {
         Ok(rows) => rows,
         Err(e) => {
-            return Json(topems_shared_core::response::error_value(
-                500,
-                &format!("Failed to get user permissions: {}", e),
-            ));
+            return err_json(500, &format!("Failed to get user permissions: {}", e));
         }
     };
 
@@ -918,6 +860,7 @@ pub async fn get_user_permissions(
             "total": total,
         }
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -925,22 +868,21 @@ pub async fn get_user_permissions(
     security(("BearerAuth" = ["analytics:acl:read"])),
     path = "/api/bi/permissions/check",
     tag = "BI",
-    responses((status = 200, description = "OK", body = serde_json::Value))
+    responses((status = 501, description = "未实现：诚实 501（真实 HTTP 状态）"), (status = 400, description = "请求参数错误"), (status = 401, description = "未授权"))
 )]
 pub async fn check_permission(
     State(_state): State<AppState>,
     Query(params): Query<CheckPermissionQuery>,
-) -> Json<serde_json::Value> {
+) -> ApiResponse<serde_json::Value> {
     // RLP 尚未在数据查询执行层接线：规则仅做管理存储，未对任何查询做行级过滤。
     // 此前恒返 hasPermission=true 属权限判定造假，已停止，诚实返回 501。
     warn!(
         "check_permission called but RLP enforcement not wired (resource {} {} {}); returning 501",
         params.resource_type, params.resource_id, params.permission
     );
-    Json(topems_shared_core::response::error_value(
-        501,
+    ApiResponse::not_implemented(
         "行级权限（RLP）尚未在数据查询执行层接线生效：当前仅为规则管理存储，未对查询结果做行级过滤；不再返回恒真的权限判定。",
-    ))
+    )
 }
 
 #[derive(Debug, Deserialize)]
@@ -987,4 +929,148 @@ mod tests {
         assert!(validate_table_name("orders table").is_err());
         assert!(validate_table_name("order\'s").is_err());
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permission/rule",
+    tag = "bi",
+
+    responses(
+        (status = 200, description = "OK"),
+    )
+)]
+pub async fn list_permission_rules_rule_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+) -> Response {
+    list_permission_rules(State(state), Extension(claims), Extension(txn_cell)).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permission/rule/{id}",
+    tag = "bi",
+
+    responses(
+        (status = 200, description = "OK"),
+    )
+)]
+pub async fn get_permission_rule_rule_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> Response {
+    get_permission_rule(
+        State(state),
+        Extension(claims),
+        Extension(txn_cell),
+        Path(id),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permission/validate",
+    tag = "bi",
+
+    responses(
+        (status = 200, description = "OK"),
+    )
+)]
+pub async fn validate_permission_rule_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Json(req): Json<ValidatePermissionRequest>,
+) -> Response {
+    validate_permission(
+        State(state),
+        Extension(claims),
+        Extension(txn_cell),
+        Json(req),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permissions/data",
+    tag = "bi",
+
+    responses(
+        (status = 200, description = "OK"),
+    )
+)]
+pub async fn list_permission_rules_data_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+) -> Response {
+    list_permission_rules(State(state), Extension(claims), Extension(txn_cell)).await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permissions/data/{id}",
+    tag = "bi",
+
+    responses(
+        (status = 200, description = "OK"),
+    )
+)]
+pub async fn delete_permission_rule_data_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> Response {
+    delete_permission_rule(
+        State(state),
+        Extension(claims),
+        Extension(txn_cell),
+        Path(id),
+    )
+    .await
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["bi:analytics:read"])),
+    path = "/api/bi/permissions/data/{id}",
+    tag = "bi",
+
+    responses(
+        (status = 200, description = "OK"),
+    )
+)]
+pub async fn update_permission_rule_data_alias(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_cell): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<UpdatePermissionRuleRequest>,
+) -> Response {
+    update_permission_rule(
+        State(state),
+        Extension(claims),
+        Extension(txn_cell),
+        Path(id),
+        Json(req),
+    )
+    .await
 }

@@ -18,6 +18,18 @@ use topems_shared_auth::auth::Claims;
 /// 用户无 active membership 时的登录租户兜底（与历史行为一致）。
 const DEFAULT_TENANT_ID: &str = "00000000-0000-0000-0000-000000000001";
 
+/// 错误响应的真实 HTTP 状态：`error_value` 只构造 body，直接 `Json(...)` 会让 400/401/409/500
+/// 全部以 HTTP 200 返回，前端按状态码判断会当成成功。
+#[allow(clippy::expect_used)]
+fn err_json(code: u16, message: &str) -> Response {
+    (
+        axum::http::StatusCode::from_u16(code)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR),
+        Json(topems_shared_core::response::error_value(code, message)),
+    )
+        .into_response()
+}
+
 /// membership 查询失败计数（`path` = login / refresh / logout）。
 ///
 /// 失败**不回落默认租户**：宁可 5xx，也不能把用户静默签到错误租户。
@@ -190,9 +202,10 @@ struct UserInfo {
     must_change_password: bool,
 }
 
+// perm: 公开端点（routes/mod.rs:148 无鉴权层），security(()) 表示无需鉴权
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:auth:write"])),
+    security(()),
     path = "/iam/auth/login",
     tag = "IAM-Auth",
     request_body = serde_json::Value,
@@ -448,11 +461,7 @@ pub async fn login(
         Ok(token) => token,
         Err(e) => {
             tracing::error!("JWT 编码失败: {:?}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "Token 生成失败",
-            ))
-            .into_response();
+            return err_json(500, "Token 生成失败");
         }
     };
 
@@ -473,6 +482,7 @@ pub async fn login(
     // "session 已建但审计缺失" 或 "审计已记但会话缺失" 的同源断裂
     // （此前 `let _ =` 吞错，导致 11-06 审计断档无法从响应/日志察觉）。
     let credentials_result: Result<(), sqlx::Error> = async {
+        // tenant-system: login 无 JWT，先按 core_tenant_users 解析租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，会话+刷新令牌+审计+last_login_at 同事务提交
         let mut tx = state.pool.begin().await?;
 
         // 真实租户上下文 + 系统通道开关：会话/刷新令牌落真实租户，
@@ -617,15 +627,17 @@ struct RegisterRequest {
     password: String,
     full_name: Option<String>,
 }
+// perm: 公开端点（routes/mod.rs:149 无鉴权层），security(()) 表示无需鉴权
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:iam:auth:write"])),
+    security(()),
     path = "/iam/auth/register",
     tag = "IAM-Auth",
     request_body = serde_json::Value,
     responses(
-        (status = 200, description = "注册成功"),
+        (status = 200, description = "注册成功（账号 pending，待管理员激活）"),
         (status = 400, description = "参数错误"),
+        (status = 403, description = "自助注册未开放"),
         (status = 409, description = "用户名或邮箱已存在"),
         (status = 500, description = "注册失败"),
     ),
@@ -634,7 +646,7 @@ struct RegisterRequest {
 pub async fn register(
     State(state): State<crate::AppState>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let username = payload
         .get("username")
         .and_then(|v| v.as_str())
@@ -663,18 +675,12 @@ pub async fn register(
         .unwrap_or(false);
     if !register_enabled {
         tracing::warn!("自助注册已关闭，拒绝注册尝试: {}", username);
-        return Json(topems_shared_core::response::error_value(
-            403,
-            "自助注册未开放，请联系管理员创建账号",
-        ));
+        return err_json(403, "自助注册未开放，请联系管理员创建账号");
     }
 
     // 验证必填字段
     if username.is_empty() || email.is_empty() || password.is_empty() {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "用户名、邮箱和密码不能为空",
-        ));
+        return err_json(400, "用户名、邮箱和密码不能为空");
     }
 
     // 验证用户名格式（3-20字符，只允许字母、数字、下划线）
@@ -684,23 +690,17 @@ pub async fn register(
         || username.len() < 3
         || username.len() > 20
     {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "用户名必须为3-20个字符，只允许字母、数字和下划线",
-        ));
+        return err_json(400, "用户名必须为3-20个字符，只允许字母、数字和下划线");
     }
 
     // 验证邮箱格式
     if !email.contains('@') || !email.contains('.') {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "请输入有效的邮箱地址",
-        ));
+        return err_json(400, "请输入有效的邮箱地址");
     }
 
     // 验证密码强度：与创建用户/改密/admin 工具同一实现
     if let Err(message) = validate_password_strength(password) {
-        return Json(topems_shared_core::response::error_value(400, &message));
+        return err_json(400, &message);
     }
 
     // 检查用户名是否已存在（注册无 Claims：系统通道读）
@@ -717,18 +717,12 @@ pub async fn register(
     .await;
     match username_exists {
         Ok(count) if count > 0 => {
-            return Json(topems_shared_core::response::error_value(
-                409,
-                "用户名已存在",
-            ));
+            return err_json(409, "用户名已存在");
         }
         Ok(_) => {}
         Err(e) => {
             tracing::error!("查询用户失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -745,18 +739,12 @@ pub async fn register(
     .await;
     match email_exists {
         Ok(count) if count > 0 => {
-            return Json(topems_shared_core::response::error_value(
-                409,
-                "邮箱已被注册",
-            ));
+            return err_json(409, "邮箱已被注册");
         }
         Ok(_) => {}
         Err(e) => {
             tracing::error!("查询用户失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -765,10 +753,7 @@ pub async fn register(
         Ok(h) => h,
         Err(e) => {
             tracing::error!("密码哈希失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -809,12 +794,25 @@ pub async fn register(
                 },
                 "code": 0
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("创建用户失败: {}", e);
-            Json(topems_shared_core::response::error_value(500, "注册失败"))
+            err_json(500, "注册失败")
         }
     }
+}
+
+/// refresh 换发的账号可用性判定：未软删且 `status = 'active'`。
+///
+/// 与登录查询（`u.status = 'active' AND u.deleted_at IS NULL`）保持同一口径，
+/// 避免软删用户仍持有未过期、未吊销的 refresh token 时继续换新 access token。
+/// 抽成纯函数以便在无数据库的 lib 单测中覆盖软删/禁用组合。
+fn refresh_user_is_allowed(
+    status_active: bool,
+    deleted_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> bool {
+    status_active && deleted_at.is_none()
 }
 
 #[allow(
@@ -872,6 +870,7 @@ pub async fn refresh_token(
         let r = sqlx::query(
             "SELECT rt.user_id, u.username, u.is_superuser, u.email,
                (u.status = 'active') AS is_active,
+               u.deleted_at AS deleted_at,
                COALESCE(u.must_change_password, false) AS must_change_password,
                COALESCE((SELECT ARRAY_AGG(DISTINCT r.name) FROM public.core_user_roles ur
                          JOIN public.core_roles r ON r.id = ur.role_id WHERE ur.user_id = u.id), '{}') AS roles,
@@ -927,15 +926,24 @@ pub async fn refresh_token(
     let is_superuser: bool = row.get("is_superuser");
     let email: String = row.get("email");
     let is_active: bool = row.get("is_active");
+    let deleted_at: Option<chrono::DateTime<chrono::Utc>> = row.get("deleted_at");
     let must_change_password: bool = row.get("must_change_password");
 
-    if !is_active {
+    if !refresh_user_is_allowed(is_active, deleted_at) {
+        let message = if deleted_at.is_some() {
+            "用户账号已被注销"
+        } else {
+            "用户账号已被禁用"
+        };
+        tracing::warn!(
+            user_id = %user_id,
+            status_active = is_active,
+            deleted = deleted_at.is_some(),
+            "refresh 被拒：账号不可用"
+        );
         return (
             axum::http::StatusCode::UNAUTHORIZED,
-            Json(topems_shared_core::response::error_value(
-                401,
-                "用户账号已被禁用",
-            )),
+            Json(topems_shared_core::response::error_value(401, message)),
         )
             .into_response();
     }
@@ -1026,6 +1034,7 @@ pub async fn refresh_token(
 
     let old_refresh_token_id: Uuid = row.get("refresh_token_id");
 
+    // tenant-system: refresh 在换发令牌前解析租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，吊销旧刷新令牌与写新令牌同事务
     let tx_result = state.pool.begin().await;
     let mut tx = match tx_result {
         Ok(tx) => tx,
@@ -1319,6 +1328,7 @@ pub async fn logout(
     };
 
     // 删除用户会话和刷新令牌
+    // tenant-system: logout 无 JWT，先按 core_tenant_users 解析租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，删会话+吊销刷新令牌同事务
     let mut tx = match state.pool.begin().await {
         Ok(tx) => tx,
         Err(e) => {
@@ -1405,7 +1415,7 @@ pub async fn logout(
         }
         Err(e) => {
             tracing::error!("Logout commit failed: {}", e);
-            Json(topems_shared_core::response::error_value(500, "登出失败")).into_response()
+            err_json(500, "登出失败")
         }
     }
 }
@@ -1416,21 +1426,23 @@ pub async fn logout(
     security(("BearerAuth" = [])),
     path = "/iam/auth/forgot-password",
     tag = "Core-IAM",
-    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "已受理（防枚举，不暴露邮箱是否存在）"),
+        (status = 400, description = "邮箱不能为空"),
+        (status = 500, description = "服务内部错误"),
+        (status = 503, description = "系统无管理员，无法受理密码重置"),
+    ),
 )]
 pub async fn forgot_password(
     State(state): State<crate::AppState>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let email = payload.get("email").and_then(|v| v.as_str()).unwrap_or("");
 
     tracing::info!("IAM auth forgot_password called for email: {}", email);
 
     if email.is_empty() {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "邮箱不能为空",
-        ));
+        return err_json(400, "邮箱不能为空");
     }
 
     // 邮件通道在 prod 不可用（SMTP 出站连接超时），改为站内通知管理员人工处置。
@@ -1460,19 +1472,13 @@ pub async fn forgot_password(
         Ok(c) => c,
         Err(e) => {
             tracing::error!("查询密码重置受理人失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
     if admin_count == 0 {
         tracing::error!("密码重置请求无法受理：系统未配置管理员");
-        return Json(topems_shared_core::response::error_value(
-            503,
-            "系统未配置密码重置受理人，请联系系统管理员",
-        ));
+        return err_json(503, "系统未配置密码重置受理人，请联系系统管理员");
     }
 
     // 查找用户（系统通道读）
@@ -1511,14 +1517,12 @@ pub async fn forgot_password(
                 "message": PASSWORD_RESET_ACK,
                 "data": null,
                 "code": 0
-            }));
+            }))
+            .into_response();
         }
         Err(e) => {
             tracing::error!("查询用户失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -1545,10 +1549,7 @@ pub async fn forgot_password(
         Ok(_) => tracing::debug!("Password reset token saved for user: {}", user.username),
         Err(e) => {
             tracing::error!("Failed to save password reset token: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -1592,10 +1593,7 @@ pub async fn forgot_password(
         ),
         Err(e) => {
             tracing::error!("Failed to notify admins for password reset: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -1605,6 +1603,7 @@ pub async fn forgot_password(
         "data": null,
         "code": 0
     }))
+    .into_response()
 }
 
 /// 重置密码
@@ -1613,12 +1612,16 @@ pub async fn forgot_password(
     security(("BearerAuth" = [])),
     path = "/api/core/iam/auth/reset-password",
     tag = "Core",
-    responses((status = 200, description = "OK"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "重置成功"),
+        (status = 400, description = "参数错误或令牌无效/过期"),
+        (status = 500, description = "服务内部错误"),
+    ),
 )]
 pub async fn reset_password(
     State(state): State<crate::AppState>,
     Json(payload): Json<serde_json::Value>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let reset_token = payload
         .get("reset_token")
         .and_then(|v| v.as_str())
@@ -1631,15 +1634,12 @@ pub async fn reset_password(
     tracing::info!("IAM auth reset_password called");
 
     if reset_token.is_empty() || new_password.is_empty() {
-        return Json(topems_shared_core::response::error_value(
-            400,
-            "重置令牌和新密码不能为空",
-        ));
+        return err_json(400, "重置令牌和新密码不能为空");
     }
 
     // 验证密码强度：与创建用户/改密/admin 工具同一实现
     if let Err(message) = validate_password_strength(new_password) {
-        return Json(topems_shared_core::response::error_value(400, &message));
+        return err_json(400, &message);
     }
 
     // 查询重置令牌（无 Claims：系统通道读）
@@ -1659,17 +1659,11 @@ pub async fn reset_password(
         Ok(Some(r)) => r,
         Ok(None) => {
             tracing::warn!("Invalid or expired password reset token");
-            return Json(topems_shared_core::response::error_value(
-                400,
-                "重置令牌无效或已过期",
-            ));
+            return err_json(400, "重置令牌无效或已过期");
         }
         Err(e) => {
             tracing::error!("查询重置令牌失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -1680,10 +1674,7 @@ pub async fn reset_password(
         Ok(h) => h,
         Err(e) => {
             tracing::error!("密码哈希失败: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -1692,10 +1683,7 @@ pub async fn reset_password(
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("Failed to start transaction: {}", e);
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     };
 
@@ -1710,10 +1698,7 @@ pub async fn reset_password(
         Err(e) => {
             tracing::error!("Failed to update password: {}", e);
             let _ = scope.rollback().await;
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "密码更新失败",
-            ));
+            return err_json(500, "密码更新失败");
         }
     }
 
@@ -1727,10 +1712,7 @@ pub async fn reset_password(
         Err(e) => {
             tracing::error!("Failed to delete password reset token: {}", e);
             let _ = scope.rollback().await;
-            return Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            ));
+            return err_json(500, "内部服务器错误");
         }
     }
 
@@ -1748,10 +1730,7 @@ pub async fn reset_password(
 
     if scope.commit().await.is_err() {
         tracing::error!("Failed to commit transaction");
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "内部服务器错误",
-        ));
+        return err_json(500, "内部服务器错误");
     }
 
     tracing::info!("Password reset successful for user_id: {}", user_id);
@@ -1762,6 +1741,7 @@ pub async fn reset_password(
         "data": null,
         "code": 0
     }))
+    .into_response()
 }
 
 #[utoipa::path(
@@ -1877,17 +1857,19 @@ struct SessionInfo {
     security(("BearerAuth" = [])),
     path = "/iam/auth/sessions",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /iam/auth/sessions"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "当前用户的有效会话列表"),
+        (status = 400, description = "令牌无效，无法解析用户"),
+        (status = 500, description = "获取会话列表失败"),
+    ),
 )]
 pub async fn list_sessions(
     State(state): State<crate::AppState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<serde_json::Value> {
+) -> Response {
     let Ok(user_id) = claims.user_id() else {
-        return Json(serde_json::json!({
-            "code": 400, "success": false, "data": null, "message": "无效的用户ID"
-        }));
+        return err_json(400, "无效的用户ID");
     };
     // RLS FORCE：会话行已绑定租户（追补后），读取须带租户上下文；从 JWT claims 取租户，
     // 缺失时 fallback 默认租户（与 login 同口径）
@@ -1896,13 +1878,12 @@ pub async fn list_sessions(
         .clone()
         .unwrap_or_else(|| "00000000-0000-0000-0000-000000000001".to_string());
     let rows = {
+        // tenant-system: 会话列表从 JWT claims 取租户（缺省回退默认租户）；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，只读
         let mut ctx_tx = match state.pool.begin().await {
             Ok(tx) => tx,
             Err(e) => {
                 tracing::error!("开启事务失败: {}", e);
-                return Json(serde_json::json!({
-                    "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-                }));
+                return err_json(500, "获取会话列表失败");
             }
         };
         if let Err(e) = sqlx::query(
@@ -1914,9 +1895,7 @@ pub async fn list_sessions(
         {
             tracing::error!("设置租户上下文失败: {}", e);
             let _ = ctx_tx.rollback().await;
-            return Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-            }));
+            return err_json(500, "获取会话列表失败");
         }
         let r = sqlx::query_as::<
             _,
@@ -1960,20 +1939,20 @@ pub async fn list_sessions(
         match token {
             Some(t) => {
                 let hash = hash_token(&t);
+                // tenant-system: 注销单个会话从 JWT claims 取租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，删会话+埋点同事务
                 let mut tx = match state.pool.begin().await {
                     Ok(tx) => tx,
-                    Err(_) => {
-                        return Json(serde_json::json!({
-                            "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-                        }))
-                    }
+                    Err(_) => return err_json(500, "获取会话列表失败"),
                 };
-                let _ = sqlx::query(
+                if let Err(e) = sqlx::query(
                     "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",
                 )
                 .bind(&tenant_ctx)
                 .execute(&mut *tx)
-                .await;
+                .await
+                {
+                    tracing::warn!(error = %e, "当前会话探测设置租户上下文失败，is_current 可能不准");
+                }
                 let r = match sqlx::query_scalar::<_, Uuid>(
                     "SELECT id FROM public.core_sessions \
                      WHERE token_hash = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL",
@@ -2014,12 +1993,11 @@ pub async fn list_sessions(
             Json(serde_json::json!({
                 "code": 200, "success": true, "data": data, "message": "获取会话列表成功"
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("获取会话列表失败: {}", e);
-            Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-            }))
+            err_json(500, "获取会话列表失败")
         }
     }
 }
@@ -2033,17 +2011,20 @@ pub async fn list_sessions(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "delete /iam/auth/sessions/{id}"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "会话已注销"),
+        (status = 400, description = "令牌无效，无法解析用户"),
+        (status = 404, description = "会话不存在或已注销"),
+        (status = 500, description = "注销会话失败"),
+    ),
 )]
 pub async fn delete_session(
     State(state): State<crate::AppState>,
     Extension(claims): Extension<Claims>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-) -> Json<serde_json::Value> {
+) -> Response {
     let Ok(user_id) = claims.user_id() else {
-        return Json(serde_json::json!({
-            "code": 400, "success": false, "data": null, "message": "无效的用户ID"
-        }));
+        return err_json(400, "无效的用户ID");
     };
     // RLS FORCE：会话行已绑定租户（追补后），写路径须带租户上下文；从 JWT claims 取租户
     let tenant_ctx = claims
@@ -2051,13 +2032,12 @@ pub async fn delete_session(
         .clone()
         .unwrap_or_else(|| "00000000-0000-0000-0000-000000000001".to_string());
     let result = {
+        // tenant-system: 吊销全部会话从 JWT claims 取租户；本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC，批量删会话同事务
         let mut ctx_tx = match state.pool.begin().await {
             Ok(tx) => tx,
             Err(e) => {
                 tracing::error!("开启事务失败: {}", e);
-                return Json(serde_json::json!({
-                    "code": 500, "success": false, "data": null, "message": "注销会话失败"
-                }));
+                return err_json(500, "注销会话失败");
             }
         };
         if let Err(e) = sqlx::query(
@@ -2069,9 +2049,7 @@ pub async fn delete_session(
         {
             tracing::error!("设置租户上下文失败: {}", e);
             let _ = ctx_tx.rollback().await;
-            return Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "注销会话失败"
-            }));
+            return err_json(500, "注销会话失败");
         }
         // 先记下该会话的 access token 哈希，便于本进程立即失效缓存
         let token_hash: Option<String> = sqlx::query_scalar(
@@ -2097,14 +2075,19 @@ pub async fn delete_session(
         .await;
 
         // 级联：该会话签发的 refresh token 一并吊销，避免换发新 access token 复活
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "UPDATE public.core_refresh_tokens SET revoked_at = NOW(), revoked_reason = 'session_revoked' \
              WHERE user_id = $1 AND session_id = $2 AND revoked_at IS NULL",
         )
         .bind(user_id)
         .bind(id)
         .execute(&mut *ctx_tx)
-        .await;
+        .await
+        {
+            tracing::error!("级联吊销 refresh token 失败: {}", e);
+            let _ = ctx_tx.rollback().await;
+            return err_json(500, "注销会话失败");
+        }
 
         if let Some(hash) = token_hash.as_deref() {
             topems_shared_auth::auth::invalidate_session_cache(hash);
@@ -2121,15 +2104,12 @@ pub async fn delete_session(
     match result {
         Ok(res) if res.rows_affected() > 0 => Json(serde_json::json!({
             "code": 200, "success": true, "data": null, "message": "会话已注销"
-        })),
-        Ok(_) => Json(serde_json::json!({
-            "code": 404, "success": false, "data": null, "message": "会话不存在或已注销"
-        })),
+        }))
+        .into_response(),
+        Ok(_) => err_json(404, "会话不存在或已注销"),
         Err(e) => {
             tracing::error!("注销会话失败: {}", e);
-            Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "注销会话失败"
-            }))
+            err_json(500, "注销会话失败")
         }
     }
 }
@@ -2146,26 +2126,27 @@ pub async fn delete_session(
     security(("BearerAuth" = [])),
     path = "/iam/auth/sessions/revoke-all",
     tag = "IAM-Auth",
-    responses((status = 200, description = "注销成功"), (status = 401, description = "未授权")),
+    responses(
+        (status = 200, description = "已注销其他会话，返回实际注销的会话与 refresh token 数"),
+        (status = 400, description = "令牌无效，无法解析用户"),
+        (status = 401, description = "缺少认证令牌"),
+        (status = 500, description = "注销其他会话失败"),
+    ),
 )]
 pub async fn revoke_all_sessions(
     State(state): State<crate::AppState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
-) -> Json<serde_json::Value> {
+) -> Response {
     let Ok(user_id) = claims.user_id() else {
-        return Json(serde_json::json!({
-            "code": 400, "success": false, "data": null, "message": "无效的用户ID"
-        }));
+        return err_json(400, "无效的用户ID");
     };
     let Some(raw_token) = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|h| h.to_str().ok())
         .map(|h| h.strip_prefix("Bearer ").unwrap_or(h).to_string())
     else {
-        return Json(serde_json::json!({
-            "code": 401, "success": false, "data": null, "message": "未授权：缺少认证令牌"
-        }));
+        return err_json(401, "未授权：缺少认证令牌");
     };
     let current_hash = hash_token(&raw_token);
     let tenant_ctx = claims
@@ -2174,6 +2155,7 @@ pub async fn revoke_all_sessions(
         .unwrap_or_else(|| DEFAULT_TENANT_ID.to_string());
 
     let result: Result<(Option<Uuid>, u64, u64), sqlx::Error> = async {
+        // tenant-system: 同 revoke_all_sessions：本事务内 set_config('app.tenant_id' / app.rls_system) 显式设 GUC 后再写核心会话表
         let mut tx = state.pool.begin().await?;
         sqlx::query(
             "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",
@@ -2233,12 +2215,11 @@ pub async fn revoke_all_sessions(
                 },
                 "message": "已注销其他会话"
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("注销其他会话失败: {}", e);
-            Json(serde_json::json!({
-                "code": 500, "success": false, "data": null, "message": "注销其他会话失败"
-            }))
+            err_json(500, "注销其他会话失败")
         }
     }
 }
@@ -2296,7 +2277,7 @@ pub async fn get_security_settings() -> Json<serde_json::Value> {
 struct MembershipRow {
     id: Uuid,
     tenant_id: Uuid,
-    status: String,
+    status: Option<String>,
     deleted_at: Option<chrono::DateTime<chrono::Utc>>,
     created_at: Option<chrono::DateTime<chrono::Utc>>,
 }
@@ -2314,7 +2295,7 @@ fn pick_membership_tenant(rows: Vec<MembershipRow>) -> Option<Uuid> {
     use std::cmp::Ordering;
 
     rows.into_iter()
-        .filter(|r| r.status == "active" && r.deleted_at.is_none())
+        .filter(|r| r.status.as_deref() == Some("active") && r.deleted_at.is_none())
         .min_by(|a, b| {
             match (a.created_at, b.created_at) {
                 (Some(x), Some(y)) => x.cmp(&y),
@@ -2394,7 +2375,7 @@ mod membership_tests {
         MembershipRow {
             id: Uuid::from_u128(id),
             tenant_id: Uuid::from_u128(tenant),
-            status: status.to_string(),
+            status: Some(status.to_string()),
             deleted_at: deleted.then(|| {
                 chrono::DateTime::<chrono::Utc>::from_timestamp(secs + 1_000, 0).unwrap_or_default()
             }),
@@ -2488,6 +2469,29 @@ pub fn verify_password(password: &str, password_hash: &str) -> bool {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_refresh_user_allowed_active_not_deleted() {
+        assert!(refresh_user_is_allowed(true, None));
+    }
+
+    #[test]
+    fn test_refresh_user_allowed_soft_deleted_rejected() {
+        // 软删用户即使 status 仍为 active（历史数据口径）也不得换发新 token。
+        let deleted_at = Some(chrono::Utc::now());
+        assert!(!refresh_user_is_allowed(true, deleted_at));
+    }
+
+    #[test]
+    fn test_refresh_user_allowed_disabled_rejected() {
+        assert!(!refresh_user_is_allowed(false, None));
+    }
+
+    #[test]
+    fn test_refresh_user_allowed_disabled_and_deleted_rejected() {
+        let deleted_at = Some(chrono::Utc::now());
+        assert!(!refresh_user_is_allowed(false, deleted_at));
+    }
 
     #[test]
     fn test_hash_token_deterministic() {

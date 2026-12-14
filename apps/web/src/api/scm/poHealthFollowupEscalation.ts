@@ -8,7 +8,8 @@ import type { ApiResponse } from '../client';
 export interface EscalationCandidate {
   followupId: string;
   title: string;
-  ownerName: string;
+  /** 责任人姓名；数据缺失时为 null。 */
+  ownerName: string | null;
   dueDate: string;
   daysPast: number;
   tier: string;
@@ -19,7 +20,8 @@ export interface EscalationCandidate {
 export interface EscalationRow {
   id: string;
   title: string;
-  ownerName: string;
+  /** 责任人姓名；数据缺失时为 null。 */
+  ownerName: string | null;
   dueDate: string | null;
   daysPast: number | null;
   tier: string;

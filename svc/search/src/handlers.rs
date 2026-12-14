@@ -509,6 +509,33 @@ pub(crate) async fn search_all(
     results.into_iter().take(limit as usize).collect()
 }
 
+/// 尾斜杠别名：`GET /api/search/`（axum 严格匹配，前端带斜杠调用需要独立挂载）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["search:query:read"])),
+    path = "/api/search/",
+    tag = "fulltext",
+    params(
+        ("keyword" = String, Query, description = "搜索关键词"),
+        ("page" = Option<i64>, Query, description = "页码（默认 1）"),
+        ("page_size" = Option<i64>, Query, description = "每页数量（默认 20，最大 100）"),
+        ("modules" = Option<Vec<String>>, Query, description = "限定搜索模块列表，如 user/customer/order/document"),
+    ),
+    responses(
+        (status = 200, description = "搜索结果（尾斜杠别名，语义同 /api/search）"),
+        (status = 400, description = "搜索关键词为空"),
+        (status = 500, description = "服务内部错误"),
+    ),
+)]
+pub async fn search_trailing_slash_handler(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(req): Query<SearchRequest>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<SearchResponse> {
+    search_handler(State(db), Extension(txn_arc), Query(req), Extension(claims)).await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["search:query:read"])),
@@ -641,18 +668,21 @@ pub async fn search_handler(
             return;
         };
         // 1) 用户级：ON CONFLICT DO UPDATE 刷新 searched_at
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "INSERT INTO public.search_recent (user_id, keyword, searched_at) VALUES ($1, $2, now()) \
              ON CONFLICT (user_id, keyword) DO UPDATE SET searched_at = now()",
         )
         .bind(recent_user_id)
         .bind(recent_keyword.as_str())
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::warn!(error = %e, "最近搜索写入失败（后台 fire-and-forget）");
+        }
 
         // 2) 聚合级：append-only，无去重（suggestions 侧 GROUP BY 自行聚合）
         // duration_ms 记服务端处理耗时（毫秒整数）；created_at 用列默认值 CURRENT_TIMESTAMP
-        let _ = sqlx::query(
+        if let Err(e) = sqlx::query(
             "INSERT INTO public.search_logs (tenant_id, user_id, query, result_count, duration_ms) \
              VALUES ($1, $2, $3, $4, $5)",
         )
@@ -661,9 +691,14 @@ pub async fn search_handler(
         .bind(i32::try_from(total_count).unwrap_or(i32::MAX))
         .bind(elapsed_ms)
         .execute(&mut scope)
-        .await;
+        .await
+        {
+            tracing::warn!(error = %e, "搜索日志写入失败（后台 fire-and-forget）");
+        }
 
-        let _ = scope.commit().await;
+        if let Err(e) = scope.commit().await {
+            tracing::warn!(error = %e, "最近搜索后台事务提交失败");
+        }
     });
 
     api_success(SearchResponse {
@@ -756,6 +791,13 @@ pub(crate) async fn suggest_terms(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["search:read"])),
+    path = "/api/search/suggestions",
+    tag = "search",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn suggestions_handler(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -824,6 +866,7 @@ pub async fn list_recent(
     tag = "fulltext",
     responses(
         (status = 200, description = "清空当前用户最近搜索"),
+        (status = 500, description = "清空失败（作用域/删除/提交异常）"),
     ),
 )]
 pub async fn clear_recent(
@@ -834,15 +877,27 @@ pub async fn clear_recent(
     let user_id: Uuid = claims.sub.parse().unwrap_or_else(|_| Uuid::nil());
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
-        return api_success("cleared".to_string());
+        tracing::error!("RLS 事务中间件未注入");
+        return ApiResponse::server_error("清空最近搜索失败");
     };
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return api_success("cleared".to_string());
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!(error = %e, "清空最近搜索作用域创建失败");
+            return ApiResponse::server_error("清空最近搜索失败");
+        }
     };
-    let _ = sqlx::query("DELETE FROM public.search_recent WHERE user_id = $1")
+    if let Err(e) = sqlx::query("DELETE FROM public.search_recent WHERE user_id = $1")
         .bind(user_id)
         .execute(&mut scope)
-        .await;
-    let _ = scope.commit().await;
+        .await
+    {
+        tracing::error!(error = %e, "清空最近搜索删除失败");
+        // 就地中止：取回并丢弃请求事务（drop 即 ROLLBACK），不让 5xx 把它带到
+        // 中间件的回滚分支，避免「删了又回滚」看起来像一次成功的清理。
+        drop(scope);
+        guard.take();
+        return ApiResponse::server_error("清空最近搜索失败");
+    }
     api_success("cleared".to_string())
 }

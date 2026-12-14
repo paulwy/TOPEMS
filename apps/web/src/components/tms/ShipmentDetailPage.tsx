@@ -10,6 +10,7 @@ import { useParams } from 'react-router-dom';
 import { Box, Grid, Paper, Typography } from '@mui/material';
 import { shipmentApi } from '@/api/tms';
 import type { Shipment } from '@/api/tms/types';
+import { useNotificationStore } from '@/store';
 import { StatusBadge } from '@/components/tms/StatusBadge';
 import { FSMActionButtons } from '@/components/tms/FSMActionButtons';
 import { DetailPageTemplate } from '@/components/templates';
@@ -24,6 +25,8 @@ export default function ShipmentDetailPage() {
   const [shipment, setShipment] = useState<Shipment | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const addNotification = useNotificationStore((state) => state.addNotification);
 
   useEffect(() => {
     if (!id) return;
@@ -41,9 +44,42 @@ export default function ShipmentDetailPage() {
       .finally(() => setLoading(false));
   }, [id, t]);
 
-  const handleAction = (targetStatus: string, requiresApproval: boolean) => {
-    void targetStatus;
-    void requiresApproval;
+  const handleAction = async (targetStatus: string, requiresApproval: boolean) => {
+    if (!shipment || busy) return;
+    // 运单的状态转换由专用端点承担（POST /shipments/{id}/dispatch|arrive|cancel），
+    // PUT /shipments/{id} 不写 status。审批类（pending→in_transit）与「提交审批」（draft→pending）
+    // 需要 operator/审批人语义，详情页不代办，只提示走审批入口。
+    if (requiresApproval || targetStatus === 'pending') {
+      addNotification({ type: 'info', message: t('tms.fsm_action.approval_required') });
+      return;
+    }
+    const action =
+      targetStatus === 'delivered'
+        ? shipmentApi.arrive
+        : targetStatus === 'cancelled'
+          ? shipmentApi.cancel
+          : null;
+    if (!action) {
+      addNotification({ type: 'info', message: t('tms.fsm_action.approval_required') });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await action(shipment.id);
+      if (res.success && res.data) {
+        setShipment(res.data);
+        addNotification({ type: 'success', message: t('tms.fsm_action.updated') });
+      } else {
+        addNotification({
+          type: 'error',
+          message: res.message || t('tms.fsm_action.update_failed'),
+        });
+      }
+    } catch {
+      addNotification({ type: 'error', message: t('tms.fsm_action.update_failed') });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const headerContent = shipment ? (
@@ -184,6 +220,7 @@ export default function ShipmentDetailPage() {
               fsm='shipment'
               currentStatus={shipment.status ?? 'draft'}
               onAction={handleAction}
+              disabled={busy}
             />
           ),
         },

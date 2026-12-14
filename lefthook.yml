@@ -20,11 +20,29 @@ pre-commit:
       tags: shellcheck
       run: bash scripts/ci/check-shellcheck.sh --changed-only
 
+    # [Gate GITMIRROR] workflow 里禁止把 github.com 改写到镜像站（K45）。
+    # 只扫 .github/ 暂存变更，零依赖（纯 python）；判据按形态不按域名，
+    # 因为历史上 ghfast.top 挂掉后有人换成 ghproxy.net，写死域名等于每换一次再改一次规则。
+    git-mirror-env:
+      tags: config network
+      run: python3 scripts/ci/check-no-git-mirror-env.py --changed-only
+
     # [Gate BP] bash 变量后紧跟中文标点：set -u 下标点字节会被并入变量名，
     # 真实失败原因被掩盖成 unbound variable；shellcheck 不覆盖这一类。
     bash-var-cjk-punct:
       tags: shellcheck
       run: python3 scripts/ci/check-bash-var-cjk-punct.py --changed-only
+
+    # [Gate CARGO-FMT-STAGED] 逐文件 rustfmt 硬门禁（2026-12-09）
+    # 背景：pre-push 的 cargo-fmt-check 已硬拦，但它只在 push 时按 crate 扫；一批 nullable
+    # 收口用 --no-verify 推入时整条链路被绕过，格式违规直接沉淀进 main（#1091/#1095 两轮才收口完）。
+    # 判据与 cargo fmt --check -p <crate> 同源：同一个 rustfmt 二进制、同一个 edition
+    # （读 Cargo.toml [workspace.package] edition）、同一份配置，不会出现「commit 拦了 push 放行」。
+    # 成本：只扫暂存 .rs，逐文件 rustfmt --check，几十毫秒/文件；无 .rs 暂存秒级 SKIP。
+    # 失败即断 commit（硬门禁，无 || true），修法输出 cargo fmt --all。
+    cargo-fmt-staged:
+      tags: rust fmt
+      run: bash scripts/ci/check-cargo-fmt-staged.sh
 
     # [Gate UT] 身份表错位回归防线（2026-11-26 事故）：
     # 身份权威表是 iam.users；public.core_users 自 2026-10-28 收敛后废弃。
@@ -87,9 +105,21 @@ pre-commit:
     menu-consistency:
       tags: database frontend menu
       run: |
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)
+        # merge commit 上暂存区含整批上游文件，会把上游菜单改动当本次新增。
+        # 口径见 scripts/ci/diff-base.sh：有 MERGE_HEAD 时只取本分支自有改动。
+        STAGED=$(bash scripts/ci/diff-base.sh | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)
         [ -z "$STAGED" ] && exit 0
         python3 scripts/audit_menu_consistency.py --gate
+
+    # [Gate CMT] core_menus 全局租户键（2026-12-08）：
+    # 全局菜单/组的 tenant_id 必须是 NULL。20261208400000_menu_backfill_orphan_fe 用
+    # 零 UUID 当全局租户去 JOIN core_menu_groups，命中 0 行——迁移 success、账本有记录，
+    # 菜单却一条没写（orphan_FE 照旧）；同类形态 20261101120000 已发生过一次。
+    # 存量只读基线，新增/改动迁移命中即拦。
+    core-menu-tenant:
+      tags: database migrations menu
+      glob: 'database/migrations/**'
+      run: node scripts/ci/check-core-menu-tenant.mjs --gate
 
     # [Gate A] Frontend lint (eslint + prettier)
     frontend-lint:
@@ -164,7 +194,8 @@ pre-commit:
         #    的 exit 0 吞掉，等于每次白跑 5 分钟却从不阻断。现在显式 `|| exit 1`。
         # 2) 触发面从「任意 svc/*.rs」收紧到「路由挂载/注解/spec/工具」：live 路由只随
         #    挂载点变化，普通 handler 改动不再每次都付 route-graph AST 的 5 分钟。
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/openapi|^scripts/openapi/|^scripts/ci/check-openapi|^scripts/dev/extract-live-routes\.py$|^tools/route-graph/' || true)
+        # 同上：merge commit 只按本分支自有改动触发（上游路由漂移属基线债，见 commit 正文）。
+        STAGED=$(bash scripts/ci/diff-base.sh | grep -E           '^svc/.*/src/(openapi|routes)\.rs$|^svc/.*/src/(main|embedded)\.rs$|^svc/.*/src/bin/.*\.rs$|^svc/.*/src/(modules/)?mod\.rs$|^svc/.*/src/.*/mod\.rs$|^docs/api/openapi|^scripts/openapi/|^scripts/ci/check-openapi|^scripts/dev/extract-live-routes\.py$|^tools/route-graph/' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-openapi-coverage.cjs || exit 1
         node scripts/ci/check-openapi-aggregated.cjs --allow-missing || exit 1
@@ -570,6 +601,13 @@ pre-commit:
       tags: database security config
       run: bash scripts/ci/check-no-prod-dsn-defaults.sh
 
+    # [Gate NVP] node-version 必须写精确版本，禁主版本别名（'20'/'22'/'lts/*'）
+    # 别名要先查 manifest 才能解析；池上共享出口 IP 会打满 GitHub API 配额，
+    # 拉不到 manifest 时别名直接红（run 48263632458 实跑，见 #1156）。
+    node-version-pinned:
+      tags: ci config
+      run: python3 scripts/ci/check-node-version-pin.py
+
     # [Gate PASSWD] 硬编码管理员/默认口令常量扫描（代码/配置，测试夹具与文档除外）
     hardcoded-passwords:
       tags: security secrets
@@ -901,6 +939,16 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-allowlist-integrity.mjs --changed-only --gate
 
+    # [Gate CPN] cargo -p 包名必须存在于 workspace（2026-12-12）。
+    # 起因：preflight 按目录名拼 `-p unified-core`，真实包名是 `topems-unified-core`，
+    # 整条预检报「package ID specification `unified-core` did not match any packages」，
+    # 把真实编译结论（少个逗号）埋在工具错误里。
+    # 判据只认字面量；`$p` / `${pkg}` / `<pkg>` 这类动态写法跳过；包名集合读各 Cargo.toml。
+    cargo-pkg-names:
+      tags: ci rust
+      glob: '{scripts/**/*.sh,scripts/**/*.py,scripts/**/*.cjs,scripts/**/*.mjs,lefthook.yml,.github/workflows/*.yml}'
+      run: python3 scripts/ci/check-cargo-pkg-names.py
+
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争
   # 导致随机失败（曾实测 cargo-test-workspace 并行失败、串行全绿）。
@@ -972,6 +1020,18 @@ pre-push:
           exit 0
         fi
         python3 scripts/audit_migration_state.py --gate
+
+    # [Gate BOOTSTRAP-SCHEMA] anchor 基线里的 schema 必须由 bootstrap_schemas.sql 创建。
+    # CI 建库路径（baseline + forward）会剥掉基线 dump 的 CREATE SCHEMA 行，schema 只能
+    # 由 bootstrap 创建；下线某 schema 时若「迁移里 DROP、同时把 bootstrap 行也删掉」，
+    # 而锚点快照还没前移过该迁移，灌快照会在该 schema 第一条 DDL 上报 does not exist。
+    # 2026-12-12 的 plugin_finance 就是这样把 main 的 DB integration tests 打红的：
+    # 本地 drill 恢复快照不剥 CREATE SCHEMA，看不出来，必须有这条静态判据兜住。
+    # 纯静态（只读 anchors.json + 基线 gz + bootstrap），无 DSN 也跑，不 SKIP。
+    bootstrap-schema-coverage:
+      tags: database migrations
+      glob: '{database/scripts/bootstrap_schemas.sql,database/baseline/**,database/migrations/**,scripts/db/check-bootstrap-schema-coverage.py}'
+      run: python3 scripts/db/check-bootstrap-schema-coverage.py
 
     # [Gate PERM-3WAY-DB] 权限码对账连库版：以 public.core_permissions 为权威，顺带校验菜单权限。
     # 无 DSN 时 SKIP+WARN（与 menu-db-verify 口径一致），有 DSN 但存在 BE 引用缺失码即阻断。
@@ -1148,7 +1208,16 @@ pre-push:
     status-dead-columns:
       tags: database
       glob: '{docs/database/status-evidence-2026-11-30.json,scripts/gen-status-dead-column-report.py,svc/**,apps/web/src/api/**}'
-      run: python3 scripts/gen-status-dead-column-report.py --check
+      # 目标库必须已到仓库迁移 head，否则脚本按 rc=2 拒绝判定（旧库比对没有意义）。
+      # 默认库是 topems_prod 快照，长期落后 head，钩子里直接跑必然 rc=2；
+      # 允许在 .env 里写 STATUS_DEAD_COLUMNS_DSN="dbname=<已到 head 的库>" 指到链尾镜像，
+      # 免得每次推送都要手动 export（与 status-legacy-schema 读 .env 的做法一致）。
+      run: |
+        if [ -z "$STATUS_DEAD_COLUMNS_DSN" ] && [ -f .env ]; then
+          STATUS_DEAD_COLUMNS_DSN="$(sed -n 's/^STATUS_DEAD_COLUMNS_DSN=//p' .env | head -1 | tr -d '\042\047\r')"
+          export STATUS_DEAD_COLUMNS_DSN
+        fi
+        python3 scripts/gen-status-dead-column-report.py --check
 
     # [Gate LEGACY-SCHEMA] 归档区看门狗：_deprecated_* 表必须 0 行（只许读），
     # 空 plugin_* schema 不许再长出来，lims 非 qa_ 表必须在白名单里。
@@ -1187,11 +1256,24 @@ pre-push:
     # 先冻结现状防止继续扩散；业务确认词表后用 --write-report 重刷基线。
     status-vocab:
       tags: frontend database
-      glob: '{apps/web/src/**,svc/**/*.rs,scripts/audit-status-vocabulary.mjs,scripts/ci/status-vocabulary-baseline.json}'
+      glob: '{apps/web/src/**,svc/**/*.rs,scripts/audit-status-vocabulary.mjs,scripts/ci/status-vocabulary-baseline.json,scripts/ci/status-vocab-notes.json,docs/database/status-vocabulary-candidates.md}'
       run: |
-        if node scripts/audit-status-vocabulary.mjs --gate; then exit 0; fi
-        echo "处置：先核实来源（grep 使用点或迁移 COMMENT ON TABLE），确认后 bash scripts/ci/regen-assets.sh vocab --write 重写基线" >&2
+        if node scripts/audit-status-vocabulary.mjs --gate && node scripts/audit-status-vocabulary.mjs --check; then
+          exit 0
+        fi
+        echo "处置：gate 拦未登记新值→先核实来源（grep 使用点或迁移 COMMENT ON TABLE），确认后 regen-assets.sh vocab --write；check 拦值集/note/value_count 过期→同命令刷新（samples 行号、occurrences/count 命中次数不参与判定）；人工 note 改 scripts/ci/status-vocab-notes.json" >&2
         exit 1
+
+    # [Gate STATUS-PROVENANCE] 前端状态值的「出处」校验：status-vocab 只保证值不出基线，
+    # 基线本身是照代码冻结的——页面新写一个后端永不产生的值，补进基线就绿了。
+    # 本门禁把每个前端值到后端真源查一遍：同域服务 svc/<domain>（别名见脚本 DOMAIN_ALIAS）
+    # 或库内 CHECK 值集 → 放行；全仓后端词表/共享基元出现过 → 放行；其余必须登在
+    # scripts/ci/status-provenance-allowlist.json 并写明类别与理由，否则 FAIL。
+    # 白名单手维护、没有自动写入：真业务值补后端，前端瞬时态才登记。
+    status-provenance:
+      tags: frontend
+      glob: '{apps/web/src/**,svc/**/*.rs,docs/database/status-check-catalog.json,packages/shared-types/src/status-vocabulary.ts,scripts/audit-status-vocabulary.mjs,scripts/ci/check-status-provenance.mjs,scripts/ci/status-provenance-allowlist.json}'
+      run: node scripts/ci/check-status-provenance.mjs --gate
 
     # [Gate SHADOW] 影子副本复活检测（B2/B3）：权威表在 X schema，禁止在 Y schema
     # 再出现同名空副本（search_path 排序不对时写入会落到副本，请求成功但数据无人读）。
@@ -1221,7 +1303,10 @@ pre-push:
         fi
         DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"
         if [ -z "$DSN" ] && [ -f .env ]; then DSN="$(sed -nE 's/^DATABASE_URL=(.*)/\1/p' .env | head -1)"; fi
-        python3 scripts/audit-rls-coverage.py --dsn "${DSN:-dbname=topems_prod}" --gate
+        # --no-report：本机 DSN 常指向 dev，跑门禁不应顺手重写标着 prod 的
+        # docs/database/rls-coverage-2026-11-30.md（曾把 dev 数字写进 prod 快照）。
+        # 快照要更新就手工：python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod"
+        python3 scripts/audit-rls-coverage.py --dsn "${DSN:-dbname=topems_prod}" --gate --no-report
 
     # [Gate DOCKER-CTX] Docker 构建上下文 vs Cargo patch 路径（<0.1s）
     # 事故：Cargo.toml [patch.crates-io] rsa = { path = "vendor/rsa" }（Marvin 私有补丁）
@@ -1340,6 +1425,20 @@ pre-push:
         echo "处置：bash scripts/ci/regen-assets.sh --write（自动补登漏登记的前向补丁，随后人工补 effect/destructive_scan）" >&2
         exit 1
 
+    # [2026-12-09 NEW Gate] module-service-map 漂移：全量比对、无 glob、不受暂存路径限制。
+    # 历史：pre-commit 的 module-service-map 只在「前端 api/模块目录 / services.yaml /
+    # 迁移」等路径变更时触发，svc/ 下的路由批量下线（A/B/C 档）不命中那条正则，
+    # 于是映射过期一路合进 main（#908/#914/#915/#918 连续把 bi/pm/report 留旧）。
+    # 成本：node 读仓库内文件，秒级；修复：
+    #   node scripts/generate-module-service-map.mjs --write
+    #   git add config/module-service-map.yaml docs/architecture/module-service-map.md
+    module-service-map-drift:
+      tags: architecture
+      run: |
+        if node scripts/generate-module-service-map.mjs --check; then exit 0; fi
+        echo "处置：node scripts/generate-module-service-map.mjs --write && git add config/module-service-map.yaml docs/architecture/module-service-map.md" >&2
+        exit 1
+
     # [2026-11-06 NEW Gate INSERT] 迁移 INSERT 列序/列数静态防线：
     # 历史事故：20261107000011 的 VALUES 行实际为 (code, resource, action, name, level)，
     #           但派生表别名声明为 (code, name, resource, action, level)，写入后
@@ -1368,10 +1467,12 @@ pre-push:
       tags: rust check
       run: bash scripts/ci/check-stale-base.sh && bash scripts/ci/run-cargo-changed.sh check
 
-    # [V232-P3 Gate J → 2026-12-06 改增量] cargo fmt — 增量模式，与 check/clippy 同口径：
+    # [V232-P3 Gate J → 2026-12-06 改增量，2026-12-09 明确为硬门禁] cargo fmt — 增量模式：
     # 无 .rs 变更秒级跳过；变更 crate 跑 `cargo fmt --check -p <pkg>`；WORKSPACE 归属全量兜底。
+    # **硬门禁**：rc 原样透传（脚本 `exit $?`），失败即中断 push，不存在 `|| true` 降级。
     # 全仓 fmt 兜底由 CI rust-lint job（ci.yml `cargo fmt --check --all`）承担；本地 push 链路
-    # 不再被 main 存量排版债连带拦截。全仓手动复核：bash scripts/ci/check-cargo-fmt.sh
+    # 不再被 main 存量排版债连带拦截。commit 时的逐文件硬门禁见 pre-commit `cargo-fmt-staged`。
+    # 全仓手动复核：bash scripts/ci/check-cargo-fmt.sh
     cargo-fmt-check:
       tags: rust fmt
       run: bash scripts/ci/run-cargo-changed.sh fmt

@@ -314,6 +314,7 @@ pub async fn delete_announcement(
     }
 }
 
+// gate: admin-only
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["portal:admin"])),

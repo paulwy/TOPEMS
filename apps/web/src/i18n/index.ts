@@ -531,7 +531,19 @@ export function resolveNamespacesForPath(pathname: string): string[] {
     const clean = seg.replace(/[^a-zA-Z0-9_-]/g, '').toLowerCase();
     if (!clean) continue;
     const mapped = SEGMENT_TO_NS[clean];
-    if (mapped) result.add(mapped);
+    if (mapped) {
+      result.add(mapped);
+      continue;
+    }
+    // 复合段（voucher-management、production-orders…）整段匹配不上时，按连字符/下划线
+    // 拆词再匹配一次。否则 /erp/voucher-management 这类路由永远不会预载 finance 命名空间，
+    // 页面会把 finance.voucher.k2、finance.finance_voucher_page_index.e7 这些原始 key 直接显示出来
+    // （2026-12-11 生产实测：同页 /finance/vouchers 正常，/erp/voucher-management 整片裸 key）。
+    for (const token of clean.split(/[-_]+/)) {
+      if (!token) continue;
+      const tokenNs = SEGMENT_TO_NS[token];
+      if (tokenNs) result.add(tokenNs);
+    }
   }
 
   // 2. 所有业务页面一般都依赖 components/templates/schemas/framework 层

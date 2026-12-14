@@ -71,6 +71,10 @@ paths = [
   # 占位符由下方 regexes 规则豁免，不再靠路径放行。
   '''(^|/)\.env$''',
   '''tests/e2e/storageState\.json''',
+  # 临时截图/抓包目录：2026-12-07 曾误提交 .shots/jwt.txt（一个本地调试用 JWT）。
+  # 该目录随后在 #620 加入 gitignore 并从索引移除，现存历史无法回溯清除；
+  # 若该 token 仍有效，按泄露处理（吊销/轮换），此豁免只用于让门禁不再重复报同一条存量。
+  '''^\.shots/''',
   '''playwright-report/''',
   '''test-results/''',
   '''\.rustc_info\.json''',
@@ -117,4 +121,14 @@ regexes = [
   '''dGhlIHNhbXBsZSBub25jZQ==''',
   '''CHANGE_ME_DEPLOY_SEC[^']*''',
   '''topems_ai_secret''',
+  # ── 代码常量被默认 generic-api-key 误捕（2026-12-08 补） ──
+  # i18n 路由/标签键常量：titleKey / labelKey 的 `finance.nav.xxx` 形态
+  '''(?i)^[a-z0-9_]+\.nav\.[a-z0-9._-]+$''',
+  # 主题色 token：token: 'secondary.100'
+  '''(?i)^(primary|secondary|neutral|error|warning|info|success)\.[0-9]{2,3}$''',
+  # actions/cache 前缀键：prefix-key: "cargo-deny-nightly-2026-07-01"
+  '''(?i)^cargo-deny-nightly-\d{4}-\d{2}-\d{2}$''',
+  # 代码内写死的开发默认 JWT 口令（长度合规但非生产密钥，生产由 env 覆盖）
+  '''(?i)^topems-jwt-secret-key-must-be-at-least-32-characters.+$''',
+  '''^this-is-a-very-long-secret-key-at-least-32-chars$''',
 ]

@@ -89,12 +89,12 @@ pub struct AutomationRun {
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct AutomationVariable {
     pub id: Uuid,
-    pub tenant_id: Uuid,
+    pub tenant_id: Option<Uuid>,
     pub key: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
     pub description: Option<String>,
-    pub scope: String,
+    pub scope: Option<String>,
     pub rule_id: Option<Uuid>,
     pub is_secret: bool,
     pub created_by: Option<Uuid>,
@@ -807,12 +807,15 @@ pub async fn trigger_rule(
 
     match run {
         Ok((run_id,)) => {
-            let _ = sqlx::query(
+            if let Err(e) = sqlx::query(
                 "UPDATE public.automation_rules SET run_count = run_count + 1, last_run_at = NOW() WHERE id = $1",
             )
             .bind(id)
             .execute(&mut rls_scope)
-            .await;
+            .await
+            {
+                tracing::warn!(error = %e, rule_id = %id, "规则触发计数更新失败（不影响本次触发）");
+            }
 
             ApiResponse::success(
                 serde_json::json!({"run_id": run_id.to_string()}),

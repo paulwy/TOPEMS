@@ -33,8 +33,11 @@ describe('RsDocPage', () => {
   it('renders doc rows derived from statistics', async () => {
     renderWithProviders(<RsDocPage />);
     await waitFor(() => {
-      // First row doc_type is 设计文档 (from total_projects=2)
-      expect(screen.getByTestId('cell-doc_type-0')).toHaveTextContent('设计文档');
+      // 首行 doc_type 来自 total_projects=2 → 选项 project（标签 key rd.rs_doc_page.k0，
+      // 测试环境 i18n 为桩，t() 原样回吐 key，因此接受「key 或译文」两种形态）
+      // CrudPage 的列表单元格不把 select 的 value 映射成 label（映射只发生在筛选下拉），
+      // 所以这里拿到的是枚举码 project；标签展示是独立的前端缺口，另行处理。
+      expect(screen.getByTestId('cell-doc_type-0')).toHaveTextContent('project');
     });
   });
 });

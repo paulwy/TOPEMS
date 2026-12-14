@@ -92,6 +92,10 @@ pub struct SessionInfoResponse {
     pub module: String,
     pub user_id: String,
     pub message_count: usize,
+    /// 选中记录（core.ai_conversations.selected_records，jsonb 原样回传）
+    pub selected_records: serde_json::Value,
+    /// 上下文数据（core.ai_conversations.context_data，jsonb 原样回传）
+    pub context_data: serde_json::Value,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -288,12 +292,15 @@ pub async fn create_session(
                     .into_response();
             }
         };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
     let session_id = row.0.to_string();
 
-    // 同步内存 manager（LLM 处理链仍用内存上下文，send_message 路径兼容）
     {
         let manager = state.session_manager.read().await;
+        // `create_session` 返回上下文对象（不是 Result），无失败分支，丢弃的是返回值本身
         let _ = manager.create_session(&user_id, &tenant_uuid.to_string(), business_module);
     }
 
@@ -373,17 +380,22 @@ pub async fn get_session(
             String,
             String,
             i32,
+            serde_json::Value,
+            serde_json::Value,
             chrono::DateTime<chrono::Utc>,
             chrono::DateTime<chrono::Utc>,
         ),
     >(
-        "SELECT module, user_id, jsonb_array_length(messages), created_at, updated_at
+        "SELECT module, user_id, jsonb_array_length(messages), selected_records, context_data,
+                created_at, updated_at
          FROM core.ai_conversations WHERE id = $1 AND deleted_at IS NULL",
     )
     .bind(sid)
     .fetch_optional(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
     let row = match row_row {
         Ok(r) => r,
         Err(e) => {
@@ -400,13 +412,23 @@ pub async fn get_session(
     };
 
     match row {
-        Some((module, user_id, msg_count, created_at, updated_at)) => (
+        Some((
+            module,
+            user_id,
+            msg_count,
+            selected_records,
+            context_data,
+            created_at,
+            updated_at,
+        )) => (
             StatusCode::OK,
             Json(SessionInfoResponse {
                 session_id,
                 module,
                 user_id,
                 message_count: usize::try_from(msg_count).unwrap_or(usize::MAX),
+                selected_records,
+                context_data,
                 created_at,
                 updated_at,
             }),
@@ -457,7 +479,10 @@ pub async fn delete_session(
     .await
     .map(|r| r.rows_affected())
     .unwrap_or(0);
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
     // 幂等删除：会话不存在也视为成功（契约 smoke 对假 id 期望 2xx）
     if affected > 0 {
         StatusCode::NO_CONTENT.into_response()
@@ -583,7 +608,10 @@ pub async fn update_selected_records(
         .await
         .map(|r| r.rows_affected())
         .unwrap_or(0);
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
     if affected > 0 {
         (
             StatusCode::OK,
@@ -655,7 +683,10 @@ pub async fn set_context_data(
         .await
         .map(|r| r.rows_affected())
         .unwrap_or(0);
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
     if affected > 0 {
         (
             StatusCode::OK,
@@ -703,7 +734,9 @@ pub async fn list_active_sessions(
                 )
                 .fetch_one(&mut scope)
                 .await;
-                let _ = scope.commit().await;
+                if let Err(e) = scope.commit().await {
+                    tracing::warn!(error = %e, "读事务提交失败");
+                }
                 match total_row {
                     Ok(v) => v,
                     Err(e) => {
@@ -1146,7 +1179,9 @@ pub async fn list_admin_faqs(
                 }
             }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "读事务提交失败");
+    }
 
     match rows {
         Ok(items) => {
@@ -1277,7 +1312,10 @@ pub async fn create_admin_faq(
             .bind(&category)
             .fetch_one(&mut scope)
             .await;
-                let _ = scope.commit().await;
+                if let Err(e) = scope.commit().await {
+                    tracing::error!(error = %e, "事务提交失败");
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                }
                 row
             }
             Err(e) => Err(e),
@@ -1393,7 +1431,10 @@ pub async fn delete_admin_faq(
         .map(|r| r.rows_affected())
         .unwrap_or(0)
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
 
     if affected > 0 {
         StatusCode::NO_CONTENT.into_response()
@@ -1562,7 +1603,10 @@ pub async fn update_admin_faq(
         .fetch_optional(&mut scope)
         .await
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "事务提交失败");
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
 
     match row {
         Ok(Some(item)) => Json(ApiResponse::success(

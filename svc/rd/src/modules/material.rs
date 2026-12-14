@@ -65,7 +65,7 @@ pub struct MaterialTest {
     pub id: Uuid,
     pub project_id: Option<Uuid>,
     pub experiment_id: Option<Uuid>,
-    pub material_name: String,
+    pub material_name: Option<String>,
     pub supplier: Option<String>,
     pub batch_number: Option<String>,
     pub test_results: serde_json::Value,
@@ -480,7 +480,7 @@ pub async fn update_material_test(
 
     let request_data = serde_json::to_value(&req).ok();
 
-    let material_name = req.material_name.unwrap_or(existing.material_name);
+    let material_name = req.material_name.or(existing.material_name);
     let supplier = req.supplier.or(existing.supplier);
     let batch_number = req.batch_number.or(existing.batch_number);
     let test_results = req.test_results.unwrap_or(existing.test_results);

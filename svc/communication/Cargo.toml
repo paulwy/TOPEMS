@@ -28,6 +28,7 @@ topems-shared-db = { workspace = true }
 topems-shared-auth = { workspace = true }
 topems-shared-core = { workspace = true }
 topems-shared-event = { workspace = true }
+topems-shared-service-client = { workspace = true }
 utoipa.workspace = true
 anyhow.workspace = true
 url.workspace = true

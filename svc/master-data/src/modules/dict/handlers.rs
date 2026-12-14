@@ -205,7 +205,7 @@ pub async fn list_dict_types(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/dict/dict-types/{id}",
     tag = "Dict",
     params(
@@ -643,7 +643,7 @@ pub async fn list_dict_items(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/dict/dict-items/{id}",
     tag = "Dict",
     params(
@@ -943,7 +943,7 @@ pub async fn delete_dict_item(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["master_data:write"])),
+    security(("BearerAuth" = ["master-data:write"])),
     path = "/api/master-data/dict/dict-items/batch",
     tag = "Dict",
     request_body = serde_json::Value,
@@ -1027,7 +1027,7 @@ pub async fn batch_create_dict_items(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["master_data:read"])),
+    security(("BearerAuth" = ["master-data:read"])),
     path = "/api/master-data/dict/dict-types/{dict_type_id}/items/export",
     tag = "Dict",
     params(
@@ -1130,4 +1130,48 @@ pub async fn export_dict_items(
     }
 
     csv
+}
+
+/// 契约别名：GET `/api/master-data/dict/dict-types`（与 `list_dict_types` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    description = "嵌套 `/dict` 前缀别名，同源 `list_dict_types`。",
+    path = "/api/master-data/dict/dict-types",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_dict_types_dict_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
+    Query(query): Query<DictTypeQuery>,
+) -> ApiResponse<DictTypeListResponse> {
+    list_dict_types(State(state), Extension(txn_arc), headers, Query(query)).await
+}
+
+/// 契约别名：GET `/api/master-data/dict/dict-types/{dict_type_id}/items`（与 `list_dict_items` 同 handler，仅补文档路径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:master_data:read"])),
+    description = "嵌套 `/dict` 前缀别名，同源 `list_dict_items`。",
+    path = "/api/master-data/dict/dict-types/{dict_type_id}/items",
+    tag = "OpenAPI-Backfill",
+    responses((status = 200, description = "OK"))
+)]
+pub async fn list_dict_items_dict_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    headers: HeaderMap,
+    Path(dict_type_id): Path<Uuid>,
+    Query(query): Query<DictItemQuery>,
+) -> ApiResponse<DictItemListResponse> {
+    list_dict_items(
+        State(state),
+        Extension(txn_arc),
+        headers,
+        Path(dict_type_id),
+        Query(query),
+    )
+    .await
 }

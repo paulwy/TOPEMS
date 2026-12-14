@@ -331,7 +331,7 @@ const TransferDetail: React.FC<{ row: Record<string, unknown> }> = ({ row }) => 
                   variant='caption'
                   color='text.secondary'
                 >
-                  by {(row.approved_by as string) || '-'}
+                  by {(row.approved_by_name as string) || (row.approved_by as string) || '-'}
                 </Typography>
               </Box>
             )}

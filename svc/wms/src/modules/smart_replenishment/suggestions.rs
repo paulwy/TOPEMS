@@ -21,28 +21,28 @@ use super::models::{ConfirmSuggestionRequest, ReplenishmentComputeRequest};
 
 pub(crate) fn suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
-        "id": row.try_get::<Uuid, _>("id").ok(),
-        "suggestion_number": row.try_get::<String, _>("suggestion_number").ok(),
-        "material_code": row.try_get::<String, _>("material_code").ok(),
-        "material_name": row.try_get::<String, _>("material_name").ok(),
+        "id": row.try_get::<Option<Uuid>, _>("id").ok().flatten(),
+        "suggestion_number": row.try_get::<Option<String>, _>("suggestion_number").ok().flatten(),
+        "material_code": row.try_get::<Option<String>, _>("material_code").ok().flatten(),
+        "material_name": row.try_get::<Option<String>, _>("material_name").ok().flatten(),
         "specification": row.try_get::<Option<String>, _>("specification").ok(),
         "unit": row.try_get::<Option<String>, _>("unit").ok(),
-        "warehouse_id": row.try_get::<Uuid, _>("warehouse_id").ok(),
+        "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok().flatten(),
         "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
         "location_id": row.try_get::<Option<Uuid>, _>("location_id").ok(),
-        "current_stock": row.try_get::<f64, _>("current_stock").ok(),
-        "available_stock": row.try_get::<f64, _>("available_stock").ok(),
-        "safety_stock": row.try_get::<f64, _>("safety_stock").ok(),
-        "reorder_point": row.try_get::<f64, _>("reorder_point").ok(),
+        "current_stock": row.try_get::<Option<f64>, _>("current_stock").ok().flatten(),
+        "available_stock": row.try_get::<Option<f64>, _>("available_stock").ok().flatten(),
+        "safety_stock": row.try_get::<Option<f64>, _>("safety_stock").ok().flatten(),
+        "reorder_point": row.try_get::<Option<f64>, _>("reorder_point").ok().flatten(),
         "max_stock": row.try_get::<Option<f64>, _>("max_stock").ok(),
-        "consumption_rate": row.try_get::<f64, _>("consumption_rate").ok(),
-        "lead_time_days": row.try_get::<i32, _>("lead_time_days").ok(),
-        "suggested_quantity": row.try_get::<f64, _>("suggested_quantity").ok(),
+        "consumption_rate": row.try_get::<Option<f64>, _>("consumption_rate").ok().flatten(),
+        "lead_time_days": row.try_get::<Option<i32>, _>("lead_time_days").ok().flatten(),
+        "suggested_quantity": row.try_get::<Option<f64>, _>("suggested_quantity").ok().flatten(),
         "supplier_id": row.try_get::<Option<Uuid>, _>("supplier_id").ok(),
         "supplier_name": row.try_get::<Option<String>, _>("supplier_name").ok(),
-        "status": row.try_get::<String, _>("status").ok(),
-        "priority": row.try_get::<String, _>("priority").ok(),
-        "trigger_type": row.try_get::<String, _>("trigger_type").ok(),
+        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
+        "priority": row.try_get::<Option<String>, _>("priority").ok().flatten(),
+        "trigger_type": row.try_get::<Option<String>, _>("trigger_type").ok().flatten(),
         "remarks": row.try_get::<Option<String>, _>("remarks").ok(),
         "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
         "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
@@ -675,7 +675,9 @@ pub async fn get_statistics(
             let urgent_count = row.try_get::<i64, _>("urgent_count").unwrap_or(0);
             let high_count = row.try_get::<i64, _>("high_count").unwrap_or(0);
             let total_suggested_quantity = row
-                .try_get::<f64, _>("total_suggested_quantity")
+                .try_get::<Option<f64>, _>("total_suggested_quantity")
+                .ok()
+                .flatten()
                 .unwrap_or(0.0);
             ApiResponse::success(
                 serde_json::json!({

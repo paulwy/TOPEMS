@@ -15,6 +15,7 @@ import {
   Button,
   Autocomplete,
   Typography,
+  Chip,
 } from '@mui/material';
 import i18n from '@/i18n';
 import FormField from './FormField';
@@ -84,6 +85,7 @@ export interface FormFieldConfig<T extends Record<string, unknown> = Record<stri
   label: string;
   type:
     | 'text'
+    | 'tags'
     | 'email'
     | 'password'
     | 'number'
@@ -185,6 +187,8 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
   valuesRef.current = values;
 
   const [errors, setErrors] = React.useState<Record<string, string>>({});
+  // tags 字段的待确认输入草稿（回车/点击添加后才进 values）
+  const [tagDrafts, setTagDrafts] = React.useState<Record<string, string>>({});
   // A-09：内部再兜一层提交锁。父级未传 isSubmitting 时（老调用方），
   // 也能防止连点两次把同一条数据提交两次。
   const [submitting, setSubmitting] = React.useState(false);
@@ -215,7 +219,8 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
           ? field.required(formValues)
           : (field.required ?? false);
 
-      if (isRequired && !value) {
+      const isEmptyValue = Array.isArray(value) ? value.length === 0 : !value;
+      if (isRequired && isEmptyValue) {
         return `${field.label}${i18n.t('components.form_builder.k0')}`;
       }
 
@@ -494,6 +499,70 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
               fullWidth
               size='small'
             />
+          );
+        case 'tags':
+          return (
+            <FormControl
+              key={field.name}
+              fullWidth
+              error={!!error}
+            >
+              <FormLabel>{field.label}</FormLabel>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+                {((value as string[]) || []).map((tag, idx) => (
+                  <Chip
+                    key={`${tag}-${idx}`}
+                    label={tag}
+                    size='small'
+                    onDelete={
+                      isDisabled
+                        ? undefined
+                        : () => {
+                            const current = ((value as string[]) || []).filter((_, i) => i !== idx);
+                            handleChange(field.name, current);
+                          }
+                    }
+                  />
+                ))}
+              </Box>
+              <Box sx={{ display: 'flex', gap: 1 }}>
+                <TextField
+                  size='small'
+                  fullWidth
+                  disabled={isDisabled}
+                  placeholder={field.placeholder}
+                  value={tagDrafts[field.name] ?? ''}
+                  onChange={(e) => {
+                    if ((e.nativeEvent as unknown as { isComposing?: boolean }).isComposing) return;
+                    setTagDrafts((prev) => ({ ...prev, [field.name]: e.target.value }));
+                  }}
+                  onKeyDown={(e) => {
+                    // 中文输入法选词时的回车不能当成"确认添加"
+                    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                    e.preventDefault();
+                    const draft = (tagDrafts[field.name] ?? '').trim();
+                    if (!draft) return;
+                    const current = (value as string[]) || [];
+                    if (!current.includes(draft)) handleChange(field.name, [...current, draft]);
+                    setTagDrafts((prev) => ({ ...prev, [field.name]: '' }));
+                  }}
+                />
+                <Button
+                  size='small'
+                  disabled={isDisabled || !(tagDrafts[field.name] ?? '').trim()}
+                  onClick={() => {
+                    const draft = (tagDrafts[field.name] ?? '').trim();
+                    if (!draft) return;
+                    const current = (value as string[]) || [];
+                    if (!current.includes(draft)) handleChange(field.name, [...current, draft]);
+                    setTagDrafts((prev) => ({ ...prev, [field.name]: '' }));
+                  }}
+                >
+                  {i18n.t('common.add')}
+                </Button>
+              </Box>
+              {error && <FormLabel error>{error}</FormLabel>}
+            </FormControl>
           );
         case 'number':
           return (
@@ -826,7 +895,16 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
           return null;
       }
     },
-    [values, errors, asyncOptions, handleChange, handleAsyncOptionsSearch, formatViewValue, mode]
+    [
+      values,
+      errors,
+      asyncOptions,
+      handleChange,
+      handleAsyncOptionsSearch,
+      formatViewValue,
+      mode,
+      tagDrafts,
+    ]
   );
 
   const renderForm = () => {

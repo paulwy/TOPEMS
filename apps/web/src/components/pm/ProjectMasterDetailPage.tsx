@@ -1,8 +1,10 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import styles from './ProjectMasterDetailPage.module.css';
 import { MasterDetailPageTemplate, type MasterColumn } from '../templates/MasterDetailPageTemplate';
 import { projectApi } from '@/api/pm/project';
+import { PM_PATHS } from '@/module-configs/pm/config';
 import i18n from '@/i18n';
 import { Box, Typography, Chip, Divider } from '@mui/material';
 import { Calendar, User, DollarSign, Target, CheckCircle } from 'lucide-react';
@@ -68,6 +70,7 @@ const toProjectItem = (p: PmProjectRow): ProjectItem => ({
 });
 
 export const ProjectMasterDetailPage: React.FC = () => {
+  const navigate = useNavigate();
   const { data: projects = [] } = useQuery<ProjectItem[]>({
     queryKey: ['pm-projects'],
     queryFn: async () => {
@@ -358,7 +361,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
       renderDetail={renderDetail}
       detailEmptyTitle={i18n.t('pm.project_master_detail_page.k29')}
       detailEmptyDescription={i18n.t('pm.project_master_detail_page.k30')}
-      onAdd={() => {}}
+      onAdd={() => navigate(PM_PATHS.projectCreate)}
       addButtonText={i18n.t('pm.project_master_detail_page.k31')}
       masterWidth={520}
       collapsible

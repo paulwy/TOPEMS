@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  com.topems.release-fastlane
+  开发直连生产快车道：每 5 分钟检查 origin/main，有新提交则构建并安装。
+  守卫、限速、迁移闸门、回滚均在 scripts/release/fastlane-release.sh 内。
+  暂停：touch ~/topems-release/PAUSE；恢复：rm ~/topems-release/PAUSE。
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.topems.release-fastlane</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/air/TOPEMS/scripts/release/fastlane-release.sh</string>
+    <string>--run</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/Users/air/.cargo/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HOME</key>
+    <string>/Users/air</string>
+  </dict>
+
+  <key>StartInterval</key>
+  <integer>300</integer>
+
+  <key>RunAtLoad</key>
+  <false/>
+
+  <key>Nice</key>
+  <integer>5</integer>
+
+  <key>StandardOutPath</key>
+  <string>/Users/air/topems-release/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/air/topems-release/launchd.err.log</string>
+</dict>
+</plist>

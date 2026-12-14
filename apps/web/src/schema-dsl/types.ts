@@ -16,6 +16,7 @@ import { formatDateCell, formatDateTimeCell } from './formatDate';
 /** 字段基础类型（同时适用于表单和列表） */
 export type FieldType =
   | 'text'
+  | 'tags'
   | 'number'
   | 'textarea'
   | 'select'
@@ -507,6 +508,16 @@ export function toColumnDef(field: SchemaField): ColumnDef | null {
 
   // date / datetime 默认格式化：不写 renderCell 的日期列以前会原样输出后端字符串
   // （如 `2026-11-20 01:00:00+00`，UTC 且格式难看）。统一按本地时区呈现。
+  // tags（字符串数组，如 qa_lab_tasks.test_items）默认用顿号连接，避免直接吐出 JSON
+  if (!render && field.type === 'tags') {
+    render = (row: Record<string, unknown>) => {
+      const value = (row ?? {})[field.name];
+      if (Array.isArray(value)) return value.length ? value.join('、') : '-';
+      if (value == null || value === '') return '-';
+      return String(value);
+    };
+  }
+
   if (!render && (field.type === 'date' || field.type === 'datetime')) {
     const formatter = field.type === 'date' ? formatDateCell : formatDateTimeCell;
     render = (row: Record<string, unknown>) => formatter((row ?? {})[field.name]) || '-';
@@ -530,6 +541,7 @@ export function toColumnDef(field: SchemaField): ColumnDef | null {
           switch: 'checkbox',
           checkbox: 'checkbox',
           'checkbox-group': 'select',
+          tags: 'text',
           email: 'text',
         };
 

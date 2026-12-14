@@ -59,7 +59,7 @@ pub fn create_routes() -> Router<AppState> {
         // 前端契约兜底：模板带可选路径段 — 待上游支持
         .route(
             "/aps/schedule/bottleneck-analysis/{_id}",
-            get(get_bottleneck_analysis),
+            get(get_bottleneck_analysis_alias),
         )
         .route("/aps/orders/{id}/feasibility", get(check_order_feasibility))
 }
@@ -1004,13 +1004,7 @@ pub async fn execute_aps_schedule(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ApsScheduleRequest>,
 ) -> ApiResponse<ApsScheduleResult> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingWrite).await {
         return e;
     }
 
@@ -1069,13 +1063,7 @@ pub async fn simulate_aps_schedule(
     Extension(claims): Extension<Claims>,
     Json(req): Json<SimulateRequest>,
 ) -> ApiResponse<SimulateResult> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -1167,13 +1155,7 @@ pub async fn check_schedule_constraints(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ConstraintCheckRequest>,
 ) -> ApiResponse<Vec<ConstraintCheckResult>> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -1470,13 +1452,7 @@ pub async fn get_optimization_report(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<OptimizationReport> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -1497,12 +1473,19 @@ pub async fn get_optimization_report(
         }
     };
 
-    let total_orders: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM mes.production_orders WHERE tenant_id = $1::uuid")
-            .bind(tenant_id)
-            .fetch_one(&mut scope)
-            .await
-            .unwrap_or(0);
+    let total_orders: i64 = match sqlx::query_scalar(
+        "SELECT COUNT(*) FROM mes.production_orders WHERE tenant_id = $1::uuid",
+    )
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计生产订单总数失败: {}", e);
+            return ApiResponse::server_error("获取优化报告失败");
+        }
+    };
 
     let scheduled_orders: i64 = match sqlx::query_scalar(
         "SELECT COUNT(DISTINCT order_id) FROM mes.production_schedules WHERE status <> $2 AND tenant_id = $1::uuid",
@@ -1762,13 +1745,7 @@ pub async fn get_bottleneck_analysis(
     Extension(claims): Extension<Claims>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<BottleneckAnalysis> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -2015,13 +1992,7 @@ pub async fn check_order_feasibility(
     Extension(claims): Extension<Claims>,
     Path(order_id): Path<Uuid>,
 ) -> ApiResponse<ConstraintCheckResult> {
-    if let Err(e) = check_permission(
-        &state.pool,
-        &claims,
-        &ModulePermission::ProductionSchedulingRead,
-    )
-    .await
-    {
+    if let Err(e) = check_permission(&claims, &ModulePermission::ProductionSchedulingRead).await {
         return e;
     }
 
@@ -2259,4 +2230,27 @@ mod tests {
         assert_eq!(big_decimal_to_f64(Some(bd)), 1.25);
         assert_eq!(big_decimal_to_f64(None), 0.0);
     }
+}
+
+// 兼容/别名挂载：路由指向本包装，注解挂此处（原 handler 注解保持权威路径口径）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:production_schedule:read"])),
+    path = "/api/mes/aps/schedule/bottleneck-analysis/{_id}",
+    tag = "MES",
+    responses((status = 200, description = "get /api/mes/aps/schedule/bottleneck-analysis/{_id}"), (status = 500, description = "服务内部错误")),
+)]
+pub async fn get_bottleneck_analysis_alias(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<std::collections::HashMap<String, String>>,
+) -> ApiResponse<BottleneckAnalysis> {
+    get_bottleneck_analysis(
+        State(state),
+        Extension(txn_arc),
+        Extension(claims),
+        Query(params),
+    )
+    .await
 }

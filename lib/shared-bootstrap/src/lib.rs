@@ -1463,12 +1463,12 @@ pub fn overall_health_message(status: &HealthStatus) -> &'static str {
 /// 1) 依次调用 check_database_health + check_iam_health；
 /// 2) 用 rollup_health_status 汇总整体状态；
 /// 3) 映射为英文状态字符串后包装成 ApiResponse。
-pub async fn build_simple_status_response(pool: &sqlx::PgPool) -> axum::Json<ApiResponse<String>> {
+pub async fn build_simple_status_response(pool: &sqlx::PgPool) -> ApiResponse<String> {
     let database_health = check_database_health(pool).await;
     let iam_health = check_iam_health().await;
     let overall_status = rollup_health_status(&[database_health.status, iam_health.status]);
     let status_str = health_status_str(&overall_status).to_string();
-    axum::Json(ApiResponse::success(status_str, "健康检查"))
+    ApiResponse::success(status_str, "健康检查")
 }
 
 /// 构造标准详细健康检查响应（带 ServiceHealth，默认包含 db + iam，可注入额外依赖）。
@@ -1482,7 +1482,7 @@ pub async fn build_detailed_service_health(
     service_name: &str,
     uptime: Option<&str>,
     extra_dependencies: Vec<DependencyHealth>,
-) -> axum::Json<ApiResponse<ServiceHealth>> {
+) -> ApiResponse<ServiceHealth> {
     let mut dependencies = vec![check_database_health(pool).await, check_iam_health().await];
     dependencies.extend(extra_dependencies);
 
@@ -1496,7 +1496,7 @@ pub async fn build_detailed_service_health(
         health = health.with_uptime(up);
     }
 
-    axum::Json(ApiResponse::success(health, "详细健康检查"))
+    ApiResponse::success(health, "详细健康检查")
 }
 
 /// 构造 /health/detailed 端点的标准化 JSON 响应（消除多服务内联重复模板）。

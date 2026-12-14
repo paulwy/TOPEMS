@@ -16,8 +16,17 @@ vi.mock('@/api/pm/project', () => ({
   milestoneApi: { list: vi.fn() },
 }));
 
+// 组件用到 useQuery / useMutation / useQueryClient 三个 hook，
+// 桩必须三个都给，否则 vitest 报 "No xxx export is defined on the mock"
 vi.mock('@tanstack/react-query', () => ({
   useQuery: vi.fn(() => ({ data: [], isLoading: false })),
+  useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
+  useMutation: () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(),
+    isPending: false,
+    isLoading: false,
+  }),
 }));
 
 vi.mock('lucide-react', () => ({
