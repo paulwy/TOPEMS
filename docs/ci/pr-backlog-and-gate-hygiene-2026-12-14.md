@@ -13,6 +13,7 @@
 | 红 PR 无法自愈 | 守望把 infra 失败当 code 失败写入 bad-sha 黑名单 | #1663/#1664/#1665/#1687 |
 | 一批 PR 长期红 | 分支基线早于 #1615（`681769e7b`），main 自带 clippy/SQL 红 | #1622、#1688 |
 | 评审有 18 小时空窗 | Doubao cron 是本地 cron，机器睡眠不补跑 | 04:00→22:00 无执行 |
+| 门禁红与代码无关 | runner 收 shutdown signal、sccache server 崩 | #1723 db-tests `The runner has received a shutdown signal`；#1724 Rust Lint `Connection reset by peer` |
 
 ## 二、六项措施与落地状态
 
@@ -25,10 +26,16 @@ prefix 固定为 `$HOME/setup-pnpm-<RUNNER_NAME 清洗后>`，保留 K62 的同�
 
 判据：`grep -rn "pnpm/action-setup" .github/` 应为空；job 日志里不再出现 `codeload.github.com`。
 
-### 2. sccache 上限下调（已实现，待合入）
+### 2. sccache 上限下调（已实现，待合入；**根治还不止这一步**）
 
 `SCCACHE_CACHE_SIZE` 50G → 28G，并写入 `docs/architecture/a2-build-cache.md`。
 写满即崩是硬故障，不是慢；28G 仍覆盖 lib 编译产物，留出余量避免「先满后崩」。
+
+改完上限不等于缓存变空：2026-12-14 07:00 的 Rust Lint 仍是 `sccache: error: failed to execute compile`
++ `Connection reset by peer`，同一次 run 自报 `cache_size=32197352626 / max=32212254720`（30G 用掉 99.95%），
+`cache_writes=0`。上限只是不再往上顶，已有的满载目录要靠**在 runner 上 stop-server → 清 `SCCACHE_DIR` → start-server** 才回落。
+当前 `SCCACHE_DIR=/opt/gh/runner-N/_work-N/TOPEMS/TOPEMS/.sccache`、`/opt/gh/sccache`（用户 tykj，Linux runner），
+需在对应主机执行，本机（air）不跑 Rust 构建，不在本机做。
 
 ### 3. 基础设施失败不再拉黑（已实现，待合入）
 
@@ -44,10 +51,11 @@ prefix 固定为 `$HOME/setup-pnpm-<RUNNER_NAME 清洗后>`，保留 K62 的同�
 判据来源只用 job 日志里的真实文件位置（`--> x.rs:1`），不采信 check-run 注解：
 进程级失败会把 path 写成裸 `.github`，反而把「不是本 PR 的文件」判据弄脏。
 
-### 5. 评审不再依赖机器醒着（待落地：本机 LaunchAgent）
+### 5. 评审不再依赖机器醒着（已落地：本机 LaunchAgent）
 
-本机设 `caffeinate -s` 常驻（LaunchAgent `KeepAlive`，登录即起）；同时把两个 PR 任务从
-「每小时盲跑」改成「先分类再决策」，减少无效轮次。生产机不是评审机，不把评审搬到 xingzhai。
+`~/Library/LaunchAgents/net.topmap.topems-caffeinate.plist` 已装并 bootstrap：`caffeinate -i -m -s`，
+`RunAtLoad` + `KeepAlive`，`pmset -g` 已显示 `sleep prevented by ... caffeinate`。
+临时解除：`launchctl bootout gui/$(id -u)/net.topmap.topems-caffeinate`。生产机不是评审机，不把评审搬到 xingzhai。
 
 ### 6. 合批降扇出（流程约定，不新增脚本）
 
