@@ -15,7 +15,9 @@
 //   early       —— 合入时 ci-fast 还在跑、或合完才出现（required 未出结论就合）→ 判红
 //   absent      —— 该 sha 上从来没有 ci-fast（路径过滤的纯文档 PR，见 K51）→ 只 WARN
 //
-// 窗口：`--since`（默认 SINCE_DEFAULT）是**唯一**窗口，之前的合入只统计、不判红。
+// 窗口：**滚动** `SINCE_HOURS` 小时（默认 48），`--since` 只用来手动覆盖（历史补账/审计）。
+//   写死一个固定基线不行：合入速率实测 ~75 条/天，固定基线让窗口无限拉长，一旦顶到
+//   `--limit` 就 SKIP 判红 → main 的每次 push 常红（评审在 #1598 上按 3 天饱和算过）。
 //   `--limit` 只是安全上限（默认 300，撞上限即 SKIP，不当绿），不参与筛选——先截条数再按
 //   时间过滤，会让窗口外的旧合入挤掉窗口内的新合入（曾 20 条 ≈ 9.5 小时，够藏一次带红合入）。
 // check-runs：按 total_count 翻页取全；取不全的 sha 判 unknown（红），不落 absent 的 WARN。
@@ -23,7 +25,7 @@
 // 退出码：0 = 通过；1 = 存在 unrecorded / early；2 = 读不到（无 token / 403 / 网络），SKIP 不等于绿。
 //
 // 用法：
-//   GH_TOKEN=... node scripts/ci/check-merge-bypass-ledger.mjs [--since ISO] [--limit 300] [--json]
+//   GH_TOKEN=... node scripts/ci/check-merge-bypass-ledger.mjs [--since ISO（默认近 48 小时）] [--limit 300] [--json]
 //   node scripts/ci/check-merge-bypass-ledger.mjs --selftest
 // =============================================================================
 import { readFileSync } from 'node:fs';
@@ -31,15 +33,19 @@ import { execFileSync } from 'node:child_process';
 
 const LEDGER = 'docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md';
 const REQUIRED = 'ci-fast';
-// 检测生效基线：此前的合入只统计不判红（历史条目见本文件 K66）
-const SINCE_DEFAULT = '2026-12-13T03:00:00Z';
+// 判定窗口长度：滚动 48 小时（≈ 3000 个合入量级的 12 倍余量，正常速率下永远不会顶到 limit）
+const SINCE_HOURS = 48;
+// 滚动窗口起点：每次运行现算，不落盘、不写死日期。
+function rollingSince(hours = SINCE_HOURS, now = Date.now()) {
+  return new Date(now - hours * 3600e3).toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
 // 分页硬上限：4000 个已关闭 PR。撞到上限还没越过 since 时按 SKIP 退出，不当绿。
 const MAX_PAGES = 40;
 
 function parseArgs(argv) {
   const out = {
     limit: 300, json: false, selftest: false, strictAbsent: false,
-    fromFile: null, ledger: LEDGER, repo: null, since: SINCE_DEFAULT,
+    fromFile: null, ledger: LEDGER, repo: null, since: null,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -54,7 +60,7 @@ function parseArgs(argv) {
     else if (a === '--ledger') out.ledger = argv[++i];
     else if (a === '--repo') out.repo = argv[++i];
     else if (a === '-h' || a === '--help') {
-      console.log('用法: check-merge-bypass-ledger.mjs [--limit N] [--since ISO] [--strict-absent] [--json] [--selftest]');
+      console.log('用法: check-merge-bypass-ledger.mjs [--limit N] [--since ISO（默认近 48 小时滚动）] [--strict-absent] [--json] [--selftest]');
       process.exit(0);
     } else {
       console.error(`未知参数: ${a}`);
@@ -69,6 +75,8 @@ function parseArgs(argv) {
     process.exit(2);
   }
   out.limit = n;
+  // 默认窗口现算（滚动 SINCE_HOURS 小时）；显式 --since 只用于历史补账/审计。
+  if (out.since == null) out.since = rollingSince();
   if (!/^\d{4}-\d{2}-\d{2}T/.test(String(out.since))) {
     console.error(`--since 必须是 ISO 时间戳（收到 ${JSON.stringify(out.since)}）`);
     process.exit(2);
@@ -136,7 +144,7 @@ function classify(pr, checks, ledgerText, truncated) {
   // check-runs 没取全时，「这条 sha 上没有 ci-fast」不可信：可能是 ci-fast 落在被截掉的尾部。
   // 判 unknown（默认红），不能落到 absent 的 WARN——那正好会放过「合入时 required 是红的」。
   if (truncated) return { kind: 'unknown', conclusion: 'check-runs-truncated', recorded };
-  // 没有 mergedAt 就没法判「合入那一刻」，不能当「早于基线」静默放掉 → 单独记 unknown 并判红。
+  // 没有 mergedAt 就没法判「合入那一刻」，不能当「窗口外」静默放掉 → 单独记 unknown 并判红。
   if (!pr.mergedAt) return { kind: 'unknown', conclusion: 'mergedAt-missing', recorded };
   const run = runAtMerge(checks, pr.mergedAt);
   const anyRun = (checks || []).filter((c) => c.name === REQUIRED);
@@ -172,7 +180,9 @@ function evaluate(data, opts) {
     const sha = pr.headSha || pr.head_sha || (pr.head && pr.head.sha) || '';
     const truncated = Boolean(data.truncatedShas && data.truncatedShas[sha]);
     const cls = classify({ number: pr.number, mergedAt }, data.checks[sha] || [], data.ledger || '', truncated);
-    // mergedAt 为空时不能当「基线前」放掉：归 unknown 后进 scoped 判红
+    // mergedAt 为空时不能当「窗口外」放掉：归 unknown 后进 scoped 判红。
+    // 注意：主路径在 fetch 阶段已按 mergedAt >= since 预过滤，所以这里恒为 false；
+    // 只有 --from-file（夹具回放）和 selftest 会真的用到它。
     const beforeBaseline = opts.since && mergedAt ? mergedAt < opts.since : false;
     return { number: pr.number, mergedAt, sha, ...cls, beforeBaseline };
   });
@@ -215,7 +225,7 @@ function describe(r) {
 
 function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail, ledgerMissing }, opts) {
   for (const r of rows) {
-    const tail = r.beforeBaseline ? '（早于基线，仅统计）' : '';
+    const tail = r.beforeBaseline ? '（早于窗口起点，仅统计）' : '';
     console.log(`  ${KIND_MARK[r.kind]} #${r.number} ${r.kind}${describe(r)}${tail}`);
   }
   if (unrecorded.length) {
@@ -243,9 +253,9 @@ function report({ rows, scoped, unrecorded, early, absent, unknown, counts, fail
   }
   const historical = rows.length - scoped.length;
   if (!fail) {
-    console.log(`PASS：基线（${opts.since}）以来 ${scoped.length} 个合入满足「required 绿 或 已留痕」`
+    console.log(`PASS：窗口（${opts.since} 起）内 ${scoped.length} 个合入满足「required 绿 或 已留痕」`
       + `（绿 ${counts.green} / 留痕 ${counts.recorded} / absent ${counts.absent}）`);
-    if (historical) console.log(`  另有 ${historical} 个早于基线的合入只统计不判红（历史条目见本文件 K66）`);
+    if (historical) console.log(`  另有 ${historical} 个早于窗口起点的合入只统计不判红（仅 --from-file 回放时会走到）`);
   }
 }
 
@@ -291,7 +301,7 @@ function selftest() {
   probe('合入前最后一次绿、合完又红 → 放行（不回溯）', { prs: [pr], checks: { [sha]: [at('3', 'success'), at('6', 'failure')] }, ...base }, {}, 0, 'PASS');
   probe('该 sha 从未有 ci-fast → 只 WARN', { prs: [pr], checks: { [sha]: [] }, ...base }, {}, 0, 'WARN');
   probe('--strict-absent 下无 ci-fast → 判红', { prs: [pr], checks: { [sha]: [] }, ...base }, { strictAbsent: true }, 1, 'FAIL');
-  probe('早于基线的带红合入 → 只统计', { prs: [{ ...pr, mergedAt: '2026-12-01T00:00:00Z' }], checks: { [sha]: [at('3', 'failure')] }, ...base }, { since: '2026-12-10T00:00:00Z' }, 0, '仅统计');
+  probe('窗口外的带红合入 → 只统计', { prs: [{ ...pr, mergedAt: '2026-12-01T00:00:00Z' }], checks: { [sha]: [at('3', 'failure')] }, ...base }, { since: '2026-12-10T00:00:00Z' }, 0, '仅统计');
   probe('台账只记了 #1000 不能顶 #100', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '#1000 是另一个 PR' }, {}, 1, '台账无记录');
   probe('合入前起跑、合入后才 success → 判红（early）', {
     prs: [pr],
@@ -303,7 +313,7 @@ function selftest() {
     checks: { [sha]: [{ name: 'ci-fast', status: 'completed', conclusion: 'success', startedAt: '2026-12-13T03:10:00Z', completedAt: '2026-12-13T03:40:00Z' }] },
     ...base,
   }, {}, 0, 'PASS');
-  probe('mergedAt 缺失 → 判红（unknown，不当基线前放掉）', { prs: [{ number: 100, headSha: sha }], checks: { [sha]: [at('3', 'success')] }, ...base }, {}, 1, '读不到 mergedAt');
+  probe('mergedAt 缺失 → 判红（unknown，不当窗口外放掉）', { prs: [{ number: 100, headSha: sha }], checks: { [sha]: [at('3', 'success')] }, ...base }, {}, 1, '读不到 mergedAt');
   probe('台账只在现象段提到 #100 → 不算留痕', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '现象：#100 当时是红的，后来才补。' }, {}, 1, '台账无记录');
   probe('合入时还在跑 + 台账有记录 → 放行', {
     prs: [pr],
@@ -328,9 +338,32 @@ function selftest() {
   }, {}, 1, '台账无记录');
   probe('台账表格行 #100 → 算留痕', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '| 2026-12-13 | #100 | paulwy | 宿主超时 | abc |' }, {}, 0, 'PASS');
 
+  // 窗口滚动：默认起点必须是「现算的近 48 小时」，不是某个写死日期。
+  // 写死基线那次（2026-12-13T03:00:00Z）评审判必改：75 条/天速率下 3 天顶满 --limit → main 常红。
+  const cases2 = [
+    ['rollingSince(48) 落在 48 小时前', rollingSince(48, Date.parse('2026-12-14T00:00:00Z')), '2026-12-12T00:00:00Z'],
+    ['rollingSince(24) 落在 24 小时前', rollingSince(24, Date.parse('2026-12-14T00:00:00Z')), '2026-12-13T00:00:00Z'],
+    ['rollingSince 去掉毫秒尾巴', /\.\d{3}Z$/.test(rollingSince()), false],
+  ];
+  for (const [name, got, want] of cases2) {
+    cases += 1;
+    const ok = got === want;
+    if (!ok) fails += 1;
+    console.log(`[merge-bypass-ledger selftest] ${ok ? '✓' : '✗'} ${name}（got=${got} want=${want}）`);
+  }
+  // 默认参数必须走滚动窗口，且距 now 不超过 SINCE_HOURS（不许回退成写死日期）
+  cases += 1;
+  {
+    const def = parseArgs([]);
+    const ageHours = (Date.now() - Date.parse(def.since)) / 3600e3;
+    const ok = ageHours >= SINCE_HOURS - 0.1 && ageHours <= SINCE_HOURS + 0.1;
+    if (!ok) fails += 1;
+    console.log(`[merge-bypass-ledger selftest] ${ok ? '✓' : '✗'} 不带 --since 时窗口 = 近 ${SINCE_HOURS} 小时滚动（实测 ${ageHours.toFixed(2)}h）`);
+  }
+
   if (fails) { console.log(`[merge-bypass-ledger selftest] SELFTEST FAIL（${fails}/${cases} 项）`); return 1; }
   // 条数由 probe() 计数得出，不写死：写死过一次（15 vs 实际 17），评审据此判「自证与描述不符」。
-  console.log(`[merge-bypass-ledger selftest] SELFTEST PASS：${cases} 条判据（绿 / 留痕放行 / 无记录判红 / 合入时未出结论判红 / 合完才出现判红 / 合入前起跑但合后才绿判红 / 合入前已绿放行 / mergedAt 缺失判红 / 台账非表格行不算留痕 / 表格行算留痕 / 合入后变化不回溯 / absent WARN / strict-absent 判红 / 基线前只统计 / 编号不串 / check-runs 截断判红 / 台账只认第 2 列 / 非绿+有记录放行）`);
+  console.log(`[merge-bypass-ledger selftest] SELFTEST PASS：${cases} 条判据（绿 / 留痕放行 / 无记录判红 / 合入时未出结论判红 / 合完才出现判红 / 合入前起跑但合后才绿判红 / 合入前已绿放行 / mergedAt 缺失判红 / 台账非表格行不算留痕 / 表格行算留痕 / 合入后变化不回溯 / absent WARN / strict-absent 判红 / 窗口外只统计 / 编号不串 / check-runs 截断判红 / 台账只认第 2 列 / 非绿+有记录放行）`);
   return 0;
 }
 

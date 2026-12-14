@@ -4023,7 +4023,7 @@ jobs:
       - name: 最近合入的 PR：required 未绿必须留痕
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # 窗口由脚本默认的 --since 决定；--limit 只是安全上限（默认 300），不是条数筛选。
+        # 窗口是脚本现算的近 48 小时滚动窗口（不传 --since）；--limit 只是安全上限（默认 300），不是条数筛选。
         run: node scripts/ci/check-merge-bypass-ledger.mjs
 
   ci-fast:
