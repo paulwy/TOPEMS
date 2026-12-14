@@ -33,6 +33,12 @@ pub fn create_routes() -> Router<AppState> {
             "/instruments/{id}/calibrations",
             get(get_calibration_history),
         )
+        // 校准闭环的契约端点：此前只在独立部署的 main.rs 里注册，单体（svc/server
+        // embed lims-real）走 create_api_routes 时缺挂，导致 /api/lims/
+        // calibration-schedules、/calibrations/overdue 在单体模式裸 404。
+        .route("/calibration-records", post(create_calibration_record))
+        .route("/calibration-schedules", get(get_calibration_schedule))
+        .route("/calibrations/overdue", get(get_overdue_calibrations))
         .route("/instruments/{id}/maintenance", get(list_maintenance))
         .route(
             "/maintenance",

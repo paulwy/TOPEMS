@@ -345,18 +345,9 @@ async fn main() -> anyhow::Result<()> {
             "/lims/instruments/{id}/calibration",
             post(modules::instrument::calibrate),
         )
-        .route(
-            "/calibration-records",
-            post(modules::instrument::create_calibration_record),
-        )
-        .route(
-            "/calibration-schedules",
-            get(modules::instrument::get_calibration_schedule),
-        )
-        .route(
-            "/calibrations/overdue",
-            get(modules::instrument::get_overdue_calibrations),
-        )
+        // /calibration-records、/calibration-schedules、/calibrations/overdue 已收敛到
+        // modules::instrument::create_routes()（单体 embed 也走同一份），此处不再重复注册，
+        // 否则 axum 同路径重复注册会在启动期 panic。
         // Reagent
         .route(
             "/lims/reagents",
