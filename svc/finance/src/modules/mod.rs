@@ -4453,7 +4453,13 @@ pub async fn get_receivable_aging_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Query(params): Query<ArAgingQuery>,
 ) -> ApiResponse<serde_json::Value> {
+    let aging_as_of =
+        match parse_aging_filters(params.company_id.as_deref(), params.as_of_date.as_deref()) {
+            Ok(v) => v,
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -4467,7 +4473,10 @@ pub async fn get_receivable_aging_handler(
         Ok(t) => t,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
-    match service.get_receivable_aging(tenant_id, txn).await {
+    match service
+        .get_receivable_aging(tenant_id, aging_as_of, txn)
+        .await
+    {
         Ok(data) => ApiResponse::success(data, "查询成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -4537,7 +4546,13 @@ pub async fn get_payable_aging_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
+    Query(params): Query<ArAgingQuery>,
 ) -> ApiResponse<serde_json::Value> {
+    let aging_as_of =
+        match parse_aging_filters(params.company_id.as_deref(), params.as_of_date.as_deref()) {
+            Ok(v) => v,
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -4551,7 +4566,7 @@ pub async fn get_payable_aging_handler(
         Ok(t) => t,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
-    match service.get_payable_aging(tenant_id, txn).await {
+    match service.get_payable_aging(tenant_id, aging_as_of, txn).await {
         Ok(data) => ApiResponse::success(data, "查询成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -6678,6 +6693,34 @@ pub struct PeriodListQuery {
     pub status: Option<String>,
 }
 
+/// 账龄查询参数解析：`as_of_date` 支持 `YYYY-MM-DD` 与 RFC3339，缺省按当天。
+/// `company_id` 目前在 `finance.erp_receivables` / `erp_payables` 上没有对应列，
+/// 无法按公司过滤，因此显式拒收而不是静默忽略。
+fn parse_aging_filters(
+    company_id: Option<&str>,
+    as_of_date: Option<&str>,
+) -> Result<Option<chrono::NaiveDate>, String> {
+    if company_id
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .is_some()
+    {
+        return Err("账龄接口暂不支持按 company_id 过滤：应收/应付表没有公司维度，请按租户或客户/供应商维度查询".to_string());
+    }
+    let Some(text) = as_of_date.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(text) {
+        return Ok(Some(dt.date_naive()));
+    }
+    if let Ok(d) = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d") {
+        return Ok(Some(d));
+    }
+    Err(format!(
+        "as_of_date 格式不符合要求（YYYY-MM-DD 或 RFC3339）：{text:?}"
+    ))
+}
+
 #[derive(Debug, Deserialize, IntoParams)]
 pub struct ArAgingQuery {
     pub company_id: Option<String>,
@@ -7660,8 +7703,13 @@ pub async fn get_ar_aging(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
 
-    Query(_params): Query<ArAgingQuery>,
+    Query(params): Query<ArAgingQuery>,
 ) -> ApiResponse<serde_json::Value> {
+    let aging_as_of =
+        match parse_aging_filters(params.company_id.as_deref(), params.as_of_date.as_deref()) {
+            Ok(v) => v,
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -7675,7 +7723,10 @@ pub async fn get_ar_aging(
         Ok(t) => t,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
-    match service.get_aging_summary(tenant_id, txn).await {
+    match service
+        .get_receivable_aging(tenant_id, aging_as_of, txn)
+        .await
+    {
         Ok(data) => ApiResponse::success(data, "查询成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -7697,8 +7748,13 @@ pub async fn get_ap_aging(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
 
-    Query(_params): Query<ArAgingQuery>,
+    Query(params): Query<ArAgingQuery>,
 ) -> ApiResponse<serde_json::Value> {
+    let aging_as_of =
+        match parse_aging_filters(params.company_id.as_deref(), params.as_of_date.as_deref()) {
+            Ok(v) => v,
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -7712,7 +7768,7 @@ pub async fn get_ap_aging(
         Ok(t) => t,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
-    match service.get_aging_summary(tenant_id, txn).await {
+    match service.get_payable_aging(tenant_id, aging_as_of, txn).await {
         Ok(data) => ApiResponse::success(data, "查询成功"),
         Err(e) => crate::shared::err_resp(e),
     }
@@ -11922,5 +11978,51 @@ mod query_error_ratchet {
                 )
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod aging_filter_tests {
+    use super::parse_aging_filters;
+
+    #[test]
+    fn defaults_to_today_when_absent() {
+        assert_eq!(parse_aging_filters(None, None), Ok(None));
+        assert_eq!(parse_aging_filters(Some("  "), Some("")), Ok(None));
+    }
+
+    #[test]
+    fn parses_date_only() {
+        assert_eq!(
+            parse_aging_filters(None, Some("2026-11-30")),
+            Ok(Some(
+                chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap_or_default()
+            ))
+        );
+    }
+
+    #[test]
+    fn parses_rfc3339_and_drops_time() {
+        assert_eq!(
+            parse_aging_filters(None, Some("2026-11-30T23:45:00Z")),
+            Ok(Some(
+                chrono::NaiveDate::from_ymd_opt(2026, 11, 30).unwrap_or_default()
+            ))
+        );
+    }
+
+    #[test]
+    fn rejects_bad_date() {
+        assert!(parse_aging_filters(None, Some("2026-13-01")).is_err());
+        assert!(parse_aging_filters(None, Some("11/30/2026")).is_err());
+    }
+
+    #[test]
+    fn rejects_company_filter_because_column_missing() {
+        let err = match parse_aging_filters(Some("11111111-1111-1111-1111-111111111111"), None) {
+            Ok(_) => panic!("company_id 必须被拒收"),
+            Err(e) => e,
+        };
+        assert!(err.contains("company_id"), "{err}");
     }
 }
