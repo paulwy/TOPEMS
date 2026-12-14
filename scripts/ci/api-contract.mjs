@@ -19,8 +19,20 @@
  *   node scripts/ci/api-contract.mjs --only notification  # 只看某个命名空间，打印明细
  *   node scripts/ci/api-contract.mjs --spec http://127.0.0.1:8099/api/openapi.json
  *   node scripts/ci/api-contract.mjs --json /tmp/contract.json --fail-on-missing
+ *   node scripts/ci/api-contract.mjs --fail-on-missing --fail-on-stale   # 门禁口径（lefthook pre-push + CI）
+ *   node scripts/ci/api-contract.mjs --selftest          # 反证尺子自身（归一/matching/命名空间/台账）
  *
- * 退出码：0 = 无 MISSING（或未开启 --fail-on-missing）；1 = 有 MISSING 且开启了 fail。
+ * 退出码：
+ *   0 = 无未登记缺口、无未解析命名空间（或未开启 --fail-on-missing）
+ *   1 = 有未登记缺口 / 命名空间解析不到 /（开启 --fail-on-stale 时）缺口台账条目已失效
+ *
+ * 2026-12-14 修的三处静默失效：
+ *   ① runtime.ts 键是 kebab-case（`master-data`），apiClient 属性是 camelCase（`masterData`）——
+ *      缺 camel 别名时 `apiClient.masterData.*` 共 256 条调用在 `if (!prefix) continue` 处被整块
+ *      跳过，对账仍然全绿。现在补别名，且解析不到命名空间即判红（UNRESOLVED_NS）。
+ *   ② 缺口台账（api-contract-missing-allowlist.json）登记过却不再命中，说明缺口已修、路径已改，
+ *      条目留着会静默豁免同类新缺口 → --fail-on-stale 判红，修好即删。
+ *   ③ 尺子自身补 --selftest（gate-selftest-coverage 的 pre-push 覆盖率要求）。
  */
 
 import fs from 'node:fs';
@@ -45,6 +57,7 @@ const ONLY = arg('only', null);
 const JSON_OUT = arg('json', null);
 const FAIL = !!arg('fail-on-missing', false);
 const PROBE = !!arg('probe', false);
+const SELFTEST = process.argv.includes('--selftest');
 const BASE = arg('base', 'http://127.0.0.1:8099');
 const TOKEN_FILE = arg('token-file', '/tmp/tok7.txt');
 
@@ -53,7 +66,18 @@ function loadBases() {
   const map = {};
   const re = /['\"]?([a-zA-Z][\w-]*)['\"]?\s*:\s*getEnv\([^,]+,\s*'(\/api[^']*)'/g;
   let m;
-  while ((m = re.exec(src))) map[m[1]] = m[2];
+  const raw = {};
+  while ((m = re.exec(src))) raw[m[1]] = m[2];
+  for (const [k, v] of Object.entries(raw)) {
+    map[k] = v;
+    // runtime.ts 的 services 表用 kebab-case（`master-data`），apiClient 的属性名是 camelCase
+    // （`apiClient.masterData`）。只认 kebab 会让这 256 条调用在 `if (!prefix) continue` 处
+    // 被静默跳过——对账看上去全绿，实际一大块没量过。
+    if (k.includes('-')) {
+      const camel = k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      if (!(camel in map)) map[camel] = v;
+    }
+  }
   return map;
 }
 
@@ -359,15 +383,93 @@ function scanCalls(src) {
   return out;
 }
 
+/** 台账键：方法 + 路径（`{param}` 与插值占位都归一成 `*`，两条尺子共用一份台账） */
+function stubKey(m, p) {
+  return `${String(m).toUpperCase()} ${p.replace(/\{[^}]*\}/g, '*')}`;
+}
+
+/** 拼 baseURL：路径本身已带前缀时不再重复拼（否则 /api/plugin + /api/plugin/x → 双前缀 404） */
+function joinPrefix(prefix, norm) {
+  return norm.startsWith(prefix) ? norm : `${prefix}${norm}`.replace(/\/+/g, '/');
+}
+
+/**
+ * 自证：这些函数错了不会报错，只会「一条都不缺」地静默放行。
+ * `--selftest` 用固定样例反证每一层判据都还认得对的东西、也还拒得掉错的东西。
+ */
+function runSelftest() {
+  const cases = [];
+  const eq = (name, actual, expected) => cases.push({ name, actual, expected, ok: actual === expected });
+
+  eq('normCall 纯路径', normCall('/fixed-assets'), '/fixed-assets');
+  eq('normCall 模板插值', normCall('/fixed-assets/${id}'), '/fixed-assets/*');
+  eq('normCall 尾部查询串插值', normCall('/meeting-rooms${qs ? `?${qs}` : \'\'}'), '/meeting-rooms');
+  eq('normCall 相邻插值折叠', normCall('/audit/${id}${qs}'), '/audit/*');
+  eq('normCall 文件内常量回填', normCall('${API_BASE}/items', { API_BASE: '/tenant' }), '/tenant/items');
+  eq('normCall 嵌套大括号不被截断', normCall('/x/${buildQuery({ a: 1 })}'), '/x/*');
+  eq('normCall 前端手写 {id} 占位', normCall('/customers/{id}/profile'), '/customers/*/profile');
+  eq('normSpec 路径参数归一', normSpec('/api/erp/fixed-assets/{id}'), '/api/erp/fixed-assets/*');
+
+  const specPaths = {
+    '/api/erp/fixed-assets/{id}': { get: {}, delete: {} },
+    '/api/qms/audit-plans': { get: {}, post: {} },
+  };
+  eq('match 命中参数段', match(specPaths, 'GET', '/api/erp/fixed-assets/*'), '/api/erp/fixed-assets/{id}');
+  eq('match 方法不符不命中', match(specPaths, 'PUT', '/api/erp/fixed-assets/*'), null);
+  eq('match 段数不符不命中', match(specPaths, 'GET', '/api/erp/fixed-assets'), null);
+  // 严格口径：调用侧写死字面量段不能被 spec 的 {param} 通配吞掉，否则真 404 会被算成已匹配
+  eq('match 字面量段不吃通配', match(specPaths, 'GET', '/api/erp/fixed-assets/123'), null);
+  eq('match 字面量路由词命中', match(specPaths, 'GET', '/api/qms/audit-plans'), '/api/qms/audit-plans');
+
+  eq('joinPrefix 正常拼接', joinPrefix('/api/qms', '/checks'), '/api/qms/checks');
+  eq('joinPrefix 不重复前缀', joinPrefix('/api/plugin', '/api/plugin/dev/plugins'), '/api/plugin/dev/plugins');
+
+  eq(
+    'stubKey 归一同义占位',
+    stubKey('get', '/api/core/doc/documents/{document_id}/checkout'),
+    'GET /api/core/doc/documents/*/checkout'
+  );
+
+  const bases = loadBases();
+  eq('loadBases 读 kebab 键', bases['master-data'], '/api/master-data');
+  eq('loadBases 读 camelCase 别名', bases.masterData, '/api/master-data');
+
+  const stubSrc = `const API_BASE = '/tenant';\napiClient.erp.get<Array<{ id: string }>>(\`\${API_BASE}/items\`);`;
+  const scanned = scanCalls(stubSrc);
+  eq('scanCalls 跳过嵌套泛型', scanned.length, 1);
+  eq('scanCalls 取到路径实参', scanned[0] && scanned[0].raw, '${API_BASE}/items');
+  eq(
+    'isInsideComment 认行注释',
+    isInsideComment('// apiClient.erp.get(\'/x\')', '// apiClient.erp.get(\'/x\')'.indexOf('apiClient')),
+    true
+  );
+  eq('fileConsts 忽略插值常量', fileConsts("const A = '/a';\nconst B = `${A}/b`;").B, undefined);
+
+  const failed = cases.filter((c) => !c.ok);
+  for (const c of cases) {
+    if (c.ok) continue;
+    console.log(`  FAIL ${c.name}: 期望 ${JSON.stringify(c.expected)}，实际 ${JSON.stringify(c.actual)}`);
+  }
+  console.log(
+    failed.length
+      ? `api-contract --selftest 失败 ${failed.length}/${cases.length}`
+      : `api-contract --selftest 通过 ${cases.length}/${cases.length}`
+  );
+  process.exit(failed.length ? 1 : 0);
+}
+
 async function main() {
+  if (SELFTEST) return runSelftest();
   const bases = loadBases();
   const spec = await loadSpec();
   const specPaths = spec.paths || {};
 
-  // namespace 是否存在 baseURL：不在 map 里的（如 pm 走 alias）也允许，直接按 /api/<ns> 拼
+  // namespace 必须有 baseURL：解析不到的命名空间不能静默跳过——那等于这块调用从没被量过
+  //（`apiClient.masterData` 曾因 runtime.ts 用 kebab-case `master-data` 而整体漏量 256 条）。
   const files = walk(API_DIR);
   const { genericKeys, synth } = resolveFactoryCalls(files);
   const calls = [];
+  const unresolvedNs = [];
   for (const f of files) {
     const rel = path.relative(WEB, f);
     const src = fs.readFileSync(f, 'utf8');
@@ -376,23 +478,27 @@ async function main() {
       const { ns, method, raw } = call;
       // 只处理纯路径（含模板变量），跳过明显拼接了变量的非路径表达式
       const norm = normCall(raw, consts);
-      const prefix = bases[ns];
-      if (!prefix) continue;
       if (genericKeys.has(`${ns}|${method}|${raw}`)) continue; // 泛型工厂内部模板，契约在调用点展开
-      const full = norm.startsWith(prefix) ? norm : `${prefix}${norm}`.replace(/\/+/g, '/');
       if (isInsideComment(src, call.index)) continue; // 注释/文档块里的示例不当调用
-    const line = src.slice(0, call.index).split('\n').length;
-      calls.push({ ns, method, raw, full, file: rel, line });
+      const line = src.slice(0, call.index).split('\n').length;
+      const prefix = bases[ns];
+      if (!prefix) {
+        unresolvedNs.push({ ns, method, raw, file: rel, line });
+        continue;
+      }
+      calls.push({ ns, method, raw, full: joinPrefix(prefix, norm), file: rel, line });
     }
   }
 
   // 泛型工厂调用点展开成具体调用（createCrudApi('/samples') → GET/POST /samples …）
   for (const s of synth) {
     const prefix = bases[s.ns];
-    if (!prefix) continue;
+    if (!prefix) {
+      unresolvedNs.push({ ns: s.ns, method: s.method, raw: s.raw, file: s.file, line: s.line, via: 'factory' });
+      continue;
+    }
     const norm = normCall(s.raw, {});
-    const full = norm.startsWith(prefix) ? norm : `${prefix}${norm}`.replace(/\/+/g, '/');
-    calls.push({ ns: s.ns, method: s.method, raw: s.raw, full, file: s.file, line: s.line, via: 'factory' });
+    calls.push({ ns: s.ns, method: s.method, raw: s.raw, full: joinPrefix(prefix, norm), file: s.file, line: s.line, via: 'factory' });
   }
 
   // 已知桩：后端显形为 X-Stub、刻意不进 spec 的接口，单列不进缺口
@@ -401,7 +507,6 @@ async function main() {
     const p = path.join(path.dirname(new URL(import.meta.url).pathname), 'openapi-known-stubs.json');
     knownStubs = JSON.parse(fs.readFileSync(p, 'utf8')).knownStubs || [];
   } catch { knownStubs = []; }
-  const stubKey = (m, p) => `${m.toUpperCase()} ${p.replace(/\{[^}]*\}/g, '*')}`;
   const stubSet = new Set(knownStubs.map((x) => stubKey(x.method, x.path)));
 
   // 已知缺口：前端确有调用、后端确实没实现，逐条登记原因（不允许用别名糊过去）
@@ -425,6 +530,13 @@ async function main() {
     else missing.push(c);
   }
 
+  // 台账失效：登记过却再没被命中的条目，说明缺口已修/路径已改，条目留在表里会静默豁免同类新缺口
+  //（allowlist 按 method+路径整体豁免，路径一旦改回去就自动放行）。
+  const hitStubKeys = new Set(stubbed.map((c) => stubKey(c.method, c.full)));
+  const hitGapKeys = new Set(gapList.map((c) => stubKey(c.method, c.full)));
+  const staleStubs = knownStubs.filter((x) => !hitStubKeys.has(stubKey(x.method, x.path)));
+  const staleGaps = knownGaps.filter((x) => !hitGapKeys.has(stubKey(x.method, x.path)));
+
   const byNs = {};
   for (const c of calls) {
     byNs[c.ns] ??= { total: 0, ok: 0, missing: 0 };
@@ -440,8 +552,30 @@ async function main() {
   console.log(`契约对账  spec=${SPEC_SRC}`);
   console.log(`扫描 ${files.length} 个前端 api 文件，抓到 ${calls.length} 条静态可解析调用`);
   console.log(
-    `匹配 ${ok.length}，未登记缺口 ${missing.length}，已登记缺口 ${gapList.length}，已知桩豁免 ${stubbed.length}\n`
+    `匹配 ${ok.length}，未登记缺口 ${missing.length}，已登记缺口 ${gapList.length}，已知桩豁免 ${stubbed.length}` +
+      (unresolvedNs.length ? `，命名空间未解析 ${unresolvedNs.length}` : '') +
+      (staleGaps.length ? `，台账失效 ${staleGaps.length}` : '') +
+      '\n'
   );
+  if (unresolvedNs.length) {
+    console.log('命名空间不在 runtime.ts services 表（这些调用一条都没被对账）：');
+    const byNsUnresolved = {};
+    for (const c of unresolvedNs) byNsUnresolved[c.ns] = (byNsUnresolved[c.ns] || 0) + 1;
+    for (const [ns, n] of Object.entries(byNsUnresolved).sort((a, b) => b[1] - a[1])) {
+      console.log(`  UNRESOLVED_NS ${ns}  ${n} 条（例：${unresolvedNs.find((c) => c.ns === ns).file}）`);
+    }
+    console.log('  修法：在 apps/web/src/config/runtime.ts 的 services 里补键，或改用已注册的服务名。\n');
+  }
+  if (staleGaps.length) {
+    console.log('缺口台账失效（登记了但本轮没有任何调用命中，说明缺口已修或路径已改）：');
+    for (const g of staleGaps) console.log(`  STALE_GAP  ${stubKey(g.method, g.path)}  ${g.reason || ''}`);
+    console.log('  修法：删掉 api-contract-missing-allowlist.json 里的对应条目。\n');
+  }
+  if (staleStubs.length) {
+    // 已知桩台账里大量条目早已进了 spec 或前端不再调用；它们只影响「未进 spec 的路径怎么归类」，
+    // 不影响本次判定，所以只报数量（明细见 --json），不参与失败。
+    console.log(`已知桩台账冗余 ${staleStubs.length} 条（已进 spec 或前端不再调用，不计入失败）`);
+  }
   if (gapList.length) {
     console.log('已登记缺口（api-contract-missing-allowlist.json）：');
     for (const g of gapList) console.log(`  GAP ${g.method} ${g.full}  ${g.reason}`);
@@ -558,12 +692,27 @@ async function main() {
   if (JSON_OUT) {
     fs.writeFileSync(
       JSON_OUT,
-      JSON.stringify({ spec: SPEC_SRC, total: calls.length, ok: ok.length, missing, gaps: gapList, byNs }, null, 2)
+      JSON.stringify(
+        {
+          spec: SPEC_SRC,
+          total: calls.length,
+          ok: ok.length,
+          missing,
+          gaps: gapList,
+          unresolvedNs,
+          staleGaps,
+          staleStubs: staleStubs.map((x) => ({ method: x.method, path: x.path })),
+          byNs,
+        },
+        null,
+        2
+      )
     );
     console.log(`\n明细已写入 ${JSON_OUT}`);
   }
 
-  if (FAIL && missing.length > 0) process.exit(1);
+  if (FAIL && (missing.length > 0 || unresolvedNs.length > 0)) process.exit(1);
+  if (arg('fail-on-stale', false) && staleGaps.length > 0) process.exit(1);
 }
 
 main().catch((e) => {

@@ -274,7 +274,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（70 条）
+## pre-push（71 条）
 
 ### architecture（1 条）
 
@@ -314,6 +314,10 @@
 ### config docker（1 条）
 
 - `docker-build-context` — `python3 scripts/ci/check-docker-build-context.py`
+
+### contract api gates（1 条）
+
+- `api-contract` — `node scripts/ci/api-contract.mjs --fail-on-missing --fail-on-stale`
 
 ### database（10 条）
 
