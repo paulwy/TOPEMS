@@ -605,6 +605,15 @@ export interface PtPlan {
   updated_at?: string;
 }
 
+export interface PtPlanStatusStats {
+  total: number;
+  planning: number;
+  sample_received: number;
+  testing: number;
+  evaluated: number;
+  other: number;
+}
+
 export interface CreatePtPlanRequest {
   plan_name: string;
   provider?: string;
