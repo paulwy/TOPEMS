@@ -3634,6 +3634,7 @@
   "pages.mobile_home_page.k5": "待办事项",
   "pages.mobile_home_page.k6": "最近动态",
   "pages.mobile_inventory_page.k0": "库位",
+  "pages.mobile_inventory_page.unassigned_location": "未分配库位",
   "pages.mobile_inventory_page.k1": "仓库",
   "pages.mobile_inventory_page.k2": "负责人",
   "pages.mobile_inventory_page.k3": "盘点进度",
