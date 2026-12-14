@@ -37,7 +37,7 @@ runs:
           npm install -g --prefix "$prefix" "pnpm@$version" \
             --no-audit --no-fund --loglevel=error
         fi
-        if [ -x "$prefix/bin" ]; then
+        if [ -d "$prefix/bin" ]; then
           echo "$prefix/bin" >> "$GITHUB_PATH"
         else
           echo "$prefix" >> "$GITHUB_PATH"
