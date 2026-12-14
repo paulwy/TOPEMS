@@ -350,7 +350,9 @@
       "hero_welcome": "欢迎使用TOPEMS AI",
       "message": {
         "refresh_success_body": "数据已更新",
-        "refresh_success_title": "刷新成功"
+        "refresh_success_title": "刷新成功",
+        "refresh_failed_title": "刷新失败",
+        "refresh_failed_body": "仪表盘数据未能重新加载，请稍后重试"
       },
       "quick_action": {
         "chat": "智能对话",
@@ -555,7 +557,8 @@
         "tip_keep_safe": "请妥善保管密钥，避免泄露",
         "tip_multi_env": "支持多环境密钥配置",
         "tip_rotate_keys": "建议定期轮换密钥以提升安全性",
-        "usage_tips": "使用建议"
+        "usage_tips": "使用建议",
+        "managed_by_deploy": "各模型服务的密钥由部署侧配置，此处只读。"
       },
       "label": {
         "current_model": "当前模型：",
@@ -566,7 +569,9 @@
       },
       "message": {
         "save_success_body": "配置已成功保存",
-        "save_success_title": "保存成功"
+        "save_success_title": "保存成功",
+        "save_failed_title": "保存失败",
+        "save_failed_body": "配置未能保存，请稍后重试"
       },
       "param": {
         "max_tokens": "最大Token数",
@@ -584,12 +589,10 @@
         "baidu": "百度"
       },
       "setting": {
-        "history": "使用历史记录",
-        "history_desc": "在对话中使用历史消息上下文",
-        "retry": "自动重试",
-        "retry_desc": "请求失败时自动重试",
         "stream": "流式输出",
-        "stream_desc": "实时流式返回生成内容"
+        "stream_desc": "实时流式返回生成内容",
+        "function_calling": "函数调用",
+        "function_calling_desc": "允许模型调用已注册的工具"
       },
       "status": {
         "active": "运行中",
@@ -618,7 +621,15 @@
         "total_requests": "总请求数",
         "total_tokens": "总Token数",
         "trend": "近7天趋势",
-        "trend_7days": "近7天趋势"
+        "trend_7days": "近7天趋势",
+        "empty": "近 30 天暂无用量"
+      },
+      "empty": {
+        "title": "还没有可用模型",
+        "desc": "请先在 AI 服务中登记模型，再来配置推理参数。",
+        "load_failed_title": "模型加载失败",
+        "load_failed_desc": "模型列表请求失败，请检查 AI 服务后重试。",
+        "no_model": "暂无"
       }
     },
     "prompt_library": {
