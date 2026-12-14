@@ -1078,7 +1078,7 @@ node scripts/ci/check-schema-prefix.mjs --json
 - 基线 `scripts/ci/search-path-baseline.json` 以 `文件::语句` 为键：**首次全量 0 违规，基线为空**；
   新增违规直接阻断（exit 1）。既有测试内的会话级 `SET`（`svc/ehs/tests`、`svc/qms/tests`）不在扫描范围。
 - 接入：pre-commit `search-path`（`--changed-only`，仅 `svc/**/*.rs` 或门禁自身变更时触发）；
-  CI `Search path gate`（全量，位于 `connection-governance` job，与 schema-prefix/pool-acquire 同级）。
+  CI `Search path gate`（全量，位于 `gate-static-scan` job，与 schema-prefix/pool-acquire 同级）。
 
 ```bash
 node scripts/ci/check-search-path.mjs                 # 全量（CI）
@@ -1156,7 +1156,7 @@ node scripts/ci/check-search-path.mjs --update-baseline
 2. 仅当"确实无法静态限定"（如动态表名）才 `node scripts/ci/check-schema-prefix.mjs --update-baseline`
    重生成基线；
 3. `git diff` 必须只新增预期的 `文件::表名` 条目，`git add` 后随同一 commit 提交；
-4. CI（`connection-governance` job）与 pre-commit 都会跑全量/增量校验，基线膨胀同样会进 review。
+4. CI（`gate-static-scan` job）与 pre-commit 都会跑全量/增量校验，基线膨胀同样会进 review。
 
 ### C.7 运行期 DDL 只减不增门禁（`scripts/ci/check-runtime-ddl.mjs`，W2-D1）
 
@@ -1184,7 +1184,7 @@ node scripts/ci/check-search-path.mjs --update-baseline
 - 任一指标上升（或出现新的含 DDL 文件）→ exit 1；下降只提示，`--update-baseline` 核销
   （与 `check-request-txn.mjs` 同一口径）。既有基线存在上升时 `--update-baseline` 会被拒绝。
 - 接入：pre-commit `runtime-ddl`（`--changed-only`，`svc/`、`lib/` 或门禁自身变更时触发）；
-  CI `Runtime DDL gate (only-decrease)`（全量，位于 `connection-governance` job）。
+  CI `Runtime DDL gate (only-decrease)`（全量，位于 `gate-static-scan` job）。
 - 收口路径（W2-D2/D3）：逐服务把 `TABLE_DEFS` 对应的建表/加列写进 `database/migrations/`，
   删除 `schema_defense` 中的 DDL 入口，每删一批在同一提交里 `--update-baseline` 核销。
   `ehs` 的两份重复 `TABLE_DEFS` 属待合并项。

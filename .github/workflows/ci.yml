@@ -67,10 +67,10 @@ on:
 #     不再在此处写死名单；静态检查组已合并为 gate-static-lite 一条，原来的
 #     config-registry-gate / openapi-security-ratchet / date-type-audit /
 #     nullable-nonoption-gate / schema-defense-drift 不再单独占槽）。
-#     其余 job（rust-smoke、shellcheck、mes-online-check、db-tests、
+#     其余 job（rust-smoke、gate-static-scan、mes-online-check、db-tests、
 #     seed-quality、cargo-test、rust-audit、cargo-deny、frontend-audit、openapi-gate、
-#     i18n-quality-gate、permission-matrix-gate、menu-health-gate、api-audit-gate、
-#     frontend-coverage、frontend-build、lighthouse、code-quality、
+#     i18n-quality-gate、gate-analyze、
+#     frontend-coverage、frontend-build、lighthouse、
 #     migration-test、hrm-setup-smoke、desktop-build、slow-db-startup-test、
 #     environment-check）统一加 `!(github.event_name == 'push' && github.ref_type == 'branch')`，
 #     只在 PR / 夜间 / dispatch 跑；push v* 标签（ref_type == 'tag'）不受影响，仍全量。
@@ -500,6 +500,9 @@ jobs:
     # code-quality 四个纯 node+python 门禁各自占一个槽位，每条 run 起 4 次调度。合并为
     # 一个 job 顺序执行，判定口径不变（任一步失败即红）。成员条件取并集：
     # rust / frontend / ci / ops 任一路径命中即整套跑（ops 沿用原 shellcheck K69 口径）。
+    # 注意：error-silent-gate 原本没有路径过滤（每条 run 都跑），并入后受
+    # rust / frontend / ci / ops 限定，纯 database/**、纯 docs、纯 deploy 的变更不再跑；
+    # 那三条检查都是 --changed-only（只扫改动文件），这些场景本来也没有可扫的文件。
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.ops == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
@@ -2504,7 +2507,8 @@ jobs:
   #   FAIL: T1(Route缺titleKey) · T2(NavItem缺labelKey) · P1(权限码未注册) · R3(NavItem无对应Route→404)
   #   WARN: R1(路径冲突) · R2(前缀不匹配) · R4(菜单无入口) · G1(缺NavGroup) · O1(order冲突) · C1(缺code) · M1(空壳模块)
   #
-  # 与 permission-matrix-gate 共享同一批变更路径（menu / permission / frontend / rust / ci）
+  # 与 gate-analyze 内其余两条审计共享同一批变更路径
+  # （menu / permission / api_audit / frontend / rust / ci）
   # CI 默认 DRY-RUN 不阻断 + 生成 JSON summary 写入 Step Summary；
   # --fail-fast 在基线阈值(T1/T2/P1/R3=0)上判定超限时 exit=1 → CI red。
   # ──────────────────────────────────────────────────────────────────────────
@@ -3102,13 +3106,6 @@ jobs:
           path: apps/web/reports/lighthouse/
           retention-days: 7
 
-  # ==========================================================================
-  # Code Quality (P2-5: merged from code-quality.yml)
-  #   - API path uniqueness (Python)
-  #   - Component naming conventions (Python)
-  #   - console.log check
-  #   - allow(dead_code) baseline regression check
-  # ==========================================================================
   migration-test:
     name: Migration Up-Down-Up Test
     needs: changes
