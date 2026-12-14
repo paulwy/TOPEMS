@@ -777,3 +777,14 @@ T3 空日志：--run 49347380932 --force → EMPTY ... (22B)，落 49347380932-e
 ```
 
 `bash -n` + `shellcheck -S warning` 干净；`round done` 行新增 `empty=` / `capped=` 两个字段，便于看回填进度。
+## 十、健康兜底按单元名枚举，别写死 lane 数
+
+ws10 从 8 条 lane 扩到 12 条（`ws10-09..12`）时，宿主上的 `/opt/gh/runner-health.sh` 还停在 `for i in 1..8`：多出来的 4 条死了没人救，现象是「某条 lane 长时间不出队」，日志里没有任何报错。仓库侧同一份脚本因此改为按 `systemctl list-units` 的前缀枚举（`ops/runner/runner-health.sh`），单元增删不用再改脚本。
+
+同一条兜底的三条纪律：
+
+1. **只救 `is-active` 为假的单元。** 对运行中的单元 `systemctl restart` 会 SIGTERM 掉正在跑的作业，GitHub 侧记成 `cancelled`；聚合门禁把「过半 cancelled」判红，一轮批量重启等于给整机所有 PR 同时记一笔假红。
+2. **一轮最多救 1 条**（`RUNNER_HEALTH_MAX_PER_RUN`），其余留给下一轮（timer 5 分钟）。整机同时重启的代价见下条。
+3. **单元数变化后先数一遍**：`systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l`。脚本匹配不到任何单元时会写一条 `WARN`，那通常意味着前缀写错，而不是「全健康」。
+
+2026-12-14 的现场：`journalctl -u 'actions.runner.paulwy-TOPEMS.*'` 里 `06:09` 有 12 条 `Starting Runner listener` 同一分钟出现，跑在该批次上的 job 全部 `cancelled`（`The runner has received a shutdown signal`）。整机级重启不会写进 PR 的红，但会让队列看起来「怎么老是红」——排查顺序应是先看这条时间线，再去看 PR 自己的日志。
