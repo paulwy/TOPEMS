@@ -388,6 +388,16 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-noop-param-discard.cjs --changed-only
 
+    # [Gate QPD] Query 入参丢弃门禁：`Query(_params)` 整段丢弃是最隐蔽的「假带参」，
+    # 参数在 OpenAPI 上齐全、调用方拿到 2xx，但筛选/时间窗完全不生效。
+    # 允许的例外只有两类：诚实的 501 桩（utoipa 声明 status = 501）、
+    # 代码里写明 `// allow-query-param-discard: <原因>`；已在其它 PR 修复待合并的
+    # 记进 scripts/ci/query-param-discard-allowlist.json，合并后逐条删除。
+    query-param-discard:
+      tags: rust api
+      glob: '{svc/**/*.rs,lib/**/*.rs,scripts/ci/check-query-param-discard.cjs,scripts/ci/query-param-discard-allowlist.json}'
+      run: node scripts/ci/check-query-param-discard.cjs --changed-only
+
     # [Gate V518] 桥接网完备性（B7 收尾：新增错误类型必须有 → TopemsError 桥接）
     bridge-coverage:
       tags: rust errors

@@ -93,9 +93,12 @@ impl FinanceService {
         Ok(account)
     }
 
+    /// 科目列表。`parent_id` 给定时只返回该父科目的直接下级（含禁用），
+    /// 与 `/api/finance/accounts?parent_id=` 的语义一致；不给则返回全部。
     pub async fn list_accounts(
         &self,
         tenant_id: Uuid,
+        parent_id: Option<Uuid>,
         locale: &str,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Vec<Account>, TopemsError> {
@@ -103,10 +106,11 @@ impl FinanceService {
         let mut scope = self.read_scope(txn).await?;
 
         let accounts = sqlx::query_as(
-            only_own_schema_query!("finance", "SELECT id, tenant_id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, parent_id, account_type, level, currency, is_enabled, description, name_en, full_name, balance_direction, type, parent_code, haschildren, is_cash_flow, enable_quantity, unit, enable_foreign_currency, default_currency, is_detail, status, created_by, updated_by, created_at, updated_at FROM finance.core_finance_accounts WHERE (tenant_id = $1::uuid) ORDER BY code"),
+            only_own_schema_query!("finance", "SELECT id, tenant_id, code, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, parent_id, account_type, level, currency, is_enabled, description, name_en, full_name, balance_direction, type, parent_code, haschildren, is_cash_flow, enable_quantity, unit, enable_foreign_currency, default_currency, is_detail, status, created_by, updated_by, created_at, updated_at FROM finance.core_finance_accounts WHERE (tenant_id = $1::uuid) AND ($3::uuid IS NULL OR parent_id = $3::uuid) ORDER BY code"),
         )
         .bind(tenant_id)
         .bind(locale)
+        .bind(parent_id)
         .fetch_all(&mut scope)
         .await?;
 
@@ -273,6 +277,100 @@ mod b3_account_db_tests {
         cleanup_accounts(&db, tenant).await;
     }
 
+    /// `parent_id` 过滤：只返回该父科目的直接下级，不返回父科目本身与其它分支。
+    #[tokio::test]
+    async fn list_accounts_filters_by_parent_id() {
+        let pool = sqlx::PgPool::connect(
+            &std::env::var("TEST_DATABASE_URL").expect("[test-dsn] 未设置 TEST_DATABASE_URL"),
+        )
+        .await
+        .expect("测试库连接");
+        ensure_accounts_table(&pool).await;
+
+        let tenant = Uuid::new_v4();
+        let db = Db::new(pool.clone(), "finance, public, shared");
+        let svc = test_service(db.clone());
+        let ctx = RlsRequestTenant {
+            tenant,
+            system: false,
+        };
+
+        let parent = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .create_account(
+                    tenant,
+                    leaf_req("1122", "应收账款", AccountType::Asset),
+                    &mut txn,
+                )
+                .await
+                .expect("建父科目");
+            txn.commit().await.unwrap();
+            out
+        })
+        .await;
+
+        for (code, name) in [("112201", "应收-甲"), ("112202", "应收-乙")] {
+            let req = CreateAccountRequest {
+                code: code.to_string(),
+                name: name.to_string(),
+                parent_id: Some(parent.id),
+                account_type: Some(AccountType::Asset),
+                currency: "CNY".to_string(),
+                description: None,
+                name_en: None,
+            };
+            scope_request_tenant(ctx, async {
+                let mut txn = pool.begin().await.unwrap();
+                svc.create_account(tenant, req, &mut txn)
+                    .await
+                    .expect("建子科目");
+                txn.commit().await.unwrap();
+            })
+            .await;
+        }
+        // 另建一个不带父级的一级科目，确认过滤后不出现。
+        scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            svc.create_account(
+                tenant,
+                leaf_req("1001", "库存现金", AccountType::Asset),
+                &mut txn,
+            )
+            .await
+            .expect("建一级科目");
+            txn.commit().await.unwrap();
+        })
+        .await;
+
+        let children = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .list_accounts(tenant, Some(parent.id), "zh", &mut txn)
+                .await
+                .expect("按父科目列表");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+        let codes: Vec<&str> = children.iter().map(|a| a.code.as_str()).collect();
+        assert_eq!(codes, vec!["112201", "112202"], "只返回该父科目的直接下级");
+
+        let all = scope_request_tenant(ctx, async {
+            let mut txn = pool.begin().await.unwrap();
+            let out = svc
+                .list_accounts(tenant, None, "zh", &mut txn)
+                .await
+                .expect("全量列表");
+            txn.rollback().await.unwrap();
+            out
+        })
+        .await;
+        assert_eq!(all.len(), 4, "不给 parent_id 时仍应返回全部科目");
+
+        cleanup_accounts(&db, tenant).await;
+    }
+
     /// 按 code 查询：en 优先取 name_en，zh 取 name。
     #[tokio::test]
     async fn get_account_by_code_locale_en_prefers_name_en() {
@@ -377,7 +475,7 @@ mod b3_account_db_tests {
             async {
                 let mut txn = pool.begin().await.unwrap();
                 let out = svc
-                    .list_accounts(tenant_a, "zh", &mut txn)
+                    .list_accounts(tenant_a, None, "zh", &mut txn)
                     .await
                     .expect("列表 A");
                 txn.rollback().await.unwrap();
@@ -393,7 +491,7 @@ mod b3_account_db_tests {
             async {
                 let mut txn = pool.begin().await.unwrap();
                 let out = svc
-                    .list_accounts(tenant_b, "zh", &mut txn)
+                    .list_accounts(tenant_b, None, "zh", &mut txn)
                     .await
                     .expect("列表 B");
                 txn.rollback().await.unwrap();
