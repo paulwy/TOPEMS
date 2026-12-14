@@ -826,7 +826,10 @@ pub async fn get_consolidated_report(
         header_report_type.as_deref(),
         header_period.as_deref(),
     ) {
-        let _ = scope.commit().await;
+        if let Err(e) = scope.commit().await {
+            tracing::error!(error = %e, "查询参数一致性校验失败后提交事务失败");
+            return crate::shared::err_resp(e);
+        }
         return ApiResponse::bad_request(&msg);
     }
 
