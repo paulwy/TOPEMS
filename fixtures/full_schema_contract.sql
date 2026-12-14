@@ -46429,6 +46429,7 @@ ALTER TABLE ONLY erp.asset_transfers
 --
 
 ALTER TABLE erp.asset_transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE erp.asset_transfers FORCE ROW LEVEL SECURITY;
 
 --
 -- Name: asset_transfers rls_tenant_isolation; Type: POLICY; Schema: erp; Owner: -

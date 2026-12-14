@@ -79,6 +79,7 @@ CREATE INDEX IF NOT EXISTS idx_asset_transfers_date
     WHERE deleted_at IS NULL;
 
 ALTER TABLE erp.asset_transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE erp.asset_transfers FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS rls_tenant_isolation ON erp.asset_transfers;
 CREATE POLICY rls_tenant_isolation ON erp.asset_transfers
