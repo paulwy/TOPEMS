@@ -1,6 +1,22 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
+export function formatQualityRate(row: Record<string, unknown>): string {
+  const quantity = Number(row.quantity) || 0;
+  const qualifiedQuantity = Number(row.qualified_quantity) || 0;
+  const unqualifiedQuantity = Number(row.unqualified_quantity) || 0;
+  const storedRate = Number(row.qualification_rate) || 0;
+
+  if (quantity <= 0 || (qualifiedQuantity <= 0 && unqualifiedQuantity <= 0)) {
+    return `${storedRate.toFixed(2)}%`;
+  }
+
+  const effectiveQualified =
+    qualifiedQuantity > 0 ? qualifiedQuantity : Math.max(quantity - unqualifiedQuantity, 0);
+  const rate = Math.min(100, Math.max(0, (effectiveQualified / quantity) * 100));
+  return `${rate.toFixed(2)}%`;
+}
+
 export const qualitySchema: EntitySchema = {
   entity: 'mes_quality_inspection',
   title: i18n.t('mes.quality.k0'),
@@ -99,7 +115,7 @@ export const qualitySchema: EntitySchema = {
       type: 'number',
       sortable: true,
       listWidth: 100,
-      renderCell: (value: unknown) => `${(value as number)?.toFixed(2) || 0}%`,
+      renderCell: (row: Record<string, unknown>, _index: number) => formatQualityRate(row),
     },
     {
       name: 'inspector',

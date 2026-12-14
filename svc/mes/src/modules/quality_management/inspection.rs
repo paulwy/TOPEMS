@@ -22,6 +22,27 @@ use topems_shared_db::decimal::big_decimal_to_f64_non_opt;
 use super::big_decimal_to_f64;
 use super::inspection_status::InspectionStatus;
 
+/// 历史检验单可能把合格率固定写成 0；当合格/不合格数量可还原时，
+/// 读模型按数量重新计算，避免前端展示与统计卡不一致。
+fn effective_qualification_rate(
+    quantity: f64,
+    qualified_quantity: f64,
+    unqualified_quantity: f64,
+    stored_rate: f64,
+) -> f64 {
+    if quantity <= 0.0 || (qualified_quantity <= 0.0 && unqualified_quantity <= 0.0) {
+        return stored_rate;
+    }
+
+    let effective_qualified = if qualified_quantity > 0.0 {
+        qualified_quantity
+    } else {
+        (quantity - unqualified_quantity).max(0.0)
+    };
+
+    (effective_qualified / quantity * 100.0).clamp(0.0, 100.0)
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct ListInspectionsQuery {
     page_size: Option<i32>,
@@ -203,79 +224,92 @@ pub async fn list_inspections(
 
     let inspections: Vec<InspectionResponse> = rows
         .into_iter()
-        .map(|r| InspectionResponse {
-            id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
-            inspection_no: r.try_get::<String, _>("inspection_no").unwrap_or_default(),
-            order_id: r
-                .try_get::<Option<Uuid>, _>("order_id")
-                .ok()
-                .flatten()
-                .map(|u| u.to_string()),
-            order_number: r
-                .try_get::<Option<String>, _>("order_number")
-                .ok()
-                .flatten(),
-            product_code: r.try_get::<String, _>("product_code").unwrap_or_default(),
-            product_name: r.try_get::<String, _>("product_name").unwrap_or_default(),
-            process_id: r
-                .try_get::<Option<Uuid>, _>("process_id")
-                .ok()
-                .flatten()
-                .map(|u| u.to_string()),
-            process_name: r
-                .try_get::<Option<String>, _>("process_name")
-                .ok()
-                .flatten(),
-            inspection_type: r
-                .try_get::<String, _>("inspection_type")
-                .unwrap_or_default(),
-            quantity: big_decimal_to_f64_non_opt(
+        .map(|r| {
+            let quantity = big_decimal_to_f64_non_opt(
                 r.try_get::<Option<BigDecimal>, _>("quantity")
                     .ok()
                     .flatten()
                     .unwrap_or_default(),
-            ),
-            qualified_quantity: big_decimal_to_f64_non_opt(
+            );
+            let qualified_quantity = big_decimal_to_f64_non_opt(
                 r.try_get::<Option<BigDecimal>, _>("qualified_quantity")
                     .ok()
                     .flatten()
                     .unwrap_or_default(),
-            ),
-            unqualified_quantity: big_decimal_to_f64_non_opt(
+            );
+            let unqualified_quantity = big_decimal_to_f64_non_opt(
                 r.try_get::<Option<BigDecimal>, _>("unqualified_quantity")
                     .ok()
                     .flatten()
                     .unwrap_or_default(),
-            ),
-            qualification_rate: big_decimal_to_f64_non_opt(
+            );
+            let stored_rate = big_decimal_to_f64_non_opt(
                 r.try_get::<Option<BigDecimal>, _>("qualification_rate")
                     .ok()
                     .flatten()
                     .unwrap_or_default(),
-            ),
-            inspector: r.try_get::<Option<String>, _>("inspector").ok().flatten(),
-            inspection_time: r
-                .try_get::<Option<String>, _>("inspection_time")
-                .ok()
-                .flatten()
+            );
+            let qualification_rate = effective_qualification_rate(
+                quantity,
+                qualified_quantity,
+                unqualified_quantity,
+                stored_rate,
+            );
+
+            InspectionResponse {
+                id: r.try_get::<Uuid, _>("id").unwrap_or_default().to_string(),
+                inspection_no: r.try_get::<String, _>("inspection_no").unwrap_or_default(),
+                order_id: r
+                    .try_get::<Option<Uuid>, _>("order_id")
+                    .ok()
+                    .flatten()
+                    .map(|u| u.to_string()),
+                order_number: r
+                    .try_get::<Option<String>, _>("order_number")
+                    .ok()
+                    .flatten(),
+                product_code: r.try_get::<String, _>("product_code").unwrap_or_default(),
+                product_name: r.try_get::<String, _>("product_name").unwrap_or_default(),
+                process_id: r
+                    .try_get::<Option<Uuid>, _>("process_id")
+                    .ok()
+                    .flatten()
+                    .map(|u| u.to_string()),
+                process_name: r
+                    .try_get::<Option<String>, _>("process_name")
+                    .ok()
+                    .flatten(),
+                inspection_type: r
+                    .try_get::<String, _>("inspection_type")
+                    .unwrap_or_default(),
+                quantity,
+                qualified_quantity,
+                unqualified_quantity,
+                qualification_rate,
+                inspector: r.try_get::<Option<String>, _>("inspector").ok().flatten(),
+                inspection_time: r
+                    .try_get::<Option<String>, _>("inspection_time")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+                status: r
+                    .try_get::<Option<String>, _>("status")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| "pending".to_string()),
+                result: r.try_get::<Option<String>, _>("result").ok().flatten(),
+                memo: r.try_get::<Option<String>, _>("memo").ok().flatten(),
+                created_at: (r
+                    .try_get::<Option<DateTime<Utc>>, _>("created_at")
+                    .ok()
+                    .flatten())
                 .unwrap_or_default(),
-            status: r
-                .try_get::<Option<String>, _>("status")
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| "pending".to_string()),
-            result: r.try_get::<Option<String>, _>("result").ok().flatten(),
-            memo: r.try_get::<Option<String>, _>("memo").ok().flatten(),
-            created_at: (r
-                .try_get::<Option<DateTime<Utc>>, _>("created_at")
-                .ok()
-                .flatten())
-            .unwrap_or_default(),
-            updated_at: (r
-                .try_get::<Option<DateTime<Utc>>, _>("updated_at")
-                .ok()
-                .flatten())
-            .unwrap_or_default(),
+                updated_at: (r
+                    .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                    .ok()
+                    .flatten())
+                .unwrap_or_default(),
+            }
         })
         .collect();
 
@@ -382,31 +416,44 @@ pub async fn get_inspection(
     .await;
 
     match result {
-        Ok(r) => ApiResponse::success(
-            InspectionResponse {
-                id: r.id.to_string(),
-                inspection_no: r.inspection_no,
-                order_id: r.order_id.map(|u| u.to_string()),
-                order_number: r.order_number,
-                product_code: r.product_code,
-                product_name: r.product_name,
-                process_id: r.process_id.map(|u| u.to_string()),
-                process_name: Some(r.process_name.unwrap_or_default()),
-                inspection_type: r.inspection_type,
-                quantity: big_decimal_to_f64(r.quantity),
-                qualified_quantity: big_decimal_to_f64(r.qualified_quantity),
-                unqualified_quantity: big_decimal_to_f64(r.unqualified_quantity),
-                qualification_rate: big_decimal_to_f64(r.qualification_rate),
-                inspector: r.inspector,
-                inspection_time: r.inspection_time.map(|t| t.to_string()).unwrap_or_default(),
-                status: r.status.unwrap_or_else(|| "pending".to_string()),
-                result: r.result,
-                memo: r.memo,
-                created_at: r.created_at.unwrap_or_else(Utc::now),
-                updated_at: r.updated_at.unwrap_or_else(Utc::now),
-            },
-            "获取检验记录成功",
-        ),
+        Ok(r) => {
+            let quantity = big_decimal_to_f64(r.quantity);
+            let qualified_quantity = big_decimal_to_f64(r.qualified_quantity);
+            let unqualified_quantity = big_decimal_to_f64(r.unqualified_quantity);
+            let stored_rate = big_decimal_to_f64(r.qualification_rate);
+            let qualification_rate = effective_qualification_rate(
+                quantity,
+                qualified_quantity,
+                unqualified_quantity,
+                stored_rate,
+            );
+
+            ApiResponse::success(
+                InspectionResponse {
+                    id: r.id.to_string(),
+                    inspection_no: r.inspection_no,
+                    order_id: r.order_id.map(|u| u.to_string()),
+                    order_number: r.order_number,
+                    product_code: r.product_code,
+                    product_name: r.product_name,
+                    process_id: r.process_id.map(|u| u.to_string()),
+                    process_name: Some(r.process_name.unwrap_or_default()),
+                    inspection_type: r.inspection_type,
+                    quantity,
+                    qualified_quantity,
+                    unqualified_quantity,
+                    qualification_rate,
+                    inspector: r.inspector,
+                    inspection_time: r.inspection_time.map(|t| t.to_string()).unwrap_or_default(),
+                    status: r.status.unwrap_or_else(|| "pending".to_string()),
+                    result: r.result,
+                    memo: r.memo,
+                    created_at: r.created_at.unwrap_or_else(Utc::now),
+                    updated_at: r.updated_at.unwrap_or_else(Utc::now),
+                },
+                "获取检验记录成功",
+            )
+        }
         Err(sqlx::Error::RowNotFound) => ApiResponse::not_found("检验记录不存在"),
         Err(e) => {
             tracing::error!("Failed to get quality inspection: {}", e);
@@ -465,6 +512,19 @@ pub async fn create_inspection(
     let unqualified_quantity = body
         .unqualified_quantity
         .and_then(|v| BigDecimal::from_str(&v.to_string()).ok());
+    let qualification_rate = {
+        let quantity_f64 = big_decimal_to_f64_non_opt(quantity.clone());
+        let qualified_f64 = qualified_quantity
+            .as_ref()
+            .map(|v| big_decimal_to_f64_non_opt(v.clone()))
+            .unwrap_or_default();
+        let unqualified_f64 = unqualified_quantity
+            .as_ref()
+            .map(|v| big_decimal_to_f64_non_opt(v.clone()))
+            .unwrap_or_default();
+        let rate = effective_qualification_rate(quantity_f64, qualified_f64, unqualified_f64, 0.0);
+        BigDecimal::from_str(&format!("{rate:.2}")).unwrap_or_default()
+    };
     let status = match body.status.as_deref() {
         None => InspectionStatus::DEFAULT,
         Some(raw) if raw.trim().is_empty() => InspectionStatus::DEFAULT,
@@ -524,7 +584,7 @@ pub async fn create_inspection(
         quantity,
         qualified_quantity,
         unqualified_quantity,
-        BigDecimal::from_str("0").unwrap_or_default(),
+        qualification_rate,
         body.inspector,
         body.inspection_time.as_ref().and_then(|s| {
             NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S")
@@ -686,8 +746,11 @@ pub async fn update_inspection(
             qualified_quantity = COALESCE($1, qualified_quantity),
             unqualified_quantity = COALESCE($2, unqualified_quantity),
             qualification_rate = CASE
-                WHEN quantity > 0 THEN (COALESCE($1, qualified_quantity) / quantity * 100)
-                ELSE 0
+                WHEN quantity > 0 AND $1 IS NOT NULL THEN $1 / quantity * 100
+                WHEN quantity > 0 AND $2 IS NOT NULL THEN (quantity - $2) / quantity * 100
+                WHEN quantity > 0 AND qualified_quantity IS NOT NULL
+                    THEN qualified_quantity / quantity * 100
+                ELSE qualification_rate
             END,
             inspector = COALESCE($3, inspector),
             inspection_time = COALESCE($4, inspection_time),
@@ -720,31 +783,44 @@ pub async fn update_inspection(
     .await;
 
     match result {
-        Ok(r) => ApiResponse::success(
-            InspectionResponse {
-                id: r.id.to_string(),
-                inspection_no: r.inspection_no,
-                order_id: r.order_id.map(|u| u.to_string()),
-                order_number: r.order_number,
-                product_code: r.product_code,
-                product_name: r.product_name,
-                process_id: r.process_id.map(|u| u.to_string()),
-                process_name: r.process_name,
-                inspection_type: r.inspection_type,
-                quantity: big_decimal_to_f64(r.quantity),
-                qualified_quantity: big_decimal_to_f64(r.qualified_quantity),
-                unqualified_quantity: big_decimal_to_f64(r.unqualified_quantity),
-                qualification_rate: big_decimal_to_f64(r.qualification_rate),
-                inspector: r.inspector,
-                inspection_time: r.inspection_time.unwrap_or_default(),
-                status: r.status.unwrap_or_else(|| "pending".to_string()),
-                result: r.result,
-                memo: r.memo,
-                created_at: r.created_at.unwrap_or_else(Utc::now),
-                updated_at: r.updated_at.unwrap_or_else(Utc::now),
-            },
-            "更新检验记录成功",
-        ),
+        Ok(r) => {
+            let quantity = big_decimal_to_f64(r.quantity);
+            let qualified_quantity = big_decimal_to_f64(r.qualified_quantity);
+            let unqualified_quantity = big_decimal_to_f64(r.unqualified_quantity);
+            let stored_rate = big_decimal_to_f64(r.qualification_rate);
+            let qualification_rate = effective_qualification_rate(
+                quantity,
+                qualified_quantity,
+                unqualified_quantity,
+                stored_rate,
+            );
+
+            ApiResponse::success(
+                InspectionResponse {
+                    id: r.id.to_string(),
+                    inspection_no: r.inspection_no,
+                    order_id: r.order_id.map(|u| u.to_string()),
+                    order_number: r.order_number,
+                    product_code: r.product_code,
+                    product_name: r.product_name,
+                    process_id: r.process_id.map(|u| u.to_string()),
+                    process_name: r.process_name,
+                    inspection_type: r.inspection_type,
+                    quantity,
+                    qualified_quantity,
+                    unqualified_quantity,
+                    qualification_rate,
+                    inspector: r.inspector,
+                    inspection_time: r.inspection_time.unwrap_or_default(),
+                    status: r.status.unwrap_or_else(|| "pending".to_string()),
+                    result: r.result,
+                    memo: r.memo,
+                    created_at: r.created_at.unwrap_or_else(Utc::now),
+                    updated_at: r.updated_at.unwrap_or_else(Utc::now),
+                },
+                "更新检验记录成功",
+            )
+        }
         Err(sqlx::Error::RowNotFound) => ApiResponse::conflict("检验记录状态已变化，请重试"),
         Err(e) => {
             tracing::error!("Failed to update quality inspection: {}", e);
@@ -960,4 +1036,33 @@ pub async fn reject_concession(
         return ApiResponse::server_error("审批驳回失败");
     }
     ApiResponse::success(build_reject_response(req.approval_id), "让步审批驳回成功")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::effective_qualification_rate;
+
+    #[test]
+    fn recalculates_legacy_zero_rate_from_qualified_quantity() {
+        let rate = effective_qualification_rate(500.0, 498.0, 2.0, 0.0);
+        assert!((rate - 99.6).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn derives_qualified_quantity_from_unqualified_quantity() {
+        let rate = effective_qualification_rate(500.0, 0.0, 2.0, 0.0);
+        assert!((rate - 99.6).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn preserves_stored_rate_when_measurement_is_missing() {
+        let rate = effective_qualification_rate(500.0, 0.0, 0.0, 88.0);
+        assert!((rate - 88.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn preserves_stored_rate_for_zero_quantity() {
+        let rate = effective_qualification_rate(0.0, 0.0, 0.0, 75.0);
+        assert!((rate - 75.0).abs() < f64::EPSILON);
+    }
 }

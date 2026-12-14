@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react';
-import { FormControl, Select, MenuItem } from '@mui/material';
+import { useMemo } from 'react';
 import i18n from '@/i18n';
 import {
   StatsPageTemplate,
@@ -10,56 +9,71 @@ import {
 import { useAnalyticsData } from '@/hooks/useAnalyticsData';
 import { mesAnalyticsApi } from '@/api/mes/analytics';
 
-const TREND_12W = Array.from({ length: 12 }, (_, i) => ({
-  week: `W${i + 1}`,
-  mtbf: Math.round(220 + Math.sin(i / 2) * 60 + i * 4),
-  target: 280,
-}));
+interface EquipmentTypeMtbf {
+  equipment_type?: string;
+  mtbf_hours?: number;
+  mttr_hours?: number;
+}
+
+interface FaultReason {
+  reason?: string;
+  frequency?: number;
+}
+
+interface MtbfScatterPoint {
+  label?: string;
+  oee?: number;
+}
+
+interface EquipmentMtbfResponse {
+  avg_mtbf?: number;
+  by_equipment_type?: EquipmentTypeMtbf[];
+  fault_reasons?: FaultReason[];
+  scatter?: MtbfScatterPoint[];
+}
 
 export default function MesEquipmentMtbfPage() {
-  const { data: analyticsData } = useAnalyticsData({
+  const { data: analyticsData, loading } = useAnalyticsData<EquipmentMtbfResponse>({
     fetcher: () => mesAnalyticsApi.getEquipmentMtbf({ days: 90 }),
     deps: [],
   });
-  const [severity, setSeverity] = useState('all');
 
-  // 适配后端字段名：equipment_type → type
-  const data = useMemo(
-    () => ({
-      by_equipment_type: (analyticsData?.by_equipment_type ?? []).map((item) => ({
-        type: item.equipment_type,
-        // FE-B2: 后端字段可能缺失 → 数值兜底 0，避免图表 NaN
-        mtbf_hours: item.mtbf_hours ?? 0,
-        mttr_hours: item.mttr_hours ?? 0,
+  const byEquipmentType = useMemo(
+    () =>
+      (analyticsData?.by_equipment_type ?? []).map((item) => ({
+        type: item.equipment_type ?? '',
+        mtbf_hours: Number(item.mtbf_hours ?? 0),
+        mttr_hours: Number(item.mttr_hours ?? 0),
       })),
-      fault_reasons: analyticsData?.fault_reasons ?? [],
-      scatter: (analyticsData?.scatter ?? []).map((item) => ({
-        label: item.label,
-        oee: item.oee ?? 0,
+    [analyticsData]
+  );
+
+  const faultReasons = useMemo(() => analyticsData?.fault_reasons ?? [], [analyticsData]);
+  const scatter = useMemo(
+    () =>
+      (analyticsData?.scatter ?? []).map((item) => ({
+        label: item.label ?? '',
+        oee: Number(item.oee ?? 0),
       })),
-    }),
     [analyticsData]
   );
 
   const statCards: StatCard[] = useMemo(() => {
-    const avgMtbf = Math.round(
-      TREND_12W.reduce((sum, item) => sum + item.mtbf, 0) / TREND_12W.length
-    );
-    // FE-B2: 空列表除零防护（0/0=NaN 会触发 MUI "Received NaN" 警告）
-    const avgMttr = data.by_equipment_type.length
+    const avgMtbf = Number(analyticsData?.avg_mtbf ?? 0);
+    const avgMttr = byEquipmentType.length
       ? Number(
           (
-            data.by_equipment_type.reduce((sum, item) => sum + item.mttr_hours, 0) /
-            data.by_equipment_type.length
+            byEquipmentType.reduce((sum, item) => sum + item.mttr_hours, 0) / byEquipmentType.length
           ).toFixed(1)
         )
       : 0;
-    const totalFaults = data.fault_reasons.reduce((sum, item) => sum + item.frequency, 0);
+    const totalFaults = faultReasons.reduce((sum, item) => sum + Number(item.frequency ?? 0), 0);
+
     return [
       {
         id: 'avg-mtbf',
         title: 'MTBF',
-        value: avgMtbf,
+        value: avgMtbf.toFixed(1),
         suffix: 'h',
         color: 'primary',
       },
@@ -77,43 +91,42 @@ export default function MesEquipmentMtbfPage() {
         color: 'error',
       },
     ];
-  }, [data]);
+  }, [analyticsData, byEquipmentType, faultReasons]);
 
-  const charts: ChartConfig[] = useMemo(
-    () => [
-      {
-        id: 'mtbf-12w-trend',
-        title: i18n.t('mes:mes_equipment_mtbf_page.mtbf12_2'),
-        type: 'line',
-        dataKey: 'value',
-        nameKey: 'name',
-        data: TREND_12W.map((item) => ({ name: item.week, value: item.mtbf })),
-      },
-      {
+  const charts: ChartConfig[] = useMemo(() => {
+    const result: ChartConfig[] = [];
+
+    if (byEquipmentType.length > 0) {
+      result.push({
         id: 'mttr-by-type',
         title: i18n.t('pages.mes_equipment_mtbf_page.mttr_19'),
         type: 'bar',
         dataKey: 'value',
         nameKey: 'name',
-        data: data.by_equipment_type.map((item) => ({
+        data: byEquipmentType.map((item) => ({
           name: item.type,
           value: item.mttr_hours,
         })),
-      },
-      {
+      });
+    }
+
+    if (scatter.length > 0) {
+      result.push({
         id: 'mtbf-vs-oee',
         title: i18n.t('mes:mes_equipment_mtbf_page.mtbfvsoee_1'),
         type: 'line',
         dataKey: 'value',
         nameKey: 'name',
-        data: data.scatter.map((item) => ({ name: item.label, value: item.oee })),
-      },
-    ],
-    [data]
-  );
+        data: scatter.map((item) => ({ name: item.label, value: item.oee })),
+      });
+    }
+
+    return result;
+  }, [byEquipmentType, scatter]);
 
   const tables: DataTable[] = useMemo(() => {
-    const total = data.fault_reasons.reduce((sum, item) => sum + item.frequency, 0);
+    const total = faultReasons.reduce((sum, item) => sum + Number(item.frequency ?? 0), 0);
+
     return [
       {
         id: 'fault-reasons',
@@ -137,34 +150,13 @@ export default function MesEquipmentMtbfPage() {
             id: 'percentage',
             label: i18n.t('pages.mes_equipment_mtbf_page.k23'),
             field: 'frequency',
-            render: (value) => `${((Number(value) / total) * 100).toFixed(1)}%`,
+            render: (value) => (total > 0 ? `${((Number(value) / total) * 100).toFixed(1)}%` : '-'),
           },
         ],
-        data: data.fault_reasons as unknown as Record<string, unknown>[],
+        data: faultReasons as unknown as Record<string, unknown>[],
       },
     ];
-  }, [data.fault_reasons]);
-
-  const customToolbar = useMemo(
-    () => (
-      <FormControl
-        size='small'
-        sx={{ minWidth: 200 }}
-      >
-        <Select
-          value={severity}
-          onChange={(e) => setSeverity(e.target.value)}
-          aria-label={i18n.t('pages.mes_equipment_mtbf_page.k13')}
-        >
-          <MenuItem value='all'>{i18n.t('pages.mes_equipment_mtbf_page.k14')}</MenuItem>
-          <MenuItem value='critical'>{i18n.t('pages.mes_equipment_mtbf_page.k15')}</MenuItem>
-          <MenuItem value='major'>{i18n.t('pages.mes_equipment_mtbf_page.k16')}</MenuItem>
-          <MenuItem value='minor'>{i18n.t('pages.mes_equipment_mtbf_page.k17')}</MenuItem>
-        </Select>
-      </FormControl>
-    ),
-    [severity]
-  );
+  }, [faultReasons]);
 
   return (
     <StatsPageTemplate
@@ -174,7 +166,7 @@ export default function MesEquipmentMtbfPage() {
       charts={charts}
       chartColumns={{ xs: 1, md: 2 }}
       tables={tables}
-      customToolbar={customToolbar}
+      loading={loading}
       showSearch={false}
       showTimeRange={false}
       showExport={false}

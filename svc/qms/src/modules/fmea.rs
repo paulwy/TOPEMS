@@ -104,7 +104,6 @@ pub async fn create_fmea_analysis(
         uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
     );
 
-    // TODO(w-b6b): product_id / process_id 属跨域主数据（pdm/mdm），当前未校验属主。
     let product_id = req
         .product_id
         .as_ref()
@@ -113,6 +112,14 @@ pub async fn create_fmea_analysis(
         .process_id
         .as_ref()
         .and_then(|s| Uuid::parse_str(s).ok());
+
+    // 跨域属主：product_id / process_id 属 pdm 主数据，两个一起校验（一次往返）。
+    if let Err(v) =
+        crate::modules::ownership::ensure_product_and_process(tenant_id, product_id, process_id)
+            .await
+    {
+        return v.into_response("product_id / process_id");
+    }
 
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {

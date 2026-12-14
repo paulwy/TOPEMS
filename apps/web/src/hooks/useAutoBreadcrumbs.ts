@@ -537,6 +537,7 @@ export function formatSegmentLabel(segment: string): string {
     workstations: i18n.t('shared.use_auto_breadcrumbs.k36'),
     equipment: i18n.t('shared.use_auto_breadcrumbs.k37'),
     quality: i18n.t('shared.use_auto_breadcrumbs.k38'),
+    setting: i18n.t('shared.use_auto_breadcrumbs.k39'),
     settings: i18n.t('shared.use_auto_breadcrumbs.k39'),
     detail: i18n.t('shared.use_auto_breadcrumbs.k40'),
     edit: i18n.t('shared.use_auto_breadcrumbs.k41'),

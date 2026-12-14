@@ -52,9 +52,15 @@ export const dashboardApi = {
     return response.data;
   },
 
+  /**
+   * 后端 `/dashboard/charts` 只接受真实有数据源的类型：
+   * tasks（mobile_tasks）、attendance（mobile_attendance）、inventory（mobile_scan_records）。
+   * `production` 在后端返回 400（生产数据在 MES），因此不放进联合类型。
+   * period 只接受 week/month/quarter（或 7d/30d/90d），缺省 week。
+   */
   getCharts: async (params: {
-    chartType: 'tasks' | 'attendance' | 'inventory' | 'production';
-    period?: string;
+    chartType: 'tasks' | 'attendance' | 'inventory';
+    period?: 'week' | 'month' | 'quarter' | '7d' | '30d' | '90d';
   }): Promise<
     ApiResponse<{
       labels: string[];
