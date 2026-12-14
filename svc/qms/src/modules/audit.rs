@@ -59,16 +59,16 @@ pub async fn list_audit_plans(
     let audit_type = query.audit_type;
 
     let plans = match (status_filter.as_deref(), audit_type.as_deref()) {
-        (Some(st), Some(at)) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE status = $1 AND audit_type = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(st).bind(at).bind(page_size).bind(offset)
+        (Some(st), Some(at)) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE status = $1 AND audit_type = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(st).bind(at).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (Some(st), None) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
+        (Some(st), None) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE status = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, Some(at)) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE audit_type = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(at).bind(page_size).bind(offset)
+        (None, Some(at)) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE audit_type = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(at).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, None) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
+        (None, None) => sqlx::query_as::<_, AuditPlan>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, plan_no, title, audit_type, scope, standard_id::TEXT, status, scheduled_start::TEXT, scheduled_end::TEXT, actual_start::TEXT, actual_end::TEXT, created_by, created_at, updated_at FROM qms.qa_audit_plans WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
     };
@@ -258,7 +258,7 @@ pub async fn schedule_audit_plan(
 
     let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "qms",
-        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
+        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
     .bind(tenant_id)
@@ -344,7 +344,7 @@ pub async fn start_audit_plan(
 
     let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "qms",
-        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
+        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
     .bind(tenant_id)
@@ -430,7 +430,7 @@ pub async fn complete_audit_plan(
 
     let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
         "qms",
-        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
+        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(id)
     .bind(tenant_id)
@@ -474,6 +474,94 @@ pub async fn complete_audit_plan(
 }
 
 #[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["qms:audit:write"])),
+    path = "/audit-plans/{id}",
+    params(
+("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "quality_audit"
+)]
+pub async fn delete_audit_plan(
+    State(state): State<crate::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<bool> {
+    let tenant_id = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的审核计划ID"),
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("开启审核计划删除事务失败: {}", e);
+            return ApiResponse::server_error("审核计划删除失败");
+        }
+    };
+
+    // 只允许删除未开始的计划：已排期/进行中/完成的计划保留审核轨迹（含发现项）。
+    let result = sqlx::query(only_own_schema_query!(
+        "qms",
+        r#"UPDATE qms.qa_audit_plans SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND status IN ($3, $4)"#
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(AuditPlanStatus::Draft.as_db_str())
+    .bind(AuditPlanStatus::Cancelled.as_db_str())
+    .execute(&mut scope)
+    .await;
+
+    match result {
+        Ok(r) if r.rows_affected() == 0 => {
+            // 区分「不存在 / 已删除」与「状态不允许删除」，给前端可读原因。
+            let existing = sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+                "qms",
+                "SELECT status::TEXT FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+            ))
+            .bind(id)
+            .bind(tenant_id)
+            .fetch_optional(&mut scope)
+            .await;
+            match existing {
+                Ok(Some(Some(_))) => ApiResponse::conflict("仅草稿或已取消的审核计划可以删除"),
+                Ok(_) => ApiResponse::not_found("审核计划不存在"),
+                Err(e) => {
+                    tracing::error!("Failed to read audit plan status: {}", e);
+                    ApiResponse::server_error("审核计划删除失败")
+                }
+            }
+        }
+        Ok(_) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交审核计划删除事务失败: {}", e);
+                return ApiResponse::server_error("审核计划删除失败");
+            }
+            ApiResponse::success(true, "审核计划删除成功")
+        }
+        Err(e) => {
+            tracing::error!("Failed to delete audit plan: {}", e);
+            ApiResponse::server_error("审核计划删除失败")
+        }
+    }
+}
+
+#[utoipa::path(
     get,
     security(("BearerAuth" = ["qms:audit:read"])),
     path = "/audit-tasks",
@@ -509,16 +597,16 @@ pub async fn list_audit_tasks(
     let plan_id = query.plan_id.as_ref().and_then(|s| Uuid::parse_str(s).ok());
 
     let tasks = match (plan_id, query.status.as_ref()) {
-        (Some(plan), Some(st)) => sqlx::query_as::<_, AuditTask>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, task_no, plan_id::TEXT, title, description, auditor, status, completed_at, finding_count, created_at, updated_at FROM qms.qa_audit_tasks WHERE plan_id = $1 AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(plan).bind(st).bind(page_size).bind(offset)
+        (Some(plan), Some(st)) => sqlx::query_as::<_, AuditTask>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, task_no, plan_id::TEXT, title, description, auditor, status, completed_at, finding_count, created_at, updated_at FROM qms.qa_audit_tasks WHERE plan_id = $1 AND status = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(plan).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (Some(plan), None) => sqlx::query_as::<_, AuditTask>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, task_no, plan_id::TEXT, title, description, auditor, status, completed_at, finding_count, created_at, updated_at FROM qms.qa_audit_tasks WHERE plan_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(plan).bind(page_size).bind(offset)
+        (Some(plan), None) => sqlx::query_as::<_, AuditTask>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, task_no, plan_id::TEXT, title, description, auditor, status, completed_at, finding_count, created_at, updated_at FROM qms.qa_audit_tasks WHERE plan_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(plan).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, Some(st)) => sqlx::query_as::<_, AuditTask>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, task_no, plan_id::TEXT, title, description, auditor, status, completed_at, finding_count, created_at, updated_at FROM qms.qa_audit_tasks WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
+        (None, Some(st)) => sqlx::query_as::<_, AuditTask>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, task_no, plan_id::TEXT, title, description, auditor, status, completed_at, finding_count, created_at, updated_at FROM qms.qa_audit_tasks WHERE status = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, None) => sqlx::query_as::<_, AuditTask>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, task_no, plan_id::TEXT, title, description, auditor, status, completed_at, finding_count, created_at, updated_at FROM qms.qa_audit_tasks ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
+        (None, None) => sqlx::query_as::<_, AuditTask>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, task_no, plan_id::TEXT, title, description, auditor, status, completed_at, finding_count, created_at, updated_at FROM qms.qa_audit_tasks WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
     };
@@ -582,7 +670,7 @@ pub async fn create_audit_task(
     // 同域引用校验：父计划必须存在且同租户。
     match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "qms",
-        "SELECT COUNT(*) FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2"
+        "SELECT COUNT(*) FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
     ))
     .bind(plan_id)
     .bind(tenant_id)
@@ -747,28 +835,28 @@ pub async fn list_audit_findings(
     let plan_id = query.plan_id.as_ref().and_then(|s| Uuid::parse_str(s).ok());
 
     let findings = match (plan_id, query.severity.as_ref(), query.status.as_ref()) {
-        (Some(plan), Some(sv), Some(st)) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE plan_id = $1 AND severity = $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"#)).bind(plan).bind(sv).bind(st).bind(page_size).bind(offset)
+        (Some(plan), Some(sv), Some(st)) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE plan_id = $1 AND severity = $2 AND status = $3 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $4 OFFSET $5"#)).bind(plan).bind(sv).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (Some(plan), Some(sv), None) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE plan_id = $1 AND severity = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(plan).bind(sv).bind(page_size).bind(offset)
+        (Some(plan), Some(sv), None) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE plan_id = $1 AND severity = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(plan).bind(sv).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (Some(plan), None, Some(st)) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE plan_id = $1 AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(plan).bind(st).bind(page_size).bind(offset)
+        (Some(plan), None, Some(st)) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE plan_id = $1 AND status = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(plan).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, Some(sv), Some(st)) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE severity = $1 AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(sv).bind(st).bind(page_size).bind(offset)
+        (None, Some(sv), Some(st)) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE severity = $1 AND status = $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $3 OFFSET $4"#)).bind(sv).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (Some(plan), None, None) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE plan_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(plan).bind(page_size).bind(offset)
+        (Some(plan), None, None) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE plan_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(plan).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, Some(sv), None) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE severity = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(sv).bind(page_size).bind(offset)
+        (None, Some(sv), None) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE severity = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(sv).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, None, Some(st)) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
+        (None, None, Some(st)) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE status = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT $2 OFFSET $3"#)).bind(st).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
-        (None, None, None) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
+        (None, None, None) => sqlx::query_as::<_, AuditFinding>(only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, finding_no, task_id::TEXT, plan_id::TEXT, title, description, severity, category, status, recommendation, responsible, target_date, verified_at, created_by, created_at, updated_at FROM qms.qa_audit_findings WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"#)).bind(page_size).bind(offset)
         .fetch_all(&mut scope)
         .await,
     };
@@ -946,7 +1034,10 @@ pub fn create_routes() -> Router<crate::AppState> {
     Router::new()
         .route("/audit-plans", get(list_audit_plans))
         .route("/audit-plans", post(create_audit_plan))
-        .route("/audit-plans/{id}", get(get_audit_plan))
+        .route(
+            "/audit-plans/{id}",
+            get(get_audit_plan).delete(delete_audit_plan),
+        )
         .route("/audit-plans/{id}/schedule", post(schedule_audit_plan))
         .route("/audit-plans/{id}/start", post(start_audit_plan))
         .route("/audit-plans/{id}/complete", post(complete_audit_plan))

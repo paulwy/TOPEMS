@@ -258,7 +258,10 @@ const QmsInspectionPage: React.FC = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      const response = await inspectionApi.deleteCheck(id);
+      if (!response.success) {
+        throw new Error(response.message || t('qms.inspection_redesign.toast_delete_fail'));
+      }
       return id;
     },
     onSuccess: () => {
@@ -266,8 +269,13 @@ const QmsInspectionPage: React.FC = () => {
       setDeleteTarget(null);
       pushToast('success', t('qms.inspection_redesign.toast_delete_success'));
     },
-    onError: () => {
-      pushToast('error', t('qms.inspection_redesign.toast_delete_fail'));
+    onError: (error: unknown) => {
+      // 后端对「已排期/进行中/已完成」等不可删状态返回 409，需要把原因透传出来。
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : t('qms.inspection_redesign.toast_delete_fail');
+      pushToast('error', message);
     },
   });
 

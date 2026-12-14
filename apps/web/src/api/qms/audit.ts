@@ -27,6 +27,12 @@ export const auditApi = {
     return apiClient.qms.get<AuditPlan>(`/audit-plans/${id}`);
   },
 
+  // 后端 DELETE /audit-plans/{id}（delete_audit_plan）：仅未开始的计划可软删，
+  // 已排期/进行中/已完成返回 409，调用方需按 success=false 提示真实原因。
+  deleteAuditPlan: async (id: string): Promise<ApiResponse<boolean>> => {
+    return apiClient.qms.delete<boolean>(`/audit-plans/${id}`);
+  },
+
   listAuditTasks: async (planId?: string): Promise<ApiResponse<AuditTask[]>> => {
     const url = planId ? `/audit-tasks?plan_id=${planId}` : '/audit-tasks';
     const response = await apiClient.qms.get<
