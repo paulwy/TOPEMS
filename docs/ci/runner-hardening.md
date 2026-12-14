@@ -422,6 +422,12 @@ ps -eo pid,etime,args | grep '[s]ccache.real$'   # server 的启动者与存活�
    `ops/runner/sccache-guard.{service,timer}` 每分钟跑一次，新自举出来的 lane 也会被纠正。
    装好后 `systemctl daemon-reload && systemctl enable --now sccache-guard.timer`。
 
+**还有一半：别让单个 job 把共用 server 停掉**。`mozilla-actions/sccache-action` 的 post 步骤会调
+`sccache --stop-server` 收尾。server 是宿主级的，这一停会把**同宿主其它 lane 正在编译**的任务一起打断，
+日志表现为某条 lane 卡住几分钟后同样报 `failed to execute compile`（实测 server 存活时间只有几分钟、
+pid 一直在变，就是被各 job 轮流停掉的）。所以 `sccache-guard.sh` 生成的 wrapper 会把 `--stop-server`
+直接吞掉：共用 server 只允许人手工停。
+
 **换完要杀一次旧 server**：现有 server 还绑在已经消失的目录上，`pkill -f 'sccache.real$'` 让它按新
 目录重启（客户端会自动拉起，不需要手工 `--start-server`）。
 
