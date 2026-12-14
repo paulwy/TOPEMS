@@ -695,3 +695,11 @@
 - **额外加固（因果未证，仅作同宿主隔离）**：9 个 runner 原本共用 `ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=/home/tykj/action-archive`，本次改成一实例一目录 `/home/tykj/action-archive-N`。这与 `#1597` 的 pnpm store 按实例隔离属同一类风险（同宿主多实例写同一可写缓存）。回滚方式：把各 `.env` 改回单行共享路径并重启对应服务。
 - **实测（2026-12-13 11:30–11:47Z）**：`win-10` 处置后连续两个 job `Quality Gate`、`Detect Changes` 均 `Succeeded`（此前 6 小时 7 次 `Failed`）；`win-11` 处置后接到的 `ci-fast` 39 秒失败，属同轮调度尾巴，暂无第二个样本可判断是否已干净。`win-01` 处置时仍有一个自 11:10Z 起的长 job 在跑，未打断，其缓存清理待该 job 结束。
 - **边界**：本条只覆盖「扁平 `_work-N` 漏扫」这一条路径。根治靠 `tool-perm-guard.sh` 每次落在宿主的 guard 都跑一遍；root 手工操作仍可能再造脏条目，所以判定法要留着当兜底。
+
+## K71 `Frontend Coverage` 恒有 1~2 条 30s 超时，红项每次不同 —— RESOLVED（2026-12-14 登记）
+
+- **现象**：`Frontend Coverage` 随机红，失败用例每次不同（`BIComparisonPage`、`MesAnalyticsNoFakeData`、`im DashboardPage`、`extended-pages-data` smoke 的 HRM 绩效列表…），报错统一为 `Error: Test timed out in 30000ms`。同一个 commit 上重跑往往转绿，`Frontend Tests (shard-N)` 分片 job 却常常是绿的。
+- **根因**：CI 的 self-hosted 宿主是多 lane 共租——同一台机器上并跑 12 条 runner（`topems-ws10-01..12`）加 `lane-*`、`io` 池作业，负载常年几十。`testTimeout: 30000` 是本地单跑的手感值；在共租宿主上一个本来几秒的 jsdom 用例会被 CPU 争抢拉到几十秒，于是被判超时。分片 job 因为每片只跑 1/5 的用例、单进程压力小，反而不容易触发。
+- **为什么不能靠 rerun**：红项随机、`Quality Gate` 是透传，rerun 会让队列看起来一直有红；且 rerun 打在 in-flight run 上会把正在跑的 job 掐掉（表现为 `route-graph … died with <Signals.SIGTERM: 15>`），把别的门禁也一起弄红。
+- **修法**：`apps/web/vitest.config.ts` 的超时按环境分档——CI 下 `testTimeout`/`hookTimeout` 放宽到 60s，本地仍 30s。不掩盖断言失败，只给被抢占的机器留余量；本地回路不受影响。
+- **边界**：这不是性能修复。真正的根治是别把 12 条重 lane 和前端 job 挤在同一台宿主的同一批 CPU 上（lane 亲和/并发上限），本条只保证共租现状下门禁不再随机红。
