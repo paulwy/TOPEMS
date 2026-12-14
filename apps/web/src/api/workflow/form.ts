@@ -135,10 +135,4 @@ export const formInstanceApi = {
   getMyDrafts: (params?: ListParams) => {
     return apiClient.workflow.get('/form-instances/my/drafts', { params });
   },
-
-  exportInstance: (id: string, format: 'json' | 'pdf' = 'json') => {
-    return apiClient.workflow.get(`/form-instances/${id}/export`, {
-      params: { format },
-    });
-  },
 };
