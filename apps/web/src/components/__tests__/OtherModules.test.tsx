@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import GisDashboardPage from '../gis/DashboardPage';
 import GisFencePage from '../gis/GisFencePage';
@@ -272,10 +273,16 @@ describe('Integration Module', () => {
 
   describe('IntegrationSettingsPage', () => {
     it('should render without crashing', () => {
+      // 该页已接真实 react-query（listConnections），需要 Provider；这里只验渲染不炸。
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      });
       const { container } = render(
-        <BrowserRouter>
-          <IntegrationSettingsPage />
-        </BrowserRouter>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <IntegrationSettingsPage />
+          </BrowserRouter>
+        </QueryClientProvider>
       );
       expect(container).toBeDefined();
     });
