@@ -410,6 +410,7 @@
         "copied": "已复制",
         "copy": "复制",
         "regenerate": "重新生成",
+        "retry": "重试",
         "start_analysis": "开始分析",
         "start_translate": "开始翻译"
       },
@@ -426,6 +427,7 @@
       },
       "label": {
         "click_upload": "点击上传文档",
+        "empty_documents": "暂无文档，请先上传或选择已有文档",
         "key_points": "关键要点",
         "recent_documents": "最近文档",
         "select_document": "选择文档",
@@ -442,15 +444,24 @@
       "message": {
         "analysis_complete": "分析完成",
         "analysis_complete_body": "文档分析已完成",
+        "analysis_failed": "文档分析失败，请稍后重试",
         "copied": "已复制",
         "copied_body": "内容已复制到剪贴板",
         "empty_qa": "基于文档内容提问，获取精准答案",
+        "extract_unavailable": "信息提取接口尚未返回可用结果，请稍后重试或联系管理员。",
+        "load_failed": "文档列表加载失败，请稍后重试",
         "notice": "提示",
+        "ocr_unavailable": "OCR 识别能力尚未接入，当前不会展示虚构识别结果。",
         "processing": "请稍候，AI正在处理您的文档",
-        "select_document": "请先选择或上传文档",
+        "qa_failed": "文档问答失败，请稍后重试",
+        "select_document": "请先选择已有文档",
         "select_language": "选择目标语言，点击开始翻译",
         "select_to_start": "选择文档开始智能分析",
-        "supported_features": "支持文档摘要、智能翻译、文档问答、信息提取、OCR识别等功能"
+        "summary_empty": "未返回文档摘要",
+        "supported_features": "支持文档摘要、智能翻译、文档问答、信息提取、OCR识别等功能",
+        "translate_empty": "翻译服务暂未返回内容",
+        "translate_failed": "文档翻译失败，请稍后重试",
+        "upload_not_connected": "当前文档分析页尚未接入文件上传与解析；请先在知识库上传文档，或选择已有文档。"
       },
       "mock": {
         "qa_answer": "文档问答示例答案：{{question}}"
@@ -483,6 +494,7 @@
     "knowledge_base": {
       "button": {
         "ask": "提问",
+        "retry": "重试",
         "searching": "搜索中",
         "upload": "上传文档",
         "uploading": "上传中"
@@ -508,16 +520,20 @@
         "default_kb_name": "默认知识库"
       },
       "message": {
-        "input_question": "请输入您的问题",
-        "notice": "提示",
-        "welcome": "欢迎使用知识库问答助手",
-        "welcome_desc": "选择文档后输入问题，AI将基于文档内容为您解答",
-        "upload_success": "文档上传成功",
-        "upload_fail": "文档上传失败",
-        "delete_success": "文档已删除",
-        "delete_fail": "删除失败",
+        "ask_failed": "知识库问答失败，请稍后重试",
         "confirm_delete": "确定删除该文档？",
-        "no_knowledge_base": "暂无知识库，请先在后台创建知识库"
+        "delete_fail": "删除失败",
+        "delete_success": "文档已删除",
+        "empty_documents": "暂无知识文档，请先上传文档",
+        "input_question": "请输入您的问题",
+        "load_failed": "知识文档列表加载失败，请稍后重试",
+        "no_knowledge_base": "暂无知识库，请先在后台创建知识库",
+        "no_search_results": "没有符合当前搜索或筛选条件的文档",
+        "notice": "提示",
+        "upload_fail": "文档上传失败",
+        "upload_success": "文档上传成功",
+        "welcome": "欢迎使用知识库问答助手",
+        "welcome_desc": "选择文档后输入问题，AI将基于文档内容为您解答"
       },
       "mock": {
         "q_1": "如何创建财务凭证"

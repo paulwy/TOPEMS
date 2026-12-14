@@ -1,7 +1,8 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import styles from './AiKnowledgeBasePage.module.css';
 import { formatDate } from '@/utils/date';
 import {
+  Alert,
   Box,
   Typography,
   Button,
@@ -37,7 +38,7 @@ import {
 } from 'lucide-react';
 import { AiToolPageTemplate } from '@/components/templates';
 import { useNotificationStore } from '@/store';
-import { knowledgeApi } from '@/api/ai/knowledge';
+import { knowledgeApi, type KnowledgeDocument } from '@/api/ai/knowledge';
 import i18n from '@/i18n';
 
 const formatFileSize = (bytes: number): string => {
@@ -46,48 +47,21 @@ const formatFileSize = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-const sampleDocuments = [
-  {
-    id: 'doc-001',
-    title: i18n.t('pages.ai_knowledge_base_page.erp_0'),
-    type: 'manual',
-    size: '2.3 MB',
-    updatedAt: '2024-01-10',
-  },
-  {
-    id: 'doc-002',
-    title: i18n.t('ai.ai_knowledge_base_page.k0'),
-    type: 'guide',
-    size: '1.1 MB',
-    updatedAt: '2024-01-08',
-  },
-  {
-    id: 'doc-003',
-    title: i18n.t('pages.ai_knowledge_base_page.hrm_1'),
-    type: 'process',
-    size: '512 KB',
-    updatedAt: '2024-01-05',
-  },
-  {
-    id: 'doc-004',
-    title: i18n.t('pages.ai_knowledge_base_page.mes_2'),
-    type: 'manual',
-    size: '3.5 MB',
-    updatedAt: '2024-01-03',
-  },
-];
+type KnowledgeDocumentView = {
+  id: string;
+  title: string;
+  type: string;
+  size: string;
+  updatedAt: string;
+};
 
-const sampleAnswers = [
-  {
-    question: i18n.t('ai.ai_knowledge_base_page.k1'),
-    answer: i18n.t('pages.ai_knowledge_base_page.k3'),
-    sources: [
-      { title: i18n.t('pages.ai_knowledge_base_page.erp_4'), similarity: 0.92 },
-      { title: i18n.t('ai.ai_knowledge_base_page.k2'), similarity: 0.85 },
-    ],
-    confidence: 0.95,
-  },
-];
+const toDocumentView = (doc: KnowledgeDocument): KnowledgeDocumentView => ({
+  id: doc.id,
+  title: doc.title || doc.id,
+  type: doc.doc_type || 'manual',
+  size: doc.file_size != null ? formatFileSize(doc.file_size) : '-',
+  updatedAt: doc.updated_at ? formatDate(doc.updated_at) : '',
+});
 
 const getSampleFollowUp = () => [
   i18n.t('ai.ai_knowledge_base_page.k5'),
@@ -116,8 +90,10 @@ export const AiKnowledgeBasePage: React.FC = () => {
   const [selectedDocs, setSelectedDocs] = useState<string[]>([]);
   const [searching, setSearching] = useState(false);
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
-  const [documentList, setDocumentList] = useState(sampleDocuments);
+  const [documentList, setDocumentList] = useState<KnowledgeDocumentView[]>([]);
   const [docsLoading, setDocsLoading] = useState(false);
+  const [docsError, setDocsError] = useState<string | null>(null);
+  const [documentQuery, setDocumentQuery] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -206,29 +182,29 @@ export const AiKnowledgeBasePage: React.FC = () => {
     }
   };
 
-  // 遗留⑩闭环（2026-09-08）：知识库后端已挂载（svc/ai ai_knowledge 模块），
-  // 列表改为真实数据；接口不可用时回退本地示例，保证页面可用
-  const refreshDocuments = useCallback(() => {
+  // 知识库列表只展示后端真实文档；空列表和请求失败分别显示空态/错误态，不再回退样例。
+  const refreshDocuments = useCallback(async () => {
     setDocsLoading(true);
-    knowledgeApi
-      .listDocuments()
-      .then((res) => {
-        const items = (res?.data ?? []).map((d) => ({
-          id: d.id,
-          title: d.title,
-          type: d.doc_type || 'manual',
-          size: d.file_size != null ? formatFileSize(d.file_size) : '-',
-          updatedAt: d.updated_at ? formatDate(d.updated_at) : '',
-        }));
-        setDocumentList(items.length > 0 ? items : sampleDocuments);
-      })
-      .catch(() => {
-        setDocumentList(sampleDocuments);
-      })
-      .finally(() => {
-        setDocsLoading(false);
-      });
+    setDocsError(null);
+    try {
+      const res = await knowledgeApi.listDocuments();
+      setDocumentList((res?.data ?? []).map(toDocumentView));
+    } catch {
+      setDocumentList([]);
+      setDocsError(i18n.t('ai.knowledge_base.message.load_failed'));
+    } finally {
+      setDocsLoading(false);
+    }
   }, []);
+
+  const filteredDocuments = useMemo(() => {
+    const keyword = documentQuery.trim().toLowerCase();
+    return documentList.filter((doc) => {
+      const matchesType = filterType === 'all' || doc.type === filterType;
+      const matchesKeyword = !keyword || doc.title.toLowerCase().includes(keyword);
+      return matchesType && matchesKeyword;
+    });
+  }, [documentList, documentQuery, filterType]);
 
   useEffect(() => {
     refreshDocuments();
@@ -272,22 +248,19 @@ export const AiKnowledgeBasePage: React.FC = () => {
           confidence: data.confidence,
         };
         setChatHistory((prev) => [...prev, aiMessage]);
+        setQuery('');
       } else {
         throw new Error('empty answer');
       }
     } catch {
-      const aiMessage: ChatMessage = {
-        id: `msg-${Date.now()}-ai`,
-        type: 'ai',
-        content: sampleAnswers[0].answer,
-        timestamp: new Date(),
-        sources: sampleAnswers[0].sources,
-        confidence: sampleAnswers[0].confidence,
-      };
-      setChatHistory((prev) => [...prev, aiMessage]);
+      addNotification({
+        title: i18n.t('ai.knowledge_base.message.notice'),
+        message: i18n.t('ai.knowledge_base.message.ask_failed'),
+        type: 'error',
+      });
+    } finally {
+      setSearching(false);
     }
-    setSearching(false);
-    setQuery('');
   }, [query, addNotification]);
 
   const handleSelectDocument = (docId: string) => {
@@ -390,6 +363,8 @@ export const AiKnowledgeBasePage: React.FC = () => {
               fullWidth
               size='small'
               placeholder={i18n.t('ai.knowledge_base.label.search_document')}
+              value={documentQuery}
+              onChange={(event) => setDocumentQuery(event.target.value)}
               slotProps={{
                 input: {
                   startAdornment: (
@@ -421,12 +396,50 @@ export const AiKnowledgeBasePage: React.FC = () => {
 
           <List>
             {docsLoading && (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+              <Box
+                sx={{ display: 'flex', justifyContent: 'center', py: 3 }}
+                data-testid='ai-knowledge-documents-loading'
+              >
                 <CircularProgress size={24} />
               </Box>
             )}
+
+            {!docsLoading && docsError && (
+              <Alert
+                severity='error'
+                sx={{ mb: 2 }}
+                action={
+                  <Button
+                    color='inherit'
+                    size='small'
+                    onClick={() => void refreshDocuments()}
+                    data-testid='ai-knowledge-documents-retry'
+                  >
+                    {i18n.t('ai.knowledge_base.button.retry')}
+                  </Button>
+                }
+                data-testid='ai-knowledge-documents-error'
+              >
+                {docsError}
+              </Alert>
+            )}
+
+            {!docsLoading && !docsError && filteredDocuments.length === 0 && (
+              <Typography
+                variant='body2'
+                color='text.secondary'
+                sx={{ py: 2 }}
+                data-testid='ai-knowledge-documents-empty'
+              >
+                {documentQuery || filterType !== 'all'
+                  ? i18n.t('ai.knowledge_base.message.no_search_results')
+                  : i18n.t('ai.knowledge_base.message.empty_documents')}
+              </Typography>
+            )}
+
             {!docsLoading &&
-              documentList.map((doc) => (
+              !docsError &&
+              filteredDocuments.map((doc) => (
                 <ListItemButton
                   key={doc.id}
                   onClick={() => handleSelectDocument(doc.id)}
@@ -450,7 +463,7 @@ export const AiKnowledgeBasePage: React.FC = () => {
                         aria-label='delete'
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleDeleteDocument(doc.id);
+                          void handleDeleteDocument(doc.id);
                         }}
                       >
                         <Trash2 size={14} />
