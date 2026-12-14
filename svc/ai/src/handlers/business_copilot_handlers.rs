@@ -21,6 +21,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokio::sync::RwLock;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::dsh::business_copilot::{
@@ -1848,6 +1849,9 @@ fn curated_faq(module: &BusinessModule) -> Vec<FaqItem> {
 
 #[cfg(test)]
 mod session_identity_tests {
+    // 测试断言需要 expect/expect_err 提取错误体；仅在本测试模块豁免，生产代码仍按 svc/ai 配置 deny。
+    #![allow(clippy::expect_used, clippy::unwrap_used)]
+
     use super::*;
     use topems_shared_auth::service::{SERVICE_ROLE, SERVICE_SUBJECT};
 
@@ -1960,4 +1964,3 @@ mod session_identity_tests {
         assert_eq!(identity.tenant_id.to_string(), TENANT);
     }
 }
-use utoipa::ToSchema;
