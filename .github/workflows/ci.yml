@@ -1841,6 +1841,10 @@ jobs:
         run: cargo build --release --manifest-path tools/route-graph/Cargo.toml
 
       - name: Run OpenAPI coverage gate (authoritative openapi.json)
+        # [2026-12-13] 宿主 /tmp 是 25G tmpfs，多个 heavy job 并行会打满；route-graph
+        # 写 /tmp/live-routes-*.csv 曾报 ENOSPC。TMPDIR 指到 runner.temp（_work 下的磁盘目录）。
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: node scripts/ci/check-openapi-coverage.cjs
 
       - name: Run route annotation path gate（注解 path vs 真实挂载）
