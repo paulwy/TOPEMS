@@ -119,12 +119,12 @@ export default function WmsStockTakeDetailPage() {
 
   const diffSummary = useMemo(() => {
     // 优先使用 API 返回的真实统计数据
-    if (task && task.totalitems) {
+    if (task && task.total_items) {
       return {
-        over: task.discrepancyitems ?? 0,
+        over: task.discrepancy_items ?? 0,
         under: 0,
-        ok: task.counteditems ?? 0,
-        total: task.totalitems,
+        ok: task.counted_items ?? 0,
+        total: task.total_items,
         accuracy: task.accuracy_rate ?? 0,
       };
     }

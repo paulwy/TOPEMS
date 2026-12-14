@@ -26,22 +26,46 @@ use topems_shared_auth::require_tenant;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
+/// 允许的盘点类型（与前端 type_full / type_partial / type_cycle 对齐）。
+const STOCK_TAKE_TYPES: &[&str] = &["full", "partial", "cycle"];
+
+/// 盘点单行 → 响应 JSON。
+///
+/// 必须与各 SELECT 的列清单保持一致：此前这里读的是 `description` / `started_at` /
+/// `completed_at` / `adjusted_at`（这几列在 `wms.stock_takes` 里根本不存在，
+/// `try_get` 失败后被 `.ok()` 吞成 null），同时漏掉了 SELECT 已经取回的
+/// `stock_take_type` / `planned_date` / `actual_date` / 各项计数与金额，
+/// 导致前端列表只能靠编造兜底。缺列的路径（部分 SELECT 未取数量列）仍按 None 返回。
 fn stock_take_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
+    let text = |col: &str| row.try_get::<Option<String>, _>(col).ok().flatten();
+    let num = |col: &str| row.try_get::<Option<f64>, _>(col).ok().flatten();
+    let int = |col: &str| row.try_get::<Option<i32>, _>(col).ok().flatten();
+    let uuid = |col: &str| row.try_get::<Option<Uuid>, _>(col).ok().flatten();
     serde_json::json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
-        "stock_take_number": row.try_get::<Option<String>, _>("stock_take_number").ok().flatten(),
-        "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok().flatten(),
-        "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
-        "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
-        "approval_status": row.try_get::<Option<String>, _>("approval_status").ok().flatten(),
-        "adjustment_status": row.try_get::<Option<String>, _>("adjustment_status").ok().flatten(),
-        "remarks": row.try_get::<Option<String>, _>("remarks").ok().flatten(),
-        "description": row.try_get::<Option<String>, _>("description").ok(),
-        "created_by": row.try_get::<Option<String>, _>("created_by").ok(),
-        "created_at": row.try_get::<DateTime<Utc>, _>("created_at").ok(),
-        "started_at": row.try_get::<Option<DateTime<Utc>>, _>("started_at").ok().flatten(),
-        "completed_at": row.try_get::<Option<DateTime<Utc>>, _>("completed_at").ok().flatten(),
-        "adjusted_at": row.try_get::<Option<DateTime<Utc>>, _>("adjusted_at").ok().flatten(),
+        "warehouse_id": uuid("warehouse_id"),
+        "warehouse_name": text("warehouse_name"),
+        "location_id": uuid("location_id"),
+        "location_code": text("location_code"),
+        "location_name": text("location_name"),
+        "stock_take_number": text("stock_take_number"),
+        "stock_take_type": text("stock_take_type"),
+        "status": text("status"),
+        "planned_date": row.try_get::<Option<DateTime<Utc>>, _>("planned_date").ok().flatten(),
+        "actual_date": row.try_get::<Option<DateTime<Utc>>, _>("actual_date").ok().flatten(),
+        "total_items": int("total_items"),
+        "counted_items": int("counted_items"),
+        "discrepancy_items": int("discrepancy_items"),
+        "total_quantity": num("total_quantity"),
+        "counted_quantity": num("counted_quantity"),
+        "discrepancy_quantity": num("discrepancy_quantity"),
+        "discrepancy_value": num("discrepancy_value"),
+        "accuracy_rate": num("accuracy_rate"),
+        "approval_status": text("approval_status"),
+        "adjustment_status": text("adjustment_status"),
+        "remarks": text("remarks"),
+        "created_at": row.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
+        "updated_at": row.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
     })
 }
 
@@ -180,7 +204,7 @@ pub async fn list_stock_takes(
         SELECT id, warehouse_id, warehouse_name, location_id, location_code, location_name,
                stock_take_number, stock_take_type, status, planned_date, actual_date,
                total_items, counted_items, discrepancy_items, total_quantity, counted_quantity,
-               discrepancy_quantity, discrepancy_value, accuracy_rate,
+               discrepancy_quantity, discrepancy_value::float8 AS discrepancy_value, accuracy_rate,
                approval_status, adjustment_status, remarks, created_at, updated_at
         FROM wms.stock_takes
         WHERE ($1::text IS NULL OR stock_take_number ILIKE $1)
@@ -328,15 +352,26 @@ pub async fn create_stock_take(
         None => tenant_id,
     };
 
+    let stock_take_type = match req.stock_take_type.as_deref() {
+        None | Some("") => "full".to_string(),
+        Some(raw) => {
+            let normalized = raw.trim().to_ascii_lowercase();
+            if !STOCK_TAKE_TYPES.contains(&normalized.as_str()) {
+                return ApiResponse::bad_request("盘点类型必须是 full / partial / cycle 之一");
+            }
+            normalized
+        }
+    };
+
     let result = sqlx::query_as::<_, StockTake>(
         only_own_schema_query!("wms", r#"
         INSERT INTO wms.stock_takes (id, organization_id, stock_take_number, stock_take_type,
                                      warehouse_id, location_id, status, approval_status,
                                      adjustment_status, planned_date, remarks, created_at,
                                      updated_at, tenant_id, org_id)
-        VALUES ($1, $9, $2, 'full', $3, $4, $11, $13, $12, $5, $6, $7, $8, $9, $10)
+        VALUES ($1, $9, $2, $14, $3, $4, $11, $13, $12, $5, $6, $7, $8, $9, $10)
         RETURNING id, COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000') AS tenant_id, warehouse_id, location_id, stock_take_number, status,
-                  start_time, end_time, remarks, created_at, updated_at
+                  planned_date AS start_time, actual_date AS end_time, remarks, created_at, updated_at
         "#),
     )
     .bind(id)
@@ -352,6 +387,7 @@ pub async fn create_stock_take(
     .bind(StockTakeStatus::DEFAULT.as_db_str())
     .bind(StockTakeAdjustmentStatus::DEFAULT.as_db_str())
     .bind(StockTakeApprovalStatus::DEFAULT.as_db_str())
+    .bind(&stock_take_type)
     .fetch_one(&mut **txn)
     .await;
 
@@ -444,7 +480,7 @@ pub async fn get_stock_take(
         SELECT id, warehouse_id, warehouse_name, location_id, location_code, location_name,
                stock_take_number, stock_take_type, status, planned_date, actual_date,
                total_items, counted_items, discrepancy_items, total_quantity, counted_quantity,
-               discrepancy_quantity, discrepancy_value, accuracy_rate,
+               discrepancy_quantity, discrepancy_value::float8 AS discrepancy_value, accuracy_rate,
                approval_status, adjustment_status, remarks, created_at, updated_at
         FROM wms.stock_takes
         WHERE id = $1 AND status = ANY($2::text[])
@@ -2080,7 +2116,7 @@ pub async fn complete_stock_take(
         SELECT id, warehouse_id, warehouse_name, location_id, location_code, location_name,
                stock_take_number, stock_take_type, status, planned_date, actual_date,
                total_items, counted_items, discrepancy_items, total_quantity, counted_quantity,
-               discrepancy_quantity, discrepancy_value, accuracy_rate,
+               discrepancy_quantity, discrepancy_value::float8 AS discrepancy_value, accuracy_rate,
                approval_status, adjustment_status, remarks, created_at, updated_at
         FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
         "#
@@ -2822,6 +2858,29 @@ pub async fn reject_stock_take(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_stock_take_types_match_frontend_choices() {
+        // 前端下拉只给 full / partial / cycle 三项，后端校验值集必须与之逐字一致
+        assert_eq!(STOCK_TAKE_TYPES, &["full", "partial", "cycle"]);
+        assert!(!STOCK_TAKE_TYPES.contains(&"FULL"));
+        assert!(!STOCK_TAKE_TYPES.contains(&"all"));
+    }
+
+    #[test]
+    fn test_create_request_accepts_stock_take_type_alias() {
+        let json = serde_json::json!({
+            "stock_take_number": "ST-1",
+            "warehouse_id": Uuid::nil(),
+            "stock_take_type": "cycle",
+        });
+        let req: CreateStockTakeRequest = serde_json::from_value(json).unwrap();
+        assert_eq!(req.stock_take_type.as_deref(), Some("cycle"));
+        // 不传时保持历史默认 full
+        let json2 = serde_json::json!({ "stock_take_number": "ST-2" });
+        let req2: CreateStockTakeRequest = serde_json::from_value(json2).unwrap();
+        assert!(req2.stock_take_type.is_none());
+    }
 
     #[test]
     fn test_stock_take_pagination_params_deserialize() {

@@ -5,6 +5,7 @@ import type {
   StockTakeItem,
   CreateStockTakeRequest,
   CreateStockTakeItemRequest,
+  UpdateStockTakeRequest,
   CountItemRequest,
   PaginationParams,
 } from './types';
@@ -22,7 +23,7 @@ export const stockTakeApi = {
     return apiClient.wms.post('/stock-takes', data);
   },
 
-  update: async (id: string, data: Partial<StockTake>): Promise<ApiResponse<StockTake>> => {
+  update: async (id: string, data: UpdateStockTakeRequest): Promise<ApiResponse<StockTake>> => {
     return apiClient.wms.put(`/stock-takes/${id}`, data);
   },
 
