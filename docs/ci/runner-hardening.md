@@ -788,3 +788,21 @@ ws10 从 8 条 lane 扩到 12 条（`ws10-09..12`）时，宿主上的 `/opt/gh/
 3. **单元数变化后先数一遍**：`systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l`。脚本匹配不到任何单元时会写一条 `WARN`，那通常意味着前缀写错，而不是「全健康」。
 
 2026-12-14 的现场：`journalctl -u 'actions.runner.paulwy-TOPEMS.*'` 里 `06:09` 有 12 条 `Starting Runner listener` 同一分钟出现，跑在该批次上的 job 全部 `cancelled`（`The runner has received a shutdown signal`）。整机级重启不会写进 PR 的红，但会让队列看起来「怎么老是红」——排查顺序应是先看这条时间线，再去看 PR 自己的日志。
+
+## 十一、补启动同样按目录枚举：`for i in 1..8` 会漏掉 9 条以后的 lane
+
+§十 修的是「单元退出了没人 restart」。宿主上还有第二条兜底路径：`/etc/cron.d/topems-ws10-keepalive` 每分钟跑 `/opt/gh/keepalive.sh`，在**监听进程不在**时直接 `setsid nohup ./run.sh` 把 lane 拉起来（systemd 仍以为单元活着、进程被 OOM/kill 掉这种情形，就靠它）。它同样写死了 `for i in 1 2 3 4 5 6 7 8`，ws10 扩到 12 条之后 `runner-9..12` 掉进程没人补。
+
+两条路径的分工要写清楚，否则会互相打架：
+
+| 现象 | 谁管 | 动作 |
+|------|------|------|
+| 单元 `is-active` 为假 | `runner-health.sh`（timer 5min） | `systemctl restart`，一轮最多 1 条 |
+| 单元 active 但 `Runner.Listener` 进程不在 | `runner-start-missing.sh`（cron 1min） | `setsid nohup ./run.sh`，只补缺的 |
+| 单元 active、进程也在 | 都不动 | — |
+
+脚本：`ops/runner/runner-start-missing.sh`（`RUNNER_ROOT` 默认 `/opt/gh`，按 `runner-*` 目录枚举）。宿主侧把 `/opt/gh/keepalive.sh` 改成一行 `exec /opt/gh/runner-start-missing.sh "$@"` 的兼容入口，原脚本留 `.bak-1to8`。
+
+实测（2026-12-14，ws10）：装好后 `--dry-run` 输出 `0 条缺监听进程`，正式跑输出 `[ok] 全部 lane 都有监听进程，未做改动`——12 条全在跑时不产生任何副作用。
+
+**判定顺序**：某条 lane「长时间不出队、日志没报错」时，先 `ls -d /opt/gh/runner-*` 与 `systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l` 比数量；两个数不一致，或者数量比 lane 少，就是这一节的坑。
