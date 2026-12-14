@@ -4384,6 +4384,15 @@ pending_forward_patches:
     effect: "把 iam 遗留角色三表归档后下线：iam.core_role_permissions（0 行）→ iam.core_roles（0 行）→ iam.roles（4 行 33333333-… 家族），逐表 CREATE TABLE archive.drop_20261211_li__iam__<table>（LIKE INCLUDING ALL EXCLUDING DEFAULTS）+ 全量数据，并写 _rls_policy_snapshot / _fk_snapshot / _view_snapshot / _column_defaults / _sequence_snapshot 与 _drop_manifest（batch=legacy-iam-20261211，retention 180 天）；随后 DROP 三张表。三张表全不存在时为 no-op。"
     destructive_scan: "3 条 DROP TABLE IF EXISTS iam.*（带 destructive-gate: allow、kind=DROP TABLE、backup=archive.drop_20261211_li__iam__*），DROP 前已在本迁移内归档并做源/归档/插入三方行数校验；另对克隆库里的 legacy 入向外键 iam.users→iam.roles、iam.position_roles→iam.roles 执行 DROP CONSTRAINT（先记 _fk_snapshot；生产无这两条约束）。无 DELETE/TRUNCATE/DROP COLUMN。行数口径：迁移头 destructive-rows-at-review=0 是 check-destructive-sql.mjs 对 DROP 的强制取值（不是「表为空」的事实描述）；实际归档 4 行（全部来自 iam.roles，另两表 0 行），已在 archive 与 _drop_manifest 中留证。保留期口径：迁移头 destructive-expires=2027-05-10 是门禁复核窗口，短于数据保留期；实际 retention_until 以迁移内 now()+180 天为准（2027-06-10）。"
     note: "遗留清单 12-06-06 收尾：生产复核 core_role_permissions 27 个 role_id 全命中 core_roles、core_user_roles 10/10 命中、引用 33333333 的行 0 条，数据侧已自洽，仅剩三张空壳；Rust 全仓零引用。决定不挂 M3（无数据要迁）。回滚 database/rollback/20261211224628_iam_legacy_roles_archive.rollback.sql 从 archive 还原（列默认值按 _column_defaults 回放；RLS 策略与入向外键不重建，定义见快照）。下游资产已同步：check-rls-permissions 关键表改指 public.core_roles、rls-global-tables-allow 摘除 iam.roles、status catalog/registry/classification 摘除 iam.roles.status。"
+  - version: "20261215011018"
+    file: "database/migrations/20261215011018_rls_form_tables.sql"
+    status: to_apply
+    ledger_evidence: "本地 127.0.0.1:5432/topems 于 2026-12-10 应用并记账（version=20261215011018, success=t）。生产库尚未应用。"
+    effect: "给 public.core_form_definitions / public.core_form_instances 补 ENABLE + FORCE ROW LEVEL SECURITY 与 rls_tenant_isolation 策略（app.rls_system=on 为系统旁路，否则按 app.tenant_id 隔离）。两张表由 20261208140000 / 20261208150000 建表时漏了 RLS，是合规核查的 P0-3 项；迁移时两表行数均为 0，不改变既有数据可见性。"
+    destructive_scan: "无 DELETE / UPDATE / TRUNCATE / DROP TABLE / DROP COLUMN；4 条 ALTER TABLE（ENABLE / FORCE ROW LEVEL SECURITY）、2 条 DROP POLICY IF EXISTS + 2 条 CREATE POLICY（策略重建，非数据删除）。"
+    note: "2026-12-10 合规整改补登。tenant_id 允许 NULL（建表注释为超管/共享定义），本迁移刻意不加 OR tenant_id IS NULL，NULL 行仅系统会话可见，与 core_reports / core_file_attachments 口径一致；若业务要求共享定义对租户可见，另开前向迁移放开，不在此处预设。"
+
+
 
 backfilled_legacy_versions:
   # 2026-12-03：历史窗口遗留的 5 个版本（< 当时账本 max、长期 pending、apply-forward 正常模式永不扫描），
@@ -5175,13 +5184,6 @@ backfilled_legacy_versions:
     effect: "BI 图表注释表落地：bi schema 下 analytics_chart_annotations（图表维度/指标注释，供前端图表说明与语义层展示），CREATE TABLE IF NOT EXISTS + 索引/约束 IF NOT EXISTS，RLS 开启并 FORCE，grant topems_app 读写。"
     destructive_scan: "无 INSERT/UPDATE/DELETE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE ROW LEVEL SECURITY、GRANT。"
     note: "2026-12-09 原排 20261209130000（#1032），与导航码迁移同版本撞车；prod 已按后者应用 130000，故经 #1036 重排到 20261209200000（> prod max 140000）后投递，仅改文件名与注释，SQL 语义不变。"
-  - version: "20261210120000"
-    file: "database/migrations/20261210120000_rls_form_tables.sql"
-    status: to_apply
-    ledger_evidence: "本地 127.0.0.1:5432/topems 于 2026-12-10 应用并记账（version=20261210120000, success=t）。生产库尚未应用。"
-    effect: "给 public.core_form_definitions / public.core_form_instances 补 ENABLE + FORCE ROW LEVEL SECURITY 与 rls_tenant_isolation 策略（app.rls_system=on 为系统旁路，否则按 app.tenant_id 隔离）。两张表由 20261208140000 / 20261208150000 建表时漏了 RLS，是合规核查的 P0-3 项；迁移时两表行数均为 0，不改变既有数据可见性。"
-    destructive_scan: "无 DELETE / UPDATE / TRUNCATE / DROP TABLE / DROP COLUMN；4 条 ALTER TABLE（ENABLE / FORCE ROW LEVEL SECURITY）、2 条 DROP POLICY IF EXISTS + 2 条 CREATE POLICY（策略重建，非数据删除）。"
-    note: "2026-12-10 合规整改补登。tenant_id 允许 NULL（建表注释为超管/共享定义），本迁移刻意不加 OR tenant_id IS NULL，NULL 行仅系统会话可见，与 core_reports / core_file_attachments 口径一致；若业务要求共享定义对租户可见，另开前向迁移放开，不在此处预设。"
   - version: "20261210140000"
     file: "database/migrations/20261210140000_erp_internal_cash_transfer.sql"
     status: applied

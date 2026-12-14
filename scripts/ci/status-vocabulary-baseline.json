@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T03:54:59.948Z",
+  "generated_at": "2026-12-14T17:11:33.290Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -158,7 +158,7 @@
           "samples": [
             "apps/web/src/components/ai/AiModelSettingsPage.tsx:61",
             "apps/web/src/components/ai/hooks/useAiModelSettings.ts:12",
-            "svc/ai/src/handlers/business_copilot_handlers.rs:909"
+            "svc/ai/src/handlers/business_copilot_handlers.rs:967"
           ]
         },
         {
@@ -1352,7 +1352,7 @@
           "samples": [
             "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
             "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/modules/mod.rs:205"
+            "svc/finance/src/commit_error_visibility_ratchet.rs:80"
           ]
         },
         {
@@ -5283,7 +5283,7 @@
           "samples": [
             "apps/web/src/components/ai/AiModelSettingsPage.tsx:61",
             "apps/web/src/components/ai/hooks/useAiModelSettings.ts:12",
-            "svc/ai/src/handlers/business_copilot_handlers.rs:909"
+            "svc/ai/src/handlers/business_copilot_handlers.rs:967"
           ]
         },
         {
@@ -6784,7 +6784,7 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 254,
+      "occurrences": 255,
       "values": [
         {
           "value": "approved",
@@ -6828,12 +6828,12 @@
         },
         {
           "value": "unpaid",
-          "count": 13,
+          "count": 14,
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
             "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/modules/mod.rs:205"
+            "svc/finance/src/commit_error_visibility_ratchet.rs:80"
           ]
         },
         {
@@ -7002,8 +7002,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/financial_report_status.rs:39",
-            "svc/finance/src/modules/financial_reports.rs:3128",
-            "svc/finance/src/modules/financial_reports.rs:3188"
+            "svc/finance/src/modules/financial_reports.rs:3229",
+            "svc/finance/src/modules/financial_reports.rs:3289"
           ]
         },
         {
@@ -7032,7 +7032,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:9",
-            "svc/finance/src/modules/financial_reports.rs:1821"
+            "svc/finance/src/modules/financial_reports.rs:1922"
           ]
         },
         {
@@ -7041,7 +7041,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:10",
-            "svc/finance/src/modules/financial_reports.rs:1897"
+            "svc/finance/src/modules/financial_reports.rs:1998"
           ]
         },
         {
@@ -11278,7 +11278,7 @@
     },
     "unified-core": {
       "value_count": 26,
-      "occurrences": 190,
+      "occurrences": 189,
       "values": [
         {
           "value": "active",
@@ -11302,12 +11302,12 @@
         },
         {
           "value": "completed",
-          "count": 21,
+          "count": 20,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:405",
-            "svc/unified-core/src/modules/flow/monitor.rs:550",
-            "svc/unified-core/src/modules/flow/monitor.rs:816"
+            "svc/unified-core/src/modules/flow/monitor.rs:459",
+            "svc/unified-core/src/modules/flow/monitor.rs:604",
+            "svc/unified-core/src/modules/flow/monitor.rs:903"
           ]
         },
         {
@@ -11336,8 +11336,8 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/flow/instance.rs:826",
-            "svc/unified-core/src/modules/flow/monitor.rs:435",
-            "svc/unified-core/src/modules/flow/monitor.rs:592"
+            "svc/unified-core/src/modules/flow/monitor.rs:462",
+            "svc/unified-core/src/modules/flow/monitor.rs:646"
           ]
         },
         {
@@ -11345,9 +11345,9 @@
           "count": 11,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:415",
-            "svc/unified-core/src/modules/flow/monitor.rs:1765",
-            "svc/unified-core/src/modules/flow/monitor.rs:2148"
+            "svc/unified-core/src/modules/flow/monitor.rs:460",
+            "svc/unified-core/src/modules/flow/monitor.rs:1888",
+            "svc/unified-core/src/modules/flow/monitor.rs:2271"
           ]
         },
         {
@@ -11365,9 +11365,9 @@
           "count": 6,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/monitor.rs:425",
-            "svc/unified-core/src/modules/flow/monitor.rs:1776",
-            "svc/unified-core/src/modules/flow/monitor.rs:341"
+            "svc/unified-core/src/modules/flow/monitor.rs:461",
+            "svc/unified-core/src/modules/flow/monitor.rs:1899",
+            "svc/unified-core/src/modules/flow/monitor.rs:409"
           ]
         },
         {
@@ -11386,7 +11386,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/audit/login_status.rs:17",
-            "svc/unified-core/src/modules/automation/mod.rs:1811",
+            "svc/unified-core/src/modules/automation/mod.rs:1854",
             "svc/unified-core/src/modules/iam/auth.rs:125"
           ]
         },
@@ -11426,7 +11426,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/flow/instance_extra.rs:173",
-            "svc/unified-core/src/modules/flow/monitor.rs:2517",
+            "svc/unified-core/src/modules/flow/monitor.rs:2640",
             "svc/unified-core/src/modules/flow/runtime.rs:120"
           ]
         },
@@ -11435,7 +11435,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/automation/mod.rs:1799",
+            "svc/unified-core/src/modules/automation/mod.rs:1842",
             "svc/unified-core/tests/automation_e2e.rs:287"
           ]
         },
@@ -11852,7 +11852,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/analytics.rs:1224"
+            "svc/wms/src/modules/analytics.rs:1225"
           ]
         },
         {
