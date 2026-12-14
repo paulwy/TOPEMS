@@ -1372,33 +1372,32 @@ jobs:
           [ -n "$ARGS" ] || ARGS="--workspace"
           cargo nextest run $ARGS --no-run
 
-      # [K70 · 2026-12-13] schema 必须在第一次 `cargo nextest run` 之前就位：
-      # 这里虽然叫「no database required」，实际带了 postgres service，且 `--workspace`
-      # 会把 `*_db_tests`（如 `topems-finance event_handlers::prepayment_voucher_db_tests`）
-      # 一起跑；不预置 schema 时它们直接撞 `finance.bootstrap_defaults` 不存在而 panic，
-      # 7 条必红（#1598 的 run 49155543836 实测 6359 passed / 7 failed）。该 job 在 main push
-      # 上是 skipped，所以这个红只在 PR 上出现，长期被当成「PR 自己的红」。
+      - name: Run unit tests with nextest (no database required)
+        env:
+          APP_ENV: test
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
+          # （模块名统一以 `_db_tests` 结尾，如 prepayment_voucher_db_tests）都必须排除，
+          # 否则首条 INSERT 即 42P01（relation "public.core_tenants" does not exist）。
+          # 它们统一在后面的集成步骤（schema 已初始化）执行；`--no-run` 编译阶段不受影响。
+          DB_FILTER='not test(/_db_tests/)'
+          if [ -n "$ARGS" ]; then
+            # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
+            cargo nextest run $ARGS -E "$DB_FILTER"
+          else
+            # 全量路径：`--workspace` 已选中整个 workspace，`-p` 不会收窄（实测
+            # `--workspace -p a` 会连 b 一起跑），旧注释“-p 覆盖 --workspace”有误，
+            # 故不再保留 `--workspace -p crm -p qms` 这种看似收窄、实则全量的写法。
+            cargo nextest run --workspace -E "$DB_FILTER"
+          fi
+
       - name: Initialize test schema (baseline + forward)
         # 同 rust-coverage：直连库用例假定业务 schema 与参考数据已存在，不预置就 42P01。
         # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
         env:
           INIT_DSN: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
         run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
-
-      - name: Run tests with nextest (schema initialized)
-        env:
-          APP_ENV: test
-        run: |
-          ARGS="${{ steps.affected.outputs.args }}"
-          if [ -n "$ARGS" ]; then
-            # PR 收窄：只跑受影响包（本 job 有 postgres/redis service，不受 "no database" 限制）
-            cargo nextest run $ARGS
-          else
-            # 全量路径保持原集合：旧写法 `--workspace -p crm -p qms` 依赖 cargo 的
-            # 兼容行为（-p 覆盖 --workspace），与收窄后的 ARGS 拼在一起会静默扩圈，
-            # 所以只在全量分支里保留它，避免顺手改掉 push 上的既有测试面。
-            cargo nextest run --workspace -p topems-crm -p topems-qms
-          fi
 
       - name: Run integration tests with nextest (with database)
         env:
