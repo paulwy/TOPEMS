@@ -11,6 +11,7 @@ pub mod data_sync;
 pub mod eight_d;
 pub mod fmea;
 pub mod inspection_standard;
+pub mod ownership;
 pub mod qms_plugin;
 pub mod qms_status;
 pub mod quality_cost;
