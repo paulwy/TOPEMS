@@ -2,6 +2,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import BaseMapPage from '../gis/BaseMapPage';
+import zhGis from '@/i18n/locales/zh/gis.json';
+import enGis from '@/i18n/locales/en/gis.json';
 
 // 底图定义页：列表、新建载荷、图层新增/删除（gis.maps + gis.map_layers）。
 vi.mock('@/api/gis/baseMaps', () => ({
@@ -100,6 +102,17 @@ describe('BaseMapPage', () => {
     expect(await screen.findByText('厂区底图')).toBeTruthy();
     expect(screen.getByText('FACTORY_MAIN')).toBeTruthy();
     expect(baseMapApi.list).toHaveBeenCalled();
+  });
+
+  it('副标题使用业务文案且不暴露物理表名', () => {
+    expect(zhGis['gis.base_map_page.subtitle']).toBe(
+      '维护底图基础信息、投影、中心点、范围与图层配置'
+    );
+    expect(enGis['gis.base_map_page.subtitle']).toBe(
+      'Manage base map settings, projections, center, bounds, and layers'
+    );
+    expect(zhGis['gis.base_map_page.subtitle']).not.toMatch(/gis\.(maps|map_layers)/);
+    expect(enGis['gis.base_map_page.subtitle']).not.toMatch(/gis\.(maps|map_layers)/);
   });
 
   it('新建底图提交 POST /maps/create 载荷', async () => {
