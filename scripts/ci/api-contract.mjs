@@ -21,10 +21,11 @@
  *   node scripts/ci/api-contract.mjs --json /tmp/contract.json --fail-on-missing
  *   node scripts/ci/api-contract.mjs --fail-on-missing --fail-on-stale   # 门禁口径（lefthook pre-push + CI）
  *   node scripts/ci/api-contract.mjs --selftest          # 反证尺子自身（归一/matching/命名空间/台账）
+ *   node scripts/ci/api-contract.mjs --prune-stubs       # 只剪枝桩台账（保留本轮命中条目，打印删掉的）
  *
  * 退出码：
  *   0 = 无未登记缺口、无未解析命名空间（或未开启 --fail-on-missing）
- *   1 = 有未登记缺口 / 命名空间解析不到 /（开启 --fail-on-stale 时）缺口台账条目已失效
+ *   1 = 有未登记缺口 / 命名空间解析不到 /（开启 --fail-on-stale 时）缺口或桩台账条目已失效
  *
  * 2026-12-14 修的三处静默失效：
  *   ① runtime.ts 键是 kebab-case（`master-data`），apiClient 属性是 camelCase（`masterData`）——
@@ -33,6 +34,13 @@
  *   ② 缺口台账（api-contract-missing-allowlist.json）登记过却不再命中，说明缺口已修、路径已改，
  *      条目留着会静默豁免同类新缺口 → --fail-on-stale 判红，修好即删。
  *   ③ 尺子自身补 --selftest（gate-selftest-coverage 的 pre-push 覆盖率要求）。
+ *
+ * 2026-12-14 补的两处：
+ *   ④ 桩台账（openapi-known-stubs.json）条目失效与缺口台账同权：只统计不判红，等于留了个只能长大
+ *      的豁免池——243 条里 234 条早已进 spec 或前端不再调用。现在 --fail-on-stale 一并判红，
+ *      并给出 --prune-stubs 一键剪枝。
+ *   ⑤ 各服务 /api/<ns>/health 探针本就不进 spec，也不属业务契约：通用豁免（INFRA），
+ *      不必再往桩台账里登记，避免用台账给探针背书。
  */
 
 import fs from 'node:fs';
@@ -391,6 +399,23 @@ function stubKey(m, p) {
   return `${String(m).toUpperCase()} ${p.replace(/\{[^}]*\}/g, '*')}`;
 }
 
+/**
+ * 基础设施端点：各服务的 `/api/<ns>/health` 探针不在 OpenAPI spec 里，也不属于业务契约。
+ * 逐条登记到桩台账等于拿台账给探针背书，改成通用判定；/health/detailed 等业务化探针不算。
+ */
+const INFRA_PATH_RE = /^\/api\/[a-z0-9-]+\/health$/;
+function isInfraPath(p) {
+  return INFRA_PATH_RE.test(p);
+}
+
+/** 台账剪枝：按本轮命中键拆分「保留 / 失效」，剪枝与失效判红共用同一份判据 */
+function pruneLedger(entries, hitKeys) {
+  const kept = [];
+  const dropped = [];
+  for (const e of entries) (hitKeys.has(stubKey(e.method, e.path)) ? kept : dropped).push(e);
+  return { kept, dropped };
+}
+
 /** 拼 baseURL：路径本身已带前缀时不再重复拼（否则 /api/plugin + /api/plugin/x → 双前缀 404） */
 function joinPrefix(prefix, norm) {
   return norm.startsWith(prefix) ? norm : `${prefix}${norm}`.replace(/\/+/g, '/');
@@ -432,6 +457,20 @@ function runSelftest() {
     stubKey('get', '/api/core/doc/documents/{document_id}/checkout'),
     'GET /api/core/doc/documents/*/checkout'
   );
+
+  eq('isInfraPath 认健康探针', isInfraPath('/api/bi/health'), true);
+  eq('isInfraPath 认多段命名空间', isInfraPath('/api/master-data/health'), true);
+  eq('isInfraPath 不认业务化探针', isInfraPath('/api/bi/health/detailed'), false);
+  eq('isInfraPath 不认任意两层路径', isInfraPath('/api/bi/healthcheck'), false);
+
+  const ledger = [
+    { method: 'GET', path: '/api/core/a' },
+    { method: 'PUT', path: '/api/core/b/{id}' },
+  ];
+  const pruned = pruneLedger(ledger, new Set(['PUT /api/core/b/*']));
+  eq('pruneLedger 保留命中', pruned.kept.length, 1);
+  eq('pruneLedger 失效即删', pruned.dropped.length, 1);
+  eq('pruneLedger 保留原条目', pruned.kept[0].path, '/api/core/b/{id}');
 
   const bases = loadBases();
   eq('loadBases 读 kebab 键', bases['master-data'], '/api/master-data');
@@ -506,9 +545,12 @@ async function main() {
 
   // 已知桩：后端显形为 X-Stub、刻意不进 spec 的接口，单列不进缺口
   let knownStubs = [];
+  let stubLedgerPath = '';
+  let stubLedgerRaw = { knownStubs: [] };
   try {
-    const p = path.join(path.dirname(new URL(import.meta.url).pathname), 'openapi-known-stubs.json');
-    knownStubs = JSON.parse(fs.readFileSync(p, 'utf8')).knownStubs || [];
+    stubLedgerPath = path.join(path.dirname(new URL(import.meta.url).pathname), 'openapi-known-stubs.json');
+    stubLedgerRaw = JSON.parse(fs.readFileSync(stubLedgerPath, 'utf8'));
+    knownStubs = stubLedgerRaw.knownStubs || [];
   } catch { knownStubs = []; }
   const stubSet = new Set(knownStubs.map((x) => stubKey(x.method, x.path)));
 
@@ -521,6 +563,7 @@ async function main() {
   const gapSet = new Map(knownGaps.map((x) => [stubKey(x.method, x.path), x.reason || '']));
 
   const missing = [];
+  const infra = [];
   const stubbed = [];
   const gapList = [];
   const ok = [];
@@ -528,7 +571,8 @@ async function main() {
     const hit = match(specPaths, c.method, c.full);
     if (hit) { ok.push({ ...c, spec: hit }); continue; }
     const key = stubKey(c.method, c.full);
-    if (stubSet.has(key)) stubbed.push(c);
+    if (isInfraPath(c.full)) infra.push(c);
+    else if (stubSet.has(key)) stubbed.push(c);
     else if (gapSet.has(key)) gapList.push({ ...c, reason: gapSet.get(key) });
     else missing.push(c);
   }
@@ -537,8 +581,22 @@ async function main() {
   //（allowlist 按 method+路径整体豁免，路径一旦改回去就自动放行）。
   const hitStubKeys = new Set(stubbed.map((c) => stubKey(c.method, c.full)));
   const hitGapKeys = new Set(gapList.map((c) => stubKey(c.method, c.full)));
-  const staleStubs = knownStubs.filter((x) => !hitStubKeys.has(stubKey(x.method, x.path)));
-  const staleGaps = knownGaps.filter((x) => !hitGapKeys.has(stubKey(x.method, x.path)));
+  const stubLedger = pruneLedger(knownStubs, hitStubKeys);
+  const staleStubs = stubLedger.dropped;
+  const staleGaps = pruneLedger(knownGaps, hitGapKeys).dropped;
+
+  // --prune-stubs：只剪枝台账，不跑判定（删掉的行原文打印，便于 PR 正文引用）
+  if (arg('prune-stubs', false)) {
+    if (!stubLedgerPath) {
+      console.error('桩台账文件不存在，无可剪枝');
+      process.exit(2);
+    }
+    const next = { ...stubLedgerRaw, knownStubs: stubLedger.kept };
+    fs.writeFileSync(stubLedgerPath, `${JSON.stringify(next, null, 2)}\n`);
+    console.log(`桩台账剪枝 ${knownStubs.length} → ${stubLedger.kept.length} 条（删 ${staleStubs.length}）`);
+    for (const d of staleStubs) console.log(`  DROP ${stubKey(d.method, d.path)}  ${d.reason || ''}`);
+    process.exit(0);
+  }
 
   const byNs = {};
   for (const c of calls) {
@@ -557,7 +615,8 @@ async function main() {
   console.log(
     `匹配 ${ok.length}，未登记缺口 ${missing.length}，已登记缺口 ${gapList.length}，已知桩豁免 ${stubbed.length}` +
       (unresolvedNs.length ? `，命名空间未解析 ${unresolvedNs.length}` : '') +
-      (staleGaps.length ? `，台账失效 ${staleGaps.length}` : '') +
+      (infra.length ? `，基础设施探针 ${infra.length}` : '') +
+      (staleGaps.length + staleStubs.length ? `，台账失效 ${staleGaps.length + staleStubs.length}` : '') +
       '\n'
   );
   if (unresolvedNs.length) {
@@ -575,9 +634,9 @@ async function main() {
     console.log('  修法：删掉 api-contract-missing-allowlist.json 里的对应条目。\n');
   }
   if (staleStubs.length) {
-    // 已知桩台账里大量条目早已进了 spec 或前端不再调用；它们只影响「未进 spec 的路径怎么归类」，
-    // 不影响本次判定，所以只报数量（明细见 --json），不参与失败。
-    console.log(`已知桩台账冗余 ${staleStubs.length} 条（已进 spec 或前端不再调用，不计入失败）`);
+    console.log('桩台账失效（登记了但本轮没有任何调用命中，说明已进 spec 或前端不再调用）：');
+    for (const g of staleStubs) console.log(`  STALE_STUB ${stubKey(g.method, g.path)}  ${g.reason || ''}`);
+    console.log('  修法：node scripts/ci/api-contract.mjs --prune-stubs（保留命中条目，失效即删）。\n');
   }
   if (gapList.length) {
     console.log('已登记缺口（api-contract-missing-allowlist.json）：');
@@ -702,6 +761,8 @@ async function main() {
           ok: ok.length,
           missing,
           gaps: gapList,
+          stubbed,
+          infra: infra.length,
           unresolvedNs,
           staleGaps,
           staleStubs: staleStubs.map((x) => ({ method: x.method, path: x.path })),
@@ -715,7 +776,7 @@ async function main() {
   }
 
   if (FAIL && (missing.length > 0 || unresolvedNs.length > 0)) process.exit(1);
-  if (arg('fail-on-stale', false) && staleGaps.length > 0) process.exit(1);
+  if (arg('fail-on-stale', false) && staleGaps.length + staleStubs.length > 0) process.exit(1);
 }
 
 main().catch((e) => {
