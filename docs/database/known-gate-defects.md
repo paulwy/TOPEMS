@@ -710,7 +710,7 @@
 - **边界**：脚本读 PR/check-run 需要 `checks: read` + `pull-requests: read`；读不到时退出码 2 记 SKIP，SKIP 不等于绿。它只做事后判定，拦不住合并动作本身——要拦得靠 `enforce_admins` + 不给自动化 admin token。挂进 `ci-fast`/`ci-converge` 的 `needs` 后，main push 的 required 链路多了一个「GitHub API + 网络」依赖：拿不到 token 或 API 5xx 会让 main 红，这是有意的（宁可红也别静默放行），10 分钟超时兜底。
 - **job 跑在托管 runner 上，但 checkout 压薄**：自托管共享出口 IP 只有 60 次/小时 API 配额，本 job 每次 20+ 次调用放自托管更糟；托管侧在本仓偶发 9 分 25 秒 checkout（K39/K43），所以 `fetch-depth: 1` + `sparse-checkout`（`scripts/ci`、`docs/audit`），只拉脚本与台账。
 
-## K69 `Rust Tests` 在 PR 上必然超时成假红（60 分钟线卡在第 11 步）— 已调（2026-12-13 登记）
+## K72 `Rust Tests` 在 PR 上必然超时成假红（60 分钟线卡在第 11 步）— 已调（2026-12-13 登记）
 
 - **现象**：`#1598` 的 `ci.yml` run `49121459428`（head `bbc6f5bae`）里 `Rust Tests` 连续两次被判失败，但失败点都是同一个 `completed/cancelled` 的步骤，不是编译错误也不是测试失败：
   - a1：`started_at=16:58:16Z`、`completed_at=17:58:42Z`，第 11 步 `Verify sqlx offline cache consistency` 记 `cancelled`，其后 12~18 步全部 `skipped`（下一步 `Quick check` 没开始）。
