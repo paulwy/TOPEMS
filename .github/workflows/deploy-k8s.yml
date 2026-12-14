@@ -1,8 +1,9 @@
 name: Deploy to Kubernetes
 
+# [2026-12-14] 取消 main push 触发：K8S_DEPLOY_ENABLED 未配置，main push 的部署恒为 skipped，
+# 只留一条空 run 占位。发布仍走 v* tag（job 内的 tag 分支条件不变）与手动 dispatch。
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
