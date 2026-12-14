@@ -112,17 +112,26 @@ ops/runner/host-baseline.sh --check     # 只读体检，有缺口退 1
 ops/runner/host-baseline.sh --apply     # 补齐，可重复执行
 ```
 
-覆盖三件事（都是 `--check` 直读现状，不看声明）：
+覆盖四件事（都是 `--check` 直读现状，不看声明）：
 
 | 项 | 判据 | 缺了的后果 |
 |----|------|------------|
 | node | `>= TOPEMS_NODE_MIN`（默认 22.12.0），建议对齐 `ci.yml` 的 `NODE_VERSION` | pnpm 按 `engines` 静默跳过 `@rolldown/binding-*`，或直接 `node: command not found` |
 | git | `http.version=HTTP/1.1`、`postBuffer=524288000`、`lowSpeedLimit=0`、`lowSpeedTime=999999` | 弱链路上 checkout 报 `RPC failed; curl 92/56 … early EOF`，job 死在 `git checkout`，与代码无关 |
+| cc / gcc | 至少 `cc` 或 `gcc` 之一在 PATH；`ld`、`pkg-config` 同步检查 | Rust job 编第一个 build script 就 `error: linker \`cc\` not found`，Rust Lint / Gate L / Rust Smoke 一起红，看上去像代码编不过 |
 | protoc | 有则打印版本，无则给 apt 命令（不算硬缺口） | `setup-rust` 走降级分支，个别契约门禁会缺 protoc |
 
-`--apply` 只做幂等动作：从镜像装 node 到 `/usr/local/lib/nodejs/node-v<ver>-linux-x64` 并把 `node/npm/npx/corepack` 软链到 `/usr/local/bin`（旧 node 备份为 `node.bak-old`），再写四条 git 配置；不动 systemd 单元、不重启 runner。
+`--apply` 只做幂等动作：从镜像装 node 到 `/usr/local/lib/nodejs/node-v<ver>-linux-x64` 并把 `node/npm/npx/corepack` 软链到 `/usr/local/bin`（旧 node 备份为 `node.bak-old`），缺编译器时装 `build-essential pkg-config`，再写四条 git 配置；不动 systemd 单元、不重启 runner。
 
-2026-12-14 实测：WS03 22.11.0 → 22.23.5、WS07 从无到 22.23.5 并补 `protobuf-compiler 3.21.12`、WS09/WS10 原本已达标；三台 `--check` 全绿。
+2026-12-14 实测（同一天里三台各缺一样，正好说明为什么要一条命令查全）：
+
+| 宿主 | 开工前 | 处理后 |
+|------|--------|--------|
+| WS03 | node 22.11.0（pnpm 跳过原生绑定） | node 22.23.5，其余本就齐 |
+| WS07 | **无 node**、**无 cc**、无 protoc | node 22.23.5 + `build-essential`(gcc 15.2.0) + `protobuf-compiler 3.21.12` |
+| WS09 / WS10 | 整机不在网 | 恢复后跑 `--apply` 复核 |
+
+两台 `--check` 现均全绿；`cc` 缺的后果在 #1773 那轮 `OpenAPI Contract Gate（W6-C）` 上直接可见（`exit code 101` + `linker cc not found`）。
 
 ## 四、巡检与远程重启
 
