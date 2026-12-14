@@ -94,9 +94,18 @@ From git://192.168.110.61/TOPEMS
 `GITHUB_SHA` 与实际检出不配套这一层由 WARN 明示。别用「fetch 后顺手 `git update-ref` 造一个假 ref」
 绕：那会把不存在于任何仓库的提交写进 ref，后续 `fetch --prune` 与 shallow 边界都会跟着坏。
 
-**当前状态**：截至 2026-12-14 未落地。WS03/WS07 的 Windows 账号在批量作业后密码登录被拒（疑似触发了
-账号锁定策略），WS09/WS10 两台整机不在网（`ping` 全丢、`ip neigh` 显示 incomplete），宿主侧改动要等这四台
-恢复后再打；受影响 job 只能重跑碰运气 —— 重跑时 GitHub 可能给出新的 merge sha，替换分支也就不再走。
+**v8 已实现**（源码 `ops/runner/git-shim.sh`，部署 `install -m 0755 ops/runner/git-shim.sh /usr/bin/git`）：
+替换成功时把 `<原sha> <替换sha>` 追加到 `<repo>/.git/gitshim-subst`，`checkout` / `reset` / `branch` 的 40 位 sha
+参数按表改写。部署前先自证：`TOPEMS_GIT_REAL=/usr/bin/git.real /usr/bin/git --selftest`。
+
+| 宿主 | shim | 备注 |
+|------|------|------|
+| WS03（`topems-ws03-0N`） | v8 `6f8bedbb` | node 22.23.5、protoc 3.21.12 |
+| WS07（`topems-ws07-0N`） | v8 `6f8bedbb` | node 22.23.5、protoc 3.21.12 |
+| WS09 / WS10 | 待打（v7） | 2026-12-14 两台整机不在网，恢复后按同一命令打 |
+
+WS03 上端到端验过一遍：临时仓里把 `deadbeef…` 映射到真实提交后，`git checkout --force deadbeef…`
+正常检出目标提交（`HEAD` 即替换值），不再 exit 128。
 
 ## 排障顺序（避免把仓库真问题误判成网络）
 
