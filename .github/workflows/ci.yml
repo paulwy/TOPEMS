@@ -1840,13 +1840,33 @@ jobs:
         # 导致门禁常红；AST 版本（tools/route-graph）假阳性 ~0.3%，这里预构建。
         run: cargo build --release --manifest-path tools/route-graph/Cargo.toml
 
+      - name: Extract route graph once（三条门禁共用同一份产物）
+        # 抽取器要做一遍全仓 AST 解析：本机 release 二进制实测 746s（2026-12-14）。
+        # 之前 coverage 与 annotation-paths 各自内部又跑一遍，等于同一个 12 分钟
+        # 白烧两次（run 49201212695 实测：两个步骤各 678s / 629s）。
+        # 这里只抽一次，两条门禁通过 --live-csv 复用同一份 CSV。
+        # 注意：抽取器同时写旁文件 <out>.non-contract.txt，
+        # annotation 门禁依赖它判定 system-root 类端点，所以 out 必须在同一目录下成对留存。
+        run: |
+          set -euo pipefail
+          BIN="target/release/route-graph"
+          [ -x "$BIN" ] || BIN="tools/route-graph/target/release/route-graph"
+          [ -x "$BIN" ] || { echo "[error] route-graph 未构建，先跑上一步"; exit 1; }
+          OUT="$RUNNER_TEMP/route-graph.csv"
+          "$BIN" --repo . --out "$OUT"
+          test -s "$OUT" || { echo "[error] 抽取产物为空"; exit 1; }
+          test -f "$OUT.non-contract.txt" || echo "[warn] 缺 <out>.non-contract.txt（annotation 门禁会按空旁文件处理）"
+          echo "ROUTE_GRAPH_CSV=$OUT" >> "$GITHUB_ENV"
+          echo "[info] 路由抽取完成：$(wc -l < "$OUT") 条 -> $OUT"
+
       - name: Run OpenAPI coverage gate (authoritative openapi.json)
-        run: node scripts/ci/check-openapi-coverage.cjs
+        run: node scripts/ci/check-openapi-coverage.cjs --live-csv "$ROUTE_GRAPH_CSV"
 
       - name: Run route annotation path gate（注解 path vs 真实挂载）
         # 防「注解带 /api/ 前缀被原样保留」导致的幻影契约：注解声称的对外路径
         # 必须等于 route-graph 抽到的挂载路径（含 nest 前缀）。
-        run: python3 scripts/ci/check-route-annotation-paths.py --strict
+        # 复用上一步的抽取产物，不再自行重跑抽取器。
+        run: python3 scripts/ci/check-route-annotation-paths.py --strict --live-csv "$ROUTE_GRAPH_CSV"
 
       - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
         # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
