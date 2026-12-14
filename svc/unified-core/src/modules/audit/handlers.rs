@@ -818,6 +818,41 @@ pub async fn get_access_log(
     }
 }
 
+async fn load_successful_login_count(state: &AppState, txn_arc: &RlsTxnCell) -> Option<i64> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: 登录次数统计跳过");
+        return None;
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!(error = %e, "登录次数统计作用域创建失败");
+            return None;
+        }
+    };
+
+    let count = sqlx::query_scalar::<_, i64>(
+        r#"
+        SELECT COUNT(*)
+        FROM public.core_login_logs
+        WHERE deleted_at IS NULL
+          AND status = 'success'
+        "#,
+    )
+    .fetch_one(&mut scope)
+    .await;
+    let _ = scope.commit().await;
+
+    match count {
+        Ok(count) => Some(count),
+        Err(e) => {
+            tracing::error!(error = %e, "登录成功次数统计失败");
+            None
+        }
+    }
+}
+
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 #[utoipa::path(
     get,
@@ -850,6 +885,7 @@ pub async fn get_access_log_stats(
         page: None,
         page_size: None,
     };
+    let login_count = load_successful_login_count(&state, &txn_arc).await;
     let result = super::audit_query::get_audit_log_stats(
         Extension(txn_arc),
         State(state),
@@ -858,16 +894,29 @@ pub async fn get_access_log_stats(
     .await;
     match result.data {
         Some(stats) => {
-            let _by_action: std::collections::HashMap<String, i64> = stats
-                .by_action
-                .iter()
-                .map(|c| (c.key.clone(), c.count))
-                .collect();
+            let success_rate = if stats.total > 0 {
+                stats.success_total as f64 / stats.total as f64
+            } else {
+                0.0
+            };
+            let deny_rate = if stats.total > 0 {
+                1.0 - success_rate
+            } else {
+                0.0
+            };
             api_success(serde_json::json!({
                 "total_logs": stats.total,
+                "total_access": stats.total,
+                "today_total": stats.today_total,
+                "today_access": stats.today_total,
+                "login_count": login_count,
                 "allowed": stats.success_total,
+                "allowed_requests": stats.success_total,
                 "denied": stats.failure_total,
-                "success_rate": if stats.total > 0 { stats.success_total as f64 / stats.total as f64 } else { 0.0 },
+                "denied_count": stats.failure_total,
+                "denied_requests": stats.failure_total,
+                "success_rate": success_rate,
+                "deny_rate": deny_rate,
                 "by_resource": stats.by_action.iter().map(|c| serde_json::json!({"resource": c.key, "count": c.count})).collect::<Vec<_>>(),
                 "by_user": stats.by_user.iter().map(|c| serde_json::json!({"user": c.key, "count": c.count})).collect::<Vec<_>>(),
                 "by_action": stats.by_action.iter().map(|c| serde_json::json!({"action": c.key, "count": c.count})).collect::<Vec<_>>(),

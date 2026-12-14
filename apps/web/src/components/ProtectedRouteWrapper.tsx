@@ -18,6 +18,7 @@ const ProtectedRouteWrapper: React.FC<ProtectedRouteWrapperProps> = ({ route, ch
       <ModuleGate
         module={route.module!}
         action={route.action!}
+        permissions={permissions}
       >
         {withLayout ? <GlobalLayoutV3>{children}</GlobalLayoutV3> : children}
       </ModuleGate>

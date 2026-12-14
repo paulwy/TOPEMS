@@ -6,7 +6,7 @@
  * 本批移除，等库存行真正关联 wms.warehouses 后再以 dynamicOptions 接回。
  */
 import { describe, expect, it } from 'vitest';
-import { inventorySchema } from '../erp/inventory';
+import { getInventoryAmount, inventorySchema } from '../erp/inventory';
 
 describe('erp 库存 schema', () => {
   it('不再暴露后端不支持的 warehouse 筛选', () => {
@@ -18,5 +18,17 @@ describe('erp 库存 schema', () => {
     const field = inventorySchema.fields.find((f) => f.name === 'warehouse_id');
     expect(field).toBeDefined();
     expect(inventorySchema.dynamicOptions?.some((d) => d.field === 'warehouse_id')).toBe(true);
+  });
+
+  it('uses backend total_amount for the inventory amount column', () => {
+    const field = inventorySchema.fields.find((f) => f.name === 'total_amount');
+    expect(field).toBeDefined();
+    expect(field?.renderCell?.({ total_amount: 28500 }, 0)).toBe('¥28,500.00');
+  });
+
+  it('falls back to legacy total_cost and quantity times unit_price', () => {
+    expect(getInventoryAmount({ total_cost: 1200 })).toBe(1200);
+    expect(getInventoryAmount({ quantity: 3, unit_price: 95 })).toBe(285);
+    expect(getInventoryAmount({ quantity: 3 })).toBeNull();
   });
 });

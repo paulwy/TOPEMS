@@ -138,22 +138,25 @@ export function ChecksAlert({
               </TableRow>
             </TableHead>
             <TableBody>
-              {checks.map((check) => (
-                <TableRow key={check.code}>
-                  <TableCell>
-                    <Typography variant='body2'>{check.message || check.code}</Typography>
-                    <Typography
-                      variant='caption'
-                      color='text.secondary'
-                    >
-                      {check.code}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align='right'>{formatMoney(check.expected)}</TableCell>
-                  <TableCell align='right'>{formatMoney(check.actual)}</TableCell>
-                  <TableCell align='right'>{formatMoney(check.difference)}</TableCell>
-                </TableRow>
-              ))}
+              {checks.map((check) => {
+                const checkLabel = t(`finance.statutory.checks.${check.code}`, {
+                  defaultValue: check.message || t('finance.statutory.common.unknownCheck'),
+                });
+
+                return (
+                  <TableRow
+                    key={check.code}
+                    data-check-code={check.code}
+                  >
+                    <TableCell>
+                      <Typography variant='body2'>{checkLabel}</Typography>
+                    </TableCell>
+                    <TableCell align='right'>{formatMoney(check.expected)}</TableCell>
+                    <TableCell align='right'>{formatMoney(check.actual)}</TableCell>
+                    <TableCell align='right'>{formatMoney(check.difference)}</TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>

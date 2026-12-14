@@ -1,5 +1,8 @@
 {
   "title": "Workflow",
+  "settings": {
+    "title": "Configure workflow engine basics, approvals, notifications, forms, permissions, and integrations."
+  },
   "workflow_designer": "Flow Design",
   "workflow_instance": "Flow Instance",
   "approval": "Approval",

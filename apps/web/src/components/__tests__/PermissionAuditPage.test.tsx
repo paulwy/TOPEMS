@@ -42,6 +42,10 @@ const refetchMocks = {
   accessStats: vi.fn(),
 };
 
+const accessStatsData = vi.hoisted(() => ({
+  current: { total: 50, success: 48, denied: 2 },
+}));
+
 // 部分 mock：4 useQuery 按 queryKey[1] 标识区分
 vi.mock('@tanstack/react-query', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -92,9 +96,17 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
         };
       }
       if (key.includes('permission_change_stats')) {
-        return { data: { total: 10, success: 8, failed: 2 }, refetch: refetchMocks.changeStats };
+        return {
+          data: {
+            total_changes: 10,
+            today_changes: 2,
+            role_changes: 1,
+            permission_changes: 1,
+          },
+          refetch: refetchMocks.changeStats,
+        };
       }
-      return { data: { total: 50, success: 48, denied: 2 }, refetch: refetchMocks.accessStats };
+      return { data: accessStatsData.current, refetch: refetchMocks.accessStats };
     },
   };
 });
@@ -125,6 +137,7 @@ vi.mock('@/api/admin/permissionAudit', () => ({
 describe('PermissionAuditPage（4 useQuery + tabs + 2 ListPageTemplate + stats）', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    accessStatsData.current = { total: 50, success: 48, denied: 2 };
     // jsdom 无 createObjectURL
     window.URL.createObjectURL = vi.fn(() => 'blob:mock');
     window.URL.revokeObjectURL = vi.fn();
@@ -167,6 +180,27 @@ describe('PermissionAuditPage（4 useQuery + tabs + 2 ListPageTemplate + stats�
     const accessProps = mockListPage.mock.calls.at(-1)[0];
     const rtCol = accessProps.columns.find((c: { id: string }) => c.id === 'response_time');
     expect(rtCol.render({ response_time: 32 }).props.children).toBe('32ms');
+  });
+
+  it('访问统计兼容 audit_logs 实际字段，缺失指标显示占位符而不是空 h4', () => {
+    accessStatsData.current = {
+      total_logs: 19835,
+      today_total: 267,
+      allowed: 16978,
+      denied: 2857,
+      success_rate: 0.8559616838921099,
+      trend: [],
+    };
+
+    render(<PermissionAuditPage />);
+    const props = mockListPage.mock.calls.at(-1)[0];
+    const { container } = render(<>{props.headerContent}</>);
+
+    const values = Array.from(container.querySelectorAll('h4')).map((node) =>
+      (node.textContent || '').replace(/,/g, '')
+    );
+    expect(values).toEqual(expect.arrayContaining(['19835', '267', '-', '2857']));
+    expect(container.querySelector('h4:empty')).toBeNull();
   });
 
   it('refresh 动作（permissionChanges tab）触发 changes + changeStats refetch', () => {

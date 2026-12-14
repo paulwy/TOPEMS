@@ -123,7 +123,8 @@ PR 侧按 `head.ref` 分组（#1295），push 侧按 `github.ref` 分组。**`ca
 | `rust-lint` / `cargo-test` / `rust-audit` / `migration-test` / `hrm-setup-smoke` / `frontend-gate` | 30 | 实测 262s 及其余无实测 |
 | `frontend-typecheck` / `frontend-coverage` | 25 | 无实测 |
 | `cargo-deny` / `security-scan` / `gate-selftest` / `error-silent-gate` / `gate-static-lite` / `quality-gate` | 20 | — |
-| `frontend-test` / `frontend-build` / `schema-defense-gate` / `prod-ledger-gate` / `ci-fast` / `lighthouse` | 15 | — |
+| `frontend-test` / `ci-fast` / `lighthouse` | 15 | — |
+| `frontend-build` / `schema-defense-gate` / `prod-ledger-gate` | 10 | — |
 | `changes` | 10 | 1 秒级判定，但要跑得比任何池 job 都早 |
 | `slow-db-startup-test` / `ci-converge` | 5 | 纯锚点 |
 

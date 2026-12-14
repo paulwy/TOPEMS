@@ -4153,6 +4153,10 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 
 两处都改为先 `.await` 拿 `Result` 再 `match`，`Err` 走 `tracing::error!` + `ApiResponse::server_error`（HTTP 500，message 分别为「查询库位优化规则失败」「生成库位优化建议失败」）。无规则时的 `degraded:true` 是业务语义，保留。注解与 spec 该 op 由 `200` 扩为 `200/400/500`。
 
+## 第一百六十三批（SCM 换供体检/方案：DB 错误 → 500，PR #1674）
+
+`GET /api/scm/suppliers/{id}/switch-check/{target}`（`build_check`）与 `switch-plan/{target}`（`build_plan`）各两处吞错：`is_shortlisted(...).unwrap_or_else(|e| false)` 把查询失败说成「候选没锁定」，`load_quota_pairs(...).unwrap_or_else(|e| Default::default())` 把查询失败说成「没有配额可交接」。四处改 `.map_err(TopemsError::internal(...))?` → handler `ApiResponse::from(e)` 出 500；注解与 spec 两 op 补 500。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

@@ -197,7 +197,8 @@
       "k6": "Achievement Rate",
       "100_7": "Target 100%",
       "k9": "Actual Output",
-      "k10": "Achievement Rate"
+      "k10": "Achievement Rate",
+      "estimate_note": "Actual output is estimated from plan status: completed 100%, in progress 50%, approved 80%, pending approval 30%, and other statuses 0%."
     },
     "schedule_gantt_page": {
       "k1": "Scheduling Execution Timeline View",

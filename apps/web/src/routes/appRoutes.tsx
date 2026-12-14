@@ -14,23 +14,31 @@ import { DASHBOARD_PATHS } from './dashboard';
 import { AUTH_PATHS } from './auth';
 
 // 懒加载页面：避免影响首屏体积
-const TemplateDemoPage = createSafeLazy(() =>
-  import('../components/templates/index').then((m) => ({ default: m.TemplateDemoPage }))
+const TemplateDemoPage = createSafeLazy(
+  () => import('../components/templates/index').then((m) => ({ default: m.TemplateDemoPage })),
+  { moduleName: 'TemplateDemoPage' }
 );
-const RedesignDemoPage = createSafeLazy(() => import('../components/ui/RedesignDemo'));
-const DynamicRouter = createSafeLazy(() => import('../lib/plugin-loader/DynamicRouter'));
+const RedesignDemoPage = createSafeLazy(() => import('../components/ui/RedesignDemo'), {
+  moduleName: 'RedesignDemoPage',
+});
+const DynamicRouter = createSafeLazy(() => import('../lib/plugin-loader/DynamicRouter'), {
+  moduleName: 'DynamicRouter',
+});
 // G9 修复：/core/users、/core/roles 显式注册本地组件（DynamicRouter 依赖运行时模块注册，
 // 加载失败时会渲染空白，导致 /core/* 主体空白——双机确认的 G9 问题）。
 // G4 修复：/core/* 为平铺顶层路由，不经 v2 loadModuleConfig 的命名空间预加载，
 // 故懒加载前先注入 iam 命名空间，避免页面 i18n key 明文泄漏。
-const CoreUsersPage = createSafeLazy(() =>
-  ensureNamespacesLoaded(['iam']).then(() => import('../components/iam/UserManagementPage'))
+const CoreUsersPage = createSafeLazy(
+  () => ensureNamespacesLoaded(['iam']).then(() => import('../components/iam/UserManagementPage')),
+  { moduleName: 'CoreUsersPage' }
 );
-const CoreRolesPage = createSafeLazy(() =>
-  ensureNamespacesLoaded(['iam']).then(() => import('../components/iam/RoleManagementPage'))
+const CoreRolesPage = createSafeLazy(
+  () => ensureNamespacesLoaded(['iam']).then(() => import('../components/iam/RoleManagementPage')),
+  { moduleName: 'CoreRolesPage' }
 );
 const { lazy: PerformanceTestPage } = lazyWithPreload(
-  () => import('../components/performance/PerformanceTestPage')
+  () => import('../components/performance/PerformanceTestPage'),
+  { moduleName: 'PerformanceTestPage' }
 );
 
 /**

@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（86 条）
+## pre-commit（87 条）
 
 ### api boundary frontend（1 条）
 
@@ -157,8 +157,9 @@
 
 - `status-enum-contract` — `node scripts/ci/check-status-enum-contract.mjs`
 
-### docs（3 条）
+### docs（4 条）
 
+- `gate-defect-entries` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^docs/database/known-gate-defects' || true)`
 - `docs-index` — `STAGED=$(git diff --cached --name-only --diff-filter=ACMD | grep -E '^docs/.*\.md$|^scripts/generate-docs-index\.mjs$' || true)`
 - `docs-path` — `STAGED=$(git diff --cached --name-only --diff-filter=ACMD | grep -E '\.(md|ts|tsx|mjs|ya?ml|json|sh)$' || true)`
 - `todo-size` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(TODO\.md|scripts/split-todo-evidence\.py)$' || true)`
@@ -318,7 +319,7 @@
 
 - `status-apply` — `python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status`
 - `status-closure` — `python3 scripts/audit-status-flow-closure.py --check`
-- `status-dead-columns` — `python3 scripts/gen-status-dead-column-report.py --check`
+- `status-dead-columns` — `if [ -z "$STATUS_DEAD_COLUMNS_DSN" ] && [ -f .env ]; then`
 - `status-legacy-schema` ⛁ — `DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"`
 - `status-default-conflict` — `python3 scripts/audit-status-default-conflict.py --check`
 - `wms-lock-budget` ⛁ — `DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"`

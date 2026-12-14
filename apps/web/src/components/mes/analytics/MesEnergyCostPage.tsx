@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { FormControl, Select, MenuItem } from '@mui/material';
+import { useMemo } from 'react';
 import i18n from '@/i18n';
+import { designTokens } from '@topems/tokens';
 import {
   StatsPageTemplate,
   type StatCard,
@@ -9,118 +9,142 @@ import {
 import { useAnalyticsData } from '@/hooks/useAnalyticsData';
 import { mesAnalyticsApi } from '@/api/mes/analytics';
 
-const getStackedTrend = () =>
-  Array.from({ length: 12 }, (_, i) => ({
-    month: `M${i + 1}`,
-    [i18n.t('pages.mes_energy_cost_page.k0')]: Math.round(15000 + Math.sin(i / 2) * 2000),
-    [i18n.t('pages.mes_energy_cost_page.k1')]: Math.round(5000 + Math.cos(i / 3) * 800),
-    [i18n.t('pages.mes_energy_cost_page.k2')]: Math.round(2800 + ((i * 100) % 600)),
-    [i18n.t('pages.mes_energy_cost_page.k3')]: Math.round(1500 + ((i * 80) % 300)),
-  }));
+interface EnergyMixItem {
+  energy_type?: string;
+  percentage?: number;
+  cost?: number;
+}
+
+interface PerUnitTrendItem {
+  date?: string;
+  kwh_per_unit?: number;
+}
+
+interface WorkshopTopItem {
+  workshop?: string;
+  cost?: number;
+}
+
+interface EnergyCostResponse {
+  total_cost?: number;
+  per_unit_trend?: PerUnitTrendItem[];
+  energy_mix?: EnergyMixItem[];
+  workshop_top_n?: WorkshopTopItem[];
+}
+
+const ENERGY_COLORS = [
+  designTokens.colors.secondary.dark,
+  designTokens.colors.warning.main,
+  designTokens.colors.success.dark,
+  designTokens.colors.primary.main,
+];
 
 export default function MesEnergyCostPage() {
-  const { data: analyticsData } = useAnalyticsData({
+  const { data: analyticsData, loading } = useAnalyticsData<EnergyCostResponse>({
     fetcher: () => mesAnalyticsApi.getEnergyCost({ days: 30 }),
     deps: [],
   });
-  const [energyType, setEnergyType] = useState('all');
 
-  // 适配后端字段名：energy_type → type
-  const data = useMemo(
-    () => ({
-      per_unit_trend: analyticsData?.per_unit_trend ?? [],
-      energy_mix: (analyticsData?.energy_mix ?? []).map((item) => ({
-        type: item.energy_type,
-        percentage: item.percentage,
-        cost: item.cost,
+  const energyMix = useMemo(
+    () =>
+      (analyticsData?.energy_mix ?? []).map((item) => ({
+        type: item.energy_type ?? '',
+        percentage: Number(item.percentage ?? 0),
+        cost: Number(item.cost ?? 0),
       })),
-      workshop_top_n: analyticsData?.workshop_top_n ?? [],
-    }),
     [analyticsData]
   );
 
+  const perUnitTrend = useMemo(
+    () =>
+      (analyticsData?.per_unit_trend ?? []).map((item) => ({
+        date: item.date ?? '',
+        value: Number(item.kwh_per_unit ?? 0),
+      })),
+    [analyticsData]
+  );
+
+  const workshopTopN = useMemo(
+    () =>
+      (analyticsData?.workshop_top_n ?? []).map((item) => ({
+        workshop: item.workshop ?? '',
+        cost: Number(item.cost ?? 0),
+      })),
+    [analyticsData]
+  );
+
+  const totalCost = useMemo(() => {
+    const raw = Number(analyticsData?.total_cost ?? 0);
+    return Object.is(raw, -0) ? 0 : raw;
+  }, [analyticsData]);
+
   const statCards: StatCard[] = useMemo(() => {
-    const totalCost = data.energy_mix.reduce((sum, item) => sum + item.cost, 0);
-    const colors: Array<'primary' | 'secondary' | 'success' | 'warning'> = [
-      'secondary',
-      'warning',
-      'success',
-      'primary',
+    const cards: StatCard[] = [
+      {
+        id: 'total-energy-cost',
+        title: i18n.t('mes.mes_energy_cost_page.k25'),
+        value: `¥${totalCost.toFixed(2)}`,
+        color: 'primary',
+      },
     ];
-    return data.energy_mix.map((item, index) => ({
-      id: `energy-mix-${item.type}`,
-      title: item.type,
-      value: `¥${(item.cost / 1000).toFixed(1)}`,
-      suffix: 'k',
-      color: colors[index % colors.length],
-      description: `${((item.cost / totalCost) * 100).toFixed(1)}% ${i18n.t(
-        'pages.mes_energy_cost_page.epercentage_0'
-      )}`,
-    }));
-  }, [data.energy_mix]);
+
+    const mixTotal = energyMix.reduce((sum, item) => sum + item.cost, 0);
+    energyMix.forEach((item, index) => {
+      const percentage = item.percentage || (mixTotal > 0 ? (item.cost / mixTotal) * 100 : 0);
+      cards.push({
+        id: `energy-mix-${item.type || index}`,
+        title: item.type,
+        value: `¥${(item.cost / 1000).toFixed(1)}`,
+        suffix: 'k',
+        color: ENERGY_COLORS[index % ENERGY_COLORS.length] as StatCard['color'],
+        description: `${percentage.toFixed(1)}% ${i18n.t(
+          'pages.mes_energy_cost_page.epercentage_0'
+        )}`,
+      });
+    });
+
+    return cards;
+  }, [energyMix, totalCost]);
 
   const charts: ChartConfig[] = useMemo(() => {
-    const stackedTrend = getStackedTrend();
-    return [
-      {
+    const result: ChartConfig[] = [];
+
+    if (perUnitTrend.length > 0) {
+      result.push({
         id: 'per-unit-trend',
         title: i18n.t('mes.mes_energy_cost_page.30_16'),
         type: 'line',
         dataKey: 'value',
         nameKey: 'name',
-        data: data.per_unit_trend.map((item) => ({
-          name: item.date,
-          value: item.kwh_per_unit,
-        })),
-      },
-      {
-        id: 'cost-stacked-trend',
-        title: i18n.t('mes.mes_energy_cost_page.12_18'),
-        type: 'area',
+        data: perUnitTrend.map((item) => ({ name: item.date, value: item.value })),
+      });
+    }
+
+    if (energyMix.length > 0) {
+      result.push({
+        id: 'energy-mix',
+        title: i18n.t('pages.mes_energy_cost_page.epercentage_0'),
+        type: 'donut',
         dataKey: 'value',
         nameKey: 'name',
-        data: stackedTrend.map((item) => ({
-          name: item.month,
-          value: Object.values(item).reduce<number>(
-            (sum, value) => (typeof value === 'number' ? sum + value : sum),
-            0
-          ),
-        })),
-      },
-      {
+        data: energyMix.map((item) => ({ name: item.type, value: item.cost })),
+        colors: ENERGY_COLORS,
+      });
+    }
+
+    if (workshopTopN.length > 0) {
+      result.push({
         id: 'workshop-top-n',
         title: i18n.t('mes.mes_energy_cost_page.topn_23'),
         type: 'bar',
         dataKey: 'value',
         nameKey: 'name',
-        data: data.workshop_top_n.map((item) => ({
-          name: item.workshop,
-          value: item.cost,
-        })),
-      },
-    ];
-  }, [data]);
+        data: workshopTopN.map((item) => ({ name: item.workshop, value: item.cost })),
+      });
+    }
 
-  const customToolbar = useMemo(
-    () => (
-      <FormControl
-        size='small'
-        sx={{ minWidth: 200 }}
-      >
-        <Select
-          value={energyType}
-          onChange={(e) => setEnergyType(e.target.value)}
-          aria-label={i18n.t('mes.mes_energy_cost_page.k11')}
-        >
-          <MenuItem value='all'>{i18n.t('mes.mes_energy_cost_page.k12')}</MenuItem>
-          <MenuItem value='elec'>{i18n.t('mes.mes_energy_cost_page.k13')}</MenuItem>
-          <MenuItem value='gas'>{i18n.t('mes.mes_energy_cost_page.k14')}</MenuItem>
-          <MenuItem value='steam'>{i18n.t('mes.mes_energy_cost_page.k15')}</MenuItem>
-        </Select>
-      </FormControl>
-    ),
-    [energyType]
-  );
+    return result;
+  }, [energyMix, perUnitTrend, workshopTopN]);
 
   return (
     <StatsPageTemplate
@@ -129,7 +153,7 @@ export default function MesEnergyCostPage() {
       statColumns={4}
       charts={charts}
       chartColumns={{ xs: 1, md: 2 }}
-      customToolbar={customToolbar}
+      loading={loading}
       showSearch={false}
       showTimeRange={false}
       showExport={false}

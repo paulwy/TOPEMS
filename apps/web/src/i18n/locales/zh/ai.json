@@ -992,7 +992,7 @@
   "ai.governance_dashboard.pending": "待处理",
   "ai.governance_dashboard.cost_details": "成本分析详情",
   "ai.governance_dashboard.total_cost": "总成本",
-  "ai.governance_dashboard.budget_usage": "预算使用: {{percent}}",
+  "ai.governance_dashboard.budget_usage": "预算使用: {{percent}}%",
   "ai.governance_dashboard.performance_details": "性能指标详情",
   "ai.governance_dashboard.avg_response_time": "平均响应时间",
   "ai.governance_dashboard.p95_response_time": "P95 响应时间",

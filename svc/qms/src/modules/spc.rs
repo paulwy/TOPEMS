@@ -214,11 +214,17 @@ pub async fn create_spc_chart(
         uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
     );
 
-    // TODO(w-b6b): product_id 属跨域主数据（pdm/mdm），当前未校验属主。
     let product_id = req
         .product_id
         .as_ref()
         .and_then(|s| Uuid::parse_str(s).ok());
+
+    // 跨域属主：product_id 属 pdm 主数据。
+    if let Some(pid) = product_id {
+        if let Err(v) = crate::modules::ownership::ensure_product(tenant_id, pid).await {
+            return v.into_response("product_id");
+        }
+    }
 
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {

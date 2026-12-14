@@ -1050,7 +1050,7 @@
   "ai.governance_dashboard.pending": "Pending",
   "ai.governance_dashboard.cost_details": "Cost Analysis Details",
   "ai.governance_dashboard.total_cost": "Total Cost",
-  "ai.governance_dashboard.budget_usage": "Budget Usage: {{percent}}",
+  "ai.governance_dashboard.budget_usage": "Budget Usage: {{percent}}%",
   "ai.governance_dashboard.performance_details": "Performance Metrics Details",
   "ai.governance_dashboard.avg_response_time": "Average Response Time",
   "ai.governance_dashboard.p95_response_time": "P95 Response Time",
