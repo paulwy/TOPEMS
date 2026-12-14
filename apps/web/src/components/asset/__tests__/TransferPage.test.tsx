@@ -18,6 +18,7 @@ const queryData = vi.hoisted(() => ({
     { id: 'd1', name: '研发部' },
     { id: 'd2', name: '市场部' },
   ],
+  employees: [{ id: 'e1', name: '张三', employee_no: 'E001' }],
 }));
 
 vi.mock('@/components/common', () => ({
@@ -61,11 +62,11 @@ vi.mock('@/components/templates/FormPageTemplate', () => ({
         e.preventDefault();
         onSubmit?.({
           asset_id: 'a1',
-          from_department: 'd1',
+          from_department: '',
           to_department: 'd2',
-          from_location: '北京总部3楼',
+          from_location: '',
           to_location: '上海分部2楼',
-          responsible_person: '张三',
+          to_responsible_id: 'e1',
           transfer_date: '2026-12-14',
           reason: '部门调整',
           description: '备注',
@@ -129,12 +130,16 @@ vi.mock('@tanstack/react-query', () => ({
       this.invalidateQueries = vi.fn();
     }
   },
+  // 三个下拉各自一个 useQuery：按 queryKey 里是否含 employees / departments 分流
   useQuery: ({ queryKey }: { queryKey?: unknown[] }) => {
-    const key = Array.isArray(queryKey) ? queryKey.join('.') : String(queryKey);
-    if (key.includes('assets')) {
-      return { data: queryData.assets, isLoading: false };
+    const key = Array.isArray(queryKey) ? queryKey.map(String).join('.') : String(queryKey);
+    if (key.includes('employees')) {
+      return { data: queryData.employees, isLoading: false, isError: false };
     }
-    return { data: queryData.departments, isLoading: false };
+    if (key.includes('departments')) {
+      return { data: queryData.departments, isLoading: false, isError: false };
+    }
+    return { data: queryData.assets, isLoading: false, isError: false };
   },
   useMutation: (options: {
     mutationFn: (vars: unknown) => Promise<unknown>;
@@ -164,6 +169,11 @@ vi.mock('@/api/asset/asset', () => ({
   assetApi: {
     list: vi.fn().mockResolvedValue({ success: true, data: { items: queryData.assets } }),
   },
+}));
+
+// 页面只允许从这里拿调拨 API（旧的 @/api/asset/asset.assetTransferApi 指向已下线的
+// /assets/transfers，404 缺口已在本批删除）
+vi.mock('@/api/asset/transfer', () => ({
   assetTransferApi: {
     create: (...args: unknown[]) => createTransfer(...args),
   },
@@ -172,6 +182,12 @@ vi.mock('@/api/asset/asset', () => ({
 vi.mock('@/api/hrm/department', () => ({
   departmentApi: {
     list: vi.fn().mockResolvedValue({ success: true, data: { items: queryData.departments } }),
+  },
+}));
+
+vi.mock('@/api/hrm/employee', () => ({
+  employeeApi: {
+    list: vi.fn().mockResolvedValue({ success: true, data: { items: queryData.employees } }),
   },
 }));
 
@@ -216,16 +232,17 @@ describe('Asset TransferPage', () => {
     expect(screen.getByText('资产')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '请选择资产' })).toBeInTheDocument();
     expect(screen.getByText('调出部门')).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: '请选择调出部门' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '留空取资产当前值' })).toBeInTheDocument();
     expect(screen.getByText('调入部门')).toBeInTheDocument();
     expect(screen.getByRole('option', { name: '请选择调入部门' })).toBeInTheDocument();
     expect(screen.getByText('调出位置')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('请输入调出位置')).toBeInTheDocument();
     expect(screen.getByText('调入位置')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('请输入调入位置')).toBeInTheDocument();
     expect(screen.getByText('调拨日期')).toBeInTheDocument();
-    expect(screen.getByText('经办人')).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('请输入经办人')).toBeInTheDocument();
+    // 经办人文本假字段已换成真实员工选择器
+    expect(screen.queryByLabelText('经办人')).not.toBeInTheDocument();
+    expect(screen.getByText('调入责任人')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '请选择调入责任人' })).toBeInTheDocument();
     expect(screen.getByText('调拨原因')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('请填写调拨原因')).toBeInTheDocument();
     expect(screen.getByText('备注')).toBeInTheDocument();
@@ -236,11 +253,12 @@ describe('Asset TransferPage', () => {
     expect(screen.queryByPlaceholderText('请输入...')).not.toBeInTheDocument();
   });
 
-  it('loads real assets and departments into the selects', () => {
+  it('loads real assets, departments and employees into the selects', () => {
     render(<TransferPage />);
 
-    // 表单顺序：资产 / 调出部门 / 调入部门（后两者共用部门列表，需按 select 作用域断言）
-    const [assetSelect, fromDeptSelect, toDeptSelect] = screen.getAllByRole('combobox');
+    // 表单顺序：资产 / 调出部门 / 调入部门 / 调入责任人（后三者复用各自列表，按 select 作用域断言）
+    const [assetSelect, fromDeptSelect, toDeptSelect, responsibleSelect] =
+      screen.getAllByRole('combobox');
 
     expect(
       within(assetSelect).getByRole('option', { name: 'AST-001 - 办公电脑-01' })
@@ -252,9 +270,10 @@ describe('Asset TransferPage', () => {
     expect(within(fromDeptSelect).getByRole('option', { name: '市场部' })).toBeInTheDocument();
     expect(within(toDeptSelect).getByRole('option', { name: '研发部' })).toBeInTheDocument();
     expect(within(toDeptSelect).getByRole('option', { name: '市场部' })).toBeInTheDocument();
+    expect(within(responsibleSelect).getByRole('option', { name: '张三' })).toBeInTheDocument();
   });
 
-  it('submits a real transfer payload with resolved department names and navigates on success', async () => {
+  it('submits a real transfer payload with resolved names and responsible id, then navigates', async () => {
     render(<TransferPage />);
 
     fireEvent.click(screen.getByRole('button', { name: '提交调拨' }));
@@ -264,20 +283,39 @@ describe('Asset TransferPage', () => {
     expect(createTransfer).toHaveBeenCalledWith(
       expect.objectContaining({
         asset_id: 'a1',
-        from_department_id: 'd1',
-        from_department: '研发部',
+        // 调出侧留空：不传 id/名称，由后端按资产现状回填
+        from_department_id: undefined,
+        from_department: undefined,
+        from_location: undefined,
         to_department_id: 'd2',
         to_department: '市场部',
-        from_location: '北京总部3楼',
         to_location: '上海分部2楼',
-        responsible_person: '张三',
+        to_responsible_id: 'e1',
         transfer_date: '2026-12-14',
         reason: '部门调整',
         description: '备注',
       })
     );
+    // 旧口径的假字段不允许再出现在请求里
+    expect(createTransfer.mock.calls[0][0]).not.toHaveProperty('responsible_person');
+    expect(createTransfer.mock.calls[0][0]).not.toHaveProperty('responsible_id');
 
     expect(addNotification).toHaveBeenCalledWith(expect.objectContaining({ type: 'success' }));
     expect(navigate).toHaveBeenCalled();
+  });
+
+  it('treats backend success:false as failure and does not navigate', async () => {
+    createTransfer.mockResolvedValue({
+      success: false,
+      message: '调出与调入的部门或位置必须至少有一项不同',
+    });
+
+    render(<TransferPage />);
+    fireEvent.click(screen.getByRole('button', { name: '提交调拨' }));
+
+    await waitFor(() =>
+      expect(addNotification).toHaveBeenCalledWith(expect.objectContaining({ type: 'error' }))
+    );
+    expect(navigate).not.toHaveBeenCalled();
   });
 });
