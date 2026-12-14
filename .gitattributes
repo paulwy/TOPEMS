@@ -1,1 +1,8 @@
 *.sh text eol=lf
+# 字节敏感资产：统一 LF（迁移 checksum / 门禁基线 / 派生词表）。见 scripts/dev/normalize-eol.py
+*.sql text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+database/checksums.txt text eol=lf
+scripts/ci/*.json text eol=lf
+docs/database/** text eol=lf
