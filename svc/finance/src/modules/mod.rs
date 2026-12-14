@@ -101,9 +101,46 @@ fn parse_period_ym(period: &str) -> Option<(i32, i32)> {
     Some((year, month))
 }
 
+/// `GET /api/finance/accounts` 的筛选项 + 分页。每个字段都必须落到 SQL 谓词
+/// （见 `AccountFilter`），不允许「声明了却忽略」。
 #[derive(Debug, Deserialize, IntoParams)]
 pub struct AccountQueryParams {
+    #[serde(alias = "parentId")]
     parent_id: Option<Uuid>,
+    /// `account_type` 枚举列；前端历史上用 `category`/`type` 指它，一并接住。
+    #[serde(alias = "accountType", alias = "type")]
+    account_type: Option<String>,
+    /// `category` 文本列（与 `account_type` 是两列，别混）。
+    category: Option<String>,
+    level: Option<i32>,
+    status: Option<String>,
+    is_detail: Option<bool>,
+    #[serde(alias = "search")]
+    keyword: Option<String>,
+    page: Option<i64>,
+    page_size: Option<i64>,
+}
+
+impl From<AccountQueryParams> for crate::services::finance::account::AccountFilter {
+    fn from(p: AccountQueryParams) -> Self {
+        let mut filter = Self {
+            parent_id: p.parent_id,
+            account_type: p.account_type,
+            category: p.category,
+            level: p.level,
+            status: p.status,
+            is_detail: p.is_detail,
+            keyword: p.keyword,
+            page: p.page,
+            page_size: p.page_size,
+        };
+        // 空串一律按未传处理，避免 `?keyword=` 生成 ILIKE '%%' 之外的歧义
+        filter.account_type = filter.account_type.filter(|v| !v.trim().is_empty());
+        filter.category = filter.category.filter(|v| !v.trim().is_empty());
+        filter.status = filter.status.filter(|v| !v.trim().is_empty());
+        filter.keyword = filter.keyword.filter(|v| !v.trim().is_empty());
+        filter
+    }
 }
 
 #[derive(Debug, Deserialize, IntoParams, ToSchema)]
@@ -410,7 +447,10 @@ pub async fn get_account_balances(
     security(("BearerAuth" = ["finance:account:read"])),
     path = "/api/finance/accounts",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/accounts"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "科目分页列表（items/total/page/page_size/total_pages）"),
+        (status = 500, description = "服务内部错误")
+    ),
 )]
 pub async fn list_accounts(
     State(state): State<AppState>,
@@ -419,7 +459,7 @@ pub async fn list_accounts(
 
     Query(params): Query<AccountQueryParams>,
     headers: HeaderMap,
-) -> ApiResponse<Vec<Account>> {
+) -> ApiResponse<topems_shared_core::response::PaginatedResponse<Account>> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -434,11 +474,27 @@ pub async fn list_accounts(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
     let locale = Locale::from_headers(&headers).as_sql();
-    match service
-        .list_accounts(tenant_id, params.parent_id, locale, txn)
-        .await
-    {
-        Ok(accounts) => ApiResponse::success(accounts, "查询成功"),
+    let filter: crate::services::finance::account::AccountFilter = params.into();
+    let total = match service.count_accounts(tenant_id, &filter, txn).await {
+        Ok(v) => v,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+    match service.list_accounts(tenant_id, &filter, locale, txn).await {
+        Ok(items) => {
+            let page = filter.page.unwrap_or(1).max(1);
+            let page_size = filter.limit();
+            let total_pages = topems_shared_core::response::total_pages_of(total, page_size);
+            ApiResponse::success(
+                topems_shared_core::response::PaginatedResponse {
+                    items,
+                    total,
+                    page,
+                    page_size,
+                    total_pages,
+                },
+                "查询成功",
+            )
+        }
         Err(e) => crate::shared::err_resp(e),
     }
 }
@@ -11957,6 +12013,63 @@ mod usage_period_tests {
         let (s, e) =
             parse_usage_period(&params(Some("2026-12-01"), Some("2026-12-01"))).expect("同日合法");
         assert!(s < e);
+    }
+}
+
+#[cfg(test)]
+mod account_query_tests {
+    use super::*;
+
+    fn parse(json: &str) -> AccountQueryParams {
+        serde_json::from_str(json).expect("参数可反序列化")
+    }
+
+    #[test]
+    fn camel_case_aliases_are_accepted() {
+        let p =
+            parse(r#"{"parentId":"11111111-1111-1111-1111-111111111111","accountType":"asset"}"#);
+        assert!(p.parent_id.is_some());
+        assert_eq!(p.account_type.as_deref(), Some("asset"));
+    }
+
+    #[test]
+    fn legacy_type_and_search_aliases_still_work() {
+        let p = parse(r#"{"type":"liability","search":"银行"}"#);
+        assert_eq!(p.account_type.as_deref(), Some("liability"));
+        assert_eq!(p.keyword.as_deref(), Some("银行"));
+    }
+
+    #[test]
+    fn blank_filters_are_dropped() {
+        let filter: crate::services::finance::account::AccountFilter =
+            parse(r#"{"keyword":"   ","status":"","category":"","page":2,"page_size":20}"#).into();
+        assert!(filter.keyword.is_none(), "空关键词不得变成 ILIKE '%%'");
+        assert!(filter.status.is_none());
+        assert!(filter.category.is_none());
+        assert_eq!(filter.offset(), 20, "page=2/size=20 的 offset 应为 20");
+    }
+
+    #[test]
+    fn default_page_size_keeps_full_chart_of_accounts() {
+        let filter: crate::services::finance::account::AccountFilter = parse("{}").into();
+        assert_eq!(filter.offset(), 0);
+        assert_eq!(
+            filter.limit(),
+            crate::services::finance::account::ACCOUNT_PAGE_SIZE_DEFAULT
+        );
+    }
+
+    #[test]
+    fn page_size_is_clamped() {
+        let too_big: crate::services::finance::account::AccountFilter =
+            parse(r#"{"page_size":99999}"#).into();
+        assert_eq!(
+            too_big.limit(),
+            crate::services::finance::account::ACCOUNT_PAGE_SIZE_MAX
+        );
+        let zero: crate::services::finance::account::AccountFilter =
+            parse(r#"{"page_size":0}"#).into();
+        assert_eq!(zero.limit(), 1, "0 应被夹到 1，不能 LIMIT 0 返回空页");
     }
 }
 
