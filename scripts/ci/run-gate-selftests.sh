@@ -159,6 +159,10 @@ run "合并脚本 CI 四分类（cancelled≠红 / 读不到算 error）" bash s
 
 run "模块服务映射（反证）" node scripts/generate-module-service-map.mjs --selftest
 
+# 原生绑定自证：前端 job 在 Install dependencies 之后都要跑它；它若自己判断错了，
+# 要么把好机器判红、要么把坏机器放过去，所以基线判据必须在 CI 里证一遍。
+run "原生绑定齐全性（rolldown 缺则重链）" node scripts/ci/ensure-native-bindings.mjs --selftest
+
 run "tag 账本 attestation 复验（缺块/过期/坏结构）" bash scripts/ci/tag-ledger-attestation.sh --selftest
 
 # 外部 mutation 抽查：selftest 夹具与实现同源时可能一起绿；这里用独立构造的坏输入再验一遍 red 支

@@ -11,17 +11,18 @@
 //   3. 有缺的：跑一次 `pnpm install --frozen-lockfile --force` 强制重链，再验一次；
 //   4. 还缺就带上主机名/平台/缺失包名退出 1，让人一眼看出是哪台机器坏了。
 //
-// 用法：`node scripts/ci/ensure-native-bindings.mjs`（在仓库根目录执行）。
-// 退出码：0 = 绑定齐全（或已自愈）/ 1 = 自愈后仍缺。
+// 用法：`node scripts/ci/ensure-native-bindings.mjs`（在仓库根目录执行）
+//       `node scripts/ci/ensure-native-bindings.mjs --selftest`（gate-selftest 自证，不碰真 node_modules）
+// 退出码：0 = 绑定齐全（或已自愈）/ 1 = 自愈后仍缺 / 2 = 自证失败。
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { hostname } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const VIRTUAL_DIR = 'node_modules/.pnpm'
-const ROOT = process.cwd()
+const ROOT = process.env.NATIVE_BINDINGS_ROOT ? resolve(process.env.NATIVE_BINDINGS_ROOT) : process.cwd()
 // @rolldown/binding-* 的 engines 是 `^20.19.0 || >=22.12.0`；宿主 node 低于它时，
 // pnpm 会**按 engines 静默跳过**这些 optionalDependencies（2026-12-14 WS03 实测：
 // node v22.11.0 上一个绑定都不装，升到 v22.23.5 后同一份 lockfile 立刻装上）。
@@ -37,11 +38,10 @@ function cmpVersion(a, b) {
   return 0
 }
 
-function nodeTooOld() {
-  const v = process.versions.node
-  return v.startsWith('20.')
-    ? cmpVersion(v, '20.19.0') < 0
-    : cmpVersion(v, BINDING_MIN_NODE) < 0
+function nodeTooOld(version = process.versions.node) {
+  return version.startsWith('20.')
+    ? cmpVersion(version, '20.19.0') < 0
+    : cmpVersion(version, BINDING_MIN_NODE) < 0
 }
 
 function libcSuffix() {
@@ -55,23 +55,26 @@ function libcSuffix() {
   }
 }
 
-/** 当前平台该有的绑定后缀，例如 linux-x64-gnu / darwin-arm64 */
-function platformSuffix() {
-  const { platform, arch } = process
-  if (platform === 'linux') return `linux-${arch}-${libcSuffix()}`
+/** 纯函数：给定平台 / 架构 / 是否有 glibc 运行时，算出绑定后缀 */
+function platformSuffixFor(platform, arch, glibcRuntime) {
+  if (platform === 'linux') return `linux-${arch}-${glibcRuntime ? 'gnu' : 'musl'}`
   if (platform === 'darwin') return `darwin-${arch}`
   if (platform === 'win32') return `win32-${arch}-msvc`
   return `${platform}-${arch}`
 }
 
+/** 当前平台该有的绑定后缀，例如 linux-x64-gnu / darwin-arm64 */
+function platformSuffix() {
+  return platformSuffixFor(process.platform, process.arch, libcSuffix())
+}
+
 /** 把可选依赖名过滤成本平台该装的那几个 */
-function expectedBindings(optional = {}) {
-  const suffix = platformSuffix()
+function expectedBindings(optional = {}, suffix = platformSuffix()) {
   return Object.keys(optional).filter((name) => name.endsWith(`-${suffix}`))
 }
 
-function findRolldownCopies() {
-  const dir = join(ROOT, VIRTUAL_DIR)
+function findRolldownCopies(root = ROOT) {
+  const dir = join(root, VIRTUAL_DIR)
   if (!existsSync(dir)) return []
   return readdirSync(dir)
     .filter((entry) => entry.startsWith('rolldown@'))
@@ -80,9 +83,9 @@ function findRolldownCopies() {
 }
 
 /** @returns {string[]} 解析不到的包名 */
-function missingBindings() {
+function missingBindings(root = ROOT) {
   const missing = []
-  for (const pkgDir of findRolldownCopies()) {
+  for (const pkgDir of findRolldownCopies(root)) {
     let manifest
     try {
       manifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
@@ -96,7 +99,7 @@ function missingBindings() {
       try {
         req.resolve(name)
       } catch {
-        missing.push(`${name}（${pkgDir.replace(`${ROOT}/`, '')}）`)
+        missing.push(`${name}（${pkgDir.replace(`${root}/`, '')}）`)
       }
     }
   }
@@ -114,6 +117,95 @@ function heal() {
     // 让后续校验统一报错，这里不单独处理
   }
 }
+
+// ---------------------------------------------------------------- 自证
+
+function selftest() {
+  const bad = []
+  const eq = (name, got, want) => {
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      bad.push(`${name}：得到 ${JSON.stringify(got)}，应为 ${JSON.stringify(want)}`)
+    }
+  }
+
+  // 1) 后缀：三个平台各自的形态（含 linux glibc / musl 的差异）
+  eq('linux+x64+glibc', platformSuffixFor('linux', 'x64', true), 'linux-x64-gnu')
+  eq('linux+arm64+musl', platformSuffixFor('linux', 'arm64', false), 'linux-arm64-musl')
+  eq('darwin+arm64', platformSuffixFor('darwin', 'arm64', false), 'darwin-arm64')
+  eq('win32+x64', platformSuffixFor('win32', 'x64', false), 'win32-x64-msvc')
+
+  // 2) 过滤：只留本平台的绑定，别的平台一个都不能进候选
+  const optional = {
+    '@rolldown/binding-linux-x64-gnu': '1.1.5',
+    '@rolldown/binding-darwin-arm64': '1.1.5',
+    '@rolldown/binding-win32-x64-msvc': '1.1.5',
+    '@rolldown/binding-linux-x64-musl': '1.1.5',
+  }
+  eq('expectedBindings(linux-x64-gnu)', expectedBindings(optional, 'linux-x64-gnu'), [
+    '@rolldown/binding-linux-x64-gnu',
+  ])
+  eq('expectedBindings(linux-x64-musl)', expectedBindings(optional, 'linux-x64-musl'), [
+    '@rolldown/binding-linux-x64-musl',
+  ])
+  eq('expectedBindings(darwin-arm64)', expectedBindings(optional, 'darwin-arm64'), [
+    '@rolldown/binding-darwin-arm64',
+  ])
+
+  // 3) engines 边界：20 系看 20.19，22 系看 22.12
+  eq('22.11.0 太旧', nodeTooOld('22.11.0'), true)
+  eq('22.12.0 达标', nodeTooOld('22.12.0'), false)
+  eq('22.23.5 达标', nodeTooOld('22.23.5'), false)
+  eq('20.11.1 太旧', nodeTooOld('20.11.1'), true)
+  eq('20.19.0 达标', nodeTooOld('20.19.0'), false)
+
+  // 4) 真读文件系统：临时仓库里造一个 rolldown，缺绑定要报缺，补桩后要归零
+  const fake = mkdtempSync(join(tmpdir(), 'nb-selftest-'))
+  try {
+    const pkgDir = join(fake, VIRTUAL_DIR, 'rolldown@1.1.5', 'node_modules', 'rolldown')
+    mkdirSync(pkgDir, { recursive: true })
+    writeFileSync(
+      join(pkgDir, 'package.json'),
+      JSON.stringify({ name: 'rolldown', version: '1.1.5', optionalDependencies: optional }),
+    )
+    const want = expectedBindings(optional, platformSuffix())
+    const missingBefore = missingBindings(fake)
+    if (want.length === 0) {
+      // 当前平台不在 rolldown 的发布矩阵里（例如 linux-riscv64）：不该误报
+      eq('未知平台不误报', missingBefore.length, 0)
+    } else {
+      eq('缺绑定时报出的条数', missingBefore.length, want.length)
+      // 补桩：按 pnpm 的实际布局，绑定链在 rolldown 的兄弟 node_modules 下
+      const shortName = want[0].split('/')[1]
+      const stub = join(fake, VIRTUAL_DIR, 'rolldown@1.1.5', 'node_modules', '@rolldown', shortName)
+      mkdirSync(stub, { recursive: true })
+      writeFileSync(join(stub, 'package.json'), JSON.stringify({ name: want[0], version: '1.1.5', main: 'index.js' }))
+      writeFileSync(join(stub, 'index.js'), 'module.exports = {}\n')
+      eq('补桩后应齐全', missingBindings(fake), [])
+    }
+
+    // 5) 空仓库：没有 node_modules 也算齐全（非前端路径不该红）
+    const empty = mkdtempSync(join(tmpdir(), 'nb-empty-'))
+    eq('无 node_modules 不误报', missingBindings(empty).length, 0)
+    rmSync(empty, { recursive: true, force: true })
+  } finally {
+    rmSync(fake, { recursive: true, force: true })
+  }
+
+  if (bad.length > 0) {
+    console.error('[native-bindings] SELFTEST FAIL')
+    for (const b of bad) console.error(`  - ${b}`)
+    return 2
+  }
+  console.log(
+    '[native-bindings] SELFTEST PASS：平台后缀（linux glibc/musl、darwin、win32）/ 可选依赖过滤 / ' +
+      'engines 边界（20.19 与 22.12）/ 真读文件系统（缺→补→齐全）/ 无 node_modules 不误报',
+  )
+  return 0
+}
+
+if (process.argv.includes('--selftest')) process.exit(selftest())
+
+// ---------------------------------------------------------------- 主流程
 
 const before = missingBindings()
 if (before.length === 0) {
