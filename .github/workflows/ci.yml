@@ -3589,6 +3589,7 @@ jobs:
 
       - name: "Run SQLx Cache Freshness Checker (D-track · warn mode · non-blocking)"
         id: sqlx-cache
+        # nonblocking-ok: --dry-run 咨询模式（D-track 观察期）：只产报告与 GITHUB_OUTPUT，不改 pipeline 结论；转阻断时删掉本行
         continue-on-error: true
         run: |
           node scripts/ci/check-sqlx-cache-freshness.cjs \
