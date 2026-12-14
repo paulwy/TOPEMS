@@ -617,7 +617,7 @@
   "gis.geodata_page.geojson_preview": "GeoJSON 预览",
   "gis.geodata_page.close": "关闭",
   "gis.base_map_page.title": "底图定义",
-  "gis.base_map_page.subtitle": "管理底图与图层配置（gis.maps / gis.map_layers）",
+  "gis.base_map_page.subtitle": "维护底图基础信息、投影、中心点、范围与图层配置",
   "gis.base_map_page.refresh": "刷新",
   "gis.base_map_page.create": "新建底图",
   "gis.base_map_page.created": "底图已创建",
