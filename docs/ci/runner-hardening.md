@@ -255,6 +255,31 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 
 **实测**：修前 `04:38:55 / 04:53:56 / 05:08:55 / 05:23:56 / 05:38:55` 每 15 分钟一次；修后连续 21 分钟 `Shutting down runner listener` 计数为 0，8 个 `Listening for Jobs` 未再重连，同分支的 `Rust Lint`、`Gate L`、`Migration Up-Down-Up`、`Security Scan`、`Frontend Gate` 由必红转绿。
 
+### 宿主侧副本会静默漂移：仓库里是对的，机器上跑的是旧版
+
+2026-12-14 又撞了一次同一类故障，但这次不是文档写错：**仓库里的 `wsl-watchdog.ps1` 早就改成 `-u tykj`，ws03 上跑的却是一份手写旧版**，正文写死
+
+```powershell
+$ps = & $wsl -d Ubuntu-26.04 -u root -- ps -eo user,args
+```
+
+于是每 10 分钟一次 root 会话 → 每次退出收割一次 distro。当天 22:46 一次收割直接带走 ws03 上正在跑的 `Rust Lint`、`Gate ST` 两条作业（日志只有 `The runner has received a shutdown signal`）；ws07 更彻底，仓库里根本没有保活任务，只剩两个 `topems-wsl-boot*` 用 `-u root --exec /bin/true` 探活，`Migration Up-Down-Up`、`DB integration tests` 的红都落在这类时刻。**判据不是看仓库文件，是看宿主上实际跑的那份**：
+
+```powershell
+Get-ScheduledTask | ForEach-Object { $n = $_.TaskName; $_.Actions |
+  ForEach-Object { $c = "$($_.Execute) $($_.Arguments)"; if ($c -match 'wsl' -and $c -match '-u\s+root') { "$n :: $c" } } }
+```
+
+一次问全用 `ops/runner/wsl-fleet-audit.ps1`：审计计划任务、宿主脚本正文、保活/看门狗任务、distro 内的保活会话，退 `1` 表示有问题。
+
+```bash
+# 经 prod 中转下发到宿主（Windows 侧）
+scp ops/runner/wsl-fleet-audit.ps1 topems-prod:/tmp/
+ssh topems-prod 'bash /tmp/ws07win.sh "$(cat /tmp/wsl-fleet-audit.ps1)"'
+```
+
+**修法**：把仓库版正文原样落盘（`wsl-watchdog.ps1` + `wsl-keepalive.cmd`），旧路径留一行 shim 指向仓库版，避免下次又各写各的；root 探活任务能改就改 `-u tykj`，改不动（无提权）就 `/disable` —— 保活任务本身就是 `-u tykj` 长驻，不需要额外的 root 探活。ws07 实测：置两个 `root` 引导任务为 Disabled、注册 `-u tykj` 保活与 10 分钟看门狗后，`journalctl | grep -c 'Shutting down runner listener'` 由周期性 8 连退到 0（uptime 6h56m 未再重启）。
+
 ## 八、sccache 的两个自建宿主坑：拉不到 tarball、服务端环境漂移
 
 自建宿主没有 GitHub 出口，而 **sccache 有两处依赖运行时环境**，两处都会把 Rust 作业压成 `exit code 101`，且换台机器就绿，极易误判成代码或工具链问题。
