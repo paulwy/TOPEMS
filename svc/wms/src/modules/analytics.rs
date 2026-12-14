@@ -330,6 +330,7 @@ async fn get_order_fulfillment(
             ), 0) AS avg_fulfillment_days
         FROM wms.outbound_orders
         WHERE organization_id = $1
+          AND deleted_at IS NULL
           AND created_at >= $2
           AND created_at <= $3
           {}
