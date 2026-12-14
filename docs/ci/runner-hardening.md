@@ -103,6 +103,27 @@ node scripts/ci/ensure-native-bindings.mjs   # 0=齐全或已自愈；1=重链�
 
 自愈后仍缺时，脚本会打印处置命令（`rm -rf node_modules && pnpm install --frozen-lockfile`）。**别把它当测试失败排查**，看到 `[native-bindings] ✗` 就是宿主依赖树坏了，与改动无关。
 
+### 宿主基线：一台机器一份，别靠记忆
+
+上面这条根因的源头不在仓库里，而在**每台宿主各自的 node**。同一天里 WS03（node 22.11.0，太旧）和 WS07（**根本没装 node**）各踩一次，说明这类缺口必须能一次查全、一次补全：
+
+```bash
+ops/runner/host-baseline.sh --check     # 只读体检，有缺口退 1
+ops/runner/host-baseline.sh --apply     # 补齐，可重复执行
+```
+
+覆盖三件事（都是 `--check` 直读现状，不看声明）：
+
+| 项 | 判据 | 缺了的后果 |
+|----|------|------------|
+| node | `>= TOPEMS_NODE_MIN`（默认 22.12.0），建议对齐 `ci.yml` 的 `NODE_VERSION` | pnpm 按 `engines` 静默跳过 `@rolldown/binding-*`，或直接 `node: command not found` |
+| git | `http.version=HTTP/1.1`、`postBuffer=524288000`、`lowSpeedLimit=0`、`lowSpeedTime=999999` | 弱链路上 checkout 报 `RPC failed; curl 92/56 … early EOF`，job 死在 `git checkout`，与代码无关 |
+| protoc | 有则打印版本，无则给 apt 命令（不算硬缺口） | `setup-rust` 走降级分支，个别契约门禁会缺 protoc |
+
+`--apply` 只做幂等动作：从镜像装 node 到 `/usr/local/lib/nodejs/node-v<ver>-linux-x64` 并把 `node/npm/npx/corepack` 软链到 `/usr/local/bin`（旧 node 备份为 `node.bak-old`），再写四条 git 配置；不动 systemd 单元、不重启 runner。
+
+2026-12-14 实测：WS03 22.11.0 → 22.23.5、WS07 从无到 22.23.5 并补 `protobuf-compiler 3.21.12`、WS09/WS10 原本已达标；三台 `--check` 全绿。
+
 ## 四、巡检与远程重启
 
 ```bash
