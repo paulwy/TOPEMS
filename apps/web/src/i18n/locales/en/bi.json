@@ -878,6 +878,7 @@
   "bi.bi_index_page.empty": "No data",
   "bi.data_analysis_page.avg_order_value": "Avg order value",
   "bi.bi_analytics_page.no_source": "No data source",
+  "bi.bi_analytics_page.not_connected_hint": "The BI analytics data source is not connected yet. Metrics will appear automatically once the data source is available.",
   "bi.drilldown_page.k0": "Drilldown Paths",
   "bi.drilldown_page.k1": "Drill down or roll up level by level as defined by the path; results are shown in the dialog",
   "bi.drilldown_page.k2": "Refresh",
