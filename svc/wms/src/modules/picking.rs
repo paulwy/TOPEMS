@@ -190,7 +190,8 @@ pub async fn get_picking_list(
                        planned_quantity, picked_quantity, status, remarks,
                        created_at, updated_at
                 FROM wms.wave_pick_items
-                WHERE wave_pick_id = $1
+                WHERE deleted_at IS NULL
+                  AND wave_pick_id = $1
                   AND status = ANY(ARRAY['pending','picked','short_picked'])
                 ORDER BY material_code
                 "#

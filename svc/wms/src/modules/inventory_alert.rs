@@ -914,7 +914,8 @@ pub async fn list_alert_rules(
         SELECT id, rule_name, alert_type, warehouse_id, material_code, 
                threshold_value::float8, severity, enabled, remarks, created_at, updated_at
         FROM wms.inventory_alert_rules
-        WHERE ($1::text IS NULL OR rule_name ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR rule_name ILIKE $1)
           AND ($2::text IS NULL OR alert_type = $2)
           AND tenant_id = $5::uuid
         ORDER BY created_at DESC
@@ -1457,18 +1458,24 @@ pub async fn list_alert_records(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
-    let result = sqlx::query(
-        only_own_schema_query!("wms", r#"
-        SELECT id, tenant_id, rule_id, warehouse_id, item_id, item_code, alert_type, alert_level, current_quantity::float8, threshold_quantity, status, created_at FROM wms.inventory_alert_records
-        WHERE ($1::text IS NULL OR alert_type = $1)
+    let result = sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        SELECT id, inventory_id, material_code, material_name, warehouse_id, warehouse_name,
+               location_id, location_code, alert_type, current_quantity::float8,
+               threshold_value::float8, deviation_quantity::float8, severity, status, remarks,
+               created_at, updated_at
+        FROM wms.inventory_alert_records
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR alert_type = $1)
           AND ($2::text IS NULL OR severity = $2)
           AND ($3::text IS NULL OR status = $3)
           AND ($4::uuid IS NULL OR warehouse_id = $4)
           AND tenant_id = $7::uuid
         ORDER BY created_at DESC
         LIMIT $5 OFFSET $6
-        "#),
-    )
+        "#
+    ))
     .bind(params.alert_type.as_deref())
     .bind(params.severity.as_deref())
     .bind(params.status.as_deref())
@@ -1485,7 +1492,8 @@ pub async fn list_alert_records(
                 "wms",
                 r#"
                 SELECT COUNT(*) FROM wms.inventory_alert_records
-                WHERE ($1::text IS NULL OR alert_type = $1)
+                WHERE deleted_at IS NULL
+                  AND ($1::text IS NULL OR alert_type = $1)
                   AND ($2::text IS NULL OR severity = $2)
                   AND ($3::text IS NULL OR status = $3)
                   AND ($4::uuid IS NULL OR warehouse_id = $4)
@@ -1572,7 +1580,7 @@ pub async fn get_alert_record(
         Err(e) => return e.0,
     }
 
-    let result = sqlx::query(only_own_schema_query!("wms", "SELECT id, tenant_id, rule_id, warehouse_id, item_id, item_code, alert_type, alert_level, current_quantity::float8, threshold_quantity, status, created_at FROM wms.inventory_alert_records WHERE id = $1"))
+    let result = sqlx::query(only_own_schema_query!("wms", "SELECT id, inventory_id, material_code, material_name, warehouse_id, warehouse_name, location_id, location_code, alert_type, current_quantity::float8, threshold_value::float8, deviation_quantity::float8, severity, status, remarks, created_at, updated_at FROM wms.inventory_alert_records WHERE id = $1 AND deleted_at IS NULL"))
         .bind(id)
         .fetch_optional(&mut **txn)
         .await;
