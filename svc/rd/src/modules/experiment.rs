@@ -136,7 +136,8 @@ pub async fn list_experiments(
                batch_number, scale, scale_unit, started_at, completed_at,
                created_by, created_at, updated_at
         FROM rs.experiments
-          WHERE ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
+          WHERE deleted_at IS NULL
+            AND ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::uuid IS NULL OR project_id = $3)
           AND ($4::text IS NULL OR experiment_type = $4)
@@ -869,7 +870,8 @@ pub async fn list_lab_experiments(
                batch_number, scale, scale_unit, started_at, completed_at,
                created_by, created_at, updated_at
         FROM rs.experiments
-          WHERE phase = 'lab'
+          WHERE deleted_at IS NULL
+            AND phase = 'lab'
           AND ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
         ORDER BY created_at DESC
@@ -954,7 +956,8 @@ pub async fn list_pilot_experiments(
                batch_number, scale, scale_unit, started_at, completed_at,
                created_by, created_at, updated_at
         FROM rs.experiments
-          WHERE phase = 'pilot'
+          WHERE deleted_at IS NULL
+            AND phase = 'pilot'
           AND ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
         ORDER BY created_at DESC
@@ -1039,7 +1042,8 @@ pub async fn list_scaleup_experiments(
                batch_number, scale, scale_unit, started_at, completed_at,
                created_by, created_at, updated_at
         FROM rs.experiments
-          WHERE phase = 'scaleup'
+          WHERE deleted_at IS NULL
+            AND phase = 'scaleup'
           AND ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
         ORDER BY created_at DESC
