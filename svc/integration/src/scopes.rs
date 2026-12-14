@@ -187,27 +187,111 @@ mod tests {
         }
     }
 
-    /// 去掉 `#[cfg(test)]` 模块及其后的全部内容。
+    /// 这一行是否 `#[cfg(test)]` 一族（含 `#[cfg(all(test, …))]`）。
+    fn is_test_cfg_line(line: &str) -> bool {
+        let head = line.trim();
+        head.starts_with("#[cfg(test)]") || head.starts_with("#[cfg(all(test")
+    }
+
+    /// 剥掉行首 `#[cfg(…)]` 属性本体，返回同一行剩下的内容（`]` 也一并剥掉）。
+    fn strip_cfg_attr(line: &str) -> &str {
+        let head = line.trim();
+        let mut depth = 0usize;
+        for (offset, ch) in head.char_indices() {
+            match ch {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        let rest = head[offset + 1..].trim();
+                        return match rest.strip_prefix(']') {
+                            Some(after) => after.trim(),
+                            None => rest,
+                        };
+                    }
+                }
+                _ => {}
+            }
+        }
+        ""
+    }
+
+    /// `mod` 项（`mod tests {` / `mod tests;` / `pub(crate) mod x;`）。
+    fn is_mod_item(line: &str) -> bool {
+        let mut rest = line.trim();
+        if let Some(after_pub) = rest.strip_prefix("pub") {
+            rest = after_pub.trim();
+            if let Some(after_paren) = rest.strip_prefix('(') {
+                match after_paren.find(')') {
+                    Some(close) => rest = after_paren[close + 1..].trim(),
+                    None => return false,
+                }
+            }
+        }
+        rest == "mod" || rest.starts_with("mod ") || rest.starts_with("mod{")
+    }
+
+    /// 第一个「修饰 `mod` 项」的 `#[cfg(test)]` 属性的起始偏移。
+    ///
+    /// 判据刻意收紧到「属性确实在修饰模块声明」，而不是「这一行恰好写着
+    /// `#[cfg(test)]`」：后者会把条件编译的 `use` / 常量 / 内联夹具当成测试模块起点，
+    /// 从而把后面**真实**的路由装配整段丢掉，而棘轮永远不会红。
+    /// 1. 属性行是 `#[cfg(test)]` 或 `#[cfg(all(test, …))]`；
+    /// 2. 属性行之后最多看 4 行，允许夹空行、`//` 注释与其它属性（`#[allow(...)]`）；
+    /// 3. 第一条有效行必须是 `mod` 项；
+    /// 4. 同一行内联写的 `#[cfg(test)] mod tests {` 同样命中。
+    fn test_module_start(src: &str) -> Option<usize> {
+        let mut lines: Vec<(usize, &str)> = Vec::new();
+        let mut offset = 0usize;
+        for line in src.split_inclusive('\n') {
+            lines.push((offset, line));
+            offset += line.len();
+        }
+        for (index, (start, line)) in lines.iter().enumerate() {
+            if !is_test_cfg_line(line) {
+                continue;
+            }
+            let tail = strip_cfg_attr(line);
+            if !tail.is_empty() {
+                if is_mod_item(tail) {
+                    return Some(*start);
+                }
+                continue;
+            }
+            let mut guarded_mod = false;
+            for (_, follow) in lines.iter().skip(index + 1).take(4) {
+                let text = follow.trim();
+                if text.is_empty() || text.starts_with("//") || text.starts_with("#[") {
+                    continue;
+                }
+                guarded_mod = is_mod_item(text);
+                break;
+            }
+            if guarded_mod {
+                return Some(*start);
+            }
+        }
+        None
+    }
+
+    /// 去掉 `#[cfg(test)]` 测试模块及其后的全部内容。
     ///
     /// 测试里的 axum 桩服务同样会 `.route("/...")`，那不是本服务的路由：`qms_lims_ehs.rs`
     /// 的 mock EHS 注册了 `/api/ehs/api/internal/ehs/{alerts,hazards}/integration`，
     /// 被 [`walk`] 当成真实路由后 `every_route_maps_to_a_scope` 恒红
-    /// （#1719 的 run 49167986741 实测 9845 passed / 1 failed）。路由装配点都在测试模块之前，
-    /// 所以按行找到第一个独占一行的 `#[cfg(test)]` 即截断。
+    /// （#1719 的 run 49167986741）。路由装配点都在测试模块之前，所以截到
+    /// [`test_module_start`] 命中的那个属性处即止。
     fn strip_test_modules(src: &str) -> &str {
-        let mut offset = 0usize;
-        for line in src.split_inclusive('\n') {
-            if line.trim() == "#[cfg(test)]" {
-                return &src[..offset];
-            }
-            offset += line.len();
+        match test_module_start(src) {
+            Some(offset) => &src[..offset],
+            None => src,
         }
-        src
     }
 
-    fn all_route_paths() -> Vec<String> {
-        let mut out = Vec::new();
+    /// `src/*.rs` 逐个读出（跳过本文件），返回 (文件名, 原文)。
+    fn source_files() -> Vec<(String, String)> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut out = Vec::new();
         for entry in fs::read_dir(&root).unwrap() {
             let path = entry.unwrap().path();
             if path.extension().and_then(|e| e.to_str()) != Some("rs") {
@@ -217,12 +301,69 @@ mod tests {
             if name == "scopes.rs" {
                 continue;
             }
-            let raw = fs::read_to_string(&path).unwrap();
-            let src = strip_test_modules(&raw);
-            let lets = collect_lets(&src);
-            walk(&src, base_prefix(name), &lets, &mut out);
+            out.push((name.to_string(), fs::read_to_string(&path).unwrap()));
         }
         out
+    }
+
+    fn all_route_paths() -> Vec<String> {
+        let mut out = Vec::new();
+        for (name, raw) in source_files() {
+            let src = strip_test_modules(&raw);
+            let lets = collect_lets(src);
+            walk(src, base_prefix(&name), &lets, &mut out);
+        }
+        out
+    }
+
+    /// 截断判据的自证：只认「修饰 `mod` 的 `#[cfg(test)]`」。
+    #[test]
+    fn strip_test_modules_only_truncates_test_mods() {
+        let cases: &[(&str, bool)] = &[
+            ("fn a() {}\n#[cfg(test)]\nmod tests {\n}\n", true),
+            ("fn a() {}\n#[cfg(test)] mod tests { }\n", true),
+            (
+                "fn a() {}\n#[cfg(test)]\n#[allow(clippy::unwrap_used)]\nmod tests {\n}\n",
+                true,
+            ),
+            (
+                "fn a() {}\n#[cfg(all(test, feature = \"pg\"))]\nmod pg_tests;\n",
+                true,
+            ),
+            ("fn a() {}\n#[cfg(test)]\nuse std::fs;\nfn b() {}\n", false),
+            (
+                "fn a() {}\n#[cfg(all(test, feature = \"pg\"))]\nconst DSN: &str = \"pg://\";\n",
+                false,
+            ),
+            ("fn a() {}\nconst CFG: &str = \"#[cfg(test)]\";\n", false),
+            ("fn a() {}\n#[cfg(not(test))]\nmod prod {\n}\n", false),
+        ];
+        for (src, expect) in cases {
+            assert_eq!(
+                test_module_start(src).is_some(),
+                *expect,
+                "截断判据判错：{src:?}"
+            );
+        }
+    }
+
+    /// 不变式：截断只允许丢掉「测试模块及其之后的尾巴」。尾巴里若还有 `.nest(`，
+    /// 说明真实装配点被丢进了测试模块之后，路由会被静默漏扫，棘轮却永远绿。
+    #[test]
+    fn truncation_never_cuts_route_assembly() {
+        let mut offenders = Vec::new();
+        for (name, raw) in source_files() {
+            let kept = strip_test_modules(&raw);
+            let dropped = &raw[kept.len()..];
+            let nests = dropped.matches(".nest(").count();
+            if nests > 0 {
+                offenders.push(format!("{name}（尾巴内 {nests} 处 .nest(）"));
+            }
+        }
+        assert!(
+            offenders.is_empty(),
+            "截断把装配点丢进了测试模块之后：{offenders:?}；请改截断点或把装配点前置"
+        );
     }
 
     #[test]
