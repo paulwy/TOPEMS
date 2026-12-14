@@ -926,9 +926,9 @@ git commit
 git merge --abort
 ```
 
-#### 两个必冲突的生成物/追加物
+#### 三个必冲突的生成物/追加物
 
-这两处冲突**不是**「谁写错了」，是文件形态决定的，按下面处理，不要手工抠 `<<<<<<<`：
+这三处冲突**不是**「谁写错了」，是文件形态决定的，按下面处理，不要手工抠 `<<<<<<<`：
 
 **`docs/api/openapi.json`** —— `openapi-gen` 生成的单行 JSON。任何两个加端点的 PR 都会整文件冲突，块内是 2.5MB 不可读内容。按三方语义合并，再跑覆盖门禁复验：
 
@@ -941,6 +941,13 @@ git add docs/api/openapi.json
 脚本打印 `真冲突点 = N`：为 0 才能 `git add`；非 0 说明两侧改了同一处注解，只能重新生成（`bash scripts/ci/regen-derived.sh --with-openapi`）再比较，不能硬合并。
 
 **`docs/audit/**/遗留问题总清单*.md`** —— 只追加的清单，所有人都在文末加一节。`.gitattributes` 已挂 `merge=union`（两侧新增行都保留），正常情况下不会再报冲突；如果仍然报了，说明两侧改了同一段**既有**内容，那要人工判断保留哪边。
+
+**`docs/audit/README.md` / `docs/quality/README.md`** —— 索引文件，由 `scripts/generate-docs-index.mjs` 生成（文件头写着「勿手改」）。加一份审计报告就会改它，所以两个带审计报告的 PR 必冲突。不要手工合并条目，直接重生：
+
+```bash
+node scripts/generate-docs-index.mjs   # 会覆盖两个 README，条目取磁盘真实文件
+git add docs/audit/README.md docs/quality/README.md
+```
 
 ### 同步上游仓库
 
