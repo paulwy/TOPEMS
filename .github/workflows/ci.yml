@@ -2545,6 +2545,12 @@ jobs:
           npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
+      - name: Verify native bindings (rolldown)
+        # vite 8 的原生绑定走 rolldown 的 optionalDependencies。WS03 上见过「pnpm 说 Done、
+        # vitest 启动即 Cannot find native binding」——安装是 no-op，永远补不上。
+        # 这一步自证并在缺时强制重链一次，仍缺就带主机名报错，别让它伪装成测试失败。
+        run: node scripts/ci/ensure-native-bindings.mjs
+
       - name: Patch ESM modules (react-transition-group etc.)
         run: node scripts/patch-react-transition-group.cjs
 
@@ -2601,6 +2607,12 @@ jobs:
           # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
           npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
+
+      - name: Verify native bindings (rolldown)
+        # vite 8 的原生绑定走 rolldown 的 optionalDependencies。WS03 上见过「pnpm 说 Done、
+        # vitest 启动即 Cannot find native binding」——安装是 no-op，永远补不上。
+        # 这一步自证并在缺时强制重链一次，仍缺就带主机名报错，别让它伪装成测试失败。
+        run: node scripts/ci/ensure-native-bindings.mjs
 
       - name: Patch ESM modules
         run: node scripts/patch-react-transition-group.cjs
