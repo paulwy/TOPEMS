@@ -97,7 +97,7 @@
 - `manifest-drift-precommit` — `if bash scripts/migration/gen-manifest.sh --check; then exit 0; fi`
 - `migration-validate` — `set -e`
 - `migration-prod-guard` — `set -e`
-- `migration-state` — `python3 scripts/audit_migration_state.py --gate`
+- `migration-state` — `python3 scripts/audit_migration_state.py --selftest && python3 scripts/audit_migration_state.py --gate`
 - `baseline-integrity` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^database/(migrations|baseline)/|^scripts/ci/check-baseline-integrity\.mjs$' || true)`
 
 ### database migrations menu（1 条）
