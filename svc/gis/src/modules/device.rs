@@ -525,13 +525,13 @@ pub async fn get_device_tracking(
     };
     // Build query based on time range
     let sql = if query.start_time.is_some() && query.end_time.is_some() {
-        "id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at <= $3 ORDER BY recorded_at DESC LIMIT $4"
+        "SELECT id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at <= $3 ORDER BY recorded_at DESC LIMIT $4"
     } else if query.start_time.is_some() {
-        "id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 AND recorded_at >= $2 ORDER BY recorded_at DESC LIMIT $3"
+        "SELECT id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 AND recorded_at >= $2 ORDER BY recorded_at DESC LIMIT $3"
     } else if query.end_time.is_some() {
-        "id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 AND recorded_at <= $2 ORDER BY recorded_at DESC LIMIT $3"
+        "SELECT id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 AND recorded_at <= $2 ORDER BY recorded_at DESC LIMIT $3"
     } else {
-        "id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 ORDER BY recorded_at DESC LIMIT $2"
+        "SELECT id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 ORDER BY recorded_at DESC LIMIT $2"
     };
 
     let limit = query.limit.unwrap_or(100);
@@ -656,9 +656,9 @@ pub async fn get_device_history(
     let limit = query.limit.unwrap_or(50);
 
     let sql = if query.start_time.is_some() && query.end_time.is_some() {
-        "id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at <= $3 ORDER BY recorded_at DESC LIMIT $4"
+        "SELECT id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 AND recorded_at >= $2 AND recorded_at <= $3 ORDER BY recorded_at DESC LIMIT $4"
     } else {
-        "id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 ORDER BY recorded_at DESC LIMIT $2"
+        "SELECT id, tenant_id, device_id, position, accuracy, speed, direction, altitude, battery_level, signal_strength, recorded_at, created_at FROM gis.device_location_records WHERE device_id = $1 ORDER BY recorded_at DESC LIMIT $2"
     };
 
     let result = if query.start_time.is_some() && query.end_time.is_some() {
@@ -681,13 +681,17 @@ pub async fn get_device_history(
     }
     match result {
         Ok(records) => {
-            // Calculate statistics
+            // Calculate statistics（空结果集时不能除零：i32 除 0 会直接 panic）
             let total_records = records.len();
-            let avg_speed =
-                records.iter().filter_map(|r| r.speed).sum::<f64>() / total_records as f64;
-
-            let avg_battery =
-                records.iter().filter_map(|r| r.battery_level).sum::<i32>() / total_records as i32;
+            let (avg_speed, avg_battery) = if total_records == 0 {
+                (0.0_f64, 0_i32)
+            } else {
+                (
+                    records.iter().filter_map(|r| r.speed).sum::<f64>() / total_records as f64,
+                    records.iter().filter_map(|r| r.battery_level).sum::<i32>()
+                        / total_records as i32,
+                )
+            };
 
             ApiResponse::success(
                 serde_json::json!({
