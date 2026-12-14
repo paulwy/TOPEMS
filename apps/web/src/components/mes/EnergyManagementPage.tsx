@@ -21,8 +21,20 @@ import type {
   TabItem,
 } from '@/components/templates/StatsPageTemplate';
 import { formatMoney } from '@/utils/format';
+import { extractErrorMessage } from '@/utils/errors';
 
 type TabValue = 'realtime' | 'report' | 'forecast' | 'alerts';
+
+const isHttpStatusError = (error: unknown, status: number): boolean => {
+  if (!error || typeof error !== 'object') return false;
+  const response = (error as { response?: { status?: unknown } }).response;
+  return response?.status === status;
+};
+
+const shouldRetryQuery = (failureCount: number, error: unknown): boolean => {
+  if (isHttpStatusError(error, 501)) return false;
+  return failureCount < 3;
+};
 
 const EnergyManagementPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabValue>('realtime');
@@ -32,25 +44,29 @@ const EnergyManagementPage: React.FC = () => {
   const realTimeConsumption = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.REALTIMECONSUMPTION_BASE,
     queryFn: () => energyManagementApi.getRealTimeConsumption(),
-    refetchInterval: 10000,
+    refetchInterval: (query) => (query.state.error ? false : 10000),
+    retry: shouldRetryQuery,
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
 
   const energyReport = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.ENERGYREPORT_BASE,
     queryFn: () => energyManagementApi.getEnergyReport(),
+    retry: shouldRetryQuery,
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
 
   const energyForecast = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.ENERGYFORECAST_BASE,
     queryFn: () => energyManagementApi.getEnergyForecast({ months: 3 }),
+    retry: shouldRetryQuery,
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
 
   const energyAlerts = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.ENERGYALERTS_BASE,
     queryFn: () => energyManagementApi.getEnergyAlerts(),
+    retry: shouldRetryQuery,
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
 
@@ -135,26 +151,26 @@ const EnergyManagementPage: React.FC = () => {
   const forecastData = energyForecast.data?.data;
   const alertsData = energyAlerts.data?.data;
 
-  const loading = useMemo(() => {
+  const activeQuery = (() => {
     switch (activeTab) {
-      case 'realtime':
-        return realTimeConsumption.isPending;
       case 'report':
-        return energyReport.isPending;
+        return energyReport;
       case 'forecast':
-        return energyForecast.isPending;
+        return energyForecast;
       case 'alerts':
-        return energyAlerts.isPending;
+        return energyAlerts;
+      case 'realtime':
       default:
-        return false;
+        return realTimeConsumption;
     }
-  }, [
-    activeTab,
-    realTimeConsumption.isPending,
-    energyReport.isPending,
-    energyForecast.isPending,
-    energyAlerts.isPending,
-  ]);
+  })();
+
+  const loading = activeQuery.isPending;
+  const activeError = activeQuery.error;
+  const isDataSourceUnavailable = isHttpStatusError(activeError, 501);
+  const activeErrorMessage = activeError
+    ? extractErrorMessage(activeError, i18n.t('mes.energy_management_page.k36'))
+    : '';
 
   const tabs: TabItem[] = useMemo(
     () => [
@@ -527,6 +543,17 @@ const EnergyManagementPage: React.FC = () => {
       charts={charts}
       tables={tables}
       loading={loading}
+      emptyState={
+        activeError
+          ? {
+              emoji: isDataSourceUnavailable ? '🔌' : '⚠️',
+              title: isDataSourceUnavailable
+                ? i18n.t('mes.energy_management_page.k35')
+                : i18n.t('mes.energy_management_page.k36'),
+              description: activeErrorMessage,
+            }
+          : undefined
+      }
       onRefresh={handleRefresh}
       onExport={activeTab === 'report' ? handleExport : undefined}
       exportText={i18n.t('pages.energy_management_page.k2')}
