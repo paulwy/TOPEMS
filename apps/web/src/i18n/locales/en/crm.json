@@ -466,6 +466,16 @@
       "col_monetary": "Monetary",
       "col_rfm_score": "RFM Score",
       "col_segment_label": "Segment",
+      "segment_labels": {
+        "champion": "Champion Customers",
+        "loyal": "Loyal Customers",
+        "potential": "Potential Customers",
+        "new": "New Customers",
+        "at_risk": "At-Risk Customers",
+        "cannot_lost": "Cannot-Lose Customers",
+        "hibernating": "Hibernating Customers",
+        "lost": "Lost Customers"
+      },
       "table_segment_stats": "Segment Statistics",
       "table_customer_rfm": "Customer RFM Details",
       "field_period_days": "Analysis Period",
