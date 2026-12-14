@@ -126,6 +126,20 @@ pgrep -fc actions-runner-3/bin          # 只有 2（Listener×2）说明没在�
 
 确认是「真幽灵」才 `sudo -n systemctl restart <unit>`；一次只重启一个，重启后等 60s 再看 `busy`。`runner-health-guard.sh` 对此只做信息展示（`busy=N`），不做自动处置。
 
+### 原生绑定：`pnpm install` 成功 ≠ 装上了
+
+**症状**：`pnpm install --frozen-lockfile` 打印 `Done in 7.9s`，紧接着 vitest 启动就 `Cannot find native binding`，提示里只有一句「npm 有 optional 依赖的 bug」+ `@rolldown/binding-linux-x64-gnu`，看不出是哪台机器的问题。2026-12-14 WS03（`topems-ws03-03`）上 `Frontend Tests (shard-2/5)` 就是这么红的，30~40 秒结束，看上去像测试失败。
+
+**根因**：vite 8 的原生绑定走 rolldown 的 `optionalDependencies`。当 `node_modules/.modules.yaml` 记着「已装」而虚拟 store 里那条是残的，`pnpm install` 就成了 no-op，缺的绑定永远不补。同一份 lockfile 在别的宿主上是好的，所以只在这一台红。
+
+**修法**：装完立刻自证一次，缺了强制重链一次，再缺就带主机名报错——`scripts/ci/ensure-native-bindings.mjs`，已接在 `Frontend Tests` 与 `Frontend Coverage` 两个 job 的 `Install dependencies` 之后：
+
+```bash
+node scripts/ci/ensure-native-bindings.mjs   # 0=齐全或已自愈；1=重链后仍缺（附 host/platform）
+```
+
+自愈后仍缺时，脚本会打印处置命令（`rm -rf node_modules && pnpm install --frozen-lockfile`）。**别把它当测试失败排查**，看到 `[native-bindings] ✗` 就是宿主依赖树坏了，与改动无关。
+
 ## 四、巡检与远程重启
 
 ```bash
