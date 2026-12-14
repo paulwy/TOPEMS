@@ -67,6 +67,16 @@ pub struct UpdateFixedAssetRequest {
     pub status: Option<String>,
 }
 
+/// 资产调拨请求：把资产从当前部门/位置转到目标部门/位置。
+/// `to_department_id` 与 `to_location` 至少一个需要真正变化，否则视为无效调拨。
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct TransferFixedAssetRequest {
+    pub to_department_id: Option<Uuid>,
+    pub to_location: Option<String>,
+    pub reason: Option<String>,
+    pub transfer_date: Option<NaiveDate>,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct FixedAssetParams {
     pub page: Option<i64>,
@@ -89,6 +99,7 @@ pub fn create_routes() -> Router<ApiState> {
                 .put(update_fixed_asset)
                 .delete(delete_fixed_asset),
         )
+        .route("/fixed-assets/{id}/transfer", post(transfer_fixed_asset))
         .route("/fixed-assets/depreciate", post(depreciate_assets))
 }
 
@@ -349,7 +360,7 @@ pub async fn get_fixed_asset(
                original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                useful_life_months, depreciation_period, department_id, 
                location, status, created_at, updated_at
-        FROM erp.fixed_assets WHERE id = $1
+        FROM erp.fixed_assets WHERE id = $1 AND deleted_at IS NULL
         "#
     ))
     .bind(id)
@@ -396,7 +407,7 @@ pub async fn update_fixed_asset(
         "SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date, 
                 original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method, 
                 useful_life_months, depreciation_period, department_id, 
-                location, status, created_at, updated_at FROM erp.fixed_assets WHERE id = $1"
+                location, status, created_at, updated_at FROM erp.fixed_assets WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(id)
     .fetch_optional(&mut **txn)
@@ -505,6 +516,149 @@ pub async fn update_fixed_asset(
             user_id: Some(claims.sub.clone()),
             user_name: Some(claims.username.clone()),
             request_details: request_data,
+            response_details: response_data,
+            status: status_str,
+            error_message: error_msg,
+        },
+        &headers,
+    )
+    .await;
+
+    response
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["erp:asset:write"])),
+    path = "/erp/fixed-assets/{id}/transfer",
+    tag = "Assets",
+    params(("id" = Uuid, Path, description = "固定资产ID")),
+    responses((status = 200, description = "固定资产调拨成功"))
+)]
+pub async fn transfer_fixed_asset(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<TransferFixedAssetRequest>,
+) -> ApiResponse<FixedAsset> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => unreachable!("rls txn missing"),
+    };
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::FixedAssetWrite).await {
+        return e.0;
+    }
+
+    let existing = sqlx::query_as::<_, FixedAsset>(only_own_schema_query!(
+        "erp",
+        "SELECT id, asset_code, asset_name, asset_type, asset_category, purchase_date,
+                original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method,
+                useful_life_months, depreciation_period, department_id,
+                location, status, created_at, updated_at
+         FROM erp.fixed_assets WHERE id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let existing = match existing {
+        Ok(Some(a)) => a,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("固定资产不存在".to_string()))
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询固定资产失败: {}", e)),
+    };
+
+    if matches!(existing.status.as_str(), "disposed" | "scrapped" | "sold") {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "已处置/报废的资产不能调拨".to_string(),
+        ));
+    }
+
+    let to_department_id = req.to_department_id.or(existing.department_id);
+    let to_location = req.to_location.clone().or(existing.location.clone());
+
+    if to_department_id == existing.department_id && to_location == existing.location {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "调入部门与调入位置均未变化，无需调拨".to_string(),
+        ));
+    }
+
+    let request_data = serde_json::json!({
+        "asset_id": existing.id.to_string(),
+        "asset_code": existing.asset_code,
+        "from_department_id": existing.department_id.map(|v| v.to_string()),
+        "from_location": existing.location,
+        "to_department_id": to_department_id.map(|v| v.to_string()),
+        "to_location": to_location,
+        "reason": req.reason,
+        "transfer_date": req.transfer_date.map(|d| d.to_string()),
+    });
+
+    let result = sqlx::query_as::<_, FixedAsset>(only_own_schema_query!(
+        "erp",
+        r#"
+        UPDATE erp.fixed_assets SET
+            department_id = $2, location = $3, updated_at = $4
+        WHERE id = $1 AND deleted_at IS NULL
+          AND (tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)
+        RETURNING id, asset_code, asset_name, asset_type, asset_category, purchase_date,
+                  original_value, accumulated_depreciation, net_value::float8 AS net_value, depreciation_method,
+                  useful_life_months, depreciation_period, department_id,
+                  location, status, created_at, updated_at
+        "#
+    ))
+    .bind(id)
+    .bind(to_department_id)
+    .bind(&to_location)
+    .bind(Utc::now())
+    .fetch_one(&mut **txn)
+    .await;
+
+    let (response, status_str, error_msg) = match &result {
+        Ok(asset) => (
+            ApiResponse::success(asset.clone(), "固定资产调拨成功"),
+            "success".to_string(),
+            None,
+        ),
+        Err(e) => {
+            tracing::error!("固定资产调拨失败: {}", e);
+            (
+                ApiResponse::from(TopemsError::Internal("固定资产调拨失败".to_string())),
+                "error".to_string(),
+                Some(e.to_string()),
+            )
+        }
+    };
+    if result.is_ok() {
+        if let Some(t) = guard.take() {
+            if let Err(e) = t.commit().await {
+                tracing::error!("事务提交失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("事务提交失败".to_string()));
+            }
+        }
+    }
+
+    let response_data = if let Ok(asset) = &result {
+        serde_json::to_value(asset).ok()
+    } else {
+        None
+    };
+
+    log_audit_event(
+        &state.system_pool,
+        AuditEventParams {
+            action: "transfer".to_string(),
+            entity_type: "fixed_asset".to_string(),
+            entity_id: Some(id),
+            entity_ids: None,
+            tenant_id: claims.tenant_id,
+            user_id: Some(claims.sub.clone()),
+            user_name: Some(claims.username.clone()),
+            request_details: Some(request_data),
             response_details: response_data,
             status: status_str,
             error_message: error_msg,

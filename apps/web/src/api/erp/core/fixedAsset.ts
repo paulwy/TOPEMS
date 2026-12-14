@@ -58,6 +58,14 @@ interface UpdateFixedAssetRequest {
   status?: string;
 }
 
+/** 资产调拨：后端 POST /erp/fixed-assets/{id}/transfer，事务内改部门/位置并写审计事件。 */
+export interface TransferFixedAssetRequest {
+  to_department_id?: string;
+  to_location?: string;
+  reason?: string;
+  transfer_date?: string;
+}
+
 interface DepreciateAssetsRequest {
   asset_ids?: string[];
   depreciation_date?: string;
@@ -117,6 +125,10 @@ export const fixedAssetApi = {
   },
   async delete(id: string): Promise<ApiResponse<string>> {
     return this.remove(id);
+  },
+
+  async transfer(id: string, data: TransferFixedAssetRequest): Promise<ApiResponse<FixedAsset>> {
+    return apiClient.erp.post<FixedAsset>(`/fixed-assets/${id}/transfer`, data);
   },
 
   async depreciate(

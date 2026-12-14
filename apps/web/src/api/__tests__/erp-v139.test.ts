@@ -79,6 +79,18 @@ describe('V139 ERP - fixedAssetApi', () => {
     await fixedAssetApi.depreciate(data);
     expect(mockClient.post).toHaveBeenCalledWith('/fixed-assets/depreciate', data);
   });
+
+  it('should transfer fixed asset to new department/location', async () => {
+    const data = {
+      to_department_id: 'dept-002',
+      to_location: 'B 区 3 层',
+      reason: '产线调整',
+      transfer_date: '2026-12-14',
+    };
+    mockClient.post.mockResolvedValue({ success: true, data: { id: 'FA-001' } });
+    await fixedAssetApi.transfer('FA-001', data);
+    expect(mockClient.post).toHaveBeenCalledWith('/fixed-assets/FA-001/transfer', data);
+  });
 });
 
 describe('V139 ERP - officeSupplyApi', () => {

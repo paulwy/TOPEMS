@@ -69,7 +69,22 @@ vi.mock('@tanstack/react-query', () => ({
     }
   },
   useMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  // 页面现在用 useQuery 拉真实资产/部门；这里只断言文案，查询返回空即可。
+  useQuery: () => ({ data: undefined, isLoading: false }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+
+vi.mock('@/api/erp/core/fixedAsset', () => ({
+  fixedAssetApi: {
+    list: vi.fn(async () => ({ success: true, data: { items: [], total: 0 } })),
+    transfer: vi.fn(async () => ({ success: true, data: {} })),
+  },
+}));
+
+vi.mock('@/api/erp/core/hrProxy', () => ({
+  hrProxyApi: {
+    listDepartments: vi.fn(async () => ({ success: true, data: { items: [], total: 0 } })),
+  },
 }));
 
 vi.mock('@/store', () => ({

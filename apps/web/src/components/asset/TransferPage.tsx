@@ -8,9 +8,11 @@ import type { FormSection } from '@/components/templates/FormPageTemplate';
 import { PageContainer } from '@/components/common';
 import { logger } from '@/utils/logger';
 import { ASSET_PATHS } from '@/module-configs/asset/config';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store';
+import { fixedAssetApi } from '@/api/erp/core/fixedAsset';
+import { hrProxyApi } from '@/api/erp/core/hrProxy';
 
 import { useTranslation } from 'react-i18next';
 
@@ -50,30 +52,51 @@ const TransferPage: React.FC = () => {
     [t]
   );
 
-  const DEPARTMENTS = [
-    { value: 'rd', label: t('asset:transfer.dept_rd') },
-    { value: 'marketing', label: t('asset:transfer.dept_marketing') },
-    { value: 'finance', label: t('asset:transfer.dept_finance') },
-    { value: 'admin', label: t('asset:transfer.dept_admin') },
-    { value: 'production', label: t('asset:transfer.dept_production') },
-    { value: 'purchase', label: t('asset:transfer.dept_purchase') },
-  ];
+  // 资产与部门都取真实数据：原来这里是硬编码的 AST-001~008 与六个部门拼音值，
+  // 提交到后端（UUID 主键）必然对不上，等于一个永远发不出去的假表单。
+  const { data: assetsResponse } = useQuery({
+    queryKey: [...QUERY_KEYS.ERP.FIXED_ASSETS, 'transfer-options'],
+    queryFn: () => fixedAssetApi.list({ page_size: 200 }),
+  });
 
-  const ASSETS = [
-    { value: 'AST-001', label: t('asset:transfer.asset_ast_001') },
-    { value: 'AST-002', label: t('asset:transfer.asset_ast_002') },
-    { value: 'AST-003', label: t('asset:transfer.asset_ast_003') },
-    { value: 'AST-004', label: t('asset:transfer.asset_ast_004') },
-    { value: 'AST-005', label: t('asset:transfer.asset_ast_005') },
-    { value: 'AST-006', label: t('asset:transfer.asset_ast_006') },
-    { value: 'AST-007', label: t('asset:transfer.asset_ast_007') },
-    { value: 'AST-008', label: t('asset:transfer.asset_ast_008') },
-  ];
+  // 走 ERP 自己的 HR 代理（/api/erp/hr/departments），避免资产模块直接依赖 hrm 服务。
+  const { data: departmentsResponse } = useQuery({
+    queryKey: ['erp', 'hr-departments', 'transfer-options'],
+    queryFn: () => hrProxyApi.listDepartments({ pageSize: 200 }),
+  });
+
+  const assetOptions = useMemo(
+    () =>
+      (assetsResponse?.data?.items ?? [])
+        .filter((asset) => !['disposed', 'scrapped', 'sold'].includes(asset.status))
+        .map((asset) => ({
+          value: asset.id,
+          label: `${asset.asset_code} ${asset.asset_name}`,
+        })),
+    [assetsResponse]
+  );
+
+  const departmentOptions = useMemo(
+    () =>
+      (departmentsResponse?.data?.items ?? []).map((dept) => ({
+        value: dept.id,
+        label: dept.name,
+      })),
+    [departmentsResponse]
+  );
 
   const createMutation = useMutation({
-    mutationFn: async (_data: TransferFormData) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      return { success: true };
+    mutationFn: async (data: TransferFormData) => {
+      const response = await fixedAssetApi.transfer(data.asset_id, {
+        to_department_id: data.to_department,
+        to_location: data.to_location,
+        reason: data.reason,
+        transfer_date: data.transfer_date,
+      });
+      if (!response.success) {
+        throw new Error(response.message || t('asset.transfer_page.fail'));
+      }
+      return response.data;
     },
     onSuccess: () => {
       addNotification({
@@ -82,18 +105,22 @@ const TransferPage: React.FC = () => {
         message: t('asset.transfer_page.submit'),
       });
       queryClient.invalidateQueries({
-        queryKey: [QUERY_KEYS.ERP.ASSETS],
+        queryKey: QUERY_KEYS.ERP.FIXED_ASSETS,
         exact: false,
         refetchType: 'active',
       });
       navigate(ASSET_PATHS.list);
     },
-    onError: (error) => {
+    onError: (error: unknown) => {
       logger.error('Failed to create transfer:', error);
       addNotification({
         type: 'error',
         title: t('asset.transfer_page.fail'),
-        message: t('asset.transfer_page.submit_1'),
+        // 后端对「部门与位置均未变化」「已处置资产」等返回可读原因，直接透出。
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : t('asset.transfer_page.submit_1'),
       });
     },
   });
@@ -127,10 +154,7 @@ const TransferPage: React.FC = () => {
           name: 'asset_id',
           label: t('asset.transfer_page.asset'),
           type: 'select',
-          options: ASSETS.map((asset) => ({
-            label: asset.label,
-            value: asset.value,
-          })),
+          options: assetOptions,
           required: true,
           placeholder: t('asset.transfer_page.please_select'),
         },
@@ -148,10 +172,7 @@ const TransferPage: React.FC = () => {
           name: 'from_department',
           label: t('asset.transfer_page.transfer_out_dept'),
           type: 'select',
-          options: DEPARTMENTS.map((dept) => ({
-            label: dept.label,
-            value: dept.value,
-          })),
+          options: departmentOptions,
           required: true,
           placeholder: t('asset.transfer_page.please_select_1'),
         },
@@ -159,10 +180,7 @@ const TransferPage: React.FC = () => {
           name: 'to_department',
           label: t('asset.transfer_page.transfer_in_dept'),
           type: 'select',
-          options: DEPARTMENTS.map((dept) => ({
-            label: dept.label,
-            value: dept.value,
-          })),
+          options: departmentOptions,
           required: true,
           placeholder: t('asset.transfer_page.please_select_2'),
         },
