@@ -446,6 +446,16 @@
       "col_monetary": "消费金额",
       "col_rfm_score": "RFM 分",
       "col_segment_label": "分群",
+      "segment_labels": {
+        "champion": "重要价值客户",
+        "loyal": "忠诚客户",
+        "potential": "潜力客户",
+        "new": "新客户",
+        "at_risk": "流失风险客户",
+        "cannot_lost": "不可流失客户",
+        "hibernating": "休眠客户",
+        "lost": "流失客户"
+      },
       "table_segment_stats": "分群统计",
       "table_customer_rfm": "客户 RFM 明细",
       "field_period_days": "分析周期",

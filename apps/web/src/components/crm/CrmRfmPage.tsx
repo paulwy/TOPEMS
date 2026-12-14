@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Box, Button, Chip, TextField, MenuItem, Tooltip, useTheme } from '@mui/material';
 import { Activity, Layers, RefreshCw, TrendingUp, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +34,15 @@ const CrmRfmPage: React.FC = () => {
     hibernating: theme.palette.text.secondary,
     lost: theme.palette.grey[600],
   };
+
+  const getSegmentLabel = useCallback(
+    (segment: RfmSegment, fallback?: string) => {
+      const labelKey = `crm.rfm.segment_labels.${segment}`;
+      const translated = t(labelKey);
+      return translated && translated !== labelKey ? translated : fallback || segment;
+    },
+    [t]
+  );
 
   // RFM 分析配置
   const [periodDays, setPeriodDays] = useState(365);
@@ -232,7 +241,7 @@ const CrmRfmPage: React.FC = () => {
         data: segments.map((s) => ({
           segment: (
             <Chip
-              label={s.label}
+              label={getSegmentLabel(s.segment, s.label)}
               size='small'
               sx={{
                 bgcolor: `${segmentColors[s.segment]}20`,
@@ -261,7 +270,7 @@ const CrmRfmPage: React.FC = () => {
           rfm_score: r.rfm_score.toFixed(2),
           segment: (
             <Chip
-              label={r.segment}
+              label={getSegmentLabel(r.segment)}
               size='small'
               variant='outlined'
               sx={{
@@ -275,7 +284,15 @@ const CrmRfmPage: React.FC = () => {
       },
     ],
 
-    [segments, records, segmentsQuery.isLoading, recordsQuery.isLoading, t, segmentColors]
+    [
+      segments,
+      records,
+      segmentsQuery.isLoading,
+      recordsQuery.isLoading,
+      t,
+      segmentColors,
+      getSegmentLabel,
+    ]
   );
 
   const customToolbar = (
