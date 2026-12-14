@@ -633,7 +633,11 @@
       "k4": "Inspection Workflow",
       "k5": "Completed Samples",
       "k6": "Inspection Workflow",
-      "k7": "Close"
+      "k7": "Close",
+      "k8": "Pending samples: ",
+      "k9": "In-progress tasks: ",
+      "k10": "Inspection workflow service is unavailable",
+      "k11": "Unable to load inspection workflow statistics. Please try again later."
     },
     "lims_proficiency_testing_page": {
       "k6": "Unsatisfactory",
