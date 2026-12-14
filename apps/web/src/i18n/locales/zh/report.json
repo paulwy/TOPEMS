@@ -47,5 +47,21 @@
   "report.nav.report-report_desc": "我的报表",
   "report.nav.report-viewer": "报表查看",
   "report.nav.report-viewer_desc": "报表查看",
-  "report.template_management.category_label": "分类："
+  "report.template_management.category_label": "分类：",
+  "report.template_management.search_placeholder": "搜索模板名称或编码",
+  "report.template_management.refresh": "刷新",
+  "report.template_management.name": "模板名称",
+  "report.template_management.code": "模板编码",
+  "report.template_management.category": "分类",
+  "report.template_management.module": "所属模块",
+  "report.template_management.variables": "变量数",
+  "report.template_management.content": "模板内容",
+  "report.template_management.content_placeholder": "请输入模板内容",
+  "report.template_management.variable_hint_prefix": "使用",
+  "report.template_management.variable_hint_suffix": "作为变量占位符",
+  "report.template_management.grid_view": "网格视图",
+  "report.template_management.list_view": "列表视图",
+  "report.template_management.all_categories": "全部分类",
+  "report.template_management.module_label": "所属模块：",
+  "report.template_management.variables_label": "变量数："
 }

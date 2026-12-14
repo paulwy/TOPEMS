@@ -78,6 +78,8 @@ describe('ShipmentManagementPage（ListPageTemplate + 状态流转 actions）', 
     );
     expect(props.columns.length).toBeGreaterThanOrEqual(5);
     expect(props.globalSearch.fields).toContain('shipment_no');
+    expect(props.emptyMessage).toBe('templates.list_page_template.k0');
+    expect(props.emptyMessage).not.toBe('pages.shipment_management_page.k1');
     // rowActions 在 crud 配置内（非顶层 props）
     expect(props.crud.rowActions).toHaveLength(3);
   });

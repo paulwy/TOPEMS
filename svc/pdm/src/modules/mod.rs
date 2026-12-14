@@ -6,6 +6,7 @@ pub mod dashboard;
 pub mod document;
 pub mod document_version;
 pub mod drawings;
+pub mod internal;
 pub mod material;
 pub mod openapi;
 pub mod pdm_plugin;

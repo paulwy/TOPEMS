@@ -206,7 +206,7 @@ export const AiPromptLibraryPage: React.FC = () => {
     () =>
       categoryIds.map((id) => ({
         id,
-        label: t(`prompt_library.category.${id}`),
+        label: t(`ai.prompt_library.category.${id}`),
         icon: categoryIcons[id],
       })),
     [t]

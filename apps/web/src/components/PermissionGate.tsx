@@ -9,6 +9,12 @@ interface ModuleGateProps {
   children: ReactNode;
   module: string;
   action?: 'read' | 'write' | 'update' | 'delete' | 'admin';
+  /**
+   * 路由声明的精确权限码。存在时优先按这些权限判定，避免资源级权限
+   * （如 bi:dashboard:admin）与模块级动作（bi:admin）不一致时误杀页面。
+   */
+  permissions?: string[];
+  requireAllPermissions?: boolean;
   fallback?: ReactNode;
   showDisabled?: boolean;
   loading?: boolean;
@@ -18,11 +24,20 @@ export const ModuleGate: React.FC<ModuleGateProps> = ({
   children,
   module,
   action = 'read',
+  permissions,
+  requireAllPermissions = false,
   fallback = null,
   showDisabled = false,
   loading = false,
 }) => {
-  const { canAccessModule, canWriteModule, canDeleteModule, canAdminModule } = usePermission();
+  const {
+    canAccessModule,
+    canWriteModule,
+    canDeleteModule,
+    canAdminModule,
+    checkAnyPermission,
+    checkAllPermissions,
+  } = usePermission();
 
   if (loading) {
     return (
@@ -41,6 +56,12 @@ export const ModuleGate: React.FC<ModuleGateProps> = ({
   }
 
   const checkAction = () => {
+    if (permissions && permissions.length > 0) {
+      return requireAllPermissions
+        ? checkAllPermissions(permissions)
+        : checkAnyPermission(permissions);
+    }
+
     switch (action) {
       case 'read':
         return canAccessModule(module);

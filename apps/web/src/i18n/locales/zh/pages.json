@@ -1465,6 +1465,7 @@
   "pages.audit_log_page.k6": "导出审计日志失败:",
   "pages.audit_log_page.ip_7": "IP地址",
   "pages.audit_log_page.k8": "导出中...",
+  "pages.audit_log_page.k43": "查看和筛选操作审计记录",
   "pages.bank_account_management_page.k0": "创建银行账户:",
   "pages.bank_account_management_page.k1": "更新银行账户:",
   "pages.bank_account_management_page.k2": "删除银行账户:",
@@ -3952,8 +3953,8 @@
   "pages.template_management_page.templatecode_0": "编码：{template.code}",
   "pages.template_management_page.templatemodule_1": "模块：{template.module}",
   "pages.wms_inbound_detail_page.k1": "创建于 {order.created_at.slice(0, 10)}",
-  "pages.wms_flow_trend_page.totalsdays_0": "{totals.days} 天",
-  "pages.wms_inventory_turnover_page.summaryavgdays_0": "{summary.avgDays} 天",
+  "pages.wms_flow_trend_page.totalsdays_0": "天",
+  "pages.wms_inventory_turnover_page.summaryavgdays_0": "天",
   "pages.integration_settings.ep_0": "ERP 系统类型",
   "pages.tenant_billing_page.strong_1": "</strong> - 下次计费日期：",
   "pages.tenant_billing_page.k3": "次/天",
@@ -4113,8 +4114,8 @@
   "pages.mobile_attendance_page.k3": "公司总部 · 北京市xxx区xxx路xxx号",
   "pages": {
     "fifo_policy_page": {
-      "k0": "Strategy",
-      "k2": "Strategy"
+      "k0": "出库批次顺序",
+      "k2": "出库批次顺序策略"
     }
   },
   "pages.srm_contract_detail_page.terms_title": "合同条款",

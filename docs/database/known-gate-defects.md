@@ -618,6 +618,21 @@
 - **处置**：两处聚合改为 `failure → 红`；`cancelled` 过半（`count*2 >= total`）→ 红（整轮报废，不能代表跑过）；少量 `cancelled` → WARN 后放行，并在 step summary 写明「未判定，合并闸门仍由 `pr-merge.sh` 的 `cancelled` 语义把关」。`ci-fast` 的 `needs` 读到 0 条时直接红（判据根缺失）。
 - **边界**：本改动只改「怎么读结论」，不改「结论怎么产生」。`cancelled` 放行的前提是 `main` / nightly 会重跑这批轻量门禁；若某条门禁长期只能靠 PR 触发，它被取消时仍应人工重跑，不要当成绿。
 
+## K62 一台宿主多人共用一个 pnpm store：并发安装把 store 索引写坏 —— RESOLVED（2026-12-13 登记）
+
+- **现象**：`#1590` 的 run `49017274089` 里 `Frontend Gate` 在 `pnpm install --frozen-lockfile` 阶段失败：`ERR_PNPM_READ_FROM_STORE Unexpected end of JSON input`（reused 1768 / downloaded 0，装到 1807 个包时读 store 索引出错）。同 run 里 Rust Lint / Rust Smoke / Gate L / Security Scan 同时红，全部落在 `topems-ws10-0*`。
+- **根因**：ws10 一台宿主机挂了 8 个 runner 实例（`topems-ws10-01…08`），同一用户、默认 store（`~/.local/share/pnpm/store/v3`）被多条 job 并发读写；`pnpm/action-setup` 的 `dest: ~/setup-pnpm-${{ runner.name }}` 只隔离了 pnpm 二进制，没隔离 store。
+- **判定法**：失败串搜 `ERR_PNPM_READ_FROM_STORE`；再用 `gh api .../runs/<id>/jobs` 的 `runner_name` 看是否集中在同一宿主的多实例上，即可区分「代码问题」与「宿主 store 竞争」。
+- **处置**：`ci.yml` 里 9 个 `pnpm install` 步骤各加一层 `env: npm_config_store_dir: ${{ runner.temp }}/../.pnpm-store`。`runner.temp` = 该实例的 `_work-N/_temp`，`..` 即 `_work-N`：同实例跨 job 复用（缓存仍热），实例之间互不可见，不再互相写坏。
+- **踩坑**：第一版把它放在工作流级 `env:` 上，GitHub 直接判 workflow 无效（run 起来 0 个 job、名字显示成 `.github/workflows/ci.yml`）——`runner` 上下文在工作流级 env 不可用，`actionlint` 会报 `context "runner" is not allowed here`。必须落到 job/step 级。
+- **缓存也要一起指**：`actions/setup-node` 的 `cache: 'pnpm'` 是靠 `pnpm store path` 算缓存目录的，install 换到自定义 store 而 setup-node 不换，缓存就永远不命中——7 个带 `cache: 'pnpm'` 的 setup-node 步骤同样加了这份 env。注意这 7 处带 `if: runner.environment == 'github-hosted'`：**hosted 上缓存命中；自托管上这份 env 只为 install 用，不吃缓存**，别把「7 处都加了」读成「自托管也吃缓存」。
+- **前提**：每个 runner 实例各自有独立的 `_work*`（`_work-10`、`_work-11`…）。隔离粒度就是 `_work` 这一层——同实例跨 job 共用 store（缓存仍热），不同实例互不可见。若将来改成「一台宿主多个实例共享一个 `_work`」，这条会退化成同宿主共享，隔离失效。
+- **边界（其他 workflow 未改）**：`e2e.yml` 3 处、`e2e-web.yml`、`ai-tests.yml`、`storybook-docs.yml` 的 `pnpm install` 仍是默认 store，其 `runs-on` 全是 `ubuntu-latest`（每次新 VM，不存在同宿主并发），故不受本条影响；只有自托管 runner 宿主上的 install 才需要这份 env。
+- **Windows 拼法**：路径按 `runner.os` 分叉，Windows 走 `format('{0}\..\.pnpm-store', runner.temp)`（`D:\a\_temp\..\.pnpm-store`），其余走 `format('{0}/../.pnpm-store', ...)`，避免 `D:\a\_temp/../` 混合分隔符。
+- **缓存清理**：store 落在 `_work-N/.pnpm-store`（workspace 根，不在 repo 目录里），checkout 的 clean 不会碰它；但清理整个 `_work-*`（换 runner 版本或手工腾空间）会把缓存一起清掉，属可接受代价。
+- **落地实证（ws10）**：run `49070396591` 的 `Frontend Gate` 落在 `topems-ws10-10` 并通过，日志里 `npm_config_store_dir: /opt/gh/runner-10/_work-10/_temp/../.pnpm-store`、装 1812 个包、`ERR_PNPM_READ_FROM_STORE` 出现 **0** 次——同一台宿主上原先进程间互写坏 store 的失败形态消失。
+- **验证**：`npm_config_store_dir=/tmp/x pnpm store path` → `/tmp/x/v3`（pnpm 9 认该环境变量）；`actionlint .github/workflows/ci.yml` 与 main 版本同样只剩 290 条既有 SC2086，无新增；YAML 解析后断言「9 个 install 步骤 + 7 个 setup-node 步骤全部带该 env」。
+
 ## K64 `status-dead-columns` 在本机恒红：prod 镜像落后迁移链，列判定随库状态来回翻 —— RESOLVED（2026-12-12 登记，同日 prod 追平后收口；收口后本机仍会因快照再次落后而红，但那已是 `rc=2` 环境闸，不再是假漂移）
 
 - **现象**：pre-push 的 `status-dead-columns` 在本机长期报
@@ -646,3 +661,37 @@
 - **收口跟踪**：镜像追平后的基线翻转**已在 main 落地**——#1564 把该列翻成 `archived`（并给脚本加了「目标库落后迁移链即 rc=2、`STATUS_DEAD_COLUMNS_DSN` 可换库」的根治），#1569 关闭后由 #1585 接管「改名归档 / 直接删除」的区分；本 PR 只登记判据缺陷本身，不带证据文件。K64 登记合入后，issue #1571 即可关闭（关闭动作不依赖本 PR 携带 JSON/MD 改动）。
 - **根治（已随 #1564 落地）**：脚本现在先比「目标库账本 vs 仓库迁移 head」，落后就 `rc=2` 拒绝出判定，并提示用 `STATUS_DEAD_COLUMNS_DSN` 指向已到 head 的库；诊断旧库必须显式 `STATUS_DEAD_COLUMNS_ALLOW_STALE=1`。本条描述的「随所连库状态来回翻」从此不会再静默发生。
 - **边界**：不改脚本的 DSN 指向、不改基线、不把 `--check` 放宽成「缺约束就跳过」——那会把「prod 是否真落地」测不出来；库落后时应当补库或换到已到 head 的库，而不是放宽判据。
+
+## K67 有 run、0 个 job、永久 `pending`：整轮从未被调度，`ci-fast` 永远不会产出 — OPEN（2026-12-13 登记）
+
+- **现象**：`#1615` 的 CI run `49060478834` 于 `2026-12-13T03:14:21Z` 创建，`updated_at` 停在 `03:14:22Z`，`status=pending`、`conclusion=null`、`/jobs` 返回 **0 条**，两小时不动；`#1563` 的 run `49038497329` 自 `23:09:48Z` 起 `in_progress`，同样迟迟没有 job 落地。两条 PR 的 `pr-merge.sh --ci-state` 恒为 `state=incomplete missing=ci-fast`——因为整轮压根没被调度，`ci-fast` 不会产生，分支保护永远 BLOCKED。
+- **已排除**：不是 fork（`head_repository` 就是 `paulwy/TOPEMS`）；不是容量（同刻仓库全局 `queued=3`、`pending=3`，`main` 的 run `49062819559` 同时段正常跑完）；不是并发组残留（对 `#1615` 先 `gh run cancel` 再 rerun，旧 run 已 `cancelled`，组已释放）；不是 PR 本身坏了（`close`→`reopen` 生成新 run `49066792058`，仍是 0 job `pending`）。
+- **判定法**：`gh api repos/<owner>/<repo>/actions/runs/<id> --jq '{status,conclusion}'` 与 `.../runs/<id>/jobs` 并用——`status=pending`、`conclusion=null`、jobs 数为 0，且持续时间超过 10 分钟，即本条。对照：正常排队态是 `queued` 且**已经带 job 条目**（job 处于 `queued`）。0 job 说明 workflow 解析/调度这一层没过去，与 runner 无关。
+- **处置**：按 `cancel → rerun → close/reopen` 三级依次试；三级都无效只能等 GitHub 侧自愈（本次两轮均未自愈），并让作者推一个新 commit 触发第 4 条路径。**不得**把它当绿，也不得用 `--admin` 绕过——`pr-merge.sh` 已把它归 `incomplete`，语义正确，问题在调度不在判据。
+- **后续（同日 05:16 后自行恢复）**：`#1615` 经 close→reopen 生成的 run 最终产出 job，`ci-fast` / `Quality Gate` 转 success，该 PR 于 `2026-12-13T07:32:15Z` 合入——说明这一类属于调度侧临时故障，不是 PR 或判据问题；但恢复时机不可控（本轮从 03:14 卡到 05:16），四步处置照旧。
+- **边界**：本条目只登记现象与排查路径，没有自动化兜底。若后续再出现第三条同类轮次，应考虑在 PR 守望里加一条「`pending` 且 0 job 超 10 分钟即告警」的探测，而不是继续人工盯。
+
+## K65 ws10 宿主侧不可信：git 代理 `192.168.110.61:8898` 不可达 + 编译产物写坏，落该宿主的 job 全变假红 — OPEN（2026-12-13 登记）
+
+- **现象（两种指纹，同一个宿主）**：
+  - `#1621` 的 `Gate ST`（`topems-ws10-12`）与 `OpenAPI Contract Gate`（`topems-ws10-08`）：`fatal: unable to access 'https://github.com/paulwy/TOPEMS/': Failed to connect to 192.168.110.61 port 8898`，紧跟 `fatal: remote error: upload-pack: not our ref <sha>`，git 退出 128，死在 checkout。
+  - `#1615` 的 `Rust Smoke`（`topems-ws10-11`）：编到 `topems-portal` 时 `error: failed to build archive at .../libtopems_portal-*.rlib: failed to map object file: memory map must have a non-zero length`，cargo 退出 101——产物被写成 0 字节，属宿主磁盘/文件系统问题，不是编译错误。
+- **根因**：一类是出口代理单点。`.github/workflows/ci.yml`（约 159–165 行）写明「2026-12-11 起镜像/代理归宿主环境，各宿主已配 CONNECT 代理」，即 git 的 `https://github.com/` 由宿主 `192.168.110.61:8898` 承担；该端口现不可达（机器 22 端口通、8898 不通），checkout 直接死。另一类是宿主磁盘写坏，表现为 rlib 长度 0。
+- **判定法**：日志出现 `Failed to connect to 192.168.110.61 port 8898` / `upload-pack: not our ref`，或 `failed to map object file: memory map must have a non-zero length`，即本条；对照同 PR 在 `ws09-*` / `topems-win-*` 上的同名 job 是否通过——通过即为宿主问题，不算 PR 的红。
+- **处置**：代理侧在 `192.168.110.61` 上把 8898 拉回来（或临时给该宿主 runner 去掉代理直连）；磁盘侧清理 `_work-*` 下的 `target/` 并检查剩余空间与文件系统。恢复前不要把这两类红记到 PR 作者头上，也不要重跑到绿为止——重跑只会再撞同一个宿主。
+- **边界**：代理与磁盘都是单点，没有 fallback。是否给宿主加「代理不可达则直连」的兜底、以及给 ws10 的 `_work-*` 加磁盘水位门禁，需要单独评估（直连在这些宿主上历史不稳定，见 159–165 行注释）。
+
+## K68 WS04 扁平 `_work-N` 逃过权限守卫：`_actions` 混入 root 属主 → 写 `.completed` 报 EACCES，job 10–12 秒速挂 — 已修复（2026-12-13，`#1645`）
+
+- **现象**：`topems-win-01` 在 `2026-12-13T10:51–10:55Z` 连续接 7 个 job，每个 11–12 秒 `completed with result: Failed`（`Rust Lint`、`Cargo Test`、`Rust Smoke`、`Gate L`、`HRM setup API smoke`、`Frontend Gate`），任何 step 都没跑起来。job log 只有 13 行，末段是 .NET 栈：`Access to the path '/home/tykj/_work-1/_actions/pnpm/action-setup/.../<hash>.completed' is denied`（同类条目还有 `actions/deploy-pages`）。对照：`Service startup`、`GITHUB_TOKEN Permissions` 都正常打印，说明死在 action 归档物化阶段。
+- **根因**：WS04 的 workFolder 两种布局混用——`win-1/2/6/7/10/11` 是扁平绝对路径 `/home/tykj/_work-N`（与 `actions-runner-N` 平级），`win-3/4/5` 是相对路径 `_work-N`（落在各自 runner 目录内）。`ops/runner/tool-perm-guard.sh` 原先只扫 `<runner目录>/_work-*/_tool|_actions`，扁平布局整条漏扫；一旦有 root 会话（手工排查、`sudo` 跑过脚本）在 `/home/tykj/_work-N/_actions` 留下 root 属主条目，tykj 身份的 runner 再去写 `.completed` 标记就被拒。修法见 `#1645`（`f5a358ba2`，`tool-perm-guard.sh` +13 行，把扁平布局一并纳入扫描）。
+- **已排除（不必重查）**：`_actions` 下 `find ! -user tykj` 在两个采样时刻都是 0（脏条目已被清掉，这也是「现场看着全对」的原因）；无 ACL（`getfacl` 空）；`lsattr` 无 `+i`；磁盘 `/dev/sdd` 1007G 用 18%；`/home` 为 `rw`；systemd unit 无 `ProtectHome` / `ReadOnlyPaths`，`User=tykj`；`sudo -u tykj touch` 目标路径可写。这些「全部正常」恰恰说明问题在极少数 root 残条目，而不是整体权限模型。
+- **判定法**：job 在 10–15 秒内、任何 step 之前失败，且 job log 出现 `Access to the path '.../_actions/.../*.completed' is denied` → 在宿主上 `find /home/tykj/_work-N/_actions ! -user tykj | head`，命中即本条。**不要**在 journald 里找这个异常：`journalctl -u actions.runner... | grep -c 'Access to the path'` 对 9 个 unit 全为 0，异常只写进 GitHub 的 job log。据此判红会把空跑 12 秒的 job 记到 PR 作者头上。
+- **处置**（按实例、空闲时做，避免把在跑 job 记成 cancelled 而触发 K60 的「过半取消→红」）：
+  1. `ps -eo cmd | grep 'actions-runner-N/bin/Runner.Worker' | grep -v grep` 为空才动手；
+  2. `sudo rm -rf /home/tykj/_work-N/_actions`；
+  3. `sudo systemctl restart actions.runner.paulwy-TOPEMS.topems-win-N.service`；
+  4. `systemctl is-active` 确认 `active`，journal 看到 `Listening for Jobs` 即恢复。
+- **额外加固（因果未证，仅作同宿主隔离）**：9 个 runner 原本共用 `ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE=/home/tykj/action-archive`，本次改成一实例一目录 `/home/tykj/action-archive-N`。这与 `#1597` 的 pnpm store 按实例隔离属同一类风险（同宿主多实例写同一可写缓存）。回滚方式：把各 `.env` 改回单行共享路径并重启对应服务。
+- **实测（2026-12-13 11:30–11:47Z）**：`win-10` 处置后连续两个 job `Quality Gate`、`Detect Changes` 均 `Succeeded`（此前 6 小时 7 次 `Failed`）；`win-11` 处置后接到的 `ci-fast` 39 秒失败，属同轮调度尾巴，暂无第二个样本可判断是否已干净。`win-01` 处置时仍有一个自 11:10Z 起的长 job 在跑，未打断，其缓存清理待该 job 结束。
+- **边界**：本条只覆盖「扁平 `_work-N` 漏扫」这一条路径。根治靠 `tool-perm-guard.sh` 每次落在宿主的 guard 都跑一遍；root 手工操作仍可能再造脏条目，所以判定法要留着当兜底。

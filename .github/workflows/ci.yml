@@ -12,6 +12,10 @@ name: CI
 #
 # paths-ignore: 纯文档/配置变更不触发 CI，节省 runner 资源。
 #               代码变更（src/, svc/, lib/, packages/）始终触发。
+#
+# pnpm store 隔离（K62）：9 个 pnpm install 步骤 + 7 个带 cache: 'pnpm' 的
+#   setup-node 步骤必须成对带 npm_config_store_dir，新增 job 时别漏——
+#   缺一处就退回「同宿主多 runner 并发写坏 store」的假红。
 # ────────────────────────────────────────────────────────────────────────────
 on:
   push:
@@ -1248,13 +1252,17 @@ jobs:
     needs: [changes, rust-lint, cargo-check]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 60
+    # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
+    # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
+    # （run 49082413401 / 49095135345，日志停在 sqlx 校验与 Build tests）。
+    # 只加预算，不改任何判定口径；sccache 命中时实际耗时仍在 10 分钟量级。
+    timeout-minutes: 120
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
     services:
       postgres:
-        image: postgres:18-alpine
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
@@ -1417,7 +1425,7 @@ jobs:
     timeout-minutes: 110
     services:
       postgres:
-        image: postgres:18-alpine
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
@@ -1649,6 +1657,10 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        env:
+          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
+          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -1656,6 +1668,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
       - name: Run ESLint
@@ -2418,6 +2434,10 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        env:
+          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
+          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2425,6 +2445,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
       - name: Run type check (tsc --noEmit)
@@ -2504,6 +2528,10 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        env:
+          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
+          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2511,6 +2539,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
       - name: Patch ESM modules (react-transition-group etc.)
@@ -2553,6 +2585,10 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        env:
+          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
+          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2560,6 +2596,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
       - name: Patch ESM modules
@@ -2671,6 +2711,10 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        env:
+          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
+          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2678,6 +2722,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
       - name: Patch ESM modules
@@ -2766,6 +2814,10 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        env:
+          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
+          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2773,6 +2825,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
       - name: Download build artifact
@@ -2846,6 +2902,10 @@ jobs:
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
+        env:
+          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
+          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2853,6 +2913,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile
 
       - name: Run npm audit (production deps)
@@ -3278,6 +3342,10 @@ jobs:
           enable-cache: 'false'
 
       - name: Install dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install
 
       - name: Install Linux Tauri dependencies
@@ -3450,6 +3518,10 @@ jobs:
       # Props 自证会以临时 web 树真实跑一遍 AST 扫描，必须能 require('typescript')；
       # 只装依赖，不跑生命周期脚本。
       - name: Install frontend dependencies
+        env:
+          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
+          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Run gate selftests

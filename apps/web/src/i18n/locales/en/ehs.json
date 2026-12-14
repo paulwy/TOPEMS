@@ -101,7 +101,8 @@
   "training_page": {
     "in_progress": "In Progress",
     "completed": "Completed",
-    "plan_2": "Training Plan"
+    "plan_2": "Training Plan",
+    "k0": "Valid Certificates"
   },
   "ehs.accident.department_placeholder": "Select department",
   "ehs": {

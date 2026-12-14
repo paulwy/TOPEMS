@@ -51,6 +51,15 @@ vi.mock('@/utils/logger', async (importOriginal) => {
 
 const refetchMocks = { system: vi.fn(), health: vi.fn(), alerts: vi.fn() };
 
+const systemMetricsData = vi.hoisted(() => ({
+  current: {
+    cpu_usage: 75.2,
+    memory_usage: 45.5,
+    disk_usage: 30.1,
+    uptime: 93784,
+  },
+}));
+
 // 部分 mock：useQuery 按 queryKey 前缀区分返回（data/refetch/isError）
 vi.mock('@tanstack/react-query', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
@@ -60,7 +69,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
       const key = String(opts.queryKey[1] ?? '');
       if (key.includes('system_metrics')) {
         return {
-          data: { cpu_usage: 75.2, memory_usage: 45.5, disk_usage: 30.1, uptime: 93784 },
+          data: systemMetricsData.current,
           refetch: refetchMocks.system,
           isError: false,
           isPending: false,
@@ -132,6 +141,12 @@ vi.mock('@/api/monitor', () => ({
 describe('MonitorPage（3 useQuery 监控 + 统计卡 + 2 ListPageTemplate）', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    systemMetricsData.current = {
+      cpu_usage: 75.2,
+      memory_usage: 45.5,
+      disk_usage: 30.1,
+      uptime: 93784,
+    };
   });
 
   it('渲染 4 统计卡（CPU/Memory/Disk 百分比 + Uptime 格式化）', () => {
@@ -149,6 +164,19 @@ describe('MonitorPage（3 useQuery 监控 + 统计卡 + 2 ListPageTemplate）', 
     expect(
       screen.getByText('1pages.monitor_page.k32pages.monitor_page.k43pages.monitor_page.k5')
     ).toBeInTheDocument();
+  });
+
+  it('异常 uptime 不渲染 NaN，而是显示占位符', () => {
+    systemMetricsData.current.uptime = 'unknown';
+
+    render(
+      <MemoryRouter>
+        <MonitorPage />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+    expect(screen.getByText('-')).toBeInTheDocument();
   });
 
   it('渲染 2 个 ListPageTemplate（serviceHealth + alerts title/data）', () => {
