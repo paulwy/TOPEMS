@@ -1252,13 +1252,17 @@ jobs:
     needs: [changes, rust-lint, cargo-check]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 60
+    # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
+    # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
+    # （run 49082413401 / 49095135345，日志停在 sqlx 校验与 Build tests）。
+    # 只加预算，不改任何判定口径；sccache 命中时实际耗时仍在 10 分钟量级。
+    timeout-minutes: 120
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
     services:
       postgres:
-        image: postgres:18-alpine
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret
@@ -1421,7 +1425,7 @@ jobs:
     timeout-minutes: 110
     services:
       postgres:
-        image: postgres:18-alpine
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: topems_test
           POSTGRES_PASSWORD: topems_test_secret

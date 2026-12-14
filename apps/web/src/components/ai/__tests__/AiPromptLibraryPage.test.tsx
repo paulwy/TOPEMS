@@ -107,6 +107,10 @@ describe('AiPromptLibraryPage（#22 补测 · ai 域）', () => {
     expect(screen.getByText('写作助手')).toBeInTheDocument();
     expect(screen.getByText('代码生成器')).toBeInTheDocument();
     expect(screen.getByText('数据分析')).toBeInTheDocument();
+
+    for (const category of ['all', 'writing', 'code', 'business', 'analysis', 'creative']) {
+      expect(screen.getByText(`ai.prompt_library.category.${category}`)).toBeInTheDocument();
+    }
   });
 
   it('行 action「使用」→ 打开 Use Dialog', async () => {

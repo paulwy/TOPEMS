@@ -1329,6 +1329,7 @@
       "k6": "Export Audit Log Failed:",
       "ip_7": "IP Address",
       "k8": "Exporting...",
+      "k43": "View and filter operation audit records",
       "ip_1": "Search Operator, Contentor IP...",
       "k7": "Audit Log",
       "k9": "Export Log",
@@ -2315,7 +2316,7 @@
       "k10": "Inbound Quantity",
       "k11": "Outbound Quantity",
       "k12": "Net Traffic",
-      "totalsdays_0": "{totals.days} Day"
+      "totalsdays_0": "Days"
     },
     "wms_inventory_turnover_page": {
       "k0": "Inventory Turnover Rate Analysis",
@@ -2327,7 +2328,7 @@
       "k6": "Turnover Rate",
       "k7": "Average Week Day Count",
       "k8": "Week Day Count",
-      "summaryavgdays_0": "{summary.avg Days} Day"
+      "summaryavgdays_0": "Days"
     },
     "wms_location_utilization_page": {
       "k0": "Location Utilization Rate Analysis",

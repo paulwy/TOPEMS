@@ -195,6 +195,7 @@
   "aps.plan_adherence_page.k8": "计划产量",
   "aps.plan_adherence_page.k9": "实际产量",
   "aps.plan_adherence_page.k10": "达成率",
+  "aps.plan_adherence_page.estimate_note": "实际产量按计划状态估算：已完成 100%、进行中 50%、已批准 80%、待批准 30%，其他状态为 0%。",
   "aps.schedule_gantt_page.k0": "排程甘特图",
   "aps.schedule_gantt_page.k1": "排程执行时间线视图",
   "aps.schedule_gantt_page.k2": "排程总数",

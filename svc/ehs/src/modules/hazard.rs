@@ -423,9 +423,12 @@ pub async fn create_hazard(
         let workflow_client = state.workflow_client.clone();
         let title = req.title.clone();
         let hazard_id_str = hazard_id.to_string();
+        let initiator_id = Uuid::parse_str(&claims.sub).ok();
         tokio::spawn(async move {
             let request = CreateInstanceRequest {
                 workflow_id,
+                initiator_id,
+                tenant_id: Some(tenant_id),
                 title: format!("安全隐患审批 - {}", title),
                 variables: Some(serde_json::json!({
                     "hazard_id": hazard_id_str,
@@ -956,9 +959,13 @@ pub async fn start_hazard_approval(
 
     let workflow_client = state.workflow_client.clone();
     let id_clone = id.clone();
+    let initiator_id = Uuid::parse_str(&claims.sub).ok();
+    let wf_tenant_id = tenant_scope.tenant_id();
     tokio::spawn(async move {
         let request = CreateInstanceRequest {
             workflow_id: req.workflow_id,
+            initiator_id,
+            tenant_id: wf_tenant_id,
             title: format!("安全隐患审批 - {}", id_clone),
             variables: Some(serde_json::json!({
                 "hazard_id": id_clone,

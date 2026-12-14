@@ -593,9 +593,8 @@ pub async fn start_issue_approval(
     headers: axum::http::HeaderMap,
     Json(req): Json<StartApprovalRequest>,
 ) -> ApiResponse<QualityIssueWithWorkflow> {
-    // W-B6a：本批只把租户来源改为 require_tenant。
-    // TODO(w-b6a): 异步 workflow 缺租户上下文（create_instance 未透传 tenant_id），
-    // 与事件总线同类问题，单独立项处理。
+    // 租户来源必须是请求上下文；同时把租户与发起人透传给 Flow（服务令牌的 claims 不带租户，
+    // 不透传会让实例落成 NULL 租户，在租户视图与 RLS 下都不可见）。
     let tenant_id = match require_tenant(&claims, &headers) {
         Ok(t) => t,
         Err((_, msg)) => return ApiResponse::bad_request(&msg),
@@ -613,9 +612,12 @@ pub async fn start_issue_approval(
 
     let workflow_client = state.workflow_client.clone();
     let id_clone = id.clone();
+    let initiator_id = Uuid::parse_str(&claims.sub).ok();
     tokio::spawn(async move {
         let request = CreateInstanceRequest {
             workflow_id: req.workflow_id,
+            initiator_id,
+            tenant_id: Some(tenant_id),
             title: format!("质量问题审批 - {}", id_clone),
             variables: Some(serde_json::json!({
                 "issue_id": id_clone,

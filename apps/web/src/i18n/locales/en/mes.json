@@ -890,7 +890,9 @@
       "top10_20": "Top 10 Delayed Work Orders",
       "k21": "Work Order No.",
       "k22": "Days Delayed",
-      "k23": "Reason"
+      "k23": "Reason",
+      "k24": "Total Work Orders",
+      "k25": "Delayed Work Orders"
     },
     "energy_management_page": {
       "k0": "Data refreshed",
@@ -924,7 +926,9 @@
       "k30": "Energy Forecast",
       "k31": "Confidence Interval",
       "k33": "Resolved",
-      "k34": "Active"
+      "k34": "Active",
+      "k35": "Energy data source is not connected",
+      "k36": "Failed to load energy data"
     },
     "equipment_detail_page": {
       "k0": "Equipment Details",
@@ -1126,7 +1130,8 @@
       "k21": "Steam",
       "k22": "Water",
       "topn_23": "Top N Workshop Costs",
-      "k24": "Energy Cost"
+      "k24": "Energy Cost",
+      "k25": "Total Energy Cost"
     },
     "mes_oee_dashboard_page": {
       "k0": "Night Shift",
@@ -1400,6 +1405,11 @@
   "mes.production_order_management_page.order_1": "Release",
   "mes.production_order_management_page.order_status": "Order status updated",
   "mes.production_order_management_page.order_status_updated": "Order status updated to {{status}}",
+  "mes.production_order_management_page.stat_pending": "Pending Release",
+  "mes.production_order_management_page.stat_released": "Released",
+  "mes.production_order_management_page.stat_in_progress": "In Production",
+  "mes.production_order_management_page.stat_completed": "Completed",
+  "mes.production_order_management_page.stat_total": "Total Orders",
   "mes.production_order_management_page.production_1": "Start Production",
   "mes.production_order_management_page.update_3": "Operation failed",
   "mes.production_order_management_page.update_4": "Updated successfully",
@@ -1555,5 +1565,6 @@
   "mes.quality.k56": "Concession Accepted",
   "mes.work_report.k45": "Reworking",
   "mes.work_report.k46": "Archived",
-  "mes.work_order_page.toast_action_failed": "Failed to update work order status"
+  "mes.work_order_page.toast_action_failed": "Failed to update work order status",
+  "mes.settings.not_configured": "Not configured yet — showing defaults"
 }

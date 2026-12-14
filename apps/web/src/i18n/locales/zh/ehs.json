@@ -101,7 +101,8 @@
   "training_page": {
     "in_progress": "进行中",
     "completed": "已完成",
-    "plan_2": "培训计划"
+    "plan_2": "培训计划",
+    "k0": "有效证书"
   },
   "ehs.ehs_accident_page.k0": "事故管理",
   "ehs.ehs_drill_page.k0": "已计划",

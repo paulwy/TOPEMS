@@ -1,5 +1,8 @@
 {
   "title": "工作流",
+  "settings": {
+    "title": "配置流程引擎的基础参数、审批、通知、表单、权限与集成"
+  },
   "workflow_designer": "流程设计",
   "workflow_instance": "流程实例",
   "approval": "审批",

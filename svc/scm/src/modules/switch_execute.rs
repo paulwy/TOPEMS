@@ -342,7 +342,7 @@ pub async fn list(
     security(("BearerAuth" = ["scm:supplier:read"])),
     path = "/suppliers/{id}/switch-check/{target}",
     tag = "scm",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 500, description = "加载换供候选锁定状态或供应商配额失败"))
 )]
 pub async fn check(
     State(_state): State<ApiState>,
@@ -407,10 +407,11 @@ async fn build_check(
     let mut blockers: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
 
-    if !is_shortlisted(txn, source, dest).await.unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
-        false
-    }) {
+    // 查询失败不等于「没锁定」：把 DB 错误说成业务拦截，换供会被莫名挡下且没人查库。
+    if !is_shortlisted(txn, source, dest)
+        .await
+        .map_err(|e| TopemsError::internal("加载换供候选锁定状态失败", e))?
+    {
         blockers.push("候选还没在换供候选里锁定：先锁定再执行，别换到一半换个人".into());
     }
     if !super::switch_supplier::eligible(dest_status.as_deref(), dest_level.as_deref()) {
@@ -465,10 +466,7 @@ async fn build_check(
 
     let pairs = load_quota_pairs(txn, source, dest)
         .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
-            Default::default()
-        });
+        .map_err(|e| TopemsError::internal("加载供应商配额失败", e))?;
     if let Some(w) = quota_warning(count_i64(pairs.len())) {
         warnings.push(w);
     }
@@ -490,7 +488,7 @@ async fn build_check(
     security(("BearerAuth" = ["scm:supplier:read"])),
     path = "/suppliers/{id}/switch-plan/{target}",
     tag = "scm",
-    responses((status = 200, description = "OK"))
+    responses((status = 200, description = "OK"), (status = 500, description = "加载换供候选锁定状态或供应商配额失败"))
 )]
 pub async fn plan(
     State(_state): State<ApiState>,
@@ -557,10 +555,9 @@ async fn build_plan(
         Err(e) => return Err(TopemsError::internal("load target failed", e)),
     };
 
-    let shortlisted = is_shortlisted(txn, source, dest).await.unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
-        false
-    });
+    let shortlisted = is_shortlisted(txn, source, dest)
+        .await
+        .map_err(|e| TopemsError::internal("加载换供候选锁定状态失败", e))?;
     let dest_level = match super::supplier_freeze::active_block(&mut *txn, dest).await {
         Ok(v) => v.map(|l| l.level),
         Err(e) => {
@@ -611,10 +608,7 @@ async fn build_plan(
 
     let quotas = load_quota_pairs(txn, source, dest)
         .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "SCM 查询失败，按降级值继续");
-            Default::default()
-        });
+        .map_err(|e| TopemsError::internal("加载供应商配额失败", e))?;
 
     Ok(SwitchPlan {
         supplier_id: source.to_string(),

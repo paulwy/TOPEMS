@@ -25,6 +25,20 @@ import { formatNumber } from '@/utils/format';
 const safePct = (value?: number | null): number =>
   Number.isFinite(value as number) ? (value as number) : 0;
 
+const formatUptime = (value: unknown): string => {
+  const seconds = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return '-';
+  }
+
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${days}${i18n.t('pages.monitor_page.k3')}${hours}${i18n.t(
+    'pages.monitor_page.k4'
+  )}${minutes}${i18n.t('pages.monitor_page.k5')}`;
+};
+
 const MonitorPage: React.FC = () => {
   const { addNotification } = useNotificationStore();
   const systemMetricsQuery = useQuery<SystemMetrics | null>({
@@ -95,13 +109,6 @@ const MonitorPage: React.FC = () => {
       });
     }
   }, [alertsQuery.isError, alertsQuery.error, addNotification]);
-
-  const formatUptime = (seconds: number) => {
-    const days = Math.floor(seconds / 86400);
-    const hours = Math.floor((seconds % 86400) / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    return `${days}${i18n.t('pages.monitor_page.k3')}${hours}${i18n.t('pages.monitor_page.k4')}${minutes}${i18n.t('pages.monitor_page.k5')}`;
-  };
 
   const serviceHealthColumns: ColumnDef<ServiceHealth>[] = useMemo(
     () => [

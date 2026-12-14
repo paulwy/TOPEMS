@@ -4144,6 +4144,19 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 - `cargo check -p topems-wms` 0 warning；`cargo fmt --check` PASS；
   501 门禁双向 0；`check-route-annotation-paths.py` 一致；`spec-operation-id-check` 5789 唯一；spec 4261/5789 不变。
 
+## 第一百六十二批（WMS 库位优化运行：查规则/写建议 DB 错误 → 500，PR #1629）
+
+`POST /api/wms/slotting/optimize`（`run_optimization`）两处 DB 错误被吞：
+
+- 查启用规则 `.fetch_all(...).await.unwrap_or_else(|e| { warn; Vec::new() })`：查询失败被当成「没有启用规则」，回 `success:true / degraded:true`；
+- 写建议 `.execute(...).await.map(rows_affected).unwrap_or(0)`：插入失败被当成「生成 0 条建议」的成功回执。
+
+两处都改为先 `.await` 拿 `Result` 再 `match`，`Err` 走 `tracing::error!` + `ApiResponse::server_error`（HTTP 500，message 分别为「查询库位优化规则失败」「生成库位优化建议失败」）。无规则时的 `degraded:true` 是业务语义，保留。注解与 spec 该 op 由 `200` 扩为 `200/400/500`。
+
+## 第一百六十三批（SCM 换供体检/方案：DB 错误 → 500，PR #1674）
+
+`GET /api/scm/suppliers/{id}/switch-check/{target}`（`build_check`）与 `switch-plan/{target}`（`build_plan`）各两处吞错：`is_shortlisted(...).unwrap_or_else(|e| false)` 把查询失败说成「候选没锁定」，`load_quota_pairs(...).unwrap_or_else(|e| Default::default())` 把查询失败说成「没有配额可交接」。四处改 `.map_err(TopemsError::internal(...))?` → handler `ApiResponse::from(e)` 出 500；注解与 spec 两 op 补 500。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，
