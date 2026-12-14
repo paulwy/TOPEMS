@@ -960,6 +960,15 @@ pre-commit:
       glob: '{scripts/**/*.sh,scripts/**/*.py,scripts/**/*.cjs,scripts/**/*.mjs,lefthook.yml,.github/workflows/*.yml}'
       run: python3 scripts/ci/check-cargo-pkg-names.py
 
+    # [Gate EOL] 字节敏感资产禁止 CRLF（2026-12-14）。
+    # 起因：Windows 上 core.autocrlf=true 把 database/checksums.txt 写成 CRLF，
+    # 账本路径键带 `\r` 后 gen-manifest 的 565 条登记全部匹配失败——本机门禁红、
+    # Linux CI 绿，排查成本极高。只查暂存增量，全仓巡检手动跑
+    # `node scripts/ci/check-eol.mjs`（--selftest 为自证）。
+    eol-normalized:
+      tags: ci eol
+      run: node scripts/ci/check-eol.mjs --staged
+
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争
   # 导致随机失败（曾实测 cargo-test-workspace 并行失败、串行全绿）。

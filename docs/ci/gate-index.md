@@ -39,6 +39,10 @@
 
 - `node-version-pinned` — `python3 scripts/ci/check-node-version-pin.py`
 
+### ci eol（1 条）
+
+- `eol-normalized` — `node scripts/ci/check-eol.mjs --staged`
+
 ### ci rust（1 条）
 
 - `cargo-pkg-names` — `python3 scripts/ci/check-cargo-pkg-names.py`
@@ -150,7 +154,7 @@
 
 ### database status（2 条）
 
-- `status-catalog` — `node scripts/ci/dump-status-checks.mjs --check --changed-only`
+- `status-catalog` ⛁ — `STATUS_DSN="${STATUS_CATALOG_DB_URL:-$(grep -m1 '^DATABASE_URL=' .env 2>/dev/null | cut -d= -f2-)}"`
 - `status-queue` — `node scripts/ci/status-db-check-queue.mjs --check`
 
 ### database status rust（1 条）
