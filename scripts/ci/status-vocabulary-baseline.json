@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T03:54:59.948Z",
+  "generated_at": "2026-12-14T16:32:01.433Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -158,7 +158,7 @@
           "samples": [
             "apps/web/src/components/ai/AiModelSettingsPage.tsx:61",
             "apps/web/src/components/ai/hooks/useAiModelSettings.ts:12",
-            "svc/ai/src/handlers/business_copilot_handlers.rs:909"
+            "svc/ai/src/handlers/business_copilot_handlers.rs:967"
           ]
         },
         {
@@ -1813,17 +1813,17 @@
       "note": ""
     },
     "lims": {
-      "value_count": 14,
-      "occurrences": 31,
+      "value_count": 13,
+      "occurrences": 28,
       "values": [
         {
           "value": "completed",
-          "count": 7,
+          "count": 6,
           "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:90",
-            "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317"
+            "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317",
+            "apps/web/src/components/lims/LimsSampleDetailPage.tsx:328"
           ]
         },
         {
@@ -1833,7 +1833,7 @@
           "samples": [
             "apps/web/src/components/lims/BarcodePage.tsx:32",
             "apps/web/src/components/lims/InspectionTaskPage.tsx:88",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:20"
+            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:21"
           ]
         },
         {
@@ -1844,16 +1844,6 @@
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:234",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:320",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:331"
-          ]
-        },
-        {
-          "value": "failed",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/lims/LimsInstrumentDataPage/components/DataDetailDialog.tsx:200",
-            "apps/web/src/components/lims/LimsInstrumentDataPage/index.tsx:789",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:91"
           ]
         },
         {
@@ -1874,6 +1864,15 @@
             "apps/web/src/components/lims/LimsInstrumentDataPage/components/DataDetailDialog.tsx:200",
             "apps/web/src/components/lims/LimsInstrumentDataPage/index.tsx:789",
             "svc/lims/src/modules/dashboard.rs:94"
+          ]
+        },
+        {
+          "value": "failed",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/lims/LimsInstrumentDataPage/components/DataDetailDialog.tsx:200",
+            "apps/web/src/components/lims/LimsInstrumentDataPage/index.tsx:789"
           ]
         },
         {
@@ -1900,14 +1899,6 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/lims/BarcodePage.tsx:163"
-          ]
-        },
-        {
-          "value": "ongoing",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:89"
           ]
         },
         {
@@ -1946,7 +1937,7 @@
           ]
         }
       ],
-      "uncovered_count": 9,
+      "uncovered_count": 8,
       "note": ""
     },
     "master": {
@@ -5283,7 +5274,7 @@
           "samples": [
             "apps/web/src/components/ai/AiModelSettingsPage.tsx:61",
             "apps/web/src/components/ai/hooks/useAiModelSettings.ts:12",
-            "svc/ai/src/handlers/business_copilot_handlers.rs:909"
+            "svc/ai/src/handlers/business_copilot_handlers.rs:967"
           ]
         },
         {
@@ -7002,8 +6993,8 @@
           "covered": true,
           "samples": [
             "svc/finance/src/modules/financial_report_status.rs:39",
-            "svc/finance/src/modules/financial_reports.rs:3128",
-            "svc/finance/src/modules/financial_reports.rs:3188"
+            "svc/finance/src/modules/financial_reports.rs:3229",
+            "svc/finance/src/modules/financial_reports.rs:3289"
           ]
         },
         {
@@ -7032,7 +7023,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:9",
-            "svc/finance/src/modules/financial_reports.rs:1821"
+            "svc/finance/src/modules/financial_reports.rs:1922"
           ]
         },
         {
@@ -7041,7 +7032,7 @@
           "covered": false,
           "samples": [
             "svc/finance/src/financial_reports_fake_data_ratchet.rs:10",
-            "svc/finance/src/modules/financial_reports.rs:1897"
+            "svc/finance/src/modules/financial_reports.rs:1998"
           ]
         },
         {
@@ -7775,8 +7766,8 @@
       "note": ""
     },
     "lims": {
-      "value_count": 29,
-      "occurrences": 58,
+      "value_count": 30,
+      "occurrences": 62,
       "values": [
         {
           "value": "completed",
@@ -7784,8 +7775,18 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
-            "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:90",
-            "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317"
+            "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317",
+            "apps/web/src/components/lims/LimsSampleDetailPage.tsx:328"
+          ]
+        },
+        {
+          "value": "testing",
+          "count": 5,
+          "covered": true,
+          "samples": [
+            "svc/lims/src/modules/dashboard.rs:75",
+            "svc/lims/src/modules/proficiency_testing.rs:1306",
+            "svc/lims/src/modules/proficiency_testing.rs:99"
           ]
         },
         {
@@ -7806,16 +7807,6 @@
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
             "svc/lims/src/modules/dashboard.rs:69",
             "svc/lims/src/modules/sample_barcode.rs:935"
-          ]
-        },
-        {
-          "value": "testing",
-          "count": 4,
-          "covered": true,
-          "samples": [
-            "svc/lims/src/modules/dashboard.rs:75",
-            "svc/lims/src/modules/proficiency_testing.rs:1199",
-            "svc/lims/src/modules/sample_status.rs:40"
           ]
         },
         {
@@ -7894,6 +7885,24 @@
           ]
         },
         {
+          "value": "sample_received",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "svc/lims/src/modules/proficiency_testing.rs:1051",
+            "svc/lims/src/modules/proficiency_testing.rs:98"
+          ]
+        },
+        {
+          "value": "evaluated",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "svc/lims/src/modules/proficiency_testing.rs:1563",
+            "svc/lims/src/modules/proficiency_testing.rs:100"
+          ]
+        },
+        {
           "value": "destroyed",
           "count": 2,
           "covered": false,
@@ -7953,19 +7962,11 @@
           ]
         },
         {
-          "value": "sample_received",
+          "value": "planning",
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/proficiency_testing.rs:944"
-          ]
-        },
-        {
-          "value": "evaluated",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "svc/lims/src/modules/proficiency_testing.rs:1456"
+            "svc/lims/src/modules/proficiency_testing.rs:97"
           ]
         },
         {
@@ -11852,7 +11853,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/wms/src/modules/analytics.rs:1224"
+            "svc/wms/src/modules/analytics.rs:1225"
           ]
         },
         {
@@ -11931,9 +11932,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 529,
-    "backend_values": 705,
-    "uncovered_values": 871,
+    "frontend_values": 528,
+    "backend_values": 706,
+    "uncovered_values": 870,
     "db_constrained_columns": 174
   }
 }
