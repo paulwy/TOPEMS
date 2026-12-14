@@ -32,9 +32,10 @@
  *   node scripts/ci/check-allowlist-integrity.mjs --json
  */
 
-import { readFileSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execSync, spawnSync } from 'node:child_process';
 
 const ROOT = process.cwd();
@@ -45,6 +46,14 @@ const args = process.argv.slice(2);
 const CHANGED_ONLY = args.includes('--changed-only');
 const GATE = args.includes('--gate');
 const JSON_MODE = args.includes('--json');
+// B4：登记检查默认阻断，`--warn-only` 供「先把存量跑一遍、不阻断」的过渡期使用。
+const WARN_ONLY = args.includes('--warn-only');
+// 夹具模式（--selftest 用临时目录）没有 ledger-meta，登记检查无意义，跳过。
+const FIXTURE_MODE = Boolean(process.env.ALLOWLIST_CI_DIR);
+
+/** 账本命名判据：scripts/ci 下命中即视为「基线/白名单」类账本，必须在登记表里有 owner。 */
+const LEDGER_RE = /(baseline|allow|allowlist|frozen)/i;
+const LEDGER_META = join(ROOT, 'scripts', 'ci', 'ledger-meta.json');
 
 /** 元字段：说明 / 分组 / 计数，不算豁免条目。 */
 const META_KEYS = new Set([
@@ -78,6 +87,8 @@ const ALLOWLISTS = [
 ];
 
 const problems = [];
+/** 已登记的账本数（全量登记检查用；只在跑过登记检查时有值）。 */
+let ledgersRegistered = null;
 
 function addProblem(level, file, message) {
   problems.push({ level, file, message });
@@ -195,12 +206,55 @@ function checkOne(spec) {
 }
 
 /**
+ * 账本登记检查（B4）：scripts/ci 下的基线/白名单 JSON 必须都在
+ * `scripts/ci/ledger-meta.json` 里有 owner / reviewed_at / evidence_cmd / expires_days。
+ *
+ * 没有 owner 的棘轮等于「谁都不敢动、谁都能加」——这条检查防的正是这个：
+ * 新增一份 baseline 却没人认领时，CI 直接拦，而不是等半年后没人说得清它为什么在。
+ */
+function checkLedgerRegistry() {
+  if (FIXTURE_MODE) return;
+  if (!existsSync(LEDGER_META)) {
+    addProblem('error', 'ledger-meta.json', '账本登记表缺失');
+    return;
+  }
+  let meta;
+  try {
+    meta = JSON.parse(readFileSync(LEDGER_META, 'utf8'));
+  } catch (e) {
+    addProblem('error', 'ledger-meta.json', `不可解析：${e.message}`);
+    return;
+  }
+  const registered = new Set(Object.keys(meta.ledgers || {}));
+  ledgersRegistered = registered.size;
+  const onDisk = readdirSync(CI_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .filter((f) => LEDGER_RE.test(f))
+    .sort();
+  for (const f of onDisk) {
+    const rel = `scripts/ci/${f}`;
+    if (!registered.has(rel)) {
+      addProblem(
+        WARN_ONLY ? 'warn' : 'error',
+        f,
+        `账本未登记：请在 scripts/ci/ledger-meta.json 补 owner / reviewed_at / evidence_cmd / expires_days（${rel}）`,
+      );
+    }
+  }
+  for (const rel of registered) {
+    if (!existsSync(join(ROOT, rel))) {
+      addProblem('error', rel, '已登记但文件不存在（改名或删除后需同步登记表）');
+    }
+  }
+}
+
+/**
  * 自证（--selftest）：名单防腐化门禁自己必须能分辨「合规 / 缺依据 / 坏 JSON」。
  * 用临时 fixture 目录（ALLOWLIST_CI_DIR）跑真解析路径，避免只测到真名单。
  */
 function runSelf() {
   const dir = mkdtempSync(join(tmpdir(), 'allowlist-integrity-selftest-'));
-  const writeAll = () => {
+  const writeAll = (target = dir) => {
     for (const spec of ALLOWLISTS) {
       const container = spec.container === null ? null : spec.container;
       let body;
@@ -209,7 +263,7 @@ function runSelf() {
       else if (spec.kind === 'text-map') body = container === null ? { x: '说明' } : { [container]: { x: '说明' } };
       else if (spec.kind === 'string-list') body = { [container]: ['CVE-2024-0001'] };
       else body = { [container]: [] };
-      writeFileSync(join(dir, spec.file), JSON.stringify(body));
+      writeFileSync(join(target, spec.file), JSON.stringify(body));
     }
   };
   const run = (extra) => spawnSync(process.execPath, [process.argv[1], ...extra], {
@@ -246,12 +300,49 @@ function runSelf() {
 
   rmSync(dir, { recursive: true, force: true });
 
+  // 账本登记（B4）：独立临时仓库，验「未登记必红 / 登记后放行」。
+  // 这两条不能放进上面的 fixture 循环——登记检查按 cwd 找 scripts/ci/ledger-meta.json，
+  // 与名单夹具是两套口径。
+  const regDir = mkdtempSync(join(tmpdir(), 'allowlist-registry-'));
+  try {
+    const regCi = join(regDir, 'scripts', 'ci');
+    mkdirSync(regCi, { recursive: true });
+    writeAll(regCi); // 名单本身保持合规，避免「文件缺失」把登记结论盖住
+    writeFileSync(join(regCi, 'z-baseline.json'), '{}');
+    const metaFor = (withZ) => {
+      const keys = ALLOWLISTS.map((s) => `scripts/ci/${s.file}`);
+      if (withZ) keys.push('scripts/ci/z-baseline.json');
+      const ledgers = {};
+      for (const k of keys) {
+        ledgers[k] = {
+          owner: 'x', reviewed_at: '2026-12-01', expires_days: 90,
+          stale_source: 'manual', evidence_cmd: 'true', delete_rule: 'x',
+        };
+      }
+      return { ledgers };
+    };
+    const writeMeta = (withZ) => writeFileSync(join(regCi, 'ledger-meta.json'), JSON.stringify(metaFor(withZ)));
+    const runIn = () => spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+      cwd: regDir, encoding: 'utf8',
+    }).status;
+
+    writeMeta(false);
+    if (runIn() !== 1) failures.push('未登记的账本未阻断');
+    writeMeta(true);
+    if (runIn() !== 0) failures.push('已登记账本被误判');
+    // 登记了但文件被删/改名 → 同样要红（否则登记表会长期指向不存在的账本）
+    rmSync(join(regCi, 'z-baseline.json'));
+    if (runIn() !== 1) failures.push('登记指向不存在的账本未阻断');
+  } finally {
+    rmSync(regDir, { recursive: true, force: true });
+  }
+
   if (failures.length) {
     console.error('[allowlist-integrity-selftest] SELFTEST FAIL');
     for (const f of failures) console.error('  - ' + f);
     return 1;
   }
-  console.log('[allowlist-integrity-selftest] SELFTEST PASS：合规放行 / 缺依据 warn 且 --gate 阻断 / 坏 JSON 阻断 / 计数不符告警');
+  console.log('[allowlist-integrity-selftest] SELFTEST PASS：合规放行 / 缺依据 warn 且 --gate 阻断 / 坏 JSON 阻断 / 计数不符告警 / 账本未登记阻断');
   return 0;
 }
 
@@ -267,12 +358,18 @@ function main() {
 
   for (const spec of selected) checkOne(spec);
 
+  // 登记检查是全量口径：changed-only 下只在登记表本身变动时跑，避免每次改一个名单都全扫。
+  if (!CHANGED_ONLY || stagedFiles().has('scripts/ci/ledger-meta.json')) {
+    checkLedgerRegistry();
+  }
+
   const errors = problems.filter((p) => p.level === 'error');
   const warns = problems.filter((p) => p.level === 'warn');
 
   if (JSON_MODE) {
     console.log(JSON.stringify({
       scanned: selected.length,
+      ledgers_registered: ledgersRegistered,
       errors: errors.length,
       warnings: warns.length,
       gate: GATE,
@@ -283,7 +380,8 @@ function main() {
       const tag = p.level === 'error' ? 'ERROR' : 'WARN ';
       console.log(`[${tag}] ${p.file}: ${p.message}`);
     }
-    console.log(`\nallow 名单防腐化：扫描 ${selected.length} 个，error ${errors.length}，warn ${warns.length}（${GATE ? 'gate 阻断' : 'warn 不阻断'}）。`);
+    const reg = ledgersRegistered === null ? '' : `；账本登记 ${ledgersRegistered} 个`;
+    console.log(`\nallow 名单防腐化：扫描 ${selected.length} 个${reg}，error ${errors.length}，warn ${warns.length}（${GATE ? 'gate 阻断' : 'warn 不阻断'}）。`);
   }
 
   const blocking = GATE ? problems.length > 0 : errors.length > 0;

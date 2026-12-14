@@ -131,6 +131,16 @@ const CHECKS = {
   },
   'tenant-context': (ledger) => ({ stale: staleForTenantContext(ledger) }),
   'txn-write-non2xx': (ledger) => staleForNon2xx(ledger),
+  /**
+   * 人工复核型（B4 全量登记后成为多数）。
+   *
+   * 为什么不做自动判定：基线/白名单的「陈旧」判据因账本而异——有的要重跑门禁比集合，
+   * 有的要确认路由/函数是否还存在，还有的是正则映射（如 rls-global-tables-allow 是
+   * 表名→理由）。硬套一套通用判据只会产生假红，进而逼人改门禁。
+   * 因此这里只保证「有人认领 + 有复核日期 + 有可复跑的证据命令」，
+   * 陈旧判定交给 owner 按 evidence_cmd 复核；超期由 expires_days 兜底。
+   */
+  manual: () => ({ stale: [] }),
 };
 
 /**
