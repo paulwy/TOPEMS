@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T07:59:39.982Z",
+  "generated_at": "2026-12-14T01:18:10.017Z",
   "root": "/mnt/d/tywork/TOPEMS",
   "txn": {
     "total": {
@@ -14,8 +14,8 @@
     "gate_exit_ok": true
   },
   "schema_prefix": {
-    "scanned_files": 1785,
-    "sql_literals": 8210,
+    "scanned_files": 1796,
+    "sql_literals": 8286,
     "violations": 0,
     "by_level": {
       "AMBIGUOUS": 0,
@@ -32,13 +32,13 @@
   "txn_write_non2xx": {
     "hits": 0,
     "by_service": {},
-    "allowlist_entries": 153,
+    "allowlist_entries": 211,
     "unregistered": 0
   },
   "tenant_context": {
     "r1_files": 0,
-    "r2_files": 37,
-    "r2_occurrences": 195,
+    "r2_files": 0,
+    "r2_occurrences": 0,
     "generated_at": "2026-12-07T13:37:11.805Z"
   },
   "ledger": {
@@ -112,5 +112,5 @@
     },
     "tenants_in_prod": 1
   },
-  "fingerprint": "0f6818e6726d0ce2ae9277b744e17e8b05bce89ef9e2c1198848d375a1c267ba"
+  "fingerprint": "ee45552f4cef3a42cc595674cbdef5bbc1b6d34a647b168032afcc79f7f7c510"
 }
