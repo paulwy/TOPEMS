@@ -162,6 +162,7 @@ pub async fn list_tenant_plugins(
         FROM iam.core_tenant_plugins tp
         JOIN core.core_plugins p ON tp.plugin_id = p.id
         WHERE tp.tenant_id = $1
+          AND tp.deleted_at IS NULL
           AND p.deleted_at IS NULL
         ORDER BY tp.is_active DESC, tp.activated_at DESC
         "#,
@@ -587,6 +588,7 @@ async fn uninstall_plugin_inner(
         SELECT p.code FROM core.core_plugins p
         JOIN iam.core_tenant_plugins tp ON tp.plugin_id = p.id
         WHERE tp.tenant_id = $1
+          AND tp.deleted_at IS NULL
           AND tp.is_active = true
           AND p.code != $2
           AND p.dependencies @> to_jsonb($2::text)

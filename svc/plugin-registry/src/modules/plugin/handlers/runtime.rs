@@ -507,6 +507,7 @@ pub async fn list_plugins_with_status(
         FROM core.core_plugins p
         LEFT JOIN core.core_plugin_instances pi ON p.id = pi.plugin_id
         WHERE p.is_published = true
+          AND p.deleted_at IS NULL
         ORDER BY p.code
         "#,
     )
@@ -584,6 +585,7 @@ pub async fn get_navigation_config(
             LEFT JOIN iam.core_tenant_plugins tp
                    ON tp.plugin_id = p.id AND tp.tenant_id = $1 AND tp.deleted_at IS NULL
             WHERE p.is_published = true
+          AND p.deleted_at IS NULL
               AND (tp.id IS NOT NULL)
               AND COALESCE(tp.is_active, false) = true
             ORDER BY p.category NULLS LAST, p.code
@@ -607,6 +609,7 @@ pub async fn get_navigation_config(
                    COALESCE(p.is_installed, false)
             FROM core.core_plugins p
             WHERE p.is_published = true
+          AND p.deleted_at IS NULL
             ORDER BY p.category NULLS LAST, p.code
             "#,
             )
