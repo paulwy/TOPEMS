@@ -230,3 +230,22 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 - 不引入独立 PG 服务器或共享数据库实例（改变 job 隔离语义，另案）；
 - 不改分支保护 / required checks（当前 contexts 为空是有意为之，避免基础设施抖动卡合并）；
 - 不做 runner 自动扩缩容。
+
+## 十二、自建宿主预装 protoc：别让 setup 阶段去连 GitHub
+
+`.github/actions/setup-rust` 的 `Install protoc` 步骤会在 `protoc` 不在 PATH 时从 `ghfast.top` / GitHub release 下载 zip。自建 lane 的出口对这两处都不稳（2026-12-14 实测 `curl: (92) HTTP/2 stream ... INTERNAL_ERROR` 后直连 8 秒超时），于是这一步走降级分支。
+
+**降级本身是设计**（K54 补：宿主缺 protoc 不该把整条 CI 前置拖红）。但降级之后仍然无条件跑 `protoc --version`，`bash -e` 下 127 直接把 job 判死——等于把降级撤销了。2026-12-14 的 `OpenAPI Contract Gate（W6-C）` 就是这样在 setup 阶段死的，跟 PR 改了什么完全无关，看上去像「这条红阴魂不散」。
+
+现在两处都收口：
+
+1. **脚本侧**：缺 protoc 时只写 `WARN` + `protoc_skipped=1` 继续，不再 127；
+2. **宿主侧**：预装 protobuf-compiler，让下载分支根本不进。
+
+```bash
+# 在每台自建宿主（ws10 / ws04 / ws09 …）的 WSL/宿主里各跑一次
+sudo apt-get update -qq && sudo apt-get install -y -qq protobuf-compiler
+protoc --version   # 期望 libprotoc 3.21.x 或更高
+```
+
+判定：job 日志里出现 `WARN: 本 job 无 protoc` 就是宿主没装；出现 `protoc 源不可用，换下一个` 说明在联网下载，正常路径本不该走到这里。
