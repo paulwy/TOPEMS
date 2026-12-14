@@ -33,11 +33,16 @@ import { execFileSync } from 'node:child_process';
 
 const LEDGER = 'docs/audit/2026-12/2026-12-09-merge-bypass-ledger.md';
 const REQUIRED = 'ci-fast';
-// 判定窗口长度：滚动 48 小时（≈ 3000 个合入量级的 12 倍余量，正常速率下永远不会顶到 limit）
+// 判定窗口长度：滚动 48 小时（≈150 个合入，离 --limit 300 有一倍余量，永远不会顶满）
 const SINCE_HOURS = 48;
-// 滚动窗口起点：每次运行现算，不落盘、不写死日期。
-function rollingSince(hours = SINCE_HOURS, now = Date.now()) {
-  return new Date(now - hours * 3600e3).toISOString().replace(/\.\d{3}Z$/, 'Z');
+// 生效时刻：此前的合入只统计、不判红（历史盘点见 K66：窗口内 11 条带红 + 21 条合入时未出结论，
+// 都是一次性补不回来的历史，追溯只会让 main 在启用瞬间就红）。生效后窗口 = max(now-48h, 本值)，
+// 过了 48 小时就纯滚动 —— 窗口宽度恒定，不会随时间越拉越长。
+const SINCE_FLOOR = '2026-12-15T00:00:00Z';
+// 窗口起点：每次运行现算；--since 只用于手动补账/审计。
+function rollingSince(hours = SINCE_HOURS, now = Date.now(), floor = SINCE_FLOOR) {
+  const t = new Date(now - hours * 3600e3).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return floor && t < floor ? floor : t;
 }
 // 分页硬上限：4000 个已关闭 PR。撞到上限还没越过 since 时按 SKIP 退出，不当绿。
 const MAX_PAGES = 40;
@@ -338,12 +343,13 @@ function selftest() {
   }, {}, 1, '台账无记录');
   probe('台账表格行 #100 → 算留痕', { prs: [pr], checks: { [sha]: [at('3', 'failure')] }, ledger: '| 2026-12-13 | #100 | paulwy | 宿主超时 | abc |' }, {}, 0, 'PASS');
 
-  // 窗口滚动：默认起点必须是「现算的近 48 小时」，不是某个写死日期。
-  // 写死基线那次（2026-12-13T03:00:00Z）评审判必改：75 条/天速率下 3 天顶满 --limit → main 常红。
+  // 窗口滚动 + 生效下限：起点必须现算（不是写死日期），且不早于 SINCE_FLOOR。
   const cases2 = [
-    ['rollingSince(48) 落在 48 小时前', rollingSince(48, Date.parse('2026-12-14T00:00:00Z')), '2026-12-12T00:00:00Z'],
-    ['rollingSince(24) 落在 24 小时前', rollingSince(24, Date.parse('2026-12-14T00:00:00Z')), '2026-12-13T00:00:00Z'],
-    ['rollingSince 去掉毫秒尾巴', /\.\d{3}Z$/.test(rollingSince()), false],
+    ['rollingSince(48) 无下限时落在 48 小时前', rollingSince(48, Date.parse('2026-12-20T00:00:00Z'), ''), '2026-12-18T00:00:00Z'],
+    ['rollingSince(24) 无下限时落在 24 小时前', rollingSince(24, Date.parse('2026-12-20T00:00:00Z'), ''), '2026-12-19T00:00:00Z'],
+    ['rollingSince 去掉毫秒尾巴', /\.\d{3}Z$/.test(rollingSince(48, Date.now(), '')), false],
+    ['生效时刻之前的起点被抬到 SINCE_FLOOR', rollingSince(48, Date.parse('2026-12-14T00:00:00Z')), SINCE_FLOOR],
+    ['过了生效时刻 + 48h 后就是纯滚动', rollingSince(48, Date.parse('2026-12-20T00:00:00Z')), '2026-12-18T00:00:00Z'],
   ];
   for (const [name, got, want] of cases2) {
     cases += 1;
@@ -351,16 +357,17 @@ function selftest() {
     if (!ok) fails += 1;
     console.log(`[merge-bypass-ledger selftest] ${ok ? '✓' : '✗'} ${name}（got=${got} want=${want}）`);
   }
-  // 默认参数必须走滚动窗口，且距 now 不超过 SINCE_HOURS（不许回退成写死日期）
+  // 默认参数：不加 --since 时必须是滚动窗口，且不早于生效时刻（不许回退成写死基线、也不许追溯）
   cases += 1;
   {
     const def = parseArgs([]);
     const ageHours = (Date.now() - Date.parse(def.since)) / 3600e3;
-    const ok = ageHours >= SINCE_HOURS - 0.1 && ageHours <= SINCE_HOURS + 0.1;
+    const notBeforeFloor = def.since >= SINCE_FLOOR;
+    const notOlder = ageHours <= SINCE_HOURS + 0.1;
+    const ok = notBeforeFloor && notOlder;
     if (!ok) fails += 1;
-    console.log(`[merge-bypass-ledger selftest] ${ok ? '✓' : '✗'} 不带 --since 时窗口 = 近 ${SINCE_HOURS} 小时滚动（实测 ${ageHours.toFixed(2)}h）`);
+    console.log(`[merge-bypass-ledger selftest] ${ok ? '✓' : '✗'} 默认窗口 = max(近 ${SINCE_HOURS} 小时, 生效时刻)（实测 ${def.since}，距 now ${ageHours.toFixed(2)}h）`);
   }
-
   if (fails) { console.log(`[merge-bypass-ledger selftest] SELFTEST FAIL（${fails}/${cases} 项）`); return 1; }
   // 条数由 probe() 计数得出，不写死：写死过一次（15 vs 实际 17），评审据此判「自证与描述不符」。
   console.log(`[merge-bypass-ledger selftest] SELFTEST PASS：${cases} 条判据（绿 / 留痕放行 / 无记录判红 / 合入时未出结论判红 / 合完才出现判红 / 合入前起跑但合后才绿判红 / 合入前已绿放行 / mergedAt 缺失判红 / 台账非表格行不算留痕 / 表格行算留痕 / 合入后变化不回溯 / absent WARN / strict-absent 判红 / 窗口外只统计 / 编号不串 / check-runs 截断判红 / 台账只认第 2 列 / 非绿+有记录放行）`);
