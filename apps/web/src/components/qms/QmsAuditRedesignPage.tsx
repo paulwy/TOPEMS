@@ -232,7 +232,10 @@ const QmsAuditRedesignPage: React.FC = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      const response = await auditApi.deleteAuditPlan(id);
+      if (response.success === false) {
+        throw new Error(response.message || t('qms.audit_redesign.toast_delete_fail'));
+      }
       return id;
     },
     onSuccess: () => {

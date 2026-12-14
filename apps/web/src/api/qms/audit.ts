@@ -125,6 +125,11 @@ export const auditApi = {
     return response;
   },
 
+  /** 软删除审核计划：只允许 draft / cancelled，其余状态后端返 409 */
+  deleteAuditPlan: async (id: string): Promise<ApiResponse<boolean>> => {
+    return apiClient.qms.delete<boolean>(`/audit-plans/${id}`);
+  },
+
   verifyAuditFinding: async (
     findingId: string,
     data: { result: string; verifier?: string; remark?: string }

@@ -473,6 +473,114 @@ pub async fn complete_audit_plan(
     }
 }
 
+/// 软删除审核计划。
+///
+/// 只允许删除 draft / cancelled 两种状态：已排期但未开始的计划要先取消，进行中/已完成
+/// 的计划属于历史记录，不能抹掉（否则审核任务与发现项会指向一个不存在的计划）。
+/// 删除是软删（`deleted_at`），list/get 均按 `deleted_at IS NULL` 过滤。
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["qms:audit:write"])),
+    path = "/audit-plans/{id}",
+    params(
+        ("id" = String, Path, description = "审核计划ID"),
+    ),
+    responses(
+        (status = 200, description = "审核计划删除成功"),
+        (status = 400, description = "无效的计划ID"),
+        (status = 404, description = "审核计划不存在"),
+        (status = 409, description = "计划状态不允许删除"),
+        (status = 500, description = "服务器内部错误")
+    ),
+    tag = "quality_audit"
+)]
+pub async fn delete_audit_plan(
+    State(state): State<crate::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<bool> {
+    let tenant_id = match require_tenant(&claims, &headers) {
+        Ok(t) => t,
+        Err((_, msg)) => return ApiResponse::bad_request(&msg),
+    };
+    let id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的计划ID"),
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("开启审核计划删除事务失败: {}", e);
+            return ApiResponse::server_error("审核计划删除失败");
+        }
+    };
+
+    let current = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+        "qms",
+        "SELECT status FROM qms.qa_audit_plans WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some(Some(status))) => status,
+        Ok(Some(None)) => return ApiResponse::conflict("计划状态为空，需人工核对"),
+        Ok(None) => return ApiResponse::not_found("审核计划不存在"),
+        Err(e) => {
+            tracing::error!("Failed to read audit plan status: {}", e);
+            return ApiResponse::server_error("审核计划删除失败");
+        }
+    };
+    let current_status = match AuditPlanStatus::from_db_str(&current) {
+        Some(status) => status,
+        None => return ApiResponse::conflict("计划状态非法，请先修正数据"),
+    };
+    if !matches!(
+        current_status,
+        AuditPlanStatus::Draft | AuditPlanStatus::Cancelled
+    ) {
+        return ApiResponse::conflict("只有草稿或已取消的审核计划可以删除");
+    }
+
+    // 状态条件写进 WHERE：并发下另一个请求刚排期/开始时不会误删。
+    let deleted = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "qms",
+        "UPDATE qms.qa_audit_plans SET deleted_at = NOW(), updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+           AND status IN ('draft', 'cancelled') RETURNING id"
+    ))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match deleted {
+        Ok(Some(_)) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("提交审核计划删除事务失败: {}", e);
+                return ApiResponse::server_error("审核计划删除失败");
+            }
+            ApiResponse::success(true, "审核计划删除成功")
+        }
+        Ok(None) => {
+            let _ = scope.rollback().await;
+            ApiResponse::conflict("计划不存在或状态已变更，请刷新后重试")
+        }
+        Err(e) => {
+            tracing::error!("Failed to delete audit plan: {}", e);
+            ApiResponse::server_error("审核计划删除失败")
+        }
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["qms:audit:read"])),
@@ -947,6 +1055,10 @@ pub fn create_routes() -> Router<crate::AppState> {
         .route("/audit-plans", get(list_audit_plans))
         .route("/audit-plans", post(create_audit_plan))
         .route("/audit-plans/{id}", get(get_audit_plan))
+        .route(
+            "/audit-plans/{id}",
+            axum::routing::delete(delete_audit_plan),
+        )
         .route("/audit-plans/{id}/schedule", post(schedule_audit_plan))
         .route("/audit-plans/{id}/start", post(start_audit_plan))
         .route("/audit-plans/{id}/complete", post(complete_audit_plan))
