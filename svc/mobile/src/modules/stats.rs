@@ -801,9 +801,9 @@ pub async fn get_dashboard_kpis(
                   AND created_at >= $2 AND created_at < $3) AS cur_tasks, \
                (SELECT COUNT(*) FROM mobile.mobile_tasks WHERE assignee = $1 \
                   AND created_at >= $4 AND created_at < $5) AS prev_tasks, \
-               (SELECT COUNT(*) FROM mobile.mobile_scan_records WHERE operator = $1 \
+               (SELECT COUNT(*) FROM mobile.scan_records WHERE operator = $1 \
                   AND scanned_at >= $2 AND scanned_at < $3) AS cur_scans, \
-               (SELECT COUNT(*) FROM mobile.mobile_scan_records WHERE operator = $1 \
+               (SELECT COUNT(*) FROM mobile.scan_records WHERE operator = $1 \
                   AND scanned_at >= $4 AND scanned_at < $5) AS prev_scans, \
                (SELECT COUNT(*) FROM mobile.patrol_records WHERE checked_by = ($1::text)::uuid \
                   AND created_at >= $2 AND created_at < $3) AS cur_patrols, \
