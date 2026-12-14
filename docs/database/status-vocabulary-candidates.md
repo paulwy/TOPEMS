@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、529 个不同值
+- 前端：41 个域、528 个不同值
 - 后端：29 个服务、705 个不同值
-- 代码用到但库内无任何约束覆盖的值：871 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：870 个（前端+后端合计）
 
 ## 前端词表
 
@@ -44,7 +44,7 @@
 | pdm | 16 | 51 | 12 |
 | pm | 21 | 79 | 20 |
 | qms | 28 | 131 | 13 |
-| rd | 9 | 14 | 4 |
+| rd | 8 | 13 | 3 |
 | report | 3 | 7 | 3（2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。） |
 | scm | 30 | 145 | 19 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
@@ -174,7 +174,7 @@ completed(19)、cancelled(19)、in_progress(17)、closed(14)、open(7)、verifie
 
 ### rd
 
-**completed**(4)、success(2)、running(2)、closed(1)、**all**(1)、**draft**(1)、**approved**(1)、failed(1)、passed(1)
+**completed**(4)、success(2)、running(2)、closed(1)、**draft**(1)、**approved**(1)、failed(1)、passed(1)
 
 ### report
 

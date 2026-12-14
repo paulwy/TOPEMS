@@ -3334,8 +3334,8 @@
       "note": ""
     },
     "rd": {
-      "value_count": 9,
-      "occurrences": 14,
+      "value_count": 8,
+      "occurrences": 13,
       "values": [
         {
           "value": "completed",
@@ -3377,14 +3377,6 @@
           ]
         },
         {
-          "value": "all",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/rd/RsDocPage.tsx:66"
-          ]
-        },
-        {
           "value": "draft",
           "count": 1,
           "covered": false,
@@ -3422,7 +3414,7 @@
           ]
         }
       ],
-      "uncovered_count": 4,
+      "uncovered_count": 3,
       "note": ""
     },
     "report": {
@@ -11931,9 +11923,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 529,
+    "frontend_values": 528,
     "backend_values": 705,
-    "uncovered_values": 871,
+    "uncovered_values": 870,
     "db_constrained_columns": 174
   }
 }

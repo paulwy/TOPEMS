@@ -6,9 +6,8 @@ import i18n from '@/i18n';
 
 /**
  * 研发文档类型码值。
- * 数据层只存 project / experiment / formula / task，展示文案走 rs_doc_page.k0–k3。
- * 这四个码与 RsDocPage 从 /rd/statistics 派生演示数据的四个来源一一对应，
- * 原来的「设计/接口/用户/测试/运维文档」只存在于下拉里、与数据永不相交。
+ * 正式文档实体和列表接口尚未接入；这些选项仅保留给后续文档模型与筛选使用，
+ * RsDocPage 当前不会再用 /rd/statistics 的数量派生文档记录。
  */
 const DOC_TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'project', label: i18n.t('rd.rs_doc_page.k0') },
@@ -177,7 +176,6 @@ export const docSchema: EntitySchema = {
   editTitle: i18n.t('rd.doc.k36'),
   detailTitle: i18n.t('rd.doc.k37'),
 
-  // 研发文档列表是从统计接口派生的视图，后端没有文档实体/写接口：
-  // 原来 create 是 `return data as Doc` 的空实现——点了"创建"弹窗关闭、列表毫无变化。
+  // 正式文档实体、列表和写接口尚未接入；页面保持只读，避免产生内存假写。
   actions: ['detail'],
 };

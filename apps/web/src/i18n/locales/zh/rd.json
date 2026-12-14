@@ -1307,6 +1307,7 @@
   "rd.rs_material_test_list_page.k4": "研发",
   "rd.rs_material_test_list_page.k5": "试验",
   "rd.rs_doc_page.permission_unavailable": "文档权限管理需要后端权限端点支持，当前版本尚未提供，暂无法在此配置",
+  "rd.rs_doc_page.construction_notice": "研发文档正式列表、版本历史和写接口尚未接入；当前不展示由统计数量派生的文档，新增、编辑、删除和版本历史暂不可用。",
   "rd.nav.rd-ai-analysis": "AI 分析",
   "rd.nav.rd-ai-analysis_desc": "对研发实体发起 AI 分析并查看历史结果",
   "rd.ai_analysis_page.title": "AI 分析",
