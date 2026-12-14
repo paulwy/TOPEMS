@@ -494,54 +494,92 @@ jobs:
   # docs/database/connection-governance.md「C. schema 前缀规则」。
   # 触发：rust 或 scripts 变更（基线/脚本本身改动也需要重新校验）。
   # ──────────────────────────────────────────────────────────────────────────
-
-  connection-governance:
-    name: 连接治理门禁（schema 前缀 / 绕过池）
+  gate-static-scan:
+    name: Gate · 静态扫描合并组（shellcheck / 连接治理 / 错误出口 / 代码质量）
+    # [2026-12-14] 槽位治理：原 shellcheck / connection-governance / error-silent-gate /
+    # code-quality 四个纯 node+python 门禁各自占一个槽位，每条 run 起 4 次调度。合并为
+    # 一个 job 顺序执行，判定口径不变（任一步失败即红）。成员条件取并集：
+    # rust / frontend / ci / ops 任一路径命中即整套跑（ops 沿用原 shellcheck K69 口径）。
     needs: changes
-    if: ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true' || needs.changes.outputs.ops == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
+          # 必须完整历史：两条 --changed-only 都依赖 origin/main 定位基线，
+          # 浅克隆会让 diff 取不到而静默放行（假绿）。
+          fetch-depth: 0
+          # [K44] PR 事件默认检出 GitHub 生成的 refs/pull/<n>/merge，那个 sha 只存在于
+          # GitHub 侧；局域网镜像不可能有它 → fetch 报 "not our ref"，回退代理又被带宽打死。
+          # 固定检出 PR head sha（真实分支上的提交，镜像里一定有），语义上是「只测本分支改动」，
+          # 与 --changed-only 的口径一致。
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        if: runner.environment == 'github-hosted'
+        with:
+          mirror: https://npmmirror.com/mirrors/node
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.11'
+      - name: Install shellcheck
+        run: command -v shellcheck >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck; }
       - name: Schema prefix gate
+        id: g1
+        continue-on-error: true
         run: node scripts/ci/check-schema-prefix.mjs
-
       - name: Search path gate
+        id: g2
+        continue-on-error: true
         run: node scripts/ci/check-search-path.mjs
-
       - name: Search path env gate
+        id: g3
+        continue-on-error: true
         run: node scripts/ci/check-search-path-env.mjs
-
       - name: Pool acquire gate
+        id: g4
+        continue-on-error: true
         run: node scripts/ci/check-pool-acquire.mjs
-
       - name: Request txn gate
+        id: g5
+        continue-on-error: true
         run: node scripts/ci/check-request-txn.mjs
-
       - name: Scope API gate (only-decrease)
+        id: g6
+        continue-on-error: true
         run: node scripts/ci/check-scope-api.mjs
-
       - name: Runtime DDL gate (only-decrease)
+        id: g7
+        continue-on-error: true
         run: node scripts/ci/check-runtime-ddl.mjs
-
       - name: Module write parity gate (monolith vs standalone)
+        id: g8
+        continue-on-error: true
         run: node scripts/ci/check-module-write-parity.mjs
-
       - name: Real module tenant middleware gate (fail-closed)
+        id: g9
+        continue-on-error: true
         run: node scripts/ci/check-real-module-tenant-middleware.mjs
-
       - name: Tenant write-source nil bind gate (fail-closed)
+        id: g10
+        continue-on-error: true
         run: node scripts/ci/check-tenant-write-sources.cjs --strict
-
       - name: Pool direct + system scope gate
+        id: g11
+        continue-on-error: true
         run: python3 scripts/ci/check-pool-direct-system-scope.py
-
       - name: Repo tenant nil bind gate (repositories only, fail-closed)
+        id: g12
+        continue-on-error: true
         run: node scripts/ci/check-repo-tenant-nil-bind.cjs
-
       - name: Gate ledger staleness (owner / expiry / stale keys)
+        id: g13
+        continue-on-error: true
         run: node scripts/ci/check-ledger-staleness.mjs
 
   # ──────────────────────────────────────────────────────────────────────────
@@ -553,29 +591,21 @@ jobs:
   # skipping，脚本改动完全没过 shell 检查。ops 单独一个 filter/output，只并进本
   # job，不并进 ci——否则一条 ops 改动会把 rust-smoke / cargo-check 一整串拉起来。
   # ──────────────────────────────────────────────────────────────────────────
-  shellcheck:
-    name: ShellCheck 回归防线
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true' || needs.changes.outputs.ops == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # 自建 lane（Ubuntu 24.04）apt 源正常；若回退 hosted 用 ubuntu-24.04，规避 26.04 预置源 403
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Install shellcheck
-        run: command -v shellcheck >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck; }
-
       - name: Run shellcheck (all tracked scripts)
+        id: g14
+        continue-on-error: true
         run: bash scripts/ci/check-shellcheck.sh
 
       # prod 迁移入口防线：脚本/workflow 中禁止硬编码 prod DSN 直接调用 sqlx migrate run
       - name: Scan prod migration entry
+        id: g15
+        continue-on-error: true
         run: node scripts/ci/check-prod-migration-entry.mjs
 
       # 初始管理员防线：禁止硬编码 admin/default 密码常量
       - name: Scan hardcoded admin passwords
+        id: g16
+        continue-on-error: true
         run: node scripts/ci/check-hardcoded-passwords.mjs
 
   # ──────────────────────────────────────────────────────────────────────────
@@ -588,6 +618,81 @@ jobs:
   # 语义：每条保留自己的 step 级 if（与原 job 完全一致），所有 step 用
   #       continue-on-error + 末尾汇总，任一红即本 job 红，且一条红不掩盖其余条。
   # ──────────────────────────────────────────────────────────────────────────
+      - name: "Run 统一错误出口检查（--changed-only · 仅拦新增）"
+        id: err_handling
+        continue-on-error: true
+        run: node scripts/ci/check-error-handling.cjs --changed-only
+      - name: 自检判定规则（silent-fallback）
+        id: sf_selftest
+        continue-on-error: true
+        run: node scripts/ci/check-silent-fallback.mjs --selftest
+      - name: "Run 查询失败静默归零检查（--changed-only · 仅拦新增）"
+        id: sf_changed
+        continue-on-error: true
+        run: node scripts/ci/check-silent-fallback.mjs --changed-only
+      - name: Check API path uniqueness
+        id: g17
+        continue-on-error: true
+        run: python3 scripts/tools/check_api_duplicates_ci.py --ci
+      - name: Check component naming conventions
+        id: g18
+        continue-on-error: true
+        run: python3 scripts/tools/check_component_naming.py --ci
+      - name: Check for console.log statements
+        id: g19
+        continue-on-error: true
+        run: |
+          if grep -r "console\.log" apps/web/src/ --include="*.ts" --include="*.tsx" | grep -v ".test." | grep -v ".spec." | grep -v ".stories."; then
+            echo "❌ Found console.log statements in source code"
+            exit 1
+          else
+            echo "✅ No console.log statements found"
+          fi
+      - name: Check allow(dead_code) baseline (prevent warning regression)
+        id: g20
+        continue-on-error: true
+        run: bash scripts/check_allow_baseline.sh
+
+  # ==========================================================================
+  # Migration Tests (P2-5: merged from migration-test.yml)
+  #   - Up-Down-Up idempotency test for all service migrations
+  #   - Multi-tenant RLS verification for unified-core
+  # ==========================================================================
+      - name: 汇总判定（任一子门禁红即本 job 红）
+        if: always()
+        run: |
+          set -uo pipefail
+          failed=""
+          add() { case "$2" in failure|timed_out) failed="$failed $1";; esac; }
+          add "Schema prefix gate" "${{ steps.g1.outcome }}"
+          add "Search path gate" "${{ steps.g2.outcome }}"
+          add "Search path env gate" "${{ steps.g3.outcome }}"
+          add "Pool acquire gate" "${{ steps.g4.outcome }}"
+          add "Request txn gate" "${{ steps.g5.outcome }}"
+          add "Scope API gate (only-decrease)" "${{ steps.g6.outcome }}"
+          add "Runtime DDL gate (only-decrease)" "${{ steps.g7.outcome }}"
+          add "Module write parity gate (monolith vs standalone)" "${{ steps.g8.outcome }}"
+          add "Real module tenant middleware gate (fail-closed)" "${{ steps.g9.outcome }}"
+          add "Tenant write-source nil bind gate (fail-closed)" "${{ steps.g10.outcome }}"
+          add "Pool direct + system scope gate" "${{ steps.g11.outcome }}"
+          add "Repo tenant nil bind gate (repositories only, fail-closed)" "${{ steps.g12.outcome }}"
+          add "Gate ledger staleness (owner / expiry / stale keys)" "${{ steps.g13.outcome }}"
+          add "Run shellcheck (all tracked scripts)" "${{ steps.g14.outcome }}"
+          add "Scan prod migration entry" "${{ steps.g15.outcome }}"
+          add "Scan hardcoded admin passwords" "${{ steps.g16.outcome }}"
+          add "Run 统一错误出口检查（--changed-only · 仅拦新增）" "${{ steps.err_handling.outcome }}"
+          add "自检判定规则（silent-fallback）" "${{ steps.sf_selftest.outcome }}"
+          add "Run 查询失败静默归零检查（--changed-only · 仅拦新增）" "${{ steps.sf_changed.outcome }}"
+          add "Check API path uniqueness" "${{ steps.g17.outcome }}"
+          add "Check component naming conventions" "${{ steps.g18.outcome }}"
+          add "Check for console.log statements" "${{ steps.g19.outcome }}"
+          add "Check allow(dead_code) baseline (prevent warning regression)" "${{ steps.g20.outcome }}"
+          if [ -n "$failed" ]; then
+            echo "✗ 失败门禁：$failed" >&2
+            exit 1
+          fi
+          echo "✓ gate-static-scan 全部通过"
+
   gate-static-lite:
     name: Gate · 静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移）
     needs: changes
@@ -2273,16 +2378,18 @@ jobs:
   # Guardian Vitest also runs R1≤0/R2≤0/R3≤0 in frontend-test job as
   # Layer-2 never-rebound safety net (R1/R2/R3 三项清零后永久 0 容忍基线).
   # ──────────────────────────────────────────────────────────────────────────
-  permission-matrix-gate:
-    name: Permission Matrix 3-Way Gate (Perm-Gate)
+  gate-analyze:
+    name: Gate · 三方审计合并组（权限矩阵 / 菜单健康 / API 审计）
+    # [2026-12-14] 同组理由：三者都是「读源码 + 比对基线」的 node 审计，彼此无依赖，
+    # 合并后每条 run 少占 2 个槽位；子门禁顺序执行，失败即红。
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.permission == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.permission == 'true' || needs.changes.outputs.menu == 'true' || needs.changes.outputs.api_audit == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
       - name: Setup Node.js
         uses: actions/setup-node@v5
         if: runner.environment == 'github-hosted'
@@ -2290,8 +2397,9 @@ jobs:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
-
       - name: Run Perm-Gate (report-json + fail-fast @ baseline thresholds)
+        id: g1
+        continue-on-error: true
         run: |
           # Baseline thresholds = MAX ALLOWED (inclusive):
           #   R1=0, R2=0, R3=0 — R1/R2 清零 + R3 清零后最终基线（2026-08-17 R3攻坚完成）
@@ -2309,8 +2417,9 @@ jobs:
             echo "Perm-Gate exit=$PERM_EXIT — failing the job"
             exit $PERM_EXIT
           fi
-
       - name: Permission codegen drift (core_permissions 迁移 → permissions.ts)
+        id: g2
+        continue-on-error: true
         run: |
           # 真源 = database/migrations 里对 core_permissions 的 INSERT/UPDATE/DELETE。
           # permissions.ts 的 CORE_PERMISSION_CODES 生成块必须与之一致，否则 P7 NOT_LEGAL 会漂移。
@@ -2322,9 +2431,12 @@ jobs:
       # 迁移链从未登记 → 空库克隆缺码、gen-permissions 与生产差集 61 条
       #（已由 20261118125000_seed_module_umbrella_permissions.sql 收编）。
       - name: Guard — no runtime INSERT INTO core_permissions (svc/**/*.rs)
+        id: g3
+        continue-on-error: true
         run: node scripts/ci/check-no-runtime-permission-insert.mjs
-
       - name: Write Perm-Gate summary
+        id: g4
+        continue-on-error: true
         if: always()
         run: |
           echo "## Permission Matrix 3-Way Gate (Perm-Gate)" >> $GITHUB_STEP_SUMMARY
@@ -2396,25 +2508,9 @@ jobs:
   # CI 默认 DRY-RUN 不阻断 + 生成 JSON summary 写入 Step Summary；
   # --fail-fast 在基线阈值(T1/T2/P1/R3=0)上判定超限时 exit=1 → CI red。
   # ──────────────────────────────────────────────────────────────────────────
-  menu-health-gate:
-    name: Menu Health Gate (37 modules · Route×NavItem 2-way)
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.menu == 'true' || needs.changes.outputs.permission == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION_HOSTED }}
-          package-manager-cache: false
-
       - name: Run Menu-Gate (report-json + fail-fast @ baseline T1=0 T2=0 P1=0 R3=0)
+        id: g5
+        continue-on-error: true
         run: |
           node scripts/analyze-menu.cjs \
             --fail-fast \
@@ -2426,8 +2522,9 @@ jobs:
             echo "Menu-Gate exit=$MENU_EXIT — failing the job"
             exit $MENU_EXIT
           fi
-
       - name: Write Menu-Gate summary
+        id: g6
+        continue-on-error: true
         if: always()
         run: |
           echo "## Menu Health Gate (37 modules · Route × NavItem 2-way)" >> $GITHUB_STEP_SUMMARY
@@ -2502,25 +2599,9 @@ jobs:
   # CI 默认 DRY-RUN 不阻断 + 生成 JSON summary 写入 Step Summary；
   # --fail-fast 在基线阈值(p6.red=0, p7.not_legal=0, p7.mismatch=0)上判定超限时 exit=1 → CI red。
   # ──────────────────────────────────────────────────────────────────────────
-  api-audit-gate:
-    name: API Audit Gate (P6 Page→API + P7 RBAC)
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.api_audit == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION_HOSTED }}
-          package-manager-cache: false
-
       - name: Run API Audit (P6 + P7, fail-fast @ baseline p6.red=0 p7.not_legal=0 p7.mismatch=0)
+        id: g7
+        continue-on-error: true
         run: |
           node scripts/ci/check-api-audit.cjs \
             --fail-fast \
@@ -2532,8 +2613,9 @@ jobs:
             echo "API-Audit-Gate exit=$AUDIT_EXIT — failing the job"
             exit $AUDIT_EXIT
           fi
-
       - name: Write API-Audit summary
+        id: g8
+        continue-on-error: true
         if: always()
         run: |
           echo "## API Audit Gate (P6 Page→API + P7 RBAC Permission Codes)" >> $GITHUB_STEP_SUMMARY
@@ -2592,6 +2674,25 @@ jobs:
           else
             echo "_${RUNNER_TEMP:-/tmp}/api-audit-ci.json not available — check API-Audit-Gate step logs above_" >> $GITHUB_STEP_SUMMARY
           fi
+      - name: 汇总判定（任一子门禁红即本 job 红）
+        if: always()
+        run: |
+          set -uo pipefail
+          failed=""
+          add() { case "$2" in failure|timed_out) failed="$failed $1";; esac; }
+          add "Run Perm-Gate (report-json + fail-fast @ baseline thresholds)" "${{ steps.g1.outcome }}"
+          add "Permission codegen drift (core_permissions 迁移 → permissions.ts)" "${{ steps.g2.outcome }}"
+          add "Guard — no runtime INSERT INTO core_permissions (svc/**/*.rs)" "${{ steps.g3.outcome }}"
+          add "Write Perm-Gate summary" "${{ steps.g4.outcome }}"
+          add "Run Menu-Gate (report-json + fail-fast @ baseline T1=0 T2=0 P1=0 R3=0)" "${{ steps.g5.outcome }}"
+          add "Write Menu-Gate summary" "${{ steps.g6.outcome }}"
+          add "Run API Audit (P6 + P7, fail-fast @ baseline p6.red=0 p7.not_legal=0 p7.mismatch=0)" "${{ steps.g7.outcome }}"
+          add "Write API-Audit summary" "${{ steps.g8.outcome }}"
+          if [ -n "$failed" ]; then
+            echo "✗ 失败门禁：$failed" >&2
+            exit 1
+          fi
+          echo "✓ gate-analyze 全部通过"
 
   # ──────────────────────────────────────────────────────────────────────────
   # Frontend Tests — 6 路并行分片（unit + 5 component shards）
@@ -3007,45 +3108,6 @@ jobs:
   #   - Component naming conventions (Python)
   #   - console.log check
   #   - allow(dead_code) baseline regression check
-  # ==========================================================================
-  code-quality:
-    name: Code Quality (API paths · naming · console.log · allow_baseline)
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        if: runner.environment == 'github-hosted'
-        with:
-          python-version: '3.11'
-
-      - name: Check API path uniqueness
-        run: python3 scripts/tools/check_api_duplicates_ci.py --ci
-
-      - name: Check component naming conventions
-        run: python3 scripts/tools/check_component_naming.py --ci
-
-      - name: Check for console.log statements
-        run: |
-          if grep -r "console\.log" apps/web/src/ --include="*.ts" --include="*.tsx" | grep -v ".test." | grep -v ".spec." | grep -v ".stories."; then
-            echo "❌ Found console.log statements in source code"
-            exit 1
-          else
-            echo "✅ No console.log statements found"
-          fi
-
-      - name: Check allow(dead_code) baseline (prevent warning regression)
-        run: bash scripts/check_allow_baseline.sh
-
-  # ==========================================================================
-  # Migration Tests (P2-5: merged from migration-test.yml)
-  #   - Up-Down-Up idempotency test for all service migrations
-  #   - Multi-tenant RLS verification for unified-core
   # ==========================================================================
   migration-test:
     name: Migration Up-Down-Up Test
@@ -3482,77 +3544,6 @@ jobs:
   # 本地自查等价命令：node scripts/ci/check-error-handling.cjs
   #                    node scripts/ci/check-silent-fallback.mjs
   # ──────────────────────────────────────────────────────────────────────────
-  error-silent-gate:
-    name: Gate TS · 统一错误出口 + 查询静默归零
-    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'push' && github.ref_type == 'branch')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          # 必须完整历史：两条 --changed-only 都依赖 origin/main 定位基线，
-          # 浅克隆会让 diff 取不到而静默放行（假绿）。
-          fetch-depth: 0
-          # [K44] PR 事件默认检出 GitHub 生成的 refs/pull/<n>/merge，那个 sha 只存在于
-          # GitHub 侧；局域网镜像不可能有它 → fetch 报 "not our ref"，回退代理又被带宽打死。
-          # 固定检出 PR head sha（真实分支上的提交，镜像里一定有），语义上是「只测本分支改动」，
-          # 与 --changed-only 的口径一致。
-          ref: ${{ github.event.pull_request.head.sha || github.ref }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION_HOSTED }}
-          package-manager-cache: false
-
-      - name: "Run 统一错误出口检查（--changed-only · 仅拦新增）"
-        id: err_handling
-        continue-on-error: true
-        run: node scripts/ci/check-error-handling.cjs --changed-only
-
-      - name: 自检判定规则（silent-fallback）
-        id: sf_selftest
-        continue-on-error: true
-        run: node scripts/ci/check-silent-fallback.mjs --selftest
-
-      - name: "Run 查询失败静默归零检查（--changed-only · 仅拦新增）"
-        id: sf_changed
-        continue-on-error: true
-        run: node scripts/ci/check-silent-fallback.mjs --changed-only
-
-      - name: 汇总判定（任一检查 failure 即红）
-        if: always()
-        run: |
-          FAILED=0
-          echo "| 检查项 | 结果 |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          for pair in \
-            "Gate T · 统一错误出口=${{ steps.err_handling.outcome }}" \
-            "Gate SZ · 自检判定规则=${{ steps.sf_selftest.outcome }}" \
-            "Gate SZ · 查询失败静默归零=${{ steps.sf_changed.outcome }}"; do
-            label=${pair%%=*}
-            outcome=${pair#*=}
-            case "$outcome" in
-              failure|timed_out)
-                echo "| $label | ❌ $outcome |" >> "$GITHUB_STEP_SUMMARY"
-                FAILED=1
-                ;;
-              skipped)
-                echo "| $label | ⏭ skipped |" >> "$GITHUB_STEP_SUMMARY"
-                ;;
-              *)
-                echo "| $label | ✅ $outcome |" >> "$GITHUB_STEP_SUMMARY"
-                ;;
-            esac
-          done
-          if [ "$FAILED" -ne 0 ]; then
-            echo "错误出口 / 静默归零门禁存在失败项，见上表"
-            exit 1
-          fi
-          echo "Gate TS 全部通过"
-
   # ──────────────────────────────────────────────────────────────────────────
   # Gate ST · 门禁自证（selftest）
   #
@@ -3635,17 +3626,15 @@ jobs:
       - lighthouse
       - frontend-audit
       - i18n-quality-gate
-      - permission-matrix-gate
-      - menu-health-gate
+      - gate-analyze
       - schema-defense-gate
       - gate-static-lite
       - slow-db-startup-test
-      - code-quality
+      - gate-static-scan
       - migration-test
       - hrm-setup-smoke
       - desktop-build
       - changelog-gate
-      - error-silent-gate
       - gate-selftest
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     steps:
@@ -3704,14 +3693,12 @@ jobs:
           echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Audit (V64) | ${{ needs.frontend-audit.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| i18n Quality Gate (R12 · 7-in-1: fake-en / key-align / mixed-structure / glossary / hardcoded / EN-missing / styleguide) | ${{ needs.i18n-quality-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Permission Matrix 3-Way Gate (R1/R2/R3 FAIL × backend×frontend×const) | ${{ needs.permission-matrix-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Menu Health Gate (37 modules · T1/T2/P1/R3 FAIL × Route×NavItem 2-way) | ${{ needs.menu-health-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Code Quality (API paths · naming · console.log · allow_baseline) | ${{ needs.code-quality.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 三方审计合并组（权限矩阵 / 菜单健康 / API 审计） | ${{ needs.gate-analyze.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| 静态扫描合并组（shellcheck / 连接治理 / 错误出口 / 代码质量） | ${{ needs.gate-static-scan.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Migration Up-Down-Up Test | ${{ needs.migration-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| HRM Setup API Smoke (P3-7 · 六场景) | ${{ needs.hrm-setup-smoke.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Desktop Build | ${{ needs.desktop-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| CHANGELOG 发布校验 (P2-3 · tag only) | ${{ needs.changelog-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gate TS · 统一错误出口 + 查询静默归零 (V517 / 静默 unwrap_or 兜底) | ${{ needs.error-silent-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| SQLx Cache Freshness (D-track · advisory · non-blocking) | ${{ steps.sqlx-cache.outputs.status || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           # [P3-6 2026-10-24] 补汇总行：needs 声明了 schema-defense-drift 但表中无行（此前漏汇总）
@@ -3735,7 +3722,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.gate-static-scan.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.gate-analyze.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
@@ -4005,13 +3992,11 @@ jobs:
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     needs:
       - changes
-      - shellcheck
+      - gate-static-scan
       - gate-static-lite
       - changelog-gate
-      - connection-governance
       - frontend-gate
       - i18n-quality-gate
-      - error-silent-gate
       - gate-selftest
       - environment-check
     # [2026-12-11] 挪到托管 runner：ci-fast 是分支保护的 required check，是整条 run 的
@@ -4097,8 +4082,7 @@ jobs:
       - changes
       - rust-smoke
       - rust-lint
-      - connection-governance
-      - shellcheck
+      - gate-static-scan
       - gate-static-lite
       - changelog-gate
       - cargo-check
@@ -4115,18 +4099,14 @@ jobs:
       - frontend-audit
       - openapi-gate
       - i18n-quality-gate
-      - permission-matrix-gate
-      - menu-health-gate
-      - api-audit-gate
+      - gate-analyze
       - frontend-test
       - frontend-coverage
       - frontend-build
       - lighthouse
-      - code-quality
       - migration-test
       - hrm-setup-smoke
       - desktop-build
-      - error-silent-gate
       - gate-selftest
       - quality-gate
       - schema-defense-gate
