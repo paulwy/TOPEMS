@@ -1,1 +1,167 @@
-IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwoiIiLnirbmgIHliJfpu5jorqTlgLwgdnMgQ0hFQ0sg57qm5p2f77ya5Yqg57qm5p2f5YmN5b+F6aG75q+U5LiA5qyh44CCCgrkuLrku4DkuYjopoHmnInov5nmnaHpl6jnpoEKLS0tLS0tLS0tLS0tLS0tLS0tCmBzdGF0dXMgdmFyY2hhciBERUZBVUxUICdhY3RpdmUnYCDphY0gYENIRUNLIChzdGF0dXMgSU4gKCdhdmFpbGFibGUnLCdmdWxsJywnaW5hY3RpdmUnLCdwYXJ0aWFsJykpYArmmK/kuKTmnaHkupLmlqXnmoTkuovlrp7vvJrku7vkvZXkuI3mmL7lvI/kvKAgc3RhdHVzIOeahCBJTlNFUlQg6YO95Lya6LWw6buY6K6k5YC877yM54S25ZCO56uL5Yi76KKr6Ieq5bex6KGo5LiK55qECue6puadn+aLkuaOieOAgui/meexu+mUmeWcqOepuuihqOS4iiBWQUxJREFURSDlrozlhajnnIvkuI3lh7rmnaXigJTigJTooajph4zmsqHmlbDmja7vvIznuqbmnZ/oh6rnhLYi6YCa6L+HIu+8jArnrYnkuJrliqHnrKzkuIDmrKHmj5LmlbDmja7miY0gNTAw44CCCgo2OCDmnaEgYF9zY2Ag57qm5p2f5omr5LiA6YGN77yM5ZG95LitIDYg5aSE77yM5YW25LitIGBzcm0uc3VwcGxpZXJzLnN0YXR1c2Ag5pyA5Lil6YeN77yaCue6puadn+WAvOaYryBib3Jyb3dlZCDmnaXnmoTkuIDlpZfpgJrnlKjmlofmoaPor43ooajvvIhhY3RpdmUvYXJjaGl2ZWQvYXdhcmRlZC9kcmFmdC9wdWJsaXNoZWTigKbvvInvvIwK6ICM5qih5Z2X6YeMIGBTVVBQTElFUl9TVEFURVNgIOaYryBwZW5kaW5nL2FwcHJvdmVkL2FjdGl2ZS9zdXNwZW5kZWQvYmxhY2tsaXN0ZWQvdGVybWluYXRlZC9yZWplY3RlZArigJTigJTkvpvlupTllYblrqHmoLjpgJrov4fvvIhhcHByb3ZlZO+8ieOAgeaLiem7ke+8iGJsYWNrbGlzdGVk77yJ5YWo6YO95Lya6KKr5ouS44CCCgrliKTmja4KLS0tLQrlj6rnnIvljZXliJfnuqbmnZ/vvIhgY29ua2V5YCDplb/luqYgMe+8ie+8jOWPluivpeWIlyBgcGdfYXR0cmRlZmAg6YeM55qE5a2X56ym5Liy6buY6K6k5YC877ybCum7mOiupOWAvOaYr+WHveaVsOiwg+eUqO+8iGBnZW5fcmFuZG9tX3V1aWQoKWDvvInmiJbpnZ7lrZfnrKbkuLLml7bot7Pov4figJTigJTpgqPkuI3mmK/nirbmgIHlgLzjgIIKCueUqOazlQotLS0tCiAgcHl0aG9uMyBzY3JpcHRzL2F1ZGl0LXN0YXR1cy1kZWZhdWx0LWNvbmZsaWN0LnB5ICAgICAgICAgICAgIyDmiqXlkYoKICBweXRob24zIHNjcmlwdHMvYXVkaXQtc3RhdHVzLWRlZmF1bHQtY29uZmxpY3QucHkgLS1jaGVjayAgICAjIOmXqOemge+8jOacieWGsueqgeWNsyBGQUlMCiIiIgoKZnJvbSBfX2Z1dHVyZV9fIGltcG9ydCBhbm5vdGF0aW9ucwoKaW1wb3J0IGFyZ3BhcnNlCmltcG9ydCBvcwppbXBvcnQgcmUKaW1wb3J0IHN1YnByb2Nlc3MKaW1wb3J0IHN5cwoKUk9PVCA9IG9zLnBhdGguZGlybmFtZShvcy5wYXRoLmRpcm5hbWUob3MucGF0aC5hYnNwYXRoKF9fZmlsZV9fKSkpCgoKZGVmIF9lbnZmaWxlX3ZhbHVlKGtleTogc3RyKSAtPiBzdHI6CiAgICAiIiLku47ku5PlupPmoLkgLmVudiDlj5bkuIDkuKrplK7vvJrpkqnlrZDph4zmsqHmnIkgZXhwb3J0IOaXtu+8jOmdoOWug+aLv+WIsOacrOacuuebtOi/nui6q+S7veOAgiIiIgogICAgcGF0aCA9IG9zLnBhdGguam9pbihST09ULCAnLmVudicpCiAgICBpZiBub3Qgb3MucGF0aC5leGlzdHMocGF0aCk6CiAgICAgICAgcmV0dXJuICcnCiAgICBwYXQgPSByZS5jb21waWxlKHInXlxzKig/OmV4cG9ydFxzKyk/JyArIHJlLmVzY2FwZShrZXkpICsgcidccyo9XHMqKC4qKSQnKQogICAgd2l0aCBvcGVuKHBhdGgsIGVuY29kaW5nPSd1dGYtOCcsIGVycm9ycz0ncmVwbGFjZScpIGFzIGZoOgogICAgICAgIGZvciBsaW5lIGluIGZoOgogICAgICAgICAgICBtID0gcGF0Lm1hdGNoKGxpbmUucnN0cmlwKCdcbicpKQogICAgICAgICAgICBpZiBtOgogICAgICAgICAgICAgICAgcmV0dXJuIG0uZ3JvdXAoMSkuc3RyaXAoKS5zdHJpcCgnIicpLnN0cmlwKCInIikKICAgIHJldHVybiAnJwoKCmRlZiBkZWZhdWx0X2RzbigpIC0+IHN0cjoKICAgICIiIlRPUEVNU19EU07vvIjnjq/looPlj5jph48gPiAuZW5277yJPiBkYm5hbWU9dG9wZW1zX3Byb2Qg5b+r54Wn44CCIiIiCiAgICByZXR1cm4gb3MuZW52aXJvbi5nZXQoJ1RPUEVNU19EU04nKSBvciBfZW52ZmlsZV92YWx1ZSgnVE9QRU1TX0RTTicpIG9yICdkYm5hbWU9dG9wZW1zX3Byb2QnCgojIHRlc3RzLW9ubHkg5q276KGo77ya57qm5p2f55WZ552A5LiN5b2x5ZON55Sf5Lqn77yM5b2S5qGj5pe25pW06KGo5LiA6LW36LWw77yM5LiN5Li65a6D5Y2V54us5pS56buY6K6k44CCCkVYRU1QVCA9IHsKICAgICdsaW1zLmluc3BlY3Rpb25fcmVjb3Jkcy5zdGF0dXMnOiAn5LuFIHRlc3RzLyDlvJXnlKjnmoQgbGltcyDml6fooajvvIzlvoXmlbTooajlvZLmoaMnLAp9CgpTUUwgPSAiIiIKc2VsZWN0IGNvbi5jb25yZWxpZDo6cmVnY2xhc3N8fCd8J3x8YS5hdHRuYW1lfHwnfCd8fHBnX2dldF9jb25zdHJhaW50ZGVmKGNvbi5vaWQpfHwnfCcKICAgIHx8Y29hbGVzY2UocGdfZ2V0X2V4cHIoZC5hZGJpbiwgZC5hZHJlbGlkKSwgJycpCmZyb20gcGdfY29uc3RyYWludCBjb24Kam9pbiBwZ19jbGFzcyBjIG9uIGMub2lkID0gY29uLmNvbnJlbGlkCmpvaW4gcGdfYXR0cmlidXRlIGEgb24gYS5hdHRyZWxpZCA9IGNvbi5jb25yZWxpZCBhbmQgYS5hdHRudW0gPSBjb24uY29ua2V5WzFdCmxlZnQgam9pbiBwZ19hdHRyZGVmIGQgb24gZC5hZHJlbGlkID0gY29uLmNvbnJlbGlkIGFuZCBkLmFkbnVtID0gYS5hdHRudW0Kd2hlcmUgY29uLmNvbm5hbWUgbGlrZSAnJVxcX3NjJyBlc2NhcGUgJ1xcJwogIGFuZCBjb24uY29udHlwZSA9ICdjJwogIGFuZCBhcnJheV9sZW5ndGgoY29uLmNvbmtleSwgMSkgPSAxCiAgYW5kIGMucmVsbmFtZSBub3QgbGlrZSAnXFxfZGVwcmVjYXRlZFxcXyUnIGVzY2FwZSAnXFwnCm9yZGVyIGJ5IDEKIiIiCgoKZGVmIF9wc3FsKHNxbDogc3RyLCBkc246IHN0cikgLT4gc3VicHJvY2Vzcy5Db21wbGV0ZWRQcm9jZXNzOgogICAgcmV0dXJuIHN1YnByb2Nlc3MucnVuKFsncHNxbCcsICctdycsIGRzbiwgJy10QWMnLCBzcWxdLAogICAgICAgICAgICAgICAgICAgICAgICAgIGNhcHR1cmVfb3V0cHV0PVRydWUsIHRleHQ9VHJ1ZSkKCgpkZWYgc2Nhbihkc246IHN0cikgLT4gbGlzdFtkaWN0XToKICAgIHIgPSBfcHNxbChTUUwsIGRzbikKICAgIGlmIHIucmV0dXJuY29kZSAhPSAwOgogICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoZidwc3FsIOWksei0pe+8mntyLnN0ZGVyci5zdHJpcCgpfScpCiAgICBvdXQgPSBbXQogICAgZm9yIGxpbmUgaW4gci5zdGRvdXQuc3BsaXRsaW5lcygpOgogICAgICAgIHBhcnRzID0gbGluZS5zcGxpdCgnfCcpCiAgICAgICAgaWYgbGVuKHBhcnRzKSA8IDQ6CiAgICAgICAgICAgIGNvbnRpbnVlCiAgICAgICAgdGFibGUsIGNvbHVtbiwgZGVmbiwgZGVmYXVsdCA9IHBhcnRzWzBdLCBwYXJ0c1sxXSwgcGFydHNbMl0sIHBhcnRzWzNdCiAgICAgICAgbSA9IHJlLnNlYXJjaChyJ0FSUkFZXFsoLio/KVxdJywgZGVmbikKICAgICAgICBpZiBub3QgbToKICAgICAgICAgICAgY29udGludWUKICAgICAgICBhbGxvd2VkID0gc2V0KHJlLmZpbmRhbGwociInKFteJ10qKSciLCBtLmdyb3VwKDEpKSkKICAgICAgICBkbSA9IHJlLmZ1bGxtYXRjaChyIicoW14nXSopJzo6W2EteiBdKyIsIGRlZmF1bHQuc3RyaXAoKSkKICAgICAgICBpZiBub3QgZG06CiAgICAgICAgICAgIGNvbnRpbnVlCiAgICAgICAgdmFsdWUgPSBkbS5ncm91cCgxKQogICAgICAgIGlmIHZhbHVlIGluIGFsbG93ZWQ6CiAgICAgICAgICAgIGNvbnRpbnVlCiAgICAgICAgb3V0LmFwcGVuZCh7J2tleSc6IGYne3RhYmxlfS57Y29sdW1ufScsICdkZWZhdWx0JzogdmFsdWUsCiAgICAgICAgICAgICAgICAgICAgJ2FsbG93ZWQnOiBzb3J0ZWQoYWxsb3dlZCl9KQogICAgcmV0dXJuIG91dAoKClBST0JFX1NFVFVQID0gKCJEUk9QIFNDSEVNQSBJRiBFWElTVFMgcHJvYmVfdG1wIENBU0NBREU7IgogICAgICAgICAgICAgICAiQ1JFQVRFIFNDSEVNQSBwcm9iZV90bXA7IgogICAgICAgICAgICAgICAiQ1JFQVRFIFRBQkxFIHByb2JlX3RtcC5wcm9iZV90YmwoIgogICAgICAgICAgICAgICAic3RhdHVzIHRleHQgREVGQVVMVCAnenp6JywiCiAgICAgICAgICAgICAgICJjb25zdHJhaW50IHByb2JlX3RibF9zdGF0dXNfc2MgY2hlY2sgKHN0YXR1cyBpbiAoJ2EnLCdiJykpKTsiKQpQUk9CRV9URUFSRE9XTiA9ICJEUk9QIFNDSEVNQSBJRiBFWElTVFMgcHJvYmVfdG1wIENBU0NBREU7IgoKCmRlZiBwcm9iZShkc246IHN0cikgLT4gaW50OgogICAgIiIi5Y+N6K+B77ya6YCg5LiA5p2hIERFRkFVTFQgJ3p6eicg5L2GIENIRUNLIOWPquWFgeiuuCBhL2Ig55qE5YiX77yMLS1jaGVjayDlv4XpobvliKTnuqLjgIIiIiIKICAgIHIwID0gX3BzcWwoUFJPQkVfU0VUVVAsIGRzbikKICAgIGlmIHIwLnJldHVybmNvZGUgIT0gMDoKICAgICAgICByYWlzZSBTeXN0ZW1FeGl0KGYncHJvYmUg5YeG5aSH5aSx6LSl77yae3IwLnN0ZGVyci5zdHJpcCgpfScpCiAgICB0cnk6CiAgICAgICAgciA9IHN1YnByb2Nlc3MucnVuKFtzeXMuZXhlY3V0YWJsZSwgX19maWxlX18sICctLWNoZWNrJywgJy0tZHNuJywgZHNuXSwKICAgICAgICAgICAgICAgICAgICAgICAgICAgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlKQogICAgICAgIGhpdCA9ICdwcm9iZV90YmwnIGluIChyLnN0ZG91dCArIHIuc3RkZXJyKQogICAgICAgIG9rID0gci5yZXR1cm5jb2RlID09IDEgYW5kIGhpdAogICAgICAgIHByaW50KGYiW3Byb2JlXSDms6jlhaUgcHJvYmVfdG1wLnByb2JlX3RibChzdGF0dXMgREVGQVVMVCAnenp6JyAvIENIRUNLIGluIGEsYikg4oaSICIKICAgICAgICAgICAgICBmJ3JjPXtyLnJldHVybmNvZGV9IOWRveS4rT17aGl0fe+8mnsi5Yik57qi5q2j56GuIiBpZiBvayBlbHNlICLliKTmja7lpLHngbUifScpCiAgICAgICAgcmV0dXJuIDAgaWYgb2sgZWxzZSAxCiAgICBmaW5hbGx5OgogICAgICAgIF9wc3FsKFBST0JFX1RFQVJET1dOLCBkc24pCgoKZGVmIG1haW4oKSAtPiBpbnQ6CiAgICBhcCA9IGFyZ3BhcnNlLkFyZ3VtZW50UGFyc2VyKCkKICAgIGFwLmFkZF9hcmd1bWVudCgnLS1jaGVjaycsIGFjdGlvbj0nc3RvcmVfdHJ1ZScpCiAgICBhcC5hZGRfYXJndW1lbnQoJy0tcHJvYmUnLCBhY3Rpb249J3N0b3JlX3RydWUnLAogICAgICAgICAgICAgICAgICAgIGhlbHA9J+WPjeivge+8muS4tOaXtumAoOm7mOiupOWAvOi2iueVjOWIl++8jOaWreiogCAtLWNoZWNrIOWIpOe6ouWQjua4heeQhicpCiAgICBhcC5hZGRfYXJndW1lbnQoJy0tZHNuJywgZGVmYXVsdD1Ob25lLAogICAgICAgICAgICAgICAgICAgIGhlbHA9J2xpYnBxIOi/nuaOpeS4su+8iOm7mOiupOWPliBUT1BFTVNfRFNOIOeOr+Wig+WPmOmHj+aIliAuZW5277yM5YaN6YCAIGRibmFtZT10b3BlbXNfcHJvZO+8iScpCiAgICBhcmdzID0gYXAucGFyc2VfYXJncygpCiAgICBpZiBub3QgYXJncy5kc246CiAgICAgICAgYXJncy5kc24gPSBkZWZhdWx0X2RzbigpCgogICAgaWYgYXJncy5wcm9iZToKICAgICAgICByZXR1cm4gcHJvYmUoYXJncy5kc24pCgogICAgcm93cyA9IHNjYW4oYXJncy5kc24pCiAgICBsaXZlID0gW3IgZm9yIHIgaW4gcm93cyBpZiByWydrZXknXSBub3QgaW4gRVhFTVBUXQogICAgZm9yIHIgaW4gbGl2ZToKICAgICAgICBwcmludChmIiAg4pyXIHtyWydrZXknXX0gIERFRkFVTFQgJ3tyWydkZWZhdWx0J119JyDkuI3lnKjnuqbmnZ/lhoUgIgogICAgICAgICAgICAgIGYi77yI5YWB6K64IHsnLCAnLmpvaW4oclsnYWxsb3dlZCddKX3vvIkiLCBmaWxlPXN5cy5zdGRlcnIpCiAgICBmb3Iga2V5LCB3aHkgaW4gRVhFTVBULml0ZW1zKCk6CiAgICAgICAgaGl0ID0gW3IgZm9yIHIgaW4gcm93cyBpZiByWydrZXknXSA9PSBrZXldCiAgICAgICAgaWYgaGl0OgogICAgICAgICAgICBwcmludChmIiAgLSB7a2V5fSDlt7LosYHlhY3vvJp7d2h5fSIsIGZpbGU9c3lzLnN0ZGVycikKCiAgICBpZiBsaXZlOgogICAgICAgIGlmIGFyZ3MuY2hlY2s6CiAgICAgICAgICAgIHByaW50KGYnW3N0YXR1cy1kZWZhdWx0LWNvbmZsaWN0XSBGQUlMIHtsZW4obGl2ZSl9IOWkhOm7mOiupOWAvOS8muiiq+iHquW3seeahOe6puadn+aLkuaOiScsCiAgICAgICAgICAgICAgICAgIGZpbGU9c3lzLnN0ZGVycikKICAgICAgICAgICAgcmV0dXJuIDEKICAgICAgICBwcmludChmJ1tzdGF0dXMtZGVmYXVsdC1jb25mbGljdF0ge2xlbihsaXZlKX0g5aSE5Yay56qB77yI5pyqIC0tY2hlY2vvvIzkuI3liKTlpLHotKXvvIknKQogICAgICAgIHJldHVybiAwCiAgICBwcmludCgnW3N0YXR1cy1kZWZhdWx0LWNvbmZsaWN0XSBQQVNTIOaJgOacieeKtuaAgeWIl+m7mOiupOWAvOmDveiQveWcqOiHquW3seeahOe6puadn+WGhScpCiAgICByZXR1cm4gMAoKCmlmIF9fbmFtZV9fID09ICdfX21haW5fXyc6CiAgICBzeXMuZXhpdChtYWluKCkpCg==
+#!/usr/bin/env python3
+"""状态列默认值 vs CHECK 约束：加约束前必须比一次。
+
+为什么要有这条门禁
+------------------
+`status varchar DEFAULT 'active'` 配 `CHECK (status IN ('available','full','inactive','partial'))`
+是两条互斥的事实：任何不显式传 status 的 INSERT 都会走默认值，然后立刻被自己表上的
+约束拒掉。这类错在空表上 VALIDATE 完全看不出来——表里没数据，约束自然"通过"，
+等业务第一次插数据才 500。
+
+68 条 `_sc` 约束扫一遍，命中 6 处，其中 `srm.suppliers.status` 最严重：
+约束值是 borrowed 来的一套通用文档词表（active/archived/awarded/draft/published…），
+而模块里 `SUPPLIER_STATES` 是 pending/approved/active/suspended/blacklisted/terminated/rejected
+——供应商审核通过（approved）、拉黑（blacklisted）全都会被拒。
+
+判据
+----
+只看单列约束（`conkey` 长度 1），取该列 `pg_attrdef` 里的字符串默认值；
+默认值是函数调用（`gen_random_uuid()`）或非字符串时跳过——那不是状态值。
+
+用法
+----
+  python3 scripts/audit-status-default-conflict.py            # 报告
+  python3 scripts/audit-status-default-conflict.py --check    # 门禁，有冲突即 FAIL
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _envfile_value(key: str) -> str:
+    """从仓库根 .env 取一个键：钩子里没有 export 时，靠它拿到本机直连身份。"""
+    path = os.path.join(ROOT, '.env')
+    if not os.path.exists(path):
+        return ''
+    pat = re.compile(r'^\s*(?:export\s+)?' + re.escape(key) + r'\s*=\s*(.*)$')
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        for line in fh:
+            m = pat.match(line.rstrip('\n'))
+            if m:
+                return m.group(1).strip().strip('"').strip("'")
+    return ''
+
+
+def default_dsn() -> str:
+    """TOPEMS_DSN（环境变量 > .env）> dbname=topems_prod 快照。"""
+    return os.environ.get('TOPEMS_DSN') or _envfile_value('TOPEMS_DSN') or 'dbname=topems_prod'
+
+# tests-only 死表：约束留着不影响生产，归档时整表一起走，不为它单独改默认。
+EXEMPT = {
+    'lims.inspection_records.status': '仅 tests/ 引用的 lims 旧表，待整表归档',
+}
+
+SQL = """
+select con.conrelid::regclass||'|'||a.attname||'|'||pg_get_constraintdef(con.oid)||'|'
+    ||coalesce(pg_get_expr(d.adbin, d.adrelid), '')
+from pg_constraint con
+join pg_class c on c.oid = con.conrelid
+join pg_attribute a on a.attrelid = con.conrelid and a.attnum = con.conkey[1]
+left join pg_attrdef d on d.adrelid = con.conrelid and d.adnum = a.attnum
+where con.conname like '%\\_sc' escape '\\'
+  and con.contype = 'c'
+  and array_length(con.conkey, 1) = 1
+  and c.relname not like '\\_deprecated\\_%' escape '\\'
+order by 1
+"""
+
+
+def _psql(sql: str, dsn: str) -> subprocess.CompletedProcess:
+    return subprocess.run(['psql', '-w', dsn, '-tAc', sql],
+                          capture_output=True, text=True)
+
+
+def scan(dsn: str) -> list[dict]:
+    r = _psql(SQL, dsn)
+    if r.returncode != 0:
+        raise SystemExit(f'psql 失败：{r.stderr.strip()}')
+    out = []
+    for line in r.stdout.splitlines():
+        parts = line.split('|')
+        if len(parts) < 4:
+            continue
+        table, column, defn, default = parts[0], parts[1], parts[2], parts[3]
+        m = re.search(r'ARRAY\[(.*?)\]', defn)
+        if not m:
+            continue
+        allowed = set(re.findall(r"'([^']*)'", m.group(1)))
+        dm = re.fullmatch(r"'([^']*)'::[a-z ]+", default.strip())
+        if not dm:
+            continue
+        value = dm.group(1)
+        if value in allowed:
+            continue
+        out.append({'key': f'{table}.{column}', 'default': value,
+                    'allowed': sorted(allowed)})
+    return out
+
+
+PROBE_SETUP = ("DROP SCHEMA IF EXISTS probe_tmp CASCADE;"
+               "CREATE SCHEMA probe_tmp;"
+               "CREATE TABLE probe_tmp.probe_tbl("
+               "status text DEFAULT 'zzz',"
+               "constraint probe_tbl_status_sc check (status in ('a','b')));")
+PROBE_TEARDOWN = "DROP SCHEMA IF EXISTS probe_tmp CASCADE;"
+
+
+def probe(dsn: str) -> int:
+    """反证：造一条 DEFAULT 'zzz' 但 CHECK 只允许 a/b 的列，--check 必须判红。"""
+    r0 = _psql(PROBE_SETUP, dsn)
+    if r0.returncode != 0:
+        raise SystemExit(f'probe 准备失败：{r0.stderr.strip()}')
+    try:
+        r = subprocess.run([sys.executable, __file__, '--check', '--dsn', dsn],
+                           capture_output=True, text=True)
+        hit = 'probe_tbl' in (r.stdout + r.stderr)
+        ok = r.returncode == 1 and hit
+        print(f"[probe] 注入 probe_tmp.probe_tbl(status DEFAULT 'zzz' / CHECK in a,b) → "
+              f'rc={r.returncode} 命中={hit}：{"判红正确" if ok else "判据失灵"}')
+        return 0 if ok else 1
+    finally:
+        _psql(PROBE_TEARDOWN, dsn)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--probe', action='store_true',
+                    help='反证：临时造默认值越界列，断言 --check 判红后清理')
+    ap.add_argument('--dsn', default=None,
+                    help='libpq 连接串（默认取 TOPEMS_DSN 环境变量或 .env，再退 dbname=topems_prod）')
+    args = ap.parse_args()
+    if not args.dsn:
+        args.dsn = default_dsn()
+
+    if args.probe:
+        return probe(args.dsn)
+
+    rows = scan(args.dsn)
+    live = [r for r in rows if r['key'] not in EXEMPT]
+    for r in live:
+        print(f"  ✗ {r['key']}  DEFAULT '{r['default']}' 不在约束内 "
+              f"（允许 {', '.join(r['allowed'])}）", file=sys.stderr)
+    for key, why in EXEMPT.items():
+        hit = [r for r in rows if r['key'] == key]
+        if hit:
+            print(f"  - {key} 已豁免：{why}", file=sys.stderr)
+
+    if live:
+        if args.check:
+            print(f'[status-default-conflict] FAIL {len(live)} 处默认值会被自己的约束拒掉',
+                  file=sys.stderr)
+            return 1
+        print(f'[status-default-conflict] {len(live)} 处冲突（未 --check，不判失败）')
+        return 0
+    print('[status-default-conflict] PASS 所有状态列默认值都落在自己的约束内')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
