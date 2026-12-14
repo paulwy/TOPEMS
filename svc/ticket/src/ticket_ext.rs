@@ -78,15 +78,10 @@ pub fn ticket_ext_routes() -> Router<Db> {
             get(get_ticket_tags).post(add_ticket_tag),
         )
         .route("/tickets/{id}/tags/{tag}", delete(remove_ticket_tag))
-        .route(
-            "/ticket-tags",
-            get(list_tag_directory).post(create_tag_stub),
-        )
+        .route("/ticket-tags", get(list_tag_directory).post(create_tag))
         .route(
             "/ticket-tags/{tag}",
-            get(get_tag_stub)
-                .put(update_tag_stub)
-                .delete(delete_tag_stub),
+            get(get_tag).put(update_tag).delete(delete_tag),
         )
         // ---- 批量操作 ----
         .route("/tickets/batch-update", post(batch_update_tickets))
@@ -996,8 +991,25 @@ pub async fn list_tag_directory(
         (status = 500, description = "Internal server error")
     )
 )]
-pub(crate) async fn create_tag_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(json!({"ok": true}), "标签目录为隐式聚合，无需创建")
+pub(crate) async fn create_tag(
+    axum::Json(payload): axum::Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    // 标签没有独立存储：目录由 `ticket.core_tickets.tags` 聚合派生。
+    // 无条件 200 会让前端「新建标签」看起来成功，但刷新后该标签不存在
+    // （目录只认已经打在工单上的标签）。这里按契约缺口诚实报 400，
+    // 让调用方改走 /tickets/{id}/tags 或批量打标签。
+    let name = payload
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed("标签名不能为空".to_string()));
+    }
+    ApiResponse::from(TopemsError::ValidationFailed(format!(
+        "「{name}」为工单内联标签，没有独立目录可创建；请先给工单打上该标签，目录会自动出现"
+    )))
 }
 
 #[utoipa::path(
@@ -1013,7 +1025,7 @@ pub(crate) async fn create_tag_stub() -> ApiResponse<serde_json::Value> {
     ),
     tag = "TicketExt"
 )]
-pub async fn get_tag_stub(
+pub async fn get_tag(
     axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
     State(db): State<Db>,
     _claims: axum::Extension<Claims>,
@@ -1061,8 +1073,71 @@ pub async fn get_tag_stub(
         (status = 500, description = "Internal server error")
     )
 )]
-pub(crate) async fn update_tag_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(json!({"ok": true}), "标签目录为隐式聚合")
+pub(crate) async fn update_tag(
+    axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
+    State(db): State<Db>,
+    _claims: axum::Extension<Claims>,
+    Path(tag): Path<String>,
+    axum::Json(payload): axum::Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let new_name = payload
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if new_name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "新标签名不能为空".to_string(),
+        ));
+    }
+    if new_name == tag {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "新旧标签名相同，无需重命名".to_string(),
+        ));
+    }
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::internal(
+            "数据库事务上下文缺失",
+            "请求事务未注入",
+        ));
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
+    };
+    // 标签是 `text[]` 内联属性，重命名 = 把所有工单数组里的旧值换成新值并去重
+    // （目标工单已存在同名标签时不去重会留下重复项）。
+    let result = sqlx::query(
+        "UPDATE ticket.core_tickets \
+         SET tags = (SELECT array_agg(DISTINCT t) FROM unnest(array_replace(tags, $1, $2)) AS t), \
+             updated_at = NOW() \
+         WHERE deleted_at IS NULL AND $1 = ANY(tags)",
+    )
+    .bind(&tag)
+    .bind(&new_name)
+    .execute(&mut scope)
+    .await;
+    let affected = match result {
+        Ok(r) => {
+            let _ = scope.commit().await;
+            r.rows_affected()
+        }
+        Err(e) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::from(TopemsError::internal("重命名标签失败", e));
+        }
+    };
+    if affected == 0 {
+        return ApiResponse::from(TopemsError::ResourceNotFound(format!(
+            "标签「{tag}」不存在"
+        )));
+    }
+    ApiResponse::success(
+        json!({"name": new_name, "previous_name": tag, "affected": affected}),
+        "标签已重命名",
+    )
 }
 
 #[utoipa::path(
@@ -1078,8 +1153,51 @@ pub(crate) async fn update_tag_stub() -> ApiResponse<serde_json::Value> {
         (status = 500, description = "Internal server error")
     )
 )]
-pub(crate) async fn delete_tag_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(json!({"ok": true}), "标签为工单内联属性，无全局删除语义")
+pub(crate) async fn delete_tag(
+    axum::Extension(txn_arc): axum::Extension<RlsTxnCell>,
+    State(db): State<Db>,
+    _claims: axum::Extension<Claims>,
+    Path(tag): Path<String>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::internal(
+            "数据库事务上下文缺失",
+            "请求事务未注入",
+        ));
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("数据库连接失败", e)),
+    };
+    // 删除标签 = 从所有工单的 `tags` 数组里摘掉该值；工单本身不受影响。
+    let result = sqlx::query(
+        "UPDATE ticket.core_tickets \
+         SET tags = array_remove(tags, $1), updated_at = NOW() \
+         WHERE deleted_at IS NULL AND $1 = ANY(tags)",
+    )
+    .bind(&tag)
+    .execute(&mut scope)
+    .await;
+    let affected = match result {
+        Ok(r) => {
+            let _ = scope.commit().await;
+            r.rows_affected()
+        }
+        Err(e) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::from(TopemsError::internal("删除标签失败", e));
+        }
+    };
+    if affected == 0 {
+        return ApiResponse::from(TopemsError::ResourceNotFound(format!(
+            "标签「{tag}」不存在"
+        )));
+    }
+    ApiResponse::success(
+        json!({"name": tag, "deleted": true, "affected": affected}),
+        "标签已从工单移除",
+    )
 }
 
 // ==================== 批量操作 ====================
