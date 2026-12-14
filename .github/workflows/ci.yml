@@ -1078,8 +1078,16 @@ jobs:
 
   # ──────────────────────────────────────────────────────────────────────────
   # runtime-sql-contract-gate：运行时查询风格 crate 在线契约门禁（--all 全 29 crate）
-  # 流程：postgres 起库 → 导入全 schema 快照 fixtures/full_schema_contract.sql
+  # 流程：postgres 起库 → scripts/ci/init-test-db.sh 回放基线 + 前向迁移到迁移链头
   #       → 对每 crate 提取的运行时 SQL 逐个 PREPARE → 断言 0 HARD
+  # [2026-12-14] 建库源从「prod 快照 fixtures/full_schema_contract.sql」换成
+  #   迁移链头（与 db-tests / rust-coverage 同一套 init-test-db.sh）。原口径的结构性缺陷：
+  #   快照是 prod 某一时刻的 pg_dump，不含 PR 自己的新迁移——PR 加一列并在运行时 SQL 里
+  #   用它，门禁就在 `42703 column ... does not exist` 上判红（#1634 的
+  #   core_doc_workspace_items.sort_order 即此），而库结构其实是自洽的。
+  #   快照的口径本来也不是「迁移链头」：docs/database/ledger-triage-20261125.md 记录过
+  #   它与代码不一致（finance.budgets 多出列的来源不明）。契约门禁要的是「代码 vs 迁移链」，
+  #   不是「代码 vs 某台 prod 的历史快照」。
   # 规则：这些 crate 无 sqlx 编译期宏，离线 cargo check 绿 ≠ SQL↔schema 契约成立；
   #       缺列/缺表/别名错/类型强制错在 CI 阻断（本地：make gate-runtime-contract）
   # [2026-10-13 Phase2] 由 6 crate 升级为 --all 全量 29 crate（367 HARD 清零后全绿，
@@ -1122,14 +1130,14 @@ jobs:
             sudo -n apt-get update -qq && sudo -n apt-get install -y -qq python3-psycopg2
           } || { echo "::error::runner 缺 python3-psycopg2，且无免密 sudo，请在该 runner 上预装"; exit 1; }
 
-      - name: Import full schema snapshot
-        run: |
-          set -e
-          DB="postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems"
-          # fixture 里的 RLS 策略用 `TO topems_app` 授权，裸 pgvector 容器没有这个角色，
-          # 导入会在 45662 行 ERROR: role "topems_app" does not exist（exit 3）。
-          psql "$DB" -v ON_ERROR_STOP=1 -q -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'topems_app') THEN CREATE ROLE topems_app NOLOGIN; END IF; END \$\$;"
-          psql "$DB" -v ON_ERROR_STOP=1 -q -f fixtures/full_schema_contract.sql
+      - name: Initialize schema from migrations (baseline + forward)
+        # 与 db-tests / rust-coverage 同一套口径：基线锚点回放 + apply-forward 到迁移链头。
+        # 不用 fixtures/full_schema_contract.sql：那是 prod 某时刻的快照，不含本 PR 的新迁移，
+        # 会让「加列 + 运行时 SQL 用新列」的 PR 在 42703 上假红（#1634）。
+        # --create-roles：迁移里的 GRANT/ALTER OWNER 依赖 topems_app / topems_owner。
+        env:
+          INIT_DSN: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems
+        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Run runtime SQL contract gate (0 hard-fail assert, --all 29 crates)
         run: |
