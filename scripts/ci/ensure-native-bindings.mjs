@@ -22,6 +22,27 @@ import { join, resolve } from 'node:path'
 
 const VIRTUAL_DIR = 'node_modules/.pnpm'
 const ROOT = process.cwd()
+// @rolldown/binding-* 的 engines 是 `^20.19.0 || >=22.12.0`；宿主 node 低于它时，
+// pnpm 会**按 engines 静默跳过**这些 optionalDependencies（2026-12-14 WS03 实测：
+// node v22.11.0 上一个绑定都不装，升到 v22.23.5 后同一份 lockfile 立刻装上）。
+const BINDING_MIN_NODE = '22.12.0'
+
+function cmpVersion(a, b) {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let i = 0; i < 3; i += 1) {
+    const d = (pa[i] || 0) - (pb[i] || 0)
+    if (d !== 0) return d
+  }
+  return 0
+}
+
+function nodeTooOld() {
+  const v = process.versions.node
+  return v.startsWith('20.')
+    ? cmpVersion(v, '20.19.0') < 0
+    : cmpVersion(v, BINDING_MIN_NODE) < 0
+}
 
 function libcSuffix() {
   if (process.platform !== 'linux') return ''
@@ -100,8 +121,12 @@ if (before.length === 0) {
   process.exit(0)
 }
 
-console.log(`[native-bindings] ✗ 解析不到 ${before.length} 个绑定：`)
+console.log(`[native-bindings] ✗ 解析不到 ${before.length} 个绑定（node ${process.versions.node}）：`)
 for (const item of before) console.log(`  - ${item}`)
+if (nodeTooOld()) {
+  console.log(`[native-bindings] ! 宿主 node 低于 ${BINDING_MIN_NODE}：pnpm 会按 engines 静默跳过 rolldown 原生绑定。`)
+  console.log('  根治：把宿主 node 升级到 >= 22.12（CI 口径 22.23.5）；--force 重链只是绕过。')
+}
 heal()
 
 const after = missingBindings()
@@ -111,7 +136,7 @@ if (after.length === 0) {
 }
 
 console.error('[native-bindings] ✗ 重链后仍缺，需在宿主上清 node_modules 重装')
-console.error(`  host=${hostname()} platform=${process.platform} arch=${process.arch} suffix=${platformSuffix()}`)
+console.error(`  host=${hostname()} node=${process.versions.node} platform=${process.platform} arch=${process.arch} suffix=${platformSuffix()}`)
 for (const item of after) console.error(`  - ${item}`)
 console.error(`  处置：rm -rf node_modules && pnpm install --frozen-lockfile（在 ${resolve(ROOT)} 执行）`)
 process.exit(1)
