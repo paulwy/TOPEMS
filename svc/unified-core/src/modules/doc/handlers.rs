@@ -1823,8 +1823,10 @@ pub async fn delete_comment_stub() -> ApiResponse<()> {
 
 /// 文档活动记录：由版本 / 评论 / 分享 / 协作者四张真实表派生。
 ///
-/// 支持 `action`（edit/comment/share）、`user_id`、`start_date`、`end_date` 过滤与分页；
-/// `view`、`download` 无埋点表，不会出现在结果里。
+/// 支持 `action`（edit/comment/share）、`user_id`、`start_date`、`end_date` 过滤与分页。
+///
+/// `view` / `download` 不进契约：doc 域没有下载端点、活动流也没有读侧页面，建埋点表
+/// 等于为死枚举造存储（口径见 docs/audit/2026-12/待决项拍板-2026-12-13.md §3）。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:read"])),
     get,

@@ -67,15 +67,19 @@ export interface CreateCommentRequest {
   position?: { page?: number; anchor?: string };
 }
 
+/** 活动流事件类型 = 后端真实有落点的三类（版本 / 评论 / 分享+协作者）。
+ *  `view` / `download` 没有产者（doc 域没有下载端点），`delete` / `restore` 没有事件表，
+ *  一律不进契约 —— 口径见 docs/audit/2026-12/待决项拍板-2026-12-13.md §3。 */
+export type DocActivityAction = 'edit' | 'comment' | 'share';
+
 export interface ActivityRecord {
   id: string;
   document_id: string;
-  action: 'view' | 'edit' | 'comment' | 'share' | 'download' | 'delete' | 'restore';
+  action: DocActivityAction;
   user_id: string;
-  user_name: string;
-  user_avatar?: string;
-  details?: Record<string, unknown>;
-  ip_address?: string;
+  user_name: string | null;
+  /** 后端按事件类型给的结构化补充（version/changelog、comment excerpt、share permission…） */
+  metadata: Record<string, unknown> | null;
   created_at: string;
 }
 

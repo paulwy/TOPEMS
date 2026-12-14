@@ -60,6 +60,19 @@ impl DocumentService {
         // 1) 显式条件不依赖 RLS 是否启用，测试库/误配置下仍能拦住跨租户读取；
         // 2) 系统通道（`app.rls_system='on'`）放行全量，与策略里的系统分支语义一致；
         // 3) GUC 缺失时 NULLIF 后为 NULL → 条件不成立（fail-closed，不返回任何行）。
+        //
+        // 库里策略与本谓词同构：public.core_doc_documents 的 relrowsecurity /
+        // relforcerowsecurity 均为 true，单策略 `rls_tenant_isolation`，判定为
+        //   COALESCE(current_setting('app.rls_system', true), 'off') = 'on'
+        //   OR tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
+        // 属于严格 fail-closed，与 database/rls_policy_expected.json 的快照一致。
+        //
+        // 历史上 20260908000016（`app.current_tenant_id` 旧契约、未设置即放行）与
+        // 20261015000076（nil 租户放行）都会产出宽松策略，但排在它们之后的
+        // 20261120235945_unified_core_schema_canonical.sql（canonical dump）已按线上
+        // 结构重写这张表的策略，重建库与线上因此一致 —— 不要再补「收敛迁移」，
+        // 那只会重复 DROP/CREATE 同名策略。
+
         const PREDICATE: &str = "deleted_at IS NULL \
              AND (COALESCE(current_setting('app.rls_system', true), 'off') = 'on' \
                   OR tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid) \
@@ -685,8 +698,9 @@ impl DocumentService {
 
     /// 文档活动流：从版本 / 评论 / 分享 / 协作者四张真实表派生，不另建事件表。
     ///
-    /// 事件类型只用有真实落点的那几种（`edit` / `comment` / `share`）；`view`、`download`
-    /// 没有埋点表，不臆造。返回 `None` = 文档在该租户下不存在。
+    /// 事件类型只用有真实落点的那几种（`edit` / `comment` / `share`）。`view`、`download`
+    /// 没有产者（doc 域无下载端点）也没有读侧页面，不建埋点表、也不进契约；
+    /// 口径见 docs/audit/2026-12/待决项拍板-2026-12-13.md §3。返回 `None` = 文档在该租户下不存在。
     #[allow(clippy::too_many_arguments)]
     pub async fn list_activities(
         &self,
