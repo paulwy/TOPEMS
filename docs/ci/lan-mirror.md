@@ -128,10 +128,40 @@ git push --no-verify ssh://topems-prod/Users/xingzhai/mirror/TOPEMS.git origin/m
   ```
 
   实测效果：同一条纯文档 PR（#1569）在补齐 `refs/pull/1569/merge` 后重跑，失败数 **13 → 1**。
+
+- **分支头同样要搬**（`refs/heads/<PR 分支>`）。只搬 merge ref 还差一半：`#1481` 在 merge ref 就位后仍报
+  `fatal: git upload-pack: not our ref 7dd3f144…`——门禁里按分支名取（`git fetch origin <branch>`、
+  `origin/<branch>`）命中的是 `refs/heads/*`，镜像缺它就同样失败。脚本已在搬完 merge ref 后补这一步；
+  另外「PR 在同步过程中被合并」属正常时序，收尾校验会重新问一次状态，不再把这种情况记成失败。
   注意 merge sha 会被 GitHub 重算，脚本用 `+` 强制覆盖镜像上的旧值；`lefthook` 的 pre-push 在推镜像时
   不必跑，脚本里已带 `--no-verify`。
 - 大改动用 `git bundle` 兜底（比 ssh pack 更抗断）：`git bundle create /tmp/b.bundle <已存在基>..<目标>` → `scp` 到 prod → `git --git-dir=<镜像> fetch /tmp/b.bundle "+refs/remotes/origin/<ref>:refs/heads/<ref>"`。注意 bundle 里的 ref 名是 `refs/remotes/origin/<ref>`（用 `git bundle list-heads` 确认），直接写 `refs/heads/<ref>` 会报 `couldn't find remote ref`。
 - 判据：`ssh topems-prod 'git --git-dir=…/TOPEMS.git rev-parse --short refs/heads/main'` 与 `git rev-parse --short origin/main` 一致即同步完成。
+
+### 镜像裸库对象有缺口时（不是 ref 没推，是基对象缺了）
+
+典型报错三连，push 端只看到最后一句：
+
+```
+remote: fatal: unresolved deltas left after unpacking
+error: Could not read <sha>
+fatal: unable to parse commit <sha>
+send-pack: unexpected disconnect while reading sideband packet
+```
+
+含义：thin 包里的 delta 要在远端找基对象，基对象缺了就整包 unpack 失败。缺的通常是刚进 main 的 merge 提交
+（本次是 `#1597` 的 `00d088ea8`），于是所有基于新 main 合成出来的 `refs/pull/*/merge` 一起推不进去。
+
+处置两步，就地修，不从 GitHub 重建（prod 的 github 出口本来就时好时坏）：
+
+1. `ssh topems-prod "cd /Users/xingzhai/mirror/TOPEMS.git && rm -f objects/pack/tmp_pack_*"` —— 中断过的推送会留
+   一堆 `tmp_pack_*`（`git fsck` 报 `garbage found: ./objects/pack/tmp_pack_*`），不清掉后续 unpack 会继续失败。
+2. 从开发机用无薄包补 main：`git push --no-verify --no-thin ssh://topems-prod/…/TOPEMS.git +origin/main:refs/heads/main`。
+   `--no-thin` 让整个增量按完整对象发，不依赖远端已有基对象，一次就能过（实测 1 次成功，`rc=0`）。
+
+修完重跑 `sync-mirror-pr-refs.sh`，之前失败的那几个 PR ref 立刻就能推上去。脚本本身已内置这条兜底：push 失败会自动
+用 `--no-thin` 重推一次，仍失败且报错属于对象缺口时，直接打印上面两步。**不要在镜像坏了的时候只反复重跑脚本**——
+那是拿 thin 包去撞同一个缺口。
 
 ### 不要做的两件事
 
