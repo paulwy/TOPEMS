@@ -99,7 +99,7 @@ if [ "$TCSTATUS" = "ok" ]; then
 
   # 5) 保留策略
   if [ "$TCSTATUS" = "ok" ]; then
-    restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune >>"$LOG" 2>&1 \
+    restic --retry-lock 60s forget --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune >>"$LOG" 2>&1 \
       || log "WARN 主仓 forget/prune 失败"
   fi
 
@@ -110,32 +110,75 @@ if [ "$TCSTATUS" = "ok" ]; then
   fi
 fi
 
-# 5b) 第二仓：air（可选，离线只告警不阻断）
-OFFREPO="${RESTIC_OFFSITE_REPOSITORY:-sftp:air:/Users/air/TOPEMS-BACKUP/restic}"
-OFFSTATUS="skip"
-if ssh -o BatchMode=yes -o ConnectTimeout=6 air true >/dev/null 2>&1; then
-  log "air 第二仓备份开始"
-  if RESTIC_REPOSITORY="$OFFREPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai >>"$LOG" 2>&1; then
-    RESTIC_REPOSITORY="$OFFREPO" restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
-    OFFSTATUS="ok"
-    log "air 第二仓 OK"
+# 5b) 第二仓（异机/异地）：优先 QNAP 局域网 NAS（SMB，私有 home 共享），
+#     air SFTP 作为可选兜底。任一成功即 OFFSTATUS=ok；全部不可达/失败只告警不阻断主仓。
+OFFSTATUS="offline"
+OFFTARGET=""
+OFFREPO=""
+
+# 5b-1) QNAP：挂载点由 qnap-mount.sh 自愈维护，仓库位于 <mount>/TOPEMS-BACKUP/restic
+QMP=""
+if [ -f "$BASE/ops/qnap-mount.root" ]; then
+  QMP=$(cat "$BASE/ops/qnap-mount.root" 2>/dev/null || true)
+fi
+QNAP_REPO="${RESTIC_QNAP_REPOSITORY:-${QMP:+$QMP/TOPEMS-BACKUP/restic}}"
+if [ -n "$QNAP_REPO" ] && [ -d "$QMP" ] \
+   && perl -e 'alarm 6; exec @ARGV' /bin/ls -1 "$QMP" >/dev/null 2>&1; then
+  if [ -d "$QNAP_REPO" ] || RESTIC_REPOSITORY="$QNAP_REPO" restic init >>"$LOG" 2>&1; then
+    log "QNAP 第二仓备份开始（${QNAP_REPO}）"
+    if RESTIC_REPOSITORY="$QNAP_REPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai >>"$LOG" 2>&1; then
+      RESTIC_REPOSITORY="$QNAP_REPO" restic --retry-lock 60s forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
+      OFFSTATUS="ok"; OFFTARGET="qnap"; OFFREPO="$QNAP_REPO"
+      log "QNAP 第二仓 OK"
+    else
+      OFFSTATUS="failed"
+      log "WARN QNAP 第二仓备份失败"
+    fi
   else
     OFFSTATUS="failed"
-    log "WARN air 第二仓备份失败"
+    log "WARN QNAP 仓库初始化失败"
   fi
 else
-  OFFSTATUS="offline"
-  log "WARN air 不可达，跳过第二仓"
+  log "WARN QNAP 未挂载或不可用（QMP=${QMP:-空}），跳过 QNAP 第二仓"
+fi
+
+# 5b-2) air 兜底：仅当 QNAP 未成功时尝试，避免重复搬运整库
+if [ "$OFFSTATUS" != "ok" ]; then
+  AIRREPO="${RESTIC_OFFSITE_REPOSITORY:-sftp:air:/Users/air/TOPEMS-BACKUP/restic}"
+  if ! ssh -o BatchMode=yes -o ConnectTimeout=6 air true >/dev/null 2>&1; then
+    log "WARN air 不可达，跳过第二仓"
+  elif ! ssh -o BatchMode=yes -o ConnectTimeout=6 air 'test -f /Users/air/TOPEMS-BACKUP/restic/config' >/dev/null 2>&1; then
+    # 2026-12-15 为腾 air 空间已删除该仓；QNAP 正常时不会走到这里
+    log "air 备份仓已移除（腾空间），跳过 air 兜底"
+  else
+    log "air 第二仓备份开始"
+    if RESTIC_REPOSITORY="$AIRREPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai >>"$LOG" 2>&1; then
+      RESTIC_REPOSITORY="$AIRREPO" restic --retry-lock 60s forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
+      OFFSTATUS="ok"; OFFTARGET="air"; OFFREPO="$AIRREPO"
+      log "air 第二仓 OK"
+    else
+      OFFSTATUS="failed"
+      log "WARN air 第二仓备份失败"
+    fi
+  fi
+fi
+
+# 5c) 可选：对成功的第二仓做抽样完整性校验（每周 com.topems.restic-check 传 --check）
+if [ "${1:-}" = "--check" ] && [ "$OFFSTATUS" = "ok" ] && [ -n "$OFFREPO" ]; then
+  log "第二仓抽样校验开始（${OFFTARGET}: ${OFFREPO}）"
+  RESTIC_REPOSITORY="$OFFREPO" restic check --read-data-subset=10% >>"$LOG" 2>&1 \
+    || log "WARN 第二仓（${OFFTARGET}）restic check 失败"
 fi
 
 # 结果判定：两仓有其一可恢复即不算全灭
+OFFNAME="${OFFTARGET:-第二仓}"
 if [ "$TCSTATUS" = "ok" ] && [ "${OFFSTATUS:-}" = "ok" ]; then
-  write_state "ok" "双仓成功，dump ${AGE_H}h，main=ok offsite=ok" "$SNAP"
-  log "OK snapshot=${SNAP:0:8} dump=${AGE_H}h（双仓）"
+  write_state "ok" "双仓成功（${OFFNAME}），dump ${AGE_H}h，main=ok offsite=ok" "$SNAP"
+  log "OK snapshot=${SNAP:0:8} dump=${AGE_H}h（主仓+${OFFNAME}: ${OFFREPO}）"
 elif [ "${OFFSTATUS:-}" = "ok" ]; then
-  write_state "degraded" "主仓=${TCSTATUS}，仅第二仓成功（dump ${AGE_H}h）" "$SNAP"
-  log "DEGRADED 主仓=${TCSTATUS}，第二仓 ok"
-  notify_fail "备份降级：主仓 ${TCSTATUS}，仅 air 仓可用"
+  write_state "degraded" "主仓=${TCSTATUS}，仅${OFFNAME}成功（dump ${AGE_H}h）" "$SNAP"
+  log "DEGRADED 主仓=${TCSTATUS}，${OFFNAME} ok"
+  notify_fail "备份降级：主仓 ${TCSTATUS}，仅 ${OFFNAME} 可用"
 elif [ "$TCSTATUS" = "ok" ]; then
   write_state "degraded" "主仓成功，第二仓=${OFFSTATUS}（dump ${AGE_H}h）" "$SNAP"
   log "DEGRADED 主仓 ok，第二仓=${OFFSTATUS}"

@@ -82,24 +82,51 @@ if [ -f "$BASE/.secrets/restic-pass" ]; then
     warn "主仓 TC 未挂载（tc-mount.state=${TCS:-unknown}）"
   fi
 
-  if ssh -o BatchMode=yes -o ConnectTimeout=5 air true >/dev/null 2>&1; then
-    ssh -o BatchMode=yes air 'test -f /Users/air/.topems-secrets/restic-pass' >/dev/null 2>&1 \
-      || warn "air 上无 restic 密码副本（本地盘损毁时第二仓无法恢复）"
-    AIRAGE=$(snap_age "$AIRREPO")
-    if [ -z "${AIRAGE}" ]; then bad "第二仓 air 无快照或不可读"
-    elif [ "${AIRAGE}" -lt 93600 ]; then ok "第二仓快照 $((AIRAGE/3600))h 前"
-    else warn "第二仓快照 $((AIRAGE/3600))h 前（>26h）"; fi
-    AIRFREE=$(ssh -o BatchMode=yes air "df -g / | awk 'NR==2 {print \$4}'" 2>/dev/null)
-    if [ -n "${AIRFREE:-}" ] && [ "${AIRFREE}" -lt 30 ]; then
-      warn "air 可用仅 ${AIRFREE}G（<30G，prune 可能失败）"
+  # QNAP 局域网 NAS（优先第二仓）：挂载由 qnap-mount.sh 自愈维护
+  QNAPAGE=""
+  QMP=$(cat "$OPS/qnap-mount.root" 2>/dev/null || true)
+  if [ -n "$QMP" ] && [ -d "$QMP" ] \
+     && perl -e 'alarm 6; exec @ARGV' /bin/ls -1 "$QMP" >/dev/null 2>&1; then
+    QNAPREPO="$QMP/TOPEMS-BACKUP/restic"
+    if [ -d "$QNAPREPO" ]; then
+      QNAPAGE=$(snap_age "$QNAPREPO")
+      if [ -z "${QNAPAGE}" ]; then warn "第二仓 QNAP 无快照或不可读"
+      elif [ "${QNAPAGE}" -lt 93600 ]; then ok "第二仓 QNAP 快照 $((QNAPAGE/3600))h 前"
+      else warn "第二仓 QNAP 快照 $((QNAPAGE/3600))h 前（>26h）"; fi
+    else
+      warn "QNAP 已挂载但未初始化备份仓（${QNAPREPO}）"
     fi
   else
-    warn "air 不可达（第二仓暂停）"
+    warn "QNAP 未挂载（qnap-mount.state=$(awk '{print $NF}' "$OPS/qnap-mount.state" 2>/dev/null)）"
   fi
 
-  # 两仓必须至少一仓在 26h 内，否则视为备份全灭
-  if [ -z "${TCAGE}" ] && [ -z "${AIRAGE}" ]; then
-    bad "双仓均无可用快照（备份全灭）"
+  # air 异地仓（可选兜底）：仅当 QNAP 不新鲜/不可用时才检查，避免 QNAP 正常时被 air 离线打扰
+  QNAP_HEALTHY=0
+  if [ -n "${QNAPAGE}" ] && [ "${QNAPAGE}" -lt 93600 ]; then QNAP_HEALTHY=1; fi
+  if [ "$QNAP_HEALTHY" -ne 1 ]; then
+    if ssh -o BatchMode=yes -o ConnectTimeout=5 air true >/dev/null 2>&1; then
+      if ! ssh -o BatchMode=yes -o ConnectTimeout=5 air 'test -f /Users/air/TOPEMS-BACKUP/restic/config' >/dev/null 2>&1; then
+        warn "air 备份仓已移除（2026-12-15 腾空间）；QNAP 异常时无异地兜底"
+      else
+        ssh -o BatchMode=yes air 'test -f /Users/air/.topems-secrets/restic-pass' >/dev/null 2>&1 \
+          || warn "air 上无 restic 密码副本（本地盘损毁时第二仓无法恢复）"
+        AIRAGE=$(snap_age "$AIRREPO")
+        if [ -z "${AIRAGE}" ]; then bad "第二仓 air 无快照或不可读"
+        elif [ "${AIRAGE}" -lt 93600 ]; then ok "第二仓 air 快照 $((AIRAGE/3600))h 前"
+        else warn "第二仓 air 快照 $((AIRAGE/3600))h 前（>26h）"; fi
+        AIRFREE=$(ssh -o BatchMode=yes air "df -g / | awk 'NR==2 {print \$4}'" 2>/dev/null)
+        if [ -n "${AIRFREE:-}" ] && [ "${AIRFREE}" -lt 30 ]; then
+          warn "air 可用仅 ${AIRFREE}G（<30G，prune 可能失败）"
+        fi
+      fi
+    else
+      warn "air 不可达（QNAP 未就绪时第二仓无异地副本）"
+    fi
+  fi
+
+  # 三仓必须至少一仓在 26h 内，否则视为备份全灭
+  if [ -z "${TCAGE}" ] && [ -z "${QNAPAGE}" ] && [ -z "${AIRAGE}" ]; then
+    bad "三仓均无可用快照（备份全灭）"
   fi
 else
   bad "缺少 restic 密码文件 .secrets/restic-pass"

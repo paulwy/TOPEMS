@@ -54,7 +54,7 @@ for n in "${PRS[@]}"; do
       echo "  #$n 是 open 但拉不到 merge ref（GitHub 尚未合成），计为失败"
       fail=$((fail + 1))
     else
-      echo "  #$n 已 $state，跳过"
+      echo "  #$n 已 ${state}，跳过"
     fi
     continue
   fi
