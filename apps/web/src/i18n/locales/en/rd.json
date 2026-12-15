@@ -939,7 +939,8 @@
       "k14": "Document Management",
       "k15": "R&D Management",
       "k17": "Close",
-      "permission_unavailable": "Document permission management requires backend permission endpoints, which are not yet available."
+      "permission_unavailable": "Document permission management requires backend permission endpoints, which are not yet available.",
+      "construction_notice": "The formal document list, version history, and write APIs are not connected yet. Statistics are no longer used to derive documents; create, edit, delete, and version history are unavailable."
     },
     "rs_experiment_list_page": {
       "k0": "Failed to load test data",
