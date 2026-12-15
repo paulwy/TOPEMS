@@ -69,8 +69,9 @@ if [ "$DRY" -eq 1 ]; then
   exit 0
 fi
 
-echo "==> 上传 ${NAME} 到 ${HOST}"
-cat "$PKG" | ssh -o BatchMode=yes "$HOST" upload --name "$NAME" --sha256 "$SHA"
+PKG_SIZE=$(stat -f %z "$PKG" 2>/dev/null || stat -c %s "$PKG" 2>/dev/null || echo 0)
+echo "==> 上传 ${NAME} (${PKG_SIZE}B) 到 ${HOST}"
+cat "$PKG" | ssh -o BatchMode=yes "$HOST" upload --name "$NAME" --sha256 "$SHA" --size "$PKG_SIZE"
 
 if [ "$UPLOAD_ONLY" -eq 1 ]; then
   echo "上传完成（--upload-only，未安装）"

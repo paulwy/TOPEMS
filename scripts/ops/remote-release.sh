@@ -13,7 +13,10 @@
 # 支持的命令（SSH_ORIGINAL_COMMAND 或本地参数）：
 #   ping                                   连通性/身份自检
 #   status                                 只读：当前二进制/账本/锁/web 指针
-#   upload --name <pkg.tar.gz> [--sha256 h] 从 stdin 接收包到 releases/
+#   upload --name <pkg.tar.gz> [--sha256 h] [--size N] 从 stdin 接收包到 releases/
+#     --size N  客户端声明的字节数（可选，用于落盘前预检）；服务端另有流式硬上限，
+#               即使客户端不声明也不会写超。容量策略见 REMOTE_RELEASE_MAX_BYTES /
+#               REMOTE_RELEASE_RESERVE_BYTES（默认单包 2GiB、卷上保留 1GiB）。
 #   install --pkg <pkg.tar.gz> [--dry-run]  安装 releases/ 下已上传的包
 #
 # 日志：logs/remote-release.log（时间/来源 IP/命令/结果）。
@@ -28,6 +31,11 @@ BIN_SHA="$REPO/bin/topems-server.sha256"
 LEDGER="$REPO/ops/release-ledger.jsonl"
 LOCK="$REPO/scripts/release/release-lock.sh"
 INSTALL="$REPO/scripts/release/install-release.sh"
+
+# 上传容量策略（可用环境变量覆盖）。releases/ 与生产库 dump/日志同卷，
+# 必须限制单包大小并保留余量，防止坏包把数据卷写满（hbtykj 评审阻断）。
+MAX_BYTES="${REMOTE_RELEASE_MAX_BYTES:-$((2*1024*1024*1024))}"
+RESERVE_BYTES="${REMOTE_RELEASE_RESERVE_BYTES:-$((1*1024*1024*1024))}"
 
 mkdir -p "$(dirname "$LOG")" "$RELEASES"
 
@@ -72,7 +80,7 @@ SUB="${ARGV[0]}"
 REST=("${ARGV[@]:1}")
 
 # 解析 --name/--pkg/--sha256/--dry-run，拒绝未知 flag 与多余位置参数
-NAME=""; SHA=""; DRY=0
+NAME=""; SHA=""; SIZE=""; DRY=0
 i=0
 while [ "$i" -lt "${#REST[@]}" ]; do
   a="${REST[$i]}"
@@ -89,6 +97,12 @@ while [ "$i" -lt "${#REST[@]}" ]; do
       i=$((i+2)) ;;
     --sha256=*)
       SHA="${a#*=}"; i=$((i+1)) ;;
+    --size)
+      [ "$i" -lt "$(( ${#REST[@]} - 1 ))" ] || die "--size 缺少值"
+      SIZE="${REST[$((i+1))]}"
+      i=$((i+2)) ;;
+    --size=*)
+      SIZE="${a#*=}"; i=$((i+1)) ;;
     --dry-run) DRY=1; i=$((i+1)) ;;
     *) die "未知参数: $a" ;;
   esac
@@ -124,12 +138,38 @@ case "$SUB" in
     [ -n "$NAME" ] || die "upload 需要 --name"
     valid_name "$NAME" || die "非法包名: $NAME"
     if [ -n "$SHA" ]; then valid_sha "$SHA" || die "sha256 必须是 64 位十六进制"; fi
+
+    # 磁盘余量预检：releases/ 与生产库 dump/日志同卷，余量不足直接拒绝。
+    AVAIL_BYTES=$(df -Pk "$RELEASES" | awk 'NR==2{print $4*1024}')
+    [ -n "$AVAIL_BYTES" ] || die "无法读取 releases 所在卷剩余空间"
+    if [ "$AVAIL_BYTES" -lt "$RESERVE_BYTES" ]; then
+      die "磁盘剩余 ${AVAIL_BYTES}B 低于保留余量 ${RESERVE_BYTES}B，拒绝上传"
+    fi
+
+    # 单包上限：客户端声明了 --size 则先按声明预检；无论是否声明，流式写入都有硬上限。
+    EFFECTIVE_MAX="$MAX_BYTES"
+    if [ -n "$SIZE" ]; then
+      [[ "$SIZE" =~ ^[0-9]+$ ]] || die "--size 必须是非负整数（字节）"
+      [ "$SIZE" -le "$MAX_BYTES" ] || die "包大小 ${SIZE}B 超过单包上限 ${MAX_BYTES}B"
+      if [ "$SIZE" -gt $(( AVAIL_BYTES - RESERVE_BYTES )) ]; then
+        die "磁盘空间不足：声明 ${SIZE}B，可用 ${AVAIL_BYTES}B，需保留 ${RESERVE_BYTES}B"
+      fi
+      EFFECTIVE_MAX="$SIZE"
+    fi
+
     dest="$RELEASES/$NAME"
     tmp="$RELEASES/.upload-$$.$(date +%s).tmp"
     trap 'rm -f "$tmp"' EXIT
-    # stdin 落盘（二进制安全）
-    cat > "$tmp"
-    [ -s "$tmp" ] || die "上传内容为空"
+    # stdin 落盘（二进制安全）。最多写 EFFECTIVE_MAX+1 字节，超出即丢弃并拒绝，
+    # 不依赖客户端是否诚实声明 --size。
+    CAP=$(( EFFECTIVE_MAX + 1 ))
+    head -c "$CAP" > "$tmp"
+    GOT=$(stat -f %z "$tmp" 2>/dev/null || stat -c %s "$tmp" 2>/dev/null || echo 0)
+    if [ "$GOT" -gt "$EFFECTIVE_MAX" ]; then
+      rm -f "$tmp"
+      die "上传超过大小上限 ${EFFECTIVE_MAX}B（已接收 ${GOT}B），已丢弃"
+    fi
+    [ "$GOT" -gt 0 ] || die "上传内容为空"
     if [ -n "$SHA" ]; then
       actual="$(shasum -a 256 "$tmp" | awk '{print $1}')"
       if [ "$actual" != "$SHA" ]; then
