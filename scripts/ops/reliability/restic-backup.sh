@@ -29,21 +29,25 @@ log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG" >/dev/null; pri
 
 # --retry-lock 需 restic >= 0.16；旧版不识别该 flag，直接传会让 forget/init 失败，
 # 而失败常被 `|| true` 吞掉导致仓库无声膨胀。按本机版本条件启用。
-# 注意：版本串可能带 -dev/-rc 后缀（如 0.16.4-dev），不能直接 int() 整段，
-# 否则 ValueError 被 2>/dev/null 吞掉、静默禁用重试锁（回应 hbtykj 建议 5）。
+# 版本串可能带 -dev/-rc 后缀（如 0.16.4-dev），这里用 awk 取前导数字段比较，
+# 不依赖 python3：macOS 无 CLT 时 /usr/bin/python3 是桩程序，会让判定静默失效
+# （回应 hbtykj 二轮建议 7）。退出码：0=>=0.16，1=<0.16，2=无法解析。
 RESTIC_RETRY_LOCK=()
 if ! RESTIC_VER=$(restic version 2>/dev/null | awk '{print $2}'); then
   log "WARN 取不到 restic 版本，本次不启用 --retry-lock"
 else
-  VER_RC=0
-  python3 - "$RESTIC_VER" <<'PY' 2>/dev/null
-import re, sys
-m = re.match(r'^(\d+)\.(\d+)(?:\.(\d+))?', sys.argv[1])
-if not m:
-    sys.exit(2)  # 无法解析，交给外层记日志
-nums = [int(x or 0) for x in m.groups()]
-sys.exit(0 if nums >= [0, 16, 0] else 1)
-PY
+  printf '%s' "$RESTIC_VER" | awk '
+    {
+      if (match($0, /^[0-9]+\.[0-9]+(\.[0-9]+)?/)) {
+        v = substr($0, RSTART, RLENGTH)
+        split(v, a, ".")
+        maj = a[1] + 0
+        min = a[2] + 0
+        if (maj > 0 || (maj == 0 && min >= 16)) exit 0
+        exit 1
+      }
+      exit 2
+    }'
   VER_RC=$?
   if [ "$VER_RC" -eq 0 ]; then
     RESTIC_RETRY_LOCK=(--retry-lock 60s)
@@ -168,15 +172,25 @@ if [ -n "$QNAP_REPO" ] && [ -d "$QMP" ] \
   QNAP_INIT_OK=0
   QNAP_INIT_ERR=""
   # 目录存在不代表仓库完好：先用 cat config 验证可解密/可读（全版本支持，
-  # 不依赖 snapshots --latest，旧版 restic 也不会误判）；失败再尝试 init（含锁等待）。
-  if [ -d "$QNAP_REPO" ] \
-     && RESTIC_REPOSITORY="$QNAP_REPO" restic cat config >/dev/null 2>&1; then
-    QNAP_INIT_OK=1
-  elif RESTIC_REPOSITORY="$QNAP_REPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" init >>"$LOG" 2>&1; then
-    QNAP_INIT_OK=1
+  # 不依赖 snapshots --latest，旧版 restic 也不会误判）。
+  if [ -d "$QNAP_REPO" ]; then
+    if QNAP_CFG_ERR=$(RESTIC_REPOSITORY="$QNAP_REPO" restic cat config 2>&1); then
+      QNAP_INIT_OK=1
+    else
+      # 目录已存在但 cat config 失败：可能是 init 中断残骸、目录损坏、口令不符或
+      # 非 restic 仓。此时绝不能自动 init——那会新建一个空仓，随后备份“成功”，
+      # 旧增量历史却已被覆盖/孤立（回应 hbtykj 二轮建议 8）。只告警，交人工处置。
+      QNAP_INIT_ERR="仓库目录已存在但 cat config 失败（疑似损坏/非 restic 仓/口令不符），未自动 init，请人工检查: ${QNAP_CFG_ERR:-详见 $LOG}"
+      log "WARN QNAP $QNAP_INIT_ERR"
+    fi
   else
-    QNAP_INIT_ERR=$(RESTIC_REPOSITORY="$QNAP_REPO" restic cat config 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
-    log "WARN QNAP 仓库不可用（cat config/init 均失败）：${QNAP_INIT_ERR:-详见 $LOG}"
+    # 目录不存在：属于正常首次初始化，init 建仓（含锁等待）。
+    if RESTIC_REPOSITORY="$QNAP_REPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" init >>"$LOG" 2>&1; then
+      QNAP_INIT_OK=1
+    else
+      QNAP_INIT_ERR=$(RESTIC_REPOSITORY="$QNAP_REPO" restic cat config 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
+      log "WARN QNAP 首次 init 失败：${QNAP_INIT_ERR:-详见 $LOG}"
+    fi
   fi
 
   if [ "$QNAP_INIT_OK" = 1 ]; then

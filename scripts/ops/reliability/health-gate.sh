@@ -92,6 +92,11 @@ if [ -f "$BASE/.secrets/restic-pass" ]; then
   # unknown=未能判定；local-only=TC/QNAP 同场地双副本、无异地；air=air 异地仓新鲜；
   # none=有本地副本但当前无可用异地（或全部不可用）。
   OFFSITE_STATE="unknown"
+  # 上一轮异地状态：用于“仅在状态变化时告警”，避免同场地长期不变导致 warn_count
+  # 常年 ≥1、看板黄灯疲劳（回应 hbtykj 二轮建议 6）。
+  OFFSITE_PREV_FILE="$OPS/offsite-state.prev"
+  PREV_OFFSITE=""
+  [ -f "$OFFSITE_PREV_FILE" ] && PREV_OFFSITE=$(cat "$OFFSITE_PREV_FILE" 2>/dev/null || true)
 
   # QNAP 局域网 NAS（优先第二仓）：挂载由 qnap-mount.sh 自愈维护
   QNAPAGE=""
@@ -144,13 +149,27 @@ if [ -f "$BASE/.secrets/restic-pass" ]; then
 
   # 异地语义（回应 hbtykj 阻断）：TC 与 QNAP 同在 SITE_CIDR、同一物理场地，
   # 即使两仓都新鲜也只是“本地双副本”，并非异地；air 异地仓已删、云/离线异地
-  # 尚未建立，因此持续 WARN，避免门禁 PASS 掩盖“场地级全损无异地恢复点”。
-  if [ -n "${TCAGE}" ] && [ -n "${QNAPAGE}" ]; then
-    warn "TC 与 QNAP 同处 ${SITE_CIDR} 同一物理场地，仅为本地双副本、非异地；air 异地仓已删，云/离线异地未建立（场地级全损仍无异地恢复点）"
+  # 尚未建立。常态由 state.json 的 offsite 字段承载；WARN 只在异地状态“进入”
+  # 非健康态（或首次观测）时发一次，避免每 30 分钟重复、warn_count 常年≥1。
+  if [ -n "${TCAGE}" ] && [ -n "${QNAPAGE}" ] && [ "${OFFSITE_STATE}" != "air" ]; then
     OFFSITE_STATE="local-only"
   elif [ "${OFFSITE_STATE}" = "unknown" ] && { [ -n "${TCAGE}" ] || [ -n "${QNAPAGE}" ]; }; then
     # 仅有一个本地仓、且 air 未提供可用异地
     OFFSITE_STATE="none"
+  fi
+  if [ "${OFFSITE_STATE}" != "${PREV_OFFSITE:-}" ]; then
+    case "$OFFSITE_STATE" in
+      local-only)
+        warn "TC 与 QNAP 同处 ${SITE_CIDR} 同一物理场地，仅为本地双副本、非异地；air 异地仓已删，云/离线异地未建立（场地级全损仍无异地恢复点）"
+        ;;
+      none)
+        warn "当前无可用异地副本（offsite=none）：仅本地副本，场地级全损无异地恢复点"
+        ;;
+      air)
+        ok "异地副本恢复可用（air 新鲜）"
+        ;;
+    esac
+    printf '%s\n' "$OFFSITE_STATE" > "$OFFSITE_PREV_FILE" 2>/dev/null || true
   fi
 else
   bad "缺少 restic 密码文件 .secrets/restic-pass"
