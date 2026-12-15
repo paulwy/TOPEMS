@@ -498,21 +498,22 @@ else
             test -s \"\$STAGE/${web_name}/web/index.html\"
             TOPEMS_REPO='$PROD_REPO' bash '$PROD_REPO/scripts/release/publish-web.sh' \
               --prebuilt \"\$STAGE/${web_name}/web\" \
-              --sha '$MAIN_SHA' --keep 3
+              --sha '$MAIN_SHA' --keep 3 --via fastlane@air
             rm -rf \"\$STAGE\" /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
         web_cur="$(ssh -o BatchMode=yes "$PROD" "readlink '$PROD_REPO/dist/current' 2>/dev/null" 2>/dev/null || true)"
         if [ -n "$web_cur" ]; then
           printf '%s\n' "$MAIN_SHORT" > "$DIR/last_web_sha"
-          ssh -o BatchMode=yes "$PROD" "cd '$PROD_REPO' && bash scripts/ops/deploy-record.sh --kind web --target '$web_cur' --note '快车道自动发布（前端静态 ${MAIN_SHORT}）'" >/dev/null 2>&1 || true
+          # deploy-registry.tsv 与 RELEASES.md 由 publish-web.sh 统一写入（--via fastlane@air），此处不再重复登记
           log "前端静态已发布并校验：current → ${web_cur}"
         else
           log "警告：publish-web 成功但读不到 current 软链，保留现场待查"
           notify "前端发布后 current 读取异常，请检查 nginx 与发布日志"
         fi
       else
-        # publish-web 失败时已自动回滚 current；/tmp 暂存与包保留以便排查
-        log "警告：前端上传或 publish-web 失败（已自动回滚 current），保持上一版"
-        notify "前端发布失败，publish-web 已尝试回滚，请查 $LOG"
+        # 仅“线上核对/自证失败”时 publish-web 会自动回滚；若为写账等后置失败，current 可能已切换。
+        # /tmp 暂存与包保留以便排查。
+        log "警告：前端上传或 publish-web 失败（校验失败已自动回滚；否则 current 可能已切换），请查 $LOG"
+        notify "前端发布失败，请查 $LOG 与生产 current 指针"
       fi
       rm -rf "$web_dir" "$DIR/webpkg/${web_name}.tar.gz"
     fi
