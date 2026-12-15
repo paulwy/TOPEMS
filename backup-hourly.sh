@@ -50,13 +50,16 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
     exit 0
   fi
 fi
-trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
-
 TS="$(date +%Y%m%d-%H%M%S)"
 OUT="$BACKUP_DIR/${DB}-hourly-${TS}.dump"
 TMP="$OUT.partial"
 
-cleanup() { rm -f "$TMP" 2>/dev/null || true; }
+# 单一 EXIT trap：清理半成品并释放单实例锁。
+# 注意：bash 后设的 trap 会覆盖先设的，切勿把“释放锁”和“清临时文件”拆成两个 trap。
+cleanup() {
+  rm -f "${TMP:-}" 2>/dev/null || true
+  rmdir "$LOCK_DIR" 2>/dev/null || true
+}
 trap cleanup EXIT
 
 log "START $DB -> $(basename "$OUT")"
