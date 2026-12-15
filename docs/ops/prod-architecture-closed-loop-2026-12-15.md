@@ -1,8 +1,8 @@
 # TOPEMS 生产架构与协作闭环方案（xingzhai / air / NAS / WS 集群）
 
-> 版本：**v0.5 草案**（2026-12-15，P0-1/P0-3/P0-4 已执行；查明 fastlane 已承担 air 出包自动化；Q-1/Q-2/Q-3/Q-8 已答复）
-> 状态：🟡 待最终拍板；拍板后 P0 可立即执行
-> 证据基线：2026-12-15 16:40–17:15 本机/air 只读核查；命令见附录 A。
+> 版本：**v0.6 草案**（2026-12-15 晚：小时级 dump 上线、runner 审计、fastlane 两项对齐 PR、#1815 rebase；P0-1/P0-3/P0-4 已执行；Q-1/Q-2/Q-3/Q-8 已答复）
+> 状态：🟡 待最终拍板；代码类整改已以 PR 准备（#1816–#1820），合并、评审与窗口动作待指示
+> 证据基线：2026-12-15 16:40–18:05 本机/air/GitHub 只读核查；命令见附录 A。
 > 维护方式：**只追加、不抹历史**。每次细化更新 §0 变更记录、§3 状态、§10 路线图、§11 决策日志；被推翻的结论标 `~~删除线~~ + 已被 D-x 取代`，不要直接删。
 
 ---
@@ -25,6 +25,7 @@
 | v0.3 | 2026-12-15 | 执行 P0-1：`publish-web.sh --prebuilt` 正规化 16:37 裸包（sha `1d09197ac`），新 current `topems-web-1d09197ac-20261215-171547`，线上 index 逐字节一致，health 转 PASS（exit 0）；确认 `publish-web.sh` 不写 RELEASES.md，web 账本自动化列入 P0-2 | web-release.log、VERSION、health 实测 |
 | v0.4 | 2026-12-15 | 落地 P0-4：air→xingzhai 受限发布通道（`remote-release.sh` forced-command 白名单 + 专用密钥 + `air-release.sh` 客户端），ping/status/拒绝/上传/dry-run 实测通过；据 `release-role-split-2026-12-08.md` 修正为“air 出包、xingzhai 只安装”，新增 P0-6（air 出包/打包自动化缺口） | air 端到端 SSH 测试、`logs/remote-release.log` |
 | v0.5 | 2026-12-15 | 纠正 P0-6：air 已有常驻 `fastlane-release.sh`（300s）承担构建/冒烟/打包/上传/安装/迁移闸门，17:19 包即其发布；P0-3 执行（air 生产 DSN/JWT 封存）；记录 fastlane 运行副本漂移、全权限 SSH、web 裸 `ln` 风险，转 P1-10；核查备份为每日 03:00 dump（144MB）+ACASIS+restic、`archive_mode=off` | air launchd/status/log、`~/.topems-secrets/`、xingzhai backups/PG 参数 |
+| v0.6 | 2026-12-15 | ① 小时级 pg_dump 过渡备份上线（#1817，launchd 每小时 :17、留 24 份，首份 145M/13s）；② runner 只读审计（#1818：33 台 online/busy 但 in_progress 仅 4、queued 19，WIN/WS03/07/10 分组与 tail 标签缺口）；③ fastlane REPO 解析兼容仓库内/部署副本（#1819）；④ fastlane 前端改走 `publish-web.sh --prebuilt`（#1820：锁/nginx/逐字节校验/自动回滚/VERSION/自证）；⑤ #1815 rebase 到最新 main（`fb8d839d24`，无冲突）后重跑 CI；⑥ 判定 #1815 db-tests 红为 runner pgvector 容器初始化失败、#1819 OpenAPI 红为 TLS 中断/`not our ref` 抖动，均非代码问题 | launchd/hourly.log、`gh actions`、PR checks、rebase 实测 |
 
 ---
 
@@ -58,7 +59,8 @@
                            └─ proxy_pass 127.0.0.1:8099（com.topems.server, pid 60616）
           PostgreSQL（topems_prod，本地 /tmp socket，archive_mode=off）
           Redis / 其他模块（按需）
-          备份：每日 03:00 pg_dump → 本地 backups/ + TC ACASIS 归档
+          备份：每日 03:00 pg_dump（留 7）+ 每小时 :17 增量 dump（留 24，#1817）
+                → 本地 backups/、backups-hourly/ + TC ACASIS 归档
                 restic → TC 主仓 + QNAP（192.168.110.41, share/home）
           launchd：server/nginx/cloudflared/health/restic/qnap-mount/patrol/git-mirror…
 
@@ -68,21 +70,23 @@
      持有 .env / .env.production（含生产 DSN/JWT）
      restic 第二仓已删；salvage 分支仅本地
 
-   WS 自托管 runner（GitHub paulwy/TOPEMS）
-     33 注册：29 online / 4 offline（ws03-01..04）
-     标签：self-hosted,Linux,X64,topems-ci,lane-1/2,heavy,io,tail
-     注：无 ws04 命名，仅有 topems-win-04（是否即 WS04 待确认 Q-5）
+   WS 自托管 runner（GitHub paulwy/TOPEMS，2026-12-15 晚审计）
+     33 台均 online 且 busy=true，但 in_progress run 仅 4、queued 19（Rust Tests 排队约 5.7–6.3h）
+     分组：WIN 系列 9（win-01..07/10/11，疑似 WS04/其 VM）、WS03×4、WS07×4、WS10×16
+     标签：io 33、heavy 27、lane-1/2 各 26、tail 仅 7（win-01/02/03/10/11、ws10-01/02）
+     注：无 ws04 命名，仅有 topems-win-04（是否即 WS04、win 系列是裸机还是 VM 待确认 Q-5）；
+         明细与只读处置步骤见 docs/audit/2026-12/runner-topology-2026-12-15.md（#1818）
 ```
 
 ### 2.1 机器角色与健康
 
 | 机器 | 名义角色 | 实测状态 | 主要问题 |
 |---|---|---|---|
-| xingzhai | 生产 + 发布 + 开发 + 评审 + 备份编排 | server/nginx/cloudflared 运行；内存空闲约 76%、load≈2.3；数据卷可用约 66G | health 最近 exit=1（web VERSION）；单机 SPOF；macOS 防火墙关闭 |
+| xingzhai | 生产 + 发布 + 开发 + 评审 + 备份编排 | server/nginx/cloudflared 运行；内存空闲约 76%、load≈2.3；数据卷可用约 66G；17:15 web 补登记后 health PASS；小时备份已上线 | 单机 SPOF；macOS 防火墙关闭；WAL/PITR 未开 |
 | air | 开发主力（用户口径） | 可达；数据卷 177G 已用/253G 可用；无生产入口 | 持生产密钥；“air 发布”旧链路已废弃；restic 仓已删 |
 | QNAP | 备份（NAS） | 已挂载、restic 首备成功、`check --read-data-subset=10%` 无错 | 同址、共享账号 share、私有 home、无不可变/异地 |
 | TC/ACASIS | 本地外接归档 | dump 每日 03:00 归档（旧文档记录系统域 daemon） | 需复核当前归档与卷健康 |
-| WS03/07/10（+WS04?） | CI runner + 开发 | WS07×4、WS10×16 online；WS03×4 offline 且 busy=true | 僵死注册、busy 与在跑 run 数不匹配、与开发混用 |
+| WS03/07/10（+WS04?） | CI runner + 开发 | 审计时 33 台均 online/busy；真实在跑仅 4、排队 19；tail 标签仅 7 台 | busy 与 job 数不匹配、标签分布不均、与开发混用；处置 SOP 见 #1818 |
 
 ### 2.2 GitHub 与发布治理
 
@@ -113,9 +117,9 @@
 |---|---|---|---|
 | 代码交付（开发→CI→评审→合并） | 🟢 基本闭合 | main 保护、1 审批、ci-fast、dismiss stale；PR 列表正常 | “非作者/最后推送者评审”是人工策略，GitHub 不能原生禁止最后推送者审批；仅 ci-fast 为必需，重型/安全门禁是否必需待明确（Q-7） |
 | 发布上线（合并→生产→验证→回滚） | 🔴 半闭合 | 发布锁、探针、RELEASES、`bin/*.prev` 回滚锚点；16:36 server 发布探针 BFF=200/nginx=200 | 16:37 web 被裸切、缺 VERSION、无日志/账本；web 不入 RELEASES；k8s 双轨未决策（Q-2 已答：www=生产，测试另立） |
-| 数据备份与恢复 | 🟡 备份闭合、恢复未闭合 | QNAP+TC+每日 dump；QNAP 快照 `a187e131`、校验通过；12-01 手动恢复一次（835 迁移/1381 表） | `archive_mode=off`（无 PITR，RPO≈24h）；演练无定时、只验库；QNAP 同址/非不可变；无第三异地；密码保管待确认 |
+| 数据备份与恢复 | 🟡 备份更密、恢复未闭合 | QNAP+TC+每日 dump；**小时级 dump 已上线（#1817，RPO≈1h）**；QNAP 快照 `a187e131`、校验通过；12-01 手动恢复一次（835 迁移/1381 表） | `archive_mode=off`（无 PITR，目标 RPO≤15min 仍需 WAL 重启窗口）；小时 dump 尚未同步 QNAP/TC、保留仅 24h；演练无定时、只验库；QNAP 同址/非不可变；无第三异地；密码保管待确认 |
 | 监控告警与容量 | 🔴 未闭合 | health 定时跑、能发现 web 红项；磁盘 66G | 失败仅本机 `osascript`；`.secrets/ops-alert.env` 缺失（仅 `.example`）；无远程触达；无容量趋势告警 |
-| CI 算力（runner） | 🟡 部分闭合 | 29 online，标签完整（lane/heavy/io/tail） | WS03 离线僵死；WS04 身份不明；online 全 busy 但 in_progress run=4，需按 job 对账；runner 与开发混用、fork PR 安全待确认 |
+| CI 算力（runner） | 🟡 部分闭合 | 33 台 online/busy；标签 io/heavy/lane 较全；#1818 完成只读拓扑审计 | 真实 in_progress 仅 4、queued 19（排队 5.7–6.3h）；tail 仅 7 台；WS04 身份/win 系列形态不明（Q-5）；runner 与开发混用、fork PR 安全待确认 |
 | 身份/密钥/网络 | 🔴 有缺口 | paulwy/topmap163 分离、SSH 通道正常 | air 持生产 DSN/JWT 与 restart 脚本；QNAP 共享账号；Mac 防火墙关闭、nginx 监听 `*:80/443`，需确认源站不被直连；仓库 public/private 旧决策悬置（Q-6） |
 
 ---
@@ -142,7 +146,7 @@
 1. web 只允许 `scripts/release/publish-web.sh`（写 `web/VERSION`、切 `dist/current`、写日志与 RELEASES、reload、线上逐字节校验）；server 只允许 `build-release.sh` + `install-release.sh` + `restart-prod.sh`（发布锁、探针、回滚锚点）。
 2. 禁止手工 `ln -sfn dist/current`。`verify-web-release.sh` 维持“指针→目录→VERSION(name/sha)→发布日志→index.html”五环校验；health 每 30 分钟检查，FAIL 即告警。
 3. **server 与 web 都必须写 `releases/RELEASES.md`**（当前 web 条目为 0）。字段至少：时间、commit、包名/sha256、探针结果、回滚锚点、操作来源（脚本/触发方）。
-4. 发布从**干净 main 检出 + 固定 commit** 构建；优先用隔离 worktree（`~/TOPEMS-wt/release-*`），避免主工作区 30 个未提交 WIP 混入；发布窗口避开生产库压测/迁移（本次 pre-push 被 `bench_wms` 行锁阻塞即为例证）。
+4. 发布从**干净 main 检出 + 固定 commit** 构建；优先用隔离 worktree（`~/TOPEMS-wt/release-*`），避免主工作区 37 个未提交 WIP 混入（2026-12-15 晚计数，随提交变动）；发布窗口避开生产库压测/迁移（本次 pre-push 被 `bench_wms` 行锁阻塞即为例证）。
 5. 迁移仍走既有迁移链：**生产禁 `sqlx migrate run`**，先 `pg_dump`、按链执行、`validate.sh` 通过后再启动新二进制。
 
 ### 5.2 Q-8 处置：16:37 web 裸切换（建议“补登记”而非回滚）
@@ -191,9 +195,9 @@
 
 - air 常驻 `scripts/release/fastlane-release.sh`（launchd `com.topems.release-fastlane`，300s 一轮，未暂停）：从 origin/main 建独立 worktree、`cargo build --release`、空库启动冒烟、写 `built_by=fastlane@air` 的 VERSION、sha256、scp 到 xingzhai 并调 `install-release.sh`；自带发布锁/限速/合批/黑名单/非破坏性迁移自动应用/前端构建。17:19 的 `438bd0402` 包即由它发布（构建约 408s）。
 - 因此 **P0-6“补打包脚本”不成立**：出包/打包/上传/安装编排已在运行。剩余是“规范对齐”，见 P1-10。
-- **运行副本漂移（待修）**：launchd 实际执行 `~/topems-release/bin/fastlane-release.sh`（`c38c9ea8dc47`），与仓库 `scripts/release/fastlane-release.sh`（`1b04a2de7bc3`）仅差 1 行——运行副本把 `REPO` 硬编码为 `/Users/air/TOPEMS`；仓库版用 `$(cd "$SELF_DIR/../.." && pwd)`，在“复制到 `~/topems-release/bin` 运行”时会错误解析到 home。应改为“`TOPEMS_REPO` 环境变量/固定默认 + 仓库内自动探测”，并让部署副本由仓库生成（P1-10）。
+- **运行副本漂移（代码已修，待合并同步）**：launchd 实际执行 `~/topems-release/bin/fastlane-release.sh`（`c38c9ea8dc47`），与仓库版仅差 1 行——运行副本把 `REPO` 硬编码为 `/Users/air/TOPEMS`；仓库版用 `$(cd "$SELF_DIR/../.." && pwd)`，在“复制到 `~/topems-release/bin` 运行”时会错误解析到 home。**已由 #1819 改为 `TOPEMS_REPO` > 上两级存在 `.git` 则自动探测 > `$HOME/TOPEMS`，仓库内与部署副本两种布局均验证通过**；合并后需按 release-fastlane 文档同步不可变运行副本（`chflags uchg`），并让部署副本由仓库生成（P1-10）。
 - **与受限通道的关系**：fastlane 现用全权限 `topems-prod` SSH 做读账本、迁移、web 切换、deploy-record、清理等；P0-4 的 forced-command 通道目前只覆盖 server 的 `upload/install`。要把自动化也收进受限通道，需按“server 安装 / 迁移 / web 发布 / 记录”拆分授权，而不是给一个万能 shell（P1-10）。
-- **前端风险**：fastlane 第 10 步仍用裸 `tar xzf + ln -sfn current` 切 web，绕过 `publish-web.sh`（无 VERSION/日志/账本），与 16:37 事故同型；应改为调用 `publish-web.sh --prebuilt`（与 P0-2 合并解决，P1-10）。
+- **前端风险（代码已修，待合并同步）**：fastlane 第 10 步原在生产端裸 `tar xzf + ln -sfn current` 并以 `curl https://localhost/` 判活，绕过 `publish-web.sh`（无锁/VERSION/日志/逐字节校验/自动回滚），与 16:37 事故同型。**已由 #1820 改为：air 构建打包后上传，生产端解到 `/tmp` 暂存并调用 `publish-web.sh --prebuilt --sha <full> --keep 3`，成功后 readlink 取真实目录名写 `last_web_sha` 与 deploy-record；失败自动回滚并保留现场告警**。已核实生产 `publish-web.sh` 17:15 成功、外网 200 且 index 一致、air→prod 以 xingzhai 登录可 reload nginx。合并同步后在发布窗口观察下一次前端发布；`TOPEMS_FASTLANE_WEB=0` 可紧急关闭前端自动发布。
 - **P0-3 已执行（2026-12-15，可逆）**：air `.env.production`（生产 DSN/JWT）与 `.env.production.bak-2026-11-24` 已封存到 `~/.topems-secrets/air-prod-env-20261215/`（目录 700、文件 600）；仓库内仅剩非密模板 `config/env/.env.production.template`，开发用 `.env` 未动，fastlane 不读 `.env.production`。在仓库与常见 config 备份目录未发现额外明文副本（find 深度有限，建议后续全量扫一次）。**JWT/DB 密码轮换需在发布窗口协调（轮换会使现有会话/连接失效），本次未做。**
 - 可选加固：authorized_keys 增加 `from="100.77.157.1"` 源限制、部署密钥加 passphrase + ssh-agent、定期轮换；未来若要 CI 出包，正解是 macOS arm64 runner（现有 WS 为 Linux/Windows）。
 
@@ -225,7 +229,7 @@
 
 **建议目标：RPO ≤ 15 分钟，RTO ≤ 2 小时；月度恢复演练、季度整机重建演练。**
 
-- **过渡（无重启、低风险，可先做）**：pg_dump 由每日 03:00 提频到每 1–2 小时（单份约 150MB、耗时约 10–20s），保留 7 天/4 周；dump 同步到 QNAP/TC。
+- **过渡（已落地，#1817）**：`backup-hourly.sh` 每小时 :17 执行（launchd `com.topems.backup-hourly`，RunAtLoad=false），peer socket、custom 格式、`.partial`+`pg_restore --list` 校验、1MiB 下限、单实例锁、独立 `~/topems/backups-hourly/`、保留 24 份、磁盘 <5G 跳过；首份 145M/13s。**待办**：小时 dump 同步到 QNAP/TC、保留策略从 24h 延长到 7 天/4 周（需评估磁盘）。
 - **目标（需 PG 重启窗口）**：开启 WAL 归档（当前 `archive_mode=off`、`wal_level=replica` 已满足后者）：
   - `archive_command` 先归档到本地 `backups/wal/`（`test ! -f ... && cp`，快速失败、不阻塞），再由独立 launchd 增量复制到 QNAP；
   - 每日基础 dump + WAL 实现 PITR；归档失败/磁盘不足必须告警（PG 归档堆积会阻塞写入）；
@@ -249,9 +253,9 @@
 
 ## 8. Runner 集群治理（P1/P2）
 
-1. 清理 WS03：4 台 offline 且 busy=true，注销僵死注册或在 WS03 重启 runner，核对标签/版本。
-2. 确认 WS04：GitHub 仅有 `topems-win-04`，确认是否即用户所说“WS04 负责光纤组网”的机器（Q-5）。
-3. busy 对账：29 台 online 全 busy 但 in_progress run=4，按 `actions/jobs` 排查卡死 job/僵尸进程，固化清理 SOP 与超时。
+1. WS03/僵死注册：2026-12-15 晚审计时 33 台均 online（早期 WS03 offline 已恢复）；若再出现 offline+busy，按 #1818 报告在对应 Windows 机重启 runner 或注销注册，核对标签/版本。
+2. 确认 WS04：GitHub 仅有 `topems-win-04`，确认是否即用户所说“WS04 负责光纤组网”的机器，以及 win-01..11 是裸机还是 VM（Q-5）。
+3. busy 对账（#1818）：33 台 online/busy 但 in_progress 仅 4、queued 19（Rust Tests 排队 5.7–6.3h）；按报告在 Windows 侧只读核对、重启释放、cancel 重跑，固化清理 SOP 与超时；`tail` 标签仅 7 台（win-01/02/03/10/11、ws10-01/02），评估是否扩到 WS10/WS03。
 4. 资源隔离：runner 与开发混用，设 CPU/内存/磁盘/并发上限、工作目录定期回收（复用 `worktree-reaper.sh`）；重型任务走 heavy/io/tail 标签。
 5. 安全：确认 fork PR 无审批不触发自托管 runner；runner 不存生产密钥，作业用短期 token。
 6. 光纤网络：记录 WS04/03/07/10 拓扑、带宽、交换机/光模块单点。
@@ -281,20 +285,20 @@
 | P0-6 | P0 | air 出包/打包自动化 | 🟢 | fastlane 常驻自动构建/冒烟/打包/上传/安装，包内 `built_by=fastlane@air`、sha256、账本齐全 | 2026-12-15 核查确认，见 §5.3；规范对齐转 P1-10 |
 | P0-5 | P0 | 源站不被直连 + 开启防火墙 | 🔴 | 外网直连真实 IP:80/443 失败；仅 CF 回源可达 | 路由器 + macOS 防火墙 |
 | P1-1 | P1 | 远程告警（health/备份/容量/WAL） | 🔴 | 测试失败能在手机收到；`ops-alert.env` 600 不入库 | 渠道 Q-9 |
-| P1-2 | P1 | RPO 提频：dump 1h 过渡 + WAL 归档/PITR | ⚪ | 按 D-4 目标落地；WAL 归档与恢复实测通过 | 现状：每日 03:00 pg_dump（144MB，本地+ACASIS+restic），RPO≈24h；`archive_mode=off`、`wal_level=replica`，开 WAL 需 PG 重启窗口 |
+| P1-2 | P1 | RPO 提频：dump 1h 过渡 + WAL 归档/PITR | 🟡 | 小时 dump 已上线并首跑成功；WAL 归档与恢复实测通过 | 小时级见 #1817（:17、留 24 份、独立目录）；每日 03:00 dump（144MB，本地+ACASIS+restic）保留；`archive_mode=off`、`wal_level=replica`，开 WAL/PITR 需 PG 重启窗口；小时 dump 同步 QNAP/TC 与延长保留待办 |
 | P1-3 | P1 | QNAP 专用账号/独立共享/不可变 + 第三异地 | 🔴 | 专用账号仅能写备份；异地副本可恢复；勒索模拟不影响备份 | Q-4 |
 | P1-4 | P1 | 恢复演练定时化 + 应用级恢复 | 🔴 | 月度自动演练成功（库+登录+接口+文件）；报告入档 | 现有 restore-drill.sh 仅手动 |
 | P1-5 | P1 | 整机重建 runbook + 一次演练 | 🔴 | 新机按文档在 RTO 内恢复并切流 | backup-config.sh 已打包配置 |
-| P1-6 | P1 | runner 清理与对账（WS03/WS04/busy） | 🔴 | 无离线僵死；busy 与 job 一致；WS04 身份与拓扑文档化 | Q-5 |
+| P1-6 | P1 | runner 清理与对账（WS03/WS04/busy） | 🟡 | 无离线僵死；busy 与 job 一致；WS04 身份与拓扑文档化 | 只读审计已完成（#1818，`docs/audit/2026-12/runner-topology-2026-12-15.md`）；Windows 侧重启/取消重跑与 Q-5 现场确认待执行 |
 | P1-7 | P1 | runner/开发资源隔离与 fork 安全 | 🔴 | 并发/磁盘上限生效；fork PR 不触发自托管；工作目录自动回收 | 复用 worktree-reaper.sh |
 | P1-8 | P1 | 生产/测试环境分离（staging：端口/库/Redis/域名） | ⚪ | 其他机器经 Tailscale/LAN 访问 staging；与 prod 数据隔离；可一键重置 | Q-2 已答，待确认域名/访问方式 |
 | P1-9 | P1 | k8s 双轨去留 | ⚪ | Q-2 衍生决策；正式运行或停用标注 | 当前无 kubeconfig、最近 skipped |
-| P1-10 | P1 | fastlane 规范对齐：运行副本漂移、受限通道拆分、web 走 publish-web、迁移自动应用策略 | 🟡 | 部署副本由仓库生成且 sha 一致；server/web/迁移/记录各走最小授权；web 切换有 VERSION/账本；迁移策略经 Q-11 确认 | 2026-12-15 核查，见 §5.3；活跃发布链路，改动需 PR+评审+窗口，不直接改运行副本 |
+| P1-10 | P1 | fastlane 规范对齐：运行副本漂移、受限通道拆分、web 走 publish-web、迁移自动应用策略 | 🟡 | 部署副本由仓库生成且 sha 一致；server/web/迁移/记录各走最小授权；web 切换有 VERSION/账本；迁移策略经 Q-11 确认 | REPO 解析 #1819、web 走 publish-web #1820 已开 PR（待评审/合并/同步不可变副本）；剩余：迁移/web/记录/清理按最小授权拆分 forced-command（需窗口+密钥轮换）、非破坏性迁移自动应用策略（Q-11）；活跃发布链路，不直接改运行副本 |
 | P2-1 | P2 | 关键门禁设为 main 必需 | ⚪ | db-tests/gitleaks/migration 等必需且 CI 全绿 | 评估历史红灯与迁移窗口 |
 | P2-2 | P2 | 仓库 public/private 决策 | ⚪ | Q-6 拍板并执行 | 12-05 暂缓项 |
 | P2-3 | P2 | 备份状态文案/阈值校准 | 🔴 | “dump 12h”等文案与实际阈值一致 | ops/backup-state.json |
 | P2-4 | P2 | 评审回避与 CODEOWNERS 固化 | 🟡 | 保护含 code-owner review；文档写明非作者/最后推送者评审 | 确认 code-owner 强制是否开启 |
-| P2-5 | P2 | 清理本机 30 个未提交 WIP 与 #1815 收尾 | 🟡 | WIP 分类提交/暂存/丢弃；#1815 经非作者评审后合并 | 当前分支 ops/qnap-offsite-backup-20261215 |
+| P2-5 | P2 | 清理本机 37 个未提交 WIP 与 #1815 收尾 | 🟡 | WIP 分类提交/暂存/丢弃；#1815 经非作者评审后合并 | #1815 已 rebase 到 main（`fb8d839d24`，无冲突，脚本语法通过）并重跑 CI；主工作区仍在该分支且有 37 个未提交 WIP，rebase 在独立 detached worktree 完成、未动工作区；db-tests 红为 runner 容器初始化失败 |
 | P2-6 | P2 | 更正 deploy-prod.sh 过时的“air 出包”注释 | 🔴 | 注释指向现行 xingzhai 构建/安装与本文档 | 低风险文档修正 |
 
 ---
@@ -316,7 +320,7 @@
 - **Q-7 哪些 CI 门禁是合并必需**：仅 `ci-fast` 还是加入 db-tests/gitleaks/migration 等；注意 `enforce_admins=true`。
 - **Q-9 远程告警渠道**：Bark / 飞书机器人 / Server 酱 / 邮件；告警接收人。
 - **Q-10 staging 访问方式**：Tailscale/LAN 直连端口，还是 `test.topmap.net` + Cloudflare Access；是否需要从 prod 脱敏导数据。
-- **Q-11 发布触发细节**：air 发起用 forced-command SSH 密钥（推荐）还是 GitHub Actions 手动触发；发布是否需要双人确认。
+- **Q-11 发布触发细节**：air 发起用 forced-command SSH 密钥（推荐）还是 GitHub Actions 手动触发；发布是否需要双人确认。**2026-12-15 晚补充**：fastlane 现会自动应用“非破坏性迁移”，是否保留自动应用、还是改为双人确认/迁移窗口，需拍板；web 发布已在 #1820 对齐 `publish-web.sh`。
 
 ### 11.3 建议决策（确认后转正式 D-x）
 
@@ -338,6 +342,7 @@
 - 2026-12-15 v0.1：首版。证据来自 `gh api`、`launchctl`、`nginx -T`、cloudflared 配置、`ops/backup-state.json`、health 日志、RELEASES、旧文档。
 - 2026-12-15 v0.2：补充 `release-pipeline.md` 废弃声明、`deploy-prod.sh` 旧注释、16:37 取证（dist 时间戳/web-release.log/release-ledger/history）、Q-1/Q-2/Q-3/Q-8 结论、D-9/D-10 与 P0/P1 路线项。
 - 2026-12-15 v0.5：核查 air fastlane 常驻发布（纠正 P0-6）、执行 P0-3 凭据封存、记录运行副本漂移与 web 裸切换风险（P1-10）、备份/RPO 现状（每日 dump、archive off）。
+- 2026-12-15 v0.6：小时级 dump 上线（#1817）；runner 只读审计（#1818）；fastlane REPO 解析（#1819）与 web 走 publish-web（#1820）；#1815 rebase 到 main 并重跑 CI；判定 db-tests/OpenAPI 红为基础设施抖动。待办：WAL 窗口、Q-4/5/6/7/9/10/11、fastlane 通道拆分与迁移策略、小时 dump 异地同步与保留延长。
 
 ---
 
