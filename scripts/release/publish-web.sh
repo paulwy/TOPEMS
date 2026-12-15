@@ -45,6 +45,11 @@ PREBUILT=""
 SHA=""
 VIA="publish-web"
 TS="$(date +%Y%m%d-%H%M%S)"
+# 脚本能力版本：fastlane 远程预检据此判断生产工作树里的 publish-web.sh 是否足够新。
+PUBLISH_WEB_VERSION="1.1.0"
+SELF_CHECK=0
+MIN_VERSION=""
+EXPECT_SHA=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -57,10 +62,48 @@ while [ $# -gt 0 ]; do
     --skip-verify) DO_VERIFY=0; shift ;;
     --allow-non-main) ALLOW_NONMAIN=1; shift ;;
     --via) VIA="${2:-}"; shift 2 ;;
+    --version) echo "publish-web $PUBLISH_WEB_VERSION"; exit 0 ;;
+    --self-check) SELF_CHECK=1; shift ;;
+    --min-version) MIN_VERSION="${2:-}"; shift 2 ;;
+    --expect-sha256) EXPECT_SHA="${2:-}"; shift 2 ;;
     -h|--help) sed -n '1,30p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
+
+# ── 远程预检（fastlane 调用）：不执行真实发布，只验证脚本版本/能力/完整性 ──
+if [ "$SELF_CHECK" = "1" ]; then
+  CAPS="--prebuilt --sha --keep --via"
+  MISSING=""
+  for c in $CAPS; do
+    if ! grep -q -- "$c)" "$0"; then MISSING="$MISSING $c"; fi
+  done
+  if [ -n "$MIN_VERSION" ]; then
+    if ! python3 - "$PUBLISH_WEB_VERSION" "$MIN_VERSION" <<'PY'
+import sys
+def v(s):
+    return tuple(int(x) for x in (s.split(".") + ["0", "0"])[:3] if x.isdigit())
+sys.exit(0 if v(sys.argv[1]) >= v(sys.argv[2]) else 1)
+PY
+    then
+      echo "self-check FAIL: version $PUBLISH_WEB_VERSION < required $MIN_VERSION" >&2
+      exit 1
+    fi
+  fi
+  if [ -n "$EXPECT_SHA" ]; then
+    ACTUAL_SHA="$(shasum -a 256 "$0" | awk '{print $1}')"
+    if [ "$ACTUAL_SHA" != "$EXPECT_SHA" ]; then
+      echo "self-check FAIL: sha256 mismatch actual=$ACTUAL_SHA expected=$EXPECT_SHA" >&2
+      exit 1
+    fi
+  fi
+  if [ -n "$MISSING" ]; then
+    echo "self-check FAIL: 缺少参数支持:$MISSING" >&2
+    exit 1
+  fi
+  echo "self-check OK version=$PUBLISH_WEB_VERSION caps=$CAPS sha256=$(shasum -a 256 "$0" | cut -c1-12)"
+  exit 0
+fi
 
 case "$KEEP" in ''|*[!0-9]*) echo "--keep 必须是正整数" >&2; exit 2 ;; esac
 [ "$KEEP" -ge 1 ] || { echo "--keep 至少为 1" >&2; exit 2; }

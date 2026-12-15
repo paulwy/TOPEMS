@@ -464,6 +464,24 @@ if [ -n "$prod_after" ] && [ "$prod_after" != "$MAIN_SHORT" ]; then
   notify "生产版本与本轮目标不一致：${prod_after}（目标 ${MAIN_SHORT}），请检查是否有并行发布"
 fi
 
+# 生产端 publish-web.sh 预检：存在、版本/能力满足，可选精确 sha 钉版。
+# 失败只跳过前端（后端已发布），不中断整条 fastlane。
+web_preflight() {
+  local remote="$PROD_REPO/scripts/release/publish-web.sh"
+  local min="${MIN_PUBLISH_WEB_VERSION:-1.1.0}"
+  local cmd="test -f '$remote' && bash -n '$remote' && '$remote' --self-check --min-version '$min'"
+  if [ -n "${PROD_PUBLISH_WEB_EXPECT_SHA256:-}" ]; then
+    cmd="$cmd --expect-sha256 '${PROD_PUBLISH_WEB_EXPECT_SHA256}'"
+  fi
+  local out
+  if ! out="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" "$cmd" 2>&1)"; then
+    log "生产 publish-web.sh 预检失败：$out"
+    return 1
+  fi
+  log "生产 publish-web.sh 预检通过：$out"
+  return 0
+}
+
 # ---------- 10 前端静态（仅当 web 相关路径有变更，失败不影响后端）----------
 stage "10/10 前端静态"
 if [ "$WEB_ENABLED" != "1" ]; then
@@ -482,8 +500,12 @@ else
   if [ "$web_needed" = "0" ]; then
     log "前端静态：自 ${last_web} 起无 web 相关变更，跳过"
   else
-    log "前端静态：开始构建（pnpm --filter topems-portal build）"
-    if ! ( cd "$WT" && pnpm install --frozen-lockfile --prefer-offline ) >>"$LOG" 2>&1; then
+    # 先远程预检生产工作树里的 publish-web.sh，避免脚本缺失/过旧/被本地改坏时
+    # 上传构建产物后才失败（#1820 评审阻断）。预检失败仅跳过前端，不影响后端。
+    if ! web_preflight; then
+      log "警告：生产 publish-web.sh 预检未通过，跳过前端构建与发布（后端不受影响）"
+      notify "前端发布跳过：生产 publish-web.sh 版本/完整性不满足，请先更新生产工作树"
+    elif ! ( cd "$WT" && pnpm install --frozen-lockfile --prefer-offline ) >>"$LOG" 2>&1; then
       log "警告：pnpm install 失败，跳过前端（后端已发布）"
     elif ! ( cd "$WT" && pnpm --filter topems-portal build ) >>"$LOG" 2>&1 || [ ! -f "$WT/apps/web/dist/index.html" ]; then
       log "警告：前端构建失败，current 保持上一版（后端已发布）"
