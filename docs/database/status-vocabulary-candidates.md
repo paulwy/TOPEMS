@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-15T12:19:01.589Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-15T13:27:23.165Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,7 +8,7 @@
 
 ## 汇总
 
-- 前端：41 个域、527 个不同值
+- 前端：41 个域、524 个不同值
 - 后端：29 个服务、705 个不同值
 - 代码用到但库内无任何约束覆盖的值：869 个（前端+后端合计）
 
@@ -44,7 +44,7 @@
 | pdm | 16 | 51 | 12 |
 | pm | 21 | 79 | 20 |
 | qms | 28 | 131 | 13 |
-| rd | 8 | 13 | 3 |
+| rd | 5 | 8 | 3 |
 | report | 3 | 7 | 3（2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。） |
 | scm | 30 | 145 | 19 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
@@ -174,7 +174,7 @@ completed(19)、cancelled(19)、in_progress(17)、closed(14)、open(7)、verifie
 
 ### rd
 
-**completed**(4)、success(2)、running(2)、closed(1)、**draft**(1)、**approved**(1)、failed(1)、passed(1)
+**completed**(4)、closed(1)、**draft**(1)、**approved**(1)、passed(1)
 
 ### report
 
