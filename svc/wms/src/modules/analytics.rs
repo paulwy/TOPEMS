@@ -1309,7 +1309,7 @@ pub async fn get_inventory_distribution(
         }
     };
     let locale = Locale::from_headers(&headers).as_sql();
-    let rows: Vec<(String, Option<String>, Option<f64>, Option<i64>)> = sqlx::query_as(
+    let rows: Vec<(String, Option<String>, Option<f64>, Option<i64>)> = match sqlx::query_as(
         "SELECT i.warehouse_id::text as warehouse_id,
                 CASE WHEN $1 = 'en' THEN COALESCE(w.warehouse_name_en, w.warehouse_name) ELSE w.warehouse_name END as warehouse_name,
                 COALESCE(SUM(i.quantity), 0) as quantity,
@@ -1325,10 +1325,13 @@ pub async fn get_inventory_distribution(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "rows 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("rows 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("rows 查询失败".to_string()));
+        }
+    };
 
     let items: Vec<InventoryDistributionItem> = rows
         .into_iter()
@@ -1394,7 +1397,7 @@ pub async fn get_inventory_types(
         }
     };
 
-    let rows: Vec<(Option<String>, Option<f64>)> = sqlx::query_as(
+    let rows: Vec<(Option<String>, Option<f64>)> = match sqlx::query_as(
         "SELECT COALESCE(material_type, '未分类') as material_type, 
                 COALESCE(SUM(quantity), 0)::float8 as quantity
          FROM wms.inventory
@@ -1406,10 +1409,13 @@ pub async fn get_inventory_types(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "rows 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("rows 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("rows 查询失败".to_string()));
+        }
+    };
 
     let items: Vec<InventoryTypeItem> = rows
         .into_iter()
@@ -1466,7 +1472,7 @@ pub async fn get_daily_trend(
         }
     };
 
-    let rows: Vec<(Option<String>, Option<i64>, Option<i64>)> = sqlx::query_as(
+    let rows: Vec<(Option<String>, Option<i64>, Option<i64>)> = match sqlx::query_as(
         "SELECT 
             dates.date::text as date,
             COALESCE(inbound.count, 0) as inbound,
@@ -1491,10 +1497,13 @@ pub async fn get_daily_trend(
     .bind(tenant)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "rows 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("rows 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("rows 查询失败".to_string()));
+        }
+    };
 
     let items: Vec<DailyTrendItem> = rows
         .into_iter()
