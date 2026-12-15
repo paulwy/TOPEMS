@@ -2500,6 +2500,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # 同时最多 2 个 shard 在跑：6 个 shard 全开时单个 PR 就吃掉 6 个 io 槽，
+      # 多 PR 并发时直接把 io 池打满。取 2 是吞吐与延迟的折中。
+      max-parallel: 2
       matrix:
         include:
           - name: unit
