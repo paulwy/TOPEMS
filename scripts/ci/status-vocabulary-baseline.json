@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T16:27:46.214Z",
+  "generated_at": "2026-12-15T17:36:33.501Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -6154,7 +6154,7 @@
     },
     "erp": {
       "value_count": 62,
-      "occurrences": 247,
+      "occurrences": 248,
       "values": [
         {
           "value": "active",
@@ -6257,6 +6257,16 @@
           ]
         },
         {
+          "value": "success",
+          "count": 6,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/AuditLogPage.tsx:241",
+            "apps/web/src/components/erp/DatabaseManagementPage.tsx:342",
+            "apps/web/src/components/erp/DatabaseManagementPage.tsx:611"
+          ]
+        },
+        {
           "value": "maintenance",
           "count": 5,
           "covered": false,
@@ -6274,16 +6284,6 @@
             "svc/erp/src/models/vehicle.rs:282",
             "svc/erp/src/modules/consolidation_report_approval_status.rs:46",
             "svc/erp/src/modules/leave_request_status.rs:53"
-          ]
-        },
-        {
-          "value": "success",
-          "count": 5,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:342",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:611"
           ]
         },
         {
