@@ -33,7 +33,10 @@ run() {
         fails=$((fails + 1))
         return
     fi
-    if ! printf '%s' "$out" | grep -qiE "$SELFTEST_MARK_RE"; then
+    # 用 here-string 而非 `printf | grep -q`：grep -q 命中即提前退出，大输出时
+    # printf 会收到 SIGPIPE；在 pipefail 下管道状态为 141，`if !` 会把“已命中”
+    # 误判成“无标记/空转”（#1824/#1825 实测：翻译表单值 selftest 输出较大时间歇假红）。
+    if ! grep -qiE "$SELFTEST_MARK_RE" <<<"$out"; then
         printf '%s\n' "$out" | tail -20
         echo "❌ ${label} 自证无标记（疑似空转：rc=0 但没跑断言）：$*" >&2
         fails=$((fails + 1))
