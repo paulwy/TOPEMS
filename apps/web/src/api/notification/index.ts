@@ -436,11 +436,6 @@ export const notificationApi = {
 
   // 推送配置子域
   getPushConfig: pushConfigApi.getConfig,
-  updatePushConfig: pushConfigApi.updateConfig,
-  listPushChannels: pushConfigApi.listChannels,
-  createPushChannel: pushConfigApi.createChannel,
-  updatePushChannel: pushConfigApi.updateChannel,
-  deletePushChannel: pushConfigApi.deleteChannel,
   getPushPreferences: pushConfigApi.getPreferences,
   updatePushPreferences: pushConfigApi.updatePreferences,
   testPush: pushConfigApi.testPush,

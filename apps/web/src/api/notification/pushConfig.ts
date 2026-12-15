@@ -1,17 +1,24 @@
 /**
  * Notification · 推送配置 API 绑定
  *
- * 后端: svc/communication/src/notification.rs
- * 路由:
+ * 后端: svc/communication/src/{web_push,notification_push_config}.rs
+ * 路由（逐条对应后端已挂载的 axum 路由，缺一条就是 405/404）:
  *   GET    /notification/push-config
- *   PUT    /notification/push-config
- *   GET    /notification/push-config/channels
- *   POST   /notification/push-config/channels
- *   PUT    /notification/push-config/channels/{id}
- *   DELETE /notification/push-config/channels/{id}
  *   GET    /notification/push-config/preferences
  *   PUT    /notification/push-config/preferences
+ *   PUT    /notification/push-config/quiet-hours
+ *   DELETE /notification/push-config/quiet-hours
+ *   GET    /notification/push-config/subscriptions
+ *   POST   /notification/push-config/subscriptions
+ *   DELETE /notification/push-config/subscriptions
+ *   PUT    /notification/push-config/channels/{id}/enable
+ *   PUT    /notification/push-config/channels/{id}/disable
  *   POST   /notification/push-config/test
+ *
+ * 2026-12-14 删掉 5 个打向后端不存在路由的死封装：`PUT /push-config`（只挂 GET）、
+ * `/push-config/channels` 的 GET/POST 与 `/push-config/channels/{id}` 的 PUT/DELETE。
+ * 后端渠道维度只有 `{id}/enable|disable` 两个开关；页面也从未调用这 5 个方法，
+ * 它们此前被登记在 openapi-known-stubs.json 里当「已知桩」豁免，掩盖了 404。
  */
 
 import apiClient from '../client';
@@ -39,19 +46,6 @@ export interface PushConfig {
   updated_at: string;
 }
 
-interface CreatePushConfigRequest {
-  web_push_enabled?: boolean;
-  mobile_push_enabled?: boolean;
-  email_enabled?: boolean;
-  sms_enabled?: boolean;
-  wechat_enabled?: boolean;
-  quiet_hours_start?: string;
-  quiet_hours_end?: string;
-  timezone?: string;
-}
-
-interface UpdatePushConfigRequest extends Partial<CreatePushConfigRequest> {}
-
 export interface PushChannel {
   id: string;
   user_id: string;
@@ -61,19 +55,6 @@ export interface PushChannel {
   status: PushStatus;
   created_at: string;
   updated_at: string;
-}
-
-interface CreatePushChannelRequest {
-  channel_type: PushChannelType;
-  name: string;
-  config: Record<string, unknown>;
-  status?: PushStatus;
-}
-
-interface UpdatePushChannelRequest {
-  name?: string;
-  config?: Record<string, unknown>;
-  status?: PushStatus;
 }
 
 export interface PushPreference {
@@ -153,29 +134,6 @@ export interface TestPushResponse {
 export const pushConfigApi = {
   getConfig: async (): Promise<ApiResponse<PushConfig>> => {
     return apiClient.notification.get('/push-config');
-  },
-
-  updateConfig: async (data: UpdatePushConfigRequest): Promise<ApiResponse<PushConfig>> => {
-    return apiClient.notification.put('/push-config', data);
-  },
-
-  listChannels: async (): Promise<ApiResponse<{ channels: PushChannel[] }>> => {
-    return apiClient.notification.get('/push-config/channels');
-  },
-
-  createChannel: async (data: CreatePushChannelRequest): Promise<ApiResponse<PushChannel>> => {
-    return apiClient.notification.post('/push-config/channels', data);
-  },
-
-  updateChannel: async (
-    id: string,
-    data: UpdatePushChannelRequest
-  ): Promise<ApiResponse<PushChannel>> => {
-    return apiClient.notification.put(`/push-config/channels/${id}`, data);
-  },
-
-  deleteChannel: async (id: string): Promise<ApiResponse<boolean>> => {
-    return apiClient.notification.delete(`/push-config/channels/${id}`);
   },
 
   getPreferences: async (): Promise<ApiResponse<PushPreference>> => {
