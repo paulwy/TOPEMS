@@ -374,6 +374,14 @@ export interface Barcode {
   updated_at: string;
 }
 
+export interface BarcodeStats {
+  total: number;
+  active: number;
+  disabled: number;
+  printed: number;
+  scanned: number;
+}
+
 export interface CreateBarcodeRequest {
   barcode_type: string;
   sample_id?: string;

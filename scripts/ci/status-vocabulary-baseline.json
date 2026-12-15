@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T14:31:19.051Z",
+  "generated_at": "2026-12-15T16:27:46.214Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1805,8 +1805,8 @@
       "note": ""
     },
     "lims": {
-      "value_count": 13,
-      "occurrences": 28,
+      "value_count": 12,
+      "occurrences": 27,
       "values": [
         {
           "value": "completed",
@@ -1823,7 +1823,7 @@
           "count": 5,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:32",
+            "apps/web/src/components/lims/BarcodePage.tsx:47",
             "apps/web/src/components/lims/InspectionTaskPage.tsx:88",
             "apps/web/src/components/lims/LimsProficiencyTestingPage.tsx:21"
           ]
@@ -1868,29 +1868,19 @@
           ]
         },
         {
-          "value": "normal",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:157",
-            "svc/lims/src/modules/dashboard.rs:119",
-            "svc/lims/src/modules/instrument_data/data_parsing.rs:417"
-          ]
-        },
-        {
-          "value": "printed",
+          "value": "rejected",
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:160"
+            "apps/web/src/components/lims/BarcodePage.tsx:58"
           ]
         },
         {
-          "value": "scanned",
+          "value": "fulfilled",
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:163"
+            "apps/web/src/components/lims/BarcodePage.tsx:74"
           ]
         },
         {
@@ -1917,7 +1907,7 @@
           "samples": [
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
             "svc/lims/src/modules/dashboard.rs:69",
-            "svc/lims/src/modules/sample_barcode.rs:935"
+            "svc/lims/src/modules/sample_barcode.rs:1011"
           ]
         },
         {
@@ -7723,7 +7713,7 @@
     },
     "lims": {
       "value_count": 30,
-      "occurrences": 62,
+      "occurrences": 64,
       "values": [
         {
           "value": "completed",
@@ -7762,7 +7752,7 @@
           "samples": [
             "apps/web/src/components/lims/SampleReceivePage.tsx:116",
             "svc/lims/src/modules/dashboard.rs:69",
-            "svc/lims/src/modules/sample_barcode.rs:935"
+            "svc/lims/src/modules/sample_barcode.rs:1011"
           ]
         },
         {
@@ -7790,9 +7780,19 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/lims/BarcodePage.tsx:157",
             "svc/lims/src/modules/dashboard.rs:119",
-            "svc/lims/src/modules/instrument_data/data_parsing.rs:417"
+            "svc/lims/src/modules/instrument_data/data_parsing.rs:417",
+            "svc/lims/src/modules/statistics.rs:132"
+          ]
+        },
+        {
+          "value": "disabled",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "svc/lims/src/modules/dashboard.rs:137",
+            "svc/lims/src/modules/sample_barcode.rs:320",
+            "svc/lims/src/modules/statistics.rs:150"
           ]
         },
         {
@@ -7823,21 +7823,22 @@
           ]
         },
         {
-          "value": "disabled",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "svc/lims/src/modules/dashboard.rs:137",
-            "svc/lims/src/modules/statistics.rs:150"
-          ]
-        },
-        {
           "value": "calibrated",
           "count": 2,
           "covered": true,
           "samples": [
             "svc/lims/src/modules/instrument.rs:536",
             "svc/lims/src/modules/instrument.rs:967"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 2,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/lims/AnalytePage.tsx:215",
+            "apps/web/src/components/lims/MethodCategoryPage.tsx:211",
+            "svc/lims/src/modules/instrument_data/statistics.rs:114"
           ]
         },
         {
@@ -7863,7 +7864,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:948",
+            "svc/lims/src/modules/sample_barcode.rs:1024",
             "svc/lims/src/modules/sample_status.rs:45"
           ]
         },
@@ -7897,16 +7898,6 @@
           "covered": false,
           "samples": [
             "svc/lims/src/modules/instrument_data/statistics.rs:89"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/lims/AnalytePage.tsx:215",
-            "apps/web/src/components/lims/MethodCategoryPage.tsx:211",
-            "svc/lims/src/modules/instrument_data/statistics.rs:114"
           ]
         },
         {
@@ -7947,7 +7938,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:1313"
+            "svc/lims/src/modules/sample_barcode.rs:1389"
           ]
         },
         {
@@ -7955,7 +7946,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/sample_barcode.rs:1395"
+            "svc/lims/src/modules/sample_barcode.rs:1471"
           ]
         },
         {
@@ -11885,7 +11876,7 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 523,
+    "frontend_values": 522,
     "backend_values": 706,
     "uncovered_values": 868,
     "db_constrained_columns": 174

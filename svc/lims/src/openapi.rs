@@ -54,6 +54,7 @@ fn _detailed_health() {}
         crate::modules::reagent::list_expiring_reagents,
         crate::modules::reagent::create_reagent,
         crate::modules::sample_barcode::list_barcodes,
+        crate::modules::sample_barcode::barcode_stats,
         crate::modules::sample_barcode::get_barcode,
         crate::modules::sample_barcode::print_barcode,
         crate::modules::sample_barcode::scan_barcode,
