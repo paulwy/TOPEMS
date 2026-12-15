@@ -1,6 +1,6 @@
 # TOPEMS 生产架构与协作闭环方案（xingzhai / air / NAS / WS 集群）
 
-> 版本：**v0.6 草案**（2026-12-15 晚：小时级 dump 上线、runner 审计、fastlane 两项对齐 PR、#1815 rebase；P0-1/P0-3/P0-4 已执行；Q-1/Q-2/Q-3/Q-8 已答复）
+> 版本：**v0.7 草案**（2026-12-15 晚：P0-2 web 账本随 #1820 落地；v0.6 已含小时 dump、runner 审计、fastlane 对齐、#1815 rebase；P0-1/P0-3/P0-4 已执行；Q-1/Q-2/Q-3/Q-8 已答复）
 > 状态：🟡 待最终拍板；代码类整改已以 PR 准备（#1816–#1820），合并、评审与窗口动作待指示
 > 证据基线：2026-12-15 16:40–18:05 本机/air/GitHub 只读核查；命令见附录 A。
 > 维护方式：**只追加、不抹历史**。每次细化更新 §0 变更记录、§3 状态、§10 路线图、§11 决策日志；被推翻的结论标 `~~删除线~~ + 已被 D-x 取代`，不要直接删。
@@ -26,6 +26,7 @@
 | v0.4 | 2026-12-15 | 落地 P0-4：air→xingzhai 受限发布通道（`remote-release.sh` forced-command 白名单 + 专用密钥 + `air-release.sh` 客户端），ping/status/拒绝/上传/dry-run 实测通过；据 `release-role-split-2026-12-08.md` 修正为“air 出包、xingzhai 只安装”，新增 P0-6（air 出包/打包自动化缺口） | air 端到端 SSH 测试、`logs/remote-release.log` |
 | v0.5 | 2026-12-15 | 纠正 P0-6：air 已有常驻 `fastlane-release.sh`（300s）承担构建/冒烟/打包/上传/安装/迁移闸门，17:19 包即其发布；P0-3 执行（air 生产 DSN/JWT 封存）；记录 fastlane 运行副本漂移、全权限 SSH、web 裸 `ln` 风险，转 P1-10；核查备份为每日 03:00 dump（144MB）+ACASIS+restic、`archive_mode=off` | air launchd/status/log、`~/.topems-secrets/`、xingzhai backups/PG 参数 |
 | v0.6 | 2026-12-15 | ① 小时级 pg_dump 过渡备份上线（#1817，launchd 每小时 :17、留 24 份，首份 145M/13s）；② runner 只读审计（#1818：33 台 online/busy 但 in_progress 仅 4、queued 19，WIN/WS03/07/10 分组与 tail 标签缺口）；③ fastlane REPO 解析兼容仓库内/部署副本（#1819）；④ fastlane 前端改走 `publish-web.sh --prebuilt`（#1820：锁/nginx/逐字节校验/自动回滚/VERSION/自证）；⑤ #1815 rebase 到最新 main（`fb8d839d24`，无冲突）后重跑 CI；⑥ 判定 #1815 db-tests 红为 runner pgvector 容器初始化失败、#1819 OpenAPI 红为 TLS 中断/`not our ref` 抖动，均非代码问题 | launchd/hourly.log、`gh actions`、PR checks、rebase 实测 |
+| v0.7 | 2026-12-15 | P0-2 代码随 #1820 落地：`publish-web.sh` 自证后写 `releases/RELEASES.md` web 段与 `deploy-registry.tsv`（新增 `--via`），不写二进制专用 `release-ledger.jsonl`；fastlane 去掉重复 web 台账登记、失败文案区分回滚/写账失败；沙箱两次发布验证 | 临时 REPO 端到端、shellcheck、#1820 |
 
 ---
 
@@ -145,7 +146,7 @@
 
 1. web 只允许 `scripts/release/publish-web.sh`（写 `web/VERSION`、切 `dist/current`、写日志与 RELEASES、reload、线上逐字节校验）；server 只允许 `build-release.sh` + `install-release.sh` + `restart-prod.sh`（发布锁、探针、回滚锚点）。
 2. 禁止手工 `ln -sfn dist/current`。`verify-web-release.sh` 维持“指针→目录→VERSION(name/sha)→发布日志→index.html”五环校验；health 每 30 分钟检查，FAIL 即告警。
-3. **server 与 web 都必须写 `releases/RELEASES.md`**（当前 web 条目为 0）。字段至少：时间、commit、包名/sha256、探针结果、回滚锚点、操作来源（脚本/触发方）。
+3. **server 与 web 都必须写 `releases/RELEASES.md`**（2026-12-15 晚前 web 条目为 0）。server 字段：时间、commit、包名/sha256、探针、回滚锚点；web 字段（#1820）：时间、commit、前端目录、index sha256、来源（`--via`）、线上核对结果、保留策略。web 同时写 `deploy-registry.tsv`；**不写 `ops/release-ledger.jsonl`**（二进制专用，prune 取末行判活跃版本）。
 4. 发布从**干净 main 检出 + 固定 commit** 构建；优先用隔离 worktree（`~/TOPEMS-wt/release-*`），避免主工作区 37 个未提交 WIP 混入（2026-12-15 晚计数，随提交变动）；发布窗口避开生产库压测/迁移（本次 pre-push 被 `bench_wms` 行锁阻塞即为例证）。
 5. 迁移仍走既有迁移链：**生产禁 `sqlx migrate run`**，先 `pg_dump`、按链执行、`validate.sh` 通过后再启动新二进制。
 
@@ -279,7 +280,7 @@
 | ID | 优先级 | 事项 | 状态 | 验收标准 | 证据/备注 |
 |---|---|---|---|---|---|
 | P0-1 | P0 | 正规化 16:37 web 裸切换（`--prebuilt` 补 VERSION/日志） | 🟢 | health exit 0 PASS；current/VERSION/日志一致；首页 200 | 2026-12-15 17:15 完成，见 §5.2；RELEASES 自动追加转 P0-2 |
-| P0-2 | P0 | 发布唯一入口 + web 入账本 + 三一致校验 | 🔴 | 手工切 current 被校验拦截；server/web 发布均有 RELEASES 条目 | publish-web/verify-web/install-release |
+| P0-2 | P0 | 发布唯一入口 + web 入账本 + 三一致校验 | 🟡 | 手工切 current 被 verify-web/health 拦截（已具备）；web 写 RELEASES.md+deploy-registry 代码已随 #1820 准备，合并并同步生产后生效 | publish-web/verify-web/install-release；#1820（不写二进制专用 release-ledger.jsonl） |
 | P0-3 | P0 | air 移除生产 DSN/JWT 与生产重启能力 | 🟢 | `.env.production*` 已封存（700/600），仓库仅剩模板；开发 `.env` 与 fastlane 不受影响 | 2026-12-15 完成封存；JWT/DB 密码轮换留发布窗口；主机断言 `assert-prod-dsn.sh` 已在 crontab 每 10 分钟跑 |
 | P0-4 | P0 | air→xingzhai 受限发布通道（forced-command 密钥 + remote-release.sh + air-release 客户端） | 🟢 | ping/status/拒绝非法命令/上传 sha/dry-run 实测通过；真实安装复用 install-release | 2026-12-15 落地，见 §5.3；首次真实发布待确认窗口 |
 | P0-6 | P0 | air 出包/打包自动化 | 🟢 | fastlane 常驻自动构建/冒烟/打包/上传/安装，包内 `built_by=fastlane@air`、sha256、账本齐全 | 2026-12-15 核查确认，见 §5.3；规范对齐转 P1-10 |
@@ -343,6 +344,7 @@
 - 2026-12-15 v0.2：补充 `release-pipeline.md` 废弃声明、`deploy-prod.sh` 旧注释、16:37 取证（dist 时间戳/web-release.log/release-ledger/history）、Q-1/Q-2/Q-3/Q-8 结论、D-9/D-10 与 P0/P1 路线项。
 - 2026-12-15 v0.5：核查 air fastlane 常驻发布（纠正 P0-6）、执行 P0-3 凭据封存、记录运行副本漂移与 web 裸切换风险（P1-10）、备份/RPO 现状（每日 dump、archive off）。
 - 2026-12-15 v0.6：小时级 dump 上线（#1817）；runner 只读审计（#1818）；fastlane REPO 解析（#1819）与 web 走 publish-web（#1820）；#1815 rebase 到 main 并重跑 CI；判定 db-tests/OpenAPI 红为基础设施抖动。待办：WAL 窗口、Q-4/5/6/7/9/10/11、fastlane 通道拆分与迁移策略、小时 dump 异地同步与保留延长。
+- 2026-12-15 v0.7：P0-2 web 入账本随 #1820 实现（RELEASES.md web 段 + deploy-registry.tsv，`--via` 来源；不污染 release-ledger.jsonl）；P0-2 由 🔴 转 🟡（待合并与生产同步）。
 
 ---
 
