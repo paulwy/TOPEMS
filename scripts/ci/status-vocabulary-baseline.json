@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T01:52:06.903Z",
+  "generated_at": "2026-12-15T12:19:01.589Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -11915,9 +11915,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 528,
+    "frontend_values": 527,
     "backend_values": 705,
-    "uncovered_values": 870,
+    "uncovered_values": 869,
     "db_constrained_columns": 174
   }
 }
