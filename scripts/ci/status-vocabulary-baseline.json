@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T12:19:01.589Z",
+  "generated_at": "2026-12-15T13:27:23.165Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -3326,8 +3326,8 @@
       "note": ""
     },
     "rd": {
-      "value_count": 8,
-      "occurrences": 13,
+      "value_count": 5,
+      "occurrences": 8,
       "values": [
         {
           "value": "completed",
@@ -3337,25 +3337,6 @@
             "apps/web/src/components/rd/RsProjectDetailPage.tsx:234",
             "apps/web/src/components/rd/RsProjectDetailPage.tsx:235",
             "apps/web/src/components/rd/RsProjectDetailPage.tsx:395"
-          ]
-        },
-        {
-          "value": "success",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/rd/RsMilestonePage.tsx:24",
-            "apps/web/src/components/rd/RsMilestonePage.tsx:26"
-          ]
-        },
-        {
-          "value": "running",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/rd/RsMilestonePage.tsx:24",
-            "apps/web/src/components/rd/RsMilestonePage.tsx:26",
-            "svc/rd/tests/rs_tests.rs:149"
           ]
         },
         {
@@ -3386,15 +3367,6 @@
             "apps/web/src/components/rd/RsFormulaDetailPage.tsx:281",
             "svc/rd/src/models/formula.rs:28",
             "svc/rd/src/modules/change_management.rs:58"
-          ]
-        },
-        {
-          "value": "failed",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/rd/RsMilestonePage.tsx:24",
-            "svc/rd/src/models/experiment.rs:32"
           ]
         },
         {
@@ -10262,7 +10234,6 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/rd/RsMilestonePage.tsx:24",
             "svc/rd/src/models/experiment.rs:32"
           ]
         },
@@ -10343,8 +10314,6 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "apps/web/src/components/rd/RsMilestonePage.tsx:24",
-            "apps/web/src/components/rd/RsMilestonePage.tsx:26",
             "svc/rd/tests/rs_tests.rs:149"
           ]
         }
@@ -11915,7 +11884,7 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 527,
+    "frontend_values": 524,
     "backend_values": 705,
     "uncovered_values": 869,
     "db_constrained_columns": 174

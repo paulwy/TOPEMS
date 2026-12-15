@@ -1,29 +1,21 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
+import { renderWithProviders, waitFor } from '@/__tests__/test-utils';
 
 import RsMilestonePage from '../RsMilestonePage';
 
+const crudPageMock = vi.hoisted(() => vi.fn(() => null));
+const listBuildsMock = vi.hoisted(() => vi.fn());
+const createBuildMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/components/templates/CrudPage', () => ({
+  CrudPage: (props: unknown) => crudPageMock(props),
+}));
+
 vi.mock('@/api/rd', () => ({
   rdApi: {
-    listBuilds: vi.fn().mockResolvedValue({
-      success: true,
-      code: 0,
-      message: '',
-      data: {
-        builds: [
-          {
-            id: 'MS001',
-            build_no: 'BUILD-001',
-            project_name: '研发平台',
-            status: 'success',
-            created_at: '2026-06-01T10:00:00Z',
-          },
-        ],
-        total: 1,
-      },
-    }),
-    createBuild: vi.fn().mockResolvedValue({ success: true, data: {} }),
+    listBuilds: listBuildsMock,
+    createBuild: createBuildMock,
   },
 }));
 
@@ -32,15 +24,49 @@ describe('RsMilestonePage', () => {
     vi.clearAllMocks();
   });
 
-  it('renders h1 里程碑', async () => {
+  it('renders the construction notice and keeps the page read-only', async () => {
     renderWithProviders(<RsMilestonePage />);
-    expect(await screen.findByRole('heading', { name: '里程碑' })).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(crudPageMock).toHaveBeenCalled();
+    });
+
+    const props = crudPageMock.mock.calls.at(-1)?.[0] as {
+      readOnly: boolean;
+      headerContent: React.ReactElement;
+      schema: { actions: string[] };
+    };
+
+    expect(props.headerContent.props['data-testid']).toBe('rd-milestone-construction-notice');
+    expect(props.readOnly).toBe(true);
+    expect(props.schema.actions).toEqual(['detail']);
   });
 
-  it('renders milestone rows derived from builds', async () => {
+  it('does not derive milestones from builds and rejects write operations', async () => {
     renderWithProviders(<RsMilestonePage />);
+
     await waitFor(() => {
-      expect(screen.getByText(/BUILD-001 - 研发平台/)).toBeInTheDocument();
+      expect(crudPageMock).toHaveBeenCalled();
     });
+
+    const props = crudPageMock.mock.calls.at(-1)?.[0] as {
+      apiAdapter: {
+        list: (params?: unknown) => Promise<{ data: unknown[]; total: number }>;
+        create: (data: unknown) => Promise<unknown>;
+        update: (id: string, data: unknown) => Promise<unknown>;
+        delete: (id: string) => Promise<void>;
+      };
+    };
+
+    await expect(props.apiAdapter.list({ page: 1, pageSize: 10 })).resolves.toEqual({
+      data: [],
+      total: 0,
+    });
+    expect(listBuildsMock).not.toHaveBeenCalled();
+
+    await expect(props.apiAdapter.create({})).rejects.toThrow();
+    await expect(props.apiAdapter.update('milestone-1', {})).rejects.toThrow();
+    await expect(props.apiAdapter.delete('milestone-1')).rejects.toThrow();
+    expect(createBuildMock).not.toHaveBeenCalled();
   });
 });
