@@ -1359,7 +1359,7 @@ pub async fn get_stage_transitions(
         Err(e) => return e.0,
     }
 
-    let transitions: Vec<StageTransition> = sqlx::query_as(
+    let transitions: Vec<StageTransition> = match sqlx::query_as(
         r#"
         SELECT stage AS from_stage, stage AS to_stage, COUNT(*) as count
         FROM crm.opportunities
@@ -1369,10 +1369,13 @@ pub async fn get_stage_transitions(
     )
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "transitions 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("transitions 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("transitions 查询失败".to_string()));
+        }
+    };
 
     ApiResponse::success(transitions, "获取阶段转换统计成功")
 }

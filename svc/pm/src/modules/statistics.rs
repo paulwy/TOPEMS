@@ -3,9 +3,9 @@ use axum::{
     routing::get,
     Router,
 };
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
-use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::{Db, ScopedTxn};
 use utoipa::ToSchema;
 
@@ -757,126 +757,239 @@ async fn build_pm_statistics(db: &mut ScopedTxn<'_>) -> PmStatistics {
     }
 }
 
+/// 统计端点共用的过滤窗口：`start_date` / `end_date` / `status` / `limit`。
+///
+/// 这几个参数一直在 spec 里声明、前端也能传，但 handler 全部写成 `Query(_params)`，
+/// 后端一个都没用。这里把它们收敛成值对象：解析失败明确 400，成功则用于所有查询。
+#[derive(Debug, Clone, Default)]
+struct StatsFilter {
+    start: Option<DateTime<Utc>>,
+    end: Option<DateTime<Utc>>,
+    status: Option<String>,
+    /// 列表型结果的截断条数（1..=200），不影响标量汇总。
+    limit: Option<usize>,
+}
+
+impl StatsFilter {
+    fn parse(q: &StatsQuery) -> Result<Self, String> {
+        fn ts(raw: Option<&str>, field: &str) -> Result<Option<DateTime<Utc>>, String> {
+            let Some(v) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+                return Ok(None);
+            };
+            if let Ok(dt) = DateTime::parse_from_rfc3339(v) {
+                return Ok(Some(dt.with_timezone(&Utc)));
+            }
+            if let Ok(d) = NaiveDate::parse_from_str(v, "%Y-%m-%d") {
+                let naive = d
+                    .and_hms_opt(0, 0, 0)
+                    .ok_or_else(|| format!("{field} 无法解析为当日零点"))?;
+                return Ok(Some(naive.and_utc()));
+            }
+            Err(format!("{field} 需为 YYYY-MM-DD 或 RFC3339 时间"))
+        }
+
+        let start = ts(q.start_date.as_deref(), "start_date")?;
+        let end = ts(q.end_date.as_deref(), "end_date")?;
+        if let (Some(s), Some(e)) = (start, end) {
+            if s >= e {
+                return Err("start_date 必须早于 end_date".to_string());
+            }
+        }
+        let status = q
+            .status
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let limit = match q.limit {
+            None => None,
+            Some(n) if n <= 0 => return Err("limit 必须为正整数".to_string()),
+            Some(n) => Some(usize::try_from(n.min(200)).unwrap_or(200)),
+        };
+        Ok(Self {
+            start,
+            end,
+            status,
+            limit,
+        })
+    }
+
+    fn take<T>(&self, rows: Vec<T>) -> Vec<T> {
+        match self.limit {
+            Some(n) => rows.into_iter().take(n).collect(),
+            None => rows,
+        }
+    }
+}
+
+/// 统一谓词：`$1` 状态、`$2` 起、`$3` 止，全部按「给值才筛」处理。
+///
+/// 用宏而不是常量：`concat!` 只接受字面量，宏展开后仍是编译期常量，
+/// 不会退化成运行时拼 SQL。
+macro_rules! pm_filter {
+    () => {
+        "($1::text IS NULL OR status = $1) \
+         AND ($2::timestamptz IS NULL OR created_at >= $2) \
+         AND ($3::timestamptz IS NULL OR created_at < $3)"
+    };
+}
+
+macro_rules! scoped_rows {
+    ($db:expr, $f:expr, $sql:expr) => {
+        sqlx::query_as($sql)
+            .bind($f.status.clone())
+            .bind($f.start)
+            .bind($f.end)
+            .fetch_all(&mut *$db)
+            .await
+    };
+}
+
+macro_rules! scoped_scalar {
+    ($db:expr, $f:expr, $sql:expr) => {
+        sqlx::query_scalar($sql)
+            .bind($f.status.clone())
+            .bind($f.start)
+            .bind($f.end)
+            .fetch_one(&mut *$db)
+            .await
+    };
+}
+
+const PROJECT_STATUS_SQL: &str = concat!(
+    "SELECT status, COUNT(*) FROM pm.projects WHERE ",
+    pm_filter!(),
+    " GROUP BY status"
+);
+const PROJECT_TYPE_SQL: &str = concat!(
+    "SELECT project_type, COUNT(*) FROM pm.projects WHERE ",
+    pm_filter!(),
+    " GROUP BY project_type"
+);
+const PROJECT_LEADER_SQL: &str = concat!(
+    "SELECT leader, COUNT(*) FROM pm.projects WHERE leader IS NOT NULL AND ",
+    pm_filter!(),
+    " GROUP BY leader ORDER BY COUNT(*) DESC"
+);
+
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
-async fn build_project_statistics(db: &mut ScopedTxn<'_>) -> ProjectStatistics {
-    let total_projects = query_count(db, "SELECT COUNT(*) FROM pm.projects").await;
-
-    let by_status = query_status_counts(
+async fn build_project_statistics(
+    db: &mut ScopedTxn<'_>,
+    f: &StatsFilter,
+) -> Result<ProjectStatistics, sqlx::Error> {
+    let total_projects: i64 = scoped_scalar!(
         db,
-        "SELECT status, COUNT(*) as count FROM pm.projects GROUP BY status",
-    )
-    .await;
+        f,
+        concat!("SELECT COUNT(*) FROM pm.projects WHERE ", pm_filter!())
+    )?;
 
-    let by_type: Vec<TypeCount> = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
-        "pm",
-        "SELECT project_type, COUNT(*) as count FROM pm.projects GROUP BY project_type"
-    ))
-    .fetch_all(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        Vec::new()
-    })
-    .into_iter()
-    .map(|(project_type, count)| TypeCount {
-        project_type,
-        count,
-    })
-    .collect();
+    let by_status: Vec<StatusCount> = scoped_rows!(db, f, PROJECT_STATUS_SQL)?
+        .into_iter()
+        .map(|(status, count): (String, i64)| StatusCount { status, count })
+        .collect();
 
-    let by_leader: Vec<LeaderCount> = sqlx::query_as::<_, (String, i64)>(
-        only_own_schema_query!("pm", "SELECT leader as leader, COUNT(*) as count FROM pm.projects WHERE leader IS NOT NULL GROUP BY leader ORDER BY count DESC"),
-    )
-    .fetch_all(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        Vec::new()
-    })
-    .into_iter()
-    .map(|(leader, count)| LeaderCount { leader, count })
-    .collect();
+    let by_type: Vec<TypeCount> = scoped_rows!(db, f, PROJECT_TYPE_SQL)?
+        .into_iter()
+        .map(|(project_type, count): (String, i64)| TypeCount {
+            project_type,
+            count,
+        })
+        .collect();
 
-    let average_progress: f64 = sqlx::query_scalar(only_own_schema_query!(
-        "pm",
-        "SELECT COALESCE(AVG(progress), 0) FROM pm.projects WHERE status = 'active'"
-    ))
-    .fetch_one(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        0.0
-    });
+    let by_leader: Vec<LeaderCount> = scoped_rows!(db, f, PROJECT_LEADER_SQL)?
+        .into_iter()
+        .map(|(leader, count): (String, i64)| LeaderCount { leader, count })
+        .collect();
 
-    let high_risk_count = query_count(
+    // 窗口内项目的平均进度（不再固定只看 status='active'，否则 status 过滤会互相打架）。
+    let average_progress: f64 = scoped_scalar!(
         db,
-        "SELECT COUNT(*) FROM pm.projects WHERE risk_level = 'high'",
-    )
-    .await;
+        f,
+        concat!(
+            "SELECT COALESCE(AVG(progress), 0)::float8 FROM pm.projects WHERE ",
+            pm_filter!()
+        )
+    )?;
+
+    let high_risk_count: i64 = scoped_scalar!(
+        db,
+        f,
+        concat!(
+            "SELECT COUNT(*) FROM pm.projects WHERE risk_level = 'high' AND ",
+            pm_filter!()
+        )
+    )?;
+
+    // 表里没有「计划完成日期 vs 实际完成日期」的区分，按时率暂时等价于完成占比。
+    let completed_projects: i64 = scoped_scalar!(
+        db,
+        f,
+        concat!(
+            "SELECT COUNT(*) FROM pm.projects WHERE status = 'completed' AND ",
+            pm_filter!()
+        )
+    )?;
 
     let on_time_rate = if total_projects > 0 {
-        // 注意：原查询使用子查询 "end_date <= (SELECT end_date FROM pm.projects p2 WHERE p2.id = pm.projects.id)"
-        // 该子查询返回当前行的 end_date，条件总是为 true，等同于统计已完成项目数。
-        // 由于表只有一个 end_date 字段（无计划完成日期 vs 实际完成日期区分），
-        // 此处简化为统计已完成项目数。如需真正的按时完成率，需添加 planned_end_date 字段。
-        let on_time = query_count(
-            db,
-            "SELECT COUNT(*) FROM pm.projects WHERE status = 'completed'",
-        )
-        .await;
-        on_time as f64 / total_projects as f64 * 100.0
+        completed_projects as f64 / total_projects as f64 * 100.0
     } else {
         0.0
     };
 
-    ProjectStatistics {
+    Ok(ProjectStatistics {
         total_projects,
-        by_status,
-        by_type,
-        by_leader,
+        by_status: f.take(by_status),
+        by_type: f.take(by_type),
+        by_leader: f.take(by_leader),
         average_progress,
         on_time_rate,
         high_risk_count,
-    }
+    })
 }
 
+const CONTRACT_STATUS_SQL: &str = concat!(
+    "SELECT status, COUNT(*) FROM pm.contracts WHERE ",
+    pm_filter!(),
+    " GROUP BY status"
+);
+const CONTRACT_TYPE_SQL: &str = concat!(
+    "SELECT contract_type, COUNT(*) FROM pm.contracts WHERE ",
+    pm_filter!(),
+    " GROUP BY contract_type"
+);
+
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
-async fn build_contract_statistics(db: &mut ScopedTxn<'_>) -> ContractStatistics {
-    let total_contracts = query_count(db, "SELECT COUNT(*) FROM pm.contracts").await;
-
-    let by_status = query_status_counts(
+async fn build_contract_statistics(
+    db: &mut ScopedTxn<'_>,
+    f: &StatsFilter,
+) -> Result<ContractStatistics, sqlx::Error> {
+    let total_contracts: i64 = scoped_scalar!(
         db,
-        "SELECT status, COUNT(*) as count FROM pm.contracts GROUP BY status",
-    )
-    .await;
+        f,
+        concat!("SELECT COUNT(*) FROM pm.contracts WHERE ", pm_filter!())
+    )?;
 
-    let by_type: Vec<TypeCount> = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
-        "pm",
-        "SELECT contract_type, COUNT(*) as count FROM pm.contracts GROUP BY contract_type"
-    ))
-    .fetch_all(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        Vec::new()
-    })
-    .into_iter()
-    .map(|(project_type, count)| TypeCount {
-        project_type,
-        count,
-    })
-    .collect();
+    let by_status: Vec<StatusCount> = scoped_rows!(db, f, CONTRACT_STATUS_SQL)?
+        .into_iter()
+        .map(|(status, count): (String, i64)| StatusCount { status, count })
+        .collect();
 
-    let total_amount: f64 = sqlx::query_scalar(only_own_schema_query!(
-        "pm",
-        "SELECT COALESCE(SUM(amount), 0) FROM pm.contracts"
-    ))
-    .fetch_one(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        0.0
-    });
+    let by_type: Vec<TypeCount> = scoped_rows!(db, f, CONTRACT_TYPE_SQL)?
+        .into_iter()
+        .map(|(project_type, count): (String, i64)| TypeCount {
+            project_type,
+            count,
+        })
+        .collect();
+
+    let total_amount: f64 = scoped_scalar!(
+        db,
+        f,
+        concat!(
+            "SELECT COALESCE(SUM(amount), 0)::float8 FROM pm.contracts WHERE ",
+            pm_filter!()
+        )
+    )?;
 
     let avg_amount = if total_contracts > 0 {
         total_amount / total_contracts as f64
@@ -884,48 +997,68 @@ async fn build_contract_statistics(db: &mut ScopedTxn<'_>) -> ContractStatistics
         0.0
     };
 
-    ContractStatistics {
+    Ok(ContractStatistics {
         total_contracts,
-        by_status,
-        by_type,
+        by_status: f.take(by_status),
+        by_type: f.take(by_type),
         total_amount,
         avg_amount,
-    }
+    })
 }
 
-async fn build_budget_statistics(db: &mut ScopedTxn<'_>) -> BudgetStatistics {
-    let total_budget: f64 = sqlx::query_scalar(only_own_schema_query!(
-        "pm",
-        "SELECT COALESCE(SUM(total_amount), 0) FROM pm.budgets"
-    ))
-    .fetch_one(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        0.0
-    });
+/// 预算明细（`pm.pm_budget_items`）是独立台账，没有指向 `pm.budgets` 的外键，
+/// 因此按明细表自己的 `created_at` 过滤，`status` 过滤对它不适用。
+const BUDGET_ITEM_SQL: &str =
+    "SELECT COALESCE(category, 'uncategorized'), SUM(budget_amount)::float8, SUM(spent_amount)::float8
+       FROM pm.pm_budget_items
+      WHERE ($1::timestamptz IS NULL OR created_at >= $1)
+        AND ($2::timestamptz IS NULL OR created_at < $2)
+      GROUP BY category";
 
-    let allocated_budget: f64 = sqlx::query_scalar(only_own_schema_query!(
-        "pm",
-        "SELECT COALESCE(SUM(allocated_amount), 0) FROM pm.budgets"
-    ))
-    .fetch_one(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        0.0
-    });
+#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
+async fn build_budget_statistics(
+    db: &mut ScopedTxn<'_>,
+    f: &StatsFilter,
+) -> Result<BudgetStatistics, sqlx::Error> {
+    let total_budget: f64 = scoped_scalar!(
+        db,
+        f,
+        concat!(
+            "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM pm.budgets WHERE ",
+            pm_filter!()
+        )
+    )?;
+    let allocated_budget: f64 = scoped_scalar!(
+        db,
+        f,
+        concat!(
+            "SELECT COALESCE(SUM(allocated_amount), 0)::float8 FROM pm.budgets WHERE ",
+            pm_filter!()
+        )
+    )?;
+    let spent_budget: f64 = scoped_scalar!(
+        db,
+        f,
+        concat!(
+            "SELECT COALESCE(SUM(spent_amount), 0)::float8 FROM pm.budgets WHERE ",
+            pm_filter!()
+        )
+    )?;
 
-    let spent_budget: f64 = sqlx::query_scalar(only_own_schema_query!(
-        "pm",
-        "SELECT COALESCE(SUM(spent_amount), 0) FROM pm.budgets"
-    ))
-    .fetch_one(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        0.0
-    });
+    let by_category: Vec<CategoryCount> = sqlx::query_as(BUDGET_ITEM_SQL)
+        .bind(f.start)
+        .bind(f.end)
+        .fetch_all(&mut *db)
+        .await?
+        .into_iter()
+        .map(
+            |(category, total, spent): (String, f64, f64)| CategoryCount {
+                category,
+                total,
+                spent,
+            },
+        )
+        .collect();
 
     let remaining_budget = total_budget - spent_budget;
     let budget_usage_rate = if total_budget > 0.0 {
@@ -934,129 +1067,146 @@ async fn build_budget_statistics(db: &mut ScopedTxn<'_>) -> BudgetStatistics {
         0.0
     };
 
-    let by_category: Vec<CategoryCount> = sqlx::query_as::<_, (String, f64, f64)>(
-        only_own_schema_query!("pm", "SELECT COALESCE(category, 'uncategorized'), SUM(budget_amount), SUM(spent_amount) FROM pm.pm_budget_items GROUP BY category"),
-    )
-    .fetch_all(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        Vec::new()
-    })
-    .into_iter()
-    .map(|(category, total, spent)| CategoryCount { category, total, spent })
-    .collect();
-
-    BudgetStatistics {
+    Ok(BudgetStatistics {
         total_budget,
         allocated_budget,
         spent_budget,
         remaining_budget,
         budget_usage_rate,
-        by_category,
-    }
+        by_category: f.take(by_category),
+    })
 }
 
+const RISK_LEVEL_SQL: &str = concat!(
+    "SELECT COALESCE(risk_level, 'unknown'), COUNT(*) FROM pm.risks WHERE ",
+    pm_filter!(),
+    " GROUP BY risk_level"
+);
+const RISK_TYPE_SQL: &str = concat!(
+    "SELECT COALESCE(risk_type, 'uncategorized'), COUNT(*), SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END)
+       FROM pm.risks WHERE ",
+    pm_filter!(),
+    " GROUP BY risk_type"
+);
+
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
-async fn build_risk_statistics(db: &mut ScopedTxn<'_>) -> RiskStatistics {
-    let total_risks = query_count(db, "SELECT COUNT(*) FROM pm.risks").await;
-    let open_risks = query_count(
+async fn build_risk_statistics(
+    db: &mut ScopedTxn<'_>,
+    f: &StatsFilter,
+) -> Result<RiskStatistics, sqlx::Error> {
+    let total_risks: i64 = scoped_scalar!(
         db,
-        "SELECT COUNT(*) FROM pm.risks WHERE status IN ('identified', 'mitigating')",
-    )
-    .await;
-    let closed_risks =
-        query_count(db, "SELECT COUNT(*) FROM pm.risks WHERE status = 'closed'").await;
+        f,
+        concat!("SELECT COUNT(*) FROM pm.risks WHERE ", pm_filter!())
+    )?;
 
-    let by_level: Vec<LevelCount> = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
-        "pm",
-        "SELECT COALESCE(risk_level, 'unknown'), COUNT(*) FROM pm.risks GROUP BY risk_level"
-    ))
-    .fetch_all(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        Vec::new()
-    })
-    .into_iter()
-    .map(|(level, count)| LevelCount { level, count })
-    .collect();
+    let open_risks: i64 = scoped_scalar!(
+        db,
+        f,
+        concat!(
+            "SELECT COUNT(*) FROM pm.risks WHERE status IN ('identified', 'mitigating') AND ",
+            pm_filter!()
+        )
+    )?;
 
-    let by_category: Vec<CategoryCount> = sqlx::query_as::<_, (String, i64, i64)>(
-        only_own_schema_query!("pm", "SELECT COALESCE(risk_type, 'uncategorized'), COUNT(*), SUM(CASE WHEN status = 'closed' THEN 1 ELSE 0 END) FROM pm.risks GROUP BY risk_type"),
-    )
-    .fetch_all(&mut *db)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::error!(error = %e, "统计查询失败，按降级值继续");
-        Vec::new()
-    })
-    .into_iter()
-    .map(|(category, total, spent)| CategoryCount {
-        category,
-        total: total as f64,
-        spent: spent as f64,
-    })
-    .collect();
+    let closed_risks: i64 = scoped_scalar!(
+        db,
+        f,
+        concat!(
+            "SELECT COUNT(*) FROM pm.risks WHERE status = 'closed' AND ",
+            pm_filter!()
+        )
+    )?;
 
-    RiskStatistics {
+    let by_level: Vec<LevelCount> = scoped_rows!(db, f, RISK_LEVEL_SQL)?
+        .into_iter()
+        .map(|(level, count): (String, i64)| LevelCount { level, count })
+        .collect();
+
+    let by_category: Vec<CategoryCount> = scoped_rows!(db, f, RISK_TYPE_SQL)?
+        .into_iter()
+        .map(
+            |(category, total, spent): (String, i64, i64)| CategoryCount {
+                category,
+                total: total as f64,
+                spent: spent as f64,
+            },
+        )
+        .collect();
+
+    Ok(RiskStatistics {
         total_risks,
         open_risks,
         closed_risks,
-        by_level,
-        by_category,
-    }
+        by_level: f.take(by_level),
+        by_category: f.take(by_category),
+    })
 }
 
+const TASK_STATUS_SQL: &str = concat!(
+    "SELECT status, COUNT(*) FROM pm.pm_tasks WHERE ",
+    pm_filter!(),
+    " GROUP BY status"
+);
+const TASK_PRIORITY_SQL: &str = concat!(
+    "SELECT COALESCE(priority, 'normal'), COUNT(*) FROM pm.pm_tasks WHERE ",
+    pm_filter!(),
+    " GROUP BY priority"
+);
+
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
-async fn build_task_statistics(db: &mut ScopedTxn<'_>) -> TaskStatistics {
-    let total_tasks = query_count(db, "SELECT COUNT(*) FROM pm.pm_tasks").await;
-
-    let by_status = query_status_counts(
+async fn build_task_statistics(
+    db: &mut ScopedTxn<'_>,
+    f: &StatsFilter,
+) -> Result<TaskStatistics, sqlx::Error> {
+    let total_tasks: i64 = scoped_scalar!(
         db,
-        "SELECT status, COUNT(*) as count FROM pm.pm_tasks GROUP BY status",
-    )
-    .await;
+        f,
+        concat!("SELECT COUNT(*) FROM pm.pm_tasks WHERE ", pm_filter!())
+    )?;
 
-    let by_priority: Vec<PriorityCount> =
-        sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
-            "pm",
-            "SELECT COALESCE(priority, 'normal'), COUNT(*) FROM pm.pm_tasks GROUP BY priority"
-        ))
-        .fetch_all(&mut *db)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::error!(error = %e, "统计查询失败，按降级值继续");
-            Vec::new()
-        })
+    let by_status: Vec<StatusCount> = scoped_rows!(db, f, TASK_STATUS_SQL)?
         .into_iter()
-        .map(|(priority, count)| PriorityCount { priority, count })
+        .map(|(status, count): (String, i64)| StatusCount { status, count })
         .collect();
 
-    let completed = query_count(
+    let by_priority: Vec<PriorityCount> = scoped_rows!(db, f, TASK_PRIORITY_SQL)?
+        .into_iter()
+        .map(|(priority, count): (String, i64)| PriorityCount { priority, count })
+        .collect();
+
+    let completed: i64 = scoped_scalar!(
         db,
-        "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'completed'",
-    )
-    .await;
+        f,
+        concat!(
+            "SELECT COUNT(*) FROM pm.pm_tasks WHERE status = 'completed' AND ",
+            pm_filter!()
+        )
+    )?;
     let completion_rate = if total_tasks > 0 {
         completed as f64 / total_tasks as f64 * 100.0
     } else {
         0.0
     };
 
-    let overdue_count = query_count(
+    let overdue_count: i64 = scoped_scalar!(
         db,
-        "SELECT COUNT(*) FROM pm.pm_tasks WHERE status NOT IN ('completed', 'cancelled') AND due_date < CURRENT_TIMESTAMP",
-    )
-    .await;
+        f,
+        concat!(
+            "SELECT COUNT(*) FROM pm.pm_tasks
+              WHERE status NOT IN ('completed', 'cancelled')
+                AND due_date < CURRENT_TIMESTAMP AND ",
+            pm_filter!()
+        )
+    )?;
 
-    TaskStatistics {
+    Ok(TaskStatistics {
         total_tasks,
-        by_status,
-        by_priority,
+        by_status: f.take(by_status),
+        by_priority: f.take(by_priority),
         completion_rate,
         overdue_count,
-    }
+    })
 }
 
 // ============ 路由 Handler（附加 utoipa 宏） ============
@@ -1112,9 +1262,13 @@ async fn get_statistics(
 )]
 async fn get_project_statistics(
     State(db): State<Db>,
-    Query(_params): Query<StatsQuery>,
+    Query(params): Query<StatsQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<ProjectStatistics> {
+    let filter = match StatsFilter::parse(&params) {
+        Ok(f) => f,
+        Err(e) => return ApiResponse::bad_request(&e),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失：请求事务未注入");
@@ -1126,7 +1280,13 @@ async fn get_project_statistics(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
-    let stats = build_project_statistics(&mut scope).await;
+    let stats = match build_project_statistics(&mut scope, &filter).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "PM 统计查询失败");
+            return ApiResponse::server_error("统计数据查询失败");
+        }
+    };
     if let Err(e) = scope.commit().await {
         tracing::error!("提交数据库事务失败: {}", e);
         return ApiResponse::server_error("提交数据库事务失败");
@@ -1152,9 +1312,13 @@ async fn get_project_statistics(
 )]
 async fn get_contract_statistics(
     State(db): State<Db>,
-    Query(_params): Query<StatsQuery>,
+    Query(params): Query<StatsQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<ContractStatistics> {
+    let filter = match StatsFilter::parse(&params) {
+        Ok(f) => f,
+        Err(e) => return ApiResponse::bad_request(&e),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失：请求事务未注入");
@@ -1166,7 +1330,13 @@ async fn get_contract_statistics(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
-    let stats = build_contract_statistics(&mut scope).await;
+    let stats = match build_contract_statistics(&mut scope, &filter).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "PM 统计查询失败");
+            return ApiResponse::server_error("统计数据查询失败");
+        }
+    };
     if let Err(e) = scope.commit().await {
         tracing::error!("提交数据库事务失败: {}", e);
         return ApiResponse::server_error("提交数据库事务失败");
@@ -1192,9 +1362,13 @@ async fn get_contract_statistics(
 )]
 async fn get_budget_statistics(
     State(db): State<Db>,
-    Query(_params): Query<StatsQuery>,
+    Query(params): Query<StatsQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<BudgetStatistics> {
+    let filter = match StatsFilter::parse(&params) {
+        Ok(f) => f,
+        Err(e) => return ApiResponse::bad_request(&e),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失：请求事务未注入");
@@ -1206,7 +1380,13 @@ async fn get_budget_statistics(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
-    let stats = build_budget_statistics(&mut scope).await;
+    let stats = match build_budget_statistics(&mut scope, &filter).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "PM 统计查询失败");
+            return ApiResponse::server_error("统计数据查询失败");
+        }
+    };
     if let Err(e) = scope.commit().await {
         tracing::error!("提交数据库事务失败: {}", e);
         return ApiResponse::server_error("提交数据库事务失败");
@@ -1232,9 +1412,13 @@ async fn get_budget_statistics(
 )]
 async fn get_risk_statistics(
     State(db): State<Db>,
-    Query(_params): Query<StatsQuery>,
+    Query(params): Query<StatsQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<RiskStatistics> {
+    let filter = match StatsFilter::parse(&params) {
+        Ok(f) => f,
+        Err(e) => return ApiResponse::bad_request(&e),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失：请求事务未注入");
@@ -1246,7 +1430,13 @@ async fn get_risk_statistics(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
-    let stats = build_risk_statistics(&mut scope).await;
+    let stats = match build_risk_statistics(&mut scope, &filter).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "PM 统计查询失败");
+            return ApiResponse::server_error("统计数据查询失败");
+        }
+    };
     if let Err(e) = scope.commit().await {
         tracing::error!("提交数据库事务失败: {}", e);
         return ApiResponse::server_error("提交数据库事务失败");
@@ -1272,9 +1462,13 @@ async fn get_risk_statistics(
 )]
 async fn get_task_statistics(
     State(db): State<Db>,
-    Query(_params): Query<StatsQuery>,
+    Query(params): Query<StatsQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<TaskStatistics> {
+    let filter = match StatsFilter::parse(&params) {
+        Ok(f) => f,
+        Err(e) => return ApiResponse::bad_request(&e),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("数据库事务上下文缺失：请求事务未注入");
@@ -1286,7 +1480,13 @@ async fn get_task_statistics(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
-    let stats = build_task_statistics(&mut scope).await;
+    let stats = match build_task_statistics(&mut scope, &filter).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "PM 统计查询失败");
+            return ApiResponse::server_error("统计数据查询失败");
+        }
+    };
     if let Err(e) = scope.commit().await {
         tracing::error!("提交数据库事务失败: {}", e);
         return ApiResponse::server_error("提交数据库事务失败");
@@ -1319,11 +1519,17 @@ async fn get_dashboard(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
-    let projects = build_project_statistics(&mut scope).await;
-    let contracts = build_contract_statistics(&mut scope).await;
-    let budget = build_budget_statistics(&mut scope).await;
-    let risks = build_risk_statistics(&mut scope).await;
-    let tasks = build_task_statistics(&mut scope).await;
+    let all = StatsFilter::default();
+    let (projects, contracts, budget, risks, tasks) = match (
+        build_project_statistics(&mut scope, &all).await,
+        build_contract_statistics(&mut scope, &all).await,
+        build_budget_statistics(&mut scope, &all).await,
+        build_risk_statistics(&mut scope, &all).await,
+        build_task_statistics(&mut scope, &all).await,
+    ) {
+        (Ok(p), Ok(c), Ok(b), Ok(r), Ok(t)) => (p, c, b, r, t),
+        _ => return ApiResponse::server_error("仪表板统计查询失败"),
+    };
 
     if let Err(e) = scope.commit().await {
         tracing::error!("提交数据库事务失败: {}", e);
@@ -1463,5 +1669,71 @@ mod tests_calc {
     #[test]
     fn test_completion_rate_clamps_overflow() {
         assert_eq!(calculate_completion_rate(15, 10), 100.0);
+    }
+}
+
+#[cfg(test)]
+mod stats_filter_tests {
+    use super::*;
+
+    fn q(
+        start: Option<&str>,
+        end: Option<&str>,
+        status: Option<&str>,
+        limit: Option<i64>,
+    ) -> StatsQuery {
+        StatsQuery {
+            start_date: start.map(str::to_string),
+            end_date: end.map(str::to_string),
+            status: status.map(str::to_string),
+            limit,
+        }
+    }
+
+    fn parse_ok(q: &StatsQuery) -> StatsFilter {
+        match StatsFilter::parse(q) {
+            Ok(f) => f,
+            Err(e) => panic!("应解析成功，实际报错: {e}"),
+        }
+    }
+
+    #[test]
+    fn empty_means_no_filter() {
+        let f = parse_ok(&q(None, None, None, None));
+        assert!(f.start.is_none() && f.end.is_none() && f.status.is_none() && f.limit.is_none());
+    }
+
+    #[test]
+    fn date_only_is_midnight_utc() {
+        let f = parse_ok(&q(Some("2026-01-01"), Some("2026-12-31"), None, None));
+        assert_eq!(
+            f.start.map(|t| t.to_rfc3339()).unwrap_or_default(),
+            "2026-01-01T00:00:00+00:00"
+        );
+        assert_eq!(
+            f.end.map(|t| t.to_rfc3339()).unwrap_or_default(),
+            "2026-12-31T00:00:00+00:00"
+        );
+    }
+
+    #[test]
+    fn blank_status_is_none() {
+        let f = parse_ok(&q(None, None, Some("   "), None));
+        assert!(f.status.is_none());
+    }
+
+    #[test]
+    fn reversed_range_and_bad_limit_are_rejected() {
+        assert!(
+            StatsFilter::parse(&q(Some("2026-12-31"), Some("2026-01-01"), None, None)).is_err()
+        );
+        assert!(StatsFilter::parse(&q(None, None, None, Some(0))).is_err());
+        assert!(StatsFilter::parse(&q(Some("01/01/2026"), None, None, None)).is_err());
+    }
+
+    #[test]
+    fn limit_is_clamped_to_200() {
+        let f = parse_ok(&q(None, None, None, Some(9999)));
+        assert_eq!(f.limit, Some(200));
     }
 }
