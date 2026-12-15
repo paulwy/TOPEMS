@@ -90,16 +90,20 @@ install_keychain() {
     return 2
   fi
   if [ ! -x "$MOUNT_SMBFS_BIN" ]; then
-    echo "ERROR: 找不到可执行的 mount_smbfs（$MOUNT_SMBFS_BIN）" >&2
+    echo "ERROR: 找不到可执行的 mount_smbfs（${MOUNT_SMBFS_BIN}）" >&2
     return 1
   fi
-  # -U 已存在则更新；协议固定为 SMB（4 字符 'smb '）；-T 授权 mount_smbfs 取用。
+  # 协议固定为 SMB（4 字符 'smb '）；-T 授权 mount_smbfs 取用。
+  # 先删除旧条目再重建：-U 更新已存在条目时不一定刷新其 ACL 信任列表，
+  # 重建可保证 -T 对历史条目也生效（条目不存在时 delete 报错可忽略）。
+  security delete-internet-password \
+       -a "$USER_NAME" -s "$HOST" -r "smb " >/dev/null 2>&1 || true
   if security add-internet-password \
-       -a "$USER_NAME" -s "$HOST" -r "smb " -U \
+       -a "$USER_NAME" -s "$HOST" -r "smb " \
        -T "$MOUNT_SMBFS_BIN" -T /usr/bin/security \
        -w "$QNAP_PASS" >/dev/null 2>&1; then
-    log "已写入/更新钥匙串 SMB 凭据 $USER_NAME@$HOST（已授权 $MOUNT_SMBFS_BIN）"
-    echo "OK: 已写入钥匙串 $USER_NAME@$HOST (smb)，并授权 $MOUNT_SMBFS_BIN"
+    log "已写入/更新钥匙串 SMB 凭据 ${USER_NAME}@${HOST}（已授权 ${MOUNT_SMBFS_BIN}）"
+    echo "OK: 已写入钥匙串 ${USER_NAME}@${HOST} (smb)，并授权 ${MOUNT_SMBFS_BIN}"
     echo "下一步：launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount 后检查 $STATE"
     return 0
   fi
@@ -184,10 +188,10 @@ SHARE_ENC=$(python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.arg
 mkdir -p "$MP" 2>/dev/null
 if mount_smbfs -N "//${USER_ENC}@${HOST}/${SHARE_ENC}" "$MP" 2>>"$LOG" \
    && probe_usable "$MP"; then
-  log "已挂载 $SHARE -> $MP（钥匙串凭据）"
+  log "已挂载 ${SHARE} -> ${MP}（钥匙串凭据）"
   state "mounted $MP"
 else
-  log "WARN 挂载 $SHARE 失败或不可用 -> $MP（详见 $LOG）"
+  log "WARN 挂载 ${SHARE} 失败或不可用 -> ${MP}（详见 ${LOG}）"
   state "mount-failed"
   exit 1
 fi
