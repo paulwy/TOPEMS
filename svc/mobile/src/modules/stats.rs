@@ -764,8 +764,72 @@ pub async fn get_dashboard_kpis(
 
 #[derive(Debug, Deserialize)]
 pub struct ChartParams {
+    /// 前端 camelCase 传参（`chartType`），同时兼容 snake_case。
+    #[serde(rename = "chartType", alias = "chart_type")]
     pub chart_type: Option<String>,
     pub period: Option<String>,
+}
+
+/// 图表类型 → 真实数据源（都落在 mobile schema 内）。
+/// `production` 在移动端没有数据源（生产数据在 MES），显式 400 而不是拿任务数冒充。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChartKind {
+    Tasks,
+    Attendance,
+    Inventory,
+}
+
+impl ChartKind {
+    fn parse(raw: Option<&str>) -> Result<Self, String> {
+        match raw.unwrap_or("").trim().to_ascii_lowercase().as_str() {
+            "" | "tasks" | "task" => Ok(Self::Tasks),
+            "attendance" => Ok(Self::Attendance),
+            "inventory" => Ok(Self::Inventory),
+            "production" => {
+                Err("移动端暂无生产数据源（生产数据在 MES），请使用 MES 生产看板".to_string())
+            }
+            other => Err(format!(
+                "chartType 只支持 tasks/attendance/inventory，收到 {other:?}"
+            )),
+        }
+    }
+
+    const fn dataset_label(self) -> &'static str {
+        match self {
+            Self::Tasks => "任务数",
+            Self::Attendance => "出勤记录数",
+            Self::Inventory => "扫码数",
+        }
+    }
+}
+
+/// 图表时间跨度：week=7 天（默认）、month=30 天、quarter=90 天。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChartWindow {
+    Week,
+    Month,
+    Quarter,
+}
+
+impl ChartWindow {
+    fn parse(raw: Option<&str>) -> Result<Self, String> {
+        match raw.unwrap_or("").trim().to_ascii_lowercase().as_str() {
+            "" | "week" | "7d" => Ok(Self::Week),
+            "month" | "30d" => Ok(Self::Month),
+            "quarter" | "90d" => Ok(Self::Quarter),
+            other => Err(format!(
+                "period 只支持 week/month/quarter（或 7d/30d/90d），收到 {other:?}"
+            )),
+        }
+    }
+
+    const fn days(self) -> i64 {
+        match self {
+            Self::Week => 7,
+            Self::Month => 30,
+            Self::Quarter => 90,
+        }
+    }
 }
 
 /// 图表数据（前端 GET /dashboard/charts → 近 7 天任务趋势）
@@ -784,8 +848,21 @@ pub async fn get_dashboard_charts(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_claims): Extension<Claims>,
-    Query(_params): Query<ChartParams>,
+    Query(params): Query<ChartParams>,
 ) -> impl IntoResponse {
+    let kind = match ChartKind::parse(params.chart_type.as_deref()) {
+        Ok(k) => k,
+        Err(msg) => {
+            return (StatusCode::BAD_REQUEST, ApiResponse::bad_request(&msg));
+        }
+    };
+    let window = match ChartWindow::parse(params.period.as_deref()) {
+        Ok(w) => w,
+        Err(msg) => {
+            return (StatusCode::BAD_REQUEST, ApiResponse::bad_request(&msg));
+        }
+    };
+
     // 数据库作用域（事务级 search_path）。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -806,33 +883,74 @@ pub async fn get_dashboard_charts(
             );
         }
     };
-    let rows = sqlx::query(
-        only_own_schema_query!(
-            "mobile",
-            "SELECT created_at::date as d, COUNT(*) as count FROM mobile.mobile_tasks WHERE created_at >= CURRENT_DATE - INTERVAL '6 days' GROUP BY d ORDER BY d"
-        ),
-    )
-    .fetch_all(&mut scope)
-    .await;
+
+    let today = chrono::Utc::now().date_naive();
+    let start = today - chrono::Duration::days(window.days() - 1);
+    let end = today + chrono::Duration::days(1);
+
+    // 边界宏只接受字符串字面量，故按类型分支写三条常量 SQL。
+    let rows = match kind {
+        ChartKind::Tasks => {
+            sqlx::query(only_own_schema_query!(
+                "mobile",
+                "SELECT created_at::date AS d, COUNT(*) AS count FROM mobile.mobile_tasks \
+                 WHERE created_at >= $1 AND created_at < $2 GROUP BY d ORDER BY d"
+            ))
+            .bind(start)
+            .bind(end)
+            .fetch_all(&mut scope)
+            .await
+        }
+        ChartKind::Attendance => {
+            sqlx::query(only_own_schema_query!(
+                "mobile",
+                "SELECT created_at::date AS d, COUNT(*) AS count FROM mobile.mobile_attendance \
+                 WHERE created_at >= $1 AND created_at < $2 GROUP BY d ORDER BY d"
+            ))
+            .bind(start)
+            .bind(end)
+            .fetch_all(&mut scope)
+            .await
+        }
+        ChartKind::Inventory => {
+            sqlx::query(only_own_schema_query!(
+                "mobile",
+                "SELECT scanned_at::date AS d, COUNT(*) AS count FROM mobile.scan_records \
+                 WHERE scanned_at >= $1 AND scanned_at < $2 GROUP BY d ORDER BY d"
+            ))
+            .bind(start)
+            .bind(end)
+            .fetch_all(&mut scope)
+            .await
+        }
+    };
 
     let mut daily: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
-    if let Ok(rows) = rows {
-        for r in rows {
-            if let (Ok(d), Ok(c)) = (
-                r.try_get::<Option<chrono::NaiveDate>, _>("d"),
-                r.try_get::<Option<i64>, _>("count"),
-            ) {
-                if let (Some(d), Some(c)) = (d, c) {
-                    daily.insert(d.to_string(), c);
+    match rows {
+        Ok(rows) => {
+            for r in rows {
+                if let (Ok(d), Ok(c)) = (
+                    r.try_get::<Option<chrono::NaiveDate>, _>("d"),
+                    r.try_get::<Option<i64>, _>("count"),
+                ) {
+                    if let (Some(d), Some(c)) = (d, c) {
+                        daily.insert(d.to_string(), c);
+                    }
                 }
             }
         }
+        Err(e) => {
+            tracing::error!("图表数据查询失败（{:?}）: {}", kind, e);
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                ApiResponse::server_error("查询图表数据失败"),
+            );
+        }
     }
 
-    let mut labels = Vec::new();
-    let mut data = Vec::new();
-    let today = chrono::Utc::now().date_naive();
-    for i in (0..7).rev() {
+    let mut labels = Vec::with_capacity(usize::try_from(window.days()).unwrap_or(0));
+    let mut data = Vec::with_capacity(labels.capacity());
+    for i in (0..window.days()).rev() {
         let d = today - chrono::Duration::days(i);
         let key = d.to_string();
         labels.push(key.clone());
@@ -842,7 +960,7 @@ pub async fn get_dashboard_charts(
     let __mobile_response = {
         let chart = serde_json::json!({
             "labels": labels,
-            "datasets": [ { "label": "任务数", "data": data } ]
+            "datasets": [ { "label": kind.dataset_label(), "data": data } ]
         });
         (
             StatusCode::OK,
@@ -1079,4 +1197,37 @@ pub async fn dashboard_stats_alias(
         Extension(claims),
     )
     .await
+}
+
+#[cfg(test)]
+mod chart_param_tests {
+    use super::{ChartKind, ChartWindow};
+
+    #[test]
+    fn chart_kind_accepts_real_sources_only() {
+        assert_eq!(ChartKind::parse(None), Ok(ChartKind::Tasks));
+        assert_eq!(ChartKind::parse(Some("TASKS")), Ok(ChartKind::Tasks));
+        assert_eq!(
+            ChartKind::parse(Some("attendance")),
+            Ok(ChartKind::Attendance)
+        );
+        assert_eq!(
+            ChartKind::parse(Some("inventory")),
+            Ok(ChartKind::Inventory)
+        );
+        assert!(ChartKind::parse(Some("production")).is_err());
+        assert!(ChartKind::parse(Some("revenue")).is_err());
+    }
+
+    #[test]
+    fn chart_window_maps_to_day_counts() {
+        assert_eq!(ChartWindow::parse(None), Ok(ChartWindow::Week));
+        assert_eq!(ChartWindow::parse(Some("7d")), Ok(ChartWindow::Week));
+        assert_eq!(ChartWindow::parse(Some("month")), Ok(ChartWindow::Month));
+        assert_eq!(ChartWindow::parse(Some("90d")), Ok(ChartWindow::Quarter));
+        assert!(ChartWindow::parse(Some("year")).is_err());
+        assert_eq!(ChartWindow::Week.days(), 7);
+        assert_eq!(ChartWindow::Month.days(), 30);
+        assert_eq!(ChartWindow::Quarter.days(), 90);
+    }
 }

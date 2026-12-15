@@ -5,7 +5,7 @@
 use axum::extract::{Path, Query, State};
 use axum::Extension;
 use axum::Json;
-use chrono::{DateTime, Datelike, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -78,21 +78,61 @@ pub struct OaCalendarEvent {
 pub struct CreateCalendarEventRequest {
     pub title: String,
     pub description: Option<String>,
+    #[serde(alias = "eventType")]
     pub r#type: Option<String>,
+    #[serde(alias = "startTime")]
     pub start_time: String,
+    #[serde(alias = "endTime")]
     pub end_time: String,
+    #[serde(alias = "allDay")]
     pub all_day: Option<bool>,
     pub location: Option<String>,
+    #[serde(alias = "isReminder")]
     pub is_reminder: Option<bool>,
+    #[serde(alias = "reminderMinutes")]
     pub reminder_minutes: Option<i32>,
     pub color: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct CalendarEventQuery {
+    #[serde(alias = "startDate")]
     pub start_date: Option<String>,
+    #[serde(alias = "endDate")]
     pub end_date: Option<String>,
+    #[serde(alias = "eventType", alias = "type")]
     pub r#type: Option<String>,
+    pub page: Option<i64>,
+    #[serde(alias = "pageSize")]
+    pub page_size: Option<i64>,
+}
+
+/// 日历列表默认/上限页大小（前端一屏 20 条，单次最多 100 条）。
+const CALENDAR_PAGE_SIZE_DEFAULT: i64 = 20;
+const CALENDAR_PAGE_SIZE_MAX: i64 = 100;
+
+/// 解析事件时间戳：只接受 RFC3339；非法值返回错误（调用方转 400），
+/// 不再像旧实现那样静默退化成 `Utc::now()` 把用户填的时间吃掉。
+fn parse_event_timestamp(raw: &str, field: &str) -> Result<DateTime<Utc>, String> {
+    DateTime::parse_from_rfc3339(raw.trim())
+        .map(|dt| dt.with_timezone(&Utc))
+        .map_err(|e| format!("{field} 不是合法的 RFC3339 时间（{raw}）：{e}"))
+}
+
+/// 解析日期过滤参数：接受 `YYYY-MM-DD` 或 RFC3339（取日期部分）。
+fn parse_calendar_date(raw: Option<&str>, field: &str) -> Result<Option<NaiveDate>, String> {
+    let Some(value) = raw.map(str::trim).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    if let Ok(date) = NaiveDate::parse_from_str(value, "%Y-%m-%d") {
+        return Ok(Some(date));
+    }
+    match DateTime::parse_from_rfc3339(value) {
+        Ok(dt) => Ok(Some(dt.with_timezone(&Utc).date_naive())),
+        Err(e) => Err(format!(
+            "{field} 不是合法日期（{value}），应为 YYYY-MM-DD：{e}"
+        )),
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, sqlx::FromRow)]
@@ -618,15 +658,14 @@ pub async fn leave_meeting(
 pub async fn list_calendar_events(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_q): Query<CalendarEventQuery>,
-) -> ApiResponse<Vec<OaCalendarEvent>> {
+    Query(q): Query<CalendarEventQuery>,
+) -> ApiResponse<serde_json::Value> {
     // 数据库作用域（事务级 search_path）。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
         return ApiResponse::server_error("数据库作用域创建失败");
     };
-    // 复用请求级 RLS 事务并叠加事务级 search_path（提交/回滚由 tenant_middleware 负责）
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
@@ -634,18 +673,83 @@ pub async fn list_calendar_events(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
-    let __mobile_response = {
+    let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
+        return ApiResponse::server_error("RLS context missing: 无租户上下文");
+    };
+
+    // 过滤条件：日期范围非法直接 400（旧实现把整个 Query 丢弃，任何筛选都不生效）。
+    let start_date = match parse_calendar_date(q.start_date.as_deref(), "start_date") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let end_date = match parse_calendar_date(q.end_date.as_deref(), "end_date") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    if let (Some(from), Some(to)) = (start_date, end_date) {
+        if from > to {
+            return ApiResponse::bad_request("start_date 不能晚于 end_date");
+        }
+    }
+    let type_filter = q.r#type.unwrap_or_default();
+    let page = q.page.unwrap_or(1).max(1);
+    let page_size = q
+        .page_size
+        .unwrap_or(CALENDAR_PAGE_SIZE_DEFAULT)
+        .clamp(1, CALENDAR_PAGE_SIZE_MAX);
+    let offset = (page - 1) * page_size;
+
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "mobile",
+        "SELECT COUNT(*)::bigint FROM mobile.oa_calendar_events \
+         WHERE tenant_id = $1 AND deleted_at IS NULL \
+           AND ($2::date IS NULL OR start_time::date >= $2) \
+           AND ($3::date IS NULL OR start_time::date <= $3) \
+           AND ($4::text = '' OR type = $4)"
+    ))
+    .bind(tenant_ctx.tenant)
+    .bind(start_date)
+    .bind(end_date)
+    .bind(&type_filter)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
+    };
+
+    let events: Vec<OaCalendarEvent> =
         match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
             "mobile",
-            "SELECT * FROM mobile.oa_calendar_events ORDER BY start_time DESC LIMIT 100"
+            "SELECT * FROM mobile.oa_calendar_events \
+             WHERE tenant_id = $1 AND deleted_at IS NULL \
+               AND ($2::date IS NULL OR start_time::date >= $2) \
+               AND ($3::date IS NULL OR start_time::date <= $3) \
+               AND ($4::text = '' OR type = $4) \
+             ORDER BY start_time ASC LIMIT $5 OFFSET $6"
         ))
+        .bind(tenant_ctx.tenant)
+        .bind(start_date)
+        .bind(end_date)
+        .bind(&type_filter)
+        .bind(page_size)
+        .bind(offset)
         .fetch_all(&mut scope)
         .await
         {
-            Ok(rows) => ApiResponse::success(rows, "ok"),
-            Err(e) => ApiResponse::from(TopemsError::internal("查询失败", e)),
-        }
-    };
+            Ok(rows) => rows,
+            Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
+        };
+
+    let __mobile_response = ApiResponse::success(
+        serde_json::json!({
+            "items": events,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+        }),
+        "ok",
+    );
     if let Err(e) = scope.commit().await {
         tracing::warn!(error = %e, "OA 读事务提交失败");
     }
@@ -947,14 +1051,38 @@ pub async fn list_my_events(
     let offset = (page - 1) * page_size;
     let start_filter = params.start_date.unwrap_or_default();
     let end_filter = params.end_date.unwrap_or_default();
+    let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
+        return ApiResponse::server_error("RLS context missing: 无租户上下文");
+    };
+
+    // `total` 必须是同口径总行数，而不是「本页条数」——否则前端分页器永远只有 1 页。
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "mobile",
+        "SELECT COUNT(*)::bigint FROM mobile.oa_calendar_events \
+         WHERE tenant_id = $1 AND deleted_at IS NULL \
+           AND ($2::text = '' OR start_time::date >= $2::date) \
+           AND ($3::text = '' OR start_time::date <= $3::date)"
+    ))
+    .bind(tenant_ctx.tenant)
+    .bind(&start_filter)
+    .bind(&end_filter)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询失败", e)),
+    };
 
     let events: Vec<OaCalendarEvent> =
         match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
             "mobile",
-            "SELECT * FROM mobile.oa_calendar_events WHERE ($1::text = '' OR start_time::date >= $1::date)
-             AND ($2::text = '' OR start_time::date <= $2::date)
-             ORDER BY start_time DESC LIMIT $3 OFFSET $4"
+            "SELECT * FROM mobile.oa_calendar_events \
+             WHERE tenant_id = $1 AND deleted_at IS NULL \
+               AND ($2::text = '' OR start_time::date >= $2::date) \
+               AND ($3::text = '' OR start_time::date <= $3::date) \
+             ORDER BY start_time DESC LIMIT $4 OFFSET $5"
         ))
+        .bind(tenant_ctx.tenant)
         .bind(&start_filter)
         .bind(&end_filter)
         .bind(page_size)
@@ -970,7 +1098,7 @@ pub async fn list_my_events(
 
     let __mobile_response = {
         ApiResponse::success(
-            serde_json::json!({ "items": events, "total": events.len() }),
+            serde_json::json!({ "items": events, "total": total, "page": page, "page_size": page_size }),
             "ok",
         )
     };
@@ -1205,12 +1333,18 @@ pub async fn create_calendar_event(
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
     let id = Uuid::new_v4();
-    let start = DateTime::parse_from_rfc3339(&req.start_time)
-        .unwrap_or_else(|_| Utc::now().into())
-        .with_timezone(&Utc);
-    let end = DateTime::parse_from_rfc3339(&req.end_time)
-        .unwrap_or_else(|_| Utc::now().into())
-        .with_timezone(&Utc);
+    let start = match parse_event_timestamp(&req.start_time, "start_time") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let end = match parse_event_timestamp(&req.end_time, "end_time") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let all_day_flag = req.all_day.unwrap_or(false);
+    if end < start || (end == start && !all_day_flag) {
+        return ApiResponse::bad_request("end_time 必须晚于 start_time");
+    }
     let __mobile_response = {
         match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
         "mobile",
@@ -1269,7 +1403,6 @@ pub async fn update_calendar_event(
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
         return ApiResponse::server_error("数据库作用域创建失败");
     };
-    // 复用请求级 RLS 事务并叠加事务级 search_path（提交/回滚由 tenant_middleware 负责）
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
@@ -1277,37 +1410,87 @@ pub async fn update_calendar_event(
             return ApiResponse::server_error("数据库作用域创建失败");
         }
     };
-    let title = req.get("title").and_then(|v| v.as_str().map(String::from));
-    let description = req
-        .get("description")
-        .and_then(|v| v.as_str().map(String::from));
-    let location = req
-        .get("location")
-        .and_then(|v| v.as_str().map(String::from));
-    let color = req.get("color").and_then(|v| v.as_str().map(String::from));
     let Some(tenant_ctx) = topems_shared_auth::middleware::tenant::current_request_tenant() else {
         return ApiResponse::server_error("RLS context missing: 无租户上下文");
     };
+
+    let text = |key: &str| req.get(key).and_then(|v| v.as_str().map(String::from));
+    let title = text("title");
+    let description = text("description");
+    let location = text("location");
+    let color = text("color");
+    let event_type = text("event_type").or_else(|| text("eventType"));
+    let all_day = req
+        .get("all_day")
+        .or_else(|| req.get("allDay"))
+        .and_then(serde_json::Value::as_bool);
+    let is_reminder = req
+        .get("is_reminder")
+        .or_else(|| req.get("isReminder"))
+        .and_then(serde_json::Value::as_bool);
+    let reminder_minutes = req
+        .get("reminder_minutes")
+        .or_else(|| req.get("reminderMinutes"))
+        .and_then(serde_json::Value::as_i64)
+        .map(|v| i32::try_from(v.clamp(0, 10080)).unwrap_or(0));
+
+    // 时间字段：传了就必须合法，非法 400（旧实现直接忽略：改时间「成功」但时间不变）。
+    let start_time = match text("start_time").or_else(|| text("startTime")) {
+        Some(raw) => match parse_event_timestamp(&raw, "start_time") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let end_time = match text("end_time").or_else(|| text("endTime")) {
+        Some(raw) => match parse_event_timestamp(&raw, "end_time") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    if let (Some(from), Some(to)) = (start_time, end_time) {
+        if to < from {
+            return ApiResponse::bad_request("end_time 必须晚于 start_time");
+        }
+    }
+
     let __mobile_response = {
         match sqlx::query_as::<_, OaCalendarEvent>(only_own_schema_query!(
-        "mobile",
-        "UPDATE mobile.oa_calendar_events SET title = COALESCE($1, title), description = COALESCE($2, description), \
-         location = COALESCE($3, location), color = COALESCE($4, color), updated_at = NOW() WHERE id = $5 AND tenant_id = $6 RETURNING *"
-    ))
-    .bind(title)
-    .bind(description)
-    .bind(location)
-    .bind(color)
-    .bind(id)
-    .bind(tenant_ctx.tenant)
-    .fetch_optional(&mut scope)
-
-    .await
-    {
-        Ok(Some(e)) => ApiResponse::success(e, "更新成功"),
-        Ok(None) => ApiResponse::not_found("事件不存在"),
-        Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
-    }
+            "mobile",
+            "UPDATE mobile.oa_calendar_events SET \
+           title = COALESCE($1, title), \
+           description = COALESCE($2, description), \
+           location = COALESCE($3, location), \
+           color = COALESCE($4, color), \
+           start_time = COALESCE($5, start_time), \
+           end_time = COALESCE($6, end_time), \
+           all_day = COALESCE($7, all_day), \
+           type = COALESCE($8, type), \
+           is_reminder = COALESCE($9, is_reminder), \
+           reminder_minutes = COALESCE($10, reminder_minutes), \
+           updated_at = NOW() \
+         WHERE id = $11 AND tenant_id = $12 AND deleted_at IS NULL RETURNING *"
+        ))
+        .bind(title)
+        .bind(description)
+        .bind(location)
+        .bind(color)
+        .bind(start_time)
+        .bind(end_time)
+        .bind(all_day)
+        .bind(event_type)
+        .bind(is_reminder)
+        .bind(reminder_minutes)
+        .bind(id)
+        .bind(tenant_ctx.tenant)
+        .fetch_optional(&mut scope)
+        .await
+        {
+            Ok(Some(e)) => ApiResponse::success(e, "更新成功"),
+            Ok(None) => ApiResponse::not_found("事件不存在"),
+            Err(e) => ApiResponse::from(TopemsError::internal("更新失败", e)),
+        }
     };
     if let Err(e) = scope.commit().await {
         tracing::error!(error = %e, "OA 事务提交失败");
@@ -1353,7 +1536,8 @@ pub async fn delete_calendar_event(
     let __mobile_response = {
         match sqlx::query(only_own_schema_query!(
             "mobile",
-            "DELETE FROM mobile.oa_calendar_events WHERE id = $1 AND tenant_id = $2"
+            "UPDATE mobile.oa_calendar_events SET deleted_at = NOW(), updated_at = NOW() \
+             WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
         ))
         .bind(id)
         .bind(tenant_ctx.tenant)
@@ -2083,4 +2267,74 @@ pub async fn delete_calendar_event_schedule_alias(
     Path(id): Path<Uuid>,
 ) -> ApiResponse<()> {
     delete_calendar_event(State(db), Extension(txn_arc), Path(id)).await
+}
+
+#[cfg(test)]
+mod mobile_calendar_tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+
+    #[test]
+    fn create_request_accepts_camel_case_payload() {
+        // 移动端 apps/mobile/src/api/schedule.ts 发的是 camelCase
+        let req: CreateCalendarEventRequest = serde_json::from_str(
+            r#"{"title":"评审会","startTime":"2026-12-14T10:00:00+08:00",
+                "endTime":"2026-12-14T11:00:00+08:00","eventType":"meeting","allDay":false}"#,
+        )
+        .expect("camelCase 必须可反序列化");
+        assert_eq!(req.title, "评审会");
+        assert_eq!(req.r#type.as_deref(), Some("meeting"));
+        assert_eq!(req.start_time, "2026-12-14T10:00:00+08:00");
+    }
+
+    #[test]
+    fn list_query_accepts_camel_case_and_pagination() {
+        let q: CalendarEventQuery = serde_json::from_str(
+            r#"{"page":2,"pageSize":30,"startDate":"2026-12-01","endDate":"2026-12-31","eventType":"meeting"}"#,
+        )
+        .expect("camelCase 查询参数必须可反序列化");
+        assert_eq!(q.page, Some(2));
+        assert_eq!(q.page_size, Some(30));
+        assert_eq!(q.start_date.as_deref(), Some("2026-12-01"));
+        assert_eq!(q.r#type.as_deref(), Some("meeting"));
+    }
+
+    #[test]
+    fn parse_event_timestamp_rejects_garbage() {
+        let err = parse_event_timestamp("2026-12-14 10:00", "start_time").unwrap_err();
+        assert!(err.contains("start_time"), "{err}");
+        assert!(parse_event_timestamp("2026-12-14T10:00:00Z", "start_time").is_ok());
+    }
+
+    #[test]
+    fn parse_calendar_date_supports_date_and_rfc3339() {
+        assert!(parse_calendar_date(None, "start_date").unwrap().is_none());
+        assert!(parse_calendar_date(Some("  "), "start_date")
+            .unwrap()
+            .is_none());
+        assert_eq!(
+            parse_calendar_date(Some("2026-12-14"), "start_date")
+                .unwrap()
+                .unwrap()
+                .to_string(),
+            "2026-12-14"
+        );
+        assert_eq!(
+            parse_calendar_date(Some("2026-12-14T23:30:00+08:00"), "end_date")
+                .unwrap()
+                .unwrap()
+                .to_string(),
+            "2026-12-14"
+        );
+        assert!(parse_calendar_date(Some("2026/12/14"), "start_date").is_err());
+    }
+
+    #[test]
+    fn page_size_is_clamped() {
+        assert_eq!(CALENDAR_PAGE_SIZE_DEFAULT, 20);
+        assert_eq!(CALENDAR_PAGE_SIZE_MAX, 100);
+        let q: CalendarEventQuery = serde_json::from_str(r#"{"pageSize":5000}"#).unwrap();
+        assert_eq!(q.page_size.unwrap_or(20).clamp(1, 100), 100);
+    }
 }
