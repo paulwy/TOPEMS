@@ -142,7 +142,7 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
                 variant='h4'
                 sx={{ fontWeight: 700 }}
               >
-                {statistics?.out_of_stockitems || 0}
+                {statistics?.out_of_stock_count || 0}
               </Typography>
               <Typography
                 variant='caption'
@@ -166,7 +166,7 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
                 variant='h4'
                 sx={{ fontWeight: 700 }}
               >
-                {statistics?.low_stockitems || 0}
+                {statistics?.low_stock_count || 0}
               </Typography>
               <Typography
                 variant='caption'
@@ -250,7 +250,7 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
                   variant='h5'
                   sx={{ fontWeight: 700 }}
                 >
-                  {statistics?.low_stockitems || 0}
+                  {statistics?.low_stock_count || 0}
                 </Typography>
                 <Typography
                   variant='body2'
@@ -266,7 +266,7 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
                   variant='h5'
                   sx={{ fontWeight: 700 }}
                 >
-                  {statistics?.out_of_stockitems || 0}
+                  {statistics?.out_of_stock_count || 0}
                 </Typography>
                 <Typography
                   variant='body2'
@@ -282,7 +282,7 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
                   variant='h5'
                   sx={{ fontWeight: 700 }}
                 >
-                  {statistics?.over_stockitems || 0}
+                  {statistics?.over_stock_count || 0}
                 </Typography>
                 <Typography
                   variant='body2'
@@ -298,7 +298,7 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
                   variant='h5'
                   sx={{ fontWeight: 700 }}
                 >
-                  {(statistics?.low_stockitems || 0) + (statistics?.out_of_stockitems || 0)}
+                  {(statistics?.low_stock_count || 0) + (statistics?.out_of_stock_count || 0)}
                 </Typography>
                 <Typography
                   variant='body2'

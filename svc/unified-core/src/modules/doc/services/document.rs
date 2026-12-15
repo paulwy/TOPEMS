@@ -44,30 +44,52 @@ impl DocumentService {
     /// 服务不持连接池：读写一律用调用方传入的请求事务（`RlsTxnCell` 里那条独占连接，
     /// GUC 由 tenant 中间件在事务内设好）。这样一次请求只占一条连接，写入随请求事务
     /// 一起提交/回滚，也是 R2（modules 内裸池）清零的一部分。
-    pub async fn list_documents(&self, scope: &mut ScopedTxn<'_>) -> Result<Vec<Document>> {
+    /// 文档列表（分页 + 目录过滤 + 标题搜索）。
+    ///
+    /// 旧版是一把 `SELECT ... ORDER BY created_at DESC` 全表返回：前端传的 `folder_id`
+    /// 与移动端的 `page` / `search` 全被忽略，租户文档一多就是无限长响应。
+    pub async fn list_documents(
+        &self,
+        scope: &mut ScopedTxn<'_>,
+        folder_id: Option<Uuid>,
+        keyword: Option<&str>,
+        page: i64,
+        page_size: i64,
+    ) -> Result<(Vec<Document>, i64)> {
         // 隔离以显式租户条件为主路径，RLS 只作兜底：
         // 1) 显式条件不依赖 RLS 是否启用，测试库/误配置下仍能拦住跨租户读取；
         // 2) 系统通道（`app.rls_system='on'`）放行全量，与策略里的系统分支语义一致；
         // 3) GUC 缺失时 NULLIF 后为 NULL → 条件不成立（fail-closed，不返回任何行）。
-        //
-        // 线上策略已与本谓词同构（2026-11-18 只读核对）：public.core_doc_documents
-        // 的 relrowsecurity / relforcerowsecurity 均为 true，策略名
-        // `tenant_isolation_core_doc_documents`，判定为
-        //   COALESCE(current_setting('app.rls_system', true), 'off') = 'on'
-        //   OR tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid
-        // 属于严格 fail-closed。
-        // 漂移在仓库迁移侧：20260908000016_rls_enable_all.sql 仍创建基于
-        // `app.current_tenant_id` 的旧契约策略（未设置即放行），
-        // 20261015000076_rls_tenant_policy_batch_app.sql 又会追加一条
-        // 「tenant_id IS NULL / nil 租户也放行」的同名策略，两者都不含系统通道分支，
-        // 且 FOR ALL 策略按 OR 合并 → 重建库会回落到宽松版。
-        // 待办：补一条收敛迁移，使仓库重建结果与线上一致。
-        let rows = sqlx::query_as::<_, Document>(
-            r#"SELECT id, tenant_id, title, folder_id, template_id, content, content_type, status, version, tags, description, file_name, file_path, file_size, mime_type, published_at, published_by, archived_at, archived_by, created_by, created_at, updated_at FROM public.core_doc_documents WHERE deleted_at IS NULL AND (COALESCE(current_setting('app.rls_system', true), 'off') = 'on' OR tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid) ORDER BY created_at DESC"#,
-        )
-        .fetch_all(&mut *scope)
+        const PREDICATE: &str = "deleted_at IS NULL \
+             AND (COALESCE(current_setting('app.rls_system', true), 'off') = 'on' \
+                  OR tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid) \
+             AND ($1::uuid IS NULL OR folder_id = $1) \
+             AND ($2::text IS NULL OR title ILIKE '%' || $2 || '%')";
+
+        let total: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM public.core_doc_documents WHERE {PREDICATE}"
+        )))
+        .bind(folder_id)
+        .bind(keyword)
+        .fetch_one(&mut *scope)
         .await?;
-        Ok(rows)
+
+        let offset = page.saturating_sub(1).saturating_mul(page_size);
+        let sql = format!(
+            r#"SELECT id, tenant_id, title, folder_id, template_id, content, content_type, status, version, tags, description, file_name, file_path, file_size, mime_type, published_at, published_by, archived_at, archived_by, created_by, created_at, updated_at
+               FROM public.core_doc_documents
+              WHERE {PREDICATE}
+              ORDER BY created_at DESC
+              LIMIT $3 OFFSET $4"#
+        );
+        let rows = sqlx::query_as::<_, Document>(sqlx::AssertSqlSafe(sql))
+            .bind(folder_id)
+            .bind(keyword)
+            .bind(page_size)
+            .bind(offset)
+            .fetch_all(&mut *scope)
+            .await?;
+        Ok((rows, total))
     }
 
     pub async fn get_document(
