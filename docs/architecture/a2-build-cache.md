@@ -45,7 +45,7 @@ protocol = "sparse"
 |------|----|------|
 | `RUSTC_WRAPPER` | `sccache` | 启用 sccache（与 config.toml 双保险） |
 | `SCCACHE_DIR` | `${{ github.workspace }}/.sccache` | sccache 本地缓存目录（与 rust-cache 同路径） |
-| `SCCACHE_CACHE_SIZE` | `50G` | 单实例缓存上限（默认 10G 对 monorepo 约 1 周即满） |
+| `SCCACHE_CACHE_SIZE` | `28G` | 单实例缓存上限。**不要再调回 50G**：2026-12-13 实测 cache_size 顶到 53.65G / 53.69G（99.94%）后 sccache server 被写满拖死，报 `Connection reset by peer`，编译还没开始整条 job 就红（#1646、#1674） |
 | `CARGO_REGISTRIES_CRATES_IO_PROTOCOL` | `sparse` | 稀疏注册中心（`.cargo/config.toml` 已配置，此为兜底） |
 | `CARGO_INCREMENTAL` | `0` | CI **禁用**增量编译（见 §1.3） |
 
@@ -150,7 +150,7 @@ export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 
 # sccache 相关
 export RUSTC_WRAPPER=sccache
-export SCCACHE_CACHE_SIZE=50G
+export SCCACHE_CACHE_SIZE=28G
 
 # 稀疏注册中心（兜底，.cargo/config.toml 已配置）
 export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
@@ -301,7 +301,7 @@ cargo tarpaulin --workspace \
 - [x] `svc/master-data/tests/smoke.rs` 已创建
 - [x] `svc/portal/tests/smoke.rs` 已创建（5/5 独立服务补齐）
 - [x] `svc/unified-core/tests/smoke.rs` 已创建（5/5 独立服务补齐）
-- [x] CI 中 `CARGO_INCREMENTAL=0` + `SCCACHE_CACHE_SIZE=50G`（`.github/workflows/ci.yml:53-56`）
+- [x] CI 中 `CARGO_INCREMENTAL=0` + `SCCACHE_CACHE_SIZE=28G`（`.github/workflows/ci.yml` env 段）
 - [x] 5 服务 cache key 按 `Swatinem/rust-cache` + prefix-key + toolchain 前缀配置（§1.1）
 - [x] Windows 本机：sccache ≥ 0.21.0、protoc + `PROTOC_INCLUDE`、WSL 内 lefthook 就绪（§1.5）
 - [x] Phase 1.0 准入：`cargo test -p <crate> --test smoke` 5/5 全绿

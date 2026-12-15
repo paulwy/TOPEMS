@@ -223,10 +223,7 @@ jobs:
       # pnpm 必须先装：根 package.json 有 packageManager 字段，setup-node 会据此探测
       # pnpm store 做缓存，pnpm 不存在时报 "Unable to locate executable file: pnpm"。
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v5

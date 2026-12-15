@@ -16,7 +16,7 @@
 | ci | actions/github-script | @v7 | 主版本 tag |
 | ci | dorny/paths-filter | @v4 | 主版本 tag |
 | ci | taiki-e/install-action | @v2 | 主版本 tag |
-| ci / ai-tests / e2e | pnpm/action-setup | @v4 | 主版本 tag |
+| ci / ai-tests / e2e | `./.github/actions/setup-pnpm`（复合，走 npm registry） | — | 本地 |
 | docker-build | docker/setup-buildx-action / build-push-action / metadata-action / login-action | @v3 / @v6 / @v5 / @v3 | 主版本 tag |
 | docker-build | anchore/sbom-action | @v0 | 主版本 tag（0.x 系列） |
 | deploy-k8s | azure/setup-kubectl | @v4 | 主版本 tag |

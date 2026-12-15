@@ -109,10 +109,7 @@ jobs:
       # 版本不要再传给 action：根 package.json 的 packageManager=pnpm@9.15.9 已是唯一真源，
       # 两边同时指定会报 "Multiple versions of pnpm specified"。
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -305,10 +302,7 @@ jobs:
       # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
       # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -482,10 +476,7 @@ jobs:
       # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
       # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
