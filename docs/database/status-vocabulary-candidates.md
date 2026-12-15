@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-14T03:54:59.948Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-15T01:52:06.903Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、529 个不同值
+- 前端：41 个域、528 个不同值
 - 后端：29 个服务、705 个不同值
-- 代码用到但库内无任何约束覆盖的值：871 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：870 个（前端+后端合计）
 
 ## 前端词表
 
@@ -22,7 +22,7 @@
 | asset | 4 | 8 | 4（该 schema 无任何 status 约束） |
 | automation | 6 | 10 | 6（该 schema 无任何 status 约束） |
 | bi | 2 | 6 | 0 |
-| common | 6 | 25 | 6（该 schema 无任何 status 约束） |
+| common | 5 | 23 | 5（该 schema 无任何 status 约束） |
 | crm | 16 | 39 | 5 |
 | desktop | 1 | 3 | 1（该 schema 无任何 status 约束） |
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
@@ -86,7 +86,7 @@ draft(5)、published(1)
 
 ### common
 
-**current**(7)、**completed**(6)、**uploading**(5)、**paused**(4)、**pending**(2)、**error**(1)
+**completed**(8)、**current**(7)、**uploading**(3)、**error**(3)、**pending**(2)
 
 ### crm
 
@@ -257,8 +257,8 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | srm | 22 | 98 | 8 |
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
-| unified-core | 26 | 190 | 26（该 schema 无任何 status 约束） |
-| wms | 42 | 214 | 31 |
+| unified-core | 26 | 189 | 26（该 schema 无任何 status 约束） |
+| wms | 42 | 215 | 31 |
 
 <details><summary>展开明细</summary>
 
@@ -372,11 +372,11 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### unified-core
 
-**active**(44)、**pending**(21)、**completed**(21)、**running**(15)、**success**(15)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(5)、**failed**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**approved**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
+**active**(44)、**pending**(21)、**completed**(20)、**running**(15)、**success**(15)、**error**(12)、**rejected**(11)、**draft**(6)、**suspended**(6)、**offline**(5)、**failed**(4)、**published**(4)、**inactive**(4)、**cancelled**(3)、**terminated**(3)、**enabled**(2)、**archived**(2)、**claimed**(2)、**submitted**(2)、**approved**(2)、**deprecated**(1)、**sunset**(1)、**deployed**(1)、**delegated**(1)、**invited**(1)、**trial**(1)
 
 ### wms
 
-pending(42)、active(30)、completed(22)、**confirmed**(9)、inactive(7)、in_progress(7)、**created**(6)、**shipped**(6)、**cancelled**(6)、**received**(5)、**partial**(5)、**in_stock**(5)、qualified(5)、**out_stock**(4)、**picking**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**available**(3)、approved(3)、**draft**(3)、**shipping**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**full**(2)、**success**(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**occupied**(1)、**packing**(1)、**applied**(1)、**running**(1)、**failed**(1)、**maintenance**(1)、archived(1)、**picked**(1)、**short_picked**(1)
+pending(42)、active(30)、completed(23)、**confirmed**(9)、inactive(7)、in_progress(7)、**created**(6)、**shipped**(6)、**cancelled**(6)、**received**(5)、**partial**(5)、**in_stock**(5)、qualified(5)、**out_stock**(4)、**picking**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**available**(3)、approved(3)、**draft**(3)、**shipping**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**full**(2)、**success**(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**occupied**(1)、**packing**(1)、**applied**(1)、**running**(1)、**failed**(1)、**maintenance**(1)、archived(1)、**picked**(1)、**short_picked**(1)
 
 </details>
 

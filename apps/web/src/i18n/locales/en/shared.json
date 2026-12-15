@@ -5,6 +5,9 @@
     "operation_success": "Operation succeeded",
     "data_updated": "Data Updated"
   },
+  "shared.file_upload.uploading": "Uploading",
+  "shared.file_upload.done": "Uploaded",
+  "shared.file_upload.no_url": "Upload succeeded but no file URL was returned",
   "shared.ai-ui-generator.k0": "Position Generate Result, AI Generate API",
   "shared.smart-code-reviewer.k0": "Exist Use of Variable",
   "shared.smart-code-reviewer.k1": "Unused variables may be legacy code or errors",
