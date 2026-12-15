@@ -25,7 +25,18 @@
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO="${TOPEMS_REPO:-$(cd "$SELF_DIR/../.." && pwd)}"
+# REPO 解析需同时兼容两种布局：
+#   1) 仓库内 scripts/release/fastlane-release.sh：上两级是仓库根（.git 为目录或文件）；
+#   2) 部署副本 ~/topems-release/bin/fastlane-release.sh（仓库外，由同步流程拷贝）：
+#      上两级是 $HOME，不能据此当仓库根。
+# 优先级：TOPEMS_REPO 显式指定 > 仓库内自动探测 > $HOME/TOPEMS 默认。
+if [ -n "${TOPEMS_REPO:-}" ]; then
+  REPO="$TOPEMS_REPO"
+elif [ -e "$SELF_DIR/../../.git" ]; then
+  REPO="$(cd "$SELF_DIR/../.." && pwd)"
+else
+  REPO="$HOME/TOPEMS"
+fi
 WT="${TOPEMS_FASTLANE_WT:-$HOME/ws/topems-release}"
 DIR="${TOPEMS_FASTLANE_DIR:-$HOME/topems-release}"
 PROD="${TOPEMS_PROD_HOST:-topems-prod}"
