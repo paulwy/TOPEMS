@@ -71,11 +71,16 @@ WANT_HELP=0
 # 不把 python3 当成隐形前置（否则缺 python3 会让预检莫名失败、前端被静默跳过）。
 version_ge() {
   local a="$1" b="$2"
+  # 两条路径语义必须一致：按 “.” 切分、非数字段按 0、不足三段补 0，再逐段比较。
   if command -v python3 >/dev/null 2>&1; then
     python3 - "$a" "$b" <<'PY'
-import sys
+import sys, re
 def v(s):
-    return tuple(int(x) for x in (s.split(".") + ["0", "0"])[:3] if x.isdigit())
+    out = []
+    for x in (s.split(".") + ["0", "0"])[:3]:
+        m = re.match(r"\d+", x)
+        out.append(int(m.group()) if m else 0)
+    return tuple(out)
 sys.exit(0 if v(sys.argv[1]) >= v(sys.argv[2]) else 1)
 PY
   else
@@ -92,6 +97,9 @@ PY
 }
 
 # 发布目标只读预检：目录可写（不存在则父目录可写）+ 卷余量。不创建/修改任何东西。
+# 注意：[ -w ] 只按“当前执行身份”判定（fastlane 经 ssh 以实际发布用户 xingzhai 运行，
+# 与后续真实发布同一身份）；若将来改用别的用户跑预检，需在该用户下重跑，不能据此推断
+# 发布用户一定可写。
 check_publish_target() {
   local target="$DIST_ROOT" parent df_path avail_kb min_kb
   if [ -e "$target" ]; then
@@ -160,7 +168,9 @@ if [ "$WANT_HELP" = 1 ]; then sed -n '1,30p' "$0"; exit 0; fi
 if [ "$WANT_VERSION" = 1 ]; then echo "publish-web $PUBLISH_WEB_VERSION"; exit 0; fi
 
 # 本脚本自身 sha256 只算一次（预检比对与 OK 输出共用）。
-SELF_SHA="$(sha256_of "$0")"
+# 先把 $0 解析成绝对路径，避免调用方在脚本运行期间改变工作目录导致相对路径失效。
+SELF_PATH="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")"
+SELF_SHA="$(sha256_of "$SELF_PATH")"
 
 # ── 远程预检（fastlane 调用）：不执行真实发布，只验证脚本版本/能力/完整性/目标可写 ──
 if [ "$SELF_CHECK" = "1" ]; then
@@ -173,14 +183,19 @@ if [ "$SELF_CHECK" = "1" ]; then
     exit 1
   fi
   if ! check_publish_target; then exit 1; fi
+  # 人类可读的一行摘要 + 机器可解析的独占行（fastlane 用锚定前缀提取，避免依赖
+  # 单行固定格式/贪婪 sed）。
   echo "self-check OK version=$PUBLISH_WEB_VERSION caps=$CAPS sha256=$SELF_SHA dist=$DIST_ROOT"
+  echo "caps=$CAPS"
+  echo "sha256=$SELF_SHA"
   exit 0
 fi
 
 # 真实发布若带 --expect-sha256（fastlane 预检后、pnpm install+build 数分钟内生产
 # 工作树可能被改动），在此再钉一次当前脚本哈希，确保“预检的那份”就是“执行的这份”。
 if [ -n "$EXPECT_SHA" ] && [ "$SELF_SHA" != "$EXPECT_SHA" ]; then
-  echo "self-check FAIL: 实际执行脚本 sha256=$SELF_SHA 与预检钉版 $EXPECT_SHA 不符，拒绝发布" >&2
+  # 这是“真实发布前的二次钉版”，不是 --self-check 预检；前缀区分，避免排障时误判。
+  echo "publish-web FAIL: 实际执行脚本 sha256=$SELF_SHA 与预检钉版 $EXPECT_SHA 不符，拒绝发布" >&2
   exit 2
 fi
 

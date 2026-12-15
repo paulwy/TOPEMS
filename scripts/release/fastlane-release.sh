@@ -469,8 +469,21 @@ fi
 # WEB_PREFLIGHT_SHA 记录预检时远端脚本的完整 sha256，供实际发布调用再钉一次，
 # 缩小“预检通过→pnpm install+build 数分钟→实际发布”之间生产工作树被改动的窗口。
 WEB_PREFLIGHT_SHA=""
+WEB_PREFLIGHT_REASON=""
 WEB_PREFLIGHT_SKIP_FILE="$DIR/web_preflight_skips"
 WEB_PREFLIGHT_SKIP_ESCALATE="${WEB_PREFLIGHT_SKIP_ESCALATE:-3}"
+# 非法值（空/非数字/0）会让后面的取模除零或永不升级，统一回落 3。
+case "$WEB_PREFLIGHT_SKIP_ESCALATE" in
+  ''|*[!0-9]*) WEB_PREFLIGHT_SKIP_ESCALATE=3 ;;
+esac
+[ "$WEB_PREFLIGHT_SKIP_ESCALATE" -ge 1 ] || WEB_PREFLIGHT_SKIP_ESCALATE=3
+
+# 从预检输出里取最后一条 FAIL 行作为对外通知的具体原因（版本/空间/sha/可写性）。
+web_preflight_extract_reason() {
+  printf '%s\n' "$1" \
+    | grep -E 'FAIL|拒绝|不足|不可写|不符' \
+    | tail -1 | sed 's/^[[:space:]]*//'
+}
 
 web_preflight() {
   local remote="$PROD_REPO/scripts/release/publish-web.sh"
@@ -479,24 +492,39 @@ web_preflight() {
   # 实际能力集合由下面解析 caps= 比对。抬 PUBLISH_WEB_VERSION 时不必同步抬默认门槛。
   local min="${MIN_PUBLISH_WEB_VERSION:-1.0.0}"
   local cmd="test -f '$remote' && bash -n '$remote' && '$remote' --self-check --min-version '$min'"
+  # 配置的精确钉版也必须是 64 位十六进制，避免把任意字符串拼进远端 ssh 命令。
   if [ -n "${PROD_PUBLISH_WEB_EXPECT_SHA256:-}" ]; then
-    cmd="$cmd --expect-sha256 '${PROD_PUBLISH_WEB_EXPECT_SHA256}'"
+    if [[ "${PROD_PUBLISH_WEB_EXPECT_SHA256}" =~ ^[0-9a-f]{64}$ ]]; then
+      cmd="$cmd --expect-sha256 '${PROD_PUBLISH_WEB_EXPECT_SHA256}'"
+    else
+      log "警告：PROD_PUBLISH_WEB_EXPECT_SHA256 非 64 位十六进制，忽略精确钉版"
+    fi
   fi
-  local out caps sha missing c
+  local out caps sha missing c reason
+  WEB_PREFLIGHT_REASON=""
   if ! out="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" "$cmd" 2>&1)"; then
     log "生产 publish-web.sh 预检失败：$out"
+    reason="$(web_preflight_extract_reason "$out")"
+    WEB_PREFLIGHT_REASON="${reason:-预检命令执行失败（ssh/脚本异常）}"
     return 1
   fi
-  # caps 由远端脚本的 CAPS 常量打印（不再 grep 源码，注释命中不会误判）；
-  # 逐能力比对实际发布调用所需参数。
-  caps="$(printf '%s\n' "$out" | sed -n 's/.*caps=\(.*\) sha256=.*/\1/p')"
-  sha="$(printf '%s\n' "$out" | sed -n 's/.*sha256=\([0-9a-f]\{64\}\).*/\1/p')"
+  # caps/sha 优先取独占机器行（锚定前缀，不依赖单行固定格式）；
+  # 兼容旧版只在 OK 摘要行里带 caps=/sha256= 的输出。
+  caps="$(printf '%s\n' "$out" | sed -n 's/^caps=//p' | tail -1)"
+  if [ -z "$caps" ]; then
+    caps="$(printf '%s\n' "$out" | sed -n 's/.*caps=\(.*\) sha256=.*/\1/p' | tail -1)"
+  fi
+  sha="$(printf '%s\n' "$out" | sed -n 's/^sha256=\([0-9a-f]\{64\}\)$/\1/p' | tail -1)"
+  if [ -z "$sha" ]; then
+    sha="$(printf '%s\n' "$out" | sed -n 's/.*sha256=\([0-9a-f]\{64\}\).*/\1/p' | tail -1)"
+  fi
   missing=""
   for c in --prebuilt --sha --keep --via; do
     case " $caps " in *" $c "*) ;; *) missing="$missing $c" ;; esac
   done
   if [ -n "$missing" ]; then
     log "生产 publish-web.sh 预检缺少能力:$missing（caps=$caps）"
+    WEB_PREFLIGHT_REASON="生产脚本缺少能力:$missing（caps=$caps）"
     return 1
   fi
   WEB_PREFLIGHT_SHA="$sha"
@@ -508,6 +536,7 @@ web_preflight() {
 # 连续预检失败计数：首次与每到阈值升级一次通知，避免生产树长期不同步时每小时重复
 # 弹同样的“狼来了”。计数落 $DIR，跨轮次保留；预检恢复即清零。
 web_preflight_note_failure() {
+  local reason="${1:-版本/完整性/目标可写性不满足}"
   local n=0
   if [ -f "$WEB_PREFLIGHT_SKIP_FILE" ]; then
     n="$(cat "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || echo 0)"
@@ -517,7 +546,7 @@ web_preflight_note_failure() {
   printf '%s\n' "$n" > "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || true
   if [ "$n" -eq 1 ] || { [ "$n" -ge "$WEB_PREFLIGHT_SKIP_ESCALATE" ] \
       && [ $((n % WEB_PREFLIGHT_SKIP_ESCALATE)) -eq 0 ]; }; then
-    notify "前端发布预检连续 ${n} 次失败：请更新生产工作树 publish-web.sh（详见 $LOG）"
+    notify "前端发布预检连续 ${n} 次失败（${reason}）：请更新生产工作树 publish-web.sh（详见 $LOG）"
   fi
 }
 
@@ -547,7 +576,7 @@ else
     # 上传构建产物后才失败（#1820 评审阻断）。预检失败仅跳过前端，不影响后端。
     if ! web_preflight; then
       log "警告：生产 publish-web.sh 预检未通过，跳过前端构建与发布（后端不受影响）"
-      web_preflight_note_failure
+      web_preflight_note_failure "$WEB_PREFLIGHT_REASON"
     elif ! ( cd "$WT" && pnpm install --frozen-lockfile --prefer-offline ) >>"$LOG" 2>&1; then
       log "警告：pnpm install 失败，跳过前端（后端已发布）"
     elif ! ( cd "$WT" && pnpm --filter topems-portal build ) >>"$LOG" 2>&1 || [ ! -f "$WT/apps/web/dist/index.html" ]; then
@@ -568,9 +597,13 @@ else
       web_stage="/tmp/topems-web-stage-${web_name}"
       # 把预检时的远端脚本 sha 钉到实际发布调用：构建数分钟内若生产工作树被改动，
       # publish-web.sh 会在真正发布前以 expect-sha 不符拒绝（exit 2）。
+      # 预检返回的 sha 必须是 64 位十六进制才允许拼进远端双引号 ssh 命令；
+      # 非法时降级为“不钉版”，而不是把任意字符串当参数/注入远端 shell。
       web_expect_arg=""
-      if [ -n "$WEB_PREFLIGHT_SHA" ]; then
+      if [[ "$WEB_PREFLIGHT_SHA" =~ ^[0-9a-f]{64}$ ]]; then
         web_expect_arg="--expect-sha256 $WEB_PREFLIGHT_SHA"
+      elif [ -n "$WEB_PREFLIGHT_SHA" ]; then
+        log "警告：预检返回的 sha 格式非法，实际发布不钉版: $WEB_PREFLIGHT_SHA"
       fi
       if scp -q "$DIR/webpkg/${web_name}.tar.gz" "$PROD:/tmp/${web_name}.tar.gz" \
          && ssh -o BatchMode=yes "$PROD" "set -e
