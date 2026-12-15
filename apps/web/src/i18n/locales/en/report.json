@@ -49,5 +49,21 @@
   "report.nav.report-template_desc": "Templates",
   "report.nav.report-report_desc": "My Reports",
   "report.nav.report-viewer_desc": "Viewer",
-  "report.template_management.category_label": "Category: "
+  "report.template_management.category_label": "Category: ",
+  "report.template_management.search_placeholder": "Search by template name or code",
+  "report.template_management.refresh": "Refresh",
+  "report.template_management.name": "Template Name",
+  "report.template_management.code": "Template Code",
+  "report.template_management.category": "Category",
+  "report.template_management.module": "Module",
+  "report.template_management.variables": "Variables",
+  "report.template_management.content": "Template Content",
+  "report.template_management.content_placeholder": "Enter template content",
+  "report.template_management.variable_hint_prefix": "Use",
+  "report.template_management.variable_hint_suffix": "as the variable placeholder",
+  "report.template_management.grid_view": "Grid view",
+  "report.template_management.list_view": "List view",
+  "report.template_management.all_categories": "All categories",
+  "report.template_management.module_label": "Module: ",
+  "report.template_management.variables_label": "Variables: "
 }

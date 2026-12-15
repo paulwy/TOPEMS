@@ -25,6 +25,7 @@ import {
   Pie,
 } from 'recharts';
 import { fetchAnalyticsOverview, fetchModuleData } from '@/api/bi';
+import { isHttpStatus } from '@/utils/errors';
 import { BIChartColors } from '@/components/charts/chartTheme';
 import { Box, Typography, Skeleton, Alert, useTheme } from '@mui/material';
 import {
@@ -235,13 +236,29 @@ const BIAnalyticsPage = () => {
   const navigate = useNavigate();
 
   const overviewQuery = useQuery<{
-    overview: Record<string, unknown>;
+    overview: Record<string, unknown> | null;
     modulesData: Record<string, unknown>;
+    // 后端诚实返回 501：分析数据源尚未接入，按“未接入”降级，而非通用失败。
+    notConfigured: boolean;
   }>({
     queryKey: QUERY_KEYS.AD_HOC.BI_ANALYTICS_OVERVIEW_BASE,
     queryFn: async () => {
-      const res = await fetchAnalyticsOverview();
-      const overview = res.success && res.data ? res.data : null;
+      let overview: Record<string, unknown> | null = null;
+      let notConfigured = false;
+      try {
+        const res = await fetchAnalyticsOverview();
+        overview = res.success && res.data ? res.data : null;
+      } catch (e) {
+        if (isHttpStatus(e, 501)) {
+          // 501 是“未实现/未接入”的确定性信号：吞掉并标记降级，避免 React Query
+          // 按瞬时故障反复重试、拉长首屏加载，也不弹通用失败 Alert。
+          logger.info('BI analytics overview not configured (501), degrading to empty state');
+          notConfigured = true;
+          overview = null;
+        } else {
+          throw e;
+        }
+      }
 
       const modulePromises = moduleConfigs.map(async (mod) => {
         try {
@@ -251,6 +268,7 @@ const BIAnalyticsPage = () => {
           }
           return { id: mod.id, data: null };
         } catch (e) {
+          // 各模块汇总同样可能是 501（未接入）；单模块失败不影响整体降级渲染。
           logger.error(`Failed to load module ${mod.id}:`, e);
           return { id: mod.id, data: null };
         }
@@ -262,17 +280,21 @@ const BIAnalyticsPage = () => {
         dataMap[r.id] = r.data;
       });
 
-      return { overview, modulesData: dataMap };
+      return { overview, modulesData: dataMap, notConfigured };
     },
+    // 501 属于确定性的“未接入”，不重试；其余错误沿用默认重试策略。
+    retry: (failureCount, error) => (isHttpStatus(error, 501) ? false : failureCount < 3),
     staleTime: 5 * 60 * 1000,
   });
 
   const overview = overviewQuery.data?.overview ?? null;
   const modulesData = overviewQuery.data?.modulesData ?? {};
+  const notConfigured = overviewQuery.data?.notConfigured ?? false;
   const loading = overviewQuery.isLoading;
 
   useEffect(() => {
-    if (overviewQuery.isError) {
+    // 501 已在 queryFn 内降级为成功数据，这里仅对真正的故障展示通用错误。
+    if (overviewQuery.isError && !isHttpStatus(overviewQuery.error, 501)) {
       logger.error('Failed to load analytics:', overviewQuery.error);
       setError(t('bi.bi_analytics_page.fail'));
     } else {
@@ -440,11 +462,15 @@ const BIAnalyticsPage = () => {
   };
 
   // 构建统计数据卡片
+  // 数据源未接入（501）时数值类指标统一展示占位符，避免把“无数据”误渲染成 0。
+  const metricValue = (value: unknown): number | string =>
+    notConfigured ? '-' : ((value as number | undefined) ?? 0);
+
   const statsCards: StatCard[] = [
     {
       id: 'total-projects',
       title: t('bi.bi_analytics_page.total_projects'),
-      value: (overview?.total_projects as number) ?? 0,
+      value: metricValue(overview?.total_projects),
       icon: <BarChart3 size={24} />,
       color: 'primary',
       onClick: () => navigate(BI_PATHS.module.replace(':moduleId', 'development')),
@@ -452,7 +478,7 @@ const BIAnalyticsPage = () => {
     {
       id: 'total-samples',
       title: t('bi.bi_analytics_page.total_samples'),
-      value: (overview?.total_samples as number) ?? 0,
+      value: metricValue(overview?.total_samples),
       icon: <Database size={24} />,
       color: 'info',
       onClick: () => navigate(BI_PATHS.module.replace(':moduleId', 'laboratory')),
@@ -460,7 +486,8 @@ const BIAnalyticsPage = () => {
     {
       id: 'pass-rate',
       title: t('bi.bi_analytics_page.pass_rate'),
-      value: overview?.pass_rate != null ? formatNumber(overview.pass_rate, 1) : '-',
+      value:
+        notConfigured || overview?.pass_rate == null ? '-' : formatNumber(overview.pass_rate, 1),
       unit: '%',
       icon: <CheckCircle size={24} />,
       color: 'success',
@@ -468,7 +495,7 @@ const BIAnalyticsPage = () => {
     {
       id: 'active-risks',
       title: t('bi.bi_analytics_page.total_risks'),
-      value: (overview?.active_risks as number) ?? 0,
+      value: metricValue(overview?.active_risks),
       icon: <AlertCircle size={24} />,
       color: 'warning',
       onClick: () => navigate(BI_PATHS.module.replace(':moduleId', 'ehs')),
@@ -587,8 +614,19 @@ const BIAnalyticsPage = () => {
           <Alert
             severity='error'
             sx={{ mb: 3 }}
+            data-testid='bi-analytics-error'
           >
             {error}
+          </Alert>
+        )}
+
+        {notConfigured && (
+          <Alert
+            severity='info'
+            sx={{ mb: 3 }}
+            data-testid='bi-analytics-not-configured'
+          >
+            {t('bi.bi_analytics_page.not_connected_hint')}
           </Alert>
         )}
 

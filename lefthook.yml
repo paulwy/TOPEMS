@@ -87,6 +87,17 @@ pre-commit:
         [ -z "$CHANGED" ] && exit 0
         python3 scripts/ci/check-manifest-yaml.py
 
+    # [Gate K-ENTRY] K 缺陷登记一条一文件的结构防线（2026-12-13）：
+    # known-gate-defects.md 单文件追加让 #1598 一晚被顶 dirty 两次，同段并出过
+    # 重复标题（K63 与 K66 并存）。新条目改走 docs/database/known-gate-defects/，
+    # 本钩子只判结构：文件名、编号不重、不撞历史归档、状态行与登记日期齐全。
+    gate-defect-entries:
+      tags: docs
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^docs/database/known-gate-defects' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/ci/check-gate-defect-entries.mjs --check
+
     # [Gate MANIFEST-DRIFT-PRECOMMIT] 迁移登记前置到 commit 时：
     # 2026-12-07 一天内两次「作者新加迁移没登记 manifest/checksums → 合进 main 后
     # 所有人推送都被 manifest-drift 拦」。pre-push 才拦太晚（作者已合、主干预热），
@@ -1196,7 +1207,16 @@ pre-push:
     status-dead-columns:
       tags: database
       glob: '{docs/database/status-evidence-2026-11-30.json,scripts/gen-status-dead-column-report.py,svc/**,apps/web/src/api/**}'
-      run: python3 scripts/gen-status-dead-column-report.py --check
+      # 目标库必须已到仓库迁移 head，否则脚本按 rc=2 拒绝判定（旧库比对没有意义）。
+      # 默认库是 topems_prod 快照，长期落后 head，钩子里直接跑必然 rc=2；
+      # 允许在 .env 里写 STATUS_DEAD_COLUMNS_DSN="dbname=<已到 head 的库>" 指到链尾镜像，
+      # 免得每次推送都要手动 export（与 status-legacy-schema 读 .env 的做法一致）。
+      run: |
+        if [ -z "$STATUS_DEAD_COLUMNS_DSN" ] && [ -f .env ]; then
+          STATUS_DEAD_COLUMNS_DSN="$(sed -n 's/^STATUS_DEAD_COLUMNS_DSN=//p' .env | head -1 | tr -d '\042\047\r')"
+          export STATUS_DEAD_COLUMNS_DSN
+        fi
+        python3 scripts/gen-status-dead-column-report.py --check
 
     # [Gate LEGACY-SCHEMA] 归档区看门狗：_deprecated_* 表必须 0 行（只许读），
     # 空 plugin_* schema 不许再长出来，lims 非 qa_ 表必须在白名单里。

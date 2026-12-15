@@ -38,12 +38,21 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/quality-loss", get(quality_loss_overview))
 }
 
+/// 数据库聚合或浮点运算可能产生负零；接口契约和前端展示都按普通 0 处理。
+fn normalize_zero(v: f64) -> f64 {
+    if v == 0.0 {
+        0.0
+    } else {
+        v
+    }
+}
+
 fn round1(v: f64) -> f64 {
-    (v * 10.0).round() / 10.0
+    normalize_zero((v * 10.0).round() / 10.0)
 }
 
 fn round2(v: f64) -> f64 {
-    (v * 100.0).round() / 100.0
+    normalize_zero((v * 100.0).round() / 100.0)
 }
 
 /// 归集键：有供应商 ID 用 ID，没有就用名称；两者都空归到「未关联供应商」。
@@ -363,9 +372,9 @@ pub async fn quality_loss_overview(
                 key,
                 (
                     row.try_get("deduction_count").unwrap_or(0),
-                    row.try_get("deducted_amount").unwrap_or(0.0),
-                    row.try_get("replacement_pending").unwrap_or(0.0),
-                    row.try_get("replacement_received").unwrap_or(0.0),
+                    normalize_zero(row.try_get("deducted_amount").unwrap_or(0.0)),
+                    normalize_zero(row.try_get("replacement_pending").unwrap_or(0.0)),
+                    normalize_zero(row.try_get("replacement_received").unwrap_or(0.0)),
                 ),
             );
         }
@@ -391,12 +400,12 @@ pub async fn quality_loss_overview(
 
     let mut suppliers = Vec::with_capacity(supplier_rows.len());
     for row in &supplier_rows {
-        let inspected: f64 = row.try_get("inspected_quantity").unwrap_or(0.0);
-        let passed: f64 = row.try_get("passed_quantity").unwrap_or(0.0);
-        let failed: f64 = row.try_get("failed_quantity").unwrap_or(0.0);
-        let returned: f64 = row.try_get("returned_quantity").unwrap_or(0.0);
-        let scrapped: f64 = row.try_get("scrapped_quantity").unwrap_or(0.0);
-        let concession: f64 = row.try_get("concession_quantity").unwrap_or(0.0);
+        let inspected = normalize_zero(row.try_get("inspected_quantity").unwrap_or(0.0));
+        let passed = normalize_zero(row.try_get("passed_quantity").unwrap_or(0.0));
+        let failed = normalize_zero(row.try_get("failed_quantity").unwrap_or(0.0));
+        let returned = normalize_zero(row.try_get("returned_quantity").unwrap_or(0.0));
+        let scrapped = normalize_zero(row.try_get("scrapped_quantity").unwrap_or(0.0));
+        let concession = normalize_zero(row.try_get("concession_quantity").unwrap_or(0.0));
         let batches: i64 = row.try_get("batches").unwrap_or(0);
         let failed_batches: i64 = row.try_get("failed_batches").unwrap_or(0);
         let score = suggested_quality_score(inspected, failed, returned, concession);
@@ -437,22 +446,23 @@ pub async fn quality_loss_overview(
             level: loss_level(score).to_string(),
             deduction_count,
             deducted_amount: round2(deducted_amount),
-            replacement_pending_quantity: replacement_pending,
-            replacement_received_quantity: replacement_received,
+            replacement_pending_quantity: normalize_zero(replacement_pending),
+            replacement_received_quantity: normalize_zero(replacement_received),
         });
     }
 
     summary.deducted_amount = round2(deduction_map.values().map(|v| v.1).sum());
     summary.deduction_count = deduction_map.values().map(|v| v.0).sum();
-    summary.replacement_pending_quantity = deduction_map.values().map(|v| v.2).sum();
+    summary.replacement_pending_quantity =
+        normalize_zero(deduction_map.values().map(|v| v.2).sum());
     summary.defect_rate = ratio(summary.failed_quantity, summary.inspected_quantity).map(round1);
     summary.return_rate = ratio(summary.returned_quantity, summary.inspected_quantity).map(round1);
 
     let materials: Vec<MaterialLossRow> = material_rows
         .iter()
         .map(|row| {
-            let inspected: f64 = row.try_get("inspected_quantity").unwrap_or(0.0);
-            let failed: f64 = row.try_get("failed_quantity").unwrap_or(0.0);
+            let inspected = normalize_zero(row.try_get("inspected_quantity").unwrap_or(0.0));
+            let failed = normalize_zero(row.try_get("failed_quantity").unwrap_or(0.0));
             MaterialLossRow {
                 material_code: row
                     .try_get::<String, _>("material_code")
@@ -461,9 +471,11 @@ pub async fn quality_loss_overview(
                 batches: row.try_get("batches").unwrap_or(0),
                 inspected_quantity: inspected,
                 failed_quantity: failed,
-                returned_quantity: row.try_get("returned_quantity").unwrap_or(0.0),
-                scrapped_quantity: row.try_get("scrapped_quantity").unwrap_or(0.0),
-                concession_quantity: row.try_get("concession_quantity").unwrap_or(0.0),
+                returned_quantity: normalize_zero(row.try_get("returned_quantity").unwrap_or(0.0)),
+                scrapped_quantity: normalize_zero(row.try_get("scrapped_quantity").unwrap_or(0.0)),
+                concession_quantity: normalize_zero(
+                    row.try_get("concession_quantity").unwrap_or(0.0),
+                ),
                 defect_rate: ratio(failed, inspected).map(round1),
             }
         })
@@ -495,6 +507,13 @@ mod tests {
     fn no_samples_means_no_score() {
         assert_eq!(suggested_quality_score(0.0, 5.0, 1.0, 0.0), None);
         assert_eq!(loss_level(None), "unknown");
+    }
+
+    #[test]
+    fn negative_zero_is_normalized() {
+        assert!(normalize_zero(-0.0).is_sign_positive());
+        assert!(round1(-0.0).is_sign_positive());
+        assert!(round2(-0.0).is_sign_positive());
     }
 
     #[test]

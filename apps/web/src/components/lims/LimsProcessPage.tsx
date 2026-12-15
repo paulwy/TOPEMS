@@ -158,7 +158,7 @@ const LimsProcessPage: React.FC = () => {
           value={stats.total_samples}
           icon={<ClipboardList size={24} />}
           gradient={[theme.palette.secondary.main, theme.palette.secondary.dark]}
-          subtitle={`${i18n.t('pages.lims_process_page.k0')}${stats.pending_samples}`}
+          subtitle={`${i18n.t('lims.lims_process_page.k8')}${stats.pending_samples}`}
           trend={stats.pending_samples > 0 ? 'up' : 'neutral'}
         />
         <MetricCard
@@ -166,7 +166,7 @@ const LimsProcessPage: React.FC = () => {
           value={stats.total_tasks}
           icon={<ClipboardList size={24} />}
           gradient={[theme.palette.secondary[400], theme.palette.secondary[600]]}
-          subtitle={`${i18n.t('pages.lims_process_page.k1')}${stats.in_progress_tasks}`}
+          subtitle={`${i18n.t('lims.lims_process_page.k9')}${stats.in_progress_tasks}`}
           trend={stats.in_progress_tasks > 0 ? 'up' : 'neutral'}
         />
         <MetricCard
@@ -226,13 +226,13 @@ const LimsProcessPage: React.FC = () => {
             variant='h5'
             sx={{ ...{ mb: 2 }, fontWeight: 'bold' }}
           >
-            {i18n.t('pages.lims_process_page.k0')}
+            {i18n.t('lims.lims_process_page.k10')}
           </Typography>
           <Typography
             color='text.secondary'
             sx={{ mb: 3 }}
           >
-            {i18n.t('pages.lims_process_page.k1')}
+            {i18n.t('lims.lims_process_page.k11')}
           </Typography>
           <Button
             variant='contained'

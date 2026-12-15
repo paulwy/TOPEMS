@@ -1246,7 +1246,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
             variant='body2'
             color='text.secondary'
           >
-            {i18n.t('components.form_page_template.k0')}
+            {i18n.t('components.form_page_template.progress')}
           </Typography>
           <Typography
             variant='body2'
@@ -1274,7 +1274,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
 
     return (
       <Tooltip
-        title={`${i18n.t('components.form_page_template.k2')}${drafts.length}${i18n.t('components.form_page_template.k3')}`}
+        title={i18n.t('components.form_page_template.draft_count', { count: drafts.length })}
       >
         <Button
           variant='outlined'
@@ -1282,8 +1282,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
           onClick={() => setShowDraftDialog(true)}
           startIcon={<FileText style={iconSm} />}
         >
-          {i18n.t('components.form_page_template.k0')}
-          {drafts.length})
+          {i18n.t('components.form_page_template.draft_button', { count: drafts.length })}
         </Button>
       </Tooltip>
     );

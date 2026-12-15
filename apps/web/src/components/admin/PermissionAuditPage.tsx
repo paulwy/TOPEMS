@@ -38,6 +38,15 @@ type TabType = 'permissionChanges' | 'accessControl';
 
 const PER_PAGE = 20;
 
+const formatStatValue = (value?: number | null): string =>
+  typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString() : '-';
+
+const getLocalDateKey = (date: Date): string => {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+};
+
 const PERMISSION_CHANGE_TYPES = [
   'role_assignment',
   'role_removal',
@@ -129,6 +138,15 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
   const accessLogs = accessLogsQuery.data?.items ?? [];
   const permissionStats = permissionStatsQuery.data ?? null;
   const accessStats = accessStatsQuery.data ?? null;
+  const totalAccess =
+    accessStats?.total_access ?? accessStats?.total_logs ?? accessStats?.total_requests;
+  const todayAccess =
+    accessStats?.today_access ??
+    accessStats?.today_total ??
+    accessStats?.trend?.find((item) => item.date === getLocalDateKey(new Date()))?.count;
+  const loginCount = accessStats?.login_count;
+  const deniedCount =
+    accessStats?.denied_count ?? accessStats?.denied ?? accessStats?.denied_requests;
 
   // 切换 Tab 时重置分页、搜索和筛选类型
   useEffect(() => {
@@ -545,7 +563,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                       variant='h4'
                       sx={{ fontWeight: 'bold' }}
                     >
-                      {accessStats.total_access}
+                      {formatStatValue(totalAccess)}
                     </Typography>
                   </Grid>
                   <Grid size={{ xs: 6 }}>
@@ -560,7 +578,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                       sx={{ fontWeight: 'bold' }}
                       color='primary'
                     >
-                      {accessStats.today_access}
+                      {formatStatValue(todayAccess)}
                     </Typography>
                   </Grid>
                   <Grid size={{ xs: 6 }}>
@@ -574,7 +592,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                       variant='h4'
                       sx={{ fontWeight: 'bold' }}
                     >
-                      {accessStats.login_count}
+                      {formatStatValue(loginCount)}
                     </Typography>
                   </Grid>
                   <Grid size={{ xs: 6 }}>
@@ -589,7 +607,7 @@ const PermissionAuditPage: React.FC<PermissionAuditPageProps> = () => {
                       sx={{ fontWeight: 'bold' }}
                       color='error'
                     >
-                      {accessStats.denied_count}
+                      {formatStatValue(deniedCount)}
                     </Typography>
                   </Grid>
                 </Grid>

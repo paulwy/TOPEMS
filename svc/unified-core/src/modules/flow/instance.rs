@@ -18,6 +18,23 @@ use topems_shared_core::response::PaginatedResponse;
 use super::models::{CreateInstanceRequest, WorkflowInstance};
 use super::workflow_instance_status::WorkflowInstanceStatus;
 
+/// 实例落库租户的裁决：调用方显式声明优先，与会话租户冲突即拒（返回错误文案）。
+///
+/// - 声明 == 会话：取声明（两者等价）。
+/// - 只声明：取声明（服务令牌/系统通道发起，租户由调用方负责）。
+/// - 只会话：取会话（普通用户/超管的既有语义）。
+/// - 都没有：`None` → SQL NULL，保持历史惯例。
+fn resolve_instance_tenant(
+    declared: Option<Uuid>,
+    session: Option<Uuid>,
+) -> Result<Option<Uuid>, &'static str> {
+    let declared = declared.filter(|t| !t.is_nil());
+    match (declared, session) {
+        (Some(d), Some(s)) if d != s => Err("tenant_id 与当前会话租户不一致"),
+        (declared, session) => Ok(declared.or(session)),
+    }
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 #[schema(as = InstanceQueryParams)]
 pub struct InstanceQueryParams {
@@ -356,7 +373,8 @@ pub async fn create_instance(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<CreateInstanceRequest>,
 ) -> ApiResponse<WorkflowInstance> {
-    // 租户绑定对齐 nil 上下文惯例（超管/无 claims → None/SQL NULL；普通用户 → Some(claims.tenant_id)）。
+    // 租户绑定：调用方可显式声明（跨服务发起时服务令牌不带租户），声明值与会话租户冲突即拒绝；
+    // 未声明时保持历史惯例（超管/无 claims → SQL NULL；普通用户 → claims.tenant_id）。
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -368,14 +386,34 @@ pub async fn create_instance(
             return ApiResponse::from(TopemsError::Internal("创建工作流实例失败".to_string()));
         }
     };
-    let tenant_opt: Option<Uuid> = if claims.is_superuser {
+    let claims_tenant: Option<Uuid> = if claims.is_superuser {
         None
     } else {
         claims
             .tenant_id
             .as_deref()
             .and_then(|t| Uuid::parse_str(t).ok())
+            .filter(|t| !t.is_nil())
     };
+    let tenant_opt = match resolve_instance_tenant(payload.tenant_id, claims_tenant) {
+        Ok(t) => t,
+        Err(msg) => {
+            tracing::warn!(
+                declared = ?payload.tenant_id,
+                session = ?claims_tenant,
+                "[flow] 创建实例的 tenant_id 与会话租户不一致，拒绝"
+            );
+            return ApiResponse::error(403, msg);
+        }
+    };
+    // 发起人：显式声明优先；缺省时回落到会话用户——服务令牌的 sub 是常量，不能当发起人。
+    let initiator_id = payload.initiator_id.or_else(|| {
+        if is_service_claims(&claims) {
+            None
+        } else {
+            Uuid::parse_str(&claims.sub).ok()
+        }
+    });
     let instance = match sqlx::query_as::<_, WorkflowInstance>(
         "INSERT INTO public.core_workflow_instances (workflow_id, title, initiator_id, variables, status, started_at, tenant_id) 
          VALUES ($1, $2, $3, $4, $5, NOW(), $6) 
@@ -383,7 +421,7 @@ pub async fn create_instance(
     )
     .bind(payload.workflow_id)
     .bind(payload.title)
-    .bind(payload.initiator_id)
+    .bind(initiator_id)
     .bind(payload.variables)
     .bind(WorkflowInstanceStatus::DEFAULT.as_db_str())
     .bind(tenant_opt)
@@ -948,5 +986,34 @@ pub async fn retry_instance(
             tracing::error!("重试工作流实例失败: {}", e);
             ApiResponse::from(TopemsError::Internal("重试工作流实例失败".to_string()))
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod instance_tenant_tests {
+    use super::resolve_instance_tenant;
+    use uuid::Uuid;
+
+    #[test]
+    fn declared_tenant_wins_over_empty_session() {
+        let t = Uuid::new_v4();
+        assert_eq!(resolve_instance_tenant(Some(t), None), Ok(Some(t)));
+    }
+
+    #[test]
+    fn mismatch_is_rejected() {
+        assert!(resolve_instance_tenant(Some(Uuid::new_v4()), Some(Uuid::new_v4())).is_err());
+    }
+
+    #[test]
+    fn session_used_when_nothing_declared_and_nil_is_ignored() {
+        let t = Uuid::new_v4();
+        assert_eq!(resolve_instance_tenant(None, Some(t)), Ok(Some(t)));
+        assert_eq!(
+            resolve_instance_tenant(Some(Uuid::nil()), Some(t)),
+            Ok(Some(t))
+        );
+        assert_eq!(resolve_instance_tenant(None, None), Ok(None));
     }
 }

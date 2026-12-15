@@ -13,6 +13,7 @@ import type { CustomerScore, ScoreFactor } from '@/api/crm';
 import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
 import { CRM_PATHS } from '@/module-configs/crm/config';
+import { getRfmSegmentLabel } from './rfmSegmentLabels';
 
 // ============ 辅助函数 ============
 
@@ -371,7 +372,7 @@ const CRMCustomerScoringPage: React.FC = () => {
               return (
                 <StatCard
                   key={row.name}
-                  label={row.name}
+                  label={getRfmSegmentLabel(t, row.name)}
                   value={row.value}
                   color={palette.color}
                   bgColor={palette.bgColor}

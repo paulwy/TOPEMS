@@ -28,6 +28,7 @@
       "e1": "Variances found: added {{v1}} items, removed {{v2}} items, modified {{v3}} items",
       "e2": "Activate Version",
       "e11": "Start Comparison",
+      "e12": "Total BOM Versions",
       "m1": "BOM version activated",
       "m5": "BOM Comparison",
       "m6": "BOM Management",
@@ -517,17 +518,17 @@
       "k2": "Document Approval Flow"
     },
     "setting_bom_template_page": {
-      "r1": "BOM template configuration parameters (page under construction…)",
+      "r1": "Configure the default BOM type, number prefix, initial version, version control, alternative materials, and maximum levels.",
       "m1": "BOM Template"
     },
     "setting_category_rule_page": {
-      "r1": "Category rule configuration parameters (page under construction…)"
+      "r1": "Configure category codes, automatic generation rules, hierarchy depth, default status, and subcategory policies."
     },
     "setting_change_template_page": {
-      "r1": "Change template configuration parameters (page under construction…)"
+      "r1": "Configure default change type, priority, numbering rules, impact analysis, and implementation period."
     },
     "setting_doc_approval_flow_page": {
-      "r1": "Document approval flow configuration parameters (page under construction…)"
+      "r1": "Configure default approval levels, approver roles, parallel approval, timeout handling, and delegation rules."
     },
     "batch": {
       "k0": "Production Batch",

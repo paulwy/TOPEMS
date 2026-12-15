@@ -70,20 +70,6 @@ function buildTree(items: AssetCategory[]): TreeNode[] {
   return roots;
 }
 
-function extractListData(response: unknown): AssetCategory[] {
-  if (!response || typeof response !== 'object') return [];
-  const obj = response as Record<string, unknown>;
-  const data = obj.data;
-  if (!data) return [];
-  if (Array.isArray(data)) return data as AssetCategory[];
-  if (typeof data === 'object') {
-    const d = data as Record<string, unknown>;
-    if (Array.isArray(d.items)) return d.items as AssetCategory[];
-    if (Array.isArray(d.data)) return d.data as AssetCategory[];
-  }
-  return [];
-}
-
 const TreeItem: React.FC<{
   node: TreeNode;
   level: number;
@@ -208,13 +194,12 @@ export const CategoryManagementPage: React.FC = () => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const { data: categoriesResp } = useQuery({
+  const { data: categories = [] } = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.ASSET_CATEGORIES_BASE,
-    queryFn: async () => assetCategoryApi.list(),
+    queryFn: () => assetCategoryApi.listAll(),
     staleTime: 5 * 60 * 1000,
   });
 
-  const categories = extractListData(categoriesResp);
   const tree = useMemo(() => buildTree(categories), [categories]);
 
   const handleToggle = useCallback((id: string) => {

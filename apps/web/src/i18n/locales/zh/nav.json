@@ -343,6 +343,7 @@
       "doc-list": "文档列表",
       "doc-documents": "我的文档",
       "doc-document-center": "文档中心",
+      "doc-file-center": "文件中心",
       "doc-knowledge-base": "知识库",
       "doc-file-detail": "文件详情",
       "module_name": "文档协同",
@@ -351,6 +352,7 @@
       "doc-list_desc": "文档列表",
       "doc-documents_desc": "我的文档",
       "doc-document-center_desc": "文档中心",
+      "doc-file-center_desc": "文件存储、共享与权限管理",
       "doc-knowledge-base_desc": "知识库",
       "doc-file-detail_desc": "文件详情"
     }
@@ -504,7 +506,11 @@
       "finance-consolidation-reports_desc": "合并报表中心",
       "finance-budget-detail_desc": "预算明细",
       "finance-loans": "借款管理",
-      "finance-loans_desc": "员工借款申请、审批、放款与还款"
+      "finance-loans_desc": "员工借款申请、审批、放款与还款",
+      "finance-audit-v52": "智能审计",
+      "finance-audit-v52_desc": "审计规则、审计发现处置、异常检测与实时预警",
+      "finance-decision-v60": "智能决策中心",
+      "finance-decision-v60_desc": "决策模拟、智能预警与智能调度"
     }
   },
   "gis": {
