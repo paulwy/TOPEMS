@@ -707,6 +707,41 @@ pub async fn generate_consolidated_report(
     ))
 }
 
+/// 按 report_id 读取单份合并报表时，查询参数只做一致性校验：
+/// 传了 `report_type` / `period` 就必须与报表实际属性一致；`currency_code` 无法校验
+/// （表头不存币种，金额为记账本位币）故显式拒收，避免「传了没生效」的静默忽略。
+fn validate_report_filters(
+    queried_type: Option<&str>,
+    queried_period: Option<&str>,
+    queried_currency: Option<&str>,
+    actual_type: Option<&str>,
+    actual_period: Option<&str>,
+) -> Result<(), String> {
+    fn clean(v: Option<&str>) -> Option<&str> {
+        v.map(str::trim).filter(|s| !s.is_empty())
+    }
+    if let Some(want) = clean(queried_type) {
+        if actual_type != Some(want) {
+            return Err(format!(
+                "report_type={want} 与该报表实际类型 {} 不一致",
+                actual_type.unwrap_or("(空)")
+            ));
+        }
+    }
+    if let Some(want) = clean(queried_period) {
+        if actual_period != Some(want) {
+            return Err(format!(
+                "period={want} 与该报表实际期间 {} 不一致",
+                actual_period.unwrap_or("(空)")
+            ));
+        }
+    }
+    if clean(queried_currency).is_some() {
+        return Err("单份合并报表不按币种过滤：报表金额为记账本位币，currency_code 仅适用于需要换算的列表/汇总场景".to_string());
+    }
+    Ok(())
+}
+
 #[derive(Debug, Deserialize, IntoParams)]
 pub struct ConsolidatedReportQuery {
     pub report_type: Option<String>,
@@ -729,7 +764,7 @@ pub async fn get_consolidated_report(
     Extension(_claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(consolidation_id): Path<String>,
-    Query(_params): Query<ConsolidatedReportQuery>,
+    Query(params): Query<ConsolidatedReportQuery>,
 ) -> ApiResponse<serde_json::Value> {
     // 真读 erp.consolidation_reports / consolidation_report_lines（只读跨 schema，
     // 行级可见性由 ERP 侧 RLS 策略按 app.tenant_id + 公司读权限裁剪，超管走 rls_system）。
@@ -773,6 +808,70 @@ pub async fn get_consolidated_report(
             tracing::error!("读合并报表头失败: {}", e);
             return crate::shared::err_resp(e);
         }
+    };
+
+    // 查询参数在「按 report_id 读取单份报表」语义下不是过滤条件，而是**一致性校验**：
+    // 传了就必须和报表实际属性一致，否则报 400 —— 避免调用方以为拿到的是另一类报表。
+    // currency_code 无法校验（表头不存币种，金额为记账本位币），显式拒收而不是静默忽略。
+    let header_report_type = header
+        .try_get::<Option<String>, _>("report_type")
+        .ok()
+        .flatten();
+    let header_period = header.try_get::<Option<String>, _>("period").ok().flatten();
+    let header_scope_id = header.try_get::<Option<Uuid>, _>("scope_id").ok().flatten();
+    if let Err(msg) = validate_report_filters(
+        params.report_type.as_deref(),
+        params.period.as_deref(),
+        params.currency_code.as_deref(),
+        header_report_type.as_deref(),
+        header_period.as_deref(),
+    ) {
+        if let Err(e) = scope.commit().await {
+            tracing::error!(error = %e, "查询参数一致性校验失败后提交事务失败");
+            return crate::shared::err_resp(e);
+        }
+        return ApiResponse::bad_request(&msg);
+    }
+
+    // 合并范围内公司（真实数据，按报表的 scope_id 取），此前硬编码返回空数组。
+    let entities = match header_scope_id {
+        Some(scope_id) => {
+            let rows = sqlx::query(only_own_schema_query!(
+                "finance",
+                "SELECT id, company_id, company_code, company_name, ownership_percentage,
+                        consolidation_percentage, control_type, is_parent, minority_interest
+                 FROM erp.consolidation_scope_companies
+                 WHERE scope_id = $1 AND deleted_at IS NULL
+                 ORDER BY is_parent DESC, company_code NULLS LAST, created_at",
+                "erp"
+            ))
+            .bind(scope_id)
+            .fetch_all(&mut scope)
+            .await;
+            match rows {
+                Ok(rs) => rs
+                    .iter()
+                    .map(|r| {
+                        serde_json::json!({
+                            "id": r.try_get::<Uuid, _>("id").ok(),
+                            "company_id": r.try_get::<Option<Uuid>, _>("company_id").ok().flatten(),
+                            "code": r.try_get::<Option<String>, _>("company_code").ok().flatten(),
+                            "name": r.try_get::<Option<String>, _>("company_name").ok().flatten(),
+                            "ownership_percentage": r.try_get::<Option<Decimal>, _>("ownership_percentage").ok().flatten(),
+                            "consolidation_percentage": r.try_get::<Option<Decimal>, _>("consolidation_percentage").ok().flatten(),
+                            "control_type": r.try_get::<Option<String>, _>("control_type").ok().flatten(),
+                            "is_parent": r.try_get::<Option<bool>, _>("is_parent").ok().flatten(),
+                            "minority_interest": r.try_get::<Option<Decimal>, _>("minority_interest").ok().flatten(),
+                        })
+                    })
+                    .collect::<Vec<serde_json::Value>>(),
+                Err(e) => {
+                    tracing::error!("读合并范围内公司失败: {}", e);
+                    return crate::shared::err_resp(e);
+                }
+            }
+        }
+        None => Vec::new(),
     };
 
     let lines = sqlx::query(only_own_schema_query!(
@@ -851,7 +950,9 @@ pub async fn get_consolidated_report(
                 "created_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
                 "updated_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("updated_at").ok().flatten(),
             },
-            "entities": [],
+            "entities": entities,
+            // 抵消明细目前没有独立表（抵消金额以各行的 elimination_breakdown 承载），
+            // 因此这里保持空数组而不是拼造条目。
             "eliminations": [],
             "lines": line_json,
         }),
@@ -4642,5 +4743,84 @@ mod analysis_error_ratchet {
                 )
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod report_filter_validation_tests {
+    use super::validate_report_filters;
+
+    #[test]
+    fn absent_filters_pass() {
+        assert!(
+            validate_report_filters(None, None, None, Some("balance_sheet"), Some("2026-11"))
+                .is_ok()
+        );
+        assert!(validate_report_filters(Some("  "), Some(""), None, None, None).is_ok());
+    }
+
+    #[test]
+    fn matching_type_and_period_pass() {
+        assert!(validate_report_filters(
+            Some("balance_sheet"),
+            Some("2026-11"),
+            None,
+            Some("balance_sheet"),
+            Some("2026-11")
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn mismatched_type_is_rejected_with_both_values() {
+        let err = match validate_report_filters(
+            Some("income_statement"),
+            None,
+            None,
+            Some("balance_sheet"),
+            Some("2026-11"),
+        ) {
+            Ok(()) => panic!("类型不一致必须报错"),
+            Err(e) => e,
+        };
+        assert!(err.contains("income_statement"), "{err}");
+        assert!(err.contains("balance_sheet"), "{err}");
+    }
+
+    #[test]
+    fn mismatched_period_is_rejected() {
+        let err = match validate_report_filters(
+            None,
+            Some("2026-10"),
+            None,
+            Some("balance_sheet"),
+            Some("2026-11"),
+        ) {
+            Ok(()) => panic!("期间不一致必须报错"),
+            Err(e) => e,
+        };
+        assert!(err.contains("2026-10"), "{err}");
+        assert!(err.contains("2026-11"), "{err}");
+    }
+
+    #[test]
+    fn currency_filter_is_refused_even_when_others_match() {
+        assert!(validate_report_filters(
+            Some("balance_sheet"),
+            Some("2026-11"),
+            Some("CNY"),
+            Some("balance_sheet"),
+            Some("2026-11")
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn missing_actual_values_are_reported_as_empty() {
+        let err = match validate_report_filters(Some("balance_sheet"), None, None, None, None) {
+            Ok(()) => panic!("缺实际值且传了过滤条件必须报错"),
+            Err(e) => e,
+        };
+        assert!(err.contains("(空)"), "{err}");
     }
 }

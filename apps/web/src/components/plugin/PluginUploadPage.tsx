@@ -29,6 +29,7 @@ import {
 } from '@mui/material';
 import { WizardPageTemplate, type WizardStep } from '@/components/templates';
 import { useNotificationStore } from '@/store';
+import { pluginApi } from '@/api/plugin/plugin';
 
 const PluginUploadPage: React.FC = () => {
   const { t } = useTranslation();
@@ -106,7 +107,32 @@ const PluginUploadPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      // 真实提交：POST /api/plugin/dev/plugins（upload_plugin），创建未发布的插件记录。
+      // 此前这里是 setTimeout(2000) 后直接弹成功，插件从未落库。
+      const priceCents = formData.isFree
+        ? 0
+        : Math.max(0, Math.round(Number(formData.price || '0') * 100) || 0);
+      const response = await pluginApi.uploadPlugin({
+        code: formData.code.trim(),
+        name: formData.name.trim(),
+        description: formData.description.trim() || undefined,
+        version: formData.version.trim(),
+        plugin_type: formData.pluginType,
+        is_free: formData.isFree,
+        price_cents: priceCents,
+        author_name: formData.author.trim() || undefined,
+        homepage_url: formData.website.trim() || undefined,
+        tags: formData.tags
+          .split(',')
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+        category: formData.category,
+      });
+      if (!response.success) {
+        throw new Error(
+          response.message || t('plugin.upload_page.notification.submit_failed_message')
+        );
+      }
       addNotification({
         title: t('plugin.upload_page.notification.submit_success_title'),
         message: t('plugin.upload_page.notification.submit_success_message', {
@@ -115,10 +141,14 @@ const PluginUploadPage: React.FC = () => {
         type: 'success',
       });
       setActiveStep(3);
-    } catch {
+    } catch (error: unknown) {
       addNotification({
         title: t('plugin.upload_page.notification.submit_failed_title'),
-        message: t('plugin.upload_page.notification.submit_failed_message'),
+        // 后端会给出具体原因（编码重复、租户缺失等），优先透出。
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : t('plugin.upload_page.notification.submit_failed_message'),
         type: 'error',
       });
     } finally {

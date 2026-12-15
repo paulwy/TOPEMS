@@ -107,7 +107,7 @@ pub async fn get_company_tree(
             });
         }
     };
-    let relations: Vec<CompanyRelation> = sqlx::query_as::<_, CompanyRelation>(
+    let relations: Vec<CompanyRelation> = match sqlx::query_as::<_, CompanyRelation>(
         r#"
         SELECT * FROM erp.company_relations r
         WHERE r.deleted_at IS NULL AND r.status = 'active'
@@ -125,10 +125,13 @@ pub async fn get_company_tree(
     .bind(viewer)
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "relations 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("relations 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("relations 查询失败".to_string()));
+        }
+    };
 
     fn build_tree(
         relations: &[CompanyRelation],

@@ -56,6 +56,35 @@ npx lefthook run pre-commit --command <gate-name> --force
 
 ---
 
+## 本机提交排障：钩子「卡住」多半是输出管道，不是门禁
+
+> 2026-12-15 实录（一次 `git commit` 卡了 24 分钟、子进程全 `<defunct>` 的复盘）。
+
+**症状**：`git commit` 十几分钟没有新输出；`pgrep -fl lefthook` 进程还在；查它的子进程全是 `<defunct>`。
+
+**判定**：不是某个 Gate 在读 stdin。pre-commit 里所有 hook 都是一次性命令（`git diff --cached` 取暂存集 + 调脚本），没有 `read`、没有 `git commit -p` 之类的交互提示。子进程全部 defunct 说明生产者早就退出，卡的是 lefthook 在把结果写进没人消费的 stdout 管道（`parallel: true` 下每 hook 一条 pty）。
+
+**触发场景**：把 `git commit` / `lefthook run pre-commit` 放进「超时会被转后台、读端不再消费」的调用里（脚本包装、agent 工具调用、编辑器插件等）。管道缓冲写满后 runner 阻塞，表现成无限挂起。
+
+**处置**：
+
+```bash
+# 1) 结束卡住的 runner（子进程已退出，不会留下跑了一半的 gate）
+kill -9 <lefthook pid>
+
+# 2) 先看日志再决定，不要盲重跑
+tail -30 /tmp/hook.log
+
+# 3) 复跑时把输出落文件，避免再次被读端拖死
+git commit -m "<msg>" > /tmp/hook.log 2>&1
+```
+
+**实测基线**（2026-12-15，暂存 `.github/workflows/ci.yml` + 一篇 `docs/**/*.md`）：整轮 pre-commit 墙钟 5.9s，单 hook 1.5–4.5s（最慢 `no-prod-dsn-defaults` 4.50s）。这批 docs/ci 变更门禁 5 秒内就能出结论，所以「跑了几分钟没动静」基本可判为管道问题，而不是门禁在算。
+
+**附：`docs-index` 的基线陷阱**。分类分支基线落后 main 时，改 `docs/**/*.md` 会在 pre-commit 被判 `[Gate DOCS-INDEX] FAIL：1 份索引过期`（典型是 `docs/audit/README.md` 在 main 上已更新）。这不是本次改动的错：`origin/main` 上同一脚本是 PASS（audit 634 份 / quality 活文档 7 份）。处置二选一：① 提交前 `node scripts/generate-docs-index.mjs`（会把 main 侧索引变更一并带进来，注意别把无关文件混进本次提交）；② 先把分支 rebase 到最新 main 再提交。
+
+---
+
 ## pre-commit Gate（14 个）
 
 ### Gate A · frontend-lint

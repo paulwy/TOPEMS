@@ -546,7 +546,7 @@ pub async fn run_quality_check(
         Ok(s) => s,
         Err(e) => return ApiResponse::from(e),
     };
-    let rows = sqlx::query(
+    let rows = match sqlx::query(
         "SELECT id, name, entity_type, rule_type, description, severity, parameters, enabled, created_at, updated_at
          FROM master_data.mdm_quality_rules
          WHERE entity_type = $1 AND enabled = TRUE",
@@ -554,10 +554,13 @@ pub async fn run_quality_check(
     .bind(&req.entity_type)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_quality_rules 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_quality_rules 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("读取 mdm_quality_rules 失败".to_string()));
+        }
+    };
     let rules: Vec<QualityRule> = rows.iter().map(rule_row_to_api).collect();
 
     let applicable_rules: Vec<QualityRule> = rules
@@ -677,7 +680,7 @@ pub async fn list_quality_checks(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {CHECK_COLS} FROM master_data.mdm_quality_checks
          WHERE entity_type = COALESCE($1, entity_type)
            AND entity_id = COALESCE($2, entity_id)
@@ -695,10 +698,15 @@ pub async fn list_quality_checks(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_quality_checks 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_quality_checks 失败".to_string(),
+            ));
+        }
+    };
     let items: Vec<QualityCheckV51> = rows.iter().map(quality_check_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -763,7 +771,7 @@ pub async fn get_quality_check_results(
         }
     };
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {CHECK_COLS} FROM master_data.mdm_quality_checks
          WHERE entity_type = $1 AND entity_id = $2
            AND status IN ('passed','failed','warning')
@@ -773,10 +781,15 @@ pub async fn get_quality_check_results(
     .bind(&entity_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_quality_checks 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_quality_checks 失败".to_string(),
+            ));
+        }
+    };
     let items: Vec<QualityCheckV51> = rows.iter().map(quality_check_from_row).collect();
 
     ApiResponse::success(items, "质量检查结果")
@@ -1068,15 +1081,18 @@ pub async fn get_quality_score(
         }
     };
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {CHECK_COLS} FROM master_data.mdm_quality_checks WHERE status IN ('passed','failed','warning') ORDER BY checked_at DESC"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_quality_checks 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("读取 mdm_quality_checks 失败".to_string()));
+        }
+    };
     let checks: Vec<QualityCheckV51> = rows.iter().map(quality_check_from_row).collect();
 
     let total = checks.len() as i64;
@@ -1155,49 +1171,67 @@ pub async fn get_quality_dashboard(
         }
     };
 
-    let check_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let check_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {CHECK_COLS} FROM master_data.mdm_quality_checks WHERE status IN ('passed','failed','warning') ORDER BY checked_at DESC"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_quality_checks 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("读取 mdm_quality_checks 失败".to_string()));
+        }
+    };
     let checks: Vec<QualityCheckV51> = check_rows.iter().map(quality_check_from_row).collect();
 
-    let fix_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let fix_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {AUTO_FIX_COLS} FROM master_data.mdm_auto_fix_actions"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_auto_fix_actions 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_auto_fix_actions 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_auto_fix_actions 失败".to_string(),
+            ));
+        }
+    };
     let fix_actions: Vec<AutoFixAction> = fix_rows.iter().map(auto_fix_from_row).collect();
 
-    let sugg_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let sugg_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SUGGESTION_COLS} FROM master_data.mdm_governance_suggestions"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_governance_suggestions 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_governance_suggestions 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_governance_suggestions 失败".to_string(),
+            ));
+        }
+    };
     let suggestions: Vec<GovernanceSuggestion> =
         sugg_rows.iter().map(suggestion_from_row).collect();
 
-    let ins_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let ins_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {INSIGHT_COLS} FROM master_data.mdm_governance_insights"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_governance_insights 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_governance_insights 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_governance_insights 失败".to_string(),
+            ));
+        }
+    };
     let insights: Vec<GovernanceInsight> = ins_rows.iter().map(insight_from_row).collect();
 
     let total_checks = checks.len() as i64;
@@ -1367,7 +1401,7 @@ pub async fn get_fix_actions(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {AUTO_FIX_COLS} FROM master_data.mdm_auto_fix_actions
          WHERE entity_type = COALESCE($1, entity_type)
            AND entity_id = COALESCE($2, entity_id)
@@ -1383,10 +1417,15 @@ pub async fn get_fix_actions(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_auto_fix_actions 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_auto_fix_actions 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_auto_fix_actions 失败".to_string(),
+            ));
+        }
+    };
     let items: Vec<AutoFixAction> = rows.iter().map(auto_fix_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1524,15 +1563,20 @@ pub async fn get_fix_history(
         }
     };
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {AUTO_FIX_COLS} FROM master_data.mdm_auto_fix_actions ORDER BY applied_at DESC"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_auto_fix_actions 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_auto_fix_actions 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_auto_fix_actions 失败".to_string(),
+            ));
+        }
+    };
     let actions: Vec<AutoFixAction> = rows.iter().map(auto_fix_from_row).collect();
 
     let history: Vec<FixHistoryEntry> = actions
@@ -1777,7 +1821,7 @@ pub async fn get_suggestions(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SUGGESTION_COLS} FROM master_data.mdm_governance_suggestions
          WHERE entity_type = COALESCE($1, entity_type)
            AND entity_id = COALESCE($2, entity_id)
@@ -1794,10 +1838,15 @@ pub async fn get_suggestions(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_governance_suggestions 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_governance_suggestions 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_governance_suggestions 失败".to_string(),
+            ));
+        }
+    };
     let items: Vec<GovernanceSuggestion> = rows.iter().map(suggestion_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -2004,15 +2053,18 @@ pub async fn get_governance_insights(
         }
     };
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {INSIGHT_COLS} FROM master_data.mdm_governance_insights ORDER BY affected_records DESC"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_governance_insights 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_governance_insights 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("读取 mdm_governance_insights 失败".to_string()));
+        }
+    };
     let items: Vec<GovernanceInsight> = rows.iter().map(insight_from_row).collect();
 
     ApiResponse::success(items, "治理洞察列表")
@@ -2050,7 +2102,14 @@ pub async fn predict_quality_trend(
         }
     };
 
-    let trend = build_quality_trend(&mut db_scope, req.entity_type, req.days.unwrap_or(30)).await;
+    let trend =
+        match build_quality_trend(&mut db_scope, req.entity_type, req.days.unwrap_or(30)).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("质量趋势预测失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("质量趋势预测失败".to_string()));
+            }
+        };
     ApiResponse::success(trend, "质量趋势预测")
 }
 
@@ -2082,7 +2141,13 @@ pub async fn predict_quality_trend_compat(
         .and_then(|v| v.as_i64())
         .map(|d| i32::try_from(d).unwrap_or(36500))
         .unwrap_or(30);
-    let trend = build_quality_trend(&mut db_scope, entity_type, days).await;
+    let trend = match build_quality_trend(&mut db_scope, entity_type, days).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("质量趋势预测失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("质量趋势预测失败".to_string()));
+        }
+    };
     ApiResponse::success(trend, "质量趋势预测")
 }
 
@@ -2096,17 +2161,13 @@ async fn build_quality_trend(
     scope: &mut topems_shared_db::ScopedTxn<'_>,
     entity_type: String,
     days: i32,
-) -> Vec<QualityTrendPoint> {
+) -> Result<Vec<QualityTrendPoint>, sqlx::Error> {
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {CHECK_COLS} FROM master_data.mdm_quality_checks WHERE entity_type = $1 AND status IN ('passed','failed','warning')"
     )))
     .bind(&entity_type)
     .fetch_all(&mut *scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_quality_checks 失败，按空集返回");
-        Vec::new()
-    });
+    .await?;
     let all_checks: Vec<QualityCheckV51> = rows.iter().map(quality_check_from_row).collect();
 
     let entity_checks: Vec<QualityCheckV51> = all_checks
@@ -2133,7 +2194,7 @@ async fn build_quality_trend(
         });
     }
 
-    trend
+    Ok(trend)
 }
 
 // ==================== K1：真表映射层（quality_v51 剩余 6 实体） ====================
