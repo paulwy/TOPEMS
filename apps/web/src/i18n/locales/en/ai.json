@@ -266,7 +266,16 @@
         "input_optimize_code": "Enter code to optimize...",
         "input_prompt": "Enter prompt...",
         "input_review_code": "Enter code to review...",
-        "notice_title": "Tip"
+        "notice_title": "Tip",
+        "request_failed": "Request failed",
+        "generate_failed": "Code generation failed. Check that the model service is available",
+        "explain_failed": "Code explanation failed. Check that the model service is available",
+        "fix_failed": "Code fix failed. Check that the model service is available",
+        "optimize_failed": "Code optimization failed. Check that the model service is available",
+        "review_failed": "Code review failed. Check that the model service is available",
+        "fix_complete": "Fix complete",
+        "optimize_complete": "Optimization complete",
+        "code_updated": "The model returned updated code"
       },
       "option": {
         "no_framework": "No Framework"
@@ -275,16 +284,13 @@
         "describe_code": "Describe your code requirement..."
       },
       "review": {
-        "issue_1_desc": "Function complexity is too high, consider splitting into multiple smaller functions",
-        "issue_1_suggestion": "Split complex functions into single-responsibility sub-functions",
-        "issue_2_desc": "Unhandled exception cases exist",
-        "issue_2_suggestion": "Add try-catch block to handle possible exceptions",
-        "issue_3_desc": "Variable naming is non-standard",
-        "issue_3_suggestion": "Use meaningful variable names, follow naming conventions",
         "issues_found": "{{count}} issues found",
         "line_issue": "Line {{line}}",
         "quality_score": "Quality Score",
-        "suggestion_label": "Optimization Suggestion"
+        "suggestion_label": "Optimization Suggestion",
+        "no_issues": "The model found no obvious issues",
+        "suggestions_label": "Overall suggestions",
+        "key_points_label": "Key points"
       },
       "status": {
         "ai_processing": "AI is processing...",

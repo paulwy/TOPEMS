@@ -381,5 +381,24 @@
   "workflow.workflow_instances_page.start_ok_message": "实例已进入运行中",
   "workflow.workflow_instances_page.start_fail_title": "启动失败",
   "workflow.workflow_instances_page.start_fail_message": "启动流程实例失败，请确认实例状态是否允许启动",
-  "workflow.workflow_instances_page.start_action": "启动"
+  "workflow.workflow_instances_page.start_action": "启动",
+
+  "settings_page": {
+    "saveSuccessTitle": "设置已保存",
+    "saveSuccessMessage": "工作流配置已写入服务端并生效",
+    "saveConfirmTitle": "保存设置",
+    "saveConfirmMessage": "确认保存当前工作流配置？保存后对所有新发起的流程生效",
+    "saveFailedTitle": "保存失败",
+    "saveFailedMessage": "设置未写入，请检查网络或稍后重试",
+    "resetConfirmTitle": "恢复默认值",
+    "resetConfirmMessage": "将六个分组的配置全部恢复为默认值，需要保存后才会写入服务端",
+    "resetDoneTitle": "已恢复默认值",
+    "resetDoneMessage": "点击保存后写入服务端",
+    "unsavedHint": "有未保存的更改",
+    "resetButton": "恢复默认",
+    "saveButton": "保存设置",
+    "saving": "保存中…",
+    "loadFailed": "读取工作流设置失败，当前展示默认值。保存已禁用，避免覆盖服务端已有配置。",
+    "retry": "重试"
+  }
 }
