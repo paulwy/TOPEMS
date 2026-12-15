@@ -309,8 +309,12 @@ def render(rows: list[dict], dropped: list[str],
     for r in rows:
         groups.setdefault(r['domain'], []).append(r)
 
-    n_scope = len(json.loads(SCOPE.read_text(encoding='utf-8'))['rows'])
-    n_settled = len(json.loads(SCOPE.read_text(encoding='utf-8')).get('settled', []))
+    scope = json.loads(SCOPE.read_text(encoding='utf-8'))
+    n_scope = len(scope['rows'])
+    n_settled = len(scope.get('settled', []))
+    # 范围内分两层：logic_read / page_pending 会进本单；internal 自始不问业务。
+    n_pending_tier = sum(1 for r in scope['rows'] if r['tier'] in ('logic_read', 'page_pending'))
+    n_internal_tier = sum(1 for r in scope['rows'] if r['tier'] == 'internal')
 
     if rows:
         L = ['# 状态值域确认单（2026-11-30）', '',
@@ -320,19 +324,24 @@ def render(rows: list[dict], dropped: list[str],
              f'要么已在冻结候选里定过（{n_settled} 列）。'
              f'这 {len(rows)} 列是**有人会看到或代码会依赖、且至今没人定过值域**的部分。', '']
     else:
+        # 清零文案只报算得平的数字：进过本单的 n_pending_tier 列 = 内部字段 + 死列/归档 + 已落地；
+        # n_internal_tier 列自始在 internal 层，n_settled 列在冻结候选里，三者互不重叠。
+        landed_txt = f'，{len(landed)} 列按代码既有值集落地约束' if landed else ''
         L = ['# 状态值域确认单（2026-11-30）', '',
              '**0 列待确认 —— 已清零。**', '',
-             f'原本列在这里的 {n_scope} 列走完了三条路：能从代码/前端/库默认值推出值集的直接落地约束；'
-             '判定为死列或整表归档的处理掉表或列；剩下无写入点、无前端字段的归「内部字段」，等有写入路径再定。'
-             '业务侧不再需要回答任何问题。', '']
-    if dropped:
+             f'进过本单的 {n_pending_tier} 列已全部有归宿：{len(internal)} 列归「内部字段」不落约束，'
+             f'{len(dropped)} 列判定为死列或整表归档{landed_txt}。', '',
+             f'范围里另外 {n_internal_tier} 列自始没有页面、也没有逻辑读，按「内部字段」处理，从未进本单；'
+             f'还有 {n_settled} 列在冻结候选里定过值集，不重复问。业务侧不再需要回答任何问题。', '']
+    if dropped and rows:
         L += ['已经从这份单子里剔掉 ' + str(len(dropped)) + ' 列——它们被判定为死列（零非空值、'
               '代码零写、前端无字段），问「允许哪些值」没有意义，先决定「删不删」：', '',
               '　　' + '、'.join(f'`{k}`' for k in dropped), '']
-    L += [
-         '确认方式：每行打勾，需要填值集的写出全部允许值。填完把这份文档交回，'
-         '对应列就能生成 `NOT VALID` 约束候选。', '',
-         '---', '']
+    if rows:
+        L += [
+             '确认方式：每行打勾，需要填值集的写出全部允许值。填完把这份文档交回，'
+             '对应列就能生成 `NOT VALID` 约束候选。', '']
+    L += ['---', '']
 
     for dom in order + [d for d in groups if d not in order]:
         if dom not in groups:
@@ -355,19 +364,24 @@ def render(rows: list[dict], dropped: list[str],
 
     if not rows:
         L += ['## 已清零', '',
-              f'这份单子已经没有待确认项。{len(landed)} 列于 `20261202000024`（G 批）按代码既有值集落地，'
-              f'{len(internal)} 列归「内部字段」不落约束：', '',
-              '　　**已落地（G 批）**：' + '、'.join(f'`{k}`' for k in landed), '',
-              '　　**内部字段（无写入点、无前端字段，等有写入路径再定）**：'
-              + '、'.join(f'`{k}`' for k in internal), '',
-              '　　**死列/归档（表级或列级处理）**：' + '、'.join(f'`{k}`' for k in dropped), '']
+              '这份单子已经没有待确认项，上面的数字与范围账本对得上。', '']
+        if internal:
+            L += [f'　　**内部字段（{n_internal_tier + len(internal)} 列：无写入点、无前端字段，等有写入路径再定）**：'
+                  + '、'.join(f'`{k}`' for k in internal)
+                  + f'；其余 {n_internal_tier} 列自始按内部字段处理，见 `docs/database/status-confirm-scope-2026-11-30.json`。', '']
+        if landed:
+            L += ['　　**已落地（G 批 `20261202000024`）**：' + '、'.join(f'`{k}`' for k in landed), '']
+        if dropped:
+            L += ['　　**死列/归档（表级或列级处理）**：' + '、'.join(f'`{k}`' for k in dropped), '']
 
-    L += ['---', '', '## 回收之后', '',
-          '这份表填回来，每列按答案走两条路：', '',
-          '1. 给了完整状态集 → 进 `migrations_deferred/` 生成 `ADD CONSTRAINT ... NOT VALID`，'
-          '与已有 39 列候选同批签字',
-          '2. 答「不展示、归为内部字段」 → 从字典治理里剔除，改为该 handler 的入参校验任务', '',
-          '## 复跑', '', '```bash',
+    if rows:
+        L += ['---', '', '## 回收之后', '',
+              '这份表填回来，每列按答案走两条路：', '',
+              '1. 给了完整状态集 → 进 `migrations_deferred/` 生成 `ADD CONSTRAINT ... NOT VALID`，'
+              '与已有 39 列候选同批签字',
+              '2. 答「不展示、归为内部字段」 → 从字典治理里剔除，改为该 handler 的入参校验任务', '']
+
+    L += ['## 复跑', '', '```bash',
           'python3 scripts/gen-status-business-confirm.py --write',
           'python3 scripts/gen-status-business-confirm.py --check', '```', '']
     return '\n'.join(L)
