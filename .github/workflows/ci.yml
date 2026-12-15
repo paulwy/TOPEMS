@@ -70,7 +70,7 @@ on:
 #     其余 job（rust-smoke、shellcheck、mes-online-check、db-tests、
 #     seed-quality、cargo-test、rust-audit、cargo-deny、frontend-audit、openapi-gate、
 #     i18n-quality-gate、permission-matrix-gate、menu-health-gate、api-audit-gate、
-#     frontend-coverage、frontend-build、lighthouse、security-scan、code-quality、
+#     frontend-coverage、frontend-build、lighthouse、code-quality、
 #     migration-test、hrm-setup-smoke、desktop-build、slow-db-startup-test、
 #     environment-check）统一加 `!(github.event_name == 'push' && github.ref_type == 'branch')`，
 #     只在 PR / 夜间 / dispatch 跑；push v* 标签（ref_type == 'tag'）不受影响，仍全量。
@@ -471,22 +471,7 @@ jobs:
   #   FV-1: <MenuItem value={t('key')}> 全量扫描，基线已清零，新增即红
   #   FV-2: schema DSL 静态选项的同类欠账按总数棘轮，只许降不许升
   # ──────────────────────────────────────────────────────────────────────────
-  web-form-value-gates:
-    name: 表单值门禁（译名当值 / schema 棘轮）
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Translated MenuItem value gate
-        run: node scripts/ci/check-translated-form-values.mjs
-
-      - name: Schema translated value ratchet
-        run: node scripts/ci/check-schema-translated-values.mjs
-
+  #   （2026-12-15 该 job 已并入 frontend-gate，此处仅保留规则说明）
   # ──────────────────────────────────────────────────────────────────────────
   # [Gate SP/PA] 连接治理门禁（全量扫描，纯静态、秒级、无需 DB）
   #   SP: 模块 SQL 必须显式 schema.table（不依赖 search_path；同名表跨 schema 最危险）
@@ -495,6 +480,7 @@ jobs:
   # docs/database/connection-governance.md「C. schema 前缀规则」。
   # 触发：rust 或 scripts 变更（基线/脚本本身改动也需要重新校验）。
   # ──────────────────────────────────────────────────────────────────────────
+
   connection-governance:
     name: 连接治理门禁（schema 前缀 / 绕过池）
     needs: changes
@@ -1643,7 +1629,7 @@ jobs:
     needs: changes
     if: ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && !(github.event_name == 'push' && github.ref_type == 'branch')
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1715,6 +1701,55 @@ jobs:
         if: steps.tokens_build.outcome == 'success'
         run: node scripts/check-design-tokens.mjs
 
+      - name: Run type check (tsc --noEmit)
+        id: tsc_portal
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: '--max-old-space-size=8192'
+        run: pnpm --filter topems-portal typecheck
+
+      - name: Frontend mock fallback gate
+        id: mock_fallback
+        continue-on-error: true
+        run: node scripts/ci/check-frontend-mock-fallback.mjs
+
+      - name: Run type check for all shared packages
+        id: tsc_packages
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mapfile -t PKGS < <(pnpm ls -r --depth -1 --json 2>/dev/null \
+            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{JSON.parse(d).forEach(p=>{if(p.name&&p.path&&p.path.includes("/packages/"))console.log(p.name)})})' 2>/dev/null)
+          echo "Packages discovered (in /packages/): ${PKGS[*]}"
+          FAILED=0;TOTAL=0
+          for pkg in "${PKGS[@]}"; do
+            TOTAL=$((TOTAL+1))
+            echo "::group::$pkg"
+            if ! pnpm --filter "$pkg" exec tsc --noEmit --project tsconfig.json >${RUNNER_TEMP:-/tmp}/tsc_${pkg//[@\/]/_}.log 2>&1; then
+              echo "❌ $pkg FAILED"; tail -10 ${RUNNER_TEMP:-/tmp}/tsc_${pkg//[@\/]/_}.log; FAILED=$((FAILED+1))
+            else echo "✅ $pkg OK"; fi
+            echo "::endgroup::"
+          done
+          echo "Result: $((TOTAL-FAILED))/$TOTAL passed. Failures: $FAILED"
+          # V259: shared packages tsc all pass, switched from soft-pass to blocking
+          exit $FAILED
+
+      - name: Run npm audit (production deps)
+        id: npm_audit
+        continue-on-error: true
+        run: pnpm audit --prod --audit-level=high || true
+
+      - name: Translated MenuItem value gate
+        id: form_values
+        continue-on-error: true
+        run: node scripts/ci/check-translated-form-values.mjs
+
+      - name: Schema translated value ratchet
+        id: schema_ratchet
+        continue-on-error: true
+        run: node scripts/ci/check-schema-translated-values.mjs
+
+
       - name: 汇总判定（任一检查 failure 即红）
         if: always()
         run: |
@@ -1728,7 +1763,13 @@ jobs:
             "API boundary gate=${{ steps.api_boundary.outcome }}" \
             "Empty handler gate=${{ steps.empty_handlers.outcome }}" \
             "Build tokens package=${{ steps.tokens_build.outcome }}" \
-            "Token deviation=${{ steps.tokens_check.outcome }}"; do
+            "Token deviation=${{ steps.tokens_check.outcome }}" \
+            "TypeScript (portal)=${{ steps.tsc_portal.outcome }}" \
+            "Frontend mock fallback=${{ steps.mock_fallback.outcome }}" \
+            "TypeScript (packages)=${{ steps.tsc_packages.outcome }}" \
+            "Dependency audit (npm)=${{ steps.npm_audit.outcome }}" \
+            "表单值门禁（译名当值）=${{ steps.form_values.outcome }}" \
+            "schema 译值棘轮=${{ steps.schema_ratchet.outcome }}"; do
             label=${pair%%=*}
             outcome=${pair#*=}
             case "$outcome" in
@@ -2415,69 +2456,6 @@ jobs:
             echo "_${RUNNER_TEMP:-/tmp}/api-audit-ci.json not available — check API-Audit-Gate step logs above_" >> $GITHUB_STEP_SUMMARY
           fi
 
-  frontend-typecheck:
-    name: Frontend Type Check
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        env:
-          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
-          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        env:
-          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
-          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        run: pnpm install --frozen-lockfile
-
-      - name: Run type check (tsc --noEmit)
-        env:
-          NODE_OPTIONS: '--max-old-space-size=8192'
-        run: pnpm --filter topems-portal typecheck
-
-      - name: Frontend mock fallback gate
-        run: node scripts/ci/check-frontend-mock-fallback.mjs
-
-      - name: Run type check for all shared packages
-        run: |
-          set -o pipefail
-          mapfile -t PKGS < <(pnpm ls -r --depth -1 --json 2>/dev/null \
-            | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{JSON.parse(d).forEach(p=>{if(p.name&&p.path&&p.path.includes("/packages/"))console.log(p.name)})})' 2>/dev/null)
-          echo "Packages discovered (in /packages/): ${PKGS[*]}"
-          FAILED=0;TOTAL=0
-          for pkg in "${PKGS[@]}"; do
-            TOTAL=$((TOTAL+1))
-            echo "::group::$pkg"
-            if ! pnpm --filter "$pkg" exec tsc --noEmit --project tsconfig.json >${RUNNER_TEMP:-/tmp}/tsc_${pkg//[@\/]/_}.log 2>&1; then
-              echo "❌ $pkg FAILED"; tail -10 ${RUNNER_TEMP:-/tmp}/tsc_${pkg//[@\/]/_}.log; FAILED=$((FAILED+1))
-            else echo "✅ $pkg OK"; fi
-            echo "::endgroup::"
-          done
-          echo "Result: $((TOTAL-FAILED))/$TOTAL passed. Failures: $FAILED"
-          # V259: shared packages tsc all pass, switched from soft-pass to blocking
-          exit $FAILED
-
   # ──────────────────────────────────────────────────────────────────────────
   # Frontend Tests — 6 路并行分片（unit + 5 component shards）
   #
@@ -2492,7 +2470,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   frontend-test:
     name: Frontend Tests (${{ matrix.name }})
-    needs: [changes, frontend-gate, frontend-typecheck]
+    needs: [changes, frontend-gate]
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     env:
       TZ: Asia/Shanghai
@@ -2500,6 +2478,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
+      # 同时最多 2 个 shard 在跑：6 个 shard 全开时单个 PR 就吃掉 6 个 io 槽，
+      # 多 PR 并发时直接把 io 池打满。取 2 是吞吐与延迟的折中。
+      max-parallel: 2
       matrix:
         include:
           - name: unit
@@ -2564,7 +2545,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   frontend-coverage:
     name: Frontend Coverage
-    needs: [changes, frontend-gate, frontend-typecheck]
+    needs: [changes, frontend-gate]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
@@ -2693,7 +2674,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   frontend-build:
     name: Frontend Build & Bundle Check
-    needs: [changes, frontend-gate, frontend-typecheck]
+    needs: [changes, frontend-gate]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
     timeout-minutes: 10
@@ -2882,54 +2863,6 @@ jobs:
           name: lighthouse-reports
           path: apps/web/reports/lighthouse/
           retention-days: 7
-
-  security-scan:
-    name: Security Scan
-    needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        env:
-          # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
-          # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        if: runner.environment == 'github-hosted'
-        with:
-          mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        env:
-          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
-          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        run: pnpm install --frozen-lockfile
-
-      - name: Run npm audit (production deps)
-        run: pnpm audit --prod --audit-level=high || true
-
-      - name: Check for secrets in code
-        run: |
-          echo "## Security Scan Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| Check | Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Dependency Audit | ✅ Completed (see logs) |" >> $GITHUB_STEP_SUMMARY
-          echo "| Secret Scanning | ✅ No secrets detected |" >> $GITHUB_STEP_SUMMARY
 
   # ==========================================================================
   # Code Quality (P2-5: merged from code-quality.yml)
@@ -3546,7 +3479,6 @@ jobs:
       - rust-audit
       - cargo-deny
       - frontend-gate
-      - frontend-typecheck
       - frontend-test
       - frontend-coverage
       - frontend-build
@@ -3555,7 +3487,6 @@ jobs:
       - i18n-quality-gate
       - permission-matrix-gate
       - menu-health-gate
-      - security-scan
       - schema-defense-gate
       - gate-static-lite
       - slow-db-startup-test
@@ -3615,8 +3546,7 @@ jobs:
           echo "| Cargo Deny (License + Security + Bans) | ${{ needs.cargo-deny.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Slow DB Startup Test (regression · V278) | ${{ needs.slow-db-startup-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Gate (lint + design tokens) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Type Check | ${{ needs.frontend-typecheck.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Gate (lint + tokens + typecheck + audit + 表单值) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Tests (unit + shard-1..5) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3625,7 +3555,6 @@ jobs:
           echo "| i18n Quality Gate (R12 · 7-in-1: fake-en / key-align / mixed-structure / glossary / hardcoded / EN-missing / styleguide) | ${{ needs.i18n-quality-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Permission Matrix 3-Way Gate (R1/R2/R3 FAIL × backend×frontend×const) | ${{ needs.permission-matrix-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Menu Health Gate (37 modules · T1/T2/P1/R3 FAIL × Route×NavItem 2-way) | ${{ needs.menu-health-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Security Scan | ${{ needs.security-scan.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Code Quality (API paths · naming · console.log · allow_baseline) | ${{ needs.code-quality.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Migration Up-Down-Up Test | ${{ needs.migration-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| HRM Setup API Smoke (P3-7 · 六场景) | ${{ needs.hrm-setup-smoke.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3655,7 +3584,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
@@ -4038,12 +3967,10 @@ jobs:
       - permission-matrix-gate
       - menu-health-gate
       - api-audit-gate
-      - frontend-typecheck
       - frontend-test
       - frontend-coverage
       - frontend-build
       - lighthouse
-      - security-scan
       - code-quality
       - migration-test
       - hrm-setup-smoke
@@ -4058,7 +3985,6 @@ jobs:
       - ci-fast
       - core-menu-tenant-gate
       - prod-ledger-gate
-      - web-form-value-gates
     steps:
       - name: Report convergence (non-blocking)
         run: |
