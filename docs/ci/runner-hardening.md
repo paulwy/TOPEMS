@@ -86,6 +86,53 @@ pgrep -fc actions-runner-3/bin          # 只有 2（Listener×2）说明没在�
 
 确认是「真幽灵」才 `sudo -n systemctl restart <unit>`；一次只重启一个，重启后等 60s 再看 `busy`。`runner-health-guard.sh` 对此只做信息展示（`busy=N`），不做自动处置。
 
+### 原生绑定：`pnpm install` 成功 ≠ 装上了
+
+**症状**：`pnpm install --frozen-lockfile` 打印 `Done in 7.9s`，紧接着 vitest 启动就 `Cannot find native binding`，提示里只有一句「npm 有 optional 依赖的 bug」+ `@rolldown/binding-linux-x64-gnu`，看不出是哪台机器的问题。2026-12-14 WS03（`topems-ws03-03`）上 `Frontend Tests (shard-2/5)` 就是这么红的，30~40 秒结束，看上去像测试失败。
+
+**根因（两条，都在这台机器上打过）**：
+
+1. **宿主 node 太旧**——`@rolldown/binding-*` 的 `engines` 是 `^20.19.0 || >=22.12.0`，pnpm 会**按 engines 静默跳过**这些 optionalDependencies。WS03 上 `node v22.11.0` 一个绑定都不装（`pnpm install` 只装 3 个包，`Done in 940ms`）；把宿主 node 升到 `v22.23.5` 后同一份 lockfile 立刻装上 `@rolldown+binding-linux-x64-gnu@1.1.5`。`ci.yml` 里 `setup-node` 带 `if: runner.environment == 'github-hosted'`，自建宿主不参与这一步，于是 CI 直接用宿主 node —— 宿主 node 就是 CI 的 node。
+2. **`node_modules` 自认为装过**——`.modules.yaml` 记着「已装」而虚拟 store 里那条是残的时候，`pnpm install` 是 no-op，缺的绑定永远不补。
+
+**修法**：装完立刻自证一次，缺了强制重链一次，再缺就带主机名报错——`scripts/ci/ensure-native-bindings.mjs`，已接在 `Frontend Tests` 与 `Frontend Coverage` 两个 job 的 `Install dependencies` 之后：
+
+```bash
+node scripts/ci/ensure-native-bindings.mjs   # 0=齐全或已自愈；1=重链后仍缺（附 host/platform）
+```
+
+自愈后仍缺时，脚本会打印处置命令（`rm -rf node_modules && pnpm install --frozen-lockfile`）。**别把它当测试失败排查**，看到 `[native-bindings] ✗` 就是宿主依赖树坏了，与改动无关。
+
+### 宿主基线：一台机器一份，别靠记忆
+
+上面这条根因的源头不在仓库里，而在**每台宿主各自的 node**。同一天里 WS03（node 22.11.0，太旧）和 WS07（**根本没装 node**）各踩一次，说明这类缺口必须能一次查全、一次补全：
+
+```bash
+ops/runner/host-baseline.sh --check     # 只读体检，有缺口退 1
+ops/runner/host-baseline.sh --apply     # 补齐，可重复执行
+```
+
+覆盖四件事（都是 `--check` 直读现状，不看声明）：
+
+| 项 | 判据 | 缺了的后果 |
+|----|------|------------|
+| node | `>= TOPEMS_NODE_MIN`（默认 22.12.0），建议对齐 `ci.yml` 的 `NODE_VERSION` | pnpm 按 `engines` 静默跳过 `@rolldown/binding-*`，或直接 `node: command not found` |
+| git | `http.version=HTTP/1.1`、`postBuffer=524288000`、`lowSpeedLimit=0`、`lowSpeedTime=999999` | 弱链路上 checkout 报 `RPC failed; curl 92/56 … early EOF`，job 死在 `git checkout`，与代码无关 |
+| cc / gcc | 至少 `cc` 或 `gcc` 之一在 PATH；`ld`、`pkg-config` 同步检查 | Rust job 编第一个 build script 就 `error: linker \`cc\` not found`，Rust Lint / Gate L / Rust Smoke 一起红，看上去像代码编不过 |
+| protoc | 有则打印版本，无则给 apt 命令（不算硬缺口） | `setup-rust` 走降级分支，个别契约门禁会缺 protoc |
+
+`--apply` 只做幂等动作：从镜像装 node 到 `/usr/local/lib/nodejs/node-v<ver>-linux-x64` 并把 `node/npm/npx/corepack` 软链到 `/usr/local/bin`（旧 node 备份为 `node.bak-old`），缺编译器时装 `build-essential pkg-config`，再写四条 git 配置；不动 systemd 单元、不重启 runner。
+
+2026-12-14 实测（同一天里三台各缺一样，正好说明为什么要一条命令查全）：
+
+| 宿主 | 开工前 | 处理后 |
+|------|--------|--------|
+| WS03 | node 22.11.0（pnpm 跳过原生绑定） | node 22.23.5，其余本就齐 |
+| WS07 | **无 node**、**无 cc**、无 protoc | node 22.23.5 + `build-essential`(gcc 15.2.0) + `protobuf-compiler 3.21.12` |
+| WS09 / WS10 | 整机不在网 | 恢复后跑 `--apply` 复核 |
+
+两台 `--check` 现均全绿；`cc` 缺的后果在 #1773 那轮 `OpenAPI Contract Gate（W6-C）` 上直接可见（`exit code 101` + `linker cc not found`）。
+
 ## 四、巡检与远程重启
 
 ```bash
