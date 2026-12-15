@@ -54,13 +54,15 @@ const getABCCategoryColor = (category: string) =>
 const statistics: InventoryStatistics = {
   total_quantity: 128000,
   total_value: 3560000,
-  totalitems: 1200,
+  total_items: 1200,
   total_sku_count: 320,
   warehouse_count: 4,
   location_count: 80,
-  low_stockitems: 12,
-  out_of_stockitems: 3,
-  over_stockitems: 5,
+  total_available: 120000,
+  total_reserved: 8000,
+  low_stock_count: 12,
+  out_of_stock_count: 3,
+  over_stock_count: 5,
   average_turnover_days: 42,
   turnover_rate: 8.6,
 };
@@ -165,6 +167,9 @@ describe('InventoryReport 组件渲染测试', () => {
     expect(screen.getAllByText('12').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('3').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('wms.inventory_report_page.alert_attention')).toBeInTheDocument();
+    // 契约键：total_sku_count / over_stock_count / 缺货+低库存 合计
+    expect(screen.getByText('320')).toBeInTheDocument();
+    expect(screen.getAllByText('5').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('15')).toBeInTheDocument();
   });
 });

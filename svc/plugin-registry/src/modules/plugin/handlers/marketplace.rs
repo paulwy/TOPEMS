@@ -101,48 +101,72 @@ pub async fn get_marketplace_summary(
         }
     };
 
-    let categories: Vec<PluginCategory> = sqlx::query_as(
+    let categories: Vec<PluginCategory> = match sqlx::query_as(
         "SELECT id, name, description, sort_order, is_active, created_at FROM core.core_plugin_categories WHERE is_active = true ORDER BY sort_order",
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "categories 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("categories 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load categories",
+            );
+        }
+    };
 
-    let featured: Vec<Plugin> = sqlx::query_as(
+    let featured: Vec<Plugin> = match sqlx::query_as(
         "SELECT id, code, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND is_published = true AND deleted_at IS NULL AND is_featured = true ORDER BY install_count DESC LIMIT 6"
     )
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "featured 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("featured 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load featured",
+            );
+        }
+    };
 
-    let new_plugins: Vec<Plugin> = sqlx::query_as(
+    let new_plugins: Vec<Plugin> = match sqlx::query_as(
         "SELECT id, code, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND is_published = true AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 6",
     )
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "new_plugins 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("new_plugins 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load new_plugins",
+            );
+        }
+    };
 
-    let top_rated: Vec<Plugin> = sqlx::query_as(
+    let top_rated: Vec<Plugin> = match sqlx::query_as(
         "SELECT id, code, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND is_published = true AND deleted_at IS NULL AND rating_count > 0 ORDER BY rating DESC LIMIT 6"
     )
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "top_rated 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("top_rated 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load top_rated",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
@@ -186,15 +210,21 @@ pub async fn list_categories(State(state): State<AppState>) -> axum::response::R
         }
     };
 
-    let categories: Vec<PluginCategory> = sqlx::query_as(
+    let categories: Vec<PluginCategory> = match sqlx::query_as(
         "SELECT id, name, description, sort_order, is_active, created_at FROM core.core_plugin_categories WHERE is_active = true ORDER BY sort_order",
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "categories 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("categories 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load categories",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
@@ -388,7 +418,10 @@ pub async fn get_plugin(
     params(
         ("plugin_id" = String, Path, description = "plugin_id"),
     ),
-    responses((status = 200, description = "get_plugin_versions OK")),
+    responses(
+        (status = 200, description = "get_plugin_versions OK"),
+        (status = 500, description = "查询失败（不再把库错误伪装成空列表）")
+    ),
     tag = "marketplace"
 )]
 pub async fn get_plugin_versions(
@@ -408,16 +441,22 @@ pub async fn get_plugin_versions(
         }
     };
 
-    let versions: Vec<PluginVersion> = sqlx::query_as(
+    let versions: Vec<PluginVersion> = match sqlx::query_as(
         "SELECT id, plugin_id, version, release_notes, download_url, is_latest, is_stable, created_at FROM core.core_plugin_versions WHERE plugin_id = $1 AND EXISTS (SELECT 1 FROM core.core_plugins p WHERE p.id = $1 AND p.tenant_id = '00000000-0000-0000-0000-000000000000' AND p.is_published = true AND p.deleted_at IS NULL) ORDER BY created_at DESC",
     )
     .bind(plugin_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "versions 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("versions 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load versions",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
@@ -459,16 +498,22 @@ pub async fn get_plugin_reviews(
         }
     };
 
-    let reviews: Vec<PluginReview> = sqlx::query_as(
+    let reviews: Vec<PluginReview> = match sqlx::query_as(
         "SELECT id, plugin_id, user_id, rating, title, content, is_featured, helpful_count, created_at FROM core.core_plugin_reviews WHERE plugin_id = $1 AND EXISTS (SELECT 1 FROM core.core_plugins p WHERE p.id = $1 AND p.tenant_id = '00000000-0000-0000-0000-000000000000' AND p.is_published = true AND p.deleted_at IS NULL) ORDER BY is_featured DESC, helpful_count DESC, created_at DESC"
     )
     .bind(plugin_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "reviews 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("reviews 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load reviews",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 

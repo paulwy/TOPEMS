@@ -266,7 +266,16 @@
         "input_optimize_code": "Enter code to optimize...",
         "input_prompt": "Enter prompt...",
         "input_review_code": "Enter code to review...",
-        "notice_title": "Tip"
+        "notice_title": "Tip",
+        "request_failed": "Request failed",
+        "generate_failed": "Code generation failed. Check that the model service is available",
+        "explain_failed": "Code explanation failed. Check that the model service is available",
+        "fix_failed": "Code fix failed. Check that the model service is available",
+        "optimize_failed": "Code optimization failed. Check that the model service is available",
+        "review_failed": "Code review failed. Check that the model service is available",
+        "fix_complete": "Fix complete",
+        "optimize_complete": "Optimization complete",
+        "code_updated": "The model returned updated code"
       },
       "option": {
         "no_framework": "No Framework"
@@ -275,16 +284,13 @@
         "describe_code": "Describe your code requirement..."
       },
       "review": {
-        "issue_1_desc": "Function complexity is too high, consider splitting into multiple smaller functions",
-        "issue_1_suggestion": "Split complex functions into single-responsibility sub-functions",
-        "issue_2_desc": "Unhandled exception cases exist",
-        "issue_2_suggestion": "Add try-catch block to handle possible exceptions",
-        "issue_3_desc": "Variable naming is non-standard",
-        "issue_3_suggestion": "Use meaningful variable names, follow naming conventions",
         "issues_found": "{{count}} issues found",
         "line_issue": "Line {{line}}",
         "quality_score": "Quality Score",
-        "suggestion_label": "Optimization Suggestion"
+        "suggestion_label": "Optimization Suggestion",
+        "no_issues": "The model found no obvious issues",
+        "suggestions_label": "Overall suggestions",
+        "key_points_label": "Key points"
       },
       "status": {
         "ai_processing": "AI is processing...",
@@ -350,7 +356,9 @@
       "hero_welcome": "Welcome to TOPEMS AI",
       "message": {
         "refresh_success_body": "Data Updated",
-        "refresh_success_title": "Refreshed successfully"
+        "refresh_success_title": "Refreshed successfully",
+        "refresh_failed_title": "Refresh failed",
+        "refresh_failed_body": "Could not reload dashboard data, please try again"
       },
       "quick_action": {
         "chat": "Intelligent Chat",
@@ -555,7 +563,8 @@
         "tip_keep_safe": "Please keep your keys safe and avoid leakage",
         "tip_multi_env": "Supports multi-environment key configuration",
         "tip_rotate_keys": "Recommend rotating keys regularly to improve security",
-        "usage_tips": "Usage Suggestions"
+        "usage_tips": "Usage Suggestions",
+        "managed_by_deploy": "Provider API keys are configured per deployment and are not editable here."
       },
       "label": {
         "current_model": "Current Model:",
@@ -566,7 +575,9 @@
       },
       "message": {
         "save_success_body": "Configuration saved successfully",
-        "save_success_title": "Saved successfully"
+        "save_success_title": "Saved successfully",
+        "save_failed_title": "Save failed",
+        "save_failed_body": "The configuration was not saved, please try again"
       },
       "param": {
         "max_tokens": "Max Token Count",
@@ -584,12 +595,10 @@
         "baidu": "Baidu"
       },
       "setting": {
-        "history": "Use History",
-        "history_desc": "Use historical message context in chat",
-        "retry": "Auto Retry",
-        "retry_desc": "Automatically retry on request failure",
         "stream": "Streaming Output",
-        "stream_desc": "Return generated content in real-time streaming"
+        "stream_desc": "Return generated content in real-time streaming",
+        "function_calling": "Function Calling",
+        "function_calling_desc": "Allow the model to call registered tools"
       },
       "status": {
         "active": "Running",
@@ -618,7 +627,15 @@
         "total_requests": "Total Requests",
         "total_tokens": "Total Token Count",
         "trend": "Last 7 Days Trend",
-        "trend_7days": "Last 7 Days Trend"
+        "trend_7days": "Last 7 Days Trend",
+        "empty": "No usage in the last 30 days"
+      },
+      "empty": {
+        "title": "No model configured yet",
+        "desc": "Add a model in the AI service before configuring inference parameters.",
+        "load_failed_title": "Could not load models",
+        "load_failed_desc": "The model list request failed. Check the AI service and try again.",
+        "no_model": "none"
       }
     },
     "prompt_library": {
