@@ -5,6 +5,8 @@
 # JWT_SECRET、JWT_REFRESH_SECRET、ENCRYPTION_KEY、ENCRYPTION_MASTER_KEY、SMTP_PASSWORD
 # 全部明文写在 EnvironmentVariables 里。已迁到 macOS System Keychain，
 # 由 scripts/deploy/launch-with-keychain.sh 启动时注入。
+# 2026-12-15：INTERNAL_API_TOKEN 同值迁入 login Keychain（account=topems）并加入
+# TOPEMS_KEYCHAIN_KEYS，本门禁同步覆盖该键，防止以后再把服务间 token 写回 plist。
 #
 # 本门禁防止后续手改把密钥又写回 plist（Keychain 锁定时排查问题很容易这么干）。
 #
@@ -39,14 +41,29 @@ EOP
 <key>EnvironmentVariables</key>
 <dict>
   <key>TOPEMS_KEYCHAIN_KEYS</key>
-  <string>DATABASE_URL,JWT_SECRET</string>
+  <string>DATABASE_URL,JWT_SECRET,INTERNAL_API_TOKEN</string>
 </dict>
 EOP
   if GATE_LAUNCHD_DIR="$tmp/plist" bash "$0" >/dev/null 2>&1; then
-    echo "  ok   Keychain 引用 → 放行"
+    echo "  ok   Keychain 引用（含 INTERNAL_API_TOKEN 键名）→ 放行"
   else
     echo "  FAIL Keychain 引用被误拦"
     fails=$((fails + 1))
+  fi
+
+  # INTERNAL_API_TOKEN 明文内联必须被拦（2026-12-15 迁移后补的回归用例）。
+  cat >"$tmp/plist/com.topems.server.plist" <<'EOP'
+<key>EnvironmentVariables</key>
+<dict>
+  <key>INTERNAL_API_TOKEN</key>
+  <string>internal-token-fixture-0123456789</string>
+</dict>
+EOP
+  if GATE_LAUNCHD_DIR="$tmp/plist" bash "$0" >/dev/null 2>&1; then
+    echo "  FAIL 明文 INTERNAL_API_TOKEN 未被拦截（rc=0）"
+    fails=$((fails + 1))
+  else
+    echo "  ok   明文 INTERNAL_API_TOKEN → 拦截"
   fi
 
   rm -rf "$tmp/plist"
@@ -89,7 +106,7 @@ for f in $files; do
   # 1) 连接串内嵌口令：scheme://user:pass@
   dsn="$(grep -nE '://[^<:@/ ]+:[^<@/ ]{6,}@' "$f" 2>/dev/null || true)"
   # 2) 敏感键的值非空（值在下一行 <string>...</string>）
-  keys="$(grep -nA1 -E '<key>(DATABASE_URL|MIGRATE_URL|JWT_SECRET|JWT_REFRESH_SECRET|ENCRYPTION_KEY|ENCRYPTION_MASTER_KEY|SMTP_PASSWORD)</key>' "$f" 2>/dev/null \
+  keys="$(grep -nA1 -E '<key>(DATABASE_URL|MIGRATE_URL|JWT_SECRET|JWT_REFRESH_SECRET|ENCRYPTION_KEY|ENCRYPTION_MASTER_KEY|SMTP_PASSWORD|INTERNAL_API_TOKEN)</key>' "$f" 2>/dev/null \
     | grep -E '<string>.+</string>' || true)"
   if [ -n "$dsn" ] || [ -n "$keys" ]; then
     issues="${issues}
