@@ -7,6 +7,14 @@ import type {
   UpdateSalesOrderRequest,
 } from './types';
 
+type SalesOrderListData = {
+  orders?: SalesOrder[];
+  items?: SalesOrder[];
+  total?: number;
+  page?: number;
+  page_size?: number;
+};
+
 export const salesOrderApi = {
   async list(params?: PaginationParams): Promise<
     ApiResponse<{
@@ -23,7 +31,23 @@ export const salesOrderApi = {
     if (params?.status) searchParams.set('status', params.status);
 
     const queryString = searchParams.toString();
-    return apiClient.erp.get(`/sales-orders${queryString ? `?${queryString}` : ''}`);
+    const response = await apiClient.erp.get<SalesOrderListData>(
+      `/sales-orders${queryString ? `?${queryString}` : ''}`
+    );
+
+    const data = response.data ?? {};
+    const orders = data.orders ?? data.items ?? [];
+
+    return {
+      ...response,
+      data: {
+        ...data,
+        orders,
+        total: data.total ?? orders.length,
+        page: data.page ?? params?.page ?? 1,
+        page_size: data.page_size ?? params?.pageSize ?? 10,
+      },
+    };
   },
 
   async get(id: string): Promise<ApiResponse<SalesOrder>> {
