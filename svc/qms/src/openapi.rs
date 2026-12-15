@@ -111,6 +111,7 @@ fn _detailed_health() {}
         crate::modules::audit::schedule_audit_plan,
         crate::modules::audit::start_audit_plan,
         crate::modules::audit::complete_audit_plan,
+        crate::modules::audit::delete_audit_plan,
         crate::modules::audit::list_audit_tasks,
         crate::modules::audit::create_audit_task,
         crate::modules::audit::complete_audit_task,
