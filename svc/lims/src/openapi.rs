@@ -73,6 +73,7 @@ fn _detailed_health() {}
         crate::modules::audit::get_audit_log,
         crate::modules::audit::export_audit_logs,
         crate::modules::proficiency_testing::list_plans,
+        crate::modules::proficiency_testing::plan_stats,
         crate::modules::proficiency_testing::get_plan,
         crate::modules::proficiency_testing::receive_sample,
         crate::modules::proficiency_testing::list_plan_samples,
