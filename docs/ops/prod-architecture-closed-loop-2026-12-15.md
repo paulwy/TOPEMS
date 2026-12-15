@@ -1,6 +1,6 @@
 # TOPEMS 生产架构与协作闭环方案（xingzhai / air / NAS / WS 集群）
 
-> 版本：**v0.4 草案**（2026-12-15，P0-1 已执行、P0-4 受限发布通道已落地；Q-1/Q-2/Q-3/Q-8 已答复）
+> 版本：**v0.5 草案**（2026-12-15，P0-1/P0-3/P0-4 已执行；查明 fastlane 已承担 air 出包自动化；Q-1/Q-2/Q-3/Q-8 已答复）
 > 状态：🟡 待最终拍板；拍板后 P0 可立即执行
 > 证据基线：2026-12-15 16:40–17:15 本机/air 只读核查；命令见附录 A。
 > 维护方式：**只追加、不抹历史**。每次细化更新 §0 变更记录、§3 状态、§10 路线图、§11 决策日志；被推翻的结论标 `~~删除线~~ + 已被 D-x 取代`，不要直接删。
@@ -24,6 +24,7 @@
 | v0.2 | 2026-12-15 | ① 查明 16:37 web 切换为绕过 publish-web 的裸拷贝（Q-8）；② 明确“air 发布到 xingzhai”的历史反转与目标形态（Q-1）；③ 增加生产/测试环境分离（Q-2）；④ 给出 RPO/RTO 建议值（Q-3）；⑤ 新增 D-9/D-10 与对应路线项 | `docs/deploy/release-pipeline.md`（12-02 废弃声明）、`deploy-prod.sh` 头注释、web-release.log、release-ledger、dist 时间戳、air 侧核查 |
 | v0.3 | 2026-12-15 | 执行 P0-1：`publish-web.sh --prebuilt` 正规化 16:37 裸包（sha `1d09197ac`），新 current `topems-web-1d09197ac-20261215-171547`，线上 index 逐字节一致，health 转 PASS（exit 0）；确认 `publish-web.sh` 不写 RELEASES.md，web 账本自动化列入 P0-2 | web-release.log、VERSION、health 实测 |
 | v0.4 | 2026-12-15 | 落地 P0-4：air→xingzhai 受限发布通道（`remote-release.sh` forced-command 白名单 + 专用密钥 + `air-release.sh` 客户端），ping/status/拒绝/上传/dry-run 实测通过；据 `release-role-split-2026-12-08.md` 修正为“air 出包、xingzhai 只安装”，新增 P0-6（air 出包/打包自动化缺口） | air 端到端 SSH 测试、`logs/remote-release.log` |
+| v0.5 | 2026-12-15 | 纠正 P0-6：air 已有常驻 `fastlane-release.sh`（300s）承担构建/冒烟/打包/上传/安装/迁移闸门，17:19 包即其发布；P0-3 执行（air 生产 DSN/JWT 封存）；记录 fastlane 运行副本漂移、全权限 SSH、web 裸 `ln` 风险，转 P1-10；核查备份为每日 03:00 dump（144MB）+ACASIS+restic、`archive_mode=off` | air launchd/status/log、`~/.topems-secrets/`、xingzhai backups/PG 参数 |
 
 ---
 
@@ -186,11 +187,15 @@
 # 或先只上传：~/bin/air-release <pkg> --upload-only
 ```
 
-**遗留与加固**
+**air 出包自动化现状（2026-12-15 核查，纠正“缺打包脚本”的旧判断）**
 
-- **P0-6**：air 出包/打包自动化缺失——air 上的 `build-release.sh` 仍是 xingzhai 守卫版（路径写死 `/Users/xingzhai/topems` 且默认 exit 3），当前实际靠手工 `cargo build --release` + 打包。需补 air 原生 `package-release.sh`（构建、VERSION、sha256、产物目录）。
-- air **不保存生产 DSN/JWT**（P0-3 仍待做）；发布密钥与数据库凭据分离。
-- 可选加固：authorized_keys 增加 `from="100.77.157.1"` 源限制、密钥加 passphrase + ssh-agent、定期轮换；未来若要 CI 出包，正解是 macOS arm64 runner（现有 WS 为 Linux/Windows）。
+- air 常驻 `scripts/release/fastlane-release.sh`（launchd `com.topems.release-fastlane`，300s 一轮，未暂停）：从 origin/main 建独立 worktree、`cargo build --release`、空库启动冒烟、写 `built_by=fastlane@air` 的 VERSION、sha256、scp 到 xingzhai 并调 `install-release.sh`；自带发布锁/限速/合批/黑名单/非破坏性迁移自动应用/前端构建。17:19 的 `438bd0402` 包即由它发布（构建约 408s）。
+- 因此 **P0-6“补打包脚本”不成立**：出包/打包/上传/安装编排已在运行。剩余是“规范对齐”，见 P1-10。
+- **运行副本漂移（待修）**：launchd 实际执行 `~/topems-release/bin/fastlane-release.sh`（`c38c9ea8dc47`），与仓库 `scripts/release/fastlane-release.sh`（`1b04a2de7bc3`）仅差 1 行——运行副本把 `REPO` 硬编码为 `/Users/air/TOPEMS`；仓库版用 `$(cd "$SELF_DIR/../.." && pwd)`，在“复制到 `~/topems-release/bin` 运行”时会错误解析到 home。应改为“`TOPEMS_REPO` 环境变量/固定默认 + 仓库内自动探测”，并让部署副本由仓库生成（P1-10）。
+- **与受限通道的关系**：fastlane 现用全权限 `topems-prod` SSH 做读账本、迁移、web 切换、deploy-record、清理等；P0-4 的 forced-command 通道目前只覆盖 server 的 `upload/install`。要把自动化也收进受限通道，需按“server 安装 / 迁移 / web 发布 / 记录”拆分授权，而不是给一个万能 shell（P1-10）。
+- **前端风险**：fastlane 第 10 步仍用裸 `tar xzf + ln -sfn current` 切 web，绕过 `publish-web.sh`（无 VERSION/日志/账本），与 16:37 事故同型；应改为调用 `publish-web.sh --prebuilt`（与 P0-2 合并解决，P1-10）。
+- **P0-3 已执行（2026-12-15，可逆）**：air `.env.production`（生产 DSN/JWT）与 `.env.production.bak-2026-11-24` 已封存到 `~/.topems-secrets/air-prod-env-20261215/`（目录 700、文件 600）；仓库内仅剩非密模板 `config/env/.env.production.template`，开发用 `.env` 未动，fastlane 不读 `.env.production`。在仓库与常见 config 备份目录未发现额外明文副本（find 深度有限，建议后续全量扫一次）。**JWT/DB 密码轮换需在发布窗口协调（轮换会使现有会话/连接失效），本次未做。**
+- 可选加固：authorized_keys 增加 `from="100.77.157.1"` 源限制、部署密钥加 passphrase + ssh-agent、定期轮换；未来若要 CI 出包，正解是 macOS arm64 runner（现有 WS 为 Linux/Windows）。
 
 ### 5.4 生产 / 测试环境分离（Q-2 / D-9，建议）
 
@@ -271,12 +276,12 @@
 |---|---|---|---|---|---|
 | P0-1 | P0 | 正规化 16:37 web 裸切换（`--prebuilt` 补 VERSION/日志） | 🟢 | health exit 0 PASS；current/VERSION/日志一致；首页 200 | 2026-12-15 17:15 完成，见 §5.2；RELEASES 自动追加转 P0-2 |
 | P0-2 | P0 | 发布唯一入口 + web 入账本 + 三一致校验 | 🔴 | 手工切 current 被校验拦截；server/web 发布均有 RELEASES 条目 | publish-web/verify-web/install-release |
-| P0-3 | P0 | air 移除生产 DSN/JWT 与生产重启能力 | 🔴 | air 无生产密钥；误执行 restart 被主机断言拒绝 | 与 P0-4 部署密钥分离 |
+| P0-3 | P0 | air 移除生产 DSN/JWT 与生产重启能力 | 🟢 | `.env.production*` 已封存（700/600），仓库仅剩模板；开发 `.env` 与 fastlane 不受影响 | 2026-12-15 完成封存；JWT/DB 密码轮换留发布窗口；主机断言 `assert-prod-dsn.sh` 已在 crontab 每 10 分钟跑 |
 | P0-4 | P0 | air→xingzhai 受限发布通道（forced-command 密钥 + remote-release.sh + air-release 客户端） | 🟢 | ping/status/拒绝非法命令/上传 sha/dry-run 实测通过；真实安装复用 install-release | 2026-12-15 落地，见 §5.3；首次真实发布待确认窗口 |
-| P0-6 | P0 | air 出包/打包自动化（cargo release + VERSION + sha256） | 🔴 | air 一条命令产出合规 tar.gz+.sha256；不再手工打包 | 现有 build-release.sh 为 xingzhai 守卫版，见 §5.3 |
+| P0-6 | P0 | air 出包/打包自动化 | 🟢 | fastlane 常驻自动构建/冒烟/打包/上传/安装，包内 `built_by=fastlane@air`、sha256、账本齐全 | 2026-12-15 核查确认，见 §5.3；规范对齐转 P1-10 |
 | P0-5 | P0 | 源站不被直连 + 开启防火墙 | 🔴 | 外网直连真实 IP:80/443 失败；仅 CF 回源可达 | 路由器 + macOS 防火墙 |
 | P1-1 | P1 | 远程告警（health/备份/容量/WAL） | 🔴 | 测试失败能在手机收到；`ops-alert.env` 600 不入库 | 渠道 Q-9 |
-| P1-2 | P1 | RPO 提频：dump 1h 过渡 + WAL 归档/PITR | ⚪ | 按 D-4 目标落地；WAL 归档与恢复实测通过 | 需 PG 重启窗口；当前 archive_mode=off |
+| P1-2 | P1 | RPO 提频：dump 1h 过渡 + WAL 归档/PITR | ⚪ | 按 D-4 目标落地；WAL 归档与恢复实测通过 | 现状：每日 03:00 pg_dump（144MB，本地+ACASIS+restic），RPO≈24h；`archive_mode=off`、`wal_level=replica`，开 WAL 需 PG 重启窗口 |
 | P1-3 | P1 | QNAP 专用账号/独立共享/不可变 + 第三异地 | 🔴 | 专用账号仅能写备份；异地副本可恢复；勒索模拟不影响备份 | Q-4 |
 | P1-4 | P1 | 恢复演练定时化 + 应用级恢复 | 🔴 | 月度自动演练成功（库+登录+接口+文件）；报告入档 | 现有 restore-drill.sh 仅手动 |
 | P1-5 | P1 | 整机重建 runbook + 一次演练 | 🔴 | 新机按文档在 RTO 内恢复并切流 | backup-config.sh 已打包配置 |
@@ -284,6 +289,7 @@
 | P1-7 | P1 | runner/开发资源隔离与 fork 安全 | 🔴 | 并发/磁盘上限生效；fork PR 不触发自托管；工作目录自动回收 | 复用 worktree-reaper.sh |
 | P1-8 | P1 | 生产/测试环境分离（staging：端口/库/Redis/域名） | ⚪ | 其他机器经 Tailscale/LAN 访问 staging；与 prod 数据隔离；可一键重置 | Q-2 已答，待确认域名/访问方式 |
 | P1-9 | P1 | k8s 双轨去留 | ⚪ | Q-2 衍生决策；正式运行或停用标注 | 当前无 kubeconfig、最近 skipped |
+| P1-10 | P1 | fastlane 规范对齐：运行副本漂移、受限通道拆分、web 走 publish-web、迁移自动应用策略 | 🟡 | 部署副本由仓库生成且 sha 一致；server/web/迁移/记录各走最小授权；web 切换有 VERSION/账本；迁移策略经 Q-11 确认 | 2026-12-15 核查，见 §5.3；活跃发布链路，改动需 PR+评审+窗口，不直接改运行副本 |
 | P2-1 | P2 | 关键门禁设为 main 必需 | ⚪ | db-tests/gitleaks/migration 等必需且 CI 全绿 | 评估历史红灯与迁移窗口 |
 | P2-2 | P2 | 仓库 public/private 决策 | ⚪ | Q-6 拍板并执行 | 12-05 暂缓项 |
 | P2-3 | P2 | 备份状态文案/阈值校准 | 🔴 | “dump 12h”等文案与实际阈值一致 | ops/backup-state.json |
@@ -297,7 +303,7 @@
 
 ### 11.1 已答复问题（v0.2）
 
-- **Q-1 air 的“部署”**：用户本意是“air 发布到 xingzhai”。结论：**按 12-08 v3，air 出包、xingzhai 安装；受限发布通道 P0-4 已落地（2026-12-15），air 出包自动化 P0-6 待补**（D-10）。
+- **Q-1 air 的“部署”**：用户本意是“air 发布到 xingzhai”。结论：**按 12-08 v3，air 出包、xingzhai 安装；P0-4 受限通道已落地；air 出包由常驻 fastlane 承担（P0-6 已具备），剩余为 P1-10 规范对齐**（D-10）。
 - **Q-2 www 用途**：供其他机器访问生产版本，同时要能测试/改代码。结论：**生产与 staging 分离**（D-9）；www 只跑 prod，测试走独立 staging。
 - **Q-3 RPO/RTO**：建议 **RPO≤15min、RTO≤2h**，dump 提频作为无重启过渡（D-4，待确认）。
 - **Q-8 16:37 来源**：已查明非脚本发布、为裸拷贝/软链；操作人无法从历史确定；建议补登记（§5.2）。
@@ -323,7 +329,7 @@
 - **D-7**：k8s 在 Q-2 衍生决策前不投入新建设；若选本机路径则停用/标注 `deploy-k8s.yml` 为实验。
 - **D-8**：paulwy 为作者/推送/owner，topmap163 为 air 机器账号；评审回避靠 CODEOWNERS + 流程 + dismiss-stale（GitHub 无“最后推送者不可审批”原生能力）。
 - **D-9**：prod/staging/dev 三环境分离；staging 独立库/端口/Redis/域名，默认不暴露公网。
-- **D-10**：air 出包、xingzhai 安装（沿用 12-08 v3 定案，取代 12-02“xingzhai 出包”）；air 经受限通道上传并触发 install，不持生产 DSN；出包自动化见 P0-6。
+- **D-10**：air 出包、xingzhai 安装（沿用 12-08 v3 定案，取代 12-02“xingzhai 出包”）；air 经 fastlane 自动出包、经 P0-4 受限通道/唯一 install 入口安装，不持生产 DSN（P0-3 已封存）；fastlane 与受限通道/web 入口的对齐见 P1-10。
 
 ---
 
@@ -331,6 +337,7 @@
 
 - 2026-12-15 v0.1：首版。证据来自 `gh api`、`launchctl`、`nginx -T`、cloudflared 配置、`ops/backup-state.json`、health 日志、RELEASES、旧文档。
 - 2026-12-15 v0.2：补充 `release-pipeline.md` 废弃声明、`deploy-prod.sh` 旧注释、16:37 取证（dist 时间戳/web-release.log/release-ledger/history）、Q-1/Q-2/Q-3/Q-8 结论、D-9/D-10 与 P0/P1 路线项。
+- 2026-12-15 v0.5：核查 air fastlane 常驻发布（纠正 P0-6）、执行 P0-3 凭据封存、记录运行副本漂移与 web 裸切换风险（P1-10）、备份/RPO 现状（每日 dump、archive off）。
 
 ---
 
