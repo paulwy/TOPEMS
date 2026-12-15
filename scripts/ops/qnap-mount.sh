@@ -10,6 +10,8 @@
 #   配置；其中 QNAP_PASS 只在一次性导入钥匙串时使用：
 #       scripts/ops/qnap-mount.sh --install-keychain
 #   导入成功后可从 .secrets/qnap.env 删除 QNAP_PASS。
+#   导入时会用 -T 授权 /sbin/mount_smbfs 读取（否则 launchd 无人值守挂载会被
+#   钥匙串 ACL 弹窗拦住）；-w 传口令仅在该次导入的 argv 短暂可见，详见函数注释。
 #
 # 状态：ops/qnap-mount.state；实际挂载点：ops/qnap-mount.root
 # 设计与 tc-mount.sh 一致：ping 可达性、SMB 内核态挂起限时探测、死挂载强制卸载。
@@ -28,6 +30,8 @@ state(){ printf '%s %s\n' "$(date '+%F %T')" "$*" >"$STATE"; }
 
 # 单实例锁：5 分钟 timer 与后台 umount 叠加时，后到者直接退出。
 # macOS 无 flock，用 mkdir 原子锁；正常一轮 <30s，超过 5 分钟视为上次异常退出的陈旧锁。
+# 注意：锁在参数解析之后才获取——--install-keychain 是一次性钥匙串写入，不应被
+# 正在运行的挂载轮次阻塞（否则会静默 exit 0，让人误以为导入成功）。
 acquire_lock() {
   if mkdir "$LOCKDIR" 2>/dev/null; then
     trap 'rmdir "$LOCKDIR" 2>/dev/null' EXIT
@@ -45,9 +49,9 @@ acquire_lock() {
       return 0
     fi
   fi
+  log "另一轮 qnap-mount 正在运行（锁未过期），本轮跳过"
   exit 0
 }
-acquire_lock
 
 HOST="192.168.110.41"
 USER_NAME="share"
@@ -64,18 +68,39 @@ SHARE="${QNAP_SHARE:-$SHARE}"
 MP="${QNAP_MOUNT:-$MP}"
 printf '%s\n' "$MP" >"$ROOTF"
 
+# mount_smbfs 的绝对路径（launchd 环境 PATH 可能不含 /sbin）。
+MOUNT_SMBFS_BIN="$(command -v mount_smbfs 2>/dev/null || echo /sbin/mount_smbfs)"
+
 # 一次性把 .secrets/qnap.env 里的 QNAP_PASS 写入登录钥匙串（SMB internet password）。
+#
+# 安全说明（回应 hbtykj 评审建议 1）：
+#   -w "$QNAP_PASS" 会让口令在 security 进程的 argv 中短暂可见（ps/spindump），
+#   窗口仅为一次本地写入。请在无人值守挂载窗口之外执行，执行后用
+#   `ps aux | grep -F "$QNAP_PASS"` 确认无残留；更稳妥的替代是先在终端交互挂载一次
+#   （mount_smbfs //share@host/home /tmp/x），由系统把 SMB 口令写入钥匙串并授权，
+#   本命令仅用于已存在条目的更新。
+#
+# ACL（回应 hbtykj 阻断）：security add-internet-password 默认只授权创建它的
+# security 二进制；mount_smbfs 是另一个程序，launchd 无人值守读取时会弹授权框并
+# 失败。必须用 -T 显式授权 /sbin/mount_smbfs（以及 security 自身）。
 install_keychain() {
   if [ -z "${QNAP_PASS:-}" ]; then
     log "ERROR --install-keychain 需要 QNAP_PASS（在 $ENVF 中配置）"
     echo "ERROR: QNAP_PASS 未配置，无法导入钥匙串" >&2
     return 2
   fi
-  # -U 已存在则更新；协议固定为 SMB（4 字符 'smb '）。
+  if [ ! -x "$MOUNT_SMBFS_BIN" ]; then
+    echo "ERROR: 找不到可执行的 mount_smbfs（$MOUNT_SMBFS_BIN）" >&2
+    return 1
+  fi
+  # -U 已存在则更新；协议固定为 SMB（4 字符 'smb '）；-T 授权 mount_smbfs 取用。
   if security add-internet-password \
-       -a "$USER_NAME" -s "$HOST" -r "smb " -U -w "$QNAP_PASS" >/dev/null 2>&1; then
-    log "已写入/更新钥匙串 SMB 凭据 $USER_NAME@$HOST"
-    echo "OK: 已写入钥匙串 $USER_NAME@$HOST (smb)"
+       -a "$USER_NAME" -s "$HOST" -r "smb " -U \
+       -T "$MOUNT_SMBFS_BIN" -T /usr/bin/security \
+       -w "$QNAP_PASS" >/dev/null 2>&1; then
+    log "已写入/更新钥匙串 SMB 凭据 $USER_NAME@$HOST（已授权 $MOUNT_SMBFS_BIN）"
+    echo "OK: 已写入钥匙串 $USER_NAME@$HOST (smb)，并授权 $MOUNT_SMBFS_BIN"
+    echo "下一步：launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount 后检查 $STATE"
     return 0
   fi
   log "ERROR 写入钥匙串失败 $USER_NAME@$HOST"
@@ -104,6 +129,9 @@ EOF
     exit 2
     ;;
 esac
+
+# 仅挂载路径需要单实例锁；--install-keychain/--help 已在上面退出。
+acquire_lock
 
 # 1) 网络可达性（最多 ~6s）
 reachable=0

@@ -102,9 +102,15 @@ xingzhai 03:00 pg_dump → backups/
 
 - **账号/共享**：用现有账号 `share` 挂载私有 `home` 共享（约 5.1Ti 可用），仓库 `TOPEMS-BACKUP/restic`。未使用全公司可见的「图宇共享网盘」。
 - **凭据（2026-12-15 整改，回应评审阻断）**：运行时**不**把口令放进 `mount_smbfs` 的 URL/argv（`ps`、日志、spindump 均可能泄露），而是走 macOS 登录钥匙串：一次性执行 `scripts/ops/qnap-mount.sh --install-keychain`，从 `.secrets/qnap.env` 的 `QNAP_PASS` 写入 SMB internet password（`security add-internet-password -r "smb " -U`）；之后挂载用 `mount_smbfs -N` 从钥匙串取密。导入成功后可从 `.secrets/qnap.env` 删除 `QNAP_PASS`（该文件 600、gitignore，仅保留 HOST/USER/SHARE/MOUNT 等非密配置）。
-- **自动挂载**：`scripts/ops/qnap-mount.sh` + `com.topems.qnap-mount`（开机 + 300s），复用 tc-mount 的 ping 可达性、限时探测、死挂载强卸、备用挂载点；新增 `mkdir` 原子单实例锁（带 5 分钟陈旧回收；macOS 无 `flock`），避免 5 分钟 timer 与后台 `umount` 叠加对同一挂载点双轮操作；状态 `ops/qnap-mount.state`，实际挂载点 `ops/qnap-mount.root`。
-- **备份脚本**：`restic-backup.sh` 5b 段改为 QNAP 优先、air 兜底（QNAP 成功即不再重复搬运整库）；`--retry-lock 60s` 仅在 restic ≥0.16 时启用（旧版不识别会让 forget/init 失败且被 `|| true` 吞掉，脚本按版本自动判定），QNAP 首次 `init` 同样带锁等待，init/备份失败时把最近错误写入 `backup-state.json` 消息；`backup-state.json` 消息标注实际第二仓 `qnap`/`air`。
+  - **钥匙串 ACL（hbtykj 阻断修复）**：`security add-internet-password` 默认只授权创建它的 `security` 二进制，`mount_smbfs` 在 launchd 无人值守下读取会弹授权框/被拒。导入命令显式带 `-T /sbin/mount_smbfs -T /usr/bin/security`；已有条目用 `-U` 重建/补授权。`security find-internet-password` 预检因进程是 `security` 自身而天然放行，**不能**证明 `mount_smbfs` 可取用，必须 `launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount` 后以 `ops/qnap-mount.state` 为准。
+  - **argv 窗口（hbtykj 建议 1）**：`-w "$QNAP_PASS"` 仍会让口令在 `security` 进程 argv 短暂可见（仅一次本地写入）。请在无人值守挂载窗口外执行，结束后用 `ps aux | grep -F "$QNAP_PASS"` 确认无残留；更稳妥的替代是先在终端交互挂载一次，由系统写入钥匙串并授权。
+- **自动挂载**：`scripts/ops/qnap-mount.sh` + `com.topems.qnap-mount`（开机 + 300s，plist 已入库 `ops/launchd/`），复用 tc-mount 的 ping 可达性、限时探测、死挂载强卸、备用挂载点；新增 `mkdir` 原子单实例锁（带 5 分钟陈旧回收；macOS 无 `flock`），避免 5 分钟 timer 与后台 `umount` 叠加对同一挂载点双轮操作；状态 `ops/qnap-mount.state`，实际挂载点 `ops/qnap-mount.root`。`--install-keychain`/`--help` 在取锁之前分发，不会被正在运行的挂载轮次阻塞（hbtykj 建议 2：此前 install 撞锁会静默 `exit 0` 让人误以为导入成功）；挂载轮次撞活锁则记日志后跳过。
+- **备份脚本**：`restic-backup.sh` 5b 段改为 QNAP 优先、air 兜底（QNAP 成功即不再重复搬运整库）；`--retry-lock 60s` 仅在 restic ≥0.16 时启用（旧版不识别会让 forget/init 失败且被 `|| true` 吞掉，脚本按版本自动判定；版本串带 `-dev/-rc` 后缀时用正则取数字段，无法解析会显式记 WARN 而非静默禁用，hbtykj 建议 5），QNAP 首次 `init` 同样带锁等待，init/备份失败时把最近错误写入 `backup-state.json` 消息；`backup-state.json` 消息标注实际第二仓 `qnap`/`air`。
+  - **仓库可读性探测（hbtykj 建议 3）**：QNAP 仓是否可用改用全版本支持的 `restic cat config`（能证明可解密/可读），不再依赖较新版本才有的 `snapshots --latest 1`，避免旧版 restic 把“不识别 flag”误判成仓库损坏而反复 init。
+  - **流式落日志（hbtykj 建议 4）**：`restic backup` 输出经 `tee` 实时追加到日志并写临时文件，SMB 卡死时也能看到中间进度；失败时从临时文件提取关键错误行，不再等整轮结束才一次性缓冲。
 - **门禁**：`health-gate.sh` 第 4 节新增 QNAP 快照时效（26h）检查；仅当 QNAP 不新鲜/不可用时才检查 air，避免 QNAP 正常时被 air 离线打扰；「全灭」判定为 TC/QNAP/air 均无 26h 内快照。**异地语义（回应评审阻断）**：TC（192.168.110.200）与 QNAP（192.168.110.41）同在 `192.168.110.0/24`、同一物理场地，QNAP 只是**局域网第二副本，不是异地副本**；air 异地仓已删除，云对象存储/离线盘尚未建立，因此两仓都新鲜时门禁也持续 WARN「同场地、非异地」，避免 PASS 掩盖场地级全损风险。
+  - **异地状态落盘（hbtykj 建议 6）**：`ops/state.json` 新增 `offsite` 字段（`unknown`/`local-only`/`air`/`none`），供巡检与看板消费，避免“仅日志 WARN”；当前 WARN 仍不改变退出码（0=通过含 WARN）。“连续 N 天无异地即升级通知/FAIL”需先定 N 天阈值与告警渠道（Q-9），暂不擅自改门禁级别。
+  - **网段为人工声明（hbtykj 建议 7）**：`SITE_CIDR=192.168.110.0/24` 是人工填写的场地拓扑常量，脚本未从 mount/smbutil/ARP 实时推导；拓扑变更须同步更新或用 `BACKUP_SITE_CIDR` 覆盖。
 - **首备验证**：2026-12-15 15:13 主仓快照 `a187e131`、QNAP 首快照（900M 压缩去重），`backup-state.json=ok 双仓成功（qnap）`；QNAP `restic check --read-data-subset=10%` 无错误；门禁 PASS。
 - **同类隐患复扫**：新写的 `qnap-mount.sh` 两处 `$MP，` 与历史 `scripts/ci/sync-mirror-pr-refs.sh` 一处 `$state，` 已补花括号，全仓 `scripts/**/*.sh` 复扫 0 残留。
 

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- QNAP 私有 home 共享自愈挂载：开机加载 + 每 300s 探测；凭据走登录钥匙串。
+       首次部署须先执行 scripts/ops/qnap-mount.sh --install-keychain（-T 授权
+       /sbin/mount_smbfs），否则 launchd 无人值守挂载会被钥匙串 ACL 拦截。 -->
+  <key>Label</key>
+  <string>com.topems.qnap-mount</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/xingzhai/TOPEMS/scripts/ops/qnap-mount.sh</string>
+  </array>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>StartInterval</key>
+  <integer>300</integer>
+
+  <key>StandardOutPath</key>
+  <string>/Users/xingzhai/TOPEMS/ops/qnap-mount.out</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/xingzhai/TOPEMS/ops/qnap-mount.err</string>
+
+  <key>ProcessType</key>
+  <string>Background</string>
+
+  <key>LowPriorityIO</key>
+  <true/>
+</dict>
+</plist>

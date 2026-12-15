@@ -1,13 +1,14 @@
-# ops/launchd — 本机常驻巡检单元
+# ops/launchd — 本机常驻巡检/运维单元
 
-这两个 launchd 单元跑在同一台生产机（Mac mini），区别是查的东西不同：
+这些 launchd 单元跑在同一台生产机（Mac mini），区别是查的东西不同：
 
 | 单元 | 频率 | 查什么 | 包装脚本 | 产出 |
 |------|------|--------|----------|------|
 | `com.topems.patrol-migration-drift` | 1800s | 迁移插队 + 状态词表 | `scripts/ci/patrol-launchd-wrapper.sh` | `ops/patrol/` |
 | `com.topems.ledger-drift-watch` | 3600s | 生产账本 checksum ↔ 仓库字节 | `scripts/ci/ledger-drift-launchd-wrapper.sh` | `ops/ledger/` |
+| `com.topems.qnap-mount` | 300s | QNAP SMB 共享断线/死挂载自愈 | `scripts/ops/qnap-mount.sh` | `ops/qnap-mount.{state,log,root}` |
 
-两者都遵守同一套退出码口径， `ERROR`（读不到）不等于 `RED`（真漂移）：
+前两个漂移巡检单元遵守同一套退出码口径，`ERROR`（读不到）不等于 `RED`（真漂移）：
 
 - `0` 一致 → 只追加日志；从红/错恢复时发一条「已恢复」通知
 - `1` DRIFT / RED → 写 `*-last-red.log` + 通知
@@ -30,6 +31,32 @@ launchctl list | grep com.topems.ledger-drift-watch
 ```bash
 bash scripts/ci/ledger-drift-launchd-wrapper.sh; echo rc=$?
 ```
+
+## QNAP 挂载单元（com.topems.qnap-mount）
+
+QNAP 私有 home 共享（`//share@192.168.110.41/home`）由该单元每 5 分钟自愈挂载，
+凭据只走 macOS 登录钥匙串，plist 内不写口令。首次部署或更换口令时：
+
+```bash
+# 1) 一次性导入/更新钥匙串（-T 已授权 /sbin/mount_smbfs，否则 launchd 无人值守
+#    读取会被 ACL 弹窗拦住；-w 传口令仅在该次进程 argv 短暂可见，建议在无人值守
+#    窗口外执行，结束后用 ps aux | grep -F "$QNAP_PASS" 确认无残留）
+bash scripts/ops/qnap-mount.sh --install-keychain
+
+# 2) 安装/重载单元
+cp ops/launchd/com.topems.qnap-mount.plist ~/Library/LaunchAgents/
+launchctl unload ~/Library/LaunchAgents/com.topems.qnap-mount.plist 2>/dev/null
+launchctl load  ~/Library/LaunchAgents/com.topems.qnap-mount.plist
+
+# 3) 真实触发一次（不要只在终端手工 mount 验证，那不会经过 launchd/钥匙串 ACL）
+launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount
+cat ops/qnap-mount.state        # 期望 mounted <挂载点>；mount-failed/no-keychain-credential 需排查
+tail -n 50 ops/qnap-mount.log
+```
+
+> 注意：`security find-internet-password` 预检只证明钥匙串里有条目，不能证明
+> `mount_smbfs` 有权读取（预检进程是 `security` 自身，ACL 天然放行）。ACL 是否
+> 正确，只能以第 3 步 launchd 触发后的 `ops/qnap-mount.state` 为准。
 
 ## 数据通道
 

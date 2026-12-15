@@ -29,13 +29,28 @@ log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG" >/dev/null; pri
 
 # --retry-lock 需 restic >= 0.16；旧版不识别该 flag，直接传会让 forget/init 失败，
 # 而失败常被 `|| true` 吞掉导致仓库无声膨胀。按本机版本条件启用。
+# 注意：版本串可能带 -dev/-rc 后缀（如 0.16.4-dev），不能直接 int() 整段，
+# 否则 ValueError 被 2>/dev/null 吞掉、静默禁用重试锁（回应 hbtykj 建议 5）。
 RESTIC_RETRY_LOCK=()
-if RESTIC_VER=$(restic version 2>/dev/null | awk '{print $2}'); then
-  if python3 -c 'import sys
-v=(sys.argv[1].split(".")+["0","0"])[:3]
-sys.exit(0 if tuple(int(x) for x in v)>=(0,16,0) else 1)' "$RESTIC_VER" 2>/dev/null; then
+if ! RESTIC_VER=$(restic version 2>/dev/null | awk '{print $2}'); then
+  log "WARN 取不到 restic 版本，本次不启用 --retry-lock"
+else
+  VER_RC=0
+  python3 - "$RESTIC_VER" <<'PY' 2>/dev/null
+import re, sys
+m = re.match(r'^(\d+)\.(\d+)(?:\.(\d+))?', sys.argv[1])
+if not m:
+    sys.exit(2)  # 无法解析，交给外层记日志
+nums = [int(x or 0) for x in m.groups()]
+sys.exit(0 if nums >= [0, 16, 0] else 1)
+PY
+  VER_RC=$?
+  if [ "$VER_RC" -eq 0 ]; then
     RESTIC_RETRY_LOCK=(--retry-lock 60s)
+  elif [ "$VER_RC" -eq 2 ]; then
+    log "WARN 无法解析 restic 版本 '$RESTIC_VER'，本次不启用 --retry-lock"
   fi
+  # VER_RC=1：版本低于 0.16，正常不启用，不刷日志
 fi
 
 write_state() { # $1=status $2=message $3=snapshot
@@ -54,6 +69,20 @@ notify_fail() {
 }
 
 fail() { log "FAILED: $*"; write_state "failed" "$*" ""; notify_fail "$*"; exit 1; }
+
+# 流式备份：restic 输出实时追加到 LOG（SMB 卡死时也能看到中间进度），同时写入
+# $2 临时文件供失败时提取错误行。脚本 set -o pipefail，返回 restic 真实退出码。
+backup_stream() { # $1=repo $2=outfile
+  local repo="$1" out="$2"
+  RESTIC_REPOSITORY="$repo" restic backup "${PATHS[@]}" --tag topems --host xingzhai 2>&1 \
+    | tee "$out" >>"$LOG"
+}
+
+# 从备份输出中提取一行关键错误（截断到 200 字符）；无匹配则空串。
+extract_backup_error() { # $1=outfile
+  grep -iE 'error|fatal|unable|lock|permission|denied|timeout|no space' "$1" 2>/dev/null \
+    | tail -1 | cut -c1-200
+}
 
 # 1) 主仓（TC）在线性：不可用不再整体失败，降级跑第二仓
 TCSTATUS="ok"
@@ -138,30 +167,31 @@ if [ -n "$QNAP_REPO" ] && [ -d "$QMP" ] \
    && perl -e 'alarm 6; exec @ARGV' /bin/ls -1 "$QMP" >/dev/null 2>&1; then
   QNAP_INIT_OK=0
   QNAP_INIT_ERR=""
-  # 目录存在不代表仓库完好：先快速 snapshots 验证可读性；失败再尝试 init（含锁等待）。
+  # 目录存在不代表仓库完好：先用 cat config 验证可解密/可读（全版本支持，
+  # 不依赖 snapshots --latest，旧版 restic 也不会误判）；失败再尝试 init（含锁等待）。
   if [ -d "$QNAP_REPO" ] \
-     && RESTIC_REPOSITORY="$QNAP_REPO" restic snapshots --latest 1 >/dev/null 2>&1; then
+     && RESTIC_REPOSITORY="$QNAP_REPO" restic cat config >/dev/null 2>&1; then
     QNAP_INIT_OK=1
   elif RESTIC_REPOSITORY="$QNAP_REPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" init >>"$LOG" 2>&1; then
     QNAP_INIT_OK=1
   else
-    QNAP_INIT_ERR=$(RESTIC_REPOSITORY="$QNAP_REPO" restic snapshots --latest 1 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
-    log "WARN QNAP 仓库不可用（init/snapshots 均失败）：${QNAP_INIT_ERR:-详见 $LOG}"
+    QNAP_INIT_ERR=$(RESTIC_REPOSITORY="$QNAP_REPO" restic cat config 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
+    log "WARN QNAP 仓库不可用（cat config/init 均失败）：${QNAP_INIT_ERR:-详见 $LOG}"
   fi
 
   if [ "$QNAP_INIT_OK" = 1 ]; then
     log "QNAP 第二仓备份开始（${QNAP_REPO}）"
-    if QOUT=$(RESTIC_REPOSITORY="$QNAP_REPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai 2>&1); then
-      printf '%s\n' "$QOUT" >>"$LOG"
+    QOUT_TMP=$(mktemp)
+    if backup_stream "$QNAP_REPO" "$QOUT_TMP"; then
       RESTIC_REPOSITORY="$QNAP_REPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
       OFFSTATUS="ok"; OFFTARGET="qnap"; OFFREPO="$QNAP_REPO"
       log "QNAP 第二仓 OK"
     else
-      printf '%s\n' "$QOUT" >>"$LOG"
       OFFSTATUS="failed"
-      OFF_DETAIL=$(printf '%s\n' "$QOUT" | grep -iE 'error|fatal|unable|lock|permission|denied|timeout|no space' | tail -1 | cut -c1-200)
+      OFF_DETAIL=$(extract_backup_error "$QOUT_TMP")
       log "WARN QNAP 第二仓备份失败：${OFF_DETAIL:-详见 $LOG}"
     fi
+    rm -f "$QOUT_TMP"
   else
     OFFSTATUS="failed"
     OFF_DETAIL="QNAP 仓初始化/可读性失败：${QNAP_INIT_ERR:-详见 $LOG}"
@@ -180,17 +210,17 @@ if [ "$OFFSTATUS" != "ok" ]; then
     log "air 备份仓已移除（腾空间），跳过 air 兜底"
   else
     log "air 第二仓备份开始"
-    if AOUT=$(RESTIC_REPOSITORY="$AIRREPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai 2>&1); then
-      printf '%s\n' "$AOUT" >>"$LOG"
+    AOUT_TMP=$(mktemp)
+    if backup_stream "$AIRREPO" "$AOUT_TMP"; then
       RESTIC_REPOSITORY="$AIRREPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
       OFFSTATUS="ok"; OFFTARGET="air"; OFFREPO="$AIRREPO"
       log "air 第二仓 OK"
     else
-      printf '%s\n' "$AOUT" >>"$LOG"
       OFFSTATUS="failed"
-      OFF_DETAIL=$(printf '%s\n' "$AOUT" | grep -iE 'error|fatal|unable|lock|permission|denied|timeout|no space' | tail -1 | cut -c1-200)
+      OFF_DETAIL=$(extract_backup_error "$AOUT_TMP")
       log "WARN air 第二仓备份失败：${OFF_DETAIL:-详见 $LOG}"
     fi
+    rm -f "$AOUT_TMP"
   fi
 fi
 
