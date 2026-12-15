@@ -27,6 +27,17 @@ export PATH="/opt/homebrew/bin:/opt/homebrew/opt/postgresql@18/bin:/usr/bin:/bin
 mkdir -p "$BASE/ops"
 log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG" >/dev/null; printf '%s\n' "$*"; }
 
+# --retry-lock 需 restic >= 0.16；旧版不识别该 flag，直接传会让 forget/init 失败，
+# 而失败常被 `|| true` 吞掉导致仓库无声膨胀。按本机版本条件启用。
+RESTIC_RETRY_LOCK=()
+if RESTIC_VER=$(restic version 2>/dev/null | awk '{print $2}'); then
+  if python3 -c 'import sys
+v=(sys.argv[1].split(".")+["0","0"])[:3]
+sys.exit(0 if tuple(int(x) for x in v)>=(0,16,0) else 1)' "$RESTIC_VER" 2>/dev/null; then
+    RESTIC_RETRY_LOCK=(--retry-lock 60s)
+  fi
+fi
+
 write_state() { # $1=status $2=message $3=snapshot
   python3 - "$STATE" "$1" "$2" "${3:-}" <<'PY'
 import json,sys,datetime
@@ -99,7 +110,7 @@ if [ "$TCSTATUS" = "ok" ]; then
 
   # 5) 保留策略
   if [ "$TCSTATUS" = "ok" ]; then
-    restic --retry-lock 60s forget --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune >>"$LOG" 2>&1 \
+    restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" forget --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune >>"$LOG" 2>&1 \
       || log "WARN 主仓 forget/prune 失败"
   fi
 
@@ -115,6 +126,7 @@ fi
 OFFSTATUS="offline"
 OFFTARGET=""
 OFFREPO=""
+OFF_DETAIL=""
 
 # 5b-1) QNAP：挂载点由 qnap-mount.sh 自愈维护，仓库位于 <mount>/TOPEMS-BACKUP/restic
 QMP=""
@@ -124,19 +136,35 @@ fi
 QNAP_REPO="${RESTIC_QNAP_REPOSITORY:-${QMP:+$QMP/TOPEMS-BACKUP/restic}}"
 if [ -n "$QNAP_REPO" ] && [ -d "$QMP" ] \
    && perl -e 'alarm 6; exec @ARGV' /bin/ls -1 "$QMP" >/dev/null 2>&1; then
-  if [ -d "$QNAP_REPO" ] || RESTIC_REPOSITORY="$QNAP_REPO" restic init >>"$LOG" 2>&1; then
+  QNAP_INIT_OK=0
+  QNAP_INIT_ERR=""
+  # 目录存在不代表仓库完好：先快速 snapshots 验证可读性；失败再尝试 init（含锁等待）。
+  if [ -d "$QNAP_REPO" ] \
+     && RESTIC_REPOSITORY="$QNAP_REPO" restic snapshots --latest 1 >/dev/null 2>&1; then
+    QNAP_INIT_OK=1
+  elif RESTIC_REPOSITORY="$QNAP_REPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" init >>"$LOG" 2>&1; then
+    QNAP_INIT_OK=1
+  else
+    QNAP_INIT_ERR=$(RESTIC_REPOSITORY="$QNAP_REPO" restic snapshots --latest 1 2>&1 | tail -2 | tr '\n' ' ' | cut -c1-200)
+    log "WARN QNAP 仓库不可用（init/snapshots 均失败）：${QNAP_INIT_ERR:-详见 $LOG}"
+  fi
+
+  if [ "$QNAP_INIT_OK" = 1 ]; then
     log "QNAP 第二仓备份开始（${QNAP_REPO}）"
-    if RESTIC_REPOSITORY="$QNAP_REPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai >>"$LOG" 2>&1; then
-      RESTIC_REPOSITORY="$QNAP_REPO" restic --retry-lock 60s forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
+    if QOUT=$(RESTIC_REPOSITORY="$QNAP_REPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai 2>&1); then
+      printf '%s\n' "$QOUT" >>"$LOG"
+      RESTIC_REPOSITORY="$QNAP_REPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
       OFFSTATUS="ok"; OFFTARGET="qnap"; OFFREPO="$QNAP_REPO"
       log "QNAP 第二仓 OK"
     else
+      printf '%s\n' "$QOUT" >>"$LOG"
       OFFSTATUS="failed"
-      log "WARN QNAP 第二仓备份失败"
+      OFF_DETAIL=$(printf '%s\n' "$QOUT" | grep -iE 'error|fatal|unable|lock|permission|denied|timeout|no space' | tail -1 | cut -c1-200)
+      log "WARN QNAP 第二仓备份失败：${OFF_DETAIL:-详见 $LOG}"
     fi
   else
     OFFSTATUS="failed"
-    log "WARN QNAP 仓库初始化失败"
+    OFF_DETAIL="QNAP 仓初始化/可读性失败：${QNAP_INIT_ERR:-详见 $LOG}"
   fi
 else
   log "WARN QNAP 未挂载或不可用（QMP=${QMP:-空}），跳过 QNAP 第二仓"
@@ -152,13 +180,16 @@ if [ "$OFFSTATUS" != "ok" ]; then
     log "air 备份仓已移除（腾空间），跳过 air 兜底"
   else
     log "air 第二仓备份开始"
-    if RESTIC_REPOSITORY="$AIRREPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai >>"$LOG" 2>&1; then
-      RESTIC_REPOSITORY="$AIRREPO" restic --retry-lock 60s forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
+    if AOUT=$(RESTIC_REPOSITORY="$AIRREPO" restic backup "${PATHS[@]}" --tag topems --host xingzhai 2>&1); then
+      printf '%s\n' "$AOUT" >>"$LOG"
+      RESTIC_REPOSITORY="$AIRREPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
       OFFSTATUS="ok"; OFFTARGET="air"; OFFREPO="$AIRREPO"
       log "air 第二仓 OK"
     else
+      printf '%s\n' "$AOUT" >>"$LOG"
       OFFSTATUS="failed"
-      log "WARN air 第二仓备份失败"
+      OFF_DETAIL=$(printf '%s\n' "$AOUT" | grep -iE 'error|fatal|unable|lock|permission|denied|timeout|no space' | tail -1 | cut -c1-200)
+      log "WARN air 第二仓备份失败：${OFF_DETAIL:-详见 $LOG}"
     fi
   fi
 fi
@@ -172,6 +203,8 @@ fi
 
 # 结果判定：两仓有其一可恢复即不算全灭
 OFFNAME="${OFFTARGET:-第二仓}"
+DETAIL_SUFFIX=""
+[ -n "$OFF_DETAIL" ] && DETAIL_SUFFIX="；${OFF_DETAIL}"
 if [ "$TCSTATUS" = "ok" ] && [ "${OFFSTATUS:-}" = "ok" ]; then
   write_state "ok" "双仓成功（${OFFNAME}），dump ${AGE_H}h，main=ok offsite=ok" "$SNAP"
   log "OK snapshot=${SNAP:0:8} dump=${AGE_H}h（主仓+${OFFNAME}: ${OFFREPO}）"
@@ -180,9 +213,9 @@ elif [ "${OFFSTATUS:-}" = "ok" ]; then
   log "DEGRADED 主仓=${TCSTATUS}，${OFFNAME} ok"
   notify_fail "备份降级：主仓 ${TCSTATUS}，仅 ${OFFNAME} 可用"
 elif [ "$TCSTATUS" = "ok" ]; then
-  write_state "degraded" "主仓成功，第二仓=${OFFSTATUS}（dump ${AGE_H}h）" "$SNAP"
-  log "DEGRADED 主仓 ok，第二仓=${OFFSTATUS}"
+  write_state "degraded" "主仓成功，第二仓=${OFFSTATUS}（dump ${AGE_H}h）${DETAIL_SUFFIX}" "$SNAP"
+  log "DEGRADED 主仓 ok，第二仓=${OFFSTATUS}${DETAIL_SUFFIX}"
   notify_fail "备份降级：第二仓 ${OFFSTATUS}，仅主仓可用"
 else
-  fail "双仓均不可用（主仓=${TCSTATUS}，第二仓=${OFFSTATUS:-offline}）"
+  fail "双仓均不可用（主仓=${TCSTATUS}，第二仓=${OFFSTATUS:-offline}）${DETAIL_SUFFIX}"
 fi

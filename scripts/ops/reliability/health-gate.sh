@@ -15,6 +15,9 @@
 set -uo pipefail
 BASE="/Users/xingzhai/TOPEMS"
 OPS="$BASE/ops"
+# TC(192.168.110.200) 与 QNAP(192.168.110.41) 同处的物理局域网；可用环境变量覆盖。
+# 同网段 = 同一物理场地，二者互为“本地第二副本”，不构成异地/离线副本。
+SITE_CIDR="${BACKUP_SITE_CIDR:-192.168.110.0/24}"
 mkdir -p "$OPS/logs"
 LOG="$OPS/logs/health-$(date +%Y%m%d).log"
 STAMP="$(date '+%F %T')"
@@ -124,9 +127,17 @@ if [ -f "$BASE/.secrets/restic-pass" ]; then
     fi
   fi
 
-  # 三仓必须至少一仓在 26h 内，否则视为备份全灭
+  # 所有已配置仓（TC/QNAP/air）必须至少一仓在 26h 内，否则视为备份全灭。
+  # 注意：air 异地仓已于 2026-12-15 删除，当前实际只有 TC/QNAP 两个同场地副本。
   if [ -z "${TCAGE}" ] && [ -z "${QNAPAGE}" ] && [ -z "${AIRAGE}" ]; then
-    bad "三仓均无可用快照（备份全灭）"
+    bad "TC/QNAP/air 均无 26h 内快照（备份全灭）"
+  fi
+
+  # 异地语义（回应 hbtykj 阻断）：TC 与 QNAP 同在 SITE_CIDR、同一物理场地，
+  # 即使两仓都新鲜也只是“本地双副本”，并非异地；air 异地仓已删、云/离线异地
+  # 尚未建立，因此持续 WARN，避免门禁 PASS 掩盖“场地级全损无异地恢复点”。
+  if [ -n "${TCAGE}" ] && [ -n "${QNAPAGE}" ]; then
+    warn "TC 与 QNAP 同处 ${SITE_CIDR} 同一物理场地，仅为本地双副本、非异地；air 异地仓已删，云/离线异地未建立（场地级全损仍无异地恢复点）"
   fi
 else
   bad "缺少 restic 密码文件 .secrets/restic-pass"
