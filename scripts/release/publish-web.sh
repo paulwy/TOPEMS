@@ -19,6 +19,10 @@
 #   bash scripts/release/publish-web.sh --prebuilt <dir>   # 用已构建好的目录，跳过 pnpm build
 #   bash scripts/release/publish-web.sh --keep 5           # 保留 5 个版本目录
 #   bash scripts/release/publish-web.sh --dry-run          # 只打印计划，不构建不切换
+#   bash scripts/release/publish-web.sh --via fastlane@air # 记录调用来源（写入 RELEASES/台账）
+#
+# 留痕：成功后追加 releases/RELEASES.md（web 段）与 deploy-registry.tsv；
+#       不写 ops/release-ledger.jsonl（那是二进制安装账本，prune 取末行判活跃版本）。
 #
 # 防呆：默认只允许在 HEAD == origin/main 且 apps/web 无未提交改动时构建；
 #       临时构建可用 --allow-non-main 越过（会写进日志）。
@@ -39,6 +43,7 @@ DO_VERIFY=1
 ALLOW_NONMAIN=0
 PREBUILT=""
 SHA=""
+VIA="publish-web"
 TS="$(date +%Y%m%d-%H%M%S)"
 
 while [ $# -gt 0 ]; do
@@ -51,7 +56,8 @@ while [ $# -gt 0 ]; do
     --skip-nginx) DO_NGINX=0; shift ;;
     --skip-verify) DO_VERIFY=0; shift ;;
     --allow-non-main) ALLOW_NONMAIN=1; shift ;;
-    -h|--help) sed -n '1,26p' "$0"; exit 0 ;;
+    --via) VIA="${2:-}"; shift 2 ;;
+    -h|--help) sed -n '1,30p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
@@ -214,4 +220,43 @@ if [ -x "$VERIFY" ]; then
     err "自证失败：$OUT"
     exit 1
   fi
+fi
+
+# ── 留痕：RELEASES.md（人类发布账本）+ deploy-registry.tsv（变更台账）──
+# 不写 ops/release-ledger.jsonl：那是二进制安装账本（prune-releases 取末行
+# bin_sha256 判定活跃版本），混入 web 记录会破坏其 schema。
+# 此时站点已切换并通过线上核对/自证；写账失败不回滚（回滚只发生在前面的校验失败分支），
+# 但 RELEASES.md 追加失败要非零退出，便于 fastlane/CI 发现“已发布但漏账”。
+RELEASES_MD="$REPO/releases/RELEASES.md"
+mkdir -p "$(dirname "$RELEASES_MD")"
+INDEX_SHA="$(shasum -a 256 "$TARGET/web/index.html" 2>/dev/null | awk '{print $1}')"
+if ! {
+  echo "## $(date '+%Y-%m-%d %H:%M:%S') ${SHA} (web)"
+  echo "- 前端目录: $NAME"
+  echo "- index.sha256: ${INDEX_SHA:-unknown}"
+  echo "- 来源: ${PREBUILT:-apps/web 构建}（via ${VIA}）"
+  if [ "$DO_VERIFY" = "1" ]; then
+    echo "- 线上核对: ${SITE_URL} code=200 且 index 逐字节一致"
+  else
+    echo "- 线上核对: 已跳过（--skip-verify），未做逐字节比对"
+  fi
+  echo "- 保留策略: keep=${KEEP}；current 由 publish-web.sh 原子切换"
+  echo ""
+} >> "$RELEASES_MD"; then
+  err "RELEASES.md 追加失败: $RELEASES_MD"
+  exit 1
+fi
+log "RELEASES.md 已追加 web 条目: $NAME"
+
+DEPLOY_RECORD="$REPO/scripts/ops/deploy-record.sh"
+if [ -x "$DEPLOY_RECORD" ]; then
+  if ! bash "$DEPLOY_RECORD" \
+      --kind web --target "$NAME" \
+      --note "publish-web 发布（${SHA:0:9}，index ${INDEX_SHA:0:12}，keep=${KEEP}，via ${VIA}）" \
+      --operator "${USER:-unknown}" \
+      --registry "$REPO/deploy-registry.tsv" >/dev/null 2>&1; then
+    err "deploy-registry.tsv 登记失败（不影响已切换版本，需人工补登记）"
+  fi
+else
+  err "deploy-record.sh 不存在，跳过 deploy-registry 登记"
 fi

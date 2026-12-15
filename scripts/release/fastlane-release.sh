@@ -489,24 +489,42 @@ else
       log "警告：前端构建失败，current 保持上一版（后端已发布）"
       notify "前端构建失败，静态保持上一版"
     else
+      # 打包：目录内顶层为 web/（与 publish-web.sh --prebuilt 的输入约定一致）
       web_name="topems-web-${MAIN_SHORT}-$(date +%Y%m%d-%H%M%S)"
       web_dir="$DIR/webpkg/$web_name"
       rm -rf "$web_dir"; mkdir -p "$web_dir/web"
       rsync -a --delete "$WT/apps/web/dist/" "$web_dir/web/"
       tar czf "$DIR/webpkg/${web_name}.tar.gz" -C "$DIR/webpkg" "$web_name"
+
+      # 生产端解到临时暂存目录，再交给 publish-web.sh 完成：
+      # 共享发布锁、原子切链、nginx 配置校验+reload、线上 index 逐字节核对、
+      # 失败自动回滚、保留最近 3 份、写 VERSION 与 verify-web-release 自证。
+      # fastlane 不再内联 ln -sfn / curl localhost / 手工清理，避免绕过账本与回滚。
+      web_stage="/tmp/topems-web-stage-${web_name}"
       if scp -q "$DIR/webpkg/${web_name}.tar.gz" "$PROD:/tmp/${web_name}.tar.gz" \
-         && ssh -o BatchMode=yes "$PROD" "set -e; mkdir -p ~/TOPEMS/dist; rm -rf ~/TOPEMS/dist/${web_name}; tar xzf /tmp/${web_name}.tar.gz -C ~/TOPEMS/dist; cd ~/TOPEMS/dist && ln -sfn ${web_name} .current.new && mv -fh .current.new current; rm -f /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
-        if [ "$(ssh -o BatchMode=yes "$PROD" "curl -sk -o /dev/null -w '%{http_code}' --max-time 8 https://localhost/" 2>/dev/null)" = "200" ]; then
+         && ssh -o BatchMode=yes "$PROD" "set -e
+            STAGE='$web_stage'
+            rm -rf \"\$STAGE\"; mkdir -p \"\$STAGE\"
+            tar xzf /tmp/${web_name}.tar.gz -C \"\$STAGE\"
+            test -s \"\$STAGE/${web_name}/web/index.html\"
+            TOPEMS_REPO='$PROD_REPO' bash '$PROD_REPO/scripts/release/publish-web.sh' \
+              --prebuilt \"\$STAGE/${web_name}/web\" \
+              --sha '$MAIN_SHA' --keep 3 --via fastlane@air
+            rm -rf \"\$STAGE\" /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
+        web_cur="$(ssh -o BatchMode=yes "$PROD" "readlink '$PROD_REPO/dist/current' 2>/dev/null" 2>/dev/null || true)"
+        if [ -n "$web_cur" ]; then
           printf '%s\n' "$MAIN_SHORT" > "$DIR/last_web_sha"
-          ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO && bash scripts/ops/deploy-record.sh --kind web --target ${web_name} --note '快车道自动发布（前端静态 ${MAIN_SHORT}）'" >/dev/null 2>&1 || true
-          ssh -o BatchMode=yes "$PROD" "cd ~/TOPEMS/dist && ls -1dt topems-web-* 2>/dev/null | tail -n +4 | while read -r d; do rm -rf \"\$d\"; done" >/dev/null 2>&1 || true
-          log "前端静态已切换：current → ${web_name}"
+          # deploy-registry.tsv 与 RELEASES.md 由 publish-web.sh 统一写入（--via fastlane@air），此处不再重复登记
+          log "前端静态已发布并校验：current → ${web_cur}"
         else
-          log "警告：前端切换后 https://localhost/ 非 200，保留现场待查"
-          notify "前端切换后首页非 200，请检查 nginx"
+          log "警告：publish-web 成功但读不到 current 软链，保留现场待查"
+          notify "前端发布后 current 读取异常，请检查 nginx 与发布日志"
         fi
       else
-        log "警告：前端产物上传/解包失败，current 保持上一版"
+        # 仅“线上核对/自证失败”时 publish-web 会自动回滚；若为写账等后置失败，current 可能已切换。
+        # /tmp 暂存与包保留以便排查。
+        log "警告：前端上传或 publish-web 失败（校验失败已自动回滚；否则 current 可能已切换），请查 $LOG"
+        notify "前端发布失败，请查 $LOG 与生产 current 指针"
       fi
       rm -rf "$web_dir" "$DIR/webpkg/${web_name}.tar.gz"
     fi
