@@ -230,7 +230,7 @@ SQL
 - 已从 `~/Library/LaunchAgents/com.topems.server.plist` 删除内联 `INTERNAL_API_TOKEN`，并把该键加入 `TOPEMS_KEYCHAIN_KEYS`（由 7 键变 8 键）；
 - 已 `bootout`/`bootstrap` 重载并重启 `com.topems.server`：HTTP 200、8 个键均由 `launch-with-keychain.sh` 注入、进程环境值与 Keychain 一致、最近日志无 `password authentication failed`；
 - `scripts/ci/check-launchd-secrets.sh` 已把 `INTERNAL_API_TOKEN` 纳入敏感键正则并补 `--selftest` 回归用例；迁移后真实门禁通过（27 个 topems 单元）。
-- dev 单元 `com.topems.server.dev`（`ENVIRONMENT=development`、端口 8101，迁移时未运行）使用本机垫片 `~/topems/bin/launch-dev-with-keychain.sh`（**不入库**）：已在其共享密钥循环加入 `INTERNAL_API_TOKEN`（与生产同值，共用 `topems-internal-api-token`），并删除 dev plist 内联值；下次启动即从 Keychain 注入。该垫片目前是本机文件，后续应纳入仓库统一管理。
+- dev 单元 `com.topems.server.dev`（`ENVIRONMENT=development`、端口 8101，迁移时未运行）使用 `scripts/deploy/launch-dev-with-keychain.sh`（已入库，部署复制到 `~/topems/bin/`）：共享密钥循环含 `INTERNAL_API_TOKEN`（与生产同值，共用 `topems-internal-api-token`），dev plist 已去内联；下次启动即从 Keychain 注入。
 - 回滚明文备份：生产 `~/Library/LaunchAgents/com.topems.server.plist.bak-20261215-194730`、dev `com.topems.server.dev.plist.bak-20261215-194730`（均含旧内联值），以及 `~/.topems-secrets/internal-token-20261215-194730.txt`（600）。稳定观察 1–2 周后再安全删除这些备份。
 
 > 运维经验：`launchctl bootout` 后立刻 `bootstrap` 偶发 `Bootstrap failed: 5: Input/output error`，等待 2–3 秒重试即可，不要反复 `kickstart`；重载后用 `launchctl print ... | grep -E 'state|pid'` 与健康检查确认。
