@@ -6,13 +6,16 @@
 
 ```
 xingzhai 03:00 pg_dump → backups/
-        03:40 restic 主仓 → TC 192.168.110.200:/Volumes/TC/backup-topems/restic
-        03:40 restic 第二仓 → air 100.77.157.1:/Users/air/TOPEMS-BACKUP/restic（sftp/Tailscale）
+        03:40 restic 主仓   → TC 192.168.110.200:/Volumes/TC/backup-topems/restic
+        03:40 restic 第二仓 → QNAP 192.168.110.41:home/TOPEMS-BACKUP/restic（SMB，优先）
+                            └─ air 100.77.157.1:/Users/air/TOPEMS-BACKUP/restic（sftp/Tailscale，QNAP 失败时兜底）
 ```
 
 备份集：`backups`、`.secrets`、`ops`、`scripts/ops`、`~/Library/LaunchAgents`、`/opt/homebrew/etc/nginx`、`~/.cloudflared`；周日额外 `git bundle --all`。
 
-保留：TC 14 日 / 8 周 / 6 月；air 7 日 / 4 周 / 3 月。
+保留：TC 14 日 / 8 周 / 6 月；QNAP、air 第二仓均 7 日 / 4 周 / 3 月。
+
+> 2026-12-15 起第二仓优先 QNAP（局域网独立设备，不依赖 Tailscale/air 开机）；air 仅在 QNAP 未成功时尝试，避免重复搬运整库。详见 §9。
 
 ## 2. launchd 任务
 
@@ -23,6 +26,7 @@ xingzhai 03:00 pg_dump → backups/
 | `com.topems.health` | 每 30 分钟 | 统一门禁，FAIL 桌面通知 |
 | `com.topems.disk-guard` | 每小时 | 磁盘 < 12% 且无编译时跑 `clean_target.sh --auto` |
 | `com.topems.tc-mount` | 开机 + 5 分钟 | TC 掉线自动重挂 |
+| `com.topems.qnap-mount` | 开机 + 5 分钟 | QNAP home 共享掉线自动重挂（状态 `ops/qnap-mount.state`，实际挂载点 `ops/qnap-mount.root`） |
 
 已停用：`com.topems.backup-offsite(-verify)`（原 SMB 到 192.168.110.213，长期失败，plist 改名 `.disabled`）。
 
@@ -53,7 +57,7 @@ xingzhai 03:00 pg_dump → backups/
 | 生产+开发主机 | xingzhai（192.168.110.61） | pg_dump、跑 restic 双仓、门禁、磁盘自愈、**唯一写入方** | 不做自身离线副本 |
 | 部署/离线副本机 | air（Tailscale 100.77.157.1） | 存放第二仓 + 密码副本；离线时只告警不阻断 | 不承载生产、不反向同步 |
 | 近线存储 | Time Capsule `Apple`（192.168.110.200） | 主仓 `/Volumes/TC/backup-topems/restic` | 不做 Time Machine（macOS 27 无 AFP） |
-| 第二存储（待接入） | QNAP `hbtykj`（192.168.110.41） | 目标：多盘快照主仓，TC 降为副本 | 现无可用账户，暂未参与 |
+| 第二存储（已接入） | QNAP `hbtykj`（192.168.110.41） | 局域网第二仓 `home/TOPEMS-BACKUP/restic`（SMB，优先于 air）；私有 home 共享 | 暂用共享账号 `share`，QTS 侧最小权限专用账号/独立共享仍建议后续加固（见 §9） |
 
 自动化承担了全部例行动作（备份、校验、巡检、清理），人工只需三件事：
 1. 每周看一眼桌面成功通知是否有、门禁是否连续 WARN；
@@ -74,7 +78,7 @@ xingzhai 03:00 pg_dump → backups/
 
 ## 7. 未闭环
 
-1. **QNAP `hbtykj`（192.168.110.41）未接入**：现有 SMB 账号认证被拒，需新建专用备份账户。探针已备好（`scripts/ops/reliability/qnap-probe.sh` + `.secrets/qnap.env.example`），拿到账号后填 env、跑一条命令即判定"能否当主仓"（会测 ping/445/认证/挂载/写入/剩余容量是否 ≥1TB）。
+1. ~~**QNAP `hbtykj`（192.168.110.41）未接入**~~ → **2026-12-15 已作为第二仓接入**（见 §9）。遗留加固：当前用共享账号 `share` 挂私有 `home`，建议在 QTS 新建专用账号 + 独立 `TOPEMS-BACKUP` 共享并收紧 ACL；`scripts/ops/reliability/qnap-probe.sh` 仍可用于新账号/新共享的容量与写权限判定。
 2. **告警只有桌面通知**：需 `.secrets/ops-alert.env` 填飞书 Webhook，否则人不在机器前收不到。
 3. ~~restic 密码须离线副本~~ → **已落**（air，见 §6）；仍建议存一份到密码管理器。
 4. TC 既有 501G 资料仍是单盘单点，需 4TB 离线盘或云冷备。
@@ -91,3 +95,22 @@ xingzhai 03:00 pg_dump → backups/
 | FAIL / WARN | 桌面通知；FAIL 且有 Webhook 时同步飞书 |
 
 顺带修掉三处同类隐患：`$VAR` 紧跟中文全角括号会被 bash 当成变量名的一部分（如 `pid=$PID）`），在 `set -u` 下报 unbound variable，且**只出现在报错分支**——平时跑得通、真出事时脚本自己先崩。位置：`tc-mount.sh`、`restic-backup.sh`、`health-gate.sh`，已全部改为 `${VAR}` 并复扫 47 个脚本确认 0 残留。
+
+## 9. 2026-12-15 更新：QNAP 接入为优先第二仓
+
+背景：air 第二仓因本机公钥未被 Air 授权（`Permission denied (publickey)`）长期 OFFLINE，`ops/backup-state.json` 持续 degraded；QNAP `hbtykj`（192.168.110.41，SMB 445）局域网可达，遂接入替代。
+
+- **账号/共享**：用现有账号 `share`（密码存 `.secrets/qnap.env`，600、gitignore，并写入钥匙串 `smb ` 项），挂载私有 `home` 共享（约 5.1Ti 可用），仓库 `TOPEMS-BACKUP/restic`。未使用全公司可见的「图宇共享网盘」。
+- **自动挂载**：`scripts/ops/qnap-mount.sh` + `com.topems.qnap-mount`（开机 + 300s），复用 tc-mount 的 ping 可达性、限时探测、死挂载强卸、备用挂载点；状态 `ops/qnap-mount.state`，实际挂载点 `ops/qnap-mount.root`。
+- **备份脚本**：`restic-backup.sh` 5b 段改为 QNAP 优先、air 兜底（QNAP 成功即不再重复搬运整库）；两仓 forget/prune 加 `--retry-lock 60s` 容忍 SMB 锁删除延迟；`backup-state.json` 消息标注实际第二仓 `qnap`/`air`。
+- **门禁**：`health-gate.sh` 第 4 节新增 QNAP 快照时效（26h）检查；仅当 QNAP 不新鲜/不可用时才检查 air，避免 QNAP 正常时被 air 离线打扰；「全灭」判定改为 TC/QNAP/air 三仓均无快照。
+- **首备验证**：2026-12-15 15:13 主仓快照 `a187e131`、QNAP 首快照（900M 压缩去重），`backup-state.json=ok 双仓成功（qnap）`；QNAP `restic check --read-data-subset=10%` 无错误；门禁 PASS。
+- **同类隐患复扫**：新写的 `qnap-mount.sh` 两处 `$MP，` 与历史 `scripts/ci/sync-mirror-pr-refs.sh` 一处 `$state，` 已补花括号，全仓 `scripts/**/*.sh` 复扫 0 残留。
+
+air 空间回收（2026-12-15 晚）：air 数据卷本就有 241G 可用（460G/已用 190G），并非容量告急。经确认后：① 删除 `~/cargo-target`（13G，9 天未用的 Rust 缓存，可再生）；② 删除 air 备份仓 `~/TOPEMS-BACKUP/restic`（1.5G，12 快照，QNAP 已接管）；③ 用 `worktree-reaper.sh --idle-hours 24` 回收 39 个空闲 PR/评审 worktree，保留 30 个 24h 内有改动的（b*/rb* 等）。合计可用 241G→262G。两个脏 worktree（wt-base、wtmirror）的改动已在 air 本地提交到 `salvage/wt-base-20261215`、`salvage/wtmirror-20261215`，**未 push**（air git 身份为 topmap163，按作者策略需经 topems-push-as-author 推送）。`restic-backup.sh`/`health-gate.sh` 已识别「air 仓已移除」，QNAP 正常时不再尝试 air。
+
+遗留：
+
+1. ~~air 公钥授权未修~~ → 2026-12-15 晚已将 `id_ed25519_paulwy_macmini.pub` 装入 air `authorized_keys`，免密恢复。air 备份仓已删，仅在 QNAP 故障且重新建仓后才会作为兜底；当前异地副本由 QNAP 承担。
+2. QNAP 侧建议建专用账号 + 独立 `TOPEMS-BACKUP` 共享并收紧 ACL；当前 `share` 为共享账号，`home` 虽私有但仍在同一 NAS 管理员域内。
+3. 本次代码改动均在工作区（detached HEAD `2320f05f0c`），走正常 PR 评审，不自行 approve/merge。
