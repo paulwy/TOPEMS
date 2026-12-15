@@ -1,14 +1,22 @@
-# ops/launchd — 本机常驻巡检/运维单元
+# ops/launchd — 本机常驻单元
 
-这些 launchd 单元跑在同一台生产机（Mac mini），区别是查的东西不同：
+这些 launchd 单元跑在生产机（Mac mini，`xingzhai`）上；`com.topems.release-fastlane` 是**开发机 air** 的发布快车道单元（路径为 `/Users/air/...`），不在 xingzhai 安装。
 
-| 单元 | 频率 | 查什么 | 包装脚本 | 产出 |
-|------|------|--------|----------|------|
-| `com.topems.patrol-migration-drift` | 1800s | 迁移插队 + 状态词表 | `scripts/ci/patrol-launchd-wrapper.sh` | `ops/patrol/` |
-| `com.topems.ledger-drift-watch` | 3600s | 生产账本 checksum ↔ 仓库字节 | `scripts/ci/ledger-drift-launchd-wrapper.sh` | `ops/ledger/` |
-| `com.topems.qnap-mount` | 300s | QNAP SMB 共享断线/死挂载自愈 | `scripts/ops/qnap-mount.sh` | `ops/qnap-mount.{state,log,root}` |
+| 单元 | 机器 | 频率 | 查什么 / 做什么 | 包装脚本 | 产出 |
+|------|------|------|----------------|----------|------|
+| `com.topems.patrol-migration-drift` | xingzhai | 1800s | 迁移插队 + 状态词表 | `scripts/ci/patrol-launchd-wrapper.sh` | `ops/patrol/` |
+| `com.topems.ledger-drift-watch` | xingzhai | 3600s | 生产账本 checksum ↔ 仓库字节 | `scripts/ci/ledger-drift-launchd-wrapper.sh` | `ops/ledger/` |
+| `com.topems.qnap-mount` | xingzhai | 300s | QNAP SMB 共享断线/死挂载自愈 | `scripts/ops/qnap-mount.sh` | `ops/qnap-mount.{state,log,root}` |
+| `com.topems.backup-hourly` | xingzhai | 每小时 :17 | 小时级逻辑 pg_dump（留 24） | `backup-hourly.sh` | `~/topems/backups-hourly/` |
+| `com.topems.pg-wal-offsite` | xingzhai | 900s | WAL 增量同步到 QNAP/TC 异机副本 | `scripts/ops/pg-wal-offsite-sync.sh` | `~/topems/pg-wal-archive/`（含 `offsite.state`） |
+| `com.topems.pg-basebackup` | xingzhai | 周日 04:30 | 物理基础备份 + `pg_verifybackup`；按可用容量动态保留（目标 8 份，先 prune 再备份） | `scripts/ops/pg-basebackup.sh` | `~/topems/basebackups/` |
+| `com.topems.release-fastlane` | **air** | 300s | 检查 origin/main，有新提交则构建安装 | `scripts/release/fastlane-release.sh --run` | `~/topems-release/` |
 
-前两个漂移巡检单元遵守同一套退出码口径，`ERROR`（读不到）不等于 `RED`（真漂移）：
+> 调度时间以各 plist 的 `StartInterval` / `StartCalendarInterval` 为准；上表为摘要。
+
+## 退出码口径（巡检类单元）
+
+`patrol` / `ledger-drift` 遵守同一套退出码，`ERROR`（读不到）不等于 `RED`（真漂移）：
 
 - `0` 一致 → 只追加日志；从红/错恢复时发一条「已恢复」通知
 - `1` DRIFT / RED → 写 `*-last-red.log` + 通知
@@ -17,19 +25,39 @@
 
 通知只在**状态变化**时弹一次，不会每小时重复。
 
+备份/同步类单元（`backup-hourly`、`pg-wal-offsite`、`pg-basebackup`）在预检失败（磁盘不足、PG 不可达、异机未挂载等）时**非零退出**并写状态/日志，目的是让 launchd 与后续告警能看到“停了”，而不是静默成功。
+
 ## 安装 / 重载
 
+推荐用现代 `bootstrap` / `bootout`（旧的 `load`/`unload` 仍可用但已废弃）：
+
 ```bash
-cp ops/launchd/com.topems.ledger-drift-watch.plist ~/Library/LaunchAgents/
-launchctl unload ~/Library/LaunchAgents/com.topems.ledger-drift-watch.plist 2>/dev/null
-launchctl load  ~/Library/LaunchAgents/com.topems.ledger-drift-watch.plist
-launchctl list | grep com.topems.ledger-drift-watch
+# 首次安装：先确保日志/产物父目录存在（launchd 不会替你创建 StandardOutPath 的父目录）
+mkdir -p ~/topems/backups-hourly ~/topems/pg-wal-archive ~/topems/basebackups
+
+cp ops/launchd/com.topems.<unit>.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.<unit>.plist
+
+# 重载（改了 plist 或脚本后）
+launchctl bootout gui/$(id -u)/com.topems.<unit> 2>/dev/null || true
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.<unit>.plist
+
+launchctl print gui/$(id -u)/com.topems.<unit> | grep -E 'state|pid|last exit code'
+```
+
+旧写法等价：
+
+```bash
+launchctl unload ~/Library/LaunchAgents/com.topems.<unit>.plist 2>/dev/null
+launchctl load   ~/Library/LaunchAgents/com.topems.<unit>.plist
 ```
 
 手动跑一次（不依赖 launchd）：
 
 ```bash
 bash scripts/ci/ledger-drift-launchd-wrapper.sh; echo rc=$?
+bash scripts/ops/pg-wal-offsite-sync.sh --check; echo rc=$?
+bash scripts/ops/pg-basebackup.sh --check; echo rc=$?
 ```
 
 ## QNAP 挂载单元（com.topems.qnap-mount）
