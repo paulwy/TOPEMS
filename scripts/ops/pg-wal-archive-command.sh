@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# pg-wal-archive-command.sh — PostgreSQL archive_command 包装：把 WAL 段原子写入本地归档目录。
+#
+# 在 postgresql.conf 中配置（路径按实际安装，PG18 Homebrew）：
+#   archive_mode    = on
+#   archive_command = '/Users/xingzhai/TOPEMS/scripts/ops/pg-wal-archive-command.sh %p %f'
+#   archive_timeout = 300s
+#
+# 设计要点：
+#   - 先写 <name>.tmp.<pid> 再 rename，避免 PostgreSQL 读到半成品；
+#   - 目标已存在且字节一致时视为 PG 重试（幂等成功）；内容不同则失败并告警，绝不覆盖；
+#   - 只写本机磁盘作为暂存；异地副本由 pg-wal-offsite-sync.sh 异步 rsync 到 QNAP/TC。
+#
+# 注意：archive_mode 是 postmaster 级参数，开启需重启 PostgreSQL（见 runbook）。
+set -euo pipefail
+
+SRC="${1:-}"
+WAL_NAME="${2:-}"
+ARCHIVE_DIR="${TOPEMS_WAL_ARCHIVE_DIR:-/Users/xingzhai/topems/pg-wal-archive}"
+
+if [[ -z "$SRC" || -z "$WAL_NAME" ]]; then
+  echo "usage: $0 <wal-path> <wal-filename>" >&2
+  exit 2
+fi
+
+mkdir -p "$ARCHIVE_DIR"
+DST="$ARCHIVE_DIR/$WAL_NAME"
+
+if [[ -f "$DST" ]]; then
+  if cmp -s "$SRC" "$DST"; then
+    # 同一 WAL 段重复归档（PG 重试），幂等成功。
+    exit 0
+  fi
+  echo "WAL archive conflict: $DST already exists with different content" >&2
+  exit 1
+fi
+
+TMP="$DST.tmp.$$"
+cleanup() { rm -f "$TMP" 2>/dev/null || true; }
+trap cleanup EXIT
+
+cp "$SRC" "$TMP"
+sync 2>/dev/null || true
+mv "$TMP" "$DST"
+
+exit 0
