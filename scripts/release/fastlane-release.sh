@@ -466,20 +466,63 @@ fi
 
 # 生产端 publish-web.sh 预检：存在、版本/能力满足，可选精确 sha 钉版。
 # 失败只跳过前端（后端已发布），不中断整条 fastlane。
+# WEB_PREFLIGHT_SHA 记录预检时远端脚本的完整 sha256，供实际发布调用再钉一次，
+# 缩小“预检通过→pnpm install+build 数分钟→实际发布”之间生产工作树被改动的窗口。
+WEB_PREFLIGHT_SHA=""
+WEB_PREFLIGHT_SKIP_FILE="$DIR/web_preflight_skips"
+WEB_PREFLIGHT_SKIP_ESCALATE="${WEB_PREFLIGHT_SKIP_ESCALATE:-3}"
+
 web_preflight() {
   local remote="$PROD_REPO/scripts/release/publish-web.sh"
-  local min="${MIN_PUBLISH_WEB_VERSION:-1.1.0}"
+  # 版本门槛只表达“至少具备 --via/--prebuilt 等能力”的粗基线（默认 1.0.0）；
+  # “必须是含本改动的那一版”由 PROD_PUBLISH_WEB_EXPECT_SHA256 精确钉版，
+  # 实际能力集合由下面解析 caps= 比对。抬 PUBLISH_WEB_VERSION 时不必同步抬默认门槛。
+  local min="${MIN_PUBLISH_WEB_VERSION:-1.0.0}"
   local cmd="test -f '$remote' && bash -n '$remote' && '$remote' --self-check --min-version '$min'"
   if [ -n "${PROD_PUBLISH_WEB_EXPECT_SHA256:-}" ]; then
     cmd="$cmd --expect-sha256 '${PROD_PUBLISH_WEB_EXPECT_SHA256}'"
   fi
-  local out
+  local out caps sha missing c
   if ! out="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" "$cmd" 2>&1)"; then
     log "生产 publish-web.sh 预检失败：$out"
     return 1
   fi
+  # caps 由远端脚本的 CAPS 常量打印（不再 grep 源码，注释命中不会误判）；
+  # 逐能力比对实际发布调用所需参数。
+  caps="$(printf '%s\n' "$out" | sed -n 's/.*caps=\(.*\) sha256=.*/\1/p')"
+  sha="$(printf '%s\n' "$out" | sed -n 's/.*sha256=\([0-9a-f]\{64\}\).*/\1/p')"
+  missing=""
+  for c in --prebuilt --sha --keep --via; do
+    case " $caps " in *" $c "*) ;; *) missing="$missing $c" ;; esac
+  done
+  if [ -n "$missing" ]; then
+    log "生产 publish-web.sh 预检缺少能力:$missing（caps=$caps）"
+    return 1
+  fi
+  WEB_PREFLIGHT_SHA="$sha"
+  web_preflight_note_success
   log "生产 publish-web.sh 预检通过：$out"
   return 0
+}
+
+# 连续预检失败计数：首次与每到阈值升级一次通知，避免生产树长期不同步时每小时重复
+# 弹同样的“狼来了”。计数落 $DIR，跨轮次保留；预检恢复即清零。
+web_preflight_note_failure() {
+  local n=0
+  if [ -f "$WEB_PREFLIGHT_SKIP_FILE" ]; then
+    n="$(cat "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || echo 0)"
+  fi
+  case "$n" in ''|*[!0-9]*) n=0 ;; esac
+  n=$((n + 1))
+  printf '%s\n' "$n" > "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || true
+  if [ "$n" -eq 1 ] || { [ "$n" -ge "$WEB_PREFLIGHT_SKIP_ESCALATE" ] \
+      && [ $((n % WEB_PREFLIGHT_SKIP_ESCALATE)) -eq 0 ]; }; then
+    notify "前端发布预检连续 ${n} 次失败：请更新生产工作树 publish-web.sh（详见 $LOG）"
+  fi
+}
+
+web_preflight_note_success() {
+  rm -f "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || true
 }
 
 # ---------- 10 前端静态（仅当 web 相关路径有变更，失败不影响后端）----------
@@ -504,7 +547,7 @@ else
     # 上传构建产物后才失败（#1820 评审阻断）。预检失败仅跳过前端，不影响后端。
     if ! web_preflight; then
       log "警告：生产 publish-web.sh 预检未通过，跳过前端构建与发布（后端不受影响）"
-      notify "前端发布跳过：生产 publish-web.sh 版本/完整性不满足，请先更新生产工作树"
+      web_preflight_note_failure
     elif ! ( cd "$WT" && pnpm install --frozen-lockfile --prefer-offline ) >>"$LOG" 2>&1; then
       log "警告：pnpm install 失败，跳过前端（后端已发布）"
     elif ! ( cd "$WT" && pnpm --filter topems-portal build ) >>"$LOG" 2>&1 || [ ! -f "$WT/apps/web/dist/index.html" ]; then
@@ -523,6 +566,12 @@ else
       # 失败自动回滚、保留最近 3 份、写 VERSION 与 verify-web-release 自证。
       # fastlane 不再内联 ln -sfn / curl localhost / 手工清理，避免绕过账本与回滚。
       web_stage="/tmp/topems-web-stage-${web_name}"
+      # 把预检时的远端脚本 sha 钉到实际发布调用：构建数分钟内若生产工作树被改动，
+      # publish-web.sh 会在真正发布前以 expect-sha 不符拒绝（exit 2）。
+      web_expect_arg=""
+      if [ -n "$WEB_PREFLIGHT_SHA" ]; then
+        web_expect_arg="--expect-sha256 $WEB_PREFLIGHT_SHA"
+      fi
       if scp -q "$DIR/webpkg/${web_name}.tar.gz" "$PROD:/tmp/${web_name}.tar.gz" \
          && ssh -o BatchMode=yes "$PROD" "set -e
             STAGE='$web_stage'
@@ -531,7 +580,7 @@ else
             test -s \"\$STAGE/${web_name}/web/index.html\"
             TOPEMS_REPO='$PROD_REPO' bash '$PROD_REPO/scripts/release/publish-web.sh' \
               --prebuilt \"\$STAGE/${web_name}/web\" \
-              --sha '$MAIN_SHA' --keep 3 --via fastlane@air
+              --sha '$MAIN_SHA' --keep 3 --via fastlane@air $web_expect_arg
             rm -rf \"\$STAGE\" /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
         web_cur="$(ssh -o BatchMode=yes "$PROD" "readlink '$PROD_REPO/dist/current' 2>/dev/null" 2>/dev/null || true)"
         if [ -n "$web_cur" ]; then

@@ -31,6 +31,15 @@
 # =====================================================================
 set -euo pipefail
 
+# sha256：macOS 用 shasum，Linux 通常是 sha256sum；输出统一为 <hash>。
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
+
 REPO="${TOPEMS_REPO:-$HOME/topems}"
 DIST_ROOT="${TOPEMS_DIST_ROOT:-$REPO/dist}"
 WEB_APP="$REPO/apps/web"
@@ -47,62 +56,132 @@ VIA="publish-web"
 TS="$(date +%Y%m%d-%H%M%S)"
 # 脚本能力版本：fastlane 远程预检据此判断生产工作树里的 publish-web.sh 是否足够新。
 PUBLISH_WEB_VERSION="1.1.0"
+# 本脚本真正实现的能力集合（单一事实源）。--self-check 打印，fastlane 解析比对；
+# 不再 grep 源码里的 case 字符串——注释中出现 “--via)” 也会被误判为已支持。
+CAPS="--prebuilt --sha --keep --via"
+# 预检要求发布卷至少剩余的字节数（默认 512MiB）；设为 0 关闭余量硬门槛。
+WEB_MIN_FREE_BYTES="${TOPEMS_WEB_MIN_FREE_BYTES:-536870912}"
 SELF_CHECK=0
 MIN_VERSION=""
 EXPECT_SHA=""
+WANT_VERSION=0
+WANT_HELP=0
 
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --sha) SHA="${2:-}"; shift 2 ;;
-    --prebuilt) PREBUILT="${2:-}"; DO_BUILD=0; shift 2 ;;
-    --keep) KEEP="${2:-}"; shift 2 ;;
-    --dist-root) DIST_ROOT="${2:-}"; shift 2 ;;
-    --dry-run) DRY=1; shift ;;
-    --skip-nginx) DO_NGINX=0; shift ;;
-    --skip-verify) DO_VERIFY=0; shift ;;
-    --allow-non-main) ALLOW_NONMAIN=1; shift ;;
-    --via) VIA="${2:-}"; shift 2 ;;
-    --version) echo "publish-web $PUBLISH_WEB_VERSION"; exit 0 ;;
-    --self-check) SELF_CHECK=1; shift ;;
-    --min-version) MIN_VERSION="${2:-}"; shift 2 ;;
-    --expect-sha256) EXPECT_SHA="${2:-}"; shift 2 ;;
-    -h|--help) sed -n '1,30p' "$0"; exit 0 ;;
-    *) echo "未知参数: $1" >&2; exit 2 ;;
-  esac
-done
-
-# ── 远程预检（fastlane 调用）：不执行真实发布，只验证脚本版本/能力/完整性 ──
-if [ "$SELF_CHECK" = "1" ]; then
-  CAPS="--prebuilt --sha --keep --via"
-  MISSING=""
-  for c in $CAPS; do
-    if ! grep -q -- "$c)" "$0"; then MISSING="$MISSING $c"; fi
-  done
-  if [ -n "$MIN_VERSION" ]; then
-    if ! python3 - "$PUBLISH_WEB_VERSION" "$MIN_VERSION" <<'PY'
+# 版本比较：actual>=required 返回 0。优先 python3；缺失时用 awk 按 “.” 分段整数比较，
+# 不把 python3 当成隐形前置（否则缺 python3 会让预检莫名失败、前端被静默跳过）。
+version_ge() {
+  local a="$1" b="$2"
+  if command -v python3 >/dev/null 2>&1; then
+    python3 - "$a" "$b" <<'PY'
 import sys
 def v(s):
     return tuple(int(x) for x in (s.split(".") + ["0", "0"])[:3] if x.isdigit())
 sys.exit(0 if v(sys.argv[1]) >= v(sys.argv[2]) else 1)
 PY
-    then
-      echo "self-check FAIL: version $PUBLISH_WEB_VERSION < required $MIN_VERSION" >&2
-      exit 1
+  else
+    awk -v a="$a" -v b="$b" 'BEGIN{
+      split(a,A,"."); split(b,B,".");
+      for(i=1;i<=3;i++){ if(A[i]=="")A[i]=0; if(B[i]=="")B[i]=0; }
+      for(i=1;i<=3;i++){
+        if(A[i]+0 > B[i]+0) exit 0;
+        if(A[i]+0 < B[i]+0) exit 1;
+      }
+      exit 0;
+    }'
+  fi
+}
+
+# 发布目标只读预检：目录可写（不存在则父目录可写）+ 卷余量。不创建/修改任何东西。
+check_publish_target() {
+  local target="$DIST_ROOT" parent df_path avail_kb min_kb
+  if [ -e "$target" ]; then
+    if [ ! -w "$target" ]; then
+      echo "self-check FAIL: 发布目录不可写: $target" >&2
+      return 1
+    fi
+  else
+    parent="$(dirname "$target")"
+    if [ ! -w "$parent" ]; then
+      echo "self-check FAIL: 发布目录不存在且父目录不可写: $parent" >&2
+      return 1
     fi
   fi
-  if [ -n "$EXPECT_SHA" ]; then
-    ACTUAL_SHA="$(shasum -a 256 "$0" | awk '{print $1}')"
-    if [ "$ACTUAL_SHA" != "$EXPECT_SHA" ]; then
-      echo "self-check FAIL: sha256 mismatch actual=$ACTUAL_SHA expected=$EXPECT_SHA" >&2
-      exit 1
+  df_path="$target"; [ -e "$df_path" ] || df_path="$(dirname "$target")"
+  avail_kb="$(df -Pk "$df_path" 2>/dev/null | awk 'NR==2{print $4}')" || avail_kb=""
+  if [[ "$avail_kb" =~ ^[0-9]+$ ]]; then
+    min_kb=$(( WEB_MIN_FREE_BYTES / 1024 ))
+    if [ "$min_kb" -gt 0 ] && [ "$avail_kb" -lt "$min_kb" ]; then
+      echo "self-check FAIL: 发布卷剩余 ${avail_kb}KiB 低于阈值 ${min_kb}KiB（TOPEMS_WEB_MIN_FREE_BYTES 可调，0 关闭）" >&2
+      return 1
     fi
+  else
+    echo "self-check WARN: 无法读取 $df_path 所在卷余量（df 失败），跳过余量判定" >&2
   fi
-  if [ -n "$MISSING" ]; then
-    echo "self-check FAIL: 缺少参数支持:$MISSING" >&2
+  return 0
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --sha)
+      [ -n "${2:-}" ] || { echo "--sha 缺少值" >&2; exit 2; }
+      SHA="$2"; shift 2 ;;
+    --prebuilt)
+      [ -n "${2:-}" ] || { echo "--prebuilt 缺少目录" >&2; exit 2; }
+      PREBUILT="$2"; DO_BUILD=0; shift 2 ;;
+    --keep)
+      [ -n "${2:-}" ] || { echo "--keep 缺少值" >&2; exit 2; }
+      KEEP="$2"; shift 2 ;;
+    --dist-root)
+      [ -n "${2:-}" ] || { echo "--dist-root 缺少目录" >&2; exit 2; }
+      DIST_ROOT="$2"; shift 2 ;;
+    --dry-run) DRY=1; shift ;;
+    --skip-nginx) DO_NGINX=0; shift ;;
+    --skip-verify) DO_VERIFY=0; shift ;;
+    --allow-non-main) ALLOW_NONMAIN=1; shift ;;
+    --via)
+      [ -n "${2:-}" ] || { echo "--via 缺少来源标识" >&2; exit 2; }
+      VIA="$2"; shift 2 ;;
+    --version) WANT_VERSION=1; shift ;;
+    --self-check) SELF_CHECK=1; shift ;;
+    --min-version)
+      [ -n "${2:-}" ] || { echo "--min-version 缺少版本号" >&2; exit 2; }
+      MIN_VERSION="$2"; shift 2 ;;
+    --expect-sha256)
+      [ -n "${2:-}" ] || { echo "--expect-sha256 缺少哈希" >&2; exit 2; }
+      EXPECT_SHA="$2"; shift 2 ;;
+    -h|--help) WANT_HELP=1; shift ;;
+    *) echo "未知参数: $1" >&2; exit 2 ;;
+  esac
+done
+
+# 早退参数放到参数解析之后：先把所有参数校验完（未知参数/缺值仍 exit 2），再响应
+# --version/--help，避免 “--via x --version” 提前退出而掩盖后面的参数错误。
+if [ "$WANT_HELP" = 1 ]; then sed -n '1,30p' "$0"; exit 0; fi
+if [ "$WANT_VERSION" = 1 ]; then echo "publish-web $PUBLISH_WEB_VERSION"; exit 0; fi
+
+# 本脚本自身 sha256 只算一次（预检比对与 OK 输出共用）。
+SELF_SHA="$(sha256_of "$0")"
+
+# ── 远程预检（fastlane 调用）：不执行真实发布，只验证脚本版本/能力/完整性/目标可写 ──
+if [ "$SELF_CHECK" = "1" ]; then
+  if [ -n "$MIN_VERSION" ] && ! version_ge "$PUBLISH_WEB_VERSION" "$MIN_VERSION"; then
+    echo "self-check FAIL: version $PUBLISH_WEB_VERSION < required $MIN_VERSION" >&2
     exit 1
   fi
-  echo "self-check OK version=$PUBLISH_WEB_VERSION caps=$CAPS sha256=$(shasum -a 256 "$0" | cut -c1-12)"
+  if [ -n "$EXPECT_SHA" ] && [ "$SELF_SHA" != "$EXPECT_SHA" ]; then
+    echo "self-check FAIL: sha256 mismatch actual=$SELF_SHA expected=$EXPECT_SHA" >&2
+    exit 1
+  fi
+  if ! check_publish_target; then exit 1; fi
+  echo "self-check OK version=$PUBLISH_WEB_VERSION caps=$CAPS sha256=$SELF_SHA dist=$DIST_ROOT"
   exit 0
+fi
+
+# 真实发布若带 --expect-sha256（fastlane 预检后、pnpm install+build 数分钟内生产
+# 工作树可能被改动），在此再钉一次当前脚本哈希，确保“预检的那份”就是“执行的这份”。
+if [ -n "$EXPECT_SHA" ] && [ "$SELF_SHA" != "$EXPECT_SHA" ]; then
+  echo "self-check FAIL: 实际执行脚本 sha256=$SELF_SHA 与预检钉版 $EXPECT_SHA 不符，拒绝发布" >&2
+  exit 2
 fi
 
 case "$KEEP" in ''|*[!0-9]*) echo "--keep 必须是正整数" >&2; exit 2 ;; esac
@@ -272,7 +351,7 @@ fi
 # 但 RELEASES.md 追加失败要非零退出，便于 fastlane/CI 发现“已发布但漏账”。
 RELEASES_MD="$REPO/releases/RELEASES.md"
 mkdir -p "$(dirname "$RELEASES_MD")"
-INDEX_SHA="$(shasum -a 256 "$TARGET/web/index.html" 2>/dev/null | awk '{print $1}')"
+INDEX_SHA="$(sha256_of "$TARGET/web/index.html" 2>/dev/null || true)"
 if ! {
   echo "## $(date '+%Y-%m-%d %H:%M:%S') ${SHA} (web)"
   echo "- 前端目录: $NAME"
