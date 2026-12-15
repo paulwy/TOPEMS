@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-15T13:27:23.165Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-15T14:31:19.051Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、524 个不同值
-- 后端：29 个服务、705 个不同值
-- 代码用到但库内无任何约束覆盖的值：869 个（前端+后端合计）
+- 前端：41 个域、523 个不同值
+- 后端：29 个服务、706 个不同值
+- 代码用到但库内无任何约束覆盖的值：868 个（前端+后端合计）
 
 ## 前端词表
 
@@ -34,7 +34,7 @@
 | iam | 1 | 2 | 0 |
 | im | 4 | 4 | 4（该 schema 无任何 status 约束） |
 | integration | 7 | 22 | 4 |
-| lims | 14 | 31 | 9 |
+| lims | 13 | 28 | 8 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
 | mes | 35 | 117 | 23 |
 | mobile | 12 | 62 | 6 |
@@ -134,7 +134,7 @@ success(5)、failed(5)、**error**(4)、active(4)、**syncing**(2)、**synced**(
 
 ### lims
 
-completed(7)、**all**(5)、**in_progress**(4)、**failed**(3)、active(2)、**pending**(2)、normal(1)、**printed**(1)、**scanned**(1)、**ongoing**(1)、draft(1)、calculating(1)、**received**(1)、**confirmed**(1)
+completed(6)、**all**(5)、**in_progress**(4)、active(2)、**pending**(2)、**failed**(2)、normal(1)、**printed**(1)、**scanned**(1)、draft(1)、calculating(1)、**received**(1)、**confirmed**(1)
 
 ### master
 
@@ -240,7 +240,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | gis | 7 | 17 | 5 |
 | hrm | 35 | 150 | 21 |
 | integration | 12 | 76 | 5 |
-| lims | 29 | 58 | 16 |
+| lims | 30 | 62 | 16 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
 | mes | 60 | 229 | 42 |
 | mobile | 22 | 68 | 13 |
@@ -304,7 +304,7 @@ failed(25)、pending(13)、active(11)、success(6)、**retrying**(5)、**in_prog
 
 ### lims
 
-completed(8)、**pending**(5)、**received**(4)、testing(4)、**cancelled**(3)、**in_progress**(3)、normal(3)、success(2)、**calibration**(2)、maintenance(2)、disabled(2)、calibrated(2)、**destroyed**(2)、**pass**(1)、**parsed**(1)、**parse_failed**(1)、**collected**(1)、active(1)、**healthy**(1)、sample_received(1)、evaluated(1)、**approved**(1)、draft(1)、assigned(1)、unused(1)、**registered**(1)、**stored**(1)、**retrieved**(1)、**disposed**(1)
+completed(8)、testing(5)、**pending**(5)、**received**(4)、**cancelled**(3)、**in_progress**(3)、normal(3)、success(2)、**calibration**(2)、maintenance(2)、disabled(2)、calibrated(2)、sample_received(2)、evaluated(2)、**destroyed**(2)、**pass**(1)、**parsed**(1)、**parse_failed**(1)、**collected**(1)、active(1)、**healthy**(1)、planning(1)、**approved**(1)、draft(1)、assigned(1)、unused(1)、**registered**(1)、**stored**(1)、**retrieved**(1)、**disposed**(1)
 
 ### master-data
 
