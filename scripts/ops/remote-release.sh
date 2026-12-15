@@ -17,6 +17,10 @@
 #     --size N  客户端声明的字节数（可选，用于落盘前预检）；服务端另有流式硬上限，
 #               即使客户端不声明也不会写超。容量策略见 REMOTE_RELEASE_MAX_BYTES /
 #               REMOTE_RELEASE_RESERVE_BYTES（默认单包 2GiB、卷上保留 1GiB）。
+#               未声明 --size（或声明 0）时，流式上限取 min(单包上限, 可用-保留)，
+#               避免卷上只剩“保留+少量空间”时把预留余量吃穿。
+#     并发上传由独立的 releases/.upload.lock 串行化（复用 release-lock.sh 的陈旧回收），
+#               使“余量检查→落盘”相对其它上传原子；上传不占用 install 的全局发布锁。
 #   install --pkg <pkg.tar.gz> [--dry-run]  安装 releases/ 下已上传的包
 #
 # 日志：logs/remote-release.log（时间/来源 IP/命令/结果）。
@@ -37,7 +41,19 @@ INSTALL="$REPO/scripts/release/install-release.sh"
 MAX_BYTES="${REMOTE_RELEASE_MAX_BYTES:-$((2*1024*1024*1024))}"
 RESERVE_BYTES="${REMOTE_RELEASE_RESERVE_BYTES:-$((1*1024*1024*1024))}"
 
+# 上传串行锁（独立于 install 的 ~/.topems-release.lock，避免长上传阻塞安装）。
+UPLOAD_LOCK_DIR="$RELEASES/.upload.lock"
+
 mkdir -p "$(dirname "$LOG")" "$RELEASES"
+
+# sha256：macOS 用 shasum，Linux 通常是 sha256sum；输出统一为 <hash>  <file>。
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  else
+    shasum -a 256 "$1" | awk '{print $1}'
+  fi
+}
 
 RAW_CMD="${SSH_ORIGINAL_COMMAND:-$*}"
 
@@ -138,55 +154,102 @@ case "$SUB" in
     [ -n "$NAME" ] || die "upload 需要 --name"
     valid_name "$NAME" || die "非法包名: $NAME"
     if [ -n "$SHA" ]; then valid_sha "$SHA" || die "sha256 必须是 64 位十六进制"; fi
+    [[ "$MAX_BYTES" =~ ^[0-9]+$ && "$RESERVE_BYTES" =~ ^[0-9]+$ ]] \
+      || die "容量配置非法：MAX_BYTES=$MAX_BYTES RESERVE_BYTES=$RESERVE_BYTES（须为非负整数）"
+
+    # 串行化并发上传：把“余量检查→落盘”相对其它 upload 原子化，避免两个 2GiB
+    # 流各自通过预检后合计写穿数据卷。锁复用 release-lock.sh（含陈旧回收），
+    # 独立目录不与 install 的全局发布锁互斥。
+    if ! TOPEMS_RELEASE_LOCK_DIR="$UPLOAD_LOCK_DIR" \
+        bash "$LOCK" acquire "upload $NAME" --pid "$$" >/dev/null; then
+      die "另一个上传正在进行（upload 锁忙），请稍后重试: $NAME"
+    fi
+    tmp=""
+    cleanup_upload() {
+      [ -n "$tmp" ] && rm -f "$tmp"
+      TOPEMS_RELEASE_LOCK_DIR="$UPLOAD_LOCK_DIR" \
+        bash "$LOCK" release --pid "$$" >/dev/null 2>&1 || true
+    }
+    trap cleanup_upload EXIT
 
     # 磁盘余量预检：releases/ 与生产库 dump/日志同卷，余量不足直接拒绝。
-    AVAIL_BYTES=$(df -Pk "$RELEASES" | awk 'NR==2{print $4*1024}')
-    [ -n "$AVAIL_BYTES" ] || die "无法读取 releases 所在卷剩余空间"
-    if [ "$AVAIL_BYTES" -lt "$RESERVE_BYTES" ]; then
-      die "磁盘剩余 ${AVAIL_BYTES}B 低于保留余量 ${RESERVE_BYTES}B，拒绝上传"
+    # df 报错时其 stderr 已丢弃，这里必须先校验是纯数字，避免杂讯进入算术比较。
+    # pipefail 下 df 失败会让整条管道非零，必须用 || 兜底成空串，否则 set -e 会在
+    # 下面的数值守卫之前静默退出（无审计、无友好话术）。
+    AVAIL_BYTES=$(df -Pk "$RELEASES" 2>/dev/null | awk 'NR==2{print $4*1024}') || AVAIL_BYTES=""
+    if [[ ! "$AVAIL_BYTES" =~ ^[0-9]+$ ]]; then
+      log 2 "upload df-failed name=$NAME avail='${AVAIL_BYTES}'"
+      die "无法读取 releases 所在卷剩余空间（df 失败），拒绝上传: $NAME"
+    fi
+    USABLE_BYTES=$(( AVAIL_BYTES - RESERVE_BYTES ))
+    if [ "$USABLE_BYTES" -le 0 ]; then
+      die "磁盘可用 ${AVAIL_BYTES}B 扣除保留 ${RESERVE_BYTES}B 后为 0，拒绝上传: $NAME"
     fi
 
-    # 单包上限：客户端声明了 --size 则先按声明预检；无论是否声明，流式写入都有硬上限。
-    EFFECTIVE_MAX="$MAX_BYTES"
+    # --size 归一化：显式 0 视为“未声明”。空包由落盘后的 GOT=0 检查拒绝，
+    # 避免 stat 双回退失败（客户端传 0）或显式 --size 0 把流式上限压成 0B、
+    # 导致任何包都被误判为“超过上限 0B”。
     if [ -n "$SIZE" ]; then
       [[ "$SIZE" =~ ^[0-9]+$ ]] || die "--size 必须是非负整数（字节）"
-      [ "$SIZE" -le "$MAX_BYTES" ] || die "包大小 ${SIZE}B 超过单包上限 ${MAX_BYTES}B"
-      if [ "$SIZE" -gt $(( AVAIL_BYTES - RESERVE_BYTES )) ]; then
-        die "磁盘空间不足：声明 ${SIZE}B，可用 ${AVAIL_BYTES}B，需保留 ${RESERVE_BYTES}B"
+      if [ "$SIZE" -eq 0 ]; then
+        SIZE=""
+      else
+        [ "$SIZE" -le "$MAX_BYTES" ] || die "包大小 ${SIZE}B 超过单包上限 ${MAX_BYTES}B"
+        [ "$SIZE" -le "$USABLE_BYTES" ] \
+          || die "磁盘空间不足：声明 ${SIZE}B，可用 ${AVAIL_BYTES}B，需保留 ${RESERVE_BYTES}B"
       fi
+    fi
+
+    # 流式硬上限：声明了 --size 用声明值（已过预检）；未声明时取
+    # min(单包上限, 可用-保留)，使卷上只剩“保留+少量空间”时也不会把预留吃穿。
+    if [ -n "$SIZE" ]; then
       EFFECTIVE_MAX="$SIZE"
+    elif [ "$USABLE_BYTES" -lt "$MAX_BYTES" ]; then
+      EFFECTIVE_MAX="$USABLE_BYTES"
+    else
+      EFFECTIVE_MAX="$MAX_BYTES"
     fi
 
     dest="$RELEASES/$NAME"
     tmp="$RELEASES/.upload-$$.$(date +%s).tmp"
-    trap 'rm -f "$tmp"' EXIT
     # stdin 落盘（二进制安全）。最多写 EFFECTIVE_MAX+1 字节，超出即丢弃并拒绝，
-    # 不依赖客户端是否诚实声明 --size。
+    # 不依赖客户端是否诚实声明 --size。磁盘满等写失败不能靠 set -e 静默退出：
+    # 显式记一条审计行（来源 IP/包名/声明大小/上限），再走 die。
     CAP=$(( EFFECTIVE_MAX + 1 ))
-    head -c "$CAP" > "$tmp"
-    GOT=$(stat -f %z "$tmp" 2>/dev/null || stat -c %s "$tmp" 2>/dev/null || echo 0)
-    if [ "$GOT" -gt "$EFFECTIVE_MAX" ]; then
-      rm -f "$tmp"
-      die "上传超过大小上限 ${EFFECTIVE_MAX}B（已接收 ${GOT}B），已丢弃"
+    if ! head -c "$CAP" > "$tmp"; then
+      log 2 "upload write-failed name=$NAME size_decl=${SIZE:-auto} cap=$CAP avail=$AVAIL_BYTES"
+      rm -f "$tmp"; tmp=""
+      die "落盘失败（可能磁盘已满或连接中断），已中止: $NAME"
     fi
-    [ "$GOT" -gt 0 ] || die "上传内容为空"
+    GOT=$(stat -f %z "$tmp" 2>/dev/null || stat -c %s "$tmp" 2>/dev/null || true)
+    if [[ ! "$GOT" =~ ^[0-9]+$ ]]; then
+      log 2 "upload stat-failed name=$NAME"
+      rm -f "$tmp"; tmp=""
+      die "无法读取已写入字节数（stat 失败），已丢弃: $NAME"
+    fi
+    if [ "$GOT" -gt "$EFFECTIVE_MAX" ]; then
+      rm -f "$tmp"; tmp=""
+      die "上传超过大小上限 ${EFFECTIVE_MAX}B（已接收 ${GOT}B），已丢弃: $NAME"
+    fi
+    [ "$GOT" -gt 0 ] || { rm -f "$tmp"; tmp=""; die "上传内容为空: $NAME"; }
     if [ -n "$SHA" ]; then
-      actual="$(shasum -a 256 "$tmp" | awk '{print $1}')"
+      actual="$(sha256_of "$tmp")"
       if [ "$actual" != "$SHA" ]; then
-        rm -f "$tmp"
-        die "sha256 不匹配：期望 $SHA 实际 $actual"
+        rm -f "$tmp"; tmp=""
+        die "sha256 不匹配：期望 $SHA 实际 $actual: $NAME"
       fi
     fi
     mv -f "$tmp" "$dest"
-    trap - EXIT
-    # 同步写入 .sha256（若客户端未提供则按实际计算），供 install-release 校验
+    tmp=""
+    # 同步写入 .sha256（若客户端未提供则按实际计算），供 install-release 校验。
+    # 锁持有到侧车写完，避免并发 install 读到“有包无 sha”的瞬间；EXIT trap 负责释放。
     if [ -n "$SHA" ]; then
       printf '%s  %s\n' "$SHA" "$NAME" > "$dest.sha256"
     else
-      shasum -a 256 "$dest" | awk -v n="$NAME" '{print $1"  "n}' > "$dest.sha256"
+      sha256_of "$dest" | awk -v n="$NAME" '{print $1"  "n}' > "$dest.sha256"
     fi
     echo "uploaded: $dest ($(du -h "$dest" | cut -f1))"
-    log 0 "upload $NAME sha=${SHA:-auto}"
+    log 0 "upload $NAME bytes=$GOT sha=${SHA:-auto}"
     exit 0
     ;;
 

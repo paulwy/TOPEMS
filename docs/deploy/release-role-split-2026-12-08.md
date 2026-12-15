@@ -235,3 +235,37 @@ scp 两个文件 → topems-prod:~/topems/releases/
 覆盖内容：nullable 20 条读侧 COALESCE 兜底（#628）、破坏性 SQL 基线（#630）、deps 升级 unzipper 0.12.4 / dompurify 3.5.0（#631）、master-data 注解对齐（#638）、spec-legacy 回退（#647）。
 
 复查：`server.err` 里 `axum-prometheus SetRecorderError` 的 panic 属 12-07 12:23 历史日志（mtime 未变），本次 `server.out` 启动后只有常规 INFO；生产同时观察到一条他人会话拉起的 `cargo run openapi-gen` 进程，与本发布无关。
+
+## 14. 受限发布通道容量、并发与审计（2026-12-15，#1824）
+
+`scripts/ops/remote-release.sh`（xingzhai 服务端，forced-command）与
+`scripts/ops/air-release.sh`（air 客户端）的上传防护口径：
+
+- **单包上限**：`REMOTE_RELEASE_MAX_BYTES`，默认 `2GiB`（`2*1024^3`）。
+- **卷保留余量**：`REMOTE_RELEASE_RESERVE_BYTES`，默认 `1GiB`。`releases/` 与
+  生产库 dump/日志同卷，可用空间扣除保留后不足即拒绝上传。
+- **未声明大小也有硬上限**：客户端不传 `--size`（或 `stat` 失败、显式传 `0`）时，
+  服务端流式写入上限取 `min(MAX_BYTES, 可用-保留)`，不会把预留余量吃穿；空包由
+  落盘后的字节数检查拒绝。客户端 `stat` 取不到大小时应省略 `--size`，不要传 `0`。
+- **并发串行**：上传经独立锁 `releases/.upload.lock`（复用 `release-lock.sh`，
+  含 60 分钟陈旧锁回收）串行化，使“余量检查→落盘”相对其它上传原子；该锁不与
+  install 的 `~/.topems-release.lock` 互斥，长上传不会阻塞安装。
+- **审计**：拒绝（超限/空包/sha 不符/非法包名/空间不足/df 失败/写盘失败）均写
+  `logs/remote-release.log`，含时间、来源 IP（`SSH_CLIENT`）、原始命令与原因；
+  成功上传记录实际字节数与 sha 来源。
+- **客户端报错现象**：服务端在落盘前拒绝时会提前关闭 stdin，`cat | ssh` 常先以
+  非零（ssh 255 / cat SIGPIPE 141）退出，操作者可能只看到 ssh 报错；服务端的
+  拒绝文案经 ssh stderr 透传，需往上翻日志。`--size` 预检让绝大多数拒绝发生在
+  传输字节之前。
+
+调整方式（在 xingzhai 生产的 launchd/部署环境中设置，勿写入仓库）：
+
+```bash
+# 例如把单包上限调到 4GiB、保留 2GiB（需同时确认卷容量与 dump 增长）
+REMOTE_RELEASE_MAX_BYTES=$((4*1024*1024*1024)) \
+REMOTE_RELEASE_RESERVE_BYTES=$((2*1024*1024*1024))
+```
+
+> 注意：保留余量只防“上传瞬间写满”，不替代 dump/日志的容量治理；并发上传被
+> 串行化后，上传期间 dump 暴涨仍可能在写入过程中逼近卷满，此时 `head` 写失败会
+> 被显式记录并中止（临时文件清理），不会留下半截包被安装。

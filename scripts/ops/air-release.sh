@@ -69,9 +69,26 @@ if [ "$DRY" -eq 1 ]; then
   exit 0
 fi
 
-PKG_SIZE=$(stat -f %z "$PKG" 2>/dev/null || stat -c %s "$PKG" 2>/dev/null || echo 0)
-echo "==> 上传 ${NAME} (${PKG_SIZE}B) 到 ${HOST}"
-cat "$PKG" | ssh -o BatchMode=yes "$HOST" upload --name "$NAME" --sha256 "$SHA" --size "$PKG_SIZE"
+# 取不到大小（stat 双回退都失败，如未知平台/路径异常）时不要传 --size 0：
+# 服务端会把显式 0 当成“上限 0B”而拒绝一切上传。改为省略 --size，由服务端
+# 按 min(单包上限, 可用-保留) 流式兜底；空包仍会被服务端 GOT=0 检查拒绝。
+PKG_SIZE=""
+if command -v stat >/dev/null 2>&1; then
+  PKG_SIZE=$(stat -f %z "$PKG" 2>/dev/null || stat -c %s "$PKG" 2>/dev/null || true)
+fi
+[[ "$PKG_SIZE" =~ ^[0-9]+$ ]] || PKG_SIZE=""
+
+UPLOAD_ARGS=(upload --name "$NAME" --sha256 "$SHA")
+if [ -n "$PKG_SIZE" ]; then
+  UPLOAD_ARGS+=(--size "$PKG_SIZE")
+fi
+echo "==> 上传 ${NAME} (${PKG_SIZE:-unknown}B) 到 ${HOST}"
+# 注意：服务端在落盘前预检失败（超限/空间不足/sha 不符）会提前关闭 stdin，
+# 此时本地 cat 常先收到 SIGPIPE、整条管道以非零（常见 ssh 255 / cat 141）退出，
+# 操作者看到的可能是 ssh 报错而非服务端的“超过上限”文案。服务端 stderr 会经 ssh
+# 透传，先往上翻日志；--size 预检能让绝大多数拒绝发生在传字节之前。
+# 本脚本 set -o pipefail，管道非零会如实中止，不要为了“退出码好看”改成吞掉 cat 状态。
+cat "$PKG" | ssh -o BatchMode=yes "$HOST" "${UPLOAD_ARGS[@]}"
 
 if [ "$UPLOAD_ONLY" -eq 1 ]; then
   echo "上传完成（--upload-only，未安装）"
