@@ -1142,6 +1142,30 @@ pub async fn get_run_steps(
     }
 }
 
+const DEFAULT_LOG_PAGE_SIZE: i64 = 200;
+const MAX_LOG_PAGE_SIZE: i64 = 1000;
+
+/// 整段日志文本按行分页。
+///
+/// 运行日志在库里是单个 `logs` 文本字段，没有「日志条目」表；此前 handler 把整段
+/// 一次性返回（并恒称 `truncated: false`），长任务日志会把响应撑到几 MB。
+fn paginate_lines(text: &str, page: i64, page_size: i64) -> (Vec<String>, usize, bool) {
+    let all: Vec<&str> = text.lines().collect();
+    let total = all.len();
+    let page = page.max(1);
+    let page_size = page_size.clamp(1, MAX_LOG_PAGE_SIZE);
+    let start = usize::try_from((page - 1).saturating_mul(page_size)).unwrap_or(usize::MAX);
+    let take = usize::try_from(page_size).unwrap_or(usize::MAX);
+    let lines: Vec<String> = all
+        .iter()
+        .skip(start)
+        .take(take)
+        .map(|l| (*l).to_string())
+        .collect();
+    let truncated = start.saturating_add(lines.len()) < total;
+    (lines, total, truncated)
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["system:automation:read"])),
@@ -1156,7 +1180,7 @@ pub async fn get_run_logs(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-    Query(_params): Query<RunLogQueryParams>,
+    Query(params): Query<RunLogQueryParams>,
 ) -> ApiResponse<Value> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1177,16 +1201,35 @@ pub async fn get_run_logs(
             .fetch_one(&mut rls_scope)
             .await;
 
+    let page = params.page.unwrap_or(1).max(1);
+    let page_size = params
+        .page_size
+        .or(params.page_size_alt)
+        .unwrap_or(DEFAULT_LOG_PAGE_SIZE)
+        .clamp(1, MAX_LOG_PAGE_SIZE);
+
     match logs {
         Ok(Some(l)) => {
-            let lines: Vec<&str> = l.lines().collect();
+            let (lines, total, truncated) = paginate_lines(&l, page, page_size);
             ApiResponse::success(
-                serde_json::json!({"lines": lines, "total": lines.len(), "truncated": false}),
+                serde_json::json!({
+                    "lines": lines,
+                    "total": total,
+                    "truncated": truncated,
+                    "page": page,
+                    "page_size": page_size
+                }),
                 "查询成功",
             )
         }
         Ok(None) => ApiResponse::success(
-            serde_json::json!({"lines": [], "total": 0, "truncated": false}),
+            serde_json::json!({
+                "lines": [],
+                "total": 0,
+                "truncated": false,
+                "page": page,
+                "page_size": page_size
+            }),
             "查询成功",
         ),
         Err(e) => {
@@ -2201,5 +2244,75 @@ pub async fn sync_from_rule(
                 ApiResponse::from(TopemsError::Internal("同步失败".to_string()))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod run_log_paging_tests {
+    use super::{paginate_lines, MAX_LOG_PAGE_SIZE};
+
+    const TEN_LINES: &str = "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10";
+
+    #[test]
+    fn first_page_is_truncated_when_more_lines_remain() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, 1, 4);
+        assert_eq!(lines, vec!["l1", "l2", "l3", "l4"]);
+        assert_eq!(total, 10);
+        assert!(truncated);
+    }
+
+    #[test]
+    fn middle_page_slices_correctly() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, 2, 4);
+        assert_eq!(lines, vec!["l5", "l6", "l7", "l8"]);
+        assert_eq!(total, 10);
+        assert!(truncated);
+    }
+
+    #[test]
+    fn last_page_is_not_truncated() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, 3, 4);
+        assert_eq!(lines, vec!["l9", "l10"]);
+        assert_eq!(total, 10);
+        assert!(!truncated);
+    }
+
+    #[test]
+    fn page_beyond_end_yields_empty_but_keeps_total() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, 9, 4);
+        assert!(lines.is_empty());
+        assert_eq!(total, 10);
+        assert!(!truncated);
+    }
+
+    #[test]
+    fn page_size_is_clamped_to_max() {
+        let big: String = (0..1200).map(|i| format!("x{i}\n")).collect();
+        let (lines, total, truncated) = paginate_lines(&big, 1, i64::MAX);
+        assert_eq!(i64::try_from(lines.len()).unwrap_or(-1), MAX_LOG_PAGE_SIZE);
+        assert_eq!(total, 1200);
+        assert!(truncated);
+    }
+
+    #[test]
+    fn zero_page_falls_back_to_first() {
+        let (lines, _, _) = paginate_lines(TEN_LINES, 0, 4);
+        assert_eq!(lines, vec!["l1", "l2", "l3", "l4"]);
+    }
+
+    #[test]
+    fn huge_page_does_not_overflow() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, i64::MAX, i64::MAX);
+        assert!(lines.is_empty());
+        assert_eq!(total, 10);
+        assert!(!truncated);
+    }
+
+    #[test]
+    fn empty_text_has_no_lines() {
+        let (lines, total, truncated) = paginate_lines("", 1, 10);
+        assert!(lines.is_empty());
+        assert_eq!(total, 0);
+        assert!(!truncated);
     }
 }

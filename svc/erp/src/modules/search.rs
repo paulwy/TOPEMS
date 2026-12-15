@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
-use topems_shared_core::response::ApiResponse;
+use topems_shared_core::{response::ApiResponse, TopemsError};
 
 use super::ApiState;
 
@@ -105,7 +105,7 @@ async fn global_search(
     // 用系统通道放行，不在此处伪造租户。
     // 注：老注释提到的 erp.core_erp_materials 只是 20260725 建表遗留的空壳
     // （prod 0 行、字段仅 id+deleted_at、无入向外键），DROP 待迁移窗口。
-    let material_results: Vec<SearchResult> = sqlx::query(only_own_schema_query!(
+    let material_results: Vec<SearchResult> = match sqlx::query(only_own_schema_query!(
         "erp",
         r#"
         SELECT id, name as title, code as description, 'material' as module,
@@ -127,13 +127,16 @@ async fn global_search(
     })
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "material_results 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("material_results 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("material_results 查询失败".to_string()));
+        }
+    };
     results.extend(material_results);
 
-    let customer_results: Vec<SearchResult> = sqlx::query(only_own_schema_query!(
+    let customer_results: Vec<SearchResult> = match sqlx::query(only_own_schema_query!(
         "erp",
         r#"
         SELECT id, name as title,
@@ -163,15 +166,20 @@ async fn global_search(
     })
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "customer_results 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("customer_results 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "customer_results 查询失败".to_string(),
+            ));
+        }
+    };
     results.extend(customer_results);
 
     // 供应商：直读主数据权威表 master_data.mdm_suppliers（scm/srm 已汇入，表内已去重，
     // 含 supplier_no+tenant_id 唯一约束）。RLS 按 app.tenant_id 自动隔离。
-    let supplier_results: Vec<SearchResult> = sqlx::query(only_own_schema_query!(
+    let supplier_results: Vec<SearchResult> = match sqlx::query(only_own_schema_query!(
         "erp",
         r#"
         SELECT id, name as title,
@@ -202,10 +210,15 @@ async fn global_search(
     })
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "supplier_results 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("supplier_results 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "supplier_results 查询失败".to_string(),
+            ));
+        }
+    };
     results.extend(supplier_results);
 
     results.sort_by(|a, b| a.title.cmp(&b.title));

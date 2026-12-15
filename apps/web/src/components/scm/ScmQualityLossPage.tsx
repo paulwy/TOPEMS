@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { formatMoney } from '@/utils/format';
+import { formatMoney, formatQuantity } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -24,9 +24,13 @@ import { useTranslation } from 'react-i18next';
 import { scmApi } from '@/api/scm';
 import type { QualityLossOverview } from '@/api/scm/qualityLoss';
 
-const num = (v: number) => v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
+const num = (v: number) => formatQuantity(v);
 
-const pct = (v: number | null) => (v == null ? '-' : `${(v * 100).toFixed(1)}%`);
+const pct = (v: number | null) => {
+  if (v == null) return '-';
+  const normalized = Object.is(v, -0) ? 0 : v;
+  return `${(normalized * 100).toFixed(1)}%`;
+};
 
 const WINDOWS = [30, 90, 180, 365];
 
