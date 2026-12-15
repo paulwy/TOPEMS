@@ -423,5 +423,24 @@
   "workflow.workflow_monitor_page.k21": "Force complete failed",
   "workflow.workflow_monitor_page.k22": "Confirm force complete",
   "workflow.workflow_monitor_page.k23": "Force completed from monitor console",
-  "workflow.workflow_monitor_page.k24": "The workflow will jump to the end state and remaining tasks are skipped. This cannot be undone."
+  "workflow.workflow_monitor_page.k24": "The workflow will jump to the end state and remaining tasks are skipped. This cannot be undone.",
+
+  "settings_page": {
+    "saveSuccessTitle": "Settings saved",
+    "saveSuccessMessage": "Workflow configuration has been written to the server",
+    "saveConfirmTitle": "Save settings",
+    "saveConfirmMessage": "Save the current workflow configuration? Changes apply to newly started workflows",
+    "saveFailedTitle": "Save failed",
+    "saveFailedMessage": "Settings were not written. Check your network and try again",
+    "resetConfirmTitle": "Restore defaults",
+    "resetConfirmMessage": "All six groups will be reset to defaults. They take effect only after you save",
+    "resetDoneTitle": "Defaults restored",
+    "resetDoneMessage": "Click Save to write them to the server",
+    "unsavedHint": "You have unsaved changes",
+    "resetButton": "Restore defaults",
+    "saveButton": "Save settings",
+    "saving": "Saving…",
+    "loadFailed": "Failed to load workflow settings; defaults are shown. Saving is disabled to avoid overwriting the server configuration.",
+    "retry": "Retry"
+  }
 }

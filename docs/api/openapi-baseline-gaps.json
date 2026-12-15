@@ -824,6 +824,12 @@
       },
       {
         "method": "POST",
+        "path": "/api/internal/pdm/ownership/check",
+        "class": "internal-only",
+        "reason": "内部服务间接口（internal 面，X-Internal-Token 认证），供 QMS 写入前校验 product_id / process_id 归属，不对外发布"
+      },
+      {
+        "method": "POST",
         "path": "/api/portal/graphql",
         "class": "graphql",
         "reason": "GraphQL 端点，契约由 schema 描述，不在 OpenAPI 范围"

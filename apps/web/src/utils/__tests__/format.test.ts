@@ -3,6 +3,8 @@ import {
   formatDate,
   formatDateTime,
   formatNumber,
+  formatQuantity,
+  formatMoney,
   formatCurrency,
   formatDuration,
   formatRelativeTime,
@@ -142,6 +144,12 @@ describe('formatNumber', () => {
 
   it('should handle zero', () => {
     expect(formatNumber(0)).toBe('0.00');
+  });
+
+  it('should normalize negative zero', () => {
+    expect(formatNumber(-0)).toBe('0.00');
+    expect(formatQuantity(-0)).toBe('0');
+    expect(formatMoney(-0)).toBe('¥0.00');
   });
 
   it('should format with custom decimals (rounded)', () => {

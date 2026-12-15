@@ -7,6 +7,7 @@ import { rfmApi } from '@/api/crm';
 import type { RfmConfig, RfmRecord, RfmSegment, SegmentStats } from '@/api/crm';
 import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
+import { getRfmSegmentLabel } from './rfmSegmentLabels';
 import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
 import type {
   StatCard,
@@ -232,7 +233,7 @@ const CrmRfmPage: React.FC = () => {
         data: segments.map((s) => ({
           segment: (
             <Chip
-              label={s.label}
+              label={getRfmSegmentLabel(t, s.segment, s.label)}
               size='small'
               sx={{
                 bgcolor: `${segmentColors[s.segment]}20`,
@@ -261,7 +262,7 @@ const CrmRfmPage: React.FC = () => {
           rfm_score: r.rfm_score.toFixed(2),
           segment: (
             <Chip
-              label={r.segment}
+              label={getRfmSegmentLabel(t, r.segment)}
               size='small'
               variant='outlined'
               sx={{

@@ -920,18 +920,29 @@ export interface AuditLogPaginationParams extends PaginationParams {
   end_date?: string;
 }
 
+/** GET /wms/inventory/statistics 响应（键名与后端 `get_inventory_statistics` 一一对应） */
 export interface InventoryStatistics {
-  total_quantity: number;
-  total_value: number;
-  totalitems: number;
+  /** 库存行数 */
+  total_items: number;
+  /** 物料去重数量 */
   total_sku_count: number;
   warehouse_count: number;
   location_count: number;
-  low_stockitems: number;
-  out_of_stockitems: number;
-  over_stockitems?: number;
-  average_turnover_days?: number;
-  turnover_rate?: number;
+  total_quantity: number;
+  total_available: number;
+  total_reserved: number;
+  total_value: number;
+  /** 0 < quantity <= min_quantity，不含缺货 */
+  low_stock_count: number;
+  /** quantity <= 0 */
+  out_of_stock_count: number;
+  /** quantity > max_quantity */
+  over_stock_count: number;
+  /** 近 12 个月出库量 / 期间平均库存量，年化次数 */
+  turnover_rate: number;
+  /** 365 / turnover_rate，无可算数据时为 0 */
+  average_turnover_days: number;
+  warehouse_id?: string | null;
 }
 
 export interface ABCAnalysisItem {

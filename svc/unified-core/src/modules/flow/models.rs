@@ -77,7 +77,13 @@ pub struct WorkflowInstance {
 pub struct CreateInstanceRequest {
     pub workflow_id: Uuid,
     pub title: String,
+    /// 跨服务调用方可能只给 `workflow_id/title/variables`：缺省时回落到 `claims.sub`。
+    #[serde(default)]
     pub initiator_id: Option<Uuid>,
+    /// 调用方显式声明的归属租户：服务令牌不带租户，跨服务发起必须靠这一项落到租户上。
+    /// 与 `claims.tenant_id` 冲突时拒绝（见 `instance::create_instance`）。
+    #[serde(default)]
+    pub tenant_id: Option<Uuid>,
     pub variables: Option<serde_json::Value>,
 }
 
@@ -527,12 +533,26 @@ mod tests {
             workflow_id: Uuid::new_v4(),
             title: "测试实例".to_string(),
             initiator_id: Some(Uuid::new_v4()),
+            tenant_id: Some(Uuid::new_v4()),
             variables: Some(serde_json::json!({"key": "value"})),
         };
         let json =
             serde_json::to_string(&req).unwrap_or_else(|e| panic!("serde serialize failed: {e}"));
         let de: CreateInstanceRequest = serde_json::from_str(&json).unwrap();
         assert_eq!(de.title, "测试实例");
+        assert_eq!(de.tenant_id, req.tenant_id);
+    }
+
+    /// 跨服务调用方（`shared-service-client::CreateInstanceRequest`）只发
+    /// `workflow_id/title/variables`。这两个字段必须能给缺省值，否则整条审批发起链
+    /// 会因缺字段被 axum 拒成 422（历史上正是如此：发起失败只留一条 warn）。
+    #[test]
+    fn test_create_instance_request_accepts_minimal_service_payload() {
+        let json = r#"{"workflow_id":"00000000-0000-0000-0000-000000000001",
+                       "title":"质量问题审批 - x","variables":null}"#;
+        let de: CreateInstanceRequest = serde_json::from_str(json).unwrap();
+        assert!(de.initiator_id.is_none());
+        assert!(de.tenant_id.is_none());
     }
 
     #[test]

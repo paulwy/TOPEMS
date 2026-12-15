@@ -60,7 +60,7 @@ pub async fn list_installed_plugins(
             );
         }
     };
-    let plugins: Vec<PluginWithRuntimeStatus> = sqlx::query_as(
+    let plugins: Vec<PluginWithRuntimeStatus> = match sqlx::query_as(
         r#"
         SELECT p.id, p.code, CASE WHEN $1 = 'en' THEN COALESCE(p.name_en, p.name) ELSE p.name END AS name, p.description, p.version, p.plugin_type,
                p.is_published, p.category,
@@ -74,10 +74,16 @@ pub async fn list_installed_plugins(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "plugins 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("plugins 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load plugins",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
@@ -612,7 +618,7 @@ pub async fn list_tenant_installed_plugins(
             );
         }
     };
-    let plugins: Vec<TenantPluginWithRuntimeStatus> = sqlx::query_as(
+    let plugins: Vec<TenantPluginWithRuntimeStatus> = match sqlx::query_as(
         r#"
         SELECT tp.id, tp.tenant_id, tp.plugin_id, tp.installed_version, tp.is_active,
                tp.license_type, tp.license_expires_at, tp.activated_at, tp.last_used_at,
@@ -631,10 +637,16 @@ pub async fn list_tenant_installed_plugins(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "plugins 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("plugins 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load plugins",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
