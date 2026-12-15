@@ -10,10 +10,10 @@
 #   配置；其中 QNAP_PASS 只在一次性导入钥匙串时使用：
 #       scripts/ops/qnap-mount.sh --install-keychain
 #   导入成功后可从 .secrets/qnap.env 删除 QNAP_PASS。
-#   导入时会用 -T 授权所有可能读取该条目的进程（mount_smbfs、security、
-#   NetAuthSysAgent、security_authtrampoline；仅授权本机实际存在的路径），否则
-#   launchd 无人值守挂载会被钥匙串 ACL 弹窗拦住。-w 传口令仅在该次导入的 argv
-#   短暂可见，详见函数注释。改完必须用 launchctl kickstart 真实触发并核对 state。
+#   导入时默认用 -T 授权可无头写入的 mount_smbfs/security；NetAuthSysAgent 需
+#   交互授权（--with-netauth），security_authtrampoline 因 setuid 无法作为 -T 目标。
+#   最稳妥是先在终端交互挂载一次让系统自动授权。-w 传口令仅在该次导入 argv 短暂
+#   可见，详见函数注释。改完用 launchctl kickstart 真实触发并核对 state。
 #
 # 状态：ops/qnap-mount.state；实际挂载点：ops/qnap-mount.root
 # 设计与 tc-mount.sh 一致：ping 可达性、SMB 内核态挂起限时探测、死挂载强制卸载。
@@ -95,15 +95,26 @@ MP="${QNAP_MOUNT:-$MP}"
 # 做猜测；-T 授权与实际挂载调用都用同一个变量（回应 hbtykj 阻断 1）。
 MOUNT_SMBFS_BIN="$(command -v mount_smbfs 2>/dev/null || echo /sbin/mount_smbfs)"
 
-# 钥匙串条目的潜在读取者：macOS 上 SMB 口令可能由 mount_smbfs 自身、security，
-# 或 NetAuthSysAgent / security_authtrampoline 读取。只把本机实际存在的可执行
-# 路径加入 -T，避免对不存在路径授权（回应 hbtykj 阻断 2）。
-KEYCHAIN_READERS=()
-for _cand in "$MOUNT_SMBFS_BIN" /usr/bin/security \
+# 钥匙串读取者（2026-12-16 在生产机实测，回应 hbtykj 阻断 2）：
+#   - /sbin/mount_smbfs 与 /usr/bin/security 可在无头（launchd/非交互）会话里用
+#     `security add-internet-password -T` 正常授权；
+#   - NetAuthSysAgent 加入 -T 会触发登录钥匙串授权框（SecKeychainItemSetAccess:
+#     User canceled），无头会话无法点“允许”，因此只在显式 --with-netauth 且在
+#     交互终端时尝试；
+#   - /usr/libexec/security_authtrampoline 是 setuid root，
+#     SecTrustedApplicationCreateFromPath 直接 Permission denied，无法作为 -T 目标，
+#     强行加入会让整条 add 失败，故不纳入。
+# 最稳妥的仍是先在终端交互挂载一次，由系统为“实际读取者”自动建条目并授权；
+# --install-keychain 默认只做“不删除旧条目”的更新/新建，删除重建需显式 --rebuild。
+KEYCHAIN_READERS_SAFE=()
+for _cand in "$MOUNT_SMBFS_BIN" /usr/bin/security; do
+  [ -x "$_cand" ] && KEYCHAIN_READERS_SAFE+=(-T "$_cand")
+done
+KEYCHAIN_READERS_NETAUTH=()
+for _cand in \
   /System/Library/CoreServices/NetAuthAgent.app/Contents/MacOS/NetAuthSysAgent \
-  /System/Library/Extensions/smbfs.kext/Contents/Resources/NetAuthSysAgent \
-  /usr/libexec/security_authtrampoline; do
-  if [ -x "$_cand" ]; then KEYCHAIN_READERS+=(-T "$_cand"); fi
+  /System/Library/Extensions/smbfs.kext/Contents/Resources/NetAuthSysAgent; do
+  [ -x "$_cand" ] && KEYCHAIN_READERS_NETAUTH+=(-T "$_cand")
 done
 unset _cand
 
@@ -116,17 +127,21 @@ unset _cand
 #   （mount_smbfs //share@host/home /tmp/x），由系统把 SMB 口令写入钥匙串并授权，
 #   本命令仅用于已存在条目的更新。
 #
-# ACL（回应 hbtykj 阻断 2）：security add-internet-password 默认只授权创建它的
-# security 二进制；真正读取 SMB 口令的可能是 mount_smbfs / NetAuthSysAgent /
-# security_authtrampoline，launchd 无人值守读取时会弹授权框并失败。这里把本机
-# 实际存在的读取者全部 -T 授权（见 KEYCHAIN_READERS）。
-#
-# 写入顺序（回应 hbtykj 建议 4：先 delete 再 add 失败会毁掉原本可用的条目）：
-#   1) 优先 -U 原地更新（不删除旧条目，失败也不影响既有凭据）；
-#   2) -U 失败（如条目属性不匹配）才 delete 后 add，并对 add 做一次重试；
-#   3) 若 delete 后 add 仍失败，写 keychain-install-failed 状态并返回非零，
-#      旧条目虽已删除，但 QNAP_PASS 仍在 .secrets/qnap.env，可立即重跑本命令恢复。
+# ACL 与写入顺序（回应 hbtykj 阻断 2、建议 4；2026-12-16 实测修正）：
+#   - 默认只 -T 无头可授权的 mount_smbfs/security；NetAuthSysAgent 需交互授权，
+#     仅 --with-netauth 时加入；security_authtrampoline 无法作为 -T 目标（见上）。
+#   - 已存在条目一律用 -U 原地更新，绝不先 delete；只有显式 --rebuild 才删除重建。
+#   - add 失败重试一次；若带 NetAuth 失败（授权框被取消），自动退回安全集合重试。
+#   - 最终失败写 keychain-install-failed；默认路径下旧条目保持不动，可直接重跑。
 install_keychain() {
+  local rebuild=0 with_netauth=0 a
+  for a in "$@"; do
+    case "$a" in
+      --rebuild) rebuild=1 ;;
+      --with-netauth) with_netauth=1 ;;
+      *) echo "未知参数: ${a}（支持 --rebuild / --with-netauth）" >&2; return 2 ;;
+    esac
+  done
   if [ -z "${QNAP_PASS:-}" ]; then
     log "ERROR --install-keychain 需要 QNAP_PASS（在 $ENVF 中配置）"
     echo "ERROR: QNAP_PASS 未配置，无法导入钥匙串" >&2
@@ -136,45 +151,76 @@ install_keychain() {
     echo "ERROR: 找不到可执行的 mount_smbfs（${MOUNT_SMBFS_BIN}）" >&2
     return 1
   fi
-  local readers_desc
-  readers_desc="$(printf '%s ' "${KEYCHAIN_READERS[@]+"${KEYCHAIN_READERS[@]/#-T /}"}")"
 
-  # 1) 原地更新：-U 对已存在条目更新口令；多数情况下也会带上本次 -T 信任列表。
-  if security add-internet-password -U \
-       -a "$USER_NAME" -s "$HOST" -r "smb " \
-       "${KEYCHAIN_READERS[@]+"${KEYCHAIN_READERS[@]}"}" -w "$QNAP_PASS" >/dev/null 2>&1; then
-    log "已更新钥匙串 SMB 凭据 ${USER_NAME}@${HOST}（授权：${readers_desc}）"
-    echo "OK: 已更新钥匙串 ${USER_NAME}@${HOST} (smb)，授权读取者：${readers_desc}"
-    echo "下一步：launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount 后检查 $STATE"
-    return 0
+  local readers=("${KEYCHAIN_READERS_SAFE[@]}")
+  local readers_desc
+  readers_desc="$(printf '%s ' "${readers[@]/#-T /}")"
+  if [ "$with_netauth" -eq 1 ]; then
+    if [ "${#KEYCHAIN_READERS_NETAUTH[@]}" -gt 0 ]; then
+      readers+=("${KEYCHAIN_READERS_NETAUTH[@]}")
+      readers_desc="${readers_desc}$(printf '%s ' "${KEYCHAIN_READERS_NETAUTH[@]/#-T /}")"
+    else
+      echo "WARN: 未找到 NetAuthSysAgent，跳过该授权" >&2
+    fi
   fi
 
-  # 2) -U 不适用（条目不存在或属性冲突）：删除旧条目后重建，add 失败重试一次。
-  security delete-internet-password \
-       -a "$USER_NAME" -s "$HOST" -r "smb " >/dev/null 2>&1 || true
-  local attempt
+  local exists=0
+  if security find-internet-password -a "$USER_NAME" -s "$HOST" -r "smb " >/dev/null 2>&1; then
+    exists=1
+  fi
+
+  # 仅显式 --rebuild 才先删除；默认路径绝不删除既有可用条目。
+  if [ "$rebuild" -eq 1 ] && [ "$exists" -eq 1 ]; then
+    security delete-internet-password \
+      -a "$USER_NAME" -s "$HOST" -r "smb " >/dev/null 2>&1 || true
+    exists=0
+  fi
+
+  local attempt rc use_u
   for attempt in 1 2; do
-    if security add-internet-password \
-         -a "$USER_NAME" -s "$HOST" -r "smb " \
-         "${KEYCHAIN_READERS[@]+"${KEYCHAIN_READERS[@]}"}" -w "$QNAP_PASS" >/dev/null 2>&1; then
-      log "已重建钥匙串 SMB 凭据 ${USER_NAME}@${HOST}（第 ${attempt} 次尝试，授权：${readers_desc}）"
-      echo "OK: 已重建钥匙串 ${USER_NAME}@${HOST} (smb)，授权读取者：${readers_desc}"
+    use_u=0
+    [ "$exists" -eq 1 ] && use_u=1
+    if [ "$use_u" -eq 1 ]; then
+      security add-internet-password -U \
+        -a "$USER_NAME" -s "$HOST" -r "smb " \
+        "${readers[@]+"${readers[@]}"}" -w "$QNAP_PASS" >/dev/null 2>&1
+    else
+      security add-internet-password \
+        -a "$USER_NAME" -s "$HOST" -r "smb " \
+        "${readers[@]+"${readers[@]}"}" -w "$QNAP_PASS" >/dev/null 2>&1
+    fi
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      log "已写入/更新钥匙串 SMB 凭据 ${USER_NAME}@${HOST}（授权：${readers_desc}）"
+      echo "OK: 已写入钥匙串 ${USER_NAME}@${HOST} (smb)，授权读取者：${readers_desc}"
       echo "下一步：launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount 后检查 $STATE"
       return 0
     fi
-    [ "$attempt" = "1" ] && sleep 2
+    # 带 NetAuth 时最常见失败是交互授权被取消：退回无头安全集合再试一次。
+    if [ "$with_netauth" -eq 1 ] && [ "$attempt" -eq 1 ]; then
+      readers=("${KEYCHAIN_READERS_SAFE[@]}")
+      readers_desc="$(printf '%s ' "${readers[@]/#-T /}")"
+      log "WARN NetAuthSysAgent 授权失败（可能未在交互终端确认），退回 mount_smbfs/security 集合重试"
+      continue
+    fi
+    [ "$attempt" -eq 1 ] && sleep 2
   done
 
-  # 3) 重建失败：明确落状态，避免运维只看到日志、误以为导入成功。
-  log "ERROR 写入钥匙串失败 ${USER_NAME}@${HOST}（已删除旧条目，QNAP_PASS 仍在 ${ENVF}，可重跑）"
   state "keychain-install-failed"
-  echo "ERROR: security add-internet-password 失败；已写状态 keychain-install-failed" >&2
+  if [ "$rebuild" -eq 1 ]; then
+    log "ERROR 写入钥匙串失败 ${USER_NAME}@${HOST}（--rebuild 已删除旧条目；QNAP_PASS 仍在 ${ENVF}，可重跑）"
+    echo "ERROR: security add-internet-password 失败；旧条目已被 --rebuild 删除，QNAP_PASS 仍在 $ENVF" >&2
+  else
+    log "ERROR 写入钥匙串失败 ${USER_NAME}@${HOST}（未删除既有条目；可在终端交互挂载一次，或加 --rebuild 重建）"
+    echo "ERROR: security add-internet-password 失败；既有条目未被删除。建议先在终端交互挂载一次，或用 --rebuild 显式重建" >&2
+  fi
   return 1
 }
 
 case "${1:-mount}" in
   --install-keychain|install-keychain)
-    install_keychain
+    shift
+    install_keychain "$@"
     exit $?
     ;;
   mount|"")
@@ -183,10 +229,12 @@ case "${1:-mount}" in
     ;;
   -h|--help)
     cat <<EOF
-usage: $0 [--install-keychain]
+usage: $0 [--install-keychain [--rebuild] [--with-netauth]]
 
   (默认)            探测并挂载 QNAP home 共享，凭据取自登录钥匙串
-  --install-keychain  从 $ENVF 的 QNAP_PASS 一次性导入钥匙串
+  --install-keychain  从 $ENVF 的 QNAP_PASS 写入/更新钥匙串（默认不删除既有条目）
+    --rebuild       显式删除旧条目后重建（仅在 ACL 确实需要重置时使用）
+    --with-netauth  额外授权 NetAuthSysAgent（需在交互终端运行，可能弹钥匙串授权）
 EOF
     exit 0
     ;;
