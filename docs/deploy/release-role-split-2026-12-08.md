@@ -248,8 +248,13 @@ scp 两个文件 → topems-prod:~/topems/releases/
   服务端流式写入上限取 `min(MAX_BYTES, 可用-保留)`，不会把预留余量吃穿；空包由
   落盘后的字节数检查拒绝。客户端 `stat` 取不到大小时应省略 `--size`，不要传 `0`。
 - **并发串行**：上传经独立锁 `releases/.upload.lock`（复用 `release-lock.sh`，
-  含 60 分钟陈旧锁回收）串行化，使“余量检查→落盘”相对其它上传原子；该锁不与
-  install 的 `~/.topems-release.lock` 互斥，长上传不会阻塞安装。
+  陈旧锁回收；上传侧 TTL 默认放宽到 180 分钟，可用 `TOPEMS_UPLOAD_LOCK_TTL_MIN`
+  覆盖，避免慢链路大包被误判陈旧）串行化，使“余量检查→落盘”相对其它上传原子；
+  该锁不与 install 的 `~/.topems-release.lock` 互斥，长上传不会阻塞安装。
+- **跨平台 stat**：字节数探测先 GNU `stat -c %s` 后 BSD `stat -f %z`（GNU 的 `-f`
+  会把文件系统信息打到 stdout，放前面会污染变量）；客户端取不到大小则省略 `--size`。
+- **侧车原子性**：`.sha256` 写入失败（如磁盘满）会回滚删除已落盘的包，避免留下
+  “有包无 sha”的残包；成功上传后清理超过 1 小时的 `.upload-*.tmp`。
 - **审计**：拒绝（超限/空包/sha 不符/非法包名/空间不足/df 失败/写盘失败）均写
   `logs/remote-release.log`，含时间、来源 IP（`SSH_CLIENT`）、原始命令与原因；
   成功上传记录实际字节数与 sha 来源。

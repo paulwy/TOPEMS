@@ -43,6 +43,9 @@ RESERVE_BYTES="${REMOTE_RELEASE_RESERVE_BYTES:-$((1*1024*1024*1024))}"
 
 # 上传串行锁（独立于 install 的 ~/.topems-release.lock，避免长上传阻塞安装）。
 UPLOAD_LOCK_DIR="$RELEASES/.upload.lock"
+# 慢链路/大包可能超过 release-lock 默认 60min TTL；上传锁放宽到 180min，避免
+# “进程仍存活但超过 TTL”被误判陈旧而抢走正在进行的上传（可用环境变量覆盖）。
+UPLOAD_LOCK_TTL_MIN="${TOPEMS_UPLOAD_LOCK_TTL_MIN:-180}"
 
 mkdir -p "$(dirname "$LOG")" "$RELEASES"
 
@@ -161,6 +164,7 @@ case "$SUB" in
     # 流各自通过预检后合计写穿数据卷。锁复用 release-lock.sh（含陈旧回收），
     # 独立目录不与 install 的全局发布锁互斥。
     if ! TOPEMS_RELEASE_LOCK_DIR="$UPLOAD_LOCK_DIR" \
+        TOPEMS_LOCK_TTL_MIN="$UPLOAD_LOCK_TTL_MIN" \
         bash "$LOCK" acquire "upload $NAME" --pid "$$" >/dev/null; then
       die "另一个上传正在进行（upload 锁忙），请稍后重试: $NAME"
     fi
@@ -178,8 +182,7 @@ case "$SUB" in
     # 下面的数值守卫之前静默退出（无审计、无友好话术）。
     AVAIL_BYTES=$(df -Pk "$RELEASES" 2>/dev/null | awk 'NR==2{print $4*1024}') || AVAIL_BYTES=""
     if [[ ! "$AVAIL_BYTES" =~ ^[0-9]+$ ]]; then
-      log 2 "upload df-failed name=$NAME avail='${AVAIL_BYTES}'"
-      die "无法读取 releases 所在卷剩余空间（df 失败），拒绝上传: $NAME"
+      die "无法读取 releases 所在卷剩余空间（df 失败，avail='${AVAIL_BYTES}'），拒绝上传: $NAME"
     fi
     USABLE_BYTES=$(( AVAIL_BYTES - RESERVE_BYTES ))
     if [ "$USABLE_BYTES" -le 0 ]; then
@@ -217,13 +220,13 @@ case "$SUB" in
     # 显式记一条审计行（来源 IP/包名/声明大小/上限），再走 die。
     CAP=$(( EFFECTIVE_MAX + 1 ))
     if ! head -c "$CAP" > "$tmp"; then
-      log 2 "upload write-failed name=$NAME size_decl=${SIZE:-auto} cap=$CAP avail=$AVAIL_BYTES"
       rm -f "$tmp"; tmp=""
-      die "落盘失败（可能磁盘已满或连接中断），已中止: $NAME"
+      die "落盘失败（可能磁盘已满或连接中断）name=$NAME size_decl=${SIZE:-auto} cap=$CAP avail=$AVAIL_BYTES"
     fi
-    GOT=$(stat -f %z "$tmp" 2>/dev/null || stat -c %s "$tmp" 2>/dev/null || true)
+    # 先 GNU（stat -c %s）后 BSD（stat -f %z）：GNU 的 -f 会把文件系统信息打到
+    # stdout 且退出非零，若放前面会污染命令替换，使 GOT 非数字、每个上传都被误拒。
+    GOT=$(stat -c %s "$tmp" 2>/dev/null || stat -f %z "$tmp" 2>/dev/null || true)
     if [[ ! "$GOT" =~ ^[0-9]+$ ]]; then
-      log 2 "upload stat-failed name=$NAME"
       rm -f "$tmp"; tmp=""
       die "无法读取已写入字节数（stat 失败），已丢弃: $NAME"
     fi
@@ -242,12 +245,21 @@ case "$SUB" in
     mv -f "$tmp" "$dest"
     tmp=""
     # 同步写入 .sha256（若客户端未提供则按实际计算），供 install-release 校验。
-    # 锁持有到侧车写完，避免并发 install 读到“有包无 sha”的瞬间；EXIT trap 负责释放。
+    # 锁持有到侧车写完；侧车写失败（如磁盘满）时回滚删除已落盘的包，避免留下
+    # “有包无 sha”的残包继续占空间。EXIT trap 负责释放锁。
     if [ -n "$SHA" ]; then
-      printf '%s  %s\n' "$SHA" "$NAME" > "$dest.sha256"
+      if ! printf '%s  %s\n' "$SHA" "$NAME" > "$dest.sha256"; then
+        rm -f "$dest" "$dest.sha256"
+        die "写入 .sha256 失败（可能磁盘已满），已回滚删除包: $NAME"
+      fi
     else
-      sha256_of "$dest" | awk -v n="$NAME" '{print $1"  "n}' > "$dest.sha256"
+      if ! sha256_of "$dest" | awk -v n="$NAME" '{print $1"  "n}' > "$dest.sha256"; then
+        rm -f "$dest" "$dest.sha256"
+        die "计算/写入 .sha256 失败，已回滚删除包: $NAME"
+      fi
     fi
+    # 清理 SIGKILL/断电残留的过期临时文件（>1h），避免占用卷空间或被误读。
+    find "$RELEASES" -maxdepth 1 -name '.upload-*.tmp' -mmin +60 -delete 2>/dev/null || true
     echo "uploaded: $dest ($(du -h "$dest" | cut -f1))"
     log 0 "upload $NAME bytes=$GOT sha=${SHA:-auto}"
     exit 0
