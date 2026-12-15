@@ -81,7 +81,7 @@ xingzhai 03:00 pg_dump → backups/
 1. ~~**QNAP `hbtykj`（192.168.110.41）未接入**~~ → **2026-12-15 已作为第二仓接入**（见 §9）。遗留加固：当前用共享账号 `share` 挂私有 `home`，建议在 QTS 新建专用账号 + 独立 `TOPEMS-BACKUP` 共享并收紧 ACL；`scripts/ops/reliability/qnap-probe.sh` 仍可用于新账号/新共享的容量与写权限判定。
 2. **告警只有桌面通知**：需 `.secrets/ops-alert.env` 填飞书 Webhook，否则人不在机器前收不到。
 3. ~~restic 密码须离线副本~~ → **已落**（air，见 §6）；仍建议存一份到密码管理器。
-4. TC 既有 501G 资料仍是单盘单点，需 4TB 离线盘或云冷备。
+4. TC 既有 501G 资料仍是单盘单点；QNAP 虽为独立设备，但与 TC 同处 `192.168.110.0/24` 同一物理场地，火灾/盗窃/勒索/断电等场地级故障会同时摧毁两份。仍需 4TB 离线盘（定期异地轮换）或加密云冷备，满足 3-2-1 中的“异地”一份。
 5. **air 空间收紧**：122G → 52G 可用（机器名也从 `airdeMacBook-Air.local` 变成 `Mac.lan`）。第二仓保留 7日/4周/3月约需 15–20G，暂够，但已纳入门禁（<30G WARN）。
 6. **今晚 03:40 无人值守首跑**尚未观察（此前只验证过 `kickstart` 手工触发）。门禁的"快照 ≤26h"会兜住失败。
 
@@ -100,10 +100,11 @@ xingzhai 03:00 pg_dump → backups/
 
 背景：air 第二仓因本机公钥未被 Air 授权（`Permission denied (publickey)`）长期 OFFLINE，`ops/backup-state.json` 持续 degraded；QNAP `hbtykj`（192.168.110.41，SMB 445）局域网可达，遂接入替代。
 
-- **账号/共享**：用现有账号 `share`（密码存 `.secrets/qnap.env`，600、gitignore，并写入钥匙串 `smb ` 项），挂载私有 `home` 共享（约 5.1Ti 可用），仓库 `TOPEMS-BACKUP/restic`。未使用全公司可见的「图宇共享网盘」。
-- **自动挂载**：`scripts/ops/qnap-mount.sh` + `com.topems.qnap-mount`（开机 + 300s），复用 tc-mount 的 ping 可达性、限时探测、死挂载强卸、备用挂载点；状态 `ops/qnap-mount.state`，实际挂载点 `ops/qnap-mount.root`。
-- **备份脚本**：`restic-backup.sh` 5b 段改为 QNAP 优先、air 兜底（QNAP 成功即不再重复搬运整库）；两仓 forget/prune 加 `--retry-lock 60s` 容忍 SMB 锁删除延迟；`backup-state.json` 消息标注实际第二仓 `qnap`/`air`。
-- **门禁**：`health-gate.sh` 第 4 节新增 QNAP 快照时效（26h）检查；仅当 QNAP 不新鲜/不可用时才检查 air，避免 QNAP 正常时被 air 离线打扰；「全灭」判定改为 TC/QNAP/air 三仓均无快照。
+- **账号/共享**：用现有账号 `share` 挂载私有 `home` 共享（约 5.1Ti 可用），仓库 `TOPEMS-BACKUP/restic`。未使用全公司可见的「图宇共享网盘」。
+- **凭据（2026-12-15 整改，回应评审阻断）**：运行时**不**把口令放进 `mount_smbfs` 的 URL/argv（`ps`、日志、spindump 均可能泄露），而是走 macOS 登录钥匙串：一次性执行 `scripts/ops/qnap-mount.sh --install-keychain`，从 `.secrets/qnap.env` 的 `QNAP_PASS` 写入 SMB internet password（`security add-internet-password -r "smb " -U`）；之后挂载用 `mount_smbfs -N` 从钥匙串取密。导入成功后可从 `.secrets/qnap.env` 删除 `QNAP_PASS`（该文件 600、gitignore，仅保留 HOST/USER/SHARE/MOUNT 等非密配置）。
+- **自动挂载**：`scripts/ops/qnap-mount.sh` + `com.topems.qnap-mount`（开机 + 300s），复用 tc-mount 的 ping 可达性、限时探测、死挂载强卸、备用挂载点；新增 `mkdir` 原子单实例锁（带 5 分钟陈旧回收；macOS 无 `flock`），避免 5 分钟 timer 与后台 `umount` 叠加对同一挂载点双轮操作；状态 `ops/qnap-mount.state`，实际挂载点 `ops/qnap-mount.root`。
+- **备份脚本**：`restic-backup.sh` 5b 段改为 QNAP 优先、air 兜底（QNAP 成功即不再重复搬运整库）；`--retry-lock 60s` 仅在 restic ≥0.16 时启用（旧版不识别会让 forget/init 失败且被 `|| true` 吞掉，脚本按版本自动判定），QNAP 首次 `init` 同样带锁等待，init/备份失败时把最近错误写入 `backup-state.json` 消息；`backup-state.json` 消息标注实际第二仓 `qnap`/`air`。
+- **门禁**：`health-gate.sh` 第 4 节新增 QNAP 快照时效（26h）检查；仅当 QNAP 不新鲜/不可用时才检查 air，避免 QNAP 正常时被 air 离线打扰；「全灭」判定为 TC/QNAP/air 均无 26h 内快照。**异地语义（回应评审阻断）**：TC（192.168.110.200）与 QNAP（192.168.110.41）同在 `192.168.110.0/24`、同一物理场地，QNAP 只是**局域网第二副本，不是异地副本**；air 异地仓已删除，云对象存储/离线盘尚未建立，因此两仓都新鲜时门禁也持续 WARN「同场地、非异地」，避免 PASS 掩盖场地级全损风险。
 - **首备验证**：2026-12-15 15:13 主仓快照 `a187e131`、QNAP 首快照（900M 压缩去重），`backup-state.json=ok 双仓成功（qnap）`；QNAP `restic check --read-data-subset=10%` 无错误；门禁 PASS。
 - **同类隐患复扫**：新写的 `qnap-mount.sh` 两处 `$MP，` 与历史 `scripts/ci/sync-mirror-pr-refs.sh` 一处 `$state，` 已补花括号，全仓 `scripts/**/*.sh` 复扫 0 残留。
 
@@ -111,6 +112,6 @@ air 空间回收（2026-12-15 晚）：air 数据卷本就有 241G 可用（460G
 
 遗留：
 
-1. ~~air 公钥授权未修~~ → 2026-12-15 晚已将 `id_ed25519_paulwy_macmini.pub` 装入 air `authorized_keys`，免密恢复。air 备份仓已删，仅在 QNAP 故障且重新建仓后才会作为兜底；当前异地副本由 QNAP 承担。
+1. ~~air 公钥授权未修~~ → 2026-12-15 晚已将 `id_ed25519_paulwy_macmini.pub` 装入 air `authorized_keys`，免密恢复。air 备份仓已于 2026-12-15 为腾空间删除，仅在 QNAP 故障且在 air 重新建仓后才会作为兜底。**注意：QNAP 与 TC 同处一个局域网/物理场地，不构成异地副本；真正的异地（离线盘或加密云对象存储）仍未建立，见 §7 第 4 条。**
 2. QNAP 侧建议建专用账号 + 独立 `TOPEMS-BACKUP` 共享并收紧 ACL；当前 `share` 为共享账号，`home` 虽私有但仍在同一 NAS 管理员域内。
-3. 本次代码改动均在工作区（detached HEAD `2320f05f0c`），走正常 PR 评审，不自行 approve/merge。
+3. 本次改动经 PR #1815（分支 `ops/qnap-offsite-backup-20261215`）评审合入，不自行 approve/merge；具体提交以 PR 最新 head 为准。
