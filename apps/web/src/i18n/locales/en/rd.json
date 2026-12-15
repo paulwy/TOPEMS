@@ -133,41 +133,6 @@
       "status": "Status"
     }
   },
-  "material_list_page": {
-    "title": "Material Management",
-    "subtitle": "Manage R&D materials, inventory monitoring, and material requests",
-    "breadcrumb": {
-      "home": "Home",
-      "rd": "R&D",
-      "material": "Material Management"
-    },
-    "stat_card": {
-      "total": "Total Materials",
-      "sufficient": "Sufficient Stock",
-      "insufficient": "Insufficient Stock"
-    },
-    "filter": {
-      "status": "Status Filter"
-    },
-    "row_action": {
-      "apply": "Apply",
-      "edit": "Edit"
-    },
-    "notification": {
-      "import_success_title": "Import Successful",
-      "import_success_message": "Successfully imported {{success}} materials",
-      "import_partial_title": "Partial Success",
-      "import_partial_message": "Successfully imported {{success}}, failed {{failed}}",
-      "import_failed_title": "Import Failed",
-      "import_failed_message": "Unable to import materials",
-      "apply_in_development": "Material request feature is under development",
-      "edit_in_development": "Edit material feature is under development",
-      "tip_title": "Tip"
-    },
-    "error": {
-      "import_failed": "Failed to import materials"
-    }
-  },
   "rd.review.k35": "Formula Code",
   "rd.rs_code_page.k7": "No code repository data integrated. Showing R&D project list.",
   "rd": {
@@ -363,7 +328,8 @@
       "k35": "Description",
       "k36": "Add Material",
       "k37": "Edit Material",
-      "k38": "Material Details"
+      "k38": "Material Details",
+      "k39": "No stock data"
     },
     "rs_bug_page": {
       "k5": "Operation succeeded",
@@ -1136,38 +1102,6 @@
     },
     "common": {
       "vs_last_period": "vs. Last Period"
-    },
-    "material_list_page": {
-      "error": {
-        "import_failed": "Importfailed"
-      },
-      "notification": {
-        "import_success_title": "Import Successful",
-        "import_success_message": "Message",
-        "import_partial_title": "Partially Imported",
-        "import_partial_message": "Message",
-        "import_failed_title": "Import Failed",
-        "import_failed_message": "Message",
-        "tip_title": "Tip",
-        "apply_in_development": "Feature Under Development",
-        "edit_in_development": "Edit"
-      },
-      "row_action": {
-        "apply": "Apply",
-        "edit": "Edit"
-      },
-      "stat_card": {
-        "total": "Total",
-        "sufficient": "Sufficient",
-        "insufficient": "Insufficient"
-      },
-      "title": "Material Management",
-      "subtitle": "Subtitle",
-      "breadcrumb": {
-        "home": "Home",
-        "rd": "R&D Management",
-        "material": "Materials"
-      }
     },
     "project_type": {
       "new_product": "Product",

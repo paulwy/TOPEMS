@@ -8,6 +8,7 @@ const STATUS_COLOR_MAP: Record<string, 'success' | 'info' | 'warning' | 'error' 
   normal: 'info',
   low: 'warning',
   insufficient: 'error',
+  unknown: 'default',
 };
 
 const STATUS_LABEL_MAP: Record<string, string> = {
@@ -15,21 +16,83 @@ const STATUS_LABEL_MAP: Record<string, string> = {
   normal: i18n.t('rd.material.k1'),
   low: i18n.t('rd.material.k2'),
   insufficient: i18n.t('rd.material.k3'),
+  unknown: i18n.t('rd.material.k39'),
 };
 
-function getStockStatus(row: Record<string, unknown>): string {
-  const stock = Number(row.stock_quantity ?? 0);
-  const max = Number(row.max_stock ?? 0);
+const MATERIAL_CATEGORY_VALUES = [
+  'consumable',
+  'standard_part',
+  'electrical',
+  'cable',
+  'structural',
+] as const;
 
-  if (max > 0) {
-    const ratio = stock / max;
-    if (ratio >= 0.7) return 'sufficient';
-    if (ratio >= 0.4) return 'normal';
-    if (ratio >= 0.2) return 'low';
-    return 'insufficient';
+const MATERIAL_CATEGORY_LABEL_KEYS: Record<string, string> = {
+  consumable: 'schema:erp.material.category.option.consumable',
+  standard_part: 'schema:erp.material.category.option.standard_part',
+  electrical: 'schema:erp.material.category.option.electrical',
+  cable: 'schema:erp.material.category.option.cable',
+  structural: 'schema:erp.material.category.option.structural',
+};
+
+const MATERIAL_CATEGORY_OPTIONS = MATERIAL_CATEGORY_VALUES.map((value) => ({
+  value,
+  label: i18n.t(MATERIAL_CATEGORY_LABEL_KEYS[value]),
+}));
+
+export function getMaterialCategoryLabel(category: unknown): string {
+  const value = String(category ?? '').trim();
+  if (!value) return '-';
+
+  const labelKey = MATERIAL_CATEGORY_LABEL_KEYS[value];
+  if (!labelKey) {
+    return value;
   }
 
-  return 'normal';
+  return i18n.t(labelKey, { defaultValue: value });
+}
+
+export type MaterialStockStatus = 'sufficient' | 'normal' | 'low' | 'insufficient' | 'unknown';
+
+function hasMaterialStockQuantity(row: object): boolean {
+  const stockQuantity = (row as Record<string, unknown>).stock_quantity;
+  if (stockQuantity === null || stockQuantity === undefined || stockQuantity === '') {
+    return false;
+  }
+  return Number.isFinite(Number(stockQuantity));
+}
+
+function getMaterialStockThreshold(row: object): number | null {
+  const record = row as Record<string, unknown>;
+  const maxStock = Number(record.max_stock);
+  if (Number.isFinite(maxStock) && maxStock > 0) {
+    return maxStock;
+  }
+
+  const safetyStock = Number(record.safety_stock);
+  if (Number.isFinite(safetyStock) && safetyStock > 0) {
+    return safetyStock;
+  }
+
+  return null;
+}
+
+export function getMaterialStockStatus(row: object): MaterialStockStatus {
+  if (!hasMaterialStockQuantity(row)) {
+    return 'unknown';
+  }
+
+  const stock = Number((row as Record<string, unknown>).stock_quantity);
+  const threshold = getMaterialStockThreshold(row);
+  if (threshold === null) {
+    return 'unknown';
+  }
+
+  const ratio = stock / threshold;
+  if (ratio >= 0.7) return 'sufficient';
+  if (ratio >= 0.4) return 'normal';
+  if (ratio >= 0.2) return 'low';
+  return 'insufficient';
 }
 
 export const materialSchema: EntitySchema = {
@@ -75,12 +138,16 @@ export const materialSchema: EntitySchema = {
     {
       name: 'category',
       label: i18n.t('rd.material.k8'),
-      type: 'text',
+      type: 'select',
       listWidth: 120,
+      options: {
+        type: 'static',
+        options: MATERIAL_CATEGORY_OPTIONS,
+      },
       renderCell: (row: Record<string, unknown>, _index: number) => {
-        const val = String(row.category ?? '');
-        if (!val) return '-';
-        return React.createElement(Chip, { label: val, size: 'small', variant: 'outlined' });
+        const label = getMaterialCategoryLabel(row.category);
+        if (label === '-') return '-';
+        return React.createElement(Chip, { label, size: 'small', variant: 'outlined' });
       },
       validation: [{ type: 'maxLength', value: 100 }],
     },
@@ -92,6 +159,18 @@ export const materialSchema: EntitySchema = {
       type: 'number',
       sortable: true,
       listWidth: 100,
+      renderCell: (row: Record<string, unknown>) => {
+        const value = row.stock_quantity;
+        if (
+          value === null ||
+          value === undefined ||
+          value === '' ||
+          !Number.isFinite(Number(value))
+        ) {
+          return '-';
+        }
+        return String(value);
+      },
     },
     {
       name: 'unit',
@@ -120,7 +199,7 @@ export const materialSchema: EntitySchema = {
       sortable: true,
       listWidth: 100,
       renderCell: (row: Record<string, unknown>, _index: number) => {
-        const status = getStockStatus(row);
+        const status = getMaterialStockStatus(row);
         const label = STATUS_LABEL_MAP[status] || status;
         const color = STATUS_COLOR_MAP[status] || 'default';
         return React.createElement(Chip, { label, size: 'small', color });
@@ -167,7 +246,10 @@ export const materialSchema: EntitySchema = {
       label: i18n.t('rd.material.k20'),
       type: 'text',
       listWidth: 120,
-      renderCell: () => '-',
+      renderCell: (row: Record<string, unknown>) => {
+        const location = String(row.location ?? '').trim();
+        return location || '-';
+      },
     },
     {
       name: 'description',
@@ -211,22 +293,11 @@ export const materialSchema: EntitySchema = {
         id: 'category',
         label: i18n.t('rd.material.k25'),
         type: 'select',
-        options: [{ label: i18n.t('rd.material.k26'), value: 'all' }],
+        options: [{ label: i18n.t('rd.material.k26'), value: 'all' }, ...MATERIAL_CATEGORY_OPTIONS],
         defaultValue: 'all',
       },
-      {
-        id: 'status',
-        label: i18n.t('rd.material.k27'),
-        type: 'select',
-        options: [
-          { label: i18n.t('rd.material.k28'), value: 'all' },
-          { label: i18n.t('rd.material.k29'), value: 'sufficient' },
-          { label: i18n.t('rd.material.k30'), value: 'normal' },
-          { label: i18n.t('rd.material.k31'), value: 'low' },
-          { label: i18n.t('rd.material.k32'), value: 'insufficient' },
-        ],
-        defaultValue: 'all',
-      },
+      // 库存状态是前端按库存数量/阈值派生的展示值，不是 erp.materials.status。
+      // 库存域聚合和服务端筛选落地前，不把 sufficient/low 等作为 status 查询参数发送。
     ],
     statusBadge: {
       field: 'status',
@@ -239,10 +310,6 @@ export const materialSchema: EntitySchema = {
     {
       title: i18n.t('rd.material.k33'),
       fields: ['code', 'name', 'category', 'unit', 'specification', 'supplier'],
-    },
-    {
-      title: i18n.t('rd.material.k34'),
-      fields: ['stock_quantity', 'min_stock', 'max_stock'],
     },
     {
       title: i18n.t('rd.material.k35'),

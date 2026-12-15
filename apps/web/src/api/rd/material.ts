@@ -28,7 +28,27 @@ export const materialApi = {
         )
       : '';
     const url = queryParams ? `/materials?${queryParams}` : '/materials';
-    return apiClient.erp.get(url);
+    const response = await apiClient.erp.get(url);
+    const payload = response.data as
+      | {
+          items?: Material[];
+          materials?: Material[];
+          total?: number;
+          page?: number;
+          page_size?: number;
+        }
+      | undefined;
+    const materials = payload?.items ?? payload?.materials ?? [];
+
+    return {
+      ...response,
+      data: {
+        materials,
+        total: payload?.total ?? materials.length,
+        page: payload?.page ?? params?.page ?? 1,
+        page_size: payload?.page_size ?? params?.page_size ?? materials.length,
+      },
+    };
   },
 
   getMaterial: async (id: string): Promise<ApiResponse<Material>> => {
