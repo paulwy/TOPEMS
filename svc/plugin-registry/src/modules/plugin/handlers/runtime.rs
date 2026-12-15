@@ -499,7 +499,7 @@ pub async fn list_plugins_with_status(
         }
     };
 
-    let plugins: Vec<PluginWithRuntimeStatus> = sqlx::query_as(
+    let plugins: Vec<PluginWithRuntimeStatus> = match sqlx::query_as(
         r#"
         SELECT p.id, p.code, p.name, p.description, p.version, p.plugin_type,
                p.is_published, p.category,
@@ -507,15 +507,22 @@ pub async fn list_plugins_with_status(
         FROM core.core_plugins p
         LEFT JOIN core.core_plugin_instances pi ON p.id = pi.plugin_id
         WHERE p.is_published = true
+          AND p.deleted_at IS NULL
         ORDER BY p.code
         "#,
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "plugins 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("plugins 查询失败: {}", e);
+            return core_err(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load plugins",
+            );
+        }
+    };
 
     let _ = scope.commit().await;
 
@@ -584,6 +591,7 @@ pub async fn get_navigation_config(
             LEFT JOIN iam.core_tenant_plugins tp
                    ON tp.plugin_id = p.id AND tp.tenant_id = $1 AND tp.deleted_at IS NULL
             WHERE p.is_published = true
+          AND p.deleted_at IS NULL
               AND (tp.id IS NOT NULL)
               AND COALESCE(tp.is_active, false) = true
             ORDER BY p.category NULLS LAST, p.code
@@ -607,6 +615,7 @@ pub async fn get_navigation_config(
                    COALESCE(p.is_installed, false)
             FROM core.core_plugins p
             WHERE p.is_published = true
+          AND p.deleted_at IS NULL
             ORDER BY p.category NULLS LAST, p.code
             "#,
             )

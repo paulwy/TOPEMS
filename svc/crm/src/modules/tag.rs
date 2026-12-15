@@ -842,7 +842,7 @@ pub async fn get_tagged_customers(
             for customer in customers {
                 let customer_id: Uuid = customer.get("customer_id");
                 let customer_name: String = customer.get("customer_name");
-                let tags = sqlx::query_as::<_, Tag>(
+                let tags = match sqlx::query_as::<_, Tag>(
                     r#"
                     SELECT t.id, t.tenant_id, t.name, t.color, t.description, t.created_at, t.updated_at
                     FROM crm.tags t
@@ -853,10 +853,13 @@ pub async fn get_tagged_customers(
                 .bind(customer_id)
                 .fetch_all(&mut **txn)
                 .await
-                .unwrap_or_else(|e| {
-                    tracing::warn!(error = %e, "tags 查询失败，按空集返回");
-                    Vec::new()
-                });
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::error!("tags 查询失败: {}", e);
+                        return ApiResponse::from(TopemsError::Internal("tags 查询失败".to_string()));
+                    }
+                };
 
                 result.push(CustomerWithTags {
                     customer_id,

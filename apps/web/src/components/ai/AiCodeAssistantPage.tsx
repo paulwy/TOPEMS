@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react';
 import styles from './AiCodeAssistantPage.module.css';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Alert,
   Box,
   Typography,
   Button,
@@ -21,7 +22,6 @@ import {
   AccordionDetails,
   useTheme,
 } from '@mui/material';
-import i18n from '@/i18n';
 import {
   Code2,
   Bug,
@@ -42,6 +42,8 @@ import { Grid } from '@/components/common';
 import { AiToolPageTemplate } from '@/components/templates';
 import { useNotificationStore } from '@/store';
 import { aiApi } from '@/api/ai';
+import { codeApi } from '@/api/ai/code';
+import type { ReviewCodeResponse } from '@/api/ai/code';
 
 type CodeTab = 'generate' | 'explain' | 'fix' | 'optimize' | 'review';
 
@@ -80,111 +82,17 @@ const sampleCode = `function calculateTotal(items) {
   return total;
 }`;
 
-const generatedCode = `import React, { useState, useCallback } from 'react';
-import { Button, Box, Typography } from '@mui/material';
-
-interface CounterProps {
-  initialValue?: number;
-  onUpdate?: (value: number) => void;
+/** 从 axios/普通 Error 里取服务端 message，取不到就用兜底文案。 */
+function extractErrorMessage(error: unknown, fallback: string): string {
+  if (typeof error === 'object' && error !== null) {
+    const response = (error as { response?: { data?: { message?: unknown } } }).response;
+    const serverMessage = response?.data?.message;
+    if (typeof serverMessage === 'string' && serverMessage.trim()) return serverMessage;
+    const raw = (error as { message?: unknown }).message;
+    if (typeof raw === 'string' && raw.trim()) return raw;
+  }
+  return fallback;
 }
-
-const Counter: React.FC<CounterProps> = ({
-  initialValue = 0,
-  onUpdate,
-}) => {
-  const [count, setCount] = useState(initialValue);
-
-  const handleIncrement = useCallback(() => {
-    setCount((prev) => {
-      const newValue = prev + 1;
-      onUpdate?.(newValue);
-      return newValue;
-    });
-  }, [onUpdate]);
-
-  const handleDecrement = useCallback(() => {
-    setCount((prev) => {
-      const newValue = prev - 1;
-      onUpdate?.(newValue);
-      return newValue;
-    });
-  }, [onUpdate]);
-
-  const handleReset = useCallback(() => {
-    setCount(initialValue);
-    onUpdate?.(initialValue);
-  }, [initialValue, onUpdate]);
-
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2 }}>
-      <Button
-        variant="contained"
-        onClick={handleDecrement}
-      >
-        -
-      </Button>
-      <Typography variant="h5" sx={{ minWidth: 60, textAlign: 'center' }}>
-        {count}
-      </Typography>
-      <Button
-        variant="contained"
-        onClick={handleIncrement}
-      >
-        +
-      </Button>
-      <Button
-        variant="outlined"
-        onClick={handleReset}
-      >
-        {i18n.t('pages.ai_code_assistant_page.k0')}
-      </Button>
-    </Box>
-  );
-};
-
-export default Counter;`;
-
-const getCodeExplanation = () => `{i18n.t('pages.ai_code_assistant_page.k0')}
-
-{i18n.t('pages.ai_code_assistant_page.1props_1')}
-   {i18n.t('pages.ai_code_assistant_page.k2')}
-   {i18n.t('pages.ai_code_assistant_page.k3')}
-
-{i18n.t('pages.ai_code_assistant_page.2_4')}
-   {i18n.t('pages.ai_code_assistant_page.k5')}
-   {i18n.t('pages.ai_code_assistant_page.k6')}
-
-{i18n.t('pages.ai_code_assistant_page.3_7')}
-   {i18n.t('pages.ai_code_assistant_page.k8')}
-   {i18n.t('pages.ai_code_assistant_page.k9')}
-   {i18n.t('pages.ai_code_assistant_page.k10')}
-
-{i18n.t('pages.ai_code_assistant_page.4_11')}
-   {i18n.t('pages.ai_code_assistant_page.k12')}
-   {i18n.t('pages.ai_code_assistant_page.k13')}
-
-{i18n.t('pages.ai_code_assistant_page.k14')}`;
-
-const reviewIssueKeys = [
-  {
-    severity: 'warning' as const,
-    line: 2,
-    descKey: 'ai.code_assistant.review.issue_1_desc',
-    suggestionKey: 'ai.code_assistant.review.issue_1_suggestion',
-  },
-  {
-    severity: 'info' as const,
-    line: 3,
-    descKey: 'ai.code_assistant.review.issue_2_desc',
-    suggestionKey: 'ai.code_assistant.review.issue_2_suggestion',
-  },
-  {
-    severity: 'warning' as const,
-    line: 4,
-    descKey: 'ai.code_assistant.review.issue_3_desc',
-    suggestionKey: 'ai.code_assistant.review.issue_3_suggestion',
-  },
-];
 
 export const AiCodeAssistantPage: React.FC = () => {
   const theme = useTheme();
@@ -207,7 +115,8 @@ export const AiCodeAssistantPage: React.FC = () => {
   const [codeInput, setCodeInput] = useState(sampleCode);
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState('');
-  const [reviewScore, setReviewScore] = useState(0);
+  const [reviewResult, setReviewResult] = useState<ReviewCodeResponse | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [, setCopied] = useState(false);
 
   const tabConfig = [
@@ -234,6 +143,33 @@ export const AiCodeAssistantPage: React.FC = () => {
     },
   ];
 
+  const failWith = useCallback(
+    (message: string) => {
+      setErrorMessage(message);
+      addNotification({
+        title: t('ai.code_assistant.message.request_failed'),
+        message,
+        type: 'error',
+      });
+    },
+    [addNotification, t]
+  );
+
+  const runAction = useCallback(
+    async (action: () => Promise<void>) => {
+      setGenerating(true);
+      setErrorMessage(null);
+      try {
+        await action();
+      } catch (error) {
+        failWith(extractErrorMessage(error, ''));
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [failWith]
+  );
+
   const handleGenerate = useCallback(() => {
     if (!prompt.trim()) {
       addNotification({
@@ -243,20 +179,26 @@ export const AiCodeAssistantPage: React.FC = () => {
       });
       return;
     }
-
-    setGenerating(true);
     setResult('');
-
-    setTimeout(() => {
-      setResult(generatedCode);
-      setGenerating(false);
+    setReviewResult(null);
+    void runAction(async () => {
+      const res = await codeApi.generateCode({
+        prompt: prompt.trim(),
+        language,
+        framework,
+      });
+      if (!res.success || !res.data) {
+        failWith(res.message || t('ai.code_assistant.message.generate_failed'));
+        return;
+      }
+      setResult(res.data.code);
       addNotification({
         title: t('ai.code_assistant.message.generate_complete'),
         message: t('ai.code_assistant.message.code_generated'),
         type: 'success',
       });
-    }, 2000);
-  }, [prompt, addNotification, t]);
+    });
+  }, [prompt, language, framework, runAction, failWith, addNotification, t]);
 
   const handleExplain = useCallback(() => {
     if (!codeInput.trim()) {
@@ -267,15 +209,23 @@ export const AiCodeAssistantPage: React.FC = () => {
       });
       return;
     }
-
-    setGenerating(true);
     setResult('');
-
-    setTimeout(() => {
-      setResult(getCodeExplanation());
-      setGenerating(false);
-    }, 1500);
-  }, [codeInput, addNotification, t]);
+    setReviewResult(null);
+    void runAction(async () => {
+      const res = await codeApi.explainCode({ code: codeInput, language });
+      if (!res.success || !res.data) {
+        failWith(res.message || t('ai.code_assistant.message.explain_failed'));
+        return;
+      }
+      const { explanation, key_points: keyPoints } = res.data;
+      const points = keyPoints.length
+        ? `\n\n${t('ai.code_assistant.review.key_points_label')}\n${keyPoints
+            .map((point, index) => `${index + 1}. ${point}`)
+            .join('\n')}`
+        : '';
+      setResult(`${explanation}${points}`);
+    });
+  }, [codeInput, language, runAction, failWith, addNotification, t]);
 
   const handleFixBug = useCallback(() => {
     if (!codeInput.trim()) {
@@ -286,15 +236,24 @@ export const AiCodeAssistantPage: React.FC = () => {
       });
       return;
     }
-
-    setGenerating(true);
     setResult('');
-
-    setTimeout(() => {
-      setResult(i18n.t('pages.ai_code_assistant_page.k0'));
-      setGenerating(false);
-    }, 2000);
-  }, [codeInput, addNotification, t]);
+    setReviewResult(null);
+    void runAction(async () => {
+      const res = await codeApi.fixCodeBug({ code: codeInput, language });
+      if (!res.success || !res.data) {
+        failWith(res.message || t('ai.code_assistant.message.fix_failed'));
+        return;
+      }
+      setResult(res.data.fixed_code);
+      addNotification({
+        title: t('ai.code_assistant.message.fix_complete'),
+        message: res.data.fixes.length
+          ? res.data.fixes.join('；')
+          : t('ai.code_assistant.message.code_updated'),
+        type: 'success',
+      });
+    });
+  }, [codeInput, language, runAction, failWith, addNotification, t]);
 
   const handleOptimize = useCallback(() => {
     if (!codeInput.trim()) {
@@ -305,15 +264,24 @@ export const AiCodeAssistantPage: React.FC = () => {
       });
       return;
     }
-
-    setGenerating(true);
     setResult('');
-
-    setTimeout(() => {
-      setResult(i18n.t('pages.ai_code_assistant_page.k1'));
-      setGenerating(false);
-    }, 1800);
-  }, [codeInput, addNotification, t]);
+    setReviewResult(null);
+    void runAction(async () => {
+      const res = await codeApi.optimizeCode({ code: codeInput, language });
+      if (!res.success || !res.data) {
+        failWith(res.message || t('ai.code_assistant.message.optimize_failed'));
+        return;
+      }
+      setResult(res.data.optimized_code);
+      addNotification({
+        title: t('ai.code_assistant.message.optimize_complete'),
+        message: res.data.optimizations.length
+          ? res.data.optimizations.join('；')
+          : t('ai.code_assistant.message.code_updated'),
+        type: 'success',
+      });
+    });
+  }, [codeInput, language, runAction, failWith, addNotification, t]);
 
   const handleReview = useCallback(() => {
     if (!codeInput.trim()) {
@@ -324,15 +292,30 @@ export const AiCodeAssistantPage: React.FC = () => {
       });
       return;
     }
+    setResult('');
+    setReviewResult(null);
+    void runAction(async () => {
+      const res = await codeApi.reviewCode({ code: codeInput, language });
+      if (!res.success || !res.data) {
+        failWith(res.message || t('ai.code_assistant.message.review_failed'));
+        return;
+      }
+      setReviewResult(res.data);
+    });
+  }, [codeInput, language, runAction, failWith, addNotification, t]);
 
-    setGenerating(true);
-    setReviewScore(0);
-
-    setTimeout(() => {
-      setReviewScore(75);
-      setGenerating(false);
-    }, 1500);
-  }, [codeInput, addNotification, t]);
+  const handleDownload = () => {
+    const content =
+      activeTab === 'review' && reviewResult ? JSON.stringify(reviewResult, null, 2) : result;
+    if (!content) return;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `code-assistant-${activeTab}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -345,7 +328,7 @@ export const AiCodeAssistantPage: React.FC = () => {
     });
   };
 
-  const getSeverityIcon = (severity: 'critical' | 'warning' | 'info') => {
+  const getSeverityIcon = (severity: string) => {
     switch (severity) {
       case 'critical':
         return (
@@ -413,6 +396,15 @@ export const AiCodeAssistantPage: React.FC = () => {
         </Box>
 
         <Box sx={{ p: 3 }}>
+          {errorMessage && (
+            <Alert
+              severity='error'
+              sx={{ mb: 2 }}
+              onClose={() => setErrorMessage(null)}
+            >
+              {errorMessage}
+            </Alert>
+          )}
           <Grid
             container
             spacing={3}
@@ -623,6 +615,7 @@ export const AiCodeAssistantPage: React.FC = () => {
                       size='small'
                       aria-label={t('ai.code_assistant.action.download')}
                       title={t('ai.code_assistant.action.download')}
+                      onClick={handleDownload}
                     >
                       <Download size={16} />
                     </IconButton>
@@ -630,8 +623,8 @@ export const AiCodeAssistantPage: React.FC = () => {
                 )}
               </Box>
 
-              {/* 代码审查结果 */}
-              {activeTab === 'review' && reviewScore > 0 && (
+              {/* 代码审查结果（模型返回；没有结果时不摆占位分数） */}
+              {activeTab === 'review' && reviewResult && (
                 <Box sx={{ mb: 2 }}>
                   <Paper
                     variant='outlined'
@@ -642,14 +635,14 @@ export const AiCodeAssistantPage: React.FC = () => {
                       sx={{
                         fontWeight: 700,
                         color:
-                          reviewScore >= 80
+                          reviewResult.score >= 80
                             ? 'success.main'
-                            : reviewScore >= 60
+                            : reviewResult.score >= 60
                               ? 'warning.main'
                               : 'error.main',
                       }}
                     >
-                      {reviewScore}
+                      {reviewResult.score}
                     </Typography>
                     <Typography
                       variant='body2'
@@ -664,39 +657,69 @@ export const AiCodeAssistantPage: React.FC = () => {
                     sx={{ fontWeight: 600, mb: 1 }}
                   >
                     {t('ai.code_assistant.review.issues_found', {
-                      count: reviewIssueKeys.length,
+                      count: reviewResult.issues.length,
                     })}
                   </Typography>
-                  <List disablePadding>
-                    {reviewIssueKeys.map((issue, index) => (
-                      <Accordion
-                        key={index}
-                        disableGutters
-                      >
-                        <AccordionSummary expandIcon={<ChevronDown size={16} />}>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            {getSeverityIcon(issue.severity)}
+                  {reviewResult.issues.length === 0 ? (
+                    <Typography
+                      variant='body2'
+                      color='text.secondary'
+                    >
+                      {t('ai.code_assistant.review.no_issues')}
+                    </Typography>
+                  ) : (
+                    <List disablePadding>
+                      {reviewResult.issues.map((issue, index) => (
+                        <Accordion
+                          key={`${issue.line}-${index}`}
+                          disableGutters
+                        >
+                          <AccordionSummary expandIcon={<ChevronDown size={16} />}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                              {getSeverityIcon(issue.severity)}
+                              <Typography
+                                variant='body2'
+                                sx={{ fontWeight: 500 }}
+                              >
+                                {issue.line > 0
+                                  ? `${t('ai.code_assistant.review.line_issue', { line: issue.line })}：`
+                                  : ''}
+                                {issue.description}
+                              </Typography>
+                            </Box>
+                          </AccordionSummary>
+                          <AccordionDetails>
                             <Typography
                               variant='body2'
-                              sx={{ fontWeight: 500 }}
+                              color='text.secondary'
                             >
-                              {t('ai.code_assistant.review.line_issue', { line: issue.line })}：
-                              {t(issue.descKey)}
+                              {t('ai.code_assistant.review.suggestion_label')}：{issue.suggestion}
                             </Typography>
-                          </Box>
-                        </AccordionSummary>
-                        <AccordionDetails>
-                          <Typography
-                            variant='body2'
-                            color='text.secondary'
-                          >
-                            {t('ai.code_assistant.review.suggestion_label')}：
-                            {t(issue.suggestionKey)}
-                          </Typography>
-                        </AccordionDetails>
-                      </Accordion>
-                    ))}
-                  </List>
+                          </AccordionDetails>
+                        </Accordion>
+                      ))}
+                    </List>
+                  )}
+
+                  {reviewResult.suggestions.length > 0 && (
+                    <Box sx={{ mt: 2 }}>
+                      <Typography
+                        variant='subtitle2'
+                        sx={{ fontWeight: 600, mb: 1 }}
+                      >
+                        {t('ai.code_assistant.review.suggestions_label')}
+                      </Typography>
+                      {reviewResult.suggestions.map((item) => (
+                        <Typography
+                          key={item}
+                          variant='body2'
+                          color='text.secondary'
+                        >
+                          • {item}
+                        </Typography>
+                      ))}
+                    </Box>
+                  )}
                 </Box>
               )}
 
@@ -717,7 +740,7 @@ export const AiCodeAssistantPage: React.FC = () => {
               )}
 
               {/* 空状态 */}
-              {!result && activeTab !== 'review' && !generating && (
+              {!generating && (activeTab === 'review' ? !reviewResult : !result) && (
                 <Box
                   sx={{
                     height: 400,

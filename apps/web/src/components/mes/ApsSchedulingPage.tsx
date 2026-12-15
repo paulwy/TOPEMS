@@ -20,6 +20,7 @@ import {
   useTheme,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNotificationStore } from '@/store';
 import {
@@ -64,15 +65,16 @@ const riskLabelMap: Record<string, string> = {
   critical: i18n.t('pages.aps_scheduling_page.k3'),
 };
 
-const strategyInfoMap: Record<Strategy, string> = {
-  forward: i18n.t('pages.aps_scheduling_page.k6'),
-  backward: i18n.t('pages.aps_scheduling_page.k7'),
-  bidirectional: i18n.t('pages.aps_scheduling_page.k8'),
-  bottleneck_driven: i18n.t('pages.aps_scheduling_page.k9'),
+const strategyDescriptionKeys: Record<Strategy, string> = {
+  forward: 'pages.aps_scheduling_page.strategy_forward_desc',
+  backward: 'pages.aps_scheduling_page.strategy_backward_desc',
+  bidirectional: 'pages.aps_scheduling_page.strategy_bidirectional_desc',
+  bottleneck_driven: 'pages.aps_scheduling_page.strategy_bottleneck_desc',
 };
 
 const ApsSchedulingPage: React.FC = () => {
   const theme = useTheme();
+  const { t } = useTranslation();
   const { addNotification } = useNotificationStore();
   const [activeTab, setActiveTab] = useState<TabValue>('schedule');
   const [strategy, setStrategy] = useState<Strategy>('forward');
@@ -657,11 +659,11 @@ const ApsSchedulingPage: React.FC = () => {
           severity='info'
           sx={{ mt: 2, py: 0.5 }}
         >
-          {strategyInfoMap[strategy]}
+          {t(strategyDescriptionKeys[strategy])}
         </Alert>
       </Box>
     ),
-    [strategy, scheduleMutation.isPending, handleRunSchedule, handleSimulate]
+    [strategy, t, scheduleMutation.isPending, handleRunSchedule, handleSimulate]
   );
 
   const children = useMemo(() => {
@@ -712,14 +714,14 @@ const ApsSchedulingPage: React.FC = () => {
               variant='h6'
               color='text.secondary'
             >
-              {i18n.t('pages.aps_scheduling_page.k33')}
+              {t('pages.aps_scheduling_page.empty_schedule_title')}
             </Typography>
             <Typography
               variant='body2'
               color='text.secondary'
               sx={{ mt: 1 }}
             >
-              {i18n.t('pages.aps_scheduling_page.k17')}
+              {t('pages.aps_scheduling_page.empty_schedule_description')}
             </Typography>
           </Box>
         );
@@ -760,6 +762,7 @@ const ApsSchedulingPage: React.FC = () => {
     reportLoading,
     bottleneck,
     bottleneckLoading,
+    t,
   ]);
 
   return (
