@@ -314,7 +314,8 @@ pub async fn list_opportunities(
                CASE WHEN $6 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                customer_id, customer_name, stage, priority, value, probability, close_date, owner_id, status, notes, created_at, updated_at, deleted_at
         FROM crm.opportunities
-        WHERE ($1::text IS NULL OR name ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1)
           AND ($2::text IS NULL OR stage = $2)
           AND ($3::uuid IS NULL OR customer_id = $3)
         ORDER BY created_at DESC
