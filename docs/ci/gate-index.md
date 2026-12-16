@@ -232,6 +232,10 @@
 - `perm-matrix` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(rs|ts|tsx)$' || true)`
 - `perm-3way` — `python3 scripts/audit_permission_consistency.py --gate`
 
+### rust api（1 条）
+
+- `query-param-discard` — `node scripts/ci/check-query-param-discard.cjs --changed-only`
+
 ### rust axum layer（1 条）
 
 - `axum-layer` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(rs|toml|lock)$' || true)`
