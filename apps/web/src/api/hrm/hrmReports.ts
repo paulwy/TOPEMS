@@ -59,13 +59,14 @@ interface AttendanceSummary {
   by_department: Record<string, unknown>[];
 }
 
-interface PayrollSummary {
-  total_payments: number;
-  total_amount: number;
-  average_amount?: number;
-  by_department: Record<string, unknown>[];
-  by_type: Record<string, unknown>[];
-  status_breakdown: Record<string, unknown>[];
+/** 与后端 GET /reports/payroll-summary 的实际返回对齐（NUMERIC 以字符串返回） */
+export interface PayrollSummary {
+  total_payroll: number | string;
+  avg_salary?: number | string;
+  min_salary?: number | string;
+  max_salary?: number | string;
+  employee_count?: number;
+  bonus_total?: number | string;
 }
 
 export const hrmReportsApi = {

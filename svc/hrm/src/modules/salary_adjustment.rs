@@ -4,6 +4,7 @@ use axum::{
     Json, Router,
 };
 use serde::Deserialize;
+use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::TopemsError;
@@ -12,6 +13,15 @@ use uuid::Uuid;
 use super::salary_adjustment_status::SalaryAdjustmentStatus;
 use super::ApiState;
 use crate::shared::db_error::classify_write_violation;
+
+/// 审批人解析：优先请求体显式 UUID，其次当前登录用户；都拿不到返回 400
+fn resolve_approver(body_approver: Option<Uuid>, claims: &Claims) -> Result<Uuid, &'static str> {
+    if let Some(id) = body_approver.filter(|id| !id.is_nil()) {
+        return Ok(id);
+    }
+    Uuid::parse_str(&claims.sub)
+        .map_err(|_| "无法确定审批人：请求体 approver_id 缺省且当前登录用户不是有效 UUID")
+}
 
 /// 响应兜底：未知历史值回落枚举默认态
 fn normalize_sa(mut v: SalaryAdjustment) -> SalaryAdjustment {
@@ -436,9 +446,14 @@ pub async fn update_salary_adjustment(
 pub async fn approve_salary_adjustment(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ApproveSalaryAdjustmentRequest>,
 ) -> ApiResponse<Option<SalaryAdjustment>> {
+    let approver = match resolve_approver(req.approver_id, &claims) {
+        Ok(id) => id,
+        Err(msg) => return ApiResponse::<Option<SalaryAdjustment>>::bad_request(msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let result = sqlx::query_as::<_, SalaryAdjustment>(only_own_schema_query!(
@@ -458,7 +473,7 @@ pub async fn approve_salary_adjustment(
                   rejection_reason, created_at, updated_at
         "#
     ))
-    .bind(req.approver_id)
+    .bind(approver)
     .bind(id)
     .bind(SalaryAdjustmentStatus::Approved.as_db_str())
     .fetch_optional(&mut **txn)
@@ -497,9 +512,14 @@ pub async fn approve_salary_adjustment(
 pub async fn reject_salary_adjustment(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<RejectSalaryAdjustmentRequest>,
 ) -> ApiResponse<Option<SalaryAdjustment>> {
+    let approver = match resolve_approver(req.approver_id, &claims) {
+        Ok(id) => id,
+        Err(msg) => return ApiResponse::<Option<SalaryAdjustment>>::bad_request(msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = guard.as_mut().expect("rls txn missing");
     let result = sqlx::query_as::<_, SalaryAdjustment>(only_own_schema_query!(
@@ -519,7 +539,7 @@ pub async fn reject_salary_adjustment(
                   rejection_reason, created_at, updated_at
         "#
     ))
-    .bind(req.approver_id)
+    .bind(approver)
     .bind(req.reason)
     .bind(id)
     .bind(SalaryAdjustmentStatus::Rejected.as_db_str())
@@ -546,6 +566,48 @@ pub async fn reject_salary_adjustment(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn claims_with_sub(sub: &str) -> Claims {
+        serde_json::from_value(serde_json::json!({
+            "sub": sub,
+            "username": "admin",
+            "role": "admin",
+            "roles": ["admin"],
+            "is_superuser": true,
+            "exp": 9999999999usize,
+            "iat": 0usize
+        }))
+        .expect("claims")
+    }
+
+    #[test]
+    fn test_approve_body_without_approver_id_is_accepted() {
+        // 旧前端传 "current_user" 之类占位符会 422；缺省必须能反序列化
+        let body: ApproveSalaryAdjustmentRequest = serde_json::from_str("{}").expect("deserialize");
+        assert!(body.approver_id.is_none());
+    }
+
+    #[test]
+    fn test_resolve_approver_prefers_body_and_falls_back_to_sub() {
+        let body = Uuid::new_v4();
+        let sub = "33333333-3333-3333-3333-333333333333";
+        let claims = claims_with_sub(sub);
+        assert_eq!(resolve_approver(Some(body), &claims).expect("ok"), body);
+        assert_eq!(
+            resolve_approver(None, &claims).expect("ok"),
+            Uuid::parse_str(sub).expect("uuid")
+        );
+        assert_eq!(
+            resolve_approver(Some(Uuid::nil()), &claims).expect("ok"),
+            Uuid::parse_str(sub).expect("uuid")
+        );
+    }
+
+    #[test]
+    fn test_resolve_approver_rejects_non_uuid_sub() {
+        let claims = claims_with_sub("current_user");
+        assert!(resolve_approver(None, &claims).is_err());
+    }
 
     #[test]
     fn test_create_routes_returns_router() {
