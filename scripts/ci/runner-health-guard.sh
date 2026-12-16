@@ -30,7 +30,7 @@ done
 command -v gh >/dev/null 2>&1 || { echo "需要 gh CLI" >&2; exit 2; }
 command -v jq >/dev/null 2>&1 || { echo "需要 jq" >&2; exit 2; }
 
-json=$(gh api "repos/$REPO/actions/runners" 2>/dev/null) || {
+json=$(gh api "repos/$REPO/actions/runners?per_page=100" 2>/dev/null) || {
   echo "无法读取 runner 列表（gh 未登录或无权限）" >&2; exit 2;
 }
 
