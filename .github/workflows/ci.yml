@@ -3283,6 +3283,10 @@ jobs:
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
+          # setup-node v5 默认按锁文件自动缓存 pnpm store；本 job 用上传产物
+          # 为主、依赖安装很短，缓存收益抵不上它带来的 post-job 路径校验失败
+          # （`Path Validation Error: Path(s) ... for caching do(es) not exist`）。
+          package-manager-cache: false
 
       - uses: ./.github/actions/setup-rust
         with:
@@ -3291,10 +3295,11 @@ jobs:
           enable-cache: 'false'
 
       - name: Install dependencies
-        env:
-          # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
-          # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
+        # 本 job 跑在 github-hosted（ubuntu/windows/macos-latest），不是多实例自托管宿主，
+        # 不需要 K62 的 store 隔离；此前沿用 `npm_config_store_dir: runner.temp/../.pnpm-store`
+        # 让 pnpm 把包装到了 actions/cache 不认识的目录，post-job 保存缓存时报
+        # `Path Validation Error: Path(s) specified in the action for caching do(es) not exist`
+        # 把整个 job 判红（2026-12-15 夜间跑 Desktop Build ubuntu/windows 双双红）。
         run: pnpm install
 
       - name: Install Linux Tauri dependencies
