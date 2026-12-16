@@ -23,6 +23,7 @@ launchd plist (EnvironmentVariables 只放非密配置与 TOPEMS_KEYCHAIN_KEYS)
 - 当前 `TOPEMS_KEYCHAIN_KEYS`（仅变量名，非密值；2026-12-15 起为 8 键）：
   `DATABASE_URL`、`MIGRATE_URL`、`JWT_SECRET`、`JWT_REFRESH_SECRET`、
   `ENCRYPTION_KEY`、`ENCRYPTION_MASTER_KEY`、`SMTP_PASSWORD`、`INTERNAL_API_TOKEN`。
+- **plist 里的值必须用空白分隔**（例如 `DATABASE_URL MIGRATE_URL JWT_SECRET ...`），**不要用逗号**：`launch-with-keychain.sh` 按空白切词，逗号会让整串被当成一个非法键、所有密钥都不注入。脚本已兼容把逗号归一化为空格，但规范写法仍是空格；本文正文用「、」枚举仅为阅读，不是 plist 取值格式。
 - 已逐一实测存在、且 account=`topems` 的 Keychain 项（共 5 个）：`topems-jwt-secret`、`topems-jwt-refresh-secret`、`topems-database-url`、`topems-migrate-url`、`topems-internal-api-token`。
 - **上述 5 个 Keychain 项的 account 均为 `topems`**（2026-12-15 用 `security find-generic-password -s <svc>` 实测；`topems-internal-api-token` 为 §6.1 迁移时写入）。更新时必须带同一个 `-a topems`，否则会新增一条同 service、不同 account 的条目，而读取端只按 service 匹配，可能读到旧值（见 §2.1）。
 - 其余 3 个注入键 `ENCRYPTION_KEY`、`ENCRYPTION_MASTER_KEY`、`SMTP_PASSWORD` 在 §6.1 重载后经“进程环境值与 Keychain 一致”确认可用，但当时未逐一记录其 account；更新前先按 §2.1 的 `keychain_account` 读出实际 account，不要假设一定是 `topems`。
@@ -274,7 +275,8 @@ security add-generic-password -U -s topems-internal-api-token -a topems -w "$(ca
 [ "$(security find-generic-password -s topems-internal-api-token -w)" = "$(cat "$TOKEN_FILE")" ] \
   || { echo "读回不一致，停止"; exit 1; }
 
-# 把 INTERNAL_API_TOKEN 加入 TOPEMS_KEYCHAIN_KEYS（保留原有键；生产迁移前为 7 键、加入后为 8 键），并删除内联值：
+# 把 INTERNAL_API_TOKEN 加入 TOPEMS_KEYCHAIN_KEYS（保留原有键；生产迁移前为 7 键、加入后为 8 键），并删除内联值。
+# 键之间用【空格】分隔，不要写逗号（launch-with-keychain.sh 虽会把逗号兼容为空格，规范仍用空格）：
 #   /usr/libexec/PlistBuddy -c 'Set :EnvironmentVariables:TOPEMS_KEYCHAIN_KEYS "<原7键> INTERNAL_API_TOKEN"' <plist>
 #   /usr/libexec/PlistBuddy -c 'Delete :EnvironmentVariables:INTERNAL_API_TOKEN' <plist>
 # 然后 launchctl bootout/bootstrap 重载并重启服务，验证 registry 等内部调用。

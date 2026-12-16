@@ -41,7 +41,7 @@ EOP
 <key>EnvironmentVariables</key>
 <dict>
   <key>TOPEMS_KEYCHAIN_KEYS</key>
-  <string>DATABASE_URL,JWT_SECRET,INTERNAL_API_TOKEN</string>
+  <string>DATABASE_URL JWT_SECRET INTERNAL_API_TOKEN</string>
 </dict>
 EOP
   if GATE_LAUNCHD_DIR="$tmp/plist" bash "$0" >/dev/null 2>&1; then
