@@ -148,13 +148,15 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.pg-basebackup
 > - `offsite-stalled`：挂载点无响应/探测超时（网络中断、SMB 僵死），与“根本没挂”分开告警，便于区分“需重新挂载”与“需恢复网络/服务”。
 >
 > 两种情况都非零退出，**不会**在本机盘创建假的 `topems-pg-wal` 目录，也不会 rsync；本地 WAL 仅在同步成功后才清理。若 QNAP 不是开机自动挂载，需先配置稳定自动挂载（或改用 TC），否则每 15 分钟记录一次 FAILED（launchd 非零退出）——这是预期的可见告警，不是“静默跳过”。
+>
+> 本地 WAL 积压超过 `TOPEMS_WAL_BACKLOG_MAX_FILES`（默认 5000 段）或 `TOPEMS_WAL_BACKLOG_MAX_GB`（默认 50GiB）时只发 `WARN`，并在 `--check` 输出的 `wal_files/wal_size/backlog` 字段体现；它不改变同步成败，只提示“异机长期不可用、本地暂存在增长”，需人工扩容或恢复挂载。rsync 同步时排除本地 `offsite-sync.log`、`offsite.state`、`offsite.check.state`、`.sync.lock/`、`*.tmp.*`，这些运维文件不会复制到异机。
 
 ### 4.4 保留策略与容量账
 
 - 本地 WAL 暂存：同步成功后清理 3 天前的段（脚本按严格的 24 位十六进制段名/`.backup`/`.history` 判据清理）。
 - 异机 WAL：v1 只增不删；观测 2–4 周 WAL 增长后，再实现“按最老保留基础备份的起始 LSN 清理”。
 - 基础备份：**目标**保留 8 份（`TOPEMS_BASEBACKUP_KEEP` 可调），但实际保留数由磁盘容量决定。脚本预检按 `单份估算 = 数据量×1.2+2GiB（且不低于 `TOPEMS_BASEBACKUP_MIN_FREE_GB`，默认 20GiB）`、`容量上限 = 总盘 − 保留余量 − 非备份占用` 算出可容纳份数，取 `有效 KEEP = min(KEEP, 容量上限)` 写入日志；`--check` 会打印 `keep_target` 与 `effective_keep`。
-- `--prune` 的删除时机是**备份之前**：若当前可用空间不足一份，先从最老的已验证份开始回收，直到够放新备份或只剩最新一份旧备份（此时宁可本轮失败也不删最后一份好备份）；新备份校验通过后，再按有效 KEEP 轮转。这样不会出现“先备份、发现放不下、整轮 SKIP 且旧份也没回收”的死循环。`*.FAILED` 目录永不自动删除。
+- `--prune` 的删除时机是**备份之前**：若当前可用空间不足一份，先从最老的已验证份开始回收，直到够放新备份或到达保留安全下限 `TOPEMS_BASEBACKUP_MIN_KEEP`（默认 **2** 份）；到达下限仍放不下时**本轮放弃并告警**，不把恢复点压成单点（确需恢复旧的“只留最新一份”可设 `MIN_KEEP=1`）。新备份校验通过后，再按 `max(EFFECTIVE_KEEP, MIN_KEEP)` 轮转。这样不会出现“先备份、发现放不下、整轮 SKIP 且旧份也没回收”的死循环。`*.FAILED` 目录永不自动删除；其数量达到 `TOPEMS_BASEBACKUP_FAILED_MAX`（默认 5）或最老目录超过 `TOPEMS_BASEBACKUP_FAILED_AGE_DAYS`（默认 7 天）时，日志/`--check` 升 `ALERT`。
 - **目标卷容量**：默认 `BASE_DIR=/Users/xingzhai/mnt/TC/topems-basebackups`（TC SMB，930Gi、2026-12-16 实测可用约 426Gi），按当前数据量 8 份（约 8 周）可容纳；脚本仍会按上面的公式动态收敛，数据量增长到放不下时自动降 KEEP 并在日志/`--check` 中体现，这是容量保护而非 bug。
 - **若改回系统盘**：`/Users/xingzhai/topems/basebackups` 所在系统盘约 228GiB、可用约 68GiB，单份超过约 7GiB 时 8 份无法同时容纳，有效 KEEP 会降到 1–3 份；此时应下调 `TOPEMS_BASEBACKUP_KEEP`/`MIN_FREE_GB` 或继续使用 TC。注意 `~/mnt`、`/Volumes` 下的路径有挂载守卫：TC 未挂载时脚本直接失败，不会在系统盘挂载点目录里写“假备份”；本地演练可用 `TOPEMS_BASEBACKUP_ALLOW_LOCAL=1` 关闭该守卫。
 - **TC 是同场地 SMB 异机副本，不是异地容灾**：网络/整机/机房事件下与生产同网段，仍需按 §8 建真正异地副本；SMB 僵死时备份会因挂载探测超时/写失败而非零退出并保留现场，不会静默成功。
@@ -169,6 +171,15 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.pg-basebackup
 ## 5. 恢复演练（必须先在隔离实例验证）
 
 **严禁直接覆盖在线数据目录。** 每次演练使用独立端口（5433）、独立目录，且演练目录放在**独立卷**（不要放在与生产库同一块、仅剩约 68 GiB 的系统盘）；若只能放本机，先确认可用空间 ≥ 基础备份大小的 2 倍，否则中止。
+
+**恢复前必须逐项确认（hbtykj 建议）：**
+
+1. **异机 WAL 可用**：QNAP/TC 已挂载（`pg-wal-offsite-sync.sh --check` 退出 0），且本地 `offsite.state=OK`；若为 `FAILED`（`offsite-not-mounted`/`offsite-stalled`/`rsync-failed`），先排除故障并确认目标时间点所需 WAL 段已在异机，不能假设归档完整。
+2. **备份可信**：选中的基础备份目录有 `.verified`、名字不含 `.FAILED`（见下方选备份命令）。
+3. **WAL 覆盖目标时间**：目标时间必须落在“基础备份起点之后、最后一个已归档 WAL 段之前”。先在本地 `pg-wal-archive` 与异机目录核对该时间点前后的段（`pg_wal` 段名按时间线/LSN 递增）；缺段则 PITR 只能恢复到最后一个完整一致点，需明确告知业务方。
+4. **RTO 估算**：恢复耗时 ≈ 基础备份拷贝/解包时间 + 所需 WAL 段逐段 rsync/重放时间。按“缺失段数 × 单段大小（默认 16MiB）÷ 实测异机吞吐”估算网络部分；首次演练记录实际 RTO 并回填本节，作为后续容量/带宽与告警阈值依据。
+
+> **`-Xs` 流式备份校验待实测**：脚本用 `pg_basebackup -Fp -Xs` 流式拉 WAL，备份后自动 `pg_verifybackup`。该组合在当前 PG18 隔离实例上的完整校验输出尚未留存；首次真实演练必须把 `pg_verifybackup` 输出贴入演练记录，确认无 `WAL`/`manifest` 报错后，才能在验收清单勾选“校验通过”。
 
 ```bash
 # 选最新“已验证”备份：必须排除 *.FAILED（失败现场时间戳可能最新，但不可用于恢复）
@@ -229,7 +240,7 @@ rm -rf "$TEST"
   brew services restart postgresql@18
   # 已归档的 WAL 与基础备份文件保留，不影响在线库
   ```
-- **基础备份占用空间**：脚本预检按数据量估算单份需求（默认硬下限 20 GiB）并算出容量允许的有效 KEEP；`--prune` 会在备份前先回收最老已验证份（至少保留最新一份），空间仍不足时非零退出且不删最后一份好备份；失败目录改名 `*.FAILED` 保留、不参与轮转。默认目标为 TC（约 426Gi 可用）；若显式改回系统盘导致放不下 8 份，有效 KEEP 会自动下调（见 §4.4）。TC 未挂载时挂载守卫直接失败，不会在系统盘写假备份。
+- **基础备份占用空间**：脚本预检按数据量估算单份需求（默认硬下限 20 GiB）并算出容量允许的有效 KEEP；`--prune` 会在备份前先回收最老已验证份，且至少保留 `MIN_KEEP`（默认 2）份，到达下限仍不足时非零退出、不删既有好备份；失败目录改名 `*.FAILED` 保留、不参与轮转，超数量/超龄升 ALERT。默认目标为 TC（约 426Gi 可用）；若显式改回系统盘导致放不下 8 份，有效 KEEP 会自动下调（见 §4.4）。TC 未挂载时挂载守卫直接失败，不会在系统盘写假备份。
 - **QNAP 凭据/挂载**：历史上 QNAP 账号密码与 URL 编码有问题；挂载走钥匙串（`qnap-mount.sh`），上线前必须用 `--check` 验证为独立挂载卷且可写，失败则切 TC。
 
 ## 8. 待决策（不阻塞脚本准备）

@@ -12,6 +12,15 @@
 #
 # 用法：bash scripts/ci/check-launchd-secrets.sh
 # 退出码：0=合规 1=发现明文密钥 0=跳过（目录不存在时）
+#
+# 开发/临时单元豁免口径（hbtykj 建议）：
+#   - 本门禁只扫描 GATE_LAUNCHD_DIR（默认 ~/Library/LaunchAgents）下匹配 com.topems*.plist
+#     的【已安装 launchd 单元】。刻意不提供“行内忽略标记”，因为那会成为明文密钥的绕过口。
+#   - 本地开发/临时调试若确需明文 token：不要把它放进 LaunchAgents 下的 com.topems*.plist；
+#     改用环境变量注入、非 com.topems 前缀的临时文件名，或用 GATE_LAUNCHD_DIR 指向独立夹具
+#     目录（本脚本 --selftest 即如此）。临时单元用完即删，不要长期留在 LaunchAgents。
+#   - 新增敏感键时，除在下方正则登记外，还要同步 launch-with-keychain.sh 的键名、
+#     secret-rotation.md 的键清单，以及本文件 selftest 的正/反例。
 
 set -uo pipefail
 

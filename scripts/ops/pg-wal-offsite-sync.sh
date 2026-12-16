@@ -22,6 +22,9 @@ ARCHIVE_DIR="${TOPEMS_WAL_ARCHIVE_DIR:-/Users/xingzhai/topems/pg-wal-archive}"
 OFFSITE_DIR="${TOPEMS_WAL_OFFSITE_DIR:-/Users/xingzhai/mnt/qnap/topems-pg-wal}"
 LOCAL_KEEP_DAYS="${TOPEMS_WAL_LOCAL_KEEP_DAYS:-3}"
 MIN_FREE_GB="${TOPEMS_WAL_MIN_FREE_GB:-2}"
+# 本地 WAL 积压告警阈值（仅 WARN，不改变同步成败；异机长期不可用、段数/体积超阈值时提示人工处理磁盘）。
+WAL_BACKLOG_MAX_GB="${TOPEMS_WAL_BACKLOG_MAX_GB:-50}"
+WAL_BACKLOG_MAX_FILES="${TOPEMS_WAL_BACKLOG_MAX_FILES:-5000}"
 LOG_FILE="$ARCHIVE_DIR/offsite-sync.log"
 # offsite.state：最近一次“同步/预检失败”的运维状态（成功同步才写 OK）。
 # offsite.check.state：仅 --check 环境探测结果，独立文件，避免一次只读预检把
@@ -137,6 +140,19 @@ if (( write_rc != 0 )); then
 fi
 rm -f "$OFFSITE_DIR/.write-test"
 
+# 本地 WAL 积压统计：WAL 段/备份标签/时间线历史均以十六进制开头，日志/状态/锁不计入。
+wal_files=0
+wal_gb=0
+wal_count_out="$(find "$ARCHIVE_DIR" -maxdepth 1 -type f -name '[0-9A-Fa-f]*' 2>/dev/null | wc -l | tr -d ' ' || true)"
+[[ "$wal_count_out" =~ ^[0-9]+$ ]] && wal_files="$wal_count_out"
+wal_kb="$(du -sk "$ARCHIVE_DIR" 2>/dev/null | awk '{print $1}' || true)"
+[[ "$wal_kb" =~ ^[0-9]+$ ]] && wal_gb=$((wal_kb / 1024 / 1024))
+backlog_flag="ok"
+if (( wal_gb >= WAL_BACKLOG_MAX_GB )) || (( wal_files >= WAL_BACKLOG_MAX_FILES )); then
+  backlog_flag="WARN"
+  log "WARN: 本地 WAL 积压 ${wal_gb}G/${wal_files} 段（阈值 ${WAL_BACKLOG_MAX_GB}G/${WAL_BACKLOG_MAX_FILES}）；若异机长期不可用需人工处理磁盘"
+fi
+
 if [[ "${1:-}" == "--check" ]]; then
   # 只读环境探测：只写独立的 offsite.check.state，绝不覆写运维态 offsite.state
   # （否则上一轮 rsync 失败/挂载僵死留下的 FAILED 会被一次成功的 --check 洗成 OK）。
@@ -144,7 +160,7 @@ if [[ "${1:-}" == "--check" ]]; then
   if [[ -f "$STATE_FILE" ]]; then
     last_op="$(tr '\n' ' ' <"$STATE_FILE" | sed 's/[[:space:]]*$//')"
   fi
-  echo "OK archive=$ARCHIVE_DIR offsite=$OFFSITE_DIR source=$off_source local_keep=${LOCAL_KEEP_DAYS}d free=${free_gb}G"
+  echo "OK archive=$ARCHIVE_DIR offsite=$OFFSITE_DIR source=$off_source local_keep=${LOCAL_KEEP_DAYS}d free=${free_gb}G wal_files=$wal_files wal_size=${wal_gb}G backlog=$backlog_flag"
   echo "last_sync_state: ${last_op}"
   write_state OK "check-ok" "$CHECK_STATE_FILE"
   exit 0
@@ -152,40 +168,82 @@ fi
 
 # 单实例锁：锁内写 pid，用 kill -0 判活；只有 pid 已死、或无 pid 的超龄旧锁才回收，
 # 避免旧实现“-mmin +120 命中就 rmdir”抢走仍在运行的同步。
-if mkdir "$LOCK_DIR" 2>/dev/null; then
-  echo $$ >"$PID_FILE"
-else
-  oldpid=""
+acquire_lock() {
+  if mkdir "$LOCK_DIR" 2>/dev/null; then
+    echo $$ >"$PID_FILE"
+    return 0
+  fi
+
+  local oldpid=""
   if [[ -f "$PID_FILE" ]]; then
     oldpid="$(cat "$PID_FILE" 2>/dev/null || true)"
   fi
   if [[ "$oldpid" =~ ^[0-9]+$ ]] && kill -0 "$oldpid" 2>/dev/null; then
     log "SKIP: 另一轮同步仍在运行（pid=${oldpid}，${LOCK_DIR}）"
-    exit 0
+    return 1
   fi
+
   if [[ -n "$oldpid" ]]; then
     log "回收陈旧同步锁（pid=$oldpid 已不存在）"
   elif [[ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +120 2>/dev/null)" ]]; then
     log "回收陈旧同步锁（无 pid 且超过 120 分钟）"
   else
     log "SKIP: 锁存在且无法确认属主（pid=${oldpid:-none}），不抢占"
-    exit 0
+    return 1
   fi
-  rm -rf "$LOCK_DIR"
+
+  # 原子改名移走旧锁，避免“判活后、rm -rf 前”的竞争窗口里删掉新持有者的锁目录。
+  local stale
+  stale="${LOCK_DIR}.stale.$(date +%s).$$"
+  if ! mv "$LOCK_DIR" "$stale" 2>/dev/null; then
+    log "SKIP: 无法原子移走陈旧锁（可能已被接管），不抢占"
+    return 1
+  fi
+  local sp=""
+  if [[ -f "$stale/pid" ]]; then
+    sp="$(cat "$stale/pid" 2>/dev/null || true)"
+  fi
+  if [[ "$sp" =~ ^[0-9]+$ ]] && kill -0 "$sp" 2>/dev/null; then
+    log "SKIP: 移走的锁在回收瞬间被 pid=$sp 接管，恢复原锁并放弃本轮"
+    mv "$stale" "$LOCK_DIR" 2>/dev/null || true
+    return 1
+  fi
+  rm -rf "$stale" 2>/dev/null || true
+
   mkdir "$LOCK_DIR"
   echo $$ >"$PID_FILE"
+  return 0
+}
+
+if ! acquire_lock; then
+  exit 0
 fi
-cleanup() { rm -f "$PID_FILE" 2>/dev/null || true; rmdir "$LOCK_DIR" 2>/dev/null || true; }
+cleanup() {
+  # 只删除属于本进程的 pid 文件，且仅 rmdir 空目录；绝不 rm -rf 整个锁目录，
+  # 防止陈旧回收竞争中误删新持有者的锁。
+  if [[ -f "$PID_FILE" ]] && [[ "$(cat "$PID_FILE" 2>/dev/null || true)" == "$$" ]]; then
+    rm -f "$PID_FILE" 2>/dev/null || true
+  fi
+  rmdir "$LOCK_DIR" 2>/dev/null || true
+}
 trap cleanup EXIT
 
 before="$(find "$ARCHIVE_DIR" -maxdepth 1 -type f 2>/dev/null | wc -l | tr -d ' ')"
 log "START rsync $ARCHIVE_DIR -> $OFFSITE_DIR (files=$before)"
 
 # -a 保留属性；--partial 断点续传；--timeout 避免 SMB 挂死；不带 --delete。
+# 只同步 WAL 产物：本地日志/运维态/检查态/锁目录/未完成临时段不属于异机副本，排除掉，
+# 避免把 offsite.state 等本地文件复制到 QNAP、或把 .sync.lock 当成 WAL。
 # 注意：不能写 `if ! rsync ...; then rc=$?`——`!` 会把退出码取反，then 内 $? 恒为 0。
 # 用正分支在 else 里捕获 rsync 真实退出码（set -e 下 if 条件中的失败不会退出）。
 rsync_rc=0
-if rsync -a --partial --timeout=180 "$ARCHIVE_DIR/" "$OFFSITE_DIR/"; then
+if rsync -a --partial --timeout=180 \
+  --exclude='/offsite-sync.log' \
+  --exclude='/offsite.state' \
+  --exclude='/offsite.check.state' \
+  --exclude='/.sync.lock/' \
+  --exclude='/*.tmp.*' \
+  "$ARCHIVE_DIR/" "$OFFSITE_DIR/"; then
   :
 else
   rsync_rc=$?
