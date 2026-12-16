@@ -87,7 +87,8 @@ jobs:
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-start-period 120s
+          --health-retries 20
 
       redis:
         image: redis:7-alpine
@@ -97,7 +98,8 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-start-period 120s
+          --health-retries 20
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
@@ -285,7 +287,8 @@ jobs:
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-start-period 120s
+          --health-retries 20
 
       redis:
         image: redis:7-alpine
@@ -295,7 +298,8 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-start-period 120s
+          --health-retries 20
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
@@ -462,7 +466,8 @@ jobs:
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-start-period 120s
+          --health-retries 20
 
       redis:
         image: redis:7-alpine
@@ -472,7 +477,8 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 10
+          --health-start-period 120s
+          --health-retries 20
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
