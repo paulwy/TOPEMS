@@ -34,29 +34,36 @@ bash scripts/ci/ledger-drift-launchd-wrapper.sh; echo rc=$?
 
 ## QNAP 挂载单元（com.topems.qnap-mount）
 
-QNAP 私有 home 共享（`//share@192.168.110.41/home`）由该单元每 5 分钟自愈挂载，
-凭据只走 macOS 登录钥匙串，plist 内不写口令。首次部署或更换口令时：
+QNAP 私有 home 共享（`//share@192.168.110.41/home`）由该单元每 5 分钟自愈挂载。
+默认 `auto` 凭据模式：`.secrets/qnap.env`（600、gitignore）有 `QNAP_PASS` 时走
+URL 内嵌口令（生产长期验证），无口令时才尝试钥匙串 `-N`；可用
+`QNAP_CREDENTIAL_MODE=url|keychain` 覆盖（`keychain` 失败会自动回退 URL）。
+plist 内不写口令。首次部署或更换口令时：
 
 ```bash
-# 1) 一次性导入/更新钥匙串（-T 已授权 /sbin/mount_smbfs，否则 launchd 无人值守
-#    读取会被 ACL 弹窗拦住；-w 传口令仅在该次进程 argv 短暂可见，建议在无人值守
-#    窗口外执行，结束后用 ps aux | grep -F "$QNAP_PASS" 确认无残留）
+# 1) 配置 .secrets/qnap.env（600）：QNAP_HOST/QNAP_USER/QNAP_SHARE/QNAP_MOUNT/QNAP_PASS
+#    QNAP_PASS 是 launchd URL 主路径所需，保留即可，不要在导入钥匙串后删除。
+
+# 2)（可选）把口令导入钥匙串；无头 -N 在本机实测可能 rc77，仅作增强。
+#    -T 已授权 /sbin/mount_smbfs；-w 仅在该次进程 argv 短暂可见，建议在无人值守
+#    窗口外执行，结束后用 ps aux | grep -F "$QNAP_PASS" 确认无残留。
 bash scripts/ops/qnap-mount.sh --install-keychain
 
-# 2) 安装/重载单元
+# 3) 安装/重载单元
 cp ops/launchd/com.topems.qnap-mount.plist ~/Library/LaunchAgents/
 launchctl unload ~/Library/LaunchAgents/com.topems.qnap-mount.plist 2>/dev/null
 launchctl load  ~/Library/LaunchAgents/com.topems.qnap-mount.plist
 
-# 3) 真实触发一次（不要只在终端手工 mount 验证，那不会经过 launchd/钥匙串 ACL）
+# 4) 真实触发一次（不要只在终端手工 mount 验证，那不会经过 launchd 环境）
 launchctl kickstart -k gui/$(id -u)/com.topems.qnap-mount
-cat ops/qnap-mount.state        # 期望 mounted <挂载点>；mount-failed/no-keychain-credential 需排查
+cat ops/qnap-mount.state        # 期望 mounted <挂载点>；mount-failed 需查日志
 tail -n 50 ops/qnap-mount.log
 ```
 
 > 注意：`security find-internet-password` 预检只证明钥匙串里有条目，不能证明
-> `mount_smbfs` 有权读取（预检进程是 `security` 自身，ACL 天然放行）。ACL 是否
-> 正确，只能以第 3 步 launchd 触发后的 `ops/qnap-mount.state` 为准。
+> `mount_smbfs` 有权读取（预检进程是 `security` 自身，ACL 天然放行）。2026-12-16
+> 实测 Finder“记住密码”+补 ACL 后无头 `-N` 仍可能 rc77；因此 URL 口令是默认主路径，
+> 钥匙串仅在 `QNAP_CREDENTIAL_MODE=keychain` 且授权完整时作为首选，失败自动回退。
 
 ## 数据通道
 

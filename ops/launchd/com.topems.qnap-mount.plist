@@ -2,9 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- QNAP 私有 home 共享自愈挂载：开机加载 + 每 300s 探测；凭据走登录钥匙串。
-       首次部署须先执行 scripts/ops/qnap-mount.sh --install-keychain（-T 授权
-       /sbin/mount_smbfs），否则 launchd 无人值守挂载会被钥匙串 ACL 拦截。 -->
+  <!-- QNAP 私有 home 共享自愈挂载：开机加载 + 每 300s 探测。
+       默认 auto：.secrets/qnap.env 有 QNAP_PASS 时走 URL 内嵌口令（生产已验证）；
+       无 QNAP_PASS 时才尝试钥匙串 -N。可用 QNAP_CREDENTIAL_MODE=url|keychain 覆盖。
+       钥匙串为可选增强：无头 -N 在本机实测可能 rc77，勿作为唯一凭据来源。 -->
   <key>Label</key>
   <string>com.topems.qnap-mount</string>
 

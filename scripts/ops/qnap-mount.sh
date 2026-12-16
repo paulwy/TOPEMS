@@ -4,16 +4,25 @@
 # =====================================================================
 # 开机 + 每 5 分钟由 com.topems.qnap-mount 调起，断线/死挂载自愈。
 #
-# 凭据（2026-12-15 整改，回应 hbtykj 阻断）：
-#   运行时一律走 macOS 登录钥匙串，mount_smbfs -N 不把口令放进 argv，
-#   也不写日志。.secrets/qnap.env 仅保留 HOST/USER/SHARE/MOUNT 等非密
-#   配置；其中 QNAP_PASS 只在一次性导入钥匙串时使用：
-#       scripts/ops/qnap-mount.sh --install-keychain
-#   导入成功后可从 .secrets/qnap.env 删除 QNAP_PASS。
-#   导入时默认用 -T 授权可无头写入的 mount_smbfs/security；NetAuthSysAgent 需
-#   交互授权（--with-netauth），security_authtrampoline 因 setuid 无法作为 -T 目标。
-#   最稳妥是先在终端交互挂载一次让系统自动授权。-w 传口令仅在该次导入 argv 短暂
-#   可见，详见函数注释。改完用 launchctl kickstart 真实触发并核对 state。
+# 凭据策略（2026-12-16 生产实测后定稿，取代 12-15 “一律钥匙串”口径）：
+#   默认 auto：.secrets/qnap.env 配置了 QNAP_PASS 时，运行时用 URL 内嵌口令
+#   （mount_smbfs //user:enc@host/share），这是本机 launchd 已长期验证的路径；
+#   未配置 QNAP_PASS 时才尝试钥匙串 mount_smbfs -N。
+#   QNAP_CREDENTIAL_MODE 可强制：
+#     auto（默认） 有口令走 URL，无口令走钥匙串；
+#     url          仅 URL（缺 QNAP_PASS 直接失败，不做无谓的 -N 认证尝试）；
+#     keychain     先 -N，失败但有 QNAP_PASS 时自动回退 URL，避免备份盘掉线。
+#   实测：即便在 Finder 交互“记住密码”（条目 path=share 名、无前导 /）并给
+#   /sbin/mount_smbfs、/usr/bin/security 补 -T ACL，无头 launchd/非交互会话里
+#   mount_smbfs -N 仍返回 Authentication error(rc77)；读取授权还可能需要在交互
+#   终端执行 `security set-key-partition-list -S apple-tool:,apple: -s <login.keychain>`
+#   （Mac 登录密码）。因此钥匙串仅为可选增强，不能作为唯一凭据来源。
+#   --install-keychain 仍可把 QNAP_PASS 写入钥匙串（path 对齐 Finder 的 share 名），
+#   但它是可选的一次性操作；QNAP_PASS 应保留在 600 的 .secrets/qnap.env 中供 URL
+#   主路径使用，不要在导入后删除。
+#   导入时默认用 -T 授权可无头写入的 mount_smbfs/security；NetAuthSysAgent 需交互
+#   授权（--with-netauth），security_authtrampoline 因 setuid 无法作为 -T 目标。
+#   改完用 launchctl kickstart 真实触发并核对 state。
 #
 # 状态：ops/qnap-mount.state；实际挂载点：ops/qnap-mount.root
 # 设计与 tc-mount.sh 一致：ping 可达性、SMB 内核态挂起限时探测、死挂载强制卸载。
@@ -88,6 +97,14 @@ HOST="${QNAP_HOST:-$HOST}"
 USER_NAME="${QNAP_USER:-$USER_NAME}"
 SHARE="${QNAP_SHARE:-$SHARE}"
 MP="${QNAP_MOUNT:-$MP}"
+# 凭据模式（见文件头）。非法值回退 auto，避免拼错导致静默走错路径。
+case "${QNAP_CREDENTIAL_MODE:-auto}" in
+  auto|url|keychain) CRED_MODE="${QNAP_CREDENTIAL_MODE:-auto}" ;;
+  *)
+    log "WARN 未知 QNAP_CREDENTIAL_MODE='${QNAP_CREDENTIAL_MODE:-}'，回退 auto"
+    CRED_MODE=auto
+    ;;
+esac
 # 注意：ROOTF 只在真正执行挂载的分支写入（见下方 case），--install-keychain/--help
 # 等只读/一次性操作不应改写挂载点文件（回应 hbtykj 建议 5）。
 
@@ -118,7 +135,9 @@ for _cand in \
 done
 unset _cand
 
-# 一次性把 .secrets/qnap.env 里的 QNAP_PASS 写入登录钥匙串（SMB internet password）。
+# 可选：把 .secrets/qnap.env 里的 QNAP_PASS 写入登录钥匙串（SMB internet password）。
+# 注意：2026-12-16 实测无头 mount_smbfs -N 即使条目 path/ACL 正确也可能 rc77，
+# 因此本函数只是增强项；launchd 主路径仍依赖 QNAP_PASS 的 URL 挂载（见文件头）。
 #
 # 安全说明（回应 hbtykj 评审建议 1）：
 #   -w "$QNAP_PASS" 会让口令在 security 进程的 argv 中短暂可见（ps/spindump），
@@ -164,15 +183,18 @@ install_keychain() {
     fi
   fi
 
+  # Finder 图形认证保存的 SMB 条目 path 是 share 名（如 "home"，无前导 /），
+  # 这里用 -p "$SHARE" 对齐；旧的 path=NULL 条目保留不动（默认不删）。
   local exists=0
-  if security find-internet-password -a "$USER_NAME" -s "$HOST" -r "smb " >/dev/null 2>&1; then
+  if security find-internet-password -a "$USER_NAME" -s "$HOST" -r "smb " \
+       -p "$SHARE" >/dev/null 2>&1; then
     exists=1
   fi
 
   # 仅显式 --rebuild 才先删除；默认路径绝不删除既有可用条目。
   if [ "$rebuild" -eq 1 ] && [ "$exists" -eq 1 ]; then
     security delete-internet-password \
-      -a "$USER_NAME" -s "$HOST" -r "smb " >/dev/null 2>&1 || true
+      -a "$USER_NAME" -s "$HOST" -r "smb " -p "$SHARE" >/dev/null 2>&1 || true
     exists=0
   fi
 
@@ -182,11 +204,11 @@ install_keychain() {
     [ "$exists" -eq 1 ] && use_u=1
     if [ "$use_u" -eq 1 ]; then
       security add-internet-password -U \
-        -a "$USER_NAME" -s "$HOST" -r "smb " \
+        -a "$USER_NAME" -s "$HOST" -r "smb " -p "$SHARE" \
         "${readers[@]+"${readers[@]}"}" -w "$QNAP_PASS" >/dev/null 2>&1
     else
       security add-internet-password \
-        -a "$USER_NAME" -s "$HOST" -r "smb " \
+        -a "$USER_NAME" -s "$HOST" -r "smb " -p "$SHARE" \
         "${readers[@]+"${readers[@]}"}" -w "$QNAP_PASS" >/dev/null 2>&1
     fi
     rc=$?
@@ -231,9 +253,14 @@ case "${1:-mount}" in
     cat <<EOF
 usage: $0 [--install-keychain [--rebuild] [--with-netauth]]
 
-  (默认)            探测并挂载 QNAP home 共享，凭据取自登录钥匙串
-  --install-keychain  从 $ENVF 的 QNAP_PASS 写入/更新钥匙串（默认不删除既有条目）
-    --rebuild       显式删除旧条目后重建（仅在 ACL 确实需要重置时使用）
+  (默认)            探测并挂载 QNAP home 共享
+                    凭据顺序由 QNAP_CREDENTIAL_MODE 控制：
+                      auto(默认) 有 QNAP_PASS 走 env URL，否则钥匙串 -N
+                      url        仅 env URL（缺 QNAP_PASS 即失败）
+                      keychain   先钥匙串 -N，失败回退 env URL
+  --install-keychain  可选：从 $ENVF 的 QNAP_PASS 写入/更新钥匙串（path=$SHARE，
+                      默认不删除既有条目）；无头 -N 不保证可用，QNAP_PASS 仍需保留
+    --rebuild       显式删除该 share 路径条目后重建（仅在 ACL 确实需要重置时使用）
     --with-netauth  额外授权 NetAuthSysAgent（需在交互终端运行，可能弹钥匙串授权）
 EOF
     exit 0
@@ -285,27 +312,71 @@ if mount | grep -qF " on $MP "; then
   fi
 fi
 
-# 4) 钥匙串条目存在性仅作 DEBUG 提示，不写 state、不提前退出（回应 hbtykj 建议 3）：
-#    - security 自执行时对自己创建的条目有 ACL 天然放行，“find 成功”证明不了
-#      mount_smbfs/NetAuthSysAgent 能读取；
-#    - 条目若记在别的 server 名下，这里会误报“缺失”。
-#    真正的凭据/ACL 失败统一由第 5 步挂载失败表达为 mount-failed。
-if ! security find-internet-password -s "$HOST" -a "$USER_NAME" -r "smb " >/dev/null 2>&1; then
-  log "DEBUG 未在 $HOST 下找到 $USER_NAME 的 SMB 钥匙串条目（可能在别的 server 名下）；继续尝试挂载，失败以 mount-failed 为准"
+# 4) 凭据准备。钥匙串条目存在性仅作 DEBUG（回应 hbtykj 建议 3）：security 自执行
+#    对自己创建的条目有 ACL 天然放行，“find 成功”证明不了 mount_smbfs 能读取；
+#    条目若记在别的 server/path 名下也会误报缺失。真正成败以挂载结果为准。
+if [ -z "${QNAP_PASS:-}" ] || [ "$CRED_MODE" = "keychain" ]; then
+  if ! security find-internet-password -s "$HOST" -a "$USER_NAME" -r "smb " >/dev/null 2>&1; then
+    log "DEBUG 未在 $HOST 下找到 $USER_NAME 的 SMB 钥匙串条目（可能在别的 server/path 名下）；继续尝试，失败以 mount-failed 为准"
+  fi
 fi
 
 USER_ENC=$(python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$USER_NAME")
 SHARE_ENC=$(python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$SHARE")
+PW_ENC=""
+if [ -n "${QNAP_PASS:-}" ]; then
+  PW_ENC=$(python3 -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=''))" "$QNAP_PASS")
+fi
 
-# 5) 重新挂载：-N 表示不交互、从钥匙串取口令；URL 中不含密码。
-#    统一用 $MOUNT_SMBFS_BIN 绝对路径（回应 hbtykj 阻断 1），与 -T 授权同一变量。
+# 5) 挂载候选。统一用 $MOUNT_SMBFS_BIN 绝对路径（回应 hbtykj 阻断 1）。
+#    mount_smbfs 的认证错误文本不含口令；这里也不回显完整 URL。
 mkdir -p "$MP" 2>/dev/null
-if "$MOUNT_SMBFS_BIN" -N "//${USER_ENC}@${HOST}/${SHARE_ENC}" "$MP" 2>>"$LOG" \
-   && probe_usable "$MP"; then
-  log "已挂载 ${SHARE} -> ${MP}（钥匙串凭据）"
+mount_url() {
+  [ -n "$PW_ENC" ] || return 2
+  "$MOUNT_SMBFS_BIN" "//${USER_ENC}:${PW_ENC}@${HOST}/${SHARE_ENC}" "$MP" 2>>"$LOG"
+}
+mount_keychain() {
+  # -N：不交互、从钥匙串取口令；无头会话可能因 ACL/分区授权失败而 rc77。
+  "$MOUNT_SMBFS_BIN" -N "//${USER_ENC}@${HOST}/${SHARE_ENC}" "$MP" 2>>"$LOG"
+}
+
+mount_ok=0
+used=""
+case "$CRED_MODE" in
+  url)
+    if mount_url && probe_usable "$MP"; then
+      mount_ok=1; used="url"
+    fi
+    ;;
+  keychain)
+    if mount_keychain && probe_usable "$MP"; then
+      mount_ok=1; used="keychain"
+    elif [ -n "$PW_ENC" ] && mount_url && probe_usable "$MP"; then
+      mount_ok=1; used="url-fallback"
+    fi
+    ;;
+  auto|*)
+    if [ -n "$PW_ENC" ]; then
+      if mount_url && probe_usable "$MP"; then
+        mount_ok=1; used="url"
+      fi
+    elif mount_keychain && probe_usable "$MP"; then
+      mount_ok=1; used="keychain"
+    fi
+    ;;
+esac
+
+if [ "$mount_ok" -eq 1 ]; then
+  case "$used" in
+    url) log "已挂载 ${SHARE} -> ${MP}（env URL 凭据，mode=${CRED_MODE}）" ;;
+    url-fallback)
+      log "WARN 钥匙串 -N 失败，已回退 env URL 凭据挂载 ${SHARE} -> ${MP}（mode=${CRED_MODE}）"
+      ;;
+    keychain) log "已挂载 ${SHARE} -> ${MP}（钥匙串凭据，mode=${CRED_MODE}）" ;;
+  esac
   state "mounted $MP"
 else
-  log "WARN 挂载 ${SHARE} 失败或不可用 -> ${MP}（详见 ${LOG}）"
+  log "WARN 挂载 ${SHARE} 失败或不可用 -> ${MP}（mode=${CRED_MODE}，详见 ${LOG}）"
   state "mount-failed"
   exit 1
 fi
