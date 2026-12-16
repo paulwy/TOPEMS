@@ -12,6 +12,15 @@
     <string>--prune</string>
   </array>
 
+  <!-- 物理备份落到 TC SMB 卷（~/mnt/TC，930Gi）；未挂载时脚本非零退出、不写系统盘。
+       脚本自身详细日志在该目录 basebackup.log；launchd stdout/stderr 放本地盘，
+       避免 TC 未挂载时 launchd 因打不开 StandardOutPath 而无法启动。 -->
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>TOPEMS_BASEBACKUP_DIR</key>
+    <string>/Users/xingzhai/mnt/TC/topems-basebackups</string>
+  </dict>
+
   <!-- 每周日 04:30：避开每日 03:00 逻辑备份与每小时 :17 小时备份 -->
   <key>StartCalendarInterval</key>
   <dict>
@@ -27,8 +36,8 @@
   <false/>
 
   <key>StandardOutPath</key>
-  <string>/Users/xingzhai/topems/basebackups/launchd.out.log</string>
+  <string>/Users/xingzhai/topems/logs/pg-basebackup.launchd.out.log</string>
   <key>StandardErrorPath</key>
-  <string>/Users/xingzhai/topems/basebackups/launchd.err.log</string>
+  <string>/Users/xingzhai/topems/logs/pg-basebackup.launchd.err.log</string>
 </dict>
 </plist>

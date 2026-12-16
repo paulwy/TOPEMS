@@ -9,7 +9,7 @@
 | `com.topems.qnap-mount` | xingzhai | 300s | QNAP SMB 共享断线/死挂载自愈 | `scripts/ops/qnap-mount.sh` | `ops/qnap-mount.{state,log,root}` |
 | `com.topems.backup-hourly` | xingzhai | 每小时 :17 | 小时级逻辑 pg_dump（留 24） | `backup-hourly.sh` | `~/topems/backups-hourly/` |
 | `com.topems.pg-wal-offsite` | xingzhai | 900s | WAL 增量同步到 QNAP/TC 异机副本 | `scripts/ops/pg-wal-offsite-sync.sh` | `~/topems/pg-wal-archive/`（含 `offsite.state`） |
-| `com.topems.pg-basebackup` | xingzhai | 周日 04:30 | 物理基础备份 + `pg_verifybackup`；按可用容量动态保留（目标 8 份，先 prune 再备份） | `scripts/ops/pg-basebackup.sh` | `~/topems/basebackups/` |
+| `com.topems.pg-basebackup` | xingzhai | 周日 04:30 | 物理基础备份 + `pg_verifybackup`；按可用容量动态保留（目标 8 份，先 prune 再备份）；默认写 TC SMB 卷，未挂载即失败不写系统盘 | `scripts/ops/pg-basebackup.sh` | `~/mnt/TC/topems-basebackups/`（launchd 日志在 `~/topems/logs/`） |
 | `com.topems.release-fastlane` | **air** | 300s | 检查 origin/main，有新提交则构建安装 | `scripts/release/fastlane-release.sh --run` | `~/topems-release/` |
 
 > 调度时间以各 plist 的 `StartInterval` / `StartCalendarInterval` 为准；上表为摘要。
@@ -33,7 +33,9 @@
 
 ```bash
 # 首次安装：先确保日志/产物父目录存在（launchd 不会替你创建 StandardOutPath 的父目录）
-mkdir -p ~/topems/backups-hourly ~/topems/pg-wal-archive ~/topems/basebackups
+# pg-basebackup 的数据目录在 TC 卷（~/mnt/TC/topems-basebackups），由脚本在挂载校验通过后自建；
+# launchd 的 stdout/stderr 放在本地 ~/topems/logs，故这里只需建本地日志目录。
+mkdir -p ~/topems/backups-hourly ~/topems/pg-wal-archive ~/topems/logs
 
 cp ops/launchd/com.topems.<unit>.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.<unit>.plist
@@ -57,6 +59,8 @@ launchctl load   ~/Library/LaunchAgents/com.topems.<unit>.plist
 ```bash
 bash scripts/ci/ledger-drift-launchd-wrapper.sh; echo rc=$?
 bash scripts/ops/pg-wal-offsite-sync.sh --check; echo rc=$?
+# pg-basebackup 默认写 TC（~/mnt/TC），--check 会先校验 TC 已挂载且可写；
+# 仅在本机临时演练时可用 TOPEMS_BASEBACKUP_ALLOW_LOCAL=1 或 TOPEMS_BASEBACKUP_DIR 指向本地目录。
 bash scripts/ops/pg-basebackup.sh --check; echo rc=$?
 ```
 

@@ -17,7 +17,7 @@
 | `pg_wal` 体积 | 约 208 MB | 近期 WAL 生成量不大 |
 | 系统盘可用 | 约 68 GiB / 228 GiB（67%） | 本地 WAL 仅作短暂存，保留 3 天 |
 | QNAP 异机 | `/Users/xingzhai/mnt/qnap`（share/home），可用约 5.1 TiB | 主异机副本；与生产机同 `192.168.110.0/24`、同一场地，**不是异地容灾** |
-| TC / ACASIS | `/Volumes/TC`、`/Users/xingzhai/mnt/acasis-root` | 备用异机副本（同样在同一场地） |
+| TC / ACASIS | TC：`/Users/xingzhai/mnt/TC`（SMB `//xingzhai@192.168.110.200/TC`，930Gi、2026-12-16 实测可用约 426Gi；`tc-mount.sh` 自愈，`/Volumes/TC` 为 Finder 挂载点）；ACASIS：`/Users/xingzhai/mnt/acasis-root` | 备用异机副本（同样在同一场地）；**基础备份默认落 TC** |
 | 真正异地 | **暂无** | air 侧 restic 仓已于 2026-12-15 删除；对象存储/异地机待建（见 §8） |
 | 现有备份 | 每日 03:00 `pg_dump` custom（留 7）；每小时 `backup-hourly.sh`（留 24） | 均为**逻辑备份**，不能做时间点恢复 |
 | 应用连接 | `topems_app` 经 `127.0.0.1:5432`（TCP 口令）；各模块本地 socket 空闲连接 | 未实际运行 pgbouncer（模板中的 6432 未启用） |
@@ -36,7 +36,7 @@
 PG 产生 WAL
   └─ archive_command → 本地暂存 /Users/xingzhai/topems/pg-wal-archive（原子落盘）
         └─ 每 15 分钟 rsync → QNAP /Users/xingzhai/mnt/qnap/topems-pg-wal（异机，只增不删）
-每周日 04:30 pg_basebackup → /Users/xingzhai/topems/basebackups（pg_verifybackup 校验 + .verified 标记）
+每周日 04:30 pg_basebackup → /Users/xingzhai/mnt/TC/topems-basebackups（TC SMB；pg_verifybackup 校验 + .verified 标记）
 ```
 
 - 本地暂存仅保留 3 天（**仅在异机同步成功后**清理）；异机 WAL 暂不自动删除（v1 保守策略，待观测增长后再定保留期）。
@@ -45,7 +45,7 @@ PG 产生 WAL
 ## 3. 前置条件与窗口
 
 1. 低峰窗口（建议业务低峰，PG 重启通常秒级，应用连接池会自动重连；重启前确认无长事务/迁移在跑）。
-2. QNAP 挂载稳定且可写（历史上 QNAP 账号/URL 编码有过问题，挂载走钥匙串，见 `scripts/ops/qnap-mount.sh`）。若 QNAP 不可用，用 `TOPEMS_WAL_OFFSITE_DIR=/Volumes/TC/topems-pg-wal` 切到 TC；脚本会在目标未真正挂载时拒绝同步（见 §4.3）。
+2. QNAP 挂载稳定且可写（历史上 QNAP 账号/URL 编码有过问题，挂载走钥匙串，见 `scripts/ops/qnap-mount.sh`）。若 QNAP 不可用，用 `TOPEMS_WAL_OFFSITE_DIR=/Users/xingzhai/mnt/TC/topems-pg-wal` 切到 TC；脚本会在目标未真正挂载时拒绝同步（见 §4.3）。
 3. 已备份当前配置（路径以 `SHOW config_file` 实测为准，不要猜 `/opt/homebrew/etc`）：
    ```bash
    CFG="$(psql -h /tmp -U xingzhai -d postgres -Atc 'SHOW config_file;')"
@@ -101,10 +101,11 @@ ls -1 /Users/xingzhai/topems/pg-wal-archive | tail -5
 /Users/xingzhai/TOPEMS/scripts/ops/pg-basebackup.sh
 
 # 确认产物、校验标记与日志（过滤掉 *.FAILED 失败现场，避免 head -1 选到半成品）
-ls -1dt /Users/xingzhai/topems/basebackups/topems_prod-base-* 2>/dev/null \
+BASE=/Users/xingzhai/mnt/TC/topems-basebackups
+ls -1dt "$BASE"/topems_prod-base-* 2>/dev/null \
   | grep -v '\.FAILED$' | head -1
-ls -1 /Users/xingzhai/topems/basebackups/topems_prod-base-*/.verified   # 存在即校验通过
-tail -20 /Users/xingzhai/topems/basebackups/basebackup.log
+ls -1 "$BASE"/topems_prod-base-*/.verified   # 存在即校验通过
+tail -20 "$BASE/basebackup.log"
 ```
 
 脚本内部使用本地 socket peer 超管 `xingzhai`，`pg_basebackup -Fp -Xs` 流式拉取 WAL，完成后自动 `pg_verifybackup`，通过才写 `.verified`。备份或校验失败时，目录会被改名为 `*.FAILED` 保留现场并以非零退出；`--prune` 只轮转带 `.verified` 的目录，失败目录永不自动删除（仅告警计数），避免半成品凭最新时间戳占掉 KEEP 名额、把最老的好备份删掉。选“最新备份”做恢复/核对时，一律先 `grep -v '\.FAILED$'`，不要直接对 `topems_prod-base-*` 取 `head -1`。
@@ -128,10 +129,15 @@ launchctl print gui/$(id -u)/com.topems.pg-wal-offsite | grep -E 'state|pid'
 每周基础备份（周日 04:30，`--prune`；目标保留 8 份，实际按容量动态收敛，见 §4.4）：
 
 ```bash
-mkdir -p /Users/xingzhai/topems/basebackups
+# 1) 确认 TC 已挂载（tc-mount 每 5 分钟自愈；未挂载时脚本拒绝备份、不写系统盘）
+ls -d /Users/xingzhai/mnt/TC >/dev/null || { echo "TC 未挂载，先执行 scripts/ops/tc-mount.sh"; exit 1; }
+# 2) launchd stdout/stderr 父目录（本地盘；TC 上的数据目录由脚本挂载校验通过后自建）
+mkdir -p /Users/xingzhai/topems/logs
 cp /Users/xingzhai/TOPEMS/ops/launchd/com.topems.pg-basebackup.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.pg-basebackup.plist
 ```
+
+> plist 通过 `TOPEMS_BASEBACKUP_DIR=/Users/xingzhai/mnt/TC/topems-basebackups` 显式指定目标；脚本自身详细日志在 `$BASE_DIR/basebackup.log`（TC），launchd 的 stdout/stderr 在 `/Users/xingzhai/topems/logs/pg-basebackup.launchd.{out,err}.log`（本地盘，保证 TC 未挂载时 launchd 仍能启动并记录失败）。若要临时改回本地盘演练，需同时设 `TOPEMS_BASEBACKUP_ALLOW_LOCAL=1`（仅对 `~/mnt`、`/Volumes` 下路径的挂载守卫生效；`/tmp`、`~/topems` 等本地路径本就不校验）。
 
 > **挂载真伪校验**：脚本通过设备号（`st_dev`）比对证明目标位于独立挂载卷，且对 `stat`/`df`/写探测统一加 6–10 秒超时（SMB 硬挂载僵死时不会无限阻塞 launchd）。失败原因分两类写入 `pg-wal-archive/offsite.state`（`status=FAILED`）：
 > - `offsite-not-mounted`：SMB 未挂载，`/Users/xingzhai/mnt/qnap` 只是本机盘上的普通目录（设备号相同）；
@@ -145,7 +151,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.pg-basebackup
 - 异机 WAL：v1 只增不删；观测 2–4 周 WAL 增长后，再实现“按最老保留基础备份的起始 LSN 清理”。
 - 基础备份：**目标**保留 8 份（`TOPEMS_BASEBACKUP_KEEP` 可调），但实际保留数由磁盘容量决定。脚本预检按 `单份估算 = 数据量×1.2+2GiB（且不低于 `TOPEMS_BASEBACKUP_MIN_FREE_GB`，默认 20GiB）`、`容量上限 = 总盘 − 保留余量 − 非备份占用` 算出可容纳份数，取 `有效 KEEP = min(KEEP, 容量上限)` 写入日志；`--check` 会打印 `keep_target` 与 `effective_keep`。
 - `--prune` 的删除时机是**备份之前**：若当前可用空间不足一份，先从最老的已验证份开始回收，直到够放新备份或只剩最新一份旧备份（此时宁可本轮失败也不删最后一份好备份）；新备份校验通过后，再按有效 KEEP 轮转。这样不会出现“先备份、发现放不下、整轮 SKIP 且旧份也没回收”的死循环。`*.FAILED` 目录永不自动删除。
-- **系统盘容量现实**：`BASE_DIR=/Users/xingzhai/topems/basebackups` 在约 228GiB、当前可用约 68GiB 的系统盘上。若单份物理备份超过约 7GiB（数据量增长后很可能），8 份无法同时容纳，有效 KEEP 会自动降到 1–3 份；这是容量保护，不是 bug。要真正保留 8 份（约 8 周），应把 `TOPEMS_BASEBACKUP_DIR` 改到外置卷（如 `/Volumes/TC/topems-basebackups`，需确认该卷容量与挂载稳定性，并同步修改 launchd plist 的环境变量/路径），或下调 `TOPEMS_BASEBACKUP_KEEP` 与 `MIN_FREE_GB`。在容量达标前，不得把“配置写了 8”当作“实际保留 8 份”。
+- **目标卷容量**：默认 `BASE_DIR=/Users/xingzhai/mnt/TC/topems-basebackups`（TC SMB，930Gi、2026-12-16 实测可用约 426Gi），按当前数据量 8 份（约 8 周）可容纳；脚本仍会按上面的公式动态收敛，数据量增长到放不下时自动降 KEEP 并在日志/`--check` 中体现，这是容量保护而非 bug。
+- **若改回系统盘**：`/Users/xingzhai/topems/basebackups` 所在系统盘约 228GiB、可用约 68GiB，单份超过约 7GiB 时 8 份无法同时容纳，有效 KEEP 会降到 1–3 份；此时应下调 `TOPEMS_BASEBACKUP_KEEP`/`MIN_FREE_GB` 或继续使用 TC。注意 `~/mnt`、`/Volumes` 下的路径有挂载守卫：TC 未挂载时脚本直接失败，不会在系统盘挂载点目录里写“假备份”；本地演练可用 `TOPEMS_BASEBACKUP_ALLOW_LOCAL=1` 关闭该守卫。
+- **TC 是同场地 SMB 异机副本，不是异地容灾**：网络/整机/机房事件下与生产同网段，仍需按 §8 建真正异地副本；SMB 僵死时备份会因挂载探测超时/写失败而非零退出并保留现场，不会静默成功。
 - 逻辑备份（每日/每小时）：PITR 验证通过后，可评估停用小时级任务（`launchctl bootout ... com.topems.backup-hourly`），但**每日逻辑备份建议保留**，作为快速误删恢复与跨版本迁移的兜底。
 
 **容量上限（必须实测，不能只凭定性描述）**：`archive_timeout=300` 且持续有写活动时，约每 5 分钟切一个 16MB 段，上限约 4.5 GiB/天、1.6 TiB/年；QNAP 5.1 TiB 按此上限约 3 年填满（实际取决于写入量与段大小）。在确定异机保留期前：
@@ -160,11 +168,12 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.pg-basebackup
 
 ```bash
 # 选最新“已验证”备份：必须排除 *.FAILED（失败现场时间戳可能最新，但不可用于恢复）
-TS=$(ls -1dt /Users/xingzhai/topems/basebackups/topems_prod-base-* 2>/dev/null \
+BASE=/Users/xingzhai/mnt/TC/topems-basebackups
+TS=$(ls -1dt "$BASE"/topems_prod-base-* 2>/dev/null \
   | grep -v '\.FAILED$' | head -1)
 [[ -f "$TS/.verified" ]] || { echo "最新备份缺少 .verified，拒绝用于恢复: $TS" >&2; exit 1; }
-# 优先独立卷（如 /Volumes/TC）；可用 PITR_TEST_DIR 覆盖
-TEST="${PITR_TEST_DIR:-/Volumes/TC/pitr-restore-test}"
+# 演练目录放独立卷 TC（不要放仅剩约 68GiB 的系统盘）；可用 PITR_TEST_DIR 覆盖
+TEST="${PITR_TEST_DIR:-/Users/xingzhai/mnt/TC/pitr-restore-test}"
 rm -rf "$TEST"; mkdir -p "$TEST"
 cp -a "$TS/." "$TEST/"   # -a 保留属性，且能复制 dotfile；不要用 cp -R "$TS/"*（会漏隐藏文件）
 
@@ -197,7 +206,7 @@ rm -rf "$TEST"
 ## 6. 验收清单
 
 - [ ] `archive_mode=on`，`pg_stat_archiver.failed_count=0`，`last_archived_wal` 持续推进。
-- [ ] 首次基础备份 `pg_verifybackup` 通过、目录内有 `.verified`，产物在 `basebackups/`。
+- [ ] 首次基础备份 `pg_verifybackup` 通过、目录内有 `.verified`，产物在 TC `topems-basebackups/`（`--check` 显示 `effective_keep` 与目标卷）。
 - [ ] QNAP 异机目录出现 WAL 段，`offsite-sync.log` 为 OK，`offsite.state=OK`；拔盘/卸载演练时状态为 `offsite-not-mounted`（或僵死时 `offsite-stalled`）且本机不产生假目录。
 - [ ] 两个 launchd 任务已加载且下次触发时间正确（`launchctl print gui/$(id -u)/com.topems.pg-wal-offsite`）。
 - [ ] 隔离实例 PITR 演练成功并记录 RTO（含目标时间是如何确定的）。
@@ -216,7 +225,7 @@ rm -rf "$TEST"
   brew services restart postgresql@18
   # 已归档的 WAL 与基础备份文件保留，不影响在线库
   ```
-- **基础备份占用空间**：脚本预检按数据量估算单份需求（默认硬下限 20 GiB）并算出容量允许的有效 KEEP；`--prune` 会在备份前先回收最老已验证份（至少保留最新一份），空间仍不足时非零退出且不删最后一份好备份；失败目录改名 `*.FAILED` 保留、不参与轮转。系统盘放不下 8 份时有效 KEEP 会自动下调，需外置卷才能恢复 8 份（见 §4.4）。
+- **基础备份占用空间**：脚本预检按数据量估算单份需求（默认硬下限 20 GiB）并算出容量允许的有效 KEEP；`--prune` 会在备份前先回收最老已验证份（至少保留最新一份），空间仍不足时非零退出且不删最后一份好备份；失败目录改名 `*.FAILED` 保留、不参与轮转。默认目标为 TC（约 426Gi 可用）；若显式改回系统盘导致放不下 8 份，有效 KEEP 会自动下调（见 §4.4）。TC 未挂载时挂载守卫直接失败，不会在系统盘写假备份。
 - **QNAP 凭据/挂载**：历史上 QNAP 账号密码与 URL 编码有问题；挂载走钥匙串（`qnap-mount.sh`），上线前必须用 `--check` 验证为独立挂载卷且可写，失败则切 TC。
 
 ## 8. 待决策（不阻塞脚本准备）

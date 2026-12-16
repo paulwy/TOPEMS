@@ -3,7 +3,8 @@
 #
 # 与每日/每小时逻辑 pg_dump 的区别：
 #   - 物理拷贝整个数据目录，配合 WAL 归档可做 PITR（时间点恢复）；
-#   - 不触碰在线数据目录，输出到独立的 BASE_DIR；
+#   - 不触碰在线数据目录，输出到独立的 BASE_DIR（默认 TC SMB 卷 ~/mnt/TC，
+#     未挂载时拒绝在系统盘挂载点写假备份；可用 TOPEMS_BASEBACKUP_DIR 覆盖）；
 #   - 默认只新增备份、不删除旧备份；加 --prune 才轮转（删除前打印）。
 #
 # 容量与轮转（v3，回应 topmap163 2026-12-16 阻断 2）：
@@ -31,7 +32,9 @@ export PATH="/opt/homebrew/opt/postgresql@18/bin:$PATH"
 DB="${TOPEMS_DB:-topems_prod}"
 PGHOST="${TOPEMS_PGHOST:-/tmp}"
 PGUSER="${TOPEMS_PGUSER:-xingzhai}"
-BASE_DIR="${TOPEMS_BASEBACKUP_DIR:-/Users/xingzhai/topems/basebackups}"
+# 默认落到 TC SMB 卷（930Gi，2026-12 实测可用约 426Gi）；用 ~/mnt/TC 而非 /Volumes/TC，
+# 与 qnap-mount 一致、避免 agent/launchd 对 /Volumes 的 TCC 限制。
+BASE_DIR="${TOPEMS_BASEBACKUP_DIR:-/Users/xingzhai/mnt/TC/topems-basebackups}"
 KEEP="${TOPEMS_BASEBACKUP_KEEP:-8}"
 MIN_FREE_GB="${TOPEMS_BASEBACKUP_MIN_FREE_GB:-20}"
 LOG_FILE="$BASE_DIR/basebackup.log"
@@ -46,6 +49,58 @@ for arg in "$@"; do
     --check) CHECK=1 ;;
   esac
 done
+
+# 限时执行：SMB 硬挂载僵死时 stat 可能在内核态阻塞，用仓内统一口径（perl alarm+exec）。
+timed_run() {
+  local t="$1"; shift
+  perl -e 'my $t=shift; alarm $t; exec @ARGV' "$t" "$@"
+}
+is_timeout_rc() { [[ "$1" =~ ^[0-9]+$ ]] && (( $1 == 142 || $1 >= 128 )); }
+
+# 已知网络挂载根（/Volumes、~/mnt）下的目标必须确实是独立挂载卷：
+# 若 TC/QNAP 未挂载，~/mnt/TC 只是系统盘上的普通目录，此时拒绝备份，避免把“备份”
+# 静默写进系统盘挂载点、还误以为已异机。本地路径（/tmp、~/topems 等）不校验；
+# 显式 TOPEMS_BASEBACKUP_ALLOW_LOCAL=1 可在本地演练时关闭。
+ensure_target_mounted() {
+  case "$BASE_DIR" in
+    /Volumes/*|"$HOME"/mnt/*) ;;
+    *) return 0 ;;
+  esac
+  if [[ "${TOPEMS_BASEBACKUP_ALLOW_LOCAL:-0}" == "1" ]]; then
+    return 0
+  fi
+
+  local probe="$BASE_DIR" out="" rc=0 root_dev
+  # 逐级向上找最近存在的祖先（不使用可能在死挂载上阻塞的 [[ -e ]]）。
+  while [[ "$probe" != "/" ]]; do
+    if out="$(timed_run 6 /usr/bin/stat -f '%d' "$probe" 2>/dev/null)"; then
+      rc=0
+    else
+      rc=$?
+    fi
+    if is_timeout_rc "$rc"; then
+      echo "FAIL: 备份目标挂载点探测超时（SMB 可能僵死）: $probe" >&2
+      return 1
+    fi
+    if [[ -n "$out" ]]; then
+      break
+    fi
+    probe="$(dirname "$probe")"
+  done
+
+  root_dev="$(/usr/bin/stat -f '%d' / 2>/dev/null || true)"
+  if [[ -z "$out" || -z "$root_dev" || "$out" == "$root_dev" ]]; then
+    echo "FAIL: 备份目标 ${BASE_DIR} 未落在独立挂载卷（${probe} 疑似未挂载）；拒绝写入系统盘挂载点。" >&2
+    echo "      请先挂载 TC（scripts/ops/tc-mount.sh），或本地演练时显式 TOPEMS_BASEBACKUP_ALLOW_LOCAL=1。" >&2
+    return 1
+  fi
+  return 0
+}
+
+# 挂载守卫必须在 mkdir 之前：未挂载时不要在系统盘创建假的挂载点子目录。
+if ! ensure_target_mounted; then
+  exit 1
+fi
 
 mkdir -p "$BASE_DIR"
 log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" >>"$LOG_FILE"; }
