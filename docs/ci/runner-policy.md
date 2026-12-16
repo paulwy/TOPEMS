@@ -165,7 +165,7 @@ ops/runner/preseed-actions.sh --apply --bundle /data/acts   # 完全离线：从
 - 历史上这套预置是宿主上的 `distact4.sh`（未入仓、按需手改），已由本脚本取代；宿主上的旧脚本
   可以删，避免两份实现各按一半口径铺。
 
-## 5.6 2026-12-16 复查：成批 `cancelled` / `lost communication` 是出口丢包，不是并发超额
+## 5.6 2026-12-16 复查：成批 `cancelled` / `lost communication` 不是并发超额
 
 现象（`#1837` 的三轮 CI，run `49694503778` / `49703944834`）：`Frontend Gate`、`Frontend Tests (unit)`、
 `Rust Lint`、`Frontend Coverage`、`Rust Smoke`、`DB integration` 成批红，注解统一是
@@ -174,12 +174,23 @@ ops/runner/preseed-actions.sh --apply --bundle /data/acts   # 完全离线：从
 
 - **落地实例是分散的**：`topems-ws10-12/13/14/16`、`topems-ws03-01/02/03`、`topems-win-04/05`——
   跨 WS10、WS03、WS04 三个宿主，不是某一台机器或某个实例被并发压垮。
-- **链路实测（air，同一出口）**：`ping github.com` 15 发 14 收，**丢包 6.7%**，RTT 260–360 ms；
-  `api.github.com` TLS 握手 10 次全成功，但单次 0.4–1.7 s。runner 对 GitHub 是长连接，
-  6% 丢包足以让服务端判「lost communication」并按 cancelled 收尾，与作业内容无关。
-- **结论**：把 WS10 的实例数从 12 降下来不会消除这类红，只能减少每次抖动波及的 job 数。
-  治本有两条：给池出口加稳定通道（各实例写入 `actions-runner/.env` 的 `HTTPS_PROXY` 后重启服务），
-  或者认下「抖动后 `gh run rerun --failed`」这一操作成本。
+- **链路实测（air，同一出口，2026-12-16 11:5x）**：
+
+  | 目标 | 结果 |
+  |---|---|
+  | `223.5.5.5`（国内基线） | 15/15，0% 丢包，20 ms |
+  | `github.com`（git / 网页） | 20 发 18 收，**丢包 10%**，276 ms |
+  | `pipelines.actions.githubusercontent.com`（runner 心跳端） | **0% 丢包**，77–123 ms，TLS 正常 |
+  | `api.github.com` | 握手 10/10 成功，0.4–1.7 s |
+
+- **读法**：runner 的 `Runner.Listener` 心跳打的是 `pipelines.actions...`，这条链路是干净的，
+  所以「lost communication」**不能**归给心跳端丢包。丢的是 `github.com`（git 端点），
+  它解释的是另一类红——`Fetch base branch` 的 128、checkout 阶段的 `upload-pack` 失败，
+  以及宿主 `192.168.110.61:8898` 代理（`docs/ci/lan-mirror.md`）存在的理由。
+- **推论**：剩下最可能的是宿主侧抢占——WS10 一台宿主 12 个实例共用一个 WSL2 VM、一份 `$HOME`
+  和一块盘跑 Rust 编译，GitHub 那条提示本身就把 "starves it for CPU/Memory" 列在前面；
+  K65 已在本上记过同一宿主「rlib 长度 0 / 文件系统写坏」。
+  验证入口是宿主 `/opt/gh/runner-N/_diag/Runner_*.log` 断连前 30 秒，需要 `tykj` 身份才能读。
 - **合并口径**：这类抖动会让汇总锚点 `Quality Gate` 判红，但只要 required check `ci-fast` 是 SUCCESS，
   PR 仍然可以合——看 required check，不看 `Quality Gate`。
 
@@ -288,4 +299,4 @@ PY
 | 2026-12-12 | K56：PR 事件按重量重新分层——`io` / `heavy` 与 5 条固定 lane 作业 PR 也走池，托管只留 `changes`、17 条分钟级静态门禁、`tail`、`ci-converge`；`cancel-in-progress` 一律 false，过期排队交 `sweep-stale-runs.py` | `ci.yml` 顶部 K56 注释块 |
 | 2026-12-13 | K62：`pnpm store` 按 `_work` 实例隔离，9 个 `pnpm install` + 7 个带 `cache: 'pnpm'` 的 `setup-node` 成对带 `npm_config_store_dir`；与 `dest` 隔离是两层，缺一层不生效 | #1597 / `known-gate-defects.md` K62 |
 | 2026-12-13 | 池 29 台，新增 `win-10` / `win-11` 两个专用 `tail` 实例（WS04），`tail` 组扩到 9 台；标签体系确认为 `io` / `heavy` / `tail` + `lane-1` / `lane-2`，本文按 46 个 job 重写 §1 / §3 / §4 / §5 / §6 | 本 PR |
-| 2026-12-16 | 复查：成批 `cancelled` / `lost communication` 归因为出口丢包（实测 6.7%），非并发；建议给池出口加代理 | 本节 §5.6 |
+| 2026-12-16 | 复查：成批 `cancelled` / `lost communication` 非并发、也非心跳端丢包（`pipelines.actions` 实测 0%）；`github.com` 10% 丢包只解释 git 类红；剩余嫌疑落在同宿主 12 实例抢 CPU/盘 | 本节 §5.6 |
