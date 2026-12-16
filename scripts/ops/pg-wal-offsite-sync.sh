@@ -23,7 +23,11 @@ OFFSITE_DIR="${TOPEMS_WAL_OFFSITE_DIR:-/Users/xingzhai/mnt/qnap/topems-pg-wal}"
 LOCAL_KEEP_DAYS="${TOPEMS_WAL_LOCAL_KEEP_DAYS:-3}"
 MIN_FREE_GB="${TOPEMS_WAL_MIN_FREE_GB:-2}"
 LOG_FILE="$ARCHIVE_DIR/offsite-sync.log"
+# offsite.state：最近一次“同步/预检失败”的运维状态（成功同步才写 OK）。
+# offsite.check.state：仅 --check 环境探测结果，独立文件，避免一次只读预检把
+# 此前 rsync 失败/僵死的 FAILED 状态洗成 OK（评审建议 #3）。
 STATE_FILE="$ARCHIVE_DIR/offsite.state"
+CHECK_STATE_FILE="$ARCHIVE_DIR/offsite.check.state"
 LOCK_DIR="$ARCHIVE_DIR/.sync.lock"
 PID_FILE="$LOCK_DIR/pid"
 
@@ -31,12 +35,12 @@ mkdir -p "$ARCHIVE_DIR"
 log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" >>"$LOG_FILE"; }
 
 write_state() {
-  local status="$1" detail="$2"
+  local status="$1" detail="$2" target="${3:-$STATE_FILE}"
   {
     printf 'status=%s\n' "$status"
     printf 'updated=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
     printf 'detail=%s\n' "$detail"
-  } >"$STATE_FILE" 2>/dev/null || true
+  } >"$target" 2>/dev/null || true
 }
 
 # df -Pk：POSIX 单行输出、1K 块，避免设备名过长换行导致 NR==2 取错列；再做数值校验。
@@ -134,8 +138,15 @@ fi
 rm -f "$OFFSITE_DIR/.write-test"
 
 if [[ "${1:-}" == "--check" ]]; then
+  # 只读环境探测：只写独立的 offsite.check.state，绝不覆写运维态 offsite.state
+  # （否则上一轮 rsync 失败/挂载僵死留下的 FAILED 会被一次成功的 --check 洗成 OK）。
+  last_op="none"
+  if [[ -f "$STATE_FILE" ]]; then
+    last_op="$(tr '\n' ' ' <"$STATE_FILE" | sed 's/[[:space:]]*$//')"
+  fi
   echo "OK archive=$ARCHIVE_DIR offsite=$OFFSITE_DIR source=$off_source local_keep=${LOCAL_KEEP_DAYS}d free=${free_gb}G"
-  write_state OK "check-ok"
+  echo "last_sync_state: ${last_op}"
+  write_state OK "check-ok" "$CHECK_STATE_FILE"
   exit 0
 fi
 
@@ -171,9 +182,15 @@ before="$(find "$ARCHIVE_DIR" -maxdepth 1 -type f 2>/dev/null | wc -l | tr -d ' 
 log "START rsync $ARCHIVE_DIR -> $OFFSITE_DIR (files=$before)"
 
 # -a 保留属性；--partial 断点续传；--timeout 避免 SMB 挂死；不带 --delete。
-if ! rsync -a --partial --timeout=180 "$ARCHIVE_DIR/" "$OFFSITE_DIR/"; then
-  log "FAILED: rsync 退出码 ${?}（本地 WAL 保留，下轮重试）"
-  write_state FAILED "rsync-failed"
+# 注意：不能写 `if ! rsync ...; then rc=$?`——`!` 会把退出码取反，then 内 $? 恒为 0。
+# 用正分支在 else 里捕获 rsync 真实退出码（set -e 下 if 条件中的失败不会退出）。
+rsync_rc=0
+if rsync -a --partial --timeout=180 "$ARCHIVE_DIR/" "$OFFSITE_DIR/"; then
+  :
+else
+  rsync_rc=$?
+  log "FAILED: rsync 退出码 ${rsync_rc}（本地 WAL 保留，下轮重试）"
+  write_state FAILED "rsync-failed:rc=${rsync_rc}"
   exit 1
 fi
 

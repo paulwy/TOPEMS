@@ -113,7 +113,9 @@ tail -20 "$BASE/basebackup.log"
 ### 4.3 异机 WAL 同步与定时任务
 
 ```bash
-# 预检 QNAP 挂载/可写（未挂载、落在本机盘、不可写时均 exit 非 0）
+# 预检 QNAP 挂载/可写（未挂载、落在本机盘、不可写时均 exit 非 0）。
+# 只读探测：结果写独立的 offsite.check.state，并在 stdout 打印最近一次同步态 last_sync_state；
+# 不会把运维态 offsite.state 里的 rsync 失败/僵死 FAILED 洗成 OK。
 /Users/xingzhai/TOPEMS/scripts/ops/pg-wal-offsite-sync.sh --check
 
 # 手动同步一次
@@ -139,6 +141,8 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.topems.pg-basebackup
 
 > plist 通过 `TOPEMS_BASEBACKUP_DIR=/Users/xingzhai/mnt/TC/topems-basebackups` 显式指定目标；脚本自身详细日志在 `$BASE_DIR/basebackup.log`（TC），launchd 的 stdout/stderr 在 `/Users/xingzhai/topems/logs/pg-basebackup.launchd.{out,err}.log`（本地盘，保证 TC 未挂载时 launchd 仍能启动并记录失败）。若要临时改回本地盘演练，需同时设 `TOPEMS_BASEBACKUP_ALLOW_LOCAL=1`（仅对 `~/mnt`、`/Volumes` 下路径的挂载守卫生效；`/tmp`、`~/topems` 等本地路径本就不校验）。
 
+> **状态文件分工**：`pg-wal-archive/offsite.state` 是运维态，只在真实同步成功时写 `OK`、同步/预检失败时写 `FAILED`；`--check` 是只读环境探测，结果写独立的 `offsite.check.state` 并在 stdout 回显 `last_sync_state`，**不会**把上一轮 rsync 失败/僵死留下的 `FAILED` 覆盖成 `OK`。
+>
 > **挂载真伪校验**：脚本通过设备号（`st_dev`）比对证明目标位于独立挂载卷，且对 `stat`/`df`/写探测统一加 6–10 秒超时（SMB 硬挂载僵死时不会无限阻塞 launchd）。失败原因分两类写入 `pg-wal-archive/offsite.state`（`status=FAILED`）：
 > - `offsite-not-mounted`：SMB 未挂载，`/Users/xingzhai/mnt/qnap` 只是本机盘上的普通目录（设备号相同）；
 > - `offsite-stalled`：挂载点无响应/探测超时（网络中断、SMB 僵死），与“根本没挂”分开告警，便于区分“需重新挂载”与“需恢复网络/服务”。
