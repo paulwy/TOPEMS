@@ -86,7 +86,7 @@ impl ProjectRepository {
                    created_by, created_at, updated_at, project_config,
                    benefit_target, risk_level, priority, tags, parent_id, workspace_id
             FROM rs.projects
-            WHERE id = $1 AND tenant_id = $2::uuid
+            WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2::uuid
             "#,
         )
         .bind(id)
@@ -115,7 +115,8 @@ impl ProjectRepository {
                    created_by, created_at, updated_at, project_config,
                    benefit_target, risk_level, priority, tags, parent_id, workspace_id
             FROM rs.projects
-            WHERE ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
+            WHERE deleted_at IS NULL
+              AND ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
               AND ($2::text IS NULL OR status = $2)
               AND tenant_id = $5::uuid
             ORDER BY created_at DESC
@@ -450,7 +451,8 @@ mod tests {
                        created_by, created_at, updated_at, project_config,
                        benefit_target, risk_level, priority, tags, parent_id, workspace_id
                 FROM rs.projects
-                WHERE ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
+                WHERE deleted_at IS NULL
+                  AND ($1::text IS NULL OR name ILIKE $1 OR code ILIKE $1)
                   AND ($2::text IS NULL OR status = $2)
                   AND tenant_id = $5::uuid
                 ORDER BY created_at DESC

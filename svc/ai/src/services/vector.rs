@@ -327,7 +327,9 @@ impl VectorService {
                 d.title AS document_title
             FROM ai.document_chunks c
             JOIN ai.documents d ON c.document_id = d.id
-            WHERE c.embedding <=> $1::vector < 0.5
+            WHERE c.deleted_at IS NULL
+              AND d.deleted_at IS NULL
+              AND c.embedding <=> $1::vector < 0.5
             ORDER BY c.embedding <=> $1::vector
             LIMIT $2
             "#,
@@ -367,7 +369,7 @@ impl VectorService {
         let mut scope = self.db.scope_with(txn).await?;
         let doc_count: i64 = sqlx::query_scalar(only_own_schema_query!(
             "ai",
-            "SELECT COUNT(*) FROM ai.documents",
+            "SELECT COUNT(*) FROM ai.documents WHERE deleted_at IS NULL",
             "plugin_ai"
         ))
         .fetch_one(&mut scope)
@@ -375,7 +377,7 @@ impl VectorService {
 
         let chunk_count: i64 = sqlx::query_scalar(only_own_schema_query!(
             "ai",
-            "SELECT COUNT(*) FROM ai.document_chunks",
+            "SELECT COUNT(*) FROM ai.document_chunks WHERE deleted_at IS NULL",
             "plugin_ai"
         ))
         .fetch_one(&mut scope)
@@ -453,7 +455,9 @@ impl VectorService {
             FROM ai.document_chunks c
             JOIN ai.documents d ON c.document_id = d.id,
                  to_tsquery('simple', $1) query
-            WHERE to_tsvector('simple', c.content) @@ query
+            WHERE c.deleted_at IS NULL
+              AND d.deleted_at IS NULL
+              AND to_tsvector('simple', c.content) @@ query
             ORDER BY similarity DESC
             LIMIT $2
             "#,

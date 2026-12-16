@@ -491,26 +491,26 @@ export interface UpdateInventoryAlertRuleRequest {
   description?: string;
 }
 
+/** GET /wms/inventory-alerts/records 行结构（键名与后端 inventory_alert.rs 映射一致） */
 export interface InventoryAlertRecord {
   id: string;
-  rule_id: string;
-  rule_name?: string;
+  inventory_id?: string | null;
+  /** 物料编码（后端字段名 material_code，不是 sku） */
+  material_code: string;
+  material_name: string;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  location_id?: string | null;
+  location_code?: string | null;
   alert_type: string;
-  alertlevel: string;
-  warehouse_id?: string;
-  warehouse_name?: string;
-  sku?: string;
-  material_name?: string;
-  location_id?: string;
-  location_code?: string;
-  current_quantity?: number;
-  threshold_quantity?: number;
-  expiry_date?: string;
-  alert_message: string;
+  current_quantity?: number | null;
+  /** 阈值（后端字段名 threshold_value，不是 threshold_quantity） */
+  threshold_value?: number | null;
+  deviation_quantity?: number | null;
+  /** 严重级别（后端字段名 severity，不是 alertlevel） */
+  severity: string;
   status: string;
-  confirmed_by?: string;
-  confirmed_at?: string;
-  confirmation_notes?: string;
+  remarks?: string | null;
   created_at: string;
   updated_at: string;
 }

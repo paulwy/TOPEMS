@@ -140,7 +140,8 @@ pub async fn list_positions(
                CASE WHEN $7 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                code, level, salary_range_min AS min_salary, salary_range_max AS max_salary, description, requirements, status, created_at, updated_at
         FROM hrm.positions
-        WHERE ($1::text IS NULL OR $1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR $1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
           AND ($2::uuid IS NULL OR department_id = $2)
           AND ($3::uuid IS NULL OR org_id = $3)
           AND ($4::text IS NULL OR status = $4)

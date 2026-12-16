@@ -283,7 +283,7 @@ pub async fn create_transfer(
 
             let total_qty = sqlx::query_scalar::<_, Option<i64>>(only_own_schema_query!(
                 "wms",
-                "SELECT SUM(planned_quantity) FROM wms.transfer_order_items WHERE transfer_id = $1 AND tenant_id = $2"
+                "SELECT SUM(planned_quantity) FROM wms.transfer_order_items WHERE transfer_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
             ))
             .bind(id)
             .bind(tenant_id)
@@ -775,7 +775,7 @@ pub async fn ship_transfer(
     // D1：发货真正扣减来源仓库存（带行锁，一次只锁一行）。
     let organization_id = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "wms",
-        r#"SELECT organization_id FROM wms.warehouses WHERE id = $1 AND tenant_id = $2"#
+        r#"SELECT organization_id FROM wms.warehouses WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
     ))
     .bind(from_warehouse_id)
     .bind(tenant)
@@ -1126,7 +1126,7 @@ pub async fn receive_transfer(
 
     let organization_id = sqlx::query_scalar::<_, Option<Uuid>>(only_own_schema_query!(
         "wms",
-        r#"SELECT organization_id FROM wms.warehouses WHERE id = $1 AND tenant_id = $2"#
+        r#"SELECT organization_id FROM wms.warehouses WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#
     ))
     .bind(to_warehouse_id)
     .bind(tenant)
