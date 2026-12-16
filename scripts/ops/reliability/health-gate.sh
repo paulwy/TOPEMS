@@ -15,6 +15,12 @@
 set -uo pipefail
 BASE="/Users/xingzhai/TOPEMS"
 OPS="$BASE/ops"
+# TC(192.168.110.200) 与 QNAP(192.168.110.41) 同处的物理局域网；可用环境变量覆盖。
+# 同网段 = 同一物理场地，二者互为“本地第二副本”，不构成异地/离线副本。
+# 注意（回应 hbtykj 建议 7）：该 CIDR 是人工声明的场地拓扑常量，脚本并未实时校验
+# TC/QNAP 真的在同一二层网段（未从 mount/smbutil/ARP 推导）。若网络拓扑调整，必须
+# 同步更新此处或用 BACKUP_SITE_CIDR 覆盖；在未核实前，“同场地”结论仅基于人工声明。
+SITE_CIDR="${BACKUP_SITE_CIDR:-192.168.110.0/24}"
 mkdir -p "$OPS/logs"
 LOG="$OPS/logs/health-$(date +%Y%m%d).log"
 STAMP="$(date '+%F %T')"
@@ -82,6 +88,16 @@ if [ -f "$BASE/.secrets/restic-pass" ]; then
     warn "主仓 TC 未挂载（tc-mount.state=${TCS:-unknown}）"
   fi
 
+  # 异地状态（回应 hbtykj 建议 6）：落 state.json 供巡检/看板消费，而不只在日志 WARN。
+  # unknown=未能判定；local-only=TC/QNAP 同场地双副本、无异地；air=air 异地仓新鲜；
+  # none=有本地副本但当前无可用异地（或全部不可用）。
+  OFFSITE_STATE="unknown"
+  # 上一轮异地状态：用于“仅在状态变化时告警”，避免同场地长期不变导致 warn_count
+  # 常年 ≥1、看板黄灯疲劳（回应 hbtykj 二轮建议 6）。
+  OFFSITE_PREV_FILE="$OPS/offsite-state.prev"
+  PREV_OFFSITE=""
+  [ -f "$OFFSITE_PREV_FILE" ] && PREV_OFFSITE=$(cat "$OFFSITE_PREV_FILE" 2>/dev/null || true)
+
   # QNAP 局域网 NAS（优先第二仓）：挂载由 qnap-mount.sh 自愈维护
   QNAPAGE=""
   QMP=$(cat "$OPS/qnap-mount.root" 2>/dev/null || true)
@@ -112,7 +128,7 @@ if [ -f "$BASE/.secrets/restic-pass" ]; then
           || warn "air 上无 restic 密码副本（本地盘损毁时第二仓无法恢复）"
         AIRAGE=$(snap_age "$AIRREPO")
         if [ -z "${AIRAGE}" ]; then bad "第二仓 air 无快照或不可读"
-        elif [ "${AIRAGE}" -lt 93600 ]; then ok "第二仓 air 快照 $((AIRAGE/3600))h 前"
+        elif [ "${AIRAGE}" -lt 93600 ]; then ok "第二仓 air 快照 $((AIRAGE/3600))h 前"; OFFSITE_STATE="air"
         else warn "第二仓 air 快照 $((AIRAGE/3600))h 前（>26h）"; fi
         AIRFREE=$(ssh -o BatchMode=yes air "df -g / | awk 'NR==2 {print \$4}'" 2>/dev/null)
         if [ -n "${AIRFREE:-}" ] && [ "${AIRFREE}" -lt 30 ]; then
@@ -124,9 +140,36 @@ if [ -f "$BASE/.secrets/restic-pass" ]; then
     fi
   fi
 
-  # 三仓必须至少一仓在 26h 内，否则视为备份全灭
+  # 所有已配置仓（TC/QNAP/air）必须至少一仓在 26h 内，否则视为备份全灭。
+  # 注意：air 异地仓已于 2026-12-15 删除，当前实际只有 TC/QNAP 两个同场地副本。
   if [ -z "${TCAGE}" ] && [ -z "${QNAPAGE}" ] && [ -z "${AIRAGE}" ]; then
-    bad "三仓均无可用快照（备份全灭）"
+    bad "TC/QNAP/air 均无 26h 内快照（备份全灭）"
+    OFFSITE_STATE="none"
+  fi
+
+  # 异地语义（回应 hbtykj 阻断）：TC 与 QNAP 同在 SITE_CIDR、同一物理场地，
+  # 即使两仓都新鲜也只是“本地双副本”，并非异地；air 异地仓已删、云/离线异地
+  # 尚未建立。常态由 state.json 的 offsite 字段承载；WARN 只在异地状态“进入”
+  # 非健康态（或首次观测）时发一次，避免每 30 分钟重复、warn_count 常年≥1。
+  if [ -n "${TCAGE}" ] && [ -n "${QNAPAGE}" ] && [ "${OFFSITE_STATE}" != "air" ]; then
+    OFFSITE_STATE="local-only"
+  elif [ "${OFFSITE_STATE}" = "unknown" ] && { [ -n "${TCAGE}" ] || [ -n "${QNAPAGE}" ]; }; then
+    # 仅有一个本地仓、且 air 未提供可用异地
+    OFFSITE_STATE="none"
+  fi
+  if [ "${OFFSITE_STATE}" != "${PREV_OFFSITE:-}" ]; then
+    case "$OFFSITE_STATE" in
+      local-only)
+        warn "TC 与 QNAP 同处 ${SITE_CIDR} 同一物理场地，仅为本地双副本、非异地；air 异地仓已删，云/离线异地未建立（场地级全损仍无异地恢复点）"
+        ;;
+      none)
+        warn "当前无可用异地副本（offsite=none）：仅本地副本，场地级全损无异地恢复点"
+        ;;
+      air)
+        ok "异地副本恢复可用（air 新鲜）"
+        ;;
+    esac
+    printf '%s\n' "$OFFSITE_STATE" > "$OFFSITE_PREV_FILE" 2>/dev/null || true
   fi
 else
   bad "缺少 restic 密码文件 .secrets/restic-pass"
@@ -210,12 +253,13 @@ PY
 if [ "${HITS:-0}" -gt 0 ]; then warn "${HITS} 个脚本存在 \$VAR+中文 展开隐患"; else ok "脚本变量展开自检通过"; fi
 
 # 状态落盘
-/usr/bin/python3 - "$STAMP" "$FAILS" "$WARNS" "$OPS/state.json" <<'PY'
+/usr/bin/python3 - "$STAMP" "$FAILS" "$WARNS" "$OPS/state.json" "${OFFSITE_STATE:-unknown}" <<'PY'
 import json, sys
-ts, fails, warns, out = sys.argv[1:5]
+ts, fails, warns, out, offsite = sys.argv[1:6]
 f = [l[2:] for l in fails.splitlines() if l.startswith('- ')]
 w = [l[2:] for l in warns.splitlines() if l.startswith('- ')]
 json.dump({"ts": ts, "fail_count": len(f), "warn_count": len(w),
+           "offsite": offsite,
            "fails": f, "warns": w}, open(out, "w"), ensure_ascii=False, indent=1)
 PY
 
