@@ -11,6 +11,8 @@
 #   - 目标已存在且字节一致时视为 PG 重试（幂等成功）；内容不同则失败并告警，绝不覆盖；
 #   - 源文件不存在时给出独立错误（不能误报成“内容冲突”）；
 #   - sync 失败至少写一行到 PG 日志（stderr），不静默吞掉；
+#     注意 macOS 无参 sync 会刷整机脏页（含 SMB 挂载卷），QNAP 挂载时可能拖慢每次归档，
+#     若实测归档积压，按 runbook §7 评估改为文件级 fsync（勿直接删 sync）；
 #   - 只写本机磁盘作为暂存；异机副本由 pg-wal-offsite-sync.sh 异步 rsync 到 QNAP/TC。
 #
 # 注意：archive_mode 是 postmaster 级参数，开启需重启 PostgreSQL（见 runbook）。
@@ -49,8 +51,9 @@ trap cleanup EXIT
 
 cp "$SRC" "$TMP"
 # 尽力刷盘；失败不阻断 rename（PG 已把归档视为成功），但必须在 PG 日志留痕。
+# 无参 sync 在 macOS 会连带刷 SMB 等挂载卷；若归档延迟明显，按 runbook §7 评估文件级落盘。
 if ! sync 2>/dev/null; then
-  echo "WAL archive warning: sync failed for $WAL_NAME（仍尝试原子 rename）" >&2
+  echo "WAL archive warning: sync failed for ${WAL_NAME}（仍尝试原子 rename）" >&2
 fi
 mv "$TMP" "$DST"
 

@@ -1,6 +1,8 @@
 # 生产密钥轮换 Runbook（JWT / 数据库口令 / 加密主密钥）
 
-> 状态：**草案，尚未在生产执行**。JWT/DB 口令轮换需在低峰窗口并重启 `com.topems.server`；
+> 状态：**轮换操作（JWT / DB 口令 / 加密主密钥）仍为草案，尚未在生产执行**；
+> 唯一已执行的是 §6.1 的 `INTERNAL_API_TOKEN`「同值迁入 Keychain + 去内联」（2026-12-15 生产变更，含回滚备份）。
+> JWT/DB 口令轮换需在低峰窗口并重启 `com.topems.server`；
 > **ENCRYPTION_KEY / ENCRYPTION_MASTER_KEY 禁止在无重加密方案时直接轮换**（见第 5 节）。
 > 关联：架构闭环方案 P0-3（凭据收敛）、P1-2（密钥轮换）。
 
@@ -21,8 +23,9 @@ launchd plist (EnvironmentVariables 只放非密配置与 TOPEMS_KEYCHAIN_KEYS)
 - 当前 `TOPEMS_KEYCHAIN_KEYS`（仅变量名，非密值；2026-12-15 起为 8 键）：
   `DATABASE_URL`、`MIGRATE_URL`、`JWT_SECRET`、`JWT_REFRESH_SECRET`、
   `ENCRYPTION_KEY`、`ENCRYPTION_MASTER_KEY`、`SMTP_PASSWORD`、`INTERNAL_API_TOKEN`。
-- 已确认存在的 Keychain 项：`topems-jwt-secret`、`topems-jwt-refresh-secret`、`topems-database-url`、`topems-migrate-url`、`topems-internal-api-token`（均为 account=`topems`）。
-- **上述四个 Keychain 项的 account 均为 `topems`**（2026-12-15 用 `security find-generic-password -s <svc>` 实测）。更新时必须带同一个 `-a topems`，否则会新增一条同 service、不同 account 的条目，而读取端只按 service 匹配，可能读到旧值（见 §2.1）。
+- 已逐一实测存在、且 account=`topems` 的 Keychain 项（共 5 个）：`topems-jwt-secret`、`topems-jwt-refresh-secret`、`topems-database-url`、`topems-migrate-url`、`topems-internal-api-token`。
+- **上述 5 个 Keychain 项的 account 均为 `topems`**（2026-12-15 用 `security find-generic-password -s <svc>` 实测；`topems-internal-api-token` 为 §6.1 迁移时写入）。更新时必须带同一个 `-a topems`，否则会新增一条同 service、不同 account 的条目，而读取端只按 service 匹配，可能读到旧值（见 §2.1）。
+- 其余 3 个注入键 `ENCRYPTION_KEY`、`ENCRYPTION_MASTER_KEY`、`SMTP_PASSWORD` 在 §6.1 重载后经“进程环境值与 Keychain 一致”确认可用，但当时未逐一记录其 account；更新前先按 §2.1 的 `keychain_account` 读出实际 account，不要假设一定是 `topems`。
 - 服务工作目录为 `/Users/xingzhai`，未发现额外 `.env` 覆盖；密钥事实来源是 Keychain。
 - 数据库连接（脱敏）：
   - `DATABASE_URL = postgres://topems_app:***@127.0.0.1:5432/topems_prod`
@@ -215,23 +218,44 @@ SQL
 
 ## 6. INTERNAL_API_TOKEN（服务间调用）
 
-**2026-12-15 实测**：`INTERNAL_API_TOKEN` 仍以明文内联在生产
+**迁移前状态（2026-12-15 实测，已由 §6.1 变更）**：`INTERNAL_API_TOKEN` 曾以明文内联在生产
 `~/Library/LaunchAgents/com.topems.server.plist` 的 `EnvironmentVariables`（值长度 65），
-且**不在** `TOPEMS_KEYCHAIN_KEYS`（当前为 §1 的 7 个键）。它被多个模块/服务共享，轮换需要：
+且**不在** `TOPEMS_KEYCHAIN_KEYS`（迁移前为 7 个键；§6.1 迁移后为 §1 的 8 个键）。
+它被多个模块/服务共享，**值轮换**（非“同值迁移”）需要：
 
 1. 生成新 token（或先做“同值迁移到 Keychain”，不轮换）；
 2. 同步更新所有调用方与被调方的配置（plist / 部署配置 / 密钥管理）；
 3. 按依赖顺序滚动重启，避免新旧 token 混用导致 401；
 4. 验证服务间调用（如 registry、内部接口）。
 
-### 6.1 迁移状态（2026-12-15 已在生产执行）
+### 6.1 已执行变更：INTERNAL_API_TOKEN 同值迁入 Keychain（2026-12-15，含回滚）
+
+> 本节是**已在生产执行**的变更记录（不是待执行草案）。迁移只做“同值搬家 + 去 plist 内联”，**未轮换 token**；真正的值轮换仍需按 §6 开头的依赖顺序滚动执行。
 
 - 已把**同一个值**（未轮换，避免服务间 401）迁入 login Keychain：`topems-internal-api-token`（account=`topems`），写入后读回一致；
 - 已从 `~/Library/LaunchAgents/com.topems.server.plist` 删除内联 `INTERNAL_API_TOKEN`，并把该键加入 `TOPEMS_KEYCHAIN_KEYS`（由 7 键变 8 键）；
 - 已 `bootout`/`bootstrap` 重载并重启 `com.topems.server`：HTTP 200、8 个键均由 `launch-with-keychain.sh` 注入、进程环境值与 Keychain 一致、最近日志无 `password authentication failed`；
 - `scripts/ci/check-launchd-secrets.sh` 已把 `INTERNAL_API_TOKEN` 纳入敏感键正则并补 `--selftest` 回归用例；迁移后真实门禁通过（27 个 topems 单元）。
 - dev 单元 `com.topems.server.dev`（`ENVIRONMENT=development`、端口 8101，迁移时未运行）使用 `scripts/deploy/launch-dev-with-keychain.sh`（已入库；dev plist 与生产一致直接引用该路径，旧 `~/topems/bin` 副本保留为备份）：共享密钥循环含 `INTERNAL_API_TOKEN`（与生产同值，共用 `topems-internal-api-token`），dev plist 已去内联；下次启动即从 Keychain 注入。
-- 回滚明文备份：生产 `~/Library/LaunchAgents/com.topems.server.plist.bak-20261215-194730`、dev `com.topems.server.dev.plist.bak-20261215-194730`（均含旧内联值），以及 `~/.topems-secrets/internal-token-20261215-194730.txt`（600）。稳定观察 1–2 周后再安全删除这些备份。
+- 回滚明文备份（含旧内联值与旧 7 键列表）：生产 `~/Library/LaunchAgents/com.topems.server.plist.bak-20261215-194730`、dev `com.topems.server.dev.plist.bak-20261215-194730`，以及 `~/.topems-secrets/internal-token-20261215-194730.txt`（600）。稳定观察 1–2 周后再安全删除这些备份。
+
+**回滚步骤（仅当迁移后服务异常且确认要恢复内联方式时）**：
+
+```bash
+UID_N="$(id -u)"
+# 1) 停服务并还原迁移前 plist（内含内联 token 与旧 7 键 TOPEMS_KEYCHAIN_KEYS）
+launchctl bootout "gui/$UID_N/com.topems.server" 2>/dev/null || true
+cp ~/Library/LaunchAgents/com.topems.server.plist.bak-20261215-194730 \
+   ~/Library/LaunchAgents/com.topems.server.plist
+# 2) 重新加载并重启（bootout 后立即 bootstrap 偶发 5: I/O error，等 2–3 秒重试）
+launchctl bootstrap "gui/$UID_N" ~/Library/LaunchAgents/com.topems.server.plist
+launchctl kickstart -k "gui/$UID_N/com.topems.server"
+# 3) 验证
+sleep 3
+launchctl print "gui/$UID_N/com.topems.server" | grep -E 'state =|pid ='
+curl -sS -o /dev/null -w 'http=%{http_code}\n' http://127.0.0.1:8099/
+# 注：Keychain 中的 topems-internal-api-token 可保留（不影响回滚）；确认稳定后再决定是否删除。
+```
 
 > 运维经验：`launchctl bootout` 后立刻 `bootstrap` 偶发 `Bootstrap failed: 5: Input/output error`，等待 2–3 秒重试即可，不要反复 `kickstart`；重载后用 `launchctl print ... | grep -E 'state|pid'` 与健康检查确认。
 
@@ -250,7 +274,7 @@ security add-generic-password -U -s topems-internal-api-token -a topems -w "$(ca
 [ "$(security find-generic-password -s topems-internal-api-token -w)" = "$(cat "$TOKEN_FILE")" ] \
   || { echo "读回不一致，停止"; exit 1; }
 
-# 把 INTERNAL_API_TOKEN 加入 TOPEMS_KEYCHAIN_KEYS（保留原有 7 键），并删除内联值：
+# 把 INTERNAL_API_TOKEN 加入 TOPEMS_KEYCHAIN_KEYS（保留原有键；生产迁移前为 7 键、加入后为 8 键），并删除内联值：
 #   /usr/libexec/PlistBuddy -c 'Set :EnvironmentVariables:TOPEMS_KEYCHAIN_KEYS "<原7键> INTERNAL_API_TOKEN"' <plist>
 #   /usr/libexec/PlistBuddy -c 'Delete :EnvironmentVariables:INTERNAL_API_TOKEN' <plist>
 # 然后 launchctl bootout/bootstrap 重载并重启服务，验证 registry 等内部调用。

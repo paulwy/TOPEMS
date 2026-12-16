@@ -25,6 +25,7 @@ MIN_FREE_GB="${TOPEMS_WAL_MIN_FREE_GB:-2}"
 LOG_FILE="$ARCHIVE_DIR/offsite-sync.log"
 STATE_FILE="$ARCHIVE_DIR/offsite.state"
 LOCK_DIR="$ARCHIVE_DIR/.sync.lock"
+PID_FILE="$LOCK_DIR/pid"
 
 mkdir -p "$ARCHIVE_DIR"
 log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*" >>"$LOG_FILE"; }
@@ -52,28 +53,82 @@ if (( free_gb < MIN_FREE_GB )); then
   exit 1
 fi
 
+# 限时执行：SMB 硬挂载在网络中断时，stat/df/mkdir 可能在内核态长时间阻塞，
+# 用仓库统一口径（perl alarm + exec）给每个探测加超时；被 SIGALRM 杀死时退出码 142。
+timed_run() {
+  local t="$1"; shift
+  perl -e 'my $t=shift; alarm $t; exec @ARGV' "$t" "$@"
+}
+is_timeout_rc() { [[ "$1" =~ ^[0-9]+$ ]] && (( $1 == 142 || $1 >= 128 )); }
+
 # 关键预检：证明 OFFSITE_DIR 确实位于“独立挂载卷”，而不是 SMB 未挂载时在本机盘 mkdir 出来的假目录。
-# 做法：取 OFFSITE_DIR 最近的已存在祖先（未挂载时就是本机的 /Users/xingzhai/mnt/qnap），
+# 做法：从 OFFSITE_DIR 逐级向上找最近存在的祖先（未挂载时就是本机的 /Users/xingzhai/mnt/qnap），
 # 比较其设备号(st_dev)与本地归档目录；相同即说明目标落在生产系统盘上，必须拒绝同步。
+# 区分两类失败（评审建议）：
+#   offsite-stalled      —— 挂载点无响应/探测超时（SMB 僵死），需先恢复挂载，与“未挂载”分开告警；
+#   offsite-not-mounted  —— 目标确实落在本机盘（挂载缺失或路径错误）。
 probe="$OFFSITE_DIR"
-while [[ ! -e "$probe" && "$probe" != "/" ]]; do
+off_dev=""
+off_source="unknown"
+probe_found=""
+probe_guard=0
+while [[ "$probe" != "/" ]] && (( probe_guard < 12 )); do
+  probe_guard=$((probe_guard + 1))
+  if dev_out="$(timed_run 6 /usr/bin/stat -f '%d' "$probe" 2>/dev/null)"; then
+    dev_rc=0
+  else
+    dev_rc=$?
+  fi
+  if is_timeout_rc "$dev_rc"; then
+    log "FAILED: 异机挂载点探测超时（SMB 可能僵死）: $probe"
+    write_state FAILED "offsite-stalled:${probe}"
+    exit 1
+  fi
+  if [[ -n "$dev_out" ]]; then
+    off_dev="$dev_out"
+    probe_found="$probe"
+    if df_out="$(timed_run 6 /bin/df -Pk "$probe" 2>/dev/null)"; then
+      df_rc=0
+    else
+      df_rc=$?
+    fi
+    if is_timeout_rc "$df_rc"; then
+      log "FAILED: 异机挂载点 df 超时（SMB 可能僵死）: $probe"
+      write_state FAILED "offsite-stalled:${probe}"
+      exit 1
+    fi
+    off_source="$(printf '%s\n' "$df_out" | awk 'NR==2{print $1}')"
+    off_source="${off_source:-unknown}"
+    break
+  fi
   probe="$(dirname "$probe")"
 done
-local_dev="$(stat -f '%d' "$ARCHIVE_DIR" 2>/dev/null || echo "")"
-off_dev="$(stat -f '%d' "$probe" 2>/dev/null || echo "")"
-# df 第一列是文件系统源（SMB 为 //user@host/share，本地为 /dev/disk...），便于日志定位。
-off_source="$(df -Pk "$probe" 2>/dev/null | awk 'NR==2{print $1}')"
-off_source="${off_source:-unknown}"
+
+if local_out="$(timed_run 6 /usr/bin/stat -f '%d' "$ARCHIVE_DIR" 2>/dev/null)"; then
+  local_dev="$local_out"
+else
+  local_dev=""
+fi
 if [[ -z "$local_dev" || -z "$off_dev" || "$local_dev" == "$off_dev" ]]; then
-  log "FAILED: 异机目录未落在独立挂载卷（疑似未挂载）: $OFFSITE_DIR probe=$probe source=$off_source"
-  write_state FAILED "offsite-not-mounted:${probe}:${off_source}"
+  log "FAILED: 异机目录未落在独立挂载卷（疑似未挂载）: $OFFSITE_DIR probe=${probe_found:-none} source=$off_source"
+  write_state FAILED "offsite-not-mounted:${probe_found:-none}:${off_source}"
   exit 1
 fi
 
-# 已确认是独立卷，再建子目录并做可写探测。
-if ! mkdir -p "$OFFSITE_DIR" 2>/dev/null || ! touch "$OFFSITE_DIR/.write-test" 2>/dev/null; then
-  log "FAILED: 异机目录不可写: $OFFSITE_DIR"
-  write_state FAILED "offsite-not-writable"
+# 已确认是独立卷，再建子目录并做可写探测（同样限时，防僵死挂载阻塞 launchd）。
+if write_out="$(timed_run 10 /bin/bash -c 'mkdir -p "$1" && touch "$1/.write-test"' _ "$OFFSITE_DIR" 2>&1)"; then
+  write_rc=0
+else
+  write_rc=$?
+fi
+if (( write_rc != 0 )); then
+  if is_timeout_rc "$write_rc"; then
+    log "FAILED: 异机目录创建/写探测超时（SMB 可能僵死）: $OFFSITE_DIR"
+    write_state FAILED "offsite-stalled:write:${OFFSITE_DIR}"
+  else
+    log "FAILED: 异机目录不可写: $OFFSITE_DIR ($write_out)"
+    write_state FAILED "offsite-not-writable"
+  fi
   exit 1
 fi
 rm -f "$OFFSITE_DIR/.write-test"
@@ -84,17 +139,32 @@ if [[ "${1:-}" == "--check" ]]; then
   exit 0
 fi
 
-if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-  if [[ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +120 2>/dev/null)" ]]; then
-    rmdir "$LOCK_DIR" 2>/dev/null || true
-    mkdir "$LOCK_DIR"
-    log "回收陈旧同步锁"
-  else
-    log "SKIP: 另一轮同步仍在运行（$LOCK_DIR）"
+# 单实例锁：锁内写 pid，用 kill -0 判活；只有 pid 已死、或无 pid 的超龄旧锁才回收，
+# 避免旧实现“-mmin +120 命中就 rmdir”抢走仍在运行的同步。
+if mkdir "$LOCK_DIR" 2>/dev/null; then
+  echo $$ >"$PID_FILE"
+else
+  oldpid=""
+  if [[ -f "$PID_FILE" ]]; then
+    oldpid="$(cat "$PID_FILE" 2>/dev/null || true)"
+  fi
+  if [[ "$oldpid" =~ ^[0-9]+$ ]] && kill -0 "$oldpid" 2>/dev/null; then
+    log "SKIP: 另一轮同步仍在运行（pid=${oldpid}，${LOCK_DIR}）"
     exit 0
   fi
+  if [[ -n "$oldpid" ]]; then
+    log "回收陈旧同步锁（pid=$oldpid 已不存在）"
+  elif [[ -n "$(find "$LOCK_DIR" -maxdepth 0 -mmin +120 2>/dev/null)" ]]; then
+    log "回收陈旧同步锁（无 pid 且超过 120 分钟）"
+  else
+    log "SKIP: 锁存在且无法确认属主（pid=${oldpid:-none}），不抢占"
+    exit 0
+  fi
+  rm -rf "$LOCK_DIR"
+  mkdir "$LOCK_DIR"
+  echo $$ >"$PID_FILE"
 fi
-cleanup() { rmdir "$LOCK_DIR" 2>/dev/null || true; }
+cleanup() { rm -f "$PID_FILE" 2>/dev/null || true; rmdir "$LOCK_DIR" 2>/dev/null || true; }
 trap cleanup EXIT
 
 before="$(find "$ARCHIVE_DIR" -maxdepth 1 -type f 2>/dev/null | wc -l | tr -d ' ')"
@@ -102,7 +172,7 @@ log "START rsync $ARCHIVE_DIR -> $OFFSITE_DIR (files=$before)"
 
 # -a 保留属性；--partial 断点续传；--timeout 避免 SMB 挂死；不带 --delete。
 if ! rsync -a --partial --timeout=180 "$ARCHIVE_DIR/" "$OFFSITE_DIR/"; then
-  log "FAILED: rsync 退出码 $?（本地 WAL 保留，下轮重试）"
+  log "FAILED: rsync 退出码 ${?}（本地 WAL 保留，下轮重试）"
   write_state FAILED "rsync-failed"
   exit 1
 fi
