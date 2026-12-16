@@ -1146,6 +1146,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-node@v4
+        # 池上必须跳过：宿主 /usr/local/bin/node 已是 22.23.5，池上没有 tool cache，
+        # 真跑只会报 "Unable to find Node version '22.23.5'"（run 49365668992）。
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
