@@ -270,3 +270,4 @@ PY
 | 2026-12-12 | K56：PR 事件按重量重新分层——`io` / `heavy` 与 5 条固定 lane 作业 PR 也走池，托管只留 `changes`、17 条分钟级静态门禁、`tail`、`ci-converge`；`cancel-in-progress` 一律 false，过期排队交 `sweep-stale-runs.py` | `ci.yml` 顶部 K56 注释块 |
 | 2026-12-13 | K62：`pnpm store` 按 `_work` 实例隔离，9 个 `pnpm install` + 7 个带 `cache: 'pnpm'` 的 `setup-node` 成对带 `npm_config_store_dir`；与 `dest` 隔离是两层，缺一层不生效 | #1597 / `known-gate-defects.md` K62 |
 | 2026-12-13 | 池 29 台，新增 `win-10` / `win-11` 两个专用 `tail` 实例（WS04），`tail` 组扩到 9 台；标签体系确认为 `io` / `heavy` / `tail` + `lane-1` / `lane-2`，本文按 46 个 job 重写 §1 / §3 / §4 / §5 / §6 | 本 PR |
+| 2026-12-16 | 9 条重活 job 上调 `timeout-minutes`（rust-smoke 45→60、cargo-check 45→70、mes-online 40→55、db-tests 45→60、runtime-sql-contract 45→60、cargo-test 30→50、openapi-gate 40→65、migration-test 30→45、frontend-coverage 25→40）：12-15 复盘中大量失败项是「跑满阈值被 cancel」而非断言失败，冷构建 + sccache 未命中顶到阈值；判据与 required check 名单未变 | 本 PR |

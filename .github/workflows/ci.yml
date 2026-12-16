@@ -127,6 +127,14 @@ on:
 # **排队中**那条，在跑的那条跑到结束——不会重演 12-07「合入拿不到门禁结论」那种掐 running。
 # 观察项：12-10 的 pending 冷冻若复现，成因是池占满后「running 但无 job 起跑」，与分组无关，
 # 处置见 K39 段落末尾的临场回退（把 cancel-in-progress 对 push 也置 true）。
+# [2026-12-16] 重活 job 超时上调（rust-smoke 45→60 / cargo-check 45→70 / mes-online 40→55 /
+# db-tests 45→60 / runtime-sql-contract 45→60 / cargo-test 30→50 / openapi-gate 40→65 /
+# migration-test 30→45 / frontend-coverage 25→40）。起因：2026-12-15 复盘 81 个开放 PR 的失败
+# 项，绝大多数是「跑满阈值后被 cancel」——例如 OpenAPI 门禁 07:20 起跑到 08:00 整点取消、
+# Rust Lint 45 分钟取消，日志里没有任何断言失败，只有 ##[error]The operation was canceled.
+# 这些红被逐条读成「代码有问题」，实际是自建 lane 冷构建（openapi-gate 每一步都要
+# `cargo build --release --manifest-path tools/route-graph`）+ sccache 未命中把作业顶到阈值。
+# 只调阈值不改门禁口径：判据、脚本、required check 名单均未变。
 concurrency:
   # [K35] PR 按「仓库 + 分支」分组：同一 PR 再 push 时取消上一次的 run，避免一个分支
   # 同时挂着多条 38-job 的 run 把池吃满（2026-12-10 实测 18 条在跑的 PR run 里有 10 条
@@ -369,7 +377,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 45
+    timeout-minutes: 60
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
     steps:
@@ -833,7 +841,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v5
         with:
@@ -857,7 +865,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 40
+    timeout-minutes: 55
     services:
       postgres:
         image: postgres:18
@@ -905,7 +913,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 45
+    timeout-minutes: 60
     services:
       postgres:
         # baseline 快照含 vector 扩展；与 migration-test job 保持同一镜像。
@@ -1076,7 +1084,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
-    timeout-minutes: 45
+    timeout-minutes: 60
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -1184,7 +1192,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 30
+    timeout-minutes: 50
     # V251: 已连续 3 版守绿，切换为 blocking
     # V278+: shared-bootstrap default_init_db 单元测试需要真实 PostgreSQL 连接
     # （ensure_master_data_refs_table CREATE TABLE / information_schema EXISTS 查询）
@@ -1866,7 +1874,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    timeout-minutes: 40
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v5
         with:
@@ -2559,7 +2567,7 @@ jobs:
       TZ: Asia/Shanghai
       NODE_OPTIONS: '--max-old-space-size=8192'
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 25
+    timeout-minutes: 40
 
     steps:
       - uses: actions/checkout@v5
@@ -2923,7 +2931,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       POSTGRES_VERSION: '16'
       # 本作业不启用 sccache；覆盖全局 RUSTC_WRAPPER，避免 cargo install 调不到二进制。
