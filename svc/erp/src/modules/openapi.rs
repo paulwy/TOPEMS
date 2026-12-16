@@ -9,7 +9,9 @@ use crate::models::material::{
     Inventory, Material, Supplier, UpdateInventoryRequest, UpdatePurchaseOrderRequest,
     UpdateSalesOrderRequest,
 };
-use crate::models::{Asset, CreateAssetRequest, UpdateAssetRequest};
+use crate::models::{
+    Asset, AssetTransfer, CreateAssetRequest, CreateAssetTransferRequest, UpdateAssetRequest,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct FixedAsset {
@@ -363,6 +365,8 @@ pub struct VehicleRequest {
         crate::modules::asset::get_asset,
         crate::modules::asset::update_asset,
         crate::modules::asset::delete_asset,
+        crate::modules::asset::list_asset_transfers,
+        crate::modules::asset::create_asset_transfer,
         // Fixed assets
         crate::modules::fixed_asset::list_fixed_assets,
         crate::modules::fixed_asset::create_fixed_asset,
@@ -719,7 +723,9 @@ pub struct VehicleRequest {
     components(
         schemas(
             Asset,
+            AssetTransfer,
             CreateAssetRequest,
+            CreateAssetTransferRequest,
             UpdateAssetRequest,
             Material,
             CreateMaterialRequest,

@@ -46358,5 +46358,85 @@ ALTER TABLE wms.wave_picks ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE wms.wms_approval_events ENABLE ROW LEVEL SECURITY;
 
+-- Name: asset_transfers; Type: TABLE; Schema: erp; Owner: -
+--
+
+CREATE TABLE erp.asset_transfers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid,
+    company_id uuid,
+    asset_id uuid NOT NULL,
+    asset_number character varying(100),
+    asset_name character varying(255),
+    from_department_id uuid,
+    from_department_name character varying(100),
+    from_location character varying(255),
+    to_department_id uuid,
+    to_department_name character varying(100),
+    to_location character varying(255),
+    responsible_id uuid,
+    responsible_name character varying(255),
+    transfer_date date NOT NULL,
+    reason text NOT NULL,
+    description text,
+    applicant_id uuid,
+    applicant_name character varying(255),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+
+--
+-- Name: asset_transfers pk_asset_transfers; Type: CONSTRAINT; Schema: erp; Owner: -
+--
+
+ALTER TABLE ONLY erp.asset_transfers
+    ADD CONSTRAINT pk_asset_transfers PRIMARY KEY (id);
+
+
+--
+-- Name: idx_asset_transfers_asset; Type: INDEX; Schema: erp; Owner: -
+--
+
+CREATE INDEX idx_asset_transfers_asset ON erp.asset_transfers USING btree (asset_id) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: idx_asset_transfers_date; Type: INDEX; Schema: erp; Owner: -
+--
+
+CREATE INDEX idx_asset_transfers_date ON erp.asset_transfers USING btree (transfer_date) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: idx_asset_transfers_tenant_created; Type: INDEX; Schema: erp; Owner: -
+--
+
+CREATE INDEX idx_asset_transfers_tenant_created ON erp.asset_transfers USING btree (tenant_id, created_at DESC) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: asset_transfers fk_asset_transfers_asset; Type: FK CONSTRAINT; Schema: erp; Owner: -
+--
+
+ALTER TABLE ONLY erp.asset_transfers
+    ADD CONSTRAINT fk_asset_transfers_asset FOREIGN KEY (asset_id) REFERENCES erp.assets(id);
+
+
+--
+-- Name: asset_transfers; Type: ROW SECURITY; Schema: erp; Owner: -
+--
+
+ALTER TABLE erp.asset_transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE erp.asset_transfers FORCE ROW LEVEL SECURITY;
+
+--
+-- Name: asset_transfers rls_tenant_isolation; Type: POLICY; Schema: erp; Owner: -
+--
+
+CREATE POLICY rls_tenant_isolation ON erp.asset_transfers USING (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))) WITH CHECK (((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)));
+
+
 -- PostgreSQL database dump complete
 
