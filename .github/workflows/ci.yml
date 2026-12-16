@@ -1306,7 +1306,15 @@ jobs:
           done
 
       - name: Install sqlx-cli
-        run: cargo install sqlx-cli --no-default-features --features postgres,rustls
+        # 自托管 runner 的 CARGO_HOME 是持久目录：上一轮已装过 sqlx 时再 `cargo install`
+        # 会以 `binary \`sqlx\` already exists in destination` 退出 101，映射成红项
+        # 「Migration Up-Down-Up Test」——与本 PR 的迁移无关（2026-12-15 #1772 实测）。
+        run: |
+          if command -v sqlx >/dev/null 2>&1; then
+            echo "sqlx 已存在，跳过安装：$(sqlx --version)"
+          else
+            cargo install sqlx-cli --no-default-features --features postgres,rustls
+          fi
 
       - name: Verify sqlx offline cache consistency
         # 仅校验"有 query! 宏且当前代码可编译"的 package 的 .sqlx 缓存与源码是否一致
@@ -3002,7 +3010,15 @@ jobs:
           cache-prefix: "migration-test-nightly-2026-07-01"
 
       - name: Install sqlx-cli
-        run: cargo install sqlx-cli --no-default-features --features postgres,rustls
+        # 自托管 runner 的 CARGO_HOME 是持久目录：上一轮已装过 sqlx 时再 `cargo install`
+        # 会以 `binary \`sqlx\` already exists in destination` 退出 101，映射成红项
+        # 「Migration Up-Down-Up Test」——与本 PR 的迁移无关（2026-12-15 #1772 实测）。
+        run: |
+          if command -v sqlx >/dev/null 2>&1; then
+            echo "sqlx 已存在，跳过安装：$(sqlx --version)"
+          else
+            cargo install sqlx-cli --no-default-features --features postgres,rustls
+          fi
 
       - name: Install PostgreSQL client
         run: command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
