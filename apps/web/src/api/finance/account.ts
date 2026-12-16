@@ -42,16 +42,23 @@ const adaptAccountList = (data: unknown): unknown => {
 
 export const accountApi = {
   /**
-   * V72.5 第二批 绑定样板：GET /finance/accounts 列表。
-   * 注意：后端 `list_accounts`（svc/finance/src/modules/mod.rs:346）未打 `#[utoipa::path]`，
-   * 生成物 operations 里没有该 operation，故此处用显式参数类型收口；待注解补齐后切回
-   * AdaptedQuery<'list_accounts'>。见 TODO.md W6-E2。
+   * GET /finance/accounts：后端返回 `PaginatedResponse<Account>`
+   * （items / total / page / page_size / total_pages），参数与 `AccountQueryParams` 一一对应。
+   *
+   * 字段口径（别再混）：
+   * - `accountType` → 库里的 `account_type` 枚举列（asset / liability / equity / cost / income / expense），
+   *   前端 `Account.category` 由它适配而来，所以界面上的「科目类别」筛选走这个；
+   * - `category` → 库里独立的 `category` 文本列；
+   * - `isDetail` → `is_detail`（明细/汇总）。
+   * 未传 `page_size` 时后端按 1000 条返回（科目表规模小，避免默认分页截断）。
    */
   list: async (params?: {
+    accountType?: string;
     category?: string;
     parentId?: string;
     level?: number;
     status?: string;
+    isDetail?: boolean;
     keyword?: string;
     page?: number;
     page_size?: number;

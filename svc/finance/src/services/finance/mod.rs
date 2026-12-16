@@ -70,7 +70,7 @@ pub struct FinanceService {
     workflow_client: TypedServiceClient<WorkflowApi>,
 }
 
-mod account;
+pub mod account;
 mod aging;
 mod approval_configs;
 mod aux_accounts;
