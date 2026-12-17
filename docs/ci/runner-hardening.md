@@ -90,7 +90,7 @@ pgrep -fc actions-runner-3/bin          # 只有 2（Listener×2）说明没在�
 
 ```bash
 GH_TOKEN=$(gh auth token -u paulwy) bash scripts/ci/runner-health-guard.sh
-GH_TOKEN=$(gh auth token -u paulwy) RUNNER_SSH_HOST=admin@192.168.110.127 \
+GH_TOKEN=$(gh auth token -u paulwy) RUNNER_SSH_HOST=ws04 \
   bash scripts/ci/runner-health-guard.sh --restart
 ```
 
@@ -230,3 +230,20 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 - 不引入独立 PG 服务器或共享数据库实例（改变 job 隔离语义，另案）；
 - 不改分支保护 / required checks（当前 contexts 为空是有意为之，避免基础设施抖动卡合并）；
 - 不做 runner 自动扩缩容。
+
+## 十、宿主网段迁移（2026-12-17）
+
+2026-12-17 起 runner 机群从 `192.168.110.0/24` 迁到 `192.168.130.0/24`（网关 `192.168.130.1`）。Mac mini（`192.168.110.61`）与 NAS（`192.168.110.41`）仍在 110 网段，由 `192.168.110.1` 跨网段路由，130 地址可直接 SSH。旧 110 地址（WS01 `.150`、WS03 `.60`、WS04 `.127`、WS06 `.46`、WS07 `.59`、WS08 `.119`、WS09 `.153`、WS10 `.38`）已全部失效。
+
+| 别名 | 新地址 | SSH 用户 | 备注 |
+| --- | --- | --- | --- |
+| `ws01` | `192.168.130.10` | admin | |
+| `ws03` | `192.168.130.8` | admin | |
+| `ws04` | `192.168.130.6` | admin | 另有第二网卡 `192.168.100.104`（无网关，Mac 不可达） |
+| `ws06` | `192.168.130.5` | admin | |
+| `ws07` | `192.168.130.9` | admin | |
+| `ws08` | `192.168.130.11` | admin | |
+| `ws09` | `192.168.130.3` | admin | 送修后接回 |
+| `ws10` | `192.168.130.4` | pc | 非 admin 用户，密钥 `~/Documents/ws09_for_mac` |
+
+运维脚本与文档一律用 `~/.ssh/config` 里的主机别名（如 `RUNNER_SSH_HOST=ws04`），不要写死 IP；别名的 `HostName` 已更新，旧 IP 以注释保留在配置中。2026-12-11/14 的历史方案文档（`Runner优化方案-*.md`、`WS04-compact-runbook-*.md`）里的 110 地址只代表当时拓扑，不再作为现行连接信息。
