@@ -39,6 +39,10 @@
 
 - `node-version-pinned` — `python3 scripts/ci/check-node-version-pin.py`
 
+### ci gates（1 条）
+
+- `nonblocking-aggregation` — `node scripts/ci/check-nonblocking-aggregation.mjs`
+
 ### ci rust（1 条）
 
 - `cargo-pkg-names` — `python3 scripts/ci/check-cargo-pkg-names.py`
