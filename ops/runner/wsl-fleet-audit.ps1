@@ -30,6 +30,10 @@ foreach ($t in $tasks) {
     foreach ($a in $t.Actions) {
         $cmd = "$($a.Execute) $($a.Arguments)"
         if ($cmd -match 'wsl(\.exe)?' -and $cmd -match '-u\s+root') {
+            if ("$($t.State)" -eq 'Disabled') {
+                Ok "计划任务 $($t.TaskName) 仍是 -u root，但已 Disabled（不可触发）"
+                continue
+            }
             $rootTasks += $t.TaskName
             Add-Problem "计划任务用 -u root 开 WSL 会话：$($t.TaskName) :: $cmd"
         }
@@ -40,8 +44,14 @@ if ($rootTasks.Count -eq 0) { Ok '计划任务里没有 -u root 的 wsl.exe 调�
 # 2) 宿主侧脚本正文里也不能有 -u root（脚本漂移常见形态）
 $files = Get-ChildItem -Path (Join-Path $ScriptRoot 'wsl-*') -Include *.ps1,*.cmd -ErrorAction SilentlyContinue | Where-Object { -not $_.PSIsContainer }
 foreach ($f in $files) {
-    $body = Get-Content $f.FullName -Raw -ErrorAction SilentlyContinue
-    if ($body -match '-u\s+root') { Add-Problem "宿主脚本里仍写死 -u root：$($f.FullName)" }
+    if ($f.Name -eq 'wsl-fleet-audit.ps1') { continue }   # 本脚本的说明文字会提到 -u root
+    # 只判「真会被执行的行」：注释里的反面教材（"不要用 -u root"）不算问题
+    $raw = (Get-Content $f.FullName -Raw -ErrorAction SilentlyContinue)
+    if ($raw) { $raw = $raw -replace '(?s)<#.*?#>', '' }          # 块注释 <# ... #>（说明文字常在这里）
+    $lines = ($raw -split "`r?`n") |
+        Where-Object { $_ -notmatch '^\s*(#|rem\b|::)' }
+    $hit = $lines | Where-Object { $_ -match 'wsl(\.exe)?.*-u\s+root' }
+    if ($hit) { Add-Problem ("宿主脚本里仍写死 -u root：{0} :: {1}" -f $f.FullName, ($hit -join ' / ')) }
 }
 if ($files.Count -gt 0) { Ok ("扫描宿主脚本 {0} 份" -f $files.Count) } else { Add-Problem "在 $ScriptRoot 下找不到 wsl-*.ps1 / wsl-*.cmd（宿主侧脚本未部署？）" }
 
@@ -49,10 +59,28 @@ if ($files.Count -gt 0) { Ok ("扫描宿主脚本 {0} 份" -f $files.Count) } el
 $ka = Get-ScheduledTask -TaskName $KeepAliveTask -ErrorAction SilentlyContinue
 if (-not $ka) {
     Add-Problem "缺保活任务 $KeepAliveTask（没有它，任何一次会话退出都会带走 distro）"
-} elseif ("$($ka.State)" -ne 'Running' -and "$($ka.State)" -ne 'Ready') {
-    Add-Problem "保活任务 $KeepAliveTask 状态异常：$($ka.State)"
 } else {
-    Ok "保活任务 $KeepAliveTask = $($ka.State)"
+    $kaAction = ($ka.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' '
+    # 保活脚本默认 distro 是 Ubuntu；宿主若是 Ubuntu-26.04 这类名字，不传就会 wsl.exe 直接失败，
+    # 任务秒退成 Ready、last=-1，看着「有任务」实际一次没起来（ws03/ws07 12-14 注册即踩）。
+    $kaDistro = $null
+    if ($kaAction -match 'RUNNER_WSL_DISTRO=([^\s&"]+)') { $kaDistro = $Matches[1] }
+    elseif ($kaAction -match 'wsl(\.exe)?\s+-d\s+([^\s&"]+)') { $kaDistro = $Matches[2] }
+    if (-not $kaDistro) {
+        Add-Problem "保活任务没指定 distro（脚本默认 Ubuntu）：实际 distro 是 $Distro 时会秒退成 Ready"
+    } elseif ($kaDistro -ne $Distro) {
+        Add-Problem "保活任务 distro=$kaDistro 与实际 $Distro 不一致（会秒退）"
+    }
+    if ("$($ka.Principal.UserId)" -match '(?i)SYSTEM|S-1-5-18') {
+        Add-Problem "保活任务以 SYSTEM 运行：SYSTEM 账户用不了 WSL，任务会秒退（改用登录用户）"
+    }
+    if ("$($ka.State)" -ne 'Running' -and "$($ka.State)" -ne 'Ready') {
+        Add-Problem "保活任务 $KeepAliveTask 状态异常：$($ka.State)"
+    } elseif ("$($ka.State)" -eq 'Ready' -and -not $kaDistro) {
+        # 已经在上面的 distro 检查里报过，这里不重复
+    } else {
+        Ok "保活任务 $KeepAliveTask = $($ka.State)（distro=$kaDistro, user=$($ka.Principal.UserId)）"
+    }
 }
 
 # 4) 看门狗要指向仓库脚本（shim 允许，但必须是同一份正文）
@@ -68,6 +96,22 @@ if (($psOut -join "`n") -match [regex]::Escape($RunnerUser) + '\s+tail -f /dev/n
 } else {
     Add-Problem "distro $Distro 内没有 $RunnerUser 的 tail -f /dev/null 保活会话"
 }
+
+# 6) Windows 侧不能有 Runner.Listener：Windows 监听的语义跑不了 Linux 作业
+#    实证（job 152334057493，2026-12-15）：`runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]`
+#    的 OpenAPI Contract Gate 落到名为 topems-win-02 的 Windows 监听器上，
+#    第一步就跑不动，吊满 40 分钟 timeout 后被取消，呈现成「门禁随机红、换分支不消失」。
+#    作业只应在 WSL 内跑，Windows 侧留任何监听器都是隐患。
+$winListeners = @()
+$winListeners += Get-Process -Name 'Runner.Listener' -ErrorAction SilentlyContinue
+$winSvc = Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*actions.runner*' -or $_.DisplayName -like '*GitHub Actions*' }
+if ($winListeners.Count -gt 0) {
+    Add-Problem ("Windows 侧仍有 Runner.Listener 进程：{0}（会以 Windows 语义接走 Linux 作业）" -f (($winListeners | ForEach-Object { $_.Id }) -join ','))
+}
+if ($winSvc) {
+    Add-Problem ("Windows 侧仍有 Actions runner 服务：{0}" -f (($winSvc | ForEach-Object { $_.Name }) -join ','))
+}
+if ($winListeners.Count -eq 0 -and -not $winSvc) { Ok 'Windows 侧没有 Runner.Listener 进程/服务' }
 
 Write-Output ''
 if ($problems.Count -eq 0) { Write-Output 'AUDIT OK'; exit 0 }

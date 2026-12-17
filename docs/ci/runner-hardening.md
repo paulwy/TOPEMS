@@ -272,6 +272,54 @@ Get-ScheduledTask | ForEach-Object { $n = $_.TaskName; $_.Actions |
 
 一次问全用 `ops/runner/wsl-fleet-audit.ps1`：审计计划任务、宿主脚本正文、保活/看门狗任务、distro 内的保活会话，退 `1` 表示有问题。
 
+审计脚本现在是 6 项，判据都在实测里踩过：
+
+| # | 检查 | 踩过的形态 |
+| --- | --- | --- |
+| 1 | 计划任务里没有 `wsl.exe -u root`（已 Disabled 的放行） | ws03/ws07 的 `topems-wsl-boot*` 引导任务 |
+| 2 | 宿主脚本正文（剥掉 `#`、`rem`、`<# #>` 注释后）没有 `-u root` | ws07 `C:\Temp\wsl-preflight.ps1` 用 `wsl -u root -e bash -c` 查 systemctl/pgrep |
+| 3 | 保活任务存在、状态正常、**distro 参数与实际 distro 一致**、**不以 SYSTEM 运行** | 见下两小节 |
+| 4 | 看门狗任务存在 | ws07 原本完全没有 |
+| 5 | distro 内有 runner 用户的 `tail -f /dev/null` | 保活任务"在跑"但没有会话 = 没起作用 |
+| 6 | Windows 侧没有 `Runner.Listener` 进程/服务 | 见「Windows 监听器接走 Linux 作业」 |
+
+#### 保活任务的两个静默失败（2026-12-18 补齐）
+
+`ops/runner/wsl-keepalive.cmd` 的 distro 走环境变量、默认 `Ubuntu`：
+
+- **distro 名不对**：ws03/ws07 的 distro 是 `Ubuntu-26.04`，任务里没传 `RUNNER_WSL_DISTRO`，
+  `wsl.exe -d Ubuntu` 直接失败 → 任务秒退成 `Ready`、`Last Result = -1`。
+  看着"任务在"，实际一次都没起来，保活在纸面上。修法：
+  `/tr "cmd /c set RUNNER_WSL_DISTRO=Ubuntu-26.04 && set RUNNER_WSL_USER=tykj && C:\Temp\wsl-keepalive.cmd"`。
+- **以 SYSTEM 运行**：`/ru SYSTEM` 建的保活任务起不来 WSL（SYSTEM 账户没有 WSL 会话上下文），
+  同样秒退成 `Ready`。必须用登录用户：`/ru admin /rp <口令> /sc onlogon /rl HIGHEST`。
+
+判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 必须是 `267009`（正在运行）**，
+`Ready` + `-1` 就是没起来。
+
+#### Windows 监听器接走 Linux 作业
+
+job `152334057493`（2026-12-15）的 `OpenAPI Contract Gate（W6-C）`，
+`runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]`，实际落在名为 `topems-win-02` 的 Windows 监听器上，
+`Run route annotation path gate` 卡住 45 分钟被取消 → PR 上呈现为"门禁随机红、换分支不消失"。
+Windows 上没有 `python3`/`cargo` 的语义，任何 Linux 步骤都会挂到 timeout。
+作业只应在 WSL 内跑，Windows 侧留任何 `Runner.Listener.exe` 都是隐患（审计第 6 项就查这个）。
+2026-12-18 复核：ws03/ws07/ws09/ws10 的 Windows 侧均无监听器进程/服务，该 runner 已不在池内。
+
+#### 下发运维脚本时的小坑：UTF-8 双 BOM
+
+用 `base64` 拼装下发 `.ps1` 时，若源文件本身带 BOM、又用 `utf-8-sig` 写回，会得到 **两个 BOM**。
+Windows PowerShell 5.1 解析这种文件时在 `param(...)` 段连报 4 条 `InvalidLeftHandSide`（L14–L17），
+看起来像语法写错了，实际是 BOM 重复。下发后先校验：
+
+```powershell
+[System.Management.Automation.Language.Parser]::ParseFile('C:\Temp\x.ps1',[ref]$null,[ref]$e); $e.Count
+```
+
+另外 `certutil -decode` 在输出文件已存在时会**静默跳过**（不报错），必须带 `-f`，
+否则你以为传了新版本，实际解析的还是旧的（这一条今天骗过一次哈希比对）。
+
+
 ```bash
 # 经 prod 中转下发到宿主（Windows 侧）
 scp ops/runner/wsl-fleet-audit.ps1 topems-prod:/tmp/
