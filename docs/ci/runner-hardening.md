@@ -138,6 +138,26 @@ GH_TOKEN=$(gh auth token -u paulwy) RUNNER_SSH_HOST=ws04 \
 - `--restart` 只重启当前 offline 的单元，通过 SSH 进 WSL 执行 `sudo -n systemctl restart`；`sudo` 必须免密，否则脚本只报错不阻塞。
 - 建议 10 分钟一次的定时巡检；脚本本身不常驻，避免与 systemd 自愈互相打架。
 
+### push 之后没有 run：先看队列，再手动派发
+
+2026-12-18 实测：往 `ops/wsl-fleet-audit` 推了 `90a051ffb`，push 成功、PR head 也更新了，
+但该 sha 上 **一条 workflow run 都没有**（`gh api "repos/.../actions/runs?head_sha=<sha>"` → `total_count=0`），
+PR 页面显示 `no checks reported`。原因是当时队列里压着几十条 run：GitHub 在队列打满时
+会丢新事件，而这种失败只体现在 Actions 页面的一条提示里，本地什么都看不到。
+
+判据与补救：
+
+```bash
+# 1) 先确认是不是真的没起跑（不要用 `gh pr checks`，它只报 "no checks reported"）
+gh api "repos/$REPO/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.total_count'
+
+# 2) 没起跑就手动派发，run 会挂到该分支的当前 sha 上，PR 的 required check 随之补齐
+gh workflow run ci.yml --repo $REPO --ref <branch>
+```
+
+**不要用空提交去"重新触发"**：队列满的时候空提交同样可能被丢，还会在分支上留一条无意义提交。
+`gh pr checks` 的 `no checks reported` 与"检查全绿"在分支保护眼里完全不是一回事——前者是 required check 缺失，PR 永久 BLOCKED。
+
 ## 五、工具缓存属主：一条 lane 写脏，全池一起躺平
 
 **症状**：作业在装工具时直接死在第一步：
