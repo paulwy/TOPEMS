@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T18:23:12.264Z",
+  "generated_at": "2026-12-16T00:27:57.946Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -8861,7 +8861,7 @@
     },
     "mobile": {
       "value_count": 22,
-      "occurrences": 68,
+      "occurrences": 69,
       "values": [
         {
           "value": "pending",
@@ -8939,7 +8939,7 @@
           "covered": false,
           "samples": [
             "svc/mobile/src/modules/approval.rs:847",
-            "svc/mobile/src/modules/attendance.rs:815",
+            "svc/mobile/src/modules/attendance.rs:1091",
             "svc/mobile/src/modules/mobile_content_status.rs:35"
           ]
         },
@@ -8973,6 +8973,15 @@
           ]
         },
         {
+          "value": "normal",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "svc/mobile/src/modules/attendance.rs:1063",
+            "svc/mobile/src/modules/attendance.rs:971"
+          ]
+        },
+        {
           "value": "expired",
           "count": 1,
           "covered": true,
@@ -8987,14 +8996,6 @@
           "samples": [
             "apps/web/src/components/mobile/MobileDelegationPage.tsx:123",
             "svc/mobile/src/modules/approval_enhanced.rs:1248"
-          ]
-        },
-        {
-          "value": "normal",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/mobile/src/modules/attendance.rs:787"
           ]
         },
         {
