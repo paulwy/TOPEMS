@@ -179,7 +179,11 @@ env:
   # Windows runner 默认 cp1252，prepare 脚本输出中文会触发 UnicodeEncodeError
   PYTHONIOENCODING: utf-8
   RUSTC_WRAPPER: sccache
-  SCCACHE_DIR: ${{ github.workspace }}/.sccache
+  # 不要给 SCCACHE_DIR 指 github.workspace：一台宿主机只有一个 sccache server（固定监听
+  # 127.0.0.1:4226），目录一旦落在 checkout 里，下一个 job 的 checkout 清理就把它删了，
+  # 之后所有编译报 `sccache: error: failed to execute compile`（#1593 那轮 Rust Lint 实测）。
+  # 留空即用 ~/.cache/sccache——宿主上的稳定路径，跨 job、跨 lane 复用；ws* 宿主侧 shim
+  # 会再把它钉到 /opt/gh/sccache（见 ops/runner/sccache-guard.sh）。
   SCCACHE_CACHE_SIZE: "50G"
   # CI 禁用增量编译：避免 fingerprint 对 mtime 敏感导致 restore 后大面积失效
   # 详见 docs/architecture/a2-build-cache.md §1.3
