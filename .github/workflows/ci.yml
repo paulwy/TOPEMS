@@ -871,6 +871,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 10
     steps:
       - uses: actions/checkout@v5
@@ -905,7 +906,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 45
+    timeout-minutes: 75
     services:
       postgres:
         # baseline 快照含 vector 扩展；与 migration-test job 保持同一镜像。
@@ -920,6 +921,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 10
     env:
       DB_TEST_PASSWORD: postgres
@@ -1090,6 +1092,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 10
     steps:
       - uses: actions/checkout@v5
@@ -1203,6 +1206,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 5
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
@@ -1259,6 +1263,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 5
 
       redis:
@@ -1269,6 +1274,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 5
 
     steps:
@@ -1365,14 +1371,18 @@ jobs:
           APP_ENV: test
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
+          # 本步跑在「Initialize test schema」之前，库里还没有业务表；
+          # 名字带 _db_tests 的用例需要 schema，跑到必然 42P01，统一在这里排除，
+          # 它们由后面的 db-tests job（--features db-tests）覆盖。
+          FILTER='not test(/_db_tests/)'
           if [ -n "$ARGS" ]; then
             # PR 收窄：只跑受影响包（本 job 有 postgres/redis service，不受 "no database" 限制）
-            cargo nextest run $ARGS
+            cargo nextest run $ARGS -E "$FILTER"
           else
             # 全量路径保持原集合：旧写法 `--workspace -p crm -p qms` 依赖 cargo 的
             # 兼容行为（-p 覆盖 --workspace），与收窄后的 ARGS 拼在一起会静默扩圈，
             # 所以只在全量分支里保留它，避免顺手改掉 push 上的既有测试面。
-            cargo nextest run --workspace -p topems-crm -p topems-qms
+            cargo nextest run --workspace -p topems-crm -p topems-qms -E "$FILTER"
           fi
 
       - name: Initialize test schema (baseline + forward)
@@ -1424,6 +1434,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 5
 
       redis:
@@ -1434,6 +1445,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 5
 
     steps:
@@ -3003,6 +3015,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 5
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
@@ -3234,6 +3247,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
+          --start-period=120s
           --health-retries 5
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
