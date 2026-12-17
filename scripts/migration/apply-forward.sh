@@ -228,6 +228,21 @@ check_backlog_insertions() {
 # 演练基线快照账本里没有对应 success 行，但它们在仓库侧已登记并已知情，
 # 防线 0 不得把它们误判为插队；仅提取 applied，to_apply/pending 条目仍按
 # 正常 pending 流程扫描，不豁免。
+# 冻结清单 database/baseline/post-anchor-frozen.json：合入锚点之后、但版本号必须早于
+# 锚点才能复现「空库重放顺序」的迁移。清单自身的口径是「冻结后只 WARN，不阻断」，
+# 生产侧由各自的守卫迁移清退、也不进账本，因此防线 0 不能把它们当成未登记插队。
+frozen_versions() {
+  local list="$ROOT/database/baseline/post-anchor-frozen.json"
+  [[ -f "$list" ]] || return 0
+  python3 - "$list" <<'PY'
+import json, re, sys
+for item in json.load(open(sys.argv[1], encoding="utf-8")).get("frozen", []):
+    m = re.match(r'^(\d{14})_', item.get("file", ""))
+    if m:
+        print(m.group(1))
+PY
+}
+
 backfilled_applied_versions() {
   local manifest="$1"
   [[ -f "$manifest" ]] || return 0
@@ -496,6 +511,33 @@ if [[ "$ANCHOR" == "$LEDGER_MAX" && -z "$DEFER_APPLY_VERSION" ]]; then
   while IFS=$'\t' read -r bv bb; do
     [[ -n "$bv" ]] && backlog_arr+=("$bv	$bb")
   done < <(check_backlog_insertions "$MIG_DIR" "$backlog_ledger" "$ANCHOR" ${ONLY[@]+"${ONLY[@]}"} ${DEFER[@]+"${DEFER[@]}"} ${BACKFILLED[@]+"${BACKFILLED[@]}"})
+  # 冻结清单内的条目不参与拒绝：它们是「版本必须早于锚点」的设计性遗留，
+  # 生产由守卫迁移清退，演练侧只提示。
+  if [[ ${#backlog_arr[@]} -gt 0 ]]; then
+    FROZEN=()
+    while IFS= read -r fv; do
+      [[ -n "$fv" ]] && FROZEN+=("$fv")
+    done < <(frozen_versions)
+    if [[ ${#FROZEN[@]} -gt 0 ]]; then
+      remaining=()
+      frozen_hit=()
+      for row in "${backlog_arr[@]}"; do
+        fv_hit=0
+        for fv in "${FROZEN[@]}"; do
+          [[ "${row%%	*}" == "$fv" ]] && { fv_hit=1; break; }
+        done
+        if (( fv_hit )); then frozen_hit+=("$row"); else remaining+=("$row"); fi
+      done
+      if [[ ${#frozen_hit[@]} -gt 0 ]]; then
+        echo "== 冻结清单内（版本早于锚点属设计如此，只 WARN，不阻断）：" >&2
+        for row in "${frozen_hit[@]}"; do
+          echo "   - ${row#*	}（${row%%	*}）" >&2
+        done
+      fi
+      backlog_arr=(${remaining[@]+"${remaining[@]}"})
+    fi
+  fi
+
   if [[ ${#backlog_arr[@]} -gt 0 ]]; then
     echo "== 拒绝：发现 ${#backlog_arr[@]} 个插队迁移（版本 < 账本水位 ${ANCHOR} 且未登记），未产生任何 DDL" >&2
     for row in "${backlog_arr[@]}"; do

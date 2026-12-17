@@ -138,6 +138,12 @@ def _check_intra(label, values):
             for key, expected in pairs:
                 if key not in values:
                     continue
+                if key in ("POSTGRES_PORT", "POSTGRES_HOST") and not expected:
+                    # socket DSN（postgres:///db）既不写主机也不写端口，由 libpq 走本地 socket。
+                    # 此时 POSTGRES_PORT/POSTGRES_HOST 与 DSN 之间没有可比的量——
+                    # .env.example 本身就是 DATABASE_URL=postgres:///topems + POSTGRES_PORT=5432，
+                    # 照模板建 .env 必被判错配（2026-12-12 修）。
+                    continue
                 got = values[key]
                 if key == "POSTGRES_HOST" and _norm_host(got) == _norm_host(expected):
                     continue

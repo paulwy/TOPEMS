@@ -2,14 +2,14 @@
   "inventory_version": 1,
   "source": "Rust pub enum *Status* + apps/web STATUS_COLOR_MAP; coverage vs status-check-catalog",
   "stats": {
-    "db_check_constraints": 164,
+    "db_check_constraints": 174,
     "db_enum_types": 5,
-    "db_check_values": 117,
-    "rust_enums": 304,
+    "db_check_values": 126,
+    "rust_enums": 302,
     "rust_enum_values": 238,
-    "rust_values_not_in_db_check": 149,
+    "rust_values_not_in_db_check": 145,
     "frontend_status_keys": 256,
-    "frontend_keys_not_in_db_check": 163,
+    "frontend_keys_not_in_db_check": 159,
     "rust_values_not_in_palette": 0
   },
   "enums": [
@@ -1279,25 +1279,6 @@
     },
     {
       "module": "erp",
-      "file": "svc/erp/src/modules/master_data_report_automation.rs",
-      "name": "ReportStatus",
-      "values": [
-        "Completed",
-        "Delivered",
-        "Failed",
-        "Generating",
-        "Pending"
-      ],
-      "normalized": [
-        "completed",
-        "delivered",
-        "failed",
-        "generating",
-        "pending"
-      ]
-    },
-    {
-      "module": "erp",
       "file": "svc/erp/src/modules/master_data_sync.rs",
       "name": "SyncStatus",
       "values": [
@@ -1603,23 +1584,6 @@
         "settled",
         "unsettled",
         "written_off"
-      ]
-    },
-    {
-      "module": "finance",
-      "file": "svc/finance/src/models/mod.rs",
-      "name": "InvoiceStatus",
-      "values": [
-        "Pending",
-        "Posted",
-        "Recognized",
-        "Verified"
-      ],
-      "normalized": [
-        "pending",
-        "posted",
-        "recognized",
-        "verified"
       ]
     },
     {
@@ -5649,7 +5613,6 @@
       "deprecated",
       "discontinued",
       "discrepancy",
-      "disposed",
       "downloaded",
       "downloading",
       "early_leave",
@@ -5715,7 +5678,6 @@
       "picking",
       "processed",
       "proposed",
-      "received",
       "recognized",
       "rectifying",
       "reimbursed",
@@ -5725,7 +5687,6 @@
       "restored",
       "restricted",
       "retired",
-      "retrieved",
       "returned",
       "review",
       "reviewing",
@@ -5746,7 +5707,6 @@
       "stakeholder_notified",
       "standby",
       "stopped",
-      "stored",
       "sunset",
       "superseded",
       "suppressed",
@@ -5803,7 +5763,6 @@
       "discovering",
       "discrepancy",
       "dismissed",
-      "disposed",
       "downloaded",
       "downloading",
       "early_leave",
@@ -5877,7 +5836,6 @@
       "processed",
       "progressing",
       "proposed",
-      "received",
       "receiving",
       "recognized",
       "rectifying",
@@ -5888,7 +5846,6 @@
       "restored",
       "restricted",
       "retired",
-      "retrieved",
       "returned",
       "review",
       "reviewing",
@@ -5910,7 +5867,6 @@
       "stakeholder_notified",
       "standby",
       "stopped",
-      "stored",
       "sunset",
       "superseded",
       "suppressed",

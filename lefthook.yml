@@ -921,10 +921,25 @@ pre-commit:
         STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)
         [ -z "$STAGED" ] && exit 0
         export WEB_SMOKE_ENV="${WEB_SMOKE_ENV:-local}"
-        if [ -n "${WEB_BFF_URL:-}" ]; then
-          python3 scripts/web_contract_smoke.py > /tmp/web_smoke_precommit.log 2>&1
+        # 收敛口径（2026-12-12）：全量 4622 端点实测 30 分钟以上，改一个域等半小时不合理。
+        # 暂存集全是 apps/web/src/api/<dir>/*.ts 时用 --files 只跑这些文件产出的端点；
+        # 一旦碰到共享/全局文件（svc/server、shared-service-client、apiPath.ts、api 根级 *.ts），
+        # 影响面就是全量，退回全量执行。收敛只能变快，不能变漏。
+        GLOBAL_CHANGED=$(printf '%s\n' "$STAGED" | grep -E '^(svc/server/src/|lib/shared-service-client/src/|apps/web/src/utils/apiPath\.ts$|apps/web/src/api/[^/]+\.ts$)' || true)
+        API_FILES=""
+        if [ -z "$GLOBAL_CHANGED" ]; then
+          API_FILES=$(printf '%s\n' "$STAGED" | sed -nE 's#^apps/web/src/api/(.+\.ts)$#\1#p' | paste -sd, -)
+        fi
+        if [ -n "$API_FILES" ]; then
+          printf '\033[36m[Gate WCS] 按改动收敛：%s 个 api 文件\033[0m\n' "$(printf '%s' "$API_FILES" | tr ',' '\n' | wc -l | tr -d ' ')"
+          set -- --files "$API_FILES"
         else
-          bash scripts/dev/web_smoke_precommit.sh > /tmp/web_smoke_precommit.log 2>&1
+          printf '\033[36m[Gate WCS] 全量执行（共享/全局改动或无 api 文件命中）\033[0m\n'
+        fi
+        if [ -n "${WEB_BFF_URL:-}" ]; then
+          python3 scripts/web_contract_smoke.py "$@" > /tmp/web_smoke_precommit.log 2>&1
+        else
+          bash scripts/dev/web_smoke_precommit.sh "$@" > /tmp/web_smoke_precommit.log 2>&1
         fi
         rc=$?
         if [ "$rc" -eq 0 ]; then

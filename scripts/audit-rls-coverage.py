@@ -14,9 +14,14 @@
 
 用法
 ----
-  python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod"           # 出报告
-  python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod" --gate    # 门禁
+  python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod"           # 出报告（会改写 docs/database/rls-coverage-2026-11-30.md）
+  python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod" --gate    # 门禁（只读，不改写报告）
   python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod" --write-baseline
+
+报告的落点是 DSN 的事实快照，所以只有「不带 --gate 的手工出报告」才写它。
+2026-12-12 修：此前 --gate 也顺手写报告，于是 pre-commit 拿夹具库跑一次，
+就把生产口径的「L1 = 0 张」改写成夹具口径的「L1 = 17 张」，树永远脏、
+还有把夹具数字提交上去的风险。门禁只判定，不落盘。
 
 无 `--dsn` 或连不上库时，`--gate` 直接 SKIP（与仓库其他连库门禁一致），保证离线可用。
 """
@@ -318,7 +323,8 @@ def main() -> int:
                             encoding="utf-8")
         print(f"[baseline] 写入 {BASELINE}（{len(uncovered)} 条）")
 
-    if not args.no_report:
+    # 门禁只判定、不落盘：报告是「某个 DSN 的事实快照」，夹具库跑出的数字不能覆盖生产口径。
+    if not args.no_report and not args.gate:
         write_report(uncovered, disposable, no_tenant, allow_all, bad_guc, empty_tenant)
 
     print(f"业务表 {len(rows)} / 有策略 {sum(1 for r in rows if r['has_policy'])} / "
