@@ -1376,14 +1376,19 @@ jobs:
           APP_ENV: test
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
+          # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
+          # （模块名统一以 `_db_tests` 结尾，如 prepayment_voucher_db_tests）都必须排除，
+          # 否则首条 INSERT 即 42P01（relation "public.core_tenants" does not exist）。
+          # 它们统一在后面的集成步骤（schema 已初始化）执行；`--no-run` 编译阶段不受影响。
+          DB_FILTER='not test(/_db_tests/)'
           if [ -n "$ARGS" ]; then
-            # PR 收窄：只跑受影响包（本 job 有 postgres/redis service，不受 "no database" 限制）
-            cargo nextest run $ARGS
+            # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
+            cargo nextest run $ARGS -E "$DB_FILTER"
           else
-            # 全量路径保持原集合：旧写法 `--workspace -p crm -p qms` 依赖 cargo 的
-            # 兼容行为（-p 覆盖 --workspace），与收窄后的 ARGS 拼在一起会静默扩圈，
-            # 所以只在全量分支里保留它，避免顺手改掉 push 上的既有测试面。
-            cargo nextest run --workspace -p topems-crm -p topems-qms
+            # 全量路径：`--workspace` 已选中整个 workspace，`-p` 不会收窄（实测
+            # `--workspace -p a` 会连 b 一起跑），旧注释“-p 覆盖 --workspace”有误，
+            # 故不再保留 `--workspace -p crm -p qms` 这种看似收窄、实则全量的写法。
+            cargo nextest run --workspace -E "$DB_FILTER"
           fi
 
       - name: Initialize test schema (baseline + forward)
