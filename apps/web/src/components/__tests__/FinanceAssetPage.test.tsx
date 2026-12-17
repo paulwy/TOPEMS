@@ -5,7 +5,7 @@ import FinanceAssetPage from '../finance/FinanceAssetPage';
 import { accountApi } from '@/api/finance/account';
 import { financeApi } from '@/api/finance';
 
-// FinanceAssetPage：手写 CrudApiAdapter（accountApi.list + category:'asset' 固定入参）
+// FinanceAssetPage：手写 CrudApiAdapter（accountApi.list + accountType:'asset' 固定入参）
 // + customRowActions（折旧/停用弹窗）+ headerContent(rows) 统计卡 + 折旧凭证/停用更新动作——按真实行为断言
 vi.mock('@/i18n', () => ({
   default: {
