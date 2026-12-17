@@ -622,6 +622,15 @@ pre-commit:
       tags: ci config
       run: python3 scripts/ci/check-node-version-pin.py
 
+    # [Gate B64] 整文件被 base64 覆盖（2026-12-14 PR #1725：lefthook.yml 被写成单行
+    # base64 → 本地钩子全失效、Gate ST 必红；内容对、形态坏，肉眼极难发现）
+    base64-payload:
+      tags: hygiene ci
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM || true)
+        [ -z "$STAGED" ] && exit 0
+        python3 scripts/ci/check-base64-payload.py $STAGED
+
     # [Gate PASSWD] 硬编码管理员/默认口令常量扫描（代码/配置，测试夹具与文档除外）
     hardcoded-passwords:
       tags: security secrets
