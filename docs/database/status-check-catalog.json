@@ -6745,15 +6745,6 @@
     },
     {
       "schema": "public",
-      "table": "_archive_ctu_20261125_163913",
-      "column": "status",
-      "type": "character varying(32)",
-      "enum_type": "varchar",
-      "not_null": false,
-      "default_expr": null
-    },
-    {
-      "schema": "public",
       "table": "_deprecated_qa_ehs_hazards_20261130",
       "column": "status",
       "type": "character varying(32)",
