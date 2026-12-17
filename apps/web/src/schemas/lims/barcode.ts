@@ -126,6 +126,10 @@ export const barcodeSchema: EntitySchema = {
       label: i18n.t('lims.barcode.k27'),
       type: 'number',
       listWidth: 90,
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        const count = Number(row.print_count ?? 0);
+        return Number.isFinite(count) ? String(count) : '0';
+      },
     },
     {
       name: 'generated_at',
@@ -144,11 +148,11 @@ export const barcodeSchema: EntitySchema = {
       hideInForm: true,
       label: i18n.t('lims.barcode.k28'),
       type: 'date',
-      showInList: false,
+      listWidth: 170,
       renderCell: (row: Record<string, unknown>, _index: number) => {
         const value = row.last_printed_at;
         if (!value) return '-';
-        return new Date(value as string).toLocaleDateString('zh-CN');
+        return new Date(value as string).toLocaleString('zh-CN', { hour12: false });
       },
     },
     {
@@ -168,7 +172,15 @@ export const barcodeSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['barcode', 'barcode_type', 'sample_no', 'status', 'print_count', 'generated_at'],
+    columns: [
+      'barcode',
+      'barcode_type',
+      'sample_no',
+      'status',
+      'print_count',
+      'last_printed_at',
+      'generated_at',
+    ],
     searchFields: ['barcode', 'sample_no'],
     pageSize: 10,
     statusBadge: {

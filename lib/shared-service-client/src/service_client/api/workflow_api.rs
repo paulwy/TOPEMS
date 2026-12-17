@@ -87,6 +87,14 @@ pub struct WorkflowStatistics {
 pub struct CreateInstanceRequest {
     pub workflow_id: Uuid,
     pub title: String,
+    /// 发起人用户 id。服务间调用必须显式传：服务令牌的 `sub` 是常量，Flow 侧按它兜底会把
+    /// 「我发起的」视图永远算错。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initiator_id: Option<Uuid>,
+    /// 归属租户。服务令牌不带租户（`Claims.tenant_id = None`），跨服务发起时必须显式携带，
+    /// 否则实例落成 `tenant_id IS NULL`，在租户视图与 RLS 下都不可见。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tenant_id: Option<Uuid>,
     pub variables: Option<serde_json::Value>,
 }
 
@@ -407,10 +415,15 @@ mod tests {
         let req = CreateInstanceRequest {
             workflow_id: Uuid::nil(),
             title: "Test Workflow".into(),
+            initiator_id: None,
+            tenant_id: None,
             variables: Some(serde_json::json!({"key": "value"})),
         };
         let val = serde_json::to_value(&req).unwrap();
         assert_eq!(val["title"], "Test Workflow");
         assert!(val["variables"].is_object());
+        // 两个可选字段缺省时不出现，保持既有调用方向后兼容。
+        assert!(val.get("initiator_id").is_none());
+        assert!(val.get("tenant_id").is_none());
     }
 }

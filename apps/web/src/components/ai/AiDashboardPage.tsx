@@ -538,17 +538,26 @@ export const AiDashboardPage: React.FC = () => {
     [navigate, theme.palette, t]
   );
 
-  const handleRefresh = useCallback(() => {
+  // 刷新按钮要真的重新拉三个查询：此前是 setTimeout + 成功提示，属于假刷新。
+  const handleRefresh = useCallback(async () => {
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await Promise.all([statsQuery.refetch(), recentConvQuery.refetch()]);
       addNotification({
         title: t('ai.dashboard.message.refresh_success_title'),
         message: t('ai.dashboard.message.refresh_success_body'),
         type: 'success',
       });
-    }, 500);
-  }, [addNotification, t]);
+    } catch (err) {
+      addNotification({
+        title: t('ai.dashboard.message.refresh_failed_title'),
+        message: (err as Error)?.message || t('ai.dashboard.message.refresh_failed_body'),
+        type: 'error',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [addNotification, recentConvQuery, statsQuery, t]);
 
   const handleRecommendationSelect = useCallback(
     (recommendation: AIRecommendation) => {

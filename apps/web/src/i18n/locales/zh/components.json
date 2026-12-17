@@ -1457,6 +1457,7 @@
   "components.data_table.empty_title": "暂无数据",
   "components.data_table.empty_description": "当前列表为空",
   "components.stat_tile.vs_last_month": "vs 上月",
+  "components.metric_card.vs_last_period": "较上期",
   "components.empty_state.default_title": "暂无数据",
   "components.empty_state.search_title": "未找到结果",
   "components.empty_state.data_title": "没有相关记录",

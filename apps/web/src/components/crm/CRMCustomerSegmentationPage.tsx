@@ -444,8 +444,21 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                   {quadrantRows.map((row) => {
                     const valueHigh = row.value_band === 'high_value';
                     const activityHigh = row.activity_band === 'high_activity';
+                    const valueLabel =
+                      row.value_band === 'high_value'
+                        ? t('crm.customerSegmentation.value_band_high')
+                        : row.value_band === 'low_value'
+                          ? t('crm.customerSegmentation.value_band_low')
+                          : t('crm.customerSegmentation.value_band_unknown');
+                    const activityLabel =
+                      row.activity_band === 'high_activity'
+                        ? t('crm.customerSegmentation.activity_band_high')
+                        : row.activity_band === 'low_activity'
+                          ? t('crm.customerSegmentation.activity_band_low')
+                          : t('crm.customerSegmentation.activity_band_unknown');
                     const left = activityHigh ? '75%' : '25%';
                     const top = valueHigh ? '25%' : '75%';
+                    // TODO(QA-0057): unknown_value 暂按低价值象限落位；是否独立“价值未知”桶待产品/后端确认。
                     // 气泡是"彩色底 + 反白字"：底色走 saturated main，
                     // 字色走同名 contrastText（两套方案各自保证 4.5:1）
                     const color =
@@ -477,7 +490,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                           fontWeight: 600,
                           boxShadow: 1,
                         }}
-                        title={`${row.value_band}/${row.activity_band}: ${row.customer_count}`}
+                        title={`${valueLabel} / ${activityLabel}: ${row.customer_count}`}
                       >
                         {row.customer_count}
                       </Box>

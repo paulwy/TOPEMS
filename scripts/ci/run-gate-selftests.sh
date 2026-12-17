@@ -33,7 +33,10 @@ run() {
         fails=$((fails + 1))
         return
     fi
-    if ! printf '%s' "$out" | grep -qiE "$SELFTEST_MARK_RE"; then
+    # 用 here-string 而非 `printf | grep -q`：grep -q 命中即提前退出，大输出时
+    # printf 会收到 SIGPIPE；在 pipefail 下管道状态为 141，`if !` 会把“已命中”
+    # 误判成“无标记/空转”（#1824/#1825 实测：翻译表单值 selftest 输出较大时间歇假红）。
+    if ! grep -qiE "$SELFTEST_MARK_RE" <<<"$out"; then
         printf '%s\n' "$out" | tail -20
         echo "❌ ${label} 自证无标记（疑似空转：rc=0 但没跑断言）：$*" >&2
         fails=$((fails + 1))
@@ -61,6 +64,7 @@ run "硬编码口令" node scripts/ci/check-hardcoded-passwords.mjs --selftest
 run "图标完整性" node scripts/ci/check-icons.cjs --selftest
 run "破坏性 SQL 守卫" node scripts/ci/check-destructive-sql.mjs --selftest
 run "请求事务复用" node scripts/ci/check-request-txn.mjs --selftest
+run "软删谓词 AND/OR 优先级（OR 在前/在后都判红，include_deleted 开关放行）" node scripts/ci/check-soft-delete-precedence.cjs --selftest
 run "运行期权限自举" node scripts/ci/check-no-runtime-permission-insert.mjs --selftest
 run "迁移归档/判读表" node scripts/ci/check-migration-archive.mjs --selftest
 run "池连接取用" node scripts/ci/check-pool-acquire.mjs --selftest
@@ -106,6 +110,7 @@ run "模块写入对等" node scripts/ci/check-module-write-parity.mjs --selftes
 run "rust 审计不变量" python3 scripts/ci/check-rust-audit-invariants.py --selftest
 run "前端 mock 兜底" node scripts/ci/check-frontend-mock-fallback.mjs --selftest
 run "静默兜底" node scripts/ci/check-silent-fallback.mjs --selftest
+run "Query 入参丢弃" node scripts/ci/check-query-param-discard.cjs --selftest
 run "stale base" bash scripts/ci/check-stale-base.sh --selftest < /dev/null
 run "本次变更判据（merge 上不把上游当新增）" bash scripts/ci/diff-base.sh --selftest
 run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs --selftest
@@ -151,6 +156,7 @@ run "status 写入值对齐（反证）" python3 scripts/audit-status-code-vs-ch
 run "status 生成型判据（mutation 反证）" python3 scripts/ci/selftest-status-generators.py
 run "status 候选应用器" python3 scripts/apply-status-candidates.py --selftest
 run "菜单全局租户键（零 UUID vs NULL）" node scripts/ci/check-core-menu-tenant.mjs --selftest
+run "K 缺陷登记条目结构（重号/撞编号/缺状态）" node scripts/ci/check-gate-defect-entries.mjs --selftest
 
 # 合并判定脚本：它决定「能不能合」，自证必须进 CI。判定只读 state=，退出码不承载结论；
 # 自证本身失败才返回非 0（rc=1），所以这里可以用退出码直接判红。

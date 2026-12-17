@@ -133,6 +133,7 @@ export const limsApi = {
   listExpiringReagents: reagentApi.listExpiring,
 
   listBarcodes: barcodeApi.listBarcodes,
+  getBarcodeStats: barcodeApi.getBarcodeStats,
   getBarcode: barcodeApi.getBarcode,
   generateBarcode: barcodeApi.generateBarcode,
   updateBarcode: barcodeApi.updateBarcode,

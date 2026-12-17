@@ -42,6 +42,74 @@ pub struct StatsQueryParams {
     pub group_by: Option<String>,
 }
 
+/// 监控统计的时间/流程过滤窗口。
+///
+/// 这组参数在 spec 里一直声明着（`start_date` / `end_date` / `workflow_id`），但 handler
+/// 之前全部写成 `Query(_params)`——前端传日期筛选，后端照旧返回全量。这里把它们收敛成
+/// 一个可校验的值对象：解析失败明确 400，而不是悄悄忽略。
+#[derive(Debug, Clone, Copy)]
+struct MonitorWindow {
+    start: Option<DateTime<Utc>>,
+    end: Option<DateTime<Utc>>,
+    workflow: Option<Uuid>,
+}
+
+impl MonitorWindow {
+    fn parse(p: &StatsQueryParams) -> Result<Self, String> {
+        fn ts(raw: Option<&str>, field: &str) -> Result<Option<DateTime<Utc>>, String> {
+            let Some(v) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+                return Ok(None);
+            };
+            if let Ok(dt) = DateTime::parse_from_rfc3339(v) {
+                return Ok(Some(dt.with_timezone(&Utc)));
+            }
+            if let Ok(d) = NaiveDate::parse_from_str(v, "%Y-%m-%d") {
+                let naive = d
+                    .and_hms_opt(0, 0, 0)
+                    .ok_or_else(|| format!("{field} 无法解析为当日零点"))?;
+                return Ok(Some(naive.and_utc()));
+            }
+            Err(format!("{field} 需为 YYYY-MM-DD 或 RFC3339 时间"))
+        }
+
+        let start = ts(p.start_date.as_deref(), "start_date")?;
+        let end = ts(p.end_date.as_deref(), "end_date")?;
+        if let (Some(s), Some(e)) = (start, end) {
+            if s >= e {
+                return Err("start_date 必须早于 end_date".to_string());
+            }
+        }
+        let workflow = match p
+            .workflow_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            None => None,
+            Some(v) => {
+                Some(Uuid::parse_str(v).map_err(|_| "workflow_id 不是合法 UUID".to_string())?)
+            }
+        };
+        Ok(Self {
+            start,
+            end,
+            workflow,
+        })
+    }
+}
+
+/// 未加表别名的窗口谓词（`$1`/`$2` 为起止时间，`$3` 为 workflow）。
+///
+/// 用宏而不是 `format!`：拼出来的 SQL 在编译期就是常量字面量，不需要
+/// `AssertSqlSafe` 之类的运行时豁免，也不会给静态检查留下「动态 SQL」的开口。
+macro_rules! window_filter {
+    () => {
+        "($1::timestamptz IS NULL OR created_at >= $1) \
+         AND ($2::timestamptz IS NULL OR created_at < $2) \
+         AND ($3::uuid IS NULL OR workflow_id = $3)"
+    };
+}
+
 // ─── Response models ────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -362,8 +430,12 @@ pub async fn suspended_instances(
 pub async fn get_monitor_statistics(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_params): Query<StatsQueryParams>,
+    Query(params): Query<StatsQueryParams>,
 ) -> ApiResponse<MonitorStatistics> {
+    let window = match MonitorWindow::parse(&params) {
+        Ok(w) => w,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -377,110 +449,92 @@ pub async fn get_monitor_statistics(
             ));
         }
     };
-    let total_instances: i64 =
-        match sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_instances")
-            .fetch_one(&mut db_scope)
-            .await
-        {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!("total_instances 查询失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal(
-                    "total_instances 查询失败".to_string(),
-                ));
-            }
-        };
 
-    let running_instances: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status IN ('running','pending')",
-    )
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "running_instances", "工作流监控按 0 计");
-        0
-    });
+    // 一次聚合代替 8 次 COUNT：同一窗口、同一口径，少 7 次往返，也不会出现
+    // 「总量查成功、某个状态查失败就当 0」的偏差。查询失败即 5xx，不再静默归零。
+    let sql = concat!(
+        r#"SELECT
+             COUNT(*) AS total,
+             COUNT(*) FILTER (WHERE status IN ('running','pending')) AS running,
+             COUNT(*) FILTER (WHERE status = 'completed') AS completed,
+             COUNT(*) FILTER (WHERE status = 'rejected') AS rejected,
+             COUNT(*) FILTER (WHERE status = 'suspended') AS suspended,
+             COUNT(*) FILTER (WHERE status = 'error') AS error,
+             COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8 AS avg_duration
+           FROM public.core_workflow_instances
+           WHERE "#,
+        window_filter!()
+    );
+    let (
+        total_instances,
+        running_instances,
+        completed_instances,
+        rejected_instances,
+        suspended_instances,
+        error_instances,
+        avg_duration,
+    ): (i64, i64, i64, i64, i64, i64, f64) = match sqlx::query_as(sql)
+        .bind(window.start)
+        .bind(window.end)
+        .bind(window.workflow)
+        .fetch_one(&mut db_scope)
+        .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("statistics 聚合查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("统计数据查询失败".to_string()));
+        }
+    };
 
-    let completed_instances: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'completed'",
-    )
-    .fetch_one(&mut db_scope)
+    let by_status: Vec<StatusCount> = match sqlx::query_as(concat!(
+        r#"SELECT status, COUNT(*) as count FROM public.core_workflow_instances
+           WHERE "#,
+        window_filter!(),
+        r#" GROUP BY status ORDER BY count DESC"#
+    ))
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
+    .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "completed_instances", "工作流监控按 0 计");
-        0
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("by_status 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("按状态统计查询失败".to_string()));
+        }
+    };
 
-    let rejected_instances: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'rejected'",
+    // 窗口条件放在 JOIN 上：没有实例的流程仍以 0 出现（筛的是实例，不是流程目录）。
+    let by_workflow: Vec<WorkflowCount> = match sqlx::query_as(
+        r#"SELECT w.id::text as workflow_id, w.name as workflow_name, COUNT(i.id) as count
+           FROM public.core_workflows w
+           LEFT JOIN public.core_workflow_instances i
+             ON i.workflow_id = w.id
+            AND ($1::timestamptz IS NULL OR i.created_at >= $1)
+            AND ($2::timestamptz IS NULL OR i.created_at < $2)
+           WHERE ($3::uuid IS NULL OR w.id = $3)
+           GROUP BY w.id, w.name ORDER BY count DESC LIMIT 20"#,
     )
-    .fetch_one(&mut db_scope)
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
+    .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "rejected_instances", "工作流监控按 0 计");
-        0
-    });
-
-    let suspended_instances: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'suspended'",
-    )
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "suspended_instances", "工作流监控按 0 计");
-        0
-    });
-
-    let error_instances: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'error'",
-    )
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "error_instances", "工作流监控按 0 计");
-        0
-    });
-
-    let avg_duration: f64 = sqlx::query_scalar(
-        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8
-           FROM public.core_workflow_instances WHERE completed_at IS NOT NULL"#,
-    )
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "avg_duration", "工作流监控按 0 计");
-        0.0
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("by_workflow 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("按流程统计查询失败".to_string()));
+        }
+    };
 
     let completion_rate = if total_instances > 0 {
         (completed_instances as f64 / total_instances as f64) * 100.0
     } else {
         0.0
     };
-
-    let by_status: Vec<StatusCount> = sqlx::query_as(
-        r#"SELECT status, COUNT(*) as count FROM public.core_workflow_instances
-           GROUP BY status ORDER BY count DESC"#,
-    )
-    .fetch_all(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "by_status", "工作流监控按空列表返回");
-        Vec::new()
-    });
-
-    let by_workflow: Vec<WorkflowCount> = sqlx::query_as(
-        r#"SELECT w.id::text as workflow_id, w.name as workflow_name, COUNT(i.id) as count
-           FROM public.core_workflows w
-           LEFT JOIN public.core_workflow_instances i ON i.workflow_id = w.id
-           GROUP BY w.id, w.name ORDER BY count DESC LIMIT 20"#,
-    )
-    .fetch_all(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
-        Vec::new()
-    });
 
     ApiResponse::success(
         MonitorStatistics {
@@ -765,8 +819,12 @@ pub async fn get_bottleneck_analysis(
 pub async fn get_efficiency_analysis(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_params): Query<StatsQueryParams>,
+    Query(params): Query<StatsQueryParams>,
 ) -> ApiResponse<EfficiencyAnalysis> {
+    let window = match MonitorWindow::parse(&params) {
+        Ok(w) => w,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -780,55 +838,64 @@ pub async fn get_efficiency_analysis(
             ));
         }
     };
-    let total: i64 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE completed_at IS NOT NULL",
-    )
-    .fetch_one(&mut db_scope)
-    .await
+
+    // 中位数与 P95 由 `percentile_cont` 真算。此前是 `avg * 0.8` / `avg * 2.5` 编出来的
+    // 数——两条曲线只是平均值的缩放，任何一次「P95 超标」的告警都没有数据支撑。
+    // `auto_approval_rate` 取「完成且全程没有生成过任务」的占比（真正的免人工处理）。
+    let sql = concat!(
+        r#"SELECT
+             COUNT(*) AS total,
+             COUNT(*) FILTER (WHERE completed_at IS NOT NULL) AS completed,
+             COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8 AS avg_duration,
+             COALESCE(percentile_cont(0.5) WITHIN GROUP (
+                 ORDER BY EXTRACT(EPOCH FROM (completed_at - started_at))
+             ), 0)::float8 AS median_duration,
+             COALESCE(percentile_cont(0.95) WITHIN GROUP (
+                 ORDER BY EXTRACT(EPOCH FROM (completed_at - started_at))
+             ), 0)::float8 AS p95_duration,
+             COUNT(*) FILTER (
+                 WHERE completed_at IS NOT NULL AND NOT EXISTS (
+                     SELECT 1 FROM public.core_workflow_tasks t
+                     WHERE t.instance_id = i.id AND t.deleted_at IS NULL
+                 )
+             ) AS auto_completed
+           FROM public.core_workflow_instances i
+           WHERE "#,
+        window_filter!()
+    );
+    let (total, completed, avg_duration, median_duration, p95_duration, auto_completed): (
+        i64,
+        i64,
+        f64,
+        f64,
+        f64,
+        i64,
+    ) = match sqlx::query_as(sql)
+        .bind(window.start)
+        .bind(window.end)
+        .bind(window.workflow)
+        .fetch_one(&mut db_scope)
+        .await
     {
         Ok(v) => v,
         Err(e) => {
-            tracing::error!("total 查询失败: {}", e);
-            return ApiResponse::from(TopemsError::Internal("total 查询失败".to_string()));
+            tracing::error!("efficiency 聚合查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("效率统计查询失败".to_string()));
         }
     };
 
-    let avg_duration: f64 = sqlx::query_scalar(
-        r#"SELECT COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - started_at))), 0)::float8
-           FROM public.core_workflow_instances WHERE completed_at IS NOT NULL"#,
-    )
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "avg_duration", "工作流监控按 0 计");
+    let completion_rate = if total > 0 {
+        (completed as f64 / total as f64) * 100.0
+    } else {
         0.0
-    });
-
-    let total_all: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM public.core_workflow_instances")
-        .fetch_one(&mut db_scope)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(error = %e, metric = "total_all", "工作流监控按 0 计");
-            0
-        });
-
-    let completed: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_workflow_instances WHERE status = 'completed'",
-    )
-    .fetch_one(&mut db_scope)
-    .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "completed", "工作流监控按 0 计");
-        0
-    });
-
-    let completion_rate = if total_all > 0 {
-        (completed as f64 / total_all as f64) * 100.0
+    };
+    let auto_approval_rate = if completed > 0 {
+        (auto_completed as f64 / completed as f64) * 100.0
     } else {
         0.0
     };
 
-    let by_workflow: Vec<WorkflowEfficiency> = sqlx::query_as(
+    let by_workflow: Vec<WorkflowEfficiency> = match sqlx::query_as(
         r#"SELECT w.id::text as workflow_id, w.name as workflow_name,
                   COUNT(i.id) as instance_count,
                   COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0)::float8 as avg_duration_seconds,
@@ -836,24 +903,34 @@ pub async fn get_efficiency_analysis(
                        THEN ROUND((COUNT(*) FILTER (WHERE i.status = 'completed')::numeric / COUNT(i.id)::numeric) * 100, 2)
                        ELSE 0 END as completion_rate
            FROM public.core_workflows w
-           LEFT JOIN public.core_workflow_instances i ON i.workflow_id = w.id
+           LEFT JOIN public.core_workflow_instances i
+             ON i.workflow_id = w.id
+            AND ($1::timestamptz IS NULL OR i.created_at >= $1)
+            AND ($2::timestamptz IS NULL OR i.created_at < $2)
+           WHERE ($3::uuid IS NULL OR w.id = $3)
            GROUP BY w.id, w.name ORDER BY instance_count DESC LIMIT 20"#,
     )
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "by_workflow", "工作流监控按空列表返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("efficiency by_workflow 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("效率统计查询失败".to_string()));
+        }
+    };
 
     ApiResponse::success(
         EfficiencyAnalysis {
             total_instances: total,
             avg_duration_seconds: avg_duration,
-            median_duration_seconds: avg_duration * 0.8,
-            p95_duration_seconds: avg_duration * 2.5,
+            median_duration_seconds: median_duration,
+            p95_duration_seconds: p95_duration,
             completion_rate,
-            auto_approval_rate: 0.0,
+            auto_approval_rate,
             by_workflow,
         },
         "查询成功",
@@ -887,8 +964,12 @@ pub async fn get_trend_analysis(
 pub async fn get_trend_data(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_params): Query<StatsQueryParams>,
+    Query(params): Query<StatsQueryParams>,
 ) -> ApiResponse<Vec<TrendData>> {
+    let window = match MonitorWindow::parse(&params) {
+        Ok(w) => w,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -902,36 +983,51 @@ pub async fn get_trend_data(
             ));
         }
     };
+
+    // 日期轴跟随入参：给了 start/end 就按窗口铺天；没给仍是最近 30 天（保持旧默认）。
+    // 此前窗口写死 30 天，前端换日期段后曲线一动不动。
     let trends: Vec<TrendData> = match sqlx::query_as(
         r#"SELECT d.date as date,
                   COALESCE(s.count, 0) as instances_started,
                   COALESCE(c.count, 0) as instances_completed,
                   COALESCE(c.avg_dur, 0)::float8 as avg_duration_seconds
            FROM (
-               SELECT generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, INTERVAL '1 day')::date as date
+               SELECT generate_series(
+                   date_trunc('day', COALESCE($1::timestamptz, CURRENT_DATE - INTERVAL '29 days')),
+                   date_trunc('day', COALESCE($2::timestamptz, CURRENT_DATE)),
+                   INTERVAL '1 day')::date as date
            ) d
            LEFT JOIN (
                SELECT started_at::date as dt, COUNT(*) as count
-               FROM public.core_workflow_instances WHERE started_at >= CURRENT_DATE - INTERVAL '30 days'
+               FROM public.core_workflow_instances
+               WHERE started_at IS NOT NULL
+                 AND ($1::timestamptz IS NULL OR started_at >= $1)
+                 AND ($2::timestamptz IS NULL OR started_at < $2)
+                 AND ($3::uuid IS NULL OR workflow_id = $3)
                GROUP BY started_at::date
            ) s ON s.dt = d.date
            LEFT JOIN (
                SELECT completed_at::date as dt, COUNT(*) as count,
                       AVG(EXTRACT(EPOCH FROM (completed_at - started_at))) as avg_dur
-               FROM public.core_workflow_instances WHERE completed_at >= CURRENT_DATE - INTERVAL '30 days'
+               FROM public.core_workflow_instances
+               WHERE completed_at IS NOT NULL
+                 AND ($1::timestamptz IS NULL OR completed_at >= $1)
+                 AND ($2::timestamptz IS NULL OR completed_at < $2)
+                 AND ($3::uuid IS NULL OR workflow_id = $3)
                GROUP BY completed_at::date
            ) c ON c.dt = d.date
            ORDER BY d.date"#,
     )
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
     .fetch_all(&mut db_scope)
     .await
     {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("trends 查询失败: {}", e);
-            return ApiResponse::from(TopemsError::Internal(
-                "trends 查询失败".to_string(),
-            ));
+            return ApiResponse::from(TopemsError::Internal("趋势数据查询失败".to_string()));
         }
     };
 
@@ -965,8 +1061,12 @@ pub async fn get_user_analysis(
 pub async fn get_user_stats(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_params): Query<StatsQueryParams>,
+    Query(params): Query<StatsQueryParams>,
 ) -> ApiResponse<Vec<UserWorkflowStat>> {
+    let window = match MonitorWindow::parse(&params) {
+        Ok(w) => w,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -980,23 +1080,30 @@ pub async fn get_user_stats(
             ));
         }
     };
+    // `initiator_id IS NOT NULL`：没有发起人的历史行会聚成一个 user_id 为 null 的桶，
+    // 前端拿它渲染就是一行空白用户。
     let stats: Vec<UserWorkflowStat> = match sqlx::query_as(
         r#"SELECT i.initiator_id::text as user_id, NULL as user_name,
                   COUNT(*) as initiated_count,
                   COUNT(*) FILTER (WHERE i.status = 'completed') as completed_count,
                   COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0)::float8 as avg_duration_seconds
            FROM public.core_workflow_instances i
+           WHERE i.initiator_id IS NOT NULL
+             AND ($1::timestamptz IS NULL OR i.created_at >= $1)
+             AND ($2::timestamptz IS NULL OR i.created_at < $2)
+             AND ($3::uuid IS NULL OR i.workflow_id = $3)
            GROUP BY i.initiator_id ORDER BY initiated_count DESC LIMIT 20"#,
     )
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
     .fetch_all(&mut db_scope)
     .await
     {
         Ok(v) => v,
         Err(e) => {
-            tracing::error!("stats 查询失败: {}", e);
-            return ApiResponse::from(TopemsError::Internal(
-                "stats 查询失败".to_string(),
-            ));
+            tracing::error!("user stats 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("用户统计查询失败".to_string()));
         }
     };
 
@@ -1030,8 +1137,12 @@ pub async fn get_department_analysis(
 pub async fn get_department_stats(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_params): Query<StatsQueryParams>,
+    Query(params): Query<StatsQueryParams>,
 ) -> ApiResponse<Vec<DepartmentWorkflowStat>> {
+    let window = match MonitorWindow::parse(&params) {
+        Ok(w) => w,
+        Err(msg) => return ApiResponse::from(TopemsError::ValidationFailed(msg)),
+    };
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -1045,8 +1156,8 @@ pub async fn get_department_stats(
             ));
         }
     };
-    // No department column on instances; return aggregated by workflow as proxy
-    let stats: Vec<DepartmentWorkflowStat> = sqlx::query_as(
+    // 实例表没有部门列，按流程维度聚合（字段名沿用 department，语义见本注释与 spec 说明）。
+    let stats: Vec<DepartmentWorkflowStat> = match sqlx::query_as(
         r#"SELECT w.name as department,
                   COUNT(i.id) as instance_count,
                   COALESCE(AVG(EXTRACT(EPOCH FROM (i.completed_at - i.started_at))), 0)::float8 as avg_duration_seconds,
@@ -1054,15 +1165,27 @@ pub async fn get_department_stats(
                        THEN ROUND((COUNT(*) FILTER (WHERE i.status = 'completed')::numeric / COUNT(i.id)::numeric) * 100, 2)
                        ELSE 0 END as completion_rate
            FROM public.core_workflows w
-           LEFT JOIN public.core_workflow_instances i ON i.workflow_id = w.id
+           LEFT JOIN public.core_workflow_instances i
+             ON i.workflow_id = w.id
+            AND ($1::timestamptz IS NULL OR i.created_at >= $1)
+            AND ($2::timestamptz IS NULL OR i.created_at < $2)
+           WHERE ($3::uuid IS NULL OR w.id = $3)
            GROUP BY w.name ORDER BY instance_count DESC LIMIT 20"#,
     )
+    .bind(window.start)
+    .bind(window.end)
+    .bind(window.workflow)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, metric = "stats", "工作流监控按空列表返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("department stats 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "部门统计查询失败".to_string(),
+            ));
+        }
+    };
 
     ApiResponse::success(stats, "查询成功")
 }
@@ -2557,5 +2680,68 @@ pub async fn force_terminate(
                 ApiResponse::from(TopemsError::Internal("强制终止失败".to_string()))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+
+    fn params(start: Option<&str>, end: Option<&str>, wf: Option<&str>) -> StatsQueryParams {
+        StatsQueryParams {
+            workflow_id: wf.map(str::to_string),
+            start_date: start.map(str::to_string),
+            end_date: end.map(str::to_string),
+            group_by: None,
+        }
+    }
+
+    fn parse_ok(p: &StatsQueryParams) -> MonitorWindow {
+        match MonitorWindow::parse(p) {
+            Ok(w) => w,
+            Err(e) => panic!("应解析成功，实际报错: {e}"),
+        }
+    }
+
+    fn expect_ts(v: Option<DateTime<Utc>>, field: &str) -> String {
+        match v {
+            Some(ts) => ts.to_rfc3339(),
+            None => panic!("{field} 不应为空"),
+        }
+    }
+
+    #[test]
+    fn empty_params_mean_no_filter() {
+        let w = parse_ok(&params(None, None, None));
+        assert!(w.start.is_none() && w.end.is_none() && w.workflow.is_none());
+    }
+
+    #[test]
+    fn date_only_is_midnight_utc() {
+        let w = parse_ok(&params(Some("2026-12-01"), Some("2026-12-08"), None));
+        assert_eq!(expect_ts(w.start, "start"), "2026-12-01T00:00:00+00:00");
+        assert_eq!(expect_ts(w.end, "end"), "2026-12-08T00:00:00+00:00");
+    }
+
+    #[test]
+    fn rfc3339_keeps_instant() {
+        let w = parse_ok(&params(Some("2026-12-01T08:30:00+08:00"), None, None));
+        assert_eq!(expect_ts(w.start, "start"), "2026-12-01T00:30:00+00:00");
+    }
+
+    #[test]
+    fn reversed_range_is_rejected() {
+        let err = match MonitorWindow::parse(&params(Some("2026-12-08"), Some("2026-12-01"), None))
+        {
+            Ok(_) => panic!("起止颠倒应报错"),
+            Err(e) => e,
+        };
+        assert!(err.contains("start_date"), "错误应指明字段: {err}");
+    }
+
+    #[test]
+    fn garbage_date_and_uuid_are_rejected() {
+        assert!(MonitorWindow::parse(&params(Some("12/01/2026"), None, None)).is_err());
+        assert!(MonitorWindow::parse(&params(None, None, Some("not-a-uuid"))).is_err());
     }
 }

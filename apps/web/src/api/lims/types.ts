@@ -374,6 +374,14 @@ export interface Barcode {
   updated_at: string;
 }
 
+export interface BarcodeStats {
+  total: number;
+  active: number;
+  disabled: number;
+  printed: number;
+  scanned: number;
+}
+
 export interface CreateBarcodeRequest {
   barcode_type: string;
   sample_id?: string;
@@ -603,6 +611,15 @@ export interface PtPlan {
   notes?: string;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface PtPlanStatusStats {
+  total: number;
+  planning: number;
+  sample_received: number;
+  testing: number;
+  evaluated: number;
+  other: number;
 }
 
 export interface CreatePtPlanRequest {

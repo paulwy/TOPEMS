@@ -15,7 +15,11 @@
   且在 prod 仓库位（TOPEMS_INSTANCE=prod 或 DATABASE_URL 指向 *_prod）默认拒绝。
   任何拒绝都发生在网络请求之前，详见 docs/deploy/macos-deployment.md「契约冒烟门禁」。
 
-用法: python3 scripts/web_contract_smoke.py [--limit N] [--json out.json] [--svc S] [--dry-run]
+用法: python3 scripts/web_contract_smoke.py [--limit N] [--json out.json] [--svc S] [--files a.ts,b.ts] [--dry-run]
+
+`--files`：只跑这些 API 文件产出的端点（路径相对 `apps/web/src/api/`，如 `hrm/employee.ts`，
+逗号分隔；也接受仓库相对路径）。pre-commit 用它按改动文件收敛范围——全量 4622 个端点实测
+30 分钟以上，改一个域却要等半小时并不合理。共享/全局文件的改动必须退回全量，见 lefthook.yml。
 """
 import base64
 import hashlib
@@ -735,6 +739,7 @@ def main():
     limit = None
     out_json = None
     only_svc = None
+    only_files = None
     dry_run = False
     args = sys.argv[1:]
     for i, a in enumerate(args):
@@ -744,6 +749,11 @@ def main():
             out_json = args[i + 1]
         elif a == "--svc" and i + 1 < len(args):
             only_svc = args[i + 1]
+        elif a == "--files" and i + 1 < len(args):
+            # 允许传「相对 apps/web/src/api/」或「仓库相对」；统一裁成前者（fname 的口径）
+            rel = [x.strip() for x in args[i + 1].split(",") if x.strip()]
+            only_files = {x[len("apps/web/src/api/"):] if x.startswith("apps/web/src/api/") else x
+                          for x in rel}
         elif a == "--dry-run":
             dry_run = True
 
@@ -761,6 +771,15 @@ def main():
         print(f"web 前端契约端点(去重后): {len(eps)} [--svc {only_svc}] | 非字面量参数待人工复核: {len(skipped)}")
     else:
         print(f"web 前端契约端点(去重后): {len(eps)} | 非字面量参数待人工复核: {len(skipped)}")
+    if only_files:
+        # fname 是相对 apps/web/src/api/ 的路径（元组下标 4）
+        before = len(eps)
+        eps = [e for e in eps if e[4] in only_files]
+        skipped = [s for s in skipped if s[2] in only_files]
+        print(f"[--files {len(only_files)} 个] 收敛后端点: {len(eps)}（原 {before}）")
+        if not eps:
+            print("[--files] 命中的文件没有产出任何端点（可能是类型/参数文件），无需实跑")
+            sys.exit(0)
     if dry_run:
         print("[web-smoke] dry-run: 仅静态提取，未读取密钥、未发起任何网络请求")
         sys.exit(0)

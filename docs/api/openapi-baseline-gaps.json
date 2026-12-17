@@ -37,6 +37,12 @@
     },
     "design_exemptions": [
       {
+        "method": "GET",
+        "path": "/api/core/form-instances/{p}/export",
+        "class": "ast-prefix-deformation",
+        "reason": "route-graph 未传播 embedded 模式下 .nest(\"/flow\", flow::flow_routes(state)) 的 /flow 前缀；运行时真实路径为 /api/core/flow/form-instances/{id}/export，已由 WCS 4622/4622 验证，utoipa 注解与 openapi.rs 注册均使用该真实路径。"
+      },
+      {
         "method": "DELETE",
         "path": "/api/communication/im/contact-groups/{p}/{p}",
         "class": "stub-compat",
@@ -821,6 +827,12 @@
         "path": "/api/internal/qms/inspections/{p}/result",
         "class": "internal-only",
         "reason": "内部服务间接口（internal 面），不对外发布"
+      },
+      {
+        "method": "POST",
+        "path": "/api/internal/pdm/ownership/check",
+        "class": "internal-only",
+        "reason": "内部服务间接口（internal 面，X-Internal-Token 认证），供 QMS 写入前校验 product_id / process_id 归属，不对外发布"
       },
       {
         "method": "POST",

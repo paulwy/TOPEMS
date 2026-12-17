@@ -118,6 +118,19 @@ export const handleApiError = (error: unknown): AppError => {
   };
 };
 
+/**
+ * 判断未知错误是否为指定 HTTP 状态码（兼容 axios 错误的 response.status
+ * 与部分归一化错误顶层的 status）。用于把 501「未实现/未接入」与真实故障区分开。
+ */
+export const isHttpStatus = (error: unknown, status: number): boolean => {
+  if (!error || typeof error !== 'object') return false;
+  const candidate = error as {
+    response?: { status?: number };
+    status?: number;
+  };
+  return candidate.response?.status === status || candidate.status === status;
+};
+
 export const getErrorMessage = (error: AppError | unknown): string => {
   if (error && typeof error === 'object' && 'message' in error) {
     return (error as { message: string }).message;

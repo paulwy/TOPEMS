@@ -631,7 +631,7 @@ pub async fn create_snapshot(
         Err(e) => return ApiResponse::from(e),
     };
     // K1：版本号基于真表现有快照推导（不再读内存 Store）。
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SNAPSHOT_COLS} FROM master_data.mdm_version_snapshots
          WHERE entity_type = $1 AND entity_id = $2"
     )))
@@ -639,10 +639,15 @@ pub async fn create_snapshot(
     .bind(&req.entity_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_version_snapshots 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_version_snapshots 失败".to_string(),
+            ));
+        }
+    };
     let existing: Vec<VersionSnapshot> = rows.iter().map(snapshot_from_row).collect();
 
     let version = generate_version(&existing, &req.entity_type, &req.entity_id);
@@ -965,7 +970,7 @@ pub async fn restore_version(
     };
 
     // 新版本号基于真表现有快照推导。
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SNAPSHOT_COLS} FROM master_data.mdm_version_snapshots
          WHERE entity_type = $1 AND entity_id = $2"
     )))
@@ -973,10 +978,15 @@ pub async fn restore_version(
     .bind(&target.entity_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_version_snapshots 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_version_snapshots 失败".to_string(),
+            ));
+        }
+    };
     let existing: Vec<VersionSnapshot> = rows.iter().map(snapshot_from_row).collect();
 
     let new_version = generate_version(&existing, &target.entity_type, &target.entity_id);
@@ -1088,7 +1098,7 @@ pub async fn list_history(
     let offset = (page - 1) * page_size;
 
     // K1：真表分页查询。
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {SNAPSHOT_COLS} FROM master_data.mdm_version_snapshots
          WHERE entity_type = $1 AND entity_id = $2
          ORDER BY created_at DESC, version DESC
@@ -1100,10 +1110,15 @@ pub async fn list_history(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_version_snapshots 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_version_snapshots 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_version_snapshots 失败".to_string(),
+            ));
+        }
+    };
     let items: Vec<VersionSnapshot> = rows.iter().map(snapshot_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1313,7 +1328,7 @@ pub async fn query_audit_log(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {AUDIT_EVENT_COLS} FROM master_data.mdm_audit_events
          WHERE entity_type = COALESCE($1, entity_type)
            AND entity_id = COALESCE($2, entity_id)
@@ -1332,10 +1347,15 @@ pub async fn query_audit_log(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_audit_events 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_audit_events 失败".to_string(),
+            ));
+        }
+    };
     let items: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1411,7 +1431,7 @@ pub async fn get_user_activity(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {AUDIT_EVENT_COLS} FROM master_data.mdm_audit_events
          WHERE user_id = $1 AND event_type = COALESCE($2, event_type)
          ORDER BY timestamp DESC
@@ -1423,10 +1443,15 @@ pub async fn get_user_activity(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_audit_events 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_audit_events 失败".to_string(),
+            ));
+        }
+    };
     let items: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1495,7 +1520,7 @@ pub async fn get_entity_history(
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {AUDIT_EVENT_COLS} FROM master_data.mdm_audit_events
          WHERE entity_type = $1 AND entity_id = $2 AND event_type = COALESCE($3, event_type)
          ORDER BY timestamp DESC
@@ -1508,10 +1533,15 @@ pub async fn get_entity_history(
     .bind(offset)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_audit_events 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_audit_events 失败".to_string(),
+            ));
+        }
+    };
     let items: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let total: i64 = sqlx::query_scalar(
@@ -1576,7 +1606,7 @@ pub async fn export_audit_log(
         }
     };
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {AUDIT_EVENT_COLS} FROM master_data.mdm_audit_events
          WHERE entity_type = COALESCE($1, entity_type)
          ORDER BY timestamp DESC"
@@ -1584,10 +1614,15 @@ pub async fn export_audit_log(
     .bind(req.entity_type.as_deref())
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_audit_events 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_audit_events 失败".to_string(),
+            ));
+        }
+    };
     let filtered: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let record_count = filtered.len() as i64;
@@ -1651,15 +1686,20 @@ pub async fn get_compliance_audit(
         }
     };
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {AUDIT_EVENT_COLS} FROM master_data.mdm_audit_events ORDER BY timestamp DESC"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_audit_events 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_audit_events 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_audit_events 失败".to_string(),
+            ));
+        }
+    };
     let events: Vec<AuditEvent> = rows.iter().map(audit_event_from_row).collect();
 
     let framework = params.framework.unwrap_or_else(|| "SOC2".to_string());
@@ -1848,31 +1888,39 @@ pub async fn check_permission(
         }
     };
 
-    let assignment_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let assignment_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_ROLE_ASSIGNMENT_COLS} FROM master_data.mdm_user_role_assignments WHERE user_id = $1"
     )))
     .bind(&params.user_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_user_role_assignments 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_user_role_assignments 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("读取 mdm_user_role_assignments 失败".to_string()));
+        }
+    };
     let user_roles: Vec<String> = assignment_rows
         .iter()
         .map(user_role_assignment_from_row)
         .map(|a| a.role_id)
         .collect();
 
-    let role_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let role_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {PERMISSION_ROLE_COLS} FROM master_data.mdm_permission_roles"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_permission_roles 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_permission_roles 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_permission_roles 失败".to_string(),
+            ));
+        }
+    };
     let roles: Vec<PermissionRole> = role_rows.iter().map(permission_role_from_row).collect();
 
     let mut all_role_ids = user_roles.clone();
@@ -1884,15 +1932,20 @@ pub async fn check_permission(
         }
     }
 
-    let perm_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let perm_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {DATA_PERMISSION_COLS} FROM master_data.mdm_data_permissions"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_data_permissions 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_data_permissions 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_data_permissions 失败".to_string(),
+            ));
+        }
+    };
     let perms: Vec<DataPermission> = perm_rows.iter().map(data_permission_from_row).collect();
 
     let action = permission_action_from_str(&params.action);
@@ -1959,31 +2012,39 @@ pub async fn get_user_permissions(
         }
     };
 
-    let assignment_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let assignment_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {USER_ROLE_ASSIGNMENT_COLS} FROM master_data.mdm_user_role_assignments WHERE user_id = $1"
     )))
     .bind(&user_id)
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_user_role_assignments 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_user_role_assignments 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("读取 mdm_user_role_assignments 失败".to_string()));
+        }
+    };
     let user_roles: Vec<String> = assignment_rows
         .iter()
         .map(user_role_assignment_from_row)
         .map(|a| a.role_id)
         .collect();
 
-    let role_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let role_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {PERMISSION_ROLE_COLS} FROM master_data.mdm_permission_roles"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_permission_roles 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_permission_roles 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_permission_roles 失败".to_string(),
+            ));
+        }
+    };
     let roles: Vec<PermissionRole> = role_rows.iter().map(permission_role_from_row).collect();
 
     let mut all_role_ids = user_roles.clone();
@@ -1995,15 +2056,20 @@ pub async fn get_user_permissions(
         }
     }
 
-    let perm_rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let perm_rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {DATA_PERMISSION_COLS} FROM master_data.mdm_data_permissions"
     )))
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_data_permissions 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_data_permissions 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_data_permissions 失败".to_string(),
+            ));
+        }
+    };
     let perms: Vec<DataPermission> = perm_rows.iter().map(data_permission_from_row).collect();
 
     let mut filtered: Vec<DataPermission> = perms
@@ -2059,7 +2125,7 @@ pub async fn get_resource_permissions(
         }
     };
 
-    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let rows = match sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {DATA_PERMISSION_COLS} FROM master_data.mdm_data_permissions
          WHERE resource_type = COALESCE($1, resource_type)
            AND action = COALESCE($2, action)
@@ -2069,10 +2135,15 @@ pub async fn get_resource_permissions(
     .bind(params.action.as_deref())
     .fetch_all(&mut db_scope)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "读取 mdm_data_permissions 失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取 mdm_data_permissions 失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "读取 mdm_data_permissions 失败".to_string(),
+            ));
+        }
+    };
     let filtered: Vec<DataPermission> = rows.iter().map(data_permission_from_row).collect();
 
     ApiResponse::success(filtered, "资源权限列表")

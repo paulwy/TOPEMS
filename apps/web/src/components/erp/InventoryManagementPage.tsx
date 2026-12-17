@@ -4,7 +4,7 @@ import { Package, AlertTriangle, DollarSign, CheckCircle } from 'lucide-react';
 import { PageContainer } from '@/components/common';
 import { formatMoney } from '@/utils/format';
 import CrudPage from '@/components/templates/CrudPage';
-import { inventorySchema } from '@/schemas/erp';
+import { inventorySchema, getInventoryAmount } from '@/schemas/erp';
 import { erpApi } from '@/api/erp';
 import type { Inventory } from '@/api/erp';
 import i18n from '@/i18n';
@@ -129,10 +129,10 @@ const InventoryManagementPage: React.FC = () => {
   const theme = useTheme();
   const headerContent = (rows: Record<string, unknown>[], total: number) => {
     const items = rows as unknown as Inventory[];
-    const totalValue = items.reduce(
-      (sum: number, item: Inventory) => sum + (item.total_cost || 0),
-      0
-    );
+    const totalValue = items.reduce((sum: number, item: Inventory) => {
+      const amount = getInventoryAmount(item as unknown as Record<string, unknown>);
+      return sum + (amount ?? 0);
+    }, 0);
     const lowStock = items.filter(
       (i: Inventory) => i.safety_stock && i.quantity < i.safety_stock
     ).length;

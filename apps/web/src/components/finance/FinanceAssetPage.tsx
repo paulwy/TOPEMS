@@ -57,7 +57,8 @@ const FinanceAssetPage: React.FC = () => {
         const statusFilter = (params?.status as string) || undefined;
 
         const queryParams: Record<string, unknown> = {
-          category: 'asset',
+          // account_type 是枚举列；界面「科目类别」筛选走它（category 是另一列文本）
+          accountType: 'asset',
           page,
           page_size: pageSize,
         };

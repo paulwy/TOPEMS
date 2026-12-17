@@ -22,7 +22,10 @@
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
-use topems_communication::{im, im_friends, im_groups, im_location, mail, notification, web_push};
+use topems_communication::{
+    im, im_friends, im_groups, im_location, mail, notification, notification_digest,
+    notification_group, notification_provider, notification_webhook, web_push,
+};
 use topems_shared_auth::middleware::require_permission;
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
 use topems_shared_core::error::Result;
@@ -207,6 +210,132 @@ impl CommunicationRealModule {
         let db = Db::new(ctx.db.clone(), "communication, public");
 
         // ===== 通知子路由（前端 base /api/communication/notification） =====
+        // 独立 communication 服务已实现、BFF 嵌入模式漏挂的分组/摘要/Webhook/服务商路由。
+        // 路径相对 /notification；写操作沿用独立服务的租户内 handler 鉴权口径。
+        let notification_extra_router = Router::new()
+            // 分组与话题
+            .route("/groups", get(notification_group::list_groups))
+            .route("/groups", post(notification_group::create_group))
+            .route("/groups/{id}", get(notification_group::get_group))
+            .route(
+                "/groups/{id}",
+                put(notification_group::update_group).delete(notification_group::delete_group),
+            )
+            .route(
+                "/groups/{id}/members",
+                get(notification_group::list_group_members),
+            )
+            .route(
+                "/groups/{id}/members",
+                post(notification_group::add_group_members),
+            )
+            .route(
+                "/groups/{id}/members/{user_id}",
+                put(notification_group::set_group_member_role)
+                    .delete(notification_group::remove_group_member),
+            )
+            .route(
+                "/groups/{id}/topics",
+                get(notification_group::list_group_topics),
+            )
+            .route(
+                "/groups/{id}/broadcast",
+                post(notification_group::broadcast_to_group),
+            )
+            .route("/topics", get(notification_group::list_topics))
+            .route("/topics", post(notification_group::create_topic))
+            .route("/topics/{id}", get(notification_group::get_topic))
+            .route(
+                "/topics/{id}",
+                put(notification_group::update_topic).delete(notification_group::delete_topic),
+            )
+            .route(
+                "/topics/{id}/subscribe",
+                post(notification_group::subscribe_topic)
+                    .delete(notification_group::unsubscribe_topic),
+            )
+            .route("/my-topics", get(notification_group::list_my_topics))
+            // 摘要与定时发送
+            .route("/digests", get(notification_digest::list_digests))
+            .route("/digests", post(notification_digest::create_digest))
+            .route(
+                "/digests/summary",
+                get(notification_digest::summary_digests),
+            )
+            .route("/digests/{id}", get(notification_digest::get_digest))
+            .route(
+                "/digests/{id}",
+                put(notification_digest::update_digest).delete(notification_digest::delete_digest),
+            )
+            .route(
+                "/digests/{id}/history",
+                get(notification_digest::digest_history),
+            )
+            .route("/digests/{id}/send", post(notification_digest::send_digest))
+            .route("/scheduled", get(notification_digest::list_scheduled))
+            .route("/scheduled", post(notification_digest::create_scheduled))
+            .route("/my-scheduled", get(notification_digest::my_scheduled))
+            .route("/scheduled/{id}", get(notification_digest::get_scheduled))
+            .route(
+                "/scheduled/{id}",
+                put(notification_digest::update_scheduled)
+                    .delete(notification_digest::delete_scheduled),
+            )
+            .route(
+                "/scheduled/{id}/cancel",
+                post(notification_digest::cancel_scheduled),
+            )
+            .route(
+                "/scheduled/{id}/send",
+                post(notification_digest::send_scheduled),
+            )
+            // Webhook
+            .route("/webhooks", get(notification_webhook::list_webhooks))
+            .route("/webhooks", post(notification_webhook::create_webhook))
+            .route("/webhooks/{id}", get(notification_webhook::get_webhook))
+            .route(
+                "/webhooks/{id}",
+                put(notification_webhook::update_webhook)
+                    .delete(notification_webhook::delete_webhook),
+            )
+            .route(
+                "/webhooks/{id}/events",
+                get(notification_webhook::list_webhook_events),
+            )
+            .route(
+                "/webhooks/events/{event_id}/deliveries",
+                get(notification_webhook::list_event_deliveries),
+            )
+            .route(
+                "/webhooks/{id}/test",
+                post(notification_webhook::test_webhook),
+            )
+            .route(
+                "/webhooks/{id}/enable",
+                post(notification_webhook::enable_webhook),
+            )
+            .route(
+                "/webhooks/{id}/disable",
+                post(notification_webhook::disable_webhook),
+            )
+            .route(
+                "/webhooks/{id}/rotate-secret",
+                post(notification_webhook::rotate_webhook_secret),
+            )
+            // 服务商
+            .route(
+                "/provider-types",
+                get(notification_provider::provider_types),
+            )
+            .route("/providers", get(notification_provider::list_providers))
+            .route("/providers", post(notification_provider::create_provider))
+            .route("/providers/{id}", get(notification_provider::get_provider))
+            .route(
+                "/providers/{id}",
+                put(notification_provider::update_provider)
+                    .delete(notification_provider::delete_provider),
+            );
+
         let notification_router = {
             let mut r = Router::new()
                 // --- 通知列表 / 详情 / 归档（前端相对路径 /notifications/*） ---
@@ -451,7 +580,8 @@ impl CommunicationRealModule {
                 .route(
                     "/channels/{id}/metrics",
                     admin_only(get(notification::get_channel_metrics)),
-                );
+                )
+                .merge(notification_extra_router);
             // --- Web Push 真实链路（B416）：配置 / 订阅 / 真投递 ---
             r = r.route("/push-config", get(web_push::get_push_config));
             r = r.route(
@@ -556,6 +686,10 @@ impl CommunicationRealModule {
                 .route("/rooms/{id}/read", post(im::mark_messages_read))
                 // --- 位置消息 / 地理围栏 / POI 统一搜索（im_location，前缀对齐独立 main.rs：/im/*） ---
                 .route("/locations/geofences", get(im_location::list_geofences))
+                .route(
+                    "/locations/rooms/{chat_id}/messages",
+                    get(im_location::list_location_messages),
+                )
                 .route(
                     "/locations/message",
                     post(im_location::send_location_message),

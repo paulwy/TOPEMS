@@ -107,7 +107,8 @@ pub async fn list_inspections(
             inspected_at, result, memo, created_by,
             created_at, updated_at
         FROM qms.qa_quality_inspections
-          WHERE ($1::text IS NULL OR status = $1)
+          WHERE deleted_at IS NULL
+            AND ($1::text IS NULL OR status = $1)
           AND ($2::text IS NULL OR inspection_type = $2)
           AND ($3::text IS NULL OR inspection_no ILIKE $3 OR product_name ILIKE $3 OR inspector ILIKE $3 OR assignee ILIKE $3)
         ORDER BY created_at DESC
@@ -168,7 +169,6 @@ pub async fn create_inspection(
         uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
     );
 
-    // TODO(w-b6a): product_id 属跨域主数据（pdm/mdm），当前未校验属主，本批不引入跨域依赖。
     let product_id = req
         .product_id
         .as_ref()
@@ -177,6 +177,13 @@ pub async fn create_inspection(
         .standard_id
         .as_ref()
         .and_then(|s| Uuid::parse_str(s).ok());
+
+    // 跨域属主：product_id 属 pdm 主数据。先校验、再开写事务——校验期间不持有连接锁。
+    if let Some(pid) = product_id {
+        if let Err(v) = crate::modules::ownership::ensure_product(tenant_id, pid).await {
+            return v.into_response("product_id");
+        }
+    }
 
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {
@@ -314,7 +321,6 @@ pub async fn update_inspection(
         Err(_) => return ApiResponse::bad_request("无效的检查ID"),
     };
 
-    // TODO(w-b6a): product_id 属跨域主数据（pdm/mdm），当前未校验属主，本批不引入跨域依赖。
     let product_id = req
         .product_id
         .as_ref()
@@ -323,6 +329,13 @@ pub async fn update_inspection(
         .standard_id
         .as_ref()
         .and_then(|s| Uuid::parse_str(s).ok());
+
+    // 跨域属主：product_id 属 pdm 主数据。先校验、再开写事务——校验期间不持有连接锁。
+    if let Some(pid) = product_id {
+        if let Err(v) = crate::modules::ownership::ensure_product(tenant_id, pid).await {
+            return v.into_response("product_id");
+        }
+    }
 
     let mut txn_guard = txn_arc.lock().await;
     let Some(txn) = txn_guard.as_mut() else {

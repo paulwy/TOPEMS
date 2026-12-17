@@ -174,7 +174,8 @@ pub async fn list_batches(
         SELECT id, tenant_id, batch_no, product_id, product_name, quantity, unit,
                start_date, end_date, status, notes, created_at, updated_at
         FROM pdm.pdm_production_batches
-        WHERE tenant_id = $1
+        WHERE deleted_at IS NULL
+          AND tenant_id = $1
           AND ($2::text IS NULL OR batch_no ILIKE $2 OR product_name ILIKE $2)
           AND ($3::text IS NULL OR status = $3)
           AND ($4::uuid IS NULL OR product_id = $4)

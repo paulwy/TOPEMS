@@ -1,7 +1,8 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
 import styles from './AiDocumentAnalysisPage.module.css';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Alert,
   Box,
   Typography,
   Button,
@@ -9,14 +10,8 @@ import {
   Tabs,
   Tab,
   TextField,
-  Chip,
   Avatar,
   Divider,
-  Card,
-  CardContent,
-  Stepper,
-  Step,
-  StepLabel,
   CircularProgress,
   List,
   ListItem,
@@ -37,155 +32,182 @@ import {
   Sparkles,
   Copy,
   RefreshCw,
-  CheckCircle2,
   BookOpen,
   Lightbulb,
   Zap,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Grid } from '@/components/common';
 import { AiToolPageTemplate } from '@/components/templates';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';
 import i18n from '@/i18n';
-import { aiApi } from '@/api/ai';
+import { aiApi, type Document } from '@/api/ai';
+import { formatDate } from '@/utils/date';
 
 type AnalysisTab = 'summary' | 'translate' | 'qa' | 'extract' | 'ocr';
 
-const recentDocuments = [
-  {
-    id: '1',
-    name: i18n.t('pages.ai_document_analysis_page.2024pdf_0'),
-    type: 'pdf',
-    size: '2.3 MB',
-    date: '2024-06-20',
-  },
-  {
-    id: '2',
-    name: i18n.t('pages.ai_document_analysis_page.docx_1'),
-    type: 'docx',
-    size: '856 KB',
-    date: '2024-06-19',
-  },
-  {
-    id: '3',
-    name: i18n.t('pages.ai_document_analysis_page.pdf_2'),
-    type: 'pdf',
-    size: '5.1 MB',
-    date: '2024-06-18',
-  },
-];
+type RecentDocument = {
+  id: string;
+  name: string;
+  size: string;
+  date: string;
+};
 
-const getSummaryResult = () => `{i18n.t('pages.ai_document_analysis_page.k0')}
+type QaMessage = {
+  q: string;
+  a: string;
+};
 
-{i18n.t('pages.ai_document_analysis_page.1_1')}
-   {i18n.t('pages.ai_document_analysis_page.k2')}
-   {i18n.t('pages.ai_document_analysis_page.k3')}
+const formatFileSize = (bytes?: number): string => {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '-';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
-{i18n.t('pages.ai_document_analysis_page.2_4')}
-   {i18n.t('pages.ai_document_analysis_page.k5')}
-   {i18n.t('pages.ai_document_analysis_page.k6')}
-   {i18n.t('pages.ai_document_analysis_page.k7')}
-   {i18n.t('pages.ai_document_analysis_page.k8')}
+const formatDocumentDate = (value?: string): string => {
+  if (!value) return '-';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : formatDate(value);
+};
 
-{i18n.t('pages.ai_document_analysis_page.3_9')}
-   {i18n.t('pages.ai_document_analysis_page.k10')}
-   {i18n.t('pages.ai_document_analysis_page.k11')}
-   {i18n.t('pages.ai_document_analysis_page.k12')}
+const normalizeDocuments = (payload: unknown): Document[] => {
+  if (Array.isArray(payload)) return payload as Document[];
+  if (payload && typeof payload === 'object') {
+    const candidate = payload as { items?: Document[]; documents?: Document[] };
+    if (Array.isArray(candidate.items)) return candidate.items;
+    if (Array.isArray(candidate.documents)) return candidate.documents;
+  }
+  return [];
+};
 
-{i18n.t('pages.ai_document_analysis_page.4_13')}
-   {i18n.t('pages.ai_document_analysis_page.k14')}
-   {i18n.t('pages.ai_document_analysis_page.k15')}
-   {i18n.t('pages.ai_document_analysis_page.k16')}
-
-{i18n.t('pages.ai_document_analysis_page.5_17')}
-   {i18n.t('pages.ai_document_analysis_page.k18')}
-   {i18n.t('pages.ai_document_analysis_page.k19')}
-   {i18n.t('pages.ai_document_analysis_page.k20')}
-
-{i18n.t('pages.ai_document_analysis_page.k21')}`;
-
-const getKeyPoints = () => [
-  i18n.t('pages.ai_document_analysis_page.k3'),
-  i18n.t('ai.ai_document_analysis_page.k0'),
-  i18n.t('ai.ai_document_analysis_page.k1'),
-  i18n.t('ai.ai_document_analysis_page.k2'),
-  i18n.t('ai.ai_document_analysis_page.k3'),
-  i18n.t('ai.ai_document_analysis_page.k4'),
-];
+const toRecentDocument = (doc: Document): RecentDocument => ({
+  id: doc.id,
+  name: doc.title || doc.filename || doc.id,
+  size: formatFileSize(doc.filesize),
+  date: formatDocumentDate(doc.updated_at || doc.created_at),
+});
 
 export const AiDocumentAnalysisPage: React.FC = () => {
   const theme = useTheme();
-  const {} = useQuery({
-    queryKey: ['ai', 'documentAnalysis'],
-    queryFn: async () => {
-      try {
-        return await aiApi.listDocuments();
-      } catch {
-        return {};
-      }
-    },
-  });
   const addNotification = useNotificationStore((state) => state.addNotification);
-  const {} = useTranslation();
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<AnalysisTab>('summary');
   const [selectedDocument, setSelectedDocument] = useState<string>('');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisComplete, setAnalysisComplete] = useState(false);
-  const [analysisStep, setAnalysisStep] = useState(0);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [summary, setSummary] = useState('');
+  const [keyPoints, setKeyPoints] = useState<string[]>([]);
   const [question, setQuestion] = useState('');
-  const [qaHistory, setQaHistory] = useState<Array<{ q: string; a: string }>>([]);
+  const [qaLoading, setQaLoading] = useState(false);
+  const [qaHistory, setQaHistory] = useState<QaMessage[]>([]);
   const [translateTarget, setTranslateTarget] = useState('en');
+  const [translating, setTranslating] = useState(false);
   const [translatedText, setTranslatedText] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const steps = [
-    i18n.t('ai.document_analysis.step.upload'),
-    i18n.t('ai.document_analysis.step.parse'),
-    i18n.t('ai.document_analysis.step.analyze'),
-    i18n.t('ai.document_analysis.step.generate'),
-  ];
+  const documentsQuery = useQuery({
+    queryKey: ['ai', 'document-analysis', 'recent-documents'],
+    queryFn: async () => {
+      const response = await aiApi.listDocuments({ page: 1, page_size: 10 });
+      return normalizeDocuments(response.data);
+    },
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
-  const handleAnalyze = useCallback(() => {
-    if (!selectedDocument && !uploadedFile) {
+  const recentDocuments = useMemo(
+    () => (documentsQuery.data ?? []).map(toRecentDocument),
+    [documentsQuery.data]
+  );
+
+  const handleAnalyze = useCallback(async () => {
+    if (uploadedFile) {
       addNotification({
-        title: i18n.t('ai.document_analysis.message.notice'),
-        message: i18n.t('ai.document_analysis.message.select_document'),
+        title: t('ai.document_analysis.message.notice'),
+        message: t('ai.document_analysis.message.upload_not_connected'),
+        type: 'warning',
+      });
+      return;
+    }
+
+    if (!selectedDocument) {
+      addNotification({
+        title: t('ai.document_analysis.message.notice'),
+        message: t('ai.document_analysis.message.select_document'),
         type: 'warning',
       });
       return;
     }
 
     setAnalyzing(true);
-    setAnalysisStep(0);
     setAnalysisComplete(false);
+    setAnalysisError(null);
+    setSummary('');
+    setKeyPoints([]);
 
-    const stepInterval = setInterval(() => {
-      setAnalysisStep((prev) => {
-        if (prev >= 3) {
-          clearInterval(stepInterval);
-          setAnalyzing(false);
-          setAnalysisComplete(true);
-          addNotification({
-            title: i18n.t('ai.document_analysis.message.analysis_complete'),
-            message: i18n.t('ai.document_analysis.message.analysis_complete_body'),
-            type: 'success',
-          });
-          return 3;
-        }
-        return prev + 1;
+    const [summaryResult, keyPointsResult] = await Promise.allSettled([
+      aiApi.summarizeDocument(selectedDocument),
+      aiApi.extractKeyPoints(selectedDocument),
+    ]);
+
+    const summaryText = 'value' in summaryResult ? (summaryResult.value.data?.summary ?? '') : '';
+    const points = 'value' in keyPointsResult ? (keyPointsResult.value.data?.key_points ?? []) : [];
+
+    setSummary(summaryText);
+    setKeyPoints(points);
+    setAnalyzing(false);
+
+    if (!('value' in summaryResult) || !('value' in keyPointsResult)) {
+      setAnalysisError(t('ai.document_analysis.message.analysis_failed'));
+      addNotification({
+        title: t('ai.document_analysis.message.notice'),
+        message: t('ai.document_analysis.message.analysis_failed'),
+        type: 'error',
       });
-    }, 800);
-  }, [selectedDocument, uploadedFile, addNotification]);
+      if (summaryText || points.length > 0) setAnalysisComplete(true);
+      return;
+    }
 
-  const handleAskQuestion = () => {
-    if (!question.trim()) return;
+    setAnalysisComplete(true);
+  }, [selectedDocument, uploadedFile, addNotification, t]);
 
-    const answer = i18n.t('ai.document_analysis.mock.qa_answer', { question });
-    setQaHistory((prev) => [...prev, { q: question, a: answer }]);
-    setQuestion('');
-  };
+  const handleAskQuestion = useCallback(async () => {
+    const trimmedQuestion = question.trim();
+    if (!trimmedQuestion || qaLoading) return;
+
+    if (!selectedDocument) {
+      addNotification({
+        title: t('ai.document_analysis.message.notice'),
+        message: t('ai.document_analysis.message.select_document'),
+        type: 'warning',
+      });
+      return;
+    }
+
+    setQaLoading(true);
+    try {
+      const response = await aiApi.documentQA({
+        question: trimmedQuestion,
+        document_ids: [selectedDocument],
+        top_k: 5,
+      });
+      const answer = response.data?.answer;
+      if (!answer) throw new Error('empty answer');
+      setQaHistory((prev) => [...prev, { q: trimmedQuestion, a: answer }]);
+      setQuestion('');
+    } catch {
+      addNotification({
+        title: t('ai.document_analysis.message.notice'),
+        message: t('ai.document_analysis.message.qa_failed'),
+        type: 'error',
+      });
+    } finally {
+      setQaLoading(false);
+    }
+  }, [question, qaLoading, selectedDocument, addNotification, t]);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -198,15 +220,41 @@ export const AiDocumentAnalysisPage: React.FC = () => {
     });
   };
 
-  const handleTranslate = () => {
-    setAnalyzing(true);
-    setTimeout(() => {
-      setTranslatedText(
-        'This is the translated content of the document. In actual use, it would be the professional translation of the uploaded document.'
-      );
-      setAnalyzing(false);
-      setAnalysisComplete(true);
-    }, 1500);
+  const handleTranslate = async () => {
+    if (!selectedDocument) {
+      addNotification({
+        title: t('ai.document_analysis.message.notice'),
+        message: t('ai.document_analysis.message.select_document'),
+        type: 'warning',
+      });
+      return;
+    }
+
+    setTranslating(true);
+    try {
+      const response = await aiApi.translateDocument(selectedDocument, {
+        target_language: translateTarget,
+      });
+      const content = response.data?.translated_content ?? '';
+      if (!content) {
+        setTranslatedText('');
+        addNotification({
+          title: t('ai.document_analysis.message.notice'),
+          message: t('ai.document_analysis.message.translate_empty'),
+          type: 'warning',
+        });
+        return;
+      }
+      setTranslatedText(content);
+    } catch {
+      addNotification({
+        title: t('ai.document_analysis.message.notice'),
+        message: t('ai.document_analysis.message.translate_failed'),
+        type: 'error',
+      });
+    } finally {
+      setTranslating(false);
+    }
   };
 
   const tabConfig = [
@@ -342,12 +390,22 @@ export const AiDocumentAnalysisPage: React.FC = () => {
               </Box>
             )}
 
+            {uploadedFile && (
+              <Alert
+                severity='info'
+                sx={{ mb: 2 }}
+                data-testid='ai-document-upload-not-connected'
+              >
+                {t('ai.document_analysis.message.upload_not_connected')}
+              </Alert>
+            )}
+
             <Button
               fullWidth
               variant='contained'
               startIcon={<Sparkles size={18} />}
               onClick={handleAnalyze}
-              disabled={analyzing || (!selectedDocument && !uploadedFile)}
+              disabled={analyzing || !!uploadedFile || !selectedDocument}
             >
               {analyzing
                 ? i18n.t('ai.document_analysis.button.analyzing')
@@ -362,52 +420,101 @@ export const AiDocumentAnalysisPage: React.FC = () => {
             >
               {i18n.t('ai.document_analysis.label.recent_documents')}
             </Typography>
-            <List disablePadding>
-              {recentDocuments.map((doc) => (
-                <ListItem
-                  key={doc.id}
-                  sx={{
-                    px: 1,
-                    mb: 1,
-                    borderRadius: 1,
-                    cursor: 'pointer',
-                    bgcolor: selectedDocument === doc.id ? 'primary.50' : 'transparent',
-                    '&:hover': { bgcolor: 'grey.50' },
-                  }}
-                  onClick={() => {
-                    setSelectedDocument(doc.id);
-                    setUploadedFile(null);
-                    setAnalysisComplete(false);
-                  }}
+            {documentsQuery.isLoading && (
+              <Box
+                sx={{ display: 'flex', justifyContent: 'center', py: 3 }}
+                data-testid='ai-document-list-loading'
+              >
+                <CircularProgress size={24} />
+              </Box>
+            )}
+
+            {!documentsQuery.isLoading && documentsQuery.isError && (
+              <Alert
+                severity='error'
+                sx={{ mb: 2 }}
+                action={
+                  <Button
+                    color='inherit'
+                    size='small'
+                    onClick={() => void documentsQuery.refetch()}
+                    data-testid='ai-document-list-retry'
+                  >
+                    {t('ai.document_analysis.button.retry')}
+                  </Button>
+                }
+                data-testid='ai-document-list-error'
+              >
+                {t('ai.document_analysis.message.load_failed')}
+              </Alert>
+            )}
+
+            {!documentsQuery.isLoading &&
+              !documentsQuery.isError &&
+              recentDocuments.length === 0 && (
+                <Typography
+                  variant='body2'
+                  color='text.secondary'
+                  sx={{ py: 2 }}
+                  data-testid='ai-document-list-empty'
                 >
-                  <ListItemIcon sx={{ minWidth: 36 }}>
-                    <FileText
-                      size={18}
-                      style={{ color: theme.palette.error.main }}
+                  {t('ai.document_analysis.label.empty_documents')}
+                </Typography>
+              )}
+
+            {!documentsQuery.isLoading && !documentsQuery.isError && recentDocuments.length > 0 && (
+              <List disablePadding>
+                {recentDocuments.map((doc) => (
+                  <ListItem
+                    key={doc.id}
+                    sx={{
+                      px: 1,
+                      mb: 1,
+                      borderRadius: 1,
+                      cursor: 'pointer',
+                      bgcolor: selectedDocument === doc.id ? 'primary.50' : 'transparent',
+                      '&:hover': { bgcolor: 'grey.50' },
+                    }}
+                    onClick={() => {
+                      setSelectedDocument(doc.id);
+                      setUploadedFile(null);
+                      setAnalysisComplete(false);
+                      setAnalysisError(null);
+                      setSummary('');
+                      setKeyPoints([]);
+                      setTranslatedText('');
+                      setQaHistory([]);
+                    }}
+                  >
+                    <ListItemIcon sx={{ minWidth: 36 }}>
+                      <FileText
+                        size={18}
+                        style={{ color: theme.palette.error.main }}
+                      />
+                    </ListItemIcon>
+                    <ListItemText
+                      primary={
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 500 }}
+                          noWrap
+                        >
+                          {doc.name}
+                        </Typography>
+                      }
+                      secondary={
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                        >
+                          {doc.size} · {doc.date}
+                        </Typography>
+                      }
                     />
-                  </ListItemIcon>
-                  <ListItemText
-                    primary={
-                      <Typography
-                        variant='body2'
-                        sx={{ fontWeight: 500 }}
-                        noWrap
-                      >
-                        {doc.name}
-                      </Typography>
-                    }
-                    secondary={
-                      <Typography
-                        variant='caption'
-                        color='text.secondary'
-                      >
-                        {doc.size} · {doc.date}
-                      </Typography>
-                    }
-                  />
-                </ListItem>
-              ))}
-            </List>
+                  </ListItem>
+                ))}
+              </List>
+            )}
           </Paper>
         </>
       }
@@ -436,36 +543,29 @@ export const AiDocumentAnalysisPage: React.FC = () => {
         <>
           {/* 分析进度 */}
           {analyzing && (
-            <Box sx={{ p: 4 }}>
-              <Stepper
-                activeStep={analysisStep}
-                sx={{ mb: 4 }}
-              >
-                {steps.map((label) => (
-                  <Step key={label}>
-                    <StepLabel>{label}</StepLabel>
-                  </Step>
-                ))}
-              </Stepper>
-              <Box sx={{ textAlign: 'center' }}>
-                <CircularProgress
-                  size={48}
-                  sx={{ mb: 2 }}
-                />
-                <Typography variant='body1'>{steps[analysisStep]}...</Typography>
-                <Typography
-                  variant='body2'
-                  color='text.secondary'
-                >
-                  {i18n.t('ai.document_analysis.message.processing')}
-                </Typography>
-              </Box>
+            <Box sx={{ p: 8, textAlign: 'center' }}>
+              <CircularProgress
+                size={48}
+                sx={{ mb: 2 }}
+              />
+              <Typography variant='body1'>
+                {t('ai.document_analysis.message.processing')}
+              </Typography>
             </Box>
           )}
 
           {/* 初始状态 */}
           {!analyzing && !analysisComplete && (
             <Box sx={{ p: 8, textAlign: 'center' }}>
+              {analysisError && (
+                <Alert
+                  severity='error'
+                  sx={{ mb: 3, textAlign: 'left' }}
+                  data-testid='ai-document-analysis-error'
+                >
+                  {analysisError}
+                </Alert>
+              )}
               <Zap
                 size={64}
                 style={{
@@ -521,7 +621,8 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                         size='small'
                         variant='outlined'
                         startIcon={<Copy size={16} />}
-                        onClick={() => handleCopy(getSummaryResult())}
+                        onClick={() => handleCopy(summary)}
+                        disabled={!summary}
                       >
                         {copied
                           ? i18n.t('ai.document_analysis.button.copied')
@@ -531,40 +632,54 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                   </Box>
                   <Divider sx={{ mb: 3 }} />
 
-                  <Paper
-                    variant='outlined'
-                    sx={{ p: 3, borderRadius: 3, mb: 3 }}
-                  >
-                    <Typography
-                      variant='body1'
-                      sx={{ lineHeight: 1.8, whiteSpace: 'pre-wrap' }}
+                  {summary ? (
+                    <Paper
+                      variant='outlined'
+                      sx={{ p: 3, borderRadius: 3, mb: 3 }}
                     >
-                      {getSummaryResult()}
-                    </Typography>
-                  </Paper>
-
-                  <Typography
-                    variant='subtitle1'
-                    sx={{ fontWeight: 600, mb: 2 }}
-                  >
-                    {i18n.t('ai.document_analysis.label.key_points')}
-                  </Typography>
-                  <List disablePadding>
-                    {getKeyPoints().map((point, index) => (
-                      <ListItem
-                        key={index}
-                        sx={{ px: 0, py: 1, alignItems: 'flex-start' }}
+                      <Typography
+                        variant='body1'
+                        sx={{ lineHeight: 1.8, whiteSpace: 'pre-wrap' }}
                       >
-                        <ListItemIcon sx={{ minWidth: 32, pt: 0.5 }}>
-                          <Lightbulb
-                            size={18}
-                            style={{ color: theme.palette.warning[700] }}
-                          />
-                        </ListItemIcon>
-                        <ListItemText primary={point} />
-                      </ListItem>
-                    ))}
-                  </List>
+                        {summary}
+                      </Typography>
+                    </Paper>
+                  ) : (
+                    <Alert
+                      severity='info'
+                      sx={{ mb: 3 }}
+                      data-testid='ai-document-summary-empty'
+                    >
+                      {t('ai.document_analysis.message.summary_empty')}
+                    </Alert>
+                  )}
+
+                  {keyPoints.length > 0 && (
+                    <>
+                      <Typography
+                        variant='subtitle1'
+                        sx={{ fontWeight: 600, mb: 2 }}
+                      >
+                        {t('ai.document_analysis.label.key_points')}
+                      </Typography>
+                      <List disablePadding>
+                        {keyPoints.map((point, index) => (
+                          <ListItem
+                            key={`${index}-${point}`}
+                            sx={{ px: 0, py: 1, alignItems: 'flex-start' }}
+                          >
+                            <ListItemIcon sx={{ minWidth: 32, pt: 0.5 }}>
+                              <Lightbulb
+                                size={18}
+                                style={{ color: theme.palette.warning[700] }}
+                              />
+                            </ListItemIcon>
+                            <ListItemText primary={point} />
+                          </ListItem>
+                        ))}
+                      </List>
+                    </>
+                  )}
                 </Box>
               )}
 
@@ -619,10 +734,20 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                       <Button
                         variant='contained'
                         size='small'
-                        startIcon={<Languages size={16} />}
-                        onClick={handleTranslate}
+                        startIcon={
+                          translating ? (
+                            <CircularProgress
+                              size={16}
+                              color='inherit'
+                            />
+                          ) : (
+                            <Languages size={16} />
+                          )
+                        }
+                        onClick={() => void handleTranslate()}
+                        disabled={translating || !selectedDocument}
                       >
-                        {i18n.t('ai.document_analysis.button.start_translate')}
+                        {t('ai.document_analysis.button.start_translate')}
                       </Button>
                     </Box>
                   </Box>
@@ -684,20 +809,32 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                       fullWidth
                       multiline
                       rows={2}
-                      placeholder={i18n.t('ai.document_analysis.placeholder.qa_input')}
+                      placeholder={t('ai.document_analysis.placeholder.qa_input')}
                       value={question}
                       onChange={(e) => setQuestion(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleAskQuestion()}
+                      onKeyDown={(e) =>
+                        e.key === 'Enter' && !e.shiftKey && void handleAskQuestion()
+                      }
+                      disabled={qaLoading}
                       sx={{ mb: 2 }}
                     />
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                       <Button
                         variant='contained'
-                        startIcon={<MessageSquare size={16} />}
-                        onClick={handleAskQuestion}
-                        disabled={!question.trim()}
+                        startIcon={
+                          qaLoading ? (
+                            <CircularProgress
+                              size={16}
+                              color='inherit'
+                            />
+                          ) : (
+                            <MessageSquare size={16} />
+                          )
+                        }
+                        onClick={() => void handleAskQuestion()}
+                        disabled={qaLoading || !question.trim()}
                       >
-                        {i18n.t('ai.document_analysis.button.ask')}
+                        {t('ai.document_analysis.button.ask')}
                       </Button>
                     </Box>
                   </Box>
@@ -777,60 +914,14 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                     variant='h6'
                     sx={{ fontWeight: 600, mb: 3 }}
                   >
-                    {i18n.t('ai.document_analysis.tab.extract')}
+                    {t('ai.document_analysis.tab.extract')}
                   </Typography>
-                  <Grid
-                    container
-                    spacing={2}
+                  <Alert
+                    severity='info'
+                    data-testid='ai-document-extract-unavailable'
                   >
-                    {[
-                      i18n.t('ai.document_analysis.extract.date'),
-                      i18n.t('ai.document_analysis.extract.person'),
-                      i18n.t('ai.document_analysis.extract.organization'),
-                      i18n.t('ai.document_analysis.extract.location'),
-                      i18n.t('ai.document_analysis.extract.keyword'),
-                      i18n.t('ai.document_analysis.extract.amount'),
-                    ].map((type) => (
-                      <Grid
-                        item
-                        xs={12}
-                        sm={6}
-                        md={4}
-                        key={type}
-                      >
-                        <Card
-                          variant='outlined'
-                          sx={{ borderRadius: 3 }}
-                        >
-                          <CardContent>
-                            <Typography
-                              variant='subtitle2'
-                              sx={{ fontWeight: 600, mb: 1 }}
-                            >
-                              {type}
-                            </Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                              <Chip
-                                label={i18n.t('ai.document_analysis.extract.sample_1')}
-                                size='small'
-                                variant='outlined'
-                              />
-                              <Chip
-                                label={i18n.t('ai.document_analysis.extract.sample_2')}
-                                size='small'
-                                variant='outlined'
-                              />
-                              <Chip
-                                label={i18n.t('ai.document_analysis.extract.sample_3')}
-                                size='small'
-                                variant='outlined'
-                              />
-                            </Box>
-                          </CardContent>
-                        </Card>
-                      </Grid>
-                    ))}
-                  </Grid>
+                    {t('ai.document_analysis.message.extract_unavailable')}
+                  </Alert>
                 </Box>
               )}
 
@@ -841,37 +932,14 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                     variant='h6'
                     sx={{ fontWeight: 600, mb: 3 }}
                   >
-                    {i18n.t('ai.document_analysis.ocr.title')}
+                    {t('ai.document_analysis.ocr.title')}
                   </Typography>
-                  <Box sx={{ display: 'flex', gap: 2, mb: 3 }}>
-                    <Chip
-                      icon={<CheckCircle2 size={14} />}
-                      label={i18n.t('ai.document_analysis.ocr.recognition_complete')}
-                      color='success'
-                      size='small'
-                    />
-                    <Chip
-                      label={i18n.t('ai.document_analysis.ocr.total_pages')}
-                      size='small'
-                      variant='outlined'
-                    />
-                    <Chip
-                      label={i18n.t('ai.document_analysis.ocr.confidence')}
-                      size='small'
-                      variant='outlined'
-                    />
-                  </Box>
-                  <Paper
-                    variant='outlined'
-                    sx={{ p: 3, borderRadius: 3, maxHeight: 400, overflowY: 'auto' }}
+                  <Alert
+                    severity='info'
+                    data-testid='ai-document-ocr-unavailable'
                   >
-                    <Typography
-                      variant='body2'
-                      sx={{ lineHeight: 1.8, whiteSpace: 'pre-wrap' }}
-                    >
-                      {i18n.t('pages.ai_document_analysis_page.k4')}
-                    </Typography>
-                  </Paper>
+                    {t('ai.document_analysis.message.ocr_unavailable')}
+                  </Alert>
                 </Box>
               )}
             </Box>
