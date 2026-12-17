@@ -170,6 +170,11 @@ env:
   CARGO_TERM_COLOR: always
   # 钉精确版本：自托管 runner toolcache 已有 22.23.5，写 '22' 会触发 manifest 探测 + 冷缓存下载
   NODE_VERSION: '22.23.5'
+  # GitHub 托管 runner 没有预热的 toolcache，只能按 manifest 解析版本；
+  # 22.23.5 这种精确版本在镜像的 node 索引里不存在，setup-node 会直接
+  # 报 "Unable to find Node version '22.23.5'"。托管侧统一用大版本 '22'，
+  # 由 setup-node 解析到最新 22.x；自托管侧继续钉 22.23.5（toolcache 已有，免下载）。
+  NODE_VERSION_HOSTED: '22'
   PNPM_VERSION: '9'
   # Windows runner 默认 cp1252，prepare 脚本输出中文会触发 UnicodeEncodeError
   PYTHONIOENCODING: utf-8
@@ -1658,7 +1663,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -1821,7 +1826,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run page standardization audit
@@ -1877,7 +1882,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - uses: ./.github/actions/setup-rust
@@ -1961,7 +1966,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           # 本 job 只跑 node 脚本、run_install=false，pnpm store 不会被创建；
           # setup-node@v5 默认 package-manager-cache=true 会在 post 阶段校验该路径并失败。
           package-manager-cache: false
@@ -2159,7 +2164,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run Perm-Gate (report-json + fail-fast @ baseline thresholds)
@@ -2282,7 +2287,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run Menu-Gate (report-json + fail-fast @ baseline T1=0 T2=0 P1=0 R3=0)
@@ -2388,7 +2393,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run API Audit (P6 + P7, fail-fast @ baseline p6.red=0 p7.not_legal=0 p7.mismatch=0)
@@ -2524,7 +2529,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2581,7 +2586,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2707,7 +2712,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2810,7 +2815,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -3282,7 +3287,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           # setup-node v5 默认按锁文件自动缓存 pnpm store；本 job 用上传产物
           # 为主、依赖安装很短，缓存收益抵不上它带来的 post-job 路径校验失败
           # （`Path Validation Error: Path(s) ... for caching do(es) not exist`）。
@@ -3375,7 +3380,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: "Run 统一错误出口检查（--changed-only · 仅拦新增）"
@@ -3461,7 +3466,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Install pnpm
@@ -3536,7 +3541,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: "Run SQLx Cache Freshness Checker (D-track · warn mode · non-blocking)"
