@@ -1242,7 +1242,7 @@ jobs:
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
     # （run 49082413401 / 49095135345，日志停在 sqlx 校验与 Build tests）。
     # 只加预算，不改任何判定口径；sccache 命中时实际耗时仍在 10 分钟量级。
-    timeout-minutes: 120
+    timeout-minutes: 180
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
@@ -1866,7 +1866,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
