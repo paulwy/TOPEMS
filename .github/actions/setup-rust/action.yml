@@ -107,9 +107,28 @@ runs:
         fi
         protoc --version
 
-    - name: Install sccache
-      if: ${{ inputs.enable-sccache == 'true' }}
+    - name: Install sccache（GitHub 托管 runner：走 action 下载）
+      if: ${{ inputs.enable-sccache == 'true' && runner.environment != 'self-hosted' }}
       uses: mozilla-actions/sccache-action@v0.0.9
+
+    - name: Use preinstalled sccache（self-hosted）
+      # 自建宿主没有 GitHub 出口：action 会去 releases 拉 tarball，卡 26 分钟后
+      # `connect ETIMEDOUT 140.82.113.4:443`，整条 Rust 作业红在「装 sccache」这一步
+      # （run 4930xxxx / job 151560964116 实证）。宿主基线已把 sccache 装在
+      # /usr/local/bin，所以这里只做存在性与版本校验，缺了立刻红在明确的一行。
+      if: ${{ inputs.enable-sccache == 'true' && runner.environment == 'self-hosted' }}
+      shell: bash
+      run: |
+        command -v sccache >/dev/null 2>&1 || {
+          echo "::error::宿主缺 sccache：先跑 ops/runner/host-baseline.sh --apply"
+          exit 1
+        }
+        v=$(sccache --version | awk '{print $2}')
+        echo "sccache $v ($(command -v sccache))"
+        case "$v" in
+          0.21.0) ;;
+          *) echo "::warning::sccache 版本 $v 与宿主基线 0.21.0 不一致（不阻塞）" ;;
+        esac
 
     - name: Share sccache across lanes (self-hosted)
       # 工作区里的 ${{ github.workspace }}/.sccache 活不过一个 job：actions/checkout
@@ -124,6 +143,32 @@ runs:
         mkdir -p "$dir"
         echo "SCCACHE_DIR=$dir" >> "$GITHUB_ENV"
         echo "sccache 共享目录: $dir"
+
+    - name: Guard stale sccache server（self-hosted）
+      # sccache 服务端是常驻进程，启动后 SCCACHE_DIR 就固定在它的环境里：早先某个 job
+      # 用过别的目录（实证 /opt/gh/sccache，且属主是 root），之后同机所有 job 都连这个
+      # 旧服务端，编译 C/汇编依赖时直接 `failed to create directory ...: Permission
+      # denied (os error 13)` → exit status 254 → cargo exit 101。换台机器就绿，
+      # 看起来像工具链问题，实际是服务端环境漂移。
+      # 只在「服务端目录 ≠ 本 job 要用的目录」时重启，避免打断同机并发 lane 的编译。
+      if: ${{ inputs.enable-sccache == 'true' && runner.environment == 'self-hosted' }}
+      shell: bash
+      run: |
+        set -eu
+        want="${SCCACHE_DIR:-}"
+        [ -n "$want" ] || { echo "SCCACHE_DIR 未设置，跳过服务端守卫"; exit 0; }
+        mkdir -p "$want"
+        got=""
+        for p in $(pgrep -u "$(id -u)" -x sccache 2>/dev/null || true); do
+          got=$(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | sed -n 's/^SCCACHE_DIR=//p' | head -1)
+          [ -n "$got" ] && break
+        done
+        if [ -n "$got" ] && [ "$got" != "$want" ]; then
+          echo "::warning::sccache 服务端仍用 SCCACHE_DIR=$got（本 job 需要 $want），重启服务端"
+          sccache --stop-server >/dev/null 2>&1 || true
+        fi
+        sccache --show-stats >/dev/null 2>&1 || true
+        echo "sccache 服务端就绪，SCCACHE_DIR=$want"
 
     - name: Cache Rust dependencies
       # self-hosted lane：Swatinem/rust-cache 依赖 codeload 拉元数据，出口不通会卡住
