@@ -170,6 +170,11 @@ env:
   CARGO_TERM_COLOR: always
   # 钉精确版本：自托管 runner toolcache 已有 22.23.5，写 '22' 会触发 manifest 探测 + 冷缓存下载
   NODE_VERSION: '22.23.5'
+  # GitHub 托管 runner 没有预热的 toolcache，只能按 manifest 解析版本；
+  # 22.23.5 这种精确版本在镜像的 node 索引里不存在，setup-node 会直接
+  # 报 "Unable to find Node version '22.23.5'"。托管侧统一用大版本 '22'，
+  # 由 setup-node 解析到最新 22.x；自托管侧继续钉 22.23.5（toolcache 已有，免下载）。
+  NODE_VERSION_HOSTED: '22'
   PNPM_VERSION: '9'
   # Windows runner 默认 cp1252，prepare 脚本输出中文会触发 UnicodeEncodeError
   PYTHONIOENCODING: utf-8
@@ -209,6 +214,9 @@ jobs:
       i18n: ${{ steps.decide.outputs.i18n }}
       docs: ${{ steps.decide.outputs.docs }}
       ci: ${{ steps.decide.outputs.ci }}
+      # [K69] ops/** 是运维脚本（含以 root 运行的 runner 守卫），只并进 shellcheck，
+      # 不并进 ci：ci 会连带拉起 rust-smoke / cargo-check 一整串，得不偿失。
+      ops: ${{ steps.decide.outputs.ops }}
       permission: ${{ steps.decide.outputs.permission }}
       menu: ${{ steps.decide.outputs.menu }}
       api_audit: ${{ steps.decide.outputs.api_audit }}
@@ -292,6 +300,9 @@ jobs:
               - 'deploy/docker/**'
               # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
               - 'deny.toml'
+            # 运维脚本独立一类：只驱动 shellcheck（免检会漏掉以 root 跑的脚本）
+            ops:
+              - 'ops/**'
             migration:
               - 'svc/**/migrations/**'
               # database 下除迁移 SQL 外，归档清单/基线/种子也直接决定 Up-Down-Up
@@ -332,6 +343,7 @@ jobs:
             echo "api_audit=true" >> $GITHUB_OUTPUT
             echo "docs=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
+            echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
             echo "hrm=true" >> $GITHUB_OUTPUT
             echo "desktop=true" >> $GITHUB_OUTPUT
@@ -344,6 +356,7 @@ jobs:
             echo "i18n=true" >> $GITHUB_OUTPUT
             echo "permission=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
+            echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
             echo "menu=${{ steps.filter.outputs.menu }}" >> $GITHUB_OUTPUT
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
@@ -359,6 +372,7 @@ jobs:
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
             echo "ci=${{ steps.filter.outputs.ci }}" >> $GITHUB_OUTPUT
+            echo "ops=${{ steps.filter.outputs.ops }}" >> $GITHUB_OUTPUT
             echo "migration=${{ steps.filter.outputs.migration }}" >> $GITHUB_OUTPUT
             echo "hrm=${{ steps.filter.outputs.hrm }}" >> $GITHUB_OUTPUT
             echo "desktop=${{ steps.filter.outputs.desktop }}" >> $GITHUB_OUTPUT
@@ -533,12 +547,16 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   # [Gate SC] Shellcheck 回归防线（P1-1 清零 195→0 后固化）
   # 全量扫描所有 git 跟踪的 *.sh；任何告警/语法错误即 job 失败。
-  # 触发：scripts/** 或 deploy/docker/** 或 workflow 变更（ci filter 已覆盖）。
+  # 触发：scripts/** 或 deploy/docker/** 或 ops/** 或 workflow 变更（ci/ops filter 覆盖）。
+  # [K69 · 2026-12-13] 原先只认 ci filter，而 ci 不含 ops/**：#1645 改
+  # ops/runner/tool-perm-guard.sh（以 root 运行的 runner 权限守卫）时本 job 是
+  # skipping，脚本改动完全没过 shell 检查。ops 单独一个 filter/output，只并进本
+  # job，不并进 ci——否则一条 ops 改动会把 rust-smoke / cargo-check 一整串拉起来。
   # ──────────────────────────────────────────────────────────────────────────
   shellcheck:
     name: ShellCheck 回归防线
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true' || needs.changes.outputs.ops == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # 自建 lane（Ubuntu 24.04）apt 源正常；若回退 hosted 用 ubuntu-24.04，规避 26.04 预置源 403
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     steps:
@@ -1371,18 +1389,19 @@ jobs:
           APP_ENV: test
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
-          # 本步跑在「Initialize test schema」之前，库里还没有业务表；
-          # 名字带 _db_tests 的用例需要 schema，跑到必然 42P01，统一在这里排除，
-          # 它们由后面的 db-tests job（--features db-tests）覆盖。
-          FILTER='not test(/_db_tests/)'
+          # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
+          # （模块名统一以 `_db_tests` 结尾，如 prepayment_voucher_db_tests）都必须排除，
+          # 否则首条 INSERT 即 42P01（relation "public.core_tenants" does not exist）。
+          # 它们统一在后面的集成步骤（schema 已初始化）执行；`--no-run` 编译阶段不受影响。
+          DB_FILTER='not test(/_db_tests/)'
           if [ -n "$ARGS" ]; then
-            # PR 收窄：只跑受影响包（本 job 有 postgres/redis service，不受 "no database" 限制）
-            cargo nextest run $ARGS -E "$FILTER"
+            # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
+            cargo nextest run $ARGS -E "$DB_FILTER"
           else
-            # 全量路径保持原集合：旧写法 `--workspace -p crm -p qms` 依赖 cargo 的
-            # 兼容行为（-p 覆盖 --workspace），与收窄后的 ARGS 拼在一起会静默扩圈，
-            # 所以只在全量分支里保留它，避免顺手改掉 push 上的既有测试面。
-            cargo nextest run --workspace -p topems-crm -p topems-qms -E "$FILTER"
+            # 全量路径：`--workspace` 已选中整个 workspace，`-p` 不会收窄（实测
+            # `--workspace -p a` 会连 b 一起跑），旧注释“-p 覆盖 --workspace”有误，
+            # 故不再保留 `--workspace -p crm -p qms` 这种看似收窄、实则全量的写法。
+            cargo nextest run --workspace -E "$DB_FILTER"
           fi
 
       - name: Initialize test schema (baseline + forward)
@@ -1664,7 +1683,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -1827,7 +1846,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run page standardization audit
@@ -1883,7 +1902,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - uses: ./.github/actions/setup-rust
@@ -1967,7 +1986,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           # 本 job 只跑 node 脚本、run_install=false，pnpm store 不会被创建；
           # setup-node@v5 默认 package-manager-cache=true 会在 post 阶段校验该路径并失败。
           package-manager-cache: false
@@ -2165,7 +2184,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run Perm-Gate (report-json + fail-fast @ baseline thresholds)
@@ -2288,7 +2307,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run Menu-Gate (report-json + fail-fast @ baseline T1=0 T2=0 P1=0 R3=0)
@@ -2394,7 +2413,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run API Audit (P6 + P7, fail-fast @ baseline p6.red=0 p7.not_legal=0 p7.mismatch=0)
@@ -2530,7 +2549,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2608,7 +2627,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2779,7 +2798,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2882,7 +2901,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -3356,7 +3375,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           # setup-node v5 默认按锁文件自动缓存 pnpm store；本 job 用上传产物
           # 为主、依赖安装很短，缓存收益抵不上它带来的 post-job 路径校验失败
           # （`Path Validation Error: Path(s) ... for caching do(es) not exist`）。
@@ -3449,7 +3468,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: "Run 统一错误出口检查（--changed-only · 仅拦新增）"
@@ -3535,7 +3554,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Install pnpm
@@ -3611,7 +3630,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: "Run SQLx Cache Freshness Checker (D-track · warn mode · non-blocking)"

@@ -1,5 +1,23 @@
 # 立项：生产与空库重建链的授权差 994 条（2026-12-09）
 
+> **⚠️ 2026-12-11 结论作废（本文件保留为历史记录，数字不再引用）。**
+>
+> 「空库重放」这条对照路径已被实测证伪：把 1150 个迁移灌进空库有 **56 个失败**（`mes.qa_sampling_plans`
+> 不存在、`ehs.ck_qa_ehs_disease_cases_status_standard` 不存在、`core_dict_types` 语料断言等），
+> 因此本文件的「链条 3639 行 / 生产独有 996 / 994 / `tenant_admin` 564」全部失去分母，不要再引用。
+>
+> 仓库里唯一可跑的对照是「锚点快照 + 前向重放」（`scripts/migration/build-drift-gate-db.sh`）。
+> 2026-12-11 该锚点已从 `20261117235500` 前移到 `20261210170000` 并重建通过，权威读数：
+>
+> - `core_permissions` 1633（新数据快照 1636 − 已删的 3 条插件死码）、授权 4676 对、角色 29 个
+> - `fn_tenant_admin_default_codes()` 1566，`tenant_admin` 实持 1566，**应授未授 0 / 超授 0**
+> - 「975 对历史债」的立项对象不再存在；`tenant_admin` 的差集口径由
+>   `docs/database/tenant-admin-default-codes-rule-2026-12-09.md` 唯一定义
+>
+> 另：旧锚点失真（26 个迁移在快照之后以更小版本号补跑）已由
+> `scripts/ci/check-baseline-integrity.mjs` 的锚点自洽检查与 `scripts/baseline/check-anchor-integrity.py` 双重把关。
+> 经过与取证见 `TOPEMS 基线快照 2026-12-09` 文档 2026-12-11 各节。
+
 > 与「RLS 注入差 438 条」是两回事，**不与 438 混算**。438 是同一链条下注入/不注入的对照差；
 > 本文件讨论的是「生产库 vs 链条（带注入）」的集合差，基准不同、修法不同。
 

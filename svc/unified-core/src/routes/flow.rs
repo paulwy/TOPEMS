@@ -97,6 +97,10 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             "/form-instances/{id}/history",
             get(modules::flow::form_instance::instance_history),
         )
+        .route(
+            "/form-instances/{id}/export",
+            get(modules::flow::form_instance::export_instance),
+        )
         // 表单定义（form-definitions）：前端 form.ts 的 19 个调用
         .route(
             "/form-definitions",

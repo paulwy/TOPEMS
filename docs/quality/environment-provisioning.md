@@ -693,3 +693,56 @@ HEAD」，不是策略或约束缺失。17/23 两库皆 PASS（锚点库 1072 �
   `scm.supplier_delivery_appointments.delivery_method='公路运输'`）会在
   `20261208480000` 的数据守卫处中止前向重放，这类库不能靠 apply-forward 追平，
   只能整库重建。
+
+## 9. Windows / WSL 本机供给实测（2026-12-14）
+
+一次真实重建的完整记录：Windows WS04 + WSL2 Ubuntu，PostgreSQL 18 原生安装，`127.0.0.1:5432`。
+
+```bash
+bash scripts/db/provision-env.sh --env dev \
+  --dsn "postgres://<临时超管>:<pw>@127.0.0.1:5432/topems_dev"
+```
+
+终态：表 **1496**（基线 1345 + 前向净变更 151）、账本 **1162**（730 + 432）、
+`max(version)=20261213114426`、参考数据 10 表 4740 行、`topems_app` 授权并连接自检通过。
+全流程约 13 分钟。
+
+### 9.1 三个 Windows 专有坑（已修/已规避）
+
+1. **CRLF 破坏基线 sha256 断言**。Git for Windows 系统级 `core.autocrlf=true` 会把
+   `database/baseline/*.sql` 检出成 CRLF，`prod_ledger_*.sql` 的 sha256 与
+   `baseline_*.json` 记录不符，脚本在第一步就 fail-closed
+   （`基线 ledger sha256 不匹配`）。修复：`.gitattributes` 增加
+   `*.sql text eol=lf` 与 `database/baseline/** -text`；已克隆的树需
+   `git config core.autocrlf false` 后重新 checkout 该目录。注意 `.gz` 绝不能被
+   文本规则命中，否则基线包直接被改坏。
+
+2. **`vector` 扩展 `trusted=false`**。`bootstrap_schemas.sql` 里 `CREATE EXTENSION vector`
+   必须超级用户，同时它要 `SET ROLE topems_owner`，所以连接账号还须能切到该角色。
+   本机 `postgres` 只能 peer（socket）登录，做法是临时建 `LOGIN SUPERUSER` 跑供给，完成后：
+   `ALTER DATABASE … OWNER TO topems_owner` → `REASSIGN OWNED BY <临时角色> TO topems_owner`
+   → `DROP OWNED BY <临时角色>` → `DROP ROLE`；随后以 `topems_owner` 身份重跑
+   `scripts/db/grant-topems-app.sql`，把默认权限登记到永久属主上。
+   **否则默认权限挂在临时角色名下，角色一删，新增表就不再自动授权。**
+
+3. **运行角色自检缺口令会挂死**（脚本缺陷，已修）。原逻辑只在 `.env` 的 DSN 指向同名库时复用它；
+   `--env dev` 的目标是 `topems_dev`，匹配失败后回落到 `psql -U topems_app` 的无口令连接，
+   在需要 scram 口令的机器上停到交互式口令提示，进程无限阻塞（实测挂 20 分钟零输出）。
+   修复：账号相同时复用 `.env` 凭据并只改写库名；回落分支加 `-w`，缺凭据立即失败而不是挂住。
+
+### 9.2 供给后必查
+
+```sql
+-- 属主应收敛到 topems_owner（扩展相关对象可能仍在 postgres 名下，属正常）
+select pg_get_userbyid(datdba) from pg_database where datname = 'topems_dev';
+select distinct pg_get_userbyid(relowner) from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+ where n.nspname not in ('pg_catalog','information_schema');
+```
+
+判定运行角色能否写入，**不能**用 `insert … where false`，也不能在空上下文里直接 insert：
+RLS 的 `WITH CHECK` 要求 `app.rls_system='on'` 或 `tenant_id = app.tenant_id`，
+空上下文一律报 `new row violates row-level security policy`，看起来像没权限，其实是被策略拦。
+应显式 `select set_config('app.rls_system','on',true)` 后再试。
+同理，以 `topems_app` 查 `core_tenants` 得 0 行不代表表里没数据（RLS 过滤所致），
+核对数据量要用超级用户口径。
