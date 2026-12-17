@@ -1323,13 +1323,7 @@ jobs:
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
         run: ./scripts/dev/sqlx-prepare.sh --check
 
-      - name: Quick check (quality gate, SQLX_OFFLINE=true)
-        # CI 默认完全离线：只用仓库中的 .sqlx/，不需要临时起 DB 做宏检查
-        # 这样即便后续 PostgreSQL/Redis 服务延迟，也不会阻断前期质量门禁
-        env:
-          SQLX_OFFLINE: "true"
-        run: cargo check --workspace
-
+      # [2026-12-17] 原「Quick check」里的 cargo check --workspace 已移除：与 Gate L（cargo-check job，--workspace --all-targets -D warnings）重复，且本 job needs 已保证其先成功；实测该步独占 80+ 分钟（run 49921205896 attempt4 @ ws04-05），check 产物与 nextest 的 build 产物不共用。
       - name: Resolve affected crates (PR only)
         # [K36] PR 只跑受影响包 + 反向依赖闭包；`cargo check --workspace` 仍是全局兜底，
         # 跨 crate 破坏不会漏到 main。脚本回落逻辑见 scripts/ci/rust-affected.mjs。
