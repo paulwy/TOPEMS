@@ -1370,9 +1370,19 @@ jobs:
           cache-prefix: "rust-test-nightly-2026-07-01"
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@v2
-        with:
-          tool: nextest
+        shell: bash
+        run: |
+          set -o pipefail
+          BIN_DIR="${CARGO_HOME:-$HOME/.cargo}/bin"
+          if [ -x "$BIN_DIR/cargo-nextest" ]; then
+            echo "$BIN_DIR" >> "$GITHUB_PATH"
+            echo "cargo-nextest already installed, skip download: $("$BIN_DIR/cargo-nextest" --version)"
+            exit 0
+          fi
+          echo "cargo-nextest not found locally, downloading from get.nexte.st"
+          mkdir -p "$BIN_DIR"
+          curl -LsSf --retry 3 --connect-timeout 15 --max-time 300 https://get.nexte.st/latest/linux | tar zxf - -C "$BIN_DIR"
+          "$BIN_DIR/cargo-nextest" --version
 
       - name: Cache nextest
         uses: actions/cache@v5
