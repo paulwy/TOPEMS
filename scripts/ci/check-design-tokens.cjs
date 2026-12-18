@@ -57,6 +57,7 @@ const IGNORED_PATH_PARTS = [
   '/theme/theme.',
   // token 定义文件本身（误报）：它们是 token 源，不是使用方
   '/theme/redesign-tokens.',
+  '/theme/semantic-surfaces.css',
   '/theme/redesign-global.',
   '/theme/generated-tokens.',
   'packages/shared-components/src/theme/',
