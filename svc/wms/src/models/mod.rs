@@ -40,7 +40,7 @@ pub use order_item::{
 pub use outbound_order::{CreateOutboundOrderRequest, OutboundOrder, UpdateOutboundOrderRequest};
 pub use serial_number::{
     CreateSerialNumberRequest, SerialNumber, SerialNumberQueryParams, SerialNumberStatistics,
-    UpdateSerialNumberRequest,
+    TransferLocationRequest, UpdateSerialNumberRequest,
 };
 pub use stock_take::{
     CreateStockTakeItemRequest, CreateStockTakeRequest, StockTake, StockTakeItem,
