@@ -326,3 +326,60 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 | `ws10` | `192.168.130.4` | pc | 非 admin 用户，密钥 `~/Documents/ws09_for_mac` |
 
 运维脚本与文档一律用 `~/.ssh/config` 里的主机别名（如 `RUNNER_SSH_HOST=ws04`），不要写死 IP；别名的 `HostName` 已更新，旧 IP 以注释保留在配置中。2026-12-11/14 的历史方案文档（`Runner优化方案-*.md`、`WS04-compact-runbook-*.md`）里的 110 地址只代表当时拓扑，不再作为现行连接信息。
+
+## 十一、多 lane 复用一台机：rustc 内存超订会伪装成 SIGSEGV / ICE
+
+**形态**：`Gate L · cargo check --workspace --all-targets` 在自建宿主上突然红成一片，
+日志里同时出现：
+
+```
+error: rustc interrupted by SIGSEGV, printing backtrace
+   4: std[...]::alloc::rust_oom::{closure#0}
+error: internal compiler error: .../rustc_hir_analysis/src/collect/generics_of.rs:217:14:
+       generics_of: unexpected node kind Crate(...)
+```
+
+单条 job 里 20 次 SIGSEGV（job `152334057263`，2026-12-15T08:25Z）。同一时刻同机的
+前端 job 报 `The operation was canceled`——看起来是两件事，其实是同一件事。
+
+**判据**：不要读代码，先算账。
+
+| 宿主 | 核 | 内存 | lane | 每 lane 可支配 | cargo 默认并行 |
+| --- | --- | --- | --- | --- | --- |
+| ws10 | 24 | 82G | 16 | 1.5 核 / 5G | **24 rustc** |
+| ws03 / ws07 | 24 | 48G | 4 | 6 核 / 12G | **24 rustc** |
+
+cargo 只认 `nproc`，不认同机还有几条 lane。ws10 上就是 16 × 24 = 384 个 rustc 抢 24 个核；
+大 crate（`topems_erp`，单 crate 5 万+ item）一个 rustc 峰值 2–3G，抢不到就由分配器
+`rust_oom` 直接 abort，而 abort 的信号在 rustc 里统一打成 `SIGSEGV`。
+ICE 里那条 `generics_of: unexpected node kind Crate(...)` 是同一根因的次生现象
+（编译单元在内存里被截断/复用），不是 rustc 自身的 bug，换台机器立刻复现不了。
+
+**修法**（`.github/actions/setup-rust`，仅 self-hosted，机器与 lane 数自动探测）：
+
+```
+lanes       = /opt/gh/runner-*/ 里存在 .runner 的目录数（缺省 1）
+cores_per   = ceil(nproc / lanes)
+ram_jobs    = floor((MemTotal / lanes) / 3G)     # 每 rustc 预留 3G
+CARGO_BUILD_JOBS      = clamp(min(cores_per, ram_jobs), 1, nproc)
+NEXTEST_TEST_THREADS  = RUST_TEST_THREADS = CARGO_BUILD_JOBS * 2
+CARGO_INCREMENTAL     = 0                        # 增量目录同时吃内存与磁盘，CI 里没收益
+```
+
+实测折算（2026-12-18 在宿主上真跑该脚本）：ws10 → `-j1`（每 lane 只有 5G，`-j2` 就可能 6G+），
+ws03/ws07 → `-j3`（47G / 4 lane = 11G，11 / 3 = 3），
+GitHub 托管 runner 不受影响（`runner.environment != 'self-hosted'` 直接跳过）。
+workflow 若显式设了 `CARGO_BUILD_JOBS`，本步骤不覆盖。
+
+**为什么不是「加内存」**：48G 加到 96G 只把爆点推后一倍，lane 数一涨又会撞上；
+且这个池子的机器是复用的办公机，加内存不是可执行项。按 lane 折算并行度是一次性、
+可移植的修法，与机器的核数/内存/lane 数解耦。
+
+**排查入口**（怀疑再次内存打爆时）：
+
+```bash
+pgrep -af 'bin/Runner.Listener run' | wc -l      # 本机 lane 数
+free -g; nproc
+grep -c SIGSEGV "$JOB_LOG"                        # >0 且同机多 job 同时红 → 先算账
+journalctl -k | grep -i 'oom\|killed process'     # 内核 OOM killer 记录（可能为空）
+```
