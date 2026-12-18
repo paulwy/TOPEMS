@@ -23,6 +23,7 @@ import {
   Button,
   Alert,
   Chip,
+  useTheme,
 } from '@mui/material';
 import i18n from '@/i18n';
 import { styled } from '@mui/material/styles';
@@ -124,7 +125,7 @@ const loadImage = (src: string): Promise<HTMLImageElement> =>
  */
 const cropToBlob = async (
   src: string,
-  options: { rotation: number; zoom: number; aspect: number }
+  options: { rotation: number; zoom: number; aspect: number; backgroundColor: string }
 ): Promise<Blob> => {
   const img = await loadImage(src);
   const naturalW = img.naturalWidth || img.width;
@@ -159,8 +160,9 @@ const cropToBlob = async (
 
   const isPng = /^image\/png/i.test(src) || src.startsWith('blob:');
   if (!isPng) {
-    // JPEG 无透明通道，先铺白底，否则透明区域会变黑
-    ctx.fillStyle = '#ffffff';
+    // JPEG 无透明通道，先铺不透明底色，否则透明区域会变黑。
+    // 底色由调用方按主题传入（theme.palette.common.white），不走硬编码色值。
+    ctx.fillStyle = options.backgroundColor;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
@@ -269,6 +271,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
   uploadOptions,
   uploadFile,
 }) => {
+  const theme = useTheme();
   const [images, setImages] = useState<ImageFile[]>(() =>
     value.map((url, index) => ({
       id: `existing-${index}`,
@@ -530,6 +533,7 @@ const ImageUpload: React.FC<ImageUploadProps> = ({
         rotation: cropRotation,
         zoom: cropZoom,
         aspect: cropAspect,
+        backgroundColor: theme.palette.common.white,
       });
       const extension = blob.type === 'image/png' ? 'png' : 'jpg';
       const file = new File([blob], `cropped-${Date.now()}.${extension}`, { type: blob.type });
