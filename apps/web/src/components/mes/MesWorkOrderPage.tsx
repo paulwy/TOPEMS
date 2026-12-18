@@ -37,12 +37,18 @@ import {
 import type { DataTableColumn, Toast, UploadFile, DateRange } from '@/components/ui';
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
 import { mesApi } from '@/api/mes';
-import type { WorkOrder as ApiWorkOrder, CreateWorkOrderRequest } from '@/api/mes/types';
+import type {
+  WorkOrder as ApiWorkOrder,
+  CreateWorkOrderRequest,
+  UpdateWorkOrderRequest,
+} from '@/api/mes/types';
 import { uploadAndResolveUrl } from '@/api/file';
 import { getErrorMessage } from '@/utils/errors';
 import {
   FIELD_LABEL_KEY,
   buildCreateWorkOrderPayload,
+  buildUpdateWorkOrderPayload,
+  editFormFromWorkOrder,
   emptyWorkOrderCreateForm,
   suggestWorkOrderNo,
   type WorkOrderCreateForm,
@@ -91,6 +97,13 @@ interface WorkOrder {
   actual_end?: string;
   remark?: string;
 }
+
+/**
+ * 可编辑状态，与后端 `svc/mes/src/modules/work_order_status.rs` 的
+ * `WorkOrderStatus::EDITABLE = ["pending", "in_progress", "paused"]` 同源；
+ * 已完工/已取消由后端 409 拦，前端先禁用避免点了才报错。
+ */
+const WORK_ORDER_EDITABLE_STATUS: WorkOrder['status'][] = ['pending', 'in_progress', 'paused'];
 
 const statusConfig = {
   pending: {
@@ -175,6 +188,9 @@ const MesWorkOrderPage: React.FC = () => {
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<WorkOrder | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  // null=新建；非 null=编辑该工单（同一弹窗双模式，避免两套字段各写一遍）
+  const [editingOrder, setEditingOrder] = useState<WorkOrder | null>(null);
+  const [openEditLoading, setOpenEditLoading] = useState(false);
   const [createForm, setCreateForm] = useState<WorkOrderCreateForm>(emptyWorkOrderCreateForm);
   const [createError, setCreateError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -346,16 +362,57 @@ const MesWorkOrderPage: React.FC = () => {
     },
   });
 
+  // 编辑保存：后端 PUT /work-orders/{id} 只允许 pending/in_progress/paused
+  // （`WorkOrderStatus::EDITABLE`），非可编辑态后端回 409「工单已完工或已取消」。
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: UpdateWorkOrderRequest }) => {
+      const response = await mesApi.workOrders.update(id, payload);
+      if (!response.success || !response.data) {
+        throw new Error(response.message || t('mes.work_order_page.toast_update_failed'));
+      }
+      return response.data;
+    },
+  });
+
+  const saving = createMutation.isPending || updateMutation.isPending;
+
   const openCreateModal = () => {
+    setEditingOrder(null);
     setCreateForm({ ...emptyWorkOrderCreateForm(), workOrderNo: suggestWorkOrderNo() });
     setAttachments([]);
     setCreateError(null);
     setCreateModalOpen(true);
   };
 
+  /**
+   * 打开编辑：先 `GET /work-orders/{id}` 取详情再回填。
+   * 列表项是投影后的展示模型（缺 process/team 等原始 id），直接拿它回填会把
+   * 未展示字段写空；详情是同一 handler 的 `row_to_work_order` 全量行。
+   */
+  const openEditModal = async (order: WorkOrder) => {
+    setOpenEditLoading(true);
+    try {
+      const response = await mesApi.workOrders.get(order.id);
+      if (!response.success || !response.data) {
+        pushToast('error', response.message || t('mes.work_order_page.toast_edit_load_failed'));
+        return;
+      }
+      setEditingOrder(order);
+      setCreateForm(editFormFromWorkOrder(response.data));
+      setAttachments([]);
+      setCreateError(null);
+      setCreateModalOpen(true);
+    } catch (err) {
+      pushToast('error', getErrorMessage(err));
+    } finally {
+      setOpenEditLoading(false);
+    }
+  };
+
   const closeCreateModal = () => {
-    if (createMutation.isPending) return;
+    if (saving) return;
     setCreateModalOpen(false);
+    setEditingOrder(null);
     setCreateError(null);
   };
 
@@ -402,6 +459,34 @@ const MesWorkOrderPage: React.FC = () => {
     } catch (err) {
       setCreateError(getErrorMessage(err));
     }
+  };
+
+  const handleSaveWorkOrder = async () => {
+    if (editingOrder) {
+      const built = buildUpdateWorkOrderPayload(createForm);
+      if (!built.ok) {
+        setCreateError(
+          t('mes.work_order_page.validation_required', {
+            fields: built.missing.map((field) => t(FIELD_LABEL_KEY[field])).join('、'),
+          })
+        );
+        return;
+      }
+      setCreateError(null);
+      try {
+        await updateMutation.mutateAsync({ id: editingOrder.id, payload: built.payload });
+        queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+        pushToast('success', t('mes.work_order_page.toast_updated'));
+        setCreateModalOpen(false);
+        setEditingOrder(null);
+        setCreateForm(emptyWorkOrderCreateForm());
+      } catch (err) {
+        // 唯一冲突（409「工单号已存在」）等原样留在弹窗里展示，不关窗丢用户输入
+        setCreateError(getErrorMessage(err));
+      }
+      return;
+    }
+    await handleCreateWorkOrder();
   };
 
   // 记录每页起点游标：满页且后端给了 next_cursor，才把下一页起点写入栈；末页截断后续缓存
@@ -613,7 +698,13 @@ const MesWorkOrderPage: React.FC = () => {
             size='sm'
             variant='ghost'
             leftIcon={<Edit2 size={14} />}
-            onClick={() => pushToast('info', t('mes.work_order_page.toast_editing_soon'))}
+            disabled={!WORK_ORDER_EDITABLE_STATUS.includes(row.status) || openEditLoading}
+            title={
+              WORK_ORDER_EDITABLE_STATUS.includes(row.status)
+                ? undefined
+                : t('mes.work_order_page.edit_disabled_finished')
+            }
+            onClick={() => void openEditModal(row)}
           >
             {t('mes.work_order_page.action_edit')}
           </Button>
@@ -956,29 +1047,35 @@ const MesWorkOrderPage: React.FC = () => {
         )}
       </Drawer>
 
-      {/* 新建工单弹窗 */}
+      {/* 新建/编辑工单弹窗（同一套字段，编辑模式隐藏附件区） */}
       <Modal
         open={createModalOpen}
         onClose={closeCreateModal}
-        title={t('mes.work_order_page.btn_new')}
+        title={t(
+          editingOrder ? 'mes.work_order_page.modal_edit_title' : 'mes.work_order_page.btn_new'
+        )}
         size='lg'
         footer={
           <>
             <Button
               variant='ghost'
               onClick={closeCreateModal}
-              disabled={createMutation.isPending}
+              disabled={saving}
             >
               {t('mes.work_order_page.btn_cancel')}
             </Button>
             <Button
               variant='primary'
-              onClick={handleCreateWorkOrder}
-              disabled={createMutation.isPending}
+              onClick={() => void handleSaveWorkOrder()}
+              disabled={saving}
             >
-              {createMutation.isPending
-                ? t('mes.work_order_page.btn_creating')
-                : t('mes.work_order_page.btn_create_order')}
+              {saving
+                ? t('mes.work_order_page.btn_saving')
+                : t(
+                    editingOrder
+                      ? 'mes.work_order_page.btn_save_edit'
+                      : 'mes.work_order_page.btn_create_order'
+                  )}
             </Button>
           </>
         }
@@ -1099,6 +1196,36 @@ const MesWorkOrderPage: React.FC = () => {
                 ]}
               />
             </div>
+            <div>
+              <label
+                htmlFor='wo-planned-start'
+                style={styles.fieldLabel}
+              >
+                {t('mes.work_order_page.planned_start')}
+              </label>
+              <Input
+                id='wo-planned-start'
+                type='datetime-local'
+                value={createForm.plannedStart}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, plannedStart: e.target.value }))
+                }
+              />
+            </div>
+            <div>
+              <label
+                htmlFor='wo-planned-end'
+                style={styles.fieldLabel}
+              >
+                {t('mes.work_order_page.planned_end')}
+              </label>
+              <Input
+                id='wo-planned-end'
+                type='datetime-local'
+                value={createForm.plannedEnd}
+                onChange={(e) => setCreateForm((prev) => ({ ...prev, plannedEnd: e.target.value }))}
+              />
+            </div>
           </div>
           <div>
             <label
@@ -1116,24 +1243,28 @@ const MesWorkOrderPage: React.FC = () => {
               className={css.il34}
             />
           </div>
-          <div>
-            <label
-              htmlFor='field-1'
-              style={styles.fieldLabel}
-            >
-              {t('mes.work_order_page.attachments')}
-            </label>
-            <FileUpload
-              id='field-1'
-              value={attachments}
-              onChange={setAttachments}
-              multiple
-              maxSize={20}
-              accept='.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.dwg,.zip'
-              hint={t('mes.work_order_page.attachment_hint')}
-              deferredUpload
-            />
-          </div>
+          {/* 附件走文件服务按 mes_work_order/{id} 挂载：只有新建时才有目标 id；
+              编辑不在这里删改附件，避免出现第二套附件管理入口 */}
+          {!editingOrder && (
+            <div>
+              <label
+                htmlFor='field-1'
+                style={styles.fieldLabel}
+              >
+                {t('mes.work_order_page.attachments')}
+              </label>
+              <FileUpload
+                id='field-1'
+                value={attachments}
+                onChange={setAttachments}
+                multiple
+                maxSize={20}
+                accept='.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.dwg,.zip'
+                hint={t('mes.work_order_page.attachment_hint')}
+                deferredUpload
+              />
+            </div>
+          )}
           {createError && (
             <div
               role='alert'
