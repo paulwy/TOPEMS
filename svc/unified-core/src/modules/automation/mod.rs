@@ -253,7 +253,8 @@ pub async fn list_rules(
 
     let total = sqlx::query_scalar::<_, i64>(
         r#"SELECT COUNT(*) FROM public.automation_rules
-           WHERE ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
+           WHERE deleted_at IS NULL
+             AND ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
              AND ($2::text IS NULL OR status = $2)"#,
     )
     .bind(&search)
@@ -270,7 +271,8 @@ pub async fn list_rules(
 
     let items = sqlx::query_as::<_, AutomationRule>(
         r#"SELECT * FROM public.automation_rules
-           WHERE ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
+           WHERE deleted_at IS NULL
+             AND ($1 = '' OR name ILIKE '%' || $1 || '%' OR code ILIKE '%' || $1 || '%')
              AND ($2::text IS NULL OR status = $2)
            ORDER BY created_at DESC LIMIT $3 OFFSET $4"#,
     )
@@ -321,11 +323,12 @@ pub async fn get_rule(
         }
     };
 
-    let rule: Result<AutomationRule, _> =
-        sqlx::query_as("SELECT * FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_one(&mut scope)
-            .await;
+    let rule: Result<AutomationRule, _> = sqlx::query_as(
+        "SELECT * FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_one(&mut scope)
+    .await;
 
     match rule {
         Ok(v) => ApiResponse::success(v, "查询成功"),
@@ -367,11 +370,12 @@ pub async fn get_rule_by_code(
         }
     };
 
-    let rule: Result<AutomationRule, _> =
-        sqlx::query_as("SELECT * FROM public.automation_rules WHERE code = $1")
-            .bind(&code)
-            .fetch_one(&mut scope)
-            .await;
+    let rule: Result<AutomationRule, _> = sqlx::query_as(
+        "SELECT * FROM public.automation_rules WHERE code = $1 AND deleted_at IS NULL",
+    )
+    .bind(&code)
+    .fetch_one(&mut scope)
+    .await;
 
     match rule {
         Ok(v) => ApiResponse::success(v, "查询成功"),
@@ -480,19 +484,20 @@ pub async fn update_rule(
             ));
         }
     };
-    let exists =
-        match sqlx::query_scalar::<_, i32>("SELECT 1 FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut rls_scope)
-            .await
-        {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(e) => {
-                tracing::error!("查询规则失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal("更新规则失败".to_string()));
-            }
-        };
+    let exists = match sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut rls_scope)
+    .await
+    {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!("查询规则失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("更新规则失败".to_string()));
+        }
+    };
     if !exists {
         return ApiResponse::from(TopemsError::ResourceNotFound("规则不存在".to_string()));
     }
@@ -508,7 +513,7 @@ pub async fn update_rule(
               canvas = COALESCE($8, canvas),
               status = COALESCE($9, status),
               updated_at = NOW()
-           WHERE id = $1 RETURNING *"#,
+           WHERE id = $1 AND deleted_at IS NULL RETURNING *"#,
     )
     .bind(id)
     .bind(&payload.name)
@@ -559,29 +564,36 @@ pub async fn delete_rule(
             ));
         }
     };
-    let exists =
-        match sqlx::query_scalar::<_, i32>("SELECT 1 FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut rls_scope)
-            .await
-        {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(e) => {
-                tracing::error!("查询规则失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal("删除规则失败".to_string()));
-            }
-        };
+    let exists = match sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut rls_scope)
+    .await
+    {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!("查询规则失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("删除规则失败".to_string()));
+        }
+    };
     if !exists {
         return ApiResponse::from(TopemsError::ResourceNotFound("规则不存在".to_string()));
     }
 
-    let result = sqlx::query("DELETE FROM public.automation_rules WHERE id = $1")
-        .bind(id)
-        .execute(&mut rls_scope)
-        .await;
+    // 软删：automation_runs 仍以 rule_id 关联历史运行记录，硬删会让「这条自动化跑过什么」永久断链。
+    // 全平台其余模块（crm/wms/finance/pdm…）删除也都是 UPDATE deleted_at，此处与之对齐。
+    let result = sqlx::query(
+        "UPDATE public.automation_rules SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .execute(&mut rls_scope)
+    .await;
 
     match result {
+        // 存在性检查已在上面按 `deleted_at IS NULL` 做过；并发删除到 0 行按幂等处理（重复删除仍回成功），
+        // 避免「先写后报错」——请求事务里已经写过再来非 2xx 会让调用方以为失败而重试。
         Ok(_) => ApiResponse::success(serde_json::json!({"success": true}), "删除成功"),
         Err(e) => {
             tracing::error!("删除规则失败: {}", e);
@@ -647,25 +659,26 @@ async fn set_rule_status(
             ));
         }
     };
-    let exists =
-        match sqlx::query_scalar::<_, i32>("SELECT 1 FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut rls_scope)
-            .await
-        {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(e) => {
-                tracing::error!("查询规则失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal(err_msg.to_string()));
-            }
-        };
+    let exists = match sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut rls_scope)
+    .await
+    {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!("查询规则失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(err_msg.to_string()));
+        }
+    };
     if !exists {
         return ApiResponse::from(TopemsError::ResourceNotFound("规则不存在".to_string()));
     }
 
     let rule: Result<AutomationRule, _> = sqlx::query_as(
-        "UPDATE public.automation_rules SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *",
+        "UPDATE public.automation_rules SET status = $2, updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL RETURNING *",
     )
     .bind(id)
     .bind(status)
@@ -709,19 +722,20 @@ pub async fn duplicate_rule(
             ));
         }
     };
-    let exists =
-        match sqlx::query_scalar::<_, i32>("SELECT 1 FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_optional(&mut rls_scope)
-            .await
-        {
-            Ok(Some(_)) => true,
-            Ok(None) => false,
-            Err(e) => {
-                tracing::error!("查询规则失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal("复制规则失败".to_string()));
-            }
-        };
+    let exists = match sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_optional(&mut rls_scope)
+    .await
+    {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            tracing::error!("查询规则失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("复制规则失败".to_string()));
+        }
+    };
     if !exists {
         return ApiResponse::from(TopemsError::ResourceNotFound("规则不存在".to_string()));
     }
@@ -730,7 +744,7 @@ pub async fn duplicate_rule(
         r#"INSERT INTO public.automation_rules (name, code, description, trigger, action, on_success, on_error, canvas, status)
            SELECT name || ' (副本)', code || '_copy_' || substr(gen_random_uuid()::text, 1, 8),
                   description, trigger, action, on_success, on_error, canvas, 'draft'
-           FROM public.automation_rules WHERE id = $1 RETURNING *"#,
+           FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL RETURNING *"#,
     )
     .bind(id)
     .fetch_one(&mut rls_scope)
@@ -775,11 +789,12 @@ pub async fn trigger_rule(
         }
     };
 
-    let rule: Result<AutomationRule, _> =
-        sqlx::query_as("SELECT * FROM public.automation_rules WHERE id = $1")
-            .bind(id)
-            .fetch_one(&mut rls_scope)
-            .await;
+    let rule: Result<AutomationRule, _> = sqlx::query_as(
+        "SELECT * FROM public.automation_rules WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .fetch_one(&mut rls_scope)
+    .await;
 
     let rule = match rule {
         Ok(v) => v,
@@ -808,7 +823,7 @@ pub async fn trigger_rule(
     match run {
         Ok((run_id,)) => {
             if let Err(e) = sqlx::query(
-                "UPDATE public.automation_rules SET run_count = run_count + 1, last_run_at = NOW() WHERE id = $1",
+                "UPDATE public.automation_rules SET run_count = run_count + 1, last_run_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
             )
             .bind(id)
             .execute(&mut rls_scope)
@@ -1142,6 +1157,30 @@ pub async fn get_run_steps(
     }
 }
 
+const DEFAULT_LOG_PAGE_SIZE: i64 = 200;
+const MAX_LOG_PAGE_SIZE: i64 = 1000;
+
+/// 整段日志文本按行分页。
+///
+/// 运行日志在库里是单个 `logs` 文本字段，没有「日志条目」表；此前 handler 把整段
+/// 一次性返回（并恒称 `truncated: false`），长任务日志会把响应撑到几 MB。
+fn paginate_lines(text: &str, page: i64, page_size: i64) -> (Vec<String>, usize, bool) {
+    let all: Vec<&str> = text.lines().collect();
+    let total = all.len();
+    let page = page.max(1);
+    let page_size = page_size.clamp(1, MAX_LOG_PAGE_SIZE);
+    let start = usize::try_from((page - 1).saturating_mul(page_size)).unwrap_or(usize::MAX);
+    let take = usize::try_from(page_size).unwrap_or(usize::MAX);
+    let lines: Vec<String> = all
+        .iter()
+        .skip(start)
+        .take(take)
+        .map(|l| (*l).to_string())
+        .collect();
+    let truncated = start.saturating_add(lines.len()) < total;
+    (lines, total, truncated)
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["system:automation:read"])),
@@ -1156,7 +1195,7 @@ pub async fn get_run_logs(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-    Query(_params): Query<RunLogQueryParams>,
+    Query(params): Query<RunLogQueryParams>,
 ) -> ApiResponse<Value> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1177,16 +1216,35 @@ pub async fn get_run_logs(
             .fetch_one(&mut rls_scope)
             .await;
 
+    let page = params.page.unwrap_or(1).max(1);
+    let page_size = params
+        .page_size
+        .or(params.page_size_alt)
+        .unwrap_or(DEFAULT_LOG_PAGE_SIZE)
+        .clamp(1, MAX_LOG_PAGE_SIZE);
+
     match logs {
         Ok(Some(l)) => {
-            let lines: Vec<&str> = l.lines().collect();
+            let (lines, total, truncated) = paginate_lines(&l, page, page_size);
             ApiResponse::success(
-                serde_json::json!({"lines": lines, "total": lines.len(), "truncated": false}),
+                serde_json::json!({
+                    "lines": lines,
+                    "total": total,
+                    "truncated": truncated,
+                    "page": page,
+                    "page_size": page_size
+                }),
                 "查询成功",
             )
         }
         Ok(None) => ApiResponse::success(
-            serde_json::json!({"lines": [], "total": 0, "truncated": false}),
+            serde_json::json!({
+                "lines": [],
+                "total": 0,
+                "truncated": false,
+                "page": page,
+                "page_size": page_size
+            }),
             "查询成功",
         ),
         Err(e) => {
@@ -1792,11 +1850,11 @@ pub async fn get_dashboard_stats(
     }
 
     let total_rules = count!(
-        "SELECT COUNT(*) FROM public.automation_rules",
+        "SELECT COUNT(*) FROM public.automation_rules WHERE deleted_at IS NULL",
         "统计规则总数"
     );
     let enabled_rules = count!(
-        "SELECT COUNT(*) FROM public.automation_rules WHERE status = 'enabled'",
+        "SELECT COUNT(*) FROM public.automation_rules WHERE deleted_at IS NULL AND status = 'enabled'",
         "统计启用规则"
     );
     let total_runs = count!(
@@ -1983,7 +2041,7 @@ pub async fn get_designer_canvas(
     };
 
     let canvas: Result<Option<Value>, _> = sqlx::query_scalar(
-        "SELECT canvas FROM public.automation_rules WHERE id::text = $1 OR code = $1",
+        "SELECT canvas FROM public.automation_rules WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .fetch_one(&mut rls_scope)
@@ -2036,7 +2094,7 @@ pub async fn save_designer_canvas(
     };
 
     let exists = match sqlx::query_scalar::<_, i32>(
-        "SELECT 1 FROM public.automation_rules WHERE id::text = $1 OR code = $1",
+        "SELECT 1 FROM public.automation_rules WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .fetch_optional(&mut rls_scope)
@@ -2054,7 +2112,7 @@ pub async fn save_designer_canvas(
     }
 
     match sqlx::query(
-        "UPDATE public.automation_rules SET canvas = $2, updated_at = NOW() WHERE id::text = $1 OR code = $1",
+        "UPDATE public.automation_rules SET canvas = $2, updated_at = NOW() WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .bind(&payload.canvas)
@@ -2117,7 +2175,7 @@ pub async fn sync_to_rule(
     };
 
     let exists = match sqlx::query_scalar::<_, i32>(
-        "SELECT 1 FROM public.automation_rules WHERE id::text = $1 OR code = $1",
+        "SELECT 1 FROM public.automation_rules WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .fetch_optional(&mut rls_scope)
@@ -2135,7 +2193,7 @@ pub async fn sync_to_rule(
     }
 
     match sqlx::query(
-        "UPDATE public.automation_rules SET updated_at = NOW() WHERE id::text = $1 OR code = $1",
+        "UPDATE public.automation_rules SET updated_at = NOW() WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .execute(&mut rls_scope)
@@ -2182,7 +2240,7 @@ pub async fn sync_from_rule(
     };
 
     let canvas: Result<Option<Value>, _> = sqlx::query_scalar(
-        "SELECT canvas FROM public.automation_rules WHERE id::text = $1 OR code = $1",
+        "SELECT canvas FROM public.automation_rules WHERE deleted_at IS NULL AND (id::text = $1 OR code = $1)",
     )
     .bind(&rule_id)
     .fetch_one(&mut rls_scope)
@@ -2201,5 +2259,75 @@ pub async fn sync_from_rule(
                 ApiResponse::from(TopemsError::Internal("同步失败".to_string()))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod run_log_paging_tests {
+    use super::{paginate_lines, MAX_LOG_PAGE_SIZE};
+
+    const TEN_LINES: &str = "l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10";
+
+    #[test]
+    fn first_page_is_truncated_when_more_lines_remain() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, 1, 4);
+        assert_eq!(lines, vec!["l1", "l2", "l3", "l4"]);
+        assert_eq!(total, 10);
+        assert!(truncated);
+    }
+
+    #[test]
+    fn middle_page_slices_correctly() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, 2, 4);
+        assert_eq!(lines, vec!["l5", "l6", "l7", "l8"]);
+        assert_eq!(total, 10);
+        assert!(truncated);
+    }
+
+    #[test]
+    fn last_page_is_not_truncated() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, 3, 4);
+        assert_eq!(lines, vec!["l9", "l10"]);
+        assert_eq!(total, 10);
+        assert!(!truncated);
+    }
+
+    #[test]
+    fn page_beyond_end_yields_empty_but_keeps_total() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, 9, 4);
+        assert!(lines.is_empty());
+        assert_eq!(total, 10);
+        assert!(!truncated);
+    }
+
+    #[test]
+    fn page_size_is_clamped_to_max() {
+        let big: String = (0..1200).map(|i| format!("x{i}\n")).collect();
+        let (lines, total, truncated) = paginate_lines(&big, 1, i64::MAX);
+        assert_eq!(i64::try_from(lines.len()).unwrap_or(-1), MAX_LOG_PAGE_SIZE);
+        assert_eq!(total, 1200);
+        assert!(truncated);
+    }
+
+    #[test]
+    fn zero_page_falls_back_to_first() {
+        let (lines, _, _) = paginate_lines(TEN_LINES, 0, 4);
+        assert_eq!(lines, vec!["l1", "l2", "l3", "l4"]);
+    }
+
+    #[test]
+    fn huge_page_does_not_overflow() {
+        let (lines, total, truncated) = paginate_lines(TEN_LINES, i64::MAX, i64::MAX);
+        assert!(lines.is_empty());
+        assert_eq!(total, 10);
+        assert!(!truncated);
+    }
+
+    #[test]
+    fn empty_text_has_no_lines() {
+        let (lines, total, truncated) = paginate_lines("", 1, 10);
+        assert!(lines.is_empty());
+        assert_eq!(total, 0);
+        assert!(!truncated);
     }
 }

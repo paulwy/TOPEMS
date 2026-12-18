@@ -5930,8 +5930,10 @@
       "stat_card": {
         "total": "物料总数",
         "sufficient": "库存充足",
-        "insufficient": "库存不足"
+        "insufficient": "库存不足",
+        "missing": "库存数据缺失"
       },
+      "stock_notice": "ERP 物料主数据未提供库存数量、库位或最高库存；当前不计算库存充足/不足，库存聚合需由库存域提供。",
       "column": {
         "code": "物料编码",
         "name": "物料名称",
@@ -6007,7 +6009,8 @@
         "sufficient": "充足",
         "normal": "正常",
         "low": "偏低",
-        "insufficient": "不足"
+        "insufficient": "不足",
+        "unknown": "暂无库存数据"
       }
     }
   },

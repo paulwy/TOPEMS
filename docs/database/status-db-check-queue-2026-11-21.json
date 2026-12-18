@@ -3,16 +3,16 @@
   "source": "docs/database/status-code-inventory.json + finance-status-check-candidates-2026-11-21.sql + status-db-check-mappings.json(db_constraint)",
   "note": "bucket 为启发式归因，落 CHECK 前仍需逐列确认表列与业务语义；分桶统计按枚举计，值存在跨枚举复用。db_covered 表示台账已核验该枚举至少一个持久化列有 CONVALIDATED 约束（不是缺口）；real_gap 才是待办",
   "stats": {
-    "uncovered_enums": 124,
-    "uncovered_values": 149,
+    "uncovered_enums": 120,
+    "uncovered_values": 145,
     "finance_candidate_constraints": 25,
-    "resolved_enums": 117,
-    "db_covered_enums": 73,
+    "resolved_enums": 113,
+    "db_covered_enums": 71,
     "real_gap_enums": 3,
-    "internal_state_enums": 102,
+    "internal_state_enums": 99,
     "persisted_unmapped_enums": 18,
-    "finance_candidate_ready_enums": 9,
-    "internal_state_values": 124,
+    "finance_candidate_ready_enums": 7,
+    "internal_state_values": 120,
     "persisted_unmapped_values": 18,
     "finance_candidate_ready_values": 7
   },
@@ -114,25 +114,6 @@
         "enum": "NodeStatus",
         "persisted": false,
         "reason": "集群节点状态内存态"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "lib/shared-event",
-      "file": "lib/shared-event/src/event/monitor.rs",
-      "enum": "TraceStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "received"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "lib/shared-event/src/event/monitor.rs",
-        "enum": "TraceStatus",
-        "persisted": false,
-        "reason": "事件轨迹监控内存态"
       },
       "db_covered": false,
       "db_constraints": []
@@ -802,30 +783,6 @@
     },
     {
       "module": "erp",
-      "file": "svc/erp/src/modules/master_data_report_automation.rs",
-      "enum": "ReportStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "delivered"
-        ],
-        "finance_candidate_ready": [
-          "generating"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v57_generated_reports.v57_generated_reports_status_check"
-      ],
-      "resolved": {
-        "file": "svc/erp/src/modules/master_data_report_automation.rs",
-        "enum": "ReportStatus",
-        "persisted": false,
-        "reason": "内存报告生成 FSM（pending/generating/completed/failed/delivered），模块零 SQL；public.reports 由其他服务写入"
-      },
-      "db_covered": false,
-      "db_constraints": []
-    },
-    {
-      "module": "erp",
       "file": "svc/erp/src/modules/master_data_sync.rs",
       "enum": "SyncStatus",
       "values_by_bucket": {
@@ -1075,33 +1032,6 @@
       },
       "db_covered": false,
       "db_constraints": []
-    },
-    {
-      "module": "finance",
-      "file": "svc/finance/src/models/mod.rs",
-      "enum": "InvoiceStatus",
-      "values_by_bucket": {
-        "finance_candidate_ready": [
-          "recognized"
-        ]
-      },
-      "candidate_targets": [
-        "finance.finance_v55_invoices.v55_invoices_status_check"
-      ],
-      "resolved": {
-        "file": "svc/finance/src/models/mod.rs",
-        "enum": "InvoiceStatus",
-        "table": "finance.finance_v55_invoices",
-        "column": "status",
-        "candidate": "docs/database/finance-v55-reports-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_finance_v55_invoices_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_finance_v55_invoices_status_standard"
-      ]
     },
     {
       "module": "finance",
@@ -1483,34 +1413,6 @@
       },
       "db_covered": false,
       "db_constraints": []
-    },
-    {
-      "module": "lims",
-      "file": "svc/lims/src/modules/sample_status.rs",
-      "enum": "LabSampleStatus",
-      "values_by_bucket": {
-        "internal_state": [
-          "disposed",
-          "received",
-          "retrieved",
-          "stored"
-        ]
-      },
-      "candidate_targets": [],
-      "resolved": {
-        "file": "svc/lims/src/modules/sample_status.rs",
-        "enum": "LabSampleStatus",
-        "table": "public.qa_lab_samples",
-        "column": "status",
-        "candidate": "docs/database/lims-sample-safety-task-status-check-candidates-2026-11-22.sql",
-        "db_constraint": "ck_qa_lab_samples_status_standard",
-        "db_verified_at": "2026-11-24",
-        "db_verified_via": "local pg_constraint (convalidated)"
-      },
-      "db_covered": true,
-      "db_constraints": [
-        "ck_qa_lab_samples_status_standard"
-      ]
     },
     {
       "module": "master-data",
@@ -2710,8 +2612,7 @@
       "enum": "InboundStatus",
       "values_by_bucket": {
         "internal_state": [
-          "created",
-          "received"
+          "created"
         ]
       },
       "candidate_targets": [],
@@ -2841,7 +2742,6 @@
       "enum": "TransferOrderStatus",
       "values_by_bucket": {
         "internal_state": [
-          "received",
           "shipped"
         ]
       },

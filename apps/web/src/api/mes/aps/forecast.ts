@@ -7,11 +7,29 @@ import type {
   PaginationParams,
 } from './types';
 
+type ForecastListResponse = PaginatedResponse<DemandForecast> & {
+  forecasts?: DemandForecast[];
+};
+
 export const forecastApi = {
   list: async (
     params?: PaginationParams
   ): Promise<ApiResponse<PaginatedResponse<DemandForecast>>> => {
-    return apiClient.mes.get('/demand-forecasts', { params });
+    const response = await apiClient.mes.get('/demand-forecasts', { params });
+    const data = response?.data as ForecastListResponse | undefined;
+    const items = data?.forecasts ?? (data as { items?: DemandForecast[] } | undefined)?.items;
+
+    if (!data || !items) {
+      return response;
+    }
+
+    return {
+      ...response,
+      data: {
+        ...data,
+        items,
+      },
+    };
   },
 
   get: async (id: string): Promise<ApiResponse<DemandForecast>> => {

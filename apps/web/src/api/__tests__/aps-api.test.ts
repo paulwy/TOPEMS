@@ -219,6 +219,35 @@ describe('APS Module API Tests', () => {
       });
     });
 
+    it('normalizes the backend forecasts wrapper into items', async () => {
+      const { apiClient } = await import('../client');
+      const forecast = {
+        id: 'fc-001',
+        forecast_no: 'FC-2026-001',
+        forecast_period: '2026-12',
+        forecast_quantity: 100,
+        actual_quantity: 90,
+      };
+      vi.mocked(apiClient.mes.get).mockResolvedValueOnce({
+        code: 200,
+        success: true,
+        message: 'ok',
+        data: {
+          forecasts: [forecast],
+          total: 1,
+          page: 1,
+          page_size: 10,
+        },
+      });
+
+      const { forecastApi } = await import('../mes/aps/forecast');
+      const result = await forecastApi.list({ page: 1, pageSize: 10 });
+
+      expect(result.data?.items).toEqual([forecast]);
+      expect(result.data?.forecasts).toEqual([forecast]);
+      expect(result.data?.total).toBe(1);
+    });
+
     it('get should call GET /forecasts/:id', async () => {
       const { forecastApi } = await import('../mes/aps/forecast');
       await forecastApi.get('fc-001');

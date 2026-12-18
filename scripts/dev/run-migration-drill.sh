@@ -465,8 +465,28 @@ phase_end "恢复基线"
 
 # 已知、计划内、且版本早于锚点的补链迁移（空库重放专用；锚点快照已含其效果）。
 # 不 defer 会被 apply-forward 判为「插队迁移」而拒绝；改号会破坏空库重放顺序。
+#
+# 2026-12-12：锚点从 20261203000000 前移到 20261210170000 之后，冻结清单
+# （post-anchor-frozen.json）里版本 <= 锚点的迁移全部从「前向 pending」变成
+# 「插队」，演练在 [2/6] 恒定被拒。与 scripts/dev/web_smoke_precommit.sh、
+# scripts/migration/build-drift-gate-db.sh 用同一套推导，避免三处口径分叉。
 DRILL_DEFER_VERSIONS="20261004000001"
-echo "[2/6] 前向迁移（apply-forward.sh，只应用 version > ${ANCHOR}）"
+_FROZEN_JSON="$BASE_DIR/post-anchor-frozen.json"
+[[ -f "$_FROZEN_JSON" ]] || _FROZEN_JSON="database/baseline/post-anchor-frozen.json"
+if [[ -f "$_FROZEN_JSON" ]]; then
+    _FROZEN_DEFER="$(python3 - "$_FROZEN_JSON" "$ANCHOR" <<'PY'
+import json, sys
+doc = json.load(open(sys.argv[1], encoding="utf-8"))
+water = sys.argv[2]
+out = [str(e.get("file", ""))[:14] for e in doc.get("frozen", [])]
+print(",".join(sorted({v for v in out if len(v) == 14 and v.isdigit() and v <= water})))
+PY
+)"
+    if [[ -n "$_FROZEN_DEFER" ]]; then
+        DRILL_DEFER_VERSIONS="$DRILL_DEFER_VERSIONS,$_FROZEN_DEFER"
+    fi
+fi
+echo "[2/6] 前向迁移（apply-forward.sh，只应用 version > ${ANCHOR}；defer=${DRILL_DEFER_VERSIONS}）"
 phase
 bash scripts/migration/apply-forward.sh --dsn "$DSN" --defer "$DRILL_DEFER_VERSIONS" --drill-gate-guc-auto || { echo "FAIL: 前向迁移失败" >&2; exit 1; }
 phase_end "前向迁移"

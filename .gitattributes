@@ -1,1 +1,7 @@
 *.sh text eol=lf
+
+# Windows 默认 core.autocrlf=true 会把检出内容改成 CRLF：
+# - *.sql 由 bash/psql 直接执行，统一 LF；
+# - database/baseline 下的产物被 sha256 断言校验，禁止任何换行转换（含 .sql.gz 等二进制）。
+*.sql text eol=lf
+database/baseline/** -text

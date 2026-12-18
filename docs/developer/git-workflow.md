@@ -578,7 +578,9 @@ git push origin develop
 - 作者本人的 approve 既不算 `required_approving_review_count`，也不算 code-owner 复审。某条路径只有 1 个 owner 时，一旦该作者就是 PR 作者，这条 PR 结构上永远合不进去（#1234、#1236 都撞在这里）。
 - 新增或收窄路径前先读 `.github/CODEOWNERS`，确认目标 pattern 已有 ≥2 个 handle；不足就同一条 PR 里把对侧账号补上，再提交。
 - 生产执行类脚本（`scripts/ops/`）的风险在「被执行」而非「被改」：合并前由非作者一侧给出证据（`bash -n`、`shellcheck`、目标脚本只读试跑或 `--dry-run` 输出），缺证据直接 request changes。
-- 推送身份与作者一致：`paulwy` 作者的分支以 `paulwy` 身份推送（`topems-push-as-author <branch>`），否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
+- 推送身份与作者一致：`paulwy` 作者的分支必须以 `paulwy` 身份推送，否则最近一次 push 的审批要求会让「作者」与「最后推送者」互锁。
+- 切换身份的封装 `topems-push-as-author <branch>` **只在装有 `paulwy` 私钥的机器上可用**，不要假设每台机器都有。它没有进仓库 `scripts/`，是机器级命令：先 `type topems-push-as-author` 确认，报 not found 就说明本机没装。
+- 本机 `air` 只有 `topmap163` 私钥（见 `AGENTS.md` 环境前提），没有 `paulwy` 私钥，所以本机**无法**以 `paulwy` 身份推送。口径是：在 `air` 上提交与推送都用 `topmap163`（`git log -1 --format='%an <%ae>'` 自查署名）；接手别人的 `paulwy` 分支时，要么换到有该私钥的机器上推，要么先确认 PR 作者与最后推送者已同为人，别在本机硬推。
 
 ### 审查意见格式
 

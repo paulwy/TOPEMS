@@ -503,7 +503,7 @@ describe('WMS InventoryReport 组件新组合变体', () => {
     // alert overview 4 张 attention 各 0 → 合计 7 张纯 0 的 H4。
     const zeroH4s = screen.getAllByRole('heading', { level: 4 });
     expect(zeroH4s.filter((h) => h.textContent === '0').length).toBeGreaterThanOrEqual(7);
-    // attention 合计 = low_stockitems(0) + out_of_stockitems(0) = 0
+    // attention 合计 = low_stock_count(0) + out_of_stock_count(0) = 0
     const alertH5s = screen.getAllByRole('heading', { level: 5 });
     expect(alertH5s.length).toBe(4);
     alertH5s.forEach((h) => expect(h.textContent).toBe('0'));

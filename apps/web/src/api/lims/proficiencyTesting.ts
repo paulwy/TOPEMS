@@ -3,6 +3,7 @@ import type { ApiResponse } from '../client';
 import { createCrudApi } from './utils';
 import type {
   PtPlan,
+  PtPlanStatusStats,
   CreatePtPlanRequest,
   UpdatePtPlanRequest,
   PtSample,
@@ -21,6 +22,10 @@ export const ptPlanApi = {
   ...createCrudApi<PtPlan>('/pt-plans'),
 
   listPtPlans: (params?: ListParams) => createCrudApi<PtPlan>('/pt-plans').list(params),
+
+  getPtPlanStats: async (params?: ListParams): Promise<ApiResponse<PtPlanStatusStats>> => {
+    return apiClient.lims.get('/pt-plans/stats', { params });
+  },
 
   getPtPlan: (id: string) => createCrudApi<PtPlan>('/pt-plans').get(id),
 

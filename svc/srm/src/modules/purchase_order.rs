@@ -95,7 +95,8 @@ pub async fn list_purchase_orders(
         only_own_schema_query!("srm", r#"
         SELECT id, tenant_id, po_no, supplier_id, order_date, expected_date, actual_date, total_amount, currency, status, remarks, created_by, created_at, updated_at
         FROM srm.purchase_orders
-          WHERE ($1::text IS NULL OR po_no ILIKE $1)
+          WHERE deleted_at IS NULL
+            AND ($1::text IS NULL OR po_no ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::uuid IS NULL OR supplier_id = $3)
         ORDER BY order_date DESC

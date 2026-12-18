@@ -314,7 +314,8 @@ pub async fn list_opportunities(
                CASE WHEN $6 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                customer_id, customer_name, stage, priority, value, probability, close_date, owner_id, status, notes, created_at, updated_at, deleted_at
         FROM crm.opportunities
-        WHERE ($1::text IS NULL OR name ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1)
           AND ($2::text IS NULL OR stage = $2)
           AND ($3::uuid IS NULL OR customer_id = $3)
         ORDER BY created_at DESC
@@ -1335,7 +1336,7 @@ pub async fn get_stage_transitions(
         Err(e) => return e.0,
     }
 
-    let transitions: Vec<StageTransition> = sqlx::query_as(
+    let transitions: Vec<StageTransition> = match sqlx::query_as(
         r#"
         SELECT stage AS from_stage, stage AS to_stage, COUNT(*) as count
         FROM crm.opportunities
@@ -1345,10 +1346,13 @@ pub async fn get_stage_transitions(
     )
     .fetch_all(&mut **txn)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "transitions 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("transitions 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("transitions 查询失败".to_string()));
+        }
+    };
 
     ApiResponse::success(transitions, "获取阶段转换统计成功")
 }

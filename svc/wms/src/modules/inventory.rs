@@ -947,9 +947,11 @@ pub async fn list_low_stock_inventory(
                available_quantity, min_quantity, max_quantity, reorder_point, warehouse_id, location_id,
                quality_status as status, created_at, updated_at
         FROM wms.inventory
-        WHERE (min_quantity IS NOT NULL AND quantity <= min_quantity)
-           OR (reorder_point IS NOT NULL AND available_quantity <= reorder_point)
-          AND deleted_at IS NULL
+        WHERE deleted_at IS NULL
+          AND (
+                (min_quantity IS NOT NULL AND quantity <= min_quantity)
+             OR (reorder_point IS NOT NULL AND available_quantity <= reorder_point)
+          )
         ORDER BY quantity ASC
         "#
     ))
@@ -1048,6 +1050,34 @@ pub async fn list_inventory_by_warehouse(
     }
 }
 
+/// 年化库存周转：出库量 ÷ 期间平均库存量。
+///
+/// 平均库存取「期初 + 期末」均值，期初由当前库存回推：
+/// `opening = current - (inbound - outbound)`。回推结果为负说明期间外调整或历史清理
+/// 导致流水不完整，此时退化为用期末库存作平均，不产出负库存也不放大周转次数。
+/// 返回 `(周转次数/年, 平均周转天数)`；平均库存或出库量为 0 时两者均为 0，
+/// 避免除零和编造数值。
+fn annualized_turnover(outbound: f64, inbound: f64, current_stock: f64) -> (f64, f64) {
+    let opening = current_stock - (inbound - outbound);
+    let average_stock = if opening < 0.0 {
+        current_stock
+    } else {
+        (opening + current_stock) / 2.0
+    };
+    if average_stock <= 0.0 || outbound <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let rate = round2(outbound / average_stock);
+    if rate <= 0.0 {
+        return (0.0, 0.0);
+    }
+    (rate, round2(365.0 / rate))
+}
+
+fn round2(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["wms:inventory:read"])),
@@ -1075,20 +1105,50 @@ pub async fn get_inventory_statistics(
 
     let warehouse_id = params.warehouse_id;
 
+    // 口径说明（与 wms 报表页字段一一对应，避免前端读不到键而永远显示 0）：
+    // - total_items      库存行数；total_sku_count 物料去重数；warehouse_count / location_count 覆盖范围
+    // - low_stock_count  有 min_quantity 且 0 < quantity <= min_quantity（不含缺货，避免与 out_of_stock 重复计）
+    // - out_of_stock_count quantity <= 0；over_stock_count 有 max_quantity 且 quantity > max_quantity
+    // - turnover_rate    近 12 个月出库量 / 期间平均库存量（期初由当前库存回推：期初 = 当前 - 净流入，
+    //                    净流入仅计 inbound/return/outbound，手工 adjustment 不改周转口径），年化次数
+    // - average_turnover_days = 365 / turnover_rate
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT 
-            COUNT(*) as total_items,
-            SUM(quantity) as total_quantity,
-            SUM(available_quantity) as total_available,
-            SUM(reserved_quantity) as total_reserved,
-            SUM(total_value) as total_value,
-            COUNT(*) FILTER (WHERE quantity <= COALESCE(min_quantity, 0)) as low_stock_count,
-            COUNT(*) FILTER (WHERE quantity = 0) as out_of_stock_count
-        FROM wms.inventory
-        WHERE ($1::uuid IS NULL OR warehouse_id = $1)
-          AND deleted_at IS NULL
+        WITH stock AS (
+            SELECT
+                COUNT(*)::bigint AS total_items,
+                COUNT(DISTINCT material_code)::bigint AS total_sku_count,
+                COUNT(DISTINCT warehouse_id)::bigint AS warehouse_count,
+                COUNT(DISTINCT location_id)::bigint AS location_count,
+                COALESCE(SUM(quantity), 0) AS total_quantity,
+                COALESCE(SUM(available_quantity), 0) AS total_available,
+                COALESCE(SUM(reserved_quantity), 0) AS total_reserved,
+                COALESCE(SUM(total_value), 0) AS total_value,
+                COUNT(*) FILTER (
+                    WHERE quantity > 0 AND min_quantity IS NOT NULL AND quantity <= min_quantity
+                )::bigint AS low_stock_count,
+                COUNT(*) FILTER (WHERE quantity <= 0)::bigint AS out_of_stock_count,
+                COUNT(*) FILTER (
+                    WHERE max_quantity IS NOT NULL AND quantity > max_quantity
+                )::bigint AS over_stock_count
+            FROM wms.inventory
+            WHERE ($1::uuid IS NULL OR warehouse_id = $1)
+              AND deleted_at IS NULL
+        ),
+        flow AS (
+            SELECT
+                COALESCE(SUM(quantity) FILTER (WHERE movement_type IN ('inbound', 'return')), 0)::float8
+                    AS inbound_quantity,
+                COALESCE(SUM(quantity) FILTER (WHERE movement_type = 'outbound'), 0)::float8
+                    AS outbound_quantity
+            FROM wms.inventory_movements
+            WHERE status = 'completed'
+              AND performed_at >= NOW() - INTERVAL '12 months'
+              AND ($1::uuid IS NULL OR from_warehouse_id = $1 OR to_warehouse_id = $1)
+        )
+        SELECT s.*, f.inbound_quantity, f.outbound_quantity
+        FROM stock s CROSS JOIN flow f
         "#
     ))
     .bind(warehouse_id)
@@ -1098,6 +1158,20 @@ pub async fn get_inventory_statistics(
     match result {
         Ok(row) => {
             let total_items = row.try_get::<i64, _>("total_items").unwrap_or(0);
+            let total_sku_count = row.try_get::<i64, _>("total_sku_count").unwrap_or(0);
+            let warehouse_count = row.try_get::<i64, _>("warehouse_count").unwrap_or(0);
+            let location_count = row.try_get::<i64, _>("location_count").unwrap_or(0);
+            let over_stock_count = row.try_get::<i64, _>("over_stock_count").unwrap_or(0);
+            let inbound_quantity = row
+                .try_get::<Option<f64>, _>("inbound_quantity")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0);
+            let outbound_quantity = row
+                .try_get::<Option<f64>, _>("outbound_quantity")
+                .ok()
+                .flatten()
+                .unwrap_or(0.0);
             let total_quantity: f64 = big_decimal_to_f64(
                 row.try_get::<Option<bigdecimal::BigDecimal>, _>("total_quantity")
                     .ok()
@@ -1120,16 +1194,24 @@ pub async fn get_inventory_statistics(
             );
             let low_stock_count = row.try_get::<i64, _>("low_stock_count").unwrap_or(0);
             let out_of_stock_count = row.try_get::<i64, _>("out_of_stock_count").unwrap_or(0);
+            let (turnover_rate, average_turnover_days) =
+                annualized_turnover(outbound_quantity, inbound_quantity, total_quantity);
 
             ApiResponse::success(
                 serde_json::json!({
                     "total_items": total_items,
+                    "total_sku_count": total_sku_count,
+                    "warehouse_count": warehouse_count,
+                    "location_count": location_count,
                     "total_quantity": total_quantity,
                     "total_available": total_available,
                     "total_reserved": total_reserved,
                     "total_value": total_value,
                     "low_stock_count": low_stock_count,
                     "out_of_stock_count": out_of_stock_count,
+                    "over_stock_count": over_stock_count,
+                    "turnover_rate": turnover_rate,
+                    "average_turnover_days": average_turnover_days,
                     "warehouse_id": warehouse_id
                 }),
                 "获取库存统计成功",
@@ -1465,5 +1547,32 @@ mod tests {
         assert_eq!(params.page, Some(1));
         assert_eq!(params.page_size, Some(20));
         assert_eq!(params.search.as_deref(), Some("test"));
+    }
+
+    #[test]
+    fn test_annualized_turnover_uses_opening_closing_average() {
+        // 当前库存 100、近 12 个月入 400 出 300 → 期初 = 100 - (400 - 300) = 0
+        // 平均库存 = (0 + 100) / 2 = 50 → 周转 300 / 50 = 6 次/年，周期 365 / 6 ≈ 60.83 天
+        let (rate, days) = annualized_turnover(300.0, 400.0, 100.0);
+        assert_eq!(rate, 6.0);
+        assert_eq!(days, 60.83);
+    }
+
+    #[test]
+    fn test_annualized_turnover_falls_back_to_closing_when_opening_negative() {
+        // 回推期初为负（净流入大于期末库存）时退化为期末库存作平均，不放大周转次数
+        let (rate, days) = annualized_turnover(10.0, 1000.0, 100.0);
+        assert_eq!(rate, 0.1);
+        assert_eq!(days, 3650.0);
+    }
+
+    #[test]
+    fn test_annualized_turnover_zero_guards() {
+        // 无出库：不产出周转率
+        assert_eq!(annualized_turnover(0.0, 100.0, 50.0), (0.0, 0.0));
+        // 平均库存为 0：避免除零
+        assert_eq!(annualized_turnover(10.0, 10.0, 0.0), (0.0, 0.0));
+        // 期初 10、期末 0（卖光）：平均 5 → 2 次/年
+        assert_eq!(annualized_turnover(10.0, 0.0, 0.0), (2.0, 182.5));
     }
 }

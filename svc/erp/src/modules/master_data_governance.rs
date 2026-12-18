@@ -8,7 +8,7 @@ use serde::Serialize;
 use sqlx::Row;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
-use topems_shared_core::response::ApiResponse;
+use topems_shared_core::{response::ApiResponse, TopemsError};
 
 use super::ApiState;
 
@@ -207,16 +207,21 @@ pub async fn get_governance_dashboard(
         0
     });
 
-    let synced_services_rows = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+    let synced_services_rows = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
         "erp",
         "SELECT DISTINCT source_service FROM erp.erp_master_data_refs WHERE status != 'destroyed'"
     ))
     .fetch_all(&mut *db)
     .await
-    .unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "synced_services_rows 查询失败，按空集返回");
-        Vec::new()
-    });
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("synced_services_rows 查询失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "synced_services_rows 查询失败".to_string(),
+            ));
+        }
+    };
 
     let all_services = ["erp", "crm", "hrm", "finance", "mes", "workflow"];
     let synced_set: std::collections::HashSet<_> =

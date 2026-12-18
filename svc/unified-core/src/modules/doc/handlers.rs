@@ -87,15 +87,31 @@ async fn count_table_with_tenant_and_condition(
     security(("BearerAuth" = ["doc:read"])),
     path = "/api/core/doc/documents",
     tag = "Doc",
+    params(
+        ("folder_id" = Option<Uuid>, Query, description = "目录ID，不传=全部"),
+        ("keyword" = Option<String>, Query, description = "标题关键字"),
+        ("search" = Option<String>, Query, description = "标题关键字（移动端字段名，等价 keyword）"),
+        ("page" = Option<i64>, Query, description = "页码，默认 1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认 20，上限 100"),
+    ),
     responses(
-        (status = 200, description = "查询成功"),
+        (status = 200, description = "查询成功，返回 { items, files, total, page, page_size }"),
         (status = 500, description = "查询失败"),
     ),
 )]
 pub async fn list_documents(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-) -> ApiResponse<Vec<Document>> {
+    Query(query): Query<ListDocumentsQuery>,
+) -> ApiResponse<serde_json::Value> {
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+    // web 传 `folder_id`，移动端传 `search`，两个都收。
+    let keyword = query
+        .keyword
+        .or(query.search)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
@@ -110,10 +126,40 @@ pub async fn list_documents(
         }
     };
     let service = DocumentService::new(state.db.clone());
-    match service.list_documents(&mut scope).await {
-        Ok(documents) => ApiResponse::success(documents, "查询成功"),
+    match service
+        .list_documents(
+            &mut scope,
+            query.folder_id,
+            keyword.as_deref(),
+            page,
+            page_size,
+        )
+        .await
+    {
+        Ok((items, total)) => ApiResponse::success(
+            // `items` 与 `files` 同内容：web 两处页面分别读这两个键，移动端只读 `items`。
+            serde_json::json!({
+                "items": items,
+                "files": items,
+                "total": total,
+                "page": page,
+                "page_size": page_size,
+            }),
+            "查询成功",
+        ),
         Err(e) => ApiResponse::from(TopemsError::internal("list_documents", e)),
     }
+}
+
+/// 文档列表查询参数（web 的 `folder_id`、移动端的 `page` / `pageSize` / `search` 都兼容）。
+#[derive(Debug, serde::Deserialize)]
+pub struct ListDocumentsQuery {
+    pub folder_id: Option<Uuid>,
+    pub keyword: Option<String>,
+    pub search: Option<String>,
+    #[serde(alias = "pageSize")]
+    pub page_size: Option<i64>,
+    pub page: Option<i64>,
 }
 
 #[utoipa::path(

@@ -39,7 +39,20 @@ function createCrudApi<T>(endpoint: string): CrudOperations<T> {
   };
 }
 
-export const employeeApi = {
+/**
+ * `employeeApi` 的完整签名。
+ *
+ * 单独提成别名而不是内联到 `export const employeeApi: CrudOperations<Employee> & {...}`：
+ * 内联写法里的 `() =>` 含有 `=`，会让 `scripts/p6-api-audit-v5.cjs` 的对象导出正则
+ * （`=\s*\{` 前用 `[^=]+?` 吞类型标注）失配，导致整个 `employeeApi` 从符号表里消失，
+ * 所有 `employeeApi.*` 的调用点被误判为 RED（2026-12-11 实测 P6 红灯 16 条全部因此）。
+ * 保持「类型别名 + 无 `=` 的标注」即可让静态审计与 TS 都满足。
+ */
+export type EmployeeApi = CrudOperations<Employee> & {
+  stats: () => Promise<ApiResponse<EmployeeStats>>;
+};
+
+export const employeeApi: EmployeeApi = {
   /**
    * A4 绑定样板：list_employees operation（openapi: GET /hrm/employees）
    * openapi schema 已修正为 ListResponse<Employee>（2026-09-07），与实际分页返回一致。

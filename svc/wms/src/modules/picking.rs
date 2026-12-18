@@ -182,7 +182,7 @@ pub async fn get_picking_list(
 
     match pick {
         Ok(Some(pick)) => {
-            let items = sqlx::query_as::<_, WavePickItem>(only_own_schema_query!(
+            let items = match sqlx::query_as::<_, WavePickItem>(only_own_schema_query!(
                 "wms",
                 r#"
                 SELECT id, wave_pick_id, outbound_order_id, outbound_order_number,
@@ -190,7 +190,8 @@ pub async fn get_picking_list(
                        planned_quantity, picked_quantity, status, remarks,
                        created_at, updated_at
                 FROM wms.wave_pick_items
-                WHERE wave_pick_id = $1
+                WHERE deleted_at IS NULL
+                  AND wave_pick_id = $1
                   AND status = ANY(ARRAY['pending','picked','short_picked'])
                 ORDER BY material_code
                 "#
@@ -198,10 +199,13 @@ pub async fn get_picking_list(
             .bind(id)
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "items 查询失败，按空集返回");
-                Vec::new()
-            });
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("items 查询失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal("items 查询失败".to_string()));
+                }
+            };
 
             ApiResponse::success(json!({"pick": pick, "items": items}), "拣货单详情获取成功")
         }

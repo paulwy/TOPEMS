@@ -87,7 +87,8 @@ scripts/
 │   ├── check-env.ps1
 │   ├── ports.ps1
 │   ├── topems-standalone.ps1
-│   └── topems.bat
+│   ├── topems.bat
+│   └── ws-allow-icmp.sh       # Mac/Linux 经 SSH 批量放行 ICMP(ping)，幂等串行
 │
 ├── bundle-check.sh            # 前端包体积检查
 ├── patch-react-transition-group.js  # ESM 兼容性补丁（pnpm install 后执行）

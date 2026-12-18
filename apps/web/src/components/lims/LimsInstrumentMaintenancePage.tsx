@@ -27,7 +27,7 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
   const theme = useTheme();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data: instrument, isPending: loadingInstrument } = useQuery({
+  const { data: instrument, isLoading: loadingInstrument } = useQuery({
     queryKey: QUERY_KEYS.LIMS.INSTRUMENT(id || ''),
     queryFn: async () => {
       if (!id) return null;
@@ -258,7 +258,7 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
       </Box>
     );
   }, [instrument]);
-  if (loadingInstrument) {
+  if (id && loadingInstrument) {
     return (
       <Box
         sx={{
@@ -276,7 +276,7 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
       </Box>
     );
   }
-  if (!instrument) {
+  if (id && !instrument) {
     return (
       <Box
         sx={{
