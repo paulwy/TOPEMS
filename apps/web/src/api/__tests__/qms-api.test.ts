@@ -403,4 +403,15 @@ describe('QMS Module API Tests', () => {
       expect(apiClient.qms.delete).toHaveBeenCalledWith('/actions/imp-001');
     });
   });
+
+  describe('auditApi', () => {
+    it('deleteAuditPlan should call DELETE /audit-plans/:id', async () => {
+      const { auditApi } = await import('../qms/audit');
+      const { apiClient } = await import('../client');
+      (apiClient.qms.delete as vi.Mock).mockResolvedValue({ success: true, data: true });
+      const result = await auditApi.deleteAuditPlan('plan-001');
+      expect(apiClient.qms.delete).toHaveBeenCalledWith('/audit-plans/plan-001');
+      expect(result.success).toBe(true);
+    });
+  });
 });
