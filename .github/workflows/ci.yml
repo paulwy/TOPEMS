@@ -1489,7 +1489,7 @@ jobs:
           fi
 
       - name: Initialize test schema (baseline + forward)
-        timeout-minutes: 8
+        timeout-minutes: 25  # 8 分钟在机械盘 runner 上会把 baseline+forward 回放打断（run 50260423668 实测超时）；job 预算 120 分钟够。
         # 同 rust-coverage：直连库用例假定业务 schema 与参考数据已存在，不预置就 42P01。
         # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
         env:
