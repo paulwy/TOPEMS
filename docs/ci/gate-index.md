@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（87 条）
+## pre-commit（88 条）
 
 ### api boundary frontend（1 条）
 
@@ -38,6 +38,10 @@
 ### ci config（1 条）
 
 - `node-version-pinned` — `python3 scripts/ci/check-node-version-pin.py`
+
+### ci gates（1 条）
+
+- `nonblocking-aggregation` — `node scripts/ci/check-nonblocking-aggregation.mjs`
 
 ### ci rust（1 条）
 
@@ -102,7 +106,7 @@
 
 ### database rls security（1 条）
 
-- `rls-permissions` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E "^scripts/db/|^database/migrations/" || true)`
+- `rls-permissions` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^scripts/db/|^database/migrations/' || true)`
 
 ### database rls tenant（2 条）
 
@@ -218,6 +222,10 @@
 ### frontend typecheck（1 条）
 
 - `frontend-typecheck` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/.*\.(ts|tsx|js|jsx|cjs|mjs|json)$' || true)`
+
+### hygiene ci（1 条）
+
+- `base64-payload` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM || true)`
 
 ### mobile contract smoke（1 条）
 

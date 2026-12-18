@@ -808,13 +808,6 @@
     "dialog": {
       "k0": "Processing..."
     },
-    "file_upload": {
-      "k0": "File",
-      "k1": "Type Allow",
-      "k2": "File",
-      "k3": "Exceed Size Limit",
-      "mb_2": "MB, Total Exceed"
-    },
     "form_builder": {
       "k0": "for Required Item",
       "k1": "for Required Item",
@@ -829,13 +822,7 @@
       "url_10": "URL Format",
       "k11": "Phone Number Format"
     },
-    "image_upload": {
-      "k0": "File",
-      "k1": "Yes Image Type",
-      "k2": "File",
-      "k3": "Exceed Size Limit",
-      "k4": "Confirm Crop"
-    },
+
     "quick_search": {
       "k0": "Search...",
       "k1": "Suggestion",

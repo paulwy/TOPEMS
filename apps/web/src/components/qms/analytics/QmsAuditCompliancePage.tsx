@@ -30,8 +30,9 @@ import type { AuditPlan, AuditTask, AuditFinding } from '@/api/qms/types';
 export default function QmsAuditCompliancePage() {
   const theme = useTheme();
   const { t } = useTranslation('qms');
+  // 分析页需要全量计划：显式取一大页（后端 page_size 上限 200），不再依赖从前端切片
   const { data: plansData, loading: plansLoading } = useAnalyticsData<AuditPlan[]>({
-    fetcher: () => auditApi.listAuditPlans(),
+    fetcher: async () => (await auditApi.listAuditPlans({ page: 1, page_size: 200 })).data.plans,
     deps: [],
   });
   const { data: tasksData, loading: tasksLoading } = useAnalyticsData<AuditTask[]>({

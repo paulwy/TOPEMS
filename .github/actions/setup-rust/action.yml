@@ -107,9 +107,28 @@ runs:
         fi
         protoc --version
 
-    - name: Install sccache
-      if: ${{ inputs.enable-sccache == 'true' }}
+    - name: Install sccache（GitHub 托管 runner：走 action 下载）
+      if: ${{ inputs.enable-sccache == 'true' && runner.environment != 'self-hosted' }}
       uses: mozilla-actions/sccache-action@v0.0.9
+
+    - name: Use preinstalled sccache（self-hosted）
+      # 自建宿主没有 GitHub 出口：action 会去 releases 拉 tarball，卡 26 分钟后
+      # `connect ETIMEDOUT 140.82.113.4:443`，整条 Rust 作业红在「装 sccache」这一步
+      # （run 4930xxxx / job 151560964116 实证）。宿主基线已把 sccache 装在
+      # /usr/local/bin，所以这里只做存在性与版本校验，缺了立刻红在明确的一行。
+      if: ${{ inputs.enable-sccache == 'true' && runner.environment == 'self-hosted' }}
+      shell: bash
+      run: |
+        command -v sccache >/dev/null 2>&1 || {
+          echo "::error::宿主缺 sccache：先跑 ops/runner/host-baseline.sh --apply"
+          exit 1
+        }
+        v=$(sccache --version | awk '{print $2}')
+        echo "sccache $v ($(command -v sccache))"
+        case "$v" in
+          0.21.0) ;;
+          *) echo "::warning::sccache 版本 $v 与宿主基线 0.21.0 不一致（不阻塞）" ;;
+        esac
 
     - name: Share sccache across lanes (self-hosted)
       # 工作区里的 ${{ github.workspace }}/.sccache 活不过一个 job：actions/checkout
@@ -124,6 +143,78 @@ runs:
         mkdir -p "$dir"
         echo "SCCACHE_DIR=$dir" >> "$GITHUB_ENV"
         echo "sccache 共享目录: $dir"
+
+    - name: Guard stale sccache server（self-hosted）
+      # sccache 服务端是常驻进程，启动后 SCCACHE_DIR 就固定在它的环境里：早先某个 job
+      # 用过别的目录（实证 /opt/gh/sccache，且属主是 root），之后同机所有 job 都连这个
+      # 旧服务端，编译 C/汇编依赖时直接 `failed to create directory ...: Permission
+      # denied (os error 13)` → exit status 254 → cargo exit 101。换台机器就绿，
+      # 看起来像工具链问题，实际是服务端环境漂移。
+      # 只在「服务端目录 ≠ 本 job 要用的目录」时重启，避免打断同机并发 lane 的编译。
+      if: ${{ inputs.enable-sccache == 'true' && runner.environment == 'self-hosted' }}
+      shell: bash
+      run: |
+        set -eu
+        want="${SCCACHE_DIR:-}"
+        [ -n "$want" ] || { echo "SCCACHE_DIR 未设置，跳过服务端守卫"; exit 0; }
+        mkdir -p "$want"
+        got=""
+        for p in $(pgrep -u "$(id -u)" -x sccache 2>/dev/null || true); do
+          got=$(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | sed -n 's/^SCCACHE_DIR=//p' | head -1)
+          [ -n "$got" ] && break
+        done
+        if [ -n "$got" ] && [ "$got" != "$want" ]; then
+          echo "::warning::sccache 服务端仍用 SCCACHE_DIR=$got（本 job 需要 $want），重启服务端"
+          sccache --stop-server >/dev/null 2>&1 || true
+        fi
+        sccache --show-stats >/dev/null 2>&1 || true
+        echo "sccache 服务端就绪，SCCACHE_DIR=$want"
+    - name: Cap cargo/test parallelism to host capacity（self-hosted）
+      # 自建宿主是多 lane 复用一台机：ws10 一台 24 核 / 82G 跑 16 条 lane，ws03、ws07
+      # 各 24 核 / 48G 跑 4 条 lane。cargo 默认按 nproc 起并行 rustc，ws10 上就是
+      # 16 lane × 24 = 384 个 rustc 抢 24 个核；rustc 申请不到内存不报 "OOM"，
+      # 而是以 SIGSEGV / ICE 的形式爆出来（Gate L job 152334057263，2026-12-15T08:25Z，
+      # 单条 job 20 次 `error: rustc interrupted by SIGSEGV`，backtrace 压在
+      # `std::alloc::rust_oom`，随后 `generics_of: unexpected node kind Crate(...)`）。
+      # 同机 lane 被拖死后，另外的 job 又呈现 `The operation was canceled`。
+      # 按「核数 / 本机 lane 数」和「内存 / lane / 3G 每 rustc」取小值，一次算清。
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ -n "${CARGO_BUILD_JOBS:-}" ]; then
+          # 宿主 .env 或 workflow 已指定并行度：只补测试线程，不覆盖 CARGO_BUILD_JOBS
+          jobs="$CARGO_BUILD_JOBS"
+          echo "[setup-rust] CARGO_BUILD_JOBS=${jobs} 已由宿主 .env / workflow 指定，不覆盖"
+        elif [ -r /proc/meminfo ]; then
+          mem_kb=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+          cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN)
+        else
+          mem_kb=$(( $(sysctl -n hw.memsize) / 1024 ))
+          cpus=$(sysctl -n hw.ncpu)
+        fi
+        if [ -z "${jobs:-}" ]; then
+          mem_gb=$(( mem_kb / 1024 / 1024 ))
+          lanes=0
+          for d in /opt/gh/runner-*; do [ -f "$d/.runner" ] && lanes=$((lanes + 1)); done
+          [ "$lanes" -ge 1 ] || lanes=1
+          cores_per=$(( (cpus + lanes - 1) / lanes ))
+          ram_jobs=$(( mem_gb / lanes / 3 ))
+          [ "$ram_jobs" -ge 1 ] || ram_jobs=1
+          jobs=$cores_per
+          [ "$ram_jobs" -lt "$jobs" ] && jobs=$ram_jobs
+          [ "$jobs" -ge 1 ] || jobs=1
+          echo "[setup-rust] cpus=${cpus} mem=${mem_gb}G lanes=${lanes} -> CARGO_BUILD_JOBS=${jobs}"
+          echo "CARGO_BUILD_JOBS=$jobs" >> "$GITHUB_ENV"
+        fi
+        # 测试二进制同样按线程并行，跟着一起收敛（nextest 认 NEXTEST_TEST_THREADS）
+        threads=$(( jobs * 2 )); [ "$threads" -ge 2 ] || threads=2
+        {
+          echo "CARGO_INCREMENTAL=0"
+          echo "NEXTEST_TEST_THREADS=$threads"
+          echo "RUST_TEST_THREADS=$threads"
+        } >> "$GITHUB_ENV"
+        echo "[setup-rust] 测试线程 ${threads}（CARGO_INCREMENTAL=0）"
 
     - name: Cache Rust dependencies
       # self-hosted lane：Swatinem/rust-cache 依赖 codeload 拉元数据，出口不通会卡住

@@ -1,3 +1,5 @@
+import type { PaginatedResult } from '@/api/client';
+
 export interface Sample {
   id: string;
   sample_no?: string;
@@ -159,15 +161,23 @@ export interface CreateInspectionTaskRequest {
 
 export interface InspectionRecord {
   id: string;
+  tenant_id?: string;
   task_id: string;
-  step_id: string;
-  step_name: string;
-  result: string;
+  record_no?: string | null;
+  task_no?: string | null;
+  test_data?: unknown;
   conclusion: string;
-  inspector: string;
-  recorded_at: string;
-  created_at: string;
+  recorded_by?: string | null;
+  recorded_at?: string | null;
+  created_at?: string | null;
+  // 旧版前端契约：后端完成步骤时会把这些字段放入 test_data。
+  step_id?: string;
+  step_name?: string;
+  result?: string;
+  inspector?: string;
 }
+
+export type InspectionRecordListData = InspectionRecord[] | PaginatedResult<InspectionRecord>;
 
 export interface CreateInspectionRecordRequest {
   task_id: string;
@@ -202,7 +212,7 @@ export interface ListParams {
   [key: string]: string | number | undefined;
 }
 
-export type { PaginatedResult } from '@/api/client';
+export type { PaginatedResult };
 
 export interface Instrument {
   id: string;

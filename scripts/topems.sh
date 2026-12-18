@@ -272,6 +272,9 @@ SQLx 离线缓存新鲜度门禁 (V3xx):
   dev                     启动最小开发环境 (macOS)（DB+Redis+iam+前端热更新；完整环境用 run）
   install-deps            安装依赖
   doctor                  环境自检/自举（多机门禁一致性：装 lefthook、注册钩子、核对工具链）
+  disk [--prune-incremental] [--yes] [--fast]
+                          cargo target 水位：可用空间 + 体积构成（incremental/deps/release）+ 阈值判定；
+                          --prune-incremental 删 debug/incremental（纯缓存，只影响下次编译速度）
   sync_base               新机器环境同步（独立脚本 bash scripts/sync_base.sh——doctor 后必跑，多机一致）
   push [--skip-check]     推送入口：先自检门禁钩子再 git push（--skip-check 跳过自检）
 
@@ -700,6 +703,9 @@ case "${1:-help}" in
         ;;
     doctor)
         doctor_env
+        ;;
+    disk)
+        target_watermark "${@:2}"
         ;;
     env-sync)
         # 2026-11-26: 三份本地 env 凭据漂移的修复入口（.env 唯一信源，其余为覆盖层）

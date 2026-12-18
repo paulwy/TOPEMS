@@ -675,6 +675,7 @@ pub struct Permission {
         crate::modules::flow::form_instance::put_instance_data,
         crate::modules::flow::form_instance::save_draft,
         crate::modules::flow::form_instance::instance_history,
+        crate::modules::flow::form_instance::export_instance,
         crate::modules::flow::form_instance::submit_instance,
         // ===== Flow module - instance_extra（激活/终止/变量/任务/历史/日志/流程图） =====
         crate::modules::flow::instance_extra::activate_instance,

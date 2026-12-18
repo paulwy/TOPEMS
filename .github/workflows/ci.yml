@@ -170,6 +170,11 @@ env:
   CARGO_TERM_COLOR: always
   # 钉精确版本：自托管 runner toolcache 已有 22.23.5，写 '22' 会触发 manifest 探测 + 冷缓存下载
   NODE_VERSION: '22.23.5'
+  # GitHub 托管 runner 没有预热的 toolcache，只能按 manifest 解析版本；
+  # 22.23.5 这种精确版本在镜像的 node 索引里不存在，setup-node 会直接
+  # 报 "Unable to find Node version '22.23.5'"。托管侧统一用大版本 '22'，
+  # 由 setup-node 解析到最新 22.x；自托管侧继续钉 22.23.5（toolcache 已有，免下载）。
+  NODE_VERSION_HOSTED: '22'
   PNPM_VERSION: '9'
   # Windows runner 默认 cp1252，prepare 脚本输出中文会触发 UnicodeEncodeError
   PYTHONIOENCODING: utf-8
@@ -209,6 +214,9 @@ jobs:
       i18n: ${{ steps.decide.outputs.i18n }}
       docs: ${{ steps.decide.outputs.docs }}
       ci: ${{ steps.decide.outputs.ci }}
+      # [K69] ops/** 是运维脚本（含以 root 运行的 runner 守卫），只并进 shellcheck，
+      # 不并进 ci：ci 会连带拉起 rust-smoke / cargo-check 一整串，得不偿失。
+      ops: ${{ steps.decide.outputs.ops }}
       permission: ${{ steps.decide.outputs.permission }}
       menu: ${{ steps.decide.outputs.menu }}
       api_audit: ${{ steps.decide.outputs.api_audit }}
@@ -292,6 +300,9 @@ jobs:
               - 'deploy/docker/**'
               # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
               - 'deny.toml'
+            # 运维脚本独立一类：只驱动 shellcheck（免检会漏掉以 root 跑的脚本）
+            ops:
+              - 'ops/**'
             migration:
               - 'svc/**/migrations/**'
               # database 下除迁移 SQL 外，归档清单/基线/种子也直接决定 Up-Down-Up
@@ -332,6 +343,7 @@ jobs:
             echo "api_audit=true" >> $GITHUB_OUTPUT
             echo "docs=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
+            echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
             echo "hrm=true" >> $GITHUB_OUTPUT
             echo "desktop=true" >> $GITHUB_OUTPUT
@@ -344,6 +356,7 @@ jobs:
             echo "i18n=true" >> $GITHUB_OUTPUT
             echo "permission=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
+            echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
             echo "menu=${{ steps.filter.outputs.menu }}" >> $GITHUB_OUTPUT
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
@@ -359,6 +372,7 @@ jobs:
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
             echo "ci=${{ steps.filter.outputs.ci }}" >> $GITHUB_OUTPUT
+            echo "ops=${{ steps.filter.outputs.ops }}" >> $GITHUB_OUTPUT
             echo "migration=${{ steps.filter.outputs.migration }}" >> $GITHUB_OUTPUT
             echo "hrm=${{ steps.filter.outputs.hrm }}" >> $GITHUB_OUTPUT
             echo "desktop=${{ steps.filter.outputs.desktop }}" >> $GITHUB_OUTPUT
@@ -533,12 +547,16 @@ jobs:
   # ──────────────────────────────────────────────────────────────────────────
   # [Gate SC] Shellcheck 回归防线（P1-1 清零 195→0 后固化）
   # 全量扫描所有 git 跟踪的 *.sh；任何告警/语法错误即 job 失败。
-  # 触发：scripts/** 或 deploy/docker/** 或 workflow 变更（ci filter 已覆盖）。
+  # 触发：scripts/** 或 deploy/docker/** 或 ops/** 或 workflow 变更（ci/ops filter 覆盖）。
+  # [K69 · 2026-12-13] 原先只认 ci filter，而 ci 不含 ops/**：#1645 改
+  # ops/runner/tool-perm-guard.sh（以 root 运行的 runner 权限守卫）时本 job 是
+  # skipping，脚本改动完全没过 shell 检查。ops 单独一个 filter/output，只并进本
+  # job，不并进 ci——否则一条 ops 改动会把 rust-smoke / cargo-check 一整串拉起来。
   # ──────────────────────────────────────────────────────────────────────────
   shellcheck:
     name: ShellCheck 回归防线
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.ci == 'true' || needs.changes.outputs.ops == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     # 自建 lane（Ubuntu 24.04）apt 源正常；若回退 hosted 用 ubuntu-24.04，规避 26.04 预置源 403
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64","topems-ci","lane-2"]') }}
     steps:
@@ -767,6 +785,34 @@ jobs:
           add "status-vocabulary" "${{ steps.status_vocab.outcome }}"
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
+          # ── R5：changed-only 子门禁「该跑却 skipped」必须判红 ─────────────────
+          # 11 个子门禁按 needs.changes.outputs 决定跑不跑；上面的 add() 只把
+          # failure/timed_out 判红。于是 changes 一旦判错（例如 rust 改动没识别出来），
+          # 它们会集体 skipped，整条 Rust 门禁静默失效，而 job 仍然是绿的。
+          # 这里用与各步骤 if 相同的条件重算「本应必跑」，跑成 skipped 就计入 failed。
+          # 事件门不用重算：job 级 if 已排除 push→branch，故 (event!='push'||ref!='branch') 恒真。
+          chg() { [ "$1" = "true" ] && echo 1 || echo 0; }
+          rust_chg=$(chg "${{ needs.changes.outputs.rust }}")
+          fe_chg=$(chg "${{ needs.changes.outputs.frontend }}")
+          ci_chg=$(chg "${{ needs.changes.outputs.ci }}")
+          no_skip_rust=$([ "${{ inputs.skip_rust }}" = "true" ] && echo 0 || echo 1)
+          any_rust=$(( (rust_chg + ci_chg) > 0 ))
+          any_fe=$(( (fe_chg + rust_chg + ci_chg) > 0 ))
+          req() { # $1=label $2=outcome $3=本应必跑(0/1)
+            [ "$3" = "1" ] && [ "$2" = "skipped" ] && failed="$failed $1(该跑却skipped)"
+            return 0
+          }
+          req "date-type-audit"      "${{ steps.date_type.outcome }}"            "$(( any_rust * no_skip_rust ))"
+          req "schema-drift"         "${{ steps.schema_drift.outcome }}"         "$(( any_rust * no_skip_rust ))"
+          req "nullable-nonoption"   "${{ steps.nullable.outcome }}"             "$any_rust"
+          req "contract-501"         "${{ steps.contract_501.outcome }}"         "$any_rust"
+          req "cargo-pkg-names"      "${{ steps.cargo_pkg_names.outcome }}"      "$any_rust"
+          req "axum-layer"           "${{ steps.axum_layer.outcome }}"           "$any_rust"
+          req "group2-services"      "${{ steps.group2.outcome }}"               "$any_rust"
+          req "status-provenance"    "${{ steps.status_prov.outcome }}"          "$any_fe"
+          req "status-vocabulary"    "${{ steps.status_vocab.outcome }}"         "$any_fe"
+          req "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"   "$(( any_rust * no_skip_rust ))"
+          req "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}" "$(( any_rust * no_skip_rust ))"
           if [ -n "$failed" ]; then
             echo "✗ 失败门禁：$failed" >&2
             exit 1
@@ -828,8 +874,16 @@ jobs:
   #   - TRAE 多机事故远端防线：配合 L1 Required status checks，
   #     任何编译不过的提交（含 examples/benches）无法合入 main
   # ──────────────────────────────────────────────────────────────────────────
+  # [2026-12-14 收窄] PR 上改用 scripts/ci/rust-affected.mjs 的受影响包集合，
+  # 与 rust-lint / rust-test 同一口径；push / schedule / workflow_dispatch 仍跑
+  # `--workspace`。全局编译面不会因此失守：rust-test 的
+  # 「Quick check (quality gate, SQLX_OFFLINE=true)」就是 `cargo check --workspace`，
+  # 它和本 job 同条件触发（rust/ci 路径变更），跨 crate 破坏照样红。
+  # 实测依据（run 49167986741 / #1663 一类 Rust PR）：本 job `--workspace` 约 29–31 分钟，
+  # 是单个 PR 里仅次于 Rust Tests（35 分钟测试构建）的第二大占用；收窄后按受影响包
+  # 通常落在 8–12 分钟，省下的 lane 时间直接换成队列吞吐。
   cargo-check:
-    name: Gate L · cargo check --workspace --all-targets -D warnings
+    name: Gate L · cargo check --all-targets -D warnings
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
@@ -843,8 +897,29 @@ jobs:
         with:
           cache-prefix: "cargo-check-nightly-2026-07-01"
 
-      - name: Run cargo check (workspace, all targets)
-        run: RUSTFLAGS="-D warnings" SQLX_OFFLINE="true" cargo check --workspace --all-targets --message-format=short
+      - name: Resolve affected crates (PR only)
+        # 与 rust-lint / rust-test 对齐：两点差分 base..HEAD；取不到 base 或脚本非零
+        # 一律回落 --workspace（宁可全量，不可漏检）。根因与用法见脚本头注释。
+        id: affected
+        if: github.event_name == 'pull_request'
+        run: |
+          BASE="$(git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}" >/dev/null 2>&1 && git rev-parse FETCH_HEAD || true)"
+          if [ -z "$BASE" ]; then
+            ARGS="--workspace"
+          elif out="$(node scripts/ci/rust-affected.mjs --base "$BASE")"; then
+            ARGS="$out"
+          else
+            ARGS="--workspace"
+          fi
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          echo "args=$ARGS" >> "$GITHUB_OUTPUT"
+          echo "[rust-affected] $ARGS"
+
+      - name: Run cargo check (all targets)
+        run: |
+          ARGS="${{ steps.affected.outputs.args }}"
+          [ -n "$ARGS" ] || ARGS="--workspace"
+          RUSTFLAGS="-D warnings" SQLX_OFFLINE="true" cargo check $ARGS --all-targets --message-format=short
 
   # ──────────────────────────────────────────────────────────────────────────
   # mes-online-check：mes 真实 schema 在线编译门禁（防漂移 / 防倒退）
@@ -871,7 +946,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 18
     steps:
       - uses: actions/checkout@v5
         with:
@@ -920,7 +995,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 18
     env:
       DB_TEST_PASSWORD: postgres
     steps:
@@ -1064,8 +1139,16 @@ jobs:
 
   # ──────────────────────────────────────────────────────────────────────────
   # runtime-sql-contract-gate：运行时查询风格 crate 在线契约门禁（--all 全 29 crate）
-  # 流程：postgres 起库 → 导入全 schema 快照 fixtures/full_schema_contract.sql
+  # 流程：postgres 起库 → scripts/ci/init-test-db.sh 回放基线 + 前向迁移到迁移链头
   #       → 对每 crate 提取的运行时 SQL 逐个 PREPARE → 断言 0 HARD
+  # [2026-12-14] 建库源从「prod 快照 fixtures/full_schema_contract.sql」换成
+  #   迁移链头（与 db-tests / rust-coverage 同一套 init-test-db.sh）。原口径的结构性缺陷：
+  #   快照是 prod 某一时刻的 pg_dump，不含 PR 自己的新迁移——PR 加一列并在运行时 SQL 里
+  #   用它，门禁就在 `42703 column ... does not exist` 上判红（#1634 的
+  #   core_doc_workspace_items.sort_order 即此），而库结构其实是自洽的。
+  #   快照的口径本来也不是「迁移链头」：docs/database/ledger-triage-20261125.md 记录过
+  #   它与代码不一致（finance.budgets 多出列的来源不明）。契约门禁要的是「代码 vs 迁移链」，
+  #   不是「代码 vs 某台 prod 的历史快照」。
   # 规则：这些 crate 无 sqlx 编译期宏，离线 cargo check 绿 ≠ SQL↔schema 契约成立；
   #       缺列/缺表/别名错/类型强制错在 CI 阻断（本地：make gate-runtime-contract）
   # [2026-10-13 Phase2] 由 6 crate 升级为 --all 全量 29 crate（367 HARD 清零后全绿，
@@ -1090,7 +1173,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 18
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1108,14 +1191,14 @@ jobs:
             sudo -n apt-get update -qq && sudo -n apt-get install -y -qq python3-psycopg2
           } || { echo "::error::runner 缺 python3-psycopg2，且无免密 sudo，请在该 runner 上预装"; exit 1; }
 
-      - name: Import full schema snapshot
-        run: |
-          set -e
-          DB="postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems"
-          # fixture 里的 RLS 策略用 `TO topems_app` 授权，裸 pgvector 容器没有这个角色，
-          # 导入会在 45662 行 ERROR: role "topems_app" does not exist（exit 3）。
-          psql "$DB" -v ON_ERROR_STOP=1 -q -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'topems_app') THEN CREATE ROLE topems_app NOLOGIN; END IF; END \$\$;"
-          psql "$DB" -v ON_ERROR_STOP=1 -q -f fixtures/full_schema_contract.sql
+      - name: Initialize schema from migrations (baseline + forward)
+        # 与 db-tests / rust-coverage 同一套口径：基线锚点回放 + apply-forward 到迁移链头。
+        # 不用 fixtures/full_schema_contract.sql：那是 prod 某时刻的快照，不含本 PR 的新迁移，
+        # 会让「加列 + 运行时 SQL 用新列」的 PR 在 42703 上假红（#1634）。
+        # --create-roles：迁移里的 GRANT/ALTER OWNER 依赖 topems_app / topems_owner。
+        env:
+          INIT_DSN: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/topems
+        run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Run runtime SQL contract gate (0 hard-fail assert, --all 29 crates)
         run: |
@@ -1141,6 +1224,9 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-node@v4
+        # 池上必须跳过：宿主 /usr/local/bin/node 已是 22.23.5，池上没有 tool cache，
+        # 真跑只会报 "Unable to find Node version '22.23.5'"（run 49365668992）。
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
@@ -1203,7 +1289,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 18
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |
@@ -1240,8 +1326,10 @@ jobs:
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
     # [2026-12-13] 60 → 120：同一 sha 上冷编译要到 ~50 分钟才走完「Build tests」，
     # 之后还要跑「Initialize test schema」+ 集成用例，60 分钟预算连续两轮被 cancel
-    # （run 49082413401 / 49095135345，日志停在 sqlx 校验与 Build tests）。
-    # 只加预算，不改任何判定口径；sccache 命中时实际耗时仍在 10 分钟量级。
+    # （run 49082413401 / 49095135345）。只加预算，不改任何判定口径。
+    # [2026-12-14] 常态各步骤实测（run 49167986741）：sqlx 539s + Quick check 241s
+    # + mcp-stdio 37s + 测试构建 2117s + init schema 173s + 跑测试 202s ≈ 56 分钟。
+    # 预算给足后，真正的「挂死」由下面各步骤的 timeout-minutes 兜住。
     timeout-minutes: 120
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
@@ -1259,7 +1347,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 18
 
       redis:
         image: redis:7-alpine
@@ -1269,7 +1357,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 18
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
@@ -1285,9 +1373,19 @@ jobs:
           cache-prefix: "rust-test-nightly-2026-07-01"
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@v2
-        with:
-          tool: nextest
+        shell: bash
+        run: |
+          set -o pipefail
+          BIN_DIR="${CARGO_HOME:-$HOME/.cargo}/bin"
+          if [ -x "$BIN_DIR/cargo-nextest" ]; then
+            echo "$BIN_DIR" >> "$GITHUB_PATH"
+            echo "cargo-nextest already installed, skip download: $("$BIN_DIR/cargo-nextest" --version)"
+            exit 0
+          fi
+          echo "cargo-nextest not found locally, downloading from get.nexte.st"
+          mkdir -p "$BIN_DIR"
+          curl -LsSf --retry 3 --connect-timeout 15 --max-time 300 https://get.nexte.st/latest/linux | tar zxf - -C "$BIN_DIR"
+          "$BIN_DIR/cargo-nextest" --version
 
       - name: Cache nextest
         uses: actions/cache@v5
@@ -1361,27 +1459,37 @@ jobs:
         run: cargo build -p topems-ai --bin mcp-stdio
 
       - name: Build tests with nextest
+        # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；60 分钟只用来分「挂死」和「慢」。
+        timeout-minutes: 60
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           [ -n "$ARGS" ] || ARGS="--workspace"
           cargo nextest run $ARGS --no-run
 
       - name: Run unit tests with nextest (no database required)
+        # 常态 3–4 分钟；15 分钟兜住 hang 住的用例，别让它吃掉整 job 预算。
+        timeout-minutes: 15
         env:
           APP_ENV: test
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
+          # 本步骤在 `Initialize test schema` 之前执行，业务表尚未回放：凡直连库的用例
+          # （模块名统一以 `_db_tests` 结尾，如 prepayment_voucher_db_tests）都必须排除，
+          # 否则首条 INSERT 即 42P01（relation "public.core_tenants" does not exist）。
+          # 它们统一在后面的集成步骤（schema 已初始化）执行；`--no-run` 编译阶段不受影响。
+          DB_FILTER='not test(/_db_tests/)'
           if [ -n "$ARGS" ]; then
-            # PR 收窄：只跑受影响包（本 job 有 postgres/redis service，不受 "no database" 限制）
-            cargo nextest run $ARGS
+            # PR 收窄：只跑受影响包（本 job 虽挂 postgres/redis service，但 schema 尚未初始化）
+            cargo nextest run $ARGS -E "$DB_FILTER"
           else
-            # 全量路径保持原集合：旧写法 `--workspace -p crm -p qms` 依赖 cargo 的
-            # 兼容行为（-p 覆盖 --workspace），与收窄后的 ARGS 拼在一起会静默扩圈，
-            # 所以只在全量分支里保留它，避免顺手改掉 push 上的既有测试面。
-            cargo nextest run --workspace -p topems-crm -p topems-qms
+            # 全量路径：`--workspace` 已选中整个 workspace，`-p` 不会收窄（实测
+            # `--workspace -p a` 会连 b 一起跑），旧注释“-p 覆盖 --workspace”有误，
+            # 故不再保留 `--workspace -p crm -p qms` 这种看似收窄、实则全量的写法。
+            cargo nextest run --workspace -E "$DB_FILTER"
           fi
 
       - name: Initialize test schema (baseline + forward)
+        timeout-minutes: 8
         # 同 rust-coverage：直连库用例假定业务 schema 与参考数据已存在，不预置就 42P01。
         # 只在真正跑「带数据库」的集成测试前初始化，编译/校验失败时不浪费回放时间。
         env:
@@ -1389,6 +1497,7 @@ jobs:
         run: ./scripts/ci/init-test-db.sh --dsn "$INIT_DSN" --create-roles
 
       - name: Run integration tests with nextest (with database)
+        timeout-minutes: 25
         env:
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
           REDIS_URL: redis://localhost:${{ job.services.redis.ports['6379'] }}/0
@@ -1430,7 +1539,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 18
 
       redis:
         image: redis:7-alpine
@@ -1440,7 +1549,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 18
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
@@ -1658,7 +1767,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -1821,7 +1930,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run page standardization audit
@@ -1877,7 +1986,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - uses: ./.github/actions/setup-rust
@@ -1889,13 +1998,33 @@ jobs:
         # 导致门禁常红；AST 版本（tools/route-graph）假阳性 ~0.3%，这里预构建。
         run: cargo build --release --manifest-path tools/route-graph/Cargo.toml
 
+      - name: Extract route graph once（三条门禁共用同一份产物）
+        # 抽取器要做一遍全仓 AST 解析：本机 release 二进制实测 746s（2026-12-14）。
+        # 之前 coverage 与 annotation-paths 各自内部又跑一遍，等于同一个 12 分钟
+        # 白烧两次（run 49201212695 实测：两个步骤各 678s / 629s）。
+        # 这里只抽一次，两条门禁通过 --live-csv 复用同一份 CSV。
+        # 注意：抽取器同时写旁文件 <out>.non-contract.txt，
+        # annotation 门禁依赖它判定 system-root 类端点，所以 out 必须在同一目录下成对留存。
+        run: |
+          set -euo pipefail
+          BIN="target/release/route-graph"
+          [ -x "$BIN" ] || BIN="tools/route-graph/target/release/route-graph"
+          [ -x "$BIN" ] || { echo "[error] route-graph 未构建，先跑上一步"; exit 1; }
+          OUT="$RUNNER_TEMP/route-graph.csv"
+          "$BIN" --repo . --out "$OUT"
+          test -s "$OUT" || { echo "[error] 抽取产物为空"; exit 1; }
+          test -f "$OUT.non-contract.txt" || echo "[warn] 缺 <out>.non-contract.txt（annotation 门禁会按空旁文件处理）"
+          echo "ROUTE_GRAPH_CSV=$OUT" >> "$GITHUB_ENV"
+          echo "[info] 路由抽取完成：$(wc -l < "$OUT") 条 -> $OUT"
+
       - name: Run OpenAPI coverage gate (authoritative openapi.json)
-        run: node scripts/ci/check-openapi-coverage.cjs
+        run: node scripts/ci/check-openapi-coverage.cjs --live-csv "$ROUTE_GRAPH_CSV"
 
       - name: Run route annotation path gate（注解 path vs 真实挂载）
         # 防「注解带 /api/ 前缀被原样保留」导致的幻影契约：注解声称的对外路径
         # 必须等于 route-graph 抽到的挂载路径（含 nest 前缀）。
-        run: python3 scripts/ci/check-route-annotation-paths.py --strict
+        # 复用上一步的抽取产物，不再自行重跑抽取器。
+        run: python3 scripts/ci/check-route-annotation-paths.py --strict --live-csv "$ROUTE_GRAPH_CSV"
 
       - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
         # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
@@ -1961,7 +2090,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           # 本 job 只跑 node 脚本、run_install=false，pnpm store 不会被创建；
           # setup-node@v5 默认 package-manager-cache=true 会在 post 阶段校验该路径并失败。
           package-manager-cache: false
@@ -2159,7 +2288,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run Perm-Gate (report-json + fail-fast @ baseline thresholds)
@@ -2282,7 +2411,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run Menu-Gate (report-json + fail-fast @ baseline T1=0 T2=0 P1=0 R3=0)
@@ -2388,7 +2517,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Run API Audit (P6 + P7, fail-fast @ baseline p6.red=0 p7.not_legal=0 p7.mismatch=0)
@@ -2524,7 +2653,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2581,7 +2710,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2707,7 +2836,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2810,7 +2939,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -2943,7 +3072,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 18
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |
@@ -3174,7 +3303,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 18
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |
@@ -3282,7 +3411,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           # setup-node v5 默认按锁文件自动缓存 pnpm store；本 job 用上传产物
           # 为主、依赖安装很短，缓存收益抵不上它带来的 post-job 路径校验失败
           # （`Path Validation Error: Path(s) ... for caching do(es) not exist`）。
@@ -3375,7 +3504,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: "Run 统一错误出口检查（--changed-only · 仅拦新增）"
@@ -3461,7 +3590,7 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: Install pnpm
@@ -3536,11 +3665,12 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
       - name: "Run SQLx Cache Freshness Checker (D-track · warn mode · non-blocking)"
         id: sqlx-cache
+        # nonblocking-ok: --dry-run 咨询模式（D-track 观察期）：只产报告与 GITHUB_OUTPUT，不改 pipeline 结论；转阻断时删掉本行
         continue-on-error: true
         run: |
           node scripts/ci/check-sqlx-cache-freshness.cjs \

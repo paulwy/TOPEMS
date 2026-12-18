@@ -193,7 +193,25 @@ if [ -n "$HEAD_VERSION" ] && [ "${LEDGER_MAX:-0}" -lt "$HEAD_VERSION" ] 2>/dev/n
   # 一次性测试库是隔离库：死表批次闸门 GUC 由执行器按文件显式注入（prod 模式禁止此开关）。
   gate_flag=()
   if [ "$IS_LOCAL_DB" = "1" ]; then gate_flag=(--drill-gate-guc-auto); fi
-  bash scripts/migration/apply-forward.sh --dsn "$DB_URL" "${gate_flag[@]}" >/tmp/web_smoke_precommit.migrate.log 2>&1 \
+  # 冻结清单（post-anchor-frozen.json）里版本 <= 账本水位的迁移必须显式 --defer，
+  # 否则 apply-forward 的防线 0 会把它们判成「插队」并整体拒绝（2026-12-11 实测：
+  # 锚点前移到 20261210170000 后，20261203000000_scm_demo_delivery_method_code.sql
+  # 从「前向 pending」变成「插队」，web-contract-smoke 因此恒红）。
+  # 与 scripts/migration/build-drift-gate-db.sh 的推导口径保持一致。
+  defer_flag=()
+  FROZEN_JSON="$ROOT/database/baseline/post-anchor-frozen.json"
+  if [ -f "$FROZEN_JSON" ]; then
+    DEFER_LIST="$(python3 - "$FROZEN_JSON" "${LEDGER_MAX:-0}" <<'PY'
+import json, sys
+doc = json.load(open(sys.argv[1], encoding="utf-8"))
+water = sys.argv[2]
+out = [str(e.get("file", ""))[:14] for e in doc.get("frozen", [])]
+print(",".join(sorted({v for v in out if len(v) == 14 and v.isdigit() and v <= water})))
+PY
+)"
+    if [ -n "$DEFER_LIST" ]; then defer_flag=(--defer "$DEFER_LIST"); fi
+  fi
+  bash scripts/migration/apply-forward.sh --dsn "$DB_URL" "${gate_flag[@]}" "${defer_flag[@]}" >/tmp/web_smoke_precommit.migrate.log 2>&1 \
     || { tail -20 /tmp/web_smoke_precommit.migrate.log >&2; fail "前向迁移失败（日志 /tmp/web_smoke_precommit.migrate.log）"; }
   LEDGER_MAX="$(psql "$DB_URL" -tAc "SELECT COALESCE(max(version)::text,'0') FROM _sqlx_migrations WHERE success")"
 fi

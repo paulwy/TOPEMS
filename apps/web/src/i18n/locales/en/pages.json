@@ -3097,7 +3097,7 @@
       "k0": "Template Has"
     },
     "inspection_result_page": {
-      "k0": "Detect Result Feature Development Middle..."
+      "k0": "No inspection results"
     },
     "data_form_dialog": {
       "k0": "Saving...",
@@ -3390,6 +3390,7 @@
       "k15": "View",
       "k16": "View",
       "k0": "Location",
+      "unassigned_location": "Unassigned location",
       "k1": "Warehouse",
       "k2": "Owner",
       "k3": "Progress",

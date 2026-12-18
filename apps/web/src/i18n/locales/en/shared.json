@@ -5,6 +5,9 @@
     "operation_success": "Operation succeeded",
     "data_updated": "Data Updated"
   },
+  "shared.file_upload.limit_hint": "Up to {{maxCount}} files, {{maxSize}}MB each, {{maxTotal}}MB total",
+  "shared.file_upload.type_error": "{{name}} has an unsupported type",
+  "shared.file_upload.size_error": "{{name}} exceeds the {{maxSize}}MB limit",
   "shared.file_upload.uploading": "Uploading",
   "shared.file_upload.done": "Uploaded",
   "shared.file_upload.no_url": "Upload succeeded but no file URL was returned",
@@ -2195,16 +2198,26 @@
       "k2": "Help"
     },
     "image_upload": {
-      "k0": "Drag Imageor Click Upload",
-      "k1": "Open Upload",
-      "k2": "Image",
-      "k3": "Crop",
+      "k0": "Drag images here or click to upload",
+      "k1": "Drop to upload",
       "k4": "Delete",
       "k5": "Close",
-      "k6": "Close",
       "k7": "Rotate",
-      "k8": "Rotate",
-      "k9": "Cancel"
+      "k9": "Cancel",
+      "preview": "Preview",
+      "crop": "Crop",
+      "confirm_crop": "Confirm crop",
+      "zoom": "Zoom",
+      "rotate": "Rotation",
+      "limit_hint": "Up to {{maxCount}} images, {{maxSize}}MB each",
+      "uploading": "Uploading",
+      "failed": "Upload failed",
+      "upload_failed": "Image upload failed",
+      "no_url": "Upload succeeded but no image URL was returned",
+      "crop_failed": "Crop failed, please try another image",
+      "crop_blocked": "Cannot crop an external image without CORS permission. Upload it first, then crop.",
+      "type_error": "{{name}} is not an image",
+      "size_error": "{{name}} exceeds the {{maxSize}}MB limit"
     },
     "quick_search": {
       "k0": "Close",

@@ -77,6 +77,18 @@ function main() {
     }
   }
 
+  // 盘点清单是生成物，仓库重构（模块下线/文件改名）后它会指向不存在的路径。
+  // 这种情况要指向修复动作，而不是抛 ENOENT 堆栈——否则门禁红了也看不出该干什么。
+  const missing = inv.enums.map((e) => e.file).filter((f) => !fs.existsSync(path.join(ROOT, f)));
+  if (missing.length > 0) {
+    const uniq = [...new Set(missing)];
+    console.error(`[status-queue] FAIL: 盘点清单引用了 ${uniq.length} 个已不存在的文件：`);
+    for (const f of uniq.slice(0, 5)) console.error(`  - ${f}`);
+    if (uniq.length > 5) console.error(`  …… 另有 ${uniq.length - 5} 个`);
+    console.error("[status-queue] 修复：node scripts/ci/dump-status-code-inventory.mjs 后复核并提交");
+    process.exit(1);
+  }
+
   // 值级归因：每个值只落一个桶，优先级 候选 > 显式非持久化 > 投影 > 持久化 > 内部
   const enumSignals = inv.enums.map((e) => {
     const fileSrc = fs.readFileSync(path.join(ROOT, e.file), "utf8");

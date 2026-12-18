@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-15T18:23:12.264Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-16T00:27:57.946Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -243,7 +243,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | lims | 30 | 64 | 16 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
 | mes | 60 | 229 | 42 |
-| mobile | 22 | 68 | 13 |
+| mobile | 22 | 69 | 13 |
 | monitor | 9 | 29 | 9（该 schema 无任何 status 约束） |
 | pdm | 14 | 46 | 11 |
 | plugin-registry | 4 | 5 | 4（该 schema 无任何 status 约束） |
@@ -316,7 +316,7 @@ completed(23)、in_progress(22)、active(22)、pending(18)、cancelled(12)、ina
 
 ### mobile
 
-pending(13)、completed(12)、sent(5)、**open**(4)、active(4)、**synced**(4)、failed(4)、**approved**(3)、in_progress(3)、**done**(3)、**rejected**(2)、expired(1)、revoked(1)、**normal**(1)、**unknown**(1)、**draft**(1)、**pending_review**(1)、**archived**(1)、cancelled(1)、**ok**(1)、**syncing**(1)、**uploading**(1)
+pending(13)、completed(12)、sent(5)、**open**(4)、active(4)、**synced**(4)、failed(4)、**approved**(3)、in_progress(3)、**done**(3)、**rejected**(2)、**normal**(2)、expired(1)、revoked(1)、**unknown**(1)、**draft**(1)、**pending_review**(1)、**archived**(1)、cancelled(1)、**ok**(1)、**syncing**(1)、**uploading**(1)
 
 ### monitor
 

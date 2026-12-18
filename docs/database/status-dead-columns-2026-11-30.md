@@ -8,11 +8,11 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | 整表已归档（表级处理替代列级） | **4** | 整表已下线（改名归档到 `_deprecated_*` 或直接 DROP），列级不再处理；具体方式见下表 |
 | 有数据 · 现役字段 | **0** | 必须定值集，不能删；按实测值 + 写点字面量并集出约束 |
 | 库里有同名枚举（值集权威，可直接进候选） | **0** | 值集取 `<schema>.<enum>` 的标签，不用问业务；写入口的参数化也被 enum 收口了 |
-| 表在用 · 该列从未启用 | **2** | 不要删：表在产用，补前端展示/写入渠道后再定值集 |
+| 表在用 · 该列从未启用 | **0** | 不要删：表在产用，补前端展示/写入渠道后再定值集 |
 | 零数据 · 写点全字面量（值集可直接推） | **1** | 值集从写点直接推，可直接进候选（无需业务逐列点头） |
 | 零数据 · 写点含参数化（值集推不出完整集合） | **0** | 写入口是 `$N`，前端传什么写什么；必须业务给完整集合 |
-| 零写 · 仅前端有字段 | **0** | 契约虚设：先删前端字段，或补后端写入路径 |
-| 表在写别的列 · 这列没做 | **1** | 表是活的，这列缺实现；补写入后再定值集，别归档 |
+| 零写 · 仅前端有字段 | **1** | 契约虚设：先删前端字段，或补后端写入路径 |
+| 表在写别的列 · 这列没做 | **2** | 表是活的，这列缺实现；补写入后再定值集，别归档 |
 | 零写但被读 · 读逻辑恒空转 | **0** | 不能删：后端在 SELECT/WHERE 用它，但从不写。先定补写入还是删这段读 |
 | 零非空、零写、无前端字段 · 死列 | **0** | 建议删列或整表归档；留着只会让下一轮审计重复分类 |
 
@@ -32,7 +32,7 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | `lims.qa_lab_reagents.status` | 0 | 0 | `svc/lims/src/modules/reagent.rs:605 SET(param)` | `—` |
 | `lims.qa_lims_audit_logs.status` | 0 | 0 | `—` | `—` |
 | `lims.qa_lims_method_categories.status` | 0 | 0 | `svc/lims/src/modules/test_method.rs:983 SET(param)` | `—` |
-| `lims.qa_lims_pt_plans.status` | 1 | 1 | `svc/lims/src/modules/proficiency_testing.rs:944 SET(param)` | `—` |
+| `lims.qa_lims_pt_plans.status` | 0 | 0 | `svc/lims/src/modules/proficiency_testing.rs:944 SET(param)` | `—` |
 | `lims.qa_lims_test_methods.status` | 0 | 0 | `svc/lims/src/modules/test_method.rs:359 INSERT` | `—` |
 
 ## 整表已归档（表级处理替代列级）（4 列）
@@ -46,15 +46,6 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | `lims.samples.status` | 改名归档 `lims._deprecated_samples_20261130` | 0 | 0 | `—` | `—` |
 | `plugin_finance.accounting_subjects.status` | 直接删除（迁移 `20261212051240`） | 0 | 0 | `—` | `—` |
 
-## 表在用 · 该列从未启用（2 列）
-
-> 不要删：表在产用，补前端展示/写入渠道后再定值集
-
-| 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
-| --- | --- | --- | --- | --- |
-| `hrm.employees.marital_status` | 15 | 0 | `—` | `—` |
-| `wms.inbound_orders.inspection_status` | 4 | 0 | `—` | `apps/web/src/api/wms/types.ts` |
-
 ## 零数据 · 写点全字面量（值集可直接推）（1 列）
 
 > 值集从写点直接推，可直接进候选（无需业务逐列点头）
@@ -63,12 +54,21 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | --- | --- | --- | --- | --- |
 | `lims.qa_lims_analytes.status` | 0 | 0 | `svc/lims/src/modules/analyte.rs:380 SET(literal)` | `—` |
 
-## 表在写别的列 · 这列没做（1 列）
+## 零写 · 仅前端有字段（1 列）
+
+> 契约虚设：先删前端字段，或补后端写入路径
+
+| 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
+| --- | --- | --- | --- | --- |
+| `wms.inbound_orders.inspection_status` | 0 | 0 | `—` | `apps/web/src/api/wms/types.ts` |
+
+## 表在写别的列 · 这列没做（2 列）
 
 > 表是活的，这列缺实现；补写入后再定值集，别归档
 
 | 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
 | --- | --- | --- | --- | --- |
+| `hrm.employees.marital_status` | 0 | 0 | `—` | `—` |
 | `lims.qa_lab_processes.status` | 0 | 0 | `—` | `—` |
 
 ## 附：lims 新旧表并存（表级，顺带）
@@ -78,7 +78,7 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | 表 | 行数 | 代码引用文件数 | 建议 |
 | --- | --- | --- | --- |
 | `lims.lims_inspection_records` | 0 | 1 | 有人用，逐表看 |
-| `lims.lims_safety_tasks` | 2 | 2 | 有人用，逐表看 |
+| `lims.lims_safety_tasks` | 0 | 2 | 有人用，逐表看 |
 | `lims.maintenance_records` | 0 | 1 | 有人用，逐表看 |
 
 ## 复跑
