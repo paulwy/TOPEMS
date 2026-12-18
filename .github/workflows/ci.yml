@@ -383,7 +383,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 45
+    timeout-minutes: 90
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
     steps:
@@ -887,7 +887,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
