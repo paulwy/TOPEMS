@@ -38,11 +38,11 @@ git config --global core.editor "vim"  # 或 "code --wait"
 # 启用彩色输出
 git config --global color.ui auto
 
-# 设置换行符处理
-# macOS/Linux
-git config --global core.autocrlf input
-# Windows
-git config --global core.autocrlf true
+# 换行符：一律 false，交给仓库里的 .gitattributes 决定
+# autocrlf=true 会在检出时把文本文件写成 CRLF，而本仓的迁移账本与门禁基线是按字节
+# 校验的（行尾变一下 sha256 就变）。.gitattributes 已对字节敏感资产锁 eol=lf，
+# 全局再开 autocrlf 只会和它打架：本机门禁红、Linux CI 绿。
+git config --global core.autocrlf false
 
 # 设置拉取策略（推荐 rebase）
 git config --global pull.rebase true
@@ -299,6 +299,13 @@ git commit -m "docs(readme): 更新安装说明
 - **可编译提交**：每个提交都应该能通过编译和测试
 - **频繁提交**：不要积攒大量变更后才提交
 - **合理拆分**：大的功能拆分成多个小提交
+
+### 迁移文件与行尾（硬规则）
+
+- **迁移版本号只能由脚本分配**：`bash scripts/migration/new.sh <slug>` 取「磁盘最大值 / 当前时间」的较大者并原子占位。手排时间戳必然撞号——2026-12-09 菜单回填与 #1124 撞在 `20261209230000`；2026-12-10 `20261210120000` 同时挂 `erp_consolidation_account_mapping` 与 `rls_form_tables`，靠改号 + 重生 checksums 才收场。
+- **行尾固定 LF，清单只有一份**：哪些文件算「字节敏感」写在 `scripts/ci/eol-policy.json`，`scripts/ci/check-eol.mjs` 与 `scripts/dev/normalize-eol.py` 都读它。`.gitattributes` 是第二份表达，必须覆盖策略点名的每一类；`node scripts/ci/check-eol.mjs --policy-check` 用 `git check-attr` 逐条探针校验，少一条或写宽一条都判红——不靠「记得同步」。
+- **本机已被写成 CRLF**：`python scripts/dev/normalize-eol.py --apply` 修工作区（Windows 上通常没有 `python3`）；`node scripts/ci/check-eol.mjs` 全仓巡检，pre-commit 的 `eol-normalized` 只查暂存增量，CI 的 `gate-static-lite` 再全仓兜底。全部判断都读**索引 blob**，不读工作区——`git add` 之后又编辑文件时，判工作区会放过真正要提交的内容。
+- **别直接改 `.gitattributes` 就完事**：它是契约的一半。加一类文件要先改 `eol-policy.json`，再对齐 `.gitattributes`，两条门禁会告诉你有没有对不上。
 
 ---
 
