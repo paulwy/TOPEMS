@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T18:40:59.801Z",
+  "generated_at": "2026-12-18T18:43:45.620Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -4927,7 +4927,7 @@
     },
     "wms": {
       "value_count": 14,
-      "occurrences": 56,
+      "occurrences": 59,
       "values": [
         {
           "value": "pending",
@@ -4951,12 +4951,22 @@
         },
         {
           "value": "planned",
-          "count": 6,
+          "count": 7,
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/StockTakePage.tsx:357",
             "apps/web/src/components/wms/StockTakePage.tsx:368",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:469"
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:513"
+          ]
+        },
+        {
+          "value": "in_progress",
+          "count": 6,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/wms/StockTakePage.tsx:462",
+            "apps/web/src/components/wms/StockTakePage.tsx:598",
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:94"
           ]
         },
         {
@@ -4990,23 +5000,13 @@
           ]
         },
         {
-          "value": "in_progress",
-          "count": 4,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/wms/StockTakePage.tsx:462",
-            "apps/web/src/components/wms/StockTakePage.tsx:598",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:479"
-          ]
-        },
-        {
           "value": "cancelled",
           "count": 4,
           "covered": false,
           "samples": [
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
             "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:143",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:519"
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:563"
           ]
         },
         {
@@ -11524,7 +11524,7 @@
           "samples": [
             "apps/web/src/components/wms/StockTakePage.tsx:462",
             "apps/web/src/components/wms/StockTakePage.tsx:598",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:479"
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:94"
           ]
         },
         {
@@ -11554,7 +11554,7 @@
           "samples": [
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
             "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:143",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:519"
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:563"
           ]
         },
         {
@@ -11644,7 +11644,7 @@
           "samples": [
             "apps/web/src/components/wms/StockTakePage.tsx:357",
             "apps/web/src/components/wms/StockTakePage.tsx:368",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:469"
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:513"
           ]
         },
         {
