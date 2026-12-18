@@ -1,0 +1,108 @@
+# B5 CI 容量与 `continue-on-error` 实测基线（2026-12-19）
+
+治理方案 §5 的三条动作都建立在「`ci.yml` 238KB、30 处 `continue-on-error`、9 个 cron、required 只有 `ci-fast`」这组数字上。本文件把每个数字换成可复跑的实测值，并给出一个与方案判断相反的关键结论。
+
+## 一、结论先说
+
+**「30 处 `continue-on-error` = 红了也不看」不成立。** 28 条真实条目里，27 条的步 outcome 被所在聚合 job 的「汇总判定」显式收集，任何一条失败都会让该 job 判红；只有 1 条是刻意的 advisory（`quality-gate` 的 `sqlx-cache`，warn 模式，只看状态不进判定）。也就是说「静默红」的真数量是 **0**，剩下的问题是**理由注释不全**与**新增条目没有守卫**，不是「红了不看」。
+
+## 二、`ci.yml` 容量事实
+
+| 指标 | 方案口径 | 实测（2026-12-19） |
+|---|---|---|
+| 行数 / 字节 | 238KB | 4075 行 / 234,336 字节 |
+| job 数 | — | 50（顶格两空格键名计） |
+| `continue-on-error` 文本命中 | 30 | 33，其中 5 条是注释里的说明文字，**真实条目 28** |
+| cron（全仓工作流） | 9 | 9（`ci.yml` 里只有 2 条） |
+| 工作流文件 | — | 16 个（含 README），`ci.yml` 之外 15 个 |
+| required check | `ci-fast` | `ci-fast`，`needs` 10 个上游（见下） |
+
+`ci-fast` 的 `needs`：`changes`、`shellcheck`、`gate-static-lite`、`changelog-gate`、`connection-governance`、`frontend-gate`、`i18n-quality-gate`、`error-silent-gate`、`gate-selftest`、`environment-check`。它本身的取舍记录在 `ci.yml:3940-3956`（K39 托管 runner checkout 9 分 25 秒 + 连接截断，K43 钉 tail 专用 lane），不是随手写的。
+
+## 三、28 条 `continue-on-error` 的分布与归属
+
+| job | 条数 | 步 id | 是否进汇总判定 |
+|---|---|---|---|
+| `gate-static-lite` | 17 | pyyaml / cfg_registry / cfg_sources / cfg_manifest / cfg_module_map / oas_ratchet / date_type / schema_drift / nullable / contract_501 / cargo_pkg_names / axum_layer / group2 / status_prov / status_vocab / schema_boundary_py / schema_boundary_node | 全部（`ci.yml:764` 汇总步读 `steps.<id>.outcome`） |
+| `frontend-gate` | 7 | eslint / a11y / dep_audit / api_boundary / empty_handlers / tokens_build / tokens_check | 全部（`:1721` 汇总步） |
+| `error-silent-gate` | 3 | err_handling / sf_selftest / sf_changed | 全部（`:3445` 汇总步） |
+| `quality-gate` | 1 | sqlx-cache | **否，按设计**：`:3575-3578` 写明 advisory + warn 模式，`:3638` 只在 summary 里展示 `outputs.status` |
+
+判据（可复跑）：对每条真实条目取最近的 `id:`，在该 job 范围内检索 `steps.<id>.outcome`；27/28 命中，唯一未命中的就是上面那条 advisory。
+
+## 四、9 条 cron 的分布（跨 8 个工作流）
+
+| 工作流 | 表达式 | 频率 |
+|---|---|---|
+| `sweep-stale-runs.yml` | `*/15 * * * *` | 每 15 分钟（队列清扫，K36/K37） |
+| `ci.yml`（schedule） | `0 2 * * *` | 每天 02:00 UTC |
+| `ci.yml`（schedule） | `0 1 1 * *` | 每月 1 日 01:00 UTC |
+| `ai-tests.yml` | `30 2 * * *` | 每天 02:30 UTC |
+| `cache-cleanup.yml` | `30 3 * * 1` | 每周一 03:30 UTC |
+| `derived-assets-drift.yml` | `0 3 * * 1` | 每周一 03:00 UTC |
+| `e2e.yml` | `0 3 * * *` | 每天 03:00 UTC |
+| `e2e-web.yml` | `45 3 * * *` | 每天 03:45 UTC |
+| `secret-scan.yml` | `0 6 * * 1` | 每周一 06:00 UTC |
+
+**收敛不是「合成一个」**：`sweep-stale-runs` 是分钟级运维，`ci.yml` 的月度 cron 是依赖刷新，四个夜间批（02:00 / 02:30 / 03:00 / 03:45）才是可合并对象。真正的问题是夜间四条互相排队、抢同一批自托管 lane，合并的价值在**错峰**而不是合并文件。
+
+## 五、最近 20 条 CI run 的失败分布（gh API，2026-12-19 取）
+
+| 失败 job | 次数 |
+|---|---|
+| Gate · 静态检查合并组（`gate-static-lite`） | 6 |
+| Gate · runtime SQL contract (all 29 crates) | 3 |
+| Cargo Test (V251 blocking) | 2 |
+| i18n Quality Gate | 2 |
+| Migration Up-Down-Up Test | 2 |
+| Gate · DB integration tests (db-tests) | 1 |
+| OpenAPI Contract Gate（W6-C） | 1 |
+| Gate L · cargo check --all-targets -D warnings | 1 |
+
+这张表就是「动作 2 周报」的第一版：`gate-static-lite` 占了 6/20，且它内部有 17 条 `continue-on-error`——汇总判定能把它判红，但**看不出是 17 条里的哪一条**。下一步应当让汇总步在红的时候把失败子项名字打到 summary 首行，否则看 run 的人还得点进去数。
+
+## 六、动作落地建议（按性价比）
+
+1. **给汇总步补「失败子项直出」**：`gate-static-lite` / `frontend-gate` / `error-silent-gate` 的汇总步现在只输出表格，失败时把 `❌` 行提到 summary 顶部。改动 3 处，直接减少「点进去数」的成本。
+2. **加守卫而不是加注释**：新增 `scripts/ci/check-continue-on-error-covered.mjs`——凡出现 `continue-on-error: true` 的步，其 `steps.<id>.outcome` 必须在同 job 的汇总判定里出现，或在同 job 内带 `# advisory:` 标注；否则退出非零。这比给 15 处补散文更耐用（新加的静默项会被拦）。
+3. **夜间错峰**：把 `ci.yml` schedule 与 `ai-tests` 的 02:00/02:30 错到 21:00/21:30 UTC（本地凌晨 5 点前后不挤），`e2e` 与 `e2e-web` 保持 03:00 前后。
+4. **周报落地**：把第五节的统计做成 `docs/audit/<年-月>/ci-failure-weekly-<date>.md`，用 `gh api .../jobs` 聚合，30 条 run 一次即可，不引入新服务。
+
+## 七、复跑命令
+
+```bash
+cd D:/tywork/TOPEMS
+
+# 容量
+wc -l .github/workflows/ci.yml; wc -c .github/workflows/ci.yml
+grep -c 'continue-on-error' .github/workflows/ci.yml          # 含注释，33
+grep -rn "cron:" .github/workflows/*.yml | grep -v '^\s*#'    # 9
+
+# 每个 job 的 continue-on-error 是否被汇总收集（本轮的判据）
+python3 - <<'PY'
+import io,re
+L=io.open('.github/workflows/ci.yml',encoding='utf-8').read().splitlines()
+jobs=[(i+1,m.group(1)) for i,l in enumerate(L) if (m:=re.match(r'^  ([A-Za-z0-9_-]+):\s*$',l))]
+for i,l in enumerate(L):
+    if not re.match(r'^continue-on-error:',l.strip()): continue
+    ln=i+1; job=[n for jl,n in jobs if jl<=ln][-1]
+    sid=None
+    for k in range(i-1,max(i-10,0),-1):
+        m=re.match(r'^\s+id:\s*([A-Za-z0-9_-]+)\s*$',L[k])
+        if m: sid=m.group(1); break
+    jend=min([jl for jl,_ in jobs if jl>ln] or [len(L)])-1
+    cov=sid and f'steps.{sid}.outcome' in '\n'.join(L[ln-1:jend])
+    print(ln,job,sid,'covered' if cov else 'NOT-COVERED')
+PY
+
+# 最近 20 条 CI run 的失败 job（Windows 侧 gh 已登录）
+gh run list --workflow CI --limit 20 --json databaseId \
+  | jq -r '.[].databaseId' \
+  | while read id; do gh api "repos/paulwy/TOPEMS/actions/runs/$id/jobs" \
+      --jq '.jobs[]|select(.conclusion=="failure")|.name'; done | sort | uniq -c | sort -rn
+```
+
+## 八、本批未做
+
+- 第 6 节四条建议都还是建议，未改 `ci.yml`：改 required 名单、改 cron 都要走「先合 PR 再改分支保护」的顺序（`AGENTS.md` 已写死），且 `ci.yml` 的改动会影响所有在跑的 PR，属于需要单独一批的变更。
+- `check-continue-on-error-covered.mjs` 未写：它是建议中的守卫，写之前要先定「advisory 标注」的语法，否则会误伤现有 28 条里的注释风格。
