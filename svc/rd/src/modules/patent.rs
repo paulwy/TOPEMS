@@ -180,7 +180,8 @@ pub async fn list_patents(
                status, type, inventors, assignee, description, abstract,
                created_by, created_at, updated_at
         FROM rs.patents
-        WHERE ($1::text IS NULL OR name ILIKE $1 OR patent_number ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1 OR patent_number ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::uuid IS NULL OR project_id = $3)
         ORDER BY created_at DESC

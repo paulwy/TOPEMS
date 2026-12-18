@@ -762,6 +762,11 @@
       "reason": "软删 UPDATE + execute：rows_affected()==0 走 ResourceNotFound，0 行命中未发生写入，返回 404 属合法分支"
     },
     {
+      "file": "svc/unified-core/src/modules/flow/instance.rs",
+      "function": "start_instance",
+      "reason": "UPDATE ... WHERE status IN ('pending','suspended','error') RETURNING + fetch_one：RowNotFound 表示状态不允许启动、0 行命中，未发生写入，返回 4xx 属合法分支"
+    },
+    {
       "file": "svc/unified-core/src/routes/host.rs",
       "function": "refresh_report",
       "reason": "UPDATE last_generated_at ... RETURNING + fetch_optional：Ok(None) 表示报表不存在 0 行命中，未发生写入，返回 404 属合法分支"

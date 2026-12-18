@@ -78,7 +78,8 @@ pub async fn list_rules(
                max_stock::float8, safety_factor::float8, lead_time_days, consumption_days,
                enabled, priority_order, remarks, created_at, updated_at
         FROM wms.replenishment_rules
-        WHERE ($1::text IS NULL OR rule_name ILIKE $1 OR material_code ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR rule_name ILIKE $1 OR material_code ILIKE $1)
         ORDER BY priority_order ASC, created_at DESC
         LIMIT $2 OFFSET $3
         "#,

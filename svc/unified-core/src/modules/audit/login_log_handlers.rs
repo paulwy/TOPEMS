@@ -198,7 +198,8 @@ pub async fn list_login_logs(
     let items: Vec<LoginLog> = match sqlx::query_as(
         r#"SELECT id, tenant_id, user_id, username, ip_address, user_agent, status, error_message, login_time, created_at
            FROM public.core_login_logs
-           WHERE ($1::text IS NULL OR username ILIKE $1)
+           WHERE deleted_at IS NULL
+             AND ($1::text IS NULL OR username ILIKE $1)
              AND ($2::text IS NULL OR status = $2)
              AND ($3::uuid IS NULL OR user_id = $3)
              AND ($4::text IS NULL OR ip_address ILIKE $4)

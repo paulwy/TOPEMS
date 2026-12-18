@@ -4,6 +4,9 @@
   "pages.hybrid_home_page.subtitle": "Personal workbench and business overview",
   "pages.login_page.k2": "Contains number",
   "pages.login_page.forgot_password": "Forgot password?",
+  "pages.login_page.signing_in": "Signing in…",
+  "pages.login_page.username_invalid": "Username may only contain letters, digits and underscores",
+  "pages.login_page.login_timeout": "The service timed out, please try again shortly",
   "pages.document_center_page.k57": "View This Version",
   "pages.document_center_page.k58": "Version Content",
   "pages.document_center_page.k59": "Failed to load version content",
@@ -3094,7 +3097,7 @@
       "k0": "Template Has"
     },
     "inspection_result_page": {
-      "k0": "Detect Result Feature Development Middle..."
+      "k0": "No inspection results"
     },
     "data_form_dialog": {
       "k0": "Saving...",
@@ -3387,6 +3390,7 @@
       "k15": "View",
       "k16": "View",
       "k0": "Location",
+      "unassigned_location": "Unassigned location",
       "k1": "Warehouse",
       "k2": "Owner",
       "k3": "Progress",

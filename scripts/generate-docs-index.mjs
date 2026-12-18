@@ -19,12 +19,8 @@ const AUDIT_DIR = join(ROOT, 'docs', 'audit');
 const QUALITY_DIR = join(ROOT, 'docs', 'quality');
 const DATE_RE = /(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/;
 
-// 排序必须与平台/语言环境无关：localeCompare 在 Windows（zh-CN 排序规则）与
-// Linux CI（en-US / 无 LANG）上对中文文件名的结果不同，组份数与组内顺序会跟着漂，
-// 于是同一个目录能被生成出两份互不相等、且总有一边让 Gate DOCS-INDEX 红的索引
-// （2026-12-14 实测：2026-12 组 Windows 64 份 / Linux 59 份）。这里一律按 UTF-16 码元比较。
-const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-
+// 排序必须与平台/语言环境无关：否则同一个目录能被生成出两份互不相等的索引，
+// 总有一边让 Gate DOCS-INDEX 红（2026-12-14 实测：Windows 64 份 / Linux 59 份）。
 function walkMd(dir) {
   const out = [];
   if (!existsSync(dir)) return out;
@@ -36,10 +32,13 @@ function walkMd(dir) {
   return out;
 }
 
+// 跨平台稳定：路径分隔符统一成 /（Windows 的 relative() 返回 \，会把目录月判据整条打空）
+const posixRel = (abs) => relative(AUDIT_DIR, abs).split('\\').join('/');
+// 跨平台稳定：钉死 en 排序，不跟随系统 locale（Windows zh-CN 与 Linux en-US 对中英混排的顺序不同）
+const cmp = (a, b) => a.localeCompare(b, 'en');
+
 const monthKey = (abs) => {
-  // relative() 在 Windows 上返回反斜杠，只按 '/' 匹配会让目录月份判定整体失效、
-  // 退化成「按文件名猜月份」，同一文件在两个平台上被分到不同组。先归一到 '/'。
-  const rel = relative(AUDIT_DIR, abs).split(/[\\/]/).join('/');
+  const rel = posixRel(abs);
   const dirMonth = rel.match(/^(\d{4}-\d{2})\//);
   if (dirMonth) return dirMonth[1];
   const m = basename(abs).match(DATE_RE);
@@ -78,7 +77,7 @@ for (const k of monthOrder) {
   const label = k === 'undated' ? '未标日期' : k;
   auditMd += `## ${label}（${arr.length}）\n\n`;
   for (const abs of arr) {
-    const rel = relative(AUDIT_DIR, abs).split(/[\\/]/).join('/');
+    const rel = posixRel(abs);
     auditMd += `- [${basename(abs, '.md')}](<./${rel}>)\n`;
   }
   auditMd += '\n';
@@ -117,7 +116,18 @@ const targets = [
   [join(QUALITY_DIR, 'README.md'), qualityMd, 'docs/quality/README.md'],
 ];
 
-const stale = targets.filter(([file, next]) => !existsSync(file) || readFileSync(file, 'utf8') !== next);
+// 行尾无关：checkout 出来的文件可能是 CRLF（core.autocrlf=true），比较前统一成 LF
+const readNormalized = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+// 写回时沿用文件现有行尾，避免在 autocrlf 仓库里凭空产生 " M"
+const eolOf = (file) => {
+  try {
+    return readFileSync(file, 'utf8').includes('\r\n') ? '\r\n' : '\n';
+  } catch {
+    return '\n';
+  }
+};
+
+const stale = targets.filter(([file, next]) => !existsSync(file) || readNormalized(file) !== next);
 
 if (CHECK) {
   if (stale.length) {
@@ -128,7 +138,7 @@ if (CHECK) {
   }
   console.log(`[Gate DOCS-INDEX] PASS：audit ${auditFiles.length} 份 / quality 活文档 ${qualityFiles.length} 份`);
 } else {
-  for (const [file, next] of targets) writeFileSync(file, next);
+  for (const [file, next] of targets) writeFileSync(file, next.split('\n').join(eolOf(file)));
   console.log(`✅ audit 索引：${auditFiles.length} 份（${monthOrder.length} 组）→ docs/audit/README.md`);
   console.log(`✅ quality 索引：活文档 ${qualityFiles.length} 份 → docs/quality/README.md`);
 }

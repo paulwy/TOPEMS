@@ -33,6 +33,7 @@ pub fn create_routes() -> Router<AppState> {
             "/instruments/{id}/calibrations",
             get(get_calibration_history),
         )
+        .route("/calibration-records", post(create_calibration_record))
         .route("/instruments/{id}/maintenance", get(list_maintenance))
         .route(
             "/maintenance",

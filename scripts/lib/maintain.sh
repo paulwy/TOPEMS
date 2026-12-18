@@ -168,35 +168,192 @@ _runtime_busy_procs() {
     return 0
 }
 
-# 磁盘空间守卫
+# 磁盘空间守卫 & target 水位
 # 用法: _check_disk_space [need_gb] [场景标签]
 #   need_gb  本次操作预估所需空间（GiB）。给出时按"可用 < 所需"阻断——默认的
 #            DISK_BLOCK_GB=5 只够防"立刻写满"，挡不住冷编跑到一半 ENOSPC（release 20G / debug 30G）。
 # 返回: 0=磁盘充足, 1=磁盘不足（阻断）
+#
+# 2026-12-13：本机满盘事故（Data 卷剩 193MB，工具连临时目录都建不出来）。根因有两条：
+#   a) target 通过软链落在另一块盘（$PROJECT_ROOT/target -> ~/cargo-target/topems）时，
+#      原来的 df 只量 $PROJECT_ROOT 所在的卷，真正会被写满的那块盘根本没被检查；
+#   b) 守卫只看"当前剩多少"，不看 target 自己的增长速度（debug/incremental 单机可到 100G+）。
+# 因此这里改成：解析 target 的真实路径与所在卷，两个卷都量，取更紧的那块判定。
+
+# target 的真实路径（跟随软链；目录尚不存在时解析到最近已存在的父目录）
+_target_root() {
+    local t="${CARGO_TARGET_DIR:-$PROJECT_ROOT/target}"
+    case "$t" in
+        /*) ;;
+        *) t="$PROJECT_ROOT/$t" ;;
+    esac
+    if [ -d "$t" ]; then
+        (cd "$t" 2>/dev/null && pwd -P) || printf '%s\n' "$t"
+        return 0
+    fi
+    local p="$t"
+    while [ ! -d "$p" ] && [ "$p" != "/" ]; do p=$(dirname "$p"); done
+    local tail_part="${t#"$p"}"
+    (cd "$p" 2>/dev/null && printf '%s%s\n' "$(pwd -P)" "$tail_part") || printf '%s\n' "$t"
+}
+
+# 最近一个已存在的祖先目录（df 对不存在的路径不出结果）
+_existing_ancestor() {
+    local p="$1"
+    while [ ! -d "$p" ] && [ "$p" != "/" ]; do p=$(dirname "$p"); done
+    printf '%s\n' "$p"
+}
+
+# 路径所在卷的设备名（用于判断 target 与仓库是否同一块盘）
+_volume_of() {
+    df -k "$(_existing_ancestor "$1")" 2>/dev/null | awk 'NR==2 {print $1}'
+}
+
+# 路径所在卷的可用空间（GiB）；拿不到输出时返回 1
+_avail_gb_of() {
+    local kb
+    kb=$(df -k "$(_existing_ancestor "$1")" 2>/dev/null | awk 'NR==2 {print $4}')
+    [ -z "$kb" ] && return 1
+    printf '%s\n' $((kb / 1024 / 1024))
+}
 
 # shellcheck disable=SC2120  # 预留参数：调用方可传 need_gb/label
 _check_disk_space() {
     local need_gb="${1:-}"
     local label="${2:-本次构建}"
-    local avail_kb
-    avail_kb=$(df -k "$PROJECT_ROOT" 2>/dev/null | awk 'NR==2 {print $4}')
-    [ -z "$avail_kb" ] && return 0
-    local avail_gb=$((avail_kb / 1024 / 1024))
-    # 阈值可配置：DISK_BLOCK_GB（阻断）/ DISK_WARN_GB（警告），默认 5 / 10
     local block_gb="${DISK_BLOCK_GB:-5}"
     local warn_gb="${DISK_WARN_GB:-10}"
-    if [ -n "$need_gb" ] && [ "$avail_gb" -lt "$need_gb" ]; then
-        error "磁盘仅剩 ${avail_gb}GiB，低于${label}预估所需 ${need_gb}GiB（中途会 ENOSPC）"
-        error "  建议先: $0 clean --debug-full（保留 release 产物，释放最快）；跳过检查: --skip-disk-check"
+
+    local target_root repo_vol target_vol
+    target_root=$(_target_root)
+    repo_vol=$(_volume_of "$PROJECT_ROOT")
+    target_vol=$(_volume_of "$target_root")
+
+    # 同卷只量一次；不同卷两块都量（target 走软链时这是常态）
+    local -a pairs=()
+    if [ -n "$target_vol" ] && [ "$target_vol" = "$repo_vol" ]; then
+        pairs=("仓库(含 target):$PROJECT_ROOT")
+    else
+        pairs=("target:$target_root" "仓库:$PROJECT_ROOT")
+    fi
+
+    local tight_name="" tight_gb="" pair name path avail
+    for pair in "${pairs[@]}"; do
+        name="${pair%%:*}"; path="${pair#*:}"
+        avail=$(_avail_gb_of "$path") || continue
+        if [ -z "$tight_gb" ] || [ "$avail" -lt "$tight_gb" ]; then
+            tight_name="$name"; tight_gb="$avail"
+        fi
+    done
+    [ -z "$tight_gb" ] && return 0
+
+    # 只在 target 确实落在别处（软链 / CARGO_TARGET_DIR 覆盖）时才多打一行路径，避免噪音
+    local where=""
+    if [ "$target_root" != "$PROJECT_ROOT/target" ] && { [ -L "$PROJECT_ROOT/target" ] || [ -n "${CARGO_TARGET_DIR:-}" ]; }; then
+        where="（target 真实路径 ${target_root}）"
+    fi
+
+    if [ -n "$need_gb" ] && [ "$tight_gb" -lt "$need_gb" ]; then
+        error "${tight_name}卷仅剩 ${tight_gb}GiB${where}，低于${label}预估所需 ${need_gb}GiB（中途会 ENOSPC）"
+        error "  建议先: $0 disk（看水位）或 $0 clean --debug-full（保留 release 产物，释放最快）；跳过检查: --skip-disk-check"
         return 1
     fi
-    if [ "$avail_gb" -lt "$block_gb" ]; then
-        error "磁盘仅剩 ${avail_gb}GiB！即将满盘，请先执行: $0 clean-all（全量释放；日常增量: $0 clean）"
+    if [ "$tight_gb" -lt "$block_gb" ]; then
+        error "${tight_name}卷仅剩 ${tight_gb}GiB${where}！即将满盘，请先执行: $0 disk --prune-incremental（最快）或 $0 clean-all（全量释放）"
         return 1
-    elif [ "$avail_gb" -lt "$warn_gb" ]; then
-        warn "磁盘仅剩 ${avail_gb}GiB，建议执行: $0 clean（增量）或 clean-all（全量）"
+    elif [ "$tight_gb" -lt "$warn_gb" ]; then
+        warn "${tight_name}卷仅剩 ${tight_gb}GiB${where}，建议执行: $0 disk 查看水位，或 clean（增量）"
     fi
     return 0
+}
+
+# target 水位报告 / 可选回收
+# 用法: target_watermark [--prune-incremental] [--yes] [--fast]
+#   --prune-incremental  删除 <target>/debug/incremental（纯缓存，只影响下次编译速度，不动 deps/release 产物）
+#   --fast               跳过 du 体积统计（只报可用空间与判定）
+# 返回: 0=正常, 1=低于阻断阈值, 2=低于警告阈值
+target_watermark() {
+    local prune=0 assume_yes=0 fast=0 arg
+    for arg in "$@"; do
+        case "$arg" in
+            --prune-incremental) prune=1 ;;
+            --yes|-y) assume_yes=1 ;;
+            --fast) fast=1 ;;
+            *)
+                error "disk: 未知参数 ${arg}（可用: --prune-incremental / --yes / --fast）"
+                return 1
+                ;;
+        esac
+    done
+
+    local block_gb="${DISK_BLOCK_GB:-5}"
+    local warn_gb="${DISK_WARN_GB:-10}"
+    local target_root
+    target_root=$(_target_root)
+    local vol avail_gb
+    vol=$(_volume_of "$target_root")
+    avail_gb=$(_avail_gb_of "$target_root") || avail_gb=0
+
+    echo ""
+    info "================================================"
+    info "  cargo target 水位"
+    info "================================================"
+    detail "  target    : $target_root"
+    detail "  所在卷    : ${vol:-未知}"
+    detail "  可用空间  : ${avail_gb}GiB（阈值: 警告 <${warn_gb}GiB / 阻断 <${block_gb}GiB）"
+
+    local total_h="" inc_h="" deps_h="" rel_h=""
+    if [ "${fast}" = 0 ] && [ -d "${target_root}" ]; then
+        total_h=$(du -shx "${target_root}" 2>/dev/null | awk '{print $1}')
+        [ -d "${target_root}/debug/incremental" ] && inc_h=$(du -shx "${target_root}/debug/incremental" 2>/dev/null | awk '{print $1}')
+        [ -d "${target_root}/debug/deps" ] && deps_h=$(du -shx "${target_root}/debug/deps" 2>/dev/null | awk '{print $1}')
+        [ -d "${target_root}/release" ] && rel_h=$(du -shx "${target_root}/release" 2>/dev/null | awk '{print $1}')
+        detail "  体积      : 合计 ${total_h:-?}（debug/incremental ${inc_h:-无} / debug/deps ${deps_h:-无} / release ${rel_h:-无}）"
+    fi
+    local rc=0
+    if [ "$avail_gb" -lt "$block_gb" ]; then
+        error "  判定      : 阻断——${avail_gb}GiB 已低于 ${block_gb}GiB，下一次构建很可能 ENOSPC"
+        rc=1
+    elif [ "$avail_gb" -lt "$warn_gb" ]; then
+        warn "  判定      : 警告——${avail_gb}GiB 低于 ${warn_gb}GiB"
+        rc=2
+    else
+        detail "  判定      : 正常"
+    fi
+
+    if [ "$prune" = 1 ]; then
+        local inc="$target_root/debug/incremental"
+        if [ ! -d "$inc" ]; then
+            detail "  回收      : 没有 debug/incremental，跳过"
+        else
+            local inc_h_before
+            inc_h_before=$(du -shx "$inc" 2>/dev/null | awk '{print $1}')
+            inc_h_before=${inc_h_before:-?}
+            if [ "$assume_yes" = 0 ]; then
+                if [ ! -t 0 ]; then
+                    error "  回收      : 非交互环境需显式 --yes 才会删除（未删除任何文件）"
+                    return $rc
+                fi
+                printf '删除 %s（约 %s，纯增量缓存）？[y/N] ' "$inc" "$inc_h_before"
+                local ans=""
+                read -r ans
+                case "$ans" in
+                    y|Y|yes|YES) ;;
+                    *) detail "  回收      : 已取消"; return $rc ;;
+                esac
+            fi
+            rm -rf "$inc"
+            local after_gb
+            after_gb=$(_avail_gb_of "$target_root") || after_gb=$avail_gb
+            detail "  回收      : 已删除 debug/incremental，可用 ${avail_gb}GiB → ${after_gb}GiB"
+            avail_gb=$after_gb
+            [ "$avail_gb" -lt "$block_gb" ] && rc=1 || { [ "$avail_gb" -lt "$warn_gb" ] && rc=2 || rc=0; }
+        fi
+    elif [ "$rc" -ne 0 ] && [ -d "$target_root/debug/incremental" ]; then
+        detail "  建议      : $0 disk --prune-incremental（删 debug/incremental，纯缓存）"
+    fi
+    echo ""
+    return $rc
 }
 
 # =============================================

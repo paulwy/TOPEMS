@@ -112,7 +112,7 @@ pub async fn list_workflows(
 
     let items: Vec<Workflow> = if !has_filters {
         match sqlx::query_as::<_, Workflow>(
-            "SELECT id, tenant_id, name, code, description, definition, status, version, created_by, created_at, updated_at, published_at FROM public.core_workflows ORDER BY created_at DESC LIMIT $1 OFFSET $2"
+            "SELECT id, tenant_id, name, code, description, definition, status, version, created_by, created_at, updated_at, published_at FROM public.core_workflows WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"
         )
         .bind(page_size)
         .bind(offset)
@@ -129,7 +129,8 @@ pub async fn list_workflows(
         match sqlx::query_as::<_, Workflow>(
             r#"SELECT id, tenant_id, name, code, description, definition, status, version, created_by, created_at, updated_at, published_at 
                FROM public.core_workflows 
-               WHERE (name ILIKE $1 OR description ILIKE $1 OR $1 = '')
+               WHERE deleted_at IS NULL
+                 AND (name ILIKE $1 OR description ILIKE $1 OR $1 = '')
                  AND (status = $2 OR $2 = '')
                ORDER BY created_at DESC LIMIT $3 OFFSET $4"#
         )

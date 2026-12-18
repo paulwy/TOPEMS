@@ -8,9 +8,12 @@ import type { FormSection } from '@/components/templates/FormPageTemplate';
 import { PageContainer } from '@/components/common';
 import { logger } from '@/utils/logger';
 import { ASSET_PATHS } from '@/module-configs/asset/config';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store';
+import { assetApi, assetTransferApi } from '@/api/asset/asset';
+import { departmentApi } from '@/api/hrm/department';
+import type { CreateAssetTransferRequest } from '@/api/erp/types';
 
 import { useTranslation } from 'react-i18next';
 
@@ -50,30 +53,82 @@ const TransferPage: React.FC = () => {
     [t]
   );
 
-  const DEPARTMENTS = [
-    { value: 'rd', label: t('asset:transfer.dept_rd') },
-    { value: 'marketing', label: t('asset:transfer.dept_marketing') },
-    { value: 'finance', label: t('asset:transfer.dept_finance') },
-    { value: 'admin', label: t('asset:transfer.dept_admin') },
-    { value: 'production', label: t('asset:transfer.dept_production') },
-    { value: 'purchase', label: t('asset:transfer.dept_purchase') },
-  ];
+  // 资产下拉：真实 /assets（取资产编号+名称）。
+  const assetsQuery = useQuery({
+    queryKey: [...QUERY_KEYS.ERP.ASSETS, 'transfer-options'],
+    queryFn: async () => {
+      try {
+        const res = await assetApi.list({ page: 1, page_size: 200 });
+        return res.data?.items ?? [];
+      } catch (error) {
+        logger.error('Failed to load assets for transfer:', error);
+        return [];
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 
-  const ASSETS = [
-    { value: 'AST-001', label: t('asset:transfer.asset_ast_001') },
-    { value: 'AST-002', label: t('asset:transfer.asset_ast_002') },
-    { value: 'AST-003', label: t('asset:transfer.asset_ast_003') },
-    { value: 'AST-004', label: t('asset:transfer.asset_ast_004') },
-    { value: 'AST-005', label: t('asset:transfer.asset_ast_005') },
-    { value: 'AST-006', label: t('asset:transfer.asset_ast_006') },
-    { value: 'AST-007', label: t('asset:transfer.asset_ast_007') },
-    { value: 'AST-008', label: t('asset:transfer.asset_ast_008') },
-  ];
+  // 部门下拉：真实 HRM 部门。
+  const departmentsQuery = useQuery({
+    queryKey: ['hrm', 'departments', 'transfer-options'],
+    queryFn: async () => {
+      try {
+        const res = await departmentApi.list({ page: 1, pageSize: 500 });
+        return res.data?.items ?? [];
+      } catch (error) {
+        logger.error('Failed to load departments for transfer:', error);
+        return [];
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const assetOptions = useMemo(
+    () =>
+      (assetsQuery.data ?? []).map((asset) => ({
+        value: asset.id,
+        label: [asset.asset_number, asset.name].filter(Boolean).join(' - '),
+      })),
+    [assetsQuery.data]
+  );
+
+  const departmentOptions = useMemo(
+    () =>
+      (departmentsQuery.data ?? []).map((dept) => ({
+        value: dept.id,
+        label: dept.name,
+      })),
+    [departmentsQuery.data]
+  );
+
+  const departmentNameById = useCallback(
+    (id?: string): string | undefined => {
+      if (!id) return undefined;
+      return departmentOptions.find((option) => option.value === id)?.label;
+    },
+    [departmentOptions]
+  );
 
   const createMutation = useMutation({
-    mutationFn: async (_data: TransferFormData) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      return { success: true };
+    mutationFn: async (data: TransferFormData) => {
+      const payload: CreateAssetTransferRequest = {
+        asset_id: data.asset_id,
+        from_department_id: data.from_department || undefined,
+        from_department: departmentNameById(data.from_department),
+        from_location: data.from_location?.trim() || undefined,
+        to_department_id: data.to_department || undefined,
+        to_department: departmentNameById(data.to_department),
+        to_location: data.to_location?.trim() || undefined,
+        responsible_person: data.responsible_person?.trim() || undefined,
+        transfer_date: data.transfer_date,
+        reason: data.reason.trim(),
+        description: data.description?.trim() || undefined,
+      };
+      const res = await assetTransferApi.create(payload);
+      if (!res.success) {
+        throw new Error(res.message || 'transfer failed');
+      }
+      return res.data;
     },
     onSuccess: () => {
       addNotification({
@@ -127,10 +182,7 @@ const TransferPage: React.FC = () => {
           name: 'asset_id',
           label: t('asset.transfer_page.asset'),
           type: 'select',
-          options: ASSETS.map((asset) => ({
-            label: asset.label,
-            value: asset.value,
-          })),
+          options: assetOptions,
           required: true,
           placeholder: t('asset.transfer_page.please_select'),
         },
@@ -148,10 +200,7 @@ const TransferPage: React.FC = () => {
           name: 'from_department',
           label: t('asset.transfer_page.transfer_out_dept'),
           type: 'select',
-          options: DEPARTMENTS.map((dept) => ({
-            label: dept.label,
-            value: dept.value,
-          })),
+          options: departmentOptions,
           required: true,
           placeholder: t('asset.transfer_page.please_select_1'),
         },
@@ -159,10 +208,7 @@ const TransferPage: React.FC = () => {
           name: 'to_department',
           label: t('asset.transfer_page.transfer_in_dept'),
           type: 'select',
-          options: DEPARTMENTS.map((dept) => ({
-            label: dept.label,
-            value: dept.value,
-          })),
+          options: departmentOptions,
           required: true,
           placeholder: t('asset.transfer_page.please_select_2'),
         },

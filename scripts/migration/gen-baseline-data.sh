@@ -49,6 +49,7 @@ TABLES=(
   public.core_menus
   public.core_dict_types
   public.core_dict_items
+  public.core_platform_code_prefixes
   hrm.departments
   hrm.positions
 )

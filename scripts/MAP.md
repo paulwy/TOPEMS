@@ -158,3 +158,4 @@
 | `check-env.ps1` | Environment checker |
 | `ports.ps1` | Port configuration |
 | `README_WINDOWS.md` | Windows setup guide |
+| `ws-allow-icmp.sh` | Mac/Linux 经 SSH 串行批量放行 Windows ICMPv4(ping)，幂等、仅密钥认证 |

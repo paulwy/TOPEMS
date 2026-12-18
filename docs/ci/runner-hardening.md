@@ -36,6 +36,46 @@
 
 根因是「宿主机端口是共享资源」，随机映射是唯一不依赖调度巧合的解法；固定但不重复的端口只解决单次 run 内的冲突，多 PR 并发仍会撞。
 
+### 健康检查预算要按「宿主最忙的时刻」算，不是按空机
+
+**症状**：`Migration Up-Down-Up Test` 在 `Set up job` 阶段就红，日志结尾是
+
+```
+##[group]Service container postgres failed.
+... 2026-12-17 16:34:07 UTC [1] LOG:  database system is ready to accept connections
+##[error]Failed to initialize container pgvector/pgvector:pg18
+```
+
+自相矛盾：库明明起来了，GitHub 却说容器初始化失败。
+
+**根因**：容器是被 **healthcheck 判死**的，不是真起不来。`pgvector/pgvector:pg18` 首启要跑
+`initdb` + 建 `vector` 扩展。这一次的时间线（同一份日志）：
+
+| 时刻 | 事件 |
+| --- | --- |
+| 16:33:1x | 容器创建，`initdb` 开始，此后 `pg_isready` 一路失败 |
+| 16:34:06 | `database system was shut down`（initdb 结束，entrypoint 重启实例） |
+| 16:34:08 | `ready to accept connections` —— 就在这时被判 `unhealthy` 并关停 |
+
+也就是 initdb 一路占掉了约 50 秒，而当时配的是 `--health-interval 10s --health-retries 5`，
+预算正好 50 秒：**判据在变成 healthy 的那一刻到期**。空机上 initdb 只要十几秒，这个预算
+是照空机定的；一台 24 核跑 16 条 lane、十几个容器同时在 initdb 抢盘时就必然踩线。
+
+**修法**：把预算按最忙时刻给足。`--health-retries 5`（50s）/ `10`（100s）统一收到 **18**（180s），
+四个带 service 的 workflow（`ci.yml` / `e2e.yml` / `e2e-web.yml` / `ai-tests.yml`）24 处一起改：
+
+```yaml
+        options: >-
+          --health-cmd "pg_isready -U topems_test -d topems_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 18
+```
+
+只放宽 retries、不动 interval：interval 短才能尽早就绪（成功即进下一步，不浪费这 3 分钟），
+retries 大才是「允许慢」，两者职责不同。**别用 `--health-start-period` 替代**——它对
+`pg_isready` 这种「进程在、但还没 accept」的中间态不敏感，救不了 initdb 慢的场景。
+
 ## 二、Listener 退出必须能自愈
 
 **症状**：runner 集体 `offline`，`_diag/Runner_*.log` 为 `System.Net.Sockets.SocketException (125): Operation canceled` → `Back off ... 4 attempt left` → `Result: exit-code`。手工 `systemctl restart` 后立即 `Listening for Jobs`，说明是 Listener 侧断连未自愈，不是网络整体不可达。
@@ -90,13 +130,33 @@ pgrep -fc actions-runner-3/bin          # 只有 2（Listener×2）说明没在�
 
 ```bash
 GH_TOKEN=$(gh auth token -u paulwy) bash scripts/ci/runner-health-guard.sh
-GH_TOKEN=$(gh auth token -u paulwy) RUNNER_SSH_HOST=admin@192.168.110.127 \
+GH_TOKEN=$(gh auth token -u paulwy) RUNNER_SSH_HOST=ws04 \
   bash scripts/ci/runner-health-guard.sh --restart
 ```
 
 - 退出码：`0` 全部 online、`1` 存在 offline、`2` 环境不满足（缺 gh/jq 或读不到列表）。
 - `--restart` 只重启当前 offline 的单元，通过 SSH 进 WSL 执行 `sudo -n systemctl restart`；`sudo` 必须免密，否则脚本只报错不阻塞。
 - 建议 10 分钟一次的定时巡检；脚本本身不常驻，避免与 systemd 自愈互相打架。
+
+### push 之后没有 run：先看队列，再手动派发
+
+2026-12-18 实测：往 `ops/wsl-fleet-audit` 推了 `90a051ffb`，push 成功、PR head 也更新了，
+但该 sha 上 **一条 workflow run 都没有**（`gh api "repos/.../actions/runs?head_sha=<sha>"` → `total_count=0`），
+PR 页面显示 `no checks reported`。原因是当时队列里压着几十条 run：GitHub 在队列打满时
+会丢新事件，而这种失败只体现在 Actions 页面的一条提示里，本地什么都看不到。
+
+判据与补救：
+
+```bash
+# 1) 先确认是不是真的没起跑（不要用 `gh pr checks`，它只报 "no checks reported"）
+gh api "repos/$REPO/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.total_count'
+
+# 2) 没起跑就手动派发，run 会挂到该分支的当前 sha 上，PR 的 required check 随之补齐
+gh workflow run ci.yml --repo $REPO --ref <branch>
+```
+
+**不要用空提交去"重新触发"**：队列满的时候空提交同样可能被丢，还会在分支上留一条无意义提交。
+`gh pr checks` 的 `no checks reported` 与"检查全绿"在分支保护眼里完全不是一回事——前者是 required check 缺失，PR 永久 BLOCKED。
 
 ## 五、工具缓存属主：一条 lane 写脏，全池一起躺平
 
@@ -215,18 +275,204 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 
 **实测**：修前 `04:38:55 / 04:53:56 / 05:08:55 / 05:23:56 / 05:38:55` 每 15 分钟一次；修后连续 21 分钟 `Shutting down runner listener` 计数为 0，8 个 `Listening for Jobs` 未再重连，同分支的 `Rust Lint`、`Gate L`、`Migration Up-Down-Up`、`Security Scan`、`Frontend Gate` 由必红转绿。
 
-## 八、验收
+### 宿主侧副本会静默漂移：仓库里是对的，机器上跑的是旧版
+
+2026-12-14 又撞了一次同一类故障，但这次不是文档写错：**仓库里的 `wsl-watchdog.ps1` 早就改成 `-u tykj`，ws03 上跑的却是一份手写旧版**，正文写死
+
+```powershell
+$ps = & $wsl -d Ubuntu-26.04 -u root -- ps -eo user,args
+```
+
+于是每 10 分钟一次 root 会话 → 每次退出收割一次 distro。当天 22:46 一次收割直接带走 ws03 上正在跑的 `Rust Lint`、`Gate ST` 两条作业（日志只有 `The runner has received a shutdown signal`）；ws07 更彻底，仓库里根本没有保活任务，只剩两个 `topems-wsl-boot*` 用 `-u root --exec /bin/true` 探活，`Migration Up-Down-Up`、`DB integration tests` 的红都落在这类时刻。**判据不是看仓库文件，是看宿主上实际跑的那份**：
+
+```powershell
+Get-ScheduledTask | ForEach-Object { $n = $_.TaskName; $_.Actions |
+  ForEach-Object { $c = "$($_.Execute) $($_.Arguments)"; if ($c -match 'wsl' -and $c -match '-u\s+root') { "$n :: $c" } } }
+```
+
+一次问全用 `ops/runner/wsl-fleet-audit.ps1`：审计计划任务、宿主脚本正文、保活/看门狗任务、distro 内的保活会话，退 `1` 表示有问题。
+
+审计脚本现在是 6 项，判据都在实测里踩过：
+
+| # | 检查 | 踩过的形态 |
+| --- | --- | --- |
+| 1 | 计划任务里没有 `wsl.exe -u root`（已 Disabled 的放行） | ws03/ws07 的 `topems-wsl-boot*` 引导任务 |
+| 2 | 宿主脚本正文（剥掉 `#`、`rem`、`<# #>` 注释后）没有 `-u root` | ws07 `C:\Temp\wsl-preflight.ps1` 用 `wsl -u root -e bash -c` 查 systemctl/pgrep |
+| 3 | 保活任务存在、状态正常、**distro 参数与实际 distro 一致**、**不以 SYSTEM 运行** | 见下两小节 |
+| 4 | 看门狗任务存在 | ws07 原本完全没有 |
+| 5 | distro 内有 runner 用户的 `tail -f /dev/null` | 保活任务"在跑"但没有会话 = 没起作用 |
+| 6 | Windows 侧没有 `Runner.Listener` 进程/服务 | 见「Windows 监听器接走 Linux 作业」 |
+
+#### 保活任务的两个静默失败（2026-12-18 补齐）
+
+`ops/runner/wsl-keepalive.cmd` 的 distro 走环境变量、默认 `Ubuntu`：
+
+- **distro 名不对**：ws03/ws07 的 distro 是 `Ubuntu-26.04`，任务里没传 `RUNNER_WSL_DISTRO`，
+  `wsl.exe -d Ubuntu` 直接失败 → 任务秒退成 `Ready`、`Last Result = -1`。
+  看着"任务在"，实际一次都没起来，保活在纸面上。修法：
+  `/tr "cmd /c set RUNNER_WSL_DISTRO=Ubuntu-26.04 && set RUNNER_WSL_USER=tykj && C:\Temp\wsl-keepalive.cmd"`。
+- **以 SYSTEM 运行**：`/ru SYSTEM` 建的保活任务起不来 WSL（SYSTEM 账户没有 WSL 会话上下文），
+  同样秒退成 `Ready`。必须用登录用户：`/ru admin /rp <口令> /sc onlogon /rl HIGHEST`。
+
+判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 必须是 `267009`（正在运行）**，
+`Ready` + `-1` 就是没起来。
+
+#### Windows 监听器接走 Linux 作业
+
+job `152334057493`（2026-12-15）的 `OpenAPI Contract Gate（W6-C）`，
+`runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]`，实际落在名为 `topems-win-02` 的 Windows 监听器上，
+`Run route annotation path gate` 卡住 45 分钟被取消 → PR 上呈现为"门禁随机红、换分支不消失"。
+Windows 上没有 `python3`/`cargo` 的语义，任何 Linux 步骤都会挂到 timeout。
+作业只应在 WSL 内跑，Windows 侧留任何 `Runner.Listener.exe` 都是隐患（审计第 6 项就查这个）。
+2026-12-18 复核：ws03/ws07/ws09/ws10 的 Windows 侧均无监听器进程/服务，该 runner 已不在池内。
+
+#### 下发运维脚本时的小坑：UTF-8 双 BOM
+
+用 `base64` 拼装下发 `.ps1` 时，若源文件本身带 BOM、又用 `utf-8-sig` 写回，会得到 **两个 BOM**。
+Windows PowerShell 5.1 解析这种文件时在 `param(...)` 段连报 4 条 `InvalidLeftHandSide`（L14–L17），
+看起来像语法写错了，实际是 BOM 重复。下发后先校验：
+
+```powershell
+[System.Management.Automation.Language.Parser]::ParseFile('C:\Temp\x.ps1',[ref]$null,[ref]$e); $e.Count
+```
+
+另外 `certutil -decode` 在输出文件已存在时会**静默跳过**（不报错），必须带 `-f`，
+否则你以为传了新版本，实际解析的还是旧的（这一条今天骗过一次哈希比对）。
+
+
+```bash
+# 经 prod 中转下发到宿主（Windows 侧）
+scp ops/runner/wsl-fleet-audit.ps1 topems-prod:/tmp/
+ssh topems-prod 'bash /tmp/ws07win.sh "$(cat /tmp/wsl-fleet-audit.ps1)"'
+```
+
+**修法**：把仓库版正文原样落盘（`wsl-watchdog.ps1` + `wsl-keepalive.cmd`），旧路径留一行 shim 指向仓库版，避免下次又各写各的；root 探活任务能改就改 `-u tykj`，改不动（无提权）就 `/disable` —— 保活任务本身就是 `-u tykj` 长驻，不需要额外的 root 探活。ws07 实测：置两个 `root` 引导任务为 Disabled、注册 `-u tykj` 保活与 10 分钟看门狗后，`journalctl | grep -c 'Shutting down runner listener'` 由周期性 8 连退到 0（uptime 6h56m 未再重启）。
+
+## 八、sccache 的两个自建宿主坑：拉不到 tarball、服务端环境漂移
+
+自建宿主没有 GitHub 出口，而 **sccache 有两处依赖运行时环境**，两处都会把 Rust 作业压成 `exit code 101`，且换台机器就绿，极易误判成代码或工具链问题。
+
+**坑 A｜`mozilla-actions/sccache-action` 每次都去 releases 拉 tarball。** 宿主上 `/usr/local/bin/sccache` 明明已经 0.21.0，action 仍从 `github.com/mozilla/sccache/releases` 下载，在无出口网段上重试 26 分钟后以
+
+```
+try to setup sccache version: v0.21.0
+socket hang up
+connect ETIMEDOUT 140.82.113.4:443
+##[error]connect ETIMEDOUT 140.82.113.4:443
+```
+
+收场（job 151560964116 实证）。**修法**：`setup-rust` 里把 action 限定在 `runner.environment != 'self-hosted'`，自建宿主改走「存在性 + 版本校验」，缺了就红在一行明确的提示上，而不是红在 26 分钟后的网络超时。
+
+**坑 B｜sccache 服务端是常驻进程，`SCCACHE_DIR` 固定在启动它的那个 job 的环境里。** 早先某个 job 用 `/opt/gh/sccache`（root 属主）拉起服务端后，同机后续所有 job 都连这个旧服务端，编译 C/汇编依赖时：
+
+```
+cargo:warning=sccache: error: failed to create directory `/opt/gh/sccache/preprocessor`: Permission denied (os error 13)
+exit status: 254  →  cargo exit 101
+```
+
+换台机器立刻绿（job 151582428746 落在 `topems-ws07-02`）。**修法两层**：
+
+1. 宿主侧一次性：`sccache --stop-server` 让服务端按当前环境重建，`chown` 掉历史遗留目录；
+2. `setup-rust` 加「服务端守卫」：读 `/proc/<pid>/environ` 里现役服务端的 `SCCACHE_DIR`，与本次 job 想要的不一致才 `--stop-server`。**只在漂移时重启**，避免打断同机并发 lane 正在进行的编译。
+
+**判据**（两条同时出现即可定性，不必翻全量日志）：
+
+```bash
+gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|preprocessor|exit code 101"
+```
+
+- 有 `ETIMEDOUT 140.82.113.4:443` 且时间戳离 job 结束约 26 分钟 → 坑 A；
+- 有 `failed to create directory .*preprocessor.* Permission denied` → 坑 B。
+
+**排查顺手要看的**：`pgrep -u $(id -u) -x sccache` 拿到 PID 后，`tr '\0' '\n' < /proc/<pid>/environ | grep SCCACHE_DIR` 看现役服务端到底在用哪个目录 —— 这一条比任何日志都直接。
+
+## 九、验收
 
 - 同一宿主并发 2 个以上 pg service job，连续 3 轮无 `port is already allocated`；
 - 两个 runner 并发跑前端 job，全程无 `setup-pnpm… No such file or directory`；
 - runner 被 kill 后 30 秒内回到 `online`；连续 24 小时无 `SocketException (125)` 导致的长时 offline；
 - `runner-health-guard.sh` 在全部 offline 场景返回 `1`、在缺 token 场景返回 `2`（可用 `GH_TOKEN=invalid` 自测）；
 - `find -H /home/tykj/toolcache -not -user tykj | wc -l` 在 WS04/WS09 长期为 0，且手工造一个 root 属主目录后 3 分钟内被改回 `tykj:tykj`；
+- Rust 作业的自建宿主 lane 里，`sccache --show-stats` 的 SCCACHE_DIR 与 `$HOME/.cache/sccache` 一致；同一宿主连续 3 个 Rust job 无 `preprocessor ... Permission denied` 与 `sccache-action ... ETIMEDOUT`；
 - 仓库工作区不再出现 `undefined/` 目录，workflow 里不存在 job 级 `env` 引用 `runner` / `job` 上下文（`grep -n 'env:' -A5 .github/workflows/*.yml` 抽查即可，误写会让整条 workflow 0 秒失效）；
 - 跑 WSL 的宿主连续 24 小时 `grep -c 'Shutting down runner listener'` 为 0，且 Windows 侧计划任务的重复周期里没有 `-u root` 的临时 `wsl.exe` 会话。
 
-## 九、仍不做
+## 十、仍不做
 
 - 不引入独立 PG 服务器或共享数据库实例（改变 job 隔离语义，另案）；
 - 不改分支保护 / required checks（当前 contexts 为空是有意为之，避免基础设施抖动卡合并）；
 - 不做 runner 自动扩缩容。
+
+## 十、宿主网段迁移（2026-12-17）
+
+2026-12-17 起 runner 机群从 `192.168.110.0/24` 迁到 `192.168.130.0/24`（网关 `192.168.130.1`）。Mac mini（`192.168.110.61`）与 NAS（`192.168.110.41`）仍在 110 网段，由 `192.168.110.1` 跨网段路由，130 地址可直接 SSH。旧 110 地址（WS01 `.150`、WS03 `.60`、WS04 `.127`、WS06 `.46`、WS07 `.59`、WS08 `.119`、WS09 `.153`、WS10 `.38`）已全部失效。
+
+| 别名 | 新地址 | SSH 用户 | 备注 |
+| --- | --- | --- | --- |
+| `ws01` | `192.168.130.10` | admin | |
+| `ws03` | `192.168.130.8` | admin | |
+| `ws04` | `192.168.130.6` | admin | 另有第二网卡 `192.168.100.104`（无网关，Mac 不可达） |
+| `ws06` | `192.168.130.5` | admin | |
+| `ws07` | `192.168.130.9` | admin | |
+| `ws08` | `192.168.130.11` | admin | |
+| `ws09` | `192.168.130.3` | admin | 送修后接回 |
+| `ws10` | `192.168.130.4` | pc | 非 admin 用户，密钥 `~/Documents/ws09_for_mac` |
+
+运维脚本与文档一律用 `~/.ssh/config` 里的主机别名（如 `RUNNER_SSH_HOST=ws04`），不要写死 IP；别名的 `HostName` 已更新，旧 IP 以注释保留在配置中。2026-12-11/14 的历史方案文档（`Runner优化方案-*.md`、`WS04-compact-runbook-*.md`）里的 110 地址只代表当时拓扑，不再作为现行连接信息。
+
+## 十一、多 lane 复用一台机：rustc 内存超订会伪装成 SIGSEGV / ICE
+
+**形态**：`Gate L · cargo check --workspace --all-targets` 在自建宿主上突然红成一片，
+日志里同时出现：
+
+```
+error: rustc interrupted by SIGSEGV, printing backtrace
+   4: std[...]::alloc::rust_oom::{closure#0}
+error: internal compiler error: .../rustc_hir_analysis/src/collect/generics_of.rs:217:14:
+       generics_of: unexpected node kind Crate(...)
+```
+
+单条 job 里 20 次 SIGSEGV（job `152334057263`，2026-12-15T08:25Z）。同一时刻同机的
+前端 job 报 `The operation was canceled`——看起来是两件事，其实是同一件事。
+
+**判据**：不要读代码，先算账。
+
+| 宿主 | 核 | 内存 | lane | 每 lane 可支配 | cargo 默认并行 |
+| --- | --- | --- | --- | --- | --- |
+| ws10 | 24 | 82G | 16 | 1.5 核 / 5G | **24 rustc** |
+| ws03 / ws07 | 24 | 48G | 4 | 6 核 / 12G | **24 rustc** |
+
+cargo 只认 `nproc`，不认同机还有几条 lane。ws10 上就是 16 × 24 = 384 个 rustc 抢 24 个核；
+大 crate（`topems_erp`，单 crate 5 万+ item）一个 rustc 峰值 2–3G，抢不到就由分配器
+`rust_oom` 直接 abort，而 abort 的信号在 rustc 里统一打成 `SIGSEGV`。
+ICE 里那条 `generics_of: unexpected node kind Crate(...)` 是同一根因的次生现象
+（编译单元在内存里被截断/复用），不是 rustc 自身的 bug，换台机器立刻复现不了。
+
+**修法**（`.github/actions/setup-rust`，仅 self-hosted，机器与 lane 数自动探测）：
+
+```
+lanes       = /opt/gh/runner-*/ 里存在 .runner 的目录数（缺省 1）
+cores_per   = ceil(nproc / lanes)
+ram_jobs    = floor((MemTotal / lanes) / 3G)     # 每 rustc 预留 3G
+CARGO_BUILD_JOBS      = clamp(min(cores_per, ram_jobs), 1, nproc)
+NEXTEST_TEST_THREADS  = RUST_TEST_THREADS = CARGO_BUILD_JOBS * 2
+CARGO_INCREMENTAL     = 0                        # 增量目录同时吃内存与磁盘，CI 里没收益
+```
+
+实测折算（2026-12-18 在宿主上真跑该脚本）：ws10 → `-j1`（每 lane 只有 5G，`-j2` 就可能 6G+），
+ws03/ws07 → `-j3`（47G / 4 lane = 11G，11 / 3 = 3），
+GitHub 托管 runner 不受影响（`runner.environment != 'self-hosted'` 直接跳过）。
+workflow 若显式设了 `CARGO_BUILD_JOBS`，本步骤不覆盖。
+
+**为什么不是「加内存」**：48G 加到 96G 只把爆点推后一倍，lane 数一涨又会撞上；
+且这个池子的机器是复用的办公机，加内存不是可执行项。按 lane 折算并行度是一次性、
+可移植的修法，与机器的核数/内存/lane 数解耦。
+
+**排查入口**（怀疑再次内存打爆时）：
+
+```bash
+pgrep -af 'bin/Runner.Listener run' | wc -l      # 本机 lane 数
+free -g; nproc
+grep -c SIGSEGV "$JOB_LOG"                        # >0 且同机多 job 同时红 → 先算账
+journalctl -k | grep -i 'oom\|killed process'     # 内核 OOM killer 记录（可能为空）
+```

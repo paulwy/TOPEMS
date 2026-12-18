@@ -85,6 +85,12 @@ PY
   )
 fi
 
+# 硬编码清单与 manifest 解析结果会重叠，去重后写进元数据（否则 known_not_applied_versions 里
+# 同一版本出现两三次；2026-12-11 实测新锚点条目里大量重复）。只去重、不过滤：manifest 里一些
+# 测试迁移的版本不是合法时间戳（如 20261127240000、20261208530000），但它们仍需留在白名单
+# 里参与对齐判断，从 JSON 里抹掉会让人误以为白名单更短。
+mapfile -t KNOWN_NOT_APPLIED < <(printf '%s\n' "${KNOWN_NOT_APPLIED[@]}" | awk 'NF' | LC_ALL=C sort -u)
+
 # 与 rebuild-from-baseline.sh 的断言口径保持一致：排除扩展成员表
 # （pg_dump 只输出 CREATE EXTENSION，扩展表在恢复时由扩展自身创建）。
 TABLE_SQL="SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=c.oid AND d.deptype='e')"

@@ -5,7 +5,7 @@ import FinanceAssetPage from '../finance/FinanceAssetPage';
 import { accountApi } from '@/api/finance/account';
 import { financeApi } from '@/api/finance';
 
-// FinanceAssetPage：手写 CrudApiAdapter（accountApi.list + category:'asset' 固定入参）
+// FinanceAssetPage：手写 CrudApiAdapter（accountApi.list + accountType:'asset' 固定入参）
 // + customRowActions（折旧/停用弹窗）+ headerContent(rows) 统计卡 + 折旧凭证/停用更新动作——按真实行为断言
 vi.mock('@/i18n', () => ({
   default: {
@@ -105,7 +105,7 @@ describe('FinanceAssetPage（手写 adapter + 折旧/停用动作 + headerConten
     expect(props.headerContent).toEqual(expect.any(Function));
   });
 
-  it('list 调 accountApi.list（category=asset + page/page_size + keyword/status 筛选）', async () => {
+  it('list 调 accountApi.list（accountType=asset + page/page_size + keyword/status 筛选）', async () => {
     render(<FinanceAssetPage />);
     const props = mockCrudPage.mock.calls[0][0];
 
@@ -116,7 +116,7 @@ describe('FinanceAssetPage（手写 adapter + 折旧/停用动作 + headerConten
       status: 'active',
     });
     expect(accountApi.list).toHaveBeenCalledWith({
-      category: 'asset',
+      accountType: 'asset',
       page: 2,
       page_size: 20,
       keyword: '设备',
@@ -132,7 +132,7 @@ describe('FinanceAssetPage（手写 adapter + 折旧/停用动作 + headerConten
 
     await props.apiAdapter.list({ page: 1, pageSize: 10 });
     expect(accountApi.list).toHaveBeenCalledWith({
-      category: 'asset',
+      accountType: 'asset',
       page: 1,
       page_size: 10,
     });

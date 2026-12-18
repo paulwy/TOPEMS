@@ -1,7 +1,8 @@
 import React, { useMemo, useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import styles from './BarcodePage.module.css';
 import { Box, Typography, Card, CardContent, useTheme } from '@mui/material';
-import { Barcode as BarcodeIcon, Printer, ScanLine } from 'lucide-react';
+import { Barcode as BarcodeIcon, Printer, ScanLine, CheckCircle2, Ban } from 'lucide-react';
 import CrudPage, { type CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { PageContainer } from '@/components/common';
@@ -9,6 +10,7 @@ import { barcodeSchema } from '@/schemas/lims';
 import {
   limsApi,
   type Barcode as BarcodeType,
+  type BarcodeStats,
   type CreateBarcodeRequest,
   type UpdateBarcodeRequest,
 } from '@/api/lims';
@@ -18,34 +20,65 @@ import { LIMS_PATHS } from '@/module-configs/lims/config';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import { useNotificationStore } from '@/store';
 
+const BARCODE_STATS_QUERY_KEY = ['lims', 'barcodes', 'stats'];
+
 const BarcodePage: React.FC = () => {
   const theme = useTheme();
+  const queryClient = useQueryClient();
   const addNotification = useNotificationStore((state) => state.addNotification);
+  const statsQuery = useQuery({
+    queryKey: BARCODE_STATS_QUERY_KEY,
+    queryFn: async (): Promise<BarcodeStats> => {
+      const response = await limsApi.getBarcodeStats();
+      if (!response.success || !response.data) {
+        throw new Error(response.message || i18n.t('lims.barcode_page.k0'));
+      }
+      return response.data;
+    },
+    staleTime: 30_000,
+  });
   const barcodeApiAdapter: CrudApiAdapter<BarcodeType> = useMemo(
     () => ({
       list: async (params) => {
-        const response = await limsApi.listBarcodes({
-          page: params?.page !== undefined ? params.page : 0,
+        const queryParams = {
+          page: Math.max(1, params?.page ?? 1),
           page_size: params?.pageSize ?? 10,
-          // 后端 GET /barcodes 只认 barcode_type / status / sample_no，没有 search 参数
-          sample_no: params?.search as string | undefined,
+          search: params?.search?.trim() || undefined,
           status: params?.status && params.status !== 'all' ? (params.status as string) : undefined,
           barcode_type:
             params?.barcode_type && params.barcode_type !== 'all'
               ? (params.barcode_type as string)
               : undefined,
-        });
-        if (!response.success || !response.data) {
-          throw new Error(i18n.t('lims.barcode_page.k0'));
-        }
-        const data = response.data as { items?: BarcodeType[]; total?: number } | BarcodeType[];
-        if (Array.isArray(data)) {
-          return { data, total: data.length };
-        }
-        return {
-          data: data.items || [],
-          total: data.total || data.items?.length || 0,
         };
+        const [listResult, statsResult] = await Promise.allSettled([
+          limsApi.listBarcodes(queryParams),
+          limsApi.getBarcodeStats(queryParams),
+        ]);
+
+        if (listResult.status === 'rejected') {
+          throw listResult.reason instanceof Error
+            ? listResult.reason
+            : new Error(i18n.t('lims.barcode_page.k0'));
+        }
+
+        const response = listResult.value;
+        if (!response.success || !response.data) {
+          throw new Error(response.message || i18n.t('lims.barcode_page.k0'));
+        }
+
+        const data = response.data as { items?: BarcodeType[]; total?: number } | BarcodeType[];
+        const rows = Array.isArray(data) ? data : data.items || [];
+        let total = Array.isArray(data) ? data.length : data.total || rows.length;
+
+        if (
+          statsResult.status === 'fulfilled' &&
+          statsResult.value.success &&
+          statsResult.value.data
+        ) {
+          total = statsResult.value.data.total;
+        }
+
+        return { data: rows, total };
       },
       create: async (data) => {
         const response = await limsApi.generateBarcode(data as CreateBarcodeRequest);
@@ -74,12 +107,18 @@ const BarcodePage: React.FC = () => {
     }),
     []
   );
+  const invalidateBarcodeQueries = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['limsBarcode'], exact: false });
+    void queryClient.invalidateQueries({ queryKey: BARCODE_STATS_QUERY_KEY });
+  }, [queryClient]);
+
   const handlePrint = useCallback(
     async (row: Record<string, unknown>) => {
       const id = String(row.id);
       try {
         const response = await limsApi.printBarcode({ barcode_ids: [id] });
         if (response.success) {
+          invalidateBarcodeQueries();
           addNotification({
             title: i18n.t('lims.barcode_page.k5'),
             message: i18n.t('lims.barcode_page.k4'),
@@ -100,7 +139,7 @@ const BarcodePage: React.FC = () => {
         });
       }
     },
-    [addNotification]
+    [addNotification, invalidateBarcodeQueries]
   );
   const handleScan = useCallback(
     async (row: Record<string, unknown>) => {
@@ -108,6 +147,7 @@ const BarcodePage: React.FC = () => {
       try {
         const response = await limsApi.scanBarcode(barcode);
         if (response.success) {
+          invalidateBarcodeQueries();
           addNotification({
             title: i18n.t('lims.barcode_page.k10'),
             message: `${i18n.t('pages.barcode_page.k0')}${barcode}${i18n.t('pages.barcode_page.k1')}`,
@@ -128,7 +168,7 @@ const BarcodePage: React.FC = () => {
         });
       }
     },
-    [addNotification]
+    [addNotification, invalidateBarcodeQueries]
   );
   const customRowActions: RowAction[] = useMemo(
     () => [
@@ -149,42 +189,38 @@ const BarcodePage: React.FC = () => {
     ],
     [handlePrint, handleScan]
   );
-  const statsContent = (rows: Record<string, unknown>[]) => {
-    const barcodes = rows as unknown as BarcodeType[];
-    const stats = {
-      total: barcodes.length,
-      normal: barcodes.filter(
-        (b) => b.status === i18n.t('lims.barcode_page.k17') || b.status === 'normal'
-      ).length,
-      printed: barcodes.filter(
-        (b) => b.status === i18n.t('lims.barcode_page.k18') || b.status === 'printed'
-      ).length,
-      scanned: barcodes.filter(
-        (b) => b.status === i18n.t('lims.barcode_page.k19') || b.status === 'scanned'
-      ).length,
-    };
+  const statsContent = () => {
+    const stats = statsQuery.data;
+    const displayValue = (value: number) =>
+      statsQuery.isLoading || statsQuery.isError ? '-' : value;
     const cards = [
       {
         label: i18n.t('lims.barcode_page.k20'),
-        value: stats.total,
+        value: displayValue(stats?.total ?? 0),
         icon: <BarcodeIcon sx={{ width: 20, height: 20, color: 'info.700' }} />,
         bg: 'info.50',
       },
       {
         label: i18n.t('lims.barcode_page.k21'),
-        value: stats.normal,
-        icon: <BarcodeIcon sx={{ width: 20, height: 20, color: 'success.700' }} />,
+        value: displayValue(stats?.active ?? 0),
+        icon: <CheckCircle2 sx={{ width: 20, height: 20, color: 'success.700' }} />,
         bg: 'success.50',
       },
       {
+        label: i18n.t('lims.barcode_page.k31'),
+        value: displayValue(stats?.disabled ?? 0),
+        icon: <Ban sx={{ width: 20, height: 20, color: 'text.secondary' }} />,
+        bg: 'grey.100',
+      },
+      {
         label: i18n.t('lims.barcode_page.k22'),
-        value: stats.printed,
+        value: displayValue(stats?.printed ?? 0),
         icon: <Printer sx={{ width: 20, height: 20, color: 'info.700' }} />,
         bg: 'info.50',
       },
       {
         label: i18n.t('lims.barcode_page.k23'),
-        value: stats.scanned,
+        value: displayValue(stats?.scanned ?? 0),
         icon: <ScanLine sx={{ width: 20, height: 20, color: 'primary.main' }} />,
         bg: 'primary.50',
       },
@@ -194,8 +230,9 @@ const BarcodePage: React.FC = () => {
         sx={{
           display: 'grid',
           gridTemplateColumns: {
-            xs: 'repeat(1, 1fr)',
-            md: 'repeat(4, 1fr)',
+            xs: 'repeat(2, 1fr)',
+            sm: 'repeat(3, 1fr)',
+            lg: 'repeat(5, 1fr)',
           },
           gap: 2,
           mb: 3,
@@ -404,6 +441,7 @@ const BarcodePage: React.FC = () => {
         apiAdapter={barcodeApiAdapter}
         customRowActions={customRowActions}
         headerContent={statsContent}
+        invalidateKeys={[BARCODE_STATS_QUERY_KEY]}
         detailContent={detailContent}
         detailMaxWidth='md'
         breadcrumbs={[
