@@ -138,6 +138,26 @@ GH_TOKEN=$(gh auth token -u paulwy) RUNNER_SSH_HOST=ws04 \
 - `--restart` 只重启当前 offline 的单元，通过 SSH 进 WSL 执行 `sudo -n systemctl restart`；`sudo` 必须免密，否则脚本只报错不阻塞。
 - 建议 10 分钟一次的定时巡检；脚本本身不常驻，避免与 systemd 自愈互相打架。
 
+### push 之后没有 run：先看队列，再手动派发
+
+2026-12-18 实测：往 `ops/wsl-fleet-audit` 推了 `90a051ffb`，push 成功、PR head 也更新了，
+但该 sha 上 **一条 workflow run 都没有**（`gh api "repos/.../actions/runs?head_sha=<sha>"` → `total_count=0`），
+PR 页面显示 `no checks reported`。原因是当时队列里压着几十条 run：GitHub 在队列打满时
+会丢新事件，而这种失败只体现在 Actions 页面的一条提示里，本地什么都看不到。
+
+判据与补救：
+
+```bash
+# 1) 先确认是不是真的没起跑（不要用 `gh pr checks`，它只报 "no checks reported"）
+gh api "repos/$REPO/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.total_count'
+
+# 2) 没起跑就手动派发，run 会挂到该分支的当前 sha 上，PR 的 required check 随之补齐
+gh workflow run ci.yml --repo $REPO --ref <branch>
+```
+
+**不要用空提交去"重新触发"**：队列满的时候空提交同样可能被丢，还会在分支上留一条无意义提交。
+`gh pr checks` 的 `no checks reported` 与"检查全绿"在分支保护眼里完全不是一回事——前者是 required check 缺失，PR 永久 BLOCKED。
+
 ## 五、工具缓存属主：一条 lane 写脏，全池一起躺平
 
 **症状**：作业在装工具时直接死在第一步：
@@ -254,6 +274,79 @@ ssh -J topems-prod ws10 'cmd /c C:\WSL\wsh.bat' < script.sh   # wsh.bat: "C:\Pro
 ```
 
 **实测**：修前 `04:38:55 / 04:53:56 / 05:08:55 / 05:23:56 / 05:38:55` 每 15 分钟一次；修后连续 21 分钟 `Shutting down runner listener` 计数为 0，8 个 `Listening for Jobs` 未再重连，同分支的 `Rust Lint`、`Gate L`、`Migration Up-Down-Up`、`Security Scan`、`Frontend Gate` 由必红转绿。
+
+### 宿主侧副本会静默漂移：仓库里是对的，机器上跑的是旧版
+
+2026-12-14 又撞了一次同一类故障，但这次不是文档写错：**仓库里的 `wsl-watchdog.ps1` 早就改成 `-u tykj`，ws03 上跑的却是一份手写旧版**，正文写死
+
+```powershell
+$ps = & $wsl -d Ubuntu-26.04 -u root -- ps -eo user,args
+```
+
+于是每 10 分钟一次 root 会话 → 每次退出收割一次 distro。当天 22:46 一次收割直接带走 ws03 上正在跑的 `Rust Lint`、`Gate ST` 两条作业（日志只有 `The runner has received a shutdown signal`）；ws07 更彻底，仓库里根本没有保活任务，只剩两个 `topems-wsl-boot*` 用 `-u root --exec /bin/true` 探活，`Migration Up-Down-Up`、`DB integration tests` 的红都落在这类时刻。**判据不是看仓库文件，是看宿主上实际跑的那份**：
+
+```powershell
+Get-ScheduledTask | ForEach-Object { $n = $_.TaskName; $_.Actions |
+  ForEach-Object { $c = "$($_.Execute) $($_.Arguments)"; if ($c -match 'wsl' -and $c -match '-u\s+root') { "$n :: $c" } } }
+```
+
+一次问全用 `ops/runner/wsl-fleet-audit.ps1`：审计计划任务、宿主脚本正文、保活/看门狗任务、distro 内的保活会话，退 `1` 表示有问题。
+
+审计脚本现在是 6 项，判据都在实测里踩过：
+
+| # | 检查 | 踩过的形态 |
+| --- | --- | --- |
+| 1 | 计划任务里没有 `wsl.exe -u root`（已 Disabled 的放行） | ws03/ws07 的 `topems-wsl-boot*` 引导任务 |
+| 2 | 宿主脚本正文（剥掉 `#`、`rem`、`<# #>` 注释后）没有 `-u root` | ws07 `C:\Temp\wsl-preflight.ps1` 用 `wsl -u root -e bash -c` 查 systemctl/pgrep |
+| 3 | 保活任务存在、状态正常、**distro 参数与实际 distro 一致**、**不以 SYSTEM 运行** | 见下两小节 |
+| 4 | 看门狗任务存在 | ws07 原本完全没有 |
+| 5 | distro 内有 runner 用户的 `tail -f /dev/null` | 保活任务"在跑"但没有会话 = 没起作用 |
+| 6 | Windows 侧没有 `Runner.Listener` 进程/服务 | 见「Windows 监听器接走 Linux 作业」 |
+
+#### 保活任务的两个静默失败（2026-12-18 补齐）
+
+`ops/runner/wsl-keepalive.cmd` 的 distro 走环境变量、默认 `Ubuntu`：
+
+- **distro 名不对**：ws03/ws07 的 distro 是 `Ubuntu-26.04`，任务里没传 `RUNNER_WSL_DISTRO`，
+  `wsl.exe -d Ubuntu` 直接失败 → 任务秒退成 `Ready`、`Last Result = -1`。
+  看着"任务在"，实际一次都没起来，保活在纸面上。修法：
+  `/tr "cmd /c set RUNNER_WSL_DISTRO=Ubuntu-26.04 && set RUNNER_WSL_USER=tykj && C:\Temp\wsl-keepalive.cmd"`。
+- **以 SYSTEM 运行**：`/ru SYSTEM` 建的保活任务起不来 WSL（SYSTEM 账户没有 WSL 会话上下文），
+  同样秒退成 `Ready`。必须用登录用户：`/ru admin /rp <口令> /sc onlogon /rl HIGHEST`。
+
+判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 必须是 `267009`（正在运行）**，
+`Ready` + `-1` 就是没起来。
+
+#### Windows 监听器接走 Linux 作业
+
+job `152334057493`（2026-12-15）的 `OpenAPI Contract Gate（W6-C）`，
+`runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]`，实际落在名为 `topems-win-02` 的 Windows 监听器上，
+`Run route annotation path gate` 卡住 45 分钟被取消 → PR 上呈现为"门禁随机红、换分支不消失"。
+Windows 上没有 `python3`/`cargo` 的语义，任何 Linux 步骤都会挂到 timeout。
+作业只应在 WSL 内跑，Windows 侧留任何 `Runner.Listener.exe` 都是隐患（审计第 6 项就查这个）。
+2026-12-18 复核：ws03/ws07/ws09/ws10 的 Windows 侧均无监听器进程/服务，该 runner 已不在池内。
+
+#### 下发运维脚本时的小坑：UTF-8 双 BOM
+
+用 `base64` 拼装下发 `.ps1` 时，若源文件本身带 BOM、又用 `utf-8-sig` 写回，会得到 **两个 BOM**。
+Windows PowerShell 5.1 解析这种文件时在 `param(...)` 段连报 4 条 `InvalidLeftHandSide`（L14–L17），
+看起来像语法写错了，实际是 BOM 重复。下发后先校验：
+
+```powershell
+[System.Management.Automation.Language.Parser]::ParseFile('C:\Temp\x.ps1',[ref]$null,[ref]$e); $e.Count
+```
+
+另外 `certutil -decode` 在输出文件已存在时会**静默跳过**（不报错），必须带 `-f`，
+否则你以为传了新版本，实际解析的还是旧的（这一条今天骗过一次哈希比对）。
+
+
+```bash
+# 经 prod 中转下发到宿主（Windows 侧）
+scp ops/runner/wsl-fleet-audit.ps1 topems-prod:/tmp/
+ssh topems-prod 'bash /tmp/ws07win.sh "$(cat /tmp/wsl-fleet-audit.ps1)"'
+```
+
+**修法**：把仓库版正文原样落盘（`wsl-watchdog.ps1` + `wsl-keepalive.cmd`），旧路径留一行 shim 指向仓库版，避免下次又各写各的；root 探活任务能改就改 `-u tykj`，改不动（无提权）就 `/disable` —— 保活任务本身就是 `-u tykj` 长驻，不需要额外的 root 探活。ws07 实测：置两个 `root` 引导任务为 Disabled、注册 `-u tykj` 保活与 10 分钟看门狗后，`journalctl | grep -c 'Shutting down runner listener'` 由周期性 8 连退到 0（uptime 6h56m 未再重启）。
 
 ## 八、sccache 的两个自建宿主坑：拉不到 tarball、服务端环境漂移
 
