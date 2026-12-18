@@ -55,9 +55,7 @@ describe('mes workstation schema ↔ 后端契约', () => {
     expect([...labelKeys].sort()).toEqual([...WORK_STATION_STATUSES].sort());
 
     const filter = (workstationSchema.list?.filters ?? []).find((f) => f.id === 'status');
-    const filterValues = (filter?.options ?? [])
-      .map((o) => o.value)
-      .filter((v) => v !== '');
+    const filterValues = (filter?.options ?? []).map((o) => o.value).filter((v) => v !== '');
     expect([...filterValues].sort()).toEqual([...WORK_STATION_STATUSES].sort());
   });
 });
