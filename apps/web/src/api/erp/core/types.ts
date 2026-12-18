@@ -6,71 +6,62 @@ export interface PaginationParams extends BasePaginationParams {
   industry?: string;
 }
 
+/**
+ * 采购订单状态：与后端 `erp::modules::purchase_order_status::PurchaseOrderStatus::DB_VALUES` 一致。
+ * 后端只有 pending / approved / cancelled 三个值，历史前端的 draft/rejected/ordered/received 等均不存在。
+ */
+export type PurchaseOrderStatus = 'pending' | 'approved' | 'cancelled';
+
+/**
+ * 采购订单：字段与后端 `erp::models::PurchaseOrder`（erp.purchase_orders）逐字段对齐。
+ * 无 order_number / expected_date / actual_date / currency / created_by 列——明细在 erp.purchase_order_items。
+ */
 export interface PurchaseOrder {
   id: string;
-  order_number: string;
+  order_no: string;
   supplier_id: string;
   supplier_name: string;
-  total_amount: number;
-  currency?: string;
   order_date: string;
-  expected_date?: string;
-  actual_date?: string;
-  status: 'draft' | 'pending' | 'approved' | 'partially_received' | 'received' | 'cancelled';
+  delivery_date?: string;
+  total_amount: number;
+  tax_amount: number;
+  discount_amount: number;
+  payable_amount: number;
+  status: PurchaseOrderStatus;
   remark?: string;
   created_at: string;
   updated_at: string;
-  created_by?: string;
 }
 
+/** 采购明细行：与后端 `erp::models::PurchaseOrderItem` 一致（随主单一起提交） */
 export interface PurchaseOrderItem {
-  id: string;
-  purchase_order_id: string;
   material_id: string;
-  material_code: string;
   material_name: string;
-  specification?: string;
-  unit?: string;
   quantity: number;
   unit_price: number;
   amount: number;
-  received_quantity?: number;
-  remark?: string;
 }
 
+export type CreatePurchaseOrderItemRequest = PurchaseOrderItem;
+
+/**
+ * 新建采购订单：order_no 与 status 由后端生成（status 固定 pending），金额由后端按 items/tax_rate/discount_rate 计算。
+ */
 export interface CreatePurchaseOrderRequest {
-  order_number: string;
   supplier_id: string;
-  supplier_name: string;
-  total_amount: number;
-  currency?: string;
   order_date: string;
-  expected_date?: string;
-  remark?: string;
-  items?: CreatePurchaseOrderItemRequest[];
-}
-
-export interface CreatePurchaseOrderItemRequest {
-  material_id: string;
-  material_code: string;
-  material_name: string;
-  specification?: string;
-  unit?: string;
-  quantity: number;
-  unit_price: number;
+  delivery_date?: string;
+  items: CreatePurchaseOrderItemRequest[];
+  tax_rate?: number;
+  discount_rate?: number;
   remark?: string;
 }
 
+/** 修改采购订单：后端只接受这三项（状态变更走 approve / cancel 专用端点） */
 export interface UpdatePurchaseOrderRequest {
-  supplier_id?: string;
   supplier_name?: string;
-  total_amount?: number;
-  currency?: string;
-  expected_date?: string;
-  actual_date?: string;
-  status?: string;
+  delivery_date?: string;
   remark?: string;
-  items?: CreatePurchaseOrderItemRequest[];
 }
 
 export interface SalesOrder {
@@ -189,6 +180,16 @@ export interface UpdateInventoryRequest {
 
 export interface Material {
   id: string;
+  /**
+   * 后端 `erp.materials` 的原生列名（`code`/`name`）。
+   * 历史前端类型按 material_code/material_name 声明，实际接口返回的是 code/name——
+   * 两套都保留，读取时用 `material.code ?? material.material_code`。
+   */
+  code?: string;
+  name?: string;
+  brand?: string;
+  model?: string;
+  tax_rate?: number;
   material_code: string;
   material_name: string;
   specification?: string;
@@ -239,6 +240,18 @@ export interface UpdateMaterialRequest {
 
 export interface Supplier {
   id: string;
+  /**
+   * 后端 `erp.suppliers` 的原生列名（`code`/`name`）。
+   * 历史前端类型按 supplier_code/supplier_name 声明，实际接口返回的是 code/name——
+   * 两套都保留为可选，读取时用 `supplier.code ?? supplier.supplier_code`。
+   */
+  code?: string;
+  name?: string;
+  email?: string;
+  district?: string;
+  supplier_type?: string;
+  industry?: string;
+  qualification_level?: string;
   supplier_code: string;
   supplier_name: string;
   short_name?: string;

@@ -44,18 +44,6 @@
       "reason": "筛选或聚合伪值（「全部」下拉、表默认值、列号），不是业务状态"
     },
     {
-      "domain": "erp",
-      "value": "ordered",
-      "category": "backend_gap",
-      "reason": "已下单；采购进度态，后端未见"
-    },
-    {
-      "domain": "erp",
-      "value": "partially_received",
-      "category": "backend_gap",
-      "reason": "部分到货；采购收货进度态，后端未见"
-    },
-    {
       "domain": "finance",
       "value": "all",
       "category": "filter_meta",
