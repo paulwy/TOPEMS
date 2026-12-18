@@ -315,19 +315,19 @@ export interface ShipItemRequest {
 
 export interface StockTake {
   id: string;
-  warehouse_id: string;
+  warehouse_id?: string;
   warehouse_name?: string;
   location_id?: string;
   location_code?: string;
   location_name?: string;
   stock_take_number: string;
-  stock_take_type: string;
+  stock_take_type?: string;
   status: string;
   planned_date?: string;
   actual_date?: string;
-  totalitems?: number;
-  counteditems?: number;
-  discrepancyitems?: number;
+  total_items?: number;
+  counted_items?: number;
+  discrepancy_items?: number;
   total_quantity?: number;
   counted_quantity?: number;
   discrepancy_quantity?: number;
@@ -359,7 +359,7 @@ export interface StockTakeItem {
   unit: string;
   unit_price?: number;
   discrepancy_value?: number;
-  quality_status: StockTakeItemQualityStatus;
+  quality_status?: StockTakeItemQualityStatus;
   status: 'pending' | 'completed';
   counter?: string;
   counting_time?: string;
@@ -369,10 +369,10 @@ export interface StockTakeItem {
   discrepancy_notes?: string;
   adjustment_required?: boolean;
   adjustment_quantity?: number;
-  adjustment_status: 'pending' | 'completed';
+  adjustment_status?: 'pending' | 'completed';
   remarks?: string;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface CreateStockTakeRequest {
@@ -383,7 +383,7 @@ export interface CreateStockTakeRequest {
 }
 
 export interface CreateStockTakeItemRequest {
-  inventoryitem_id: string;
+  inventory_item_id: string;
   expected_quantity: number;
   actual_quantity?: number;
   quality_status?: StockTakeItemQualityStatus;
