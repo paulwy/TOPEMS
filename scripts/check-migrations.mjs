@@ -301,6 +301,7 @@ function checkNoModify() {
   // Content-modifying an existing migration is the only forbidden operation.
   const exemptions = readExemptions();
   const contentModified = [];
+  const docsChanged = [];
   const exempted = [];
   let renameCount = 0;
   for (const line of nameStatus.split('\n')) {
@@ -309,6 +310,12 @@ function checkNoModify() {
     if (!m) continue;
     const status = m[1];
     if (status === 'M') {
+      // 治理文档（README/*.md）不是迁移产物：sqlx 不执行、也不参与 checksum。
+      // 目录里的说明文档会随机制演进更新，不能按「修改已提交迁移」处理。
+      if (!/\.sql$/i.test(m[2])) {
+        docsChanged.push(m[2]);
+        continue;
+      }
       if (isExempt(m[2], exemptions)) {
         exempted.push(m[2]);
       } else {
@@ -327,6 +334,10 @@ function checkNoModify() {
     warnings.push(
       `受控修改豁免登记命中（database/migration-exemptions.json）: ${exempted.join(', ')} — 请复核登记中的原因与验证证据`
     );
+  }
+
+  if (docsChanged.length > 0) {
+    warnings.push(`迁移目录下的说明文档有改动（非迁移产物，不计错误）: ${docsChanged.join(', ')}`);
   }
 
   if (contentModified.length === 0 && renameCount > 0) {

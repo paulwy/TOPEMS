@@ -133,41 +133,6 @@
       "status": "状态"
     }
   },
-  "material_list_page": {
-    "title": "物料管理",
-    "subtitle": "管理研发物料、库存监控、物料申请",
-    "breadcrumb": {
-      "home": "首页",
-      "rd": "研发",
-      "material": "物料管理"
-    },
-    "stat_card": {
-      "total": "物料总数",
-      "sufficient": "库存充足",
-      "insufficient": "库存不足"
-    },
-    "filter": {
-      "status": "状态筛选"
-    },
-    "row_action": {
-      "apply": "申请",
-      "edit": "编辑"
-    },
-    "notification": {
-      "import_success_title": "导入成功",
-      "import_success_message": "成功导入 {{success}} 条物料",
-      "import_partial_title": "部分成功",
-      "import_partial_message": "成功导入 {{success}} 条，失败 {{failed}} 条",
-      "import_failed_title": "导入失败",
-      "import_failed_message": "无法导入物料",
-      "apply_in_development": "物料申请功能开发中",
-      "edit_in_development": "编辑物料功能开发中",
-      "tip_title": "提示"
-    },
-    "error": {
-      "import_failed": "导入物料失败"
-    }
-  },
   "rd.bug.k0": "严重",
   "rd.bug.k1": "主要",
   "rd.bug.k2": "次要",
@@ -472,6 +437,7 @@
   "rd.material.k36": "新增物料",
   "rd.material.k37": "编辑物料",
   "rd.material.k38": "物料详情",
+  "rd.material.k39": "暂无库存数据",
   "rd.milestone.k0": "已完成",
   "rd.milestone.k1": "进行中",
   "rd.milestone.k2": "规划中",
@@ -877,6 +843,7 @@
   "rd.rs_milestone_page.k3": "里程碑不支持删除",
   "rd.rs_milestone_page.k4": "里程碑",
   "rd.rs_milestone_page.k5": "研发管理",
+  "rd.rs_milestone_page.construction_notice": "研发里程碑全局列表和写接口尚未接入；当前不展示由构建记录派生的里程碑，新增、编辑和删除暂不可用。项目级里程碑接口仅支持按项目查询，暂未提供全局列表。",
   "rd.rs_overview_page.k0": "项目总数",
   "rd.rs_overview_page.k2": "进行中",
   "rd.rs_overview_page.k4": "缺陷数",
@@ -1054,26 +1021,6 @@
   "rd.dashboard_page.title": "研发管理",
   "rd.dashboard_page.subtitle": "研发项目、文档与实验进展总览",
   "rd.dashboard_page.quick_action.title": "快捷操作",
-  "rd.material_list_page.error.import_failed": "导入failed",
-  "rd.material_list_page.notification.import_success_title": "导入成功",
-  "rd.material_list_page.notification.import_success_message": "消息",
-  "rd.material_list_page.notification.import_partial_title": "部分导入成功",
-  "rd.material_list_page.notification.import_partial_message": "消息",
-  "rd.material_list_page.notification.import_failed_title": "导入失败",
-  "rd.material_list_page.notification.import_failed_message": "消息",
-  "rd.material_list_page.row_action.apply": "申请",
-  "rd.material_list_page.notification.tip_title": "提示",
-  "rd.material_list_page.notification.apply_in_development": "功能开发中",
-  "rd.material_list_page.row_action.edit": "编辑",
-  "rd.material_list_page.notification.edit_in_development": "编辑",
-  "rd.material_list_page.stat_card.total": "总计",
-  "rd.material_list_page.stat_card.sufficient": "充足",
-  "rd.material_list_page.stat_card.insufficient": "不足",
-  "rd.material_list_page.title": "物料管理",
-  "rd.material_list_page.subtitle": "副标题",
-  "rd.material_list_page.breadcrumb.home": "首页",
-  "rd.material_list_page.breadcrumb.rd": "研发管理",
-  "rd.material_list_page.breadcrumb.material": "物料",
   "rd.project_type.new_product": "产品",
   "rd.project_type.process_improvement": "处理improvement",
   "rd.project_type.formula_optimization": "表单",
@@ -1307,6 +1254,7 @@
   "rd.rs_material_test_list_page.k4": "研发",
   "rd.rs_material_test_list_page.k5": "试验",
   "rd.rs_doc_page.permission_unavailable": "文档权限管理需要后端权限端点支持，当前版本尚未提供，暂无法在此配置",
+  "rd.rs_doc_page.construction_notice": "研发文档正式列表、版本历史和写接口尚未接入；当前不展示由统计数量派生的文档，新增、编辑、删除和版本历史暂不可用。",
   "rd.nav.rd-ai-analysis": "AI 分析",
   "rd.nav.rd-ai-analysis_desc": "对研发实体发起 AI 分析并查看历史结果",
   "rd.ai_analysis_page.title": "AI 分析",

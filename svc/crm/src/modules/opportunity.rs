@@ -207,9 +207,53 @@ pub fn create_routes() -> Router<ApiState> {
         )
 }
 
+/// 商机列表 SQL。
+///
+/// 软删除过滤必须与下方 COUNT 口径一致（两处都带 `deleted_at IS NULL`）：
+/// 只有 COUNT 带过滤时，已删除商机会继续出现在列表里，同时 `total` 变成 0，
+/// 前端表现为「列表有数据但分页总数是 0」。
+const OPPORTUNITY_LIST_SQL: &str = r#"
+        SELECT id, tenant_id, opp_no,
+               CASE WHEN $6 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+               customer_id, customer_name, stage, priority, value, probability, close_date, owner_id, status, notes, created_at, updated_at, deleted_at
+        FROM crm.opportunities
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1)
+          AND ($2::text IS NULL OR stage = $2)
+          AND ($3::uuid IS NULL OR customer_id = $3)
+        ORDER BY created_at DESC
+        LIMIT $4 OFFSET $5
+        "#;
+
+/// 商机详情 SQL：软删除记录一律视为不存在（404），避免已删除商机仍可读取。
+const OPPORTUNITY_DETAIL_SQL: &str = r#"
+        SELECT id, tenant_id, opp_no,
+               CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+               customer_id, customer_name, stage, priority, value, probability, close_date, owner_id, status, notes, created_at, updated_at, deleted_at
+        FROM crm.opportunities WHERE id = $1 AND deleted_at IS NULL
+        "#;
+
+const DEFAULT_PAGE_SIZE: i64 = 20;
+const MAX_PAGE_SIZE: i64 = 100;
+
+/// 归一化分页参数：`page >= 1`、`1 <= page_size <= 100`。
+///
+/// 不能只做上界裁剪——`page_size=-1` 会直接传给 `LIMIT`，Postgres 报错后整个列表 500。
+fn normalize_pagination(page: Option<i64>, page_size: Option<i64>) -> (i64, i64) {
+    let page = page.unwrap_or(1).max(1);
+    let page_size = page_size
+        .unwrap_or(DEFAULT_PAGE_SIZE)
+        .max(1)
+        .min(MAX_PAGE_SIZE);
+    (page, page_size)
+}
+
 /// 单条商机详情缓存 key（含 tenant_id 做租户隔离）
+///
+/// `v2`：列表/详情补上软删除过滤后，旧缓存里可能还留着已删除记录，
+/// 提升 key 版本让老缓存自然失效，不必等 L2 TTL（600s）过期。
 fn opportunity_detail_cache_key(tenant_id: Uuid, id: Uuid, locale: &str) -> String {
-    format!("crm:opportunity:{}:{}:locale:{}", tenant_id, id, locale)
+    format!("crm:opportunity:v2:{}:{}:locale:{}", tenant_id, id, locale)
 }
 
 /// 商机列表缓存 key（含 tenant_id 与查询参数 hash）
@@ -223,7 +267,7 @@ fn opportunity_list_cache_key(
     locale: &str,
 ) -> String {
     format!(
-        "crm:opportunity:list:{}:page:{}:size:{}:search:{:?}:stage:{:?}:customer:{:?}:locale:{}",
+        "crm:opportunity:v2:list:{}:page:{}:size:{}:search:{:?}:stage:{:?}:customer:{:?}:locale:{}",
         tenant_id, page, page_size, search, stage, customer_id, locale
     )
 }
@@ -275,8 +319,7 @@ pub async fn list_opportunities(
         Err(e) => return e.0,
     }
 
-    let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let (page, page_size) = normalize_pagination(params.page, params.page_size);
     let offset = (page - 1) * page_size;
 
     let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
@@ -308,27 +351,15 @@ pub async fn list_opportunities(
         return ApiResponse::success(cached, "获取销售机会列表成功");
     }
 
-    let result = sqlx::query_as::<_, Opportunity>(
-        r#"
-        SELECT id, tenant_id, opp_no,
-               CASE WHEN $6 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
-               customer_id, customer_name, stage, priority, value, probability, close_date, owner_id, status, notes, created_at, updated_at, deleted_at
-        FROM crm.opportunities
-        WHERE ($1::text IS NULL OR name ILIKE $1)
-          AND ($2::text IS NULL OR stage = $2)
-          AND ($3::uuid IS NULL OR customer_id = $3)
-        ORDER BY created_at DESC
-        LIMIT $4 OFFSET $5
-        "#,
-    )
-    .bind(&search_pattern)
-    .bind(&stage_filter)
-    .bind(customer_filter)
-    .bind(page_size)
-    .bind(offset)
-    .bind(Locale::from_headers(&_headers).as_sql())
-    .fetch_all(&mut **txn)
-    .await;
+    let result = sqlx::query_as::<_, Opportunity>(OPPORTUNITY_LIST_SQL)
+        .bind(&search_pattern)
+        .bind(&stage_filter)
+        .bind(customer_filter)
+        .bind(page_size)
+        .bind(offset)
+        .bind(Locale::from_headers(&_headers).as_sql())
+        .fetch_all(&mut **txn)
+        .await;
 
     match result {
         Ok(opportunities) => {
@@ -571,18 +602,11 @@ pub async fn get_opportunity(
         }
     }
 
-    let result = sqlx::query_as::<_, Opportunity>(
-        r#"
-        SELECT id, tenant_id, opp_no,
-               CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
-               customer_id, customer_name, stage, priority, value, probability, close_date, owner_id, status, notes, created_at, updated_at, deleted_at
-        FROM crm.opportunities WHERE id = $1
-        "#,
-    )
-    .bind(id)
-    .bind(Locale::from_headers(&_headers).as_sql())
-    .fetch_optional(&mut **txn)
-    .await;
+    let result = sqlx::query_as::<_, Opportunity>(OPPORTUNITY_DETAIL_SQL)
+        .bind(id)
+        .bind(Locale::from_headers(&_headers).as_sql())
+        .fetch_optional(&mut **txn)
+        .await;
 
     match result {
         Ok(Some(opportunity)) => {
@@ -803,7 +827,7 @@ pub(crate) async fn delete_opportunity(
     };
 
     let result = sqlx::query(
-        "UPDATE crm.opportunities SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2",
+        "UPDATE crm.opportunities SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
     )
     .bind(id)
     .bind(tenant_id)
@@ -909,7 +933,7 @@ pub async fn batch_delete_opportunities(
     };
 
     let result = sqlx::query(
-        "UPDATE crm.opportunities SET deleted_at = NOW() WHERE id = ANY($1) AND tenant_id = $2",
+        "UPDATE crm.opportunities SET deleted_at = NOW() WHERE id = ANY($1) AND tenant_id = $2 AND deleted_at IS NULL",
     )
     .bind(&req.ids)
     .bind(tenant_id)
@@ -2094,5 +2118,49 @@ mod tests {
     #[test]
     fn create_routes_smoke() {
         let _router: Router<ApiState> = create_routes();
+    }
+
+    // 回归：生产发现 page_size=-1 直接把 LIMIT 传成负数，列表 500
+    #[test]
+    fn normalize_pagination_clamps_lower_bound() {
+        assert_eq!(normalize_pagination(Some(0), Some(-1)), (1, 1));
+        assert_eq!(normalize_pagination(Some(-5), Some(0)), (1, 1));
+    }
+
+    #[test]
+    fn normalize_pagination_keeps_defaults_and_upper_bound() {
+        assert_eq!(normalize_pagination(None, None), (1, DEFAULT_PAGE_SIZE));
+        assert_eq!(
+            normalize_pagination(Some(3), Some(1_000)),
+            (3, MAX_PAGE_SIZE)
+        );
+    }
+
+    // 回归：已删除商机曾继续出现在列表/详情（列表 items=1 但 total=0）
+    #[test]
+    fn opportunity_queries_filter_soft_deleted_rows() {
+        assert!(
+            OPPORTUNITY_LIST_SQL.contains("deleted_at IS NULL"),
+            "商机列表必须过滤软删除记录，否则会与 COUNT 口径不一致"
+        );
+        assert!(
+            OPPORTUNITY_DETAIL_SQL.contains("deleted_at IS NULL"),
+            "商机详情必须过滤软删除记录，否则已删除商机仍可读取"
+        );
+    }
+
+    #[test]
+    fn opportunity_cache_keys_are_versioned() {
+        let tenant = Uuid::nil();
+        let key = opportunity_detail_cache_key(tenant, Uuid::nil(), "zh");
+        assert!(
+            key.starts_with("crm:opportunity:v2:"),
+            "详情缓存 key 需带版本号"
+        );
+        let list_key = opportunity_list_cache_key(tenant, 1, 20, &None, &None, &None, "zh");
+        assert!(
+            list_key.starts_with("crm:opportunity:v2:list:"),
+            "列表缓存 key 需带版本号"
+        );
     }
 }

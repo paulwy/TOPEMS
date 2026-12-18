@@ -1,12 +1,13 @@
 import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import styles from './LimsProficiencyTestingPage.module.css';
 import { Box, useTheme } from '@mui/material';
-import { FileCheck, Clock, CheckCircle, XCircle, Target } from 'lucide-react';
+import { FileCheck, Clock, CheckCircle, Target, PackageCheck, FlaskConical } from 'lucide-react';
 import { PageContainer } from '@/components/common';
 import CrudPage from '@/components/templates/CrudPage';
 import { ptPlanSchema } from '@/schemas/lims';
 import { ptPlanApi } from '@/api/lims/proficiencyTesting';
-import type { PtPlan } from '@/api/lims/types';
+import type { PtPlan, PtPlanStatusStats } from '@/api/lims/types';
 import i18n from '@/i18n';
 
 const ptPlanAdapter = {
@@ -53,6 +54,9 @@ const ptPlanAdapter = {
     }
   },
 };
+
+const PT_PLAN_STATS_QUERY_KEY = ['lims', 'pt-plans', 'stats'];
+
 const StatCard: React.FC<{
   label: string;
   value: number | string;
@@ -84,47 +88,70 @@ const StatCard: React.FC<{
 );
 const LimsProficiencyTestingPage: React.FC = () => {
   const theme = useTheme();
-  const headerContent = (rows: Record<string, unknown>[], total: number) => {
-    const plans = rows as unknown as PtPlan[];
-    const ongoingCount = plans.filter((p) => p.status === 'ongoing').length;
-    const completedCount = plans.filter((p) => p.status === 'completed').length;
-    const failedCount = plans.filter((p) => p.status === 'failed').length;
+  const statsQuery = useQuery({
+    queryKey: PT_PLAN_STATS_QUERY_KEY,
+    queryFn: async (): Promise<PtPlanStatusStats> => {
+      const response = await ptPlanApi.getPtPlanStats();
+      if (!response.success || !response.data) {
+        throw new Error(response.message || i18n.t('lims.lims_proficiency_testing_page.k7'));
+      }
+      return response.data;
+    },
+    staleTime: 30_000,
+  });
+
+  const headerContent = () => {
+    const stats = statsQuery.data;
+    const displayValue = (value: number) =>
+      statsQuery.isLoading || statsQuery.isError ? '-' : value;
+
     return (
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+          gridTemplateColumns: {
+            xs: 'repeat(2, 1fr)',
+            sm: 'repeat(3, 1fr)',
+            lg: 'repeat(5, 1fr)',
+          },
           gap: 2,
           mb: 3,
         }}
       >
         <StatCard
           label={i18n.t('lims.lims_proficiency_testing_page.k3')}
-          value={total}
+          value={displayValue(stats?.total ?? 0)}
           icon={<Target size={18} />}
           bgColor={theme.palette.secondary[100]}
           iconColor='secondary.700'
         />
         <StatCard
-          label={i18n.t('lims.lims_proficiency_testing_page.k4')}
-          value={ongoingCount}
+          label={i18n.t('lims.pt_plan.k0')}
+          value={displayValue(stats?.planning ?? 0)}
           icon={<Clock size={18} />}
+          bgColor={theme.palette.grey[300]}
+          iconColor='text.secondary'
+        />
+        <StatCard
+          label={i18n.t('lims.pt_plan.k1')}
+          value={displayValue(stats?.sample_received ?? 0)}
+          icon={<PackageCheck size={18} />}
+          bgColor={theme.palette.primary[100]}
+          iconColor='primary.700'
+        />
+        <StatCard
+          label={i18n.t('lims.pt_plan.k2')}
+          value={displayValue(stats?.testing ?? 0)}
+          icon={<FlaskConical size={18} />}
           bgColor='warning.light'
           iconColor='warning.700'
         />
         <StatCard
-          label={i18n.t('lims.lims_proficiency_testing_page.k5')}
-          value={completedCount}
+          label={i18n.t('lims.pt_plan.k3')}
+          value={displayValue(stats?.evaluated ?? 0)}
           icon={<CheckCircle size={18} />}
-          bgColor='success.50'
-          iconColor='success.700'
-        />
-        <StatCard
-          label={i18n.t('lims.lims_proficiency_testing_page.k6')}
-          value={failedCount}
-          icon={<XCircle size={18} />}
-          bgColor='error.50'
-          iconColor='error.dark'
+          bgColor='info.50'
+          iconColor='info.700'
         />
       </Box>
     );
@@ -142,6 +169,7 @@ const LimsProficiencyTestingPage: React.FC = () => {
         schema={ptPlanSchema}
         apiAdapter={ptPlanAdapter}
         headerContent={headerContent}
+        invalidateKeys={[PT_PLAN_STATS_QUERY_KEY]}
       />
     </PageContainer>
   );

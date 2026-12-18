@@ -266,7 +266,16 @@
         "input_optimize_code": "Enter code to optimize...",
         "input_prompt": "Enter prompt...",
         "input_review_code": "Enter code to review...",
-        "notice_title": "Tip"
+        "notice_title": "Tip",
+        "request_failed": "Request failed",
+        "generate_failed": "Code generation failed. Check that the model service is available",
+        "explain_failed": "Code explanation failed. Check that the model service is available",
+        "fix_failed": "Code fix failed. Check that the model service is available",
+        "optimize_failed": "Code optimization failed. Check that the model service is available",
+        "review_failed": "Code review failed. Check that the model service is available",
+        "fix_complete": "Fix complete",
+        "optimize_complete": "Optimization complete",
+        "code_updated": "The model returned updated code"
       },
       "option": {
         "no_framework": "No Framework"
@@ -275,16 +284,13 @@
         "describe_code": "Describe your code requirement..."
       },
       "review": {
-        "issue_1_desc": "Function complexity is too high, consider splitting into multiple smaller functions",
-        "issue_1_suggestion": "Split complex functions into single-responsibility sub-functions",
-        "issue_2_desc": "Unhandled exception cases exist",
-        "issue_2_suggestion": "Add try-catch block to handle possible exceptions",
-        "issue_3_desc": "Variable naming is non-standard",
-        "issue_3_suggestion": "Use meaningful variable names, follow naming conventions",
         "issues_found": "{{count}} issues found",
         "line_issue": "Line {{line}}",
         "quality_score": "Quality Score",
-        "suggestion_label": "Optimization Suggestion"
+        "suggestion_label": "Optimization Suggestion",
+        "no_issues": "The model found no obvious issues",
+        "suggestions_label": "Overall suggestions",
+        "key_points_label": "Key points"
       },
       "status": {
         "ai_processing": "AI is processing...",
@@ -410,6 +416,7 @@
         "copied": "Copied",
         "copy": "Copy",
         "regenerate": "Re-Generate",
+        "retry": "Retry",
         "start_analysis": "Start Analysis",
         "start_translate": "Start Translation"
       },
@@ -426,6 +433,7 @@
       },
       "label": {
         "click_upload": "Click to upload document",
+        "empty_documents": "No documents yet. Upload a file or select an existing document.",
         "key_points": "Key Points",
         "recent_documents": "Recent Document",
         "select_document": "Select Document",
@@ -442,15 +450,24 @@
       "message": {
         "analysis_complete": "Analysis Complete",
         "analysis_complete_body": "Document analysis completed",
+        "analysis_failed": "Document analysis failed. Please try again later.",
         "copied": "Copied",
         "copied_body": "Content copied to clipboard",
         "empty_qa": "Ask questions based on document content to get precise answers",
+        "extract_unavailable": "The extraction service did not return a usable result. Please try again later or contact an administrator.",
+        "load_failed": "Failed to load documents. Please try again later.",
         "notice": "Tip",
+        "ocr_unavailable": "OCR is not connected yet; no fictional recognition result is shown.",
         "processing": "Please wait, AI is processing your document",
-        "select_document": "Or upload a document first is required",
+        "qa_failed": "Document Q&A failed. Please try again later.",
+        "select_document": "Please select an existing document",
         "select_language": "Select target language and click Start Translation",
         "select_to_start": "Select document to start intelligent analysis",
-        "supported_features": "Supports document summary, intelligent translation, document Q&A, information extraction, OCR recognition and more"
+        "summary_empty": "No summary was returned",
+        "supported_features": "Supports document summary, intelligent translation, document Q&A, information extraction, OCR recognition and more",
+        "translate_empty": "The translation service did not return content",
+        "translate_failed": "Document translation failed. Please try again later.",
+        "upload_not_connected": "File upload and parsing are not connected on this page yet. Upload a document in the knowledge base first or select an existing document."
       },
       "mock": {
         "qa_answer": "Document Q&A example answer: {{question}}"
@@ -483,6 +500,7 @@
     "knowledge_base": {
       "button": {
         "ask": "Ask",
+        "retry": "Retry",
         "searching": "Searching",
         "upload": "Upload",
         "uploading": "Uploading"
@@ -508,16 +526,20 @@
         "default_kb_name": "Default Knowledge Base"
       },
       "message": {
-        "input_question": "Enter your question...",
-        "notice": "Tip",
-        "welcome": "Welcome to Knowledge Base Q&A Assistant",
-        "welcome_desc": "Select a document and enter your question, AI will answer based on document content",
-        "upload_success": "Document uploaded",
-        "upload_fail": "Upload failed",
-        "delete_success": "Document deleted",
-        "delete_fail": "Delete failed",
+        "ask_failed": "Knowledge base Q&A failed. Please try again later.",
         "confirm_delete": "Delete this document?",
-        "no_knowledge_base": "No knowledge base found. Please create one in the admin console."
+        "delete_fail": "Delete failed",
+        "delete_success": "Document deleted",
+        "empty_documents": "No knowledge documents yet. Upload a document first.",
+        "input_question": "Enter your question...",
+        "load_failed": "Failed to load knowledge documents. Please try again later.",
+        "no_knowledge_base": "No knowledge base found. Please create one in the admin console.",
+        "no_search_results": "No documents match the current search or filter.",
+        "notice": "Tip",
+        "upload_fail": "Upload failed",
+        "upload_success": "Document uploaded",
+        "welcome": "Welcome to Knowledge Base Q&A Assistant",
+        "welcome_desc": "Select a document and enter your question, AI will answer based on document content"
       },
       "mock": {
         "q_1": "How to create a financial voucher"

@@ -4,6 +4,9 @@
   "pages.hybrid_home_page.subtitle": "Personal workbench and business overview",
   "pages.login_page.k2": "Contains number",
   "pages.login_page.forgot_password": "Forgot password?",
+  "pages.login_page.signing_in": "Signing in…",
+  "pages.login_page.username_invalid": "Username may only contain letters, digits and underscores",
+  "pages.login_page.login_timeout": "The service timed out, please try again shortly",
   "pages.document_center_page.k57": "View This Version",
   "pages.document_center_page.k58": "Version Content",
   "pages.document_center_page.k59": "Failed to load version content",
@@ -1994,6 +1997,12 @@
       "k37": "Scheduling Details",
       "k38": "Kit Complete",
       "k39": "Not Kitted",
+      "strategy_forward_desc": "Forward scheduling starts from the earliest feasible start time and calculates operations in process order.",
+      "strategy_backward_desc": "Backward scheduling starts from the due date and calculates the latest feasible start and finish times.",
+      "strategy_bidirectional_desc": "Bidirectional scheduling balances capacity, material availability, and delivery dates using forward and backward constraints.",
+      "strategy_bottleneck_desc": "Bottleneck-driven scheduling prioritizes bottleneck resources and schedules surrounding operations around them.",
+      "empty_schedule_title": "No schedule result yet",
+      "empty_schedule_description": "Select a scheduling strategy and click Execute Smart Scheduling to generate a result.",
       "k40": "Close",
       "vs_33": "Capacity vs Requirement",
       "k41": "Product",
@@ -3067,7 +3076,7 @@
       "k0": "Template Has"
     },
     "inspection_result_page": {
-      "k0": "Detect Result Feature Development Middle..."
+      "k0": "No inspection results"
     },
     "data_form_dialog": {
       "k0": "Saving...",
@@ -3360,6 +3369,7 @@
       "k15": "View",
       "k16": "View",
       "k0": "Location",
+      "unassigned_location": "Unassigned location",
       "k1": "Warehouse",
       "k2": "Owner",
       "k3": "Progress",
@@ -4585,27 +4595,9 @@
     "qms_cost_analysis_page": {
       "k0": "Compliance / Compliance Cost:{ratio}",
       "pf_1": "PAF Cost Structure(Pie Chart)"
-    },
-    "ai_code_assistant_page": {
-      "1props_1": "1. **Component Definitionand Props**",
-      "k2": "- Receive initial Value Initial Value(Default To0)",
-      "k3": "- Receive on Update Callback Function, Value Notification Component",
-      "2_4": "2. **Status Management**",
-      "k5": "- Use use State Management count Status",
-      "k6": "- All Action Function use Callback Optimization Performance",
-      "3_7": "3. **Action Function**",
-      "k8": "- handle Increment: Plus1Action",
-      "k9": "- handle Decrement: Minus1Action",
-      "k10": "- handle Reset: Resetfor Initial Value",
-      "4_11": "4. **Render Structure**",
-      "k12": "- Use Box for Container, flex Layout",
-      "k13": "- Include Reduce Button, Current Numeric Value, Increase Button, Reset Button",
-      "k14": "Yes Oneitem Structure, Fully functional reusable counter component."
     }
   },
   "pages.workflow_definitions_page.k3": "Version History",
-  "pages.ai_code_assistant_page.k0": "Reset",
-  "pages.ai_code_assistant_page.k1": "Code generated successfully!",
   "pages.anomaly_detection_page.strongstrong_0": "Recommendation: ",
   "pages.capacity_detail_page.k1": "Back to Capacity List",
   "pages.equipment_threshold_page.calibration_interval": "Calibration Interval (days)",

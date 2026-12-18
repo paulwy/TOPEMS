@@ -204,7 +204,7 @@ async fn get_inventory_turnover(
 
     // 计算平均库存（简化：用当前库存作为平均库存的近似）
     let avg_inventory: f64 = match sqlx::query_scalar(
-        "SELECT COALESCE(AVG(quantity), 0)::float8 FROM wms.inventory WHERE tenant_id = $1::uuid",
+        "SELECT COALESCE(AVG(quantity), 0)::float8 FROM wms.inventory WHERE deleted_at IS NULL AND tenant_id = $1::uuid",
     )
     .bind(tenant)
     .fetch_one(&mut scope)
@@ -1167,7 +1167,7 @@ pub async fn get_dashboard_summary(
 
     // 库存总量和SKU数
     let inventory_row: (Option<f64>, Option<i64>) = match sqlx::query_as(
-        "SELECT COALESCE(SUM(quantity), 0)::float8 as total, COUNT(DISTINCT material_code) as sku_count FROM wms.inventory WHERE tenant_id = $1::uuid"
+        "SELECT COALESCE(SUM(quantity), 0)::float8 as total, COUNT(DISTINCT material_code) as sku_count FROM wms.inventory WHERE deleted_at IS NULL AND tenant_id = $1::uuid"
     )
     .bind(tenant)
     .fetch_one(&mut scope)

@@ -3,6 +3,7 @@ import type { ApiResponse } from '../client';
 import { createCrudApi } from './utils';
 import type {
   Barcode,
+  BarcodeStats,
   CreateBarcodeRequest,
   UpdateBarcodeRequest,
   BarcodeType,
@@ -21,6 +22,9 @@ export const barcodeApi = {
   ...createCrudApi<Barcode>('/barcodes'),
 
   listBarcodes: (params?: ListParams) => createCrudApi<Barcode>('/barcodes').list(params),
+
+  getBarcodeStats: (params?: ListParams): Promise<ApiResponse<BarcodeStats>> =>
+    apiClient.lims.get('/barcodes/stats', { params }),
 
   getBarcode: (id: string) => createCrudApi<Barcode>('/barcodes').get(id),
 

@@ -238,6 +238,40 @@ impl TypedServiceClient<HrmApi> {
         self.post(&path, data).await
     }
 
+    /// 考勤单条查询（HRM `GET /attendance/{id}`）。
+    pub async fn get_attendance_record(&self, id: Uuid) -> ServiceClientResult<serde_json::Value> {
+        let path = self.build_path(&format!("/attendance/{id}"));
+        self.get_raw(&path).await
+    }
+
+    /// 新建考勤记录（HRM `POST /attendance`）。body 按 HRM `CreateAttendanceRequest` 组装。
+    pub async fn create_attendance_record(
+        &self,
+        payload: &serde_json::Value,
+    ) -> ServiceClientResult<serde_json::Value> {
+        let path = self.build_path("/attendance");
+        self.post(&path, payload).await
+    }
+
+    /// 更新考勤记录（HRM `PUT /attendance/{id}`）。
+    pub async fn update_attendance_record(
+        &self,
+        id: Uuid,
+        payload: &serde_json::Value,
+    ) -> ServiceClientResult<serde_json::Value> {
+        let path = self.build_path(&format!("/attendance/{id}"));
+        self.put(&path, payload).await
+    }
+
+    /// 删除考勤记录（HRM `DELETE /attendance/{id}`，软删）。
+    pub async fn delete_attendance_record(
+        &self,
+        id: Uuid,
+    ) -> ServiceClientResult<serde_json::Value> {
+        let path = self.build_path(&format!("/attendance/{id}"));
+        self.delete(&path).await
+    }
+
     /// 打卡签退
     pub async fn check_out(
         &self,

@@ -8,6 +8,8 @@ import type {
   DepreciationResult,
   PaginationParams,
   PaginatedResult,
+  AssetTransfer,
+  CreateAssetTransferRequest,
 } from '@/api/erp/types';
 
 export const assetApi = {
@@ -72,5 +74,23 @@ export const fixedAssetApi = {
 
   async depreciate(data: DepreciateRequest): Promise<ApiResponse<DepreciationResult>> {
     return apiClient.erp.post('/fixed-assets/depreciate', data);
+  },
+};
+
+export const assetTransferApi = {
+  async list(
+    params?: PaginationParams & { asset_id?: string }
+  ): Promise<ApiResponse<PaginatedResult<AssetTransfer>>> {
+    const searchParams = new URLSearchParams();
+    if (params?.page) searchParams.set('page', params.page.toString());
+    if (params?.page_size) searchParams.set('page_size', params.page_size.toString());
+    if (params?.asset_id) searchParams.set('asset_id', params.asset_id);
+
+    const queryString = searchParams.toString();
+    return apiClient.erp.get(`/assets/transfers${queryString ? `?${queryString}` : ''}`);
+  },
+
+  async create(data: CreateAssetTransferRequest): Promise<ApiResponse<AssetTransfer>> {
+    return apiClient.erp.post('/assets/transfers', data);
   },
 };

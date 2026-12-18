@@ -266,7 +266,16 @@
         "input_optimize_code": "请输入需要优化的代码",
         "input_prompt": "请输入提示词",
         "input_review_code": "请输入需要审查的代码",
-        "notice_title": "提示"
+        "notice_title": "提示",
+        "request_failed": "请求失败",
+        "generate_failed": "代码生成失败，请检查模型服务是否可用",
+        "explain_failed": "代码解释失败，请检查模型服务是否可用",
+        "fix_failed": "代码修复失败，请检查模型服务是否可用",
+        "optimize_failed": "代码优化失败，请检查模型服务是否可用",
+        "review_failed": "代码评审失败，请检查模型服务是否可用",
+        "fix_complete": "修复完成",
+        "optimize_complete": "优化完成",
+        "code_updated": "模型已返回更新后的代码"
       },
       "option": {
         "no_framework": "无框架"
@@ -275,16 +284,13 @@
         "describe_code": "描述您的代码需求..."
       },
       "review": {
-        "issue_1_desc": "函数复杂度过高，建议拆分为多个小函数",
-        "issue_1_suggestion": "将复杂函数拆分为职责单一的子函数",
-        "issue_2_desc": "存在未处理的异常情况",
-        "issue_2_suggestion": "添加try-catch块处理可能的异常",
-        "issue_3_desc": "变量命名不规范",
-        "issue_3_suggestion": "使用有意义的变量名，遵循命名规范",
         "issues_found": "发现 {{count}} 个问题",
         "line_issue": "第 {{line}} 行",
         "quality_score": "质量评分",
-        "suggestion_label": "优化建议"
+        "suggestion_label": "优化建议",
+        "no_issues": "模型未发现明显问题",
+        "suggestions_label": "整体建议",
+        "key_points_label": "关键要点"
       },
       "status": {
         "ai_processing": "AI正在处理中...",
@@ -410,6 +416,7 @@
         "copied": "已复制",
         "copy": "复制",
         "regenerate": "重新生成",
+        "retry": "重试",
         "start_analysis": "开始分析",
         "start_translate": "开始翻译"
       },
@@ -426,6 +433,7 @@
       },
       "label": {
         "click_upload": "点击上传文档",
+        "empty_documents": "暂无文档，请先上传或选择已有文档",
         "key_points": "关键要点",
         "recent_documents": "最近文档",
         "select_document": "选择文档",
@@ -442,15 +450,24 @@
       "message": {
         "analysis_complete": "分析完成",
         "analysis_complete_body": "文档分析已完成",
+        "analysis_failed": "文档分析失败，请稍后重试",
         "copied": "已复制",
         "copied_body": "内容已复制到剪贴板",
         "empty_qa": "基于文档内容提问，获取精准答案",
+        "extract_unavailable": "信息提取接口尚未返回可用结果，请稍后重试或联系管理员。",
+        "load_failed": "文档列表加载失败，请稍后重试",
         "notice": "提示",
+        "ocr_unavailable": "OCR 识别能力尚未接入，当前不会展示虚构识别结果。",
         "processing": "请稍候，AI正在处理您的文档",
-        "select_document": "请先选择或上传文档",
+        "qa_failed": "文档问答失败，请稍后重试",
+        "select_document": "请先选择已有文档",
         "select_language": "选择目标语言，点击开始翻译",
         "select_to_start": "选择文档开始智能分析",
-        "supported_features": "支持文档摘要、智能翻译、文档问答、信息提取、OCR识别等功能"
+        "summary_empty": "未返回文档摘要",
+        "supported_features": "支持文档摘要、智能翻译、文档问答、信息提取、OCR识别等功能",
+        "translate_empty": "翻译服务暂未返回内容",
+        "translate_failed": "文档翻译失败，请稍后重试",
+        "upload_not_connected": "当前文档分析页尚未接入文件上传与解析；请先在知识库上传文档，或选择已有文档。"
       },
       "mock": {
         "qa_answer": "文档问答示例答案：{{question}}"
@@ -483,6 +500,7 @@
     "knowledge_base": {
       "button": {
         "ask": "提问",
+        "retry": "重试",
         "searching": "搜索中",
         "upload": "上传文档",
         "uploading": "上传中"
@@ -508,16 +526,20 @@
         "default_kb_name": "默认知识库"
       },
       "message": {
-        "input_question": "请输入您的问题",
-        "notice": "提示",
-        "welcome": "欢迎使用知识库问答助手",
-        "welcome_desc": "选择文档后输入问题，AI将基于文档内容为您解答",
-        "upload_success": "文档上传成功",
-        "upload_fail": "文档上传失败",
-        "delete_success": "文档已删除",
-        "delete_fail": "删除失败",
+        "ask_failed": "知识库问答失败，请稍后重试",
         "confirm_delete": "确定删除该文档？",
-        "no_knowledge_base": "暂无知识库，请先在后台创建知识库"
+        "delete_fail": "删除失败",
+        "delete_success": "文档已删除",
+        "empty_documents": "暂无知识文档，请先上传文档",
+        "input_question": "请输入您的问题",
+        "load_failed": "知识文档列表加载失败，请稍后重试",
+        "no_knowledge_base": "暂无知识库，请先在后台创建知识库",
+        "no_search_results": "没有符合当前搜索或筛选条件的文档",
+        "notice": "提示",
+        "upload_fail": "文档上传失败",
+        "upload_success": "文档上传成功",
+        "welcome": "欢迎使用知识库问答助手",
+        "welcome_desc": "选择文档后输入问题，AI将基于文档内容为您解答"
       },
       "mock": {
         "q_1": "如何创建财务凭证"
