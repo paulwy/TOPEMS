@@ -36,6 +36,46 @@
 
 根因是「宿主机端口是共享资源」，随机映射是唯一不依赖调度巧合的解法；固定但不重复的端口只解决单次 run 内的冲突，多 PR 并发仍会撞。
 
+### 健康检查预算要按「宿主最忙的时刻」算，不是按空机
+
+**症状**：`Migration Up-Down-Up Test` 在 `Set up job` 阶段就红，日志结尾是
+
+```
+##[group]Service container postgres failed.
+... 2026-12-17 16:34:07 UTC [1] LOG:  database system is ready to accept connections
+##[error]Failed to initialize container pgvector/pgvector:pg18
+```
+
+自相矛盾：库明明起来了，GitHub 却说容器初始化失败。
+
+**根因**：容器是被 **healthcheck 判死**的，不是真起不来。`pgvector/pgvector:pg18` 首启要跑
+`initdb` + 建 `vector` 扩展。这一次的时间线（同一份日志）：
+
+| 时刻 | 事件 |
+| --- | --- |
+| 16:33:1x | 容器创建，`initdb` 开始，此后 `pg_isready` 一路失败 |
+| 16:34:06 | `database system was shut down`（initdb 结束，entrypoint 重启实例） |
+| 16:34:08 | `ready to accept connections` —— 就在这时被判 `unhealthy` 并关停 |
+
+也就是 initdb 一路占掉了约 50 秒，而当时配的是 `--health-interval 10s --health-retries 5`，
+预算正好 50 秒：**判据在变成 healthy 的那一刻到期**。空机上 initdb 只要十几秒，这个预算
+是照空机定的；一台 24 核跑 16 条 lane、十几个容器同时在 initdb 抢盘时就必然踩线。
+
+**修法**：把预算按最忙时刻给足。`--health-retries 5`（50s）/ `10`（100s）统一收到 **18**（180s），
+四个带 service 的 workflow（`ci.yml` / `e2e.yml` / `e2e-web.yml` / `ai-tests.yml`）24 处一起改：
+
+```yaml
+        options: >-
+          --health-cmd "pg_isready -U topems_test -d topems_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 18
+```
+
+只放宽 retries、不动 interval：interval 短才能尽早就绪（成功即进下一步，不浪费这 3 分钟），
+retries 大才是「允许慢」，两者职责不同。**别用 `--health-start-period` 替代**——它对
+`pg_isready` 这种「进程在、但还没 accept」的中间态不敏感，救不了 initdb 慢的场景。
+
 ## 二、Listener 退出必须能自愈
 
 **症状**：runner 集体 `offline`，`_diag/Runner_*.log` 为 `System.Net.Sockets.SocketException (125): Operation canceled` → `Back off ... 4 attempt left` → `Result: exit-code`。手工 `systemctl restart` 后立即 `Listening for Jobs`，说明是 Listener 侧断连未自愈，不是网络整体不可达。
