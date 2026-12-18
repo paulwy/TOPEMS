@@ -18,6 +18,7 @@ use topems_shared_service_client::service_client::{
 pub mod announcement;
 pub mod asset;
 pub mod asset_category;
+pub mod asset_transfer;
 pub mod audit;
 pub mod bank_account;
 pub mod consolidation;
@@ -164,6 +165,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(dashboard::create_routes())
         .merge(asset::create_routes())
         .merge(asset_category::create_routes())
+        .merge(asset_transfer::create_routes())
         .merge(audit::create_routes())
         .merge(bank_account::create_routes())
         .merge(consolidation::create_routes())

@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-16T00:27:57.946Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-18T15:21:43.672Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、522 个不同值
+- 前端：41 个域、524 个不同值
 - 后端：29 个服务、706 个不同值
-- 代码用到但库内无任何约束覆盖的值：868 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：870 个（前端+后端合计）
 
 ## 前端词表
 
@@ -19,10 +19,10 @@
 | admin | 14 | 46 | 14（该 schema 无任何 status 约束） |
 | ai | 5 | 10 | 4 |
 | aps | 21 | 54 | 21（该 schema 无任何 status 约束） |
-| asset | 4 | 8 | 4（该 schema 无任何 status 约束） |
+| asset | 5 | 9 | 5（该 schema 无任何 status 约束） |
 | automation | 6 | 10 | 6（该 schema 无任何 status 约束） |
 | bi | 2 | 6 | 0 |
-| common | 5 | 23 | 5（该 schema 无任何 status 约束） |
+| common | 5 | 32 | 5（该 schema 无任何 status 约束） |
 | crm | 16 | 39 | 5 |
 | desktop | 1 | 3 | 1（该 schema 无任何 status 约束） |
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
@@ -54,7 +54,7 @@
 | ticket | 4 | 6 | 0 |
 | tms | 14 | 38 | 8 |
 | ui | 7 | 26 | 7（该 schema 无任何 status 约束） |
-| web-shared | 64 | 419 | 64（该 schema 无任何 status 约束） |
+| web-shared | 65 | 420 | 65（该 schema 无任何 status 约束） |
 | wms | 15 | 52 | 12 |
 | workflow | 12 | 38 | 12（该 schema 无任何 status 约束） |
 
@@ -74,7 +74,7 @@
 
 ### asset
 
-**in_use**(3)、**maintenance**(2)、**scrapped**(2)、**in_stock**(1)
+**in_use**(3)、**maintenance**(2)、**scrapped**(2)、**in_stock**(1)、**pending**(1)
 
 ### automation
 
@@ -86,7 +86,7 @@ draft(5)、published(1)
 
 ### common
 
-**completed**(8)、**current**(7)、**uploading**(3)、**error**(3)、**pending**(2)
+**completed**(13)、**current**(7)、**uploading**(6)、**error**(4)、**pending**(2)
 
 ### crm
 
@@ -214,7 +214,7 @@ active(8)、**cancelled**(6)、**pending**(4)、**in_transit**(4)、inactive(3)�
 
 ### web-shared
 
-**online**(71)、**pending**(61)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**failed**(10)、**completed**(9)、**normal**(8)、**healthy**(7)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**open**(4)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
+**online**(71)、**pending**(61)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**failed**(10)、**completed**(9)、**normal**(8)、**healthy**(7)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**open**(4)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**all**(1)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
 
 ### wms
 
@@ -235,7 +235,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | communication | 14 | 37 | 7 |
 | crm | 29 | 117 | 17 |
 | ehs | 33 | 84 | 25 |
-| erp | 62 | 248 | 48 |
+| erp | 62 | 262 | 48 |
 | finance | 51 | 254 | 17 |
 | gis | 7 | 17 | 5 |
 | hrm | 35 | 150 | 21 |
@@ -284,7 +284,7 @@ completed(13)、pending(6)、**in_progress**(6)、active(6)、**cancelled**(5)�
 
 ### erp
 
-active(51)、pending(22)、draft(16)、inactive(14)、approved(11)、confirmed(8)、cancelled(8)、**in_use**(7)、**completed**(7)、**available**(6)、**success**(6)、**maintenance**(5)、rejected(5)、**published**(4)、archived(4)、**out_of_stock**(3)、**in_stock**(3)、**in_progress**(3)、**detected**(3)、pending_destruction(3)、**paid**(3)、**retired**(2)、**normal**(2)、**shipped**(2)、**occupied**(2)、**discontinued**(2)、**posted**(2)、disputed(2)、eliminated(2)、**running**(2)、**resolved**(2)、**auto_resolved**(2)、**pending_review**(2)、destroyed(2)、**open**(2)、**unavailable**(2)、**idle**(1)、**in_repair**(1)、**abnormal**(1)、**quarantine**(1)、**disabled**(1)、**error**(1)、**s**(1)、unmatched(1)、**expired**(1)、**scrapped**(1)、**transferred**(1)、**blacklisted**(1)、**starting**(1)、**matched**(1)、**depreciated**(1)、**assigned**(1)、**verified**(1)、**closed**(1)、**failed**(1)、**partially_failed**(1)、**compensating**(1)、**compensated**(1)、**low_stock**(1)、**released**(1)、**healthy**(1)、**degraded**(1)
+active(51)、pending(27)、draft(16)、inactive(14)、approved(13)、cancelled(10)、**success**(9)、confirmed(8)、**in_use**(7)、**completed**(7)、rejected(7)、**available**(6)、**maintenance**(5)、**published**(4)、archived(4)、**out_of_stock**(3)、**in_stock**(3)、**in_progress**(3)、**detected**(3)、pending_destruction(3)、**paid**(3)、**retired**(2)、**normal**(2)、**shipped**(2)、**occupied**(2)、**discontinued**(2)、**posted**(2)、disputed(2)、eliminated(2)、**running**(2)、**resolved**(2)、**auto_resolved**(2)、**pending_review**(2)、destroyed(2)、**open**(2)、**unavailable**(2)、**idle**(1)、**in_repair**(1)、**abnormal**(1)、**quarantine**(1)、**disabled**(1)、**error**(1)、**s**(1)、unmatched(1)、**expired**(1)、**scrapped**(1)、**transferred**(1)、**blacklisted**(1)、**starting**(1)、**matched**(1)、**depreciated**(1)、**assigned**(1)、**verified**(1)、**closed**(1)、**failed**(1)、**partially_failed**(1)、**compensating**(1)、**compensated**(1)、**low_stock**(1)、**released**(1)、**healthy**(1)、**degraded**(1)
 
 ### finance
 
