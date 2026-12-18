@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表
 
-> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-15）。
+> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-18）。
 > 校验：`node scripts/generate-module-service-map.mjs --check`（模块/服务/前缀/schema 任一新增未登记即失败）。
 
 ## 1. 模块 → 服务 → schema
@@ -25,7 +25,7 @@
 | integration | `/integration` | `/api/integration` | integration | integration, public | `integration.conversion_rules`<br>`public.conversion_rules`<br>`integration.erp_connections`<br>`integration.erp_mappings`<br>`integration.lims_qms_sync`<br>`integration.mes_erp_sync`<br>`integration.mes_erp_sync_logs`<br>`integration.wms_scm_sync` |
 | lims | `/lims` | `/api/lims` | lims | lims, public | `lims.audit_logs`<br>`lims.instruments`<br>`lims.reagents`<br>`lims.samples`<br>`lims.instrument_calibrations`<br>`lims.maintenance_records`<br>`lims.reagent_usages` |
 | master | `/master` | `/api/core` | unified-core | hrm, public | `public.schema_registry`<br>`public.tenants` |
-| mes | `/mes` | `/api/mes` | mes | erp, mes, public | `mes.capacities`<br>`mes.demand_forecasts`<br>`mes.equipment_oee`<br>`mes.material_issues`<br>`mes.material_requirements`<br>`mes.material_returns`<br>`mes.process_flows`<br>`mes.process_routes`<br>`mes.production_lines`<br>`mes.shifts` |
+| mes | `/mes` | `/api/core/file` `/api/mes` | mes, unified-core | erp, hrm, mes, public | `mes.capacities`<br>`mes.demand_forecasts`<br>`mes.equipment_oee`<br>`mes.material_issues`<br>`mes.material_requirements`<br>`mes.material_returns`<br>`mes.process_flows`<br>`mes.process_routes`<br>`mes.production_lines`<br>`mes.shifts` |
 | mobile | `/mobile` | `/api/communication/mail` `/api/communication/notification` `/api/core/flow` `/api/mobile` | communication, mobile, unified-core | communication, hrm, iam, mobile, public | `mobile.devices`<br>`mobile.push_config`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices`<br>`public.shortcuts`<br>`iam.users`<br>`communication.notification_push_subscriptions`<br>`hrm.attendance_records`<br>`hrm.performance_goals` |
 | monitor | `/monitor` | `/api/monitor` | monitor | public | `public.alerts`<br>`public.reports` |
 | notification | `/notification` | `/api/communication/mail` `/api/communication/notification` | communication | communication, iam, public | `communication.notification_push_subscriptions` |
@@ -80,7 +80,7 @@
 
 ## 3. 非 1:1 的地方（这就是"改一处要看三处"的来源）
 
-- **一个模块打多个服务**（14 个）：`admin`(crm/erp/finance/lims/monitor/rd/unified-core)、`ai`(ai/unified-core)、`asset`(erp/hrm)、`bi`(bi/erp/gis)、`crm`(crm/erp/finance)、`erp`(crm/erp/finance/hrm/unified-core)、`finance`(crm/erp/finance/hrm)、`hrm`(hrm/iam/unified-core)、`iam`(hrm/iam/unified-core)、`mobile`(communication/mobile/unified-core)、`oa`(erp/mobile)、`rd`(erp/rd)、`report`(bi/unified-core)、`wms`(scm/wms)。
+- **一个模块打多个服务**（15 个）：`admin`(crm/erp/finance/lims/monitor/rd/unified-core)、`ai`(ai/unified-core)、`asset`(erp/hrm)、`bi`(bi/erp/gis)、`crm`(crm/erp/finance)、`erp`(crm/erp/finance/hrm/unified-core)、`finance`(crm/erp/finance/hrm)、`hrm`(hrm/iam/unified-core)、`iam`(hrm/iam/unified-core)、`mes`(mes/unified-core)、`mobile`(communication/mobile/unified-core)、`oa`(erp/mobile)、`rd`(erp/rd)、`report`(bi/unified-core)、`wms`(scm/wms)。
 - **没有 API 引用**（1 个）：`plugin`——纯前端/壳模块，接后端前先确认是否属死代码。
 - **服务名 ≠ 目录名 ≠ 前缀**：`analytics`(目录) / `/api/bi`(前缀) / `bi`(客户端) 三名并存；`plugin-registry` 前缀 `/api/plugin`；`master-data` 另有 `master` 别名。
 - **合并服务**：`aps` 已并入 `mes`；`report` 前缀并入 `/api/bi`。
