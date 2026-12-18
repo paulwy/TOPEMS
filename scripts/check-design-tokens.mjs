@@ -86,6 +86,9 @@ const patterns = [
   },
 ];
 
+const CANVAS_COLOR_API =
+  /\.(fillStyle|strokeStyle|shadowColor)\s*=|\.addColorStop\s*\(/;
+
 function walk(dir) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   const files = [];
@@ -145,8 +148,18 @@ function collectFindings(filePath) {
     const inVarFallback = (pos) =>
       varFallbackRanges.some(([s, e]) => pos >= s && pos < e);
 
+    // Canvas 2D 上下文颜色是栅格化像素值（fillStyle/strokeStyle/shadowColor/
+    // 渐变 addColorStop），不是主题/设计 token；颜色规则对这类行豁免。
+    const canvasColorLine = CANVAS_COLOR_API.test(trimmed);
+
     for (const pattern of patterns) {
       if (pattern.lineFilter && !pattern.lineFilter.test(trimmed)) continue;
+      if (
+        canvasColorLine &&
+        (pattern.id === 'hardcoded-color' || pattern.id === 'rgb-color')
+      ) {
+        continue;
+      }
       pattern.regex.lastIndex = 0;
       const matches = [...trimmed.matchAll(pattern.regex)];
       matches.forEach((match) => {
@@ -196,6 +209,15 @@ if (argv.includes('--selftest')) {
     write('apps/web/src/pages/bad.tsx', 'const s = { color: "#123456", p: "8px" };\n');
     write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
     write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
+    write(
+      'apps/web/src/pages/canvas.tsx',
+      [
+        'const ctx = document.createElement("canvas").getContext("2d");',
+        'ctx.fillStyle = "#ffffff";',
+        'const g = ctx.createLinearGradient(0, 0, 0, 100);',
+        'g.addColorStop(0, "rgba(0, 128, 255, 0.5)");',
+      ].join('\n') + '\n'
+    );
 
     rootDir = tmp;
     const { findings, grouped } = runScan();
@@ -207,6 +229,8 @@ if (argv.includes('--selftest')) {
     if (byFile('comment.tsx').length) bad.push(`块注释里的示例值误报：${byFile('comment.tsx')[0].sample}`);
     if (findings.some((f) => f.file.endsWith('theme/tokens.ts')))
       bad.push('allowedFiles 里的 token 定义源被误报');
+    if (byFile('canvas.tsx').length)
+      bad.push(`canvas 上下文颜色被误报：${byFile('canvas.tsx')[0].sample}`);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -215,7 +239,7 @@ if (argv.includes('--selftest')) {
     for (const b of bad) console.error(`  - ${b}`);
     process.exit(1);
   }
-  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码命中 / var 兜底·注释·定义源放过');
+  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码命中 / var 兜底·注释·定义源·canvas 上下文放过');
   process.exit(0);
 }
 
