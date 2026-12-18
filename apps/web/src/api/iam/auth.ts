@@ -1,5 +1,6 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
+import config from '@/config/runtime';
 import type {
   AuthTokens,
   LoginResponseData,
@@ -22,7 +23,10 @@ export const authModuleApi = {
     username: string;
     password: string;
   }): Promise<ApiResponse<LoginResponseData>> => {
-    const response = await apiClient.iam.post<LoginResponseData>('/auth/login', data);
+    // 登录单独用 authLoginTimeout：冷启动实测 50s+，全局 15s 会稳定超时
+    const response = await apiClient.iam.post<LoginResponseData>('/auth/login', data, {
+      timeout: config.api.authLoginTimeout,
+    });
 
     if (response.success && response.data) {
       localStorage.setItem('token', response.data.access_token);

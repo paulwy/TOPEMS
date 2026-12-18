@@ -112,7 +112,8 @@ pub async fn list_steps(
         r#"
         SELECT id, tenant_id, process_id, step_no, name, description, standard_time, equipment_requirement, quality_check, status
         FROM pdm.pdm_production_steps
-        WHERE tenant_id = $1
+        WHERE deleted_at IS NULL
+          AND tenant_id = $1
           AND ($2::uuid IS NULL OR process_id = $2)
         ORDER BY process_id, step_no
         LIMIT $3 OFFSET $4

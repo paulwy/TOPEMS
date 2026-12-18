@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -74,7 +75,10 @@ ENUM_SQL = (
 
 
 def psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+    # 2026-12-12：原来写死 `-d topems_prod`，换库（夹具库/CI/scratch）直接连不上，
+    # 门禁就变成「只在生产库名存在时才成立」。改由 TOPEMS_DSN / DATABASE_URL 覆盖。
+    dsn = os.environ.get('TOPEMS_DSN') or os.environ.get('DATABASE_URL') or 'topems_prod'
+    r = subprocess.run(['psql', dsn, '-tAc', sql],
                        capture_output=True, text=True)
     if r.returncode != 0:
         raise SystemExit(f'psql 失败：{r.stderr.strip()}\n{sql}')
@@ -331,11 +335,11 @@ def render_migration(cols: list[dict], batch: str) -> str:
 
 
 def live_tables() -> set[str]:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc',
-                        "select n.nspname||'.'||c.relname from pg_class c "
-                        "join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p')"],
-                       capture_output=True, text=True)
-    return {l.strip() for l in r.stdout.splitlines() if l.strip()}
+    # 2026-12-12：原实现自带 `-d topems_prod`，且连接失败时 stdout 为空 -> 返回空集 ->
+    # 所有候选列都被判成「表已归档」而放行。断库变成绿灯，必须改走统一 psql()。
+    sql = ("select n.nspname||'.'||c.relname from pg_class c "
+           "join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p')")
+    return {l.strip() for l in psql(sql).splitlines() if l.strip()}
 
 
 def applied() -> set[str]:
@@ -344,8 +348,7 @@ def applied() -> set[str]:
            "join pg_class c on c.oid=con.conrelid "
            "join pg_attribute a on a.attrelid=c.oid and a.attnum=con.conkey[1] "
            "where con.conname like '%\\_sc' and con.convalidated")
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql], capture_output=True, text=True)
-    return {l.strip() for l in r.stdout.splitlines() if l.strip()}
+    return {l.strip() for l in psql(sql).splitlines() if l.strip()}
 
 
 def selftest() -> int:
@@ -419,19 +422,29 @@ def main() -> int:
     _live = live_tables()
     cols = [c for c in cols if c['table'] in _live]
     path = migration_path(a.batch)
-    if not cols and a.check and a.batch in ('E', 'F'):
-        # E 批是「enum 一次全收」，落地后 from_enum 自然返回空 —— 不能再用「重新生成
-        # 比对」（会永远 FAIL）。改成幂等校验：迁移文件里的每列在库里都必须有已 VALIDATE 的约束。
+    if not cols and a.check:
+        # 候选段已无「活表」候选：E/F 批是 enum 一次全收，A–D 批则是在
+        # 20261202000023 那类整表归档之后表名全部变成 `_deprecated_*`。两种情况下
+        # 「重新生成再比对」都会拿空集去比一个已存在的迁移文件，永远 FAIL。
+        # 改成幂等校验：文件里的每列在库里都必须有已 VALIDATE 的约束；整表归档的
+        # 列按表级处理豁免（与下面 `archived` 的口径一致）。
         if not path.exists():
             print(f'[apply] FAIL 缺迁移文件 {path.name}', file=sys.stderr)
             return 1
         in_file = re.findall(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←', path.read_text(encoding='utf-8'), re.M)
+        live = live_tables()
+        archived = [k for k in in_file if k.rsplit('.', 1)[0] not in live]
+        keep = [k for k in in_file if k not in archived]
+        if not keep and not archived:
+            print(f'[apply] FAIL {a.batch} 批候选为空且迁移文件无列，无法判定', file=sys.stderr)
+            return 1
         done = applied()
-        miss = [k for k in in_file if k not in done]
+        miss = [k for k in keep if k not in done]
         if miss:
             print(f'[apply] FAIL {a.batch} 批 {len(miss)} 列约束未生效：{miss}', file=sys.stderr)
             return 1
-        print(f'[apply] PASS {a.batch} 批 {len(in_file)} 列约束均已 VALIDATE')
+        print(f'[apply] PASS {a.batch} 批候选已落地（{len(keep)} 列约束已 VALIDATE，'
+              f'{len(archived)} 列随整表归档）')
         return 0
     if not cols:
         print(f'[apply] FAIL {a.batch} 批没有可落地的列', file=sys.stderr)

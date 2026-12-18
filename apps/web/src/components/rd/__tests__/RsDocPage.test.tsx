@@ -1,22 +1,19 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
+import { renderWithProviders, waitFor } from '@/__tests__/test-utils';
 
 import RsDocPage from '../RsDocPage';
 
+const crudPageMock = vi.hoisted(() => vi.fn(() => null));
+const getStatisticsMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/components/templates/CrudPage', () => ({
+  CrudPage: (props: unknown) => crudPageMock(props),
+}));
+
 vi.mock('@/api/rd', () => ({
   rdApi: {
-    getStatistics: vi.fn().mockResolvedValue({
-      success: true,
-      code: 0,
-      message: '',
-      data: {
-        total_projects: 2,
-        total_experiments: 1,
-        total_formulas: 1,
-        total_tasks: 1,
-      },
-    }),
+    getStatistics: getStatisticsMock,
   },
 }));
 
@@ -25,19 +22,59 @@ describe('RsDocPage', () => {
     vi.clearAllMocks();
   });
 
-  it('renders h1 文档', async () => {
+  it('renders the construction notice and keeps the page read-only', async () => {
     renderWithProviders(<RsDocPage />);
-    expect(await screen.findByRole('heading', { name: '文档' })).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(crudPageMock).toHaveBeenCalled();
+    });
+
+    const props = crudPageMock.mock.calls.at(-1)?.[0] as {
+      readOnly: boolean;
+      headerContent: React.ReactElement;
+      schema: { actions: string[] };
+      customRowActions: Array<{ key: string }>;
+    };
+    expect(props.headerContent.props['data-testid']).toBe('rd-doc-construction-notice');
+    expect(props.readOnly).toBe(true);
+    expect(props.schema.actions).toEqual(['detail']);
+    expect(props.customRowActions.every((action) => action.key !== 'version')).toBe(true);
   });
 
-  it('renders doc rows derived from statistics', async () => {
-    renderWithProviders(<RsDocPage />);
-    await waitFor(() => {
-      // 首行 doc_type 来自 total_projects=2 → 选项 project（标签 key rd.rs_doc_page.k0，
-      // 测试环境 i18n 为桩，t() 原样回吐 key，因此接受「key 或译文」两种形态）
-      // CrudPage 的列表单元格不把 select 的 value 映射成 label（映射只发生在筛选下拉），
-      // 所以这里拿到的是枚举码 project；标签展示是独立的前端缺口，另行处理。
-      expect(screen.getByTestId('cell-doc_type-0')).toHaveTextContent('project');
+  it('does not derive documents from statistics and rejects write operations', async () => {
+    getStatisticsMock.mockResolvedValue({
+      success: true,
+      data: {
+        total_projects: 2,
+        total_experiments: 1,
+        total_formulas: 1,
+        total_tasks: 1,
+      },
     });
+
+    renderWithProviders(<RsDocPage />);
+
+    await waitFor(() => {
+      expect(crudPageMock).toHaveBeenCalled();
+    });
+
+    const props = crudPageMock.mock.calls.at(-1)?.[0] as {
+      apiAdapter: {
+        list: (params?: unknown) => Promise<{ data: unknown[]; total: number }>;
+        create: (data: unknown) => Promise<unknown>;
+        update: (id: string, data: unknown) => Promise<unknown>;
+        delete: (id: string) => Promise<void>;
+      };
+    };
+
+    await expect(props.apiAdapter.list({ page: 1, pageSize: 10 })).resolves.toEqual({
+      data: [],
+      total: 0,
+    });
+    expect(getStatisticsMock).not.toHaveBeenCalled();
+
+    await expect(props.apiAdapter.create({})).rejects.toThrow();
+    await expect(props.apiAdapter.update('doc-1', {})).rejects.toThrow();
+    await expect(props.apiAdapter.delete('doc-1')).rejects.toThrow();
   });
 });

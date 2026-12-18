@@ -166,7 +166,8 @@ pub async fn list_documents(
         SELECT id, tenant_id, document_no, name, description, document_type, file_path,
                file_size, version, status, created_by, created_at, updated_at
         FROM pdm.pdm_documents
-        WHERE tenant_id = $1
+        WHERE deleted_at IS NULL
+          AND tenant_id = $1
           AND ($2::text IS NULL OR document_no ILIKE $2 OR name ILIKE $2 OR description ILIKE $2)
           AND ($3::text IS NULL OR status = $3)
         ORDER BY created_at DESC
@@ -267,7 +268,8 @@ pub async fn search_documents(
         SELECT id, tenant_id, document_no, name, description, document_type, file_path,
                file_size, version, status, created_by, created_at, updated_at
         FROM pdm.pdm_documents
-        WHERE tenant_id = $1
+        WHERE deleted_at IS NULL
+          AND tenant_id = $1
           AND ($2::text IS NULL OR document_no ILIKE $2 OR name ILIKE $2 OR description ILIKE $2)
           AND ($3::text IS NULL OR document_type = $3)
           AND ($4::text IS NULL OR status = $4)

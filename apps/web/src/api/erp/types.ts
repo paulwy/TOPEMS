@@ -343,6 +343,46 @@ export interface DepreciateRequest {
   asset_ids?: string[];
 }
 
+/** 固定资产调拨台账（QA-0025）：一行一次调拨，提交即更新资产当前归属。 */
+export interface AssetTransfer {
+  id: string;
+  tenant_id?: string;
+  company_id?: string;
+  asset_id: string;
+  asset_number?: string;
+  asset_name?: string;
+  from_department_id?: string;
+  from_department_name?: string;
+  from_location?: string;
+  to_department_id?: string;
+  to_department_name?: string;
+  to_location?: string;
+  responsible_id?: string;
+  responsible_name?: string;
+  transfer_date: string;
+  reason: string;
+  description?: string;
+  applicant_id?: string;
+  applicant_name?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAssetTransferRequest {
+  asset_id: string;
+  from_department_id?: string;
+  from_department?: string;
+  from_location?: string;
+  to_department_id?: string;
+  to_department?: string;
+  to_location?: string;
+  responsible_id?: string;
+  responsible_person?: string;
+  transfer_date: string;
+  reason: string;
+  description?: string;
+}
+
 export interface DepreciationResult {
   depreciated_count: number;
   errors: string[];

@@ -9,6 +9,12 @@ export interface FunnelStage {
   probability?: number;
 }
 
+/** `/sales-funnel` 返回的是「全部阶段 + 顺序」的对象，不是裸数组。 */
+export interface FunnelData {
+  stages: FunnelStage[];
+  stage_order: string[];
+}
+
 interface FunnelMetrics {
   total_opportunities: number;
   total_value: number;
@@ -41,7 +47,7 @@ interface FunnelQueryParams {
 }
 
 export const salesFunnelApi = {
-  async getFunnelData(params?: FunnelQueryParams): Promise<ApiResponse<FunnelStage[]>> {
+  async getFunnelData(params?: FunnelQueryParams): Promise<ApiResponse<FunnelData>> {
     const qs = new URLSearchParams();
     if (params?.page !== undefined) qs.set('page', String(params.page));
     if (params?.page_size !== undefined) qs.set('page_size', String(params.page_size));
@@ -50,7 +56,7 @@ export const salesFunnelApi = {
     if (params?.start_date) qs.set('start_date', params.start_date);
     if (params?.end_date) qs.set('end_date', params.end_date);
     const s = qs.toString();
-    return apiClient.crm.get<FunnelStage[]>(`/sales-funnel${s ? `?${s}` : ''}`);
+    return apiClient.crm.get<FunnelData>(`/sales-funnel${s ? `?${s}` : ''}`);
   },
 
   async getFunnelMetrics(params?: FunnelQueryParams): Promise<ApiResponse<FunnelMetrics>> {

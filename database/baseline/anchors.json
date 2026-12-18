@@ -31,6 +31,21 @@
       "data_rows": 4740,
       "migrations_manifest": "migrations_at_anchor.json",
       "ledger_note": "2026-12-01 补记 prod 后补登记的 26 条 implicit_applied（704→730），详见 ledger 文件头"
+    },
+    {
+      "anchor_version": 20261210170000,
+      "generated_at_utc": "2026-12-11T11:41:22Z",
+      "schema_file": "prod_schema_20261210170000.sql.gz",
+      "ledger_file": "prod_ledger_20261210170000.sql",
+      "schema_sha256": "d97eac39cf8a958649999e2248b2a58dbc8caf345ebb1866b9a889455a45d9d9",
+      "ledger_sha256": "6ed8b8c8532a527b7e60e304ef7a52d2f0a172bdaa46557b080f1f2ec4899f9a",
+      "table_count": 1497,
+      "ledger_rows": 1158,
+      "data_file": "baseline_20261210170000_data.sql.gz",
+      "data_sha256": "a6f06aa14f22b33b51a2d762326f299c946eb05f920016d6d801f3fd5f1c3b38",
+      "data_table_count": 11,
+      "data_rows": 7070,
+      "migrations_manifest": "migrations_at_anchor.json"
     }
   ]
 }

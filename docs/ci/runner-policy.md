@@ -165,6 +165,80 @@ ops/runner/preseed-actions.sh --apply --bundle /data/acts   # 完全离线：从
 - 历史上这套预置是宿主上的 `distact4.sh`（未入仓、按需手改），已由本脚本取代；宿主上的旧脚本
   可以删，避免两份实现各按一半口径铺。
 
+## 5.6 2026-12-16 复查：成批 `cancelled` / `lost communication` 不是并发超额
+
+现象（`#1837` 的三轮 CI，run `49694503778` / `49703944834`）：`Frontend Gate`、`Frontend Tests (unit)`、
+`Rust Lint`、`Frontend Coverage`、`Rust Smoke`、`DB integration` 成批红，注解统一是
+`The self-hosted runner lost communication with the server`，其余记 `cancelled`；
+`Migration Up-Down-Up` 死在 `Fetch base branch` 的 `exit 128`。
+
+- **落地实例是分散的**：`topems-ws10-12/13/14/16`、`topems-ws03-01/02/03`、`topems-win-04/05`——
+  跨 WS10、WS03、WS04 三个宿主，不是某一台机器或某个实例被并发压垮。
+- **链路实测（air，同一出口，2026-12-16 11:5x）**：
+
+  | 目标 | 结果 |
+  |---|---|
+  | `223.5.5.5`（国内基线） | 15/15，0% 丢包，20 ms |
+  | `github.com`（git / 网页） | 20 发 18 收，**丢包 10%**，276 ms |
+  | `pipelines.actions.githubusercontent.com`（runner 心跳端） | **0% 丢包**，77–123 ms，TLS 正常 |
+  | `api.github.com` | 握手 10/10 成功，0.4–1.7 s |
+
+- **读法**：runner 的 `Runner.Listener` 心跳打的是 `pipelines.actions...`，这条链路是干净的，
+  所以「lost communication」**不能**归给心跳端丢包。丢的是 `github.com`（git 端点），
+  它解释的是另一类红——`Fetch base branch` 的 128、checkout 阶段的 `upload-pack` 失败，
+  以及宿主 `192.168.110.61:8898` 代理（`docs/ci/lan-mirror.md`）存在的理由。
+- **推论（当日 12:50 前的判断）**：剩下最可能的是宿主侧抢占——WS10 一台宿主 12 个实例共用一个 WSL2 VM、
+  一份 `$HOME` 和一块盘跑 Rust 编译，GitHub 那条提示本身就把 "starves it for CPU/Memory" 列在前面；
+  K65 已在本上记过同一宿主「rlib 长度 0 / 文件系统写坏」。
+- **合并口径**：这类抖动会让汇总锚点 `Quality Gate` 判红，但只要 required check `ci-fast` 是 SUCCESS，
+  PR 仍然可以合——看 required check，不看 `Quality Gate`。
+
+## 5.7 2026-12-16 定论：WS10 的出口网卡是 100 Mbps，broker 长轮询被打断后 Listener 直接退出
+
+登上 WS10（`wsl -d Ubuntu`，用户 `tykj`）读到的现场，替换掉 §5.6 的「推论」：
+
+**断连怎么发生**（`/opt/gh/runner-1/_diag/Runner_20261216-020537-utc.log` 结尾）：
+
+```
+System.IO.IOException: Unable to read data from the transport connection: Operation canceled.
+ ---> System.Net.Sockets.SocketException (125): Operation canceled
+[ERR  BrokerServer] Back off 12.511 seconds before next retry. 4 attempt left.
+[INFO JobDispatcher] Ensure WorkerDispatcher for job … run to finish, cancel any running job.
+[INFO Listener] Runner execution been cancelled.
+```
+
+即 broker 消息长轮询的 TCP 读被打断 → 重试 4 次耗尽 → `Runner.Listener` 自己退出，正在跑的 job
+（这一条是 `Gate L · cargo check`，已跑 45 分钟）记 `Canceled`，GitHub 侧显示 `lost communication`。
+2026-12-16 当天共 8 次（01:58 / 02:52 / 02:59 / 03:25 / 03:53 / 03:55 / 04:06 / 04:39 UTC），
+落在不同实例上，不是整机事件。16 个 `actions.runner.paulwy-TOPEMS.topems-ws10-NN.service` 都是
+`Restart=always`，进程会自动拉起，代价只是那一条 job。
+
+**为什么这条链路会断**：
+
+- WS10 默认路由走 `以太网 5`：**100 Mbps**，`192.168.110.38`，网关 `192.168.110.1`，16 个 runner 共用。
+- 另一块 `以太网 7` 是 10 Gbps，但只有 `192.168.100.106/24`、**没有网关**，是点到点直连段，不能当出口。
+- 网卡本身干净：所有接口 `ReceivedDiscardedPackets / ReceivedPacketErrors / Sent…` 全 0。
+
+实测丢包（同一时段，三轮采样）：
+
+| 测量点 | `pipelines.actions…` | `github.com` |
+|---|---|---|
+| air（.95，同网关） | 0% | 10% |
+| WS10 宿主 | 5% / 15% | 30% / 10% |
+| WS10 的 WSL | 10% / 10% | 15% |
+
+**处置**：停掉 `ws10-11…16` 六个空闲实例（`systemctl stop actions.runner.paulwy-TOPEMS.topems-ws10-11..16`，
+恢复用 `start`），停后复测丢包不变——说明**不是本机实例把它们自己压满**，减少实例只能缩小一次抖动
+的波及面，治不了根。真正要动的是这台宿主的出口（换线/换口/走稳定代理），属于需要空窗的变更。
+
+**排查入口**（下次同类问题照这个顺序）：
+
+1. `systemctl list-units "actions.runner*" --state=running` 看实例在不在。
+2. `grep -h "Runner execution been cancelled" /opt/gh/runner-*/_diag/Runner_*.log | sort | uniq -c` 看断连时刻分布。
+3. 读某一实例 `_diag/Runner_*.log` 结尾确认是 `Operation canceled` 还是别的异常。
+4. 宿主 `ping` + WSL `ping` 同一目标对比，判断丢包在宿主之外还是 WSL NAT 之内。
+
+
 ## 6. 仍然守 hosted 的作业，以及理由
 
 | workflow | 作业 | 留 hosted 的理由 |
@@ -270,3 +344,5 @@ PY
 | 2026-12-12 | K56：PR 事件按重量重新分层——`io` / `heavy` 与 5 条固定 lane 作业 PR 也走池，托管只留 `changes`、17 条分钟级静态门禁、`tail`、`ci-converge`；`cancel-in-progress` 一律 false，过期排队交 `sweep-stale-runs.py` | `ci.yml` 顶部 K56 注释块 |
 | 2026-12-13 | K62：`pnpm store` 按 `_work` 实例隔离，9 个 `pnpm install` + 7 个带 `cache: 'pnpm'` 的 `setup-node` 成对带 `npm_config_store_dir`；与 `dest` 隔离是两层，缺一层不生效 | #1597 / `known-gate-defects.md` K62 |
 | 2026-12-13 | 池 29 台，新增 `win-10` / `win-11` 两个专用 `tail` 实例（WS04），`tail` 组扩到 9 台；标签体系确认为 `io` / `heavy` / `tail` + `lane-1` / `lane-2`，本文按 46 个 job 重写 §1 / §3 / §4 / §5 / §6 | 本 PR |
+| 2026-12-16 | 复查：成批 `cancelled` / `lost communication` 非并发、也非心跳端丢包（`pipelines.actions` 实测 0%）；`github.com` 10% 丢包只解释 git 类红；剩余嫌疑落在同宿主 12 实例抢 CPU/盘 | 本节 §5.6 |
+| 2026-12-16 | 定论：WS10 出口是 100 Mbps 的 `以太网 5`（10G 那块无网关不可用），broker 长轮询 `Operation canceled` → 重试耗尽 → Listener 退出、job 记 Canceled；停 6 个空闲实例后丢包不变，问题在宿主出口而非实例数 | 本节 §5.7 |

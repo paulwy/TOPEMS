@@ -61,6 +61,9 @@ jobs:
       # 就 "Unable to locate executable file: pnpm" 直接失败（本工作流是纯 node 脚本，
       # 本就不需要任何包管理器缓存）。
       - uses: actions/setup-node@v5
+        # 池上必须跳过：宿主 /usr/local/bin/node 已是 22.23.5，池上没有 tool cache，
+        # 真跑只会报 "Unable to find Node version '22.23.5'"（run 49365668992）。
+        if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}

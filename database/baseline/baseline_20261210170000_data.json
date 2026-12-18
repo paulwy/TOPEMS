@@ -1,0 +1,19 @@
+{
+  "anchor_version": 20261210170000,
+  "source_db": "topems_prod",
+  "source_host": "local",
+  "source_server_version": "18.4 (Homebrew)",
+  "generated_at_utc": "2026-12-11T12:50:41Z",
+  "table_count": 11,
+  "total_rows": 7070,
+  "tables": ["public.core_permissions","public.core_role_permissions","public.core_roles","public.core_tenants","public.core_menus","public.core_menu_groups","finance.core_finance_currencies","finance.core_finance_report_line_map","pm.project_type_configs","mobile.sync_policies","public.core_platform_code_prefixes"],
+  "row_counts": {"public.core_permissions": 1636,"public.core_role_permissions": 4682,"public.core_roles": 29,"public.core_tenants": 3,"public.core_menus": 509,"public.core_menu_groups": 130,"finance.core_finance_currencies": 24,"finance.core_finance_report_line_map": 48,"pm.project_type_configs": 1,"mobile.sync_policies": 1,"public.core_platform_code_prefixes": 7},
+  "restore_order": ["finance.core_finance_currencies","finance.core_finance_report_line_map","mobile.sync_policies","pm.project_type_configs","public.core_menu_groups","public.core_menus","public.core_permissions","public.core_platform_code_prefixes","public.core_roles","public.core_role_permissions","public.core_tenants"],
+  "data_file": "baseline_20261210170000_data.sql.gz",
+  "data_sha256": "a6f06aa14f22b33b51a2d762326f299c946eb05f920016d6d801f3fd5f1c3b38",
+  "pii_review": {
+    "method": "column-name regex (email/phone/address/name/id_card/password/secret/token) + user-ref columns must be NULL",
+    "checked_tables": 11,
+    "findings": []
+  }
+}

@@ -34,7 +34,7 @@ const loginFormSchema = z.object({
     .string()
     .min(2, { message: i18n.t('pages.login_page.2_0') })
     .max(20, { message: i18n.t('pages.login_page.20_1') })
-    .regex(/^[a-zA-Z0-9_]+$/, { message: i18n.t('pages.login_page.k2') }),
+    .regex(/^[a-zA-Z0-9_]+$/, { message: i18n.t('pages.login_page.username_invalid') }),
   password: z.string().min(6, { message: i18n.t('pages.login_page.6_3') }),
   email: z.string().optional(),
 });
@@ -108,8 +108,16 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
       // "Request failed with status code 401"
       const serverMessage = (err as { response?: { data?: { message?: string } } })?.response?.data
         ?.message;
-      const message =
-        serverMessage || (err as { message?: string }).message || i18n.t('pages.login_page.k9');
+      const rawMessage = (err as { message?: string }).message;
+      // 超时不把 "timeout of 60000ms exceeded" 直接丢给用户——换成可读提示
+      const isTimeout =
+        (err as { code?: string })?.code === 'ECONNABORTED' ||
+        (rawMessage || '').toLowerCase().includes('timeout');
+      const message = serverMessage
+        ? serverMessage
+        : isTimeout
+          ? i18n.t('pages.login_page.login_timeout')
+          : rawMessage || i18n.t('pages.login_page.k9');
       addNotification({
         title: i18n.t('pages.login_page.k8'),
         message,
@@ -499,7 +507,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                 disabled={loading}
               >
                 {loading
-                  ? i18n.t('pages.login_page.k2')
+                  ? i18n.t('pages.login_page.signing_in')
                   : isRegister
                     ? i18n.t('pages.login_page.k26')
                     : i18n.t('pages.login_page.k25')}

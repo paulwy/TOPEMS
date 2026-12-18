@@ -1,13 +1,13 @@
 import React, { useMemo, useCallback } from 'react';
 import styles from './RsMaterialListPage.module.css';
-import { Box, Card, CardContent, Typography } from '@mui/material';
+import { Alert, Box, Card, CardContent, Typography } from '@mui/material';
 import { Package, Edit } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
-import { materialSchema } from '@/schemas/rd';
+import { materialSchema, getMaterialStockStatus } from '@/schemas/rd';
 import { materialApi } from '@/api/rd';
 import type { Material, CreateMaterialRequest, UpdateMaterialRequest } from '@/api/rd';
 import { PageContainer } from '@/components/common';
@@ -24,18 +24,6 @@ const baseAdapter = createCrudPageAdapter<Material, CreateMaterialRequest, Updat
   delete: materialApi.deleteMaterial,
 });
 const materialAdapter = baseAdapter as unknown as CrudApiAdapter<Material>;
-function getStockStatus(material: Material): string {
-  const stock = material.stock_quantity || 0;
-  const max = material.max_stock || 0;
-  if (max > 0) {
-    const ratio = stock / max;
-    if (ratio >= 0.7) return 'sufficient';
-    if (ratio >= 0.4) return 'normal';
-    if (ratio >= 0.2) return 'low';
-    return 'insufficient';
-  }
-  return 'normal';
-}
 const RsMaterialListPage: React.FC = () => {
   const { addNotification } = useNotificationStore();
   const queryClient = useQueryClient();
@@ -103,12 +91,20 @@ const RsMaterialListPage: React.FC = () => {
     [importMaterialMutation]
   );
   const stats = useMemo(() => {
-    const materials = materialsResp?.data?.materials || [];
+    const materials =
+      materialsResp?.data?.materials ??
+      (materialsResp?.data as { items?: Material[] } | undefined)?.items ??
+      [];
     const total = materialsResp?.data?.total || materials.length;
     return {
       total,
-      sufficient: materials.filter((m) => getStockStatus(m) === 'sufficient').length,
-      low: materials.filter((m) => ['low', 'insufficient'].includes(getStockStatus(m))).length,
+      sufficient: materials.filter((material) => getMaterialStockStatus(material) === 'sufficient')
+        .length,
+      low: materials.filter((material) =>
+        ['low', 'insufficient'].includes(getMaterialStockStatus(material))
+      ).length,
+      missing: materials.filter((material) => getMaterialStockStatus(material) === 'unknown')
+        .length,
     };
   }, [materialsResp]);
   const customRowActions: RowAction<Record<string, unknown>>[] = [
@@ -136,10 +132,19 @@ const RsMaterialListPage: React.FC = () => {
   ];
   const headerContent = (
     <Box>
+      {stats.missing > 0 && (
+        <Alert
+          severity='info'
+          sx={{ mb: 2 }}
+          data-testid='rd-material-stock-contract-notice'
+        >
+          {i18n.t('rd.material_list_page.stock_notice', { count: stats.missing })}
+        </Alert>
+      )}
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(3, 1fr)' },
+          gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', lg: 'repeat(4, 1fr)' },
           gap: 2,
           mb: 3,
         }}
@@ -211,6 +216,30 @@ const RsMaterialListPage: React.FC = () => {
               </div>
               <Package
                 color='error'
+                size={32}
+              />
+            </Box>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <Typography
+                  color='text.secondary'
+                  variant='body2'
+                >
+                  {i18n.t('rd.material_list_page.stat_card.missing')}
+                </Typography>
+                <Typography
+                  variant='h4'
+                  sx={{ fontWeight: 'bold', color: 'text.secondary' }}
+                >
+                  {stats.missing}
+                </Typography>
+              </div>
+              <Package
+                color='disabled'
                 size={32}
               />
             </Box>
