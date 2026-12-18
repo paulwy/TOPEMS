@@ -38,10 +38,16 @@ const samples = {
   stocktake: [
     {
       id: 'st1',
-      take_no: 'ST-20261015-001',
-      stock_take_no: 'ST-20261015-001',
+      stock_take_number: 'PD-20261015-001',
+      stock_take_type: 'full',
       status: 'completed',
-      warehouse: '主仓',
+      warehouse_id: 'w1',
+      warehouse_name: '主仓',
+      total_items: 10,
+      counted_items: 10,
+      discrepancy_items: 0,
+      planned_date: '2026-10-15',
+      actual_date: '2026-10-15',
       created_at: '2026-10-15T08:00:00Z',
     },
   ],
@@ -138,7 +144,20 @@ vi.mock('@/api/wms/inventory', () => ({
   inventoryApi: { list: vi.fn(async () => samples.wmsInv) },
 }));
 vi.mock('@/api/wms/stocktake', () => ({
-  stockTakeApi: { list: vi.fn(async () => samples.stocktake), create: vi.fn(), update: vi.fn() },
+  stockTakeApi: {
+    list: vi.fn(async () => ({
+      success: true,
+      data: {
+        stock_takes: samples.stocktake,
+        total: samples.stocktake.length,
+        page: 1,
+        page_size: 10,
+      },
+    })),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
 }));
 vi.mock('@/api/wms/location', () => ({
   locationApi: { list: vi.fn(async () => samples.location), create: vi.fn(), update: vi.fn() },
@@ -240,7 +259,7 @@ class CaptureBoundary extends Component<{ name: string; errors: string[]; childr
 }
 
 const pages: Array<[string, React.ComponentType, string]> = [
-  ['WMS 盘点列表', WmsStocktakePage, 'ST-20261015-001'],
+  ['WMS 盘点列表', WmsStocktakePage, 'PD-20261015-001'],
   ['QMS 不合格品列表', QmsIssuePage, 'NCR-20261015-001'],
   ['QMS 8D 报告列表', QmsEightDPage, '8D-20261015-001'],
   ['QMS 内审计划列表', QmsAuditPage, 'AUD-20261015-001'],

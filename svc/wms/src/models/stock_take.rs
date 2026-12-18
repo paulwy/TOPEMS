@@ -24,6 +24,9 @@ pub struct CreateStockTakeRequest {
     pub warehouse_id: Option<Uuid>,
     pub location_id: Option<Uuid>,
     pub stock_take_number: String,
+    /// 盘点类型：full / partial / cycle，缺省 full（历史行为）。
+    #[serde(default)]
+    pub stock_take_type: Option<String>,
     pub remarks: Option<String>,
 }
 
@@ -169,6 +172,7 @@ mod tests {
             warehouse_id: Some(Uuid::new_v4()),
             location_id: None,
             stock_take_number: "ST-NEW".into(),
+            stock_take_type: Some("cycle".into()),
             remarks: Some("new".into()),
         };
         let v = serde_json::to_value(&req).unwrap();

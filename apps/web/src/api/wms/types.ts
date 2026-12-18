@@ -321,13 +321,14 @@ export interface StockTake {
   location_code?: string;
   location_name?: string;
   stock_take_number: string;
-  stock_take_type: string;
+  /** 盘点类型：full / partial / cycle */
+  stock_take_type?: string;
   status: string;
   planned_date?: string;
   actual_date?: string;
-  totalitems?: number;
-  counteditems?: number;
-  discrepancyitems?: number;
+  total_items?: number;
+  counted_items?: number;
+  discrepancy_items?: number;
   total_quantity?: number;
   counted_quantity?: number;
   discrepancy_quantity?: number;
@@ -337,7 +338,8 @@ export interface StockTake {
   adjustment_status?: 'pending' | 'completed';
   remarks?: string;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
+  /** 其它盘点接口（周期盘点等）回带的派生标记 */
   stock_adjusted?: boolean;
 }
 
@@ -377,8 +379,17 @@ export interface StockTakeItem {
 
 export interface CreateStockTakeRequest {
   stock_take_number: string;
-  warehouse_id: string;
+  warehouse_id?: string;
   location_id?: string;
+  /** full / partial / cycle，缺省 full */
+  stock_take_type?: 'full' | 'partial' | 'cycle';
+  remarks?: string;
+}
+
+export interface UpdateStockTakeRequest {
+  warehouse_id?: string;
+  location_id?: string;
+  end_time?: string;
   remarks?: string;
 }
 

@@ -35,7 +35,9 @@ import type { DataTableColumn, Toast } from '@/components/ui';
 import { formatDateTime } from '@/utils/format';
 import { WMS_PATHS } from '@/module-configs/wms/config';
 import { stockTakeApi } from '@/api/wms/stocktake';
+import type { PaginationParams } from '@/api/client';
 import type { StockTake as ApiStockTake, CreateStockTakeRequest } from '@/api/wms/types';
+import { warehouseApi } from '@/api/wms/warehouse';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -78,58 +80,51 @@ interface StocktakeOrder {
   start_date: string;
   end_date?: string;
   created_at: string;
+  remark?: string;
 }
 
-// Mock 数据
-// 将 API 返回的 StockTake 类型映射为页面使用的 StocktakeOrder 类型。
-// 部分历史接口使用驼峰别名，收窄为可选字段（ApiStockTakeCompat），避免 `as any`。
 type StocktakeTab = 'all' | 'draft' | 'in_progress' | 'completed';
-type ApiStockTakeCompat = ApiStockTake & {
-  order_no?: string;
-  stock_take_no?: string;
-  title?: string;
-  name?: string;
-  warehouse?: string;
-  warehouse_name?: string;
-  type?: string;
-  total_items?: number;
-  counted_items?: number;
-  discrepancy_items?: number;
-  totalItems?: number;
-  countedItems?: number;
-  discrepancyItems?: number;
-  plannedDate?: string;
-  start_date?: string;
-  completed_date?: string;
-  completedDate?: string;
-  creator?: string;
-  creatorName?: string;
-  remark?: string;
-};
 
-const mapApiStocktakes = (apiRecords: ApiStockTakeCompat[]): StocktakeOrder[] => {
-  return apiRecords.map((r, index) => ({
-    id: r.id,
-    order_no:
-      r.order_no ||
-      r.stock_take_no ||
-      r.stock_take_number ||
-      `ST2026${String(index + 1).padStart(5, '0')}`,
-    title: r.title || r.name || '-',
-    warehouse: r.warehouse || r.warehouse_name || '-',
-    status: (r.status as StocktakeOrder['status']) || 'draft',
-    type: (r.type as StocktakeOrder['type']) || 'full',
-    total_items: r.total_items || r.totalItems || r.totalitems || 0,
-    counted_items: r.counted_items || r.countedItems || r.counteditems || 0,
-    discrepancy_items: r.discrepancy_items || r.discrepancyItems || r.discrepancyitems || 0,
-    planned_date: r.planned_date || r.plannedDate || '-',
-    start_date: r.start_date || r.actual_date || '-',
-    completed_date: r.completed_date || r.completedDate || '-',
-    creator: r.creator || r.creatorName || '-',
-    remark: r.remark || '',
-    created_at: r.created_at || new Date().toISOString(),
-  }));
-};
+const STOCKTAKE_STATUSES: StocktakeOrder['status'][] = [
+  'draft',
+  'in_progress',
+  'completed',
+  'cancelled',
+];
+const STOCKTAKE_TYPES: StocktakeOrder['type'][] = ['full', 'partial', 'cycle'];
+
+const asStatus = (raw?: string): StocktakeOrder['status'] =>
+  (STOCKTAKE_STATUSES as string[]).includes(raw ?? '')
+    ? (raw as StocktakeOrder['status'])
+    : 'draft';
+
+const asType = (raw?: string): StocktakeOrder['type'] =>
+  (STOCKTAKE_TYPES as string[]).includes(raw ?? '') ? (raw as StocktakeOrder['type']) : 'full';
+
+/**
+ * `GET /wms/stock-takes` 的元素 → 页面行。
+ *
+ * 只取后端真实返回的字段：单号 = `stock_take_number`、类型 = `stock_take_type`、
+ * 仓库 = `warehouse_name`、日期 = `planned_date` / `actual_date`。
+ * 此前这里会按数组下标编一个 `ST2026xxxxx` 单号、用 `new Date()` 顶替 `created_at`，
+ * 并在 `order_no` / `created_at` 缺失时静默造假，已删除。
+ */
+export const mapStockTake = (r: ApiStockTake): StocktakeOrder => ({
+  id: r.id,
+  order_no: r.stock_take_number || '-',
+  title: r.warehouse_name || '-',
+  warehouse: r.warehouse_name || '-',
+  status: asStatus(r.status),
+  type: asType(r.stock_take_type),
+  total_items: r.total_items ?? 0,
+  counted_items: r.counted_items ?? 0,
+  discrepancy_items: r.discrepancy_items ?? 0,
+  creator: r.location_name || '-',
+  start_date: r.actual_date || r.planned_date || '-',
+  end_date: r.actual_date || '-',
+  created_at: r.created_at || '',
+  remark: r.remarks || '',
+});
 
 const buildStatusConfig = (t: (k: string) => string) => ({
   draft: {
@@ -179,54 +174,95 @@ const WmsStocktakePage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<StocktakeOrder | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
+  // 新建/编辑表单（受控）：单号、仓库、类型、备注
+  const [formNumber, setFormNumber] = useState('');
+  const [formWarehouseId, setFormWarehouseId] = useState('');
+  const [formType, setFormType] = useState<'full' | 'partial' | 'cycle'>('full');
+  const [formRemarks, setFormRemarks] = useState('');
+
+  const openCreateModal = (order: StocktakeOrder | null) => {
+    setSelectedOrder(order);
+    if (order) {
+      setFormNumber(order.order_no === '-' ? '' : order.order_no);
+      setFormWarehouseId('');
+      setFormType(order.type);
+      setFormRemarks(order.remark ?? '');
+    } else {
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+        now.getDate()
+      ).padStart(2, '0')}`;
+      setFormNumber(
+        `PD${stamp}${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(
+          2,
+          '0'
+        )}`
+      );
+      setFormWarehouseId('');
+      setFormType('full');
+      setFormRemarks('');
+    }
+    setCreateModalOpen(true);
+  };
+
+  const submitForm = () => {
+    if (selectedOrder) {
+      updateMutation.mutate({ id: selectedOrder.id, remarks: formRemarks });
+      return;
+    }
+    const number = formNumber.trim();
+    if (!number) {
+      pushToast('error', t('wms.stocktake_page.validation_number_required'));
+      return;
+    }
+    if (!formWarehouseId) {
+      pushToast('error', t('wms.stocktake_page.validation_warehouse_required'));
+      return;
+    }
+    const payload: CreateStockTakeRequest = {
+      stock_take_number: number,
+      stock_take_type: formType,
+      warehouse_id: formWarehouseId,
+    };
+    if (formRemarks.trim()) {
+      payload.remarks = formRemarks.trim();
+    }
+    createMutation.mutate(payload);
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, warehouseFilter],
+    queryKey: [...QUERY_KEY, currentPage, pageSize, debouncedSearch, warehouseFilter, activeTab],
     queryFn: async () => {
+      // 后端契约：page / page_size / search / warehouse_id，返回 { stock_takes, total, page, page_size }
+      const params: PaginationParams & { warehouse_id?: string; status?: string } = {
+        page: currentPage,
+        page_size: pageSize,
+      };
+      if (activeTab !== 'all') {
+        params.status = activeTab;
+      }
+      if (debouncedSearch) {
+        params.search = debouncedSearch;
+      }
+      if (warehouseFilter !== 'all') {
+        params.warehouse_id = warehouseFilter;
+      }
       try {
-        // 尝试调用真实 API（服务端分页）
-        const params: { page: number; pageSize: number; search?: string; warehouse?: string } = {
-          page: currentPage,
-          pageSize,
-        };
-        if (debouncedSearch) {
-          params.search = debouncedSearch;
-        }
-        if (warehouseFilter !== 'all') {
-          params.warehouse = warehouseFilter;
-        }
         const res = await stockTakeApi.list(params);
-        const resData = res as unknown as {
-          data?: { list?: ApiStockTake[]; items?: ApiStockTake[]; total?: number } | ApiStockTake[];
+        const payload = res.data as { stock_takes?: ApiStockTake[]; total?: number } | undefined;
+        return {
+          orders: (payload?.stock_takes ?? []).map(mapStockTake),
+          total: payload?.total ?? 0,
         };
-        let apiRecords: ApiStockTake[] = [];
-        let total = 0;
-        if (Array.isArray(resData)) {
-          apiRecords = resData;
-          total = resData.length;
-        } else if (resData.data) {
-          const dataObj = resData.data as {
-            list?: ApiStockTake[];
-            items?: ApiStockTake[];
-            total?: number;
-          };
-          apiRecords = Array.isArray(resData.data)
-            ? resData.data
-            : dataObj.list || dataObj.items || [];
-          total = dataObj.total || apiRecords.length;
-        }
-        if (Array.isArray(apiRecords)) {
-          return { orders: mapApiStocktakes(apiRecords), total };
-        }
       } catch (e) {
         const detail = e instanceof Error && e.message ? `: ${e.message}` : '';
         throw new Error(t('wms.stocktake_page.error_load') + detail);
       }
-      throw new Error(t('wms.stocktake_page.error_load'));
     },
   });
 
@@ -253,16 +289,18 @@ const WmsStocktakePage: React.FC = () => {
     },
   });
 
+  const warehousesQuery = useQuery({
+    queryKey: [...QUERY_KEY, 'warehouses'],
+    queryFn: async () => {
+      const res = await warehouseApi.list({ page: 1, page_size: 200 });
+      return (res.data?.items ?? []).map((w) => ({ id: w.id, name: w.name }));
+    },
+  });
+  const warehouses = warehousesQuery.data ?? [];
+
   const createMutation = useMutation({
-    mutationFn: async (data: Partial<StocktakeOrder>) => {
-      await stockTakeApi.create({
-        order_no: data.order_no,
-        warehouse: data.warehouse,
-        status: data.status,
-        start_date: data.start_date,
-        end_date: data.end_date,
-        type: data.type,
-      } as unknown as CreateStockTakeRequest);
+    mutationFn: async (payload: CreateStockTakeRequest) => {
+      await stockTakeApi.create(payload);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
@@ -275,12 +313,10 @@ const WmsStocktakePage: React.FC = () => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<StocktakeOrder> }) => {
-      await stockTakeApi.update(id, {
-        status: data.status,
-        end_date: data.end_date,
-      } as unknown as Partial<ApiStockTake>);
-      return { id, data };
+    mutationFn: async ({ id, remarks }: { id: string; remarks: string }) => {
+      // 状态流转走 /start、/complete 等专用接口；PUT 只更新仓库/位置/备注
+      await stockTakeApi.update(id, { remarks });
+      return { id, remarks };
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
@@ -446,10 +482,7 @@ const WmsStocktakePage: React.FC = () => {
               variant='ghost'
               size='sm'
               leftIcon={<Edit2 size={14} />}
-              onClick={() => {
-                setSelectedOrder(row);
-                setCreateModalOpen(true);
-              }}
+              onClick={() => openCreateModal(row)}
             >
               {t('wms.stocktake_page.action_edit')}
             </Button>
@@ -495,18 +528,7 @@ const WmsStocktakePage: React.FC = () => {
                 onChange={(e) => setWarehouseFilter(e.target.value)}
                 options={[
                   { value: 'all', label: t('wms.stocktake_page.filter_all_warehouse') },
-                  {
-                    value: t('wms.stocktake_page.wh_raw_material'),
-                    label: t('wms.stocktake_page.wh_raw_material'),
-                  },
-                  {
-                    value: t('wms.stocktake_page.wh_semi_finished'),
-                    label: t('wms.stocktake_page.wh_semi_finished'),
-                  },
-                  {
-                    value: t('wms.stocktake_page.wh_finished'),
-                    label: t('wms.stocktake_page.wh_finished'),
-                  },
+                  ...warehouses.map((w) => ({ value: w.id, label: w.name })),
                 ]}
                 className={styles.il11}
               />
@@ -522,10 +544,7 @@ const WmsStocktakePage: React.FC = () => {
               <Button
                 variant='primary'
                 leftIcon={<Plus size={16} />}
-                onClick={() => {
-                  setSelectedOrder(null);
-                  setCreateModalOpen(true);
-                }}
+                onClick={() => openCreateModal(null)}
               >
                 {t('wms.stocktake_page.action_new')}
               </Button>
@@ -720,19 +739,8 @@ const WmsStocktakePage: React.FC = () => {
             </Button>
             <Button
               variant='primary'
-              onClick={() => {
-                const warehouseEl = document.getElementById('field-2') as HTMLSelectElement | null;
-                const startEl = document.getElementById('field-4') as HTMLInputElement | null;
-                const formData: Partial<StocktakeOrder> = {
-                  warehouse: warehouseEl?.value || '',
-                  start_date: startEl?.value || '',
-                };
-                if (selectedOrder) {
-                  updateMutation.mutate({ id: selectedOrder.id, data: formData });
-                } else {
-                  createMutation.mutate(formData);
-                }
-              }}
+              loading={createMutation.isPending || updateMutation.isPending}
+              onClick={submitForm}
             >
               {selectedOrder
                 ? t('wms.stocktake_page.button_save')
@@ -747,12 +755,14 @@ const WmsStocktakePage: React.FC = () => {
               htmlFor='field-1'
               style={sectionTitle}
             >
-              {t('wms.stocktake_page.field_title')}
+              {t('wms.stocktake_page.field_number')}
             </label>
             <Input
               id='field-1'
-              placeholder={t('wms.stocktake_page.placeholder_title')}
-              defaultValue={selectedOrder?.title}
+              placeholder={t('wms.stocktake_page.placeholder_number')}
+              value={formNumber}
+              onChange={(e) => setFormNumber(e.target.value)}
+              disabled={Boolean(selectedOrder)}
             />
           </div>
           <div className={styles.il24}>
@@ -765,25 +775,11 @@ const WmsStocktakePage: React.FC = () => {
               </label>
               <Select
                 id='field-2'
-                defaultValue={selectedOrder?.warehouse || t('wms.stocktake_page.wh_raw_material')}
-                options={[
-                  {
-                    value: t('wms.stocktake_page.wh_raw_material'),
-                    label: t('wms.stocktake_page.wh_raw_material'),
-                  },
-                  {
-                    value: t('wms.stocktake_page.wh_semi_finished'),
-                    label: t('wms.stocktake_page.wh_semi_finished'),
-                  },
-                  {
-                    value: t('wms.stocktake_page.wh_finished'),
-                    label: t('wms.stocktake_page.wh_finished'),
-                  },
-                  {
-                    value: t('wms.stocktake_page.filter_all_warehouse'),
-                    label: t('wms.stocktake_page.filter_all_warehouse'),
-                  },
-                ]}
+                value={formWarehouseId || ''}
+                onChange={(e) => setFormWarehouseId(e.target.value)}
+                disabled={Boolean(selectedOrder)}
+                placeholder={t('wms.stocktake_page.placeholder_warehouse')}
+                options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
               />
             </div>
             <div>
@@ -795,7 +791,9 @@ const WmsStocktakePage: React.FC = () => {
               </label>
               <Select
                 id='field-3'
-                defaultValue={selectedOrder?.type || 'cycle'}
+                value={formType}
+                onChange={(e) => setFormType(e.target.value as 'full' | 'partial' | 'cycle')}
+                disabled={Boolean(selectedOrder)}
                 options={[
                   { value: 'full', label: t('wms.stocktake_page.type_full') },
                   { value: 'partial', label: t('wms.stocktake_page.type_partial') },
@@ -803,19 +801,32 @@ const WmsStocktakePage: React.FC = () => {
                 ]}
               />
             </div>
-            <div>
-              <label
-                htmlFor='field-4'
-                style={sectionTitle}
-              >
-                {t('wms.stocktake_page.col_start_date')}
-              </label>
-              <Input
-                id='field-4'
-                type='date'
-                defaultValue={selectedOrder?.start_date}
-              />
-            </div>
+          </div>
+          <div>
+            <label
+              htmlFor='field-5'
+              style={sectionTitle}
+            >
+              {t('wms.stocktake_page.field_remarks')}
+            </label>
+            <textarea
+              id='field-5'
+              style={{
+                width: '100%',
+                minHeight: 72,
+                padding: 'var(--space-2)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-default)',
+                background: 'var(--bg-surface, transparent)',
+                color: 'inherit',
+                fontFamily: 'inherit',
+                fontSize: 'var(--text-sm)',
+              }}
+              rows={3}
+              value={formRemarks}
+              onChange={(e) => setFormRemarks(e.target.value)}
+              placeholder={t('wms.stocktake_page.placeholder_remarks')}
+            />
           </div>
         </div>
       </Modal>
