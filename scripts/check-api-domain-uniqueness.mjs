@@ -57,7 +57,22 @@ const ALLOWLIST = new Map([
   ['file', 'unified-core 暴露的 file 虚拟服务（/api/core/file），附件/上传的唯一客户端；无独立后端域'],
 ]);
 
-const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+/**
+ * 文件内容缓存。
+ *
+ * 下面的判据是「对每个 api 目录，扫一遍整个 apps/web/src」，未缓存时同一批文件
+ * 被重复读 ~50 遍：2026-12-18 实测在 /mnt/d（9P 挂载）上读到 530MB+ 仍未结束、
+ * pre-commit 里跑 15 分钟以上不返回，提交被卡死。文件在一次运行内不会变，缓存
+ * 只影响耗时、不影响判定结果。
+ */
+const textCache = new Map();
+const read = (p) => {
+  const hit = textCache.get(p);
+  if (hit !== undefined) return hit;
+  const text = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
+  textCache.set(p, text);
+  return text;
+};
 
 function runtimeClients() {
   const src = read(RUNTIME);
