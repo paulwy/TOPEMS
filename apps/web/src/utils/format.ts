@@ -28,7 +28,9 @@ const toFiniteNumber = (input: NumericInput): number | null => {
   if (input === null || input === undefined || input === '') return null;
   const number =
     typeof input === 'string' ? parseFloat(input) : typeof input === 'number' ? input : NaN;
-  return Number.isFinite(number) ? number : null;
+  if (!Number.isFinite(number)) return null;
+  // 后端聚合可能返回 -0.0；展示层统一成 0，避免出现 “¥-0.00”“-0”。
+  return Object.is(number, -0) ? 0 : number;
 };
 
 const FORMAT_CACHE_SIZE = 100;
@@ -128,14 +130,24 @@ export const formatNumber = (num: NumericInput, decimals: number = 2): string =>
 };
 
 /**
+ * 数量类字段按最大小数位本地化展示；空值显示 '-'，负零归一为 0。
+ */
+export const formatQuantity = (value: NumericInput, maximumFractionDigits: number = 3): string => {
+  const number = toFiniteNumber(value);
+  if (number === null) return EMPTY_DISPLAY;
+  return number.toLocaleString('zh-CN', { maximumFractionDigits });
+};
+
+/**
  * F-33：空关联/空金额统一口径。
  * 空值（null/undefined/''/NaN）→ '-'；真实 0 → '¥0.00'。
  * 此前各页各写一套 `¥${(amount || 0)...}`，导致"没填"和"填了 0"显示成同一个样子。
  */
 export const formatMoney = (amount?: number | string | null): string => {
   if (amount === null || amount === undefined || amount === '') return EMPTY_DISPLAY;
-  const value = typeof amount === 'string' ? Number(amount) : amount;
-  if (!Number.isFinite(value)) return EMPTY_DISPLAY;
+  const parsed = typeof amount === 'string' ? Number(amount) : amount;
+  if (!Number.isFinite(parsed)) return EMPTY_DISPLAY;
+  const value = Object.is(parsed, -0) ? 0 : parsed;
   return `¥${sharedFormatNumber(value, 2)}`;
 };
 

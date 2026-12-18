@@ -24,9 +24,13 @@ name: Docker Build
 #   - 矩阵本身的变更收敛（只建受影响服务）在下方 changes job 的 dorny/paths-filter，
 #     两者叠加后 main 每条 push 最多 4 个镜像 job（#338 口径）。
 # ────────────────────────────────────────────────────────────────────────────
+# [2026-12-14] 取消 main push 触发：main 每次合入都会建一次 run（最多 4 个镜像 job），
+# 而 2026-12-14 实测队列里 35 条 queued run 全部是 CI 工作流，镜像构建不占自建池、
+# 也不压 CI 队列，收益为零；部署侧 k8s 清单引用的是本地 topems-*:latest，
+# 不依赖 ghcr 上按 sha/main 打标的镜像，故 main 触发可去。
+# 发布路径不变：打 v* tag 全量出镜像，需要临时构建走 workflow_dispatch。
 on:
   push:
-    branches: [main]
     tags: ['v*']
     paths-ignore:
       - '**.md'

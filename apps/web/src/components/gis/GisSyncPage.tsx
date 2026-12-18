@@ -84,6 +84,9 @@ const parseArray = (
   return { ok: true, value: parsed };
 };
 
+const UUID_PATTERN =
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
 const GisSyncPage: React.FC = () => {
   const addNotification = useNotificationStore((state) => state.addNotification);
 
@@ -98,9 +101,7 @@ const GisSyncPage: React.FC = () => {
 
   const positionMutation = useMutation({
     mutationFn: async () => {
-      const uuidRe =
-        /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-      if (!uuidRe.test(deviceId.trim())) {
+      if (!UUID_PATTERN.test(deviceId.trim())) {
         throw new Error(i18n.t('gis.sync_page.positions_device_invalid'));
       }
       const parsed = parseArray(positionsText);
@@ -154,6 +155,9 @@ const GisSyncPage: React.FC = () => {
         ) {
           throw new Error(i18n.t('gis.sync_page.evidence_bad_item'));
         }
+        if (!UUID_PATTERN.test(item.recorded_by.trim())) {
+          throw new Error(i18n.t('gis.sync_page.evidence_recorded_by_invalid'));
+        }
       }
       const res = await syncApi.uploadEvidence({
         evidence_list: items as unknown as GisEvidenceUploadItem[],
@@ -175,6 +179,18 @@ const GisSyncPage: React.FC = () => {
     },
     onError: (err: unknown) => setEvidenceError(extractErrorMessage(err)),
   });
+
+  const runPositionsUpload = () => {
+    setPositionError(null);
+    setSyncedCount(null);
+    positionMutation.mutate();
+  };
+
+  const runEvidenceUpload = () => {
+    setEvidenceError(null);
+    setEvidenceResult(null);
+    evidenceMutation.mutate();
+  };
 
   return (
     <PageContainer
@@ -237,7 +253,7 @@ const GisSyncPage: React.FC = () => {
                 )
               }
               disabled={positionMutation.isPending}
-              onClick={() => positionMutation.mutate()}
+              onClick={runPositionsUpload}
             >
               {i18n.t('gis.sync_page.upload_positions')}
             </Button>
@@ -293,7 +309,7 @@ const GisSyncPage: React.FC = () => {
                 )
               }
               disabled={evidenceMutation.isPending}
-              onClick={() => evidenceMutation.mutate()}
+              onClick={runEvidenceUpload}
             >
               {i18n.t('gis.sync_page.upload_evidence')}
             </Button>
@@ -321,8 +337,8 @@ const GisSyncPage: React.FC = () => {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {evidenceResult.synced_evidence.map((row) => (
-                      <TableRow key={row.local_id}>
+                    {evidenceResult.synced_evidence.map((row, index) => (
+                      <TableRow key={`${row.local_id}-${index}`}>
                         <TableCell>
                           <Typography
                             variant='body2'

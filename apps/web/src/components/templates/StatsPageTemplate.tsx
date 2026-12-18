@@ -1,6 +1,7 @@
 import { designTokens } from '@topems/tokens';
 import styles from './StatsPageTemplate.module.css';
 import { iconSm } from '../sharedStyles';
+import { renderStatsTableCell } from './statsTableCell';
 /**
  * StatsPageTemplate - 统计图表页面模板
  * 适用于数据统计、仪表盘、分析报表等场景
@@ -814,11 +815,7 @@ export const StatsPageTemplate: React.FC<StatsPageTemplateProps> = ({
                             key={col.id}
                             style={{ textAlign: col.align || 'left' }}
                           >
-                            {col.render && col.field
-                              ? col.render(row[col.field], row)
-                              : col.field
-                                ? String(row[col.field])
-                                : ''}
+                            {renderStatsTableCell(col, row)}
                           </td>
                         ))}
                       </tr>

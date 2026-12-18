@@ -1,1 +1,199 @@
-IyEvdXNyL2Jpbi9lbnYgbm9kZQovKioKICogc2NyaXB0cy9hdWRpdC1wZXJtaXNzaW9uLXVzYWdlLm1qcwogKgogKiDmnYPpmZDnoIHkvb/nlKjpnaLmiavmj4/vvIhCNi0y77yM5Y+q6K+777yJ44CC5Zue562U5LiA5Liq6Zeu6aKY77yaYHB1YmxpYy5jb3JlX3Blcm1pc3Npb25zYCDph4znmoQKICog5q+P5LiqIGNvZGXvvIzliLDlupXooqvosIHnlKjnnYDvvJ8KICoKICog5YiG5qGj77yI5LqS5pal77yM5oyJ5LyY5YWI57qn5Y+W5pyA6auY5qGj77yJ77yaCiAqICAgYmFja2VuZCAgICAg5ZCO56uv5pyJ5qCh6aqM77yIc3ZjLyoq44CBbGliLyoqOiByZXF1aXJlX3Blcm1pc3Npb24g562J5rOo6KejL+Wtl+mdoumHj++8iQogKiAgIGZyb250ZW5kICAgIOWQjuerr+ayoeagoemqjOOAgeWJjeerr+acieecn+WunuW8leeUqO+8iGFwcHMvKirjgIFwYWNrYWdlcy8qKu+8jOS4jeWQq+eggeihqO+8iQogKiAgIHRvb2xpbmcgICAgIOWPquaciemXqOemgeiEmuacrC9DSSDnlKjvvIhzY3JpcHRzLyoq44CBLmdpdGh1Yi8qKu+8iQogKiAgIGRvY3MgICAgICAgIOWPquacieaWh+aho+aPkOWIsO+8iGRvY3MvKirvvIkKICogICBtaWdyYXRpb24gICDlj6rmnInov4Hnp7sv56eN5a2Q5bu65LqG56CB77yIZGF0YWJhc2UvKirvvIkKICogICByZWdpc3RyeSAgICDlj6rlh7rnjrDlnKjnoIHooajph4zvvIjlpoIgYXBwcy93ZWIvc3JjL2NvbmZpZy9wZXJtaXNzaW9ucy50cyDov5nnsbvmlbTooajmlofku7bvvIkKICogICBub25lICAgICAgICDku6XkuIrpg73msqHmnIkg4oCU4oCUIOatu+eggeWAmemAiQogKgogKiDjgIznoIHooajjgI3liKTmja7vvJrljZXkuKrmlofku7bph4zlh7rnjrAg4omlMjAwIOS4quS4jeWQjOeggeWNs+inhuS4uuaVtOihqOeZu+iusO+8iOS4jeaYr+S9v+eUqO+8ieOAguS4jeaOkumZpOWug++8jAogKiDliY3nq6/kuIDmoaPkvJrmiorlhajpg6jnoIHlkLjotbDvvIzmiavmj4/nu5PmnpznrYnkuo7msqHmiavjgIIKICoKICog5rOo5oSP77ya5pys6ISa5pys5Y+q5Ye644CM5YCZ6YCJ5riF5Y2V44CN77yM5LiN5Yig5Lu75L2V56CB44CC5LiL57q/5LiA5p2h56CB6KaB6L+H5Lqn5ZOB56Gu6K6kICsKICog5YmN5ZCR6L+B56e777yIY29yZV9wZXJtaXNzaW9ucyDmmK/mnYPlqIHooajvvIxERUxFVEUg5LiN6K645omL5pS55bqT77yJ44CCCiAqCiAqIOeUqOazle+8mgogKiAgIHBzcWwgLi4uIC1BdCAtYyAic2VsZWN0IGNvZGUgZnJvbSBwdWJsaWMuY29yZV9wZXJtaXNzaW9ucyIgPiAvdG1wL3Blcm0tY29kZXMudHh0CiAqICAgbm9kZSBzY3JpcHRzL2F1ZGl0LXBlcm1pc3Npb24tdXNhZ2UubWpzIC0tY29kZXMgL3RtcC9wZXJtLWNvZGVzLnR4dCBbLS1tZCBvdXQubWRdIFstLWpzb24gb3V0Lmpzb25dCiAqLwoKaW1wb3J0IHsgcmVhZEZpbGVTeW5jLCB3cml0ZUZpbGVTeW5jIH0gZnJvbSAnbm9kZTpmcyc7CmltcG9ydCB7IHNwYXduU3luYyB9IGZyb20gJ25vZGU6Y2hpbGRfcHJvY2Vzcyc7Cgpjb25zdCBhcmdzID0gcHJvY2Vzcy5hcmd2LnNsaWNlKDIpOwpjb25zdCBhcmdPZiA9IChuYW1lKSA9PiB7CiAgY29uc3QgaSA9IGFyZ3MuaW5kZXhPZihuYW1lKTsKICByZXR1cm4gaSA+PSAwID8gYXJnc1tpICsgMV0gOiBudWxsOwp9OwoKY29uc3QgQ09ERVNfRklMRSA9IGFyZ09mKCctLWNvZGVzJyk7CmNvbnN0IE1EX09VVCA9IGFyZ09mKCctLW1kJyk7CmNvbnN0IEpTT05fT1VUID0gYXJnT2YoJy0tanNvbicpOwppZiAoIUNPREVTX0ZJTEUpIHsKICBjb25zb2xlLmVycm9yKCfnlKjms5XvvJpub2RlIHNjcmlwdHMvYXVkaXQtcGVybWlzc2lvbi11c2FnZS5tanMgLS1jb2RlcyA8Y29kZXMudHh0PiBbLS1tZCBvdXQubWRdIFstLWpzb24gb3V0Lmpzb25dJyk7CiAgcHJvY2Vzcy5leGl0KDIpOwp9Cgpjb25zdCBjb2RlcyA9IFsuLi5uZXcgU2V0KHJlYWRGaWxlU3luYyhDT0RFU19GSUxFLCAndXRmOCcpLnNwbGl0KCdcbicpLm1hcCgocykgPT4gcy50cmltKCkpLmZpbHRlcihCb29sZWFuKSldOwppZiAoIWNvZGVzLmxlbmd0aCkgewogIGNvbnNvbGUuZXJyb3IoJ+eggea4heWNleS4uuepuicpOwogIHByb2Nlc3MuZXhpdCgyKTsKfQoKLyoqIOadg+mZkOeggeWtl+mdoumHj+W9ouaAge+8iEVSRe+8jHJnL2dyZXAg6YCa55So77yJ44CCICovCmNvbnN0IFRPS0VOX1JFID0gJ1thLXpdW2EtejAtOV8tXSooOlthLXowLTlfLV0rKSsnOwovKiog5Y2V5paH5Lu25Ye6546w5aSa5bCR5Liq5LiN5ZCM56CB5Y2z6KeG5Li644CM5pW06KGo55m76K6w44CN44CCICovCmNvbnN0IFJFR0lTVFJZX01JTiA9IDIwMDsKCmNvbnN0IFNDT1BFUyA9IFsKICB7IG5hbWU6ICdiYWNrZW5kJywgZGlyczogWydzdmMnLCAnbGliJ10gfSwKICB7IG5hbWU6ICdmcm9udGVuZCcsIGRpcnM6IFsnYXBwcycsICdwYWNrYWdlcyddIH0sCiAgeyBuYW1lOiAndG9vbGluZycsIGRpcnM6IFsnc2NyaXB0cycsICcuZ2l0aHViJ10gfSwKICB7IG5hbWU6ICdkb2NzJywgZGlyczogWydkb2NzJ10gfSwKICB7IG5hbWU6ICdtaWdyYXRpb24nLCBkaXJzOiBbJ2RhdGFiYXNlJ10gfSwKXTsKCmNvbnN0IGhhc1JnID0gc3Bhd25TeW5jKCdyZycsIFsnLS12ZXJzaW9uJ10sIHsgZW5jb2Rpbmc6ICd1dGY4JyB9KS5zdGF0dXMgPT09IDA7CgovKiog6YCQ5paH5Lu25pS26ZuG5p2D6ZmQ56CB5a2X6Z2i6YeP77yaTWFwPGZpbGUsIFNldDxjb2RlPj7jgIIgKi8KZnVuY3Rpb24gc2NhbkZpbGVzKGRpcnMpIHsKICBjb25zdCBwZXJGaWxlID0gbmV3IE1hcCgpOwogIGZvciAoY29uc3QgZGlyIG9mIGRpcnMpIHsKICAgIGNvbnN0IHIgPSBoYXNSZwogICAgICA/IHNwYXduU3luYygncmcnLCBbJy1vJywgJy0td2l0aC1maWxlbmFtZScsICctLW5vLW1lc3NhZ2VzJywgJy1lJywgVE9LRU5fUkUsIGRpcl0sIHsKICAgICAgICAgIGVuY29kaW5nOiAndXRmOCcsCiAgICAgICAgICBtYXhCdWZmZXI6IDUxMiAqIDEwMjQgKiAxMDI0LAogICAgICAgIH0pCiAgICAgIDogc3Bhd25TeW5jKAogICAgICAgICAgJ2dyZXAnLAogICAgICAgICAgWyctckVvJywgJy1JJywgJy0tZXhjbHVkZS1kaXI9bm9kZV9tb2R1bGVzJywgJy0tZXhjbHVkZS1kaXI9dGFyZ2V0JywgJy0tZXhjbHVkZS1kaXI9LmdpdCcsICctLWV4Y2x1ZGUtZGlyPWRpc3QnLCAnLS1leGNsdWRlLWRpcj1idWlsZCcsICctZScsIFRPS0VOX1JFLCBkaXJdLAogICAgICAgICAgeyBlbmNvZGluZzogJ3V0ZjgnLCBtYXhCdWZmZXI6IDUxMiAqIDEwMjQgKiAxMDI0IH0sCiAgICAgICAgKTsKICAgIGlmIChyLnN0YXR1cyAhPT0gMCAmJiByLnN0YXR1cyAhPT0gMSkgewogICAgICBjb25zb2xlLmVycm9yKGBbd2Fybl0g5omr5o+PICR7ZGlyfSDlpLHotKXvvIhyYz0ke3Iuc3RhdHVzfe+8ie+8miR7KHIuc3RkZXJyIHx8ICcnKS5zcGxpdCgnXG4nKVswXX1gKTsKICAgIH0KICAgIGZvciAoY29uc3QgbGluZSBvZiAoci5zdGRvdXQgfHwgJycpLnNwbGl0KCdcbicpKSB7CiAgICAgIGNvbnN0IGkgPSBsaW5lLmluZGV4T2YoJzonKTsKICAgICAgaWYgKGkgPD0gMCkgY29udGludWU7CiAgICAgIGNvbnN0IGZpbGUgPSBsaW5lLnNsaWNlKDAsIGkpOwogICAgICBjb25zdCB0b2sgPSBsaW5lLnNsaWNlKGkgKyAxKS50cmltKCk7CiAgICAgIGlmICghdG9rKSBjb250aW51ZTsKICAgICAgaWYgKCFwZXJGaWxlLmhhcyhmaWxlKSkgcGVyRmlsZS5zZXQoZmlsZSwgbmV3IFNldCgpKTsKICAgICAgcGVyRmlsZS5nZXQoZmlsZSkuYWRkKHRvayk7CiAgICB9CiAgfQogIHJldHVybiBwZXJGaWxlOwp9Cgpjb25zdCBzY29wZVNldHMgPSB7fTsKY29uc3QgcmVnaXN0cnlGaWxlcyA9IFtdOwpjb25zdCBwZXJGaWxlQnlTY29wZSA9IHt9Owpmb3IgKGNvbnN0IHMgb2YgU0NPUEVTKSB7CiAgY29uc3QgcGVyRmlsZSA9IHNjYW5GaWxlcyhzLmRpcnMpOwogIHBlckZpbGVCeVNjb3BlW3MubmFtZV0gPSBwZXJGaWxlOwogIGNvbnN0IHVzZWQgPSBuZXcgU2V0KCk7CiAgZm9yIChjb25zdCBbZmlsZSwgdG9rc10gb2YgcGVyRmlsZSkgewogICAgaWYgKHRva3Muc2l6ZSA+PSBSRUdJU1RSWV9NSU4pIHsKICAgICAgcmVnaXN0cnlGaWxlcy5wdXNoKHsgZmlsZSwgY29kZXM6IHRva3Muc2l6ZSB9KTsKICAgICAgY29udGludWU7CiAgICB9CiAgICBmb3IgKGNvbnN0IHQgb2YgdG9rcykgdXNlZC5hZGQodCk7CiAgfQogIHNjb3BlU2V0c1tzLm5hbWVdID0gdXNlZDsKfQovLyDnoIHooajmlofku7bph4znmoTnoIHljZXni6zmiJDmoaPvvIjmjInmlofku7bnu5/orqHlh7rnmoTlubbpm4bvvIkKY29uc3QgcmVnaXN0cnlTZXQgPSBuZXcgU2V0KCk7CmZvciAoY29uc3QgcGVyRmlsZSBvZiBPYmplY3QudmFsdWVzKHBlckZpbGVCeVNjb3BlKSkgewogIGZvciAoY29uc3QgdG9rcyBvZiBwZXJGaWxlLnZhbHVlcygpKSB7CiAgICBpZiAodG9rcy5zaXplID49IFJFR0lTVFJZX01JTikgZm9yIChjb25zdCB0IG9mIHRva3MpIHJlZ2lzdHJ5U2V0LmFkZCh0KTsKICB9Cn0KCmNvbnN0IGJ1Y2tldHMgPSB7IGJhY2tlbmQ6IFtdLCBmcm9udGVuZDogW10sIHRvb2xpbmc6IFtdLCBkb2NzOiBbXSwgbWlncmF0aW9uOiBbXSwgcmVnaXN0cnk6IFtdLCBub25lOiBbXSB9Owpjb25zdCBkZXRhaWwgPSB7fTsKY29uc3QgT1JERVIgPSBbJ2JhY2tlbmQnLCAnZnJvbnRlbmQnLCAndG9vbGluZycsICdkb2NzJywgJ21pZ3JhdGlvbicsICdyZWdpc3RyeSddOwpmb3IgKGNvbnN0IGNvZGUgb2YgY29kZXMpIHsKICBjb25zdCBoaXQgPSBPUkRFUi5maWx0ZXIoKGspID0+IChrID09PSAncmVnaXN0cnknID8gcmVnaXN0cnlTZXQuaGFzKGNvZGUpIDogc2NvcGVTZXRzW2tdLmhhcyhjb2RlKSkpOwogIGNvbnN0IHRvcCA9IGhpdFswXSB8fCAnbm9uZSc7CiAgYnVja2V0c1t0b3BdLnB1c2goY29kZSk7CiAgZGV0YWlsW2NvZGVdID0gaGl0Owp9Cgpjb25zdCBieU1vZHVsZSA9IChsaXN0KSA9PiB7CiAgY29uc3QgbSA9IHt9OwogIGZvciAoY29uc3QgYyBvZiBsaXN0KSB7CiAgICBjb25zdCBtb2QgPSBjLnNwbGl0KCc6JylbMF07CiAgICAobVttb2RdIHx8PSBbXSkucHVzaChjKTsKICB9CiAgcmV0dXJuIE9iamVjdC5mcm9tRW50cmllcyhPYmplY3QuZW50cmllcyhtKS5zb3J0KChhLCBiKSA9PiBiWzFdLmxlbmd0aCAtIGFbMV0ubGVuZ3RoKSk7Cn07Cgpjb25zdCBzdW1tYXJ5ID0gewogIHRvdGFsOiBjb2Rlcy5sZW5ndGgsCiAgLi4uT2JqZWN0LmZyb21FbnRyaWVzKE9iamVjdC5lbnRyaWVzKGJ1Y2tldHMpLm1hcCgoW2ssIHZdKSA9PiBbaywgdi5sZW5ndGhdKSksCn07CgppZiAoSlNPTl9PVVQpIHsKICB3cml0ZUZpbGVTeW5jKEpTT05fT1VULCBKU09OLnN0cmluZ2lmeSh7IHN1bW1hcnksIHJlZ2lzdHJ5X2ZpbGVzOiByZWdpc3RyeUZpbGVzLCBidWNrZXRzLCBkZXRhaWwgfSwgbnVsbCwgMikpOwp9CgppZiAoTURfT1VUKSB7CiAgY29uc3QgTCA9IFtdOwogIEwucHVzaCgnIyDmnYPpmZDnoIHkvb/nlKjpnaLmiavmj4/vvIgyMDI2LTEyLTE077yJJywgJycpOwogIEwucHVzaCgnPiDlj6ror7vmiavmj4/vvIzkuI3liKDku7vkvZXnoIHjgILmlbDmja7mupDvvJrmtYvor5XlupMgYHB1YmxpYy5jb3JlX3Blcm1pc3Npb25zYO+8iDE2Mjgg5p2h77yMbWF4IG1pZ3JhdGlvbiAyMDI2MTIxMDEyMDAwMO+8ieOAgicpOwogIEwucHVzaCgnPiDlpI3ot5HvvJpgbm9kZSBzY3JpcHRzL2F1ZGl0LXBlcm1pc3Npb24tdXNhZ2UubWpzIC0tY29kZXMgPGNvZGVzLnR4dD4gLS1tZCA85pys5paH5Lu2PmDvvJsnKTsKICBMLnB1c2goJz4g5Yik5o2u77ya5Y2V5paH5Lu25Ye6546wIOKJpTIwMCDkuKrkuI3lkIznoIHop4bkuLrjgIzmlbTooajnmbvorrDjgI3vvIzkuI3orqHlhaXliY3nq6/kvb/nlKjjgIInLCAnJyk7CiAgTC5wdXNoKCcjIyDmpoLop4gnLCAnJyk7CiAgTC5wdXNoKCd8IOaho+S9jSB8IOWQq+S5iSB8IOadoeaVsCB8Jyk7CiAgTC5wdXNoKCd8LS0tfC0tLXwtLS18Jyk7CiAgTC5wdXNoKGB8IGJhY2tlbmQgfCDlkI7nq6/mnInmoKHpqozvvIhzdmMgLyBsaWLvvIkgfCAke3N1bW1hcnkuYmFja2VuZH0gfGApOwogIEwucHVzaChgfCBmcm9udGVuZCB8IOWQjuerr+aXoOagoemqjOOAgeWJjeerr+acieecn+WunuW8leeUqCB8ICR7c3VtbWFyeS5mcm9udGVuZH0gfGApOwogIEwucHVzaChgfCB0b29saW5nIHwg5LuF6Zeo56aBL0NJIOiEmuacrOW8leeUqCB8ICR7c3VtbWFyeS50b29saW5nfSB8YCk7CiAgTC5wdXNoKGB8IGRvY3MgfCDku4XmlofmoaPmj5Dlj4ogfCAke3N1bW1hcnkuZG9jc30gfGApOwogIEwucHVzaChgfCBtaWdyYXRpb24gfCDku4Xov4Hnp7sv56eN5a2Q5bu656CBIHwgJHtzdW1tYXJ5Lm1pZ3JhdGlvbn0gfGApOwogIEwucHVzaChgfCByZWdpc3RyeSB8IOWPquWHuueOsOWcqOaVtOihqOeZu+iusOeahOeggeihqOmHjCB8ICR7c3VtbWFyeS5yZWdpc3RyeX0gfGApOwogIEwucHVzaChgfCBub25lIHwg5Lul5LiK6YO95rKh5pyJIHwgJHtzdW1tYXJ5Lm5vbmV9IHxgKTsKICBMLnB1c2goYHwgKirlkIjorqEqKiB8IHwgKioke3N1bW1hcnkudG90YWx9KiogfGAsICcnKTsKICBpZiAocmVnaXN0cnlGaWxlcy5sZW5ndGgpIHsKICAgIEwucHVzaCgn5pW06KGo55m76K6w5paH5Lu277yI5bey5LuO44CM5L2/55So44CN57uf6K6h5Lit5YmU6Zmk77yJ77yaJywgJycpOwogICAgZm9yIChjb25zdCByIG9mIHJlZ2lzdHJ5RmlsZXMuc29ydCgoYSwgYikgPT4gYi5jb2RlcyAtIGEuY29kZXMpKSBMLnB1c2goYC0gXGAke3IuZmlsZX1cYO+8iCR7ci5jb2Rlc30g5Liq56CB77yJYCk7CiAgICBMLnB1c2goJycpOwogIH0KICBMLnB1c2goJyoq5LyY5YWI55yL5Lik56uvKirvvJpgZnJvbnRlbmRgIOS4jiBgbm9uZWDjgIInKTsKICBMLnB1c2goJy0gYGZyb250ZW5kYO+8muWJjeerr+aMieeggeaYvumakOaMiemSru+8jOWQjuerr+WNtOS4jeagoemqjCDihpIg5oyJ6ZKu6JeP5LqG5o6l5Y+j5rKh5oum77yM5bGe55yf5a6e6LaK5p2D6Z2i44CCJyk7CiAgTC5wdXNoKCctIGBub25lYO+8muadg+WogeihqOmHjOacieegge+8jOS7k+W6k+mHjOayoeS6uuivu+WugyDihpIg5q2756CB5YCZ6YCJ44CCJywgJycpOwoKICBjb25zdCBzZWN0aW9uID0gKHRpdGxlLCBrZXksIG5vdGUpID0+IHsKICAgIGNvbnN0IGxpc3QgPSBidWNrZXRzW2tleV07CiAgICBMLnB1c2goYCMjICR7dGl0bGV977yIJHtsaXN0Lmxlbmd0aH0g5p2h77yJYCwgJycpOwogICAgaWYgKG5vdGUpIEwucHVzaChub3RlLCAnJyk7CiAgICBpZiAoIWxpc3QubGVuZ3RoKSB7CiAgICAgIEwucHVzaCgn77yI5peg77yJJywgJycpOwogICAgICByZXR1cm47CiAgICB9CiAgICBmb3IgKGNvbnN0IFttb2QsIGl0ZW1zXSBvZiBPYmplY3QuZW50cmllcyhieU1vZHVsZShsaXN0KSkpIHsKICAgICAgTC5wdXNoKGAqKiR7bW9kfSoq77yIJHtpdGVtcy5sZW5ndGh977yJYCwgJycsICdgYGAnKTsKICAgICAgZm9yIChjb25zdCBjIG9mIGl0ZW1zKSBMLnB1c2goYyk7CiAgICAgIEwucHVzaCgnYGBgJywgJycpOwogICAgfQogIH07CgogIHNlY3Rpb24oJ0EuIOS7heWJjeerr+W8leeUqOOAgeWQjuerr+aXoOagoemqjCcsICdmcm9udGVuZCcsICflu7rorq7vvJropoHkuYjooaXlkI7nq68gYHJlcXVpcmVfcGVybWlzc2lvbmDvvIzopoHkuYjnoa7orqTlroPmmK/nuq/lsZXnpLrlvIDlhbPlubbku47mnYPpmZDooajpmY3nuqfkuLrliY3nq6/lvIDlhbPluLjph4/jgIInKTsKICBzZWN0aW9uKCdCLiDml6Dku7vkvZXlvJXnlKgnLCAnbm9uZScsICflu7rorq7vvJrnoa7orqTlip/og73mmK/lkKblt7LkuIvnur/vvJvnoa7orqTlkI7otbDliY3lkJHov4Hnp7sgREVMRVRF77yM5LiN5omL5pS55bqT44CCJyk7CiAgc2VjdGlvbignQy4g5Y+q5Ye6546w5Zyo56CB6KGo6YeMJywgJ3JlZ2lzdHJ5JywgJ+eggeihqOmHjOacieOAgeayoeS6uueUqO+8mumajyBBL0Ig5LiA6LW35aSE572u77yM5LiN5bu66K6u5Y2V54us5om55Yig44CCJyk7CiAgc2VjdGlvbignRC4g5LuF6L+B56e75bu656CBJywgJ21pZ3JhdGlvbicsICflu7rkuobmsqHmjqXnur/vvJrkuIvkuIDmraXooaXlkI7nq6/moKHpqozvvIzmiJbnoa7orqTlup/lvIPjgIInKTsKICBzZWN0aW9uKCdFLiDku4Xpl6jnpoHohJrmnKzlvJXnlKgnLCAndG9vbGluZycsICflpJrkuLrmsrvnkIbohJrmnKzoh6rnlKjvvIhhbGxvd2xpc3Qg56S65L6L56CB77yJ77yM5LiA6Iis5LiN5piv5Lia5Yqh5p2D6ZmQ44CCJyk7CiAgc2VjdGlvbignRi4g5LuF5paH5qGj5o+Q5Y+KJywgJ2RvY3MnKTsKCiAgd3JpdGVGaWxlU3luYyhNRF9PVVQsIEwuam9pbignXG4nKSArICdcbicpOwp9Cgpjb25zb2xlLmxvZyhKU09OLnN0cmluZ2lmeShzdW1tYXJ5LCBudWxsLCAyKSk7
+#!/usr/bin/env node
+/**
+ * scripts/audit-permission-usage.mjs
+ *
+ * 权限码使用面扫描（B6-2，只读）。回答一个问题：`public.core_permissions` 里的
+ * 每个 code，到底被谁用着？
+ *
+ * 分档（互斥，按优先级取最高档）：
+ *   backend     后端有校验（svc/**、lib/**: require_permission 等注解/字面量）
+ *   frontend    后端没校验、前端有真实引用（apps/**、packages/**，不含码表）
+ *   tooling     只有门禁脚本/CI 用（scripts/**、.github/**）
+ *   docs        只有文档提到（docs/**）
+ *   migration   只有迁移/种子建了码（database/**）
+ *   registry    只出现在码表里（如 apps/web/src/config/permissions.ts 这类整表文件）
+ *   none        以上都没有 —— 死码候选
+ *
+ * 「码表」判据：单个文件里出现 ≥200 个不同码即视为整表登记（不是使用）。不排除它，
+ * 前端一档会把全部码吸走，扫描结果等于没扫。
+ *
+ * 注意：本脚本只出「候选清单」，不删任何码。下线一条码要过产品确认 +
+ * 前向迁移（core_permissions 是权威表，DELETE 不许手改库）。
+ *
+ * 用法：
+ *   psql ... -At -c "select code from public.core_permissions" > /tmp/perm-codes.txt
+ *   node scripts/audit-permission-usage.mjs --codes /tmp/perm-codes.txt [--md out.md] [--json out.json]
+ */
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+
+const args = process.argv.slice(2);
+const argOf = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : null;
+};
+
+const CODES_FILE = argOf('--codes');
+const MD_OUT = argOf('--md');
+const JSON_OUT = argOf('--json');
+if (!CODES_FILE) {
+  console.error('用法：node scripts/audit-permission-usage.mjs --codes <codes.txt> [--md out.md] [--json out.json]');
+  process.exit(2);
+}
+
+const codes = [...new Set(readFileSync(CODES_FILE, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean))];
+if (!codes.length) {
+  console.error('码清单为空');
+  process.exit(2);
+}
+
+/** 权限码字面量形态（ERE，rg/grep 通用）。 */
+const TOKEN_RE = '[a-z][a-z0-9_-]*(:[a-z0-9_-]+)+';
+/** 单文件出现多少个不同码即视为「整表登记」。 */
+const REGISTRY_MIN = 200;
+
+const SCOPES = [
+  { name: 'backend', dirs: ['svc', 'lib'] },
+  { name: 'frontend', dirs: ['apps', 'packages'] },
+  { name: 'tooling', dirs: ['scripts', '.github'] },
+  { name: 'docs', dirs: ['docs'] },
+  { name: 'migration', dirs: ['database'] },
+];
+
+const hasRg = spawnSync('rg', ['--version'], { encoding: 'utf8' }).status === 0;
+
+/** 逐文件收集权限码字面量：Map<file, Set<code>>。 */
+function scanFiles(dirs) {
+  const perFile = new Map();
+  for (const dir of dirs) {
+    const r = hasRg
+      ? spawnSync('rg', ['-o', '--with-filename', '--no-messages', '-e', TOKEN_RE, dir], {
+          encoding: 'utf8',
+          maxBuffer: 512 * 1024 * 1024,
+        })
+      : spawnSync(
+          'grep',
+          ['-rEo', '-I', '--exclude-dir=node_modules', '--exclude-dir=target', '--exclude-dir=.git', '--exclude-dir=dist', '--exclude-dir=build', '-e', TOKEN_RE, dir],
+          { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 },
+        );
+    if (r.status !== 0 && r.status !== 1) {
+      console.error(`[warn] 扫描 ${dir} 失败（rc=${r.status}）：${(r.stderr || '').split('\n')[0]}`);
+    }
+    for (const line of (r.stdout || '').split('\n')) {
+      const i = line.indexOf(':');
+      if (i <= 0) continue;
+      const file = line.slice(0, i);
+      const tok = line.slice(i + 1).trim();
+      if (!tok) continue;
+      if (!perFile.has(file)) perFile.set(file, new Set());
+      perFile.get(file).add(tok);
+    }
+  }
+  return perFile;
+}
+
+const scopeSets = {};
+const registryFiles = [];
+const perFileByScope = {};
+for (const s of SCOPES) {
+  const perFile = scanFiles(s.dirs);
+  perFileByScope[s.name] = perFile;
+  const used = new Set();
+  for (const [file, toks] of perFile) {
+    if (toks.size >= REGISTRY_MIN) {
+      registryFiles.push({ file, codes: toks.size });
+      continue;
+    }
+    for (const t of toks) used.add(t);
+  }
+  scopeSets[s.name] = used;
+}
+// 码表文件里的码单独成档（按文件统计出的并集）
+const registrySet = new Set();
+for (const perFile of Object.values(perFileByScope)) {
+  for (const toks of perFile.values()) {
+    if (toks.size >= REGISTRY_MIN) for (const t of toks) registrySet.add(t);
+  }
+}
+
+const buckets = { backend: [], frontend: [], tooling: [], docs: [], migration: [], registry: [], none: [] };
+const detail = {};
+const ORDER = ['backend', 'frontend', 'tooling', 'docs', 'migration', 'registry'];
+for (const code of codes) {
+  const hit = ORDER.filter((k) => (k === 'registry' ? registrySet.has(code) : scopeSets[k].has(code)));
+  const top = hit[0] || 'none';
+  buckets[top].push(code);
+  detail[code] = hit;
+}
+
+const byModule = (list) => {
+  const m = {};
+  for (const c of list) {
+    const mod = c.split(':')[0];
+    (m[mod] ||= []).push(c);
+  }
+  return Object.fromEntries(Object.entries(m).sort((a, b) => b[1].length - a[1].length));
+};
+
+const summary = {
+  total: codes.length,
+  ...Object.fromEntries(Object.entries(buckets).map(([k, v]) => [k, v.length])),
+};
+
+if (JSON_OUT) {
+  writeFileSync(JSON_OUT, JSON.stringify({ summary, registry_files: registryFiles, buckets, detail }, null, 2));
+}
+
+if (MD_OUT) {
+  const L = [];
+  L.push('# 权限码使用面扫描（2026-12-14）', '');
+  L.push('> 只读扫描，不删任何码。数据源：测试库 `public.core_permissions`（1628 条，max migration 20261210120000）。');
+  L.push('> 复跑：`node scripts/audit-permission-usage.mjs --codes <codes.txt> --md <本文件>`；');
+  L.push('> 判据：单文件出现 ≥200 个不同码视为「整表登记」，不计入前端使用。', '');
+  L.push('## 概览', '');
+  L.push('| 档位 | 含义 | 条数 |');
+  L.push('|---|---|---|');
+  L.push(`| backend | 后端有校验（svc / lib） | ${summary.backend} |`);
+  L.push(`| frontend | 后端无校验、前端有真实引用 | ${summary.frontend} |`);
+  L.push(`| tooling | 仅门禁/CI 脚本引用 | ${summary.tooling} |`);
+  L.push(`| docs | 仅文档提及 | ${summary.docs} |`);
+  L.push(`| migration | 仅迁移/种子建码 | ${summary.migration} |`);
+  L.push(`| registry | 只出现在整表登记的码表里 | ${summary.registry} |`);
+  L.push(`| none | 以上都没有 | ${summary.none} |`);
+  L.push(`| **合计** | | **${summary.total}** |`, '');
+  if (registryFiles.length) {
+    L.push('整表登记文件（已从「使用」统计中剔除）：', '');
+    for (const r of registryFiles.sort((a, b) => b.codes - a.codes)) L.push(`- \`${r.file}\`（${r.codes} 个码）`);
+    L.push('');
+  }
+  L.push('**优先看两端**：`frontend` 与 `none`。');
+  L.push('- `frontend`：前端按码显隐按钮，后端却不校验 → 按钮藏了接口没拦，属真实越权面。');
+  L.push('- `none`：权威表里有码，仓库里没人读它 → 死码候选。', '');
+
+  const section = (title, key, note) => {
+    const list = buckets[key];
+    L.push(`## ${title}（${list.length} 条）`, '');
+    if (note) L.push(note, '');
+    if (!list.length) {
+      L.push('（无）', '');
+      return;
+    }
+    for (const [mod, items] of Object.entries(byModule(list))) {
+      L.push(`**${mod}**（${items.length}）`, '', '```');
+      for (const c of items) L.push(c);
+      L.push('```', '');
+    }
+  };
+
+  section('A. 仅前端引用、后端无校验', 'frontend', '建议：要么补后端 `require_permission`，要么确认它是纯展示开关并从权限表降级为前端开关常量。');
+  section('B. 无任何引用', 'none', '建议：确认功能是否已下线；确认后走前向迁移 DELETE，不手改库。');
+  section('C. 只出现在码表里', 'registry', '码表里有、没人用：随 A/B 一起处置，不建议单独批删。');
+  section('D. 仅迁移建码', 'migration', '建了没接线：下一步补后端校验，或确认废弃。');
+  section('E. 仅门禁脚本引用', 'tooling', '多为治理脚本自用（allowlist 示例码），一般不是业务权限。');
+  section('F. 仅文档提及', 'docs');
+
+  writeFileSync(MD_OUT, L.join('\n') + '\n');
+}
+
+console.log(JSON.stringify(summary, null, 2));

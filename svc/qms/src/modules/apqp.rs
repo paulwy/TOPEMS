@@ -94,7 +94,7 @@ pub async fn list_apqp_projects(
         }
         (None, None) => {
             sqlx::query_as::<_, ApqpProject>(
-                only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, project_no, project_name, product_id::TEXT, product_name, customer, description, status, current_phase, leader, team, start_date, target_date, actual_end_date, progress, risk_level, created_by, created_at, updated_at FROM qms.qa_apqp_projects ORDER BY created_at DESC LIMIT $1 OFFSET $2"#),
+                only_own_schema_query!("qms", r#"SELECT id::TEXT, tenant_id::TEXT, project_no, project_name, product_id::TEXT, product_name, customer, description, status, current_phase, leader, team, start_date, target_date, actual_end_date, progress, risk_level, created_by, created_at, updated_at FROM qms.qa_apqp_projects WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2"#),
             )
             .bind(page_size)
             .bind(offset)

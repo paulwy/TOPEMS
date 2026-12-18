@@ -242,7 +242,16 @@ pub async fn batch_upload_evidence(
     let mut errors = Vec::new();
 
     for evidence in &payload.evidence_list {
-        match sqlx::query_as::<_, EvidenceRecord>(only_own_schema_query!(
+        // 单条失败必须回滚到保存点，否则 PostgreSQL 事务会进入 aborted 状态，
+        // 后续取证项和最终提交都会失败，无法兑现“失败项不影响其余项”的批量语义。
+        if let Err(e) = sqlx::query("SAVEPOINT gis_evidence_item")
+            .execute(&mut scope)
+            .await
+        {
+            return ApiResponse::from(TopemsError::internal("创建取证同步保存点失败", e));
+        }
+
+        let insert_result = sqlx::query_as::<_, EvidenceRecord>(only_own_schema_query!(
             "gis",
             r#"
             INSERT INTO gis.evidence_records
@@ -267,9 +276,17 @@ pub async fn batch_upload_evidence(
         .bind(&evidence.description)
         .bind(&evidence.metadata)
         .fetch_one(&mut scope)
-        .await
-        {
+        .await;
+
+        match insert_result {
             Ok(record) => {
+                if let Err(e) = sqlx::query("RELEASE SAVEPOINT gis_evidence_item")
+                    .execute(&mut scope)
+                    .await
+                {
+                    return ApiResponse::from(TopemsError::internal("释放取证同步保存点失败", e));
+                }
+
                 results.push(SyncedEvidenceResult {
                     local_id: evidence.local_id.clone(),
                     server_id: record.id,
@@ -278,6 +295,26 @@ pub async fn batch_upload_evidence(
                 });
             }
             Err(e) => {
+                if let Err(rollback_err) = sqlx::query("ROLLBACK TO SAVEPOINT gis_evidence_item")
+                    .execute(&mut scope)
+                    .await
+                {
+                    return ApiResponse::from(TopemsError::internal(
+                        "回滚失败取证保存点失败",
+                        rollback_err,
+                    ));
+                }
+
+                if let Err(release_err) = sqlx::query("RELEASE SAVEPOINT gis_evidence_item")
+                    .execute(&mut scope)
+                    .await
+                {
+                    return ApiResponse::from(TopemsError::internal(
+                        "释放回滚后的取证保存点失败",
+                        release_err,
+                    ));
+                }
+
                 let error_msg = format!("取证 {} 同步失败: {}", evidence.local_id, e);
                 errors.push(error_msg.clone());
                 results.push(SyncedEvidenceResult {
