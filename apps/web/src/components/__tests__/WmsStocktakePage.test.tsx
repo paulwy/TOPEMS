@@ -183,6 +183,7 @@ vi.mock('@/api/wms/stocktake', () => ({
     complete: vi.fn().mockResolvedValue({ success: true }),
     cancel: vi.fn().mockResolvedValue({ success: true }),
     adjust: vi.fn().mockResolvedValue({ success: true }),
+    count: vi.fn().mockResolvedValue({ success: true, data: { message: '盘点计数完成' } }),
     listItems: vi.fn().mockResolvedValue({
       success: true,
       data: { items: [], total: 0, completed_count: 0, discrepancy_count: 0 },
@@ -212,7 +213,7 @@ const statics = {
     isLoading: false,
     error: null,
   },
-  items: { data: { items: [], total: 0 }, isLoading: false, error: null },
+  items: { data: { items: [], total: 0 }, isLoading: false, error: null, refetch: vi.fn() },
 };
 
 vi.mock('@tanstack/react-query', () => ({
@@ -255,7 +256,50 @@ describe('WmsStocktakePage（第208批：真实契约 + 状态动作闭环）', 
     vi.clearAllMocks();
     mockListPage.mockClear();
     mockInvalidate.mockClear();
+    statics.items.data = { items: [], total: 0 };
   });
+
+  const runningRow = {
+    ...mockRows[0],
+    id: 'st-9',
+    status: 'in_progress',
+    total_items: 2,
+  };
+  const runningItems = {
+    items: [
+      {
+        id: 'item-1',
+        stock_take_id: 'st-9',
+        material_code: 'MAT-01',
+        material_name: '螺母',
+        system_quantity: 10,
+        counted_quantity: null,
+        unit: '个',
+        status: 'pending',
+      },
+      {
+        id: 'item-2',
+        stock_take_id: 'st-9',
+        material_code: 'MAT-02',
+        material_name: '垫片',
+        system_quantity: 5,
+        counted_quantity: 5,
+        unit: '个',
+        status: 'completed',
+      },
+    ],
+    total: 2,
+    completed_count: 1,
+    discrepancy_count: 0,
+  };
+
+  const openDetail = async (row: Record<string, unknown>) => {
+    render(<WmsStocktakePage />);
+    await screen.findByTestId('list-page-template');
+    const actions = render(<>{columnOf('actions').render(row as never)}</>);
+    fireEvent.click(within(actions.container).getByText('wms.stocktake_page.action_detail'));
+    return screen.findByTestId('drawer');
+  };
 
   it('列表按后端 stock_takes 形状渲染（单号/仓库/项数/状态）', async () => {
     render(<WmsStocktakePage />);
@@ -303,7 +347,9 @@ describe('WmsStocktakePage（第208批：真实契约 + 状态动作闭环）', 
       const statsCalls = vi
         .mocked(stockTakeApi.list)
         .mock.calls.filter((c) => (c[0] as { page_size?: number })?.page_size === 1);
-      expect(statsCalls).toHaveLength(4);
+      // 断言「四个统计桶各自打到服务端」而非渲染次数：重渲染会重复触发 queryFn。
+      const buckets = new Set(statsCalls.map((c) => JSON.stringify(c[0])));
+      expect(buckets.size).toBe(4);
     });
   });
 
@@ -382,6 +428,57 @@ describe('WmsStocktakePage（第208批：真实契约 + 状态动作闭环）', 
     expect(
       within(completedActions.container).queryByText('wms.stocktake_page.action_delete')
     ).toBeNull();
+  });
+
+  it('进行中盘点可录入实盘数量，只提交改动行并刷新', async () => {
+    statics.items.data = runningItems;
+    const drawer = await openDetail(runningRow);
+
+    const input = within(drawer).getByTestId('input-count-item-1');
+    fireEvent.change(input, { target: { value: '8' } });
+    fireEvent.click(within(drawer).getByText('wms.stocktake_page.count_save'));
+
+    await waitFor(() => {
+      expect(stockTakeApi.count).toHaveBeenCalledWith('st-9', [
+        { item_id: 'item-1', counted_quantity: 8 },
+      ]);
+      expect(mockInvalidate).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('toast-container').textContent).toContain(
+        'wms.stocktake_page.count_saved'
+      );
+    });
+  });
+
+  it('计划中盘点不渲染实盘输入，提示先开始盘点', async () => {
+    statics.items.data = runningItems;
+    const drawer = await openDetail(mockRows[0]);
+
+    expect(within(drawer).queryByTestId('input-count-item-1')).toBeNull();
+    expect(within(drawer).getByText('wms.stocktake_page.count_hint_planned')).toBeInTheDocument();
+    expect(stockTakeApi.count).not.toHaveBeenCalled();
+  });
+
+  it('录入业务失败不报成功、不刷新', async () => {
+    statics.items.data = runningItems;
+    vi.mocked(stockTakeApi.count).mockResolvedValueOnce({
+      success: false,
+      message: '盘点单当前状态为 completed，只有进行中的盘点单可以录入实盘数量',
+    } as never);
+    const drawer = await openDetail(runningRow);
+
+    fireEvent.change(within(drawer).getByTestId('input-count-item-1'), {
+      target: { value: '3' },
+    });
+    fireEvent.click(within(drawer).getByText('wms.stocktake_page.count_save'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('toast-container').textContent).toContain(
+        'wms.stocktake_page.toast_action_error'
+      );
+    });
+    expect(mockInvalidate).not.toHaveBeenCalled();
   });
 
   it('仓库下拉来自真实仓库接口', async () => {

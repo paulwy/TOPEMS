@@ -1137,5 +1137,11 @@
   "wms.stocktake_page.confirm_complete_body": "Stock adjustments will be generated from variances. Complete \"{{no}}\"?",
   "wms.stocktake_page.confirm_adjust_title": "Adjust Stock",
   "wms.stocktake_page.confirm_adjust_body": "Stock quantities will be adjusted by counted variances and written to the movement ledger. Continue?",
-  "wms.stocktake_page.stat_planned": "Planned"
+  "wms.stocktake_page.stat_planned": "Planned",
+  "wms.stocktake_page.count_save": "Save Counted Qty",
+  "wms.stocktake_page.count_hint_planned": "Start the count before entering counted quantities",
+  "wms.stocktake_page.count_hint_readonly": "The count is closed; counted quantities are read-only",
+  "wms.stocktake_page.count_saved": "Counted quantities saved",
+  "wms.stocktake_page.count_none": "No changes to save",
+  "wms.stocktake_page.count_invalid": "Counted quantity must be a non-negative number"
 }

@@ -1069,5 +1069,11 @@
   "wms.stocktake_page.confirm_complete_body": "完成后将按差异生成库存调整，确定完成「{{no}}」？",
   "wms.stocktake_page.confirm_adjust_title": "调整库存",
   "wms.stocktake_page.confirm_adjust_body": "将按盘点差异调整库存数量并写入库存流水，确定执行？",
-  "wms.stocktake_page.stat_planned": "待开始"
+  "wms.stocktake_page.stat_planned": "待开始",
+  "wms.stocktake_page.count_save": "保存实盘数量",
+  "wms.stocktake_page.count_hint_planned": "请先开始盘点，再录入实盘数量",
+  "wms.stocktake_page.count_hint_readonly": "盘点已封账，实盘数量不可修改",
+  "wms.stocktake_page.count_saved": "实盘数量已保存",
+  "wms.stocktake_page.count_none": "没有需要保存的改动",
+  "wms.stocktake_page.count_invalid": "实盘数量必须为非负数字"
 }

@@ -66,6 +66,111 @@ fn stock_take_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
 /// 否则 sqlx 解码 `NUMERIC` 失败会被 `.ok()` 静默吞成 null。
 const STOCK_TAKE_SELECT_COLUMNS: &str = "id, warehouse_id, warehouse_name, location_id, location_code, location_name, stock_take_number, stock_take_type, status, planned_date, actual_date, total_items, counted_items, discrepancy_items, total_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_value::float8, accuracy_rate::float8, approval_status, adjustment_status, remarks, created_at, updated_at";
 
+/// 盘点统计的一次性计算口径（total/counted/discrepancy 明细计数 + 数量汇总 + 准确率）。
+///
+/// 录入实盘数量（count）与完成盘点（complete）都必须走这里：两处各写一份 SQL
+/// 曾造成「录入后列表进度不动、完成时才结算」的口径漂移。
+#[derive(Debug, Clone, Copy)]
+struct StockTakeStats {
+    total_items: i64,
+    counted_items: i64,
+    discrepancy_items: i64,
+    total_quantity: f64,
+    counted_quantity: f64,
+    discrepancy_quantity: f64,
+    accuracy_rate: f64,
+}
+
+async fn compute_stock_take_stats(
+    conn: &mut topems_shared_db::scope::ScopedTxn<'_>,
+    id: Uuid,
+    tenant: Uuid,
+) -> Result<StockTakeStats, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!("wms", r#"
+        SELECT
+            COUNT(*) as total_items,
+            COUNT(CASE WHEN counted_quantity IS NOT NULL THEN 1 END) as counted_items,
+            COUNT(CASE WHEN discrepancy_type != 'none' AND discrepancy_type IS NOT NULL THEN 1 END) as discrepancy_items,
+            SUM(system_quantity)::float8 as total_quantity,
+            SUM(counted_quantity)::float8 as counted_quantity,
+            SUM(CASE WHEN discrepancy_type IS NOT NULL THEN discrepancy_quantity ELSE 0 END)::float8 as discrepancy_quantity,
+            CASE
+                WHEN COUNT(*) > 0 THEN
+                    (COUNT(CASE WHEN counted_quantity IS NOT NULL THEN 1 END)::float8
+                        / COUNT(*)::float8) * 100
+                ELSE 0
+            END as accuracy_rate
+        FROM wms.stock_take_items
+        WHERE stock_take_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+        "#))
+    .bind(id)
+    .bind(tenant)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    let total_items: i64 = row.try_get("total_items")?;
+    let counted_items: i64 = row.try_get("counted_items")?;
+    let discrepancy_items: i64 = row.try_get("discrepancy_items")?;
+    let total_quantity = row
+        .try_get::<Option<f64>, _>("total_quantity")?
+        .unwrap_or(0.0);
+    let counted_quantity = row
+        .try_get::<Option<f64>, _>("counted_quantity")?
+        .unwrap_or(0.0);
+    let discrepancy_quantity = row
+        .try_get::<Option<f64>, _>("discrepancy_quantity")?
+        .unwrap_or(0.0);
+    let accuracy_rate: f64 = row.try_get("accuracy_rate")?;
+
+    Ok(StockTakeStats {
+        total_items,
+        counted_items,
+        discrepancy_items,
+        total_quantity,
+        counted_quantity,
+        discrepancy_quantity,
+        accuracy_rate,
+    })
+}
+
+/// 把统计写回盘点单（不动状态）：录入实盘数量后列表与详情立即反映真实进度。
+async fn store_stock_take_stats(
+    conn: &mut topems_shared_db::scope::ScopedTxn<'_>,
+    id: Uuid,
+    tenant: Uuid,
+    stats: StockTakeStats,
+    now: DateTime<Utc>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(only_own_schema_query!(
+        "wms",
+        r#"
+        UPDATE wms.stock_takes SET
+            total_items = $1,
+            counted_items = $2,
+            discrepancy_items = $3,
+            total_quantity = $4,
+            counted_quantity = $5,
+            discrepancy_quantity = $6,
+            accuracy_rate = $7,
+            updated_at = $8
+        WHERE id = $9 AND tenant_id = $10 AND deleted_at IS NULL
+        "#
+    ))
+    .bind(stats.total_items)
+    .bind(stats.counted_items)
+    .bind(stats.discrepancy_items)
+    .bind(stats.total_quantity)
+    .bind(stats.counted_quantity)
+    .bind(stats.discrepancy_quantity)
+    .bind(stats.accuracy_rate)
+    .bind(now)
+    .bind(id)
+    .bind(tenant)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 fn stock_take_item_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
@@ -1405,6 +1510,43 @@ pub async fn count_stock_take(
         return ApiResponse::server_error("开启事务失败");
     }
 
+    // 只有进行中的盘点单可以录入实盘数量：planned 尚未开始（明细未生成），
+    // completed/cancelled 已封账——任何一侧写入都会污染统计或改写已结算结果。
+    let take_status = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "wms",
+        "SELECT status FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await;
+    let take_status = match take_status {
+        Ok(Some(raw)) => raw,
+        Ok(None) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::not_found("盘点单不存在");
+        }
+        Err(e) => {
+            tracing::error!("查询盘点单状态失败: {}", e);
+            let _ = scope.rollback().await;
+            return ApiResponse::server_error("盘点计数失败");
+        }
+    };
+    match StockTakeStatus::from_db_str(&take_status) {
+        Ok(StockTakeStatus::InProgress) => {}
+        Ok(other) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::conflict(&format!(
+                "盘点单当前状态为 {}，只有进行中的盘点单可以录入实盘数量",
+                other.as_db_str()
+            ));
+        }
+        Err(msg) => {
+            let _ = scope.rollback().await;
+            return ApiResponse::conflict(&msg);
+        }
+    }
+
     let count_from_statuses: Vec<String> = StockTakeItemStatus::count_from()
         .iter()
         .map(|value| (*value).to_string())
@@ -1495,6 +1637,22 @@ pub async fn count_stock_take(
                 let _ = scope.rollback().await;
                 return ApiResponse::server_error("盘点计数失败");
             }
+        }
+    }
+
+    // 录入即结算统计：列表进度/差异项立即反映真实数据（与完成盘点共用同一口径）。
+    match compute_stock_take_stats(&mut scope, id, tenant).await {
+        Ok(stats) => {
+            if let Err(e) = store_stock_take_stats(&mut scope, id, tenant, stats, now).await {
+                tracing::error!("写回盘点统计失败: {}", e);
+                let _ = scope.rollback().await;
+                return ApiResponse::server_error("盘点计数失败");
+            }
+        }
+        Err(e) => {
+            tracing::error!("统计盘点明细失败: {}", e);
+            let _ = scope.rollback().await;
+            return ApiResponse::server_error("盘点计数失败");
         }
     }
 
@@ -1945,80 +2103,13 @@ pub async fn complete_stock_take(
         return ApiResponse::server_error("开启事务失败");
     }
 
-    let stats_result = sqlx::query(
-        only_own_schema_query!("wms", r#"
-        SELECT 
-            COUNT(*) as total_items,
-            COUNT(CASE WHEN counted_quantity IS NOT NULL THEN 1 END) as counted_items,
-            COUNT(CASE WHEN discrepancy_type != 'none' AND discrepancy_type IS NOT NULL THEN 1 END) as discrepancy_items,
-            SUM(system_quantity)::float8 as total_quantity,
-            SUM(counted_quantity)::float8 as counted_quantity,
-            SUM(CASE WHEN discrepancy_type IS NOT NULL THEN discrepancy_quantity ELSE 0 END)::float8 as discrepancy_quantity
-        FROM wms.stock_take_items
-        WHERE stock_take_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
-        "#),
-    )
-    .bind(id)
-    .bind(tenant)
-    .fetch_one(&mut scope)
-    .await;
-
-    let (total_items, counted_items, discrepancy_items, total_qty, counted_qty, discrepancy_qty) =
-        match stats_result {
-            Ok(r) => {
-                let total_items = match r.try_get::<i64, _>("total_items") {
-                    Ok(v) => v,
-                    Err(e) => {
-                        tracing::error!("读取盘点统计失败: {}", e);
-                        let _ = scope.rollback().await;
-                        return ApiResponse::server_error("完成盘点失败");
-                    }
-                };
-                let counted_items = match r.try_get::<i64, _>("counted_items") {
-                    Ok(v) => v,
-                    Err(e) => {
-                        tracing::error!("读取盘点统计失败: {}", e);
-                        let _ = scope.rollback().await;
-                        return ApiResponse::server_error("完成盘点失败");
-                    }
-                };
-                let discrepancy_items = match r.try_get::<i64, _>("discrepancy_items") {
-                    Ok(v) => v,
-                    Err(e) => {
-                        tracing::error!("读取盘点统计失败: {}", e);
-                        let _ = scope.rollback().await;
-                        return ApiResponse::server_error("完成盘点失败");
-                    }
-                };
-                (
-                    total_items,
-                    counted_items,
-                    discrepancy_items,
-                    r.try_get::<Option<f64>, _>("total_quantity")
-                        .ok()
-                        .flatten()
-                        .unwrap_or(0.0),
-                    r.try_get::<Option<f64>, _>("counted_quantity")
-                        .ok()
-                        .flatten()
-                        .unwrap_or(0.0),
-                    r.try_get::<Option<f64>, _>("discrepancy_quantity")
-                        .ok()
-                        .flatten()
-                        .unwrap_or(0.0),
-                )
-            }
-            Err(e) => {
-                tracing::error!("统计盘点明细失败: {}", e);
-                let _ = scope.rollback().await;
-                return ApiResponse::server_error("完成盘点失败");
-            }
-        };
-
-    let accuracy_rate = if total_items > 0 {
-        (counted_items as f64 / total_items as f64) * 100.0
-    } else {
-        0.0
+    let stats = match compute_stock_take_stats(&mut scope, id, tenant).await {
+        Ok(stats) => stats,
+        Err(e) => {
+            tracing::error!("统计盘点明细失败: {}", e);
+            let _ = scope.rollback().await;
+            return ApiResponse::server_error("完成盘点失败");
+        }
     };
 
     let updated = sqlx::query(only_own_schema_query!(
@@ -2044,13 +2135,13 @@ pub async fn complete_stock_take(
         "#
     ))
     .bind(StockTakeStatus::Completed.as_db_str())
-    .bind(total_items)
-    .bind(counted_items)
-    .bind(discrepancy_items)
-    .bind(total_qty)
-    .bind(counted_qty)
-    .bind(discrepancy_qty)
-    .bind(accuracy_rate)
+    .bind(stats.total_items)
+    .bind(stats.counted_items)
+    .bind(stats.discrepancy_items)
+    .bind(stats.total_quantity)
+    .bind(stats.counted_quantity)
+    .bind(stats.discrepancy_quantity)
+    .bind(stats.accuracy_rate)
     .bind(now)
     .bind(id)
     .bind(tenant)

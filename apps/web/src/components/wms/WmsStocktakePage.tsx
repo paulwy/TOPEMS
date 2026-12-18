@@ -91,6 +91,7 @@ const WmsStocktakePage: React.FC = () => {
   const [pageSize, setPageSize] = useState(20);
 
   const [detailTarget, setDetailTarget] = useState<StockTake | null>(null);
+  const detailEditable = detailTarget?.status === 'in_progress';
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<StockTake | null>(null);
   const [form, setForm] = useState<FormState>({
@@ -100,6 +101,7 @@ const WmsStocktakePage: React.FC = () => {
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: ActionKind; row: StockTake } | null>(null);
+  const [countDrafts, setCountDrafts] = useState<Record<string, string>>({});
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastSeq = useRef(0);
 
@@ -196,6 +198,18 @@ const WmsStocktakePage: React.FC = () => {
     enabled: !!detailTarget,
   });
 
+  const detailItems = itemsQuery.data?.items;
+  useEffect(() => {
+    const next: Record<string, string> = {};
+    for (const item of detailItems ?? []) {
+      next[item.id] =
+        item.counted_quantity === undefined || item.counted_quantity === null
+          ? ''
+          : String(item.counted_quantity);
+    }
+    setCountDrafts(next);
+  }, [detailItems]);
+
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: QUERY_KEY });
   };
@@ -233,6 +247,36 @@ const WmsStocktakePage: React.FC = () => {
             ? 'wms.stocktake_page.toast_update_success'
             : 'wms.stocktake_page.toast_create_success'
         )
+      );
+    },
+    onError: (e) => failToast(e, t('wms.stocktake_page.toast_action_error')),
+  });
+
+  const countMutation = useMutation({
+    mutationFn: async (target: StockTake) => {
+      const changed = (detailItems ?? [])
+        .map((item) => {
+          const raw = countDrafts[item.id];
+          if (raw === undefined || raw === '') return null;
+          const value = Number(raw);
+          if (!Number.isFinite(value) || value < 0) {
+            throw new Error(t('wms.stocktake_page.count_invalid'));
+          }
+          const previous = item.counted_quantity ?? null;
+          if (previous !== null && Math.abs(previous - value) < 1e-9) return null;
+          return { item_id: item.id, counted_quantity: value };
+        })
+        .filter((row): row is { item_id: string; counted_quantity: number } => row !== null);
+      if (changed.length === 0) return { saved: 0 };
+      ensureSuccess(await stockTakeApi.count(target.id, changed));
+      return { saved: changed.length };
+    },
+    onSuccess: (result) => {
+      invalidateAll();
+      itemsQuery.refetch();
+      pushToast(
+        result.saved > 0 ? 'success' : 'info',
+        t(result.saved > 0 ? 'wms.stocktake_page.count_saved' : 'wms.stocktake_page.count_none')
       );
     },
     onError: (e) => failToast(e, t('wms.stocktake_page.toast_action_error')),
@@ -792,7 +836,12 @@ const WmsStocktakePage: React.FC = () => {
                     </thead>
                     <tbody>
                       {(itemsQuery.data?.items ?? []).map((item: StockTakeItem) => {
-                        const variance = item.discrepancy_quantity ?? null;
+                        const draft = countDrafts[item.id] ?? '';
+                        const draftValue = draft.trim() === '' ? null : Number(draft);
+                        const variance =
+                          draftValue !== null && Number.isFinite(draftValue)
+                            ? draftValue - item.system_quantity
+                            : (item.discrepancy_quantity ?? null);
                         return (
                           <tr
                             key={item.id}
@@ -808,8 +857,30 @@ const WmsStocktakePage: React.FC = () => {
                             <td style={{ padding: 'var(--space-2)', textAlign: 'right' }}>
                               {item.system_quantity}
                             </td>
-                            <td style={{ padding: 'var(--space-2)', textAlign: 'right' }}>
-                              {item.counted_quantity ?? '-'}
+                            <td
+                              style={{
+                                padding: 'var(--space-2)',
+                                textAlign: 'right',
+                                minWidth: 120,
+                              }}
+                            >
+                              {detailEditable ? (
+                                <Input
+                                  id={`count-${item.id}`}
+                                  type='number'
+                                  min={0}
+                                  value={draft}
+                                  placeholder='-'
+                                  onChange={(e) =>
+                                    setCountDrafts((prev) => ({
+                                      ...prev,
+                                      [item.id]: e.target.value,
+                                    }))
+                                  }
+                                />
+                              ) : (
+                                (item.counted_quantity ?? '-')
+                              )}
                             </td>
                             <td
                               style={{
@@ -836,6 +907,35 @@ const WmsStocktakePage: React.FC = () => {
                       })}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {detailTarget.status === 'in_progress' ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    marginTop: 'var(--space-3)',
+                  }}
+                >
+                  <Button
+                    variant='primary'
+                    loading={countMutation.isPending}
+                    onClick={() => countMutation.mutate(detailTarget)}
+                  >
+                    {t('wms.stocktake_page.count_save')}
+                  </Button>
+                </div>
+              ) : (
+                <div
+                  style={{
+                    marginTop: 'var(--space-2)',
+                    fontSize: 'var(--text-xs)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {detailTarget.status === 'planned'
+                    ? t('wms.stocktake_page.count_hint_planned')
+                    : t('wms.stocktake_page.count_hint_readonly')}
                 </div>
               )}
             </Card>
