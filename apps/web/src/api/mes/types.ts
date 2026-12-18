@@ -753,22 +753,32 @@ export interface EquipmentEfficiencyAnalysis {
   }>;
 }
 
+/**
+ * 在制品。字段与后端 `WipResponse` 逐项对齐：
+ * 后端返回 `wip_no / order_no / current_process_* / current_work_station_* / start_time /
+ * last_transfer_time / notes`，此前前端写的是 `order_number / process_name /
+ * work_station_name / inbound_time / outbound_time / remarks`，列表里工序、工位、
+ * 订单号三列一直是空，备注也读不到。
+ */
 export interface Wip {
   id: string;
-  order_id: string;
-  order_number?: string;
-  process_id?: string;
-  process_name?: string;
-  work_station_id?: string;
-  work_station_name?: string;
+  wip_no: string;
+  order_id?: string;
+  order_no?: string;
+  product_id?: string;
+  product_name?: string;
+  product_code?: string;
   quantity: number;
-  unit?: string;
-  batch_no?: string;
+  current_process_id?: string;
+  current_process_name?: string;
+  current_work_station_id?: string;
+  current_work_station_name?: string;
   status: string;
-  inbound_time?: string;
-  outbound_time?: string;
+  batch_no?: string;
+  start_time?: string;
+  last_transfer_time?: string;
   operator?: string;
-  remarks?: string;
+  notes?: string;
   created_at: string;
   updated_at: string;
 }
@@ -781,46 +791,53 @@ export interface CreateWipRequest {
   unit?: string;
   batch_no?: string;
   operator?: string;
-  remarks?: string;
+  notes?: string;
 }
 
+/** 后端 `UpdateWipRequest` 只接受这四个字段，其余列不可改 */
 export interface UpdateWipRequest {
   quantity?: number;
   status?: string;
-  inbound_time?: string;
-  outbound_time?: string;
-  operator?: string;
-  remarks?: string;
+  batch_no?: string;
+  notes?: string;
 }
 
+/** 与后端 `WipTransferResponse` 对齐（后端无 unit/status/created_at） */
 export interface WipTransfer {
   id: string;
   transfer_no: string;
   wip_id: string;
-  from_work_station_id?: string;
-  from_work_station_name?: string;
-  to_work_station_id?: string;
-  to_work_station_name?: string;
   from_process_id?: string;
   from_process_name?: string;
+  from_work_station_id?: string;
+  from_work_station_name?: string;
   to_process_id?: string;
   to_process_name?: string;
+  to_work_station_id?: string;
+  to_work_station_name?: string;
   quantity: number;
-  unit?: string;
-  operator: string;
   transfer_time: string;
-  status: string;
-  remarks?: string;
-  created_at: string;
+  operator?: string;
+  transfer_type: string;
+  notes?: string;
 }
 
+/**
+ * 与后端 `CreateWipTransferRequest` 对齐。
+ * - 目标工序/工位至少填一个，且不能与当前位置完全相同；
+ * - `quantity` 必须等于 WIP 当前数量（整批转移），拆批请先拆分 WIP；
+ * - `from_*` 传入即做乐观并发校验（不一致返回 409）。
+ */
 export interface TransferWipRequest {
   wip_id: string;
-  to_work_station_id?: string;
+  from_process_id?: string;
+  from_work_station_id?: string;
   to_process_id?: string;
+  to_work_station_id?: string;
   quantity: number;
-  operator: string;
-  remarks?: string;
+  transfer_type?: string;
+  operator?: string;
+  notes?: string;
 }
 
 export interface WipStatistics {
