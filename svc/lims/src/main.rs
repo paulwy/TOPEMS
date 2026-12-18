@@ -345,7 +345,7 @@ async fn main() -> anyhow::Result<()> {
             "/lims/instruments/{id}/calibration",
             post(modules::instrument::calibrate),
         )
-        // /calibration-records、/calibration-schedules、/calibrations/overdue 已收敛到
+        // /calibration-schedules、/calibrations/overdue 已收敛到
         // modules::instrument::create_routes()（单体 embed 也走同一份），此处不再重复注册，
         // 否则 axum 同路径重复注册会在启动期 panic。
         // Reagent

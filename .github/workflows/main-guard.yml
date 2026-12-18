@@ -1,14 +1,24 @@
 name: Main Guard
 
 # ────────────────────────────────────────────────────────────────────────────
-# 目的：push 到 main 后 CI 红灯不再「静默沉底」，自动开一条 Issue。
+# 目的：push 到 main 后 CI 红灯不再「静默沉底」，自动开一条 Issue；
+#       同一 sha 或其后续轮次转绿后，自动把这条 Issue 关掉并留下判据。
 #
 # 背景（2026-12-04）：i18n 结构门禁的「同值冗余」被三次回滚式提交重新引入
 # （181a691f0d / 83d553f8c2 / c8cf6f9e49），每次都因为「--no-verify + 直推 main」
 # 绕过本地钩子，而 CI 虽然红了却没人看见。本 workflow 只做可见性：不阻断 push，
 # 但让每一次 main 红灯都留下一条可追溯的 Issue。
 #
-# 触发：CI 在 main 上完成且 conclusion=failure
+# 背景（2026-12-13 审计）：一天内积压 41 条红灯单，其中 34 条在开单后就已恢复
+# （重跑通过 / 后继提交转绿 / 失败 job 被合并改名），却没有任何自动关闭路径，
+# 于是「红灯单洪水」本身变成了噪声源。本版补三种判定：
+#   - 开单：仅当本轮存在**真实失败 job**。全部 cancelled / skipped 的轮次不开单
+#     （cancelled 是「被新 push 顶掉」，不是门禁结论）。
+#   - 开单：同一 run 已有更新的 attempt 时不据旧 attempt 开单，避免重跑转绿后仍留单。
+#   - 关单：某轮 success 后，凡是「本单列出的失败 job 在这一轮全部 success」的开放单
+#     一律关闭并写入证据；job 在本轮 skipped / 改名消失的不算证据，保持开放。
+#
+# 触发：CI 在 main 上完成（failure 开单 / success 关单 / cancelled 不判定）
 # 去重：同一 commit 只开一条（标题 = sha 前缀）
 # 权限：仅本 workflow 开放 issues: write + actions: read
 # ────────────────────────────────────────────────────────────────────────────
@@ -28,10 +38,9 @@ env:
   # 网络：git 传输由宿主侧 shim 负责（局域网只读镜像 → 代理兜底），workflow 不再注入镜像地址。
 
 jobs:
-  open-issue:
-    name: Open issue when main is red
+  guard:
+    name: Open / close issue on main CI result
     if: >-
-      github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.head_branch == 'main'
     # 故意留 hosted：它监控的就是自托管池上的红灯，自身不能依赖该池可用——
     # 池一挂，连「开一条 Issue」这一步都起不来，红灯就又沉底了。
@@ -40,7 +49,7 @@ jobs:
       issues: write
       actions: read
     steps:
-      - name: Create failure issue (dedup by commit)
+      - name: Guard（failure 开单 / success 关单）
         uses: actions/github-script@v7
         with:
           script: |
@@ -50,55 +59,162 @@ jobs:
             const sha = run.head_sha || '';
             const sha8 = sha.slice(0, 8);
             const title = `[CI main 红灯] ${sha8} 门禁未通过`;
+            const PREFIX = '[CI main 红灯] ';
 
-            const { data: open } = await github.rest.issues.listForRepo({
-              owner, repo, state: 'open', per_page: 100,
-            });
-            if (open.some((i) => i.title === title)) {
-              console.log(`Issue already open for ${sha8}, skip.`);
+            // cancelled 是「被新 push / 新 attempt 顶掉」，不是门禁结论
+            if (run.conclusion === 'cancelled') {
+              console.log(`run ${run.id} cancelled，不判定`);
               return;
             }
 
-            let failedJobs = [];
-            try {
-              const { data } = await github.rest.actions.listJobsForWorkflowRun({
-                owner, repo, run_id: run.id, per_page: 100,
+            const listJobs = async (runId) => {
+              try {
+                const { data } = await github.rest.actions.listJobsForWorkflowRun({
+                  owner, repo, run_id: runId, per_page: 100,
+                });
+                return data.jobs;
+              } catch (e) {
+                console.log(`listJobsForWorkflowRun(${runId}) failed: ${e.message}`);
+                return [];
+              }
+            };
+
+            const jobs = await listJobs(run.id);
+            const failed = jobs.filter((j) => j.conclusion === 'failure').map((j) => j.name);
+            const conclusionByName = new Map(jobs.map((j) => [j.name, j.conclusion]));
+
+            // 本单正文里的失败 job 清单（只取「失败 job」段落，避免误读「常见回归」示例行）
+            const failedJobsFromBody = (body) => {
+              const lines = String(body || '').split('\n');
+              const start = lines.findIndex((l) => l.includes('**失败 job'));
+              if (start < 0) return [];
+              const out = [];
+              for (const line of lines.slice(start + 1)) {
+                if (line.startsWith('**')) break;
+                const m = line.match(/^- `(.+)`$/);
+                if (m) out.push(m[1]);
+              }
+              return out;
+            };
+
+            const openIssues = async () => {
+              const { data } = await github.rest.issues.listForRepo({
+                owner, repo, state: 'open', per_page: 100,
               });
-              failedJobs = data.jobs
-                .filter((j) => j.conclusion === 'failure')
-                .map((j) => j.name);
-            } catch (e) {
-              console.log(`listJobsForWorkflowRun failed: ${e.message}`);
+              return data.filter((i) => !i.pull_request && i.title.startsWith(PREFIX));
+            };
+
+            if (run.conclusion === 'failure') {
+              if (!failed.length) {
+                console.log('本轮无真实失败 job（全部 cancelled / skipped），不开单');
+                return;
+              }
+
+              // 同一 run 已有更新的 attempt：等那个 attempt 的结论，不据旧 attempt 开单
+              const { data: latest } = await github.rest.actions.getWorkflowRun({
+                owner, repo, run_id: run.id,
+              });
+              if ((latest.run_attempt || 1) > (run.run_attempt || 1)) {
+                console.log(`run ${run.id} 已有 attempt ${latest.run_attempt}，跳过 attempt ${run.run_attempt}`);
+                return;
+              }
+
+              const subject = run.head_commit && run.head_commit.message
+                ? run.head_commit.message.split('\n')[0]
+                : '(未取到提交标题)';
+
+              const body = [
+                '## main 门禁红灯',
+                '',
+                `**提交：** \`${sha.slice(0, 12)}\` — ${subject}`,
+                `**Run：** ${run.html_url}`,
+                '',
+                '**失败 job：**',
+                ...failed.map((n) => `- \`${n}\``),
+                '',
+                '**本地复现：**',
+                '```bash',
+                'bash scripts/dev/run-local-gates.sh --fast',
+                '```',
+                '',
+                '**常见的「钩子被绕过」类回归：**',
+                '- i18n 同值冗余（en 侧扁平键 + 嵌套键双份）：`node scripts/ci/check-i18n.cjs --mode=quality --strict`',
+                '- 可空列 × 非 Option：`node scripts/ci/check-nullable-mapping.mjs --gate`',
+                '',
+                '> 本 Issue 由 Main Guard 自动创建（push 到 main 且 CI 失败时触发）。',
+                '> 后续任一轮 main CI 若把这些失败 job 全部跑绿，Main Guard 会自动关闭本单并附判据；',
+                '> 若只是被新提交顶掉（cancelled）或对应 job 改名为 skipped，本单保持开放，需人工裁决。',
+              ].join('\n');
+
+              const { data: all } = await github.rest.issues.listForRepo({
+                owner, repo, state: 'all', per_page: 100,
+              });
+              const existing = all.find((i) => !i.pull_request && i.title === title);
+
+              if (existing && existing.state === 'open') {
+                console.log(`Issue #${existing.number} already open for ${sha8}, skip.`);
+                return;
+              }
+              if (existing) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: existing.number,
+                  body: `该 sha 在 run [${run.id}](${run.html_url})（attempt ${run.run_attempt || 1}）再次失败，重开本单。`,
+                });
+                await github.rest.issues.update({
+                  owner, repo, issue_number: existing.number, state: 'open',
+                });
+                console.log(`Reopened issue #${existing.number} for ${sha8}`);
+                return;
+              }
+
+              const { data: issue } = await github.rest.issues.create({ owner, repo, title, body });
+              console.log(`Created issue #${issue.number} for ${sha8}`);
+              return;
             }
 
-            const subject = run.head_commit && run.head_commit.message
-              ? run.head_commit.message.split('\n')[0]
-              : '(未取到提交标题)';
+            // conclusion === 'success'：把「失败 job 已在后续轮次全部跑绿」的开放单关掉
+            const open = await openIssues();
+            if (!open.length) {
+              console.log('无开放的红灯单，跳过');
+              return;
+            }
 
-            const body = [
-              '## main 门禁红灯',
-              '',
-              `**提交：** \`${sha.slice(0, 12)}\` — ${subject}`,
-              `**Run：** ${run.html_url}`,
-              '',
-              '**失败 job：**',
-              ...(failedJobs.length
-                ? failedJobs.map((n) => `- \`${n}\``)
-                : ['- （job 列表获取失败，请看 Run 页）']),
-              '',
-              '**本地复现：**',
-              '```bash',
-              'bash scripts/dev/run-local-gates.sh --fast',
-              '```',
-              '',
-              '**常见的「钩子被绕过」类回归：**',
-              '- i18n 同值冗余（en 侧扁平键 + 嵌套键双份）：`node scripts/ci/check-i18n.cjs --mode=quality --strict`',
-              '- 可空列 × 非 Option：`node scripts/ci/check-nullable-mapping.mjs --gate`',
-              '',
-              '> 本 Issue 由 Main Guard 自动创建（push 到 main 且 CI 失败时触发），修复后请关闭。',
-            ].join('\n');
+            for (const issue of open) {
+              const issueSha8 = issue.title.slice(PREFIX.length).split(' ')[0];
+              const issueFailed = failedJobsFromBody(issue.body);
 
-            const { data: issue } = await github.rest.issues.create({
-              owner, repo, title, body,
-            });
-            console.log(`Created issue #${issue.number} for ${sha8}`);
+              if (issueSha8 === sha8) {
+                await github.rest.issues.createComment({
+                  owner, repo, issue_number: issue.number,
+                  body: `同一提交在 run [${run.id}](${run.html_url})（attempt ${run.run_attempt || 1}）已全绿，自动关闭。`,
+                });
+                await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                console.log(`Closed #${issue.number}（同 sha 转绿）`);
+                continue;
+              }
+
+              if (!issueFailed.length) {
+                console.log(`#${issue.number} 正文无可解析的失败 job，保持开放`);
+                continue;
+              }
+
+              const missing = issueFailed.filter((n) => conclusionByName.get(n) !== 'success');
+              if (missing.length) {
+                console.log(`#${issue.number} 仍有 job 未在本轮跑绿：${missing.join(' / ')}`);
+                continue;
+              }
+
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number,
+                body: [
+                  `后续 main 轮次 run [${run.id}](${run.html_url})（\`${sha8}\`）已把这 ${issueFailed.length} 个失败 job 全部跑绿，自动关闭。`,
+                  '',
+                  '**本轮判定依据（job → conclusion）**：',
+                  ...issueFailed.map((n) => `- \`${n}\` → success`),
+                  '',
+                  '> 若其中某个 job 只是改名为 skipped，不会被记成绿；这种情况本单不会自动关闭。',
+                ].join('\n'),
+              });
+              await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+              console.log(`Closed #${issue.number}（${issueFailed.length} 个 job 已转绿）`);
+            }

@@ -370,6 +370,11 @@ pub async fn update_phase(
         Ok(phase) => {
             if let Some(target) = payload.status {
                 if phase.status != target.as_db_str() {
+                    // 状态流转被 UPDATE 里的 CASE 拒绝（行未变更，但 RETURNING 已拿到行）：
+                    // 先显式回滚再返回 4xx，避免「写入后返回非 2xx」把这次更新静默丢掉。
+                    if let Some(t) = guard.take() {
+                        let _ = t.rollback().await;
+                    }
                     return ApiResponse::bad_request("非法的阶段状态流转：已完成不可回退或跳变");
                 }
             }

@@ -622,6 +622,15 @@ pre-commit:
       tags: ci config
       run: python3 scripts/ci/check-node-version-pin.py
 
+    # [Gate B64] 整文件被 base64 覆盖（2026-12-14 PR #1725：lefthook.yml 被写成单行
+    # base64 → 本地钩子全失效、Gate ST 必红；内容对、形态坏，肉眼极难发现）
+    base64-payload:
+      tags: hygiene ci
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM || true)
+        [ -z "$STAGED" ] && exit 0
+        python3 scripts/ci/check-base64-payload.py $STAGED
+
     # [Gate PASSWD] 硬编码管理员/默认口令常量扫描（代码/配置，测试夹具与文档除外）
     hardcoded-passwords:
       tags: security secrets
@@ -972,6 +981,17 @@ pre-commit:
       tags: ci rust
       glob: '{scripts/**/*.sh,scripts/**/*.py,scripts/**/*.cjs,scripts/**/*.mjs,lefthook.yml,.github/workflows/*.yml}'
       run: python3 scripts/ci/check-cargo-pkg-names.py
+
+    # [Gate NBLOCK] continue-on-error 只能用来「跑完全部子门禁再统一判定」，不能用来把红变绿。
+    # 判据：非阻断步骤必须有 id 且被同 job 的汇总步骤引用（steps.<id>.outcome）；
+    # 汇总步骤必须 if: always()，否则前置跳过时汇总自身也被跳过；确实要放行的写
+    # `# nonblocking-ok: <理由>`，理由为空同样判红。
+    # 现状：28 处开关里 27 处接在同一条汇总判定上，唯一真放行的是 sqlx-cache（dry-run 咨询）。
+    # 这条守的是「未来新加开关却忘记接汇总」——那一刻才开始静默吞红。
+    nonblocking-aggregation:
+      tags: ci gates
+      glob: '{lefthook.yml,.github/workflows/*.yml,scripts/ci/check-nonblocking-aggregation.mjs}'
+      run: node scripts/ci/check-nonblocking-aggregation.mjs
 
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争
