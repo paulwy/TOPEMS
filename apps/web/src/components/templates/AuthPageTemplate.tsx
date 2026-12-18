@@ -21,7 +21,7 @@ export interface AuthPageTemplateProps {
   children: React.ReactNode;
   /**
    * 背景渐变或纯色；默认使用紫粉渐变（与 LoginPage 保持一致）。
-   * 传入纯色值（如 'grey.100'）可实现纯色背景。
+   * 传入纯色值（如 'var(--surface-2)'）可实现纯色背景。
    */
   backgroundGradient?: string;
   /** 内容区最大宽度；默认 420px */
