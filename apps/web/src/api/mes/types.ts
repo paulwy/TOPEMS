@@ -159,6 +159,9 @@ export interface UpdateProductionProcessRequest {
 export interface WorkStation {
   id: string;
   name: string;
+  /** 工位编码：后端 `WorkStationResponse.station_no` 的真实字段名 */
+  station_no?: string;
+  /** @deprecated 后端不返回 code；读编码请用 station_no（保留仅为兼容旧调用方） */
   code?: string;
   location?: string;
   capacity?: number;
@@ -925,28 +928,47 @@ export interface WorkOrder {
   updated_at: string;
 }
 
+/**
+ * 创建工单入参：与 `svc/mes/src/modules/work_order.rs::CreateWorkOrderRequest`
+ * 逐字段一致（2026-12-18 对齐；此前这里按已废弃的 models 副本写成
+ * `order_id + quantity`，真实 handler 要 `work_order_no + planned_quantity`，
+ * 按旧类型提交必 400）。
+ */
 export interface CreateWorkOrderRequest {
-  order_id: string;
-  process_id?: string;
+  /** 工单号，租户内唯一 */
+  work_order_no: string;
+  /** 上游生产订单 id（可空，不是必填外键） */
+  order_id?: string;
+  order_no?: string;
+  product_code: string;
+  product_name: string;
   work_station_id?: string;
+  process_id?: string;
+  planned_quantity: number;
+  plan_start_date?: string;
+  plan_end_date?: string;
   team_id?: string;
-  quantity: number;
-  planned_start_time?: string;
-  planned_end_time?: string;
+  operator?: string;
+  /** 整数字符串：0=常规 1=高 2=低 */
   priority?: string;
   remark?: string;
 }
 
 export interface UpdateWorkOrderRequest {
+  work_order_no?: string;
+  order_id?: string;
+  order_no?: string;
+  product_code?: string;
+  product_name?: string;
   work_station_id?: string;
+  process_id?: string;
+  planned_quantity?: number;
+  completed_quantity?: number;
+  plan_start_date?: string;
+  plan_end_date?: string;
   team_id?: string;
-  quantity?: number;
-  planned_start_time?: string;
-  planned_end_time?: string;
-  actual_start_time?: string;
-  actual_end_time?: string;
+  operator?: string;
   priority?: string;
-  status?: string;
   remark?: string;
 }
 
