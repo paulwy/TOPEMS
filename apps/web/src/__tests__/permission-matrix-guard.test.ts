@@ -26,7 +26,7 @@ import path from 'node:path';
 // Note: apps/web vitest runs with process.cwd() = apps/web/.
 const _cjsAbs = path.resolve(process.cwd(), '../../scripts/ci/perm-matrix-toolkit.cjs');
 const _require = createRequire(`file://${_cjsAbs}`);
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-var-requires -- 测试内直接 require 断言模块导出，不引入 ESM 互操作
 const { runScan } = _require(_cjsAbs);
 
 // Baseline thresholds (from rN-perm-matrix-baseline.json)

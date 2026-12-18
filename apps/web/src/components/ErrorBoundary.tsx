@@ -251,7 +251,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     if (hasSentry()) {
       (
         window as unknown as {
-          // eslint-disable-next-line @typescript-eslint/naming-convention
+          // eslint-disable-next-line @typescript-eslint/naming-convention -- Sentry 挂在 window 上的全局名固定为 PascalCase
           Sentry: { captureException: (error: Error, options?: Record<string, unknown>) => void };
         }
       ).Sentry.captureException(error, {

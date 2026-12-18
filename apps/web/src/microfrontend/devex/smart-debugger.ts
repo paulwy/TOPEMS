@@ -259,9 +259,9 @@ export class SmartDebugger {
 
   inspectReduxState(): StateStoreInfo | null {
     const w = window as unknown as {
-      // eslint-disable-next-line @typescript-eslint/naming-convention
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- Redux DevTools 约定的 window 全局名
       __REDUX_STORE__?: { getState: () => unknown; subscribe: (fn: () => void) => () => void };
-      // eslint-disable-next-line @typescript-eslint/naming-convention
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- React DevTools 约定的 window 全局名
       __REACT_DEVTOOLS_GLOBAL_HOOK__?: unknown;
     };
     if (w.__REDUX_STORE__) {
@@ -519,7 +519,7 @@ export class SmartDebugger {
           typeof window !== 'undefined' &&
           (window as unknown as { location: Location }).location
         ) {
-          // eslint-disable-next-line @typescript-eslint/naming-convention
+          // eslint-disable-next-line @typescript-eslint/naming-convention -- webpack HMR 运行时注入的全局名
           const w = window as unknown as { __webpack_hot_middleware?: unknown };
           if (w.__webpack_hot_middleware || moduleId) {
             this.hotReloadState = { status: 'reloading', moduleId, timestamp: Date.now() };
