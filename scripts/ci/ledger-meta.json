@@ -155,7 +155,7 @@
     },
     "scripts/ci/migration-checksum-drift-allow.json": {
       "owner": "db-platform",
-      "reviewed_at": "2026-12-14",
+      "reviewed_at": "2026-12-19",
       "expires_days": 90,
       "stale_source": "manual",
       "evidence_cmd": "python3 scripts/ci/check-migration-immutability.py",
