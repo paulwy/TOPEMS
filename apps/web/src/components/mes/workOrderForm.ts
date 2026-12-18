@@ -1,4 +1,4 @@
-import type { CreateWorkOrderRequest } from '@/api/mes/types';
+import type { CreateWorkOrderRequest, UpdateWorkOrderRequest, WorkOrder } from '@/api/mes/types';
 
 /**
  * MES 工单新建表单 → 后端 `POST /api/mes/work-orders` 入参的纯映射。
@@ -8,6 +8,28 @@ import type { CreateWorkOrderRequest } from '@/api/mes/types';
  */
 
 export type WorkOrderPriority = 'high' | 'medium' | 'low';
+
+/** 两位补零：`datetime-local` 与 RFC3339 互转共用 */
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/** RFC3339 → `<input type="datetime-local">`（本地时区，分钟精度） */
+export const isoToDatetimeLocal = (value?: string | null): string => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(
+    date.getHours()
+  )}:${pad2(date.getMinutes())}`;
+};
+
+/** `datetime-local`（本地时区）→ RFC3339；空/解析失败返回 undefined（=不改该字段） */
+export const datetimeLocalToIso = (value: string): string | undefined => {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toISOString();
+};
 
 /**
  * 前端优先级 → 后端整数字符串。
@@ -30,6 +52,10 @@ export interface WorkOrderCreateForm {
   /** 工位 id（空串=不指定） */
   workStationId: string;
   remark: string;
+  /** 计划开始：`datetime-local` 值（本地时区；空串=不设/不修改） */
+  plannedStart: string;
+  /** 计划结束：同上 */
+  plannedEnd: string;
 }
 
 export type WorkOrderFormField = 'workOrderNo' | 'productName' | 'productCode' | 'plannedQuantity';
@@ -49,6 +75,8 @@ export const emptyWorkOrderCreateForm = (): WorkOrderCreateForm => ({
   priority: 'medium',
   workStationId: '',
   remark: '',
+  plannedStart: '',
+  plannedEnd: '',
 });
 
 /**
@@ -84,6 +112,9 @@ export const buildCreateWorkOrderPayload = (
   }
   if (missing.length > 0) return { ok: false, missing };
 
+  const plannedStart = datetimeLocalToIso(form.plannedStart);
+  const plannedEnd = datetimeLocalToIso(form.plannedEnd);
+
   return {
     ok: true,
     payload: {
@@ -94,6 +125,61 @@ export const buildCreateWorkOrderPayload = (
       priority: PRIORITY_TO_BACKEND[form.priority],
       ...(form.workStationId ? { work_station_id: form.workStationId } : {}),
       ...(form.remark.trim() ? { remark: form.remark.trim() } : {}),
+      ...(plannedStart ? { plan_start_date: plannedStart } : {}),
+      ...(plannedEnd ? { plan_end_date: plannedEnd } : {}),
     },
   };
+};
+
+// ============================================================================
+// 编辑：`WorkOrder`（后端 WorkOrderResponse）→ 表单 → `PUT /work-orders/{id}` 入参
+// ============================================================================
+
+/**
+ * 后端优先级整数字符串 → 表单枚举。
+ * 与 `PRIORITY_TO_BACKEND` 互为反向；未知值一律回落 `medium`（0=常规），
+ * 与列表页读回口径一致（不把脏数据当成「高优先级」）。
+ */
+export const priorityFromBackend = (value?: string | null): WorkOrderPriority => {
+  const normalized = (value ?? '').trim();
+  if (normalized === PRIORITY_TO_BACKEND.high) return 'high';
+  if (normalized === PRIORITY_TO_BACKEND.low) return 'low';
+  return 'medium';
+};
+
+/** 编辑弹窗回填：只取后端已返回的字段，不用列表页展示用的占位 `—` 污染表单 */
+export const editFormFromWorkOrder = (order: WorkOrder): WorkOrderCreateForm => ({
+  workOrderNo: order.work_order_no ?? '',
+  productName: order.product_name ?? '',
+  productCode: order.product_code ?? '',
+  plannedQuantity: typeof order.quantity === 'number' ? String(order.quantity) : '',
+  priority: priorityFromBackend(order.priority),
+  workStationId: order.work_station_id ?? '',
+  remark: order.remark ?? '',
+  plannedStart: isoToDatetimeLocal(order.planned_start_time),
+  plannedEnd: isoToDatetimeLocal(order.planned_end_time),
+});
+
+export type BuildUpdatePayloadResult =
+  { ok: true; payload: UpdateWorkOrderRequest } | { ok: false; missing: WorkOrderFormField[] };
+
+/**
+ * 编辑提交入参。必填校验与新建同口径（后端 COALESCE 半更新，
+ * 但工单号/产品/数量留空没有业务意义，仍在前端先拦）。
+ * 计划时间留空 = 不修改（后端同样 COALESCE，不回写 NULL）。
+ */
+export const buildUpdateWorkOrderPayload = (
+  form: WorkOrderCreateForm
+): BuildUpdatePayloadResult => {
+  const built = buildCreateWorkOrderPayload(form);
+  if (!built.ok) return built;
+
+  const plannedStart = datetimeLocalToIso(form.plannedStart);
+  const plannedEnd = datetimeLocalToIso(form.plannedEnd);
+  const payload: UpdateWorkOrderRequest = {
+    ...built.payload,
+    ...(plannedStart ? { plan_start_date: plannedStart } : {}),
+    ...(plannedEnd ? { plan_end_date: plannedEnd } : {}),
+  };
+  return { ok: true, payload };
 };

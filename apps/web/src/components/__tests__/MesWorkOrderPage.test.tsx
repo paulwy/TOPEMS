@@ -94,8 +94,19 @@ vi.mock('@/components/ui', () => {
       ))}
     </select>
   );
-  const ButtonMock = (p: { children?: React.ReactNode; onClick?: () => void }) => (
-    <button onClick={p.onClick}>{p.children}</button>
+  const ButtonMock = (p: {
+    children?: React.ReactNode;
+    onClick?: () => void;
+    disabled?: boolean;
+    title?: string;
+  }) => (
+    <button
+      onClick={p.onClick}
+      disabled={p.disabled}
+      title={p.title}
+    >
+      {p.children}
+    </button>
   );
   const BadgeMock = (p: { children?: React.ReactNode }) => <span>{p.children}</span>;
   const TagMock = (p: { children?: React.ReactNode }) => <span>{p.children}</span>;
@@ -191,7 +202,26 @@ vi.mock('@/api/mes', () => ({
     workOrders: {
       list: vi.fn().mockResolvedValue({ success: true, data: { work_orders: mockOrders } }),
       create: vi.fn().mockResolvedValue({ success: true }),
-      update: vi.fn().mockResolvedValue({ success: true }),
+      // 编辑打开时先取详情（`GET /work-orders/{id}`）再回填
+      get: vi.fn().mockResolvedValue({
+        success: true,
+        data: {
+          id: '1',
+          work_order_no: 'WO-001',
+          product_name: '齿轮',
+          product_code: 'PG-001',
+          quantity: 500,
+          completed_quantity: 320,
+          status: 'in_progress',
+          priority: '1',
+          work_station_id: 'ws-1',
+          planned_start_time: '2026-09-14T00:00:00Z',
+          planned_end_time: '2026-09-15T10:00:00Z',
+          remark: '加急',
+        },
+      }),
+      // update 成功必须带 data：页面 mutationFn 把「HTTP 200 但 success:false/无 data」判失败
+      update: vi.fn().mockResolvedValue({ success: true, data: { id: '1' } }),
       delete: vi.fn().mockResolvedValue({ success: true }),
       workStations: vi.fn().mockResolvedValue({ success: true, data: { work_stations: [] } }),
     },
@@ -233,6 +263,18 @@ vi.mock('@tanstack/react-query', () => ({
         .then((r) => opts.onSuccess?.(r))
         .catch((e) => opts.onError?.(e));
     },
+    // 页面里新建/编辑都走 mutateAsync（要拿返回值/捕获错误），mock 必须同口径
+    mutateAsync: (arg: unknown) =>
+      opts
+        .mutationFn(arg)
+        .then((r) => {
+          opts.onSuccess?.(r);
+          return r;
+        })
+        .catch((e) => {
+          opts.onError?.(e);
+          throw e;
+        }),
     isPending: false,
   }),
   useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
@@ -313,6 +355,66 @@ describe('MesWorkOrderPage（redesign 形态：ListPageTemplate + 4 StatTile + T
     await waitFor(() => {
       expect(screen.getByText('mes.work_order_page.toast_deleted')).toBeInTheDocument();
     });
+  });
+
+  it('编辑闭环：actions edit → GET 详情回填 → 保存走 PUT /work-orders/{id}', async () => {
+    render(<MesWorkOrderPage />);
+    await screen.findByTestId('list-page-template');
+
+    const props = mockListPage.mock.calls.at(-1)[0];
+    const actionCol = props.columns.find((c: { key: string }) => c.key === 'actions');
+    const actions = actionCol.render(mockOrders[0]);
+    // detail/edit/delete——edit 为第 2 个
+    await act(async () => {
+      actions.props.children[1].props.onClick();
+    });
+
+    // 详情回填：工单号落进受控 Input（不再只弹「开发中」toast）
+    await waitFor(() => {
+      expect(mesApi.workOrders.get).toHaveBeenCalledWith('1');
+      expect(screen.getByTestId('modal')).toBeInTheDocument();
+    });
+    const inputs = screen.getAllByTestId('search-input') as HTMLInputElement[];
+    expect(inputs.some((el) => el.value === 'WO-001')).toBe(true);
+    // 备注是原生 textarea（不受 InputMock 管辖），用显示值断言回填
+    expect(screen.getByDisplayValue('加急')).toBeInTheDocument();
+
+    // 保存：Modal footer 第二个按钮 = 保存修改
+    const modal = screen.getByTestId('modal');
+    const saveBtn = Array.from(modal.querySelectorAll('button')).find(
+      (btn) => btn.textContent === 'mes.work_order_page.btn_save_edit'
+    );
+    expect(saveBtn).toBeTruthy();
+    await act(async () => {
+      saveBtn?.click();
+    });
+    await waitFor(() => {
+      expect(mesApi.workOrders.update).toHaveBeenCalledWith(
+        '1',
+        expect.objectContaining({
+          work_order_no: 'WO-001',
+          product_code: 'PG-001',
+          planned_quantity: 500,
+          priority: '1',
+          work_station_id: 'ws-1',
+          remark: '加急',
+        })
+      );
+      expect(mockInvalidate).toHaveBeenCalled();
+    });
+  });
+
+  it('已完工/已取消行禁用编辑按钮（后端 EDITABLE 只含 pending/in_progress/paused）', async () => {
+    render(<MesWorkOrderPage />);
+    await screen.findByTestId('list-page-template');
+
+    const props = mockListPage.mock.calls.at(-1)[0];
+    const actionCol = props.columns.find((c: { key: string }) => c.key === 'actions');
+    const editable = actionCol.render(mockOrders[0]).props.children[1];
+    const finished = actionCol.render(mockOrders[1]).props.children[1];
+    expect(editable.props.disabled).toBe(false);
+    expect(finished.props.disabled).toBe(true);
+    expect(finished.props.title).toBe('mes.work_order_page.edit_disabled_finished');
   });
 
   it('详情 Drawer：tableProps.onRowClick 打开工单详情', async () => {
