@@ -480,5 +480,10 @@
   "plugin.field.description": "Description",
   "plugin.field.status": "Status",
   "plugin.field.tags": "Tags",
-  "plugin.field.price": "Price (CNY)"
+  "plugin.field.price": "Price (CNY)",
+  "plugin.upload_page.validation.price_invalid": "Enter a valid amount (non-negative, at most 2 decimals)",
+  "plugin.upload_page.upload.not_supported_here": "This page only creates the plugin metadata draft; the package and screenshots are added through “Publish version” in plugin management (the backend /dev/plugins/{code}/versions requires download_url, checksum and file_size).",
+  "plugin.upload_page.success.message": "{{name}} was created as an unpublished draft. It appears in the marketplace only after a version is added and published.",
+  "plugin.upload_page.success.code": "Plugin code: {{code}}",
+  "plugin.upload_page.notification.submit_success_message": "{{name}} was created as an unpublished draft"
 }
