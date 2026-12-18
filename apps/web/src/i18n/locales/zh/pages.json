@@ -4128,5 +4128,9 @@
   "pages.srm_contract_detail_page.terms_added": "条款已添加",
   "pages.report_schedule_page.k59": "启用",
   "pages.report_schedule_page.k60": "暂停",
-  "pages.report_schedule_page.k63": "切换调度状态失败"
+  "pages.report_schedule_page.k63": "切换调度状态失败",
+  "pages.database_management_page.backup_external_title": "数据库备份与恢复不在平台内执行",
+  "pages.database_management_page.backup_external_body": "为避免误操作生产库，平台不提供在线备份/恢复入口。备份由 DBA 或运维在数据库侧执行（pg_dump 或备份平台定时任务）；恢复须走变更评审后再实施。",
+  "pages.database_management_page.backup_external_hint": "平台内可查：数据表清单与表结构（含行数）；结构变更记录见「数据库变更」。",
+  "pages.database_management_page.backup_external_empty": "平台内不保留备份记录"
 }
