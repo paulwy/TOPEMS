@@ -104,5 +104,27 @@ gh run list --workflow CI --limit 20 --json databaseId \
 
 ## 八、本批未做
 
-- 第 6 节四条建议都还是建议，未改 `ci.yml`：改 required 名单、改 cron 都要走「先合 PR 再改分支保护」的顺序（`AGENTS.md` 已写死），且 `ci.yml` 的改动会影响所有在跑的 PR，属于需要单独一批的变更。
+- 第 6 节四条建议里只落地了第 1 条（见第九节）；第 3、4 条（cron 错峰、周报落盘）未做：改 required 名单与 cron 都要走「先合 PR 再改分支保护」的顺序（`AGENTS.md` 已写死），且 cron 改动影响所有在跑的 PR，属于需要单独一批的变更。
 - `check-continue-on-error-covered.mjs` 未写：它是建议中的守卫，写之前要先定「advisory 标注」的语法，否则会误伤现有 28 条里的注释风格。
+
+## 九、动作 1 已落地（2026-12-19）：三个汇总步「失败子项直出」
+
+改的是 `ci.yml` 里三个汇总判定步，行为不变、只改可读性：
+
+| 步骤 | 位置 | 改动 |
+|---|---|---|
+| `gate-static-lite` 汇总判定 | `ci.yml:764` | 原来只在失败时 `echo` 一行；现在把 17 条子门禁的结果写进 `$RUNNER_TEMP` 的 ROWS 文件，失败时先在 summary 顶部打 `### ❌ 静态检查合并组失败：<子项名>`，再输出表格 |
+| `frontend-gate` 汇总判定 | `ci.yml:1730` | 原来边循环边写表格，红的名字只在表格里；改为先收集 `FAILED_ITEMS` + ROWS，再「横幅 → 表格」 |
+| `error-silent-gate` 汇总判定 | `ci.yml:3454` | 同上，3 条子项 |
+
+**为什么先写横幅再写表格**：`$GITHUB_STEP_SUMMARY` 是只追加的，没法回填，所以必须先把结论行写出去，表格跟在后面——这样打开 run 的第一屏就是「哪条红了」，不用点进 job 数 steps。同时失败行也从 `>&2` 改成 stdout 输出，步骤日志末尾就能直接看到。
+
+**验证方式（可复跑）**：用 `yaml.safe_load` 确认 `ci.yml` 语法（46 个 job），再把三个汇总步的 `run` 单独取出来，把 `${{ steps.<id>.outcome }}` 替换成 `success` / `failure` / `skipped` 三种取值，设 `GITHUB_STEP_SUMMARY` 与 `RUNNER_TEMP` 后直接 `bash -e -c` 执行：
+
+| 场景 | 三个 job 的一致表现 |
+|---|---|
+| 全绿 | rc=0，summary 只有表格，stdout 打印「全部通过」 |
+| 一条 failure | rc=1，summary 首行是 `### ❌ <组名>失败：<子项名>`，表格在次行 |
+| 一条 skipped | rc=0（skipped 不算红），表格里标 `⏭` |
+
+9 个场景（3 job × 3 取值）全部符合预期，判据落在「横幅在 summary 首行」与「rc 与 failure/skipped 语义一致」上。

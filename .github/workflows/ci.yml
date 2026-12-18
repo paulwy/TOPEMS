@@ -765,8 +765,18 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
+          # 失败子项直出：子门禁名先落到 ROWS，再按「横幅 → 表格」顺序写 summary，
+          # 这样看 run 的人在 summary 第一屏就能看到是哪几条红，不必点进 job 数 steps。
+          ROWS="${RUNNER_TEMP:-/tmp}/gate-static-lite-rows.md"
+          : > "$ROWS"
           failed=""
-          add() { case "$2" in failure|timed_out) failed="$failed $1";; esac; }
+          add() {
+            case "$2" in
+              failure|timed_out) failed="$failed $1"; echo "| $1 | ❌ $2 |" >> "$ROWS" ;;
+              skipped)           echo "| $1 | ⏭ skipped |" >> "$ROWS" ;;
+              *)                 echo "| $1 | ✅ $2 |" >> "$ROWS" ;;
+            esac
+          }
           add "pyyaml"             "${{ steps.pyyaml.outcome }}"
           add "workspace-registry" "${{ steps.cfg_registry.outcome }}"
           add "config-sources"     "${{ steps.cfg_sources.outcome }}"
@@ -785,7 +795,11 @@ jobs:
           add "schema-boundary-py"   "${{ steps.schema_boundary_py.outcome }}"
           add "schema-boundary-node" "${{ steps.schema_boundary_node.outcome }}"
           if [ -n "$failed" ]; then
-            echo "✗ 失败门禁：$failed" >&2
+            echo "### ❌ 静态检查合并组失败：${failed# }" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          { echo "| 子门禁 | 结果 |"; echo "|---|---|"; cat "$ROWS"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$failed" ]; then
+            echo "✗ 失败门禁：${failed# }"
             exit 1
           fi
           echo "✓ 静态检查合并组全部通过"
@@ -1722,8 +1736,9 @@ jobs:
         if: always()
         run: |
           FAILED=0
-          echo "| 检查项 | 结果 |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          FAILED_ITEMS=""
+          ROWS="${RUNNER_TEMP:-/tmp}/frontend-gate-rows.md"
+          : > "$ROWS"
           for pair in \
             "ESLint=${{ steps.eslint.outcome }}" \
             "a11y V65=${{ steps.a11y.outcome }}" \
@@ -1736,19 +1751,24 @@ jobs:
             outcome=${pair#*=}
             case "$outcome" in
               failure|timed_out)
-                echo "| $label | ❌ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+                echo "| $label | ❌ $outcome |" >> "$ROWS"
+                FAILED_ITEMS="$FAILED_ITEMS $label"
                 FAILED=1
                 ;;
               skipped)
-                echo "| $label | ⏭ skipped（前置失败或条件不满足） |" >> "$GITHUB_STEP_SUMMARY"
+                echo "| $label | ⏭ skipped（前置失败或条件不满足） |" >> "$ROWS"
                 ;;
               *)
-                echo "| $label | ✅ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+                echo "| $label | ✅ $outcome |" >> "$ROWS"
                 ;;
             esac
           done
           if [ "$FAILED" -ne 0 ]; then
-            echo "前端门禁存在失败项，见上表"
+            echo "### ❌ 前端门禁失败：${FAILED_ITEMS# }" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          { echo "| 检查项 | 结果 |"; echo "|---|---|"; cat "$ROWS"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$FAILED" -ne 0 ]; then
+            echo "前端门禁存在失败项：${FAILED_ITEMS# }"
             exit 1
           fi
           echo "前端门禁全部通过"
@@ -3446,8 +3466,9 @@ jobs:
         if: always()
         run: |
           FAILED=0
-          echo "| 检查项 | 结果 |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          FAILED_ITEMS=""
+          ROWS="${RUNNER_TEMP:-/tmp}/error-silent-gate-rows.md"
+          : > "$ROWS"
           for pair in \
             "Gate T · 统一错误出口=${{ steps.err_handling.outcome }}" \
             "Gate SZ · 自检判定规则=${{ steps.sf_selftest.outcome }}" \
@@ -3456,19 +3477,24 @@ jobs:
             outcome=${pair#*=}
             case "$outcome" in
               failure|timed_out)
-                echo "| $label | ❌ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+                echo "| $label | ❌ $outcome |" >> "$ROWS"
+                FAILED_ITEMS="$FAILED_ITEMS $label"
                 FAILED=1
                 ;;
               skipped)
-                echo "| $label | ⏭ skipped |" >> "$GITHUB_STEP_SUMMARY"
+                echo "| $label | ⏭ skipped |" >> "$ROWS"
                 ;;
               *)
-                echo "| $label | ✅ $outcome |" >> "$GITHUB_STEP_SUMMARY"
+                echo "| $label | ✅ $outcome |" >> "$ROWS"
                 ;;
             esac
           done
           if [ "$FAILED" -ne 0 ]; then
-            echo "错误出口 / 静默归零门禁存在失败项，见上表"
+            echo "### ❌ 错误出口 / 静默归零门禁失败：${FAILED_ITEMS# }" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          { echo "| 检查项 | 结果 |"; echo "|---|---|"; cat "$ROWS"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$FAILED" -ne 0 ]; then
+            echo "错误出口 / 静默归零门禁存在失败项：${FAILED_ITEMS# }"
             exit 1
           fi
           echo "Gate TS 全部通过"
