@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-16T00:27:57.946Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-18T17:03:37.289Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、522 个不同值
+- 前端：41 个域、523 个不同值
 - 后端：29 个服务、706 个不同值
-- 代码用到但库内无任何约束覆盖的值：868 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：869 个（前端+后端合计）
 
 ## 前端词表
 
@@ -22,7 +22,7 @@
 | asset | 4 | 8 | 4（该 schema 无任何 status 约束） |
 | automation | 6 | 10 | 6（该 schema 无任何 status 约束） |
 | bi | 2 | 6 | 0 |
-| common | 5 | 23 | 5（该 schema 无任何 status 约束） |
+| common | 5 | 32 | 5（该 schema 无任何 status 约束） |
 | crm | 16 | 39 | 5 |
 | desktop | 1 | 3 | 1（该 schema 无任何 status 约束） |
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
@@ -36,7 +36,7 @@
 | integration | 7 | 22 | 4 |
 | lims | 12 | 27 | 8 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
-| mes | 35 | 117 | 23 |
+| mes | 36 | 119 | 24 |
 | mobile | 12 | 62 | 6 |
 | monitor | 9 | 27 | 9（该 schema 无任何 status 约束） |
 | notification | 4 | 6 | 4（该 schema 无任何 status 约束） |
@@ -53,7 +53,7 @@
 | templates | 7 | 15 | 7（该 schema 无任何 status 约束） |
 | ticket | 4 | 6 | 0 |
 | tms | 14 | 38 | 8 |
-| ui | 7 | 26 | 7（该 schema 无任何 status 约束） |
+| ui | 7 | 27 | 7（该 schema 无任何 status 约束） |
 | web-shared | 64 | 419 | 64（该 schema 无任何 status 约束） |
 | wms | 15 | 52 | 12 |
 | workflow | 12 | 38 | 12（该 schema 无任何 status 约束） |
@@ -86,7 +86,7 @@ draft(5)、published(1)
 
 ### common
 
-**completed**(8)、**current**(7)、**uploading**(3)、**error**(3)、**pending**(2)
+**completed**(13)、**current**(7)、**uploading**(6)、**error**(4)、**pending**(2)
 
 ### crm
 
@@ -142,7 +142,7 @@ completed(6)、**all**(5)、**in_progress**(4)、active(2)、**pending**(2)、**
 
 ### mes
 
-in_progress(13)、completed(11)、active(10)、pending(10)、**maintenance**(5)、**fulfilled**(5)、running(4)、**idle**(4)、inactive(4)、**draft**(4)、released(4)、**error**(4)、**approved**(3)、paused(3)、**loading**(3)、**submitted**(3)、**fault**(2)、**processing**(2)、**connected**(2)、**connecting**(2)、**reconnecting**(2)、**qualified**(2)、**all**(2)、cancelled(2)、**normal**(1)、**warning**(1)、**issued**(1)、**confirmed**(1)、**returned**(1)、**in_use**(1)、**abnormal**(1)、**delayed**(1)、scheduled(1)、passed(1)、failed(1)
+in_progress(13)、active(11)、completed(11)、pending(10)、**maintenance**(5)、**fulfilled**(5)、running(4)、**idle**(4)、inactive(4)、**draft**(4)、released(4)、**error**(4)、**approved**(3)、paused(3)、**loading**(3)、**submitted**(3)、**fault**(2)、**processing**(2)、**connected**(2)、**connecting**(2)、**reconnecting**(2)、**qualified**(2)、**all**(2)、cancelled(2)、**normal**(1)、**warning**(1)、**issued**(1)、**confirmed**(1)、**returned**(1)、**rejected**(1)、**in_use**(1)、**abnormal**(1)、**delayed**(1)、scheduled(1)、passed(1)、failed(1)
 
 ### mobile
 
@@ -210,7 +210,7 @@ active(8)、**cancelled**(6)、**pending**(4)、**in_transit**(4)、inactive(3)�
 
 ### ui
 
-**running**(13)、**uploading**(4)、**warning**(3)、**idle**(2)、**error**(2)、**pending**(1)、**success**(1)
+**running**(13)、**uploading**(4)、**warning**(3)、**idle**(2)、**error**(2)、**pending**(2)、**success**(1)
 
 ### web-shared
 

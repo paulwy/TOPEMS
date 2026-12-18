@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表 映射（自动生成，勿手改）
 # 生成器：scripts/generate-module-service-map.mjs --write
-# 生成日期：2026-12-15
+# 生成日期：2026-12-18
 # 说明：模块→服务 由「组件实际 import 的 @/api 目录 → 客户端 → /api 前缀」推导；
 #       服务→schema 取 scripts/schema_boundary.json；表数取迁移里的 CREATE TABLE 计数。
 version: 1
@@ -382,13 +382,13 @@ modules:
     unmatched_resources: [automation, iam, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v60, menu, menus, quality-v51, supplier-categories, suppliers, system]
   - name: mes
     route_prefix: /mes
-    api_dirs: [mes]
-    clients: [mes]
-    api_prefixes: [/api/mes]
-    services: [mes]
-    schemas: [erp, mes, public]
+    api_dirs: [file, mes]
+    clients: [file, mes]
+    api_prefixes: [/api/core/file, /api/mes]
+    services: [mes, unified-core]
+    schemas: [erp, hrm, mes, public]
     primary_tables: [mes.capacities, mes.demand_forecasts, mes.equipment_oee, mes.material_issues, mes.material_requirements, mes.material_returns, mes.process_flows, mes.process_routes, mes.production_lines, mes.shifts]
-    unmatched_resources: [cost, energy, kanban, maintenances, orders, processes, records, schedules, traceability, workstations]
+    unmatched_resources: [attachments, cost, energy, kanban, maintenances, orders, preview, processes, records, schedules, traceability, workstations]
   - name: mobile
     route_prefix: /mobile
     api_dirs: [mobile, notification, workflow]
