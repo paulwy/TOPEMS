@@ -18,7 +18,14 @@ vi.mock('@/schemas/qms', () => ({
 }));
 
 vi.mock('@/api/qms', () => ({
-  auditApi: { listAuditPlans: vi.fn() },
+  auditApi: {
+    // 与后端 GET /audit-plans 契约一致：{ plans, total, page, page_size }
+    listAuditPlans: vi.fn().mockResolvedValue({
+      success: true,
+      data: { plans: [], total: 0, page: 1, page_size: 10 },
+      message: 'ok',
+    }),
+  },
 }));
 
 vi.mock('@/api/client', () => ({

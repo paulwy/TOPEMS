@@ -946,8 +946,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 10
+          --health-retries 18
     steps:
       - uses: actions/checkout@v5
         with:
@@ -996,8 +995,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 10
+          --health-retries 18
     env:
       DB_TEST_PASSWORD: postgres
     steps:
@@ -1175,8 +1173,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 10
+          --health-retries 18
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1292,8 +1289,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 5
+          --health-retries 18
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |
@@ -1353,8 +1349,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 5
+          --health-retries 18
 
       redis:
         image: redis:7-alpine
@@ -1364,8 +1359,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 5
+          --health-retries 18
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
@@ -1541,8 +1535,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 5
+          --health-retries 18
 
       redis:
         image: redis:7-alpine
@@ -1552,8 +1545,7 @@ jobs:
           --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 5
+          --health-retries 18
 
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
@@ -3142,8 +3134,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 5
+          --health-retries 18
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |
@@ -3374,8 +3365,7 @@ jobs:
           --health-cmd "pg_isready -U topems_test -d topems_test"
           --health-interval 10s
           --health-timeout 5s
-          --health-start-period=120s
-          --health-retries 5
+          --health-retries 18
     steps:
       - name: Resolve postgres DSN（宿主随机端口）
         run: |

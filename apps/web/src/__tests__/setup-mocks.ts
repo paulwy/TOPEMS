@@ -1121,6 +1121,7 @@ const __listPageTemplate = ({
   columns,
   data: dataProp,
   loading: propLoading,
+  error: propError,
   emptyMessage,
   actions,
   rowActions,
@@ -1133,7 +1134,7 @@ const __listPageTemplate = ({
   const [state, setState] = React.useState<any>({
     loading: propLoading ?? hasCrud,
     data: dataProp ?? [],
-    error: null,
+    error: propError ?? null,
     formOpen: false,
     formValues: {},
   });
@@ -1146,6 +1147,10 @@ const __listPageTemplate = ({
     if (hasCrud) return;
     setState((s: any) => ({ ...s, loading: propLoading ?? false }));
   }, [propLoading]);
+  React.useEffect(() => {
+    if (hasCrud) return;
+    setState((s: any) => ({ ...s, error: propError ?? null }));
+  }, [propError]);
   React.useEffect(() => {
     if (!api) return;
     let active = true;

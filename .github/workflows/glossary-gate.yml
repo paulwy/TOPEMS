@@ -63,9 +63,14 @@ jobs:
       - uses: actions/setup-node@v5
         # 池上必须跳过：宿主 /usr/local/bin/node 已是 22.23.5，池上没有 tool cache，
         # 真跑只会报 "Unable to find Node version '22.23.5'"（run 49365668992）。
+        #
+        # 托管 runner 上**不要**指定 mirror：setup-node 解析精确版本时读的是
+        # `<mirror>/index.json`，而 npmmirror 的 index 落后于 nodejs.org 的正式发布
+        # ——2026-12-18 run 50202951051（#1866 的 Glossary Gate）在 ubuntu-26.04 上
+        # 报 Unable to find Node version '22.23.5'，同一版本 nodejs.org 早就有
+        # （tarball 302 可下）。托管 runner 直连 nodejs.org 又快又准，没必要绕镜像。
         if: runner.environment == 'github-hosted'
         with:
-          mirror: https://npmmirror.com/mirrors/node
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
