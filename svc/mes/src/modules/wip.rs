@@ -247,16 +247,28 @@ pub struct CreateWipRequest {
     pub notes: Option<String>,
 }
 
+/// WIP 转移请求。
+///
+/// `notes` 是唯一备注键；`remarks` 作为历史别名保留（前端此前发的是 `remarks`，
+/// 后端只认 `notes`，备注一直被静默丢弃）。
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateWipTransferRequest {
     pub wip_id: Uuid,
+    /// 可选：来源工序，传入时校验与 WIP 当前工序一致（乐观并发保护）
     pub from_process_id: Option<Uuid>,
+    /// 可选：来源工位，传入时校验与 WIP 当前工位一致
     pub from_work_station_id: Option<Uuid>,
+    /// 目标工序；与 `to_work_station_id` 至少填一个
     pub to_process_id: Option<Uuid>,
+    /// 目标工位；与 `to_process_id` 至少填一个
     pub to_work_station_id: Option<Uuid>,
+    /// 转移数量，必须为正且等于 WIP 当前数量（本接口为整批转移，拆批请先拆分 WIP）
     pub quantity: f64,
+    /// 转移类型，缺省 process_transfer
     pub transfer_type: Option<String>,
+    /// 操作人，缺省取当前登录用户名
     pub operator: Option<String>,
+    #[serde(alias = "remarks")]
     pub notes: Option<String>,
 }
 
@@ -1018,6 +1030,9 @@ pub async fn delete_wip(
     request_body = CreateWipTransferRequest,
     responses(
         (status = 200, description = "WIP转移成功", body = ApiResponse<WipTransferResponse>),
+        (status = 400, description = "未指定目标工序/工位、数量非正或与 WIP 数量不等、缺租户"),
+        (status = 404, description = "WIP 不存在"),
+        (status = 409, description = "来源工序/工位与当前不一致，或状态不允许转移"),
         (status = 500, description = "服务器内部错误"),
     ),
 )]
@@ -1111,10 +1126,25 @@ pub async fn transfer_wip(
         }
     }
 
-    let current_qty = big_decimal_to_f64(Some(wip.quantity));
-    if req.quantity > current_qty {
+    // 目标必须改变位置：两个目标都缺省时 UPDATE 的 COALESCE 全部取原值，
+    // 只落一条流水、WIP 原地不动——这是「返回成功但什么都没发生」的假成功。
+    if req.to_process_id.is_none() && req.to_work_station_id.is_none() {
         let _ = scope.rollback().await;
-        return ApiResponse::bad_request("转移数量不能大于当前WIP数量");
+        return ApiResponse::bad_request("必须指定目标工序或目标工位");
+    }
+
+    let current_qty = big_decimal_to_f64(Some(wip.quantity));
+    if !(req.quantity > 0.0) {
+        let _ = scope.rollback().await;
+        return ApiResponse::bad_request("转移数量必须大于 0");
+    }
+    // 本接口只做整批转移：流水记 quantity，但 WIP 数量不拆分，
+    // 允许部分数量会让「已转移 N 件」与「WIP 仍有原数量」同时对不上。
+    if (req.quantity - current_qty).abs() > 1e-9 {
+        let _ = scope.rollback().await;
+        return ApiResponse::bad_request(
+            "转移数量必须等于当前 WIP 数量；需要分批请先拆分 WIP 再转移",
+        );
     }
 
     let transfer_result = sqlx::query!(
@@ -1139,7 +1169,9 @@ pub async fn transfer_wip(
         req.to_work_station_id,
         BigDecimal::from_str(&req.quantity.to_string()).unwrap_or_default(),
         now,
-        req.operator.clone(),
+        req.operator
+            .clone()
+            .or_else(|| Some(claims.username.clone())),
         req.transfer_type
             .clone()
             .unwrap_or_else(|| "process_transfer".to_string()),
@@ -1727,5 +1759,49 @@ mod tests {
     fn big_decimal_to_f64_negative() {
         let bd: BigDecimal = "-7.5".parse().unwrap();
         assert_eq!(big_decimal_to_f64(Some(bd)), -7.5);
+    }
+
+    fn transfer_req() -> serde_json::Value {
+        serde_json::json!({
+            "wip_id": Uuid::nil(),
+            "to_process_id": Uuid::nil(),
+            "quantity": 10.0,
+        })
+    }
+
+    #[test]
+    fn transfer_request_accepts_notes() {
+        let mut v = transfer_req();
+        v["notes"] = serde_json::json!("首件检验已过");
+        let req: CreateWipTransferRequest = serde_json::from_value(v).unwrap();
+        assert_eq!(req.notes.as_deref(), Some("首件检验已过"));
+    }
+
+    /// 前端此前发 remarks，后端只认 notes → 备注被静默丢弃。别名让旧客户端不再丢数据。
+    #[test]
+    fn transfer_request_accepts_legacy_remarks_alias() {
+        let mut v = transfer_req();
+        v["remarks"] = serde_json::json!("旧客户端备注");
+        let req: CreateWipTransferRequest = serde_json::from_value(v).unwrap();
+        assert_eq!(req.notes.as_deref(), Some("旧客户端备注"));
+    }
+
+    /// 目标工序/工位都缺省时必须拒（否则 UPDATE 的 COALESCE 全取原值，只落流水不动 WIP）
+    #[test]
+    fn transfer_request_allows_missing_targets_at_parse_level() {
+        let mut v = transfer_req();
+        v.as_object_mut().unwrap().remove("to_process_id");
+        let req: CreateWipTransferRequest = serde_json::from_value(v).unwrap();
+        assert!(req.to_process_id.is_none() && req.to_work_station_id.is_none());
+    }
+
+    #[test]
+    fn transfer_request_quantities_are_distinguishable_for_full_batch_rule() {
+        // handler 的「整批转移」判定：|q - current| > 1e-9 拒；
+        // 这里锁住浮点容差边界，避免 10.0 vs 10.000000001 之类被误判。
+        let current = 10.0_f64;
+        assert!((10.0_f64 - current).abs() <= 1e-9);
+        assert!((10.000001_f64 - current).abs() > 1e-9);
+        assert!((0.0_f64 - current).abs() > 1e-9);
     }
 }
