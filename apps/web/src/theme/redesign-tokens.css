@@ -30,6 +30,11 @@
   /* 紧凑间距 */
   --space-0-5: 2px;
 
+  /* 布局与渐变前景 */
+  --layout-sticky-top: 80px;
+  --surface-on-accent: rgba(255, 255, 255, 0.14);
+  --text-on-accent-muted: rgba(255, 255, 255, 0.86);
+
   --bg-primary: #09090b;
   --bg-secondary: #0e0e10;
   --bg-elevated: #111113;
