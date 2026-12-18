@@ -1730,7 +1730,7 @@
   "pages.hooks.k0": "模板已",
   "pages.barcode_page.k0": "条码",
   "pages.barcode_page.k1": "扫描成功",
-  "pages.inspection_result_page.k0": "检测结果功能开发中...",
+  "pages.inspection_result_page.k0": "暂无检测结果",
   "pages.data_form_dialog.k0": "保存中...",
   "pages.parse_test_dialog.k0": "解析中...",
   "pages.parse_test_dialog.k1": "质量分:",
