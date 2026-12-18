@@ -85,7 +85,13 @@ const OnboardingHeader: React.FC = () => {
           <Paper
             key={c.label}
             elevation={0}
-            sx={{ p: 2, flex: 1, border: '1px solid', borderColor: 'divider', borderRadius: 3 }}
+            sx={{
+              p: 2,
+              flex: 1,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 'var(--radius-lg, 12px)',
+            }}
           >
             <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
             <Box sx={{ fontSize: 28, fontWeight: 600, color: c.color }}>{c.value}</Box>
@@ -96,7 +102,7 @@ const OnboardingHeader: React.FC = () => {
       {awaiting > 0 ? (
         <Alert
           severity='warning'
-          sx={{ borderRadius: 2 }}
+          sx={{ borderRadius: 'var(--radius-md, 8px)' }}
         >
           {i18n.t('scm.supplier_admission_page.e5', { v1: awaiting })}
         </Alert>

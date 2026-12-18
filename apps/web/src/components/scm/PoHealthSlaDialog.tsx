@@ -276,7 +276,7 @@ export default function PoHealthSlaDialog({ open, onClose }: PoHealthSlaDialogPr
                                 variant='determinate'
                                 value={Math.min(100, r.overdueRate * 100)}
                                 color={rateColor(r.overdueRate)}
-                                sx={{ flex: 1, height: 6, borderRadius: 1 }}
+                                sx={{ flex: 1, height: 6, borderRadius: 'var(--radius-sm, 4px)' }}
                               />
                               <Typography
                                 variant='caption'

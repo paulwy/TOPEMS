@@ -343,7 +343,14 @@ const HrmPayrollPage: React.FC = () => {
             mb: 3,
           }}
         >
-          <Box sx={{ bgcolor: 'background.paper', borderRadius: 3, boxShadow: 1, p: 3 }}>
+          <Box
+            sx={{
+              bgcolor: 'background.paper',
+              borderRadius: 'var(--radius-lg, 12px)',
+              boxShadow: 1,
+              p: 3,
+            }}
+          >
             <Typography
               variant='h6'
               sx={{ mb: 2, color: 'grey.900' }}
@@ -356,7 +363,14 @@ const HrmPayrollPage: React.FC = () => {
               height={250}
             />
           </Box>
-          <Box sx={{ bgcolor: 'background.paper', borderRadius: 3, boxShadow: 1, p: 3 }}>
+          <Box
+            sx={{
+              bgcolor: 'background.paper',
+              borderRadius: 'var(--radius-lg, 12px)',
+              boxShadow: 1,
+              p: 3,
+            }}
+          >
             <Typography
               variant='h6'
               sx={{ mb: 2, color: 'grey.900' }}
@@ -413,7 +427,13 @@ const HrmPayrollPage: React.FC = () => {
           <Button
             variant='outlined'
             startIcon={<Download size={16} />}
-            sx={{ display: 'flex', alignItems: 'center', px: 2, py: 1, borderRadius: 3 }}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              px: 2,
+              py: 1,
+              borderRadius: 'var(--radius-lg, 12px)',
+            }}
           >
             {t('hrm.hrm_attendance_page.e1')}
           </Button>
@@ -423,7 +443,14 @@ const HrmPayrollPage: React.FC = () => {
   );
 
   const calculatorContent = (
-    <Box sx={{ bgcolor: 'background.paper', borderRadius: 3, boxShadow: 1, p: 3 }}>
+    <Box
+      sx={{
+        bgcolor: 'background.paper',
+        borderRadius: 'var(--radius-lg, 12px)',
+        boxShadow: 1,
+        p: 3,
+      }}
+    >
       <Typography
         variant='h6'
         sx={{ mb: 3, color: 'grey.900' }}
@@ -456,7 +483,7 @@ const HrmPayrollPage: React.FC = () => {
               py: 1,
               border: 1,
               borderColor: 'grey.300',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           />
         </Box>
@@ -476,7 +503,7 @@ const HrmPayrollPage: React.FC = () => {
               py: 1,
               border: 1,
               borderColor: 'grey.300',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           />
         </Box>
@@ -496,7 +523,7 @@ const HrmPayrollPage: React.FC = () => {
               py: 1,
               border: 1,
               borderColor: 'grey.300',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           />
         </Box>
@@ -507,7 +534,7 @@ const HrmPayrollPage: React.FC = () => {
               width: '100%',
               px: 3,
               py: 1,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               '&:hover': { bgcolor: 'primary.dark' },
             }}
           >

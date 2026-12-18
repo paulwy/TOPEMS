@@ -285,7 +285,7 @@ const BiPermissionPage = () => {
             py: 0.5,
             fontFamily: 'monospace',
             fontSize: 12,
-            bgcolor: 'grey.50',
+            bgcolor: 'var(--surface-2)',
             maxWidth: 300,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -503,7 +503,7 @@ const BiPermissionPage = () => {
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       backgroundColor: theme.palette.error[50],
                       display: 'flex',
                       alignItems: 'center',
@@ -541,7 +541,7 @@ const BiPermissionPage = () => {
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       backgroundColor: 'primary.50',
                       display: 'flex',
                       alignItems: 'center',
@@ -579,7 +579,7 @@ const BiPermissionPage = () => {
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       backgroundColor: theme.palette.success[100],
                       display: 'flex',
                       alignItems: 'center',
@@ -617,7 +617,7 @@ const BiPermissionPage = () => {
                     sx={{
                       width: 48,
                       height: 48,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       backgroundColor: 'warning.100',
                       display: 'flex',
                       alignItems: 'center',
@@ -650,7 +650,11 @@ const BiPermissionPage = () => {
         </Grid>
         <Paper
           elevation={0}
-          sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3 }}
+          sx={{
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 'var(--radius-lg, 12px)',
+          }}
         >
           <Box
             sx={{

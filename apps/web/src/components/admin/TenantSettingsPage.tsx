@@ -343,7 +343,7 @@ const TenantSettingsPage: React.FC = () => {
               sx={{
                 border: '2px dashed',
                 borderColor: 'divider',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 p: 4,
                 textAlign: 'center',
                 cursor: 'pointer',

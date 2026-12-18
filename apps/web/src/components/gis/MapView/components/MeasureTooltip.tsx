@@ -14,7 +14,7 @@ const MeasureTooltip: React.FC<{
         color: 'common.white',
         fontSize: designTokens.typography.fontSize.scale['0.75rem'],
         padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-        borderRadius: 1,
+        borderRadius: 'var(--radius-sm, 4px)',
         boxShadow: designTokens.shadows.lg,
         pointerEvents: 'none',
         zIndex: (theme) => theme.zIndex.overlay,

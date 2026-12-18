@@ -236,7 +236,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
               onClick={onClose}
               sx={{
                 padding: 1,
-                '&:hover': { backgroundColor: 'grey.100' },
+                '&:hover': { backgroundColor: 'var(--surface-2)' },
                 borderRadius: '0.5rem',
                 color: 'grey.600',
               }}
@@ -385,7 +385,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
 
               <Box
                 sx={{
-                  backgroundColor: 'grey.50',
+                  backgroundColor: 'var(--surface-2)',
                   borderRadius: '0.5rem',
                   padding: 2,
                 }}
@@ -486,10 +486,10 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                   value={exportProgress}
                   sx={{
                     height: 10,
-                    borderRadius: 5,
+                    borderRadius: 'var(--radius-full, 9999px)',
                     backgroundColor: 'border.default',
                     '& .MuiLinearProgress-bar': {
-                      borderRadius: 5,
+                      borderRadius: 'var(--radius-full, 9999px)',
                       backgroundColor: 'primary.dark',
                     },
                   }}
@@ -603,7 +603,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ report, onClose }) => {
                 paddingX: 2,
                 paddingY: 1,
                 color: 'grey.700',
-                backgroundColor: 'grey.100',
+                backgroundColor: 'var(--surface-2)',
                 borderRadius: '0.5rem',
                 '&:hover': { backgroundColor: 'border.default' },
               }}

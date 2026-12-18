@@ -202,7 +202,7 @@ export default function WmsWavePickDetailPage() {
             <LinearProgress
               variant='determinate'
               value={row.original.progressPct}
-              sx={{ flex: 1, height: 8, borderRadius: 1 }}
+              sx={{ flex: 1, height: 8, borderRadius: 'var(--radius-sm, 4px)' }}
             />
             <Typography
               variant='caption'
@@ -315,7 +315,7 @@ export default function WmsWavePickDetailPage() {
                 <LinearProgress
                   variant='determinate'
                   value={progress.pct}
-                  sx={{ height: 12, borderRadius: 2 }}
+                  sx={{ height: 12, borderRadius: 'var(--radius-md, 8px)' }}
                 />
               </Box>
             ),

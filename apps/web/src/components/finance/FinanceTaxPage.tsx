@@ -408,7 +408,9 @@ const FinanceTaxPage: React.FC = () => {
                   gap: 2,
                 }}
               >
-                <MuiBox sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <MuiBox
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     color='text.secondary'
@@ -422,7 +424,9 @@ const FinanceTaxPage: React.FC = () => {
                     ¥{selectedTax.taxable_income.toLocaleString()}
                   </Typography>
                 </MuiBox>
-                <MuiBox sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <MuiBox
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     color='text.secondary'
@@ -441,7 +445,7 @@ const FinanceTaxPage: React.FC = () => {
                 sx={{
                   p: 2,
                   bgcolor: 'primary.50',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   textAlign: 'center',
                 }}
               >
@@ -532,7 +536,9 @@ const FinanceTaxPage: React.FC = () => {
                   gap: 2,
                 }}
               >
-                <MuiBox sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <MuiBox
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     color='text.secondary'
@@ -552,7 +558,7 @@ const FinanceTaxPage: React.FC = () => {
                     bgcolor: 'var(--surface-2)',
                     borderLeft: '3px solid',
                     borderColor: 'error.main',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Typography
@@ -573,7 +579,7 @@ const FinanceTaxPage: React.FC = () => {
                 sx={{
                   p: 2,
                   bgcolor: 'warning.50',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   textAlign: 'center',
                 }}
               >
@@ -668,7 +674,7 @@ const FinanceTaxPage: React.FC = () => {
                     bgcolor: 'var(--surface-2)',
                     borderLeft: '3px solid',
                     borderColor: 'primary.main',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Typography
@@ -690,7 +696,7 @@ const FinanceTaxPage: React.FC = () => {
                     bgcolor: 'var(--surface-2)',
                     borderLeft: '3px solid',
                     borderColor: 'secondary.main',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Typography
@@ -712,7 +718,7 @@ const FinanceTaxPage: React.FC = () => {
                     bgcolor: 'var(--surface-2)',
                     borderLeft: '3px solid',
                     borderColor: 'success.main',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Typography
@@ -729,7 +735,9 @@ const FinanceTaxPage: React.FC = () => {
                   </Typography>
                 </MuiBox>
               </MuiBox>
-              <MuiBox sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+              <MuiBox
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   color='text.secondary'

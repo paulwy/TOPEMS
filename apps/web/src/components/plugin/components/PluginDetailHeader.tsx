@@ -39,7 +39,7 @@ const PluginDetailHeader: React.FC<PluginDetailHeaderProps> = ({
           sx={{
             width: 72,
             height: 72,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             flexShrink: 0,
             background: `linear-gradient(135deg, ${designTokens.colors.primary.light} 0%, ${designTokens.colors.primary.main} 100%)`,
             display: 'flex',
