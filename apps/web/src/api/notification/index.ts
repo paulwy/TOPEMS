@@ -70,15 +70,21 @@ export interface Notification {
 }
 
 export interface ArchivedNotification extends Notification {
-  archived_at: string;
+  /** 归档时间；历史行已由迁移按 created_at 回填，仍按可空处理 */
+  archived_at?: string | null;
 }
 
+/**
+ * 通知归档配置（一租户一份）。
+ * 2026-12-19：与后端契约同步收敛为三项——`auto_archive_enabled` 与 `enabled` 重复、
+ * `auto_archive_interval_days` 没有执行器，二者从未落库。
+ */
 export interface ArchiveConfig {
   enabled: boolean;
-  retention_days: number;
-  auto_archive_enabled: boolean;
-  auto_archive_interval_days: number;
+  /** 未读且创建超过该天数的通知自动归档（1..3650） */
   auto_archive_days: number;
+  /** 归档后超过该天数的通知软删除（1..3650） */
+  retention_days: number;
 }
 
 export interface NotificationStats {
@@ -246,11 +252,14 @@ export const createNotification = async (
 
 export const getArchivedNotifications = async (
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  keyword?: string
 ): Promise<ApiResponse<NotificationListResponse<ArchivedNotification>>> => {
   const params = {
     page,
     page_size: pageSize,
+    // 服务端 ILIKE 检索（标题/正文），跨页生效；空串由后端视为不检索
+    ...(keyword ? { keyword } : {}),
   };
   const response = await apiClient.notification.get<NotificationListResponse<ArchivedNotification>>(
     '/notifications/archived',

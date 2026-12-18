@@ -120,26 +120,41 @@ describe('NotificationArchivePage（手写 adapter + 配置 headerContent + 空�
     expect(props.customRowActions).toHaveLength(2);
   });
 
-  it('list 调 getArchivedNotifications(page, pageSize) + notifications 解包', async () => {
+  it('list 调 getArchivedNotifications(page, pageSize, keyword) + notifications 解包', async () => {
     render(<NotificationArchivePage />);
     const props = mockCrudPage.mock.calls[0][0];
 
     const result = await props.apiAdapter.list({ page: 2, pageSize: 20 });
 
-    expect(getArchivedNotifications).toHaveBeenCalledWith(2, 20);
+    expect(getArchivedNotifications).toHaveBeenCalledWith(2, 20, undefined);
     expect(result.data).toHaveLength(2);
     expect(result.total).toBe(2);
   });
 
-  it('list search 客户端过滤（标题/内容包含）', async () => {
+  it('list search 交给服务端 keyword（不再当前页客户端过滤）', async () => {
+    getArchivedNotifications.mockResolvedValueOnce({
+      success: true,
+      data: { notifications: [{ id: 'n1', title: '通知甲', content: '内容甲' }], total: 37 },
+    });
+
     render(<NotificationArchivePage />);
     const props = mockCrudPage.mock.calls[0][0];
 
-    const result = await props.apiAdapter.list({ page: 1, pageSize: 20, search: '甲' });
+    const result = await props.apiAdapter.list({ page: 1, pageSize: 20, search: '  甲  ' });
 
+    // 首尾空白先 trim；total 用服务端值（跨页命中数），不是当前页过滤结果
+    expect(getArchivedNotifications).toHaveBeenCalledWith(1, 20, '甲');
     expect(result.data).toHaveLength(1);
-    expect(result.data[0].title).toBe('通知甲');
-    expect(result.total).toBe(1);
+    expect(result.total).toBe(37);
+  });
+
+  it('list 纯空白 search 视为不检索', async () => {
+    render(<NotificationArchivePage />);
+    const props = mockCrudPage.mock.calls[0][0];
+
+    await props.apiAdapter.list({ page: 1, pageSize: 20, search: '   ' });
+
+    expect(getArchivedNotifications).toHaveBeenCalledWith(1, 20, undefined);
   });
 
   it('list 失败（success=false）返回空列表不抛错（照真实行为）', async () => {
@@ -165,8 +180,12 @@ describe('NotificationArchivePage（手写 adapter + 配置 headerContent + 空�
     render(<NotificationArchivePage />);
     const props = mockCrudPage.mock.calls[0][0];
 
-    expect(props.customRowActions[0].label).toBe('notification.notification_archive_page.k6');
-    expect(props.customRowActions[1].label).toBe('notification.notification_archive_page.k7');
+    expect(props.customRowActions[0].label).toBe(
+      'notification.notification_archive_page.action_view_detail'
+    );
+    expect(props.customRowActions[1].label).toBe(
+      'notification.notification_archive_page.action_unarchive'
+    );
     props.customRowActions[1].onClick({ id: 'n1', title: '通知甲' });
     await vi.waitFor(() => expect(unarchiveNotification).toHaveBeenCalledWith('n1'));
     await vi.waitFor(() => expect(notifMock.success).toHaveBeenCalled());
