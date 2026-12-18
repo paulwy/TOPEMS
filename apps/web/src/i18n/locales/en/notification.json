@@ -405,5 +405,11 @@
   "notification.web_push.test_ok": "Test notification delivered; check your system notifications",
   "notification.web_push.test_none": "No subscription yet; enable browser notifications first",
   "notification.web_push.test_fail": "Failed to send the test notification",
-  "notification.web_push.devices": "Subscribed devices"
+  "notification.web_push.devices": "Subscribed devices",
+  "notification.notification_list_page.k9": "Marked as unread",
+  "notification.notification_list_page.k11": "Failed to mark as unread, please retry",
+  "notification.notification_list_page.starred_added": "Marked as important",
+  "notification.notification_list_page.starred_removed": "Removed important mark",
+  "notification.notification_list_page.star_toggle_failed": "Failed to update important mark",
+  "notification.notification_list_page.star_toggle_failed_fallback": "Failed to update important mark, please retry"
 }
