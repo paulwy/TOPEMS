@@ -111,9 +111,9 @@
   "notification.notification_list_page.k6": "操作失败",
   "notification.notification_list_page.k7": "标记已读失败",
   "notification.notification_list_page.k8": "提示",
-  "notification.notification_list_page.k9": "标记为未读功能开发中",
+  "notification.notification_list_page.k9": "已标记为未读",
   "notification.notification_list_page.k10": "提示",
-  "notification.notification_list_page.k11": "重要标记功能开发中",
+  "notification.notification_list_page.k11": "标记未读失败，请重试",
   "notification.notification_list_page.k16": "操作成功",
   "notification.notification_list_page.k17": "操作失败",
   "notification.notification_list_page.k18": "批量标记已读失败",
@@ -387,5 +387,9 @@
   "notification.web_push.test_fail": "测试通知发送失败",
   "notification.web_push.devices": "已订阅设备",
   "notification.notification_archive_page.k29": "取消归档失败",
-  "notification.notification_archive_page.k30": "已取消归档："
+  "notification.notification_archive_page.k30": "已取消归档：",
+  "notification.notification_list_page.starred_added": "已标记为重要",
+  "notification.notification_list_page.starred_removed": "已取消重要标记",
+  "notification.notification_list_page.star_toggle_failed": "重要标记更新失败",
+  "notification.notification_list_page.star_toggle_failed_fallback": "重要标记更新失败，请重试"
 }
