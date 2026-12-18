@@ -2130,7 +2130,10 @@ mod tests {
     #[test]
     fn normalize_pagination_keeps_defaults_and_upper_bound() {
         assert_eq!(normalize_pagination(None, None), (1, DEFAULT_PAGE_SIZE));
-        assert_eq!(normalize_pagination(Some(3), Some(1_000)), (3, MAX_PAGE_SIZE));
+        assert_eq!(
+            normalize_pagination(Some(3), Some(1_000)),
+            (3, MAX_PAGE_SIZE)
+        );
     }
 
     // 回归：已删除商机曾继续出现在列表/详情（列表 items=1 但 total=0）
@@ -2150,7 +2153,10 @@ mod tests {
     fn opportunity_cache_keys_are_versioned() {
         let tenant = Uuid::nil();
         let key = opportunity_detail_cache_key(tenant, Uuid::nil(), "zh");
-        assert!(key.starts_with("crm:opportunity:v2:"), "详情缓存 key 需带版本号");
+        assert!(
+            key.starts_with("crm:opportunity:v2:"),
+            "详情缓存 key 需带版本号"
+        );
         let list_key = opportunity_list_cache_key(tenant, 1, 20, &None, &None, &None, "zh");
         assert!(
             list_key.starts_with("crm:opportunity:v2:list:"),
