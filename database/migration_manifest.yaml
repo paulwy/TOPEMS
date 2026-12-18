@@ -5231,12 +5231,13 @@ backfilled_legacy_versions:
     effect: "补 9 条全局菜单行（tenant_id NULL）：finance-report-subscriptions、gis-sync、monitor-suppression、pm-report-templates、qms-quality-tasks、qms-alerts、rd-ai-analysis、ticket-automation-rules、ticket-knowledge-articles；按 code JOIN core_menu_groups 取 group_id，sort_order 取组内 max + 序号，permissions 引已在库的 11 个权限码。单条 INSERT ... SELECT，按 code NOT EXISTS 幂等。"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN；仅 1 条 INSERT ... SELECT（NOT EXISTS 幂等）。无显式事务块。"
     note: "2026-12-09 Menu Health Gate orphan_FE=9 收口：前端 nav 与真实页面组件都在，缺的只是库内菜单行。"
-  - version: "20261210180000"
-    file: "database/migrations/20261210180000_drop_dead_plugin_registry_codes.sql"
-    status: pending
+  - version: "20261218200700"
+    file: "database/migrations/20261218200700_drop_dead_plugin_registry_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-18 21:20:01.825187+08 生产 topems_prod success（_sqlx_migrations installed_on）；账本 sha384=b141350baeafde6353f2814be3e871bdf765abf92f97c81c8b9af28981541b6459af89b17b7e2ebc9683c4267b942af6，与本文件 shasum -a 384 逐字一致。预演/实删：core_role_permissions 6 行授权（create/delete/update 各 2）、core_permissions 3 行字典；同族 plugin-registry:plugin:read 的 2 条授权与字典行保留。应用前已 pg_dump 备份两表至 /tmp/topems-destructive-backup-20261218/。"
     effect: "删除三条死码 plugin-registry:plugin:{create,delete,update}：先按 permission_id 回收其上的历史授权，再删 core_permissions 三行；同族的 read 有 17 处 security 注解在用，保留。"
     destructive_scan: "2 条 DELETE ON public.core_role_permissions（max-rows 200）与 public.core_permissions（max-rows 3），均带 destructive-gate/ticket/expires/backup 注释；无 TRUNCATE/DROP；文件内先 set_config 注入 RLS 上下文（FORCE RLS）。"
-    note: "证据（2026-12-11, main 4c572df831）：svc/** 无 security 注解引用这三个码，前端仅 apps/web/src/config/permissions.ts 静态清单；字典来源是 20261202000005 由 plugin:plugin:* 改名。应用需 --allow-destructive=20261210180000 且 PROD_CHANGE_TICKET=IAM-PERM-20261211。"
+    note: "改号承接：原 20261210180000 合入 main 后未在生产应用，账本 max 已到 20261214133900，旧号落入插队区间，按规范改号到 20261218200700（>账本 max），SQL 语义逐字未改。证据（2026-12-11, main 4c572df831）：svc/** 无 security 注解引用这三个码，前端仅 apps/web/src/config/permissions.ts 静态清单；字典来源是 20261202000005 由 plugin:plugin:* 改名。应用票据 IAM-PERM-20261211，--allow-destructive=20261218200700。"
   - version: "20261212051240"
     file: "database/migrations/20261212051240_drop_plugin_finance_accounting_subjects.sql"
     status: applied
