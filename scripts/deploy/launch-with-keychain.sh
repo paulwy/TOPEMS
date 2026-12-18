@@ -17,9 +17,18 @@
 set -uo pipefail
 
 PREFIX="${TOPEMS_KEYCHAIN_PREFIX:-topems}"
+# 约定：TOPEMS_KEYCHAIN_KEYS 用空白分隔（见 secret-rotation.md §1/§6.2）。
+# 兼容历史上误写的逗号：先把逗号归一化为空格，避免整串被当成一个非法键名、
+# 导致所有密钥都不注入（服务因缺 DATABASE_URL/JWT_SECRET 起不来）。
 KEYS="${TOPEMS_KEYCHAIN_KEYS:-SMTP_PASSWORD}"
+KEYS="${KEYS//,/ }"
 
 for key in $KEYS; do
+  # 跳过空 token 与非法变量名（残留标点/逗号），避免间接展开报错或误查 keychain。
+  if ! [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+    echo "[keychain] 忽略非法键名: ${key:-<empty>}" >&2
+    continue
+  fi
   if [ -n "${!key:-}" ]; then
     continue  # 已有值，不覆盖
   fi
