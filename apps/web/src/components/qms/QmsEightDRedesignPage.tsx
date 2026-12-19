@@ -33,7 +33,8 @@ import {
 import type { DataTableColumn, Toast } from '@/components/ui';
 import { formatDateTime } from '@/utils/format';
 import { eightDApi } from '@/api/qms/eightD';
-import type { EightDReport as ApiEightDReport, CreateEightDReportRequest } from '@/api/qms/types';
+import { ensureApiSuccess } from '@/utils/apiResult';
+import type { EightDReport as ApiEightDReport } from '@/api/qms/types';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -62,18 +63,20 @@ const sectionTitle: React.CSSProperties = {
   fontWeight: 500,
 };
 
+/** 字段与后端 qms::models::EightDReport（qms.qa_eightd_reports）逐项对齐 */
 interface EightDReport {
   id: string;
   report_no: string;
   title: string;
-  problem_source: 'internal' | 'customer' | 'supplier' | 'audit';
+  /** 后端词表：initiated/in_progress/containment/root_cause/permanent_action/verified/closed/cancelled */
+  status: string;
   severity: 'minor' | 'major' | 'critical';
-  status: 'd1' | 'd2' | 'd3' | 'd4' | 'd5' | 'd6' | 'd7' | 'd8' | 'closed';
-  current_step: string;
-  product_name: string;
-  customer_name?: string;
-  owner: string;
-  due_date: string;
+  priority?: string;
+  /** 后端 d2_problem_description */
+  problem_description?: string;
+  /** 后端 assignee（责任人）；旧页面写作 owner，该列在表中不存在 */
+  assignee?: string;
+  due_date?: string;
   created_at: string;
 }
 
@@ -85,24 +88,15 @@ type BadgeVariant = 'warning' | 'amber' | 'info' | 'cyan' | 'success' | 'default
 type ApiEightDReportCompat = ApiEightDReport & {
   report_no?: string;
   reportNo?: string;
-  problem_source?: string;
-  customer_name?: string;
-  product_name?: string;
-  owner?: string;
   title?: string;
-  due_date?: string;
-  severity?: string;
-  status?: string;
   name?: string;
-  customerName?: string;
-  productName?: string;
-  leader?: string;
-  leaderName?: string;
-  ownerName?: string;
-  current_step?: string;
-  currentStep?: number;
-  created_date?: string;
-  createdDate?: string;
+  status?: string;
+  severity?: string;
+  priority?: string;
+  d2_problem_description?: string;
+  problemDescription?: string;
+  assignee?: string;
+  due_date?: string;
   dueDate?: string;
   created_at?: string;
 };
@@ -110,16 +104,14 @@ type ApiEightDReportCompat = ApiEightDReport & {
 const mapApiEightDReports = (apiReports: ApiEightDReportCompat[]): EightDReport[] => {
   return apiReports.map((r, index) => ({
     id: r.id,
-    report_no: r.report_no || r.reportNo || `8D2026${String(index + 1).padStart(5, '0')}`,
+    report_no: r.report_no || r.reportNo || `8D${String(index + 1).padStart(5, '0')}`,
     title: r.title || r.name || '-',
-    problem_source: (r.problem_source as EightDReport['problem_source']) || 'internal',
+    status: r.status || 'initiated',
     severity: (r.severity as EightDReport['severity']) || 'major',
-    status: (r.status as EightDReport['status']) || 'd1',
-    customer_name: r.customer_name || r.customerName || '-',
-    product_name: r.product_name || r.productName || '-',
-    owner: r.owner || r.ownerName || r.leader || '-',
-    current_step: String(r.current_step || r.currentStep || 1),
-    due_date: r.due_date || r.dueDate || '-',
+    priority: r.priority,
+    problem_description: r.d2_problem_description || r.problemDescription,
+    assignee: r.assignee,
+    due_date: r.due_date || r.dueDate,
     created_at: r.created_at || new Date().toISOString(),
   }));
 };
@@ -132,25 +124,30 @@ const QmsEightDRedesignPage: React.FC = () => {
     Record<string, { label: string; variant: BadgeVariant; step: number }>
   >(
     () => ({
-      d1: { label: t('qms.eight_d_redesign.status_d1'), variant: 'warning', step: 1 },
-      d2: { label: t('qms.eight_d_redesign.status_d2'), variant: 'warning', step: 2 },
-      d3: { label: t('qms.eight_d_redesign.status_d3'), variant: 'amber', step: 3 },
-      d4: { label: t('qms.eight_d_redesign.status_d4'), variant: 'info', step: 4 },
-      d5: { label: t('qms.eight_d_redesign.status_d5'), variant: 'info', step: 5 },
-      d6: { label: t('qms.eight_d_redesign.status_d6'), variant: 'cyan', step: 6 },
-      d7: { label: t('qms.eight_d_redesign.status_d7'), variant: 'cyan', step: 7 },
-      d8: { label: t('qms.eight_d_redesign.status_d8'), variant: 'success', step: 8 },
-      closed: { label: t('qms.eight_d_redesign.status_closed'), variant: 'default', step: 9 },
-    }),
-    [t]
-  );
-
-  const sourceConfig = useMemo(
-    () => ({
-      internal: { label: t('qms.eight_d_redesign.source_internal'), variant: 'cyan' as const },
-      customer: { label: t('qms.eight_d_redesign.source_customer'), variant: 'error' as const },
-      supplier: { label: t('qms.eight_d_redesign.source_supplier'), variant: 'amber' as const },
-      audit: { label: t('qms.eight_d_redesign.source_audit'), variant: 'info' as const },
+      initiated: { label: t('qms.eight_d_redesign.status_initiated'), variant: 'warning', step: 1 },
+      in_progress: {
+        label: t('qms.eight_d_redesign.status_in_progress'),
+        variant: 'warning',
+        step: 2,
+      },
+      containment: {
+        label: t('qms.eight_d_redesign.status_containment'),
+        variant: 'amber',
+        step: 3,
+      },
+      root_cause: { label: t('qms.eight_d_redesign.status_root_cause'), variant: 'info', step: 4 },
+      permanent_action: {
+        label: t('qms.eight_d_redesign.status_permanent_action'),
+        variant: 'info',
+        step: 5,
+      },
+      verified: { label: t('qms.eight_d_redesign.status_verified'), variant: 'cyan', step: 6 },
+      closed: { label: t('qms.eight_d_redesign.status_closed'), variant: 'success', step: 8 },
+      cancelled: {
+        label: t('qms.eight_d_redesign.status_cancelled'),
+        variant: 'default',
+        step: 0,
+      },
     }),
     [t]
   );
@@ -245,7 +242,12 @@ const QmsEightDRedesignPage: React.FC = () => {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      // 真实软删（DELETE /qms/eightd/{id}）：此前是 setTimeout 后直接返回 id，
+      // 弹「删除成功」但记录仍在，刷新即复现。
+      ensureApiSuccess(
+        await eightDApi.deleteEightDReport(id),
+        t('qms.eight_d_redesign.toast_delete_fail')
+      );
       return id;
     },
     onSuccess: () => {
@@ -253,25 +255,32 @@ const QmsEightDRedesignPage: React.FC = () => {
       setDeleteTarget(null);
       pushToast('success', t('qms.eight_d_redesign.toast_delete_success'));
     },
-    onError: () => {
-      pushToast('error', t('qms.eight_d_redesign.toast_delete_fail'));
+    onError: (error: unknown) => {
+      pushToast(
+        'error',
+        error instanceof Error && error.message
+          ? error.message
+          : t('qms.eight_d_redesign.toast_delete_fail')
+      );
     },
   });
 
   const createMutation = useMutation({
     mutationFn: async (data: Partial<EightDReport>) => {
-      await eightDApi.createEightDReport({
-        report_no: data.report_no,
-        title: data.title,
-        customer_name: data.customer_name,
-        product_name: data.product_name,
-        problem_source: data.problem_source,
-        severity: data.severity,
-        status: data.status,
-        owner: data.owner,
-        current_step: data.current_step,
-        due_date: data.due_date,
-      } as unknown as CreateEightDReportRequest);
+      // 只提交后端 CreateEightDRequest 接收的字段（report_no 由后端生成；
+      // 8D 表没有 product/customer/source/current_step/owner 列，旧提交会被 serde 静默丢弃）
+      ensureApiSuccess(
+        await eightDApi.createEightDReport({
+          reportNo: '',
+          title: data.title || '',
+          problemDescription: data.problem_description || '',
+          severity: data.severity || 'minor',
+          priority: data.priority,
+          assignee: data.assignee,
+          dueDate: data.due_date,
+        }),
+        t('qms.eight_d_redesign.toast_create_fail')
+      );
       return data;
     },
     onSuccess: () => {
@@ -286,12 +295,18 @@ const QmsEightDRedesignPage: React.FC = () => {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<EightDReport> }) => {
-      await eightDApi.updateEightDReport(id, {
-        status: data.status,
-        current_step: data.current_step,
-        due_date: data.due_date,
-        owner: data.owner,
-      } as unknown as CreateEightDReportRequest);
+      // 只提交后端 UpdateEightDRequest 接收的字段（status 推进走 8D 步骤端点，不在本表单）
+      ensureApiSuccess(
+        await eightDApi.updateEightDReport(id, {
+          title: data.title,
+          problemDescription: data.problem_description,
+          severity: data.severity,
+          priority: data.priority,
+          assignee: data.assignee,
+          dueDate: data.due_date,
+        }),
+        t('qms.eight_d_redesign.toast_update_fail')
+      );
       return { id, data };
     },
     onSuccess: () => {
@@ -317,9 +332,11 @@ const QmsEightDRedesignPage: React.FC = () => {
   const stats = useMemo(() => {
     return {
       total: reports.length,
-      inProgress: reports.filter((r) => r.status !== 'closed').length,
+      inProgress: reports.filter((r) => r.status !== 'closed' && r.status !== 'cancelled').length,
       closed: reports.filter((r) => r.status === 'closed').length,
-      critical: reports.filter((r) => r.severity === 'critical' && r.status !== 'closed').length,
+      critical: reports.filter(
+        (r) => r.severity === 'critical' && r.status !== 'closed' && r.status !== 'cancelled'
+      ).length,
     };
   }, [reports]);
 
@@ -350,21 +367,9 @@ const QmsEightDRedesignPage: React.FC = () => {
         render: (row) => (
           <div>
             <div className={styles.il2}>{row.title}</div>
-            <div className={styles.il3}>
-              {row.product_name}
-              {row.customer_name && ` / ${row.customer_name}`}
-            </div>
+            <div className={styles.il3}>{row.problem_description || '-'}</div>
           </div>
         ),
-      },
-      {
-        key: 'problem_source',
-        header: t('qms.eight_d_redesign.col_source'),
-        align: 'center',
-        render: (row) => {
-          const config = sourceConfig[row.problem_source] || sourceConfig.internal;
-          return <Badge variant={config.variant}>{config.label}</Badge>;
-        },
       },
       {
         key: 'severity',
@@ -376,27 +381,13 @@ const QmsEightDRedesignPage: React.FC = () => {
         },
       },
       {
-        key: 'current_step',
-        header: t('qms.eight_d_redesign.col_current_step'),
-        render: (row) => (
-          <div>
-            <div className={styles.il4}>{row.current_step}</div>
-            {/* 进度条 */}
-            <div className={styles.il5}>
-              <div
-                style={{
-                  width: `${((statusConfig[row.status]?.step || 1) / 9) * 100}%`,
-                  height: '100%',
-                  backgroundColor:
-                    row.status === 'closed' ? 'var(--success-500)' : 'var(--accent-primary)',
-                }}
-              />
-            </div>
-          </div>
-        ),
+        key: 'priority',
+        header: t('qms.eight_d_redesign.col_priority'),
+        align: 'center',
+        render: (row) => <span className={styles.il4}>{row.priority || '-'}</span>,
       },
       {
-        key: 'owner',
+        key: 'assignee',
         header: t('qms.eight_d_redesign.col_owner'),
         render: (row) => (
           <div className={styles.il6}>
@@ -404,7 +395,7 @@ const QmsEightDRedesignPage: React.FC = () => {
               size={14}
               className={styles.il7}
             />
-            <span>{row.owner}</span>
+            <span>{row.assignee || '-'}</span>
           </div>
         ),
       },
@@ -416,12 +407,15 @@ const QmsEightDRedesignPage: React.FC = () => {
           <span
             style={{
               color:
-                row.status !== 'closed' && new Date(row.due_date) < new Date()
+                row.status !== 'closed' &&
+                row.status !== 'cancelled' &&
+                row.due_date &&
+                new Date(row.due_date) < new Date()
                   ? 'var(--error-500)'
                   : 'inherit',
             }}
           >
-            {row.due_date}
+            {row.due_date ? row.due_date.slice(0, 10) : '-'}
           </span>
         ),
       },
@@ -430,7 +424,7 @@ const QmsEightDRedesignPage: React.FC = () => {
         header: t('qms.eight_d_redesign.col_status'),
         align: 'center',
         render: (row) => {
-          const config = statusConfig[row.status] || statusConfig.d1;
+          const config = statusConfig[row.status] || statusConfig.initiated;
           return <Badge variant={config.variant}>{config.label}</Badge>;
         },
       },
@@ -639,7 +633,7 @@ const QmsEightDRedesignPage: React.FC = () => {
               <div className={styles.il15}>
                 <div className={styles.il16}>
                   {t('qms.eight_d_redesign.drawer_current_step')}
-                  {selectedReport.current_step}
+                  {statusConfig[selectedReport.status]?.label || t('qms.eight_d_redesign.unknown')}
                 </div>
                 <div className={styles.il17}>
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((step) => (
@@ -673,29 +667,24 @@ const QmsEightDRedesignPage: React.FC = () => {
             <Card title={t('qms.eight_d_redesign.drawer_basic_info')}>
               <div className={styles.il19}>
                 <div>
-                  <div style={detailLabel}>{t('qms.eight_d_redesign.drawer_product_name')}</div>
-                  <div style={detailValue}>{selectedReport.product_name}</div>
+                  <div style={detailLabel}>
+                    {t('qms.eight_d_redesign.drawer_problem_description')}
+                  </div>
+                  <div style={detailValue}>{selectedReport.problem_description || '-'}</div>
                 </div>
                 <div>
-                  <div style={detailLabel}>{t('qms.eight_d_redesign.drawer_problem_source')}</div>
-                  <div style={detailValue}>
-                    {sourceConfig[selectedReport.problem_source]?.label ||
-                      t('qms.eight_d_redesign.unknown')}
-                  </div>
+                  <div style={detailLabel}>{t('qms.eight_d_redesign.col_priority')}</div>
+                  <div style={detailValue}>{selectedReport.priority || '-'}</div>
                 </div>
-                {selectedReport.customer_name && (
-                  <div>
-                    <div style={detailLabel}>{t('qms.eight_d_redesign.drawer_customer')}</div>
-                    <div style={detailValue}>{selectedReport.customer_name}</div>
-                  </div>
-                )}
                 <div>
                   <div style={detailLabel}>{t('qms.eight_d_redesign.col_owner')}</div>
-                  <div style={detailValue}>{selectedReport.owner}</div>
+                  <div style={detailValue}>{selectedReport.assignee || '-'}</div>
                 </div>
                 <div>
                   <div style={detailLabel}>{t('qms.eight_d_redesign.col_due_date')}</div>
-                  <div className={styles.il20}>{selectedReport.due_date}</div>
+                  <div className={styles.il20}>
+                    {selectedReport.due_date ? selectedReport.due_date.slice(0, 10) : '-'}
+                  </div>
                 </div>
                 <div>
                   <div style={detailLabel}>{t('qms.eight_d_redesign.drawer_created_at')}</div>
@@ -729,13 +718,18 @@ const QmsEightDRedesignPage: React.FC = () => {
               variant='primary'
               onClick={() => {
                 const formData: Partial<EightDReport> = {
-                  report_no: '',
                   title: (document.getElementById('field-1') as HTMLInputElement)?.value || '',
-                  customer_name: '',
-                  product_name:
-                    (document.getElementById('field-4') as HTMLInputElement)?.value || '',
-                  owner: (document.getElementById('field-5') as HTMLInputElement)?.value || '',
-                  due_date: (document.getElementById('field-6') as HTMLInputElement)?.value || '',
+                  priority:
+                    (document.getElementById('field-2') as HTMLSelectElement)?.value || undefined,
+                  severity:
+                    ((document.getElementById('field-3') as HTMLSelectElement)
+                      ?.value as EightDReport['severity']) || undefined,
+                  problem_description:
+                    (document.getElementById('field-4') as HTMLInputElement)?.value || undefined,
+                  assignee:
+                    (document.getElementById('field-5') as HTMLInputElement)?.value || undefined,
+                  due_date:
+                    (document.getElementById('field-6') as HTMLInputElement)?.value || undefined,
                 };
                 if (selectedReport) {
                   updateMutation.mutate({ id: selectedReport.id, data: formData });
@@ -771,16 +765,16 @@ const QmsEightDRedesignPage: React.FC = () => {
                 htmlFor='field-2'
                 style={sectionTitle}
               >
-                {t('qms.eight_d_redesign.field_source_label')}
+                {t('qms.eight_d_redesign.field_priority_label')}
               </label>
               <Select
                 id='field-2'
-                defaultValue={selectedReport?.problem_source || 'internal'}
+                defaultValue={selectedReport?.priority || 'medium'}
                 options={[
-                  { value: 'internal', label: t('qms.eight_d_redesign.source_internal') },
-                  { value: 'customer', label: t('qms.eight_d_redesign.source_customer') },
-                  { value: 'supplier', label: t('qms.eight_d_redesign.source_supplier') },
-                  { value: 'audit', label: t('qms.eight_d_redesign.source_audit') },
+                  { value: 'low', label: t('qms.eight_d_redesign.priority_low') },
+                  { value: 'medium', label: t('qms.eight_d_redesign.priority_medium') },
+                  { value: 'high', label: t('qms.eight_d_redesign.priority_high') },
+                  { value: 'urgent', label: t('qms.eight_d_redesign.priority_urgent') },
                 ]}
               />
             </div>
@@ -806,12 +800,12 @@ const QmsEightDRedesignPage: React.FC = () => {
                 htmlFor='field-4'
                 style={sectionTitle}
               >
-                {t('qms.eight_d_redesign.drawer_product_name')}
+                {t('qms.eight_d_redesign.field_problem_description_label')}
               </label>
               <Input
                 id='field-4'
-                placeholder={t('qms.eight_d_redesign.field_product_placeholder')}
-                defaultValue={selectedReport?.product_name}
+                placeholder={t('qms.eight_d_redesign.field_problem_description_placeholder')}
+                defaultValue={selectedReport?.problem_description}
               />
             </div>
             <div>
@@ -824,7 +818,7 @@ const QmsEightDRedesignPage: React.FC = () => {
               <Input
                 id='field-5'
                 placeholder={t('qms.eight_d_redesign.field_owner_placeholder')}
-                defaultValue={selectedReport?.owner}
+                defaultValue={selectedReport?.assignee}
               />
             </div>
             <div>
