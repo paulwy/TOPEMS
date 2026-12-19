@@ -12,7 +12,6 @@ import {
   Edit2,
   Trash2,
   DollarSign,
-  Truck,
   FileText,
 } from 'lucide-react';
 
@@ -21,7 +20,6 @@ import {
   Button,
   Card,
   Drawer,
-  FileUpload,
   Input,
   ListPageTemplate,
   Modal,
@@ -29,10 +27,9 @@ import {
   Select,
   StatTile,
   Tabs,
-  Tag,
   ToastContainer,
 } from '@/components/ui';
-import type { DataTableColumn, Toast, UploadFile } from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { erpApi } from '@/api/erp';
 import type { PurchaseOrder as ApiPurchaseOrder } from '@/api/erp/core/types';
 import { useTranslation } from 'react-i18next';
@@ -42,6 +39,51 @@ import '@/theme/redesign-global.css';
 import { formatDateTime } from '@/utils/date';
 
 const QUERY_KEY = ['erp', 'purchase-orders'];
+const SUPPLIER_QUERY_KEY = ['erp', 'suppliers', 'brief'];
+
+type OrderStatus = 'pending' | 'approved' | 'cancelled';
+
+interface PurchaseOrderRow {
+  id: string;
+  order_no: string;
+  supplier_id: string;
+  supplier_name: string;
+  order_date: string;
+  delivery_date?: string;
+  total_amount: number;
+  payable_amount: number;
+  status: OrderStatus;
+  remark?: string;
+  created_at: string;
+}
+
+interface CreateFormState {
+  supplier_id: string;
+  order_date: string;
+  delivery_date: string;
+  total_amount: string;
+  tax_rate: string;
+  discount_rate: string;
+  remark: string;
+}
+
+interface EditFormState {
+  supplier_id: string;
+  delivery_date: string;
+  remark: string;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const emptyCreateForm = (): CreateFormState => ({
+  supplier_id: '',
+  order_date: today(),
+  delivery_date: '',
+  total_amount: '',
+  tax_rate: '13',
+  discount_rate: '0',
+  remark: '',
+});
 
 // 头像/hero 重复样式（字号迁 token，px 精确等价；其余值不变）
 const avatarCircle: React.CSSProperties = {
@@ -69,23 +111,16 @@ const heroAmount: React.CSSProperties = {
   color: 'var(--text-primary)',
 };
 
-interface PurchaseOrder {
-  id: string;
-  order_no: string;
-  supplier_name: string;
-  supplier_code: string;
-  total_amount: number;
-  currency: string;
-  status:
-    'draft' | 'pending_approval' | 'approved' | 'rejected' | 'ordered' | 'received' | 'cancelled';
-  priority: 'high' | 'medium' | 'low';
-  buyer: string;
-  department: string;
-  created_at: string;
-  expected_date: string;
-  items_count: number;
-  remark?: string;
-}
+const toNumber = (value: string): number => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const toIsoOrUndefined = (value: string): string | undefined => {
+  if (!value) return undefined;
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+};
 
 const PurchaseOrderPage: React.FC = () => {
   const { t } = useTranslation();
@@ -93,66 +128,39 @@ const PurchaseOrderPage: React.FC = () => {
 
   const statusConfig = useMemo(
     () => ({
-      draft: {
-        label: t('erp.purchase_order.status.draft'),
-        variant: 'default' as const,
-        color: 'var(--text-secondary)',
-      },
-      pending_approval: {
-        label: t('erp.purchase_order.status.pending_approval'),
+      pending: {
+        label: t('erp.purchase_order.status.pending'),
         variant: 'warning' as const,
-        color: 'var(--warning-text)',
       },
       approved: {
         label: t('erp.purchase_order.status.approved'),
         variant: 'info' as const,
-        color: 'var(--info-text)',
-      },
-      rejected: {
-        label: t('erp.purchase_order.status.rejected'),
-        variant: 'error' as const,
-        color: 'var(--error-text)',
-      },
-      ordered: {
-        label: t('erp.purchase_order.status.ordered'),
-        variant: 'cyan' as const,
-        color: 'var(--accent-primary-text)',
-      },
-      received: {
-        label: t('erp.purchase_order.status.received'),
-        variant: 'success' as const,
-        color: 'var(--success-text)',
       },
       cancelled: {
         label: t('erp.purchase_order.status.cancelled'),
         variant: 'default' as const,
-        color: 'var(--text-secondary)',
       },
     }),
     [t]
   );
 
-  const priorityConfig = useMemo(
-    () => ({
-      high: { label: t('erp.purchase_order.priority.high'), variant: 'error' as const },
-      medium: { label: t('erp.purchase_order.priority.medium'), variant: 'warning' as const },
-      low: { label: t('erp.purchase_order.priority.low'), variant: 'default' as const },
-    }),
-    [t]
-  );
-
-  type PurchaseTab = 'all' | 'pending_approval' | 'approved' | 'ordered' | 'received';
+  type PurchaseTab = 'all' | 'pending' | 'approved' | 'cancelled';
   const [activeTab, setActiveTab] = useState<PurchaseTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [departmentFilter, setDepartmentFilter] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrderRow | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createForm, setCreateForm] = useState<CreateFormState>(emptyCreateForm);
+  const [editingOrder, setEditingOrder] = useState<PurchaseOrderRow | null>(null);
+  const [editForm, setEditForm] = useState<EditFormState>({
+    supplier_id: '',
+    delivery_date: '',
+    remark: '',
+  });
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [attachments, setAttachments] = useState<UploadFile[]>([]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
@@ -163,50 +171,155 @@ const PurchaseOrderPage: React.FC = () => {
     const id = Date.now().toString();
     setToasts((prev) => [...prev, { id, variant: type, message }]);
     setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
+      setToasts((prev) => prev.filter((item) => item.id !== id));
     }, 4000);
   };
 
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, activeTab, debouncedSearch, departmentFilter],
+    queryKey: [...QUERY_KEY, activeTab, debouncedSearch],
     queryFn: async () => {
-      const response = await erpApi.purchaseOrders.list({ page: 1, pageSize: 50 });
+      const response = await erpApi.purchaseOrders.list({ page: 1, pageSize: 100 });
       if (!response.success || !response.data) {
         throw new Error(response.message || t('erp.purchase_order.error.load'));
       }
       const apiOrders: ApiPurchaseOrder[] = response.data.orders || [];
-      return apiOrders.map((o): PurchaseOrder => ({
+      return apiOrders.map((o): PurchaseOrderRow => ({
         id: o.id,
-        order_no: o.order_number,
+        order_no: o.order_no,
+        supplier_id: o.supplier_id,
         supplier_name: o.supplier_name,
-        supplier_code: o.supplier_id,
+        order_date: o.order_date,
+        delivery_date: o.delivery_date,
         total_amount: o.total_amount,
-        currency: o.currency || 'CNY',
-        status:
-          o.status === 'pending'
-            ? 'pending_approval'
-            : o.status === 'partially_received'
-              ? 'received'
-              : (o.status as PurchaseOrder['status']),
-        priority: 'medium',
-        buyer: o.created_by || '—',
-        department: t('erp.purchase_order.department.unassigned'),
-        created_at: o.created_at,
-        expected_date: o.expected_date || o.order_date,
-        items_count: 0,
+        payable_amount: o.payable_amount,
+        status: o.status,
         remark: o.remark,
+        created_at: o.created_at,
       }));
+    },
+  });
+
+  const { data: supplierOptions = [] } = useQuery({
+    queryKey: SUPPLIER_QUERY_KEY,
+    queryFn: async () => {
+      const response = await erpApi.suppliers.listBrief({ page: 1, pageSize: 200 });
+      const suppliers = response.data?.suppliers ?? [];
+      return suppliers.map((s) => ({ value: s.id, label: `${s.name}（${s.code}）` }));
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const invalidateOrders = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+
+  const createMutation = useMutation({
+    mutationFn: (form: CreateFormState) =>
+      erpApi.purchaseOrders.create({
+        supplier_id: form.supplier_id,
+        order_date: toIsoOrUndefined(form.order_date) ?? new Date().toISOString(),
+        delivery_date: toIsoOrUndefined(form.delivery_date),
+        items: [],
+        total_amount: toNumber(form.total_amount),
+        tax_rate: toNumber(form.tax_rate) / 100,
+        discount_rate: toNumber(form.discount_rate) / 100,
+        remark: form.remark || undefined,
+      }),
+    onSuccess: (res) => {
+      invalidateOrders();
+      if (res.success) {
+        setCreateModalOpen(false);
+        setCreateForm(emptyCreateForm());
+        pushToast('success', t('erp.purchase_order.toast.created'));
+      } else {
+        pushToast('error', res.message || t('erp.purchase_order.toast.create_failed'));
+      }
+    },
+    onError: (err) => {
+      invalidateOrders();
+      pushToast(
+        'error',
+        t('erp.purchase_order.toast.create_failed') +
+          (err instanceof Error && err.message ? `: ${err.message}` : '')
+      );
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (payload: { id: string; form: EditFormState }) =>
+      erpApi.purchaseOrders.update(payload.id, {
+        supplier_id: payload.form.supplier_id || undefined,
+        delivery_date: toIsoOrUndefined(payload.form.delivery_date),
+        remark: payload.form.remark,
+      }),
+    onSuccess: (res) => {
+      invalidateOrders();
+      if (res.success && res.data) {
+        pushToast('success', t('erp.purchase_order.toast.updated'));
+        setEditingOrder(null);
+        setSelectedOrder(null);
+      } else {
+        pushToast('error', res.message || t('erp.purchase_order.toast.update_failed'));
+      }
+    },
+    onError: (err) => {
+      invalidateOrders();
+      pushToast(
+        'error',
+        t('erp.purchase_order.toast.update_failed') +
+          (err instanceof Error && err.message ? `: ${err.message}` : '')
+      );
+    },
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (id: string) => erpApi.purchaseOrders.approve(id),
+    onSuccess: (res) => {
+      invalidateOrders();
+      if (res.success) {
+        pushToast('success', t('erp.purchase_order.toast.approved'));
+        setSelectedOrder(null);
+      } else {
+        pushToast('error', res.message || t('erp.purchase_order.toast.approve_failed'));
+      }
+    },
+    onError: (err) => {
+      invalidateOrders();
+      pushToast(
+        'error',
+        t('erp.purchase_order.toast.approve_failed') +
+          (err instanceof Error && err.message ? `: ${err.message}` : '')
+      );
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => erpApi.purchaseOrders.cancel(id),
+    onSuccess: (res) => {
+      invalidateOrders();
+      if (res.success) {
+        pushToast('success', t('erp.purchase_order.toast.cancelled'));
+        setSelectedOrder(null);
+      } else {
+        pushToast('error', res.message || t('erp.purchase_order.toast.cancel_failed'));
+      }
+    },
+    onError: (err) => {
+      invalidateOrders();
+      pushToast(
+        'error',
+        t('erp.purchase_order.toast.cancel_failed') +
+          (err instanceof Error && err.message ? `: ${err.message}` : '')
+      );
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => erpApi.purchaseOrders.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      invalidateOrders();
       pushToast('success', t('erp.purchase_order.toast.deleted'));
     },
     onError: (err) => {
-      queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      invalidateOrders();
       pushToast(
         'error',
         t('erp.purchase_order.toast.delete_failed') +
@@ -217,36 +330,21 @@ const PurchaseOrderPage: React.FC = () => {
 
   const orders = data ?? [];
 
-  // 供应商选项（从现有列表数据去重，供新建弹窗选择）
-  const supplierOptions = useMemo(() => {
-    const seen = new Set<string>();
-    return orders
-      .map((o) => o.supplier_name)
-      .filter((s) => s && !seen.has(s) && seen.add(s))
-      .map((s) => ({ value: s, label: s }));
-  }, [orders]);
-
-  // 筛选
+  // 筛选（状态页签 + 关键字）
   const filteredOrders = useMemo(() => {
     let result = orders;
     if (activeTab !== 'all') {
       result = result.filter((o) => o.status === activeTab);
     }
-    if (departmentFilter !== 'all') {
-      result = result.filter((o) => o.department === departmentFilter);
-    }
     if (debouncedSearch) {
       const query = debouncedSearch.toLowerCase();
       result = result.filter(
         (o) =>
-          o.order_no.toLowerCase().includes(query) ||
-          o.supplier_name.toLowerCase().includes(query) ||
-          o.supplier_code.toLowerCase().includes(query) ||
-          o.buyer.toLowerCase().includes(query)
+          o.order_no.toLowerCase().includes(query) || o.supplier_name.toLowerCase().includes(query)
       );
     }
     return result;
-  }, [orders, activeTab, departmentFilter, debouncedSearch]);
+  }, [orders, activeTab, debouncedSearch]);
 
   // 分页数据计算
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
@@ -255,37 +353,42 @@ const PurchaseOrderPage: React.FC = () => {
   // 筛选变化时重置页码
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeTab, departmentFilter, debouncedSearch]);
+  }, [activeTab, debouncedSearch]);
 
   // 统计
   const stats = useMemo(() => {
     const totalAmount = orders.reduce((sum, o) => sum + o.total_amount, 0);
     return {
       total: orders.length,
-      pendingApproval: orders.filter((o) => o.status === 'pending_approval').length,
+      pending: orders.filter((o) => o.status === 'pending').length,
       totalAmount,
-      received: orders.filter((o) => o.status === 'received').length,
+      approved: orders.filter((o) => o.status === 'approved').length,
     };
   }, [orders]);
 
   const tabsConfig = [
     { id: 'all', label: t('erp.purchase_order.tab.all') },
     {
-      id: 'pending_approval',
-      label: t('erp.purchase_order.tab.pending_approval'),
-      badge: stats.pendingApproval,
+      id: 'pending',
+      label: t('erp.purchase_order.tab.pending'),
+      badge: stats.pending,
     },
     { id: 'approved', label: t('erp.purchase_order.tab.approved') },
-    { id: 'ordered', label: t('erp.purchase_order.tab.ordered') },
-    { id: 'received', label: t('erp.purchase_order.tab.received') },
+    { id: 'cancelled', label: t('erp.purchase_order.tab.cancelled') },
   ];
 
-  const formatAmount = (amount: number, currency: string) => {
-    const symbol = currency === 'CNY' ? '¥' : currency === 'USD' ? '$' : '';
-    return `${symbol} ${amount.toLocaleString()}`;
+  const formatAmount = (amount: number) => `¥ ${amount.toLocaleString()}`;
+
+  const openEditModal = (row: PurchaseOrderRow) => {
+    setEditingOrder(row);
+    setEditForm({
+      supplier_id: row.supplier_id,
+      delivery_date: row.delivery_date ? row.delivery_date.slice(0, 10) : '',
+      remark: row.remark ?? '',
+    });
   };
 
-  const columns: DataTableColumn<PurchaseOrder>[] = [
+  const columns: DataTableColumn<PurchaseOrderRow>[] = [
     {
       key: 'order_no',
       header: t('erp.purchase_order.column.order_no'),
@@ -293,73 +396,52 @@ const PurchaseOrderPage: React.FC = () => {
       render: (row) => (
         <div>
           <div className={styles.il1}>{row.order_no}</div>
-          <div className={styles.il2}>
-            {row.items_count} {t('erp.purchase_order.column.items_count_unit')}
-          </div>
+          <div className={styles.il2}>{formatDateTime(row.created_at)}</div>
         </div>
       ),
     },
     {
-      key: 'supplier',
+      key: 'supplier_name',
       header: t('erp.purchase_order.column.supplier'),
       render: (row) => (
-        <div>
-          <div className={styles.il3}>{row.supplier_name}</div>
-          <div className={styles.il4}>{row.supplier_code}</div>
+        <div className={styles.il6}>
+          <div style={avatarCircle}>{row.supplier_name.charAt(0) || '?'}</div>
+          <span className={styles.il7}>{row.supplier_name}</span>
         </div>
-      ),
-    },
-    {
-      key: 'total_amount',
-      header: t('erp.purchase_order.column.amount'),
-      align: 'right',
-      sortable: true,
-      render: (row) => (
-        <span className={styles.il5}>{formatAmount(row.total_amount, row.currency)}</span>
       ),
     },
     {
       key: 'status',
       header: t('erp.purchase_order.column.status'),
-      render: (row) => {
-        const config = statusConfig[row.status];
-        return <Badge variant={config.variant}>{config.label}</Badge>;
-      },
-    },
-    {
-      key: 'priority',
-      header: t('erp.purchase_order.column.priority'),
-      render: (row) => {
-        const config = priorityConfig[row.priority];
-        return <Tag variant={config.variant}>{config.label}</Tag>;
-      },
-    },
-    {
-      key: 'buyer',
-      header: t('erp.purchase_order.column.buyer'),
       render: (row) => (
-        <div className={styles.il6}>
-          <div style={avatarCircle}>{row.buyer.charAt(0)}</div>
-          <span className={styles.il7}>{row.buyer}</span>
-        </div>
+        <Badge variant={statusConfig[row.status].variant}>{statusConfig[row.status].label}</Badge>
       ),
     },
     {
-      key: 'department',
-      header: t('erp.purchase_order.column.department'),
-      render: (row) => <span className={styles.il8}>{row.department}</span>,
+      key: 'total_amount',
+      header: t('erp.purchase_order.column.amount'),
+      render: (row) => <span className={styles.il8}>{formatAmount(row.total_amount)}</span>,
     },
     {
-      key: 'expected_date',
+      key: 'payable_amount',
+      header: t('erp.purchase_order.column.payable_amount'),
+      render: (row) => <span className={styles.il8}>{formatAmount(row.payable_amount)}</span>,
+    },
+    {
+      key: 'delivery_date',
       header: t('erp.purchase_order.column.expected_date'),
       sortable: true,
-      render: (row) => <span className={styles.il9}>{row.expected_date}</span>,
+      render: (row) => (
+        <span className={styles.il9}>
+          {row.delivery_date ? formatDateTime(row.delivery_date) : '—'}
+        </span>
+      ),
     },
     {
       key: 'actions',
       header: t('erp.purchase_order.column.actions'),
       align: 'right',
-      width: 150,
+      width: 220,
       render: (row) => (
         <div className={styles.il10}>
           <Button
@@ -377,7 +459,7 @@ const PurchaseOrderPage: React.FC = () => {
             size='sm'
             variant='ghost'
             leftIcon={<Edit2 size={14} />}
-            onClick={() => pushToast('info', t('erp.purchase_order.toast.edit_in_progress'))}
+            onClick={() => openEditModal(row)}
           >
             {t('erp.purchase_order.action.edit')}
           </Button>
@@ -395,9 +477,18 @@ const PurchaseOrderPage: React.FC = () => {
     },
   ];
 
+  const createFormValid =
+    createForm.supplier_id !== '' &&
+    createForm.total_amount !== '' &&
+    toNumber(createForm.total_amount) > 0 &&
+    toNumber(createForm.tax_rate) >= 0 &&
+    toNumber(createForm.tax_rate) <= 100 &&
+    toNumber(createForm.discount_rate) >= 0 &&
+    toNumber(createForm.discount_rate) <= 100;
+
   return (
     <>
-      <ListPageTemplate<PurchaseOrder>
+      <ListPageTemplate<PurchaseOrderRow>
         header={{
           title: t('erp.purchase_order.title'),
           subtitle: t('erp.purchase_order.subtitle'),
@@ -411,26 +502,6 @@ const PurchaseOrderPage: React.FC = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 leftIcon={<Search size={16} />}
                 className={styles.il13}
-              />
-              <Select
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                options={[
-                  { value: 'all', label: t('erp.purchase_order.filter.all_departments') },
-                  {
-                    value: t('erp.purchase_order.department.purchase'),
-                    label: t('erp.purchase_order.department.purchase'),
-                  },
-                  {
-                    value: t('erp.purchase_order.department.production'),
-                    label: t('erp.purchase_order.department.production'),
-                  },
-                  {
-                    value: t('erp.purchase_order.department.admin'),
-                    label: t('erp.purchase_order.department.admin'),
-                  },
-                ]}
-                className={styles.il14}
               />
             </div>
             <div className={styles.il15}>
@@ -482,22 +553,22 @@ const PurchaseOrderPage: React.FC = () => {
             <StatTile
               loading={isLoading}
               label={t('erp.purchase_order.stat.pending_approval')}
-              value={stats.pendingApproval}
+              value={stats.pending}
               icon={Clock}
               accent='warning'
             />
             <StatTile
               loading={isLoading}
               label={t('erp.purchase_order.stat.total_amount')}
-              value={formatAmount(stats.totalAmount, 'CNY')}
+              value={formatAmount(stats.totalAmount)}
               icon={DollarSign}
               accent='cyan'
             />
             <StatTile
               loading={isLoading}
-              label={t('erp.purchase_order.stat.received')}
-              value={stats.received}
-              icon={Truck}
+              label={t('erp.purchase_order.stat.approved')}
+              value={stats.approved}
+              icon={CheckCircle}
               accent='success'
             />
           </div>
@@ -551,14 +622,9 @@ const PurchaseOrderPage: React.FC = () => {
                   <Badge variant={statusConfig[selectedOrder.status].variant}>
                     {statusConfig[selectedOrder.status].label}
                   </Badge>
-                  <Tag variant={priorityConfig[selectedOrder.priority].variant}>
-                    {priorityConfig[selectedOrder.priority].label}
-                  </Tag>
                 </div>
               </div>
-              <div style={heroAmount}>
-                {formatAmount(selectedOrder.total_amount, selectedOrder.currency)}
-              </div>
+              <div style={heroAmount}>{formatAmount(selectedOrder.payable_amount)}</div>
             </Card>
 
             {/* 基本信息 */}
@@ -569,32 +635,26 @@ const PurchaseOrderPage: React.FC = () => {
                   value={selectedOrder.supplier_name}
                 />
                 <InfoItem
-                  label={t('erp.purchase_order.drawer.supplier_code')}
-                  value={selectedOrder.supplier_code}
+                  label={t('erp.purchase_order.drawer.order_date')}
+                  value={formatDateTime(selectedOrder.order_date)}
                 />
                 <InfoItem
-                  label={t('erp.purchase_order.drawer.buyer')}
-                  value={selectedOrder.buyer}
-                />
-                <InfoItem
-                  label={t('erp.purchase_order.drawer.department')}
-                  value={selectedOrder.department}
-                />
-                <InfoItem
-                  label={t('erp.purchase_order.drawer.item_count')}
-                  value={`${selectedOrder.items_count} ${t('erp.purchase_order.drawer.item_unit')}`}
+                  label={t('erp.purchase_order.drawer.delivery_date')}
+                  value={
+                    selectedOrder.delivery_date ? formatDateTime(selectedOrder.delivery_date) : '—'
+                  }
                 />
                 <InfoItem
                   label={t('erp.purchase_order.drawer.amount')}
-                  value={formatAmount(selectedOrder.total_amount, selectedOrder.currency)}
+                  value={formatAmount(selectedOrder.total_amount)}
+                />
+                <InfoItem
+                  label={t('erp.purchase_order.drawer.payable_amount')}
+                  value={formatAmount(selectedOrder.payable_amount)}
                 />
                 <InfoItem
                   label={t('erp.purchase_order.drawer.created_at')}
                   value={formatDateTime(selectedOrder.created_at)}
-                />
-                <InfoItem
-                  label={t('erp.purchase_order.drawer.expected_date')}
-                  value={selectedOrder.expected_date}
                 />
               </div>
             </Card>
@@ -606,21 +666,23 @@ const PurchaseOrderPage: React.FC = () => {
               </Card>
             )}
 
-            {/* 操作按钮 */}
-            {selectedOrder.status === 'pending_approval' && (
+            {/* 操作按钮：后端状态机只有 pending / approved / cancelled */}
+            {selectedOrder.status === 'pending' && (
               <div className={styles.il23}>
                 <Button
                   variant='ghost'
                   leftIcon={<XCircle size={16} />}
-                  onClick={() => pushToast('info', t('erp.purchase_order.toast.rejected'))}
+                  onClick={() => cancelMutation.mutate(selectedOrder.id)}
+                  disabled={cancelMutation.isPending}
                   className={styles.il24}
                 >
-                  {t('erp.purchase_order.action.reject')}
+                  {t('erp.purchase_order.action.cancel_order')}
                 </Button>
                 <Button
                   variant='primary'
                   leftIcon={<CheckCircle size={16} />}
-                  onClick={() => pushToast('success', t('erp.purchase_order.toast.approved'))}
+                  onClick={() => approveMutation.mutate(selectedOrder.id)}
+                  disabled={approveMutation.isPending}
                 >
                   {t('erp.purchase_order.action.approve')}
                 </Button>
@@ -629,24 +691,12 @@ const PurchaseOrderPage: React.FC = () => {
             {selectedOrder.status === 'approved' && (
               <div className={styles.il25}>
                 <Button
-                  variant='primary'
-                  leftIcon={<Truck size={16} />}
-                  onClick={() => pushToast('success', t('erp.purchase_order.toast.ordered'))}
+                  variant='ghost'
+                  leftIcon={<XCircle size={16} />}
+                  onClick={() => cancelMutation.mutate(selectedOrder.id)}
+                  disabled={cancelMutation.isPending}
                 >
-                  {t('erp.purchase_order.action.place_order')}
-                </Button>
-              </div>
-            )}
-            {selectedOrder.status === 'ordered' && (
-              <div className={styles.il26}>
-                <Button
-                  variant='primary'
-                  leftIcon={<CheckCircle size={16} />}
-                  onClick={() =>
-                    pushToast('success', t('erp.purchase_order.toast.confirm_received'))
-                  }
-                >
-                  {t('erp.purchase_order.action.confirm_receipt')}
+                  {t('erp.purchase_order.action.cancel_order')}
                 </Button>
               </div>
             )}
@@ -670,12 +720,12 @@ const PurchaseOrderPage: React.FC = () => {
             </Button>
             <Button
               variant='primary'
-              onClick={() => {
-                setCreateModalOpen(false);
-                pushToast('success', t('erp.purchase_order.toast.created'));
-              }}
+              onClick={() => createMutation.mutate(createForm)}
+              disabled={!createFormValid || createMutation.isPending}
             >
-              {t('erp.purchase_order.modal.create')}
+              {createMutation.isPending
+                ? t('erp.purchase_order.modal.creating')
+                : t('erp.purchase_order.modal.create')}
             </Button>
           </>
         }
@@ -691,91 +741,93 @@ const PurchaseOrderPage: React.FC = () => {
               </label>
               <Select
                 id='po-supplier'
-                placeholder={t('erp.purchase_order.form.supplier_placeholder')}
+                value={createForm.supplier_id}
+                placeholder={
+                  supplierOptions.length > 0
+                    ? t('erp.purchase_order.form.supplier_placeholder')
+                    : t('erp.purchase_order.form.supplier_empty')
+                }
                 options={supplierOptions}
+                onChange={(e) => setCreateForm((f) => ({ ...f, supplier_id: e.target.value }))}
               />
             </div>
             <div>
               <label
-                htmlFor='po-buyer'
+                htmlFor='po-order-date'
                 className={styles.il31}
               >
-                {t('erp.purchase_order.form.buyer')}
+                {t('erp.purchase_order.form.order_date')} <span className={styles.il30}>*</span>
               </label>
               <Input
-                id='po-buyer'
-                placeholder={t('erp.purchase_order.form.buyer_placeholder')}
+                id='po-order-date'
+                type='date'
+                value={createForm.order_date}
+                onChange={(e) => setCreateForm((f) => ({ ...f, order_date: e.target.value }))}
               />
             </div>
             <div>
               <label
-                htmlFor='po-department'
+                htmlFor='po-delivery-date'
                 className={styles.il32}
               >
-                {t('erp.purchase_order.form.department')}
-              </label>
-              <Select
-                id='po-department'
-                defaultValue={t('erp.purchase_order.department.purchase')}
-                options={[
-                  {
-                    value: t('erp.purchase_order.department.purchase'),
-                    label: t('erp.purchase_order.department.purchase'),
-                  },
-                  {
-                    value: t('erp.purchase_order.department.production'),
-                    label: t('erp.purchase_order.department.production'),
-                  },
-                  {
-                    value: t('erp.purchase_order.department.admin'),
-                    label: t('erp.purchase_order.department.admin'),
-                  },
-                ]}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='po-priority'
-                className={styles.il33}
-              >
-                {t('erp.purchase_order.form.priority')}
-              </label>
-              <Select
-                id='po-priority'
-                defaultValue='medium'
-                options={[
-                  { value: 'high', label: t('erp.purchase_order.priority.high') },
-                  { value: 'medium', label: t('erp.purchase_order.priority.medium') },
-                  { value: 'low', label: t('erp.purchase_order.priority.low') },
-                ]}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor='po-expected-date'
-                className={styles.il34}
-              >
-                {t('erp.purchase_order.form.expected_date')}
+                {t('erp.purchase_order.form.delivery_date')}
               </label>
               <Input
-                id='po-expected-date'
+                id='po-delivery-date'
                 type='date'
+                value={createForm.delivery_date}
+                onChange={(e) => setCreateForm((f) => ({ ...f, delivery_date: e.target.value }))}
               />
             </div>
             <div>
               <label
-                htmlFor='po-currency'
+                htmlFor='po-total-amount'
+                className={styles.il33}
+              >
+                {t('erp.purchase_order.form.total_amount')} <span className={styles.il30}>*</span>
+              </label>
+              <Input
+                id='po-total-amount'
+                type='number'
+                min={0}
+                step='0.01'
+                placeholder='0.00'
+                value={createForm.total_amount}
+                onChange={(e) => setCreateForm((f) => ({ ...f, total_amount: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor='po-tax-rate'
+                className={styles.il34}
+              >
+                {t('erp.purchase_order.form.tax_rate')}
+              </label>
+              <Input
+                id='po-tax-rate'
+                type='number'
+                min={0}
+                max={100}
+                step='0.01'
+                value={createForm.tax_rate}
+                onChange={(e) => setCreateForm((f) => ({ ...f, tax_rate: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor='po-discount-rate'
                 className={styles.il35}
               >
-                {t('erp.purchase_order.form.currency')}
+                {t('erp.purchase_order.form.discount_rate')}
               </label>
-              <Select
-                id='po-currency'
-                defaultValue='CNY'
-                options={[
-                  { value: 'CNY', label: t('erp.purchase_order.form.currency_cny') },
-                  { value: 'USD', label: t('erp.purchase_order.form.currency_usd') },
-                ]}
+              <Input
+                id='po-discount-rate'
+                type='number'
+                min={0}
+                max={100}
+                step='0.01'
+                value={createForm.discount_rate}
+                onChange={(e) => setCreateForm((f) => ({ ...f, discount_rate: e.target.value }))}
               />
             </div>
           </div>
@@ -791,23 +843,86 @@ const PurchaseOrderPage: React.FC = () => {
               rows={3}
               placeholder={t('erp.purchase_order.form.remark_placeholder')}
               className={styles.il37}
+              value={createForm.remark}
+              onChange={(e) => setCreateForm((f) => ({ ...f, remark: e.target.value }))}
             />
+          </div>
+        </div>
+      </Modal>
+
+      {/* 编辑采购订单弹窗：仅供应商、到货日期、备注可改（后端契约） */}
+      <Modal
+        open={editingOrder !== null}
+        onClose={() => setEditingOrder(null)}
+        title={t('erp.purchase_order.modal.edit_title')}
+        size='lg'
+        footer={
+          <>
+            <Button
+              variant='ghost'
+              onClick={() => setEditingOrder(null)}
+            >
+              {t('erp.purchase_order.button.cancel')}
+            </Button>
+            <Button
+              variant='primary'
+              onClick={() =>
+                editingOrder && updateMutation.mutate({ id: editingOrder.id, form: editForm })
+              }
+              disabled={updateMutation.isPending}
+            >
+              {updateMutation.isPending
+                ? t('erp.purchase_order.modal.saving')
+                : t('erp.purchase_order.modal.save')}
+            </Button>
+          </>
+        }
+      >
+        <div className={styles.il27}>
+          <div className={styles.il28}>
+            <div>
+              <label
+                htmlFor='po-edit-supplier'
+                className={styles.il29}
+              >
+                {t('erp.purchase_order.form.supplier')}
+              </label>
+              <Select
+                id='po-edit-supplier'
+                value={editForm.supplier_id}
+                options={supplierOptions}
+                onChange={(e) => setEditForm((f) => ({ ...f, supplier_id: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label
+                htmlFor='po-edit-delivery'
+                className={styles.il31}
+              >
+                {t('erp.purchase_order.form.delivery_date')}
+              </label>
+              <Input
+                id='po-edit-delivery'
+                type='date'
+                value={editForm.delivery_date}
+                onChange={(e) => setEditForm((f) => ({ ...f, delivery_date: e.target.value }))}
+              />
+            </div>
           </div>
           <div>
             <label
-              htmlFor='field-1'
-              className={styles.il38}
+              htmlFor='po-edit-remark'
+              className={styles.il36}
             >
-              {t('erp.purchase_order.form.attachment')}
+              {t('erp.purchase_order.form.remark')}
             </label>
-            <FileUpload
-              id='field-1'
-              value={attachments}
-              onChange={setAttachments}
-              multiple
-              maxSize={20}
-              accept='.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.zip,.rar'
-              hint={t('erp.purchase_order.form.attachment_hint')}
+            <textarea
+              id='po-edit-remark'
+              rows={3}
+              placeholder={t('erp.purchase_order.form.remark_placeholder')}
+              className={styles.il37}
+              value={editForm.remark}
+              onChange={(e) => setEditForm((f) => ({ ...f, remark: e.target.value }))}
             />
           </div>
         </div>
@@ -815,7 +930,7 @@ const PurchaseOrderPage: React.FC = () => {
 
       <ToastContainer
         toasts={toasts}
-        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        onDismiss={(id) => setToasts((prev) => prev.filter((item) => item.id !== id))}
       />
     </>
   );

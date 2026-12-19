@@ -14,20 +14,20 @@ const apsApi = vi.hoisted(() => ({
 
 const testMocks = vi.hoisted(() => {
   const messages = {
-    'pages.aps_scheduling_page.k16': '前向排程（最早开始）',
-    'pages.aps_scheduling_page.k17': '后向排程（按期交付）',
-    'pages.aps_scheduling_page.k18': '双向排程（最优平衡）',
-    'pages.aps_scheduling_page.k19': '瓶颈驱动（产能优先）',
-    'pages.aps_scheduling_page.strategy_forward_desc':
+    'pages.aps_scheduling_page.strategy.forward': '前向排程（最早开始）',
+    'pages.aps_scheduling_page.strategy.backward': '后向排程（按期交付）',
+    'pages.aps_scheduling_page.strategy.bidirectional': '双向排程（最优平衡）',
+    'pages.aps_scheduling_page.strategy.bottleneck_driven': '瓶颈驱动（产能优先）',
+    'pages.aps_scheduling_page.strategy.forward_desc':
       '从最早可开工时间开始，按工艺顺序正向推算各工序的计划开始与完成时间。',
-    'pages.aps_scheduling_page.strategy_backward_desc':
+    'pages.aps_scheduling_page.strategy.backward_desc':
       '从订单交期倒推各工序的最晚开始与完成时间，优先保障按期交付。',
-    'pages.aps_scheduling_page.strategy_bidirectional_desc':
+    'pages.aps_scheduling_page.strategy.bidirectional_desc':
       '结合正向推算与交期倒排约束，平衡产能、物料齐套和交付时间，生成折中排程方案。',
-    'pages.aps_scheduling_page.strategy_bottleneck_desc':
+    'pages.aps_scheduling_page.strategy.bottleneck_desc':
       '优先安排瓶颈资源和关键工序，再围绕瓶颈前后工序展开排程。',
-    'pages.aps_scheduling_page.empty_schedule_title': '尚未生成排程结果',
-    'pages.aps_scheduling_page.empty_schedule_description':
+    'pages.aps_scheduling_page.empty.schedule_title': '尚未生成排程结果',
+    'pages.aps_scheduling_page.empty.schedule_description':
       '请选择排程策略后，点击“执行智能排程”生成结果。',
   };
 
