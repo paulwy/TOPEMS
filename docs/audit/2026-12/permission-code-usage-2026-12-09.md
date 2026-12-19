@@ -496,3 +496,87 @@ needless_return（即本 PR 上一轮 pre-push 被拦的同一问题，#1607 引
 （route-graph 仍 6261 行），AG strict 仍 1012/超 0/降 0，OA 65/15/13，merge-tree rc=0；
 pre-push 的 workspace clippy 阻塞已在 main 解除。main 处于高频合并期，若评审时又有
 前进，以 PR 实际 rebase 后的 head 为准（openapi 冲突始终仅 im_location 一处语义差异）。
+
+## 2026-12-19 第五轮评审收口与 CI 环境红归因
+
+### 阻断处置：im_location 消息端点越权读（B 路径挂起，A 路径 follow-up）
+
+`GET /im/locations/rooms/{chat_id}/messages` 的 handler 签名未取 `Extension(Claims)`，
+仅按 chat_id 过滤 + 租户 RLS，缺少房间成员归属校验；非房间成员持有效 JWT 即可读他人位置消息。
+按 B 路径收口：台账从 `jwt_only` 挪到 `blocked`，新 class `member-check-pending`，
+`required_action` 写明复用 `svc/require_room_access(conn, room_id, user_id, system)`
+（`svc/communication/src/im_service.rs:89`）补成员校验后转 `jwt_only`。
+A 路径（本 PR 内补成员校验）留 follow-up：需先确认位置消息 chat_id 与 `im_room_members`
+成员关系的业务口径，以及发送端注解是否已校验成员。
+
+### 本轮收口提交链
+
+1. AG 基线 `--update-baseline` 加只降不升越界断言：超基线 total 拒绝写大（棘轮只降不升），
+   selftest 反证用例；新增用例剥离/注入 CI 开关，隔离 CI 环境禁止写基线的前置短路。
+2. OA 多行匿名块级扫描 + public reason 强校验，补齐台账理由。
+3. 修 route-graph layer 传播 fail-open；财务两匿名端点转 `blocked` 挂起。
+4. handler 体内门识别（`handler_body_has_gate`）+ im_location 改 JWT-only 识别。
+5. layer 注释口径订正：码只盖章调用时已存在的 routes/children，不向后传播；
+   public 三条 reason 写硬「同 PR 必须同步迁移本条」约束。
+6. gate-index 重生 + route-graph 编译告警清理。
+
+### 台账读数（本轮收口后）
+
+`jwt_only 64 / blocked 3 / public 11 / false_positives 1`。
+blocked 3：`anonymous-pending-auth` 两条——`GET /api/dashboard/financial-summary`、
+`GET /api/dashboard/account/{code}`；`member-check-pending` 一条——
+`GET /im/locations/rooms/{chat_id}/messages`。AG strict 仍 total 1012 / 超基线 0 / 降 0。
+
+### blocked 口径扩写（合并前口径统一）
+
+policy 与 OA 脚本 docstring 把 blocked 定义从「`security(())` 完全匿名」扩为两类挂起：
+① 完全匿名缺认证/权限门；② 已 Bearer 认证（JWT-only）但缺对象级/成员归属授权
+（`member-check-pending`）。两类均带非空 `required_action`，门补齐后迁移 `jwt_only`。
+全仓无 `docs/api/security-exemptions.md`，台账口径以 `config/openapi-security-exemptions.json`
+的 policy/classes 为准，不另建文档。
+
+### CI 归因（run 50452412245，head 53f9136810，终态 success 13 / skipped 9 / cancelled 6 / failure 2）
+
+本 PR 代码相关门禁已跑出的部分均 PASS：OA 静态合并组（托管 runner，空 BearerAuth 占位 /
+date-type / nullable / 501 覆盖 / 包名 / layer order / 3-way / status 等）全绿，Gate L
+（cargo check）、Rust Smoke 亦 success。以下分环境 cancel 与 main 既有债两类，均非本 PR 引入。
+
+**环境 cancel（6 个，run 终态后定向 rerun，非代码红）：**
+
+- Gate ST 155721918587（ws09-04）：checkout 阶段 git mirror 未命中、回退直连卡住 14 分钟
+  被取消，门禁自证未跑到。
+- Cargo Test 155721918821（ws10-11）：doctest/编译阶段被回收，无 test result 失败汇总。
+- Rust Lint 155721918791（ws10-05）：clippy 编译依赖阶段被回收，无 clippy 警告/error 输出。
+- DB integration 155721919001（ws03-03）：db-tests crates 阶段被回收；日志
+  relation-does-not-exist / duplicate-key 为测试事务内噪声，无失败汇总、无 exit 1 判定。
+- W6-C OpenAPI Contract Gate 155721919166（ws06-02）：Rust 编译阶段被回收，后续
+  doc placeholder / operationId / aggregated ratchet 全 skipped；本 PR 核心 AG 在本 run
+  未跑到，本地 strict 已 PASS（1012/超 0/降 0），rerun 后 CI 侧复核。
+- Frontend Coverage 155721919589（ws01-01）：测试阶段被环境回收，无 OOM/超时。
+
+**main 既有债（2 个 failure，不随本 PR，另开 PR 修）：**
+
+- Migration Up-Down-Up 155721918866（ws10-05）：失败步骤「destructive SQL guards」静态检查，
+  非 up-down-up、非容器。根因 #1903（topmap163，3e46d88b2a）迁移
+  `20261219043118_notification_archive_config.sql:40-44` 回填 UPDATE 前缺紧邻
+  destructive-gate 豁免标记（kind/reason/owner/ticket/expires + gate: allow）。本 PR diff 无迁移。
+- Frontend Tests shard-5 155721919962（ws04-05）：2 个 smoke 失败，跨 Coverage(ws09-01)
+  与 shard-5(ws04-05) 两节点复现：① WMS 盘点列表未渲染 ST-20261015-001（停空态）；
+  ② QMS 内审计划未渲染 AUD-20261015-001，确定性运行时错误
+  `Cannot read properties of undefined (reading 'plans')`——mock 返回裸数组，页面已改取
+  `res.plans`，解包结构漂移。本 PR diff 0 前端文件。
+
+run 终态后按 job 定向 rerun 上述 6 个环境 cancel；两个 main 债不 rerun（重跑仍红）。
+
+### 待办与待拍板
+
+- **待 owner 拍板（勿擅动）**：财务两 `anonymous-pending-auth` 高危端点——(a) 本 PR 顺手补
+  Claims/路由 layer 认证门后删 blocked；(b) 保留 blocked 加 expires 时间窗，到期转 FAIL。
+  风险：nginx 全量反代 + dashboard 无认证 = 总资产/科目余额匿名可读。
+- **follow-up（不随本 PR）**：① AG 基线键从按文件计数改为 file::handler / method+path
+  fingerprint 集合，消除同文件内增减抵消；② selftest 补同一 CSV 两次读数一致 + total 与
+  baseline total 相等断言，基线生成命令写进 gate-index.md；③ 跨模块 `use` 进来的常量数组
+  perm 取不到的假阳性边界，补 selftest 用例或 README；④ public 新增条目显式标记
+  `/security-review`；⑤ blocked 条目加 owner + expiry；⑥ handler 体门识别字符串抹空配平；
+  ⑦ im_location 补 `require_room_access` 成员校验（A 路径）。
+
