@@ -79,7 +79,7 @@ for key in http.version:HTTP/1.1 http.postBuffer:524288000 http.lowSpeedLimit:0 
   k="${key%%:*}"
   want="${key#*:}"
   got="$(git config --global --get "$k" 2>/dev/null || true)"
-  if [[ "$got" == "$want" ]]; then ok "$k=$got"; else note "$k=${got:-未设置}（应为 $want）"; fi
+  if [[ "$got" == "$want" ]]; then ok "$k=$got"; else note "$k=${got:-未设置}（应为 ${want}）"; fi
 done
 
 echo "== protoc（.github/actions/setup-rust 允许缺席，但缺了会走降级分支）"

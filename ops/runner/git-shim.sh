@@ -150,7 +150,7 @@ if [ $rc -ne 0 ]; then
           [ -n "$sub_ok" ] && { rm -f "$ERRF"; exit 0; }
         fi
       fi
-      echo "topems-git-shim: mirror 未命中（$sub），回退 github 直连重试" >&2
+      echo "topems-git-shim: mirror 未命中（${sub}），回退 github 直连重试" >&2
       run_with 0 "$@"; rc=$?
       [ $rc -ne 0 ] && cat "$ERRF" >&2
       ;;
