@@ -23,6 +23,8 @@ import {
   Tooltip,
   Divider,
   Paper,
+  TextField,
+  MenuItem,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -31,12 +33,13 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import DatasetIcon from '@mui/icons-material/Dataset';
 import DescriptionIcon from '@mui/icons-material/Description';
 import ApiIcon from '@mui/icons-material/Api';
-import { dataAssetCatalogApiV66 } from '@/api/master-data/dataAssetCatalogV66';
+import { dataAssetCatalogApiV66, V60_OBJECT_TYPES } from '@/api/master-data/dataAssetCatalogV66';
 import type {
   DataAsset,
   AssetCatalogDashboard,
   V60LineageImpact,
   V60LifecycleHistory,
+  MetadataObjectTypeV60,
 } from '@/api/master-data/dataAssetCatalogV66';
 import i18n from '@/i18n';
 import { assetTypeColors } from '@/theme/presets';
@@ -57,6 +60,20 @@ const DataAssetCatalogPage: React.FC = () => {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailAsset, setDetailAsset] = useState<DataAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 新建资产（POST /mdm-v60/metadata）
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createBusy, setCreateBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [createForm, setCreateForm] = useState<{
+    name: string;
+    object_type: MetadataObjectTypeV60;
+    owner: string;
+    description: string;
+    tags: string;
+  }>({ name: '', object_type: 'table', owner: '', description: '', tags: '' });
+  // 删除确认（DELETE /mdm-v60/metadata/{id}）
+  const [deleteTarget, setDeleteTarget] = useState<DataAsset | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // B5 接线：详情弹窗内 血缘影响分析 + 生命周期
   const [impact, setImpact] = useState<V60LineageImpact | null>(null);
@@ -173,17 +190,69 @@ const DataAssetCatalogPage: React.FC = () => {
     loadImpactAndLifecycle(asset.id);
   };
 
-  // 删除
-  const handleDelete = async (asset: DataAsset) => {
+  // 新建资产：与后端 CreateMetadataRequest 对齐（name/object_type/owner 必填）
+  const handleCreate = async () => {
+    const name = createForm.name.trim();
+    const owner = createForm.owner.trim();
+    if (!name) {
+      setCreateError(i18n.t('master.data_asset_catalog.create_name_required'));
+      return;
+    }
+    if (!owner) {
+      setCreateError(i18n.t('master.data_asset_catalog.create_owner_required'));
+      return;
+    }
+    setCreateBusy(true);
+    setCreateError(null);
     try {
-      const res = await dataAssetCatalogApiV66.deleteAsset(asset.id);
+      const res = await dataAssetCatalogApiV66.createAsset({
+        name,
+        owner,
+        object_type: createForm.object_type,
+        description: createForm.description.trim() || undefined,
+        tags: createForm.tags
+          .split(',')
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+      });
       if (res.success) {
-        setAssets((prev) => prev.filter((a) => a.id !== asset.id));
-        setTotal((prev) => prev - 1);
-        loadDashboard();
+        setCreateOpen(false);
+        setCreateForm({ name: '', object_type: 'table', owner: '', description: '', tags: '' });
+        await Promise.all([loadAssets(), loadDashboard()]);
+      } else {
+        setCreateError(res.message || i18n.t('master.data_asset_catalog.create_failed'));
       }
     } catch (err) {
-      console.error('删除失败', err);
+      setCreateError(
+        err instanceof Error && err.message
+          ? err.message
+          : i18n.t('master.data_asset_catalog.create_failed')
+      );
+    } finally {
+      setCreateBusy(false);
+    }
+  };
+
+  // 删除：先确认，失败落页面级错误提示（不再只 console.error）
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    try {
+      const res = await dataAssetCatalogApiV66.deleteAsset(deleteTarget.id);
+      if (res.success) {
+        setDeleteTarget(null);
+        await Promise.all([loadAssets(), loadDashboard()]);
+      } else {
+        setError(res.message || i18n.t('master.data_asset_catalog.delete_failed'));
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : i18n.t('master.data_asset_catalog.delete_failed')
+      );
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -217,17 +286,16 @@ const DataAssetCatalogPage: React.FC = () => {
           >
             {i18n.t('master.data_asset_catalog.refresh')}
           </Button>
-          <Tooltip title={i18n.t('master.data_asset_catalog.new_disabled')}>
-            <span>
-              <Button
-                variant='contained'
-                startIcon={<AddIcon />}
-                disabled
-              >
-                {i18n.t('master.data_asset_catalog.new_asset')}
-              </Button>
-            </span>
-          </Tooltip>
+          <Button
+            variant='contained'
+            startIcon={<AddIcon />}
+            onClick={() => {
+              setCreateError(null);
+              setCreateOpen(true);
+            }}
+          >
+            {i18n.t('master.data_asset_catalog.new_asset')}
+          </Button>
         </Box>
       </Box>
 
@@ -497,7 +565,7 @@ const DataAssetCatalogPage: React.FC = () => {
                         <IconButton
                           size='small'
                           color='error'
-                          onClick={() => handleDelete(asset)}
+                          onClick={() => setDeleteTarget(asset)}
                           aria-label={i18n.t('master.data_asset_catalog.delete')}
                         >
                           <DeleteIcon fontSize='small' />
@@ -850,6 +918,134 @@ const DataAssetCatalogPage: React.FC = () => {
         <DialogActions>
           <Button onClick={() => setDetailOpen(false)}>
             {i18n.t('master.data_asset_catalog.close')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 新建资产对话框：字段与后端 CreateMetadataRequest 一一对应 */}
+      <Dialog
+        open={createOpen}
+        onClose={() => (createBusy ? undefined : setCreateOpen(false))}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('master.data_asset_catalog.create_title')}</DialogTitle>
+        <DialogContent dividers>
+          {createError && (
+            <Alert
+              severity='error'
+              sx={{ mb: 2 }}
+              onClose={() => setCreateError(null)}
+            >
+              {createError}
+            </Alert>
+          )}
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+            <TextField
+              label={i18n.t('master.data_asset_catalog.col_name')}
+              value={createForm.name}
+              onChange={(e) => setCreateForm((f) => ({ ...f, name: e.target.value }))}
+              required
+              fullWidth
+              size='small'
+            />
+            <TextField
+              select
+              label={i18n.t('master.data_asset_catalog.create_object_type')}
+              value={createForm.object_type}
+              onChange={(e) =>
+                setCreateForm((f) => ({
+                  ...f,
+                  object_type: e.target.value as MetadataObjectTypeV60,
+                }))
+              }
+              fullWidth
+              size='small'
+            >
+              {V60_OBJECT_TYPES.map((type) => (
+                <MenuItem
+                  key={type}
+                  value={type}
+                >
+                  {i18n.t(`master.data_asset_catalog.object_type_${type}`)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField
+              label={i18n.t('master.data_asset_catalog.col_owner')}
+              value={createForm.owner}
+              onChange={(e) => setCreateForm((f) => ({ ...f, owner: e.target.value }))}
+              required
+              fullWidth
+              size='small'
+            />
+            <TextField
+              label={i18n.t('master.data_asset_catalog.fld_description')}
+              value={createForm.description}
+              onChange={(e) => setCreateForm((f) => ({ ...f, description: e.target.value }))}
+              multiline
+              minRows={2}
+              fullWidth
+              size='small'
+            />
+            <TextField
+              label={i18n.t('master.data_asset_catalog.create_tags')}
+              placeholder={i18n.t('master.data_asset_catalog.create_tags_placeholder')}
+              value={createForm.tags}
+              onChange={(e) => setCreateForm((f) => ({ ...f, tags: e.target.value }))}
+              fullWidth
+              size='small'
+            />
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setCreateOpen(false)}
+            disabled={createBusy}
+          >
+            {i18n.t('master.data_asset_catalog.create_cancel')}
+          </Button>
+          <Button
+            variant='contained'
+            onClick={handleCreate}
+            disabled={createBusy}
+          >
+            {createBusy
+              ? i18n.t('master.data_asset_catalog.create_submitting')
+              : i18n.t('master.data_asset_catalog.create_submit')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 删除确认：DELETE /mdm-v60/metadata/{id} */}
+      <Dialog
+        open={deleteTarget !== null}
+        onClose={() => (deleteBusy ? undefined : setDeleteTarget(null))}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{i18n.t('master.data_asset_catalog.delete_confirm_title')}</DialogTitle>
+        <DialogContent dividers>
+          <Typography>
+            {i18n.t('master.data_asset_catalog.delete_confirm_message', {
+              name: deleteTarget?.name ?? '',
+            })}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setDeleteTarget(null)}
+            disabled={deleteBusy}
+          >
+            {i18n.t('master.data_asset_catalog.create_cancel')}
+          </Button>
+          <Button
+            variant='contained'
+            color='error'
+            onClick={confirmDelete}
+            disabled={deleteBusy}
+          >
+            {i18n.t('master.data_asset_catalog.delete')}
           </Button>
         </DialogActions>
       </Dialog>
