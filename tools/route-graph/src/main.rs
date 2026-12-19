@@ -575,7 +575,8 @@ fn parse_expr(e: &Expr, env: &HashMap<String, Chain>) -> Chain {
                         });
                     }
                 }
-                // 权限层：码作用于已加进本链的 routes/children，并作为 pending 给后续追加项
+                // 权限层（axum layer 语义）：码只盖章调用时已存在的 routes/children，
+                // 不向其后再追加的 route 传播（旧实现 pending_perm 传播属 fail-open）。
                 "layer" | "route_layer" => {
                     let mut marks = Vec::new();
                     for a in &m.args {

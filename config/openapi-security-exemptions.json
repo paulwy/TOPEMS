@@ -613,7 +613,7 @@
       "module": "server",
       "source": "svc/server/src/modules/dashboard_module.rs:133",
       "class": "public-endpoint",
-      "reason": "仅返回模块数/调用链等非敏感元信息，无财务或租户业务数据；若装配层补全局认证，应一并转 jwt_only。"
+      "reason": "仅返回模块数/调用链等非敏感元信息，无财务或租户业务数据。硬约束：一旦装配层为该路由补全局认证，必须在同一次 PR 内把本条迁移到 jwt_only；不得只改注解而留本条在 public。"
     },
     {
       "method": "GET",
@@ -631,7 +631,7 @@
       "module": "server",
       "source": "svc/server/src/platform_module.rs:130",
       "class": "public-endpoint",
-      "reason": "模块注册清单与健康状态（启动元数据，无租户业务数据）；若装配层补全局认证，应一并转 jwt_only。"
+      "reason": "模块注册清单与健康状态（启动元数据，无租户业务数据）。硬约束：一旦装配层补全局认证，必须在同一次 PR 内把本条迁移到 jwt_only；不得只改注解而留本条在 public。"
     },
     {
       "method": "GET",
@@ -640,7 +640,7 @@
       "module": "server",
       "source": "svc/server/src/registry.rs:392",
       "class": "public-endpoint",
-      "reason": "微前端灰度配置下发，当前恒为空数组（无敏感配置）；前端在登录前需据此决定加载哪些微前端。"
+      "reason": "微前端灰度配置下发，当前恒为空数组（无敏感配置）；前端登录前据此决定加载哪些微前端。硬约束：若配置开始承载按租户或敏感内容，须在同一次 PR 补认证并把本条迁移到 jwt_only/blocked，不得只改注解。"
     },
     {
       "method": "GET",
