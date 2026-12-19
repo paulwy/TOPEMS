@@ -89,6 +89,8 @@ HANDLER_GATE_RE = re.compile(
     r"|require_role|require_admin)\s*\("
 )
 STR_RE = re.compile(r'"([^"]*)"')
+# 注解开头：容忍 `#[utoipa::path (` 这类方括号/调用名/左括号之间的空格变体。
+ANN_RE = re.compile(r"#\[\s*utoipa::path\s*\(")
 
 
 def normalize(path: str, domain: str) -> str:
@@ -191,12 +193,14 @@ def parse_annotations(root: str):
                 continue
             fp = os.path.join(dirpath, fn)
             src = open(fp, encoding="utf-8").read()
-            # 预筛：绝大多数 .rs 不含 utoipa 注解，先做一次便宜的字符串包含判断，
+            # 预筛：绝大多数 .rs 不含 utoipa 注解，先做一次便宜的子串包含判断，
             # 跳过逐字符注释/字符串状态机（评审建议 3）；粗筛命中后再 mask 精扫，不漏。
-            if "#[utoipa::path(" not in src:
+            # 兜底用子串 `utoipa::path`：写成 `#[utoipa::path (` 空格变体时，字面量
+            # 不命中也不能整文件静默跳过，交给 ANN_RE 精扫兜底。
+            if "utoipa::path" not in src:
                 continue
             msk = mask_comments(src)
-            for m in re.finditer(r"#\[utoipa::path\(", msk):
+            for m in ANN_RE.finditer(msk):
                 i, depth = m.end(), 1
                 while i < len(msk) and depth:
                     if msk[i] == "(":
@@ -694,6 +698,22 @@ def selftest() -> int:
             fails.append(f"逐文件超基线未拒绝 exit={r.returncode}\n{r.stdout}")
         if json.load(open(baseline, encoding="utf-8"))["per_file"]["svc/demo/src/routes.rs"] != 0:
             fails.append("逐文件超基线时基线被写盘")
+
+        # 13) 反证：`#[utoipa::path (` 空格变体不被预筛跳过，仍 ANN_RE 精扫置红。
+        #     若变体被整文件跳过，ping 无门声明码不会产出 annotated_no_gate。
+        variant = os.path.join(svc, "variant.rs")
+        open(variant, "w", encoding="utf-8").write(
+            "#[utoipa::path (\n"
+            '    path = "/demo/ping",\n'
+            "    get,\n"
+            '    security(("BearerAuth" = ["demo:read"])),\n'
+            "    responses((status = 200))\n"
+            "]\n"
+            "pub async fn variant_ping() {}\n"
+        )
+        r = run_script()
+        if r.returncode != 1 or "annotated_no_gate" not in r.stdout:
+            fails.append(f"空格变体注解被预筛跳过 exit={r.returncode}\n{r.stdout}")
 
     if fails:
         print("[annotation-gate-consistency-selftest] SELFTEST FAIL")

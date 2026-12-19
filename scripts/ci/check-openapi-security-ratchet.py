@@ -33,6 +33,7 @@ import json
 import os
 import re
 import sys
+from datetime import date
 
 BASELINE = "config/openapi-security-ratchet.json"
 EXEMPTIONS = "config/openapi-security-exemptions.json"
@@ -194,6 +195,21 @@ def scan_placeholders(root: str = "."):
     return hits
 
 
+def blocked_age(since: str) -> str:
+    """挂起时长展示：YYYY-MM-DD → 'N 天前挂起'；缺省/非法 → '日期未登记'。仅展示，不改判据。"""
+    since = (since or "").strip()
+    if not since:
+        return "日期未登记"
+    try:
+        d = date.fromisoformat(since)
+    except ValueError:
+        return "日期未登记"
+    days = (date.today() - d).days
+    if days < 0:
+        return "挂起日期在未来"
+    return f"{days} 天前挂起"
+
+
 def load_exemptions(root: str = "."):
     path = os.path.join(root, EXEMPTIONS)
     if not os.path.exists(path):
@@ -328,8 +344,11 @@ def check_ledger(root: str = ".") -> int:
             action = str(be.get("required_action", "")).replace("\n", " ") if be else ""
             cls = str(be.get("class", "")).strip() if be else ""
             label = cls or tag
+            since = str(be.get("since", "")).strip() if be else ""
             print(f"    [{label}] {h['method'] or '?'} {h['path'] or '<unparsed>'} "
-                  f"{h['handler'] or ''} -> {action[:140]}")
+                  f"{h['handler'] or ''} -> {blocked_age(since)}")
+            if action:
+                print(f"        处理：{action[:140]}")
 
     # 孤儿台账条目（已补码/路径漂移）：非阻塞提示，便于清理。
     # blocked 可承载 security(()) 匿名挂起，故同时对照匿名命中集合；public 条目对照
@@ -591,6 +610,11 @@ def main():
 
     if args.update:
         if os.path.exists(EXEMPTIONS):
+            # 与 AG 基线门禁同一判据：CI 内一律禁写人工治理台账，本地开发才提示退出。
+            if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
+                print("[Gate OA] FAIL: CI 环境禁止 --update 改写人工治理台账；"
+                      "请在本地编辑（reason/source 不会被脚本覆盖）。")
+                sys.exit(1)
             print("[Gate OA] 台账模式下不自动改写人工治理文件；请编辑 "
                   f"{EXEMPTIONS}（reason/source 不会被脚本覆盖）。")
             sys.exit(0)
