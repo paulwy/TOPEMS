@@ -1,6 +1,6 @@
 -- 回滚：撤回 public.core_form_definitions / core_form_instances 的 RLS
 --
--- 对应正向迁移：20261210120000_rls_form_tables.sql
+-- 对应正向迁移：20261215011018_rls_form_tables.sql
 --
 -- 说明：
 --   - 只删策略并 DISABLE RLS（含 FORCE），不动表结构与数据。
