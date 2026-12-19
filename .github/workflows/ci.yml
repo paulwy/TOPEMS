@@ -1455,8 +1455,11 @@ jobs:
         run: cargo build -p topems-ai --bin mcp-stdio
 
       - name: Build tests with nextest
-        # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；60 分钟只用来分「挂死」和「慢」。
-        timeout-minutes: 60
+        # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；超时只用来分「挂死」和「慢」。
+        # [2026-12-19] 60 -> 120：job 155647873835（ws06-01，run 50378353203 attempt 4）
+        # 在 53 分钟「零输出」的并行编译/链接长尾里撞上 60 分钟步上限被判失败，
+        # 而此时 job 预算仍是 180 分钟——步预算比 job 预算更紧，慢就被当成挂了。
+        timeout-minutes: 120
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           [ -n "$ARGS" ] || ARGS="--workspace"
