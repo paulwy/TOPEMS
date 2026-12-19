@@ -40,7 +40,8 @@ ALTER TABLE public.core_notifications
 COMMENT ON COLUMN public.core_notifications.archived_at IS
     '归档时间：is_archived 置 true 时写入，取消归档时清空；自动清理按此列计算保留期';
 
--- 存量已归档行：没有更准确的依据，用创建时间回填（只回填一次，非破坏性）
+-- 存量已归档行：没有更准确的依据，用创建时间回填（语义上只填 NULL 空值、不改
+-- is_archived/deleted_at；带 SET 的 UPDATE 按破坏性门禁口径仍登记豁免标记）
 -- destructive-gate: allow
 -- destructive-kind: UPDATE
 -- destructive-reason: 存量已归档通知回填 archived_at = created_at，只填空值，不动 is_archived/deleted_at
