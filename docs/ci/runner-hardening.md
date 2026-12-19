@@ -477,3 +477,67 @@ free -g; nproc
 grep -c SIGSEGV "$JOB_LOG"                        # >0 且同机多 job 同时红 → 先算账
 journalctl -k | grep -i 'oom\|killed process'     # 内核 OOM killer 记录（可能为空）
 ```
+
+## 十二、告警通道与冷备（2026-12-20）
+
+看门狗、控制面、告警这三样以前**只活在机器上，仓库里没有副本**——正是 §七「宿主侧副本会静默漂移」那类问题。
+本轮把它们入库（`ops/runner/{runner-watchdog,lane-reconcile,alert-test}.sh`）并顺手修掉三处真故障。
+
+### 链路
+
+```
+8 台 /usr/local/sbin/topems-runner-watchdog.sh   (systemd timer, 5min, root)
+      └─ 日志 /var/log/topems-runner-watchdog.log （0644，跨机可读）
+            └─ ws04 /home/tykj/.local/bin/topems-lane-reconcile.sh (timer, 5min, User=tykj, 有 gh + token)
+                  ├─ GitHub Issue（标签 ci-alert）：一事故一张单，1 小时最多追加一条评论
+                  └─ 可选：飞书群机器人（WEBHOOK）
+```
+
+**为什么凭据只在 ws04**：7 台宿主只写日志，不落任何 token。Issue 通道自带通知、时间线与可审计性，
+比往 8 台扩散 PAT 安全得多。飞书是**可选**第二路，留空完全不影响告警送达。
+
+### 本轮修掉的三处
+
+1. **ws01 的看门狗根本起不来**：`systemd` oneshot 在 ws01 上没有 `HOME`，脚本 `set -u` 下走到
+   `"$HOME"/actions-runner-*` 直接 `HOME: unbound variable` → `status=1/FAILURE`，那台机器等于**无监控**。
+   修法：脚本改 `${HOME:-/root}`，8 台 unit 统一补 `Environment=HOME=/root`。
+2. **ws01 不在汇聚名单里**：`collect_host_alerts` 的循环是 `ws04 ws03 ws06 ws07 ws08 ws09 ws10`，
+   8 台里唯独 ws01 不被收集。已补。
+3. **ws06/ws08 走 `sshpass -p 123456`**：明文密码写在脚本里。池私钥本来就能连这两台（本轮所有下发都是 key），
+   已改成 `$KEY`，密码不再出现在任何脚本里。
+
+附带：日志 `chmod 0644`（否则跨机 `tail` 会因属主 root 读不到，被误报成「不可达」）；
+「无日志或不可达」改成「无告警行（日志为空或不可达）」——0 字节通常只是这台机器没告警，不是失联。
+
+### 飞书 webhook 怎么开
+
+```bash
+topems-alert-test.sh                       # 看当前通道状态
+topems-alert-test.sh https://open.feishu.cn/open-apis/bot/v2/hook/<id>
+```
+
+第二条会**先发一条真实测试消息**（群里有反应才算成功），再把 URL 写进
+`/etc/topems-runner-watchdog.conf` 与 `/home/tykj/.config/topems-lane-reconcile.conf` 两处。
+没有 URL 就不填，Issue 通道照常工作。
+
+### ws09 冷备
+
+ws09 已装 `gh` + `topems-lane-reconcile.sh`（`STANDBY=1`：同一缺口持续 15 分钟才动手），timer 每 5 分钟跑。
+**token 槽故意留空**：`/home/tykj/.config/topems-gh-token.env`（0600）。
+
+留空是为了防**脑裂**——两个控制面同时补建 lane 会重复注册。缺 token 时脚本只输出
+`gh api 失败，本轮跳过`，不影响 ws04 主控。
+
+接管（ws04 不可用时）：
+
+```bash
+# 1) 在 ws09 上填 token（repo 范围即可：开 issue + 生成 runner 注册 token 都用它）
+printf 'GH_TOKEN=%s\n' '<pat>' | sudo tee /home/tykj/.config/topems-gh-token.env
+sudo chown tykj:tykj /home/tykj/.config/topems-gh-token.env && sudo chmod 600 $_
+# 2) 立刻跑一轮，确认拿到 online/need
+sudo systemctl start topems-lane-reconcile.service
+tail -5 /home/tykj/.local/state/topems-lane-reconcile.log
+```
+
+ws09 无 token 也能做的：读公开 API（仓库是 public，实测 0.73s）、本地全量镜像服务、
+codeload 缓存、看门狗——即「看」不需要凭据，「动手」才需要。
