@@ -213,6 +213,7 @@ jobs:
       frontend: ${{ steps.decide.outputs.frontend }}
       i18n: ${{ steps.decide.outputs.i18n }}
       docs: ${{ steps.decide.outputs.docs }}
+      docs_contract: ${{ steps.decide.outputs.docs_contract }}
       ci: ${{ steps.decide.outputs.ci }}
       # [K69] ops/** 是运维脚本（含以 root 运行的 runner 守卫），只并进 shellcheck，
       # 不并进 ci：ci 会连带拉起 rust-smoke / cargo-check 一整串，得不偿失。
@@ -292,6 +293,20 @@ jobs:
             docs:
               - 'docs/**'
               - '**/*.md'
+            # docs_contract 只供 OpenAPI 契约门使用：audit/archive/reports/changelog
+            # 与 database 下的 md 台账是纯元数据，不是 HTTP 契约权威源，改它们不再触发
+            # self-hosted lane-2 的 OpenAPI 全量编译（#1621 曾因一条台账 md 触发）。
+            # 注意 docs/** 仍匹配这些目录下的非 md（.sql/.json 等），否定只排除 md；
+            # 若团队习惯在任意 md 中更新接口契约，需把对应目录移出否定列表（见 PR 描述）。
+            docs_contract:
+              - 'docs/**'
+              - '**/*.md'
+              - '!docs/audit/**'
+              - '!docs/archive/**'
+              - '!docs/reports/**'
+              - '!docs/changelog/**'
+              - '!docs/database/**/*.md'
+              - '!CHANGELOG.md'
             ci:
               - '.github/**'
               - 'scripts/**'
@@ -342,6 +357,7 @@ jobs:
             echo "menu=true" >> $GITHUB_OUTPUT
             echo "api_audit=true" >> $GITHUB_OUTPUT
             echo "docs=true" >> $GITHUB_OUTPUT
+            echo "docs_contract=true" >> $GITHUB_OUTPUT
             echo "ci=true" >> $GITHUB_OUTPUT
             echo "ops=true" >> $GITHUB_OUTPUT
             echo "migration=true" >> $GITHUB_OUTPUT
@@ -361,6 +377,7 @@ jobs:
             echo "menu=${{ steps.filter.outputs.menu }}" >> $GITHUB_OUTPUT
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
+            echo "docs_contract=${{ steps.filter.outputs.docs_contract }}" >> $GITHUB_OUTPUT
             echo "hrm=${{ steps.filter.outputs.hrm }}" >> $GITHUB_OUTPUT
             echo "desktop=${{ steps.filter.outputs.desktop }}" >> $GITHUB_OUTPUT
           else
@@ -371,6 +388,7 @@ jobs:
             echo "menu=${{ steps.filter.outputs.menu }}" >> $GITHUB_OUTPUT
             echo "api_audit=${{ steps.filter.outputs.api_audit }}" >> $GITHUB_OUTPUT
             echo "docs=${{ steps.filter.outputs.docs }}" >> $GITHUB_OUTPUT
+            echo "docs_contract=${{ steps.filter.outputs.docs_contract }}" >> $GITHUB_OUTPUT
             echo "ci=${{ steps.filter.outputs.ci }}" >> $GITHUB_OUTPUT
             echo "ops=${{ steps.filter.outputs.ops }}" >> $GITHUB_OUTPUT
             echo "migration=${{ steps.filter.outputs.migration }}" >> $GITHUB_OUTPUT
@@ -1973,7 +1991,7 @@ jobs:
   openapi-gate:
     name: OpenAPI Contract Gate（W6-C）
     needs: changes
-    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs_contract == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
     timeout-minutes: 40
     steps:
