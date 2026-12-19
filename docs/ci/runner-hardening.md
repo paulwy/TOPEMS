@@ -314,8 +314,9 @@ Get-ScheduledTask | ForEach-Object { $n = $_.TaskName; $_.Actions |
 - **以 SYSTEM 运行**：`/ru SYSTEM` 建的保活任务起不来 WSL（SYSTEM 账户没有 WSL 会话上下文），
   同样秒退成 `Ready`。必须用登录用户：`/ru admin /rp <口令> /sc onlogon /rl HIGHEST`。
 
-判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 必须是 `267009`（正在运行）**，
-`Ready` + `-1` 就是没起来。
+判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 为 `267009`（正在运行）**；
+退出码 `0` 为正常退出，`-1` / `0xFFFFFFFF` / 非 0 就是没起来。保活是长驻任务，`Ready`（已退出）本身也属异常。
+审计脚本 `wsl-fleet-audit.ps1` 第 3 项已用 `Get-ScheduledTaskInfo` 的 `LastTaskResult` 一并判定，不只看 State。
 
 #### Windows 监听器接走 Linux 作业
 
@@ -451,7 +452,7 @@ ICE 里那条 `generics_of: unexpected node kind Crate(...)` 是同一根因的�
 **修法**（`.github/actions/setup-rust`，仅 self-hosted，机器与 lane 数自动探测）：
 
 ```
-lanes       = /opt/gh/runner-*/ 里存在 .runner 的目录数（缺省 1）
+lanes       = /opt/gh/runner-*、$HOME/actions-runner-*、$HOME/runner-* 里存在 .runner 的目录数；都未命中时按 `pgrep -fc 'bin/Runner.Listener run'` 兜底（缺省 1）
 cores_per   = ceil(nproc / lanes)
 ram_jobs    = floor((MemTotal / lanes) / 3G)     # 每 rustc 预留 3G
 CARGO_BUILD_JOBS      = clamp(min(cores_per, ram_jobs), 1, nproc)
