@@ -155,7 +155,7 @@
     },
     "scripts/ci/migration-checksum-drift-allow.json": {
       "owner": "db-platform",
-      "reviewed_at": "2026-12-14",
+      "reviewed_at": "2026-12-19",
       "expires_days": 90,
       "stale_source": "manual",
       "evidence_cmd": "python3 scripts/ci/check-migration-immutability.py",
@@ -240,6 +240,14 @@
       "stale_source": "manual",
       "evidence_cmd": "node scripts/audit-public-write-routes.mjs",
       "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/query-param-discard-allowlist.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-18",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-query-param-discard.cjs",
+      "delete_rule": "条目写的是「已修但 PR 未合并」的 handler：对应 PR 合并后即陈旧，必须删条目（删条目不改脚本）。核销须手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
     },
     "scripts/ci/real-module-tenant-baseline.json": {
       "owner": "db-platform",

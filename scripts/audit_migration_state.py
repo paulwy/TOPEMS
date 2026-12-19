@@ -29,8 +29,26 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MIG_DIR = os.path.join(ROOT, 'database', 'migrations')
+FROZEN = os.path.join(ROOT, 'database', 'baseline', 'post-anchor-frozen.json')
 
 DRILL_RE = re.compile(r'(_db\d+_|drill|_test_|_5433|5433_)', re.I)
+
+
+def load_known_pending():
+    """冻结清单里登记的迁移：pending 是设计结果，不是漏投。
+
+    20261203000000 这类「版本号必须早于锚点才能复现空库重放顺序」的迁移，在正常
+    前向投递里永远进不了账本。不把它标出来，每次审计都要重新论证一遍「这条该不该投」，
+    报告读者也分不清是漏了还是本来如此。
+    """
+    if not os.path.exists(FROZEN):
+        return {}
+    try:
+        with open(FROZEN, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {x['file']: x.get('reason', '') for x in data.get('frozen', []) if x.get('file')}
 
 
 # ---------------------------------------------------------------- DSN / psql
@@ -55,27 +73,37 @@ def _project_env_value(key):
 
 
 def resolve_dsn(explicit=None):
+    """DSN 优先级：--dsn > env TOPEMS_AUDIT_DSN > env DATABASE_URL > .env 的 DATABASE_URL。
+
+    2026-12-12 修正：原顺序把 `.env` 排在 `env:DATABASE_URL` 之前，于是显式
+    `DATABASE_URL=...gate_v4 python3 scripts/audit_migration_state.py --gate`
+    会被仓库 `.env` 里的 `postgres:///topems` 静默顶掉——门禁实际判的是另一个库，
+    且报告里不显示连接来源。这类「判错库」的假红/假绿必须不可发生。
+    """
     if explicit:
         return explicit, '--dsn'
     v = os.environ.get('TOPEMS_AUDIT_DSN')
     if v:
         return v, 'env:TOPEMS_AUDIT_DSN'
-    v = _project_env_value('DATABASE_URL')
-    if v:
-        return v, '.env:DATABASE_URL'
     v = os.environ.get('DATABASE_URL')
     if v:
         return v, 'env:DATABASE_URL'
+    v = _project_env_value('DATABASE_URL')
+    if v:
+        return v, '.env:DATABASE_URL（兜底）'
     return None, None
 
 
 def _dsn_dbname(dsn):
-    m = re.search(r'dbname=([^\s]+)', dsn)
+    m = re.search(r'dbname=([^\s&]+)', dsn)
     if m:
         return m.group(1)
     if dsn.startswith('postgres'):
-        tail = dsn.rsplit('/', 1)[-1]
-        return tail.split('?')[0]
+        # URI 形式：postgres://[user@]host[:port]/db[?params]
+        path = dsn.split('?', 1)[0]
+        tail = path.rsplit('/', 1)[-1]
+        return tail or '(未指定)'
+    return '(未知)'.split('?')[0]
     return '?'
 
 
@@ -488,6 +516,7 @@ def probe(sql, cat):
 
 def audit(dsn=None, mig_dir=None):
     files = load_files(mig_dir)
+    known = load_known_pending()
     report = {
         'migration_files': len(files),
         'duplicate_versions': [],
@@ -556,10 +585,12 @@ def audit(dsn=None, mig_dir=None):
         p = files[v][0]
         g = report['pending']
         sql = open(p, encoding='utf-8', errors='replace').read()
+        name = os.path.basename(p)
         g.append({
             'version': v,
-            'file': os.path.basename(p),
-            'drill': bool(DRILL_RE.search(os.path.basename(p))),
+            'file': name,
+            'drill': bool(DRILL_RE.search(name)),
+            'known': known.get(name),
             'effect': probe(sql, cat),
         })
     return report
@@ -574,14 +605,19 @@ def fmt_md(r):
     L.append('| 指标 | 值 |')
     L.append('|---|---|')
     L.append('| 迁移文件版本数 | %d |' % r['migration_files'])
+    # 判的是哪个库、DSN 从哪来，必须写在报告第一屏：2026-12-12 出过「.env 顶掉环境变量、
+    # 门禁实际判了另一个库」的事故，报告里没有来源就成了假绿。
+    L.append('| 目标库 | `%s` |' % (r.get('dbname') or '—'))
+    L.append('| DSN 来源 | %s |' % (r.get('dsn_source') or '—'))
     L.append('| 版本号重复 | **%d** |' % len(r['duplicate_versions']))
     L.append('| 疑似 drill/演练命名（提示，不阻断） | %d |' % len(r['drill_in_migrations']))
     L.append('| 已应用 | %s |' % (r['applied'] if r['applied'] is not None else '—'))
     L.append('| checksum 漂移 | **%d** |' % len(r['drift']))
     L.append('| 已登记豁免的受控修改（不阻断） | %d |' % len(r['exempt_drift']))
-    L.append('| pending | **%d**（drill %d / 业务 %d） |'
+    L.append('| pending | **%d**（drill %d / 业务 %d / 冻结清单 known %d） |'
              % (len(r['pending']), sum(1 for x in r['pending'] if x['drill']),
-                sum(1 for x in r['pending'] if not x['drill'])))
+                sum(1 for x in r['pending'] if not x['drill']),
+                sum(1 for x in r['pending'] if x.get('known'))))
     L.append('')
 
     for d in r['duplicate_versions']:
@@ -624,6 +660,15 @@ def fmt_md(r):
             L.append('- %s：%d 条（效应已全成立 %d / 部分 %d / 完全未生效 %d）'
                      % (name, len(group), full, part, zero))
         L.append('')
+        known_items = [x for x in biz if x.get('known')]
+        if known_items:
+            L.append('**known-pending（`database/baseline/post-anchor-frozen.json` 已登记，'
+                     '设计如此、不补投账本，不阻断）**')
+            L.append('')
+            for x in known_items:
+                L.append('- `%s`' % x['file'])
+                L.append('  - 登记原因：%s' % x['known'])
+            L.append('')
     return '\n'.join(L)
 
 
@@ -677,7 +722,16 @@ def main():
         tail = ''
         if r['exempt_drift']:
             tail = '；另有 %d 条已登记豁免的受控修改（database/migration-exemptions.json）' % len(r['exempt_drift'])
-        print('\n[GATE] PASS: 迁移基线一致（无重复版本、无未登记 checksum 漂移%s）' % tail, file=sys.stderr)
+        known_n = sum(1 for x in r['pending'] if x.get('known'))
+        unknown_n = len(r['pending']) - known_n
+        pend = ''
+        if r['pending']:
+            pend = '；pending %d 条，其中 %d 条为冻结清单登记的 known-pending（设计如此）' % (
+                len(r['pending']), known_n)
+            if unknown_n:
+                pend += '，**%d 条未登记**（需判断是否该补投）' % unknown_n
+        print('\n[GATE] PASS: 迁移基线一致（无重复版本、无未登记 checksum 漂移%s%s）'
+              % (tail, pend), file=sys.stderr)
 
 
 if __name__ == '__main__':

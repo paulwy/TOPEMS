@@ -121,7 +121,8 @@ pub async fn list_evaluations(
         only_own_schema_query!("srm", r#"
         SELECT id, tenant_id, supplier_id, evaluation_no, evaluation_date, evaluator, overall_score, quality_score, delivery_score, service_score, price_score, comments, status, created_by, created_at, updated_at
         FROM srm.supplier_evaluations
-          WHERE ($1::text IS NULL OR evaluation_no ILIKE $1)
+          WHERE deleted_at IS NULL
+            AND ($1::text IS NULL OR evaluation_no ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::uuid IS NULL OR supplier_id = $3)
           AND ($4::timestamptz IS NULL OR evaluation_date >= $4)

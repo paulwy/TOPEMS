@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- QNAP 私有 home 共享自愈挂载：开机加载 + 每 300s 探测。
+       默认 auto：.secrets/qnap.env 有 QNAP_PASS 时走 URL 内嵌口令（生产已验证）；
+       无 QNAP_PASS 时才尝试钥匙串 -N。可用 QNAP_CREDENTIAL_MODE=url|keychain 覆盖。
+       钥匙串为可选增强：无头 -N 在本机实测可能 rc77，勿作为唯一凭据来源。 -->
+  <key>Label</key>
+  <string>com.topems.qnap-mount</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/xingzhai/TOPEMS/scripts/ops/qnap-mount.sh</string>
+  </array>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>StartInterval</key>
+  <integer>300</integer>
+
+  <key>StandardOutPath</key>
+  <string>/Users/xingzhai/TOPEMS/ops/qnap-mount.out</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/xingzhai/TOPEMS/ops/qnap-mount.err</string>
+
+  <key>ProcessType</key>
+  <string>Background</string>
+
+  <key>LowPriorityIO</key>
+  <true/>
+</dict>
+</plist>

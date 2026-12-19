@@ -47,14 +47,14 @@ services:
     service_dir: erp
     schemas: [erp, public, crm, finance, hrm, master_data]
     api_prefixes: [/api/erp]
-    table_count: 547
+    table_count: 548
   - name: finance
     group: erp
     port: 8011
     service_dir: finance
     schemas: [finance, public, erp, hrm]
     api_prefixes: [/api/finance]
-    table_count: 430
+    table_count: 431
   - name: gis
     group: infrastructure
     port: 8071
@@ -103,7 +103,7 @@ services:
     service_dir: mes
     schemas: [mes, public, erp]
     api_prefixes: [/api/mes]
-    table_count: 358
+    table_count: 359
   - name: mobile
     group: infrastructure
     port: 8070
@@ -166,7 +166,7 @@ services:
     service_dir: scm
     schemas: [scm, public, shared, master_data, wms, erp]
     api_prefixes: [/api/scm]
-    table_count: 506
+    table_count: 507
   - name: search
     group: extension
     port: 8082
@@ -247,13 +247,13 @@ modules:
     unmatched_resources: [cost, energy, kanban, maintenances, orders, processes, records, schedules, traceability, workstations]
   - name: asset
     route_prefix: /asset
-    api_dirs: [asset, erp]
-    clients: [erp]
-    api_prefixes: [/api/erp]
-    services: [erp]
-    schemas: [crm, erp, finance, hrm, master_data, public]
-    primary_tables: [crm.audit_logs, erp.assets, erp.audit_logs, erp.bank_accounts, erp.fixed_assets, hrm.audit_logs, erp.asset_categories]
-    unmatched_resources: [master-data, system]
+    api_dirs: [asset, erp, hrm]
+    clients: [erp, hrm]
+    api_prefixes: [/api/erp, /api/hrm]
+    services: [erp, hrm]
+    schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public, shared]
+    primary_tables: [crm.audit_logs, crm.contracts, erp.assets, erp.audit_logs, erp.bank_accounts, erp.fixed_assets, hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts]
+    unmatched_resources: [master-data, setup, system]
   - name: automation
     route_prefix: /automation
     api_dirs: [automation]

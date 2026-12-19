@@ -399,6 +399,16 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-noop-param-discard.cjs --changed-only
 
+    # [Gate QPD] Query 入参丢弃门禁：`Query(_params)` 整段丢弃是最隐蔽的「假带参」，
+    # 参数在 OpenAPI 上齐全、调用方拿到 2xx，但筛选/时间窗完全不生效。
+    # 允许的例外只有两类：诚实的 501 桩（utoipa 声明 status = 501）、
+    # 代码里写明 `// allow-query-param-discard: <原因>`；已在其它 PR 修复待合并的
+    # 记进 scripts/ci/query-param-discard-allowlist.json，合并后逐条删除。
+    query-param-discard:
+      tags: rust api
+      glob: '{svc/**/*.rs,lib/**/*.rs,scripts/ci/check-query-param-discard.cjs,scripts/ci/query-param-discard-allowlist.json}'
+      run: node scripts/ci/check-query-param-discard.cjs --changed-only
+
     # [Gate V518] 桥接网完备性（B7 收尾：新增错误类型必须有 → TopemsError 桥接）
     bridge-coverage:
       tags: rust errors
@@ -413,7 +423,7 @@ pre-commit:
     rls-permissions:
       tags: database rls security
       run: |
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E "^scripts/db/|^database/migrations/" || true)
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^scripts/db/|^database/migrations/' || true)
         [ -z "$STAGED" ] && exit 0
         # 不再从 MIGRATE_URL 隐式派生 DATABASE_URL：.env 的 MIGRATE_URL 已指向本地开发库，
         # 生产窗口期由调用方显式注入；脚本自身也会拒绝任何命中生产特征的连接串。
@@ -468,7 +478,7 @@ pre-commit:
       tags: database migrations
       run: |
         set -e
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E "^database/migrations/.*\.sql$|^database/checksums\.txt$" || true)
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^database/migrations/.*\.sql$|^database/checksums\.txt$' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/check-migration-names.mjs --strict
         node scripts/check-migrations.mjs
@@ -481,7 +491,7 @@ pre-commit:
       tags: database migrations
       run: |
         set -e
-        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E "^database/migrations/.*\.sql$|^database/migration_manifest\.yaml$|^scripts/ci/check-(directed|destructive)-sql\.mjs$|^scripts/ci/destructive-sql-baseline\.json$" || true)
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^database/migrations/.*\.sql$|^database/migration_manifest\.yaml$|^scripts/ci/check-(directed|destructive)-sql\.mjs$|^scripts/ci/destructive-sql-baseline\.json$' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-directed-migrations.mjs --changed-only
         node scripts/ci/check-destructive-sql.mjs
@@ -618,6 +628,15 @@ pre-commit:
     node-version-pinned:
       tags: ci config
       run: python3 scripts/ci/check-node-version-pin.py
+
+    # [Gate B64] 整文件被 base64 覆盖（2026-12-14 PR #1725：lefthook.yml 被写成单行
+    # base64 → 本地钩子全失效、Gate ST 必红；内容对、形态坏，肉眼极难发现）
+    base64-payload:
+      tags: hygiene ci
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM || true)
+        [ -z "$STAGED" ] && exit 0
+        python3 scripts/ci/check-base64-payload.py $STAGED
 
     # [Gate PASSWD] 硬编码管理员/默认口令常量扫描（代码/配置，测试夹具与文档除外）
     hardcoded-passwords:
@@ -923,10 +942,25 @@ pre-commit:
         STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)
         [ -z "$STAGED" ] && exit 0
         export WEB_SMOKE_ENV="${WEB_SMOKE_ENV:-local}"
-        if [ -n "${WEB_BFF_URL:-}" ]; then
-          python3 scripts/web_contract_smoke.py > /tmp/web_smoke_precommit.log 2>&1
+        # 收敛口径（2026-12-12）：全量 4622 端点实测 30 分钟以上，改一个域等半小时不合理。
+        # 暂存集全是 apps/web/src/api/<dir>/*.ts 时用 --files 只跑这些文件产出的端点；
+        # 一旦碰到共享/全局文件（svc/server、shared-service-client、apiPath.ts、api 根级 *.ts），
+        # 影响面就是全量，退回全量执行。收敛只能变快，不能变漏。
+        GLOBAL_CHANGED=$(printf '%s\n' "$STAGED" | grep -E '^(svc/server/src/|lib/shared-service-client/src/|apps/web/src/utils/apiPath\.ts$|apps/web/src/api/[^/]+\.ts$)' || true)
+        API_FILES=""
+        if [ -z "$GLOBAL_CHANGED" ]; then
+          API_FILES=$(printf '%s\n' "$STAGED" | sed -nE 's#^apps/web/src/api/(.+\.ts)$#\1#p' | paste -sd, -)
+        fi
+        if [ -n "$API_FILES" ]; then
+          printf '\033[36m[Gate WCS] 按改动收敛：%s 个 api 文件\033[0m\n' "$(printf '%s' "$API_FILES" | tr ',' '\n' | wc -l | tr -d ' ')"
+          set -- --files "$API_FILES"
         else
-          bash scripts/dev/web_smoke_precommit.sh > /tmp/web_smoke_precommit.log 2>&1
+          printf '\033[36m[Gate WCS] 全量执行（共享/全局改动或无 api 文件命中）\033[0m\n'
+        fi
+        if [ -n "${WEB_BFF_URL:-}" ]; then
+          python3 scripts/web_contract_smoke.py "$@" > /tmp/web_smoke_precommit.log 2>&1
+        else
+          bash scripts/dev/web_smoke_precommit.sh "$@" > /tmp/web_smoke_precommit.log 2>&1
         fi
         rc=$?
         if [ "$rc" -eq 0 ]; then
@@ -977,6 +1011,16 @@ pre-commit:
     eol-normalized:
       tags: ci eol
       run: node scripts/ci/check-eol.mjs --staged
+    # [Gate NBLOCK] continue-on-error 只能用来「跑完全部子门禁再统一判定」，不能用来把红变绿。
+    # 判据：非阻断步骤必须有 id 且被同 job 的汇总步骤引用（steps.<id>.outcome）；
+    # 汇总步骤必须 if: always()，否则前置跳过时汇总自身也被跳过；确实要放行的写
+    # `# nonblocking-ok: <理由>`，理由为空同样判红。
+    # 现状：28 处开关里 27 处接在同一条汇总判定上，唯一真放行的是 sqlx-cache（dry-run 咨询）。
+    # 这条守的是「未来新加开关却忘记接汇总」——那一刻才开始静默吞红。
+    nonblocking-aggregation:
+      tags: ci gates
+      glob: '{lefthook.yml,.github/workflows/*.yml,scripts/ci/check-nonblocking-aggregation.mjs}'
+      run: node scripts/ci/check-nonblocking-aggregation.mjs
 
 pre-push:
   # V300: parallel:true → false。四个 cargo 命令共享 target/包缓存锁，并行会竞争

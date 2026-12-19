@@ -33,13 +33,17 @@ run() {
         fails=$((fails + 1))
         return
     fi
-    if ! printf '%s' "$out" | grep -qiE "$SELFTEST_MARK_RE"; then
+    # 用 here-string 而非 `printf | grep -q`：grep -q 命中即提前退出，大输出时
+    # printf 会收到 SIGPIPE；在 pipefail 下管道状态为 141，`if !` 会把“已命中”
+    # 误判成“无标记/空转”（#1824/#1825 实测：翻译表单值 selftest 输出较大时间歇假红）。
+    if ! grep -qiE "$SELFTEST_MARK_RE" <<<"$out"; then
         printf '%s\n' "$out" | tail -20
         echo "❌ ${label} 自证无标记（疑似空转：rc=0 但没跑断言）：$*" >&2
         fails=$((fails + 1))
     fi
 }
 
+run "base64 覆盖判定（判红/放行）" python3 scripts/ci/check-base64-payload.py --selftest
 run "自证覆盖率基线（不得回退）" python3 scripts/ci/gate-selftest-coverage.py --check
 run "CI 测试库初始化（参数契约 / 锚点资产 / 角色标识符）" bash scripts/ci/init-test-db.sh --selftest
 run "请求事务内写入后返回非 2xx（日志文案/注释不算写、别名 UPDATE 算写）" python3 scripts/ci/check-txn-write-non2xx.py --selftest
@@ -110,6 +114,7 @@ run "模块写入对等" node scripts/ci/check-module-write-parity.mjs --selftes
 run "rust 审计不变量" python3 scripts/ci/check-rust-audit-invariants.py --selftest
 run "前端 mock 兜底" node scripts/ci/check-frontend-mock-fallback.mjs --selftest
 run "静默兜底" node scripts/ci/check-silent-fallback.mjs --selftest
+run "Query 入参丢弃" node scripts/ci/check-query-param-discard.cjs --selftest
 run "stale base" bash scripts/ci/check-stale-base.sh --selftest < /dev/null
 run "本次变更判据（merge 上不把上游当新增）" bash scripts/ci/diff-base.sh --selftest
 run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs --selftest

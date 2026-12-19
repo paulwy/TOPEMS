@@ -456,13 +456,25 @@ resolve_runtime_dsn() {
     return 0
   fi
   if [[ -f "$ROOT/.env" ]]; then
-    local env_url env_db
+    local env_url env_db env_user env_base
     env_url="$(grep -E '^DATABASE_URL=' "$ROOT/.env" | head -1 | cut -d= -f2- | tr -d '\r')"
     env_db="${env_url%%\?*}"; env_db="${env_db##*/}"
     if [[ -n "$env_url" && "$env_db" == "$DB" ]]; then
       RUNTIME_DSN="$env_url"
       info "运行角色 DSN 复用仓库 .env 的 DATABASE_URL（目标库一致：${DB}）"
       return 0
+    fi
+    # 库名不同但账号相同：只改写库名、复用同一凭据。
+    # 否则回落分支会用「无口令」连接，在需要 scram 口令的机器上 psql 会停在交互式
+    # 口令提示并无限阻塞（Windows/WSL 上实测卡死），这里显式规避。
+    if [[ -n "$env_url" ]]; then
+      env_user="${env_url#*://}"; env_user="${env_user%%:*}"
+      if [[ "$env_user" == "$RUNTIME_ROLE" ]]; then
+        env_base="${env_url%%\?*}"; env_base="${env_base%/*}"
+        RUNTIME_DSN="${env_base}/${DB}"
+        info "运行角色 DSN 复用仓库 .env 凭据并改写库名（${RUNTIME_ROLE} → ${DB}）"
+        return 0
+      fi
     fi
   fi
   return 1
@@ -472,7 +484,8 @@ runtime_psql() {
   if [[ -n "$RUNTIME_DSN" ]]; then
     psql "$RUNTIME_DSN" "$@"
   else
-    psql -h "$TARGET_HOST" -U "$RUNTIME_ROLE" -d "$DB" "$@"
+    # -w：绝不交互式索要口令，缺凭据时立刻失败而不是挂住
+    psql -w -h "$TARGET_HOST" -U "$RUNTIME_ROLE" -d "$DB" "$@"
   fi
 }
 
@@ -778,7 +791,8 @@ if [[ "$ENV_NAME" != "prod-replica" ]] && LEDGER_SEEN="$(probe "SELECT version F
     v="$(basename "$f" | cut -d_ -f1)"
     [[ "$v" =~ ^[0-9]{14}$ ]] || continue
     (( 10#$v < 10#$ANCHOR )) || continue
-    printf '%s\n' "$LEDGER_SEEN" | grep -qx "$v" && continue
+    # 用 here-string 而非管道：pipefail 下 grep -q 的提前退出会和 printf 抢 SIGPIPE（SC2337）
+    if grep -qx "$v" <<< "$LEDGER_SEEN"; then continue; fi
     BACKLOG_DEFER+=("$v")
   done
   shopt -u nullglob

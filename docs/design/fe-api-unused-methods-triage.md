@@ -4157,6 +4157,10 @@ A 类 1 处：`oa.rs::mark_announcement_read` 的 `INSERT INTO mobile.oa_announc
 
 `GET /api/scm/suppliers/{id}/switch-check/{target}`（`build_check`）与 `switch-plan/{target}`（`build_plan`）各两处吞错：`is_shortlisted(...).unwrap_or_else(|e| false)` 把查询失败说成「候选没锁定」，`load_quota_pairs(...).unwrap_or_else(|e| Default::default())` 把查询失败说成「没有配额可交接」。四处改 `.map_err(TopemsError::internal(...))?` → handler `ApiResponse::from(e)` 出 500；注解与 spec 两 op 补 500。
 
+## 第一百六十四批（SCM 换供候选推荐：冻结/拦截查询失败 → 500，PR #1774）
+
+`GET /api/scm/suppliers/{id}/switch-candidates`（`candidates`）里 `load_frozen_map`/`load_blocked_map` 的 `unwrap_or_else(... Default::default())` 把查询失败降级成空表，等于「这些候选都没被冻结、近 30 天没人被拦」：冻结惩罚与 `block_penalty` 同时归零，推荐榜会把不可用的供应商排到最前。两处改 `match` → `tracing::error!` + `server_error`（500），注解与 spec 补 500。
+
 ## 与 to_bind 池的联动（重要）
 
 删掉 api 方法后，**对应后端端点会从池里的「已绑定」回落到「下线候选」**。这是正确联动，

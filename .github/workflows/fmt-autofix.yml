@@ -81,8 +81,13 @@ jobs:
           git commit -m "style: cargo fmt --all（fmt-autofix 自动修复）"
           echo "修复文件："
           git show --stat --oneline HEAD
+          # [K77] checkout 用的是 head.sha，HEAD 处于 detached 状态，裸 `git push` 会直接报
+          # `fatal: You are not currently on a branch`（2026-12-15 实测 fmt 自动修复 job 因此必红，
+          # 修复提交根本没推出去）。必须显式写 refspec：HEAD:heads/<源分支>。
+          branch="${{ github.event.pull_request.head.ref }}"
           # 源分支若在 fmt 期间又前进，rebase 后重推一次
-          if ! git push; then
-            git pull --rebase origin "${{ github.event.pull_request.head.ref }}"
-            git push
+          if ! git push origin "HEAD:refs/heads/${branch}"; then
+            git fetch origin "refs/heads/${branch}:refs/remotes/origin/${branch}"
+            git rebase "origin/${branch}"
+            git push origin "HEAD:refs/heads/${branch}"
           fi

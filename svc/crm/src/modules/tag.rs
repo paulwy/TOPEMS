@@ -84,7 +84,8 @@ pub async fn list_tags(
                CASE WHEN $4 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                color, description, created_at, updated_at
         FROM crm.tags
-        WHERE ($1::text IS NULL OR name ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1)
         ORDER BY created_at DESC
         LIMIT $2 OFFSET $3
         "#,

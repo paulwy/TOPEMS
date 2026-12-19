@@ -5924,8 +5924,10 @@
       "stat_card": {
         "total": "Total Materials",
         "sufficient": "Sufficient Stock",
-        "insufficient": "Insufficient Stock"
+        "insufficient": "Insufficient Stock",
+        "missing": "Missing Stock Data"
       },
+      "stock_notice": "The ERP material master does not provide stock quantity, location, or maximum stock. Sufficient/insufficient stock is not calculated until the inventory domain aggregates these fields.",
       "column": {
         "code": "Material Code",
         "name": "Material Name",
@@ -6001,7 +6003,8 @@
         "sufficient": "Sufficient",
         "normal": "Normal",
         "low": "Low",
-        "insufficient": "Insufficient"
+        "insufficient": "Insufficient",
+        "unknown": "No stock data"
       }
     }
   },

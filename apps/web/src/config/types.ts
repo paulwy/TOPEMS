@@ -1,6 +1,8 @@
 export interface ApiConfig {
   baseUrl: string;
   timeout: number;
+  /** 登录请求专用超时：冷启动时 iam 登录接口实测可达 50s+，不能套用全局 15s */
+  authLoginTimeout: number;
 }
 
 interface WebSocketConfig {

@@ -332,6 +332,38 @@ if (latestMeta) {
       }
     }
   }
+// ── 3.6) 锚点与账本自洽：账本里不得有「快照之后才应用、版本号却 <= 锚点」的迁移 ──
+// 判据按 installed_on（生产真实应用时刻，+08）对比元数据 generated_at_utc，不按版本号：
+// 按版本号取锚点正是失真的来源。2026-12-11 实证——生产在 11-30 一次补跑 26 个版本号更小的
+// 迁移，此后每次用旧锚点重建都静默缺 26 段结构（10 个域经理角色、mdm_suppliers 等）。
+// 独立版本：scripts/baseline/check-anchor-integrity.py（同一判据，供离线/手工排查）。
+if (latestMeta) {
+  const ledgerFile = latestMeta.ledger_file;
+  const generated = String(latestMeta.generated_at_utc || '').replace('T', ' ').replace('Z', '').slice(0, 19);
+  const ledgerPath = typeof ledgerFile === 'string' && ledgerFile ? join(BASELINE_DIR, ledgerFile) : '';
+  if (!ledgerPath || !existsSync(ledgerPath)) {
+    violations.push(`锚点自洽检查无法执行：账本文件缺失 ${ledgerFile}`);
+  } else if (!generated) {
+    violations.push('锚点自洽检查无法执行：元数据缺少 generated_at_utc');
+  } else {
+    const rowRe = /\((\d+),\s*'([^']*)',\s*'(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:\.\d+)?\+08'/g;
+    const late = [];
+    const text = readFileSync(ledgerPath, 'utf-8');
+    for (const m of text.matchAll(rowRe)) {
+      const cst = Date.parse(`${m[3].replace(' ', 'T')}+08:00`);
+      const utc = new Date(cst - 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+      if (utc > generated) late.push(`${m[1]} ${m[3]} ${m[2]}`);
+    }
+    if (late.length) {
+      violations.push(
+        `账本里有 ${late.length} 个迁移在快照之后才应用、版本号却 <= 锚点 ${latestMeta.anchor_version}` +
+        `（它们不在快照产物里，前向重放也不会执行，重建库会静默缺结构）：${late.slice(0, 5).join('；')}` +
+        `${late.length > 5 ? ` …等 ${late.length} 条` : ''}。处理：重新生成基线快照（scripts/migration/gen-baseline.sh，需生产只读）`,
+      );
+    }
+  }
+}
+
 }
 
 // ── 4) 新增迁移版本号必须 > 锚点 ────────────────────────────────────────────

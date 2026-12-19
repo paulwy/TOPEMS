@@ -103,9 +103,9 @@
       ],
       "fe": [],
       "reads": [
-        "svc/gis/src/modules/device.rs:200 SELECT",
+        "svc/gis/src/services/tenant_service.rs:261 SELECT",
         "svc/gis/src/modules/websocket.rs:512 SELECT",
-        "svc/gis/src/services/tenant_service.rs:261 SELECT"
+        "svc/gis/src/modules/device.rs:200 SELECT"
       ],
       "enum": null,
       "verdict": "landed"
@@ -119,13 +119,13 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 15,
+      "rows": 0,
       "nonnull": 0,
       "writes": [],
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "table_live_column_empty"
+      "verdict": "table_wired_column_unused"
     },
     {
       "key": "hrm.salary_adjustments.approval_status",
@@ -311,8 +311,8 @@
       "ui": "apps/web/src/schemas/lims/ptPlan.ts",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 1,
-      "nonnull": 1,
+      "rows": 0,
+      "nonnull": 0,
       "writes": [
         "svc/lims/src/modules/proficiency_testing.rs:944 SET(param)"
       ],
@@ -391,17 +391,17 @@
       "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
       "ui_column_shown": false,
       "owner": "wms",
-      "rows": 4,
+      "rows": 0,
       "nonnull": 0,
       "writes": [],
       "fe": [
         "apps/web/src/api/wms/types.ts"
       ],
       "reads": [
-        "svc/wms/src/modules/inbound_order.rs:182 SELECT"
+        "svc/wms/src/modules/inbound_order.rs:183 SELECT"
       ],
       "enum": null,
-      "verdict": "table_live_column_empty"
+      "verdict": "fe_only"
     }
   ]
 }

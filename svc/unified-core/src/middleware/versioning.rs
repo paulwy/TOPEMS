@@ -816,13 +816,15 @@ pub async fn get_version_statistics(
         }
     };
 
-    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM public.core_api_version_configs")
-        .fetch_one(&mut scope)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(error = %e, metric = "total", "API 版本配置按 0 计");
-            0
-        });
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM public.core_api_version_configs WHERE deleted_at IS NULL",
+    )
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, metric = "total", "API 版本配置按 0 计");
+        0
+    });
 
     let active: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM public.core_api_version_configs WHERE deleted_at IS NULL AND status = 'active'")
@@ -865,7 +867,7 @@ pub async fn get_version_statistics(
             .unwrap_or_else(|_| "v1".to_string());
 
     let oldest_version: Option<String> = sqlx::query_scalar(
-        "SELECT version FROM public.core_api_version_configs ORDER BY version ASC LIMIT 1",
+        "SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL ORDER BY version ASC LIMIT 1",
     )
     .fetch_optional(&mut scope)
     .await
@@ -875,7 +877,7 @@ pub async fn get_version_statistics(
     });
 
     let newest_version: Option<String> = sqlx::query_scalar(
-        "SELECT version FROM public.core_api_version_configs ORDER BY version DESC LIMIT 1",
+        "SELECT version FROM public.core_api_version_configs WHERE deleted_at IS NULL ORDER BY version DESC LIMIT 1",
     )
     .fetch_optional(&mut scope)
     .await

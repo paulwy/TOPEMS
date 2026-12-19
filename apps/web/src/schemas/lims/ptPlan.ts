@@ -22,6 +22,21 @@ const ptPlanStatusColorMap: Record<
   evaluated: 'info',
 };
 
+export function getPtPlanStatusLabel(status: string): string {
+  switch (status) {
+    case 'planning':
+      return i18n.t('lims.pt_plan.k0');
+    case 'sample_received':
+      return i18n.t('lims.pt_plan.k1');
+    case 'testing':
+      return i18n.t('lims.pt_plan.k2');
+    case 'evaluated':
+      return i18n.t('lims.pt_plan.k3');
+    default:
+      return status;
+  }
+}
+
 const ptPlanStatusLabelMap: Record<string, string> = {
   planning: i18n.t('lims.pt_plan.k0'),
   sample_received: i18n.t('lims.pt_plan.k1'),
@@ -29,12 +44,13 @@ const ptPlanStatusLabelMap: Record<string, string> = {
   evaluated: i18n.t('lims.pt_plan.k3'),
 };
 
-function renderPtPlanStatusCell(row: Record<string, unknown>) {
-  const status = String(row.status ?? '');
+function renderPtPlanStatusCell(value: unknown) {
+  const status = String(value ?? '');
+  if (!status) return '-';
   const color = ptPlanStatusColorMap[status] || 'default';
   return React.createElement(Chip, {
     // 未知码原样回显，方便一眼看出库里的脏值
-    label: ptPlanStatusLabelMap[status] || status,
+    label: getPtPlanStatusLabel(status),
     size: 'small',
     color,
     variant: color === 'default' ? 'outlined' : 'filled',

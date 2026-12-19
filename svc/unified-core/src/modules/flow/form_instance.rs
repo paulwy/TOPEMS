@@ -72,6 +72,11 @@ pub struct ListQuery {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct ExportInstanceQuery {
+    pub format: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct CreateBody {
     pub form_definition_id: String,
     pub workflow_instance_id: Option<String>,
@@ -678,6 +683,60 @@ pub async fn get_instance_data(
             Err(e) => {
                 tracing::error!("get_instance_data 失败: {}", e);
                 fail(500, "查询表单数据失败")
+            }
+        }
+    })
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["workflow:instance:read"])),
+    path = "/api/core/flow/form-instances/{id}/export",
+    params(
+        ("id" = String, Path, description = "表单实例 ID"),
+        ("format" = Option<String>, Query, description = "导出格式：json（默认）/pdf")
+    ),
+    tag = "flow",
+    responses((status = 200, description = "OK", body = serde_json::Value))
+)]
+pub async fn export_instance(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<String>,
+    Query(query): Query<ExportInstanceQuery>,
+) -> Response {
+    match query.format.as_deref().unwrap_or("json") {
+        "json" | "JSON" => {}
+        "pdf" | "PDF" => return fail(501, "表单实例 PDF 导出尚未实现"),
+        _ => return fail(400, "不支持的导出格式"),
+    }
+
+    let iid = match parse_id(&id) {
+        Ok(v) => v,
+        Err(e) => return e,
+    };
+    let tenant = tenant_of(&claims);
+    with_scope!(state, txn_arc, |scope| {
+        match sqlx::query(
+            "SELECT id, form_definition_id, form_definition_name, workflow_instance_id, workflow_task_id, \
+                    status, data, submitted_by, submitted_at, created_by, created_at, updated_at \
+             FROM public.core_form_instances WHERE id = $1 AND deleted_at IS NULL \
+               AND (tenant_id = $2 OR ($2::uuid IS NULL AND tenant_id IS NULL))",
+        )
+        .bind(iid)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+        {
+            Ok(Some(row)) => ok(json!({
+                "format": "json",
+                "instance": instance_row(&row),
+            })),
+            Ok(None) => fail(404, "表单实例不存在"),
+            Err(e) => {
+                tracing::error!("export_instance 失败: {}", e);
+                fail(500, "导出表单实例失败")
             }
         }
     })

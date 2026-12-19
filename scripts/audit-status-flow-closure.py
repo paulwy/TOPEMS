@@ -90,9 +90,35 @@ ENUM_SQL = (
     "group by c.table_schema, c.table_name, c.column_name, t.typname")
 
 
+def _envfile_value(key: str) -> str:
+    """从仓库根 .env 取一个键：钩子/门禁板没有 export 时，靠它拿到本机直连身份。"""
+    p = ROOT / '.env'
+    if not p.exists():
+        return ''
+    pat = re.compile(r'^\s*(?:export\s+)?' + re.escape(key) + r'\s*=\s*(.*)$')
+    for line in p.read_text(encoding='utf-8', errors='replace').splitlines():
+        m = pat.match(line)
+        if m:
+            return m.group(1).strip().strip('"').strip("'")
+    return ''
+
+
+def _dsn() -> str:
+    # 2026-12-12：原来三处写死 `-d topems_prod` 且不看返回码。连不上 -> stdout 为空 ->
+    # existing_tables() 空集 -> 所有列判成「表已整表归档」-> `--write` 把闭合产物清成
+    # 0 列，`--check` 则恒红。断库必须炸掉，不能变成静默的错误结论。
+    # 2026-12-18：再加 .env 回退（TOPEMS_AUDIT_DSN / TOPEMS_DSN）。门禁板与 lefthook 只在
+    # 钩子里 source .env，裸跑脚本时环境变量为空，会退回 topems_prod（本机不存在）-> 恒红。
+    return (os.environ.get('TOPEMS_DSN') or os.environ.get('DATABASE_URL')
+            or _envfile_value('TOPEMS_DSN') or _envfile_value('TOPEMS_AUDIT_DSN')
+            or 'topems_prod')
+
+
 def _psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+    r = subprocess.run(['psql', _dsn(), '-tAc', sql],
                        capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f'psql 失败（{_dsn()}）：{r.stderr.strip()}\n{sql}')
     return r.stdout
 
 
@@ -111,10 +137,8 @@ def pg_enums() -> dict[str, dict]:
     静态扫描只能看到 tests 里的 draft/published，于是被判成「值集只来自测试」——
     可库里 `bi.report_status` 明明是六值枚举，写入端还强制过类型转换。
     """
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', ENUM_SQL],
-                       capture_output=True, text=True)
     out = {}
-    for line in r.stdout.splitlines():
+    for line in _psql(ENUM_SQL).splitlines():
         if not line.strip():
             continue
         key, typ, labels = line.split('|')
@@ -437,8 +461,8 @@ def selftest() -> int:
 
     # Gate ST 的 CI job 不带 Postgres；没有库时 `--check` 拿不到 enum 值集，
     # 同步分支必然红，属于环境缺失而不是判据失灵。显式 SKIP，避免把「没库」
-    # 误报成「自证失败」。
-    probe = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', 'select 1'],
+    # 误报成「自证失败」。探针同样走 _dsn()（含 .env 回退），否则本机有库也被判成没库。
+    probe = subprocess.run(['psql', _dsn(), '-tAc', 'select 1'],
                            capture_output=True, text=True)
     if probe.returncode != 0:
         print('[selftest] SKIP：本机无 topems_prod 连接（Gate ST 无数据库服务）')
