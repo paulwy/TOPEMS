@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-19T03:30:19.657Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-19T10:50:40.630Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -10,7 +10,7 @@
 
 - 前端：41 个域、521 个不同值
 - 后端：29 个服务、706 个不同值
-- 代码用到但库内无任何约束覆盖的值：867 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：847 个（前端+后端合计）
 
 ## 前端词表
 
@@ -26,17 +26,17 @@
 | crm | 16 | 39 | 5 |
 | desktop | 1 | 3 | 1（该 schema 无任何 status 约束） |
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
-| ehs | 19 | 31 | 14 |
+| ehs | 19 | 31 | 10 |
 | erp | 28 | 63 | 21 |
-| finance | 27 | 83 | 10 |
+| finance | 27 | 83 | 11 |
 | gis | 1 | 11 | 0 |
 | hrm | 16 | 45 | 6 |
 | iam | 1 | 2 | 0 |
 | im | 4 | 4 | 4（该 schema 无任何 status 约束） |
 | integration | 7 | 22 | 4 |
-| lims | 12 | 27 | 8 |
+| lims | 12 | 27 | 10 |
 | master | 10 | 15 | 10（该 schema 无任何 status 约束） |
-| mes | 35 | 117 | 23 |
+| mes | 35 | 117 | 22 |
 | mobile | 12 | 62 | 6 |
 | monitor | 9 | 27 | 9（该 schema 无任何 status 约束） |
 | notification | 4 | 6 | 4（该 schema 无任何 status 约束） |
@@ -46,7 +46,7 @@
 | qms | 28 | 131 | 13 |
 | rd | 5 | 8 | 3 |
 | report | 3 | 7 | 3（2026-12-09 补登：bi 报表调度启用/暂停与看板导入（#985）、gauge 服务端生成（#988）、报表模板管理页（#975）新增 active/paused；仅改本域，不做全量重生。） |
-| scm | 30 | 145 | 19 |
+| scm | 30 | 145 | 18 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
 | srm | 21 | 58 | 11 |
 | system | 6 | 9 | 6（该 schema 无任何 status 约束） |
@@ -102,7 +102,7 @@ active(7)、completed(4)、pending(4)、**draft**(4)、**issued**(3)、cancelled
 
 ### ehs
 
-active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、ongoing(2)、**maintenance**(2)、**effective**(1)、**identified**(1)、**controlled**(1)、**eliminated**(1)、pending(1)、**reported**(1)、**rectifying**(1)、**pending_verification**(1)、**closed**(1)、suspected(1)、**confirmed**(1)、**suspended**(1)
+active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、ongoing(2)、**maintenance**(2)、**effective**(1)、**identified**(1)、**controlled**(1)、**eliminated**(1)、pending(1)、reported(1)、rectifying(1)、pending_verification(1)、closed(1)、suspected(1)、**confirmed**(1)、**suspended**(1)
 
 ### erp
 
@@ -110,7 +110,7 @@ active(5)、completed(4)、**valid**(2)、**in_progress**(2)、**planned**(2)、
 
 ### finance
 
-active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、disabled(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、disbursed(1)、repaying(1)、closed(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
+active(14)、pending(14)、approved(6)、draft(5)、confirmed(5)、open(4)、completed(4)、**all**(3)、**posted**(3)、**disabled**(2)、unpaid(2)、partial(2)、**received**(2)、overdue(2)、**fulfilled**(2)、submitted(2)、**calculating**(1)、**published**(1)、disbursed(1)、repaying(1)、closed(1)、**closing**(1)、settled(1)、paid(1)、**partial_received**(1)、**eliminated**(1)、**unknown**(1)
 
 ### gis
 
@@ -134,7 +134,7 @@ success(5)、failed(5)、**error**(4)、active(4)、**syncing**(2)、**synced**(
 
 ### lims
 
-completed(6)、**all**(5)、**in_progress**(4)、active(2)、**pending**(2)、**failed**(2)、**rejected**(1)、**fulfilled**(1)、draft(1)、calculating(1)、**received**(1)、**confirmed**(1)
+**completed**(6)、**all**(5)、**in_progress**(4)、active(2)、**pending**(2)、**failed**(2)、**rejected**(1)、**fulfilled**(1)、draft(1)、**calculating**(1)、**received**(1)、**confirmed**(1)
 
 ### master
 
@@ -142,7 +142,7 @@ completed(6)、**all**(5)、**in_progress**(4)、active(2)、**pending**(2)、**
 
 ### mes
 
-in_progress(13)、completed(11)、active(10)、pending(10)、**maintenance**(5)、**fulfilled**(5)、running(4)、**idle**(4)、inactive(4)、**draft**(4)、released(4)、**error**(4)、**approved**(3)、paused(3)、**loading**(3)、**submitted**(3)、**fault**(2)、**processing**(2)、**connected**(2)、**connecting**(2)、**reconnecting**(2)、**qualified**(2)、**all**(2)、cancelled(2)、**normal**(1)、**warning**(1)、**issued**(1)、**confirmed**(1)、**returned**(1)、**in_use**(1)、**abnormal**(1)、**delayed**(1)、scheduled(1)、passed(1)、failed(1)
+in_progress(13)、completed(11)、active(10)、pending(10)、**maintenance**(5)、**fulfilled**(5)、running(4)、**idle**(4)、inactive(4)、**draft**(4)、released(4)、error(4)、**approved**(3)、paused(3)、**loading**(3)、**submitted**(3)、**fault**(2)、**processing**(2)、**connected**(2)、**connecting**(2)、**reconnecting**(2)、**qualified**(2)、**all**(2)、cancelled(2)、**normal**(1)、**warning**(1)、**issued**(1)、**confirmed**(1)、**returned**(1)、**in_use**(1)、**abnormal**(1)、**delayed**(1)、scheduled(1)、passed(1)、failed(1)
 
 ### mobile
 
@@ -182,7 +182,7 @@ completed(19)、cancelled(19)、in_progress(17)、closed(14)、open(7)、verifie
 
 ### scm
 
-pending(27)、draft(15)、approved(12)、active(11)、done(10)、**open**(9)、**acked**(7)、**sent**(5)、**decided**(5)、waived(5)、verified(4)、**completed**(4)、**closed**(4)、**confirmed**(3)、cancelled(2)、**notified**(2)、**responded**(2)、**reviewing**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**ok**(1)、**caution**(1)、**passed**(1)、**failed**(1)、rejected(1)、released(1)、expired(1)、**shortlisted**(1)
+pending(27)、draft(15)、approved(12)、active(11)、done(10)、**open**(9)、**acked**(7)、**sent**(5)、**decided**(5)、waived(5)、verified(4)、**completed**(4)、**closed**(4)、**confirmed**(3)、cancelled(2)、**notified**(2)、**responded**(2)、**reviewing**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**ok**(1)、**caution**(1)、**passed**(1)、failed(1)、rejected(1)、released(1)、expired(1)、**shortlisted**(1)
 
 ### shared
 
@@ -233,16 +233,16 @@ pending(9)、completed(8)、**planned**(6)、**confirmed**(5)、**received**(5)�
 | ai | 17 | 39 | 16 |
 | analytics | 8 | 16 | 4 |
 | communication | 14 | 37 | 7 |
-| crm | 29 | 117 | 17 |
-| ehs | 33 | 84 | 25 |
+| crm | 29 | 117 | 16 |
+| ehs | 33 | 84 | 17 |
 | erp | 62 | 248 | 48 |
 | finance | 51 | 254 | 17 |
 | gis | 7 | 17 | 5 |
 | hrm | 35 | 150 | 21 |
 | integration | 12 | 76 | 5 |
-| lims | 30 | 64 | 16 |
+| lims | 30 | 64 | 17 |
 | master-data | 36 | 74 | 36（该 schema 无任何 status 约束） |
-| mes | 60 | 229 | 42 |
+| mes | 60 | 229 | 39 |
 | mobile | 22 | 69 | 13 |
 | monitor | 9 | 29 | 9（该 schema 无任何 status 约束） |
 | pdm | 14 | 46 | 11 |
@@ -251,14 +251,14 @@ pending(9)、completed(8)、**planned**(6)、**confirmed**(5)、**received**(5)�
 | portal | 20 | 46 | 20（该 schema 无任何 status 约束） |
 | qms | 23 | 117 | 8 |
 | rd | 26 | 91 | 19 |
-| scm | 49 | 531 | 34 |
+| scm | 49 | 531 | 32 |
 | search | 1 | 1 | 1（该 schema 无任何 status 约束） |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
-| srm | 22 | 98 | 8 |
+| srm | 22 | 98 | 6 |
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
 | unified-core | 26 | 189 | 26（该 schema 无任何 status 约束） |
-| wms | 42 | 215 | 31 |
+| wms | 42 | 215 | 29 |
 
 <details><summary>展开明细</summary>
 
@@ -276,11 +276,11 @@ pending(12)、failed(6)、active(4)、accepted(2)、rejected(2)、**synced**(2)�
 
 ### crm
 
-active(16)、success(13)、completed(11)、**draft**(11)、pending(9)、inactive(7)、paid(5)、**open**(5)、cancelled(5)、approved(5)、archived(4)、**scheduled**(3)、rejected(3)、**signed**(2)、**none**(2)、**shipped**(2)、**in_progress**(2)、**closed**(1)、**overdue**(1)、**expired**(1)、**terminated**(1)、**deleted**(1)、**won**(1)、**lost**(1)、accepted(1)、processing(1)、**generated**(1)、**healthy**(1)、**degraded**(1)
+active(16)、success(13)、completed(11)、**draft**(11)、pending(9)、inactive(7)、paid(5)、**open**(5)、cancelled(5)、approved(5)、archived(4)、**scheduled**(3)、rejected(3)、**signed**(2)、**none**(2)、**shipped**(2)、**in_progress**(2)、**closed**(1)、**overdue**(1)、**expired**(1)、**terminated**(1)、deleted(1)、**won**(1)、**lost**(1)、accepted(1)、processing(1)、**generated**(1)、**healthy**(1)、**degraded**(1)
 
 ### ehs
 
-completed(13)、pending(6)、**in_progress**(6)、active(6)、**cancelled**(5)、**reported**(4)、**closed**(4)、**verified**(3)、**scheduled**(2)、**planned**(2)、draft(2)、ongoing(2)、inactive(2)、archived(2)、**pending_approval**(2)、**rectifying**(2)、**pending_verification**(2)、**rejected**(2)、**resolved**(2)、**identified**(2)、**investigating**(1)、**treating**(1)、**rectified**(1)、**maintenance**(1)、**restricted**(1)、**submitted**(1)、**open**(1)、**assessed**(1)、**controlled**(1)、failed(1)、**valid**(1)、**expired**(1)、**revoked**(1)
+completed(13)、pending(6)、**in_progress**(6)、active(6)、**cancelled**(5)、reported(4)、closed(4)、verified(3)、**scheduled**(2)、**planned**(2)、draft(2)、ongoing(2)、inactive(2)、archived(2)、pending_approval(2)、rectifying(2)、pending_verification(2)、rejected(2)、resolved(2)、**identified**(2)、**investigating**(1)、**treating**(1)、**rectified**(1)、**maintenance**(1)、**restricted**(1)、**submitted**(1)、**open**(1)、**assessed**(1)、**controlled**(1)、failed(1)、**valid**(1)、**expired**(1)、**revoked**(1)
 
 ### erp
 
@@ -304,7 +304,7 @@ failed(25)、pending(13)、active(11)、success(6)、**retrying**(5)、**in_prog
 
 ### lims
 
-completed(8)、testing(5)、**pending**(5)、**received**(4)、**cancelled**(3)、**in_progress**(3)、normal(3)、disabled(3)、success(2)、**calibration**(2)、maintenance(2)、calibrated(2)、active(2)、sample_received(2)、evaluated(2)、**destroyed**(2)、**pass**(1)、**parsed**(1)、**parse_failed**(1)、**collected**(1)、**healthy**(1)、planning(1)、**approved**(1)、draft(1)、assigned(1)、unused(1)、**registered**(1)、**stored**(1)、**retrieved**(1)、**disposed**(1)
+**completed**(8)、testing(5)、**pending**(5)、**received**(4)、**cancelled**(3)、**in_progress**(3)、normal(3)、disabled(3)、success(2)、**calibration**(2)、maintenance(2)、calibrated(2)、active(2)、sample_received(2)、evaluated(2)、**destroyed**(2)、**pass**(1)、**parsed**(1)、**parse_failed**(1)、**collected**(1)、**healthy**(1)、planning(1)、**approved**(1)、draft(1)、assigned(1)、unused(1)、**registered**(1)、**stored**(1)、**retrieved**(1)、**disposed**(1)
 
 ### master-data
 
@@ -312,7 +312,7 @@ completed(8)、testing(5)、**pending**(5)、**received**(4)、**cancelled**(3)�
 
 ### mes
 
-completed(23)、in_progress(22)、active(22)、pending(18)、cancelled(12)、inactive(10)、**detected**(9)、**draft**(9)、**approved**(8)、released(6)、**pending_approval**(6)、running(4)、**rejected**(4)、**allocated**(4)、available(4)、**normal**(4)、**calculated**(3)、**validated**(3)、**abnormal**(3)、**needs_repair**(3)、paused(3)、**fail**(3)、**qualified**(3)、**confirmed**(2)、**maintenance**(2)、**adopted**(2)、scrapped(2)、passed(2)、transferred(2)、**open**(1)、**consumed**(1)、**superseded**(1)、**idle**(1)、**fault**(1)、**obsolete**(1)、**returned**(1)、**requisitioned**(1)、**sourced**(1)、**satisfied**(1)、**shortage**(1)、**closed**(1)、**planned**(1)、scheduled(1)、inspecting(1)、failed(1)、rework(1)、concession_received(1)、**pass**(1)、**unknown**(1)、**submitted**(1)、**reworking**(1)、**archived**(1)、**overloaded**(1)、**partially_available**(1)、**issued**(1)、**partially_used**(1)、**exhausted**(1)、**fulfilled**(1)、**healthy**(1)、**degraded**(1)
+completed(23)、in_progress(22)、active(22)、pending(18)、cancelled(12)、inactive(10)、**detected**(9)、**draft**(9)、**approved**(8)、released(6)、**pending_approval**(6)、running(4)、**rejected**(4)、**allocated**(4)、available(4)、**normal**(4)、**calculated**(3)、**validated**(3)、**abnormal**(3)、**needs_repair**(3)、paused(3)、**fail**(3)、**qualified**(3)、**confirmed**(2)、**maintenance**(2)、**adopted**(2)、scrapped(2)、passed(2)、transferred(2)、**open**(1)、**consumed**(1)、**superseded**(1)、**idle**(1)、**fault**(1)、**obsolete**(1)、**returned**(1)、**requisitioned**(1)、**sourced**(1)、**satisfied**(1)、**shortage**(1)、closed(1)、planned(1)、scheduled(1)、inspecting(1)、failed(1)、rework(1)、concession_received(1)、**pass**(1)、unknown(1)、**submitted**(1)、**reworking**(1)、**archived**(1)、**overloaded**(1)、**partially_available**(1)、**issued**(1)、**partially_used**(1)、**exhausted**(1)、**fulfilled**(1)、**healthy**(1)、**degraded**(1)
 
 ### mobile
 
@@ -348,7 +348,7 @@ in_progress(23)、completed(18)、pending(13)、active(10)、open(10)、**resolv
 
 ### scm
 
-pending(91)、approved(52)、draft(42)、active(37)、**open**(30)、**closed**(28)、**completed**(22)、done(21)、rejected(18)、**frozen**(16)、**failed**(15)、**sent**(14)、**acked**(14)、**received**(13)、**submitted**(13)、**arrived**(12)、cancelled(12)、inactive(10)、**confirmed**(8)、**notified**(7)、**passed**(6)、released(4)、declined(3)、expired(3)、waived(3)、**converted**(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、**terminated**(2)、**success**(2)、**in_progress**(2)、**responded**(2)、**resolved**(2)、**not_started**(1)、**partial**(1)、**over**(1)、**deleted**(1)、calculated(1)、**high**(1)、**overdue**(1)、**reviewing**(1)、**signed**(1)、**renewed**(1)、**running**(1)、**healthy**(1)、**degraded**(1)
+pending(91)、approved(52)、draft(42)、active(37)、**open**(30)、**closed**(28)、**completed**(22)、done(21)、rejected(18)、**frozen**(16)、failed(15)、**sent**(14)、**acked**(14)、**received**(13)、**submitted**(13)、**arrived**(12)、cancelled(12)、inactive(10)、**confirmed**(8)、**notified**(7)、**passed**(6)、released(4)、declined(3)、expired(3)、waived(3)、**converted**(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、**terminated**(2)、success(2)、**in_progress**(2)、**responded**(2)、**resolved**(2)、**not_started**(1)、**partial**(1)、**over**(1)、**deleted**(1)、calculated(1)、**high**(1)、**overdue**(1)、**reviewing**(1)、**signed**(1)、**renewed**(1)、**running**(1)、**healthy**(1)、**degraded**(1)
 
 ### search
 
@@ -360,7 +360,7 @@ pending(91)、approved(52)、draft(42)、active(37)、**open**(30)、**closed**(
 
 ### srm
 
-active(29)、pending(13)、**completed**(12)、draft(10)、**success**(5)、**deleted**(4)、awarded(4)、published(3)、inactive(3)、rejected(2)、archived(2)、**submitted**(1)、**opened**(1)、**evaluated**(1)、**ok**(1)、in_progress(1)、closed(1)、cancelled(1)、pending_approval(1)、approved(1)、blacklisted(1)、**failed**(1)
+active(29)、pending(13)、**completed**(12)、draft(10)、success(5)、**deleted**(4)、awarded(4)、published(3)、inactive(3)、rejected(2)、archived(2)、**submitted**(1)、**opened**(1)、**evaluated**(1)、**ok**(1)、in_progress(1)、closed(1)、cancelled(1)、pending_approval(1)、approved(1)、blacklisted(1)、failed(1)
 
 ### ticket
 
@@ -376,7 +376,7 @@ active(9)、**delivered**(4)、**cancelled**(2)、**in_transit**(2)、**pending*
 
 ### wms
 
-pending(42)、active(30)、completed(23)、**confirmed**(9)、inactive(7)、in_progress(7)、**created**(6)、**shipped**(6)、**cancelled**(6)、**received**(5)、**partial**(5)、**in_stock**(5)、qualified(5)、**out_stock**(4)、**picking**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**available**(3)、approved(3)、**draft**(3)、**shipping**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**full**(2)、**success**(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**occupied**(1)、**packing**(1)、**applied**(1)、**running**(1)、**failed**(1)、**maintenance**(1)、archived(1)、**picked**(1)、**short_picked**(1)
+pending(42)、active(30)、completed(23)、**confirmed**(9)、inactive(7)、in_progress(7)、**created**(6)、**shipped**(6)、**cancelled**(6)、**received**(5)、**partial**(5)、**in_stock**(5)、qualified(5)、**out_stock**(4)、**picking**(4)、unqualified(4)、rejected(4)、**planned**(3)、**open**(3)、**available**(3)、approved(3)、**draft**(3)、**shipping**(2)、**assigned**(2)、**reserved**(2)、**frozen**(2)、**scrapped**(2)、inspecting(2)、**full**(2)、success(2)、**resolved**(1)、**blocked**(1)、**counted**(1)、**occupied**(1)、**packing**(1)、**applied**(1)、**running**(1)、failed(1)、**maintenance**(1)、archived(1)、**picked**(1)、**short_picked**(1)
 
 </details>
 

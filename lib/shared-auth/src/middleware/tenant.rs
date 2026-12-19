@@ -657,6 +657,59 @@ async fn prepare_tenant_request(
     Ok((req, tenant_id, user_id, false))
 }
 
+/// 超管（`is_superuser=true`）显式选择租户时，必须在该租户有成员关系。
+///
+/// 背景：租户开通曾把管理员写成 `is_superuser=true` 并挂全局 `superadmin`，
+/// 叠加本中间件「只校验 `x-tenant-id` 是合法 UUID」的口径，等于任何租户管理员
+/// 改一个请求头即可读写其他租户。现在改为：超管仍可用 `x-tenant-id` 切换，
+/// 但目标租户必须存在 `core_tenant_users` 成员行；平台运营走 nil 租户服务通道，
+/// 不经过本校验（也不经过 `x-tenant-id` 分支）。
+///
+/// 只对 `is_superuser` 生效，普通用户不额外查库。
+pub async fn ensure_superuser_tenant_membership(
+    pool: &PgPool,
+    claims: &Claims,
+    tenant_id: Uuid,
+    user_id: Uuid,
+    system: bool,
+) -> Result<(), axum::response::Response> {
+    if system || !claims.is_superuser {
+        return Ok(());
+    }
+    let is_member: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM public.core_tenant_users \
+         WHERE tenant_id = $1 AND user_id = $2 AND status = 'active' AND deleted_at IS NULL)",
+    )
+    .bind(tenant_id)
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+    .map_err(|e| {
+        tracing::error!("校验超管租户成员关系失败: {}", e);
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"success":false,"message":"租户归属校验失败","code":500}"#,
+        )
+            .into_response()
+    })?;
+
+    if is_member {
+        return Ok(());
+    }
+    tracing::warn!(
+        "superuser {} attempted to act on tenant {} without membership",
+        user_id,
+        tenant_id
+    );
+    Err((
+        StatusCode::FORBIDDEN,
+        [(header::CONTENT_TYPE, "application/json")],
+        r#"{"success":false,"message":"无权访问该租户","code":403}"#,
+    )
+        .into_response())
+}
+
 pub fn tenant_middleware() -> impl Fn(
     axum::extract::State<PgPool>,
     Request<Body>,
@@ -679,6 +732,15 @@ pub fn tenant_middleware() -> impl Fn(
                 Ok(v) => v,
                 Err(resp) => return resp,
             };
+            // 超管切租户必须有成员关系（普通用户不查库）。
+            let claims_for_check = req.extensions().get::<Claims>().cloned();
+            if let Some(c) = claims_for_check.as_ref() {
+                if let Err(resp) =
+                    ensure_superuser_tenant_membership(&pool, c, tenant_id, user_id, system).await
+                {
+                    return resp;
+                }
+            }
 
             let txn_started = std::time::Instant::now();
             let mut txn = match pool.begin().await {
@@ -823,6 +885,15 @@ pub fn tenant_middleware_no_txn() -> impl Fn(
                 Ok(v) => v,
                 Err(resp) => return resp,
             };
+            // 超管切租户必须有成员关系（普通用户不查库）。
+            let claims_for_check = req.extensions().get::<Claims>().cloned();
+            if let Some(c) = claims_for_check.as_ref() {
+                if let Err(resp) =
+                    ensure_superuser_tenant_membership(&pool, c, tenant_id, user_id, system).await
+                {
+                    return resp;
+                }
+            }
             req.extensions_mut()
                 .insert(TenantContext { tenant_id, user_id });
 

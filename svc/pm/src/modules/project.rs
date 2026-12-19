@@ -318,7 +318,7 @@ async fn create_project(
             created_at, updated_at, name_en
         )
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17, $18, $19, $20, $21, $22, $23)
-        ON CONFLICT (code) DO NOTHING
+        ON CONFLICT (code) WHERE deleted_at IS NULL DO NOTHING
         RETURNING id,
                   CASE WHEN $24 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                   code, description, project_type, status, leader, start_date, end_date,

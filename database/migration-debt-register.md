@@ -90,3 +90,44 @@ Idempotency 不变 → 102。**这是文件增长带来的自然放大，不是�
 | E-06 | `scripts/migration/validate.sh` 在「校验」名义下**重写** `database/checksums.txt`：同一工作区连跑两次，第一次 `Checksum errors: 4 / Errors: 1`，第二次 `0 / 0` | 脚本末尾无条件 `> "$CHECKSUM_PATH"`，把「当前磁盘内容」写成新 checksum。于是任何未提交的迁移改动/新增文件，只要有人跑一次 validate，就被静默洗成合法 checksum。实测在脏工作区跑一次，替并行会话 9 个未提交迁移写了背书（已 `git checkout` 撤回） | **门禁失效（不是校验，是自举）**：CI 与 pre-commit 都调它，任何人跑一次都能「修好」漂移；且**未登记的新迁移不会报错**（无 prev_hash 直接跳过），新迁移可绕过门禁 | **2026-11-29 已修**：`validate.sh` 新增 `--check` 只读模式（不写文件；未登记的新迁移计为错误并列出，退出码 1），`lefthook.yml` 的 Gate MIG 改用 `--check`（默认写模式仍保留给「确认后登记」）。另对账 HEAD 发现的 3 笔已提交但未登记的迁移（`20261127170000`/`190000`/`200000`）已补登记。**当前仍红的是并行会话在飞的 9 条**（`20261126110000` 已改、`27140000/27150000/27180000/27220000/27230000` 未登记、`26160001/26170000/26180000` 已删），归他们提交时收口 |
 
 **这条线的现实影响与结论**：本机 `topems` 库账本 736 行、磁盘 909 文件，账本有磁盘无 4 笔、磁盘有账本无 177 笔，且这 177 笔的 checksum 与账本任何一行都不相同（不是单纯改名）。因此「用空库重放取代本机半迁移库」这条路径**不可行也不必要**——`20261102` 之后的 RLS 批次普遍按「生产已有对象」编写（E-04 即典型），逐笔补守卫等于重写历史。**2026-11-27 拍板：重建路径统一走 `rebuild-from-baseline.sh`（基线快照 + 账本锚点 + 前向应用），已实测 RC=0 全绿**（见 E-05）。本机继续按「手工执行 SQL + 明确记账」的方式跑，不执行 `sqlx migrate run`，不动本机账本。
+
+## 6. 2026-12-15 账本实测（第 0 节为 2026-11-05 历史快照，以此节为准）
+
+> 环境：本机 dev 库 `127.0.0.1:5432/topems`（PostgreSQL 18.4，`topems_app` 只读探测）。
+> 实测：账本 **1160** 行、`max(version)=20261212123018`、磁盘 **1155** 个 `.sql`。
+> 结论只登记、不整改；8 条仅库内热修**不回填文件**（回填会改 checksums 并让存量库重放撞车）。
+
+### 6.1 仅在库、磁盘已无的版本（8 条）
+
+| ID | 版本 | 账本描述 | 库内实证 | 处置 |
+| --- | --- | --- | --- | --- |
+| L-01 | 20261103170000 | db04 unify remaining naive timestamps 5433 | 2026-11-05 应用 | 登记为「仅库内热修」，不回填 |
+| L-02 | 20261103173000 | db04 prod unify remaining naive timestamps 174cols | 同上 | 同上 |
+| L-03 | 20261103180000 | db05 tenant permissions tenant id varchar to uuid | **未生效**：`iam.tenant_permissions.tenant_id` 现仍为 `character varying` | 描述与实际不符；转型由硬化包按 uuid 口径另行评估（见 `database/hardening/2026-12-15/README.md` 决定 8） |
+| L-04 | 20261103190000 | db06 jsonb text align test | 带 `test` 字样 | 登记为「仅库内热修」 |
+| L-05 | 20261103200000 | db07 test timestamp uuid align prod | 带 `test` 字样 | 同上 |
+| L-06 | 20261104080000 | db19 index batch2 4cols | 2026-11-05 应用 | 同上 |
+| L-07 | 20261105190000 | db25 restore cascaded fks | 同上 | 同上 |
+| L-08 | 20261105235000 | test baseline 20 reverse tables | 带 `test` 字样 | 同上 |
+
+### 6.2 磁盘有、账本无（3 条，待应用）
+
+| ID | 版本 | 文件 | 说明 |
+| --- | --- | --- | --- |
+| A-01 | 20261004000001 | `20261004000001_u3c_public_qa_lab_tasks_skeleton.sql` | 第 5 节 E-03 的修复件；版本号回填到 10-04，**属违序补录**，重放语义正确（只补建缺表），但审计告警会点名。登记为「违序例外」，不改号 |
+| A-02 | 20261213041458 | `20261213041458_finance_opening_balances_canonical.sql` | dev 未应用，随下一次 `migrate run` 生效 |
+| A-03 | 20261213114426 | `20261213114426_finance_voucher_templates_drop_legacy_cols.sql` | 含 DROP COLUMN，应用前按破坏性迁移流程预演 |
+
+### 6.3 需要跟进的口径问题
+
+- **dev 库无法用 `sqlx migrate run`**：`topems_app` 无 `mes` schema 的 DDL 权限，`sqlx migrate info` 也会走执行路径并报 `permission denied for schema mes`。迁移必须用 owner 角色跑，探测只能用 `psql` 直查 `_sqlx_migrations`。
+- **`validate.sh` 必须带 `--check`**：默认模式会重写 `checksums.txt`（第 5 节 E-06 已修，但调用方仍可能漏传）。
+- **演示数据清退**：`20261202000100_scm_purge_demo_seed_data.sql` 用 `current_database() ~* '(prod|production)'` 判环境，而生产库名是 `topems`，判据恒为 false——清退脚本在生产**从不执行**。已改为无条件清退，见 `database/hardening/2026-12-15/30_purge_demo.sql`。
+
+### 6.4 硬化解锁出的新挂账（2026-12-19）
+
+| ID | 现象 | 结论 | 下一步 |
+| --- | --- | --- | --- |
+| H-01 | `hrm.companies.uq_companies_tenant_id_id` 被 14 个外键当作目标，删不掉 | 冗余唯一键与其说是冗余，不如说是历史 FK 的落点。删它必须先改 FK 指向 `(tenant_id, id)` 主键 | 下一轮：逐表 `ALTER TABLE ... DROP CONSTRAINT fk_x; ADD CONSTRAINT fk_x FOREIGN KEY (tenant_id, company_id) REFERENCES hrm.companies(tenant_id, id)`，再删该唯一键 |
+| H-02 | 4 张表（`ai.analysis_results`、`ai.document_chunks`、`ai.qa_history`、`mobile.push_config`）`tenant_id` 默认值是 `gen_random_uuid()` | 比固定默认更危险：漏传租户会写随机租户号，等于数据凭空归属到不存在的租户 | 已在 20261219183322 清零；写入路径需补「tenant_id 必传」断言（`ScopedTxn` 层） |
+| H-03 | 部分唯一索引替换全量唯一后，所有 `ON CONFLICT (code)` 必须带 `WHERE deleted_at IS NULL` | 已修 5 处；今后新增 upsert 必须带谓词，否则运行时报 `no unique or exclusion constraint matching` | 在 code review checklist 加一条；`check-dead-table-references` 类脚本可加静态规则 |
