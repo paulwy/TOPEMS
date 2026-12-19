@@ -132,12 +132,20 @@ concurrency:
   # 同时挂着多条 38-job 的 run 把池吃满（2026-12-10 实测 18 条在跑的 PR run 里有 10 条
   # 是同分支的历史 sha，全部在等槽）。
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.head.repo.full_name, github.event.pull_request.head.ref) || github.ref }}-${{ github.event_name }}
-  # [K39] 一律不自动取消：K35 的「同分支新 push 取消上一条」会把已经跑了
+  # [K39] push / schedule 一律不自动取消：K35 的「同分支新 push 取消上一条」会把已经跑了
   # 10~20 分钟重活（Rust Tests / db-tests / 迁移演练）的 run 砍掉，槽位白烧，
-  # 同一分支再从零重跑。改为只靠 `scripts/ci/sweep-stale-runs.py` 清「已被更新 sha
+  # 同一分支再从零重跑。push 侧改为只靠 `scripts/ci/sweep-stale-runs.py` 清「已被更新 sha
   # 取代的 queued/pending run」（它不碰 in_progress），这样每条跑起来的 run 都能跑完
   # 并给出结论，过期排队由 15 分钟一次的清扫器收敛。
-  cancel-in-progress: false
+  # [K57 · 2026-12-19] PR 侧改为 cancel-in-progress: true。K39 当初的取舍前提是「槽位有限、
+  # 被砍的重活白烧」，但 2026-12-19 实测到了它的反面代价：一个 45 分钟上限的活（Rust Tests）
+  # 卡在 lane 上时，同分支新 push 的 run 会一直 pending —— 先是 50 分钟不动（旧 head c9ab5e8c8
+  # 的 Rust Tests 占着 lane，cancel 无效），
+  # 之后又出现「cancel/force-cancel 都退不掉，只能重启 lane 单元」的场面，PR 反馈延迟从分钟级
+  # 退化到小时级。PR 上的 push 是作者自己的迭代，旧 run 结论没人要；main push 的结果要留档、
+  # 要当发布门禁，仍不取消。分组已按 event_name 拆开，两者互不影响。
+  # 保留 `sweep-stale-runs.py` 清 push 侧的过期排队。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # [K38 · 2026-12-11，已被 K56 取代] 曾把 PR 事件整体押到托管 ubuntu-latest，根因是自建 lane 上
 # actions/checkout 取 refs/pull/N/merge 持续 `upload-pack: not our ref`（09:16–09:22 连续 7 failure / 2 success）。
