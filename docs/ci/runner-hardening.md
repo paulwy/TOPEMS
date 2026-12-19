@@ -416,7 +416,7 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 | `ws07` | `192.168.130.9` | admin | |
 | `ws08` | `192.168.130.11` | admin | |
 | `ws09` | `192.168.130.3` | admin | 送修后接回 |
-| `ws10` | `192.168.130.4` | pc | 非 admin 用户，密钥 `~/Documents/ws09_for_mac` |
+| `ws10` | `192.168.130.4` | admin | 两把部署密钥均授权：`id_ed25519_topems`（topems-deploy，config 默认）、`ws09_for_mac`（mac-to-ws09）备用；`pc` 为日常开发账号，不走 SSH 运维 |
 
 运维脚本与文档一律用 `~/.ssh/config` 里的主机别名（如 `RUNNER_SSH_HOST=ws04`），不要写死 IP；别名的 `HostName` 已更新，旧 IP 以注释保留在配置中。2026-12-11/14 的历史方案文档（`Runner优化方案-*.md`、`WS04-compact-runbook-*.md`）里的 110 地址只代表当时拓扑，不再作为现行连接信息。
 
