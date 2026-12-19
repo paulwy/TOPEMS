@@ -10,6 +10,7 @@ mod shared;
 
 pub mod middleware;
 pub mod modules;
+pub mod system_settings;
 
 use crate::shared::config_store_simple::ConfigStoreService;
 
@@ -350,7 +351,20 @@ async fn main() -> anyhow::Result<()> {
     let compression_middleware =
         std::sync::Arc::new(CompressionMiddleware::new(compression_config));
 
-    let body_limit_config = BodyLimitConfig::default();
+    // P2：上传大小上限从 core_tenant_settings 读取（键 file.upload_max_size_mb，
+    // seed 默认 50MB），缺失或库不可达时回退代码默认。nginx 侧
+    // client_max_body_size 为 100M，不会先于本层拦截。
+    // 该表启用 RLS（FORCE ROW LEVEL SECURITY），必须走系统作用域句柄（与 AppState.db 同构），裸 Pool 会被策略挡掉。
+    // scope-exempt: no-request-txn —— 启动期读取系统级默认参数，此时尚无请求上下文
+    let settings_db = topems_shared_db::scope::Db::new(ctx.db.clone(), "public, shared");
+    let upload_max_size_mb = system_settings::get_u64(
+        &settings_db,
+        "file.upload_max_size_mb",
+        system_settings::DEFAULT_UPLOAD_MAX_SIZE_MB,
+    )
+    .await;
+    let mut body_limit_config = BodyLimitConfig::default();
+    body_limit_config.max_size_bytes = upload_max_size_mb.saturating_mul(1024 * 1024);
     let body_limit_mw = std::sync::Arc::new(BodyLimitMiddleware::new(body_limit_config));
 
     let audit_logger_config = AuditLoggerConfig::default().add_skip_path("/api/core/health");
