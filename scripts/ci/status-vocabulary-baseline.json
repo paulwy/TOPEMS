@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T18:40:59.801Z",
+  "generated_at": "2026-12-19T04:23:53.619Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1344,7 +1344,7 @@
           "samples": [
             "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
             "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/modules/mod.rs:245"
+            "svc/finance/src/commit_error_visibility_ratchet.rs:80"
           ]
         },
         {
@@ -2699,7 +2699,7 @@
           "samples": [
             "apps/web/src/components/pdm/ChangePage.tsx:83",
             "apps/web/src/components/pdm/ChangePage.tsx:90",
-            "apps/web/src/components/pdm/DocumentPage.tsx:242"
+            "apps/web/src/components/pdm/DocumentPage.tsx:381"
           ]
         },
         {
@@ -2766,8 +2766,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/pdm/DocumentPage.tsx:134",
-            "apps/web/src/components/pdm/DocumentPage.tsx:229"
+            "apps/web/src/components/pdm/DocumentPage.tsx:139",
+            "apps/web/src/components/pdm/DocumentPage.tsx:368"
           ]
         },
         {
@@ -2793,7 +2793,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/pdm/DocumentPage.tsx:133",
+            "apps/web/src/components/pdm/DocumentPage.tsx:138",
             "svc/pdm/src/modules/document_version.rs:749",
             "svc/pdm/src/modules/document_version.rs:772"
           ]
@@ -5449,7 +5449,7 @@
           "samples": [
             "svc/communication/src/im_location.rs:477",
             "svc/communication/src/im_location.rs:684",
-            "svc/communication/src/notification.rs:7290"
+            "svc/communication/src/notification.rs:7557"
           ]
         },
         {
@@ -5519,7 +5519,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/communication/src/notification.rs:6298"
+            "svc/communication/src/notification.rs:6565"
           ]
         },
         {
@@ -5527,7 +5527,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7289"
+            "svc/communication/src/notification.rs:7556"
           ]
         },
         {
@@ -5535,7 +5535,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/communication/src/notification.rs:7291"
+            "svc/communication/src/notification.rs:7558"
           ]
         },
         {
@@ -6711,7 +6711,7 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 254,
+      "occurrences": 255,
       "values": [
         {
           "value": "approved",
@@ -6755,12 +6755,12 @@
         },
         {
           "value": "unpaid",
-          "count": 13,
+          "count": 14,
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
             "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/modules/mod.rs:245"
+            "svc/finance/src/commit_error_visibility_ratchet.rs:80"
           ]
         },
         {
@@ -9219,7 +9219,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/pdm/DocumentPage.tsx:133",
+            "apps/web/src/components/pdm/DocumentPage.tsx:138",
             "svc/pdm/src/modules/document_version.rs:749",
             "svc/pdm/src/modules/document_version.rs:772"
           ]
@@ -9251,7 +9251,7 @@
           "samples": [
             "apps/web/src/components/pdm/ChangePage.tsx:83",
             "apps/web/src/components/pdm/ChangePage.tsx:90",
-            "apps/web/src/components/pdm/DocumentPage.tsx:242"
+            "apps/web/src/components/pdm/DocumentPage.tsx:381"
           ]
         },
         {
