@@ -8,7 +8,9 @@ scope」（JWT-only），并非匿名；它表达的是「该端点没有细粒�
 - 真实 `#[utoipa::path]` 属性内的空 scope 命中，按 method+path 与
   `config/openapi-security-exemptions.json` 匹配：
   * jwt_only：设计上仅需登录（个人资源/认证生命周期/审计自查/公开健康检查）；
-  * blocked：缺种子码/运行时门/跨域/公开双通道，暂不能补码，需先完成 required_action。
+  * blocked：暂不能补码的挂起项，分两类——① 完全匿名缺认证/权限门；
+    ② 已 Bearer 认证（JWT-only）但缺对象级/成员归属授权（member-check-pending）；
+    起因含缺种子码/运行时门/跨域/公开双通道，需先完成 required_action。
 - 未登记的空 scope 一律 FAIL（新增漏标必须补真实权限码，或在台账显式登记理由）。
 - `security(())` 完全匿名端点：public 为制度性公开；blocked 为运行时门暂缺的挂起项，
   必须带非空 required_action，否则 FAIL（防止把「实际匿名但应补门」悄悄合法化）。
