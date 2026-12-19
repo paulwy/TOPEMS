@@ -18,6 +18,7 @@ import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import { crmApi, crmAnalyticsApi } from '@/api/crm';
 import type { BillingRecord, Period } from '@/api/crm';
 import { billingSchema } from '@/schemas/crm';
+import CrmPeriodSelector, { CRM_PERIOD_DEFAULT } from './CrmPeriodSelector';
 
 const statusColorMap: Record<string, { main: string; light: string }> = {
   paid: { main: 'success.main', light: 'success.light' },
@@ -30,7 +31,7 @@ const CRMBillingPage: React.FC = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const [activeTab, setActiveTab] = useState('overview');
-  const [period] = useState<Period>('MTD');
+  const [period, setPeriod] = useState<Period>(CRM_PERIOD_DEFAULT);
 
   // 真实聚合：GET /api/crm/analytics/billing → { status_pie:[{status,count,amount}], top_customers:[{name,value}], aging:[{name,value(=count)}] }
   const billingAnalyticsQuery = useQuery({
@@ -156,6 +157,12 @@ const CRMBillingPage: React.FC = () => {
     <PageContainer
       title={t('crm.billing.title')}
       subtitle={t('crm.billing.subtitle')}
+      headerActions={
+        <CrmPeriodSelector
+          period={period}
+          onChange={setPeriod}
+        />
+      }
     >
       <Stack spacing={3}>
         <Stack
