@@ -4353,13 +4353,6 @@ pending_forward_patches:
     effect: "为普通员工建立系统内置 employee 低权角色（nil 租户，对齐 admin/tenant_admin 系统角色），授予 IM 基础协作（im:read/im:write）、通知只读（notification:read）与 HRM 自助只读包（hrm:read、hrm:dashboard:read、hrm:employee:read、hrm:attendance:read、hrm:leave:read、hrm:payroll:read，与 database/seeds/default_roles.sql 一致）；并给所有 active 的普通租户成员（core_tenant_users.role=member、status=active、未软删）幂等叠加 employee 角色，已绑 manager/admin 等角色者只增不减、不降级。配合 svc/unified-core 建号事务（user/crud.rs）在新建 active 成员时自动绑定，覆盖存量与未来管理员建号。"
     destructive_scan: "无 DELETE/UPDATE 业务行/TRUNCATE/DROP TABLE/DROP COLUMN；1 条 INSERT INTO core_roles ... ON CONFLICT(name) DO UPDATE（仅在角色已存在时刷新 description/deleted_at/updated_at，可重复执行），2 条 INSERT...SELECT...WHERE NOT EXISTS（core_role_permissions 授权、core_user_roles 成员绑定）。回滚 database/rollback/20261209230000_employee_default_member_role.rollback.sql 仅按 name=employee 删除本迁移创建的角色及其授权/绑定（先子表后父表），不触碰其他角色。"
     note: "B4 好友申请角标验收遗留：employee 角色已于 2026-12-09 17:20 生产 apply；前端权限口径收敛（PR #1124，useAuth 权限来源统一、IM 模块基础门改为 im:read）随 2026-12-10 08:08 前端包 58ee02f21 发布。待 employee 账号严格浏览器复测通过后，再清理临时角色 b4_im_test（id=44b42640-f9d9-4590-9968-8fdda19136e5，当前 2 项权限、1 个绑定）；删除属生产写，需单独授权。邀请（invited，不建 iam.users）与自助注册（pending）为未激活占位路径，不在本迁移绑定；其激活事务须在 iam.users 落库后调用同一幂等绑定。回滚见 database/rollback/20261209230000_employee_default_member_role.rollback.sql（先删 core_user_roles/core_role_permissions 再删 core_roles）；手动回滚后须按项目规范处理 _sqlx_migrations 版本登记。"
-  - version: "20261214090000"
-    file: "database/migrations/20261214090000_rls_form_tables.sql"
-    status: to_apply
-    ledger_evidence: "本地 127.0.0.1:5432/topems 于 2026-12-10 应用并记账（当时 version=20261210120000, success=t）。2026-12-14 合并 main 时发现该版本号已被 main 的 20261210120000_erp_consolidation_account_mapping.sql 占用并在生产应用，故本迁移重编号为 20261214090000（SQL 内容未改，sha256 不变）；本地账本仍记旧版本号，重编号后本地需按新版本号重新登记。生产库尚未应用。"
-    effect: "给 public.core_form_definitions / public.core_form_instances 补 ENABLE + FORCE ROW LEVEL SECURITY 与 rls_tenant_isolation 策略（app.rls_system=on 为系统旁路，否则按 app.tenant_id 隔离）。两张表由 20261208140000 / 20261208150000 建表时漏了 RLS，是合规核查的 P0-3 项；迁移时两表行数均为 0，不改变既有数据可见性。"
-    destructive_scan: "无 DELETE / UPDATE / TRUNCATE / DROP TABLE / DROP COLUMN；4 条 ALTER TABLE（ENABLE / FORCE ROW LEVEL SECURITY）、2 条 DROP POLICY IF EXISTS + 2 条 CREATE POLICY（策略重建，非数据删除）。"
-    note: "2026-12-10 合规整改补登。tenant_id 允许 NULL（建表注释为超管/共享定义），本迁移刻意不加 OR tenant_id IS NULL，NULL 行仅系统会话可见，与 core_reports / core_file_attachments 口径一致；若业务要求共享定义对租户可见，另开前向迁移放开，不在此处预设。"
   - version: "20261213114426"
     file: "database/migrations/20261213114426_finance_voucher_templates_drop_legacy_cols.sql"
     status: applied
