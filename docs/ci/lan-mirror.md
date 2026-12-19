@@ -4,7 +4,14 @@
 在这个带宽下，任何百 MB 级的 `git fetch` 都必然超时，回退代理同样是死路。
 所以 CI 的代码来源只有一条：**内网镜像**。
 
-## 拓扑
+2026-12-20 起，**action 包与 git 历史两条通路都已在每台宿主本地闭环**：
+`codeload.github.com → 127.0.0.1`（nginx 磁盘缓存）、`git → git://127.0.0.1:9418`（本地全量裸镜像）。
+下文先说现行做法，`192.168.110.61` 那条旧通路保留为兜底说明。
+
+## 旧通路拓扑（`192.168.110.61`，现为兜底）
+
+> 2026-12-20 起 checkout 默认走**本机** `git://127.0.0.1:9418`（见下一节），不再依赖 `.61`。
+> 这一节保留，用于理解 shim 的改写/回退语义，以及 `.61` 仍然存在时的分工。
 
 ```
 开发机 / 宿主 runner ──git://192.168.110.61/TOPEMS.git──▶ prod 上的裸镜像
@@ -17,6 +24,47 @@ prod: /Users/xingzhai/mirror/TOPEMS.git  (git daemon :9418, --export-all)
   shim 必须**跳过 `-c` / `--config-env` 的值**去取真实子命令——`actions/checkout` 调用形如
   `git -c protocol.version=2 fetch …`，只看 `$1` 会把回退分支永久跳过（K43，v6 已修）。
 - 回退配置：`TOPEMS_GIT_PROXY`（默认 `http://192.168.110.61:8898`）、`TOPEMS_GIT_MIRROR`（置空可关改写）。
+
+## 每台宿主本地全量 git 镜像（2026-12-20 起，checkout 的主通路）
+
+`/etc/hosts` 只把 **action 包**关进本机；**git 取历史**照样打到 `github.com`——实测 `git ls-remote`
+30s 超时（走 `.61:8898` 代理同样超时），而同一个包走本地 codeload 只要 6.3s／50MB。
+所以 2026-12-20 起每台宿主本地跑一份**全量裸镜像 + `git daemon`**，`checkout` / `fetch --unshallow` 全程不出机器。
+
+| 组件 | 位置与要点 |
+|---|---|
+| 全量裸镜像 | `/home/tykj/gh-mirror/TOPEMS.git`（bare，412M；`refs/heads/main` 侧 12157 提交、217 tags、含 `refs/pull/*` 1505 条、**非浅**）；`/home/tykj/gh-mirror/TOPEMS` 是指向它的软链 |
+| 增量同步 | `/home/tykj/bin/gh-mirror-sync.sh`：`flock -n 9` 互斥、`timeout 240`、三镜像轮换 `ghfast.top → ghproxy.net → gh-proxy.com`、用 `/usr/bin/git.real`（**必须绕开 shim**，否则自己改写自己）；日志 `/home/tykj/gh-mirror/sync.log` |
+| cron | `/etc/cron.d/topems-gh-mirror`：ws04 `*/2`，其余 7 台 `*/3` |
+| daemon | `topems-git-daemon.service`：`User=tykj`、`Restart=always`、`git daemon --reuseaddr --base-path=/home/tykj/gh-mirror --export-all --listen=127.0.0.1 --port=9418 --informative-errors` |
+| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v8**）第 21 行 `MIRROR="${TOPEMS_GIT_MIRROR-git://127.0.0.1/TOPEMS.git}"`；备份 `/usr/bin/git.bak.topems-v8` |
+
+**为什么是每台各自起 daemon，而不是共用一台**：8 台宿主都是 WSL NAT（`172.x`），彼此不可达；
+`git daemon` 只监听 `127.0.0.1`，不占 LAN 端口、不需要 Windows `portproxy`、不用提权。
+
+**种子分发**：ws04 上本就有全量裸库，`tar -C /home/tykj/gh-mirror -cf /tmp/topems-mirror.tgz TOPEMS.git`（400M），
+逐台 `ssh … 'bash -c "mkdir -p /home/tykj/gh-mirror && rm -rf …/TOPEMS.git && tar -xf - -C /home/tykj/gh-mirror"' < /tmp/topems-mirror.tgz`
+（LAN 3–37s/台）。新增机器直接复用这个种子包，**不要**从公网重新 `clone`。
+
+**端到端实测**（探针 run `50549902484`，job 两项：`fetch-depth: 0` + `git fetch --unshallow`、`fetch-depth: 50`）：
+
+| attempt | job | 机器 | 耗时 | 结果 |
+|---|---|---|---|---|
+| 1 | full-history | `topems-ws10-09` | 43s（`--unshallow` 26s） | 12158 commits / 217 tags / `shallow=no` |
+| 1 | shallow-50 | `topems-ws03-03` | **3m53s** | 新分支未同步到 → 回退直连（日志有 `mirror 未命中`） |
+| 2 | full-history | `topems-ws10-14` | **55s** | 同上，全程无回退 |
+| 2 | shallow-50 | `topems-ws10-08` | **25s** | 50 commits / `shallow=yes`，无回退 |
+
+attempt 1 的慢，是 cron 当时还是 `*/10`、探针分支没同步上；缩到 `*/3` 并立即同步一轮后，**3m53s → 25s**。
+
+**判据与排障**：
+
+- `git ls-remote git://127.0.0.1/TOPEMS.git refs/heads/main` 应与 `origin/main` 同 sha；
+- `systemctl is-active topems-git-daemon` + `ss -lnt | grep 9418`（应只有 `127.0.0.1:9418`）；
+- 同步是否在跑：`tail -3 /home/tykj/gh-mirror/sync.log`，正常每 2–3 分钟一行 `ok via …`；
+- 出现 `mirror 未命中（fetch），回退 github 直连重试` 表示**该分支/单 sha 还没同步到**（窗口 ≤3 分钟），
+  单 sha 回退要 2–3 分钟；**持续**出现才去看 `sync.log` 是不是三个镜像源全挂；
+- 镜像损坏：`rm -rf /home/tykj/gh-mirror/TOPEMS.git` 后从 ws04 的 `/tmp/topems-mirror.tgz` 重铺。
 
 ## 必须提供 `refs/pull/*`
 
@@ -68,6 +116,24 @@ runner 的 action 下载不出机器。与 git 镜像（`.61` 那条）完全独
 上游必须写成**固定 IP + 显式 SNI**（`proxy_pass https://<codeload 解析 IP>:443`、`proxy_ssl_name codeload.github.com`）。
 写域名会自环：`/etc/hosts` 已经把 `codeload.github.com` 指向本机。
 
+**不要试图用 nginx `resolver` + 变量 `proxy_pass` 让 nginx 自己解析**：本机 `resolver 127.0.0.53` 拿到的
+`codeload.github.com` 就是 `127.0.0.1`（`/etc/hosts` 生效），结果 nginx 反向代理到自己，请求挂死到超时。
+2026-12-20 已实测触发并回滚，别再试。
+
+### 上游 IP 自动校正（每 15 分钟）
+
+静态 IP 由 `topems-codeload-upstream-refresh.timer` 维护，不靠人记：
+
+- 脚本 `/usr/local/sbin/topems-codeload-upstream-refresh.sh`（`root:root 0755`，8 台同版）：
+  用 DoH（`https://dns.alidns.com/resolve?name=codeload.github.com&type=A`）取当前 A 记录 →
+  与配置里的静态 IP 比对 → 不同则 `curl --resolve` 探活 `robots.txt`（8s，`000` 视为不通）→
+  通过才改 `proxy_pass` 并 `nginx -t` + `systemctl reload nginx`，校验失败自动回滚原文件；
+- 定时：`OnBootSec=3min`、`OnUnitActiveSec=15min`；
+- 日志 `/var/log/topems-codeload-upstream.log`，**只在真的换 IP 时写一行**，平时静默。
+
+判据：`systemctl list-timers topems-codeload-upstream-refresh.timer`、`sudo tail -1 /var/log/topems-codeload-upstream.log`。
+DoH 不可达时脚本只记一行「解析失败，保持 <IP>」并退出，不影响出包。
+
 ### 部署顺序（顺序错了会把 CI 弄挂）
 
 1. 装 nginx、落证书、起站点，`nginx -t` 通过、`systemctl is-active nginx` = `active`；
@@ -110,16 +176,20 @@ runner 的 action 下载不出机器。与 git 镜像（`.61` 那条）完全独
 
 `.61` 是 **prod 门户机**（nginx 反代 80/443/8080、git daemon 9418、HTTP 代理 8898、私有 registry 5000），
 **不是 runner 宿主**，也没有我们的登录权限（池里所有私钥全部 `Permission denied`）。
-它只负责 git 镜像这一条路；action 下载已经不经过它，也不需要改它。
+2026-12-20 之前它只负责 git 镜像这一条路；现在 **git 也改由各宿主本地全量镜像**，`.61` 已不在 CI 关键路径上
+（它的镜像只有 12 个提交的浅库，且我们没有登录权限，`--unshallow` 那类需求本来就替代不了）。
+action 下载从未经过它。结论：**不需要改 `.61`，也不需要给它权限**。
 
 ### 判据与排障
 
 - 单机自检：`curl -sI --resolve codeload.github.com:443:127.0.0.1 https://codeload.github.com/` 应 `200`；
   `curl -sD - -o /dev/null https://codeload.github.com/<任意>/<repo>/tar.gz/<sha> | grep -i x-codeload-cache` 应 `HIT`。
 - 站点异常先看 `/var/log/nginx/codeload-mirror.error.log`；`443` 没监听就 `systemctl status nginx`。
-- 上游 IP 会变：`proxy_pass` 写的是部署当时的解析结果。缓存未命中且持续 5xx/超时时，
-  重新取 `curl -s -o /dev/null -w '%{remote_ip}' https://codeload.github.com/` 改这一行即可；
+- 上游 IP 会变：由 `topems-codeload-upstream-refresh.timer` 每 15 分钟自动校正（见上）。
+  若缓存未命中且持续 5xx/超时，先看该 timer 是否 `active`、日志里最近一次切换的探测码；
   已有缓存由 `proxy_cache_use_stale` 兜底，不受上游抖动影响。
+- 缓存验证：同一个包第二次请求应 `x-codeload-cache: HIT`；给 URL 加一个没见过的 query（如 `?probe=1`）
+  应 `MISS` 且 `200`，说明回源通路也通。
 
 ## merge 提交被 GitHub 重算（shim v7 的替换兜底）
 
