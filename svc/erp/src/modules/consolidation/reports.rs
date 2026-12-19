@@ -46,7 +46,8 @@ pub async fn list_reports(
         SELECT cr.*, cs.name as scope_name
         FROM erp.consolidation_reports cr
         LEFT JOIN erp.consolidation_scopes cs ON cs.id = cr.scope_id
-        WHERE ($1::uuid IS NULL OR cr.scope_id = $1)
+        WHERE cr.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR cr.scope_id = $1)
           AND ($2::text IS NULL OR cr.report_type = $2)
           AND ($3::text IS NULL OR cr.period >= $3)
           AND ($4::text IS NULL OR cr.period <= $4)

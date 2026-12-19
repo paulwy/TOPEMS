@@ -15,6 +15,12 @@
  *   - 括号内的 OR（`AND (a OR b)`）不影响软删谓词，不算违规；
  *   - `deleted_at IS NULL` 出现在子查询里时按该子查询自身层级判定。
  *
+ * 判据 B（2026-12-16，第 177 批）：
+ *   同一个函数里，如果「COUNT」查询带了 `deleted_at IS NULL`，而同一张表的「取行」
+ *   查询（带 LIMIT、分页）没带，就会导出「总数 10、列表 7 行」这类对不上的分页。
+ *   表清单取 `scripts/ci/data/prod_cols.psv`（含 deleted_at 列的表），避免把无软删
+ *   的表算进来；函数里出现 include_deleted 开关的整段跳过（口径由调用方决定）。
+ *
  * 用法：
  *   node scripts/ci/check-soft-delete-precedence.cjs                # 全仓扫描 svc/ + lib/
  *   node scripts/ci/check-soft-delete-precedence.cjs --changed-only # 只扫 git 暂存区改动的 .rs
@@ -31,6 +37,22 @@ const SCAN_ROOTS = ['svc', 'lib'];
 const CLAUSE_END = /\b(ORDER\s+BY|GROUP\s+BY|LIMIT|OFFSET|RETURNING|FOR\s+UPDATE|UNION)\b/i;
 
 const changedOnly = process.argv.includes('--changed-only');
+
+/** 含 deleted_at 列的表清单（schema.table 小写）。来源：prod_cols.psv 权威列快照。 */
+const COLS_PSV = process.env.SOFT_DELETE_COLS_PSV
+  ? path.resolve(process.env.SOFT_DELETE_COLS_PSV)
+  : path.join(REPO_ROOT, 'scripts/ci/data/prod_cols.psv');
+
+function loadSoftDeleteTables(psvPath) {
+  const tables = new Set();
+  if (!fs.existsSync(psvPath)) return tables;
+  for (const line of fs.readFileSync(psvPath, 'utf8').split('\n')) {
+    const parts = line.split('|');
+    if (parts.length < 5) continue;
+    if (parts[2] === 'deleted_at') tables.add(`${parts[0]}.${parts[1]}`.toLowerCase());
+  }
+  return tables;
+}
 
 function listFiles() {
   if (changedOnly) {
@@ -78,6 +100,56 @@ function literals(source) {
     }
   }
   return found.sort((a, b) => a.start - b.start);
+}
+
+/** 字面量所属的函数名（`<module>` 表示不在函数内）。 */
+function enclosingFn(source, index) {
+  const pre = source.slice(0, index);
+  const m = [...pre.matchAll(/\n(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)/g)];
+  return m.length ? m[m.length - 1][1] : '<module>';
+}
+
+/**
+ * 判据 B：同一函数内「COUNT 带软删过滤、取行不带」的不一致。
+ * 返回 [{line, fn, table, countLine}]，供扫描与自证共用。
+ */
+function listCountMismatches(source, tables) {
+  const out = [];
+  if (/include_deleted|includeDeleted/.test(source)) return out;
+
+  const literalsFound = literals(source);
+  const byFn = new Map();
+  for (const lit of literalsFound) {
+    const m = /FROM\s+([a-z_]+)\.([a-z_]+)/i.exec(lit.body);
+    if (!m) continue;
+    const table = `${m[1]}.${m[2]}`.toLowerCase();
+    if (!tables.has(table)) continue;
+    const fn = enclosingFn(source, lit.start);
+    if (!byFn.has(fn)) byFn.set(fn, []);
+    byFn.get(fn).push({
+      table,
+      isCount: /SELECT\s+COUNT\s*\(/i.test(lit.body),
+      softFiltered: /deleted_at\s+IS\s+NULL/i.test(lit.body),
+      paginated: /LIMIT/i.test(lit.body),
+      line: lineOf(source, lit.start),
+    });
+  }
+
+  for (const [fn, entries] of byFn) {
+    const byTable = new Map();
+    for (const e of entries) {
+      if (!byTable.has(e.table)) byTable.set(e.table, { rows: [], counts: [] });
+      byTable.get(e.table)[e.isCount ? 'counts' : 'rows'].push(e);
+    }
+    for (const [table, v] of byTable) {
+      const countFiltered = v.counts.find((e) => e.softFiltered);
+      const rowsUnfiltered = v.rows.filter((e) => !e.softFiltered && e.paginated);
+      if (countFiltered && rowsUnfiltered.length > 0) {
+        out.push({ line: rowsUnfiltered[0].line, fn, table, countLine: countFiltered.line });
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -210,6 +282,34 @@ if (process.argv.includes('--selftest')) {
     ],
   ];
   let failed = 0;
+
+  // 判据 B 的自证：COUNT 带软删、取行不带 → 必须报；两边一致 / 有 include_deleted → 必须放过
+  const bTables = new Set(['crm.lead']);
+  const bCases = [
+    [
+      'async fn list(&self) {\n  sqlx::query("SELECT COUNT(*) FROM crm.lead WHERE deleted_at IS NULL");\n  sqlx::query("SELECT id FROM crm.lead LIMIT $1 OFFSET $2");\n}',
+      true,
+    ],
+    [
+      'async fn list(&self) {\n  sqlx::query("SELECT COUNT(*) FROM crm.lead WHERE deleted_at IS NULL");\n  sqlx::query("SELECT id FROM crm.lead WHERE deleted_at IS NULL LIMIT $1 OFFSET $2");\n}',
+      false,
+    ],
+    [
+      'async fn list(&self, include_deleted: bool) {\n  sqlx::query("SELECT COUNT(*) FROM crm.lead WHERE deleted_at IS NULL");\n  sqlx::query("SELECT id FROM crm.lead LIMIT $1 OFFSET $2");\n}',
+      false,
+    ],
+    [
+      'async fn detail(&self) {\n  sqlx::query("SELECT COUNT(*) FROM crm.lead WHERE deleted_at IS NULL");\n  sqlx::query("SELECT id FROM crm.lead WHERE id = $1");\n}',
+      false,
+    ],
+  ];
+  for (const [src, expectViolation] of bCases) {
+    const got = listCountMismatches(src, bTables).length > 0;
+    if (got !== expectViolation) {
+      failed += 1;
+      console.error(`  FAIL[判据B] 期望 ${expectViolation ? '报' : '放过'}，实际 ${got ? '报' : '放过'}`);
+    }
+  }
   for (const [sql, expectViolation] of cases) {
     const got = Boolean(violation(sql));
     if (got !== expectViolation) {
@@ -221,20 +321,28 @@ if (process.argv.includes('--selftest')) {
     console.error(`[soft-delete-precedence][selftest] ${failed}/${cases.length} 条不通过`);
     process.exit(1);
   }
-  console.log(`[soft-delete-precedence][selftest] OK：${cases.length} 条用例通过`);
+  console.log(`[soft-delete-precedence][selftest] OK：${cases.length + bCases.length} 条用例通过`);
   process.exit(0);
 }
 
 const violations = [];
+const countViolations = [];
+const softDeleteTables = loadSoftDeleteTables(COLS_PSV);
 for (const file of listFiles()) {
   const source = fs.readFileSync(file, 'utf8');
+  const rel = path.relative(REPO_ROOT, file);
+  if (softDeleteTables.size > 0) {
+    for (const v of listCountMismatches(source, softDeleteTables)) {
+      countViolations.push({ file: rel, ...v });
+    }
+  }
   if (!/deleted_at\s+IS\s+NULL/i.test(source)) continue;
   for (const lit of literals(source)) {
     if (!/deleted_at\s+IS\s+NULL/i.test(lit.body)) continue;
     const bad = violation(lit.body);
     if (bad) {
       violations.push({
-        file: path.relative(REPO_ROOT, file),
+        file: rel,
         line: lineOf(source, lit.start),
         sql: bad,
       });
@@ -242,8 +350,17 @@ for (const file of listFiles()) {
   }
 }
 
-if (violations.length === 0) {
-  console.log('[soft-delete-precedence] OK：未发现软删谓词被同层 OR 旁路的 SQL');
+if (countViolations.length > 0) {
+  console.error('[soft-delete-precedence] 同一列表的取行与 COUNT 软删口径不一致：');
+  for (const v of countViolations) {
+    console.error(`  ${v.file}:${v.line}  fn=${v.fn}  table=${v.table}（COUNT 在 ${v.countLine} 行带软删，取行没带）`);
+  }
+  console.error('');
+  console.error('修法：给取行查询补 `AND deleted_at IS NULL`，或把该列表的 include_deleted 开关显式接上。');
+}
+
+if (violations.length === 0 && countViolations.length === 0) {
+  console.log('[soft-delete-precedence] OK：未发现软删谓词被同层 OR 旁路的 SQL，取行/COUNT 口径一致');
   process.exit(0);
 }
 

@@ -134,8 +134,8 @@ export const getMilestoneSchema = (): EntitySchema => {
     editTitle: i18n.t('rd.milestone.k20'),
     detailTitle: i18n.t('rd.milestone.k21'),
 
-    // 里程碑列表实际读的是 rd builds（借构建记录当里程碑），
-    // 原来 create 硬编码 project_id:'default' 建一条假构建 —— 去掉入口。
+    // 全局里程碑列表和写接口尚未接入；项目级接口仅支持按 project_id 查询，
+    // 字段也不是构建记录。当前页面只读并显示建设中提示，不能借 createBuild 假写。
     actions: ['detail'],
 
     renderDetail: (row) => {

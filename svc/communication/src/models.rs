@@ -55,6 +55,8 @@ pub struct NotificationQuery {
     pub page_size: Option<i64>,
     pub is_read: Option<bool>,
     pub notification_type: Option<String>,
+    /// 标题/正文关键字（服务端 ILIKE 检索，跨页生效）
+    pub keyword: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -217,13 +219,42 @@ pub struct UpdateTemplateRequest {
     pub data: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+/// 通知归档配置（一租户一份）
+///
+/// 2026-12-19：字段收敛为三项。原 `auto_archive_enabled` 与 `enabled` 语义重复、
+/// `auto_archive_interval_days` 没有对应执行器（自动归档由调度器按天触发），
+/// 二者从未落库，直接删除而不是继续回显。
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, ToSchema)]
 pub struct ArchiveConfig {
+    /// 是否启用自动归档
     pub enabled: bool,
-    pub retention_days: i32,
-    pub auto_archive_enabled: bool,
-    pub auto_archive_interval_days: i32,
+    /// 未读且创建超过该天数的通知自动归档
     pub auto_archive_days: i32,
+    /// 归档后超过该天数的通知软删除
+    pub retention_days: i32,
+}
+
+impl Default for ArchiveConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            auto_archive_days: 30,
+            retention_days: 90,
+        }
+    }
+}
+
+impl ArchiveConfig {
+    /// 取值域校验：与迁移里的 CHECK 约束同口径，提前在服务端拦住 400。
+    pub fn validate(&self) -> Result<(), String> {
+        if !(1..=3650).contains(&self.auto_archive_days) {
+            return Err("自动归档天数需在 1..3650 之间".to_string());
+        }
+        if !(1..=3650).contains(&self.retention_days) {
+            return Err("保留天数需在 1..3650 之间".to_string());
+        }
+        Ok(())
+    }
 }
 
 // ===== 邮件模型 =====
@@ -580,15 +611,16 @@ mod tests {
         let cfg = ArchiveConfig {
             enabled: true,
             retention_days: 30,
-            auto_archive_enabled: false,
-            auto_archive_interval_days: 7,
             auto_archive_days: 15,
         };
-        let v = serde_json::to_value(&cfg).unwrap();
-        let back: ArchiveConfig = serde_json::from_value(v).unwrap();
+        let v = serde_json::to_value(cfg).unwrap();
+        let back: ArchiveConfig = serde_json::from_value(v.clone()).unwrap();
         assert!(back.enabled);
         assert_eq!(back.retention_days, 30);
         assert_eq!(back.auto_archive_days, 15);
+        // 旧前端字段不再出现在契约里
+        assert!(v.get("auto_archive_enabled").is_none());
+        assert!(v.get("auto_archive_interval_days").is_none());
     }
 
     #[test]
@@ -596,12 +628,13 @@ mod tests {
         let json = serde_json::json!({
             "enabled": false,
             "retention_days": 0,
-            "auto_archive_enabled": false,
-            "auto_archive_interval_days": 0,
             "auto_archive_days": 0
         });
         let cfg: ArchiveConfig = serde_json::from_value(json).unwrap();
         assert_eq!(cfg.retention_days, 0);
+        // 服务端取值域校验与迁移 CHECK 同口径
+        assert!(cfg.validate().is_err());
+        assert!(ArchiveConfig::default().validate().is_ok());
     }
 
     #[test]

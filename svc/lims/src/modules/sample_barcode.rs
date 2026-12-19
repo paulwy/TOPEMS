@@ -5,7 +5,7 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::{types::Uuid, Row};
+use sqlx::{types::Uuid, Postgres, QueryBuilder, Row};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::tenant::TenantContext;
 use topems_shared_core::{response::ApiResponse, TopemsError};
@@ -16,6 +16,7 @@ use crate::shared::AppState;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route("/barcodes", get(list_barcodes).post(generate_barcode))
+        .route("/barcodes/stats", get(barcode_stats))
         .route("/barcodes/generate", post(generate_barcode))
         .route("/barcodes/print", post(print_barcodes_batch))
         .route(
@@ -48,6 +49,17 @@ pub struct BarcodeQuery {
     pub barcode_type: Option<String>,
     pub status: Option<String>,
     pub sample_no: Option<String>,
+    pub sample_id: Option<String>,
+    pub search: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct BarcodeStats {
+    pub total: i64,
+    pub active: i64,
+    pub disabled: i64,
+    pub printed: i64,
+    pub scanned: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -157,6 +169,54 @@ const BARCODE_TYPES: &[(&str, &str)] = &[
 /// 条码状态码（DB 列 status）：生成写 active，人工可停用为 disabled。
 pub const BARCODE_STATUS_CODES: &[&str] = &["active", "disabled"];
 
+fn normalized_filter_value(value: Option<&str>) -> Option<&str> {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("all"))
+}
+
+fn apply_barcode_filters(qb: &mut QueryBuilder<Postgres>, query: &BarcodeQuery) {
+    qb.push(" WHERE deleted_at IS NULL");
+
+    if let Some(search) = normalized_filter_value(query.search.as_deref()) {
+        let pattern = format!("%{search}%");
+        qb.push(" AND (barcode ILIKE ")
+            .push_bind(pattern.clone())
+            .push(" OR sample_no ILIKE ")
+            .push_bind(pattern.clone())
+            .push(" OR rfid_tag ILIKE ")
+            .push_bind(pattern)
+            .push(")");
+    }
+
+    if let Some(status) = normalized_filter_value(query.status.as_deref()) {
+        qb.push(" AND status = ").push_bind(status);
+    }
+
+    if let Some(barcode_type) = normalized_filter_value(query.barcode_type.as_deref()) {
+        qb.push(" AND barcode_type = ").push_bind(barcode_type);
+    }
+
+    if let Some(sample_no) = normalized_filter_value(query.sample_no.as_deref()) {
+        qb.push(" AND sample_no ILIKE ")
+            .push_bind(format!("%{sample_no}%"));
+    }
+
+    if let Some(sample_id) = normalized_filter_value(query.sample_id.as_deref()) {
+        qb.push(" AND sample_id = ").push_bind(sample_id);
+    }
+}
+
+fn build_barcode_stats(row: (i64, i64, i64, i64, i64)) -> BarcodeStats {
+    BarcodeStats {
+        total: row.0,
+        active: row.1,
+        disabled: row.2,
+        printed: row.3,
+        scanned: row.4,
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["lims:sample_barcode:read"])),
@@ -172,68 +232,21 @@ pub async fn list_barcodes(
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Query(query): axum::extract::Query<BarcodeQuery>,
 ) -> ApiResponse<Vec<SampleBarcode>> {
-    let page = query.page.unwrap_or(1);
-    let page_size = query.page_size.unwrap_or(10);
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(10).clamp(1, 100);
     let offset = (page - 1) * page_size;
 
-    let sql = match (query.barcode_type.as_ref(), query.status.as_ref(), query.sample_no.as_ref()) {
-        (Some(_), Some(_), Some(_)) => "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at FROM lims.qa_lims_sample_barcodes WHERE deleted_at IS NULL AND barcode_type = $1 AND status = $2 AND sample_no LIKE $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5",
-        (Some(_), Some(_), None) => "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at FROM lims.qa_lims_sample_barcodes WHERE deleted_at IS NULL AND barcode_type = $1 AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4",
-        (Some(_), None, Some(_)) => "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at FROM lims.qa_lims_sample_barcodes WHERE deleted_at IS NULL AND barcode_type = $1 AND sample_no LIKE $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4",
-        (Some(_), None, None) => "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at FROM lims.qa_lims_sample_barcodes WHERE deleted_at IS NULL AND barcode_type = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
-        (None, Some(_), Some(_)) => "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at FROM lims.qa_lims_sample_barcodes WHERE deleted_at IS NULL AND status = $1 AND sample_no LIKE $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4",
-        (None, Some(_), None) => "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at FROM lims.qa_lims_sample_barcodes WHERE deleted_at IS NULL AND status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
-        (None, None, Some(_)) => "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at FROM lims.qa_lims_sample_barcodes WHERE deleted_at IS NULL AND sample_no LIKE $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
-        (None, None, None) => "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at FROM lims.qa_lims_sample_barcodes ORDER BY created_at DESC LIMIT $1 OFFSET $2",
-    };
-
-    let mut query_builder = sqlx::query(sqlx::AssertSqlSafe(sql));
-    match (
-        query.barcode_type.as_ref(),
-        query.status.as_ref(),
-        query.sample_no.as_ref(),
-    ) {
-        (Some(bt), Some(st), Some(sn)) => {
-            query_builder = query_builder
-                .bind(bt)
-                .bind(st)
-                .bind(format!("%{}%", sn))
-                .bind(page_size)
-                .bind(offset);
-        }
-        (Some(bt), Some(st), None) => {
-            query_builder = query_builder.bind(bt).bind(st).bind(page_size).bind(offset);
-        }
-        (Some(bt), None, Some(sn)) => {
-            query_builder = query_builder
-                .bind(bt)
-                .bind(format!("%{}%", sn))
-                .bind(page_size)
-                .bind(offset);
-        }
-        (Some(bt), None, None) => {
-            query_builder = query_builder.bind(bt).bind(page_size).bind(offset);
-        }
-        (None, Some(st), Some(sn)) => {
-            query_builder = query_builder
-                .bind(st)
-                .bind(format!("%{}%", sn))
-                .bind(page_size)
-                .bind(offset);
-        }
-        (None, Some(st), None) => {
-            query_builder = query_builder.bind(st).bind(page_size).bind(offset);
-        }
-        (None, None, Some(sn)) => {
-            query_builder = query_builder
-                .bind(format!("%{}%", sn))
-                .bind(page_size)
-                .bind(offset);
-        }
-        (None, None, None) => {
-            query_builder = query_builder.bind(page_size).bind(offset);
-        }
-    }
+    let mut query_builder = QueryBuilder::<Postgres>::new(
+        "SELECT id, tenant_id, barcode, barcode_type, sample_id::TEXT, sample_no, rfid_tag, \
+         print_count, status, generated_by, generated_at, last_printed_at, created_at, updated_at \
+         FROM lims.qa_lims_sample_barcodes",
+    );
+    apply_barcode_filters(&mut query_builder, &query);
+    query_builder
+        .push(" ORDER BY created_at DESC LIMIT ")
+        .push_bind(page_size)
+        .push(" OFFSET ")
+        .push_bind(offset);
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -249,26 +262,30 @@ pub async fn list_barcodes(
         }
     };
 
-    let barcodes = query_builder.fetch_all(&mut scope).await.map(|rows| {
-        rows.into_iter()
-            .map(|row| SampleBarcode {
-                id: row.get("id"),
-                tenant_id: row.get("tenant_id"),
-                barcode: row.get("barcode"),
-                barcode_type: row.get("barcode_type"),
-                sample_id: row.get("sample_id"),
-                sample_no: row.get("sample_no"),
-                rfid_tag: row.get("rfid_tag"),
-                print_count: row.get("print_count"),
-                status: row.get("status"),
-                generated_by: row.get("generated_by"),
-                generated_at: row.get("generated_at"),
-                last_printed_at: row.get("last_printed_at"),
-                created_at: row.get("created_at"),
-                updated_at: row.get("updated_at"),
-            })
-            .collect()
-    });
+    let barcodes = query_builder
+        .build()
+        .fetch_all(&mut scope)
+        .await
+        .map(|rows| {
+            rows.into_iter()
+                .map(|row| SampleBarcode {
+                    id: row.get("id"),
+                    tenant_id: row.get("tenant_id"),
+                    barcode: row.get("barcode"),
+                    barcode_type: row.get("barcode_type"),
+                    sample_id: row.get("sample_id"),
+                    sample_no: row.get("sample_no"),
+                    rfid_tag: row.get("rfid_tag"),
+                    print_count: row.get("print_count"),
+                    status: row.get("status"),
+                    generated_by: row.get("generated_by"),
+                    generated_at: row.get("generated_at"),
+                    last_printed_at: row.get("last_printed_at"),
+                    created_at: row.get("created_at"),
+                    updated_at: row.get("updated_at"),
+                })
+                .collect()
+        });
 
     let _ = scope.commit().await;
 
@@ -277,6 +294,65 @@ pub async fn list_barcodes(
         Err(e) => {
             tracing::error!("Failed to fetch barcodes: {}", e);
             ApiResponse::server_error("获取条码列表失败")
+        }
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:sample_barcode:read"])),
+    path = "/barcodes/stats",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "sample_barcode"
+)]
+pub async fn barcode_stats(
+    State(state): State<crate::shared::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(_ctx): Extension<TenantContext>,
+    axum::extract::Query(query): axum::extract::Query<BarcodeQuery>,
+) -> ApiResponse<BarcodeStats> {
+    let mut query_builder = QueryBuilder::<Postgres>::new(
+        "SELECT COUNT(*)::BIGINT AS total, \
+         COUNT(*) FILTER (WHERE b.status = 'active')::BIGINT AS active, \
+         COUNT(*) FILTER (WHERE b.status = 'disabled')::BIGINT AS disabled, \
+         COUNT(*) FILTER (WHERE b.print_count > 0 OR b.last_printed_at IS NOT NULL)::BIGINT AS printed, \
+         COUNT(*) FILTER (WHERE EXISTS ( \
+             SELECT 1 FROM lims.qa_lims_barcode_scan_records s \
+             WHERE s.barcode_id = b.id AND s.deleted_at IS NULL \
+         ))::BIGINT AS scanned \
+         FROM lims.qa_lims_sample_barcodes b",
+    );
+    apply_barcode_filters(&mut query_builder, &query);
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("[lims] 获取条码统计读作用域创建失败: {}", e);
+            return ApiResponse::server_error("获取条码统计失败");
+        }
+    };
+
+    let row = query_builder
+        .build_query_as::<(i64, i64, i64, i64, i64)>()
+        .fetch_one(&mut scope)
+        .await;
+
+    let _ = scope.commit().await;
+
+    match row {
+        Ok(row) => ApiResponse::success(build_barcode_stats(row), "获取条码统计成功"),
+        Err(e) => {
+            tracing::error!("Failed to fetch barcode stats: {}", e);
+            ApiResponse::server_error("获取条码统计失败")
         }
     }
 }
@@ -1682,6 +1758,25 @@ pub fn validate_barcode(barcode: &str) -> Result<(), TopemsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_barcode_stats_maps_aggregate_row() {
+        let stats = build_barcode_stats((10, 6, 2, 4, 3));
+
+        assert_eq!(stats.total, 10);
+        assert_eq!(stats.active, 6);
+        assert_eq!(stats.disabled, 2);
+        assert_eq!(stats.printed, 4);
+        assert_eq!(stats.scanned, 3);
+    }
+
+    #[test]
+    fn test_normalized_filter_value_ignores_blank_and_all() {
+        assert_eq!(normalized_filter_value(Some("  active ")), Some("active"));
+        assert_eq!(normalized_filter_value(Some("all")), None);
+        assert_eq!(normalized_filter_value(Some("  ")), None);
+        assert_eq!(normalized_filter_value(None), None);
+    }
 
     // ===== generate_barcode_value =====
     #[test]

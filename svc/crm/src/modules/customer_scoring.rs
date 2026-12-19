@@ -84,7 +84,8 @@ pub async fn list_customer_scores(
         r#"
         SELECT id, tenant_id, customer_id, customer_name, score, score_level, scoring_date, factors, trend, last_score, created_at, updated_at
         FROM crm.customer_scores
-        WHERE ($1::uuid IS NULL OR customer_id = $1)
+        WHERE deleted_at IS NULL
+          AND ($1::uuid IS NULL OR customer_id = $1)
           AND ($2::text IS NULL OR score_level = $2)
         ORDER BY scoring_date DESC
         LIMIT $3 OFFSET $4

@@ -7,7 +7,12 @@ export { deploySchema } from './deploy';
 export { formulaSchema } from './formula';
 export { reviewSchema } from './review';
 export { releaseSchema } from './release';
-export { materialSchema } from './material';
+export {
+  materialSchema,
+  getMaterialCategoryLabel,
+  getMaterialStockStatus,
+  type MaterialStockStatus,
+} from './material';
 export { settingSchema } from './setting';
 export { bugSchema } from './bug';
 export { codeSchema } from './code';

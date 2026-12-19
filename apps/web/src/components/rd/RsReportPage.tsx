@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiLogger } from '@/utils/logger';
 import {
@@ -109,6 +109,11 @@ const RsReportPage: React.FC = () => {
   });
   const reportData = reportQuery.data ?? emptyReportData;
   const loading = reportQuery.isLoading;
+  const phasePercentage = (count: number) => {
+    const total = reportData.experiments.total;
+    if (total <= 0) return 0;
+    return (count / total) * 100;
+  };
   useEffect(() => {
     if (reportQuery.isError) {
       apiLogger.error(i18n.t('pages.rs_report_page.k0'), reportQuery.error);
@@ -173,29 +178,33 @@ const RsReportPage: React.FC = () => {
       id: 'experiment-phase-details',
       title: i18n.t('rd.rs_report_page.k9'),
       columns: [
-        { id: 'phase', label: i18n.t('rd.rs_report_page.k10') },
-        { id: 'count', label: i18n.t('rd.rs_report_page.k11') },
+        { id: 'phase', field: 'phase', label: i18n.t('rd.rs_report_page.k10') },
+        { id: 'count', field: 'count', label: i18n.t('rd.rs_report_page.k11') },
         {
           id: 'percentage',
+          field: 'percentage',
           label: i18n.t('rd.rs_report_page.k12'),
-          render: (value: unknown) => `${(value as number).toFixed(1)}%`,
+          render: (value: unknown) => {
+            const numericValue = Number(value);
+            return `${Number.isFinite(numericValue) ? numericValue.toFixed(1) : '0.0'}%`;
+          },
         },
       ] as TableColumn[],
       data: [
         {
           phase: i18n.t('rd.rs_report_page.k13'),
           count: reportData.experiments.lab,
-          percentage: (reportData.experiments.lab / reportData.experiments.total) * 100,
+          percentage: phasePercentage(reportData.experiments.lab),
         },
         {
           phase: i18n.t('rd.rs_report_page.k14'),
           count: reportData.experiments.pilot,
-          percentage: (reportData.experiments.pilot / reportData.experiments.total) * 100,
+          percentage: phasePercentage(reportData.experiments.pilot),
         },
         {
           phase: i18n.t('rd.rs_report_page.k15'),
           count: reportData.experiments.scaleup,
-          percentage: (reportData.experiments.scaleup / reportData.experiments.total) * 100,
+          percentage: phasePercentage(reportData.experiments.scaleup),
         },
       ],
     },
@@ -203,8 +212,8 @@ const RsReportPage: React.FC = () => {
       id: 'monthly-progress-details',
       title: i18n.t('rd.rs_report_page.k16'),
       columns: [
-        { id: 'month', label: i18n.t('rd.rs_report_page.k17') },
-        { id: 'projects', label: i18n.t('rd.rs_report_page.k18') },
+        { id: 'month', field: 'month', label: i18n.t('rd.rs_report_page.k17') },
+        { id: 'projects', field: 'projects', label: i18n.t('rd.rs_report_page.k18') },
       ],
       data: reportData.monthlyProgress.map((item) => ({
         month: item.month,

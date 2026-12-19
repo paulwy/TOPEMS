@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, vi } from 'vitest';
 vi.unmock('@/i18n');
 vi.unmock('react-i18next');
 vi.unmock('i18next');
-import i18n, { i18nReady, ensureLanguageLoaded, ensureNamespacesLoaded } from '@/i18n';
+import i18n, { ensureNamespacesLoaded } from '@/i18n';
 import { renderWithProviders, screen } from '@/__tests__/test-utils';
 import { MasterDetailPageTemplate } from '@/components/templates/MasterDetailPageTemplate';
 
@@ -20,6 +20,29 @@ import { MasterDetailPageTemplate } from '@/components/templates/MasterDetailPag
  */
 
 type Row = { id: string; name: string };
+
+/**
+ * 只加载本文件真正断言的三个命名空间（common / templates / components，中英各一份）。
+ *
+ * 原实现用 `await i18nReady` + `ensureLanguageLoaded('en')`，等于拉全套 17 个 bootstrap
+ * 命名空间 × 2 语言的动态 import；CI 里 5 个分片并发抢 CPU 时顶穿 vitest 的 60s
+ * hookTimeout（shard-1 报 `Hook timed out in 60000ms`，同分片其余 594 条用例全绿）。
+ * 这里按断言范围加载：6 个 JSON，约是原加载量的三分之一，且走同一条真实加载路径
+ * （installNamespaceResources 会把扁平的 `a.b.c` 键还原成嵌套结构）。
+ *
+ * 另：i18next 的 init() 是异步的，必须先等 init 落定再 changeLanguage，
+ * 否则 init 用 `lng: initialLanguage` 把语言拨回中文，英文断言会读到中文文案。
+ */
+async function loadSmokeNamespaces(): Promise<void> {
+  if (!i18n.isInitialized) {
+    await new Promise<void>((resolve) => {
+      i18n.on('initialized', () => resolve());
+    });
+  }
+  const nss = ['common', 'templates', 'components'];
+  await ensureNamespacesLoaded(nss, { lang: 'zh' });
+  await ensureNamespacesLoaded(nss, { lang: 'en' });
+}
 
 const rows: Row[] = [
   { id: '1', name: 'Alpha' },
@@ -41,10 +64,7 @@ function renderTemplate() {
 
 describe('MasterDetailPageTemplate 分页脚注 i18n', () => {
   beforeAll(async () => {
-    await i18nReady;
-    await ensureLanguageLoaded('en');
-    await ensureNamespacesLoaded(['templates', 'common', 'components']);
-    await ensureNamespacesLoaded(['templates', 'common', 'components'], { lang: 'en' });
+    await loadSmokeNamespaces();
   });
 
   it('英文显示 "Total: 37"，不再重复渲染 total', async () => {
@@ -67,10 +87,7 @@ describe('MasterDetailPageTemplate 分页脚注 i18n', () => {
 
 describe('Service Worker 通知标题 i18n', () => {
   beforeAll(async () => {
-    await i18nReady;
-    await ensureLanguageLoaded('en');
-    await ensureNamespacesLoaded(['common']);
-    await ensureNamespacesLoaded(['common'], { lang: 'en' });
+    await loadSmokeNamespaces();
   });
 
   it('sw.notification.k0 在两种语言下都是正式文案', async () => {
