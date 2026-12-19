@@ -3599,7 +3599,36 @@ jobs:
       # 自证在托管 runner 上直接 `could not execute process sccache ... (os error 2)`。
       RUSTC_WRAPPER: ''
     steps:
-      - uses: actions/checkout@v5
+      - id: checkout-attempt-1
+        uses: actions/checkout@v5
+        continue-on-error: true
+        with:
+          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
+          fetch-depth: 0
+          # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
+          # 固定到 PR head sha。
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+      - name: 等待 30s（第 2 次 checkout 重试前）
+        if: steps.checkout-attempt-1.outcome == 'failure'
+        run: sleep 30
+      - id: checkout-attempt-2
+        if: steps.checkout-attempt-1.outcome == 'failure'
+        uses: actions/checkout@v5
+        continue-on-error: true
+        with:
+          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
+          fetch-depth: 0
+          # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
+          # 固定到 PR head sha。
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+      - name: 等待 60s（第 3 次 checkout 重试前）
+        if: steps.checkout-attempt-1.outcome == 'failure' && steps.checkout-attempt-2.outcome == 'failure'
+        run: sleep 60
+      - id: checkout-attempt-3
+        if: steps.checkout-attempt-1.outcome == 'failure' && steps.checkout-attempt-2.outcome == 'failure'
+        uses: actions/checkout@v5
         with:
           # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
           fetch-depth: 0
