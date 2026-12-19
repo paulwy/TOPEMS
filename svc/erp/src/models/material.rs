@@ -323,14 +323,24 @@ pub struct CreatePurchaseOrderRequest {
     pub supplier_id: Uuid,
     pub order_date: DateTime<Utc>,
     pub delivery_date: Option<DateTime<Utc>>,
+    /// 明细行；为空时按 `total_amount` 计算订单金额
+    #[serde(default)]
     pub items: Vec<PurchaseOrderItem>,
+    /// 订单总额（不含税）；仅当 `items` 为空时生效
+    #[serde(default)]
+    pub total_amount: Option<f64>,
+    #[serde(default)]
     pub tax_rate: Option<f64>,
+    #[serde(default)]
     pub discount_rate: Option<f64>,
     pub remark: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct UpdatePurchaseOrderRequest {
+    /// 变更供应商时传 ID，由后端回查名称，避免名称与 ID 不一致
+    #[serde(default)]
+    pub supplier_id: Option<Uuid>,
     pub supplier_name: Option<String>,
     pub delivery_date: Option<DateTime<Utc>>,
     pub remark: Option<String>,
@@ -1057,6 +1067,7 @@ mod tests {
             supplier_id: sample_uuid(),
             order_date: Utc::now(),
             delivery_date: None,
+            total_amount: None,
             items: vec![
                 PurchaseOrderItem {
                     material_id: sample_uuid(),
@@ -1091,6 +1102,7 @@ mod tests {
             order_date: Utc::now(),
             delivery_date: None,
             items: vec![],
+            total_amount: Some(500.0),
             tax_rate: None,
             discount_rate: None,
             remark: None,
@@ -1104,6 +1116,7 @@ mod tests {
     #[test]
     fn test_update_purchase_order_request() {
         let r = UpdatePurchaseOrderRequest {
+            supplier_id: Some(sample_uuid()),
             supplier_name: Some("新供应商名".into()),
             delivery_date: Some(Utc::now()),
             remark: Some("已修改".into()),

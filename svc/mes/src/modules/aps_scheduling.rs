@@ -80,7 +80,7 @@ pub struct ApsScheduleRequest {
     pub overwrite_existing: Option<bool>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ScheduleStrategy {
     /// 前向排程：从最早开始时间往后排
@@ -282,19 +282,17 @@ pub struct CapacityVsDemand {
     pub capacity_gap_hours: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 pub struct SimulateRequest {
+    /// 场景名称（结果标识，不能为空）
     pub scenario_name: String,
-    pub orders: Vec<SimulateOrder>,
+    /// 参与试算的订单 ID 列表；为空表示试算全部待排程订单
+    #[serde(default)]
+    pub orders: Vec<Uuid>,
+    /// 试算策略，缺省为前向排程
     pub strategy: Option<ScheduleStrategy>,
+    /// 试算起始时间，缺省为当前时间
     pub start_time: Option<DateTime<Utc>>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct SimulateOrder {
-    pub order_id: Uuid,
-    pub priority: Option<i32>,
-    pub desired_delivery: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1050,8 +1048,10 @@ pub async fn execute_aps_schedule(
     post,
     security(("BearerAuth" = ["mes:aps:write"])),
     path = "/aps/schedule/simulate",
+    request_body = SimulateRequest,
     responses(
-        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 200, description = "试算结果（不落库）", body = serde_json::Value),
+        (status = 400, description = "参数非法（场景名称为空）"),
         (status = 500, description = "Internal server error")
     ),
     tag = "APS"
@@ -1067,9 +1067,18 @@ pub async fn simulate_aps_schedule(
         return e;
     }
 
-    // 将 SimulateRequest 转换为 ApsScheduleRequest
+    let scenario_name = req.scenario_name.trim().to_string();
+    if scenario_name.is_empty() {
+        return ApiResponse::from(TopemsError::Validation("场景名称不能为空".to_string()));
+    }
+
+    // 将 SimulateRequest 转换为 ApsScheduleRequest：订单列表为空表示试算全部待排程订单
     let aps_req = ApsScheduleRequest {
-        order_ids: Some(req.orders.iter().map(|o| o.order_id).collect()),
+        order_ids: if req.orders.is_empty() {
+            None
+        } else {
+            Some(req.orders.clone())
+        },
         schedule_start: req.start_time,
         strategy: req.strategy,
         optimization_weights: None,
@@ -1122,7 +1131,7 @@ pub async fn simulate_aps_schedule(
             };
 
             let simulate_result = SimulateResult {
-                scenario_name: req.scenario_name,
+                scenario_name,
                 simulated_schedules: result.items,
                 total_makespan_hours: result.total_makespan_hours,
                 on_time_rate,

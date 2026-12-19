@@ -16,11 +16,11 @@ interface ApsScheduleRequest {
 
 export interface ApsScheduleItem {
   order_id: string;
-  orderNo: string;
+  order_no: string;
   product_name: string;
   product_code: string;
   quantity: number;
-  priority: number;
+  priority?: string | null;
   planned_start: string;
   planned_end: string;
   work_station_id: string;
@@ -97,23 +97,21 @@ interface ConstraintCheckResult {
 }
 
 interface SimulateRequest {
+  /** 场景标识，不能为空 */
   scenario_name: string;
-  orders: Array<{
-    order_id: string;
-    priority?: number;
-    desired_delivery?: string;
-  }>;
+  /** 参与试算的订单 ID；为空表示试算全部待排程订单 */
+  orders?: string[];
   strategy?: 'forward' | 'backward' | 'bidirectional' | 'bottleneck_driven';
   start_time?: string;
 }
 
-interface SimulateResult {
+export interface SimulateResult {
   scenario_name: string;
   simulated_schedules: ApsScheduleItem[];
   total_makespan_hours: number;
   on_time_rate: number;
   resource_utilization: Record<string, number>;
-  comparison_with_current?: string;
+  comparison_with_current?: string | null;
 }
 
 interface BottleneckResource {

@@ -23,7 +23,7 @@ import { anomalyDetectionApi } from './anomalyDetection';
 import { workshopApi, productionLineApi, shiftApi, workCalendarApi } from './basics';
 
 export * from './types';
-export type { ApsScheduleItem, ApsScheduleResult } from './aps/scheduling';
+export type { ApsScheduleItem, ApsScheduleResult, SimulateResult } from './aps/scheduling';
 
 export { productionOrderApi } from './productionOrder';
 export { workStationApi } from './workStation';

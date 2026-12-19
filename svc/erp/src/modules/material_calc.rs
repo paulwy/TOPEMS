@@ -51,6 +51,36 @@ pub fn calculate_purchase_order_amounts(
 
 // ── 销售订单金额计算 ───────────────────────────────────
 
+/// 从订单总额、tax_rate、discount_rate 计算采购订单 4 项金额
+///
+/// 用于「订单级金额录入」（无明细行）场景，口径与
+/// [`calculate_purchase_order_amounts`] 完全一致：负总额钳制为 0，
+/// tax_rate 默认 0.13 并钳制 [0,1]，discount_rate 默认 0 并钳制 [0,1]，
+/// payable = total + tax - discount，负值钳制为 0。
+pub fn calculate_purchase_order_amounts_from_total(
+    total_amount: Option<f64>,
+    tax_rate: Option<f64>,
+    discount_rate: Option<f64>,
+) -> OrderAmounts {
+    let total_amount = total_amount.unwrap_or(0.0).max(0.0);
+
+    let t_rate = tax_rate.unwrap_or(0.13).clamp(0.0, 1.0);
+    let d_rate = discount_rate.unwrap_or(0.0).clamp(0.0, 1.0);
+
+    let tax_amount = total_amount * t_rate;
+    let discount_amount = total_amount * d_rate;
+
+    let payable_raw = total_amount + tax_amount - discount_amount;
+    let payable_amount = if payable_raw > 0.0 { payable_raw } else { 0.0 };
+
+    OrderAmounts {
+        total_amount,
+        tax_amount,
+        discount_amount,
+        payable_amount,
+    }
+}
+
 /// 计算销售订单金额：当 body 字段为 None 时的默认回退
 ///
 /// - total_amount: None → 0.0
@@ -153,6 +183,30 @@ mod tests {
     fn test_purchase_amounts_payable_never_negative() {
         let items = vec![mk_item(1.0, 100.0)];
         let r = calculate_purchase_order_amounts(&items, Some(0.0), Some(1.0));
+        assert_eq!(r.payable_amount, 0.0);
+    }
+
+    #[test]
+    fn test_purchase_amounts_from_total_default_tax_13pct() {
+        let r = calculate_purchase_order_amounts_from_total(Some(1000.0), None, None);
+        assert_eq!(r.total_amount, 1000.0);
+        assert!((r.tax_amount - 130.0).abs() < 1e-9);
+        assert_eq!(r.discount_amount, 0.0);
+        assert!((r.payable_amount - 1130.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn test_purchase_amounts_from_total_discount_and_negative_clamp() {
+        let r = calculate_purchase_order_amounts_from_total(Some(-50.0), Some(0.13), Some(0.2));
+        assert_eq!(r.total_amount, 0.0);
+        assert_eq!(r.tax_amount, 0.0);
+        assert_eq!(r.payable_amount, 0.0);
+    }
+
+    #[test]
+    fn test_purchase_amounts_from_total_none_is_zero() {
+        let r = calculate_purchase_order_amounts_from_total(None, Some(0.0), Some(0.0));
+        assert_eq!(r.total_amount, 0.0);
         assert_eq!(r.payable_amount, 0.0);
     }
 

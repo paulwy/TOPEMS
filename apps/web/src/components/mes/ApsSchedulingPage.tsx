@@ -35,7 +35,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { designTokens } from '@topems/tokens';
-import type { ApsScheduleResult, ApsScheduleItem } from '@/api/mes';
+import type { ApsScheduleResult, ApsScheduleItem, SimulateResult } from '@/api/mes';
 import { apsOptimizationApi } from '@/api/mes';
 import { QUERY_KEYS, queryClient } from '@/lib/reactQuery';
 import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
@@ -59,17 +59,24 @@ const riskColorMap: Record<string, string> = {
 };
 
 const riskLabelMap: Record<string, string> = {
-  low: i18n.t('pages.aps_scheduling_page.k0'),
-  medium: i18n.t('pages.aps_scheduling_page.k1'),
-  high: i18n.t('pages.aps_scheduling_page.k2'),
-  critical: i18n.t('pages.aps_scheduling_page.k3'),
+  low: i18n.t('pages.aps_scheduling_page.risk.low'),
+  medium: i18n.t('pages.aps_scheduling_page.risk.medium'),
+  high: i18n.t('pages.aps_scheduling_page.risk.high'),
+  critical: i18n.t('pages.aps_scheduling_page.risk.critical'),
+};
+
+const strategyLabelKeys: Record<Strategy, string> = {
+  forward: 'pages.aps_scheduling_page.strategy.forward',
+  backward: 'pages.aps_scheduling_page.strategy.backward',
+  bidirectional: 'pages.aps_scheduling_page.strategy.bidirectional',
+  bottleneck_driven: 'pages.aps_scheduling_page.strategy.bottleneck_driven',
 };
 
 const strategyDescriptionKeys: Record<Strategy, string> = {
-  forward: 'pages.aps_scheduling_page.strategy_forward_desc',
-  backward: 'pages.aps_scheduling_page.strategy_backward_desc',
-  bidirectional: 'pages.aps_scheduling_page.strategy_bidirectional_desc',
-  bottleneck_driven: 'pages.aps_scheduling_page.strategy_bottleneck_desc',
+  forward: 'pages.aps_scheduling_page.strategy.forward_desc',
+  backward: 'pages.aps_scheduling_page.strategy.backward_desc',
+  bidirectional: 'pages.aps_scheduling_page.strategy.bidirectional_desc',
+  bottleneck_driven: 'pages.aps_scheduling_page.strategy.bottleneck_desc',
 };
 
 const ApsSchedulingPage: React.FC = () => {
@@ -79,6 +86,7 @@ const ApsSchedulingPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabValue>('schedule');
   const [strategy, setStrategy] = useState<Strategy>('forward');
   const [scheduleResult, setScheduleResult] = useState<ApsScheduleResult | null>(null);
+  const [simulateResult, setSimulateResult] = useState<SimulateResult | null>(null);
   const [selectedItem, setSelectedItem] = useState<ApsScheduleItem | null>(null);
 
   const scheduleMutation = useMutation({
@@ -93,21 +101,55 @@ const ApsSchedulingPage: React.FC = () => {
         setScheduleResult(res.data);
         addNotification({
           type: 'success',
-          title: i18n.t('pages.aps_scheduling_page.k4'),
-          message: `${i18n.t('pages.aps_scheduling_page.aps_0')}${res.data.scheduled_orders}/${res.data.total_orders} ${i18n.t('pages.aps_scheduling_page.k1')}`,
+          title: i18n.t('pages.aps_scheduling_page.toast.schedule_success_title'),
+          message: i18n.t('pages.aps_scheduling_page.toast.schedule_success_message', {
+            scheduled: res.data.scheduled_orders,
+            total: res.data.total_orders,
+          }),
         });
       } else {
         addNotification({
           type: 'error',
-          title: i18n.t('pages.aps_scheduling_page.k5'),
-          message: res.message || i18n.t('pages.aps_scheduling_page.k6'),
+          title: i18n.t('pages.aps_scheduling_page.toast.schedule_failed_title'),
+          message: res.message || i18n.t('pages.aps_scheduling_page.toast.schedule_failed_message'),
         });
       }
     },
     onError: (err: Error) =>
       addNotification({
         type: 'error',
-        title: i18n.t('pages.aps_scheduling_page.k7'),
+        title: i18n.t('pages.aps_scheduling_page.toast.schedule_failed_title'),
+        message: err.message,
+      }),
+  });
+
+  const simulateMutation = useMutation({
+    mutationFn: apsOptimizationApi.simulate,
+    onSuccess: (res) => {
+      if (res.success && res.data) {
+        setSimulateResult(res.data);
+        addNotification({
+          type: 'success',
+          title: i18n.t('pages.aps_scheduling_page.toast.simulate_success_title'),
+          message: i18n.t('pages.aps_scheduling_page.toast.simulate_success_message', {
+            scenario: res.data.scenario_name,
+            orders: res.data.simulated_schedules.length,
+            hours: res.data.total_makespan_hours.toFixed(1),
+            rate: res.data.on_time_rate.toFixed(1),
+          }),
+        });
+      } else {
+        addNotification({
+          type: 'error',
+          title: i18n.t('pages.aps_scheduling_page.toast.simulate_failed_title'),
+          message: res.message || i18n.t('pages.aps_scheduling_page.toast.simulate_failed_message'),
+        });
+      }
+    },
+    onError: (err: Error) =>
+      addNotification({
+        type: 'error',
+        title: i18n.t('pages.aps_scheduling_page.toast.simulate_failed_title'),
         message: err.message,
       }),
   });
@@ -132,12 +174,14 @@ const ApsSchedulingPage: React.FC = () => {
   }, [scheduleMutation, strategy]);
 
   const handleSimulate = useCallback(() => {
-    addNotification({
-      type: 'info',
-      title: i18n.t('pages.aps_scheduling_page.k8'),
-      message: i18n.t('pages.aps_scheduling_page.k9'),
+    // 已执行过排程时以该批订单为试算范围，否则交由后端按「全部待排程订单」试算
+    const orders = scheduleResult ? scheduleResult.items.map((item) => item.order_id) : [];
+    simulateMutation.mutate({
+      scenario_name: `${i18n.t(strategyLabelKeys[strategy])} · ${new Date().toLocaleString()}`,
+      strategy,
+      orders,
     });
-  }, [addNotification]);
+  }, [scheduleResult, simulateMutation, strategy]);
 
   const report = optimizationReport?.data;
   const bottleneck = bottleneckAnalysis?.data;
@@ -146,17 +190,17 @@ const ApsSchedulingPage: React.FC = () => {
     () => [
       {
         value: 'schedule',
-        label: i18n.t('pages.aps_scheduling_page.k11'),
+        label: i18n.t('pages.aps_scheduling_page.tab.schedule'),
         icon: <Brain size={16} />,
       },
       {
         value: 'optimization',
-        label: i18n.t('pages.aps_scheduling_page.k12'),
+        label: i18n.t('pages.aps_scheduling_page.tab.optimization'),
         icon: <BarChart3 size={16} />,
       },
       {
         value: 'bottleneck',
-        label: i18n.t('pages.aps_scheduling_page.k13'),
+        label: i18n.t('pages.aps_scheduling_page.tab.bottleneck'),
         icon: <Gauge size={16} />,
       },
     ],
@@ -181,15 +225,15 @@ const ApsSchedulingPage: React.FC = () => {
       return [
         {
           id: 'scheduled_orders',
-          title: i18n.t('pages.aps_scheduling_page.k11'),
+          title: i18n.t('pages.aps_scheduling_page.stat.scheduled_orders'),
           value: scheduleResult.scheduled_orders,
-          suffix: ` / ${scheduleResult.total_orders} ${i18n.t('pages.aps_scheduling_page.k0')}`,
+          suffix: ` / ${scheduleResult.total_orders} ${i18n.t('pages.aps_scheduling_page.unit.orders')}`,
           icon: <CheckCircle size={18} />,
           color: 'primary',
         },
         {
           id: 'average_utilization',
-          title: i18n.t('pages.aps_scheduling_page.k12'),
+          title: i18n.t('pages.aps_scheduling_page.stat.average_utilization'),
           value: scheduleResult.average_utilization.toFixed(1),
           suffix: '%',
           icon: <TrendingUp size={18} />,
@@ -197,7 +241,7 @@ const ApsSchedulingPage: React.FC = () => {
         },
         {
           id: 'total_makespan',
-          title: i18n.t('pages.aps_scheduling_page.k13'),
+          title: i18n.t('pages.aps_scheduling_page.stat.total_makespan'),
           value: scheduleResult.total_makespan_hours.toFixed(1),
           suffix: 'h',
           icon: <Gauge size={18} />,
@@ -205,7 +249,7 @@ const ApsSchedulingPage: React.FC = () => {
         },
         {
           id: 'tardy_count',
-          title: i18n.t('pages.aps_scheduling_page.k14'),
+          title: i18n.t('pages.aps_scheduling_page.stat.tardy_count'),
           value: scheduleResult.tardy_count,
           icon: <XCircle size={18} />,
           color: scheduleResult.tardy_count > 0 ? 'error' : 'success',
@@ -217,14 +261,14 @@ const ApsSchedulingPage: React.FC = () => {
       return [
         {
           id: 'total_orders',
-          title: i18n.t('pages.aps_scheduling_page.k18'),
+          title: i18n.t('pages.aps_scheduling_page.stat.total_orders'),
           value: report.total_orders,
           icon: <Brain size={18} />,
           color: 'primary',
         },
         {
           id: 'on_time_rate',
-          title: i18n.t('pages.aps_scheduling_page.k19'),
+          title: i18n.t('pages.aps_scheduling_page.stat.on_time_rate'),
           value: report.on_time_rate.toFixed(1),
           suffix: '%',
           icon: <CheckCircle size={18} />,
@@ -232,7 +276,7 @@ const ApsSchedulingPage: React.FC = () => {
         },
         {
           id: 'average_lead_time',
-          title: i18n.t('pages.aps_scheduling_page.k20'),
+          title: i18n.t('pages.aps_scheduling_page.stat.average_lead_time'),
           value: report.average_lead_time_hours.toFixed(1),
           suffix: 'h',
           icon: <TrendingUp size={18} />,
@@ -240,7 +284,7 @@ const ApsSchedulingPage: React.FC = () => {
         },
         {
           id: 'unscheduled_orders',
-          title: i18n.t('pages.aps_scheduling_page.k21'),
+          title: i18n.t('pages.aps_scheduling_page.stat.unscheduled_orders'),
           value: report.unscheduled_orders,
           icon: <XCircle size={18} />,
           color: 'warning',
@@ -252,28 +296,28 @@ const ApsSchedulingPage: React.FC = () => {
       return [
         {
           id: 'total_orders',
-          title: i18n.t('pages.aps_scheduling_page.k29'),
+          title: i18n.t('pages.aps_scheduling_page.stat.total_orders'),
           value: bottleneck.throughput_analysis.total_orders,
           icon: <Brain size={18} />,
           color: 'primary',
         },
         {
           id: 'completed_orders',
-          title: i18n.t('pages.aps_scheduling_page.k30'),
+          title: i18n.t('pages.aps_scheduling_page.stat.completed_orders'),
           value: bottleneck.throughput_analysis.completed_orders,
           icon: <CheckCircle size={18} />,
           color: 'success',
         },
         {
           id: 'in_progress_orders',
-          title: i18n.t('pages.aps_scheduling_page.k31'),
+          title: i18n.t('pages.aps_scheduling_page.stat.in_progress_orders'),
           value: bottleneck.throughput_analysis.in_progress_orders,
           icon: <Gauge size={18} />,
           color: 'warning',
         },
         {
           id: 'average_cycle_time',
-          title: i18n.t('pages.aps_scheduling_page.k32'),
+          title: i18n.t('pages.aps_scheduling_page.stat.average_cycle_time'),
           value: bottleneck.throughput_analysis.average_cycle_time_hours.toFixed(1),
           suffix: 'h',
           icon: <TrendingUp size={18} />,
@@ -303,7 +347,7 @@ const ApsSchedulingPage: React.FC = () => {
         ? [
             {
               id: 'risk-distribution',
-              title: i18n.t('pages.aps_scheduling_page.k15'),
+              title: i18n.t('pages.aps_scheduling_page.chart.risk_distribution'),
               type: 'pie',
               dataKey: 'value',
               nameKey: 'name',
@@ -317,7 +361,7 @@ const ApsSchedulingPage: React.FC = () => {
       return [
         {
           id: 'bottleneck-utilization',
-          title: i18n.t('pages.aps_scheduling_page.k22'),
+          title: i18n.t('pages.aps_scheduling_page.chart.bottleneck_utilization'),
           type: 'bar',
           dataKey: 'value',
           nameKey: 'name',
@@ -343,18 +387,18 @@ const ApsSchedulingPage: React.FC = () => {
       return [
         {
           id: 'capacity-utilization',
-          title: i18n.t('pages.aps_scheduling_page.vs_33'),
+          title: i18n.t('pages.aps_scheduling_page.chart.capacity_vs_demand'),
           type: 'donut',
           dataKey: 'value',
           nameKey: 'name',
           data: [
             {
-              name: i18n.t('pages.aps_scheduling_page.k35'),
+              name: i18n.t('pages.aps_scheduling_page.chart.utilized'),
               value: utilized,
               color: theme.palette.primary.main,
             },
             {
-              name: i18n.t('pages.aps_scheduling_page.k34'),
+              name: i18n.t('pages.aps_scheduling_page.chart.idle'),
               value: Math.max(100 - utilized, 0),
               color: theme.palette.grey[300],
             },
@@ -362,7 +406,7 @@ const ApsSchedulingPage: React.FC = () => {
         },
         {
           id: 'bottleneck-resources',
-          title: i18n.t('pages.aps_scheduling_page.k38'),
+          title: i18n.t('pages.aps_scheduling_page.chart.bottleneck_resources'),
           type: 'bar',
           dataKey: 'value',
           nameKey: 'name',
@@ -387,32 +431,32 @@ const ApsSchedulingPage: React.FC = () => {
       return [
         {
           id: 'schedule-items',
-          title: i18n.t('pages.aps_scheduling_page.k15'),
+          title: i18n.t('pages.aps_scheduling_page.table.schedule_items'),
           columns: [
             {
               id: 'orderNo',
-              label: i18n.t('pages.aps_scheduling_page.k21'),
-              field: 'orderNo',
+              label: i18n.t('pages.aps_scheduling_page.col.order_no'),
+              field: 'order_no',
             },
             {
               id: 'product_name',
-              label: i18n.t('pages.aps_scheduling_page.k22'),
+              label: i18n.t('pages.aps_scheduling_page.col.product'),
               field: 'product_name',
             },
             {
               id: 'quantity',
-              label: i18n.t('pages.aps_scheduling_page.k23'),
+              label: i18n.t('pages.aps_scheduling_page.col.quantity'),
               field: 'quantity',
               align: 'center',
             },
             {
               id: 'work_station_name',
-              label: i18n.t('pages.aps_scheduling_page.k24'),
+              label: i18n.t('pages.aps_scheduling_page.col.work_station'),
               field: 'work_station_name',
             },
             {
               id: 'planned_start',
-              label: i18n.t('pages.aps_scheduling_page.k25'),
+              label: i18n.t('pages.aps_scheduling_page.col.planned_start'),
               field: 'planned_start',
               render: (value) =>
                 new Date(String(value)).toLocaleString('zh-CN', {
@@ -424,7 +468,7 @@ const ApsSchedulingPage: React.FC = () => {
             },
             {
               id: 'planned_end',
-              label: i18n.t('pages.aps_scheduling_page.k26'),
+              label: i18n.t('pages.aps_scheduling_page.col.planned_end'),
               field: 'planned_end',
               render: (value) =>
                 new Date(String(value)).toLocaleString('zh-CN', {
@@ -436,14 +480,14 @@ const ApsSchedulingPage: React.FC = () => {
             },
             {
               id: 'processing_time_hours',
-              label: i18n.t('pages.aps_scheduling_page.k27'),
+              label: i18n.t('pages.aps_scheduling_page.col.processing_time'),
               field: 'processing_time_hours',
               align: 'center',
               render: (value) => `${Number(value).toFixed(1)}h`,
             },
             {
               id: 'material_ready',
-              label: i18n.t('pages.aps_scheduling_page.k28'),
+              label: i18n.t('pages.aps_scheduling_page.col.material'),
               field: 'material_ready',
               align: 'center',
               render: (value) =>
@@ -451,21 +495,21 @@ const ApsSchedulingPage: React.FC = () => {
                   <Chip
                     size='small'
                     icon={<CheckCircle size={14} />}
-                    label={i18n.t('pages.aps_scheduling_page.k31')}
+                    label={i18n.t('pages.aps_scheduling_page.material.ready')}
                     color='success'
                   />
                 ) : (
                   <Chip
                     size='small'
                     icon={<XCircle size={14} />}
-                    label={i18n.t('pages.aps_scheduling_page.k32')}
+                    label={i18n.t('pages.aps_scheduling_page.material.not_ready')}
                     color='error'
                   />
                 ),
             },
             {
               id: 'feasibility_score',
-              label: i18n.t('pages.aps_scheduling_page.k29'),
+              label: i18n.t('pages.aps_scheduling_page.col.feasibility'),
               field: 'feasibility_score',
               align: 'center',
               render: (value) => (
@@ -485,7 +529,7 @@ const ApsSchedulingPage: React.FC = () => {
             },
             {
               id: 'risk_level',
-              label: i18n.t('pages.aps_scheduling_page.k30'),
+              label: i18n.t('pages.aps_scheduling_page.col.risk'),
               field: 'risk_level',
               align: 'center',
               render: (value) => (
@@ -502,13 +546,13 @@ const ApsSchedulingPage: React.FC = () => {
             },
             {
               id: 'detail',
-              label: i18n.t('pages.aps_scheduling_page.k37'),
+              label: i18n.t('pages.aps_scheduling_page.col.detail'),
               align: 'center',
               render: (_value, row) => (
                 <IconButton
                   size='small'
                   onClick={() => setSelectedItem(row as unknown as ApsScheduleItem)}
-                  aria-label={i18n.t('pages.aps_scheduling_page.k37')}
+                  aria-label={i18n.t('pages.aps_scheduling_page.action.view_detail')}
                 >
                   <Eye size={16} />
                 </IconButton>
@@ -524,11 +568,11 @@ const ApsSchedulingPage: React.FC = () => {
       return [
         {
           id: 'improvement-suggestions',
-          title: i18n.t('pages.aps_scheduling_page.k26'),
+          title: i18n.t('pages.aps_scheduling_page.table.improvement_suggestions'),
           columns: [
             {
               id: 'category',
-              label: i18n.t('pages.aps_scheduling_page.k23'),
+              label: i18n.t('pages.aps_scheduling_page.col.category'),
               field: 'category',
               align: 'center',
               render: (value) => (
@@ -542,17 +586,17 @@ const ApsSchedulingPage: React.FC = () => {
             },
             {
               id: 'title',
-              label: i18n.t('pages.aps_scheduling_page.k22'),
+              label: i18n.t('pages.aps_scheduling_page.col.title'),
               field: 'title',
             },
             {
               id: 'description',
-              label: i18n.t('pages.aps_scheduling_page.k24'),
+              label: i18n.t('pages.aps_scheduling_page.col.description'),
               field: 'description',
             },
             {
               id: 'estimated_impact',
-              label: i18n.t('pages.aps_scheduling_page.k27'),
+              label: i18n.t('pages.aps_scheduling_page.col.estimated_impact'),
               field: 'estimated_impact',
               align: 'center',
               render: (value) => (
@@ -574,7 +618,7 @@ const ApsSchedulingPage: React.FC = () => {
       return [
         {
           id: 'bottleneck-resources',
-          title: i18n.t('pages.aps_scheduling_page.k38'),
+          title: i18n.t('pages.aps_scheduling_page.table.bottleneck_resources'),
           columns: [
             {
               id: 'rank',
@@ -584,19 +628,19 @@ const ApsSchedulingPage: React.FC = () => {
             },
             {
               id: 'resource_name',
-              label: i18n.t('pages.aps_scheduling_page.k22'),
+              label: i18n.t('pages.aps_scheduling_page.col.resource_name'),
               field: 'resource_name',
             },
             {
               id: 'utilization_rate',
-              label: i18n.t('pages.aps_scheduling_page.k1'),
+              label: i18n.t('pages.aps_scheduling_page.col.utilization_rate'),
               field: 'utilization_rate',
               align: 'center',
               render: (value) => `${Number(value).toFixed(1)}%`,
             },
             {
               id: 'queue_length',
-              label: i18n.t('pages.aps_scheduling_page.k2'),
+              label: i18n.t('pages.aps_scheduling_page.col.queue_length'),
               field: 'queue_length',
               align: 'center',
             },
@@ -620,17 +664,17 @@ const ApsSchedulingPage: React.FC = () => {
             size='small'
             sx={{ minWidth: '25ch' }}
           >
-            <InputLabel>{i18n.t('pages.aps_scheduling_page.k14')}</InputLabel>
+            <InputLabel>{i18n.t('pages.aps_scheduling_page.strategy.label')}</InputLabel>
             <Select
               value={strategy}
-              label={i18n.t('pages.aps_scheduling_page.k15')}
+              label={i18n.t('pages.aps_scheduling_page.strategy.label')}
               onChange={(e) => setStrategy(e.target.value as Strategy)}
             >
-              <MenuItem value='forward'>{i18n.t('pages.aps_scheduling_page.k16')}</MenuItem>
-              <MenuItem value='backward'>{i18n.t('pages.aps_scheduling_page.k17')}</MenuItem>
-              <MenuItem value='bidirectional'>{i18n.t('pages.aps_scheduling_page.k18')}</MenuItem>
+              <MenuItem value='forward'>{i18n.t(strategyLabelKeys.forward)}</MenuItem>
+              <MenuItem value='backward'>{i18n.t(strategyLabelKeys.backward)}</MenuItem>
+              <MenuItem value='bidirectional'>{i18n.t(strategyLabelKeys.bidirectional)}</MenuItem>
               <MenuItem value='bottleneck_driven'>
-                {i18n.t('pages.aps_scheduling_page.k19')}
+                {i18n.t(strategyLabelKeys.bottleneck_driven)}
               </MenuItem>
             </Select>
           </FormControl>
@@ -639,19 +683,21 @@ const ApsSchedulingPage: React.FC = () => {
               variant='contained'
               startIcon={<Play size={16} />}
               onClick={handleRunSchedule}
-              disabled={scheduleMutation.isPending}
+              disabled={scheduleMutation.isPending || simulateMutation.isPending}
             >
               {scheduleMutation.isPending
-                ? i18n.t('pages.aps_scheduling_page.k4')
-                : i18n.t('pages.aps_scheduling_page.k20')}
+                ? i18n.t('pages.aps_scheduling_page.action.run_schedule_pending')
+                : i18n.t('pages.aps_scheduling_page.action.run_schedule')}
             </Button>
             <Button
               variant='outlined'
               startIcon={<Zap size={16} />}
               onClick={handleSimulate}
-              disabled={scheduleMutation.isPending}
+              disabled={scheduleMutation.isPending || simulateMutation.isPending}
             >
-              {i18n.t('pages.aps_scheduling_page.k5')}
+              {simulateMutation.isPending
+                ? i18n.t('pages.aps_scheduling_page.action.simulate_pending')
+                : i18n.t('pages.aps_scheduling_page.action.simulate')}
             </Button>
           </Box>
         </Box>
@@ -668,85 +714,179 @@ const ApsSchedulingPage: React.FC = () => {
 
   const children = useMemo(() => {
     if (activeTab === 'schedule') {
-      if (scheduleMutation.isPending) {
-        return (
-          <Box sx={{ mb: 3 }}>
-            <LinearProgress />
-            <Typography
-              variant='body2'
-              sx={{ mt: 1, textAlign: 'center' }}
-            >
-              {i18n.t('pages.aps_scheduling_page.k10')}
-            </Typography>
+      const simulateCard = simulateResult ? (
+        <Alert
+          severity='info'
+          icon={<Zap size={18} />}
+          sx={{ mb: 3 }}
+        >
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: 2,
+              flexWrap: 'wrap',
+            }}
+          >
+            <Box>
+              <Typography variant='subtitle2'>
+                {i18n.t('pages.aps_scheduling_page.simulate.title')}：{simulateResult.scenario_name}
+              </Typography>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+              >
+                {i18n.t('pages.aps_scheduling_page.simulate.dry_run_hint')}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+              <Box>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block' }}
+                >
+                  {i18n.t('pages.aps_scheduling_page.simulate.orders')}
+                </Typography>
+                <Typography variant='body1'>{simulateResult.simulated_schedules.length}</Typography>
+              </Box>
+              <Box>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block' }}
+                >
+                  {i18n.t('pages.aps_scheduling_page.simulate.makespan')}
+                </Typography>
+                <Typography variant='body1'>
+                  {simulateResult.total_makespan_hours.toFixed(1)}{' '}
+                  {i18n.t('pages.aps_scheduling_page.unit.hours')}
+                </Typography>
+              </Box>
+              <Box>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                  sx={{ display: 'block' }}
+                >
+                  {i18n.t('pages.aps_scheduling_page.simulate.on_time_rate')}
+                </Typography>
+                <Typography variant='body1'>{simulateResult.on_time_rate.toFixed(1)}%</Typography>
+              </Box>
+            </Box>
           </Box>
+          {Object.keys(simulateResult.resource_utilization).length > 0 && (
+            <Box sx={{ mt: 1.5, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              {Object.entries(simulateResult.resource_utilization)
+                .sort((a, b) => Number(b[1]) - Number(a[1]))
+                .slice(0, 6)
+                .map(([name, value]) => (
+                  <Chip
+                    key={name}
+                    size='small'
+                    label={`${name} ${Number(value).toFixed(0)}%`}
+                  />
+                ))}
+            </Box>
+          )}
+        </Alert>
+      ) : null;
+
+      if (scheduleMutation.isPending || simulateMutation.isPending) {
+        return (
+          <>
+            {simulateCard}
+            <Box sx={{ mb: 3 }}>
+              <LinearProgress />
+              <Typography
+                variant='body2'
+                sx={{ mt: 1, textAlign: 'center' }}
+              >
+                {scheduleMutation.isPending
+                  ? i18n.t('pages.aps_scheduling_page.status.scheduling')
+                  : i18n.t('pages.aps_scheduling_page.status.simulating')}
+              </Typography>
+            </Box>
+          </>
         );
       }
 
       if (scheduleResult && scheduleResult.warnings.length > 0) {
         return (
-          <Alert
-            severity='warning'
-            sx={{ mb: 3 }}
-          >
-            {scheduleResult.warnings.map((w, i) => (
-              <div key={i}>{w}</div>
-            ))}
-          </Alert>
+          <>
+            {simulateCard}
+            <Alert
+              severity='warning'
+              sx={{ mb: 3 }}
+            >
+              {scheduleResult.warnings.map((w, i) => (
+                <div key={i}>{w}</div>
+              ))}
+            </Alert>
+          </>
         );
       }
 
-      if (!scheduleResult && !scheduleMutation.isPending) {
+      if (!scheduleResult) {
         return (
-          <Box
-            sx={{
-              textAlign: 'center',
-              py: 8,
-              bgcolor: 'background.paper',
-              borderRadius: 4,
-            }}
-          >
-            <Brain
-              size={64}
-              color={theme.palette.grey[300]}
-              className={styles.il1}
-            />
-            <Typography
-              variant='h6'
-              color='text.secondary'
+          <>
+            {simulateCard}
+            <Box
+              sx={{
+                textAlign: 'center',
+                py: 8,
+                bgcolor: 'background.paper',
+                borderRadius: 4,
+              }}
             >
-              {t('pages.aps_scheduling_page.empty_schedule_title')}
-            </Typography>
-            <Typography
-              variant='body2'
-              color='text.secondary'
-              sx={{ mt: 1 }}
-            >
-              {t('pages.aps_scheduling_page.empty_schedule_description')}
-            </Typography>
-          </Box>
+              <Brain
+                size={64}
+                color={theme.palette.grey[300]}
+                className={styles.il1}
+              />
+              <Typography
+                variant='h6'
+                color='text.secondary'
+              >
+                {t('pages.aps_scheduling_page.empty.schedule_title')}
+              </Typography>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+                sx={{ mt: 1 }}
+              >
+                {t('pages.aps_scheduling_page.empty.schedule_description')}
+              </Typography>
+            </Box>
+          </>
         );
       }
 
-      return null;
+      return simulateCard;
     }
 
     if (activeTab === 'optimization') {
       if (!report && !reportLoading) {
-        return <Alert severity='info'>{i18n.t('pages.aps_scheduling_page.k34')}</Alert>;
+        return (
+          <Alert severity='info'>{i18n.t('pages.aps_scheduling_page.empty.optimization')}</Alert>
+        );
       }
       return null;
     }
 
     if (activeTab === 'bottleneck') {
       if (!bottleneck && !bottleneckLoading) {
-        return <Alert severity='info'>{i18n.t('pages.aps_scheduling_page.k36')}</Alert>;
+        return (
+          <Alert severity='info'>{i18n.t('pages.aps_scheduling_page.empty.bottleneck')}</Alert>
+        );
       }
       if (bottleneck && bottleneck.capacity_vs_demand.capacity_gap_hours > 0) {
         return (
           <Alert severity='error'>
-            {i18n.t('pages.aps_scheduling_page.k36')}:{' '}
+            {i18n.t('pages.aps_scheduling_page.capacity.gap')}:{' '}
             {bottleneck.capacity_vs_demand.capacity_gap_hours.toFixed(1)}{' '}
-            {i18n.t('pages.aps_scheduling_page.k37')}
+            {i18n.t('pages.aps_scheduling_page.unit.hours')}
           </Alert>
         );
       }
@@ -757,19 +897,22 @@ const ApsSchedulingPage: React.FC = () => {
   }, [
     activeTab,
     scheduleMutation.isPending,
+    simulateMutation.isPending,
     scheduleResult,
+    simulateResult,
     report,
     reportLoading,
     bottleneck,
     bottleneckLoading,
+    theme.palette.grey,
     t,
   ]);
 
   return (
     <>
       <StatsPageTemplate
-        title={i18n.t('pages.aps_scheduling_page.aps_2')}
-        subtitle={i18n.t('pages.aps_scheduling_page.k10')}
+        title={i18n.t('pages.aps_scheduling_page.title')}
+        subtitle={i18n.t('pages.aps_scheduling_page.subtitle')}
         tabs={tabItems}
         tabValue={activeTab}
         onTabChange={(value) => setActiveTab(value as TabValue)}
@@ -793,7 +936,7 @@ const ApsSchedulingPage: React.FC = () => {
         maxWidth='sm'
         fullWidth
       >
-        <DialogTitle>{i18n.t('pages.aps_scheduling_page.k37')}</DialogTitle>
+        <DialogTitle>{i18n.t('pages.aps_scheduling_page.detail.title')}</DialogTitle>
         <DialogContent>
           {selectedItem && (
             <Box sx={{ pt: 1 }}>
@@ -806,16 +949,16 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k40')}
+                    {i18n.t('pages.aps_scheduling_page.detail.order_no')}
                   </Typography>
-                  <Typography variant='body1'>{selectedItem.orderNo}</Typography>
+                  <Typography variant='body1'>{selectedItem.order_no}</Typography>
                 </Grid>
                 <Grid size={{ xs: 6 }}>
                   <Typography
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k41')}
+                    {i18n.t('pages.aps_scheduling_page.detail.product')}
                   </Typography>
                   <Typography variant='body1'>{selectedItem.product_name}</Typography>
                 </Grid>
@@ -824,7 +967,7 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k42')}
+                    {i18n.t('pages.aps_scheduling_page.detail.quantity')}
                   </Typography>
                   <Typography variant='body1'>{selectedItem.quantity}</Typography>
                 </Grid>
@@ -833,16 +976,16 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k43')}
+                    {i18n.t('pages.aps_scheduling_page.detail.priority')}
                   </Typography>
-                  <Typography variant='body1'>{selectedItem.priority}</Typography>
+                  <Typography variant='body1'>{selectedItem.priority || '-'}</Typography>
                 </Grid>
                 <Grid size={{ xs: 6 }}>
                   <Typography
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k44')}
+                    {i18n.t('pages.aps_scheduling_page.detail.work_station')}
                   </Typography>
                   <Typography variant='body1'>{selectedItem.work_station_name}</Typography>
                 </Grid>
@@ -851,7 +994,7 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k45')}
+                    {i18n.t('pages.aps_scheduling_page.detail.equipment')}
                   </Typography>
                   <Typography variant='body1'>{selectedItem.equipment_name || '-'}</Typography>
                 </Grid>
@@ -860,7 +1003,7 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k46')}
+                    {i18n.t('pages.aps_scheduling_page.detail.planned_start')}
                   </Typography>
                   <Typography variant='body1'>
                     {new Date(selectedItem.planned_start).toLocaleString('zh-CN')}
@@ -871,7 +1014,7 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k47')}
+                    {i18n.t('pages.aps_scheduling_page.detail.planned_end')}
                   </Typography>
                   <Typography variant='body1'>
                     {new Date(selectedItem.planned_end).toLocaleString('zh-CN')}
@@ -882,11 +1025,11 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k48')}
+                    {i18n.t('pages.aps_scheduling_page.detail.processing_time')}
                   </Typography>
                   <Typography variant='body1'>
                     {selectedItem.processing_time_hours.toFixed(2)}{' '}
-                    {i18n.t('pages.aps_scheduling_page.k3')}
+                    {i18n.t('pages.aps_scheduling_page.unit.hours')}
                   </Typography>
                 </Grid>
                 <Grid size={{ xs: 6 }}>
@@ -894,28 +1037,31 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k49')}
+                    {i18n.t('pages.aps_scheduling_page.detail.setup_time')}
                   </Typography>
-                  <Typography variant='body1'>{i18n.t('pages.aps_scheduling_page.k0')}</Typography>
+                  <Typography variant='body1'>
+                    {selectedItem.setup_time_hours.toFixed(2)}{' '}
+                    {i18n.t('pages.aps_scheduling_page.unit.hours')}
+                  </Typography>
                 </Grid>
                 <Grid size={{ xs: 6 }}>
                   <Typography
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k50')}
+                    {i18n.t('pages.aps_scheduling_page.detail.material')}
                   </Typography>
                   <Typography variant='body1'>
                     {selectedItem.material_ready ? (
                       <Chip
                         size='small'
-                        label={i18n.t('pages.aps_scheduling_page.k38')}
+                        label={i18n.t('pages.aps_scheduling_page.material.ready')}
                         color='success'
                       />
                     ) : (
                       <Chip
                         size='small'
-                        label={i18n.t('pages.aps_scheduling_page.k39')}
+                        label={i18n.t('pages.aps_scheduling_page.material.not_ready')}
                         color='error'
                       />
                     )}
@@ -926,7 +1072,7 @@ const ApsSchedulingPage: React.FC = () => {
                     variant='caption'
                     color='text.secondary'
                   >
-                    {i18n.t('pages.aps_scheduling_page.k51')}
+                    {i18n.t('pages.aps_scheduling_page.detail.feasibility')}
                   </Typography>
                   <Typography variant='body1'>
                     {selectedItem.feasibility_score.toFixed(0)} / 100
@@ -938,7 +1084,7 @@ const ApsSchedulingPage: React.FC = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setSelectedItem(null)}>
-            {i18n.t('pages.aps_scheduling_page.k40')}
+            {i18n.t('pages.aps_scheduling_page.action.close')}
           </Button>
         </DialogActions>
       </Dialog>

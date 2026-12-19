@@ -14,7 +14,9 @@ use super::ApiState;
 use crate::models::material::{
     CreatePurchaseOrderRequest, PurchaseOrder, UpdatePurchaseOrderRequest,
 };
-use crate::modules::material_calc::calculate_purchase_order_amounts;
+use crate::modules::material_calc::{
+    calculate_purchase_order_amounts, calculate_purchase_order_amounts_from_total,
+};
 use crate::modules::purchase_order_status::PurchaseOrderStatus;
 use crate::shared::permission::{check_permission, ModulePermission};
 use topems_shared_auth::auth::Claims;
@@ -222,16 +224,21 @@ pub async fn create_purchase_order(
         Err(e) => return ApiResponse::from(e),
     };
 
-    let supplier_name = match sqlx::query_scalar::<_, Option<String>>(only_own_schema_query!(
+    // 供应商必须存在于当前租户：查不到就拒绝，不再静默写入空名称
+    let supplier_name = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
         "erp",
-        "SELECT name FROM erp.suppliers WHERE id = $1"
+        "SELECT name FROM erp.suppliers WHERE id = $1 AND deleted_at IS NULL"
     ))
     .bind(req.supplier_id)
-    .fetch_one(&mut **txn)
+    .fetch_optional(&mut **txn)
     .await
     {
-        Ok(name) => name.unwrap_or_default(),
-        Err(_) => "".to_string(),
+        Ok(Some(name)) => name,
+        Ok(None) => return ApiResponse::from(TopemsError::Validation("供应商不存在".to_string())),
+        Err(e) => {
+            tracing::error!("查询供应商失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("查询供应商失败".to_string()));
+        }
     };
 
     let order_no = format!(
@@ -240,7 +247,16 @@ pub async fn create_purchase_order(
         Uuid::new_v4().to_string().split('-').next().unwrap_or("0")
     );
 
-    let amounts = calculate_purchase_order_amounts(&req.items, req.tax_rate, req.discount_rate);
+    // 明细非空时按明细计算；仅录订单金额时按总额计算（同一套税率/折扣口径）
+    let amounts = if req.items.is_empty() {
+        calculate_purchase_order_amounts_from_total(
+            req.total_amount,
+            req.tax_rate,
+            req.discount_rate,
+        )
+    } else {
+        calculate_purchase_order_amounts(&req.items, req.tax_rate, req.discount_rate)
+    };
     let total_amount = amounts.total_amount;
     let tax_amount = amounts.tax_amount;
     let discount_amount = amounts.discount_amount;
@@ -374,16 +390,40 @@ pub async fn update_purchase_order(
         return e.0;
     }
 
+    // 换供应商时以传入 ID 回查名称，保证 supplier_id 与 supplier_name 始终一致
+    let supplier_name = match req.supplier_id {
+        Some(supplier_id) => match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+            "erp",
+            "SELECT name FROM erp.suppliers WHERE id = $1 AND deleted_at IS NULL"
+        ))
+        .bind(supplier_id)
+        .fetch_optional(&mut **txn)
+        .await
+        {
+            Ok(Some(name)) => Some(name),
+            Ok(None) => {
+                return ApiResponse::from(TopemsError::Validation("供应商不存在".to_string()))
+            }
+            Err(e) => {
+                tracing::error!("查询供应商失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("查询供应商失败".to_string()));
+            }
+        },
+        None => req.supplier_name,
+    };
+
     let result = sqlx::query_as::<_, PurchaseOrder>(
-        only_own_schema_query!("erp", r#"UPDATE erp.purchase_orders SET supplier_name = COALESCE($1, supplier_name),
-            delivery_date = COALESCE($2, delivery_date),
-            remark = COALESCE($3, remark),
-            updated_at = $4
-            WHERE id = $5 AND status IN ('pending','approved','cancelled')
+        only_own_schema_query!("erp", r#"UPDATE erp.purchase_orders SET supplier_id = COALESCE($1, supplier_id),
+            supplier_name = COALESCE($2, supplier_name),
+            delivery_date = COALESCE($3, delivery_date),
+            remark = COALESCE($4, remark),
+            updated_at = $5
+            WHERE id = $6 AND status IN ('pending','approved','cancelled')
             RETURNING id, order_no, supplier_id, supplier_name, order_date, delivery_date, 
                       total_amount, tax_amount, discount_amount, payable_amount, status, remark, created_at, updated_at"#)
     )
-    .bind(req.supplier_name)
+    .bind(req.supplier_id)
+    .bind(supplier_name)
     .bind(req.delivery_date)
     .bind(req.remark)
     .bind(Utc::now())

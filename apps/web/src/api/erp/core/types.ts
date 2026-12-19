@@ -6,21 +6,22 @@ export interface PaginationParams extends BasePaginationParams {
   industry?: string;
 }
 
+/** 与后端 `PurchaseOrder` 模型对齐（erp.purchase_orders，状态仅 pending/approved/cancelled） */
 export interface PurchaseOrder {
   id: string;
-  order_number: string;
+  order_no: string;
   supplier_id: string;
   supplier_name: string;
-  total_amount: number;
-  currency?: string;
   order_date: string;
-  expected_date?: string;
-  actual_date?: string;
-  status: 'draft' | 'pending' | 'approved' | 'partially_received' | 'received' | 'cancelled';
+  delivery_date?: string;
+  total_amount: number;
+  tax_amount: number;
+  discount_amount: number;
+  payable_amount: number;
+  status: 'pending' | 'approved' | 'cancelled';
   remark?: string;
   created_at: string;
   updated_at: string;
-  created_by?: string;
 }
 
 export interface PurchaseOrderItem {
@@ -38,16 +39,20 @@ export interface PurchaseOrderItem {
   remark?: string;
 }
 
+/** 与后端 `CreatePurchaseOrderRequest` 对齐：金额由明细或 total_amount 计算，不接受客户端指定单号/币种 */
 export interface CreatePurchaseOrderRequest {
-  order_number: string;
   supplier_id: string;
-  supplier_name: string;
-  total_amount: number;
-  currency?: string;
   order_date: string;
-  expected_date?: string;
-  remark?: string;
+  delivery_date?: string;
+  /** 明细行；为空时后端按 total_amount 计算订单金额 */
   items?: CreatePurchaseOrderItemRequest[];
+  /** 订单总额（不含税），仅当 items 为空时生效 */
+  total_amount?: number;
+  /** 税率，后端缺省 0.13 */
+  tax_rate?: number;
+  /** 折扣率，后端缺省 0 */
+  discount_rate?: number;
+  remark?: string;
 }
 
 export interface CreatePurchaseOrderItemRequest {
@@ -61,16 +66,13 @@ export interface CreatePurchaseOrderItemRequest {
   remark?: string;
 }
 
+/** 与后端 `UpdatePurchaseOrderRequest` 对齐：仅供应商、到货日期、备注可改 */
 export interface UpdatePurchaseOrderRequest {
+  /** 传 ID 时后端回查名称，保证 id 与名称一致 */
   supplier_id?: string;
   supplier_name?: string;
-  total_amount?: number;
-  currency?: string;
-  expected_date?: string;
-  actual_date?: string;
-  status?: string;
+  delivery_date?: string;
   remark?: string;
-  items?: CreatePurchaseOrderItemRequest[];
 }
 
 export interface SalesOrder {
