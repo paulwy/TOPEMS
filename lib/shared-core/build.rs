@@ -85,15 +85,20 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
 }
 
 fn main() {
-    // 提交变了就要重算：HEAD 与 refs 任一变化都触发重建。
-    // 代价是每次提交都会重建 shared-core 及其下游，这是「身份必须正确」的固定成本；
-    // 宁可慢一次，也不要在增量构建里报出上一个提交号。
-    for p in [
-        "../../.git/HEAD",
-        "../../.git/refs",
-        "../../.git/packed-refs",
-    ] {
-        println!("cargo:rerun-if-changed={p}");
+    // 只在「身份要靠 git 现取」时才盯 HEAD：那意味着身份是本地产物，提交变了就必须重算，
+    // 否则增量构建会报出上一个提交号。
+    // 反过来，发布/CI 显式注入了 TOPEMS_BUILD_SHA（fastlane、docker build），身份来自环境变量，
+    // 盯 .git 只会让每次提交都重建 shared-core 及其全部下游 —— 那是本仓明令避免的全量编译。
+    // WSL 里从 Windows 建的 worktree 编时 `.git` 是盘符路径、git 取不到 HEAD，此处也就不产生
+    // 监视点（路径不存在），同样不会触发重建风暴。
+    if first_env(&["TOPEMS_BUILD_SHA", "GIT_SHA", "GITHUB_SHA"]).is_none() {
+        for p in [
+            "../../.git/HEAD",
+            "../../.git/refs",
+            "../../.git/packed-refs",
+        ] {
+            println!("cargo:rerun-if-changed={p}");
+        }
     }
     for k in [
         "TOPEMS_BUILD_SHA",
