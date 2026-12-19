@@ -69,6 +69,44 @@ topems-git-shim: WARN merge sha 9c743e45 镜像不可达，替换为 parent 1a92
 - 语义代价写进 WARN：**本 job 测的是 head，不是 merge 结果**。这是可接受的取舍——合成状态在队列正常时由
   GitHub 自己的 merge 提交覆盖，队列异常时宁可少测一次，也不要整条 PR 红。
 
+### 替换了 fetch 的 sha，`checkout` 还按原 sha：job 以 exit 128 收场
+
+`actions/checkout` 分两步：`git fetch <GITHUB_SHA>` → `git checkout --force <GITHUB_SHA>`。shim v7 只改写
+**fetch**，checkout 仍拿环境里的原 merge sha，于是刚才被替换掉的提交在本地不存在，第二步直接死：
+
+```
+[command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin a15da4f26…
+topems-git-shim: WARN merge sha a15da4f2 镜像不可达，替换为 parent 47c6b683 重试（本 job 测 head 而非 merge）
+From git://192.168.110.61/TOPEMS
+ * branch 47c6b6833… -> FETCH_HEAD
+[command]/usr/bin/git checkout --progress --force a15da4f267…
+##[error]The process '/usr/bin/git' failed with exit code 128
+```
+
+2026-12-14 实测（#1773 一条 job 在 `topems-ws03-03` 上）：前一步明明「成功」了，后一步 9 毫秒就退出 128，
+日志里没有任何 `not our ref` / `Proxy CONNECT`，最容易被误判成网络或代码问题。
+
+判据一条就够：**同一 job 日志里同时出现 `WARN merge sha` 与 `failed with exit code 128`**。
+
+修法（宿主侧 `/usr/bin/git` shim，与 v7 同一处）：替换发生时把映射落盘（例如
+`$GIT_DIR/.git-shim-subst`，一行 `<原sha> <替换sha>`），并在 argv 里遇到 `checkout` 时把后面那个
+40 位 sha 换成替换值；`checkout` 之后 `HEAD` 已是替换提交，`git rev-parse HEAD` 自然一致，
+`GITHUB_SHA` 与实际检出不配套这一层由 WARN 明示。别用「fetch 后顺手 `git update-ref` 造一个假 ref」
+绕：那会把不存在于任何仓库的提交写进 ref，后续 `fetch --prune` 与 shallow 边界都会跟着坏。
+
+**v8 已实现**（源码 `ops/runner/git-shim.sh`，部署 `install -m 0755 ops/runner/git-shim.sh /usr/bin/git`）：
+替换成功时把 `<原sha> <替换sha>` 追加到 `<repo>/.git/gitshim-subst`，`checkout` / `reset` / `branch` 的 40 位 sha
+参数按表改写。部署前先自证：`TOPEMS_GIT_REAL=/usr/bin/git.real /usr/bin/git --selftest`。
+
+| 宿主 | shim | 备注 |
+|------|------|------|
+| WS03（`topems-ws03-0N`） | v8 `6f8bedbb` | node 22.23.5、protoc 3.21.12 |
+| WS07（`topems-ws07-0N`） | v8 `6f8bedbb` | node 22.23.5、protoc 3.21.12 |
+| WS09 / WS10 | 待打（v7） | 2026-12-14 两台整机不在网，恢复后按同一命令打 |
+
+WS03 上端到端验过一遍：临时仓里把 `deadbeef…` 映射到真实提交后，`git checkout --force deadbeef…`
+正常检出目标提交（`HEAD` 即替换值），不再 exit 128。
+
 ## 排障顺序（避免把仓库真问题误判成网络）
 
 1. 日志有没有 `Failed to download action` / `not our ref` / `Proxy CONNECT`？
