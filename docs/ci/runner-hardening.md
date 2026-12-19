@@ -314,8 +314,9 @@ Get-ScheduledTask | ForEach-Object { $n = $_.TaskName; $_.Actions |
 - **以 SYSTEM 运行**：`/ru SYSTEM` 建的保活任务起不来 WSL（SYSTEM 账户没有 WSL 会话上下文），
   同样秒退成 `Ready`。必须用登录用户：`/ru admin /rp <口令> /sc onlogon /rl HIGHEST`。
 
-判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 必须是 `267009`（正在运行）**，
-`Ready` + `-1` 就是没起来。
+判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 为 `267009`（正在运行）**；
+退出码 `0` 为正常退出，`-1` / `0xFFFFFFFF` / 非 0 就是没起来。保活是长驻任务，`Ready`（已退出）本身也属异常。
+审计脚本 `wsl-fleet-audit.ps1` 第 3 项已用 `Get-ScheduledTaskInfo` 的 `LastTaskResult` 一并判定，不只看 State。
 
 #### Windows 监听器接走 Linux 作业
 
@@ -416,7 +417,7 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 | `ws07` | `192.168.130.9` | admin | |
 | `ws08` | `192.168.130.11` | admin | |
 | `ws09` | `192.168.130.3` | admin | 送修后接回 |
-| `ws10` | `192.168.130.4` | pc | 非 admin 用户，密钥 `~/Documents/ws09_for_mac` |
+| `ws10` | `192.168.130.4` | admin | 两把部署密钥均授权：`id_ed25519_topems`（topems-deploy，config 默认）、`ws09_for_mac`（mac-to-ws09）备用；`pc` 为日常开发账号，不走 SSH 运维 |
 
 运维脚本与文档一律用 `~/.ssh/config` 里的主机别名（如 `RUNNER_SSH_HOST=ws04`），不要写死 IP；别名的 `HostName` 已更新，旧 IP 以注释保留在配置中。2026-12-11/14 的历史方案文档（`Runner优化方案-*.md`、`WS04-compact-runbook-*.md`）里的 110 地址只代表当时拓扑，不再作为现行连接信息。
 
@@ -451,7 +452,7 @@ ICE 里那条 `generics_of: unexpected node kind Crate(...)` 是同一根因的�
 **修法**（`.github/actions/setup-rust`，仅 self-hosted，机器与 lane 数自动探测）：
 
 ```
-lanes       = /opt/gh/runner-*/ 里存在 .runner 的目录数（缺省 1）
+lanes       = /opt/gh/runner-*、$HOME/actions-runner-*、$HOME/runner-* 里存在 .runner 的目录数；都未命中时按 `pgrep -fc 'bin/Runner.Listener run'` 兜底（缺省 1）
 cores_per   = ceil(nproc / lanes)
 ram_jobs    = floor((MemTotal / lanes) / 3G)     # 每 rustc 预留 3G
 CARGO_BUILD_JOBS      = clamp(min(cores_per, ram_jobs), 1, nproc)

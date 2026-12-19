@@ -19,8 +19,17 @@ target-dir = "target"
 # [2026-11-29] 重新启用 sccache：实测 sccache 0.18.0 + rustup nightly-2026-07-01（rustc
 # 1.98.0-nightly）兼容，hello 探针与全 workspace 构建均通过。此前 2026-10-02 移除的原因是
 # sccache 0.16/0.17 与 Homebrew rust 1.95.0 spawn 失败（exit 254），该组合已整体废弃。
-# 如再遇到全量构建 exit 254，先 `sccache --stop-server && sccache --show-stats` 排查，
-# 并临时以 `RUSTC_WRAPPER=` 直编验证，确认是 sccache 问题再注释掉本行。
+#
+# ⚠️ Windows 上 0.18.0 不可用（2026-12-12 实测）：cargo 驱动的编译一律失败在
+# `sccache: failed to execute compile / Failed to read response header / failed to
+# fill whole buffer`，而手工执行 `sccache <rustc> -vV` 正常——是客户端与服务端的会话
+# 问题。0.21.0 实测正常（shared-db 38s、portal 101 crates / 2m21s，零报错）。
+# Windows 机器请装 0.21.0+，详见 docs/architecture/a2-build-cache.md §1.5。
+#
+# 定位 sccache 问题时先 `sccache --stop-server && sccache --show-stats` 排查；要临时直编
+# 请用 `CARGO_BUILD_RUSTC_WRAPPER=''`（或 `cargo --config build.rustc-wrapper=''`）显式
+# 覆盖。注意 `set RUSTC_WRAPPER=` 这类"清空变量"的做法无效——空值会被 cargo 视为未设置，
+# 反而回退到本行的 rustc-wrapper。
 rustc-wrapper = "sccache"
 # 抑制第三方依赖（zookeeper v0.8.0）的未来兼容性警告
 # zookeeper 0.8.0 为最新版本，使用了未来 Rust 将拒绝的语法，无法通过升级解决
