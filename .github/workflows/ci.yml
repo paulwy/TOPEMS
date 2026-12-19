@@ -3616,6 +3616,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
+      # advisory: D-track 缓存新鲜度只提示不判红（V273），状态只展示在 quality-gate 的 summary 表，
+      #   由 scripts/ci/check-continue-on-error-covered.mjs 识别的机器可读标注。
       - name: "Run SQLx Cache Freshness Checker (D-track · warn mode · non-blocking)"
         id: sqlx-cache
         continue-on-error: true

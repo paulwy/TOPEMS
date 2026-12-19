@@ -105,7 +105,7 @@ gh run list --workflow CI --limit 20 --json databaseId \
 ## 八、本批未做
 
 - 第 6 节四条建议里只落地了第 1 条（见第九节）；第 3、4 条（cron 错峰、周报落盘）未做：改 required 名单与 cron 都要走「先合 PR 再改分支保护」的顺序（`AGENTS.md` 已写死），且 cron 改动影响所有在跑的 PR，属于需要单独一批的变更。
-- `check-continue-on-error-covered.mjs` 未写：它是建议中的守卫，写之前要先定「advisory 标注」的语法，否则会误伤现有 28 条里的注释风格。
+- ~~`check-continue-on-error-covered.mjs` 未写~~ → 已在第 2 条动作里落地，见第十节。
 
 ## 九、动作 1 已落地（2026-12-19）：三个汇总步「失败子项直出」
 
@@ -128,3 +128,34 @@ gh run list --workflow CI --limit 20 --json databaseId \
 | 一条 skipped | rc=0（skipped 不算红），表格里标 `⏭` |
 
 9 个场景（3 job × 3 取值）全部符合预期，判据落在「横幅在 summary 首行」与「rc 与 failure/skipped 语义一致」上。
+
+## 十、动作 2 已落地（2026-12-19）：`continue-on-error` 静默红守卫
+
+新增 `scripts/ci/check-continue-on-error-covered.mjs`，把第三节的「27 收集 / 1 advisory」这个人工结论变成每次提交都会重算的机器判据。
+
+**为什么按行扫描而不是解析 YAML**：`continue-on-error` 的位置信息是这条门禁的全部价值（要告诉人「哪一行会静默红」），而 YAML 解析后注释与行号都会丢；用行扫描配四个锚点（job `^ {2}name:` / step `^ {6}- ` / 键 `^ {8,}continue-on-error:` / 标注 `# advisory:`）就能既留行号又不必维护一份 schema。
+
+**判据（三选一即通过，全不满足才判红）**：
+
+| 结果 | 含义 |
+|---|---|
+| `pass-covered` | 步骤带 `id:`，且同 job 内出现 `steps.<id>.outcome` 或 `steps.<id>.conclusion` → 失败会被汇总步读走，job 会红 |
+| `pass-advisory` | 步骤块内或紧邻上方 15 行有 `# advisory: <理由>`，理由不少于 6 字 → 显式声明「只提示不判红」 |
+| `skip-expr` / `skip-false` | 取值是 `${{ ... }}` 表达式或非 true → 不构成本条门禁的判据范围 |
+
+**当前全量结果**：15 个工作流 / 28 条 —— 已收集 27、advisory 1（`ci.yml` 的 `sqlx-cache`，按第 3 节结论标注）、问题 0。
+
+**接入**：`lefthook.yml` pre-commit 新增 `continue-on-error-covered`（`glob` 限定 `.github/workflows/*.yml|yaml`，`--changed-only`），pre-push 新增同名全量任务；`docs/ci/gate-index.md` 由 `gen-gate-index.py` 重生（`--check` PASS）；`run-gate-selftests.sh` 登记自证，`gate-selftest-coverage.py --check` 回到 71/71。
+
+**自证夹具反证的是「门禁自己会不会空转」**：`good.yml`（1 收集 + 1 带理由 advisory）必须 0 问题，`bad.yml`（未收集、理由过短、无 id、表达式取值混排）必须精确报 4 条并跳过 1 条表达式、1 条 `false`。只有正向夹具的门禁，改一行正则就会变成恒绿。
+
+**复跑**：
+
+```bash
+node scripts/ci/check-continue-on-error-covered.mjs              # 全量，0.02s 级
+node scripts/ci/check-continue-on-error-covered.mjs --changed-only
+node scripts/ci/check-continue-on-error-covered.mjs --selftest
+node scripts/ci/check-continue-on-error-covered.mjs --json       # 逐条落 file/line/job/verdict
+```
+
+未做：`gate-selftest-coverage-baseline.json` 的基线仍是 70，脚本提示可 `--write-baseline` 提到 71；本批不动基线文件，避免与「不许改基线换绿」的纪律混淆，留给下次专门提。

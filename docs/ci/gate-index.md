@@ -8,7 +8,7 @@
 
 标记：⛁ 表示需要数据库 DSN（`TOPEMS_AUDIT_DSN` 或 `.env` 里的 `DATABASE_URL`）。
 
-## pre-commit（88 条）
+## pre-commit（89 条）
 
 ### api boundary frontend（1 条）
 
@@ -46,6 +46,10 @@
 ### ci rust（1 条）
 
 - `cargo-pkg-names` — `python3 scripts/ci/check-cargo-pkg-names.py`
+
+### ci workflow gate（1 条）
+
+- `continue-on-error-covered` — `node scripts/ci/check-continue-on-error-covered.mjs --changed-only`
 
 ### config deploy（1 条）
 
@@ -278,7 +282,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（70 条）
+## pre-push（71 条）
 
 ### architecture（1 条）
 
@@ -310,6 +314,10 @@
 ### ci shell（1 条）
 
 - `shell-pipefail-grepq` — `python3 scripts/ci/check-shell-pipefail-grepq.py`
+
+### ci workflow gate（1 条）
+
+- `continue-on-error-covered` — `node scripts/ci/check-continue-on-error-covered.mjs`
 
 ### config（1 条）
 
