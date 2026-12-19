@@ -3617,7 +3617,7 @@ jobs:
         with:
           # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
           # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
-          # [K58 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
           # 本身是**浅克降（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
           # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
           # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次
@@ -3639,7 +3639,7 @@ jobs:
         with:
           # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
           # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
-          # [K58 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
           # 本身是**浅克降（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
           # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
           # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次
@@ -3660,7 +3660,7 @@ jobs:
         with:
           # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
           # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
-          # [K58 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
           # 本身是**浅克降（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
           # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
           # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次

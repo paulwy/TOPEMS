@@ -703,3 +703,12 @@
 - **为什么不能靠 rerun**：红项随机、`Quality Gate` 是透传，rerun 会让队列看起来一直有红；且 rerun 打在 in-flight run 上会把正在跑的 job 掐掉（表现为 `route-graph … died with <Signals.SIGTERM: 15>`），把别的门禁也一起弄红。
 - **修法**：`apps/web/vitest.config.ts` 的超时按环境分档——CI 下 `testTimeout`/`hookTimeout` 放宽到 60s，本地仍 30s。不掩盖断言失败，只给被抢占的机器留余量；本地回路不受影响。
 - **边界**：这不是性能修复。真正的根治是别把 12 条重 lane 和前端 job 挤在同一台宿主的同一批 CPU 上（lane 亲和/并发上限），本条只保证共租现状下门禁不再随机红。
+
+## K73 Gate ST 每次恰好红满 20 分钟：`fetch-depth: 0` 撞上只有 12 个提交的局域网浅镜像 — 已修复（2026-12-19，`#1944`）
+
+- **现象**：`Gate ST · 门禁自证` 在 PR 上长期红，耗时恰好等于 `timeout-minutes: 20`（实测 `20m12s` / `20m19s`），结尾总是 `##[error]The operation was canceled.`；`#1934` 给 checkout 加了三次重试（30s/60s 退避）后仍然红。job log 里是 `RPC failed; curl 92 HTTP/2 stream 13 was not closed cleanly`、`fatal: early EOF`、`GnuTLS recv error (-110)`，以及 `topems-git-shim: mirror 未命中（fetch），回退 github 直连重试`。
+- **根因**：失败的命令是 `git fetch --prune --unshallow origin +refs/heads/*:refs/remotes/origin/*`，即 `fetch-depth: 0` 触发的「补齐全历史」。而局域网镜像 `git://192.168.110.61/TOPEMS.git` **本身是浅克隆**：任何 `--depth N` 请求都只返回 **12 个提交**（`git clone --depth 1000` / `--depth 20000` 结果都是 12），`--unshallow` 在 **0.1 秒**内被服务端掐断（`fatal: the remote end hung up unexpectedly`）。仓库真实历史是 **12151 个提交 / .git 415MB**，于是 shim 回退直连 github 拉全量，在共享出口上必然失败；三次重试把 20 分钟预算烧光，job 被 cancel。
+- **判定法**：job 耗时 ≈ `timeout-minutes` 且失败在 checkout；log 里出现 `mirror 未命中（fetch）` + `--unshallow` + `early EOF`/`GnuTLS -110` 即本条。在任一宿主上可复核镜像深度：`git clone --depth 1000 git://192.168.110.61/TOPEMS.git /tmp/x && git -C /tmp/x rev-list --count HEAD` → 12。
+- **修法**：`gate-selftest` 三处 checkout 的 `fetch-depth: 0` → `50`。该 job 只跑 6 条 `--selftest` + 覆盖率基线，唯一与历史有关的是 `check-gitleaks-full.sh --selftest`，而它本身处理了「depth=1 没有 `HEAD~1`」的情形（`selftest_range="-1 HEAD"`）。50 个提交足够覆盖「扫最近提交」，镜像可正常供数，`--unshallow` 这条路径整体消失。实测：第一次 checkout 即 `success`，第 2/3 次自动 `skipped`，`Run gate selftests` 通过。
+- **边界**：① 不改任何 job 的判据、不改 `timeout-minutes`、`#1934` 的三次重试保留（对真正的瞬时抖动仍有用）；② `fetch-depth: 0` 的另外 4 处（`changelog-gate` / `prod-ledger-gate` / `error-silent-gate` / `desktop-build`）仍走「镜像不够→回退外网」同一条路径，未在本条处置；③ 真正的根治是把 `192.168.110.61` 上的镜像改成全量（`git fetch --unshallow` 或重新 `clone --mirror`），需要镜像宿主的登录权限。
+- **回退**：把三处改回 `0`，但会立刻回到每次红满 20 分钟的状态。
