@@ -3631,8 +3631,16 @@ jobs:
         uses: actions/checkout@v5
         continue-on-error: true
         with:
-          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
-          fetch-depth: 0
+          # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
+          # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # 本身是**浅克降（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
+          # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
+          # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次
+          # checkout 重试把 20 分钟耗尽，job 被 cancelled（run 50491281935 / 50491889602
+          # 实测 20m12s~20m19s 全红，日志里 GnuTLS recv error (-110) + early EOF）。
+          # 50 个提交足以覆盖自证需要，且镜像能正常供数（不足时按镜像实际深度给）。
+          fetch-depth: 50
           # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
           # 固定到 PR head sha。
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
@@ -3645,8 +3653,16 @@ jobs:
         uses: actions/checkout@v5
         continue-on-error: true
         with:
-          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
-          fetch-depth: 0
+          # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
+          # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # 本身是**浅克降（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
+          # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
+          # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次
+          # checkout 重试把 20 分钟耗尽，job 被 cancelled（run 50491281935 / 50491889602
+          # 实测 20m12s~20m19s 全红，日志里 GnuTLS recv error (-110) + early EOF）。
+          # 50 个提交足以覆盖自证需要，且镜像能正常供数（不足时按镜像实际深度给）。
+          fetch-depth: 50
           # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
           # 固定到 PR head sha。
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
@@ -3658,8 +3674,16 @@ jobs:
         if: steps.checkout-attempt-1.outcome == 'failure' && steps.checkout-attempt-2.outcome == 'failure'
         uses: actions/checkout@v5
         with:
-          # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
-          fetch-depth: 0
+          # 自证只用「最近提交」（gitleaks 自测扫 HEAD~1..HEAD，见 check-gitleaks-full.sh:
+          # 它甚至专门处理了 depth=1 没有 HEAD~1 的情况），并读 lefthook.yml。
+          # [K73 · 2026-12-19] 从 0 改为 50：局域网镜像 git://192.168.110.61/TOPEMS.git
+          # 本身是**浅克降（实测只有 12 个提交）**，`git fetch --unshallow` 在服务端
+          # 0.1s 内被掐断（"the remote end hung up unexpectedly"），shim 只能回退
+          # 直连 github 拉 409MB / 12151 提交；本 job timeout-minutes=20，于是三次
+          # checkout 重试把 20 分钟耗尽，job 被 cancelled（run 50491281935 / 50491889602
+          # 实测 20m12s~20m19s 全红，日志里 GnuTLS recv error (-110) + early EOF）。
+          # 50 个提交足以覆盖自证需要，且镜像能正常供数（不足时按镜像实际深度给）。
+          fetch-depth: 50
           # [K44] 同 error-silent-gate：不检出 refs/pull/<n>/merge（镜像里不存在），
           # 固定到 PR head sha。
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
