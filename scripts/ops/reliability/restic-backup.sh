@@ -195,7 +195,9 @@ if [ -n "$QNAP_REPO" ] && [ -d "$QMP" ] \
 
   if [ "$QNAP_INIT_OK" = 1 ]; then
     log "QNAP 第二仓备份开始（${QNAP_REPO}）"
-    QOUT_TMP=$(mktemp)
+    # 输出落 $TMP（EXIT trap 统一清理）：fail() 会直接 exit，若用独立 mktemp 文件，
+    # 失败路径会把它留在 /tmp。这里复用已受 trap 保护的临时目录。
+    QOUT_TMP="$TMP/qnap-backup.out"
     if backup_stream "$QNAP_REPO" "$QOUT_TMP"; then
       RESTIC_REPOSITORY="$QNAP_REPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
       OFFSTATUS="ok"; OFFTARGET="qnap"; OFFREPO="$QNAP_REPO"
@@ -224,7 +226,7 @@ if [ "$OFFSTATUS" != "ok" ]; then
     log "air 备份仓已移除（腾空间），跳过 air 兜底"
   else
     log "air 第二仓备份开始"
-    AOUT_TMP=$(mktemp)
+    AOUT_TMP="$TMP/air-backup.out"
     if backup_stream "$AIRREPO" "$AOUT_TMP"; then
       RESTIC_REPOSITORY="$AIRREPO" restic "${RESTIC_RETRY_LOCK[@]+"${RESTIC_RETRY_LOCK[@]}"}" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune >>"$LOG" 2>&1 || true
       OFFSTATUS="ok"; OFFTARGET="air"; OFFREPO="$AIRREPO"
