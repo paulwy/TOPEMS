@@ -137,8 +137,27 @@ vi.mock('@/api/wms/outbound', () => ({
 vi.mock('@/api/wms/inventory', () => ({
   inventoryApi: { list: vi.fn(async () => samples.wmsInv) },
 }));
+// 契约对齐：后端 GET /stock-takes 回 `{ stock_takes, total, page, page_size }` 的信封，
+// 页面取 `res.data.stock_takes`。mock 若返裸数组，res.data 为 undefined → 列表恒空、
+// 断言「渲染了样本单号」必红（2026-12-19 shard-5 / coverage 长期假红的根因）。
 vi.mock('@/api/wms/stocktake', () => ({
-  stockTakeApi: { list: vi.fn(async () => samples.stocktake), create: vi.fn(), update: vi.fn() },
+  stockTakeApi: {
+    list: vi.fn(async () => ({
+      success: true,
+      data: {
+        stock_takes: samples.stocktake,
+        total: samples.stocktake.length,
+        page: 1,
+        page_size: 20,
+      },
+    })),
+    listItems: vi.fn(async () => ({
+      success: true,
+      data: { items: [], total: 0, completed_count: 0, discrepancy_count: 0 },
+    })),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
 }));
 vi.mock('@/api/wms/location', () => ({
   locationApi: { list: vi.fn(async () => samples.location), create: vi.fn(), update: vi.fn() },
@@ -157,9 +176,15 @@ vi.mock('@/api/qms/eightD', () => ({
     updateEightDReport: vi.fn(),
   },
 }));
+// 契约对齐：后端 GET /audit-plans 回 `{ plans, total, page, page_size }` 的信封，
+// 页面取 `res.data.plans`。mock 返裸数组会让页面抛
+// `TypeError: Cannot read properties of undefined (reading 'plans')`。
 vi.mock('@/api/qms/audit', () => ({
   auditApi: {
-    listAuditPlans: vi.fn(async () => samples.audit),
+    listAuditPlans: vi.fn(async () => ({
+      success: true,
+      data: { plans: samples.audit, total: samples.audit.length, page: 1, page_size: 20 },
+    })),
     createAuditPlan: vi.fn(),
     startAuditPlan: vi.fn(),
     completeAuditPlan: vi.fn(),
