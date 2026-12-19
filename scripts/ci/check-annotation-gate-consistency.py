@@ -471,6 +471,10 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
         print(f"    [可下调] {f}: {b} → {n}")
 
     if update_baseline:
+        if len(hard) > base_total:
+            print(f"[Gate AG] FAIL: --update-baseline 拒绝：当前硬错 {len(hard)} 超出基线 total "
+                  f"{base_total}，棘轮只允许下降；不得写大基线。")
+            return 1
         data = {
             "_comment": "注解 security 码 vs 路由真实权限门（route-graph perm），按文件计数的存量棘轮；"
                         "只允许下降：修掉一条即下调该文件计数并手写 updated_at。",
@@ -595,6 +599,16 @@ def selftest() -> int:
         r = run_script()
         if r.returncode != 0 or "admin_only_annotation" not in r.stdout:
             fails.append(f"admin-only 未单列 info exit={r.returncode}\n{r.stdout}")
+        # 9) 反证：硬错超出基线 total 时 --update-baseline 必须拒绝写大（只降不升）
+        write('"BearerAuth" = ["demo:write"]', "get", "/demo/orders", "list_orders")
+        baseline = os.path.join(tmp, "none.json")
+        json.dump({"total": 0, "per_file": {}}, open(baseline, "w", encoding="utf-8"))
+        r = run_script(["--update-baseline"])
+        if r.returncode != 1 or "超出基线" not in r.stdout:
+            fails.append(f"越界基线未拒绝 exit={r.returncode}\n{r.stdout}")
+        base_after = json.load(open(baseline, encoding="utf-8"))
+        if int(base_after.get("total", -1)) != 0:
+            fails.append("越界时基线被写大")
 
     if fails:
         print("[annotation-gate-consistency-selftest] SELFTEST FAIL")
