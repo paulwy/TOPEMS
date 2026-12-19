@@ -104,8 +104,8 @@ gh run list --workflow CI --limit 20 --json databaseId \
 
 ## 八、本批未做
 
-- 第 6 节四条建议里只落地了第 1 条（见第九节）；第 3、4 条（cron 错峰、周报落盘）未做：改 required 名单与 cron 都要走「先合 PR 再改分支保护」的顺序（`AGENTS.md` 已写死），且 cron 改动影响所有在跑的 PR，属于需要单独一批的变更。
-- ~~`check-continue-on-error-covered.mjs` 未写~~ → 已在第 2 条动作里落地，见第十节。
+- 第 6 节四条建议里已落地第 1、2 条（见第九、十节）；第 3 条（cron 错峰）未做：改 cron 要走「先合 PR 再改分支保护」的顺序（`AGENTS.md` 已写死），且影响所有在跑的 PR，属于需要单独一批的变更。
+- 第 4 条（周报落盘）已落地：`docs/audit/2026-12/ci-failure-weekly-2026-12-19.md`。
 
 ## 九、动作 1 已落地（2026-12-19）：三个汇总步「失败子项直出」
 
