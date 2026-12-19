@@ -876,7 +876,12 @@ const WmsStocktakePage: React.FC = () => {
             <div>
               <label
                 htmlFor='stocktake-number'
-                style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13, fontWeight: 500 }}
+                style={{
+                  display: 'block',
+                  marginBottom: 'var(--space-1)',
+                  fontSize: 13,
+                  fontWeight: 500,
+                }}
               >
                 {t('wms.stocktake_page.form_stock_take_number')}
               </label>
@@ -890,7 +895,12 @@ const WmsStocktakePage: React.FC = () => {
           <div>
             <label
               htmlFor='stocktake-warehouse'
-              style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13, fontWeight: 500 }}
+              style={{
+                display: 'block',
+                marginBottom: 'var(--space-1)',
+                fontSize: 13,
+                fontWeight: 500,
+              }}
             >
               {t('wms.stocktake_page.field_warehouse')}
             </label>
@@ -905,7 +915,12 @@ const WmsStocktakePage: React.FC = () => {
           <div>
             <label
               htmlFor='stocktake-remarks'
-              style={{ display: 'block', marginBottom: 'var(--space-1)', fontSize: 13, fontWeight: 500 }}
+              style={{
+                display: 'block',
+                marginBottom: 'var(--space-1)',
+                fontSize: 13,
+                fontWeight: 500,
+              }}
             >
               {t('wms.stocktake_page.form_remarks')}
             </label>
