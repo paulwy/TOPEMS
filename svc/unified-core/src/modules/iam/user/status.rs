@@ -298,10 +298,11 @@ pub async fn change_password(
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
 ) -> (StatusCode, Json<serde_json::Value>) {
+    // 不记录请求体：payload 含 current_password/new_password，避免明文密码进入应用日志。
     tracing::info!(
-        "IAM user change_password called with id: {} and payload: {:?}",
+        "IAM user change_password called for user: {} by actor: {}",
         id,
-        payload
+        claims.sub
     );
 
     // 仅允许超级管理员或本人修改密码

@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表
 
-> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-14）。
+> 自动生成：`node scripts/generate-module-service-map.mjs --write`（2026-12-18）。
 > 校验：`node scripts/generate-module-service-map.mjs --check`（模块/服务/前缀/schema 任一新增未登记即失败）。
 
 ## 1. 模块 → 服务 → schema
@@ -21,14 +21,14 @@
 | gis | `/gis` | `/api/gis` | gis | gis, public | `gis.business_locations`<br>`gis.devices`<br>`gis.factory_maps`<br>`gis.geodata`<br>`gis.locations`<br>`gis.maps`<br>`gis.pipelines`<br>`gis.warehouse_locations`<br>`public.devices`<br>`gis.device_location_records` |
 | hrm | `/hrm` | `/api/core` `/api/core/iam` `/api/hrm` | hrm, iam, unified-core | hrm, iam, mobile, public, shared | `hrm.audit_logs`<br>`hrm.candidates`<br>`hrm.companies`<br>`hrm.contracts`<br>`hrm.departments`<br>`hrm.employees`<br>`hrm.interviews`<br>`hrm.job_openings`<br>`hrm.payroll_details`<br>`hrm.payroll_items` |
 | iam | `/iam` | `/api/core` `/api/core/iam` `/api/hrm` | hrm, iam, unified-core | hrm, iam, mobile, public, shared | `hrm.audit_logs`<br>`hrm.candidates`<br>`hrm.companies`<br>`hrm.contracts`<br>`hrm.departments`<br>`hrm.employees`<br>`hrm.interviews`<br>`hrm.job_openings`<br>`hrm.payroll_details`<br>`hrm.payroll_items` |
-| im | `/im` | `/api/communication/im` `/api/communication/mail` | communication | communication, iam, public | `communication.notification_push_subscriptions` |
+| im | `/im` | `/api/communication/im` `/api/communication/mail` | communication | communication, iam, public | `communication.notification_archive_config`<br>`communication.notification_push_subscriptions` |
 | integration | `/integration` | `/api/integration` | integration | integration, public | `integration.conversion_rules`<br>`public.conversion_rules`<br>`integration.erp_connections`<br>`integration.erp_mappings`<br>`integration.lims_qms_sync`<br>`integration.mes_erp_sync`<br>`integration.mes_erp_sync_logs`<br>`integration.wms_scm_sync` |
 | lims | `/lims` | `/api/lims` | lims | lims, public | `lims.audit_logs`<br>`lims.instruments`<br>`lims.reagents`<br>`lims.samples`<br>`lims.instrument_calibrations`<br>`lims.maintenance_records`<br>`lims.reagent_usages` |
 | master | `/master` | `/api/core` | unified-core | hrm, public | `public.schema_registry`<br>`public.tenants` |
 | mes | `/mes` | `/api/mes` | mes | erp, mes, public | `mes.capacities`<br>`mes.demand_forecasts`<br>`mes.equipment_oee`<br>`mes.material_issues`<br>`mes.material_requirements`<br>`mes.material_returns`<br>`mes.process_flows`<br>`mes.process_routes`<br>`mes.production_lines`<br>`mes.shifts` |
-| mobile | `/mobile` | `/api/communication/mail` `/api/communication/notification` `/api/core/flow` `/api/mobile` | communication, mobile, unified-core | communication, hrm, iam, mobile, public | `mobile.devices`<br>`mobile.push_config`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices`<br>`public.shortcuts`<br>`iam.users`<br>`communication.notification_push_subscriptions`<br>`hrm.attendance_records`<br>`hrm.performance_goals` |
+| mobile | `/mobile` | `/api/communication/mail` `/api/communication/notification` `/api/core/flow` `/api/mobile` | communication, mobile, unified-core | communication, hrm, iam, mobile, public | `mobile.devices`<br>`mobile.push_config`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices`<br>`public.shortcuts`<br>`iam.users`<br>`communication.notification_archive_config`<br>`communication.notification_push_subscriptions`<br>`hrm.attendance_records` |
 | monitor | `/monitor` | `/api/monitor` | monitor | public | `public.alerts`<br>`public.reports` |
-| notification | `/notification` | `/api/communication/mail` `/api/communication/notification` | communication | communication, iam, public | `communication.notification_push_subscriptions` |
+| notification | `/notification` | `/api/communication/mail` `/api/communication/notification` | communication | communication, iam, public | `communication.notification_archive_config`<br>`communication.notification_push_subscriptions` |
 | oa | `/oa` | `/api/erp` `/api/mobile` | erp, mobile | crm, erp, finance, hrm, iam, master_data, mobile, public | `crm.audit_logs`<br>`erp.audit_logs`<br>`erp.bank_accounts`<br>`hrm.audit_logs`<br>`mobile.devices`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices`<br>`public.shortcuts`<br>`iam.users` |
 | pdm | `/pdm` | `/api/pdm` | pdm | pdm, public | 接口资源 `/bom-compare` `/bom-items` `/bom-versions` `/change-notices` `/configurations` `/documents` 无同名表 |
 | plugin | `/plugin` | — | — | — | 接口资源 `/marketplace` `/navigation-config` `/plugins` 无同名表 |
@@ -49,7 +49,7 @@
 |---|---|---|---|---|---|---|
 | ai | erp | 8013 | ai | `/api/ai` | ai, ai_service, public, shared | 262 |
 | bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 297 |
-| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 293 |
+| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 294 |
 | crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 274 |
 | ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 311 |
 | erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 548 |
