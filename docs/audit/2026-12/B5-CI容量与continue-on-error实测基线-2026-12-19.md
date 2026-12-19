@@ -159,3 +159,11 @@ node scripts/ci/check-continue-on-error-covered.mjs --json       # 逐条落 fil
 ```
 
 未做：`gate-selftest-coverage-baseline.json` 的基线仍是 70，脚本提示可 `--write-baseline` 提到 71；本批不动基线文件，避免与「不许改基线换绿」的纪律混淆，留给下次专门提。
+
+### 10.1 补记（同日）：这条门禁与既有 `check-nonblocking-aggregation.mjs` 重复
+
+落地后做「同类红只开一处」的惯例核对时发现：仓库里**已经有**一条守同一件事的门禁——`scripts/ci/check-nonblocking-aggregation.mjs`，判据 R1–R5（每步必须有 `id`、必须被汇总步读 `steps.<id>.outcome`、汇总步必须 `if: always()`、放行必须写 `# nonblocking-ok: <理由>`、changed-only 的跳过要能被区分），`--selftest` 9 条反证全过；实跑结果 **15 个 workflow / 34 步：33 步被汇总覆盖 + 1 步 `# nonblocking-ok`（正是 `sqlx-cache`）/ 问题 0**，与本节门禁的 27+1 结论一致。
+
+也就是说第十节新建的 `check-continue-on-error-covered.mjs` 是**同判据的第二实现**，且放行语法不同（`# advisory:` vs `# nonblocking-ok:`）。两条门禁同时挂在 pre-commit 上，等于同一件事审两遍、维护两份豁免语法——这本身违反「同一条红只开一处」。
+
+**结论**：应当退掉第十节新增的脚本与两处 lefthook 接线（保留 `ci.yml` 的 `# advisory:` 注释无害，但与既有 `# nonblocking-ok:` 并存会混淆，一并收敛），保留 B5-1 的横幅改造与本次 `quality-gate` 的单一清单化——那两处是真缺陷，既有门禁管不到。复盘教训：**新写守卫前先 `grep -l continue-on-error scripts/ci/`**，方案里的「未写守卫」是 12-14 的旧判断，12-19 已经不成立。

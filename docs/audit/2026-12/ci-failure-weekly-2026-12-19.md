@@ -154,26 +154,40 @@ The process '/usr/bin/git' failed with exit code 128
 
 `ci.yml` 的 `quality-gate` 会把 25 个 needs 的结果打成一张表，然后失败时只写 `❌ **Some quality checks failed. Please fix the issues before merging.**` 并 exit 1。run 页面第一屏看不到「哪一条红了」，而它 100% 跟着红——**run 级的「红」已经没有区分度**，人自然不点进去。
 
-这与 B5-1 改的三个汇总步是同一类问题，建议用同一手做：先算失败子项名，横幅写 `### ❌ 质量闸门失败：<子项名列表>`，再出表。
+这与 B5-1 改的三个汇总步是同一类问题，用同一手做：先算失败子项名，横幅写 `### ❌ 质量闸门失败：<子项名列表>`，再出表（2026-12-19 已改，见 5.3）。
 
-### 5.3 新发现的真缺陷：`quality-gate` 的判定名单漏了 `gate-selftest`
+### 5.3 `quality-gate` 的判定名单漏了 `gate-selftest`（已修，2026-12-19）
 
-`quality-gate` 的 `needs` 声明 26 个 job，判定用 `RESULTS` 只有 25 个——缺 `gate-selftest`：
+`quality-gate` 的 `needs` 声明 24 个 job，判定名单 `RESULTS` 只有 23 个——缺 `gate-selftest`：
 
 - 只有 Gate ST 红时，`quality-gate` 会打印 `✅ All quality checks passed` 并 **exit 0**；
 - 但 run 仍然判红（有 job 失败），于是「汇总门禁说全绿、run 说红」，两个信号打架。
 
-修法是 1 行：把 `${{ needs.gate-selftest.result }}` 加进 `RESULTS`。本周最便宜的一处改动。
+**改法不是「补一行」而是「消掉三份清单」**。原状是 `needs` 声明、判定名单、summary 表格三处各自维护同一批 job 名——补一行能治这一次，下次加 job 还会漏。改成一份 `NEEDS_LIST`（`id|横幅短名|表格长名|result`）同时派生判定、横幅、表格：清单从 24 条实际 `needs` 一一对应，`needs` 里加 job 而清单没加时，跑到这里就是漏判，评审看 diff 一眼可见。
+
+同时把 5.2 的横幅一起做了：失败时 summary 第一行是 `### ❌ 质量闸门失败：<短名列表>`，表格在其后（`$GITHUB_STEP_SUMMARY` 只追加，横幅必须先写）。
+
+行为验证（把 `${{ needs.<id>.result }}` 替换成场景取值后 `bash -e` 实跑）：
+
+| 场景 | rc | summary 首行 |
+|---|---|---|
+| 全绿 | 0 | `## Quality Gate Results` |
+| 只有 `gate-selftest` 红 | 1 | `### ❌ 质量闸门失败：Gate ST 门禁自证` |
+| i18n + Migration 两条红 | 1 | `### ❌ 质量闸门失败：i18n Quality Gate / Migration Up-Down-Up` |
+| 1 条 cancelled（<1/2） | 0 | `## Quality Gate Results`，另有 ⚠️ 1/24 行 |
+| 13/24 cancelled（过半） | 1 | 走 K60 的「过半取消」判红 |
+
+另外用 pyyaml 校验：`needs` 24 条与 `NEEDS_LIST` 24 条**双向无差集**。
 
 ## 六、处置建议（按性价比）
 
-1. **5.3 补 `gate-selftest`（1 行）**——顺手做，代价近零。
+1. ~~**5.3 补 `gate-selftest`（1 行）**~~ → 已改，且改成单一清单派生（2026-12-19），见 5.3。
 2. **4.1 / 4.6 宿主容器**——这是唯一连续 6 红的门禁，且每天污染 8 条 run。先在 runner 上量一次 `pgvector/pgvector:pg18` 的 `initdb`→`pg_isready` 耗时，再定 `--health-retries`（或换更小的镜像 tag）。属 ops/runner 基线，不属代码。
 3. **4.2 修 `extended-pages-data.smoke.test.tsx`**——一个文件，直接消掉两个 job 的红（shard-5 + coverage）。
 4. **4.3 i18n 三键**——`shared.file_upload.k8` 补 zh、flat/nested 错配的那一对拆开、同值冗余改成真译文。
 5. **4.4 迁移 marker**——该分支自己补，或按 `check-destructive-sql` 的规则写豁免理由。
 6. **5.1 给「谁看 run」一个落点**：① PR 模板加「run 全绿」勾选；② 把 `migration-test` / `db-tests` 按改动面（改 `database/**` 时）设为 required；③ 把 `quality-gate` 的失败子项（5.2）做成 PR 评论。三者成本递增，建议先做 ①②。
-7. **5.2 给 `quality-gate` 加失败横幅**——与 B5-1 同构，1 个 hunk。
+7. ~~**5.2 给 `quality-gate` 加失败横幅**~~ → 已随 5.3 同一次改动落地（与 B5-1 同构）。
 
 ## 七、与 B5 方案的关系
 

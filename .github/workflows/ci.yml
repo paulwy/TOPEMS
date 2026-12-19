@@ -3717,36 +3717,71 @@ jobs:
 
       - name: Check all jobs passed or skipped
         run: |
+          # ── 单一事实来源（2026-12-19 · B5-3）─────────────────────────────────
+          # 判定名单、明细表、needs 声明此前是三份各自维护的列表：needs 声明 24 个
+          # job，判定只列了 23 个（漏 gate-selftest），表格还漏了几行。后果是
+          # 「Gate ST 单独红时本 job 打印全部通过并 exit 0，而 run 判红」。
+          # 现在一份清单派生三处。格式：id|横幅短名|表格长名|result
+          NEEDS_LIST="
+            rust-lint|Rust Lint|Rust Lint (fmt + clippy)|${{ needs.rust-lint.result }}
+            rust-test|Rust Tests|Rust Tests|${{ needs.rust-test.result }}
+            rust-coverage|Rust Coverage|Rust Coverage|${{ needs.rust-coverage.result }}
+            rust-audit|Rust Security Audit|Rust Security Audit|${{ needs.rust-audit.result }}
+            cargo-deny|Cargo Deny|Cargo Deny (License + Security + Bans)|${{ needs.cargo-deny.result }}
+            schema-defense-gate|Schema Defense|Schema Defense Gate（运行期 DDL 零新增）|${{ needs.schema-defense-gate.result }}
+            slow-db-startup-test|Slow DB Startup|Slow DB Startup Test (regression · V278)|${{ needs.slow-db-startup-test.result }}
+            frontend-gate|Frontend Gate|Frontend Gate (lint + tokens + typecheck + audit + 表单值)|${{ needs.frontend-gate.result }}
+            frontend-test|Frontend Tests|Frontend Tests (unit + shard-1..5)|${{ needs.frontend-test.result }}
+            frontend-coverage|Frontend Coverage|Frontend Coverage|${{ needs.frontend-coverage.result }}
+            frontend-build|Frontend Build|Frontend Build & Bundle|${{ needs.frontend-build.result }}
+            lighthouse|Lighthouse|Lighthouse Performance Audit|${{ needs.lighthouse.result }}
+            frontend-audit|Frontend Audit|Frontend Audit (V64)|${{ needs.frontend-audit.result }}
+            i18n-quality-gate|i18n Quality Gate|i18n Quality Gate (R12 · 7-in-1: fake-en / key-align / mixed-structure / glossary / hardcoded / EN-missing / styleguide)|${{ needs.i18n-quality-gate.result }}
+            permission-matrix-gate|Permission Matrix|Permission Matrix 3-Way Gate (R1/R2/R3 FAIL × backend×frontend×const)|${{ needs.permission-matrix-gate.result }}
+            menu-health-gate|Menu Health|Menu Health Gate (37 modules · T1/T2/P1/R3 FAIL × Route×NavItem 2-way)|${{ needs.menu-health-gate.result }}
+            code-quality|Code Quality|Code Quality (API paths · naming · console.log · allow_baseline)|${{ needs.code-quality.result }}
+            migration-test|Migration Up-Down-Up|Migration Up-Down-Up Test|${{ needs.migration-test.result }}
+            hrm-setup-smoke|HRM Setup Smoke|HRM Setup API Smoke (P3-7 · 六场景)|${{ needs.hrm-setup-smoke.result }}
+            desktop-build|Desktop Build|Desktop Build|${{ needs.desktop-build.result }}
+            changelog-gate|CHANGELOG 校验|CHANGELOG 发布校验 (P2-3 · tag only)|${{ needs.changelog-gate.result }}
+            error-silent-gate|Gate TS 错误出口|Gate TS · 统一错误出口 + 查询静默归零 (V517 / 静默 unwrap_or 兜底)|${{ needs.error-silent-gate.result }}
+            gate-static-lite|静态检查合并组|静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移）|${{ needs.gate-static-lite.result }}
+            gate-selftest|Gate ST 门禁自证|Gate ST · 门禁自证（--selftest 与覆盖率基线）|${{ needs.gate-selftest.result }}
+          "
+
+          FAILED=false
+          CANCELLED_COUNT=0
+          TOTAL=0
+          FAILED_LABELS=""
+          TABLE_ROWS=""
+          while IFS='|' read -r id short long result; do
+            id="${id//[[:space:]]/}"
+            result="${result//[[:space:]]/}"
+            [ -z "$id" ] && continue
+            TOTAL=$((TOTAL + 1))
+            TABLE_ROWS="${TABLE_ROWS}| ${long} | ${result} |"$'\n'
+            case "$result" in
+              failure)
+                FAILED=true
+                FAILED_LABELS="${FAILED_LABELS:+$FAILED_LABELS / }${short}"
+                ;;
+              cancelled)
+                CANCELLED_COUNT=$((CANCELLED_COUNT + 1))
+                ;;
+            esac
+          done <<< "$NEEDS_LIST"
+
+          # 横幅必须早于表格：$GITHUB_STEP_SUMMARY 只追加，写晚了回填不了。
+          if [ "$FAILED" = "true" ]; then
+            echo "### ❌ 质量闸门失败：${FAILED_LABELS}" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+          fi
           echo "## Quality Gate Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "| Check | Status |" >> $GITHUB_STEP_SUMMARY
           echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust Lint (fmt + clippy) | ${{ needs.rust-lint.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust Tests | ${{ needs.rust-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust Coverage | ${{ needs.rust-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Rust Security Audit | ${{ needs.rust-audit.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Cargo Deny (License + Security + Bans) | ${{ needs.cargo-deny.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Slow DB Startup Test (regression · V278) | ${{ needs.slow-db-startup-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Gate (lint + tokens + typecheck + audit + 表单值) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Tests (unit + shard-1..5) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Frontend Audit (V64) | ${{ needs.frontend-audit.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| i18n Quality Gate (R12 · 7-in-1: fake-en / key-align / mixed-structure / glossary / hardcoded / EN-missing / styleguide) | ${{ needs.i18n-quality-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Permission Matrix 3-Way Gate (R1/R2/R3 FAIL × backend×frontend×const) | ${{ needs.permission-matrix-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Menu Health Gate (37 modules · T1/T2/P1/R3 FAIL × Route×NavItem 2-way) | ${{ needs.menu-health-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Code Quality (API paths · naming · console.log · allow_baseline) | ${{ needs.code-quality.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Migration Up-Down-Up Test | ${{ needs.migration-test.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| HRM Setup API Smoke (P3-7 · 六场景) | ${{ needs.hrm-setup-smoke.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Desktop Build | ${{ needs.desktop-build.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| CHANGELOG 发布校验 (P2-3 · tag only) | ${{ needs.changelog-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gate TS · 统一错误出口 + 查询静默归零 (V517 / 静默 unwrap_or 兜底) | ${{ needs.error-silent-gate.result }} |" >> $GITHUB_STEP_SUMMARY
+          printf '%s' "$TABLE_ROWS" >> $GITHUB_STEP_SUMMARY
           echo "| SQLx Cache Freshness (D-track · advisory · non-blocking) | ${{ steps.sqlx-cache.outputs.status || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
-          # [P3-6 2026-10-24] 补汇总行：needs 声明了 schema-defense-drift 但表中无行（此前漏汇总）
-          echo "| 静态检查合并组（配置一致性 / OpenAPI 空 security / 日期类型 / nullable / schema 漂移） | ${{ needs.gate-static-lite.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           echo "### PR Review Checklist" >> $GITHUB_STEP_SUMMARY
@@ -3764,26 +3799,11 @@ jobs:
           echo "- [ ] Menu: Routes 含 titleKey / NavItems 含 labelKey / 权限码已注册 / 无悬空 NavItem(404)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
-          # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
-          # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
-
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
           # 记红只会让整条 run 永远收敛成红、逼着人重跑再被取消一次（#1558、#1562）。
           # 判据：failure → 红；cancelled 过半 → 红（整轮报废，不代表跑过）；少量 cancelled → WARN 放行。
-          FAILED=false
-          CANCELLED_COUNT=0
-          TOTAL=0
-          CANCELLED_NAMES=""
-          for result in $RESULTS; do
-            TOTAL=$((TOTAL + 1))
-            if [[ "$result" == "failure" ]]; then
-              FAILED=true
-            elif [[ "$result" == "cancelled" ]]; then
-              CANCELLED_COUNT=$((CANCELLED_COUNT + 1))
-            fi
-          done
+          # 计数（FAILED / CANCELLED_COUNT / TOTAL）已在上方按 NEEDS_LIST 一次算完。
           if [[ "$CANCELLED_COUNT" -gt 0 && $((CANCELLED_COUNT * 2)) -ge "$TOTAL" ]]; then
             FAILED=true
             echo "❌ 过半门禁被取消（整轮未判定，不能当绿）：${CANCELLED_COUNT}/${TOTAL}" >> $GITHUB_STEP_SUMMARY
