@@ -540,7 +540,7 @@ def selftest() -> int:
                 "}\n"
             )
 
-        def run_script(extra=None):
+        def run_script(extra=None, clear_ci=False, env_extra=None):
             cmd = [
                 sys.executable,
                 os.path.abspath(__file__),
@@ -551,6 +551,13 @@ def selftest() -> int:
                 "--strict",
             ] + (extra or [])
             env = dict(os.environ, GATE_ROUTE_REPO=tmp)
+            # selftest 跑在临时目录自证：默认剥离 CI 写基线禁令，避免它短路
+            # 下方要测的越界断言；需要复现 CI 前置拦截时再用 env_extra 注入。
+            if clear_ci:
+                env.pop("CI", None)
+                env.pop("GITHUB_ACTIONS", None)
+            if env_extra:
+                env.update(env_extra)
             return subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, env=env)
 
         # 1) 一致：码与真实门相同 → PASS
@@ -599,16 +606,25 @@ def selftest() -> int:
         r = run_script()
         if r.returncode != 0 or "admin_only_annotation" not in r.stdout:
             fails.append(f"admin-only 未单列 info exit={r.returncode}\n{r.stdout}")
-        # 9) 反证：硬错超出基线 total 时 --update-baseline 必须拒绝写大（只降不升）
+        # 9) 反证：硬错超出基线 total 时 --update-baseline 必须拒绝写大（只降不升）。
+        #    剥离 CI 写基线禁令，测的是越界棘轮本身（不是被 CI 前置短路）。
         write('"BearerAuth" = ["demo:write"]', "get", "/demo/orders", "list_orders")
         baseline = os.path.join(tmp, "none.json")
         json.dump({"total": 0, "per_file": {}}, open(baseline, "w", encoding="utf-8"))
-        r = run_script(["--update-baseline"])
+        r = run_script(["--update-baseline"], clear_ci=True)
         if r.returncode != 1 or "超出基线" not in r.stdout:
             fails.append(f"越界基线未拒绝 exit={r.returncode}\n{r.stdout}")
         base_after = json.load(open(baseline, encoding="utf-8"))
         if int(base_after.get("total", -1)) != 0:
             fails.append("越界时基线被写大")
+        # 10) 反证：CI 环境（CI/GITHUB_ACTIONS）一律禁止 --update-baseline，前置拦截且不写基线
+        json.dump({"total": 0, "per_file": {}}, open(baseline, "w", encoding="utf-8"))
+        r = run_script(["--update-baseline"], env_extra={"CI": "1"})
+        if r.returncode != 1 or "CI 环境禁止" not in r.stdout:
+            fails.append(f"CI 环境未拦截 --update-baseline exit={r.returncode}\n{r.stdout}")
+        base_after = json.load(open(baseline, encoding="utf-8"))
+        if int(base_after.get("total", -1)) != 0:
+            fails.append("CI 禁止路径下基线被写大")
 
     if fails:
         print("[annotation-gate-consistency-selftest] SELFTEST FAIL")
