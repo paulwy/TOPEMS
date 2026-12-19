@@ -225,7 +225,7 @@ export default function QmsAuditCompliancePage() {
         spacing={3}
       >
         <Grid size={{ xs: 12, md: 4 }}>
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
+          <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
             <Typography
               variant='subtitle1'
               sx={{ fontWeight: 600, mb: 2 }}
@@ -261,7 +261,7 @@ export default function QmsAuditCompliancePage() {
         </Grid>
 
         <Grid size={{ xs: 12, md: 8 }}>
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
+          <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
             <Typography
               variant='subtitle1'
               sx={{ fontWeight: 600, mb: 2 }}
@@ -308,7 +308,7 @@ export default function QmsAuditCompliancePage() {
         </Grid>
 
         <Grid size={{ xs: 12 }}>
-          <Paper sx={{ p: 3, borderRadius: 3 }}>
+          <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
             <Typography
               variant='subtitle1'
               sx={{ fontWeight: 600, mb: 2 }}

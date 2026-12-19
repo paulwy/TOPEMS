@@ -347,7 +347,7 @@ const MobileQualityPage: React.FC = () => {
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 minHeight: 44,
               },
             }}
@@ -389,7 +389,7 @@ const MobileQualityPage: React.FC = () => {
                         mx: 2,
                         my: 1,
                         p: 2,
-                        borderRadius: 2,
+                        borderRadius: 'var(--radius-md, 8px)',
                         border: 1,
                         borderColor: 'divider',
                       }}
@@ -558,7 +558,7 @@ const MobileQualityPage: React.FC = () => {
                         mx: 2,
                         my: 1,
                         p: 2,
-                        borderRadius: 2,
+                        borderRadius: 'var(--radius-md, 8px)',
                         border: 1,
                         borderColor: 'divider',
                       }}
@@ -689,8 +689,8 @@ const MobileQualityPage: React.FC = () => {
                 elevation={0}
                 sx={{
                   p: 1.5,
-                  borderRadius: 1.5,
-                  bgcolor: 'grey.50',
+                  borderRadius: 'var(--radius-md, 8px)',
+                  bgcolor: 'var(--surface-2)',
                 }}
               >
                 <Typography

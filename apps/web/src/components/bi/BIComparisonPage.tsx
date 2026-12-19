@@ -277,7 +277,7 @@ const BIComparisonPage = () => {
       <Box
         sx={{
           minHeight: '100vh',
-          bgcolor: 'grey.50',
+          bgcolor: 'var(--surface-2)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -503,19 +503,19 @@ const BIComparisonPage = () => {
               <Table>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.100' }}>
+                    <TableCell sx={{ fontWeight: 600, bgcolor: 'var(--surface-2)' }}>
                       {i18n.t('bi.bi_comparison_page.k8')}
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.100' }}>
+                    <TableCell sx={{ fontWeight: 600, bgcolor: 'var(--surface-2)' }}>
                       {i18n.t('bi.bi_comparison_page.a_9')}
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.100' }}>
+                    <TableCell sx={{ fontWeight: 600, bgcolor: 'var(--surface-2)' }}>
                       {i18n.t('bi.bi_comparison_page.b_10')}
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.100' }}>
+                    <TableCell sx={{ fontWeight: 600, bgcolor: 'var(--surface-2)' }}>
                       {i18n.t('bi.bi_comparison_page.k11')}
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 600, bgcolor: 'grey.100' }}>
+                    <TableCell sx={{ fontWeight: 600, bgcolor: 'var(--surface-2)' }}>
                       {i18n.t('bi.bi_comparison_page.k12')}
                     </TableCell>
                   </TableRow>

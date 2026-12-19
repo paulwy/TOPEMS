@@ -445,7 +445,7 @@ const GeoDataPage: React.FC = () => {
                   m: 0,
                   p: 1.5,
                   bgcolor: 'action.hover',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   maxHeight: 260,
                   overflow: 'auto',
                   fontSize: 12,

@@ -247,7 +247,7 @@ const EquipmentDetailPage: React.FC = () => {
             gap: 2,
           }}
         >
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -258,7 +258,7 @@ const EquipmentDetailPage: React.FC = () => {
               {formatDate(equipment.created_at)}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -269,7 +269,7 @@ const EquipmentDetailPage: React.FC = () => {
               {formatDate(equipment.updated_at)}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'

@@ -631,7 +631,15 @@ const PluginManagementPage: React.FC = () => {
                   >
                     {i18n.t('pages.plugin_management_page.k24')}
                   </Typography>
-                  <Box sx={{ p: 2, mb: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                  <Box
+                    sx={{
+                      p: 2,
+                      mb: 2,
+                      border: 1,
+                      borderColor: 'divider',
+                      borderRadius: 'var(--radius-sm, 4px)',
+                    }}
+                  >
                     <Typography
                       variant='subtitle1'
                       sx={{ fontWeight: 600 }}
@@ -804,7 +812,12 @@ const PluginManagementPage: React.FC = () => {
                     return (
                       <ListItem
                         key={plugin.code}
-                        sx={{ border: 1, borderColor: 'divider', borderRadius: 1, mb: 1 }}
+                        sx={{
+                          border: 1,
+                          borderColor: 'divider',
+                          borderRadius: 'var(--radius-sm, 4px)',
+                          mb: 1,
+                        }}
                         secondaryAction={
                           isInstalled ? (
                             <Chip

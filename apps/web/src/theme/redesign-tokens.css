@@ -6,6 +6,9 @@
  * 注意：本文件与 redesign-global.css 配对使用；旧 generated-tokens.css 待废弃。
  */
 
+/* 表面色/渐变前景令牌统一在 semantic-surfaces.css 定义（入口已加载），避免两处各写一份。 */
+@import './semantic-surfaces.css';
+
 :root {
   /* ============================================================
      1. 核心色彩 — Industrial OS 深色优先
@@ -33,12 +36,6 @@
   --bg-primary: #09090b;
   --bg-secondary: #0e0e10;
   --bg-elevated: #111113;
-
-  /* 表面层 */
-  --surface-1: #111113;
-  --surface-2: #1a1a1d;
-  --surface-3: #232326;
-  --surface-4: #2c2c30;
 
   /* 文字 */
   --text-primary: #f4f4f5;
@@ -257,11 +254,6 @@
   --bg-secondary: #f4f4f5;
   --bg-elevated: #ffffff;
 
-  --surface-1: #ffffff;
-  --surface-2: #f4f4f5;
-  --surface-3: #e4e4e7;
-  --surface-4: #d4d4d8;
-
   --text-primary: #18181b;
   --text-secondary: #52525b;
   --text-tertiary: #71717a;
@@ -317,11 +309,6 @@
     --bg-primary: #fafafa;
     --bg-secondary: #f4f4f5;
     --bg-elevated: #ffffff;
-
-    --surface-1: #ffffff;
-    --surface-2: #f4f4f5;
-    --surface-3: #e4e4e7;
-    --surface-4: #d4d4d8;
 
     --text-primary: #18181b;
     --text-secondary: #52525b;
