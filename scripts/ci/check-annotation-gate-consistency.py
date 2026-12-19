@@ -15,11 +15,17 @@
 `module-write:<crate>`）。`perm` 为空表示该路由只经认证中间件或无鉴权。
 
 比对规则（逐条注解）：
-  注解 security 码集合 C（`security(())` / `security([])` → 空集，即公开）
+  注解 security 声明分三类：
+    - `scoped`     带细码（`security(("BearerAuth" = ["a","b"]))`）
+    - `anonymous`  `security(())` / `security([])`：完全匿名
+    - `jwt_only`   `security(("BearerAuth" = []))`：仅登录、无 scope 码
   真实门集合 P（CSV perm 列，按 method+full_path 取并集）
-  - C 空、P 空            → 一致（公开）
-  - C 非空、P 空          → MISMATCH：声明码但真实无权限门
-  - C 空、P 非空          → MISMATCH：声明公开但真实有门
+  - anonymous、P 空      → 一致（公开）
+  - jwt_only、P 空       → info `jwt_only_no_perm`（声明仅登录、无细码门；有无 JWT
+                           认证层尚不在 perm 列抽取范围，待 route-graph auth 列识别）
+  - C 非空、P 空        → MISMATCH：声明码但真实无权限门
+  - anonymous、P 非空    → MISMATCH：声明公开但真实有门
+  - jwt_only、P 非空    → info `jwt_only_with_gate`（声明仅登录，真实有门）
   - 都非空                → C 中任一码 c 满足其一即通过：
       c ∈ P；或 P 含 `module:<m>` / `module-write:<m>` 且 c 以 `<m>:` 开头；
       或 P 含 `admin-only`（该层表达「仅管理员」，与细码不可直接比较，记为 info）
@@ -68,7 +74,10 @@ DOMAIN = {
 
 AUTH_SCHEMES = {"BearerAuth", "ApiKeyAuth", "bearer", "oauth2"}
 # 注解比真实门更细（同族）或公开但仅有模块粗门：既有债，先计 info 不阻塞
-SOFT_KINDS = {"gate_loose", "public_with_module_gate", "handler_gate", "admin_only_annotation"}
+SOFT_KINDS = {
+    "gate_loose", "public_with_module_gate", "handler_gate", "admin_only_annotation",
+    "jwt_only_no_perm", "jwt_only_with_gate",
+}
 METHOD_RE = re.compile(r"[(\s](get|post|put|delete|patch|head|options|trace)\s*[,)]")
 PATH_RE = re.compile(r'path\s*=\s*"([^"]+)"')
 FN_RE = re.compile(r"\bfn\s+([A-Za-z0-9_]+)")
@@ -138,17 +147,22 @@ def mask_comments(src: str) -> str:
     return "".join(out)
 
 
-def security_codes(block: str) -> tuple[list[str], bool]:
+def security_codes(block: str) -> tuple[list[str], bool, str]:
     """从 utoipa 块里抽 security 声明。
 
-    返回 (权限码集合, 是否声明了 security)。
-    `security(())` / `security([])` → ([], True)：公开（无鉴权）。
-    `security(("BearerAuth" = ["a","b"]))` → (["a","b"], True)。
-    没有 security 属性 → ([], False)，不参与比对。
+    返回 (权限码集合, 是否声明了 security, 声明类型)。声明类型：
+      - `none`      没有 security 属性，不参与比对；
+      - `anonymous` `security(())` / `security([])`：完全匿名（无鉴权声明）；
+      - `jwt_only`  `security(("BearerAuth" = []))`：声明仅登录、无 scope 码；
+      - `scoped`    `security(("BearerAuth" = ["a","b"]))`：声明细码。
+
+    `anonymous` 与 `jwt_only` 的 codes 都为空，但语义不同：前者宣称公开，后者宣称
+    需要登录。旧实现把两者都返回空集并判「一致公开」，会把「声称登录、实际装配层
+    无认证」的路由静默放进公开声明统计（评审阻断 3）。
     """
     m = re.search(r"security\s*\(", block)
     if not m:
-        return [], False
+        return [], False, "none"
     i, depth = m.end() - 1, 0
     while i < len(block):
         if block[i] == "(":
@@ -159,8 +173,14 @@ def security_codes(block: str) -> tuple[list[str], bool]:
                 break
         i += 1
     inner = block[m.end() : i]
-    codes = [s for s in STR_RE.findall(inner) if s not in AUTH_SCHEMES]
-    return codes, True
+    literals = STR_RE.findall(inner)
+    schemes = [s for s in literals if s in AUTH_SCHEMES]
+    codes = [s for s in literals if s not in AUTH_SCHEMES]
+    if codes:
+        return codes, True, "scoped"
+    if schemes:
+        return [], True, "jwt_only"
+    return [], True, "anonymous"
 
 
 def parse_annotations(root: str):
@@ -171,6 +191,10 @@ def parse_annotations(root: str):
                 continue
             fp = os.path.join(dirpath, fn)
             src = open(fp, encoding="utf-8").read()
+            # 预筛：绝大多数 .rs 不含 utoipa 注解，先做一次便宜的字符串包含判断，
+            # 跳过逐字符注释/字符串状态机（评审建议 3）；粗筛命中后再 mask 精扫，不漏。
+            if "#[utoipa::path(" not in src:
+                continue
             msk = mask_comments(src)
             for m in re.finditer(r"#\[utoipa::path\(", msk):
                 i, depth = m.end(), 1
@@ -186,7 +210,7 @@ def parse_annotations(root: str):
                     continue
                 mm = METHOD_RE.search(blk)
                 hm = FN_RE.search(msk[i : i + 400])
-                codes, has_sec = security_codes(blk)
+                codes, has_sec, sec_kind = security_codes(blk)
                 rel = os.path.relpath(fp, root)
                 crate = rel.split(os.sep)[1]
                 ann.append(
@@ -200,6 +224,7 @@ def parse_annotations(root: str):
                         "handler": hm.group(1) if hm else "?",
                         "codes": codes,
                         "has_security": has_sec,
+                        "security_kind": sec_kind,
                     }
                 )
     return ann
@@ -336,7 +361,7 @@ def handler_body_has_gate(rel_file: str, handler: str) -> bool:
     return False
 
 
-def judge(codes: list[str], real: set[str], crate: str):
+def judge(codes: list[str], real: set[str], crate: str, sec_kind: str = "anonymous"):
     """返回 None（一致）或 (类别, 说明)。
 
     类别：
@@ -345,13 +370,25 @@ def judge(codes: list[str], real: set[str], crate: str):
       code_mismatch            注解码与真实门不同族（硬错）
       gate_loose               注解比真实门更细、同族（既有债，info）
       public_with_module_gate  声明公开但仅有模块级粗门（info）
+      jwt_only_no_perm         声明仅登录（BearerAuth 空 scope），真实无细码门（info）
+      jwt_only_with_gate       声明仅登录，真实有码/模块门（info）
     """
     if not codes and not real:
+        if sec_kind == "jwt_only":
+            # 声明「需要登录」但 perm 为空：perm 列只记权限层，认证中间件（JWT 层）
+            # 尚不在 route-graph 抽取范围内，故先计 info 不置红；待 auth 列落地后，
+            # 「声称登录、实际无认证」应升级为硬错。不计入公开声明统计。
+            return ("jwt_only_no_perm",
+                    "声明仅登录（BearerAuth 空 scope），真实路由无细码门；有无 JWT 认证层待 auth 列识别")
         return None
     if codes and not real:
         return ("annotated_no_gate", "注解声明了码，但真实路由无权限门")
     if real and not codes:
         fine = {p for p in real if not p.startswith("module") and p != "admin-only"}
+        if sec_kind == "jwt_only":
+            if fine:
+                return ("jwt_only_with_gate", f"声明仅登录，真实门有具体码 {sorted(fine)}")
+            return ("jwt_only_with_gate", f"声明仅登录，真实仅有模块级门 {sorted(real)}")
         if fine:
             return ("public_with_gate", f"声明公开，但真实门有具体码 {sorted(fine)}")
         return ("public_with_module_gate", f"声明公开，仅有模块级门 {sorted(real)}")
@@ -412,6 +449,7 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
     counts = collections.Counter()
     hard, soft, skips = [], [], 0
     public_ann = 0
+    jwt_ann = 0
     for a in ann:
         a["norm"] = normalize(a["path"], a["domain"])
         rows = live.get((a["method"], a["norm"]))
@@ -422,9 +460,12 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
             counts["no_security"] += 1
             continue
         if not a["codes"]:
-            public_ann += 1
+            if a["security_kind"] == "jwt_only":
+                jwt_ann += 1
+            else:
+                public_ann += 1
         real = {p for r in rows for p in r.split(",") if p}
-        verdict = judge(a["codes"], real, a["crate"])
+        verdict = judge(a["codes"], real, a["crate"], a["security_kind"])
         if (
             verdict is not None
             and verdict[0] == "annotated_no_gate"
@@ -442,7 +483,7 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
 
     print(
         f"注解 {len(ann)} 条；匹配 live {len(ann) - skips}；无 security 属性 {counts['no_security']}；"
-        f"公开声明 {public_ann}；未匹配 live {skips}"
+        f"公开声明 {public_ann}；仅登录声明 {jwt_ann}；未匹配 live {skips}"
     )
     print(f"  一致 {counts['ok']}；硬错 {len(hard)}；宽松（既有债）{len(soft)}")
     if hard:
@@ -456,7 +497,8 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
         print(
             f"  [INFO] gate_loose {counts['gate_loose']} / public_with_module_gate "
             f"{counts['public_with_module_gate']} / handler_gate {counts['handler_gate']} "
-            f"/ admin_only_annotation {counts['admin_only_annotation']}"
+            f"/ admin_only_annotation {counts['admin_only_annotation']} / jwt_only_no_perm "
+            f"{counts['jwt_only_no_perm']} / jwt_only_with_gate {counts['jwt_only_with_gate']}"
             "（不阻塞；单独计数供后续收紧）"
         )
 
@@ -471,9 +513,14 @@ def run(csv_path, baseline_path, strict, update_baseline) -> int:
         print(f"    [可下调] {f}: {b} → {n}")
 
     if update_baseline:
-        if len(hard) > base_total:
-            print(f"[Gate AG] FAIL: --update-baseline 拒绝：当前硬错 {len(hard)} 超出基线 total "
-                  f"{base_total}，棘轮只允许下降；不得写大基线。")
+        if len(hard) > base_total or over:
+            print(f"[Gate AG] FAIL: --update-baseline 拒绝：棘轮只允许下降。")
+            if len(hard) > base_total:
+                print(f"  当前硬错 {len(hard)} 超出基线 total {base_total}，不得写大基线。")
+            # 逐文件比对：防止「A 文件修掉 3 条、B 文件新增 3 条」总量持平却漏棘轮
+            # （评审建议 4）。任一文件当前数超过基线即拒绝写盘。
+            for f, (n, b) in sorted(over.items()):
+                print(f"  文件超基线：{f}：{b} → {n}")
             return 1
         data = {
             "_comment": "注解 security 码 vs 路由真实权限门（route-graph perm），按文件计数的存量棘轮；"
@@ -625,6 +672,28 @@ def selftest() -> int:
         base_after = json.load(open(baseline, encoding="utf-8"))
         if int(base_after.get("total", -1)) != 0:
             fails.append("CI 禁止路径下基线被写大")
+
+        # 11) 仅登录声明（BearerAuth=[]）+ 无细码门 → info jwt_only_no_perm，
+        #     不计入公开声明（评审阻断 3：旧实现把「声称登录、实际无门」并进公开一致）。
+        write('"BearerAuth" = []', "get", "/demo/ping", "ping")
+        r = run_script()
+        if r.returncode != 0 or "jwt_only_no_perm" not in r.stdout:
+            fails.append(f"仅登录无门未降级 info exit={r.returncode}\n{r.stdout}")
+        if "公开声明 0" not in r.stdout or "仅登录声明 1" not in r.stdout:
+            fails.append(f"仅登录声明被并入公开声明统计\n{r.stdout}")
+
+        # 12) 逐文件棘轮：total 持平但某文件新增，--update-baseline 仍须拒绝
+        #     （评审建议 4：防止 A 修 B 增总量抵消漏棘轮）。
+        write('"BearerAuth" = ["demo:write"]', "get", "/demo/orders", "list_orders")
+        json.dump(
+            {"total": 1, "per_file": {"svc/demo/src/routes.rs": 0}},
+            open(baseline, "w", encoding="utf-8"),
+        )
+        r = run_script(["--update-baseline"], clear_ci=True)
+        if r.returncode != 1 or "文件超基线" not in r.stdout:
+            fails.append(f"逐文件超基线未拒绝 exit={r.returncode}\n{r.stdout}")
+        if json.load(open(baseline, encoding="utf-8"))["per_file"]["svc/demo/src/routes.rs"] != 0:
+            fails.append("逐文件超基线时基线被写盘")
 
     if fails:
         print("[annotation-gate-consistency-selftest] SELFTEST FAIL")

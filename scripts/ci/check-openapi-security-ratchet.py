@@ -214,6 +214,13 @@ def check_ledger(root: str = ".") -> int:
 
     data, keys = loaded
     unregistered, per_module, section_hits = [], {}, {"jwt_only": 0, "blocked": 0}
+    blocked_entries = data.get("blocked", [])
+    blocked_by_key = {
+        (e.get("method"), e.get("path")): e for e in blocked_entries
+    }
+    # 空 scope（BearerAuth=[]）登记 blocked 的 member-check-pending 挂起：与匿名
+    # blocked 同样须在 WARN 打明细，否则只贡献一句计数，合并前没人看到这条授权缺口。
+    blocked_jwt_hits = []
     for h in hits:
         per_module[h["module"]] = per_module.get(h["module"], 0) + 1
         key = (h["method"], h["path"])
@@ -222,6 +229,8 @@ def check_ledger(root: str = ".") -> int:
             unregistered.append(h)
         else:
             section_hits[section] += 1
+            if section == "blocked":
+                blocked_jwt_hits.append((h, blocked_by_key.get(key)))
 
     # 完全匿名 `security(())`：
     #   public  = 制度上确认无需认证的公开端点；
@@ -229,14 +238,10 @@ def check_ledger(root: str = ".") -> int:
     #             （不得当作「合法匿名」长期放行）。
     public_hits = scan_public(root)
     public_entries = data.get("public", [])
-    blocked_entries = data.get("blocked", [])
     public_by_key = {
         (e.get("method"), e.get("path")): e for e in public_entries
     }
     public_keys = set(public_by_key)
-    blocked_anon = {
-        (e.get("method"), e.get("path")): e for e in blocked_entries
-    }
     public_unregistered = []
     public_missing_reason = []
     blocked_missing_action = []
@@ -250,7 +255,7 @@ def check_ledger(root: str = ".") -> int:
             if not str(pe.get("reason", "")).strip():
                 public_missing_reason.append(h)
             continue
-        be = blocked_anon.get(key)
+        be = blocked_by_key.get(key)
         if be is not None:
             if not str(be.get("required_action", "")).strip():
                 blocked_missing_action.append(h)
@@ -302,34 +307,48 @@ def check_ledger(root: str = ".") -> int:
     n_public = len(data.get("public", []))
     pu = {(h["method"], h["path"]) for h in public_hits}
     n_public_routes = len(pu & public_keys)
-    n_blocked_routes = len({(h["method"], h["path"]) for h, _ in blocked_anon_hits})
+    n_blocked_anon = len({(h["method"], h["path"]) for h, _ in blocked_anon_hits})
+    # 两类 blocked 挂起合并打明细：匿名缺认证（anonymous-pending-auth）与已认证缺归属
+    # 授权（member-check-pending）。后者只出现在空 scope BearerAuth= 注解里，旧实现
+    # 只计数不打印明细（评审阻断 2），合并前看不到这条授权缺口。
+    blocked_all = (
+        [("anonymous", h, be) for h, be in blocked_anon_hits]
+        + [("member-check", h, be) for h, be in blocked_jwt_hits]
+    )
     print(f"[Gate OA] PASS: 空 scope 命中 {len(hits)}（JWT-only {section_hits['jwt_only']} / "
           f"blocked {section_hits['blocked']}）；完全匿名 security(()) {len(public_hits)} 处"
-          f"（{len(pu)} 条路由：public {n_public_routes} / blocked 挂起 {n_blocked_routes}）；"
+          f"（{len(pu)} 条路由：public {n_public_routes} / blocked 匿名挂起 {n_blocked_anon}）；"
           f"未登记 0")
     print(f"  台账条目 jwt_only={n_jwt} blocked={n_blocked} public={n_public}")
     print(f"  明细：{detail}")
-    if blocked_anon_hits:
-        print(f"  [WARN] {len(blocked_anon_hits)} 处匿名端点处于 blocked 挂起（须完成 "
+    if blocked_all:
+        print(f"  [WARN] {len(blocked_all)} 处端点处于 blocked 挂起（须完成 "
               f"required_action 后迁移并删除条目）：")
-        for h, be in blocked_anon_hits:
-            action = str(be.get("required_action", "")).replace("\n", " ")
-            print(f"    {h['method'] or '?'} {h['path'] or '<unparsed>'} "
+        for tag, h, be in blocked_all:
+            action = str(be.get("required_action", "")).replace("\n", " ") if be else ""
+            cls = str(be.get("class", "")).strip() if be else ""
+            label = cls or tag
+            print(f"    [{label}] {h['method'] or '?'} {h['path'] or '<unparsed>'} "
                   f"{h['handler'] or ''} -> {action[:140]}")
 
     # 孤儿台账条目（已补码/路径漂移）：非阻塞提示，便于清理。
-    # blocked 可承载 security(()) 匿名挂起，故同时对照匿名命中集合。
+    # blocked 可承载 security(()) 匿名挂起，故同时对照匿名命中集合；public 条目对照
+    # 匿名命中集合，路径改名/补门后不再被引用的孤儿会一并提示（评审建议 5）。
     live_keys = {(h["method"], h["path"]) for h in hits}
     anon_keys = {(h["method"], h["path"]) for h in public_hits}
     orphans = []
-    for section in ("jwt_only", "blocked"):
+    for section in ("jwt_only", "blocked", "public"):
         for e in data.get(section, []):
             key = (e.get("method"), e.get("path"))
-            if key in live_keys or (section == "blocked" and key in anon_keys):
+            if section == "jwt_only" and key in live_keys:
+                continue
+            if section == "blocked" and (key in live_keys or key in anon_keys):
+                continue
+            if section == "public" and key in anon_keys:
                 continue
             orphans.append(f"{section}:{e.get('method')} {e.get('path')}")
     if orphans:
-        print(f"  [warn] {len(orphans)} 条台账在当前源码无空 scope 命中（可能已补码或路径变更），可清理：")
+        print(f"  [warn] {len(orphans)} 条台账在当前源码无对应命中（可能已补码/路径变更/改类），可清理：")
         for o in orphans[:20]:
             print(f"    - {o}")
     return 0
@@ -535,6 +554,23 @@ def selftest_ledger() -> bool:
         if r.returncode != 0:
             print("[openapi-security-ratchet-selftest] FAIL: public 补齐 reason 后未放行\n",
                   r.stdout)
+            return False
+
+        # 空 scope BearerAuth=[] 登记 blocked（member-check-pending）：必须进 WARN 明细，
+        # 不能只贡献一句 blocked 计数（评审阻断 2）。
+        with open(src, "a") as fh:
+            fh.write('#[utoipa::path(get, security(("BearerAuth" = [])), path = "/jwtblock")]\n'
+                     "async fn jwtblock_h() {}\n")
+        data["blocked"] = [{
+            "method": "GET", "path": "/jwtblock", "handler": "jwtblock_h", "module": "demo",
+            "source": "x", "class": "member-check-pending",
+            "required_action": "补房间成员归属校验后迁移 jwt_only",
+        }]
+        json.dump(data, open(led, "w"))
+        r = run()
+        if r.returncode != 0 or "/jwtblock" not in r.stdout or "member-check-pending" not in r.stdout:
+            print("[openapi-security-ratchet-selftest] FAIL: 空 scope blocked 未进 WARN 明细\n",
+                  r.stdout, r.stderr)
             return False
     print("[openapi-security-ratchet-selftest] PASS（台账模式：登记放行/注释排除/未登记置红/"
           "blocked 挂起/多行匿名块级扫描/public reason 强校验）")

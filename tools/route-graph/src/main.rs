@@ -224,6 +224,25 @@ fn lit_str(e: &Expr) -> Option<String> {
     None
 }
 
+/// 权限码形态校验：`module:action` 或 `module:sub:action`，各段由小写字母/数字/下划线/
+/// 连字符组成，至少两段。拒绝 `http://x` 这类 URL 或其他含冒号字面量被误记成码
+/// （评审建议 7：旧实现只判「字符串含冒号」）。
+fn looks_perm_code(v: &str) -> bool {
+    if v == "admin-only" {
+        return true;
+    }
+    let segs: Vec<&str> = v.split(':').collect();
+    if segs.len() < 2 {
+        return false;
+    }
+    segs.iter().all(|seg| {
+        !seg.is_empty()
+            && seg
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+    })
+}
+
 // ─── 常量路由表展开（审计用，默认关闭） ──────────────────────────────────
 // 大量 stub 路由写成 `for p in NOTIF_STUB_GET { r = r.route(p, get(..)) }`，
 // 路径来自 `const NOTIF_STUB_GET: &[&str] = &[...]`。默认行为不展开（保持历史输出稳定，
@@ -456,10 +475,11 @@ fn perm_marks(e: &Expr, out: &mut Vec<String>) {
                 "require_mobile_write" => out.push("module-write:mobile".into()),
                 "admin_only" | "require_admin" => out.push("admin-only".into()),
                 "guarded" => {
-                    // `guarded(&state, "bi:report:read", router)`：码是带冒号的字符串字面量
+                    // `guarded(&state, "bi:report:read", router)`：码是冒号分段的权限码，
+                    // 形态校验后再盖章，避免 URL 等含冒号字面量被误记成权限码。
                     for a in &c.args {
                         if let Some(v) = lit_str(a) {
-                            if v.contains(':') || v == "admin-only" {
+                            if looks_perm_code(&v) {
                                 out.push(v);
                             }
                         }
@@ -705,7 +725,7 @@ fn parse_ref(e: &Expr, env: &HashMap<String, Chain>) -> RefT {
         Expr::MethodCall(_) | Expr::Block(_) | Expr::Paren(_) | Expr::Reference(_) => {
             RefT::Inline(Box::new(parse_expr(e, env)))
         }
-        other => RefT::Unknown(format!("{}", quote_kind(other))),
+        other => RefT::Unknown(quote_kind(other).to_string()),
     }
 }
 
@@ -925,7 +945,7 @@ impl<'a> Walker<'a> {
     ) {
         for r in &chain.routes {
             let full = if (r.path == "/api" || r.path.starts_with("/api/"))
-                && !needs_prefix_join(&crate_name, &r.path)
+                && !needs_prefix_join(crate_name, &r.path)
             {
                 // 源码里直接写全路径（`/api/portal/graphql`、`/api/core/iam/...`）
                 r.path.clone()
@@ -1779,6 +1799,17 @@ mod non_contract_tests {
         );
         assert_eq!(non_contract_reason(&mods), None);
     }
+    #[test]
+    fn guarded_code_shape_rejects_url_and_accepts_code() {
+        assert!(looks_perm_code("bi:report:read"));
+        assert!(looks_perm_code("iam:user:read"));
+        assert!(looks_perm_code("admin-only"));
+        assert!(!looks_perm_code("http://example.com/x"));
+        assert!(!looks_perm_code("bi"));
+        assert!(!looks_perm_code("bi:"));
+        assert!(!looks_perm_code("BI:read"));
+    }
+
     #[test]
     fn router_layer_only_covers_routes_present_at_call_time() {
         // axum 语义：`Router::layer` 只作用于调用时已存在的 routes/children；
