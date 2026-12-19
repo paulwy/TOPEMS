@@ -980,28 +980,23 @@ jobs:
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 45
-    services:
-      postgres:
-        # baseline 快照含 vector 扩展；与 migration-test job 保持同一镜像。
-        image: pgvector/pgvector:pg18
-        env:
-          POSTGRES_DB: postgres
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - "5432"
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 18
+    # [2026-12-19] 75 -> 120：第 7 步是 10 次独立 cargo test（8 crate --lib + shared-auth 2 e2e），
+    # 每次 feature 统一结果不同导致公共依赖重编译（crm 一轮就 35 分钟）。实测 2834 断言全绿、
+    # 76 分钟仍卡在编译，按日志推算全量约 100-110 分钟。
+    timeout-minutes: 120
+    # 数据库改用 runner 宿主机上的 PostgreSQL 18（8 台机器统一 18.7 + pgvector，
+    # template1 也已装 vector，sqlx::test 复制模板库可用）：不再起 docker service 容器，
+    # 既不每次拉 pgvector 镜像，也不受 docker daemon 重启牵连。
     env:
       DB_TEST_PASSWORD: postgres
     steps:
-      - name: Resolve postgres DSN（宿主随机端口）
+      - name: Resolve postgres DSN（宿主 PG18，固定 5432）
         run: |
-          echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
+          # 每次 run/attempt 用独立库名：固定库名会被上一次被中断的尝试污染
+          # （半套 schema → "type diff_reason already exists"），不同 run 落到同一台宿主时也会互相打串。
+          DB_TEST_NAME="topems_db_test_r${GITHUB_RUN_ID}a${GITHUB_RUN_ATTEMPT}"
+          echo "DB_TEST_NAME=$DB_TEST_NAME" >> "$GITHUB_ENV"
+          echo "TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -1025,9 +1020,8 @@ jobs:
           DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'rls_test_user') THEN CREATE ROLE rls_test_user NOLOGIN; END IF; END $$;
           GRANT rls_test_user TO topems_db_test;
           SQL
-          if ! psql "$TEST_DATABASE_URL" -tAc "SELECT 1 FROM pg_database WHERE datname='topems_db_test'" | grep -q 1; then
-            psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE topems_db_test OWNER topems_db_test"
-          fi
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $DB_TEST_NAME WITH (FORCE)"
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE DATABASE $DB_TEST_NAME OWNER topems_db_test"
       - name: Initialize shared test schema (baseline + forward + grants)
         # K24：直连共享库的用例（#[tokio::test] + PgPool）假定业务 schema、函数
         # （如 finance.bootstrap_defaults）与权限/菜单/币种等参考数据已存在；空库首条
@@ -1036,7 +1030,7 @@ jobs:
         # topems_db_test（保留 FORCE RLS 语义；测试经 Db::scope_system() 走系统通道）。
         run: |
           set -euo pipefail
-          ADMIN_DSN="postgres://postgres:${DB_TEST_PASSWORD}@localhost:${{ job.services.postgres.ports['5432'] }}/topems_db_test"
+          ADMIN_DSN="postgres://postgres:${DB_TEST_PASSWORD}@localhost:5432/${DB_TEST_NAME}"
           ANCHOR="$(python3 -c "import json; d=json.load(open('database/baseline/anchors.json')); print(max(a['anchor_version'] for a in d['anchors']))")"
           echo "baseline anchor=${ANCHOR}"
           SCHEMA="database/baseline/prod_schema_${ANCHOR}.sql.gz"
@@ -1122,22 +1116,34 @@ jobs:
       - name: Run db-tests crates
         run: |
           set -euo pipefail
-          RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:${{ job.services.postgres.ports['5432'] }}/topems_db_test"
-          for p in topems-shared-auth topems-crm topems-scm topems-wms topems-mes topems-erp topems-finance topems-unified-core; do
-            echo "== $p --lib"
-            TEST_DATABASE_URL="$RUNNER_DSN" \
-              cargo test -p "$p" --features db-tests --lib -- --test-threads=4
-            if [ "$p" = "topems-shared-auth" ]; then
-              # 共享认证的 RLS 端到端文件使用 sqlx::test 临时库，单独跑，仍以非超级用户连接。
-              for t in permission_backfill_e2e rls_middleware_e2e; do
-                echo "== $p --test $t"
-                TEST_DATABASE_URL="$RUNNER_DSN" \
-                  cargo test -p "$p" --features db-tests --test "$t" -- --test-threads=4
-              done
-            fi
-          done
+          RUNNER_DSN="postgres://topems_db_test:${DB_TEST_PASSWORD}@localhost:5432/${DB_TEST_NAME}"
+          export TEST_DATABASE_URL="$RUNNER_DSN"
+          # [2026-12-19] 一次调用覆盖 8 个 crate 的 --lib。原实现用 for 循环逐 crate 调 cargo test，
+          # 共 10 次；每次调用的 feature 统一结果不同，公共依赖被反复重编译（实测 topems-crm 一轮
+          # 单独占 35 分钟，整步 100 分钟仍跑不完 —— 测试本身每组不到 1 秒）。合并后依赖图只建一次。
+          cargo test \
+            -p topems-shared-auth \
+            -p topems-crm \
+            -p topems-scm \
+            -p topems-wms \
+            -p topems-mes \
+            -p topems-erp \
+            -p topems-finance \
+            -p topems-unified-core \
+            --features topems-shared-auth/db-tests,topems-crm/db-tests,topems-scm/db-tests,topems-wms/db-tests,topems-mes/db-tests,topems-erp/db-tests,topems-finance/db-tests,topems-unified-core/db-tests \
+            --lib -- --test-threads=4
+          # 共享认证的 RLS 端到端文件使用 sqlx::test 临时库，单独跑，仍以非超级用户连接。
+          cargo test -p topems-shared-auth \
+            --features topems-shared-auth/db-tests \
+            --test permission_backfill_e2e --test rls_middleware_e2e -- --test-threads=4
 
   # ──────────────────────────────────────────────────────────────────────────
+      - name: Drop per-run test database
+        # 一次性演练库：跑完就删。失败/取消路径也走 always()，否则 37 个 runner 会在同一台宿主上
+        # 一轮轮堆库，磁盘迟早被占满，且下次排查要先分辨哪些是残留。
+        if: always()
+        run: |
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=0 -c "DROP DATABASE IF EXISTS $DB_TEST_NAME WITH (FORCE)" || true
   # runtime-sql-contract-gate：运行时查询风格 crate 在线契约门禁（--all 全 29 crate）
   # 流程：postgres 起库 → scripts/ci/init-test-db.sh 回放基线 + 前向迁移到迁移链头
   #       → 对每 crate 提取的运行时 SQL 逐个 PREPARE → 断言 0 HARD
