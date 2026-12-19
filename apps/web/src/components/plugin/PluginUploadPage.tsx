@@ -1,18 +1,7 @@
 import { designTokens } from '@topems/tokens';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Upload,
-  Package,
-  FileText,
-  Tag,
-  DollarSign,
-  Image,
-  Send,
-  CheckCircle,
-  Loader2,
-  Info,
-} from 'lucide-react';
+import { Package, FileText, Tag, DollarSign, Send, CheckCircle, Loader2, Info } from 'lucide-react';
 import {
   Box,
   Typography,
@@ -29,7 +18,16 @@ import {
 } from '@mui/material';
 import { WizardPageTemplate, type WizardStep } from '@/components/templates';
 import { useNotificationStore } from '@/store';
+import { extractErrorMessage } from '@/utils/errors';
 import { pluginApi } from '@/api/plugin/plugin';
+import {
+  STEP0_FIELDS,
+  STEP1_FIELDS,
+  buildUploadPluginPayload,
+  emptyPluginUploadForm,
+  type PluginUploadField,
+  type PluginUploadForm,
+} from './pluginUploadForm';
 
 const PluginUploadPage: React.FC = () => {
   const { t } = useTranslation();
@@ -38,26 +36,15 @@ const PluginUploadPage: React.FC = () => {
   const [activeStep, setActiveStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [formData, setFormData] = useState({
-    name: '',
-    code: '',
-    version: '1.0.0',
-    description: '',
-    category: 'finance',
-    pluginType: 'business',
-    price: '0',
-    isFree: true,
-    tags: '',
-    author: '',
-    website: '',
-    license: 'MIT',
-    minAppVersion: '2.0.0',
-    releaseNotes: '',
-  });
+  const [formData, setFormData] = useState<PluginUploadForm>(emptyPluginUploadForm);
+  /** 提交失败的后端原文：留在页面上，不前进到「成功」步 */
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  /** 最近一次真实创建出来的插件 code（成功页展示，明确是草稿） */
+  const [createdCode, setCreatedCode] = useState<string | null>(null);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const handleChange = (field: string, value: string | boolean) => {
+  const handleChange = (field: keyof PluginUploadForm, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors((prev) => {
@@ -69,27 +56,18 @@ const PluginUploadPage: React.FC = () => {
   };
 
   const validateStep = (step: number): boolean => {
-    const newErrors: Record<string, string> = {};
-
-    if (step === 0) {
-      if (!formData.name.trim()) newErrors.name = t('plugin.upload_page.validation.name_required');
-      if (!formData.code.trim()) newErrors.code = t('plugin.upload_page.validation.code_required');
-      else if (!/^[a-z][a-z0-9-]*$/.test(formData.code))
-        newErrors.code = t('plugin.upload_page.validation.code_format');
-      if (!formData.version.trim())
-        newErrors.version = t('plugin.upload_page.validation.version_required');
-      if (!formData.description.trim())
-        newErrors.description = t('plugin.upload_page.validation.description_required');
-      if (!formData.category)
-        newErrors.category = t('plugin.upload_page.validation.category_required');
+    const built = buildUploadPluginPayload(formData);
+    if (built.ok) {
+      setErrors({});
+      return true;
     }
-
-    if (step === 1 && !formData.author.trim()) {
-      newErrors.author = t('plugin.upload_page.validation.author_required');
+    const scope: PluginUploadField[] = step === 0 ? STEP0_FIELDS : step === 1 ? STEP1_FIELDS : [];
+    const next: Record<string, string> = {};
+    for (const issue of built.issues) {
+      if (scope.includes(issue.field)) next[issue.field] = t(issue.key);
     }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    setErrors(next);
+    return Object.keys(next).length === 0;
   };
 
   const handleNext = () => {
@@ -102,53 +80,57 @@ const PluginUploadPage: React.FC = () => {
     setActiveStep((prev) => prev - 1);
   };
 
+  /**
+   * 提交：真调 `POST /api/plugin/dev/plugins`（后端只插 `core.core_plugins`
+   * 元数据、`is_published=false`）。这里此前是 `setTimeout(2000)` 后直接跳成功页，
+   * 插件从未落库。失败时把后端原文留在页面上并停在第 2 步，不伪装成功。
+   */
   const handleSubmit = async () => {
-    if (!validateStep(activeStep)) return;
+    const built = buildUploadPluginPayload(formData);
+    if (!built.ok) {
+      const next: Record<string, string> = {};
+      for (const issue of built.issues) next[issue.field] = t(issue.key);
+      setErrors(next);
+      setActiveStep(
+        built.issues.some((issue) => STEP0_FIELDS.includes(issue.field))
+          ? 0
+          : STEP1_FIELDS.includes(built.issues[0].field)
+            ? 1
+            : 2
+      );
+      return;
+    }
 
     setIsSubmitting(true);
+    setSubmitError(null);
     try {
-      // 真实提交：POST /api/plugin/dev/plugins（upload_plugin），创建未发布的插件记录。
-      // 此前这里是 setTimeout(2000) 后直接弹成功，插件从未落库。
-      const priceCents = formData.isFree
-        ? 0
-        : Math.max(0, Math.round(Number(formData.price || '0') * 100) || 0);
-      const response = await pluginApi.uploadPlugin({
-        code: formData.code.trim(),
-        name: formData.name.trim(),
-        description: formData.description.trim() || undefined,
-        version: formData.version.trim(),
-        plugin_type: formData.pluginType,
-        is_free: formData.isFree,
-        price_cents: priceCents,
-        author_name: formData.author.trim() || undefined,
-        homepage_url: formData.website.trim() || undefined,
-        tags: formData.tags
-          .split(',')
-          .map((tag) => tag.trim())
-          .filter(Boolean),
-        category: formData.category,
-      });
+      const response = await pluginApi.uploadPlugin(
+        built.payload as unknown as Record<string, unknown>
+      );
       if (!response.success) {
         throw new Error(
           response.message || t('plugin.upload_page.notification.submit_failed_message')
         );
       }
+      setErrors({});
+      setCreatedCode(built.payload.code);
       addNotification({
         title: t('plugin.upload_page.notification.submit_success_title'),
         message: t('plugin.upload_page.notification.submit_success_message', {
-          name: formData.name,
+          name: built.payload.name,
         }),
         type: 'success',
       });
       setActiveStep(3);
-    } catch (error: unknown) {
+    } catch (err) {
+      const message = extractErrorMessage(
+        err,
+        t('plugin.upload_page.notification.submit_failed_message')
+      );
+      setSubmitError(message);
       addNotification({
         title: t('plugin.upload_page.notification.submit_failed_title'),
-        // 后端会给出具体原因（编码重复、租户缺失等），优先透出。
-        message:
-          error instanceof Error && error.message
-            ? error.message
-            : t('plugin.upload_page.notification.submit_failed_message'),
+        message,
         type: 'error',
       });
     } finally {
@@ -377,24 +359,6 @@ const PluginUploadPage: React.FC = () => {
                   />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    fullWidth
-                    label={t('plugin.upload_page.form.license')}
-                    value={formData.license}
-                    onChange={(e) => handleChange('license', e.target.value)}
-                    helperText={t('plugin.upload_page.helper.license')}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <TextField
-                    fullWidth
-                    label={t('plugin.upload_page.form.min_app_version')}
-                    value={formData.minAppVersion}
-                    onChange={(e) => handleChange('minAppVersion', e.target.value)}
-                    helperText={t('plugin.upload_page.helper.min_app_version')}
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                     <FormControlLabel
                       control={
@@ -413,6 +377,8 @@ const PluginUploadPage: React.FC = () => {
                       type='number'
                       value={formData.price}
                       onChange={(e) => handleChange('price', e.target.value)}
+                      error={!!errors.price}
+                      helperText={errors.price}
                       sx={{ mt: 2 }}
                       slotProps={{
                         input: {
@@ -425,17 +391,6 @@ const PluginUploadPage: React.FC = () => {
                       }}
                     />
                   )}
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    label={t('plugin.upload_page.form.release_notes')}
-                    value={formData.releaseNotes}
-                    onChange={(e) => handleChange('releaseNotes', e.target.value)}
-                    helperText={t('plugin.upload_page.helper.release_notes')}
-                    multiline
-                    rows={4}
-                  />
                 </Grid>
               </Grid>
             </Box>
@@ -450,168 +405,89 @@ const PluginUploadPage: React.FC = () => {
                 {t('plugin.upload_page.section.upload_files')}
               </Typography>
 
-              <Grid
-                container
-                spacing={3}
+              {/* 这里此前是两张「点击/拖拽上传」外观的静态卡片：没有 input、
+                  没有 onChange、点了没反应，提交也只是 setTimeout 假成功。
+                  插件包与截图的文件、版本记录走版本发布流程（`POST /dev/plugins/{code}/versions`
+                  带 download_url / checksum / file_size），本页只创建元数据草稿。 */}
+              <Alert
+                severity='info'
+                icon={<Info sx={{ width: 18, height: 18 }} />}
+                sx={{ mb: 3 }}
               >
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <Card
-                    variant='outlined'
-                    sx={{
-                      borderStyle: 'dashed',
-                      borderWidth: 2,
-                      cursor: 'pointer',
-                      '&:hover': { borderColor: 'primary.main', bgcolor: 'primary.50' },
-                      transition: 'all 0.2s ease',
-                    }}
-                  >
-                    <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                      <Upload
-                        sx={{ width: 48, height: 48, color: 'grey.400', mx: 'auto', mb: 2 }}
-                      />
-                      <Typography sx={{ fontWeight: 'medium', mb: 1 }}>
-                        {t('plugin.upload_page.upload.package_title')}
-                      </Typography>
-                      <Typography
-                        variant='body2'
-                        color='textSecondary'
-                      >
-                        {t('plugin.upload_page.upload.package_hint')}
-                      </Typography>
-                      <Typography
-                        variant='caption'
-                        color='textSecondary'
-                        sx={{ mt: 1, display: 'block' }}
-                      >
-                        {t('plugin.upload_page.upload.package_max_size')}
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                  <Alert
-                    severity='info'
-                    sx={{ mt: 2 }}
-                    icon={<Info sx={{ width: 18, height: 18 }} />}
-                  >
-                    {t('plugin.upload_page.upload.package_alert')}
-                  </Alert>
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
-                  <Card
-                    variant='outlined'
-                    sx={{
-                      borderStyle: 'dashed',
-                      borderWidth: 2,
-                      cursor: 'pointer',
-                      '&:hover': { borderColor: 'primary.main', bgcolor: 'primary.50' },
-                      transition: 'all 0.2s ease',
-                    }}
-                  >
-                    <CardContent sx={{ textAlign: 'center', py: 6 }}>
-                      <Image sx={{ width: 48, height: 48, color: 'grey.400', mx: 'auto', mb: 2 }} />
-                      <Typography sx={{ fontWeight: 'medium', mb: 1 }}>
-                        {t('plugin.upload_page.upload.screenshot_title')}
-                      </Typography>
-                      <Typography
-                        variant='body2'
-                        color='textSecondary'
-                      >
-                        {t('plugin.upload_page.upload.screenshot_hint')}
-                      </Typography>
-                      <Typography
-                        variant='caption'
-                        color='textSecondary'
-                        sx={{ mt: 1, display: 'block' }}
-                      >
-                        {t('plugin.upload_page.upload.screenshot_format')}
-                      </Typography>
-                    </CardContent>
-                  </Card>
-                  <Alert
-                    severity='info'
-                    sx={{ mt: 2 }}
-                    icon={<Info sx={{ width: 18, height: 18 }} />}
-                  >
-                    {t('plugin.upload_page.upload.screenshot_alert')}
-                  </Alert>
-                </Grid>
-              </Grid>
+                {t('plugin.upload_page.upload.not_supported_here')}
+              </Alert>
 
-              <Box sx={{ mt: 4 }}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{ mb: 2, fontWeight: 'medium' }}
-                >
-                  {t('plugin.upload_page.section.preview')}
-                </Typography>
-                <Card variant='outlined'>
-                  <CardContent>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                      <Box
-                        sx={{
-                          width: 56,
-                          height: 56,
-                          borderRadius: 3,
-                          background: `linear-gradient(135deg, ${designTokens.colors.primary.light} 0%, ${designTokens.colors.primary.main} 100%)`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Package
-                          sx={{
-                            width: 28,
-                            height: 28,
-                            color: 'common.white',
-                          }}
-                        />
-                      </Box>
-                      <Box>
-                        <Typography
-                          variant='h6'
-                          sx={{ fontWeight: 'bold' }}
-                        >
-                          {formData.name || t('plugin.upload_page.preview.name_placeholder')}
-                        </Typography>
-                        <Typography
-                          variant='body2'
-                          color='textSecondary'
-                        >
-                          v{formData.version} ·{' '}
-                          {formData.author || t('plugin.upload_page.preview.author_placeholder')}
-                        </Typography>
-                      </Box>
-                      <Box sx={{ flexGrow: 1 }} />
-                      <Chip
-                        label={
-                          categories.find((c) => c.value === formData.category)?.label ||
-                          t('plugin.upload_page.preview.category_placeholder')
-                        }
-                        size='small'
-                      />
-                      {formData.isFree ? (
-                        <Chip
-                          label={t('plugin.common.free')}
-                          color='success'
-                          size='small'
-                        />
-                      ) : (
-                        <Chip
-                          label={`¥${formData.price}`}
-                          color='primary'
-                          size='small'
-                        />
-                      )}
-                    </Box>
-                    <Typography
-                      variant='body2'
-                      color='textSecondary'
+              <Typography
+                variant='subtitle2'
+                sx={{ mb: 2, fontWeight: 'medium' }}
+              >
+                {t('plugin.upload_page.section.preview')}
+              </Typography>
+              <Card variant='outlined'>
+                <CardContent>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                    <Box
+                      sx={{
+                        width: 56,
+                        height: 56,
+                        borderRadius: 3,
+                        background: `linear-gradient(135deg, ${designTokens.colors.primary.light} 0%, ${designTokens.colors.primary.main} 100%)`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
                     >
-                      {formData.description ||
-                        t('plugin.upload_page.preview.description_placeholder')}
-                    </Typography>
-                  </CardContent>
-                </Card>
-              </Box>
+                      <Package
+                        sx={{
+                          width: 28,
+                          height: 28,
+                          color: 'common.white',
+                        }}
+                      />
+                    </Box>
+                    <Box>
+                      <Typography
+                        variant='h6'
+                        sx={{ fontWeight: 'bold' }}
+                      >
+                        {formData.name || t('plugin.upload_page.preview.name_placeholder')}
+                      </Typography>
+                      <Typography
+                        variant='body2'
+                        color='textSecondary'
+                      >
+                        v{formData.version} ·{' '}
+                        {formData.author || t('plugin.upload_page.preview.author_placeholder')}
+                      </Typography>
+                    </Box>
+                    <Box sx={{ flexGrow: 1 }} />
+                    <Chip
+                      label={
+                        categories.find((c) => c.value === formData.category)?.label ||
+                        t('plugin.upload_page.preview.category_placeholder')
+                      }
+                      size='small'
+                    />
+                  </Box>
+                  <Typography
+                    variant='body2'
+                    color='textSecondary'
+                  >
+                    {formData.description ||
+                      t('plugin.upload_page.preview.description_placeholder')}
+                  </Typography>
+                </CardContent>
+              </Card>
+
+              {submitError && (
+                <Alert
+                  severity='error'
+                  sx={{ mt: 3 }}
+                  role='alert'
+                >
+                  {submitError}
+                </Alert>
+              )}
             </Box>
           )}
 
@@ -629,30 +505,27 @@ const PluginUploadPage: React.FC = () => {
               <Typography
                 variant='body1'
                 color='textSecondary'
-                sx={{ mb: 4 }}
+                sx={{ mb: 2 }}
               >
                 {t('plugin.upload_page.success.message', { name: formData.name })}
               </Typography>
+              {createdCode && (
+                <Typography
+                  variant='body2'
+                  color='textSecondary'
+                  sx={{ mb: 4, fontFamily: 'monospace' }}
+                >
+                  {t('plugin.upload_page.success.code', { code: createdCode })}
+                </Typography>
+              )}
               <Button
                 variant='contained'
                 onClick={() => {
                   setActiveStep(0);
-                  setFormData({
-                    name: '',
-                    code: '',
-                    version: '1.0.0',
-                    description: '',
-                    category: 'finance',
-                    pluginType: 'business',
-                    price: '0',
-                    isFree: true,
-                    tags: '',
-                    author: '',
-                    website: '',
-                    license: 'MIT',
-                    minAppVersion: '2.0.0',
-                    releaseNotes: '',
-                  });
+                  setErrors({});
+                  setSubmitError(null);
+                  setCreatedCode(null);
+                  setFormData(emptyPluginUploadForm());
                 }}
               >
                 {t('plugin.action.continue_publish')}
