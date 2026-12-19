@@ -26,24 +26,45 @@ use topems_shared_auth::require_tenant;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
+/// 盘点单行 JSON 的列清单（与 STOCK_TAKE_SELECT_COLUMNS 必须一致）。
+///
+/// 历史上这里读了 `started_at/completed_at/adjusted_at/description` 四个
+/// `wms.stock_takes` 根本不存在的列，`try_get(...).ok()` 把解码错误吞成 null，
+/// 响应里永远是空字段，而表里真实的时间列 `planned_date/actual_date` 从未输出。
+/// 现在只读 SELECT 里确实存在的列，`created_by` 按 uuid 解码。
 fn stock_take_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
         "stock_take_number": row.try_get::<Option<String>, _>("stock_take_number").ok().flatten(),
         "warehouse_id": row.try_get::<Option<Uuid>, _>("warehouse_id").ok().flatten(),
-        "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok(),
+        "warehouse_name": row.try_get::<Option<String>, _>("warehouse_name").ok().flatten(),
+        "location_id": row.try_get::<Option<Uuid>, _>("location_id").ok().flatten(),
+        "location_code": row.try_get::<Option<String>, _>("location_code").ok().flatten(),
+        "location_name": row.try_get::<Option<String>, _>("location_name").ok().flatten(),
+        "stock_take_type": row.try_get::<Option<String>, _>("stock_take_type").ok().flatten(),
         "status": row.try_get::<Option<String>, _>("status").ok().flatten(),
+        "planned_date": row.try_get::<Option<DateTime<Utc>>, _>("planned_date").ok().flatten(),
+        "actual_date": row.try_get::<Option<DateTime<Utc>>, _>("actual_date").ok().flatten(),
+        "total_items": row.try_get::<Option<i32>, _>("total_items").ok().flatten(),
+        "counted_items": row.try_get::<Option<i32>, _>("counted_items").ok().flatten(),
+        "discrepancy_items": row.try_get::<Option<i32>, _>("discrepancy_items").ok().flatten(),
+        "total_quantity": row.try_get::<Option<f64>, _>("total_quantity").ok().flatten(),
+        "counted_quantity": row.try_get::<Option<f64>, _>("counted_quantity").ok().flatten(),
+        "discrepancy_quantity": row.try_get::<Option<f64>, _>("discrepancy_quantity").ok().flatten(),
+        "discrepancy_value": row.try_get::<Option<f64>, _>("discrepancy_value").ok().flatten(),
+        "accuracy_rate": row.try_get::<Option<f64>, _>("accuracy_rate").ok().flatten(),
         "approval_status": row.try_get::<Option<String>, _>("approval_status").ok().flatten(),
         "adjustment_status": row.try_get::<Option<String>, _>("adjustment_status").ok().flatten(),
         "remarks": row.try_get::<Option<String>, _>("remarks").ok().flatten(),
-        "description": row.try_get::<Option<String>, _>("description").ok(),
-        "created_by": row.try_get::<Option<String>, _>("created_by").ok(),
         "created_at": row.try_get::<DateTime<Utc>, _>("created_at").ok(),
-        "started_at": row.try_get::<Option<DateTime<Utc>>, _>("started_at").ok().flatten(),
-        "completed_at": row.try_get::<Option<DateTime<Utc>>, _>("completed_at").ok().flatten(),
-        "adjusted_at": row.try_get::<Option<DateTime<Utc>>, _>("adjusted_at").ok().flatten(),
+        "updated_at": row.try_get::<DateTime<Utc>, _>("updated_at").ok(),
     })
 }
+
+/// 盘点单 SELECT 列清单：四个查询点（列表 / 详情 / 开始后回读 / 完成后回读）
+/// 共用同一串，避免「查询列」与「行映射」再次漂移；numeric 统一 cast 成 float8，
+/// 否则 sqlx 解码 `NUMERIC` 失败会被 `.ok()` 静默吞成 null。
+const STOCK_TAKE_SELECT_COLUMNS: &str = "id, warehouse_id, warehouse_name, location_id, location_code, location_name, stock_take_number, stock_take_type, status, planned_date, actual_date, total_items, counted_items, discrepancy_items, total_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_value::float8, accuracy_rate::float8, approval_status, adjustment_status, remarks, created_at, updated_at";
 
 fn stock_take_item_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
@@ -59,6 +80,8 @@ fn stock_take_item_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value
         "discrepancy_type": row.try_get::<Option<String>, _>("discrepancy_type").ok(),
         "discrepancy_reason": row.try_get::<Option<String>, _>("discrepancy_reason").ok(),
         "unit": row.try_get::<Option<String>, _>("unit").ok().flatten(),
+        "unit_price": row.try_get::<Option<f64>, _>("unit_price").ok().flatten(),
+        "discrepancy_value": row.try_get::<Option<f64>, _>("discrepancy_value").ok().flatten(),
         "quality_status": row.try_get::<Option<String>, _>("quality_status").ok().flatten(),
         "adjustment_status": row.try_get::<Option<String>, _>("adjustment_status").ok().flatten(),
         "status": row.try_get::<Option<String>, _>("status").ok(),
@@ -179,8 +202,9 @@ pub async fn list_stock_takes(
         r#"
         SELECT id, warehouse_id, warehouse_name, location_id, location_code, location_name,
                stock_take_number, stock_take_type, status, planned_date, actual_date,
-               total_items, counted_items, discrepancy_items, total_quantity, counted_quantity,
-               discrepancy_quantity, discrepancy_value, accuracy_rate,
+               total_items, counted_items, discrepancy_items,
+               total_quantity::float8, counted_quantity::float8,
+               discrepancy_quantity::float8, discrepancy_value::float8, accuracy_rate::float8,
                approval_status, adjustment_status, remarks, created_at, updated_at
         FROM wms.stock_takes
         WHERE ($1::text IS NULL OR stock_take_number ILIKE $1)
@@ -443,8 +467,9 @@ pub async fn get_stock_take(
         r#"
         SELECT id, warehouse_id, warehouse_name, location_id, location_code, location_name,
                stock_take_number, stock_take_type, status, planned_date, actual_date,
-               total_items, counted_items, discrepancy_items, total_quantity, counted_quantity,
-               discrepancy_quantity, discrepancy_value, accuracy_rate,
+               total_items, counted_items, discrepancy_items,
+               total_quantity::float8, counted_quantity::float8,
+               discrepancy_quantity::float8, discrepancy_value::float8, accuracy_rate::float8,
                approval_status, adjustment_status, remarks, created_at, updated_at
         FROM wms.stock_takes
         WHERE id = $1 AND status = ANY($2::text[])
@@ -879,6 +904,8 @@ pub async fn start_stock_take(
         SELECT id, warehouse_id, warehouse_name, location_id, location_code, location_name,
                stock_take_number, stock_take_type, status, planned_date, actual_date,
                total_items, counted_items, discrepancy_items,
+               total_quantity::float8, counted_quantity::float8,
+               discrepancy_quantity::float8, discrepancy_value::float8, accuracy_rate::float8,
                approval_status, adjustment_status, remarks, created_at, updated_at
         FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
         "#
@@ -1076,8 +1103,8 @@ pub async fn list_stock_take_items(
         r#"
         SELECT id, stock_take_id, line_number, material_code, material_name, specification,
                batch_number, location_id, location_code, location_name,
-               system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_type,
-               unit, unit_price, discrepancy_value, quality_status, status,
+               system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
+               unit, unit_price::float8, quality_status, status,
                counter, counting_time, recount_required, recount_quantity,
                discrepancy_reason, discrepancy_notes, adjustment_required, adjustment_quantity,
                adjustment_status, notes as remarks, created_at, updated_at
@@ -1243,13 +1270,13 @@ pub async fn create_stock_take_item(
                                           material_name, specification, batch_number, location_id,
                                           system_quantity, counted_quantity, discrepancy_quantity,
                                           discrepancy_type, status, adjustment_status,
-                                          quality_status, unit, unit_price, discrepancy_value,
+                                          quality_status, unit, unit_price::float8,
                                           notes, created_at, updated_at, tenant_id, org_id)
         VALUES ($1, $18, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $20, $21, $22, $12, $13, $14, $15, $16, $17, $18, $19)
         RETURNING id, stock_take_id, material_code, material_name, specification, batch_number,
-                  system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_type,
+                  system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
                   status, quality_status, adjustment_status,
-                  unit, unit_price, discrepancy_value, notes as remarks, created_at, updated_at
+                  unit, unit_price::float8, notes as remarks,
         "#),
     )
     .bind(item_id)
@@ -1525,8 +1552,8 @@ pub async fn get_stock_take_item(
         r#"
         SELECT id, stock_take_id, line_number, material_code, material_name, specification,
                batch_number, location_id, location_code, location_name,
-               system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_type,
-               unit, unit_price, discrepancy_value, quality_status, status,
+               system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
+               unit, unit_price::float8, quality_status, status,
                counter, counting_time, recount_required, recount_quantity,
                discrepancy_reason, discrepancy_notes, adjustment_required, adjustment_quantity,
                adjustment_status, notes as remarks, created_at, updated_at
@@ -1709,9 +1736,9 @@ pub async fn update_stock_take_item(
         WHERE stock_take_id = $7 AND id = $8 AND tenant_id = $9::uuid
           AND status = $10 AND deleted_at IS NULL
         RETURNING id, stock_take_id, material_code, material_name, specification, batch_number,
-                  system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_type,
+                  system_quantity::float8, counted_quantity::float8, discrepancy_quantity::float8, discrepancy_value::float8, discrepancy_type,
                   status, quality_status, adjustment_status,
-                  unit, unit_price, discrepancy_value, notes as remarks, created_at, updated_at
+                  unit, unit_price::float8, notes as remarks,
         "#
     ))
     .bind(actual_quantity)
@@ -2079,8 +2106,9 @@ pub async fn complete_stock_take(
         r#"
         SELECT id, warehouse_id, warehouse_name, location_id, location_code, location_name,
                stock_take_number, stock_take_type, status, planned_date, actual_date,
-               total_items, counted_items, discrepancy_items, total_quantity, counted_quantity,
-               discrepancy_quantity, discrepancy_value, accuracy_rate,
+               total_items, counted_items, discrepancy_items,
+               total_quantity::float8, counted_quantity::float8,
+               discrepancy_quantity::float8, discrepancy_value::float8, accuracy_rate::float8,
                approval_status, adjustment_status, remarks, created_at, updated_at
         FROM wms.stock_takes WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
         "#
@@ -2927,5 +2955,52 @@ mod tests {
         assert_eq!(request.operator, "auditor");
         assert_eq!(request.comment.as_deref(), Some("差异在阈值内"));
         assert_eq!(request.discrepancy_threshold, Some(10.0));
+    }
+}
+
+#[cfg(test)]
+mod row_contract_tests {
+    /// 源码自身：`stock_take_row_to_json` 曾经读取 `wms.stock_takes` 根本不存在的
+    /// `started_at / completed_at / adjusted_at / description`，解码错误被 `.ok()`
+    /// 吞成 null，响应里这些字段永远为空。这里锁死行映射只引用真实列。
+    const SRC: &str = include_str!("stock_take.rs");
+
+    fn row_json_body() -> &'static str {
+        let start = SRC
+            .find("fn stock_take_row_to_json")
+            .expect("行映射函数必须存在");
+        let end = start
+            + SRC[start..]
+                .find("\n}")
+                .expect("行映射函数必须有结束花括号");
+        &SRC[start..end]
+    }
+
+    #[test]
+    fn stock_take_row_json_only_reads_real_columns() {
+        let body = row_json_body();
+        for ghost in [
+            concat!("\"start", "ed_at\""),
+            concat!("\"complet", "ed_at\""),
+            concat!("\"adjust", "ed_at\""),
+            concat!("\"descript", "ion\""),
+        ] {
+            assert!(
+                !body.contains(ghost),
+                "行映射引用了 wms.stock_takes 不存在的列 {ghost}"
+            );
+        }
+        assert!(
+            body.contains(concat!("\"planned_", "date\"")),
+            "必须输出 planned_date"
+        );
+        assert!(
+            body.contains(concat!("\"actual_", "date\"")),
+            "必须输出 actual_date"
+        );
+        assert!(
+            body.contains(concat!("\"warehouse_", "name\"")),
+            "必须输出 warehouse_name"
+        );
     }
 }

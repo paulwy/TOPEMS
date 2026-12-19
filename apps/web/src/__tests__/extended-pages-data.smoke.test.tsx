@@ -161,7 +161,12 @@ vi.mock('@/api/qms/audit', () => ({
   auditApi: {
     listAuditPlans: vi.fn().mockResolvedValue({
       success: true,
-      data: { plans: samples.audit, total: samples.audit.length, page: 1, page_size: samples.audit.length },
+      data: {
+        plans: samples.audit,
+        total: samples.audit.length,
+        page: 1,
+        page_size: samples.audit.length,
+      },
       message: 'ok',
     }),
     createAuditPlan: vi.fn(),
