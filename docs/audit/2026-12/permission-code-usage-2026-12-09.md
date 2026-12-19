@@ -241,15 +241,17 @@ AST 追不到「router 作为参数传进 build_application」的流动，由门
 硬错 1148：`code_mismatch` 730、`annotated_no_gate` 407、`public_with_gate` 11。
 宽松 77：`gate_loose` 69、`public_with_module_gate` 8。
 
-存量按文件计数冻结在 `docs/api/annotation-gate-baseline.json`（total 1148，只降不升）。
-1148 不是笔误，是「注解命名体系与真实门两层脱节」的总量（finance 组级码覆盖写端点、
+存量按文件计数冻结在 `docs/api/annotation-gate-baseline.json`（首轮 1148，收口后基线降至
+1012，只降不升）。1148 是首轮 main `da3a87f109` 的历史读数，不是当前基线；它反映
+「注解命名体系与真实门两层脱节」的总量（finance 组级码覆盖写端点、
 analytics 子域未挂 guarded、Communication 个人路由声明码但只认证等），后续按模块分批清，
 每批只下调基线。
 
 ### `security(())` 不再能绕棘轮
 
 原棘轮只认 `security(("BearerAuth" = []))`，`(())`（完全匿名）不计数。现在单列
-`public` 类按 method+path 台账化，未登记即 FAIL。首轮登记 13 条
+`public` 类按 method+path 台账化，未登记即 FAIL。首轮登记 13 条（现 11 条：2 条
+dashboard 财务端点运行时无认证门，转 `blocked` 挂起）
 （`config/openapi-security-exemptions.json` `public` 段：服务根页、插件探活、就绪探针、
 SSE 连接、canary 配置下发、IAM login/register），并收敛了 `finance/src/main.rs::home`
 同时写 `(BearerAuth = [])` 与 `(())` 的双声明。
@@ -579,4 +581,42 @@ run 终态后按 job 定向 rerun 上述 6 个环境 cancel；两个 main 债不
   perm 取不到的假阳性边界，补 selftest 用例或 README；④ public 新增条目显式标记
   `/security-review`；⑤ blocked 条目加 owner + expiry；⑥ handler 体门识别字符串抹空配平；
   ⑦ im_location 补 `require_room_access` 成员校验（A 路径）。
+
+## 2026-12-19 第六轮评审收口（hbtykj 10:52，3 阻断 + 7 建议）
+
+### 已随本 PR 落地
+
+- **阻断 2（空 scope blocked 不进 WARN）**：OA 脚本原仅匿名 `security(())` 的 blocked 收集
+  明细，`BearerAuth=[]` 的 member-check-pending 只贡献一句计数。现两类 blocked 合并打 WARN
+  明细，按 class 标注（`anonymous-pending-auth` / `member-check-pending`）；selftest 补反证。
+- **阻断 3（公开/仅登录失明）**：AG `security_codes` 拆出声明类型 `anonymous` / `jwt_only` /
+  `scoped`；公开声明只数 anonymous，jwt_only 单列计数；jwt_only + 无细码门降级 info
+  `jwt_only_no_perm`，有门归 `jwt_only_with_gate`，不再并入公开一致。待 route-graph 补
+  auth 列识别认证中间件后，「声称登录、实际无认证」升级硬错。
+- **建议 2**：im_location docstring 台账类订正 `jwt_only` → `blocked`（`member-check-pending`）。
+- **建议 3**：`parse_annotations` 先字符串预筛 `#[utoipa::path(`，再跑逐字符 mask 状态机，
+  跳过无注解文件。
+- **建议 4**：`--update-baseline` 除 total 外逐文件比对 per_file，任一文件超基线拒绝写盘，
+  防 A 修 B 增总量抵消；selftest 补反证。
+- **建议 5**：OA 孤儿检查补 public 段（对照匿名命中集合）。
+- **建议 6**：register 台账 reason 写实 `REGISTER_ENABLED` 开关现状（默认 false，未开 403；
+  开放账号 pending 待管理员激活）。
+- **建议 7**：route-graph `guarded` 码按形态校验（冒号分段，各段小写/数字/`_`/`-`），拒绝
+  URL 等含冒号字面量误记；补单测。
+- **口径订正**：基线 `updated_at` → 2026-12-19；文档 1148 标注为首轮历史读数（现基线 1012）；
+  public 首轮 13 条标注现 11 条。
+
+### 待 owner 拍板（未动）
+
+- **阻断 1（blocked 无到期/转红）**：3 条 blocked 只要写了 `required_action` 即长期 PASS。
+  择一：(a) blocked 条目加必填 `expires`，超期 FAIL；(b) `--strict` 下把 blocked 计入失败
+  集合。与上节财务两高危端点处置同源，不擅自动基线。
+
+### follow-up（不随本 PR）
+
+- route-graph 新增 `auth` 列：识别 `tenant_middleware` / `auth_middleware` /
+  `from_fn(auth…)` 认证层，AG 用 anonymous / jwt_only 声明分别与 auth 比对；现 perm 列只记
+  权限层，认证层盲区待补。
+- 其余 follow-up 沿用上节 ①–⑦。
+
 

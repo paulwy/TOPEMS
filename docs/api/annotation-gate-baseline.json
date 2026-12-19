@@ -1,7 +1,7 @@
 {
   "_comment": "注解 security 码 vs 路由真实权限门（route-graph perm），按文件计数的存量棘轮；只允许下降：修掉一条即下调该文件计数并手写 updated_at。",
   "authority": "db",
-  "updated_at": "2026-12-13",
+  "updated_at": "2026-12-19",
   "total": 1012,
   "per_file": {
     "svc/ai/src/handlers/ai_handlers.rs": 7,

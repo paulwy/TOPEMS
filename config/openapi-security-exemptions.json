@@ -676,7 +676,7 @@
       "module": "unified-core",
       "source": "svc/unified-core/src/modules/iam/auth.rs:629",
       "class": "public-endpoint",
-      "reason": "认证生命周期入口（注册），制度上匿名可达；若生产关闭自助注册，应由部署/配置层禁用该路由。"
+      "reason": "认证生命周期入口（注册）。路由匿名可达，但自助注册由环境变量 REGISTER_ENABLED 控制：默认 false（关闭），未开放时返回 403「自助注册未开放」；开放时账号落 status=pending，须管理员激活并分配角色/租户后方可登录。开放与否由部署层 REGISTER_ENABLED 开关控制，不在路由层鉴权。"
     }
   ]
 }
