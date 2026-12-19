@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-13",
+  "updated": "2026-12-19",
   "policy": "security((\"BearerAuth\" = [])) 表示该端点需要 Bearer 认证但不要求 OAuth scope（JWT-only），并非匿名访问。本台账对存量空 scope 做端点级治理：棘轮 scripts/ci/check-openapi-security-ratchet.py 对每个真实 #[utoipa::path] 命中，按 method+path 匹配 jwt_only/blocked；未登记即 FAIL（新增漏标必须补真实权限码，或在此显式登记并写明理由）。blocked 为暂不能补码的挂起项（缺种子码/运行时门/跨域/公开双通道），需先完成 required_action，不得凭空造码造成声明与执行两张皮。false_positives 为注释/测试字符串，由注释感知扫描自动排除。source 仅用于审计，不参与匹配（匹配键为 method+path）。 jwt_only 允许并存非 Bearer 凭证通道（如设备 X-Device-Token APIKey）：只要 Bearer 通道本身不要求 OAuth scope，即按 JWT-only 登记并在 reason 注明另一通道。 jwt_only 亦涵盖 handler 内强制服务身份/超管的内部系统读/回填端点（无单一业务域 OAuth 码）；其身份门在运行时显式执行，而非仅靠网关或网络隔离。 blocked 亦可承载 security(()) 完全匿名但运行时认证/权限门暂缺的端点：与 public 的区别是 public 为制度上确认无需认证，blocked 为带 required_action 的临时挂起（脚本强制 required_action 非空并在 PASS 中 WARN）；门补齐后须把注解改为 BearerAuth 空 scope 或具体码、迁移到 jwt_only 并删除 blocked 条目。",
   "classes": {
     "auth-lifecycle": "认证生命周期：登录/登出/刷新/找回/重置/令牌校验/会话/密码策略，仅 JWT、无模块 scope。",
@@ -11,7 +11,8 @@
     "service-backfill": "服务间启动回填/系统只读通道：调用方为 search 等服务的服务令牌（issue_service_token，role=service、permissions=[\"*\"]）或超级管理员；handler 内显式校验身份，普通业务用户即使有模块读码也被拒。Bearer 通道无 OAuth scope，按 JWT-only 登记。",
     "org-directory": "企业组织架构只读目录（姓名/部门/职位等非敏感字段）：认证用户按租户可见，仅返回已绑定 IAM 账号（user_id 非空）的在职员工，无模块 OAuth scope；不返回手机/证件/薪资等敏感字段。",
     "public-endpoint": "明确无需认证的公开端点：服务根信息页、插件/服务探活、就绪探针、SSE 连接（认证前建立）、认证生命周期入口、前端灰度配置下发。security(()) 表达「完全不要求 Bearer」，与 jwt_only 的空 scope 不同。",
-    "anonymous-pending-auth": "注解为 security(()) 完全匿名、但运行时认证/权限门暂缺的挂起项；必须填写 required_action（补 JWT/权限门，或给出部署层访问限制的实测证据），完成后迁移到 jwt_only/public 并删除本条目，不得作为长期合法匿名。"
+    "anonymous-pending-auth": "注解为 security(()) 完全匿名、但运行时认证/权限门暂缺的挂起项；必须填写 required_action（补 JWT/权限门，或给出部署层访问限制的实测证据），完成后迁移到 jwt_only/public 并删除本条目，不得作为长期合法匿名。",
+    "member-check-pending": "已通过 JWT 认证、但缺房间/资源成员归属校验的挂起项；与 anonymous-pending-auth（完全匿名、连认证层都缺）不同，认证层已具备，仅缺细粒度归属门。"
   },
   "jwt_only": [
     {
@@ -537,14 +538,6 @@
       "source": "svc/hrm/src/modules/directory.rs",
       "class": "org-directory",
       "note": "IM 通讯录消费的企业只读目录（对外完整路径 /api/hrm/directory）；main.rs 中仅挂 tenant_middleware，不经过 require_module_access/require_scope_write，JWT 由 bootstrap 统一认证。字段白名单且不做解密。"
-    },
-    {
-      "method": "GET",
-      "path": "/im/locations/rooms/{chat_id}/messages",
-      "handler": "list_location_messages",
-      "module": "communication",
-      "source": "svc/communication/src/im_location.rs:335",
-      "class": "personal-self"
     }
   ],
   "blocked": [
@@ -567,6 +560,16 @@
       "class": "anonymous-pending-auth",
       "reason": "同 financial-summary：运行时无认证层，指定科目余额属敏感财务数据，不能按 public 合法化。",
       "required_action": "同 financial-summary：补 JWT/finance:read 门并同步注解与台账，或提供部署层访问限制的实测证据；完成后删除本 blocked 条目。"
+    },
+    {
+      "method": "GET",
+      "path": "/im/locations/rooms/{chat_id}/messages",
+      "handler": "list_location_messages",
+      "module": "communication",
+      "source": "svc/communication/src/im_location.rs:345",
+      "class": "member-check-pending",
+      "reason": "已 JWT 认证，但 handler 仅按 chat_id 过滤 + 租户级 RLS，签名未取 Claims、未校验当前用户是该房间成员（im_room_members）；任一登录用户知道 chat_id 即可读任意房间的位置消息。台账原先误标 personal-self（按 Claims+归属隔离），与实现不符，先挂起，不得按「已归属隔离」放行。",
+      "required_action": "补房间成员归属校验：复用 svc::require_room_access(conn, chat_id, claims.user_id(), claims.is_superuser)，非成员返回 403；校验落地后从 blocked 迁移到 jwt_only（personal-self）并删除本条目。"
     }
   ],
   "false_positives": [
