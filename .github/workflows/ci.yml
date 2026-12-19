@@ -383,7 +383,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 45
+    timeout-minutes: 90
     # lightweight 准入：不依赖 DB/Redis/sqlx-cli/nextest，改动导致 use 解析失败或
     # crate 边界缺失时最快 <3min 失败反馈；后续 lint/test 再做深度校验。
     steps:
@@ -428,7 +428,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
@@ -887,7 +887,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)))
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
         with:
@@ -980,7 +980,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 45
+    timeout-minutes: 75
     services:
       postgres:
         # baseline 快照含 vector 扩展；与 migration-test job 保持同一镜像。
@@ -1330,7 +1330,9 @@ jobs:
     # [2026-12-14] 常态各步骤实测（run 49167986741）：sqlx 539s + Quick check 241s
     # + mcp-stdio 37s + 测试构建 2117s + init schema 173s + 跑测试 202s ≈ 56 分钟。
     # 预算给足后，真正的「挂死」由下面各步骤的 timeout-minutes 兜住。
-    timeout-minutes: 120
+    # [2026-12-17] 自建池高负载 + sccache 偶发掉线时实测突破 120 分钟，
+    # 与 job 内各步骤预算同步放宽到 180。
+    timeout-minutes: 180
     # K22: test-support 守卫只认 TEST_DATABASE_URL（不回退 DATABASE_URL）；
     # portal retired_routes 另读 TOPEMS_TEST_DSN。两者指向同一测试库，覆盖 --no-run 列清单阶段。
     # 随机宿主端口：两个 DSN 在首步 echo 进 $GITHUB_ENV。
@@ -1421,13 +1423,7 @@ jobs:
           DATABASE_URL: postgres://topems_test:topems_test_secret@localhost:${{ job.services.postgres.ports['5432'] }}/topems_test
         run: ./scripts/dev/sqlx-prepare.sh --check
 
-      - name: Quick check (quality gate, SQLX_OFFLINE=true)
-        # CI 默认完全离线：只用仓库中的 .sqlx/，不需要临时起 DB 做宏检查
-        # 这样即便后续 PostgreSQL/Redis 服务延迟，也不会阻断前期质量门禁
-        env:
-          SQLX_OFFLINE: "true"
-        run: cargo check --workspace
-
+      # [2026-12-17] 原「Quick check」里的 cargo check --workspace 已移除：与 Gate L（cargo-check job，--workspace --all-targets -D warnings）重复，且本 job needs 已保证其先成功；实测该步独占 80+ 分钟（run 49921205896 attempt4 @ ws04-05），check 产物与 nextest 的 build 产物不共用。
       - name: Resolve affected crates (PR only)
         # [K36] PR 只跑受影响包 + 反向依赖闭包；`cargo check --workspace` 仍是全局兜底，
         # 跨 crate 破坏不会漏到 main。脚本回落逻辑见 scripts/ci/rust-affected.mjs。
@@ -1459,8 +1455,11 @@ jobs:
         run: cargo build -p topems-ai --bin mcp-stdio
 
       - name: Build tests with nextest
-        # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；60 分钟只用来分「挂死」和「慢」。
-        timeout-minutes: 60
+        # 热 cache 35 分钟、冷编译 ~50 分钟（见 job 注释）；超时只用来分「挂死」和「慢」。
+        # [2026-12-19] 60 -> 120：job 155647873835（ws06-01，run 50378353203 attempt 4）
+        # 在 53 分钟「零输出」的并行编译/链接长尾里撞上 60 分钟步上限被判失败，
+        # 而此时 job 预算仍是 180 分钟——步预算比 job 预算更紧，慢就被当成挂了。
+        timeout-minutes: 120
         run: |
           ARGS="${{ steps.affected.outputs.args }}"
           [ -n "$ARGS" ] || ARGS="--workspace"
@@ -1975,7 +1974,7 @@ jobs:
     needs: changes
     if: (!(github.event_name == 'push' && github.ref_type == 'branch') && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.docs == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-2]
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
@@ -2675,20 +2674,41 @@ jobs:
         run: pnpm --filter topems-portal ${{ matrix.cmd }}
 
   # ──────────────────────────────────────────────────────────────────────────
-  # Frontend Coverage — 独立 job，与分片测试并行
+  # Frontend Coverage（分片）— 与 frontend-test 同构的 6 片矩阵
   #
-  # 运行全量测试并收集覆盖率。由于测试已修复 OOM 根因（useGlobalSearch mock），
-  # 单进程运行稳定。NODE_OPTIONS=--max-old-space-size=4096 防止边缘 OOM。
+  # 原实现单机全量跑（unit + component 全量用例），实测 26 分 22 秒撞 25 分钟
+  # timeout 被 cancelled（run 49788500771），且用例继续增长只会更慢。
+  # 改为 unit + component shard-1..5 分片，每片输出独立 coverage 目录，
+  # 由 frontend-coverage-merge 合并成一份全量报告后统一做 V65 阈值门禁。
   # ──────────────────────────────────────────────────────────────────────────
   frontend-coverage:
-    name: Frontend Coverage
+    name: Frontend Coverage (${{ matrix.name }})
     needs: [changes, frontend-gate]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
       NODE_OPTIONS: '--max-old-space-size=8192'
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 25
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # 原全量 job 只占 1 个 io 槽；6 片全开会把单 PR 的占用放大到 6 槽。
+      # 3 并发是「不再撞 timeout」与「不打满 io 池」的折中。
+      max-parallel: 3
+      matrix:
+        include:
+          - name: unit
+            args: --project unit
+          - name: shard-1
+            args: --project component --shard=1/5
+          - name: shard-2
+            args: --project component --shard=2/5
+          - name: shard-3
+            args: --project component --shard=3/5
+          - name: shard-4
+            args: --project component --shard=4/5
+          - name: shard-5
+            args: --project component --shard=5/5
 
     steps:
       - uses: actions/checkout@v5
@@ -2723,10 +2743,55 @@ jobs:
       - name: Patch ESM modules
         run: node scripts/patch-react-transition-group.cjs
 
-      - name: Run tests with coverage
-        run: pnpm --filter topems-portal test:coverage
+      - name: Run tests with coverage (${{ matrix.name }})
+        env:
+          # 与 frontend-test 同一限流口径：默认每核一个 fork，会把单 worker 堆顶到上限。
+          TOPEMS_VITEST_MAX_WORKERS: "2"
+        run: >-
+          pnpm --filter topems-portal exec vitest run ${{ matrix.args }} --coverage
+          --coverage.reportsDirectory=coverage-raw/${{ matrix.name }}
 
-      - name: Upload coverage report
+      - name: Upload shard coverage
+        uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: coverage-${{ matrix.name }}
+          path: apps/web/coverage-raw/${{ matrix.name }}/
+          retention-days: 7
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Frontend Coverage 合并 — 下载 6 片 → 合并 → V65 阈值门禁
+  #
+  # 合并用 scripts/merge-coverage.mjs（纯 Node，无新增依赖，合并语义与
+  # istanbul-lib-coverage 对齐并已与 vitest 自带 json-summary 逐项比对一致）。
+  # 必须合并：unit 片单跑 statements 约 40%、component 片单跑约 10%，
+  # 真正的全量约 50%+，只看单片会把阈值判成「严重退化」。
+  # ──────────────────────────────────────────────────────────────────────────
+  frontend-coverage-merge:
+    name: Frontend Coverage (merge + 阈值)
+    needs: [changes, frontend-gate, frontend-coverage]
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.frontend-coverage.result == 'success'
+    env:
+      TZ: Asia/Shanghai
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Download shard coverage
+        uses: actions/download-artifact@v5
+        with:
+          pattern: coverage-*
+          path: coverage-shards
+          merge-multiple: false
+
+      - name: Merge shard coverage
+        run: node scripts/merge-coverage.mjs --in coverage-shards --out apps/web/coverage
+
+      - name: Upload merged coverage report
         uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -2814,7 +2879,7 @@ jobs:
     needs: [changes, frontend-gate]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 10
+    timeout-minutes: 25
 
     steps:
       - uses: actions/checkout@v5
@@ -3631,6 +3696,7 @@ jobs:
       - frontend-gate
       - frontend-test
       - frontend-coverage
+      - frontend-coverage-merge
       - frontend-build
       - lighthouse
       - frontend-audit
@@ -3700,6 +3766,7 @@ jobs:
           echo "| Frontend Gate (lint + tokens + typecheck + audit + 表单值) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Tests (unit + shard-1..5) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Coverage (merge + 阈值) | ${{ needs.frontend-coverage-merge.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Audit (V64) | ${{ needs.frontend-audit.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3735,7 +3802,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-coverage-merge.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
@@ -4120,6 +4187,7 @@ jobs:
       - api-audit-gate
       - frontend-test
       - frontend-coverage
+      - frontend-coverage-merge
       - frontend-build
       - lighthouse
       - code-quality

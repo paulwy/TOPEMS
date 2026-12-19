@@ -159,7 +159,12 @@ vi.mock('@/api/qms/eightD', () => ({
 }));
 vi.mock('@/api/qms/audit', () => ({
   auditApi: {
-    listAuditPlans: vi.fn(async () => samples.audit),
+    // listAuditPlans 的真实返回是 ApiResponse<{plans,total,page,page_size}>，
+    // 不是裸数组；mock 若给裸数组，页面读 res.data.plans 会直接抛 TypeError。
+    listAuditPlans: vi.fn(async () => ({
+      success: true,
+      data: { plans: samples.audit, total: samples.audit.length, page: 1, page_size: 20 },
+    })),
     createAuditPlan: vi.fn(),
     startAuditPlan: vi.fn(),
     completeAuditPlan: vi.fn(),

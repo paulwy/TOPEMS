@@ -4,8 +4,9 @@
 原因（有实跑证据，见 PR #1156 / run 48263632458）：
 setup-node 解析版本要先拉 manifest。别名（'20'、'22'、'lts/*'）**没有 manifest
 就完全无法解析**，只能报 "Unable to find Node version '20'"；精确版本（22.23.5）
-在 manifest 拉不到时可以退化成直连下载，且池上 tool cache 已缓存 22.23.5，
-命中即秒过。自托管池的出口 IP 是共享的（106.117.85.173），GitHub API 配额
+在 manifest 拉不到时可以退化成直连下载（慢，但不会因为别名解析彻底失败）。
+注意：池上 tool cache **并未**预置 22.23.5，首次仍要下载（见 run 49913057838）；
+调用方若在 setup-node 前依赖 tool cache 命中，必须用 `if:` 显式跳过。自托管池的出口 IP 是共享的（106.117.85.173），GitHub API 配额
 （60 次/小时）会被同池作业一起打满，实测就是这样红的。
 
 规则：node-version 的值必须是
