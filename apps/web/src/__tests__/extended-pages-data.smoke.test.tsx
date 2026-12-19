@@ -38,8 +38,7 @@ const samples = {
   stocktake: [
     {
       id: 'st1',
-      take_no: 'ST-20261015-001',
-      stock_take_no: 'ST-20261015-001',
+      stock_take_number: 'ST-20261015-001',
       status: 'completed',
       warehouse: '主仓',
       created_at: '2026-10-15T08:00:00Z',
@@ -138,7 +137,13 @@ vi.mock('@/api/wms/inventory', () => ({
   inventoryApi: { list: vi.fn(async () => samples.wmsInv) },
 }));
 vi.mock('@/api/wms/stocktake', () => ({
-  stockTakeApi: { list: vi.fn(async () => samples.stocktake), create: vi.fn(), update: vi.fn() },
+  stockTakeApi: {
+    list: vi.fn(async () => ({
+      data: { stock_takes: samples.stocktake, total: samples.stocktake.length, page: 1, page_size: 10 },
+    })),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
 }));
 vi.mock('@/api/wms/location', () => ({
   locationApi: { list: vi.fn(async () => samples.location), create: vi.fn(), update: vi.fn() },
@@ -159,7 +164,9 @@ vi.mock('@/api/qms/eightD', () => ({
 }));
 vi.mock('@/api/qms/audit', () => ({
   auditApi: {
-    listAuditPlans: vi.fn(async () => samples.audit),
+    listAuditPlans: vi.fn(async () => ({
+      data: { plans: samples.audit, total: samples.audit.length, page: 1, page_size: 10 },
+    })),
     createAuditPlan: vi.fn(),
     startAuditPlan: vi.fn(),
     completeAuditPlan: vi.fn(),
