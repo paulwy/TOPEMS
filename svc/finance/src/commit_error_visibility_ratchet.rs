@@ -4,7 +4,7 @@
 //! - 写路径（`decision_v60` 12、`risk_v59` 16、`financial_reports` 15、`treasury_v58` 11、
 //!   `risk_v54` 9、`voucher_template` 2、`voucher_template_entries` 2、`audit_v52` 1、
 //!   `mod.rs` 1）提交失败仍回「成功」，前端以为已落库；
-//! - 4 个看板统计 helper 把「作用域创建失败 / 查询失败 / 提交失败」三种情况全洗成 `0`，
+//! - 5 个看板统计 helper 把「作用域创建失败 / 查询失败 / 提交失败」三种情况全洗成 `0`，
 //!   页面呈现「全 0 看板」看起来像正常业务数据；
 //! - `period_net_total` 同样失败回零，同比/环比/趋势整张报表按 0 展示；
 //! - `check_velocity` 失败回 `0.0`，风控据此判定「无异常」，等于静默放行；
@@ -73,12 +73,17 @@ fn no_module_swallows_commit_failure() {
 }
 
 /// 看板统计 helper 必须回 `Result`，不能把失败洗成 0（页面会显示「全 0 看板」）。
+///
+/// 计数 4 → 5：原来逾期应收/应付共用一个 `sum_overdue_with_tenant(table)`，
+/// 现在拆成 `sum_overdue_receivables` / `sum_overdue_payables`——两张台账的
+/// 「未收/未付」列不同（`received_amount` / `paid_amount`），且旧口径
+/// `status = 'unpaid'` 在台账表上永远匹配不到行（逾期恒 0）。
 #[test]
 fn dashboard_helpers_surface_query_failures() {
     assert_eq!(
         MOD_RS.matches(") -> Result<i64, sqlx::Error> {").count(),
-        4,
-        "4 个看板统计 helper 都必须返回 Result<i64, sqlx::Error>"
+        5,
+        "5 个看板统计 helper 都必须返回 Result<i64, sqlx::Error>"
     );
     assert!(
         MOD_RS.contains("财务看板统计失败"),

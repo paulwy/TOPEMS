@@ -74,10 +74,31 @@ ENUM_SQL = (
     "order by c.table_schema, c.table_name, c.column_name")
 
 
+def _envfile_value(key: str) -> str:
+    """从仓库根 .env 取一个键：钩子里没有 export 时，靠它拿到本机直连身份。"""
+    p = ROOT / '.env'
+    if not p.exists():
+        return ''
+    pat = re.compile(r'^\s*(?:export\s+)?' + re.escape(key) + r'\s*=\s*(.*)$')
+    for line in p.read_text(encoding='utf-8', errors='replace').splitlines():
+        m = pat.match(line)
+        if m:
+            return m.group(1).strip().strip('"').strip("'")
+    return ''
+
+
+def _db() -> str:
+    """目标库连接串：TOPEMS_STATUS_DB（环境变量 > .env）> dbname=topems_prod 快照。
+    本地 dev 库已到 head 时可写成 'host=127.0.0.1 dbname=topems user=topems password=…'。"""
+    return (os.environ.get('TOPEMS_STATUS_DB') or _envfile_value('TOPEMS_STATUS_DB')
+            or 'dbname=topems_prod')
+
+
 def psql(sql: str) -> str:
     # 2026-12-12：原来写死 `-d topems_prod`，换库（夹具库/CI/scratch）直接连不上，
-    # 门禁就变成「只在生产库名存在时才成立」。改由 TOPEMS_DSN / DATABASE_URL 覆盖。
-    dsn = os.environ.get('TOPEMS_DSN') or os.environ.get('DATABASE_URL') or 'topems_prod'
+    # 门禁就变成「只在生产库名存在时才成立」。改由 TOPEMS_DSN / DATABASE_URL 覆盖；
+    # 2026-12-14：再补 .env 回退（TOPEMS_STATUS_DB，见 _db()），钩子未 export 时也能连本机库。
+    dsn = os.environ.get('TOPEMS_DSN') or os.environ.get('DATABASE_URL') or _db()
     r = subprocess.run(['psql', dsn, '-tAc', sql],
                        capture_output=True, text=True)
     if r.returncode != 0:
@@ -335,8 +356,8 @@ def render_migration(cols: list[dict], batch: str) -> str:
 
 
 def live_tables() -> set[str]:
-    # 2026-12-12：原实现自带 `-d topems_prod`，且连接失败时 stdout 为空 -> 返回空集 ->
-    # 所有候选列都被判成「表已归档」而放行。断库变成绿灯，必须改走统一 psql()。
+    # 走统一 psql()：连不上就显式报错。以前这里 capture_output 吞掉 psql 失败、返回空集，
+    # 所有候选列都被判成「表已归档」而放行，断库变成绿灯。
     sql = ("select n.nspname||'.'||c.relname from pg_class c "
            "join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p')")
     return {l.strip() for l in psql(sql).splitlines() if l.strip()}

@@ -704,7 +704,8 @@ pub async fn test_webhook(
             }
         }
         let result = req.body(body_bytes).send().await;
-        let duration_ms = i32::try_from(started.elapsed().as_millis()).unwrap_or(i32::MAX);
+        let duration_ms = i32::try_from(started.elapsed().as_millis().min(2_147_483_647_u128))
+            .unwrap_or(i32::MAX);
         let (response_status, response_body, delivered_at, failed_at, error_message, success) =
             match result {
                 Ok(resp) => {

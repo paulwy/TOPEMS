@@ -28,11 +28,13 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 
 const SELF_PATH = fileURLToPath(import.meta.url);
-import { execSync } from 'node:child_process';
+// 脚本目录用 fileURLToPath 取：new URL(...).pathname 在 Windows 会给出 "/D:/repo/..."，
+// 被 path.resolve 再拼一次盘符后变成 "D:\D:\repo\..."，本机 node 直接 ENOENT（CI 是 Linux 才没暴露）。
+const SCRIPT_DIR = path.dirname(SELF_PATH);
 
 // GATE_SPEC_REPO 覆盖仓库根：自证在临时仓库里喂「占位/清单/spec」三份输入
 const REPO_ROOT = path.resolve(
-  process.env.GATE_SPEC_REPO || path.resolve(new URL('.', import.meta.url).pathname, '../..'),
+  process.env.GATE_SPEC_REPO || path.resolve(SCRIPT_DIR, '../..'),
 );
 const SPEC = path.join(REPO_ROOT, 'docs/api/openapi.json');
 const MANIFEST = path.join(REPO_ROOT, 'docs/api/doc-placeholders.json');
@@ -86,7 +88,9 @@ function walk(dir, out = []) {
 function collectPlaceholders() {
   const out = [];
   for (const file of walk(SVC)) {
-    const rel = path.relative(REPO_ROOT, file);
+    // 统一成 / 分隔：domainOf 按 '/' 切 crate，清单 file 字段也按 '/' 记；Windows 下
+    // path.relative 给的是反斜杠，会让 domain 退化成空串、resolved 变成 /api//xxx。
+    const rel = path.relative(REPO_ROOT, file).split(path.sep).join('/');
     const lines = fs.readFileSync(file, 'utf-8').split('\n');
     for (let i = 0; i < lines.length; i++) {
       const m = /fn\s+(_doc_\w+)\s*\(/.exec(lines[i]);

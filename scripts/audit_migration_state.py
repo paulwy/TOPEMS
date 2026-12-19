@@ -200,7 +200,194 @@ PATS = [
     ('dropcol', re.compile(r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)\s+DROP\s+COLUMN\s+(?:IF\s+EXISTS\s+)?([a-zA-Z_][\w]*)', re.I)),
     ('droptable', re.compile(r'DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)', re.I)),
     ('addcon', re.compile(r'ADD\s+CONSTRAINT\s+([a-zA-Z_][\w]*)\s', re.I)),
+    # 2026-12-11 补：RLS 类迁移（CREATE POLICY / CREATE TRIGGER）此前一条效应都抽不出来，
+    # 漂移判定直接落到「无效应可核」，94 条历史 RLS 迁移因此无法验证。
+    ('policy', re.compile(r'CREATE\s+POLICY\s+([a-zA-Z_][\w]*)\s+ON\s+([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)', re.I)),
+    ('trigger', re.compile(r'CREATE\s+(?:OR\s+REPLACE\s+)?TRIGGER\s+([a-zA-Z_][\w]*)\s+.*?\s+ON\s+([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)', re.I | re.S)),
+    # 2026-12-14 补：剩下 83 条无可核效应里 65 条是 INSERT 播种、7 条是 ALTER TABLE ... ENABLE RLS。
+    # 数据类效应无法靠"对象存在"判断，改为对「种子行 / 行安全开关」取证。
+    ('rls_on', re.compile(r'ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([a-zA-Z_][\w]*)\.([a-zA-Z_][\w]*)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY', re.I)),
 ]
+# core_permissions 的 code 播种单独解析：正则表达不了"按列名取某一列"，
+# 而按位置猜列序会在他人的列序变更下静默取错（AGENTS 明令禁止）。见 perm_codes()。
+
+_PERM_INSERT_RE = re.compile(
+    r'INSERT\s+INTO\s+(?:public\.)?core_permissions\s*'
+    r'(?:\((?P<cols>[^)]*)\))?\s*VALUES\s*(?P<vals>.*?)(?:;|\Z)',
+    re.I | re.S)
+# 回退口子：列清单首列即 code、VALUES 首项即字面量（解析器失效时的旧口径）
+_LEGACY_PERMCODE_RE = re.compile(
+    r"INSERT\s+INTO\s+(?:public\.)?core_permissions\s*\(\s*code\s*[,)]\s*[^)]*\)"
+    r"\s*VALUES\s*\(\s*'([^']+)'", re.I | re.S)
+
+
+def _split_top(text, sep=','):
+    """按 sep 切分，跳过括号与引号（含 '' 转义与 $tag$ 美元引用）内的 sep。"""
+    out, buf, depth, quote = [], [], 0, None
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if quote is not None:
+            if quote[0] == '$':
+                if text.startswith(quote, i):
+                    buf.append(quote)
+                    i += len(quote)
+                    quote = None
+                    continue
+                buf.append(ch)
+                i += 1
+                continue
+            if ch == quote:
+                if i + 1 < n and text[i + 1] == quote:  # '' / "" 转义
+                    buf.append(ch)
+                    buf.append(quote)
+                    i += 2
+                    continue
+                quote = None
+            buf.append(ch)
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == '$':
+            m = re.match(r'\$[A-Za-z_]*\$', text[i:])
+            if m:
+                quote = m.group(0)
+                buf.append(quote)
+                i += len(quote)
+                continue
+        if ch == '(':
+            depth += 1
+        elif ch == ')':
+            depth = max(0, depth - 1)
+        if ch == sep and depth == 0:
+            out.append(''.join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    tail = ''.join(buf)
+    if tail.strip():
+        out.append(tail)
+    return out
+
+
+def _paren_body(text):
+    """取 text 首个 '(' 到其配对 ')' 之间的内容；不以 '(' 开头或无配对时返回 None。"""
+    if not text.lstrip().startswith('('):
+        return None
+    start = text.index('(')
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == '(':
+            depth += 1
+        elif text[i] == ')':
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:i]
+    return None
+
+
+def _unquote(v):
+    """仅识别单引号字面量；函数调用、参数占位一律返回 None（不算可核效应）。"""
+    v = v.strip()
+    if len(v) >= 2 and v[0] == "'" and v[-1] == "'":
+        return v[1:-1].replace("''", "'")
+    return None
+
+
+def _codes_from_tuples(cols_raw, vals_raw):
+    """有列清单时：按列名定位 code 列，逐元组取该列字面量。列数不齐则放弃该元组。"""
+    if not cols_raw or not vals_raw:
+        return []
+    cols = [c.strip().strip('"').strip().lower() for c in _split_top(cols_raw)]
+    if 'code' not in cols:
+        return []
+    idx = cols.index('code')
+    out = []
+    for tup in _split_top(vals_raw):
+        body = _paren_body(tup.strip())
+        if body is None:
+            continue
+        items = _split_top(body)
+        if len(items) != len(cols):
+            continue  # 列数对不上就不猜，留给回退口径
+        code = _unquote(items[idx])
+        if code:
+            out.append(code)
+    return out
+
+
+def perm_codes(sql):
+    """抽取 core_permissions.code 的播种字面量。
+
+    1. 有列清单且含 code 列 → 按列名取该列（不依赖列序）；
+    2. 该语句解析不出任何 code（列清单缺失、列数不齐、解析异常）→ 回退旧正则，
+       避免整条语句漏取；
+    3. 两者皆空 → 该语句判为「无可核效应」，由上层如实计入覆盖统计。
+    """
+    codes = []
+    for m in _PERM_INSERT_RE.finditer(sql):
+        got = []
+        try:
+            got = _codes_from_tuples(m.group('cols'), m.group('vals'))
+        except Exception:  # 解析器异常不得让整份迁移失去效应核查
+            got = []
+        if not got:
+            got = [x.group(1) for x in _LEGACY_PERMCODE_RE.finditer(m.group(0))]
+        codes.extend(got)
+    return codes
+
+
+def _selftest():
+    """perm_codes 的反证：列序无关、字面量不串列、解析失败必须回退。
+    AGENTS 要求至少三条反证，这里跑五条（含一条 monkeypatch 断掉解析器）。"""
+    cases = []
+
+    def check(name, sql, want):
+        try:
+            cases.append((name, want, perm_codes(sql)))
+        except Exception as exc:  # 解析器抛异常本身就是不合格
+            cases.append((name, want, ['<exception: %s>' % exc]))
+
+    check('列序变化仍按列名取 code',
+          "INSERT INTO core_permissions (id, name, code) "
+          "VALUES ('u1','查看','finance:read');",
+          ['finance:read'])
+    check('字面量含逗号与转义引号不串列',
+          "INSERT INTO core_permissions (code, description) VALUES ('a,b''c','n');",
+          ["a,b'c"])
+    check('多行 + ON CONFLICT 仍取全部元组',
+          "INSERT INTO public.core_permissions (\n  name,\n  code\n) VALUES\n"
+          "  ('x','p:one'),\n  ('y','p:two')\nON CONFLICT (code) DO NOTHING;",
+          ['p:one', 'p:two'])
+    check('列清单无 code 列时不误取同位置的其他值',
+          "INSERT INTO core_permissions (id, name) VALUES ('u1','finance:read');",
+          [])
+
+    orig = globals()['_split_top']
+
+    def boom(*a, **k):
+        raise RuntimeError('parser disabled')
+
+    globals()['_split_top'] = boom
+    try:
+        check('解析异常回退旧口径而非静默漏项',
+              "INSERT INTO core_permissions (code, name) VALUES ('legacy:code','n');",
+              ['legacy:code'])
+    finally:
+        globals()['_split_top'] = orig
+
+    bad = 0
+    for name, want, got in cases:
+        ok = want == got
+        bad += 0 if ok else 1
+        print('[%s] %s want=%r got=%r' % ('PASS' if ok else 'FAIL', name, want, got))
+    print('[SELFTEST] %d/%d 通过' % (len(cases) - bad, len(cases)))
+    return bad == 0
 
 
 def effect_targets(sql):
@@ -223,6 +410,14 @@ def effect_targets(sql):
                 absent.append(('table', g[0], g[1]))
             elif kind == 'addcon':
                 present.append(('constraint', g[0]))
+            elif kind == 'policy':
+                present.append(('policy', g[1], g[2], g[0]))
+            elif kind == 'trigger':
+                present.append(('trigger', g[1], g[2], g[0]))
+            elif kind == 'rls_on':
+                present.append(('rls_on', g[0], g[1]))
+    for code in perm_codes(sql):
+        present.append(('permcode', code))
     # 去重，保持顺序
     def dedup(seq):
         seen, out = set(), []
@@ -245,6 +440,18 @@ SELECT json_build_object(
        WHERE table_schema NOT IN ('pg_catalog','information_schema')) c),
   'constraints', (SELECT coalesce(json_agg(x), '[]'::json) FROM (
       SELECT conname FROM pg_constraint) x),
+  'policies', (SELECT coalesce(json_agg(p), '[]'::json) FROM (
+      SELECT schemaname, tablename, policyname FROM pg_policies) p),
+  'triggers', (SELECT coalesce(json_agg(g), '[]'::json) FROM (
+      SELECT event_object_schema AS schemaname, event_object_table AS tablename,
+             trigger_name AS triggername
+        FROM information_schema.triggers) g),
+  'rls_tables', (SELECT coalesce(json_agg(r), '[]'::json) FROM (
+      SELECT n.nspname AS schemaname, c.relname AS tablename
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE c.relkind = 'r' AND c.relrowsecurity) r),
+  'perm_codes', (SELECT coalesce(json_agg(p.code), '[]'::json)
+                   FROM core_permissions p),
   'schemas', (SELECT coalesce(json_agg(n), '[]'::json) FROM (
       SELECT nspname AS n FROM pg_namespace) q)
 );"""
@@ -256,6 +463,13 @@ def probe(sql, cat):
     tables = {(r['table_schema'], r['table_name']) for r in cat['tables']}
     cols = {(r['table_schema'], r['table_name'], r['column_name']) for r in cat['columns']}
     cons = {r['conname'] for r in cat['constraints']}
+    policies = {(r['schemaname'], r['tablename'], r['policyname'])
+                for r in cat.get('policies') or []}
+    triggers = {(r['schemaname'], r['tablename'], r['triggername'])
+                for r in cat.get('triggers') or []}
+    rls_tables = {(r['schemaname'], r['tablename'])
+                  for r in cat.get('rls_tables') or []}
+    perm_codes = set(cat.get('perm_codes') or [])
     schemas = set(cat['schemas'])
 
     ok = miss = 0
@@ -267,6 +481,14 @@ def probe(sql, cat):
             hit = (item[1], item[2]) in tables  # 索引挂表存在即视为具备
         elif item[0] == 'column':
             hit = (item[1], item[2], item[3]) in cols
+        elif item[0] == 'policy':
+            hit = (item[1], item[2], item[3]) in policies
+        elif item[0] == 'trigger':
+            hit = (item[1], item[2], item[3]) in triggers
+        elif item[0] == 'rls_on':
+            hit = (item[1], item[2]) in rls_tables
+        elif item[0] == 'permcode':
+            hit = item[1] in perm_codes
         else:
             hit = item[1] in cons
         if hit:
@@ -458,7 +680,12 @@ def main():
     ap.add_argument('--probe', action='store_true', help='打印 pending 逐条效应')
     ap.add_argument('--migrations-dir',
                     help='迁移目录（默认 database/migrations；供注入演练指向临时副本）')
+    ap.add_argument('--selftest', action='store_true',
+                    help='只跑效应探针自检（含列序/转义/回退反证），不连库')
     args = ap.parse_args()
+
+    if args.selftest:
+        sys.exit(0 if _selftest() else 1)
 
     r = audit(args.dsn, args.migrations_dir)
 

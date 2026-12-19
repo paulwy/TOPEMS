@@ -114,6 +114,7 @@ bash scripts/migration/apply-forward.sh --db topems_prod --prod \
 1. **部分存在即失败**：克隆库/演练库若只有 1–2 张遗留表，会先归档再被「expected 3 archive tables」收尾断言整体回滚，账本推不动。当前无此类库；若出现，按「先删多余空壳或补齐再跑」处理。
 2. **legacy 入向外键按表名放行**：`iam.users` / `iam.position_roles → iam.roles` 的解除只看表名白名单，没有数据侧断言；生产无这两条约束，克隆库如真实在用需先确认再执行。
 3. **`archive` 区默认权限偏宽**：库级默认权限给 `topems_app` 授予了新表的 `arwd`，归档表（含 `_drop_manifest` 台账）对应用角色可读写。属全库既有口径（2026-08-31 建 `archive` 起即如此），不在本迁移引入，建议单独立项收口为「归档区仅 DBA 可写、应用不可见」。
+
 ## 应用口径（已完成）
 
 生产应用经单独指令与窗口票据执行（DROP 属高危写），带 `--allow-destructive=20261211224628`（`destructive-gate: allow` 已写在 SQL 里）。应用后迁移文件内容与账本 checksum 绑定，任何改动（哪怕只加注释）都会让 sqlx 报 `previously applied but has been modified`，因此本 PR 不再回改 SQL，只在 manifest 证据、回滚脚本、下游资产与本文档上收口。

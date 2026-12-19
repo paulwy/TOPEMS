@@ -19,6 +19,8 @@ const AUDIT_DIR = join(ROOT, 'docs', 'audit');
 const QUALITY_DIR = join(ROOT, 'docs', 'quality');
 const DATE_RE = /(20\d{2})[-_]?(\d{2})[-_]?(\d{2})/;
 
+// 排序必须与平台/语言环境无关：否则同一个目录能被生成出两份互不相等的索引，
+// 总有一边让 Gate DOCS-INDEX 红（2026-12-14 实测：Windows 64 份 / Linux 59 份）。
 function walkMd(dir) {
   const out = [];
   if (!existsSync(dir)) return out;

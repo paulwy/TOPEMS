@@ -173,13 +173,13 @@ const AmapLayer = forwardRef<AmapLayerRef, AmapLayerProps>(
     }
 
     interface AMapType {
-      // eslint-disable-next-line @typescript-eslint/naming-convention
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- 高德 JS API 构造器名是外部契约，固定 PascalCase
       Marker: new (options: AMapMarkerOptions) => AMapMarker;
-      // eslint-disable-next-line @typescript-eslint/naming-convention
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- 高德 JS API 构造器名是外部契约，固定 PascalCase
       Icon: new (options: unknown) => unknown;
-      // eslint-disable-next-line @typescript-eslint/naming-convention
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- 高德 JS API 构造器名是外部契约，固定 PascalCase
       Size: new (width: number, height: number) => unknown;
-      // eslint-disable-next-line @typescript-eslint/naming-convention
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- 高德 JS API 构造器名是外部契约，固定 PascalCase
       InfoWindow: AMapInfoWindow;
     }
 

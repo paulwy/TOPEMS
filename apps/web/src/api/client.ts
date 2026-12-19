@@ -53,7 +53,7 @@ export interface PaginationParams {
 
 // 该 HTTP 客户端被大量 API 模块以不传泛型的方式调用（直接返回值断言为具体 ApiResponse<T>），
 // 方法的泛型默认值必须保持宽松以兼容这些调用点；此处有意保留 any 默认值。
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-explicit-any -- 泛型默认值须保持宽松，兼容大量不传泛型的调用点 */
 type TypedAxiosInstance = Omit<AxiosInstance, 'get' | 'post' | 'put' | 'patch' | 'delete'> & {
   defaults: { baseURL?: string };
   get<T = any, R = ApiResponse<T>, D = any>(
@@ -919,7 +919,7 @@ class ApiClient {
     // Kept off: gis (TrackingQuery uses limit, no page_size); plugin-registry (filter
     // structs unverified for camelCase keys); migration/aps/jaeger are not frontend services.
     // FE-17 阶段 2：已全量放开（836 行 snakeCaseParams: true），本集合保留作灰度历史与回滚名单。
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- 灰度回滚名单：FE-17 阶段 2 已全量放开，保留作历史与回滚参考
     const SNAKE_CASE_SERVICES = new Set([
       // 第一梯队（FE-18 已上线验证）
       'wms',

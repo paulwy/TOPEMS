@@ -18,7 +18,7 @@ import path from 'node:path';
 // via absolute path from project root (process.cwd() = apps/web during test run).
 const _cjsAbs = path.resolve(process.cwd(), '../../scripts/ci/check-i18n.cjs');
 const _require = createRequire(`file://${_cjsAbs}`);
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-var-requires -- 测试内直接 require 断言模块导出，不引入 ESM 互操作
 const { countByModule } = _require(_cjsAbs);
 
 const ZERO_MODULES = ['components/templates', 'ai', 'microfrontend'] as const;

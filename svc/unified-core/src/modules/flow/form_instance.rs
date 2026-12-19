@@ -140,7 +140,7 @@ async fn write_history(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -229,7 +229,7 @@ pub async fn list_instances(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:instance:update"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-instances",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -303,7 +303,7 @@ pub async fn create_instance(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances/{id}",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -344,7 +344,7 @@ pub async fn get_instance(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["workflow:instance:update"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-instances/{id}",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -432,7 +432,7 @@ pub async fn update_instance(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["workflow:instance:update"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-instances/{id}",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -472,7 +472,7 @@ pub async fn delete_instance(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances/form-definition/{form_definition_id}",
     params(("form_definition_id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -526,7 +526,7 @@ pub async fn instances_by_definition(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances/workflow-instance/{workflow_instance_id}",
     params(("workflow_instance_id" = String, Path, description = "流程实例 ID")),
     tag = "flow",
@@ -567,7 +567,7 @@ pub async fn instances_by_workflow(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances/my",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -609,7 +609,7 @@ pub async fn my_instances(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances/my/drafts",
     tag = "flow",
     responses((status = 200, description = "OK", body = serde_json::Value))
@@ -651,7 +651,7 @@ pub async fn my_drafts(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances/{id}/data",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -744,7 +744,7 @@ pub async fn export_instance(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["workflow:instance:update"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-instances/{id}/data",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -796,7 +796,7 @@ pub async fn put_instance_data(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:instance:update"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-instances/{id}/draft",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -866,7 +866,7 @@ pub async fn save_draft(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:instance:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/form-instances/{id}/history",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",
@@ -932,7 +932,7 @@ pub async fn instance_history(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:instance:update"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-instances/{id}/submit",
     params(("id" = String, Path, description = "表单实例 ID")),
     tag = "flow",

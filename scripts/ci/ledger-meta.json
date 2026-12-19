@@ -1,13 +1,261 @@
 {
-  "_comment": "账本核销元数据（P-1）。check-ledger-staleness.mjs 依赖本文件：未登记的账本、缺字段、超期未复核、存在陈旧条目，都会让 check:ledger 失败。reviewed_at 每次复核后手工更新为当天日期（YYYY-MM-DD），不要用脚本自动刷写——自动刷写等于取消复核。",
+  "_comment": "账本核销元数据（P-1/B4）。check-ledger-staleness.mjs 依赖本文件：未登记的账本、缺字段、超期未复核、存在陈旧条目都会失败；check-allowlist-integrity.mjs 反向检查「scripts/ci 下的基线/白名单 JSON 是否都已登记」。reviewed_at 每次复核后手工更新为当天日期（YYYY-MM-DD），不要脚本刷写——自动刷写等于取消复核。stale_source=manual 表示该账本没有自动陈旧判定（判据因账本而异，硬做会误伤），由 owner 按 evidence_cmd 复核；schema-prefix / request-txn / tenant-context / txn-write-non2xx 四条有自动判据。",
   "ledgers": {
-    "scripts/ci/schema-prefix-baseline.json": {
-      "owner": "db-platform",
-      "reviewed_at": "2026-11-16",
+    "scripts/ci/a11y-baseline.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
       "expires_days": 90,
-      "stale_source": "schema-prefix",
-      "evidence_cmd": "node scripts/ci/check-schema-prefix.mjs --json",
-      "delete_rule": "键在当前违规集合中不再出现即为陈旧。删除前需确认对应表已补 schema 前缀，而不是把表名从 SQL 里挪到别处。"
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-a11y.cjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/api-boundary-allowlist.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-api-boundary.cjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/api-contract-missing-allowlist.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/api-contract.mjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/bridge-coverage-allowlist.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-bridge-coverage.cjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/core-menu-global-tenant-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-core-menu-tenant.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/dependency-audit-allowlist.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-dependency-audit.cjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/design-tokens-baseline.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/check-design-tokens.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/destructive-sql-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-destructive-sql.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/empty-handlers-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-empty-handlers.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/error-handling-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-error-handling.cjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/fe-permission-codes-allow.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/audit-fe-permission-codes.mjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/frontend-mock-fallback-baseline.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-frontend-mock-fallback.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/gate-selftest-coverage-baseline.json": {
+      "owner": "ci-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/ci/gate-selftest-coverage.py",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/gitleaks-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "bash scripts/ci/check-gitleaks-full.sh",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/i18n-hardcoded-allowlist.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/i18n/scan-hardcoded-precise.cjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/i18n-hardcoded-baseline.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/i18n/scan-hardcoded-precise.cjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/i18n-hardcoded-en-allowlist.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/i18n/scan-hardcoded-en.cjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/i18n-hardcoded-en-baseline.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/i18n/scan-hardcoded-en.cjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/i18n-structure-baseline.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-i18n.cjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/migration-checksum-drift-allow.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-19",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/ci/check-migration-immutability.py",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/migration-ledger-only-allow.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/ci/check-migration-order.py",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/migration-name-frozen-allow.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/check-migration-names.mjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/nullable-nonoption-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-nullable-mapping.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/openapi-aggregated-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-openapi-aggregated.cjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/openapi-annotation-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/audit_permission_consistency.py",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/org-field-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-org-field.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/pool-acquire-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-pool-acquire.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/portal-frontend-coverage-baseline.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/audit-portal-frontend-coverage.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/portal-memory-store-baseline.json": {
+      "owner": "web-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/audit-memory-store-endpoints.py",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/public-write-routes-allow.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/audit-public-write-routes.mjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/query-param-discard-allowlist.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-18",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-query-param-discard.cjs",
+      "delete_rule": "条目写的是「已修但 PR 未合并」的 handler：对应 PR 合并后即陈旧，必须删条目（删条目不改脚本）。核销须手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/real-module-tenant-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-real-module-tenant-middleware.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
     },
     "scripts/ci/request-txn-baseline.json": {
       "owner": "backend-platform",
@@ -17,6 +265,126 @@
       "evidence_cmd": "node scripts/ci/check-request-txn.mjs --json",
       "delete_rule": "基线计数高于当前实测即为可核销。核销必须同步下调计数，不允许基线长期虚高（否则收益不可见）。"
     },
+    "scripts/ci/resource-read-gaps-allow.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/audit-resource-read-gaps.py",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/rls-coverage-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/audit-rls-coverage.py",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/rls-empty-tenant-allow.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/audit-rls-coverage.py",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/rls-global-tables-allow.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/audit-rls-coverage.py",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/rls-grant-legacy-allowlist.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-rls-grant-context.cjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/runtime-ddl-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-runtime-ddl.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/schema-boundary-allowlist.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "python3 scripts/check_schema_boundary.py",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/schema-prefix-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-11-16",
+      "expires_days": 90,
+      "stale_source": "schema-prefix",
+      "evidence_cmd": "node scripts/ci/check-schema-prefix.mjs --json",
+      "delete_rule": "键在当前违规集合中不再出现即为陈旧。删除前需确认对应表已补 schema 前缀，而不是把表名从 SQL 里挪到别处。"
+    },
+    "scripts/ci/scope-api-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-scope-api.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/search-path-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-search-path.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/seed-quality-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-seed-quality.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/silent-fallback-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-silent-fallback.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
+    "scripts/ci/spec-prune-allowlist.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/spec-superset-check.mjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/status-provenance-allowlist.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/ci/check-status-provenance.mjs",
+      "delete_rule": "条目对应的文件/函数/路由/编号已不存在，或实测不再命中即为陈旧。核销须删条目并在 commit 写明依据，不留占位；新增条目必须带非空 reason。"
+    },
+    "scripts/ci/status-vocabulary-baseline.json": {
+      "owner": "db-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/audit-status-vocabulary.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
+    },
     "scripts/ci/tenant-context-baseline.json": {
       "owner": "backend-platform",
       "reviewed_at": "2026-11-16",
@@ -24,6 +392,14 @@
       "stale_source": "tenant-context",
       "evidence_cmd": "grep -rn 'state.pool' --include='*.rs' svc/*/src/modules | wc -l",
       "delete_rule": "基线中的文件若已被删除或改名，即为陈旧键；需重新生成基线，而不是保留旧路径。"
+    },
+    "scripts/ci/time-binding-baseline.json": {
+      "owner": "backend-platform",
+      "reviewed_at": "2026-12-14",
+      "expires_days": 90,
+      "stale_source": "manual",
+      "evidence_cmd": "node scripts/check-time-binding.mjs",
+      "delete_rule": "基线键在当前实测集合中不再出现即为可核销项；核销必须同步下调计数，并手写更新 reviewed_at（脚本自动刷写等于取消复核）。"
     },
     "scripts/ci/txn-write-non2xx-allowlist.json": {
       "owner": "backend-platform",

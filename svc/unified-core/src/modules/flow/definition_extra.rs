@@ -101,7 +101,7 @@ fn edges_of(definition: &Value) -> Map<String, Value> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows/{id}/compare/{v1}/{v2}",
     tag = "Flow-Definition",
     params(
@@ -158,12 +158,13 @@ pub async fn compare_versions(
                 }
             }
         }
-        let (d0, d1) = match defs.as_slice() {
-            [a, b, ..] => (a, b),
-            _ => return fail(500, "版本对比需要两个版本"),
+        // 循环恰好 push 2 条（提前返回的分支已结束），用定长数组承接以消除下标访问。
+        let [(lv1, dv1), (lv2, dv2)] = match <[(String, Value); 2]>::try_from(defs) {
+            Ok(arr) => arr,
+            Err(_) => return fail(500, "版本数量异常"),
         };
-        let a = nodes_of(&d0.1);
-        let b = nodes_of(&d1.1);
+        let a = nodes_of(&dv1);
+        let b = nodes_of(&dv2);
         let mut added = Vec::new();
         let mut removed = Vec::new();
         let mut changed = Vec::new();
@@ -179,8 +180,8 @@ pub async fn compare_versions(
                 removed.push(k.clone());
             }
         }
-        let ea = edges_of(&d0.1);
-        let eb = edges_of(&d1.1);
+        let ea = edges_of(&dv1);
+        let eb = edges_of(&dv2);
         let mut edge_added = Vec::new();
         let mut edge_removed = Vec::new();
         for k in eb.keys() {
@@ -194,7 +195,7 @@ pub async fn compare_versions(
             }
         }
         let mut top_changed: Vec<String> = Vec::new();
-        if let (Some(ma), Some(mb)) = (d0.1.as_object(), d1.1.as_object()) {
+        if let (Some(ma), Some(mb)) = (dv1.as_object(), dv2.as_object()) {
             for (k, v) in mb {
                 if k == "nodes" || k == "edges" || k == "flow" {
                     continue;
@@ -211,8 +212,8 @@ pub async fn compare_versions(
         }
         ok(json!({
             "workflow_id": wid,
-            "v1": d0.0,
-            "v2": d1.0,
+            "v1": lv1,
+            "v2": lv2,
             "summary": {
                 "nodes_added": added.len(),
                 "nodes_removed": removed.len(),
@@ -232,7 +233,7 @@ pub async fn compare_versions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:definition:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/workflows/{id}/copy",
     tag = "Flow-Definition",
     params(("id" = String, Path, description = "源流程 ID")),
@@ -306,7 +307,7 @@ pub async fn copy_workflow(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["workflow:definition:read"])),
+    security(("BearerAuth" = ["workflow:read"])),
     path = "/api/core/flow/workflows/{id}/export",
     tag = "Flow-Definition",
     params(("id" = String, Path, description = "流程 ID")),

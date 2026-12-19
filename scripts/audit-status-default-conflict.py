@@ -32,6 +32,27 @@ import re
 import subprocess
 import sys
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _envfile_value(key: str) -> str:
+    """从仓库根 .env 取一个键：钩子里没有 export 时，靠它拿到本机直连身份。"""
+    path = os.path.join(ROOT, '.env')
+    if not os.path.exists(path):
+        return ''
+    pat = re.compile(r'^\s*(?:export\s+)?' + re.escape(key) + r'\s*=\s*(.*)$')
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        for line in fh:
+            m = pat.match(line.rstrip('\n'))
+            if m:
+                return m.group(1).strip().strip('"').strip("'")
+    return ''
+
+
+def default_dsn() -> str:
+    """TOPEMS_DSN（环境变量 > .env）> dbname=topems_prod 快照。"""
+    return os.environ.get('TOPEMS_DSN') or _envfile_value('TOPEMS_DSN') or 'dbname=topems_prod'
+
 # tests-only 死表：约束留着不影响生产，归档时整表一起走，不为它单独改默认。
 EXEMPT = {
     'lims.inspection_records.status': '仅 tests/ 引用的 lims 旧表，待整表归档',
@@ -112,9 +133,11 @@ def main() -> int:
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--probe', action='store_true',
                     help='反证：临时造默认值越界列，断言 --check 判红后清理')
-    ap.add_argument('--dsn', default=os.environ.get('TOPEMS_DSN', 'dbname=topems_prod'),
-                    help='libpq 连接串（默认 dbname=topems_prod，可用 TOPEMS_DSN 覆盖）')
+    ap.add_argument('--dsn', default=None,
+                    help='libpq 连接串（默认取 TOPEMS_DSN 环境变量或 .env，再退 dbname=topems_prod）')
     args = ap.parse_args()
+    if not args.dsn:
+        args.dsn = default_dsn()
 
     if args.probe:
         return probe(args.dsn)

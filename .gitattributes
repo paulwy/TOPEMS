@@ -1,7 +1,13 @@
 *.sh text eol=lf
 
+# 字节敏感资产：统一 LF（迁移 checksum / 门禁基线 / 派生词表）。见 scripts/dev/normalize-eol.py
 # Windows 默认 core.autocrlf=true 会把检出内容改成 CRLF：
 # - *.sql 由 bash/psql 直接执行，统一 LF；
 # - database/baseline 下的产物被 sha256 断言校验，禁止任何换行转换（含 .sql.gz 等二进制）。
 *.sql text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+database/checksums.txt text eol=lf
+scripts/ci/*.json text eol=lf
+docs/database/** text eol=lf
 database/baseline/** -text

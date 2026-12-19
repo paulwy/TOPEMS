@@ -300,6 +300,13 @@ git commit -m "docs(readme): 更新安装说明
 - **频繁提交**：不要积攒大量变更后才提交
 - **合理拆分**：大的功能拆分成多个小提交
 
+### 迁移文件与行尾（硬规则）
+
+- **迁移版本号只能由脚本分配**：`bash scripts/migration/new.sh <slug>` 取「磁盘最大值 / 当前时间」的较大者并原子占位。手排时间戳必然撞号——2026-12-09 菜单回填与 #1124 撞在 `20261209230000`；2026-12-10 `20261210120000` 同时挂 `erp_consolidation_account_mapping` 与 `rls_form_tables`，靠改号 + 重生 checksums 才收场。
+- **行尾固定 LF**：`database/**`、`scripts/ci/*.json`、`docs/database/**`、`.github/workflows/*.yml` 由 `.gitattributes` 锁 `eol=lf`。`core.autocrlf=true` 曾把 `database/checksums.txt` 写成 CRLF，账本键带 `\r` 后 565 条登记全部匹配失败，本机门禁红而 Linux CI 绿。
+- 本机已被写成 CRLF 时先 `python scripts/dev/normalize-eol.py --apply` 再提交；`node scripts/ci/check-eol.mjs` 全仓巡检，pre-commit 的 `eol-normalized` 只查暂存增量。
+- 改 `.gitattributes` 时同步改 `normalize-eol.py` 的 `TARGETS` 与 `check-eol.mjs` 的 `PROTECTED`，三处不一致等于给自己留一个漏网口。
+
 ---
 
 ## 工作流程

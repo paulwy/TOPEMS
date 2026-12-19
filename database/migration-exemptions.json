@@ -457,7 +457,6 @@
         "20261209000000_declare_erp_mdm_ticket_permissions.sql"
       ],
       "evidence": "重放前 data-only 备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql（6308 行）与 .ledger.csv（旧 sha384 83949b5c…/bb08e0e1…）；回滚事务 DELETE 14/4/2 后账本 max 回到 20261208530000；apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000 成功；重放后账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2（000000）/798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc（120000），与磁盘一致；4 码 resource/action/level 正确，14 条授权（erp/ticket 8、analytics 6）无重复，账本 max=20261209120000。validate.sh --check Errors=0/Checksum errors=0，check-rls-grant-context PASS，regen-derived PASS；manifest 两条 ledger_evidence 已补回滚重放链。PR 合并前由 paulwy 复核本豁免与生产重放记录。",
-
       "approved": true
     },
     {
@@ -470,8 +469,8 @@
       ],
       "evidence": "生产只读账本核验（2026-12-09，psql -d topems_prod）：20261208470000 success，installed_on 2026-12-09 00:16:54.544942+08，checksum sha384=4e77f5eb18236e7af322d0f7b2ee2e7208062e8eec226646137910aab1eb5633df9ed66e309548b681bf9888e236d2a0；回退后本地文件 sha384 与账本一致、sha256=cbdfc1e7f67e55b368a0308a7357951ee1c8b44f9efe4f8670ec8c8f3654df32。回退后静态校验：check-migration-txn-blocks PASS（豁免 +1）、gen-manifest.sh --check 无漂移、check-directed-migrations PASS、check-rls-grant-context PASS。生产无需补投（版本已 success，apply-forward 不重复应用）。",
       "approved": true
-    }
-,    {
+    },
+    {
       "id": "B20261209-000000-rls-system-channel-replay",
       "date": "2026-12-09",
       "committer": "paulwy",
@@ -480,6 +479,61 @@
         "20261209000000_declare_erp_mdm_ticket_permissions.sql"
       ],
       "evidence": "重放前 data-only 备份 ~/backups/topems_prod-perms-pre-rls-replay-20261209-074301.data.sql（6308 行）与 .ledger.csv（旧 sha384 83949b5c…/bb08e0e1…）；回滚事务 DELETE 14/4/2 后账本 max 回到 20261208530000；apply-forward --prod --anchor 20261208530000 --only 20261209000000,20261209120000 成功；重放后账本 sha384=52ce5cdc88d86d4ac52c4deb04c11483b127809dfa0449f8703ab322dffc28fbc7c7570791bbc88ac868ee08f5b72ee2（000000）/798e0e6b7f3b7fc841ed5c34fa13869db6650f4db509b1d98de3094c18e1c018491247970c19a630a5a8d30587ed92cc（120000），与磁盘一致；4 码 resource/action/level 正确，14 条授权（erp/ticket 8、analytics 6）无重复，账本 max=20261209120000。validate.sh --check Errors=0/Checksum errors=0，check-rls-grant-context PASS，regen-derived PASS；manifest 两条 ledger_evidence 已补回滚重放链。PR 合并前由 paulwy 复核本豁免与生产重放记录。",
+      "approved": true
+    },
+    {
+      "id": "B20261214-portal-canonical-replaced",
+      "date": "2026-12-14",
+      "committer": "paulwy",
+      "reason": "W2-D2 portal 112 表收口迁移在应用后被同一批收口继续改写（2026-11-25 两次提交），库内 checksum 在 git 全历史无匹配版本；其声明的 122 个对象中 34 个已不在 portal schema（如 portal.federation_transactions、portal.graphql_streams、portal.intelligent_gw_* 在现存 118 张表中均无对应），属后续清理/易主接管，非本轮代码改动引入。2026-12-14 按 owner 指示登记（AI 代理执行），目的仅是把该文件从 checksum_drift 归入 exempt_drift，不改判据。",
+      "files": [
+        "20261120180000_portal_schema_canonical.sql"
+      ],
+      "evidence": "本机 topems 库实测：portal schema 现存 118 张表，无 federation_transactions/graphql_streams/intelligent_gw_*（2026-12-14 查 pg_class）；audit_migration_state.py 效应探针 88/122；git log --all 无 blob 匹配库内 sha384（git_match=null）；改写提交 bcdc75407、139c047db（2026-11-25，fix/refactor(db) 待办逐条定性）。",
+      "approved": true
+    },
+    {
+      "id": "B20261214-lims-canonical-replaced",
+      "date": "2026-12-14",
+      "committer": "paulwy",
+      "reason": "W2-D2 lims 42 表收口迁移在应用后被同一批收口继续改写（2026-11-25 两次提交），库内 checksum 在 git 全历史无匹配版本；其声明的 132 个对象中 18 个已不在 lims schema（例如 lims.samples 已易主为 master_data.samples，lims.inspection_records 属 tests-only 旧表），属后续易主/归档接管。2026-12-14 按 owner 指示登记（AI 代理执行）。",
+      "files": [
+        "20261120200000_lims_schema_canonical.sql"
+      ],
+      "evidence": "本机 topems 库实测：lims schema 现存 45 张表，samples 仅在 master_data（2026-12-14 查 pg_class）；效应探针 114/132；git_match=null；改写提交 bcdc75407、139c047db；建表提交 1b2e53a57（2026-11-20）。",
+      "approved": true
+    },
+    {
+      "id": "B20261214-erp-canonical-replaced",
+      "date": "2026-12-14",
+      "committer": "paulwy",
+      "reason": "W2-D2 erp 27 表收口迁移在应用后被同一批收口继续改写（2026-11-25 两次提交），库内 checksum 在 git 全历史无匹配版本；缺失的 5 个对象全部围绕 erp.opening_balances——该表已由 20261121220000_finance_opening_balances_move.sql 迁至 finance，并由 20261213041458_finance_opening_balances_canonical.sql 重建，erp 侧不再持有。2026-12-14 按 owner 指示登记（AI 代理执行）。",
+      "files": [
+        "20261121100000_erp_schema_canonical.sql"
+      ],
+      "evidence": "本机 topems 库实测：erp schema 内无 opening_balances，finance 侧有（2026-12-14 查 pg_class）；效应探针 65/70，缺失项均为 erp.opening_balances 表/索引/RLS；git_match=null；改写提交 bcdc75407、139c047db；后续迁移 20261121220000_finance_opening_balances_move.sql、20261213041458_finance_opening_balances_canonical.sql。",
+      "approved": true
+    },
+    {
+      "id": "B20261214-status-batch1-superseded",
+      "date": "2026-12-14",
+      "committer": "topmap163",
+      "reason": "status 补 CHECK 批次 1（361 列）之后，status 批次 2 起整体重写了约束命名与口径，库内按原名只剩 42/339 可复核；当前库内 `%_sc` 约束共 90 条，说明这批约束是被后续批次替换而非丢失。文件自 35422f092（2026-11-30）后无再次改动，库内 checksum 与该提交版本不一致的具体原因无法从 git 复原。2026-12-14 按 owner 指示登记（AI 代理执行），登记范围仅限该文件本身。",
+      "files": [
+        "20261202000007_status_check_batch1.sql"
+      ],
+      "evidence": "本机 topems 库实测：select count(*) from pg_constraint where conname like '%\\_sc' → 90（2026-12-14）；效应探针 42/339，缺失项为 ck_*_status_sc 系列约束名；git 历史仅 35422f092 一次提交；git_match=null。",
+      "approved": true
+    },
+    {
+      "id": "B20261214-doc-shares-checkouts-relocated",
+      "date": "2026-12-14",
+      "committer": "topmap163",
+      "reason": "doc.document_shares / doc.document_checkouts 建表后先由 e43b6be13（2026-12-02，fix(doc)：共享/签出表外键改指 public.core_doc_documents）改写文件，再由 20261203170000_doc_checkouts_relocate_collaborator_owner.sql 迁走；现库内已无同名表（任何 schema 均无），故 10 个对象 0 可复核。2026-12-14 按 owner 指示登记（AI 代理执行）。",
+      "files": [
+        "20261202000200_core_doc_shares_checkouts.sql"
+      ],
+      "evidence": "本机 topems 库实测：pg_class 全库检索无 document_shares/document_checkouts（2026-12-14）；效应探针 0/10；git 历史 e43b6be13（2026-12-02）、27267febf（2026-12-02）；后续迁移 20261203170000_doc_checkouts_relocate_collaborator_owner.sql；git_match=null。",
       "approved": true
     }
   ]
