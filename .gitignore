@@ -159,6 +159,7 @@ node_modules/
 .eslintcache
 .rpt2_cache/
 *.cache
+.cache/
 
 # Process IDs
 pids/

@@ -80,7 +80,6 @@ prefetch dorny/paths-filter                v4
 prefetch pnpm/action-setup                 v4
 prefetch taiki-e/install-action            v2
 prefetch gitleaks/gitleaks-action          v2
-prefetch aquasecurity/trivy-action         master
 prefetch anchore/sbom-action               v0
 prefetch github/codeql-action              v3
 
