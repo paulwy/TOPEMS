@@ -984,15 +984,6 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-allowlist-integrity.mjs --changed-only --gate
 
-    # [Gate COE] workflow 里 continue-on-error 的「静默红」守卫（B5-2，2026-12-19）。
-    # 判据：该步的 `steps.<id>.outcome` 必须被同 job 的汇总判定读取（失败即 job 红），
-    # 或者带一条 `# advisory: <理由>` 标注。两者都没有 = 红被吞掉，评审也看不出来。
-    # 存量 28 条：27 条已收集 + 1 条 advisory（quality-gate 的 sqlx-cache），问题 0。
-    continue-on-error-covered:
-      tags: ci workflow gate
-      glob: '{.github/workflows/*.yml,.github/workflows/*.yaml}'
-      run: node scripts/ci/check-continue-on-error-covered.mjs --changed-only
-
     # [Gate CPN] cargo -p 包名必须存在于 workspace（2026-12-12）。
     # 起因：preflight 按目录名拼 `-p unified-core`，真实包名是 `topems-unified-core`，
     # 整条预检报「package ID specification `unified-core` did not match any packages」，
@@ -1048,12 +1039,6 @@ pre-push:
     allowlist-integrity:
       tags: ci allowlist
       run: node scripts/ci/check-allowlist-integrity.mjs --gate
-
-    # [Gate COE] continue-on-error 静默红守卫全量兜底：pre-commit 只查改动的 workflow，
-    # 这里每次 push 把 15 个 workflow 全扫一遍（秒级），防止绕过钩子新增的静默项漏网。
-    continue-on-error-covered:
-      tags: ci workflow gate
-      run: node scripts/ci/check-continue-on-error-covered.mjs
 
     # [Gate DT] Design Token 全量复核（与 pre-commit 的暂存文件检查互补：
     # 防止绕过钩子或跨文件累积的偏差漏网；基线 0，全量必须 0）

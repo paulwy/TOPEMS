@@ -3697,8 +3697,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION_HOSTED }}
           package-manager-cache: false
 
-      # advisory: D-track 缓存新鲜度只提示不判红（V273），状态只展示在 quality-gate 的 summary 表，
-      #   由 scripts/ci/check-continue-on-error-covered.mjs 识别的机器可读标注。
+      # D-track 缓存新鲜度只提示不判红（V273），状态只展示在 quality-gate 的 summary 表；
+      # 免检理由写在步骤内的 `# nonblocking-ok:` 行（scripts/ci/check-nonblocking-aggregation.mjs 认这个语法）。
       - name: "Run SQLx Cache Freshness Checker (D-track · warn mode · non-blocking)"
         id: sqlx-cache
         # nonblocking-ok: --dry-run 咨询模式（D-track 观察期）：只产报告与 GITHUB_OUTPUT，不改 pipeline 结论；转阻断时删掉本行

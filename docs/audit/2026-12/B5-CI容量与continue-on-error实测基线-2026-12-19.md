@@ -131,6 +131,8 @@ gh run list --workflow CI --limit 20 --json databaseId \
 
 ## 十、动作 2 已落地（2026-12-19）：`continue-on-error` 静默红守卫
 
+> **本节已撤回（2026-12-19 同日）。** 落地后核对发现仓库既有 `scripts/ci/check-nonblocking-aggregation.mjs` 守的是同一件事（判据更全：R1–R5 含 `if: always()` 与 changed-only 跳过），本节新建的脚本是重复实现。脚本、两处 `lefthook` 接线、`run-gate-selftests.sh` 的自证登记、`ci.yml` 里的 `# advisory:` 标注全部撤回，收敛回既有门禁的 `# nonblocking-ok:` 语法。原因与教训见 10.1；下面保留原文作为决策记录。
+
 新增 `scripts/ci/check-continue-on-error-covered.mjs`，把第三节的「27 收集 / 1 advisory」这个人工结论变成每次提交都会重算的机器判据。
 
 **为什么按行扫描而不是解析 YAML**：`continue-on-error` 的位置信息是这条门禁的全部价值（要告诉人「哪一行会静默红」），而 YAML 解析后注释与行号都会丢；用行扫描配四个锚点（job `^ {2}name:` / step `^ {6}- ` / 键 `^ {8,}continue-on-error:` / 标注 `# advisory:`）就能既留行号又不必维护一份 schema。
@@ -167,3 +169,5 @@ node scripts/ci/check-continue-on-error-covered.mjs --json       # 逐条落 fil
 也就是说第十节新建的 `check-continue-on-error-covered.mjs` 是**同判据的第二实现**，且放行语法不同（`# advisory:` vs `# nonblocking-ok:`）。两条门禁同时挂在 pre-commit 上，等于同一件事审两遍、维护两份豁免语法——这本身违反「同一条红只开一处」。
 
 **结论**：应当退掉第十节新增的脚本与两处 lefthook 接线（保留 `ci.yml` 的 `# advisory:` 注释无害，但与既有 `# nonblocking-ok:` 并存会混淆，一并收敛），保留 B5-1 的横幅改造与本次 `quality-gate` 的单一清单化——那两处是真缺陷，既有门禁管不到。复盘教训：**新写守卫前先 `grep -l continue-on-error scripts/ci/`**，方案里的「未写守卫」是 12-14 的旧判断，12-19 已经不成立。
+
+**已执行（2026-12-19）**：删除 `scripts/ci/check-continue-on-error-covered.mjs`（365 行），撤回 `lefthook.yml` 的 pre-commit / pre-push 两处 `continue-on-error-covered`，撤回 `run-gate-selftests.sh` 的自证登记，`ci.yml` 的两行 `# advisory:` 换成指向既有 `# nonblocking-ok:` 的说明注释。复跑：`check-nonblocking-aggregation.mjs` PASS（15 workflow / 34 步：33 覆盖 + 1 免检 + 0 问题）、`--selftest` 9/9；`gen-gate-index.py --check` PASS；`gate-selftest-coverage.py --check` 70/70（回到加脚本之前的数）。

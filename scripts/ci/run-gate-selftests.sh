@@ -50,9 +50,6 @@ run "请求事务内写入后返回非 2xx（日志文案/注释不算写、别�
 run "租户上下文 R2（受守卫 Db 池豁免 / 裸池仍判红）" node scripts/ci/check-tenant-context.cjs --selftest
 run "i18n 硬编码中文扫描器" node scripts/ci/check-i18n.cjs --selftest
 run "allow 名单防腐化" node scripts/ci/check-allowlist-integrity.mjs --selftest
-# 2026-12-19：B5-2 静默红守卫。夹具反证两条——「未收集且无标注」必须判红、
-# 「理由过短」必须判红，避免门禁自己空转。
-run "continue-on-error 静默红守卫" node scripts/ci/check-continue-on-error-covered.mjs --selftest
 run "shellcheck 回归防线" bash scripts/ci/check-shellcheck.sh --selftest
 run "gitleaks 全历史守卫" bash scripts/ci/check-gitleaks-full.sh --selftest
 run "业务域运行态探活" bash scripts/dev/domain-probe.sh --selftest
