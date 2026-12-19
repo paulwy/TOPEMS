@@ -47,6 +47,80 @@ runner 下 action 包走 `codeload.github.com`，**不走 git**，shim 管不到
 - **必须清掉 macOS 的 `._*` 资源叉**：runner 清理 `_actions` 时会因 `Access denied` 直接崩；
 - 目录 owner 必须等于该 runner 的运行用户，否则同样 `Access denied`。
 
+## 本机 codeload 缓存镜像（8 台自服务，2026-12-20 全量落地）
+
+预置 action 归档只覆盖清单里那 24 个 action；**清单外的 action（以及清单更新前的窗口期）仍然直连 codeload**。
+2026-12-19 的 `Frontend Gate`（job `155812710430`）就是被 `pnpm/action-setup` 拖死：
+`codeload` 三次 100s 超时，6m24s 全烧在下载上。
+
+根治做法：**每台宿主自己跑一个 codeload 缓存镜像**，`/etc/hosts` 把 `codeload.github.com` 指到 `127.0.0.1`，
+runner 的 action 下载不出机器。与 git 镜像（`.61` 那条）完全独立，互不依赖。
+
+### 组成
+
+| 文件 | 内容 |
+|---|---|
+| `/etc/nginx/conf.d/codeload-mirror.conf` | 反代 + `proxy_cache`（`max_size=20g`、`proxy_cache_valid 200 180d`、`proxy_cache_use_stale error timeout updating http_5xx`、`proxy_cache_key "$request_uri"`、`proxy_cache_lock on`） |
+| `/etc/nginx/codeload-mirror/{server.crt,server.key}` | 自签服务端证书，`CN=codeload.github.com`，SAN 含 `codeload.github.com` / `github.com` / `api.github.com`，有效期到 2036-12-13 |
+| `/etc/nginx/codeload-mirror/ca.crt` → `/usr/local/share/ca-certificates/topems-codeload-mirror.crt` | 内部 CA「TOPEMS Local Mirror CA」，`update-ca-certificates` 进系统信任库（curl / .NET runner / git 共用同一个 store） |
+| `/etc/hosts` | `127.0.0.1 codeload.github.com  # TOPEMS 本地 action 镜像` |
+
+上游必须写成**固定 IP + 显式 SNI**（`proxy_pass https://<codeload 解析 IP>:443`、`proxy_ssl_name codeload.github.com`）。
+写域名会自环：`/etc/hosts` 已经把 `codeload.github.com` 指向本机。
+
+### 部署顺序（顺序错了会把 CI 弄挂）
+
+1. 装 nginx、落证书、起站点，`nginx -t` 通过、`systemctl is-active nginx` = `active`；
+2. **先在本机自测**：`curl --resolve codeload.github.com:443:127.0.0.1 https://codeload.github.com/<owner>/<repo>/tar.gz/<sha>` 拿到 `200`；
+3. 最后才把 `codeload.github.com` 写进 `/etc/hosts`。
+
+反过来做，任何一次 nginx 起不来都会让该机的 action 下载全挂。
+
+幂等部署脚本在各宿主的 `/usr/local/sbin/topems-codeload-mirror-deploy.sh`（8 台同版本 8949B，`root:root 0755`）：
+重复执行会覆盖站点配置、重建证书、重写 `/etc/hosts`，不会叠加。脚本内嵌了自签私钥，**因此只随机器分发、不入库**；
+换证书时在 ws04 生成后重新分发一次即可。
+
+### 版本差异
+
+`http2 on;` 需要 nginx ≥ 1.25.1；Ubuntu 24.04 自带的 1.24.0 只能用 `listen 443 ssl http2;`。
+部署时按 `nginx -v` 自动选，两种写法在 8 台上都验过。
+
+### 实测（2026-12-20）
+
+8 台全部 `codeload.github.com → 127.0.0.1`。拉同一个包（`pnpm/action-setup`，2.28MB）：
+
+| 宿主 | nginx | 首包（回源） | 二次（`HIT`） |
+|---|---|---|---|
+| ws01 | 1.28.3 | — | 0.095s |
+| ws03 | 1.28.3 | 1.60s | 0.013s |
+| ws04 | — | — | 0.012s |
+| ws06 | 1.24.0 | — | 0.033s |
+| ws07 | 1.28.3 | 1.43s | 0.012s |
+| ws08 | 1.24.0 | — | 0.044s |
+| ws09 | 1.28.3 | 1.07s | 0.012s |
+| ws10 | 1.24.0 | 1.50s | 0.032s |
+
+端到端探针（run `50546523501`，job 落在 `topems-ws08-01`）：
+
+- `getent hosts codeload.github.com` → `127.0.0.1`；
+- 清单外 action `actions/setup-go@v5`（SHA `40f1582b`）下载成功，`Download action repository` 到下一步只隔 **3s**；
+- `x-codeload-cache: HIT`。
+
+### 与 `192.168.110.61` 的分工
+
+`.61` 是 **prod 门户机**（nginx 反代 80/443/8080、git daemon 9418、HTTP 代理 8898、私有 registry 5000），
+**不是 runner 宿主**，也没有我们的登录权限（池里所有私钥全部 `Permission denied`）。
+它只负责 git 镜像这一条路；action 下载已经不经过它，也不需要改它。
+
+### 判据与排障
+
+- 单机自检：`curl -sI --resolve codeload.github.com:443:127.0.0.1 https://codeload.github.com/` 应 `200`；
+  `curl -sD - -o /dev/null https://codeload.github.com/<任意>/<repo>/tar.gz/<sha> | grep -i x-codeload-cache` 应 `HIT`。
+- 站点异常先看 `/var/log/nginx/codeload-mirror.error.log`；`443` 没监听就 `systemctl status nginx`。
+- 上游 IP 会变：`proxy_pass` 写的是部署当时的解析结果。缓存未命中且持续 5xx/超时时，
+  重新取 `curl -s -o /dev/null -w '%{remote_ip}' https://codeload.github.com/` 改这一行即可；
+  已有缓存由 `proxy_cache_use_stale` 兜底，不受上游抖动影响。
+
 ## merge 提交被 GitHub 重算（shim v7 的替换兜底）
 
 PR 事件下 `GITHUB_SHA` 指向 GitHub 现场合成的 merge 提交。**队列一长，GitHub 会重算该 PR 的
