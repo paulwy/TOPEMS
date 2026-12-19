@@ -333,8 +333,8 @@
 
 ### database（10 条）
 
-- `status-apply` — `python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status`
-- `status-closure` — `python3 scripts/audit-status-flow-closure.py --check`
+- `status-apply` ⛁ — `_dsn="${TOPEMS_DSN:-${DATABASE_URL:-}}"`
+- `status-closure` ⛁ — `_dsn="${TOPEMS_DSN:-${DATABASE_URL:-}}"`
 - `status-dead-columns` — `if [ -z "$STATUS_DEAD_COLUMNS_DSN" ] && [ -f .env ]; then`
 - `status-legacy-schema` ⛁ — `DSN="${TOPEMS_AUDIT_DSN:-${DATABASE_URL:-}}"`
 - `status-default-conflict` — `python3 scripts/audit-status-default-conflict.py --check`
@@ -373,9 +373,9 @@
 - `resource-read-gaps` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
 - `shadow-copies` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
 - `rls-coverage` ⛁ — `if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then`
-- `migration-drill-anchor` — `bash scripts/ci/check-stale-base.sh && bash scripts/dev/run-migration-drill.sh anchor`
+- `migration-drill-anchor` ⛁ — `_dsn="${MIGRATION_DRILL_DB_URL:-${TEST_DATABASE_URL:-}}"`
 - `schema-defense-check` — `node scripts/migration/check-schema-defense.mjs`
-- `ledger-ddl-drift` — `bash scripts/ci/check-ledger-ddl-drift.sh`
+- `ledger-ddl-drift` ⛁ — `_dsn="${MIGRATION_DRIFT_DB_URL:-${DATABASE_URL:-}}"`
 - `manifest-drift` — `if bash scripts/migration/gen-manifest.sh --check; then exit 0; fi`
 - `migration-insert-shape` — `bash scripts/ci/check-migration-insert-shape.sh`
 - `migration-txn-blocks` — `python3 scripts/ci/check-migration-txn-blocks.py`

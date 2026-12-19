@@ -5,6 +5,7 @@ import type { ExportFormat } from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';
+import { exportRowsAsCsv, exportRowsAsXlsx } from '@/utils/exportFile';
 
 interface ExportButtonProps {
   data: Record<string, unknown>[];
@@ -35,78 +36,31 @@ const ExportButton: React.FC<ExportButtonProps> = ({
   const [exporting, setExporting] = useState(false);
   const [exportComplete, setExportComplete] = useState(false);
 
-  const generateCSV = () => {
-    const BOM = '\uFEFF';
-    const headers = columns.join(',');
-    const rows = data.map((row) =>
-      columns
-        .map((col) => {
-          const value = row[col];
-          if (value === undefined || value === null) return '';
-          const str = String(value);
-          if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-            return `"${str.replace(/"/g, '""')}"`;
-          }
-          return str;
-        })
-        .join(',')
-    );
-    return BOM + [headers, ...rows].join('\n');
-  };
-
-  const downloadFile = (content: string, fileName: string, fileFormat: ExportFormat) => {
-    let mimeType: string;
-    let extension: string;
-
-    switch (fileFormat) {
-      case 'csv':
-        mimeType = 'text/csv;charset=utf-8';
-        extension = 'csv';
-        break;
-      case 'excel':
-        mimeType = 'application/vnd.ms-excel;charset=utf-8';
-        extension = 'xlsx';
-        break;
-      case 'pdf':
-        mimeType = 'application/pdf';
-        extension = 'pdf';
-        break;
-      default:
-        mimeType = 'text/csv;charset=utf-8';
-        extension = 'csv';
-    }
-
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${fileName}.${extension}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
+  /**
+   * 导出：CSV 真 CSV；Excel 真 xlsx（`xlsx` 工作簿）；PDF 客户端生成不了，
+   * 直接走 onExportError 明确报错，不再把 JSON 冒充 .pdf。
+   */
   const handleExport = async () => {
     if (exporting || disabled) return;
+
+    if (format === 'pdf') {
+      const error = new Error(i18n.t('components.export_button.pdf_unsupported'));
+      logger.error(i18n.t('components.export_button.k1'), error);
+      onExportError?.(error);
+      return;
+    }
 
     try {
       setExporting(true);
       onExportStart?.();
 
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      let content: string;
       const timestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-
-      if (format === 'csv' || format === 'excel') {
-        content = generateCSV();
-      } else {
-        content = JSON.stringify(data, null, 2);
-      }
-
       const finalFilename = `${filename}_${timestamp}`;
-      downloadFile(content, finalFilename, format);
+      if (format === 'excel') {
+        exportRowsAsXlsx(data, columns, finalFilename);
+      } else {
+        exportRowsAsCsv(data, columns, finalFilename);
+      }
 
       setExportComplete(true);
       onExportComplete?.();

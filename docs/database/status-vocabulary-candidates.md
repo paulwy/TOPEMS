@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-14T17:11:33.290Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-18T18:40:59.801Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、522 个不同值
+- 前端：41 个域、521 个不同值
 - 后端：29 个服务、706 个不同值
-- 代码用到但库内无任何约束覆盖的值：868 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：867 个（前端+后端合计）
 
 ## 前端词表
 
@@ -22,7 +22,7 @@
 | asset | 4 | 8 | 4（该 schema 无任何 status 约束） |
 | automation | 6 | 10 | 6（该 schema 无任何 status 约束） |
 | bi | 2 | 6 | 0 |
-| common | 5 | 23 | 5（该 schema 无任何 status 约束） |
+| common | 5 | 32 | 5（该 schema 无任何 status 约束） |
 | crm | 16 | 39 | 5 |
 | desktop | 1 | 3 | 1（该 schema 无任何 status 约束） |
 | doc | 1 | 1 | 1（该 schema 无任何 status 约束） |
@@ -54,8 +54,8 @@
 | ticket | 4 | 6 | 0 |
 | tms | 14 | 38 | 8 |
 | ui | 7 | 26 | 7（该 schema 无任何 status 约束） |
-| web-shared | 64 | 419 | 64（该 schema 无任何 status 约束） |
-| wms | 15 | 52 | 12 |
+| web-shared | 64 | 418 | 64（该 schema 无任何 status 约束） |
+| wms | 14 | 56 | 11 |
 | workflow | 12 | 38 | 12（该 schema 无任何 status 约束） |
 
 <details><summary>展开明细</summary>
@@ -86,7 +86,7 @@ draft(5)、published(1)
 
 ### common
 
-**completed**(8)、**current**(7)、**uploading**(3)、**error**(3)、**pending**(2)
+**completed**(13)、**current**(7)、**uploading**(6)、**error**(4)、**pending**(2)
 
 ### crm
 
@@ -214,11 +214,11 @@ active(8)、**cancelled**(6)、**pending**(4)、**in_transit**(4)、inactive(3)�
 
 ### web-shared
 
-**online**(71)、**pending**(61)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**failed**(10)、**completed**(9)、**normal**(8)、**healthy**(7)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**open**(4)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
+**online**(71)、**pending**(60)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**failed**(10)、**completed**(9)、**normal**(8)、**healthy**(7)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**open**(4)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
 
 ### wms
 
-pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)、**picking**(3)、in_progress(3)、**cancelled**(3)、**draft**(3)、**receiving**(2)、**picked**(2)、**packing**(2)、**planned**(2)、**quality_check**(1)、**created**(1)
+pending(9)、completed(8)、**planned**(6)、**confirmed**(5)、**received**(5)、**shipped**(4)、in_progress(4)、**cancelled**(4)、**picking**(3)、**receiving**(2)、**picked**(2)、**packing**(2)、**quality_check**(1)、**created**(1)
 
 ### workflow
 
@@ -235,8 +235,8 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | communication | 14 | 37 | 7 |
 | crm | 29 | 117 | 17 |
 | ehs | 33 | 84 | 25 |
-| erp | 62 | 247 | 48 |
-| finance | 51 | 255 | 17 |
+| erp | 62 | 248 | 48 |
+| finance | 51 | 254 | 17 |
 | gis | 7 | 17 | 5 |
 | hrm | 35 | 150 | 21 |
 | integration | 12 | 76 | 5 |
@@ -258,7 +258,7 @@ pending(9)、completed(7)、**confirmed**(5)、**received**(5)、**shipped**(4)�
 | ticket | 6 | 17 | 0 |
 | tms | 11 | 26 | 5 |
 | unified-core | 26 | 189 | 26（该 schema 无任何 status 约束） |
-| wms | 42 | 214 | 31 |
+| wms | 42 | 215 | 31 |
 
 <details><summary>展开明细</summary>
 
@@ -288,7 +288,7 @@ active(51)、pending(22)、draft(16)、inactive(14)、approved(11)、confirmed(8
 
 ### finance
 
-approved(26)、draft(25)、pending(25)、active(17)、unpaid(14)、rejected(11)、completed(10)、cancelled(10)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、disbursed(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
+approved(26)、draft(25)、pending(25)、active(17)、unpaid(13)、rejected(11)、completed(10)、cancelled(10)、submitted(8)、matched(8)、diff(8)、open(7)、**posted**(7)、written_off(6)、**x**(6)、inactive(5)、confirmed(5)、unmatched(4)、resolved(3)、archived(3)、paid(3)、locked(3)、**linked**(3)、closed(3)、**sent**(2)、**success**(2)、processing(2)、acknowledged(2)、**disputed**(2)、issued(2)、**verified**(2)、**recognized**(2)、failed(1)、frozen(1)、exhausted(1)、partial(1)、**reimbursed**(1)、**suppressed**(1)、disbursed(1)、**running**(1)、**suspended**(1)、**error**(1)、**in_progress**(1)、overdue(1)、manual(1)、**accepted**(1)、**calculated**(1)、settled(1)、refunded(1)、rolled_back(1)、**closing**(1)
 
 ### gis
 

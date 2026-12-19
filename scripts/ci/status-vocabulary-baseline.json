@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T17:11:33.290Z",
+  "generated_at": "2026-12-18T18:40:59.801Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -158,7 +158,7 @@
           "samples": [
             "apps/web/src/components/ai/AiModelSettingsPage.tsx:61",
             "apps/web/src/components/ai/hooks/useAiModelSettings.ts:12",
-            "svc/ai/src/handlers/business_copilot_handlers.rs:967"
+            "svc/ai/src/handlers/business_copilot_handlers.rs:968"
           ]
         },
         {
@@ -521,16 +521,16 @@
     },
     "common": {
       "value_count": 5,
-      "occurrences": 23,
+      "occurrences": 32,
       "values": [
         {
           "value": "completed",
-          "count": 8,
+          "count": 13,
           "covered": false,
           "samples": [
             "apps/web/src/components/common/FileUpload.tsx:237",
-            "apps/web/src/components/common/FileUpload.tsx:500",
-            "apps/web/src/components/common/FileUpload.tsx:524"
+            "apps/web/src/components/common/FileUpload.tsx:498",
+            "apps/web/src/components/common/FileUpload.tsx:522"
           ]
         },
         {
@@ -545,21 +545,21 @@
         },
         {
           "value": "uploading",
-          "count": 3,
+          "count": 6,
           "covered": false,
           "samples": [
-            "apps/web/src/components/common/FileUpload.tsx:494",
-            "apps/web/src/components/common/FileUpload.tsx:531",
+            "apps/web/src/components/common/FileUpload.tsx:492",
+            "apps/web/src/components/common/FileUpload.tsx:529",
             "apps/web/src/components/common/FileUpload.tsx:252"
           ]
         },
         {
           "value": "error",
-          "count": 3,
+          "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/common/FileUpload.tsx:508",
-            "apps/web/src/components/common/FileUpload.tsx:526",
+            "apps/web/src/components/common/FileUpload.tsx:506",
+            "apps/web/src/components/common/FileUpload.tsx:524",
             "apps/web/src/components/common/FileUpload.tsx:269"
           ]
         },
@@ -569,7 +569,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/common/FileUpload.tsx:71",
-            "apps/web/src/components/common/FileUpload.tsx:323"
+            "apps/web/src/components/common/FileUpload.tsx:319"
           ]
         }
       ],
@@ -1314,7 +1314,7 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/finance/BankAccountManagementPage.tsx:86",
-            "apps/web/src/components/finance/FinanceLedgerPage.tsx:28",
+            "apps/web/src/components/finance/FinanceLedgerPage.tsx:30",
             "apps/web/src/components/finance/FinanceTaxPage.tsx:122"
           ]
         },
@@ -1333,8 +1333,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "apps/web/src/components/finance/FinanceAssetPage.tsx:219",
-            "apps/web/src/components/finance/FinanceAssetPage.tsx:167"
+            "apps/web/src/components/finance/FinanceAssetPage.tsx:220",
+            "apps/web/src/components/finance/FinanceAssetPage.tsx:168"
           ]
         },
         {
@@ -1344,7 +1344,7 @@
           "samples": [
             "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
             "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/commit_error_visibility_ratchet.rs:80"
+            "svc/finance/src/modules/mod.rs:245"
           ]
         },
         {
@@ -1593,7 +1593,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
-            "svc/hrm/src/modules/performance.rs:1176"
+            "svc/hrm/src/modules/performance.rs:1177"
           ]
         },
         {
@@ -2379,7 +2379,7 @@
           "samples": [
             "apps/web/src/components/mobile/MobileApprovalPage.tsx:613",
             "apps/web/src/components/mobile/MobileApprovalPage.tsx:62",
-            "apps/web/src/components/mobile/MobileInventoryPage.tsx:571"
+            "apps/web/src/components/mobile/MobileInventoryPage.tsx:566"
           ]
         },
         {
@@ -3164,7 +3164,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
             "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
-            "svc/qms/src/models/audit.rs:272"
+            "svc/qms/src/models/audit.rs:284"
           ]
         },
         {
@@ -3211,8 +3211,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:303",
-            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:70"
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:70",
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:289"
           ]
         },
         {
@@ -3257,8 +3257,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/qms/analytics/QmsAuditCompliancePage.tsx:63",
-            "apps/web/src/components/qms/analytics/QmsAuditCompliancePage.tsx:117"
+            "apps/web/src/components/qms/analytics/QmsAuditCompliancePage.tsx:64",
+            "apps/web/src/components/qms/analytics/QmsAuditCompliancePage.tsx:118"
           ]
         },
         {
@@ -4344,7 +4344,7 @@
     },
     "web-shared": {
       "value_count": 64,
-      "occurrences": 419,
+      "occurrences": 418,
       "values": [
         {
           "value": "online",
@@ -4358,7 +4358,7 @@
         },
         {
           "value": "pending",
-          "count": 61,
+          "count": 60,
           "covered": false,
           "samples": [
             "apps/web/src/__tests__/setup-mocks.ts:369",
@@ -4441,7 +4441,7 @@
           "count": 9,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/audit.ts:105",
+            "apps/web/src/api/qms/audit.ts:143",
             "apps/web/src/api/qms/eightD.ts:62",
             "apps/web/src/api/qms/index.ts:246"
           ]
@@ -4926,8 +4926,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "wms": {
-      "value_count": 15,
-      "occurrences": 52,
+      "value_count": 14,
+      "occurrences": 56,
       "values": [
         {
           "value": "pending",
@@ -4941,12 +4941,22 @@
         },
         {
           "value": "completed",
-          "count": 7,
+          "count": 8,
           "covered": true,
           "samples": [
             "apps/web/src/components/wms/InboundPage.tsx:58",
             "apps/web/src/components/wms/OutboundPage.tsx:59",
             "apps/web/src/components/wms/StockTakePage.tsx:610"
+          ]
+        },
+        {
+          "value": "planned",
+          "count": 6,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/StockTakePage.tsx:357",
+            "apps/web/src/components/wms/StockTakePage.tsx:368",
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:469"
           ]
         },
         {
@@ -4980,6 +4990,26 @@
           ]
         },
         {
+          "value": "in_progress",
+          "count": 4,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/wms/StockTakePage.tsx:462",
+            "apps/web/src/components/wms/StockTakePage.tsx:598",
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:479"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
+            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:143",
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:519"
+          ]
+        },
+        {
           "value": "picking",
           "count": 3,
           "covered": false,
@@ -4987,36 +5017,6 @@
             "apps/web/src/components/wms/OutboundPage.tsx:56",
             "apps/web/src/components/wms/OutboundPage.tsx:296",
             "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:134"
-          ]
-        },
-        {
-          "value": "in_progress",
-          "count": 3,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/wms/StockTakePage.tsx:462",
-            "apps/web/src/components/wms/StockTakePage.tsx:598",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:308"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
-            "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:143",
-            "apps/web/src/components/wms/WmsTransferDetailPage.tsx:213"
-          ]
-        },
-        {
-          "value": "draft",
-          "count": 3,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:320",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:435",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:72"
           ]
         },
         {
@@ -5049,16 +5049,6 @@
           ]
         },
         {
-          "value": "planned",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/wms/StockTakePage.tsx:357",
-            "apps/web/src/components/wms/StockTakePage.tsx:368",
-            "svc/wms/src/models/cycle_count.rs:73"
-          ]
-        },
-        {
           "value": "quality_check",
           "count": 1,
           "covered": false,
@@ -5077,7 +5067,7 @@
           ]
         }
       ],
-      "uncovered_count": 12,
+      "uncovered_count": 11,
       "note": ""
     },
     "workflow": {
@@ -5220,7 +5210,7 @@
           "samples": [
             "apps/web/src/components/ai/AiModelSettingsPage.tsx:61",
             "apps/web/src/components/ai/hooks/useAiModelSettings.ts:12",
-            "svc/ai/src/handlers/business_copilot_handlers.rs:967"
+            "svc/ai/src/handlers/business_copilot_handlers.rs:968"
           ]
         },
         {
@@ -6721,7 +6711,7 @@
     },
     "finance": {
       "value_count": 51,
-      "occurrences": 255,
+      "occurrences": 254,
       "values": [
         {
           "value": "approved",
@@ -6765,12 +6755,12 @@
         },
         {
           "value": "unpaid",
-          "count": 14,
+          "count": 13,
           "covered": true,
           "samples": [
             "apps/web/src/components/finance/FinancePrepaymentPage.tsx:133",
             "apps/web/src/components/finance/FinanceReceiptPage.tsx:108",
-            "svc/finance/src/commit_error_visibility_ratchet.rs:80"
+            "svc/finance/src/modules/mod.rs:245"
           ]
         },
         {
@@ -7375,7 +7365,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/hrm/src/modules/performance.rs:1155",
+            "svc/hrm/src/modules/performance.rs:1156",
             "svc/hrm/src/modules/performance_status.rs:5",
             "svc/hrm/src/modules/performance_status.rs:6"
           ]
@@ -7387,7 +7377,7 @@
           "samples": [
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:597",
             "apps/web/src/components/hrm/HrmTrainingRedesignPage.tsx:137",
-            "svc/hrm/src/modules/performance.rs:1176"
+            "svc/hrm/src/modules/performance.rs:1177"
           ]
         },
         {
@@ -7827,8 +7817,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/lims/src/modules/instrument.rs:536",
-            "svc/lims/src/modules/instrument.rs:967"
+            "svc/lims/src/modules/instrument.rs:537",
+            "svc/lims/src/modules/instrument.rs:968"
           ]
         },
         {
@@ -8870,7 +8860,7 @@
           "samples": [
             "apps/web/src/components/mobile/MobileApprovalPage.tsx:613",
             "apps/web/src/components/mobile/MobileApprovalPage.tsx:62",
-            "apps/web/src/components/mobile/MobileInventoryPage.tsx:571"
+            "apps/web/src/components/mobile/MobileInventoryPage.tsx:566"
           ]
         },
         {
@@ -9190,8 +9180,8 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/pdm/src/modules/document.rs:1087",
-            "svc/pdm/src/modules/production_batch.rs:640",
+            "svc/pdm/src/modules/document.rs:1089",
+            "svc/pdm/src/modules/production_batch.rs:641",
             "svc/pdm/src/modules/workflow.rs:986"
           ]
         },
@@ -9220,8 +9210,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/pdm/src/modules/document.rs:913",
-            "svc/pdm/src/modules/document.rs:1088"
+            "svc/pdm/src/modules/document.rs:915",
+            "svc/pdm/src/modules/document.rs:1090"
           ]
         },
         {
@@ -9993,7 +9983,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
             "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
-            "svc/qms/src/models/audit.rs:272"
+            "svc/qms/src/models/audit.rs:284"
           ]
         },
         {
@@ -11231,7 +11221,7 @@
           "count": 44,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:828",
+            "svc/unified-core/src/middleware/versioning.rs:830",
             "svc/unified-core/src/modules/doc/services/governance.rs:364",
             "svc/unified-core/src/modules/doc/services/governance.rs:473"
           ]
@@ -11302,8 +11292,8 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/doc/models.rs:230",
-            "svc/unified-core/src/modules/flow/form_instance.rs:627",
-            "svc/unified-core/src/modules/flow/form_instance.rs:782"
+            "svc/unified-core/src/modules/flow/form_instance.rs:632",
+            "svc/unified-core/src/modules/flow/form_instance.rs:841"
           ]
         },
         {
@@ -11332,7 +11322,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/audit/login_status.rs:17",
-            "svc/unified-core/src/modules/automation/mod.rs:1854",
+            "svc/unified-core/src/modules/automation/mod.rs:1869",
             "svc/unified-core/src/modules/iam/auth.rs:125"
           ]
         },
@@ -11361,7 +11351,7 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/automation/mod.rs:1083",
+            "svc/unified-core/src/modules/automation/mod.rs:1098",
             "svc/unified-core/src/modules/doc/services/governance.rs:834",
             "svc/unified-core/src/modules/flow/workflow_instance_status.rs:39"
           ]
@@ -11381,7 +11371,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/automation/mod.rs:1842",
+            "svc/unified-core/src/modules/automation/mod.rs:1857",
             "svc/unified-core/tests/automation_e2e.rs:287"
           ]
         },
@@ -11408,7 +11398,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/flow/form_instance.rs:919",
+            "svc/unified-core/src/modules/flow/form_instance.rs:978",
             "svc/unified-core/src/modules/flow/models.rs:746"
           ]
         },
@@ -11426,7 +11416,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:837"
+            "svc/unified-core/src/middleware/versioning.rs:839"
           ]
         },
         {
@@ -11434,7 +11424,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/middleware/versioning.rs:847"
+            "svc/unified-core/src/middleware/versioning.rs:849"
           ]
         },
         {
@@ -11534,7 +11524,7 @@
           "samples": [
             "apps/web/src/components/wms/StockTakePage.tsx:462",
             "apps/web/src/components/wms/StockTakePage.tsx:598",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:308"
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:479"
           ]
         },
         {
@@ -11564,7 +11554,7 @@
           "samples": [
             "apps/web/src/components/wms/WmsInboundDetailPage.tsx:96",
             "apps/web/src/components/wms/WmsOutboundDetailPage.tsx:143",
-            "apps/web/src/components/wms/WmsTransferDetailPage.tsx:213"
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:519"
           ]
         },
         {
@@ -11654,7 +11644,7 @@
           "samples": [
             "apps/web/src/components/wms/StockTakePage.tsx:357",
             "apps/web/src/components/wms/StockTakePage.tsx:368",
-            "svc/wms/src/models/cycle_count.rs:73"
+            "apps/web/src/components/wms/WmsStocktakePage.tsx:469"
           ]
         },
         {
@@ -11663,8 +11653,8 @@
           "covered": false,
           "samples": [
             "svc/wms/src/models/inventory_alert.rs:247",
-            "svc/wms/src/modules/inventory_alert.rs:1766",
-            "svc/wms/src/modules/inventory_alert.rs:1841"
+            "svc/wms/src/modules/inventory_alert.rs:1774",
+            "svc/wms/src/modules/inventory_alert.rs:1849"
           ]
         },
         {
@@ -11692,9 +11682,9 @@
           "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:320",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:435",
-            "apps/web/src/components/wms/WmsStocktakePage.tsx:72"
+            "svc/wms/src/modules/smart_replenishment/status.rs:45",
+            "svc/wms/src/modules/smart_replenishment/suggestions.rs:273",
+            "svc/wms/src/modules/smart_replenishment/suggestions.rs:651"
           ]
         },
         {
@@ -11877,9 +11867,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 522,
+    "frontend_values": 521,
     "backend_values": 706,
-    "uncovered_values": 868,
+    "uncovered_values": 867,
     "db_constrained_columns": 174
   }
 }
