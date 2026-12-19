@@ -156,33 +156,62 @@ export interface UpdateProductionProcessRequest {
   status?: string;
 }
 
+/**
+ * 工位：与 `svc/mes/src/modules/work_station.rs::WorkStationResponse` 对齐。
+ * 编码字段后端叫 `station_no`（历史上前端写成 `code`，导致列表编码列恒空、
+ * 新建时编码被静默丢弃）；`supervisor` 后端没有该列，已移除。
+ */
 export interface WorkStation {
   id: string;
+  /** 工位编码 */
+  station_no?: string;
   name: string;
-  code?: string;
+  workshop_id?: string;
+  workshop_name?: string;
   location?: string;
   capacity?: number;
-  status: string;
-  supervisor?: string;
+  /** 生命周期态，取值集合见 WORK_STATION_STATUSES */
+  status: WorkStationStatus;
+  equipment_id?: string;
+  equipment_name?: string;
+  process_id?: string;
+  process_name?: string;
+  description?: string;
   created_at: string;
   updated_at: string;
 }
 
+/**
+ * `mes.work_stations.status` 的唯一取值集合（库上有 CHECK 约束锁死，
+ * 历史的前端 active/idle/maintenance/offline 是另一套，写入即违反约束）。
+ * 运行时数组见 `@/api/mes/workStation` 的 WORK_STATION_STATUSES。
+ */
+export type WorkStationStatus = 'available' | 'active' | 'inactive';
+
 export interface CreateWorkStationRequest {
+  /** 留空由后端生成 WS+日期+4 位 */
+  station_no?: string;
   name: string;
-  code: string;
+  /** 初始状态；缺省后端取 active */
+  status?: WorkStationStatus;
+  workshop_id?: string;
   location?: string;
   capacity?: number;
-  supervisor?: string;
+  equipment_id?: string;
+  process_id?: string;
+  description?: string;
 }
 
+/** 工位号创建后不可改（后端 update 不接收 station_no） */
 export interface UpdateWorkStationRequest {
   name?: string;
-  code?: string;
   location?: string;
   capacity?: number;
-  status?: string;
-  supervisor?: string;
+  status?: WorkStationStatus;
+  workshop_id?: string;
+  equipment_id?: string;
+  process_id?: string;
+  description?: string;
 }
 
 export interface ProductionRecord {
