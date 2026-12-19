@@ -37,7 +37,7 @@ prod: /Users/xingzhai/mirror/TOPEMS.git  (git daemon :9418, --export-all)
 | 增量同步 | `/home/tykj/bin/gh-mirror-sync.sh`：`flock -n 9` 互斥、`timeout 240`、三镜像轮换 `ghfast.top → ghproxy.net → gh-proxy.com`、用 `/usr/bin/git.real`（**必须绕开 shim**，否则自己改写自己）；日志 `/home/tykj/gh-mirror/sync.log` |
 | cron | `/etc/cron.d/topems-gh-mirror`：ws04 `*/2`，其余 7 台 `*/3` |
 | daemon | `topems-git-daemon.service`：`User=tykj`、`Restart=always`、`git daemon --reuseaddr --base-path=/home/tykj/gh-mirror --export-all --listen=127.0.0.1 --port=9418 --informative-errors` |
-| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v8**）第 21 行 `MIRROR="${TOPEMS_GIT_MIRROR-git://127.0.0.1/TOPEMS.git}"`；备份 `/usr/bin/git.bak.topems-v8` |
+| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v9**，源文件 `ops/runner/git-shim.sh`，`install -m 0755` 部署）默认 `MIRROR=git://127.0.0.1/TOPEMS.git`；可用 `TOPEMS_GIT_MIRROR` / `TOPEMS_GIT_PROXY` / `TOPEMS_GIT_FALLBACKS` / `TOPEMS_GIT_PARENTS_API` 覆盖，`TOPEMS_GIT_MIRROR=""` 关闭改写；部署前 `ops/runner/git-shim.sh --selftest` |
 
 **为什么是每台各自起 daemon，而不是共用一台**：8 台宿主都是 WSL NAT（`172.x`），彼此不可达；
 `git daemon` 只监听 `127.0.0.1`，不占 LAN 端口、不需要 Windows `portproxy`、不用提权。
@@ -62,8 +62,9 @@ attempt 1 的慢，是 cron 当时还是 `*/10`、探针分支没同步上；缩
 - `git ls-remote git://127.0.0.1/TOPEMS.git refs/heads/main` 应与 `origin/main` 同 sha；
 - `systemctl is-active topems-git-daemon` + `ss -lnt | grep 9418`（应只有 `127.0.0.1:9418`）；
 - 同步是否在跑：`tail -3 /home/tykj/gh-mirror/sync.log`，正常每 2–3 分钟一行 `ok via …`；
-- 出现 `mirror 未命中（fetch），回退 github 直连重试` 表示**该分支/单 sha 还没同步到**（窗口 ≤3 分钟），
-  单 sha 回退要 2–3 分钟；**持续**出现才去看 `sync.log` 是不是三个镜像源全挂；
+- 出现 `mirror 未命中（fetch），回退代理 https://ghfast.top/ 重试` 表示**该分支/单 sha 还没同步到**（窗口 ≤3 分钟），
+  v9 会先走 `ghfast.top` / `gh-proxy.com` 代理（实测单 sha 29–30s，v8 直连要 2–3 分钟），代理全挂才落直连
+  （日志变成 `代理也不可用（fetch），回退 github 直连重试`）；**持续**出现才去看 `sync.log` 是不是三个镜像源全挂；
 - 镜像损坏：`rm -rf /home/tykj/gh-mirror/TOPEMS.git` 后从 ws04 的 `/tmp/topems-mirror.tgz` 重铺。
 
 ## 必须提供 `refs/pull/*`
