@@ -3053,6 +3053,21 @@ jobs:
   #   - Up-Down-Up idempotency test for all service migrations
   #   - Multi-tenant RLS verification for unified-core
   # ==========================================================================
+  # 2026-12-19：策略形态门禁原本只在 migration-test 内、而该 job 只跑 PR/定时，
+  # main 上新增的 fail-open 策略（20261219043118）因此静默进主干，直到下一个改迁移的
+  # PR 才炸。抽成独立轻量 job：托管 runner、无服务依赖，PR 与 main push 都跑。
+  rls-shape:
+    name: RLS 策略形态（静态）
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Static check — RLS policy shape
+        run: bash scripts/ci/check-rls-policy-shape.sh
+
   migration-test:
     name: Migration Up-Down-Up Test
     needs: changes
@@ -3272,6 +3287,7 @@ jobs:
         # 菜单 permissions->>'permission' 必须全部存在于 core_permissions.code；
         # 静态 menu-health-gate 只看代码侧 Route×NavItem，发现不了库内数据漂移。
         run: node scripts/ci/check-menu-permission-codes.mjs --dsn "$DATABASE_URL"
+
 
   # ==========================================================================
   # HRM setup API smoke (P3-7)
@@ -4101,6 +4117,7 @@ jobs:
     if: (always()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     needs:
       - changes
+      - rls-shape
       - rust-smoke
       - rust-lint
       - connection-governance
