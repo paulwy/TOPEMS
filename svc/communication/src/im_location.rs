@@ -325,9 +325,15 @@ async fn check_geofence_triggers(
 }
 
 /// 房间位置消息列表
+///
+/// 已 Bearer 认证，但 handler 未取 Claims、未校验当前用户是该房间成员（缺对象级
+/// 归属授权）；`communication:read` 不在 core_permissions 种子字典（该 crate 只登记了
+/// `communication:admin`），写上去等于宣称一个运行时不存在、库里也没有的码。
+/// 故注解按真实门写成仅 JWT；台账登记在 `blocked`（class `member-check-pending`），
+/// 补齐 `require_room_access` 成员校验后迁移 `jwt_only`。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["communication:read"])),
+    security(("BearerAuth" = [])),
     path = "/im/locations/rooms/{chat_id}/messages",
     params(("chat_id" = String, Path, description = "聊天房间 ID")),
     responses(
