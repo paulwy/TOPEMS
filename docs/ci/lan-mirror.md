@@ -37,7 +37,7 @@ prod: /Users/xingzhai/mirror/TOPEMS.git  (git daemon :9418, --export-all)
 | 增量同步 | `/home/tykj/bin/gh-mirror-sync.sh`：`flock -n 9` 互斥、`timeout 240`、三镜像轮换 `ghfast.top → ghproxy.net → gh-proxy.com`、用 `/usr/bin/git.real`（**必须绕开 shim**，否则自己改写自己）；日志 `/home/tykj/gh-mirror/sync.log` |
 | cron | `/etc/cron.d/topems-gh-mirror`：ws04 `*/2`，其余 7 台 `*/3` |
 | daemon | `topems-git-daemon.service`：`User=tykj`、`Restart=always`、`git daemon --reuseaddr --base-path=/home/tykj/gh-mirror --export-all --listen=127.0.0.1 --port=9418 --informative-errors` |
-| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v9**，源文件 `ops/runner/git-shim.sh`，`install -m 0755` 部署）默认 `MIRROR=git://127.0.0.1/TOPEMS.git`；可用 `TOPEMS_GIT_MIRROR` / `TOPEMS_GIT_PROXY` / `TOPEMS_GIT_FALLBACKS` / `TOPEMS_GIT_PARENTS_API` 覆盖，`TOPEMS_GIT_MIRROR=""` 关闭改写；部署前 `ops/runner/git-shim.sh --selftest` |
+| shim 默认改写 | `/usr/bin/git`（topems-git-shim **v10**，源文件 `ops/runner/git-shim.sh`，`install -m 0755` 部署）默认 `MIRROR=git://127.0.0.1/TOPEMS.git`；可用 `TOPEMS_GIT_MIRROR` / `TOPEMS_GIT_PROXY` / `TOPEMS_GIT_FALLBACKS` / `TOPEMS_GITHUB_TOKEN` 覆盖，`TOPEMS_GIT_MIRROR=""` 关闭改写；部署前 `ops/runner/git-shim.sh --selftest` |
 
 **为什么是每台各自起 daemon，而不是共用一台**：8 台宿主都是 WSL NAT（`172.x`），彼此不可达；
 `git daemon` 只监听 `127.0.0.1`，不占 LAN 端口、不需要 Windows `portproxy`、不用提权。
@@ -208,8 +208,12 @@ shim v7 的处置：镜像报 `not our ref <sha>` 时，向内网端点取该 sh
 topems-git-shim: WARN merge sha 9c743e45 镜像不可达，替换为 parent 1a92b0b4 重试（本 job 测 head 而非 merge）
 ```
 
-- parents 查询走 prod 的内网端点 `http://192.168.110.61:8891/parents/<sha>`（`ci-proxy/commitinfo.py`）：
-  GitHub 未认证 API 是 60/hr，会被 runner 共享出口 IP 打满，所以 **token 只留在 prod**，宿主侧不落凭据。
+- parents 查询（v10 起）：直接 `GET https://api.github.com/repos/paulwy/TOPEMS/commits/<sha>`。
+  仓库是 **public**，不经认证也能读，**宿主上不需要落任何凭据**；`.61:8891`（`ci-proxy/commitinfo.py`）不再被调用。
+  未认证限流 60/h/IP，只有「merge sha 被重算」这一条冷路径会打它（一次事故 1 个请求），
+  真被打满（403）时 shim 只是跳过替换、原样回退代理/直连，不会把 job 判红；
+  需要更高额度时隔环境变量给 `TOPEMS_GITHUB_TOKEN`（设了就走 Bearer）。
+  实测：`0d38e0f78` 的 parents 取到 `3c27ce69281e…`，与 `git rev-parse ^@` 一致；不存在的 sha 返回空。
 - 替换只对 40 位完整 sha 生效；优先 PR head，退而取非 `main` 的分支头；找不到就回退直连。
 - 语义代价写进 WARN：**本 job 测的是 head，不是 merge 结果**。这是可接受的取舍——合成状态在队列正常时由
   GitHub 自己的 merge 提交覆盖，队列异常时宁可少测一次，也不要整条 PR 红。

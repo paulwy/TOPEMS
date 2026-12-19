@@ -1,10 +1,14 @@
 #!/bin/bash
-# topems-git-shim v9
+# topems-git-shim v10
 # 目的：在「外网只有 ~16KB/s、CI 代码只能走局域网镜像」的前提下，让 actions/checkout 能完成。
 #
 # 部署：`install -m 0755 ops/runner/git-shim.sh /usr/bin/git`（真 git 必须已在 /usr/bin/git.real）。
 # 关闭镜像改写：TOPEMS_GIT_MIRROR="" ；改端点：TOPEMS_GIT_MIRROR / TOPEMS_GIT_PROXY。
 # 说明见 docs/ci/lan-mirror.md。
+#
+# v10 相对 v9：merge-sha 的 parents 不再向 .61 的自建服务要，直接查 GitHub REST（仓库是公开的，
+#   无 token 也能读；限流 60 次/小时/IP，可用 TOPEMS_GITHUB_TOKEN 提高）。`.61` 从此与 shim 无关。
+#   仍要兼容旧服务时设 TOPEMS_GIT_PARENTS_API=http://192.168.110.61:8891。
 #
 # v9 相对 v8：镜像未命中时，回退链由「一条直连」改成「代理 → 直连」。
 #   2026-12-20 起每台宿主本地有全量镜像（git://127.0.0.1/TOPEMS.git，cron 每 3 分钟增量同步），
@@ -26,7 +30,8 @@ MIRROR="${TOPEMS_GIT_MIRROR-git://127.0.0.1/TOPEMS.git}"
 PROXY="${TOPEMS_GIT_PROXY-}"
 REAL="${TOPEMS_GIT_REAL-/usr/bin/git.real}"
 FALLBACKS="${TOPEMS_GIT_FALLBACKS-https://ghfast.top/,https://gh-proxy.com/}"
-PARENTS_API="${TOPEMS_GIT_PARENTS_API-http://192.168.110.61:8891}"
+PARENTS_API="${TOPEMS_GIT_PARENTS_API-}"
+GH_API="${TOPEMS_GIT_GH_API-https://api.github.com}"
 REPO_PATH="paulwy/TOPEMS"
 
 # run_with_mode <mirror|prefix|none> <prefix> <args...>
@@ -67,6 +72,30 @@ run_with_mode() {
   local rc=$?
   unset GIT_CONFIG_COUNT
   return $rc
+}
+
+# merge-sha 的 parents：默认查 GitHub REST（公开仓库无需 token），兼容旧的自建 parents 服务
+get_parents() {
+  local sha="$1" out=""
+  if [ -n "$PARENTS_API" ]; then
+    curl -s --max-time 15 "${PARENTS_API}/parents/${sha}" 2>/dev/null
+    return
+  fi
+  if [ -n "${TOPEMS_GITHUB_TOKEN-}" ]; then
+    out="$(curl -s --max-time 15 -H "Authorization: Bearer ${TOPEMS_GITHUB_TOKEN}" \
+      -H 'Accept: application/vnd.github+json' "${GH_API}/repos/${REPO_PATH}/commits/${sha}" 2>/dev/null)"
+  else
+    out="$(curl -s --max-time 15 -H 'Accept: application/vnd.github+json' \
+      "${GH_API}/repos/${REPO_PATH}/commits/${sha}" 2>/dev/null)"
+  fi
+  printf '%s' "$out" | python3 -c 'import sys,json
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for p in d.get("parents") or []:
+    s=p.get("sha") or ""
+    if s: print(s)' 2>/dev/null
 }
 
 # 替换表：<repo>/.git/gitshim-subst，一行「<原 sha> <替换 sha>」。
@@ -143,7 +172,7 @@ if [ $rc -ne 0 ]; then
       if [ -n "$miss" ]; then
         if [ ${#miss} -eq 40 ]; then
           sub_ok=""
-          parents="$(curl -s --max-time 15 "${PARENTS_API}/parents/$miss")"
+          parents="$(get_parents "$miss")"
           TIPS="$(mktemp 2>/dev/null || echo /tmp/git-tips.$$)"
           MAINSHA="$("$REAL" ls-remote --refs "$MIRROR" refs/heads/main 2>/dev/null | awk '{print $1}')"
           "$REAL" ls-remote --refs "$MIRROR" 'refs/pull/*/head' 'refs/heads/*' 2>/dev/null \
