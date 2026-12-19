@@ -53,7 +53,7 @@ runs:
             Linux)
               # self-hosted lane：apt 不可用/被墙，protoc 从 ghfast 镜像取官方 release
               if [ "${RUNNER_ENVIRONMENT:-github-hosted}" = "self-hosted" ]; then
-                # [K54] 镜像随时会下线（ghfast.top 已下过一次），原来单源 curl 没有超时：
+                # [K56] 镜像随时会下线（ghfast.top 已下过一次），原来单源 curl 没有超时：
                 # 一旦挂住，job 会静默吊到 6 小时上限占着 lane（2026-12-12 Rust Tests 卡在
                 # setup-rust 30 分钟即此形态）。改成多源 + 连接/总时长硬上限，最坏 3 分钟内
                 # 失败并给出可执行下一步，而不是无声占用。
@@ -69,7 +69,7 @@ runs:
                   echo "protoc 源不可用，换下一个：$base"
                 done
                 if [ "$PROTOC_OK" != 1 ]; then
-                  # [K54 补] 不再 exit 1：宿主缺 protoc 时会把整条 CI 的前置拖红（实测 ws10
+                  # [K56 补] 不再 exit 1：宿主缺 protoc 时会把整条 CI 的前置拖红（实测 ws10
                   # 8 个 runner 的宿主都没有 protoc，且 ghfast/直连双挂，Rust 与 HRM 两条
                   # gate 都在本步直接红，与改动内容无关）。改为降级：真正需要 protoc 的
                   # crate（prost-build 类）会在 cargo 阶段自己报错，责任边界更清楚。
