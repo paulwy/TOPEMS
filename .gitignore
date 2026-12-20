@@ -429,3 +429,11 @@ deploy-registry.tsv
 
 # SwiftPM 本机构建缓存（.build/CACHEDIR.TAG 为 SwiftPM 生成的缓存标记，不入库）
 .build/
+
+# 前端配置的 tsc 编译产物（`tsc vite.config.ts` / `tsc src/config/ports.ts` 的副产物），不入库：
+# 入库后 Vite 会优先加载 vite.config.js 遮蔽 .ts 源；.d.ts 不在 tsconfig 的 project 内，
+# 会让 typed ESLint 直接报 "parserOptions.project" 解析错误（PR #1572 的 Frontend Gate 红即此因）。
+apps/web/vite.config.js
+apps/web/vite.config.d.ts
+apps/web/src/config/ports.js
+apps/web/src/config/ports.d.ts

@@ -36,6 +36,8 @@ export type {
 
 export { toFormField, toColumnDef, getColumns, getFormFields, getFilterParams } from './types';
 export { parseDateValue, formatDateCell, formatDateTimeCell } from './formatDate';
+export type { DictionaryOption, DictionaryOptions } from './dictionaryColumns';
+export { applyDictionaryLabels } from './dictionaryColumns';
 
 // ── Adapter Factory ──
 export type {

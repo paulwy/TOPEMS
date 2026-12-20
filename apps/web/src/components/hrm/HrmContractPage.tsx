@@ -14,6 +14,26 @@ import { RefreshCw } from 'lucide-react';
 
 const apiAdapter = createCrudPageAdapter(contractApi);
 
+/**
+ * `<input type="date">` 只产出 `YYYY-MM-DD`，后端 new_start_date/new_end_date 是
+ * `DateTime<Utc>`（RFC3339），直接提交会 422。这里补时区后缀，空值返回 undefined
+ * 让字段整体不出现（后端 Option 语义）。
+ */
+function toRfc3339Date(value: string | undefined | null): string | undefined {
+  const raw = (value ?? '').trim();
+  if (!raw) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return `${raw}T00:00:00Z`;
+  return raw;
+}
+
+/** 后端返回 ISO 时间串，回填 date 输入框需要截断到日期部分 */
+function toDateInputValue(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const raw = value.trim();
+  if (!raw) return '';
+  return raw.length >= 10 ? raw.slice(0, 10) : raw;
+}
+
 export default function HrmContractPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -40,7 +60,7 @@ export default function HrmContractPage() {
     setRenewContractId(row.id as string);
     setRenewFormState({
       renewal_type: 'regular',
-      new_start_date: (row.end_date as string) || new Date().toISOString().split('T')[0],
+      new_start_date: toDateInputValue(row.end_date) || new Date().toISOString().slice(0, 10),
       new_end_date: '',
       new_salary: '',
       renewal_reason: '',
@@ -74,9 +94,16 @@ export default function HrmContractPage() {
       showNotification('error', t('hrm.hrm_contract_page.start_date_1'));
       return;
     }
+    // 只提交有值的字段：空串会被后端按 RFC3339 解析失败
+    const newStart = toRfc3339Date(renewFormState.new_start_date);
+    const newEnd = toRfc3339Date(renewFormState.new_end_date);
+    const salary = renewFormState.new_salary.trim();
     const values = {
-      ...renewFormState,
-      new_salary: renewFormState.new_salary ? parseInt(renewFormState.new_salary) : undefined,
+      renewal_type: renewFormState.renewal_type,
+      renewal_reason: renewFormState.renewal_reason || undefined,
+      new_start_date: newStart,
+      new_end_date: newEnd,
+      new_salary: salary ? Number(salary) : undefined,
     };
     renewMutation.mutate({ contractId: renewContractId, values });
   };
