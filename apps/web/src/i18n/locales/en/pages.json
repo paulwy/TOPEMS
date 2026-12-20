@@ -1427,7 +1427,11 @@
       "k69": "Copy Remark",
       "k70": "Optional, copy Description",
       "k71": "Cancel",
-      "k73": "Are you sure you want to delete this backup file?Action Undo."
+      "k73": "Are you sure you want to delete this backup file?Action Undo.",
+      "backup_external_title": "Database backup and restore are not executed inside the platform",
+      "backup_external_body": "To avoid accidental operations on the production database, the platform provides no online backup or restore entry. Backups are performed by the DBA or ops team on the database side (pg_dump or a scheduled backup job); restores must go through change review first.",
+      "backup_external_hint": "Available here: table list and table structure (with row counts); structure change history is under \"Database Changes\".",
+      "backup_external_empty": "No backup records are kept in the platform"
     },
     "toolbar": {
       "k8": "Enabled",
@@ -1804,10 +1808,10 @@
       "k15": "Disable Process"
     },
     "work_station_page": {
-      "k3": "Under Maintenance",
       "k0": "Workstation Total Count",
-      "k1": "Running",
-      "k2": "Idle"
+      "k1": "Active",
+      "k2": "Available",
+      "k3": "Inactive"
     },
     "pm_contract_detail_page": {
       "k0": "Basic Info",
