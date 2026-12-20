@@ -541,3 +541,73 @@ tail -5 /home/tykj/.local/state/topems-lane-reconcile.log
 
 ws09 无 token 也能做的：读公开 API（仓库是 public，实测 0.73s）、本地全量镜像服务、
 codeload 缓存、看门狗——即「看」不需要凭据，「动手」才需要。
+## 十三、运行日志留存与本地归档（2026-12-20）
+
+起因：排障时抓一条一小时前的 job 日志，拿到 `BlobNotFound`，据此怀疑「日志只留 47 分钟」。查完发现**结论是错的**，
+但真正的坑在别处（抓取姿势 + 无本地副本），这一节把两件事都定死。
+
+### 13.1 先证伪：留存不是 47 分钟
+
+三个坑要按顺序绕开，否则取证本身就是错的：
+
+1. **`HEAD` 打日志接口恒 401**。`/actions/jobs/<id>/logs` 是靠 `302` 跳到签名 blob 的，
+   `HEAD` 不带跳转体，一律 401——用 HEAD 探活会得出「日志全没了」的假结论。必须
+   `curl -sL`（GET + 跟随重定向）。
+2. **`run` 级 zip 和 `job` 级日志是两个端点**，`runs/<id>/logs` 200 不代表 `jobs/<id>/logs` 也可用，
+   反之亦然。两个都要测。
+3. `gh api` 返回的 `logs_url` 字段并不总是存在，拼 URL 时用
+   `https://api.github.com/repos/<repo>/actions/jobs/<job_id>/logs` 最稳。
+
+实测（2026-12-20，仓库 `paulwy/TOPEMS`）：
+
+| 样本 | 结果 |
+| --- | --- |
+| 最近 24h 已完成 run，199 个，逐个 GET run zip | 200 × 199，0 失败 |
+| 按龄分层（<1h / 1–6h / 6–24h） | 21 / 50 / 128，全 200 |
+| 1–3d、3–7d、7–14d、14–30d、30–60d、60–90d，每窗 6 个 | 36 个全 200 |
+| 90d+（2026-09-21 的 run `35669436477`） | **404 BlobNotFound** |
+| 刚结束 6–7 分钟的 run（run zip + job log） | 200（不是「还在打包」） |
+
+结论：**保留期就是 GitHub 默认的 90 天**，不存在「47 分钟就没了」。那次 `BlobNotFound` 是单次抓取
+（大概率用了 HEAD，或那一个 job 的 blob 当时异常），**不是留存策略问题**——所以对策不是去调留存
+（public 仓库上限就是 90 天，且 `repos/<repo>/actions/permissions` 这类接口用普通 token 直接 403），
+而是**别把排障的唯一副本放在 GitHub 上**。
+
+### 13.2 落地：失败 run 的日志落本地
+
+```bash
+topems-log-archive.sh              # 常规轮：最近 7 天 failure/cancelled/timed_out/startup_failure，缺什么补什么
+topems-log-archive.sh --run <id>   # 按需：任意一个 run（成功也拉），排障时手动补
+```
+
+- 脚本 `ops/runner/log-archive.sh` → 宿主 `/home/tykj/.local/bin/topems-log-archive.sh`
+- 定时 `topems-log-archive.timer`（`OnBootSec=5min`，`OnUnitActiveSec=15min`，`User=tykj`，`Environment=HOME=/home/tykj`）
+- 产物 `/home/tykj/gh-log-archive/YYYY-MM/<run_id>-<conclusion>.zip`（run zip 内含每个 job 的 `.txt`）
+- 状态 `/home/tykj/.local/state/log-archive.tsv`（`run_id \t conclusion \t 文件 \t 字节`），已归档的不重复下载
+- 日志 `/home/tykj/.local/state/log-archive.log`
+- 保留 **60 天**（`find -mtime +60 -delete`），比 GitHub 短是有意的：本地的价值是「出事那几天随时能翻」，
+  不是长期仓库；60 天到期后 GitHub 那份仍在（仍在其 90 天窗口内）
+- 磁盘守卫：可用空间 `< 5G` 时本轮直接跳过并记 `SKIP`，不参与把盘写满
+- 只归档失败类 run：成功的 run 没有排障价值，全量归档一天就是几百 MB
+
+首轮实测：最近 7 天 12 个失败/取消 run 全部落地，合计 **4.5 MB**（单个 12 KB – 1.0 MB），
+`--run 50557780171` 按需拉取 8.6 KB，`unzip -l` 可见 `0_...txt`、`1_Quality Gate.txt`、`7_ci-fast.txt` 等逐 job 日志。
+
+### 13.3 复核
+
+```bash
+systemctl is-active topems-log-archive.timer
+tail -3 /home/tykj/.local/state/log-archive.log
+du -sh /home/tykj/gh-log-archive; find /home/tykj/gh-log-archive -name '*.zip' | wc -l
+topems-log-archive.sh --run <失败的 run_id>     # 想立刻拿某一次
+```
+
+取日志的正确姿势（排障时直接抄）：
+
+```bash
+TOK=$(gh auth token)
+curl -sL -H "Authorization: Bearer $TOK" \
+  "https://api.github.com/repos/paulwy/TOPEMS/actions/runs/<run_id>/logs" -o run.zip
+curl -sL -H "Authorization: Bearer $TOK" \
+  "https://api.github.com/repos/paulwy/TOPEMS/actions/jobs/<job_id>/logs" -o job.txt
+```
