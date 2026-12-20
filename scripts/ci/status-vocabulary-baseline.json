@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T21:44:23.484Z",
+  "generated_at": "2026-12-20T21:44:53.673Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -903,7 +903,7 @@
         {
           "value": "reported",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:67",
             "svc/ehs/src/modules/accident_status.rs:23",
@@ -913,7 +913,7 @@
         {
           "value": "rectifying",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:68",
             "svc/ehs/src/modules/hazard_status.rs:107",
@@ -923,7 +923,7 @@
         {
           "value": "pending_verification",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:69",
             "svc/ehs/src/modules/hazard_status.rs:108",
@@ -933,7 +933,7 @@
         {
           "value": "closed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:71",
             "svc/ehs/src/modules/accident_status.rs:24",
@@ -965,7 +965,7 @@
           ]
         }
       ],
-      "uncovered_count": 14,
+      "uncovered_count": 10,
       "note": ""
     },
     "erp": {
@@ -1277,7 +1277,7 @@
         {
           "value": "disabled",
           "count": 2,
-          "covered": true,
+          "covered": false,
           "samples": [
             "apps/web/src/components/finance/FinanceAssetPage.tsx:220",
             "apps/web/src/components/finance/FinanceAssetPage.tsx:168"
@@ -1437,7 +1437,7 @@
           ]
         }
       ],
-      "uncovered_count": 10,
+      "uncovered_count": 11,
       "note": ""
     },
     "gis": {
@@ -1757,7 +1757,7 @@
         {
           "value": "completed",
           "count": 6,
-          "covered": true,
+          "covered": false,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317",
@@ -1841,7 +1841,7 @@
         {
           "value": "calculating",
           "count": 1,
-          "covered": true,
+          "covered": false,
           "samples": [
             "apps/web/src/components/lims/LimsUncertaintyPage.tsx:157"
           ]
@@ -1865,7 +1865,7 @@
           ]
         }
       ],
-      "uncovered_count": 8,
+      "uncovered_count": 10,
       "note": ""
     },
     "master": {
@@ -2068,7 +2068,7 @@
         {
           "value": "error",
           "count": 4,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/mes/ProductionDashboardPage/components/EquipmentStatusPanel.tsx:15",
             "apps/web/src/components/mes/ProductionDashboardPage/index.tsx:180",
@@ -2321,7 +2321,7 @@
           ]
         }
       ],
-      "uncovered_count": 24,
+      "uncovered_count": 23,
       "note": ""
     },
     "mobile": {
@@ -3607,7 +3607,7 @@
         {
           "value": "failed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:267",
             "svc/scm/src/modules/dashboard_kpi.rs:208",
@@ -3655,7 +3655,7 @@
           ]
         }
       ],
-      "uncovered_count": 19,
+      "uncovered_count": 18,
       "note": ""
     },
     "shared": {
@@ -5751,7 +5751,7 @@
         {
           "value": "deleted",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/crm/src/modules/master_data_ref_status.rs:45"
           ]
@@ -5816,7 +5816,7 @@
           ]
         }
       ],
-      "uncovered_count": 17,
+      "uncovered_count": 16,
       "note": ""
     },
     "ehs": {
@@ -5876,7 +5876,7 @@
         {
           "value": "reported",
           "count": 4,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:67",
             "svc/ehs/src/modules/accident_status.rs:23",
@@ -5886,7 +5886,7 @@
         {
           "value": "closed",
           "count": 4,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:71",
             "svc/ehs/src/modules/accident_status.rs:24",
@@ -5896,7 +5896,7 @@
         {
           "value": "verified",
           "count": 3,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/ehs/src/modules/hazard_status.rs:109",
             "svc/ehs/src/modules/incident_action_status.rs:30",
@@ -5962,7 +5962,7 @@
         {
           "value": "pending_approval",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/ehs/src/modules/hazard_status.rs:106",
             "svc/ehs/src/modules/safety_hazard_status.rs:54"
@@ -5971,7 +5971,7 @@
         {
           "value": "rectifying",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:68",
             "svc/ehs/src/modules/hazard_status.rs:107",
@@ -5981,7 +5981,7 @@
         {
           "value": "pending_verification",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/ehs/EhsHazardPage.tsx:69",
             "svc/ehs/src/modules/hazard_status.rs:108",
@@ -5991,7 +5991,7 @@
         {
           "value": "rejected",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/ehs/src/modules/hazard_status.rs:111",
             "svc/ehs/src/modules/safety_hazard_status.rs:59"
@@ -6000,7 +6000,7 @@
         {
           "value": "resolved",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/ehs/src/modules/hazard_status.rs:112",
             "svc/ehs/src/modules/safety_hazard_status.rs:60"
@@ -6126,7 +6126,7 @@
           ]
         }
       ],
-      "uncovered_count": 25,
+      "uncovered_count": 17,
       "note": ""
     },
     "erp": {
@@ -7693,7 +7693,7 @@
         {
           "value": "completed",
           "count": 8,
-          "covered": true,
+          "covered": false,
           "samples": [
             "apps/web/src/components/lims/LimsInstrumentDetailPage.tsx:232",
             "apps/web/src/components/lims/LimsSampleDetailPage.tsx:317",
@@ -7957,7 +7957,7 @@
           ]
         }
       ],
-      "uncovered_count": 16,
+      "uncovered_count": 17,
       "note": ""
     },
     "master-data": {
@@ -8666,7 +8666,7 @@
         {
           "value": "closed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/mes/src/modules/production_order_status.rs:69"
           ]
@@ -8674,7 +8674,7 @@
         {
           "value": "planned",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/mes/src/modules/production_order_status.rs:71"
           ]
@@ -8732,7 +8732,7 @@
         {
           "value": "unknown",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/mes/src/modules/quality_traceability.rs:369"
           ]
@@ -8831,7 +8831,7 @@
           ]
         }
       ],
-      "uncovered_count": 42,
+      "uncovered_count": 39,
       "note": ""
     },
     "mobile": {
@@ -10411,7 +10411,7 @@
         {
           "value": "failed",
           "count": 15,
-          "covered": false,
+          "covered": true,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:267",
             "svc/scm/src/modules/dashboard_kpi.rs:208",
@@ -10627,7 +10627,7 @@
         {
           "value": "success",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/scm/src/modules/data_sync.rs:1825",
             "svc/scm/src/modules/sync_log_status.rs:24"
@@ -10769,7 +10769,7 @@
           ]
         }
       ],
-      "uncovered_count": 34,
+      "uncovered_count": 32,
       "note": ""
     },
     "search": {
@@ -10867,7 +10867,7 @@
         {
           "value": "success",
           "count": 5,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/srm/src/modules/data_sync.rs:1005",
             "svc/srm/src/services/audit.rs:230",
@@ -11023,13 +11023,13 @@
         {
           "value": "failed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/srm/src/services/audit.rs:264"
           ]
         }
       ],
-      "uncovered_count": 8,
+      "uncovered_count": 6,
       "note": ""
     },
     "ticket": {
@@ -11448,7 +11448,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/tenant/handlers.rs:1782"
+            "svc/unified-core/src/modules/tenant/handlers.rs:1786"
           ]
         },
         {
@@ -11753,7 +11753,7 @@
         {
           "value": "success",
           "count": 2,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/wms/src/modules/sync_records.rs:543",
             "svc/wms/src/modules/sync_status.rs:69"
@@ -11820,7 +11820,7 @@
         {
           "value": "failed",
           "count": 1,
-          "covered": false,
+          "covered": true,
           "samples": [
             "svc/wms/src/modules/sync_status.rs:70"
           ]
@@ -11860,7 +11860,7 @@
           ]
         }
       ],
-      "uncovered_count": 31,
+      "uncovered_count": 29,
       "note": ""
     }
   },
@@ -11869,7 +11869,7 @@
     "backend_services": 29,
     "frontend_values": 519,
     "backend_values": 708,
-    "uncovered_values": 865,
-    "db_constrained_columns": 176
+    "uncovered_values": 845,
+    "db_constrained_columns": 171
   }
 }

@@ -892,6 +892,14 @@ for f in "${PENDING[@]}"; do
   v="${b%%_*}"
   desc="${b%.sql}"; desc="${desc#*_}"; desc="${desc//_/ }"
   echo "-- $b"
+  # `-- no-transaction`（sqlx 约定的非事务迁移）：CREATE/DROP INDEX CONCURRENTLY 不能在事务内执行。
+  # 这类文件先在没有事务包裹的情况下整文件执行，成功后单独补账本行；账本行失败即中止，
+  # 宁可留「已执行未记账」让下次人工核对，也不允许静默跳过。
+  notx=0
+  if head -20 "$f" | grep -Eq '^--[[:space:]]*no-transaction[[:space:]]*$'; then
+    notx=1
+    echo "   （no-transaction：并发段按非事务执行，账本行成功后补写）"
+  fi
   # 只允许投放「已纳入版本控制」的迁移：未提交的文件被应用后又从工作区删除，会留下
   # 「有结构、无来源」的 orphan 迁移（2026-11-27 连续踩中两次：20261127090000 / 20261127130000），
   # 新库 / drill / 另一个环境再也重建不出这段结构，且账本留行无法回退。
@@ -929,10 +937,22 @@ for f in "${PENDING[@]}"; do
       # 生产出现「账本半应用 + 旧唯一键已删」的中间态。迁移必须 fail-fast。
       exit 1
     fi
-    {
-      printf '\\i %s\n' "$remote_path"
-      printf "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (%s, '%s', NOW(), true, decode('%s','hex'), 0);\n" "$v" "$desc" "$hex"
-    } > "$tmp"
+    if [[ $notx -eq 1 ]]; then
+      printf '\\i %s\n' "$remote_path" > "$tmp"
+      if ! psql_exec -v ON_ERROR_STOP=1 -f - < "$tmp" > "${TMP_ROOT}/topems_forward_last.log" 2>&1; then
+        echo "   FAILED（no-transaction 段）" >&2
+        tail -5 "${TMP_ROOT}/topems_forward_last.log" >&2
+        rm -f "$tmp"
+        echo "== 中止：${b} 失败，后续迁移未执行（已执行的并发语句不会回滚，需人工核对）" >&2
+        exit 1
+      fi
+      printf "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (%s, '%s', NOW(), true, decode('%s','hex'), 0);\n" "$v" "$desc" "$hex" > "$tmp"
+    else
+      {
+        printf '\\i %s\n' "$remote_path"
+        printf "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (%s, '%s', NOW(), true, decode('%s','hex'), 0);\n" "$v" "$desc" "$hex"
+      } > "$tmp"
+    fi
     if ! psql_exec --single-transaction -v ON_ERROR_STOP=1 -f - < "$tmp" > "${TMP_ROOT}/topems_forward_last.log" 2>&1; then
       echo "   FAILED" >&2
       tail -5 "${TMP_ROOT}/topems_forward_last.log" >&2
@@ -941,14 +961,26 @@ for f in "${PENDING[@]}"; do
       exit 1
     fi
   else
-    {
-      if [[ $GATE_GUC_AUTO -eq 1 ]]; then
-        printf "SET app.rls_system = 'on';\n"
-        gate_guc_prelude "$f"
+    if [[ $notx -eq 1 ]]; then
+      printf '\\i %s\n' "$f" > "$tmp"
+      if ! psql_exec -v ON_ERROR_STOP=1 -f "$tmp" > "${TMP_ROOT}/topems_forward_last.log" 2>&1; then
+        echo "   FAILED（no-transaction 段）" >&2
+        tail -5 "${TMP_ROOT}/topems_forward_last.log" >&2
+        rm -f "$tmp"
+        echo "== 中止：${b} 失败，后续迁移未执行（已执行的并发语句不会回滚，需人工核对）" >&2
+        exit 1
       fi
-      printf '\\i %s\n' "$f"
-      printf "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (%s, '%s', NOW(), true, decode('%s','hex'), 0);\n" "$v" "$desc" "$hex"
-    } > "$tmp"
+      printf "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (%s, '%s', NOW(), true, decode('%s','hex'), 0);\n" "$v" "$desc" "$hex" > "$tmp"
+    else
+      {
+        if [[ $GATE_GUC_AUTO -eq 1 ]]; then
+          printf "SET app.rls_system = 'on';\n"
+          gate_guc_prelude "$f"
+        fi
+        printf '\\i %s\n' "$f"
+        printf "INSERT INTO _sqlx_migrations (version, description, installed_on, success, checksum, execution_time) VALUES (%s, '%s', NOW(), true, decode('%s','hex'), 0);\n" "$v" "$desc" "$hex"
+      } > "$tmp"
+    fi
     if ! psql_exec --single-transaction -v ON_ERROR_STOP=1 -f "$tmp" > "${TMP_ROOT}/topems_forward_last.log" 2>&1; then
       echo "   FAILED" >&2
       tail -5 "${TMP_ROOT}/topems_forward_last.log" >&2

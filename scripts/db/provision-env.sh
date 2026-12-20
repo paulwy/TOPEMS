@@ -744,9 +744,11 @@ fi
 DICT_TYPES="$(probe "SELECT count(*) FROM public.core_dict_types")" || die "字典探测失败"
 DICT_TYPES="${DICT_TYPES//[^0-9]/}"; DICT_TYPES="${DICT_TYPES:-0}"
 if (( DICT_TYPES == 0 )); then
-  DICT_SEED="$ROOT/database/baseline/dict_reference_seed.sql"
-  [[ -f "$DICT_SEED" ]] || die "字典表为空且缺少参考种子：$DICT_SEED"
-  info "字典表为空，导入参考字典：$(basename "$DICT_SEED")"
+  # 唯一权威字典种子（由 hardening/2026-12-15/gen_dict.py 从 baseline 清洗生成），
+  # baseline 降级为只读快照，不再进部署链。
+  DICT_SEED="$ROOT/database/seeds/default_dict_data.sql"
+  [[ -f "$DICT_SEED" ]] || die "字典表为空且缺少权威种子：$DICT_SEED"
+  info "字典表为空，导入权威字典：$(basename "$DICT_SEED")"
   "${TARGET_PSQL[@]}" -X -q -v ON_ERROR_STOP=1 -f "$DICT_SEED" || die "字典参考数据导入失败"
   DICT_TYPES="$(probe "SELECT count(*) FROM public.core_dict_types")"
   ok "字典参考数据已恢复：类型 ${DICT_TYPES} 条"
