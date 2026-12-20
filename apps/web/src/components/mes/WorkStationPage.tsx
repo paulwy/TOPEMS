@@ -30,7 +30,7 @@ export default function WorkStationPage() {
           mb: 3,
         }}
       >
-        <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}
@@ -50,7 +50,7 @@ export default function WorkStationPage() {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -72,7 +72,7 @@ export default function WorkStationPage() {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -88,7 +88,7 @@ export default function WorkStationPage() {
             {idle}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}

@@ -40,7 +40,7 @@ const PluginVersionsTab: React.FC<PluginVersionsTabProps> = ({
             key={version.id}
             expanded={expandedVersion === version.id}
             onChange={() => onToggleVersion(expandedVersion === version.id ? '' : version.id)}
-            sx={{ mb: 2, borderRadius: 3 }}
+            sx={{ mb: 2, borderRadius: 'var(--radius-lg, 12px)' }}
           >
             <AccordionSummary
               expandIcon={expandedVersion === version.id ? <ChevronUp /> : <ChevronDown />}

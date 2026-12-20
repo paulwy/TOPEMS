@@ -648,7 +648,7 @@ const QmsEightDRedesignPage: React.FC = () => {
                       style={{
                         flex: 1,
                         height: 6,
-                        borderRadius: 3,
+                        borderRadius: 'var(--radius-lg, 12px)',
                         backgroundColor:
                           step <= (statusConfig[selectedReport.status]?.step || 1)
                             ? 'var(--accent-primary)'

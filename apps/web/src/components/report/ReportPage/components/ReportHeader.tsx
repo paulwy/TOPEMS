@@ -39,8 +39,8 @@ const ReportHeader: React.FC<ReportHeaderProps> = ({ onShowBuilder }) => {
               sx={{
                 p: 1,
                 color: 'grey.600',
-                '&:hover': { bgcolor: 'grey.100' },
-                borderRadius: 3,
+                '&:hover': { bgcolor: 'var(--surface-2)' },
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <X sx={{ width: 20, height: 20 }} />
@@ -51,7 +51,7 @@ const ReportHeader: React.FC<ReportHeaderProps> = ({ onShowBuilder }) => {
                   width: 40,
                   height: 40,
                   bgcolor: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.primary.light} 100%)`,
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -81,7 +81,7 @@ const ReportHeader: React.FC<ReportHeaderProps> = ({ onShowBuilder }) => {
               onClick={onShowBuilder}
               variant='contained'
               startIcon={<Plus sx={{ width: 16, height: 16 }} />}
-              sx={{ borderRadius: 3, textTransform: 'none' }}
+              sx={{ borderRadius: 'var(--radius-lg, 12px)', textTransform: 'none' }}
             >
               {i18n.t('pages.report_header.k1')}
             </Button>

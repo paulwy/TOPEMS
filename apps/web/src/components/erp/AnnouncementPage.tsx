@@ -72,7 +72,7 @@ const AnnouncementStats: React.FC = () => {
             p: 2,
             // 实色浅阶在暗色下会和 text.secondary 撞成同色，改为中性底 + 语义左边框
             bgcolor: 'action.hover',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             borderLeft: `3px solid ${(t.palette as unknown as Record<string, { main: string }>)[stat.textColor.split('.')[0]]?.main ?? t.palette.text.secondary}`,
           })}
         >

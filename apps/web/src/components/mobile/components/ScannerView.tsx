@@ -34,7 +34,7 @@ const ScannerView: React.FC<ScannerViewProps> = ({
           position: 'relative',
           width: '100%',
           aspectRatio: '4/3',
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           overflow: 'hidden',
           mb: 3,
           backgroundColor: theme.palette.grey[900],
@@ -234,10 +234,10 @@ const ScannerView: React.FC<ScannerViewProps> = ({
             sx={{
               width: { xs: 48, sm: 52, md: 56 },
               height: { xs: 48, sm: 52, md: 56 },
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               color: 'text.primary',
               '&:hover': {
-                bgcolor: 'grey.200',
+                bgcolor: 'var(--surface-3)',
               },
             }}
             aria-label={i18n.t('mobile.scanner_view.k1')}
@@ -256,10 +256,10 @@ const ScannerView: React.FC<ScannerViewProps> = ({
             sx={{
               width: { xs: 48, sm: 52, md: 56 },
               height: { xs: 48, sm: 52, md: 56 },
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               color: 'text.primary',
               '&:hover': {
-                bgcolor: 'grey.200',
+                bgcolor: 'var(--surface-3)',
               },
             }}
             onClick={onManualTabClick}
@@ -280,7 +280,7 @@ const ScannerView: React.FC<ScannerViewProps> = ({
           elevation={0}
           sx={{
             p: 2,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             border: 1,
             borderColor: 'divider',
           }}
@@ -296,7 +296,7 @@ const ScannerView: React.FC<ScannerViewProps> = ({
               sx={{
                 width: sizeTokens.inputHeightLg,
                 height: sizeTokens.inputHeightLg,
-                borderRadius: 1.5,
+                borderRadius: 'var(--radius-md, 8px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

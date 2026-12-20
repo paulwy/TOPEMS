@@ -184,7 +184,7 @@ const ApprovalHeader: React.FC<ApprovalHeaderProps> = ({ approval, theme }) => {
           >
             {i18n.t('pages.approval_header.k9')}
           </Typography>
-          <Box sx={{ bgcolor: 'grey.50', p: 1.5, borderRadius: 1 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', p: 1.5, borderRadius: 'var(--radius-sm, 4px)' }}>
             <Stack
               direction='row'
               spacing={1}

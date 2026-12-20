@@ -77,7 +77,7 @@ const ProductionGantt: React.FC<{
       elevation={0}
       sx={{
         p: 2.5,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         border: '1px solid',
         borderColor: 'grey.200',
       }}
@@ -118,7 +118,7 @@ const ProductionGantt: React.FC<{
                 sx={{
                   width: 10,
                   height: 10,
-                  borderRadius: 0.5,
+                  borderRadius: 'var(--radius-xs, 2px)',
                   backgroundColor: meta.color,
                 }}
               />
@@ -233,9 +233,9 @@ const ProductionGantt: React.FC<{
                   sx={{
                     alignItems: 'center',
                     height: 36,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     transition: 'all 0.2s',
-                    '&:hover': { backgroundColor: 'grey.50' },
+                    '&:hover': { backgroundColor: 'var(--surface-2)' },
                   }}
                 >
                   <Stack
@@ -247,7 +247,7 @@ const ProductionGantt: React.FC<{
                       sx={{
                         width: 4,
                         height: 22,
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         backgroundColor: meta.color,
                       }}
                     />
@@ -270,8 +270,8 @@ const ProductionGantt: React.FC<{
                       position: 'relative',
                       flex: 1,
                       height: 24,
-                      backgroundColor: 'grey.50',
-                      borderRadius: 1,
+                      backgroundColor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-sm, 4px)',
                     }}
                   >
                     <Tooltip
@@ -299,7 +299,7 @@ const ProductionGantt: React.FC<{
                           bottom: 2,
                           left: `${left}%`,
                           width: `${width}%`,
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           // 任何落到 grey.* 的灰色条（待开始/已报废/离线）都用中性底：
                           // grey.400 上压白字只有 1.88:1
                           backgroundColor: meta.color.startsWith('grey') ? 'grey.200' : meta.color,

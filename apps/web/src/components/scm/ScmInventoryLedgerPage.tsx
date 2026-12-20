@@ -79,7 +79,13 @@ const OverviewCards: React.FC<{ data: InventoryOverview | null }> = ({ data }) =
         <Paper
           key={c.label}
           elevation={0}
-          sx={{ p: 2, flex: 1, border: '1px solid', borderColor: 'divider', borderRadius: 3 }}
+          sx={{
+            p: 2,
+            flex: 1,
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 'var(--radius-lg, 12px)',
+          }}
         >
           <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
           <Box sx={{ fontSize: 24, fontWeight: 600, color: c.color }}>{c.value}</Box>
@@ -348,7 +354,7 @@ export default function ScmInventoryLedgerPage() {
 
       <Paper
         elevation={0}
-        sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 3 }}
+        sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 'var(--radius-lg, 12px)' }}
       >
         <Tabs
           value={tab}

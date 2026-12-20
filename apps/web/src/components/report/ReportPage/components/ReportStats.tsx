@@ -23,7 +23,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
       <Box
         sx={{
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
           boxShadow: 1,
         }}
@@ -54,7 +54,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
               width: 48,
               height: 48,
               bgcolor: 'primary.50',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -67,7 +67,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
       <Box
         sx={{
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
           boxShadow: 1,
         }}
@@ -102,7 +102,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
               width: 48,
               height: 48,
               bgcolor: 'warning.50',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -115,7 +115,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
       <Box
         sx={{
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
           boxShadow: 1,
         }}
@@ -150,7 +150,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
               width: 48,
               height: 48,
               bgcolor: 'info.50',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -163,7 +163,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
       <Box
         sx={{
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           p: 3,
           boxShadow: 1,
         }}
@@ -198,7 +198,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
               width: 48,
               height: 48,
               bgcolor: 'success.50',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

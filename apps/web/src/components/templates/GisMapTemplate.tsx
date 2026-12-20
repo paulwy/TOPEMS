@@ -421,7 +421,7 @@ function DrawControl({ onDraw, onClear, drawMode }: DrawControlProps) {
         gap: 1,
         zIndex: (theme) => theme.zIndex.mobileStepper,
         bgcolor: 'background.paper',
-        borderRadius: 1,
+        borderRadius: 'var(--radius-sm, 4px)',
         padding: 1,
         boxShadow: 2,
       }}
