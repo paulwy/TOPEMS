@@ -663,7 +663,13 @@ const MdmClosedLoopPage: React.FC = () => {
             </Typography>
             <Box
               component='pre'
-              sx={{ bgcolor: 'action.hover', p: 1, borderRadius: 1, fontSize: 12, m: 0 }}
+              sx={{
+                bgcolor: 'action.hover',
+                p: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
+                fontSize: 12,
+                m: 0,
+              }}
             >
               {JSON.stringify(reviewTarget?.payload ?? {}, null, 2)}
             </Box>

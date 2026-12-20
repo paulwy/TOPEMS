@@ -190,7 +190,7 @@ const DocsFileDetailPage: React.FC = () => {
             gap: 2,
           }}
         >
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -201,7 +201,7 @@ const DocsFileDetailPage: React.FC = () => {
               {file.id.substring(0, 8)}...
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'
@@ -212,7 +212,7 @@ const DocsFileDetailPage: React.FC = () => {
               {file.content_type || '-'}
             </Typography>
           </Box>
-          <Box sx={{ bgcolor: 'grey.100', borderRadius: 3, p: 2 }}>
+          <Box sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}>
             <Typography
               variant='body2'
               color='text.secondary'

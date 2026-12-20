@@ -372,7 +372,7 @@ const MrpPlanPage: React.FC = () => {
       sx={{
         p: 2,
         border: `1px solid ${ct.border.default}`,
-        borderRadius: 1,
+        borderRadius: 'var(--radius-sm, 4px)',
         minWidth: 140,
       }}
     >
@@ -445,7 +445,7 @@ const MrpPlanPage: React.FC = () => {
         sx={{
           p: 2.5,
           border: `1px solid ${ct.border.default}`,
-          borderRadius: 1,
+          borderRadius: 'var(--radius-sm, 4px)',
           mb: 2,
         }}
       >
@@ -484,7 +484,9 @@ const MrpPlanPage: React.FC = () => {
         ) : plans.length === 0 ? (
           <Alert severity='info'>{t('scm.mrp_plan_page.k51')}</Alert>
         ) : (
-          <TableContainer sx={{ border: `1px solid ${ct.border.default}`, borderRadius: 1 }}>
+          <TableContainer
+            sx={{ border: `1px solid ${ct.border.default}`, borderRadius: 'var(--radius-sm, 4px)' }}
+          >
             <Table size='small'>
               <TableHead>
                 <TableRow>
@@ -582,7 +584,7 @@ const MrpPlanPage: React.FC = () => {
         sx={{
           p: 2.5,
           border: `1px solid ${ct.border.default}`,
-          borderRadius: 1,
+          borderRadius: 'var(--radius-sm, 4px)',
           mb: 2,
         }}
       >
@@ -663,7 +665,7 @@ const MrpPlanPage: React.FC = () => {
           sx={{
             p: 2.5,
             border: `1px solid ${ct.border.default}`,
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
           }}
         >
           <Alert

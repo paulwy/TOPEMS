@@ -24,7 +24,7 @@ const WorkStationUtilizationCard: React.FC<{
       elevation={0}
       sx={{
         p: 2.5,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         border: '1px solid',
         borderColor: 'grey.200',
         height: '100%',
@@ -103,7 +103,7 @@ const WorkStationUtilizationCard: React.FC<{
                       </Typography>
                       <Chip
                         size='small'
-                        label={item.workStation.code || item.workStation.status}
+                        label={item.workStation.station_no || item.workStation.status}
                         variant='outlined'
                         sx={{
                           height: 18,
@@ -123,11 +123,11 @@ const WorkStationUtilizationCard: React.FC<{
                     value={value * 100}
                     sx={{
                       height: 8,
-                      borderRadius: 4,
-                      backgroundColor: 'grey.100',
+                      borderRadius: 'var(--radius-xl, 16px)',
+                      backgroundColor: 'var(--surface-2)',
                       '& .MuiLinearProgress-bar': {
                         backgroundColor: color,
-                        borderRadius: 4,
+                        borderRadius: 'var(--radius-xl, 16px)',
                       },
                     }}
                   />

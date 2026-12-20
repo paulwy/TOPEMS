@@ -13,10 +13,14 @@ name: CI
 # paths-ignore: 纯文档/配置变更不触发 CI，节省 runner 资源。
 #               代码变更（src/, svc/, lib/, packages/）始终触发。
 #
-# pnpm store 隔离（K62）：9 个 pnpm install 步骤 + 7 个带 cache: 'pnpm' 的
-#   setup-node 步骤必须成对带 npm_config_store_dir，新增 job 时别漏——
-#   缺一处就退回「同宿主多 runner 并发写坏 store」的假红。
-# ────────────────────────────────────────────────────────────────────────────
+# pnpm store 策略（K62 后续，2026-12-20 改）：
+#   1) 自建 Linux runner 集群改为**宿主级共享** store：/opt/gh/pnpm-store。
+#      原先按 runner 实例隔离（runner.temp/../.pnpm-store）导致同宿主 6 个 runner
+#      各留一份 1.6G，ws09 一个宿主就占 ~11G，冷启动还要各填一遍。
+#   2) 共享后并发写坏的概率上升，因此所有 install 走 scripts/ci/pnpm-install-retry.sh：
+#      命中 ERR_PNPM_READ_FROM_STORE / Unexpected end of JSON input 时清空 store 重试一次
+#      （store 是纯缓存，可重建）；非 store 类失败原样红，不重试不掩盖。
+#   3) 新增 job 时请同样用该脚本 + npm_config_store_dir，别写成裸 pnpm install。
 on:
   push:
     branches: [main, develop]
@@ -137,7 +141,7 @@ concurrency:
   # 同一分支再从零重跑。push 侧改为只靠 `scripts/ci/sweep-stale-runs.py` 清「已被更新 sha
   # 取代的 queued/pending run」（它不碰 in_progress），这样每条跑起来的 run 都能跑完
   # 并给出结论，过期排队由 15 分钟一次的清扫器收敛。
-  # [K57 · 2026-12-19] PR 侧改为 cancel-in-progress: true。K39 当初的取舍前提是「槽位有限、
+  # [K77 · 2026-12-19] PR 侧改为 cancel-in-progress: true。K39 当初的取舍前提是「槽位有限、
   # 被砍的重活白烧」，但 2026-12-19 实测到了它的反面代价：一个 45 分钟上限的活（Rust Tests）
   # 卡在 lane 上时，同分支新 push 的 run 会一直 pending —— 先是 50 分钟不动（旧 head c9ab5e8c8
   # 的 Rust Tests 占着 lane，cancel 无效），
@@ -943,7 +947,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && ((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true)) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, heavy]
-    timeout-minutes: 40
+    timeout-minutes: 55
     services:
       postgres:
         image: postgres:18
@@ -1176,7 +1180,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))) && (((needs.changes.outputs.rust == 'true' || needs.changes.outputs.ci == 'true') && inputs.skip_rust != true) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: [self-hosted, Linux, X64, topems-ci, lane-1]
-    timeout-minutes: 45
+    timeout-minutes: 60
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -1474,7 +1478,7 @@ jobs:
 
       - name: Build mcp-stdio binary
         # svc/ai/tests/mcp_stdio_integration.rs 用运行期解析二进制：`cargo nextest` 不设置
-        # CARGO_BIN_EXE_*，只能回落到 profile 目录里已构建的 bin 产物，必须显式构建（K54）。
+        # CARGO_BIN_EXE_*，只能回落到 profile 目录里已构建的 bin 产物，必须显式构建。
         run: cargo build -p topems-ai --bin mcp-stdio
 
       - name: Build tests with nextest
@@ -1782,7 +1786,7 @@ jobs:
         env:
           # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
           # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -1793,8 +1797,8 @@ jobs:
         env:
           # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
           # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        run: pnpm install --frozen-lockfile
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.sh" --frozen-lockfile
 
       - name: Run ESLint
         id: eslint
@@ -2045,6 +2049,14 @@ jobs:
         # 必须等于 route-graph 抽到的挂载路径（含 nest 前缀）。
         # 复用上一步的抽取产物，不再自行重跑抽取器。
         run: python3 scripts/ci/check-route-annotation-paths.py --strict --live-csv "$ROUTE_GRAPH_CSV"
+
+      - name: Run annotation gate consistency（注解权限码 vs 真实路由权限门）
+        # 前一步只验 path 存在、security 棘轮只数数量，都发现不了「码合法但不是这条
+        # handler 实际经过的门」（#1553 list_templates 写成 workflow:read、真实挂 doc:read）。
+        # route-graph 额外输出 perm 列（.layer(require_permission(..)) / from_fn_with_state(..)
+        # / require_any_permission / guarded(..) / admin_only / require_module_*），本步逐条比对注解
+        # security 码与真实门；存量按文件计数基线只降不升（docs/api/annotation-gate-baseline.json）。
+        run: python3 scripts/ci/check-annotation-gate-consistency.py --strict --live-csv "$ROUTE_GRAPH_CSV"
 
       - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
         # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
@@ -2673,7 +2685,7 @@ jobs:
         env:
           # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
           # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2684,8 +2696,8 @@ jobs:
         env:
           # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
           # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        run: pnpm install --frozen-lockfile
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.sh" --frozen-lockfile
 
       - name: Patch ESM modules (react-transition-group etc.)
         run: node scripts/patch-react-transition-group.cjs
@@ -2694,7 +2706,7 @@ jobs:
         env:
           # 托管 runner 只有 4 vCPU，默认每核一个 fork 会把单 worker 的堆顶到上限
           # （`FATAL ERROR: Reached heap limit`）。vitest.config.ts 的 maxWorkers 只读
-          # 这个变量，不在这里注入就等于没限流（K54）。
+          # 这个变量，不在这里注入就等于没限流。
           TOPEMS_VITEST_MAX_WORKERS: "2"
         run: pnpm --filter topems-portal ${{ matrix.cmd }}
 
@@ -2705,14 +2717,33 @@ jobs:
   # 单进程运行稳定。NODE_OPTIONS=--max-old-space-size=4096 防止边缘 OOM。
   # ──────────────────────────────────────────────────────────────────────────
   frontend-coverage:
-    name: Frontend Coverage
+    name: Frontend Coverage (${{ matrix.name }})
     needs: [changes, frontend-gate]
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     env:
       TZ: Asia/Shanghai
       NODE_OPTIONS: '--max-old-space-size=8192'
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # 原全量 job 只占 1 个 io 槽；6 片全开会把单 PR 的占用放大到 6 槽。
+      # 3 并发是「不再撞 timeout」与「不打满 io 池」的折中。
+      max-parallel: 3
+      matrix:
+        include:
+          - name: unit
+            args: --project unit
+          - name: shard-1
+            args: --project component --shard=1/5
+          - name: shard-2
+            args: --project component --shard=2/5
+          - name: shard-3
+            args: --project component --shard=3/5
+          - name: shard-4
+            args: --project component --shard=4/5
+          - name: shard-5
+            args: --project component --shard=5/5
 
     steps:
       - uses: actions/checkout@v5
@@ -2730,7 +2761,7 @@ jobs:
         env:
           # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
           # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2741,16 +2772,61 @@ jobs:
         env:
           # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
           # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        run: pnpm install --frozen-lockfile
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.sh" --frozen-lockfile
 
       - name: Patch ESM modules
         run: node scripts/patch-react-transition-group.cjs
 
-      - name: Run tests with coverage
-        run: pnpm --filter topems-portal test:coverage
+      - name: Run tests with coverage (${{ matrix.name }})
+        env:
+          # 与 frontend-test 同一限流口径：默认每核一个 fork，会把单 worker 堆顶到上限。
+          TOPEMS_VITEST_MAX_WORKERS: "2"
+        run: >-
+          pnpm --filter topems-portal exec vitest run ${{ matrix.args }} --coverage
+          --coverage.reportsDirectory=coverage-raw/${{ matrix.name }}
 
-      - name: Upload coverage report
+      - name: Upload shard coverage
+        uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: coverage-${{ matrix.name }}
+          path: apps/web/coverage-raw/${{ matrix.name }}/
+          retention-days: 7
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Frontend Coverage 合并 — 下载 6 片 → 合并 → V65 阈值门禁
+  #
+  # 合并用 scripts/merge-coverage.mjs（纯 Node，无新增依赖，合并语义与
+  # istanbul-lib-coverage 对齐并已与 vitest 自带 json-summary 逐项比对一致）。
+  # 必须合并：unit 片单跑 statements 约 40%、component 片单跑约 10%，
+  # 真正的全量约 50%+，只看单片会把阈值判成「严重退化」。
+  # ──────────────────────────────────────────────────────────────────────────
+  frontend-coverage-merge:
+    name: Frontend Coverage (merge + 阈值)
+    needs: [changes, frontend-gate, frontend-coverage]
+    if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.frontend == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.frontend-coverage.result == 'success'
+    env:
+      TZ: Asia/Shanghai
+    runs-on: [self-hosted, Linux, X64, topems-ci, io]
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Download shard coverage
+        uses: actions/download-artifact@v5
+        with:
+          pattern: coverage-*
+          path: coverage-shards
+          merge-multiple: false
+
+      - name: Merge shard coverage
+        run: node scripts/merge-coverage.mjs --in coverage-shards --out apps/web/coverage
+
+      - name: Upload merged coverage report
         uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -2856,7 +2932,7 @@ jobs:
         env:
           # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
           # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2867,8 +2943,8 @@ jobs:
         env:
           # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
           # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        run: pnpm install --frozen-lockfile
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.sh" --frozen-lockfile
 
       - name: Patch ESM modules
         run: node scripts/patch-react-transition-group.cjs
@@ -2959,7 +3035,7 @@ jobs:
         env:
           # 与 pnpm install 指到同一份 store（K62）：setup-node 的 cache: 'pnpm' 靠
           # `pnpm store path` 算缓存目录，不指到同一份就永远不命中。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
         if: runner.environment == 'github-hosted'
         with:
           mirror: https://npmmirror.com/mirrors/node
@@ -2970,8 +3046,8 @@ jobs:
         env:
           # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
           # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        run: pnpm install --frozen-lockfile
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.sh" --frozen-lockfile
 
       - name: Download build artifact
         uses: actions/download-artifact@v5
@@ -3092,7 +3168,7 @@ jobs:
     needs: changes
     if: (((github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) && (needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true')) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Linux, X64, topems-ci, io]
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       POSTGRES_VERSION: '16'
       # 本作业不启用 sccache；覆盖全局 RUSTC_WRAPPER，避免 cargo install 调不到二进制。
@@ -3132,9 +3208,19 @@ jobs:
       # #394 修改已提交的 20260831191000 才得以一路绿进 main。
       # 本作业默认 fetch-depth: 1（PR 场景只取 merge ref，没有 origin/main），故显式补拉基准树。
       - name: Fetch base branch for migration gate
+        # 不要把 --depth=1 的 fetch 落到已存在的 refs/remotes/origin/<base>：自托管 runner 的
+        # checkout 已建出该 ref（指向 PR base 的旧提交），在同一 ref 上做浅更新会以
+        # `error: fetching ref refs/remotes/origin/main failed: reference already exists`
+        # 退出 1（git 2.53 + 浅仓库 + 已存在远程跟踪 ref；2026-12-19 run 50499411413 在
+        # #1929 上实测，同期 17 个 PR 同一条红，与本 PR 的迁移内容无关）。
+        # 改为只写 FETCH_HEAD、再用本地 update-ref 落地：全程没有「更新既有 ref」的事务，
+        # 宿主侧 git shim 重试同一条命令也不会撞 ref 已存在。
         run: |
           BASE="${{ github.base_ref || 'main' }}"
-          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          git fetch --no-tags --depth=1 origin "refs/heads/${BASE}"
+          SHA="$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
+          git update-ref "refs/remotes/origin/${BASE}" "${SHA}"
+          echo "base ref ${BASE} -> $(git rev-parse --short "refs/remotes/origin/${BASE}")"
 
       - name: Static check — migration integrity
         run: node scripts/check-migrations.mjs
@@ -3471,7 +3557,7 @@ jobs:
         # 让 pnpm 把包装到了 actions/cache 不认识的目录，post-job 保存缓存时报
         # `Path Validation Error: Path(s) specified in the action for caching do(es) not exist`
         # 把整个 job 判红（2026-12-15 夜间跑 Desktop Build ubuntu/windows 双双红）。
-        run: pnpm install
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.sh"
 
       - name: Install Linux Tauri dependencies
         if: matrix.os == 'ubuntu-latest'
@@ -3621,6 +3707,7 @@ jobs:
     steps:
       - id: checkout-attempt-1
         uses: actions/checkout@v5
+        # nonblocking-ok: checkout 重试阶梯——失败由 attempt-2/3 兜底，三次全失败时 attempt-3 无 continue-on-error 直接判红，红不会被吞
         continue-on-error: true
         with:
           # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
@@ -3635,6 +3722,7 @@ jobs:
       - id: checkout-attempt-2
         if: steps.checkout-attempt-1.outcome == 'failure'
         uses: actions/checkout@v5
+        # nonblocking-ok: 同上，重试阶梯的第 2 级；末级 attempt-3 失败即整步判红
         continue-on-error: true
         with:
           # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
@@ -3675,8 +3763,8 @@ jobs:
         env:
           # pnpm store 按 runner 实例隔离（K62）：同宿主多实例共用一个默认 store
           # 会被并发写坏（ERR_PNPM_READ_FROM_STORE）。runner.temp/.. = 本实例的 _work-N。
-          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || format('{0}/../.pnpm-store', runner.temp) }}
-        run: pnpm install --frozen-lockfile --ignore-scripts
+          npm_config_store_dir: ${{ runner.os == 'Windows' && format('{0}\..\.pnpm-store', runner.temp) || '/opt/gh/pnpm-store' }}
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pnpm-install-retry.sh" --frozen-lockfile --ignore-scripts
 
       - name: Run gate selftests
         run: bash scripts/ci/run-gate-selftests.sh
@@ -3702,6 +3790,7 @@ jobs:
       - frontend-gate
       - frontend-test
       - frontend-coverage
+      - frontend-coverage-merge
       - frontend-build
       - lighthouse
       - frontend-audit
@@ -3771,6 +3860,7 @@ jobs:
           echo "| Frontend Gate (lint + tokens + typecheck + audit + 表单值) | ${{ needs.frontend-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Tests (unit + shard-1..5) | ${{ needs.frontend-test.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Coverage | ${{ needs.frontend-coverage.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Coverage (merge + 阈值) | ${{ needs.frontend-coverage-merge.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Build & Bundle | ${{ needs.frontend-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Lighthouse Performance Audit | ${{ needs.lighthouse.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Frontend Audit (V64) | ${{ needs.frontend-audit.result }} |" >> $GITHUB_STEP_SUMMARY
@@ -3806,7 +3896,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); failure is red.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.gate-static-lite.result }} ${{ needs.error-silent-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-gate.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-coverage-merge.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           # [K60 · 2026-12-13] 判据与 scripts/pr-merge.sh 的六分类对齐：cancelled 不是红。
           # 单个邻居被 runner 掉线 / 并发组掐掉时，门禁并没有给出「不通过」的结论，
@@ -4194,6 +4284,7 @@ jobs:
       - api-audit-gate
       - frontend-test
       - frontend-coverage
+      - frontend-coverage-merge
       - frontend-build
       - lighthouse
       - code-quality

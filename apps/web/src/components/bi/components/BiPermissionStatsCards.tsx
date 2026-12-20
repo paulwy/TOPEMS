@@ -32,7 +32,7 @@ const BiPermissionStatsCards: React.FC<BiPermissionStatsCardsProps> = ({
                 sx={{
                   width: 48,
                   height: 48,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   backgroundColor: theme.palette.error[50],
                   display: 'flex',
                   alignItems: 'center',
@@ -70,7 +70,7 @@ const BiPermissionStatsCards: React.FC<BiPermissionStatsCardsProps> = ({
                 sx={{
                   width: 48,
                   height: 48,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   backgroundColor: 'primary.50',
                   display: 'flex',
                   alignItems: 'center',
@@ -108,7 +108,7 @@ const BiPermissionStatsCards: React.FC<BiPermissionStatsCardsProps> = ({
                 sx={{
                   width: 48,
                   height: 48,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   backgroundColor: theme.palette.success[100],
                   display: 'flex',
                   alignItems: 'center',
@@ -146,7 +146,7 @@ const BiPermissionStatsCards: React.FC<BiPermissionStatsCardsProps> = ({
                 sx={{
                   width: 48,
                   height: 48,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   backgroundColor: 'warning.100',
                   display: 'flex',
                   alignItems: 'center',

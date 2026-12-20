@@ -310,7 +310,7 @@ const DatasetPage = () => {
             sx={{
               width: 40,
               height: 40,
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               backgroundColor: theme.palette.success[50],
               display: 'flex',
               alignItems: 'center',
@@ -804,7 +804,7 @@ const DatasetPage = () => {
             bgcolor: 'background.paper',
             boxShadow: 24,
             p: 3,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             overflow: 'auto',
           }}
         >

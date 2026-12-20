@@ -44,7 +44,7 @@ const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
             pl: 5,
             '& .MuiOutlinedInput-root': {
               bgcolor: 'background.paper',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             },
           }}
         />
@@ -54,7 +54,11 @@ const SearchFilterBar: React.FC<SearchFilterBarProps> = ({
           value={filterModule}
           onChange={(e) => onFilterModuleChange(e.target.value)}
           size='small'
-          sx={{ minWidth: 120, bgcolor: 'background.paper', borderRadius: 3 }}
+          sx={{
+            minWidth: 120,
+            bgcolor: 'background.paper',
+            borderRadius: 'var(--radius-lg, 12px)',
+          }}
         >
           <MenuItem value='all'>{i18n.t('pages.search_filter_bar.k0')}</MenuItem>
           {uniqueModules.map((module) => (

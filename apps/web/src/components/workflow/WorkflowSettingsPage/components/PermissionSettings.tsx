@@ -36,8 +36,8 @@ export const PermissionSettings: React.FC<PermissionSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -71,8 +71,8 @@ export const PermissionSettings: React.FC<PermissionSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -106,8 +106,8 @@ export const PermissionSettings: React.FC<PermissionSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -152,8 +152,8 @@ export const PermissionSettings: React.FC<PermissionSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -187,8 +187,8 @@ export const PermissionSettings: React.FC<PermissionSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -222,8 +222,8 @@ export const PermissionSettings: React.FC<PermissionSettingsProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               p: 2,
-              bgcolor: 'grey.50',
-              borderRadius: 1,
+              bgcolor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography variant='body2'>{i18n.t('workflow.permission_settings.k0')}</Typography>

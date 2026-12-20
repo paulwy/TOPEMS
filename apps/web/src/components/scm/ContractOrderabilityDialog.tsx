@@ -353,7 +353,7 @@ export default function ContractOrderabilityDialog({
                                 ? 'warning'
                                 : 'success'
                           }
-                          sx={{ flex: 1, height: 6, borderRadius: 3 }}
+                          sx={{ flex: 1, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
                         />
                         <Typography
                           variant='caption'

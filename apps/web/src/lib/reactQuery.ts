@@ -914,6 +914,7 @@ export const QUERY_KEYS = {
     ERP_DASHBOARD_BASE: ['ad-hoc', 'erp_dashboard_base'],
     ERP_DATABASE_TABLES_BASE: ['ad-hoc', 'erp_database_tables_base'],
     ERP_DATABASE_TABLE_DETAIL_BASE: ['ad-hoc', 'erp_database_table_detail_base'],
+    ERP_DATABASE_CHANGES_BASE: ['ad-hoc', 'erp_database_changes_base'],
     ERP_FINANCIAL_REPORTS_BASE: ['ad-hoc', 'erp_financial_reports_base'],
     ERP_SUBJECTS_BASE: ['ad-hoc', 'erp_subjects_base'],
     ERP_VOUCHERS_BASE: ['ad-hoc', 'erp_vouchers_base'],

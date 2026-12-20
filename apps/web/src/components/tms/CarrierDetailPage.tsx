@@ -178,7 +178,7 @@ export default function CarrierDetailPage() {
 function InfoField({ label, value }: { label: string; value: string }) {
   return (
     <Paper
-      sx={{ p: 2, borderRadius: 2 }}
+      sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)' }}
       elevation={0}
       variant='outlined'
     >
