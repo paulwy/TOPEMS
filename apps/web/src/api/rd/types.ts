@@ -535,6 +535,8 @@ export interface Material {
   stock_quantity?: number;
   min_stock?: number;
   max_stock?: number;
+  safety_stock?: number;
+  location?: string;
   status: string;
   description?: string;
   created_by: string;

@@ -5,7 +5,7 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::{types::Uuid, Row};
+use sqlx::{types::Uuid, Postgres, QueryBuilder, Row};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::tenant::TenantContext;
 use topems_shared_core::{response::ApiResponse, TopemsError};
@@ -15,6 +15,7 @@ use crate::shared::AppState;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route("/pt-plans", get(list_plans).post(create_plan))
+        .route("/pt-plans/stats", get(plan_stats))
         .route(
             "/pt-plans/{id}",
             get(get_plan).put(update_plan).delete(delete_plan),
@@ -41,6 +42,16 @@ pub struct PtPlanQuery {
     pub year: Option<String>,
     pub plan_name: Option<String>,
     pub provider: Option<String>,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct PtPlanStatusStats {
+    pub total: i64,
+    pub planning: i64,
+    pub sample_received: i64,
+    pub testing: i64,
+    pub evaluated: i64,
+    pub other: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -76,6 +87,24 @@ fn validate_pt_plan_status(raw: Option<&str>) -> Result<(), &'static str> {
         }
     }
     Ok(())
+}
+
+fn build_pt_plan_status_stats(rows: Vec<(String, i64)>) -> PtPlanStatusStats {
+    let mut stats = PtPlanStatusStats::default();
+    for (status, count) in rows {
+        stats.total += count;
+        match status.as_str() {
+            "planning" => stats.planning += count,
+            "sample_received" => stats.sample_received += count,
+            "testing" => stats.testing += count,
+            "evaluated" => stats.evaluated += count,
+            other => {
+                stats.other += count;
+                tracing::warn!(status = other, count, "[lims] 能力验证计划存在未知状态");
+            }
+        }
+    }
+    stats
 }
 
 #[derive(Debug, Deserialize)]
@@ -460,6 +489,84 @@ pub async fn list_plans(
             ApiResponse::server_error("获取能力验证计划列表失败")
         }
     }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:proficiency_testing:read"])),
+    path = "/pt-plans/stats",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "proficiency_testing"
+)]
+pub async fn plan_stats(
+    State(state): State<crate::shared::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(_ctx): Extension<TenantContext>,
+    axum::extract::Query(query): axum::extract::Query<PtPlanQuery>,
+) -> ApiResponse<PtPlanStatusStats> {
+    let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(
+        "SELECT status, COUNT(*)::BIGINT AS count \
+         FROM lims.qa_lims_pt_plans \
+         WHERE deleted_at IS NULL",
+    );
+
+    if let Some(status) = query
+        .status
+        .as_deref()
+        .filter(|value| !value.is_empty() && *value != "all")
+    {
+        qb.push(" AND status = ").push_bind(status);
+    }
+    if let Some(year) = query.year.as_deref().filter(|value| !value.is_empty()) {
+        qb.push(" AND plan_year = ").push_bind(year);
+    }
+    if let Some(plan_name) = query.plan_name.as_deref().filter(|value| !value.is_empty()) {
+        qb.push(" AND plan_name LIKE ")
+            .push_bind(format!("%{plan_name}%"));
+    }
+    if let Some(provider) = query.provider.as_deref().filter(|value| !value.is_empty()) {
+        qb.push(" AND provider LIKE ")
+            .push_bind(format!("%{provider}%"));
+    }
+    qb.push(" GROUP BY status");
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("[lims] 获取能力验证计划统计读作用域创建失败: {}", e);
+            return ApiResponse::server_error("获取能力验证计划统计失败");
+        }
+    };
+
+    let rows = qb
+        .build_query_as::<(String, i64)>()
+        .fetch_all(&mut scope)
+        .await;
+
+    if let Err(e) = scope.commit().await {
+        tracing::warn!(error = %e, "[lims] 读作用域提交失败（不影响已取数据）");
+    }
+
+    let rows = match rows {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("Failed to fetch PT plan stats: {}", e);
+            return ApiResponse::server_error("获取能力验证计划统计失败");
+        }
+    };
+
+    let stats = build_pt_plan_status_stats(rows);
+
+    ApiResponse::success(stats, "获取能力验证计划统计成功")
 }
 
 #[utoipa::path(
@@ -1970,6 +2077,24 @@ mod tests {
 
     fn approx_eq(a: f64, b: f64, eps: f64) -> bool {
         (a - b).abs() < eps
+    }
+
+    #[test]
+    fn test_pt_plan_status_stats_counts_known_and_unknown() {
+        let stats = build_pt_plan_status_stats(vec![
+            ("planning".to_string(), 1),
+            ("sample_received".to_string(), 2),
+            ("testing".to_string(), 3),
+            ("evaluated".to_string(), 4),
+            ("legacy_failed".to_string(), 5),
+        ]);
+
+        assert_eq!(stats.total, 15);
+        assert_eq!(stats.planning, 1);
+        assert_eq!(stats.sample_received, 2);
+        assert_eq!(stats.testing, 3);
+        assert_eq!(stats.evaluated, 4);
+        assert_eq!(stats.other, 5);
     }
 
     // ===== compute_z_score =====

@@ -808,13 +808,6 @@
     "dialog": {
       "k0": "Processing..."
     },
-    "file_upload": {
-      "k0": "File",
-      "k1": "Type Allow",
-      "k2": "File",
-      "k3": "Exceed Size Limit",
-      "mb_2": "MB, Total Exceed"
-    },
     "form_builder": {
       "k0": "for Required Item",
       "k1": "for Required Item",
@@ -828,13 +821,6 @@
       "k9": "Mailbox Format",
       "url_10": "URL Format",
       "k11": "Phone Number Format"
-    },
-    "image_upload": {
-      "k0": "File",
-      "k1": "Yes Image Type",
-      "k2": "File",
-      "k3": "Exceed Size Limit",
-      "k4": "Confirm Crop"
     },
     "quick_search": {
       "k0": "Search...",
@@ -1779,5 +1765,7 @@
   "components.dashboard_editor.link_same_widget": "Source and target widgets must differ",
   "components.dashboard_editor.link_field_too_long": "Link field must be at most 64 characters",
   "components.dashboard_editor.link_duplicated": "The same link rule already exists",
-  "components.dashboard_editor.link_limit": "At most 50 link rules"
+  "components.dashboard_editor.link_limit": "At most 50 link rules",
+  "components.export_button.pdf_unsupported": "PDF export is not supported yet in the client; please use Excel or CSV",
+  "components.export_modal.pdf_unsupported": "Not supported yet: choose Excel or CSV"
 }

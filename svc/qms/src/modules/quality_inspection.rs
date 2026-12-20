@@ -107,7 +107,8 @@ pub async fn list_inspections(
             inspected_at, result, memo, created_by,
             created_at, updated_at
         FROM qms.qa_quality_inspections
-          WHERE ($1::text IS NULL OR status = $1)
+          WHERE deleted_at IS NULL
+            AND ($1::text IS NULL OR status = $1)
           AND ($2::text IS NULL OR inspection_type = $2)
           AND ($3::text IS NULL OR inspection_no ILIKE $3 OR product_name ILIKE $3 OR inspector ILIKE $3 OR assignee ILIKE $3)
         ORDER BY created_at DESC

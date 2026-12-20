@@ -90,9 +90,18 @@ ENUM_SQL = (
     "group by c.table_schema, c.table_name, c.column_name, t.typname")
 
 
+def _dsn() -> str:
+    # 2026-12-12：原来三处写死 `-d topems_prod` 且不看返回码。连不上 -> stdout 为空 ->
+    # existing_tables() 空集 -> 所有列判成「表已整表归档」-> `--write` 把闭合产物清成
+    # 0 列，`--check` 则恒红。断库必须炸掉，不能变成静默的错误结论。
+    return os.environ.get('TOPEMS_DSN') or os.environ.get('DATABASE_URL') or 'topems_prod'
+
+
 def _psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+    r = subprocess.run(['psql', _dsn(), '-tAc', sql],
                        capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f'psql 失败（{_dsn()}）：{r.stderr.strip()}\n{sql}')
     return r.stdout
 
 
@@ -111,10 +120,8 @@ def pg_enums() -> dict[str, dict]:
     静态扫描只能看到 tests 里的 draft/published，于是被判成「值集只来自测试」——
     可库里 `bi.report_status` 明明是六值枚举，写入端还强制过类型转换。
     """
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', ENUM_SQL],
-                       capture_output=True, text=True)
     out = {}
-    for line in r.stdout.splitlines():
+    for line in _psql(ENUM_SQL).splitlines():
         if not line.strip():
             continue
         key, typ, labels = line.split('|')

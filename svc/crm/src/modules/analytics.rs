@@ -6,6 +6,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
+use chrono::{DateTime, Datelike, Duration, Months, NaiveDate, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::Row;
@@ -15,12 +16,133 @@ use topems_shared_db::scope::Db;
 
 #[derive(Debug, Deserialize)]
 pub struct PeriodParam {
-    #[serde(default = "default_mtd")]
+    #[serde(default = "default_period")]
     pub period: String,
 }
 
-fn default_mtd() -> String {
-    "MTD".to_string()
+/// 默认 `ALL`：与「参数未生效」时期的历史行为一致，避免上线后仪表盘数字突然塌陷。
+/// 前端要收窄口径时显式传 `WTD/MTD/QTD/YTD/7D/30D/90D/12M`。
+fn default_period() -> String {
+    "ALL".to_string()
+}
+
+/// 支持的时间范围（规范化后）。`ALL` 表示不设下界。
+pub const SUPPORTED_PERIODS: [&str; 9] =
+    ["ALL", "WTD", "MTD", "QTD", "YTD", "7D", "30D", "90D", "12M"];
+
+const CST_OFFSET_SECONDS: i32 = 8 * 3600;
+/// `ALL`（及未传）时 segmentation 的活动回看窗口，沿用此前写死的 90 天。
+const DEFAULT_ACTIVITY_DAYS: i64 = 90;
+
+/// 分析窗口：解析后的 `period` 关键字 + 起点。
+///
+/// 日历型（WTD/MTD/QTD/YTD）按**北京时区自然周期**取起点（下界为该周期首日 00:00 CST）；
+/// 滚动型（7D/30D/90D/12M）按「含今天在内的 N 天/N 个月」取起点。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PeriodWindow {
+    /// 规范化关键字，回显给前端。
+    pub key: String,
+    /// 窗口起点（UTC 瞬时）；`None` = 全部历史。
+    pub start: Option<DateTime<Utc>>,
+    /// 窗口覆盖天数（`ALL` 时为 [`DEFAULT_ACTIVITY_DAYS`]）。
+    pub days: i64,
+}
+
+impl PeriodWindow {
+    /// 全部历史窗口。
+    fn all() -> Self {
+        Self {
+            key: "ALL".to_string(),
+            start: None,
+            days: DEFAULT_ACTIVITY_DAYS,
+        }
+    }
+}
+
+/// 北京时区今天（用 UTC 平移代替时区库，避免引入 chrono-tz）。
+fn today_cst() -> NaiveDate {
+    (Utc::now() + Duration::seconds(i64::from(CST_OFFSET_SECONDS))).date_naive()
+}
+
+/// 北京时区某日 00:00 对应的 UTC 瞬时。
+fn cst_midnight_utc(date: NaiveDate) -> DateTime<Utc> {
+    DateTime::<Utc>::from_naive_utc_and_offset(date.and_time(NaiveTime::MIN), Utc)
+        - Duration::seconds(i64::from(CST_OFFSET_SECONDS))
+}
+
+/// 把查询参数里的 `period` 解析成窗口；非法值返回人类可读错误（调用方转 400）。
+pub fn resolve_period(raw: &str) -> Result<PeriodWindow, String> {
+    let normalized = raw
+        .trim()
+        .to_ascii_uppercase()
+        .replace(['-', ' ', '/'], "_");
+    let key = match normalized.as_str() {
+        "" | "ALL" | "ALL_TIME" | "TOTAL" => return Ok(PeriodWindow::all()),
+        "WTD" => "WTD",
+        "MTD" => "MTD",
+        "QTD" => "QTD",
+        "YTD" => "YTD",
+        "7D" | "LAST_7D" | "WEEK" => "7D",
+        "30D" | "LAST_30D" | "MONTH" => "30D",
+        "90D" | "LAST_90D" | "QUARTER" => "90D",
+        "12M" | "LAST_12M" | "YEAR" => "12M",
+        other => {
+            return Err(format!(
+                "不支持的时间范围「{other}」，可选值：{}",
+                SUPPORTED_PERIODS.join(" / ")
+            ))
+        }
+    };
+
+    let today = today_cst();
+    let start_date = match key {
+        "WTD" => {
+            let back = i64::from(today.weekday().num_days_from_monday());
+            today - Duration::days(back)
+        }
+        "MTD" => first_day_of_month(today)?,
+        "QTD" => first_day_of_quarter(today)?,
+        "YTD" => NaiveDate::from_ymd_opt(today.year(), 1, 1)
+            .ok_or_else(|| "无法构造年初日期".to_string())?,
+        "7D" => today - Duration::days(6),
+        "30D" => today - Duration::days(29),
+        "90D" => today - Duration::days(89),
+        "12M" => today
+            .checked_sub_months(Months::new(12))
+            .ok_or_else(|| "无法回退 12 个月".to_string())?,
+        // 上面的 match 已把 key 收敛到该集合；兜底按「今天」处理而不是 panic。
+        _ => today,
+    };
+
+    let days = (today - start_date).num_days().max(0) + 1;
+    Ok(PeriodWindow {
+        key: key.to_string(),
+        start: Some(cst_midnight_utc(start_date)),
+        days,
+    })
+}
+
+fn first_day_of_month(today: NaiveDate) -> Result<NaiveDate, String> {
+    NaiveDate::from_ymd_opt(today.year(), today.month(), 1)
+        .ok_or_else(|| "无法构造月初日期".to_string())
+}
+
+fn first_day_of_quarter(today: NaiveDate) -> Result<NaiveDate, String> {
+    let quarter_start_month = ((today.month() - 1) / 3) * 3 + 1;
+    NaiveDate::from_ymd_opt(today.year(), quarter_start_month, 1)
+        .ok_or_else(|| "无法构造季初日期".to_string())
+}
+
+/// 400：时间范围参数非法（区分于 500 查询失败）。
+fn bad_request(message: &str) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(json!({
+            "success": false,
+            "message": message,
+            "code": 400,
+        })),
+    )
 }
 
 #[derive(Debug, Serialize)]
@@ -93,6 +215,9 @@ pub fn create_routes() -> Router<ApiState> {
     get,
     security(("BearerAuth" = ["crm:analytics:read"])),
     path = "/dashboard/overview",
+    params(
+        ("period" = Option<String>, Query, description = "时间范围：ALL（默认，全部历史）/ WTD / MTD / QTD / YTD / 7D / 30D / 90D / 12M；非法值返回 400")
+    ),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -104,7 +229,7 @@ pub async fn dashboard_overview(
     State(state): State<ApiState>,
 
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_p): Query<PeriodParam>,
+    Query(p): Query<PeriodParam>,
 ) -> impl IntoResponse {
     let db = state.db.clone();
 
@@ -113,7 +238,12 @@ pub async fn dashboard_overview(
         return fail("请求事务缺失");
     };
 
-    match load_dashboard_overview(&db, txn).await {
+    let window = match resolve_period(&p.period) {
+        Ok(w) => w,
+        Err(msg) => return bad_request(&msg),
+    };
+
+    match load_dashboard_overview(&db, txn, &window).await {
         Ok(data) => envelope(
             data,
             "Overview 真实聚合：客户/商机关键指标与阶段分布（按租户过滤）",
@@ -132,47 +262,62 @@ pub async fn dashboard_overview(
 async fn load_dashboard_overview(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    window: &PeriodWindow,
 ) -> Result<serde_json::Value, TopemsError> {
     let mut scope = db.scope_with(txn).await.map_err(|e| {
         TopemsError::DatabaseTransaction(format!("CRM 仪表盘概览读作用域打开失败: {}", e))
     })?;
 
-    let total_customers: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM crm.customers WHERE deleted_at IS NULL")
-            .fetch_one(&mut scope)
-            .await
-            .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 客户总数查询失败: {}", e)))?;
+    let total_customers: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM crm.customers \
+         WHERE deleted_at IS NULL AND ($1::timestamptz IS NULL OR created_at >= $1)",
+    )
+    .bind(window.start)
+    .fetch_one(&mut scope)
+    .await
+    .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 客户总数查询失败: {}", e)))?;
 
     let active_customers: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM crm.customers WHERE deleted_at IS NULL AND status = 'active'",
+        "SELECT COUNT(*) FROM crm.customers \
+         WHERE deleted_at IS NULL AND status = 'active' AND ($1::timestamptz IS NULL OR created_at >= $1)",
     )
+    .bind(window.start)
     .fetch_one(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 活跃客户数查询失败: {}", e)))?;
 
-    let total_opportunities: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM crm.opportunities WHERE deleted_at IS NULL")
-            .fetch_one(&mut scope)
-            .await
-            .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 商机总数查询失败: {}", e)))?;
+    let total_opportunities: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM crm.opportunities \
+         WHERE deleted_at IS NULL AND ($1::timestamptz IS NULL OR created_at >= $1)",
+    )
+    .bind(window.start)
+    .fetch_one(&mut scope)
+    .await
+    .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 商机总数查询失败: {}", e)))?;
 
     let open_opportunities: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM crm.opportunities WHERE deleted_at IS NULL AND stage NOT IN ('closed_won','closed_lost')",
+        "SELECT COUNT(*) FROM crm.opportunities \
+         WHERE deleted_at IS NULL AND stage NOT IN ('closed_won','closed_lost') AND ($1::timestamptz IS NULL OR created_at >= $1)",
     )
+    .bind(window.start)
     .fetch_one(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 在途商机数查询失败: {}", e)))?;
 
     let won_opportunities: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM crm.opportunities WHERE deleted_at IS NULL AND stage = 'closed_won'",
+        "SELECT COUNT(*) FROM crm.opportunities \
+         WHERE deleted_at IS NULL AND stage = 'closed_won' AND ($1::timestamptz IS NULL OR created_at >= $1)",
     )
+    .bind(window.start)
     .fetch_one(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 赢单商机数查询失败: {}", e)))?;
 
     let stage_rows = sqlx::query(
-        "SELECT stage AS name, COUNT(*)::bigint AS value FROM crm.opportunities WHERE deleted_at IS NULL GROUP BY stage ORDER BY value DESC",
+        "SELECT stage AS name, COUNT(*)::bigint AS value FROM crm.opportunities \
+         WHERE deleted_at IS NULL AND ($1::timestamptz IS NULL OR created_at >= $1) GROUP BY stage ORDER BY value DESC",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 商机阶段分布查询失败: {}", e)))?;
@@ -185,6 +330,8 @@ async fn load_dashboard_overview(
         "open_opportunities": open_opportunities,
         "won_opportunities": won_opportunities,
         "opportunity_stages": opportunity_stages,
+        "period": window.key,
+        "window_start": window.start,
     }))
 }
 
@@ -316,6 +463,9 @@ async fn load_dashboard_aggregate(
     get,
     security(("BearerAuth" = ["crm:analytics:read"])),
     path = "/analytics/funnel",
+    params(
+        ("period" = Option<String>, Query, description = "时间范围：ALL（默认，全部历史）/ WTD / MTD / QTD / YTD / 7D / 30D / 90D / 12M；非法值返回 400")
+    ),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -327,7 +477,7 @@ pub async fn analytics_funnel(
     State(state): State<ApiState>,
 
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_p): Query<PeriodParam>,
+    Query(p): Query<PeriodParam>,
 ) -> impl IntoResponse {
     let db = state.db.clone();
 
@@ -336,7 +486,12 @@ pub async fn analytics_funnel(
         return fail("请求事务缺失");
     };
 
-    match load_funnel(&db, txn).await {
+    let window = match resolve_period(&p.period) {
+        Ok(w) => w,
+        Err(msg) => return bad_request(&msg),
+    };
+
+    match load_funnel(&db, txn, &window).await {
         Ok(data) => envelope(
             data,
             "Funnel 真实聚合：按商机阶段统计数量/金额/加权金额（按租户过滤）",
@@ -352,6 +507,7 @@ pub async fn analytics_funnel(
 async fn load_funnel(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    window: &PeriodWindow,
 ) -> Result<serde_json::Value, TopemsError> {
     let mut scope = db.scope_with(txn).await.map_err(|e| {
         TopemsError::DatabaseTransaction(format!("CRM 漏斗读作用域打开失败: {}", e))
@@ -364,8 +520,10 @@ async fn load_funnel(
                 COALESCE(SUM(value * COALESCE(probability,0) / 100.0),0)::float8 AS weighted_value \
          FROM crm.opportunities \
          WHERE deleted_at IS NULL \
+           AND ($1::timestamptz IS NULL OR created_at >= $1) \
          GROUP BY stage ORDER BY count DESC",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 漏斗阶段聚合失败: {}", e)))?;
@@ -382,13 +540,16 @@ async fn load_funnel(
         })
         .collect();
 
-    Ok(json!({ "stages": stages }))
+    Ok(json!({ "stages": stages, "period": window.key, "window_start": window.start }))
 }
 
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["crm:analytics:read"])),
     path = "/analytics/scoring",
+    params(
+        ("period" = Option<String>, Query, description = "时间范围：ALL（默认，全部历史）/ WTD / MTD / QTD / YTD / 7D / 30D / 90D / 12M；非法值返回 400")
+    ),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -400,7 +561,7 @@ pub async fn analytics_scoring(
     State(state): State<ApiState>,
 
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_p): Query<PeriodParam>,
+    Query(p): Query<PeriodParam>,
 ) -> impl IntoResponse {
     let db = state.db.clone();
 
@@ -409,7 +570,12 @@ pub async fn analytics_scoring(
         return fail("请求事务缺失");
     };
 
-    match load_scoring(&db, txn).await {
+    let window = match resolve_period(&p.period) {
+        Ok(w) => w,
+        Err(msg) => return bad_request(&msg),
+    };
+
+    match load_scoring(&db, txn, &window).await {
         Ok(data) => envelope(
             data,
             "Scoring 真实聚合：客户评分等级分布 + RFM 分群分布（按租户过滤）",
@@ -425,6 +591,7 @@ pub async fn analytics_scoring(
 async fn load_scoring(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    window: &PeriodWindow,
 ) -> Result<serde_json::Value, TopemsError> {
     let mut scope = db.scope_with(txn).await.map_err(|e| {
         TopemsError::DatabaseTransaction(format!("CRM 评分读作用域打开失败: {}", e))
@@ -434,8 +601,10 @@ async fn load_scoring(
     let score_rows = sqlx::query(
         "SELECT COALESCE(score_level,'unknown') AS name, COUNT(*)::bigint AS value \
          FROM crm.customer_scores \
+         WHERE ($1::timestamptz IS NULL OR created_at >= $1) \
          GROUP BY COALESCE(score_level,'unknown') ORDER BY value DESC",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 客户评分分布查询失败: {}", e)))?;
@@ -445,20 +614,27 @@ async fn load_scoring(
     let rfm_rows = sqlx::query(
         "SELECT COALESCE(segment,'unknown') AS name, COUNT(*)::bigint AS value \
          FROM crm.rfm_results \
+         WHERE ($1::timestamptz IS NULL OR created_at >= $1) \
          GROUP BY COALESCE(segment,'unknown') ORDER BY value DESC",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM RFM 分群分布查询失败: {}", e)))?;
     let rfm = rows_to_name_value(&rfm_rows);
 
-    Ok(json!({ "distribution": distribution, "rfm": rfm }))
+    Ok(
+        json!({ "distribution": distribution, "rfm": rfm, "period": window.key, "window_start": window.start }),
+    )
 }
 
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["crm:analytics:read"])),
     path = "/analytics/forecast",
+    params(
+        ("period" = Option<String>, Query, description = "时间范围：ALL（默认，全部历史）/ WTD / MTD / QTD / YTD / 7D / 30D / 90D / 12M；非法值返回 400")
+    ),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -470,7 +646,7 @@ pub async fn analytics_forecast(
     State(state): State<ApiState>,
 
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_p): Query<PeriodParam>,
+    Query(p): Query<PeriodParam>,
 ) -> impl IntoResponse {
     let db = state.db.clone();
 
@@ -479,7 +655,12 @@ pub async fn analytics_forecast(
         return fail("请求事务缺失");
     };
 
-    match load_forecast(&db, txn).await {
+    let window = match resolve_period(&p.period) {
+        Ok(w) => w,
+        Err(msg) => return bad_request(&msg),
+    };
+
+    match load_forecast(&db, txn, &window).await {
         Ok(data) => envelope(
             data,
             "Forecast 真实聚合：销售预测各期间预测/实际/置信度（按租户过滤）",
@@ -495,6 +676,7 @@ pub async fn analytics_forecast(
 async fn load_forecast(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    window: &PeriodWindow,
 ) -> Result<serde_json::Value, TopemsError> {
     let mut scope = db.scope_with(txn).await.map_err(|e| {
         TopemsError::DatabaseTransaction(format!("CRM 预测读作用域打开失败: {}", e))
@@ -508,8 +690,10 @@ async fn load_forecast(
                 confidence_level::float8 AS confidence_level, \
                 trend \
          FROM crm.sales_forecasts \
+         WHERE ($1::timestamptz IS NULL OR created_at >= $1) \
          ORDER BY period DESC LIMIT 24",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 销售预测查询失败: {}", e)))?;
@@ -528,13 +712,16 @@ async fn load_forecast(
         })
         .collect();
 
-    Ok(json!({ "series": series }))
+    Ok(json!({ "series": series, "period": window.key, "window_start": window.start }))
 }
 
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["crm:analytics:read"])),
     path = "/analytics/segmentation",
+    params(
+        ("period" = Option<String>, Query, description = "时间范围：ALL（默认，全部历史）/ WTD / MTD / QTD / YTD / 7D / 30D / 90D / 12M；非法值返回 400")
+    ),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -546,7 +733,7 @@ pub async fn analytics_segmentation(
     State(state): State<ApiState>,
 
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_p): Query<PeriodParam>,
+    Query(p): Query<PeriodParam>,
 ) -> impl IntoResponse {
     let db = state.db.clone();
 
@@ -555,7 +742,12 @@ pub async fn analytics_segmentation(
         return fail("请求事务缺失");
     };
 
-    match load_segmentation(&db, txn).await {
+    let window = match resolve_period(&p.period) {
+        Ok(w) => w,
+        Err(msg) => return bad_request(&msg),
+    };
+
+    match load_segmentation(&db, txn, &window).await {
         Ok(data) => envelope(
             data,
             "Segmentation 真实聚合：价值×活动 四象限客户分布（按租户过滤；本端点由 crm.customers 直算）",
@@ -571,6 +763,7 @@ pub async fn analytics_segmentation(
 async fn load_segmentation(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    window: &PeriodWindow,
 ) -> Result<serde_json::Value, TopemsError> {
     let mut scope = db.scope_with(txn).await.map_err(|e| {
         TopemsError::DatabaseTransaction(format!("CRM 分群读作用域打开失败: {}", e))
@@ -582,7 +775,7 @@ async fn load_segmentation(
             SELECT c.id, c.revenue, \
               (SELECT COUNT(*) FROM crm.interactions i \
                 WHERE i.customer_id = c.id AND i.deleted_at IS NULL \
-                  AND i.created_at >= NOW() - INTERVAL '90 days') AS activity \
+                  AND i.created_at >= COALESCE($1, NOW() - make_interval(days => $2))) AS activity \
             FROM crm.customers c \
             WHERE c.deleted_at IS NULL \
          ) \
@@ -595,6 +788,8 @@ async fn load_segmentation(
            COUNT(*)::bigint AS customer_count \
          FROM scored GROUP BY 1,2",
     )
+    .bind(window.start)
+    .bind(i32::try_from(window.days).unwrap_or(i32::MAX))
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 客户四象限聚合失败: {}", e)))?;
@@ -610,13 +805,16 @@ async fn load_segmentation(
         })
         .collect();
 
-    Ok(json!({ "quadrants": quadrants }))
+    Ok(json!({ "quadrants": quadrants, "period": window.key, "window_start": window.start }))
 }
 
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["crm:analytics:read"])),
     path = "/analytics/billing",
+    params(
+        ("period" = Option<String>, Query, description = "时间范围：ALL（默认，全部历史）/ WTD / MTD / QTD / YTD / 7D / 30D / 90D / 12M；非法值返回 400")
+    ),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -628,7 +826,7 @@ pub async fn analytics_billing(
     State(state): State<ApiState>,
 
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_p): Query<PeriodParam>,
+    Query(p): Query<PeriodParam>,
 ) -> impl IntoResponse {
     // M-1：请求链路禁止自开事务，复用 tenant_middleware 注入的请求事务。
     let db = state.db.clone();
@@ -645,7 +843,12 @@ pub async fn analytics_billing(
         );
     };
 
-    match load_billing_analytics(&db, txn).await {
+    let window = match resolve_period(&p.period) {
+        Ok(w) => w,
+        Err(msg) => return bad_request(&msg),
+    };
+
+    match load_billing_analytics(&db, txn, &window).await {
         Ok(data) => envelope(
             data,
             "Billing 真实聚合：账单状态饼 + Top10 客户应收 + 账龄四桶（按租户过滤；billing_records 写入方待 finance/erp 接通，当前以已落库账单为准）",
@@ -672,6 +875,7 @@ pub async fn analytics_billing(
 async fn load_billing_analytics(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    window: &PeriodWindow,
 ) -> Result<serde_json::Value, TopemsError> {
     let mut scope = db.scope_with(txn).await.map_err(|e| {
         TopemsError::DatabaseTransaction(format!("CRM 账单分析读作用域打开失败: {}", e))
@@ -681,9 +885,11 @@ async fn load_billing_analytics(
     let status_rows = sqlx::query(
         "SELECT COALESCE(status,'unknown') AS name, COUNT(*)::bigint AS value, \
                 COALESCE(SUM(amount),0)::float8 AS amount \
-         FROM crm.billing_records WHERE deleted_at IS NULL \
+         FROM crm.billing_records \
+         WHERE deleted_at IS NULL AND ($1::timestamptz IS NULL OR created_at >= $1) \
          GROUP BY COALESCE(status,'unknown') ORDER BY value DESC",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 账单状态聚合失败: {}", e)))?;
@@ -702,9 +908,11 @@ async fn load_billing_analytics(
     let top_rows = sqlx::query(
         "SELECT COALESCE(customer_name,'unknown') AS name, \
                 COALESCE(SUM(amount),0)::float8 AS value \
-         FROM crm.billing_records WHERE deleted_at IS NULL \
+         FROM crm.billing_records \
+         WHERE deleted_at IS NULL AND ($1::timestamptz IS NULL OR created_at >= $1) \
          GROUP BY COALESCE(customer_name,'unknown') ORDER BY value DESC LIMIT 10",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 账单 TopN 聚合失败: {}", e)))?;
@@ -717,9 +925,11 @@ async fn load_billing_analytics(
                      WHEN due_date < NOW() + INTERVAL '30 days' THEN 'due_soon' \
                      ELSE 'current' END AS name, \
                 COUNT(*)::bigint AS value \
-         FROM crm.billing_records WHERE deleted_at IS NULL \
+         FROM crm.billing_records \
+         WHERE deleted_at IS NULL AND ($1::timestamptz IS NULL OR created_at >= $1) \
          GROUP BY 1 ORDER BY value DESC",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 账单账龄聚合失败: {}", e)))?;
@@ -733,6 +943,8 @@ async fn load_billing_analytics(
         "status_pie": status_pie,
         "top_customers": top_customers,
         "aging": aging,
+        "period": window.key,
+        "window_start": window.start,
     }))
 }
 
@@ -752,6 +964,9 @@ fn rows_to_name_value_f64(rows: &[sqlx::postgres::PgRow]) -> Vec<serde_json::Val
     get,
     security(("BearerAuth" = ["crm:analytics:read"])),
     path = "/analytics/recommendation",
+    params(
+        ("period" = Option<String>, Query, description = "时间范围：ALL（默认，全部历史）/ WTD / MTD / QTD / YTD / 7D / 30D / 90D / 12M；非法值返回 400")
+    ),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -763,7 +978,7 @@ pub async fn analytics_recommendation(
     State(state): State<ApiState>,
 
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Query(_p): Query<PeriodParam>,
+    Query(p): Query<PeriodParam>,
 ) -> impl IntoResponse {
     let db = state.db.clone();
 
@@ -772,7 +987,12 @@ pub async fn analytics_recommendation(
         return fail("请求事务缺失");
     };
 
-    match load_recommendation(&db, txn).await {
+    let window = match resolve_period(&p.period) {
+        Ok(w) => w,
+        Err(msg) => return bad_request(&msg),
+    };
+
+    match load_recommendation(&db, txn, &window).await {
         Ok(data) => envelope(
             data,
             "Recommendation 真实聚合：按推荐类型分布 + 最近推荐（按租户过滤）",
@@ -788,6 +1008,7 @@ pub async fn analytics_recommendation(
 async fn load_recommendation(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    window: &PeriodWindow,
 ) -> Result<serde_json::Value, TopemsError> {
     let mut scope = db.scope_with(txn).await.map_err(|e| {
         TopemsError::DatabaseTransaction(format!("CRM 推荐读作用域打开失败: {}", e))
@@ -799,8 +1020,10 @@ async fn load_recommendation(
                 COALESCE(AVG(r.confidence),0)::float8 AS avg_confidence \
          FROM crm.customer_recommendations r \
          LEFT JOIN crm.customers c ON r.customer_id = c.id \
+         WHERE ($1::timestamptz IS NULL OR r.created_at >= $1) \
          GROUP BY COALESCE(r.recommendation_type,'unknown') ORDER BY value DESC",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 推荐类型分布查询失败: {}", e)))?;
@@ -819,8 +1042,10 @@ async fn load_recommendation(
         "SELECT r.customer_name, r.recommendation_type, r.confidence::float8 AS confidence \
          FROM crm.customer_recommendations r \
          LEFT JOIN crm.customers c ON r.customer_id = c.id \
+         WHERE ($1::timestamptz IS NULL OR r.created_at >= $1) \
          ORDER BY r.created_at DESC LIMIT 20",
     )
+    .bind(window.start)
     .fetch_all(&mut scope)
     .await
     .map_err(|e| TopemsError::DatabaseQuery(format!("CRM 最近推荐查询失败: {}", e)))?;
@@ -835,12 +1060,15 @@ async fn load_recommendation(
         })
         .collect();
 
-    Ok(json!({ "by_type": by_type, "recent": recent }))
+    Ok(
+        json!({ "by_type": by_type, "recent": recent, "period": window.key, "window_start": window.start }),
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::Timelike;
     use serde::Serialize;
 
     fn serialize_to_value<T: Serialize>(item: &T) -> serde_json::Value {
@@ -852,7 +1080,7 @@ mod tests {
     fn period_param_default() {
         let json = r#"{}"#;
         let p: PeriodParam = serde_json::from_str(json).unwrap();
-        assert_eq!(p.period, "MTD");
+        assert_eq!(p.period, "ALL", "默认不再收窄口径，保持历史行为");
     }
 
     #[test]
@@ -928,8 +1156,76 @@ mod tests {
     }
 
     #[test]
-    fn default_mtd_returns_mtd() {
-        assert_eq!(default_mtd(), "MTD");
+    fn default_period_is_all() {
+        assert_eq!(default_period(), "ALL");
+        let p: PeriodParam = serde_json::from_str("{}").unwrap();
+        assert_eq!(resolve_period(&p.period).unwrap().key, "ALL");
+    }
+
+    #[test]
+    fn resolve_period_all_has_no_lower_bound() {
+        for raw in ["ALL", "all", "", "total", " all_time "] {
+            let w = resolve_period(raw).expect("ALL 应合法");
+            assert_eq!(w.key, "ALL", "{raw}");
+            assert!(w.start.is_none(), "{raw} 不应设下界");
+            assert_eq!(w.days, DEFAULT_ACTIVITY_DAYS);
+        }
+    }
+
+    #[test]
+    fn resolve_period_rolling_windows_have_start_and_span() {
+        let seven = resolve_period("7D").expect("7D");
+        assert_eq!(seven.key, "7D");
+        assert_eq!(seven.days, 7, "含今天在内的 7 天");
+        let start = seven.start.expect("滚动窗口必须有下界");
+        assert!(start < Utc::now(), "下界必须早于现在");
+        assert_eq!(resolve_period("LAST_30D").unwrap().key, "30D");
+        assert_eq!(resolve_period("90d").unwrap().days, 90);
+        assert_eq!(resolve_period("12m").unwrap().key, "12M");
+    }
+
+    #[test]
+    fn resolve_period_calendar_windows_start_on_period_boundary() {
+        let ytd = resolve_period("YTD").unwrap();
+        let start_utc = ytd.start.expect("YTD 有下界");
+        let start_cst = start_utc + chrono::Duration::seconds(i64::from(CST_OFFSET_SECONDS));
+        assert_eq!(
+            (start_cst.month(), start_cst.day()),
+            (1, 1),
+            "YTD 起点是 1 月 1 日 00:00 CST"
+        );
+        assert_eq!(start_cst.hour(), 0);
+
+        let mtd = resolve_period("MTD").unwrap();
+        let mtd_start = mtd.start.expect("MTD 有下界")
+            + chrono::Duration::seconds(i64::from(CST_OFFSET_SECONDS));
+        assert_eq!(mtd_start.day(), 1, "MTD 起点是当月 1 日");
+        assert_eq!(mtd_start.hour(), 0);
+
+        let qtd = resolve_period("QTD").unwrap();
+        let qtd_start = qtd.start.expect("QTD 有下界")
+            + chrono::Duration::seconds(i64::from(CST_OFFSET_SECONDS));
+        assert!(
+            matches!(qtd_start.month(), 1 | 4 | 7 | 10),
+            "QTD 起点必须是季初月"
+        );
+        assert_eq!(qtd_start.day(), 1);
+
+        let wtd = resolve_period("WTD").unwrap();
+        let wtd_start = wtd.start.expect("WTD 有下界")
+            + chrono::Duration::seconds(i64::from(CST_OFFSET_SECONDS));
+        assert_eq!(
+            wtd_start.weekday(),
+            chrono::Weekday::Mon,
+            "WTD 起点必须是周一"
+        );
+    }
+
+    #[test]
+    fn resolve_period_rejects_unknown_value() {
+        let err = resolve_period("LAST_3_YEARS").expect_err("非法值必须报错");
+        assert!(err.contains("不支持的时间范围"), "{err}");
+        assert!(err.contains("MTD"), "错误信息应列出可选值: {err}");
     }
 
     #[test]
@@ -1023,6 +1319,32 @@ mod billing_scope_tests {
         tx.commit().await.unwrap();
     }
 
+    async fn insert_bill_created_days_ago(
+        pool: &PgPool,
+        tenant: uuid::Uuid,
+        invoice_no: &str,
+        days_ago: i32,
+    ) {
+        let mut tx = pool.begin().await.unwrap();
+        sqlx::query("SELECT set_config('app.rls_system', 'on', true)")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(
+            r#"INSERT INTO crm.billing_records
+               (tenant_id, customer_name, invoice_no, amount, status, due_date, created_at)
+               VALUES ($1, 'Acme', $2, 10, 'pending', NOW() + INTERVAL '10 days',
+                       NOW() - make_interval(days => $3))"#,
+        )
+        .bind(tenant)
+        .bind(invoice_no)
+        .bind(days_ago)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        tx.commit().await.unwrap();
+    }
+
     fn sum_count(v: &serde_json::Value) -> i64 {
         v.as_array()
             .unwrap()
@@ -1070,7 +1392,7 @@ mod billing_scope_tests {
                 tenant: tenant_a,
                 system: false,
             },
-            async { load_billing_analytics(&db, &mut tx_a).await },
+            async { load_billing_analytics(&db, &mut tx_a, &PeriodWindow::all()).await },
         )
         .await
         .expect("有租户上下文时应能读到本租户账单");
@@ -1083,7 +1405,7 @@ mod billing_scope_tests {
                 tenant: tenant_b,
                 system: false,
             },
-            async { load_billing_analytics(&db, &mut tx_b).await },
+            async { load_billing_analytics(&db, &mut tx_b, &PeriodWindow::all()).await },
         )
         .await
         .expect("租户 B 应能读到自己的账单");
@@ -1092,7 +1414,7 @@ mod billing_scope_tests {
 
         // 无租户上下文：拒绝（不是返回空聚合）
         let mut tx_none = pool.begin().await.unwrap();
-        let err = load_billing_analytics(&db, &mut tx_none)
+        let err = load_billing_analytics(&db, &mut tx_none, &PeriodWindow::all())
             .await
             .expect_err("无租户上下文必须拒绝");
         assert!(
@@ -1106,5 +1428,50 @@ mod billing_scope_tests {
             .await
             .unwrap();
         assert_eq!(bare, 0, "无租户上下文时 RLS 必须 fail-closed");
+    }
+
+    #[sqlx::test(migrations = false)]
+    async fn billing_analytics_honors_period_window(pool: PgPool) {
+        setup(&pool).await;
+        let tenant = uuid::Uuid::new_v4();
+        insert_bill_created_days_ago(&pool, tenant, "INV-RECENT", 1).await;
+        insert_bill_created_days_ago(&pool, tenant, "INV-OLD", 40).await;
+
+        let db = Db::new(pool.clone(), "crm, public, shared");
+
+        // ALL：两单都算
+        let mut tx_all = pool.begin().await.unwrap();
+        let all = scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async { load_billing_analytics(&db, &mut tx_all, &PeriodWindow::all()).await },
+        )
+        .await
+        .expect("ALL 窗口应可读");
+        assert_eq!(sum_count(&all["status_pie"]), 2);
+        assert_eq!(all["period"], "ALL");
+        assert!(all["window_start"].is_null(), "ALL 不应有下界");
+
+        // 7D：只有 1 天前那单
+        let window_7d = resolve_period("7D").expect("7D 合法");
+        let mut tx_7d = pool.begin().await.unwrap();
+        let recent = scope_request_tenant(
+            RlsRequestTenant {
+                tenant,
+                system: false,
+            },
+            async { load_billing_analytics(&db, &mut tx_7d, &window_7d).await },
+        )
+        .await
+        .expect("7D 窗口应可读");
+        assert_eq!(
+            sum_count(&recent["status_pie"]),
+            1,
+            "40 天前的账单应被窗口排除"
+        );
+        assert_eq!(recent["period"], "7D");
+        assert!(!recent["window_start"].is_null());
     }
 }

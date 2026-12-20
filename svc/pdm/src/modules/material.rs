@@ -160,7 +160,8 @@ pub async fn list_materials(
                CASE WHEN $4 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                spec, unit, status, created_at::timestamptz AS created_at, updated_at::timestamptz AS updated_at
         FROM pdm.pdm_materials
-        WHERE tenant_id = $1
+        WHERE deleted_at IS NULL
+          AND tenant_id = $1
           AND ($2::text IS NULL OR material_no ILIKE $2 OR name ILIKE $2)
           AND ($3::text IS NULL OR status = $3)
         ORDER BY created_at DESC

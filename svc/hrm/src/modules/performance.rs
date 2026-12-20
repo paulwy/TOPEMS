@@ -172,7 +172,8 @@ pub async fn list_reviews(
         only_own_schema_query!("hrm", r#"
         SELECT id, employee_id, review_period, reviewer_id, status, overall_rating, self_rating, manager_rating, final_rating, comments, created_at, updated_at
         FROM hrm.performance_reviews
-        WHERE ($1::uuid IS NULL OR employee_id = $1)
+        WHERE deleted_at IS NULL
+          AND ($1::uuid IS NULL OR employee_id = $1)
           AND ($2::text IS NULL OR $2 = '' OR review_period ILIKE '%' || $2 || '%')
           AND ($3::text IS NULL OR status = $3)
         ORDER BY created_at DESC

@@ -1,0 +1,19 @@
+{
+  "_comment": "check-query-param-discard.cjs 的允许清单：只允许放「已在其它 PR 修复、尚未合并」的 handler。合并后请逐条删除，删除时不需改脚本。",
+  "entries": {
+    "svc/unified-core/src/modules/flow/monitor.rs::get_monitor_statistics": "已修：PR #1710（MonitorWindow 接 start/end/workflow），待合并后删除",
+    "svc/unified-core/src/modules/flow/monitor.rs::get_efficiency_analysis": "已修：PR #1710，待合并后删除",
+    "svc/unified-core/src/modules/flow/monitor.rs::get_trend_data": "已修：PR #1710（trend 按 generate_series 分桶），待合并后删除",
+    "svc/unified-core/src/modules/flow/monitor.rs::get_user_stats": "已修：PR #1710，待合并后删除",
+    "svc/unified-core/src/modules/flow/monitor.rs::get_department_stats": "已修：PR #1710，待合并后删除",
+    "svc/unified-core/src/modules/flow/monitor.rs::get_performance_metrics": "已修：PR #1712（p50/p90/p99 实算），待合并后删除",
+    "svc/unified-core/src/modules/flow/monitor.rs::get_sla_compliance": "已修：PR #1712，待合并后删除",
+    "svc/unified-core/src/modules/automation/mod.rs::get_run_logs": "已修：PR #1715（page/page_size 生效），待合并后删除",
+    "svc/monitor/src/modules/monitor/metrics.rs::get_performance_trend": "已修：PR #1716（service_name/时间窗/period），待合并后删除",
+    "svc/crm/src/modules/sales_funnel.rs::get_funnel_data": "已修：PR #1714（窗口 + 阶段 + 周期模板），待合并后删除",
+    "svc/mobile/src/modules/stats.rs::get_dashboard_kpis": "已修：PR #1717（period 生效 + 环比实算），待合并后删除",
+    "svc/mobile/src/modules/stats.rs::get_dashboard_charts": "已修：PR #1718（chartType/period 生效），待合并后删除",
+    "svc/finance/src/modules/mod.rs::get_ar_aging": "已修：PR #1727（as_of_date 生效、AR 别名返回应收账龄），待合并后删除",
+    "svc/finance/src/modules/mod.rs::get_ap_aging": "已修：PR #1727，待合并后删除"
+  }
+}

@@ -25,7 +25,18 @@
 set -uo pipefail
 
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO="${TOPEMS_REPO:-$(cd "$SELF_DIR/../.." && pwd)}"
+# REPO 解析需同时兼容两种布局：
+#   1) 仓库内 scripts/release/fastlane-release.sh：上两级是仓库根（.git 为目录或文件）；
+#   2) 部署副本 ~/topems-release/bin/fastlane-release.sh（仓库外，由同步流程拷贝）：
+#      上两级是 $HOME，不能据此当仓库根。
+# 优先级：TOPEMS_REPO 显式指定 > 仓库内自动探测 > $HOME/TOPEMS 默认。
+if [ -n "${TOPEMS_REPO:-}" ]; then
+  REPO="$TOPEMS_REPO"
+elif [ -e "$SELF_DIR/../../.git" ]; then
+  REPO="$(cd "$SELF_DIR/../.." && pwd)"
+else
+  REPO="$HOME/TOPEMS"
+fi
 WT="${TOPEMS_FASTLANE_WT:-$HOME/ws/topems-release}"
 DIR="${TOPEMS_FASTLANE_DIR:-$HOME/topems-release}"
 PROD="${TOPEMS_PROD_HOST:-topems-prod}"
@@ -295,7 +306,12 @@ fi
 
 stage "6/10 构建 topems-server（release）"
 build_start="$(date +%s)"
-( cd "$WT" && CARGO_TARGET_DIR="$HOME/cargo-target/topems" cargo build --release --locked -p topems-server ) >>"$LOG" 2>&1
+# 构建身份必须显式注入：这里是在 `git worktree add --detach` 出来的树上编，HEAD 处于
+# detached 状态，`ref` 只能来自这里的 TOPEMS_BUILD_REF；提交号也以 MAIN_SHA 为准，
+# 免得 build.rs 拿工作树的 HEAD 或者（在无 .git 环境里）什么都拿不到。
+# 少了这个 export，产物就不带身份，install-release.sh 的自证会判「不可验证」。
+( cd "$WT" && TOPEMS_BUILD_SHA="$MAIN_SHA" TOPEMS_BUILD_REF="main" \
+    CARGO_TARGET_DIR="$HOME/cargo-target/topems" cargo build --release --locked -p topems-server ) >>"$LOG" 2>&1
 rc=$?
 BUILD_SECS=$(( $(date +%s) - build_start ))
 if [ "$rc" -ne 0 ]; then
@@ -453,6 +469,96 @@ if [ -n "$prod_after" ] && [ "$prod_after" != "$MAIN_SHORT" ]; then
   notify "生产版本与本轮目标不一致：${prod_after}（目标 ${MAIN_SHORT}），请检查是否有并行发布"
 fi
 
+# 生产端 publish-web.sh 预检：存在、版本/能力满足，可选精确 sha 钉版。
+# 失败只跳过前端（后端已发布），不中断整条 fastlane。
+# WEB_PREFLIGHT_SHA 记录预检时远端脚本的完整 sha256，供实际发布调用再钉一次，
+# 缩小“预检通过→pnpm install+build 数分钟→实际发布”之间生产工作树被改动的窗口。
+WEB_PREFLIGHT_SHA=""
+WEB_PREFLIGHT_REASON=""
+WEB_PREFLIGHT_SKIP_FILE="$DIR/web_preflight_skips"
+WEB_PREFLIGHT_SKIP_ESCALATE="${WEB_PREFLIGHT_SKIP_ESCALATE:-3}"
+# 非法值（空/非数字/0）会让后面的取模除零或永不升级，统一回落 3。
+case "$WEB_PREFLIGHT_SKIP_ESCALATE" in
+  ''|*[!0-9]*) WEB_PREFLIGHT_SKIP_ESCALATE=3 ;;
+esac
+[ "$WEB_PREFLIGHT_SKIP_ESCALATE" -ge 1 ] || WEB_PREFLIGHT_SKIP_ESCALATE=3
+
+# 从预检输出里取最后一条 FAIL 行作为对外通知的具体原因（版本/空间/sha/可写性）。
+web_preflight_extract_reason() {
+  printf '%s\n' "$1" \
+    | grep -E 'FAIL|拒绝|不足|不可写|不符' \
+    | tail -1 | sed 's/^[[:space:]]*//'
+}
+
+web_preflight() {
+  local remote="$PROD_REPO/scripts/release/publish-web.sh"
+  # 版本门槛只表达“至少具备 --via/--prebuilt 等能力”的粗基线（默认 1.0.0）；
+  # “必须是含本改动的那一版”由 PROD_PUBLISH_WEB_EXPECT_SHA256 精确钉版，
+  # 实际能力集合由下面解析 caps= 比对。抬 PUBLISH_WEB_VERSION 时不必同步抬默认门槛。
+  local min="${MIN_PUBLISH_WEB_VERSION:-1.0.0}"
+  local cmd="test -f '$remote' && bash -n '$remote' && '$remote' --self-check --min-version '$min'"
+  # 配置的精确钉版也必须是 64 位十六进制，避免把任意字符串拼进远端 ssh 命令。
+  if [ -n "${PROD_PUBLISH_WEB_EXPECT_SHA256:-}" ]; then
+    if [[ "${PROD_PUBLISH_WEB_EXPECT_SHA256}" =~ ^[0-9a-f]{64}$ ]]; then
+      cmd="$cmd --expect-sha256 '${PROD_PUBLISH_WEB_EXPECT_SHA256}'"
+    else
+      log "警告：PROD_PUBLISH_WEB_EXPECT_SHA256 非 64 位十六进制，忽略精确钉版"
+    fi
+  fi
+  local out caps sha missing c reason
+  WEB_PREFLIGHT_REASON=""
+  if ! out="$(ssh -o BatchMode=yes -o ConnectTimeout=8 "$PROD" "$cmd" 2>&1)"; then
+    log "生产 publish-web.sh 预检失败：$out"
+    reason="$(web_preflight_extract_reason "$out")"
+    WEB_PREFLIGHT_REASON="${reason:-预检命令执行失败（ssh/脚本异常）}"
+    return 1
+  fi
+  # caps/sha 优先取独占机器行（锚定前缀，不依赖单行固定格式）；
+  # 兼容旧版只在 OK 摘要行里带 caps=/sha256= 的输出。
+  caps="$(printf '%s\n' "$out" | sed -n 's/^caps=//p' | tail -1)"
+  if [ -z "$caps" ]; then
+    caps="$(printf '%s\n' "$out" | sed -n 's/.*caps=\(.*\) sha256=.*/\1/p' | tail -1)"
+  fi
+  sha="$(printf '%s\n' "$out" | sed -n 's/^sha256=\([0-9a-f]\{64\}\)$/\1/p' | tail -1)"
+  if [ -z "$sha" ]; then
+    sha="$(printf '%s\n' "$out" | sed -n 's/.*sha256=\([0-9a-f]\{64\}\).*/\1/p' | tail -1)"
+  fi
+  missing=""
+  for c in --prebuilt --sha --keep --via; do
+    case " $caps " in *" $c "*) ;; *) missing="$missing $c" ;; esac
+  done
+  if [ -n "$missing" ]; then
+    log "生产 publish-web.sh 预检缺少能力:$missing（caps=$caps）"
+    WEB_PREFLIGHT_REASON="生产脚本缺少能力:$missing（caps=$caps）"
+    return 1
+  fi
+  WEB_PREFLIGHT_SHA="$sha"
+  web_preflight_note_success
+  log "生产 publish-web.sh 预检通过：$out"
+  return 0
+}
+
+# 连续预检失败计数：首次与每到阈值升级一次通知，避免生产树长期不同步时每小时重复
+# 弹同样的“狼来了”。计数落 $DIR，跨轮次保留；预检恢复即清零。
+web_preflight_note_failure() {
+  local reason="${1:-版本/完整性/目标可写性不满足}"
+  local n=0
+  if [ -f "$WEB_PREFLIGHT_SKIP_FILE" ]; then
+    n="$(cat "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || echo 0)"
+  fi
+  case "$n" in ''|*[!0-9]*) n=0 ;; esac
+  n=$((n + 1))
+  printf '%s\n' "$n" > "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || true
+  if [ "$n" -eq 1 ] || { [ "$n" -ge "$WEB_PREFLIGHT_SKIP_ESCALATE" ] \
+      && [ $((n % WEB_PREFLIGHT_SKIP_ESCALATE)) -eq 0 ]; }; then
+    notify "前端发布预检连续 ${n} 次失败（${reason}）：请更新生产工作树 publish-web.sh（详见 $LOG）"
+  fi
+}
+
+web_preflight_note_success() {
+  rm -f "$WEB_PREFLIGHT_SKIP_FILE" 2>/dev/null || true
+}
+
 # ---------- 10 前端静态（仅当 web 相关路径有变更，失败不影响后端）----------
 stage "10/10 前端静态"
 if [ "$WEB_ENABLED" != "1" ]; then
@@ -471,31 +577,63 @@ else
   if [ "$web_needed" = "0" ]; then
     log "前端静态：自 ${last_web} 起无 web 相关变更，跳过"
   else
-    log "前端静态：开始构建（pnpm --filter topems-portal build）"
-    if ! ( cd "$WT" && pnpm install --frozen-lockfile --prefer-offline ) >>"$LOG" 2>&1; then
+    # 先远程预检生产工作树里的 publish-web.sh，避免脚本缺失/过旧/被本地改坏时
+    # 上传构建产物后才失败（#1820 评审阻断）。预检失败仅跳过前端，不影响后端。
+    if ! web_preflight; then
+      log "警告：生产 publish-web.sh 预检未通过，跳过前端构建与发布（后端不受影响）"
+      web_preflight_note_failure "$WEB_PREFLIGHT_REASON"
+    elif ! ( cd "$WT" && pnpm install --frozen-lockfile --prefer-offline ) >>"$LOG" 2>&1; then
       log "警告：pnpm install 失败，跳过前端（后端已发布）"
     elif ! ( cd "$WT" && pnpm --filter topems-portal build ) >>"$LOG" 2>&1 || [ ! -f "$WT/apps/web/dist/index.html" ]; then
       log "警告：前端构建失败，current 保持上一版（后端已发布）"
       notify "前端构建失败，静态保持上一版"
     else
+      # 打包：目录内顶层为 web/（与 publish-web.sh --prebuilt 的输入约定一致）
       web_name="topems-web-${MAIN_SHORT}-$(date +%Y%m%d-%H%M%S)"
       web_dir="$DIR/webpkg/$web_name"
       rm -rf "$web_dir"; mkdir -p "$web_dir/web"
       rsync -a --delete "$WT/apps/web/dist/" "$web_dir/web/"
       tar czf "$DIR/webpkg/${web_name}.tar.gz" -C "$DIR/webpkg" "$web_name"
+
+      # 生产端解到临时暂存目录，再交给 publish-web.sh 完成：
+      # 共享发布锁、原子切链、nginx 配置校验+reload、线上 index 逐字节核对、
+      # 失败自动回滚、保留最近 3 份、写 VERSION 与 verify-web-release 自证。
+      # fastlane 不再内联 ln -sfn / curl localhost / 手工清理，避免绕过账本与回滚。
+      web_stage="/tmp/topems-web-stage-${web_name}"
+      # 把预检时的远端脚本 sha 钉到实际发布调用：构建数分钟内若生产工作树被改动，
+      # publish-web.sh 会在真正发布前以 expect-sha 不符拒绝（exit 2）。
+      # 预检返回的 sha 必须是 64 位十六进制才允许拼进远端双引号 ssh 命令；
+      # 非法时降级为“不钉版”，而不是把任意字符串当参数/注入远端 shell。
+      web_expect_arg=""
+      if [[ "$WEB_PREFLIGHT_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+        web_expect_arg="--expect-sha256 $WEB_PREFLIGHT_SHA"
+      elif [ -n "$WEB_PREFLIGHT_SHA" ]; then
+        log "警告：预检返回的 sha 格式非法，实际发布不钉版: $WEB_PREFLIGHT_SHA"
+      fi
       if scp -q "$DIR/webpkg/${web_name}.tar.gz" "$PROD:/tmp/${web_name}.tar.gz" \
-         && ssh -o BatchMode=yes "$PROD" "set -e; mkdir -p ~/TOPEMS/dist; rm -rf ~/TOPEMS/dist/${web_name}; tar xzf /tmp/${web_name}.tar.gz -C ~/TOPEMS/dist; cd ~/TOPEMS/dist && ln -sfn ${web_name} .current.new && mv -fh .current.new current; rm -f /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
-        if [ "$(ssh -o BatchMode=yes "$PROD" "curl -sk -o /dev/null -w '%{http_code}' --max-time 8 https://localhost/" 2>/dev/null)" = "200" ]; then
+         && ssh -o BatchMode=yes "$PROD" "set -e
+            STAGE='$web_stage'
+            rm -rf \"\$STAGE\"; mkdir -p \"\$STAGE\"
+            tar xzf /tmp/${web_name}.tar.gz -C \"\$STAGE\"
+            test -s \"\$STAGE/${web_name}/web/index.html\"
+            TOPEMS_REPO='$PROD_REPO' bash '$PROD_REPO/scripts/release/publish-web.sh' \
+              --prebuilt \"\$STAGE/${web_name}/web\" \
+              --sha '$MAIN_SHA' --keep 3 --via fastlane@air $web_expect_arg
+            rm -rf \"\$STAGE\" /tmp/${web_name}.tar.gz" >>"$LOG" 2>&1; then
+        web_cur="$(ssh -o BatchMode=yes "$PROD" "readlink '$PROD_REPO/dist/current' 2>/dev/null" 2>/dev/null || true)"
+        if [ -n "$web_cur" ]; then
           printf '%s\n' "$MAIN_SHORT" > "$DIR/last_web_sha"
-          ssh -o BatchMode=yes "$PROD" "cd $PROD_REPO && bash scripts/ops/deploy-record.sh --kind web --target ${web_name} --note '快车道自动发布（前端静态 ${MAIN_SHORT}）'" >/dev/null 2>&1 || true
-          ssh -o BatchMode=yes "$PROD" "cd ~/TOPEMS/dist && ls -1dt topems-web-* 2>/dev/null | tail -n +4 | while read -r d; do rm -rf \"\$d\"; done" >/dev/null 2>&1 || true
-          log "前端静态已切换：current → ${web_name}"
+          # deploy-registry.tsv 与 RELEASES.md 由 publish-web.sh 统一写入（--via fastlane@air），此处不再重复登记
+          log "前端静态已发布并校验：current → ${web_cur}"
         else
-          log "警告：前端切换后 https://localhost/ 非 200，保留现场待查"
-          notify "前端切换后首页非 200，请检查 nginx"
+          log "警告：publish-web 成功但读不到 current 软链，保留现场待查"
+          notify "前端发布后 current 读取异常，请检查 nginx 与发布日志"
         fi
       else
-        log "警告：前端产物上传/解包失败，current 保持上一版"
+        # 仅“线上核对/自证失败”时 publish-web 会自动回滚；若为写账等后置失败，current 可能已切换。
+        # /tmp 暂存与包保留以便排查。
+        log "警告：前端上传或 publish-web 失败（校验失败已自动回滚；否则 current 可能已切换），请查 $LOG"
+        notify "前端发布失败，请查 $LOG 与生产 current 指针"
       fi
       rm -rf "$web_dir" "$DIR/webpkg/${web_name}.tar.gz"
     fi

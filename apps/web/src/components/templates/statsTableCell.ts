@@ -1,6 +1,7 @@
 import React from 'react';
 
 export interface StatsTableCellColumn {
+  id?: string;
   field?: string;
   render?: (value: unknown, row: Record<string, unknown>) => React.ReactNode;
 }
@@ -9,9 +10,10 @@ export function renderStatsTableCell(
   column: StatsTableCellColumn,
   row: Record<string, unknown>
 ): React.ReactNode {
-  const value = column.field ? row[column.field] : undefined;
+  const field = column.field ?? column.id;
+  const value = field ? row[field] : undefined;
 
-  if (column.render && column.field) {
+  if (column.render) {
     return column.render(value, row);
   }
 
