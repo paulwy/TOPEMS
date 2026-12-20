@@ -168,8 +168,6 @@ export interface WorkStation {
   name: string;
   workshop_id?: string;
   workshop_name?: string;
-  /** 工位编码：后端 `WorkStationResponse.station_no` 的真实字段名 */
-  station_no?: string;
   /** @deprecated 后端不返回 code；读编码请用 station_no（保留仅为兼容旧调用方） */
   code?: string;
   location?: string;
