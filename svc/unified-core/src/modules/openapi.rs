@@ -482,6 +482,7 @@ pub struct Permission {
         crate::routes::host::refresh_report_gateway,
         crate::routes::rate_limit_config::get_rate_limit_config,
         crate::routes::rate_limit_config::update_rate_limit_config,
+        crate::routes::rate_limit_config::reset_rate_limit_config,
         crate::routes::rate_limit_config::get_anti_replay_config,
         crate::routes::rate_limit_config::update_anti_replay_config,
         crate::routes::subscription::list_plans,

@@ -335,6 +335,10 @@
 
 - `docker-build-context` — `python3 scripts/ci/check-docker-build-context.py`
 
+### contract api gates（1 条）
+
+- `api-contract` — `node scripts/ci/api-contract.mjs --fail-on-missing --fail-on-stale`
+
 ### database（10 条）
 
 - `status-apply` ⛁ — `_dsn="${TOPEMS_DSN:-${DATABASE_URL:-}}"`

@@ -37,59 +37,35 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SettingsPageTemplate } from '@/components/templates';
 import type { SettingSection } from '@/components/templates/SettingsPageTemplate';
-import { apiClient } from '@/api/client';
+import {
+  rateLimitConfigApi,
+  type AntiReplayConfig,
+  type RateLimitConfig,
+  type RateLimitRule,
+} from '@/api/admin/rateLimitConfig';
 import { extractErrorMessage } from '@/utils/errors';
 import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
-interface RateLimitRule {
-  requests: number;
-  window_secs: number;
-  priority: number;
-}
-
-interface PathRule {
-  path: string;
-  rule: RateLimitRule;
-}
-
-interface RateLimitConfig {
-  enabled: boolean;
-  by_tenant: boolean;
-  by_user: boolean;
-  by_ip: boolean;
-  by_global: boolean;
-  tenant_default: RateLimitRule;
-  user_default: RateLimitRule;
-  ip_default: RateLimitRule;
-  global_default: RateLimitRule;
-  path_rules: PathRule[];
-  skip_paths: string[];
-  updated_at?: string;
-}
-
-interface AntiReplayConfig {
-  enabled: boolean;
-  tolerance_secs: number;
-  nonce_cache_secs: number;
-  timestamp_header: string;
-  nonce_header: string;
-  enforce_paths: string[];
-}
-
+/**
+ * 首屏占位 / 请求失败时的降级值，**逐字段对齐后端 `RateLimitConfig::default()`**
+ * （svc/unified-core/src/middleware/rate_limit.rs）。此前这里写的是 2000/1000/50000，
+ * 与后端 500/60 全平的口径不一致，且被「恢复默认」当成真实默认值用。
+ * 真正的默认值只归后端；本常量只用于渲染前占位，恢复默认走 `POST /rate-limit/config/reset`。
+ */
 const DEFAULT_CONFIG: RateLimitConfig = {
   enabled: true,
-  by_tenant: true,
+  by_tenant: false,
   by_user: true,
   by_ip: true,
-  by_global: true,
-  tenant_default: { requests: 2000, window_secs: 60, priority: 0 },
+  by_global: false,
+  tenant_default: { requests: 500, window_secs: 60, priority: 0 },
   user_default: { requests: 500, window_secs: 60, priority: 0 },
-  ip_default: { requests: 1000, window_secs: 60, priority: 0 },
-  global_default: { requests: 50000, window_secs: 60, priority: 0 },
+  ip_default: { requests: 500, window_secs: 60, priority: 0 },
+  global_default: { requests: 500, window_secs: 60, priority: 0 },
   path_rules: [],
-  skip_paths: ['/health', '/api', '/api/info', '/metrics'],
+  skip_paths: ['/', '/health', '/api', '/api/core/info', '/api/core/health', '/metrics'],
 };
 
 const DEFAULT_ANTI_REPLAY: AntiReplayConfig = {
@@ -100,34 +76,6 @@ const DEFAULT_ANTI_REPLAY: AntiReplayConfig = {
   nonce_header: 'X-Request-Nonce',
   enforce_paths: [],
 };
-
-/**
- * 后端 rate-limit config 的 path_rules 为 {path: rule} 对象形态，
- * 前端组件期望 PathRule[] 数组 —— 入口转换（加载/重置）。
- */
-const toPathRulesArray = (rules: unknown): PathRule[] => {
-  if (Array.isArray(rules)) return rules as PathRule[];
-  if (rules && typeof rules === 'object') {
-    return Object.entries(rules as Record<string, Partial<RateLimitRule>>).map(([path, rule]) => ({
-      path,
-      rule: {
-        requests: rule?.requests ?? 0,
-        window_secs: rule?.window_secs ?? 60,
-        priority: rule?.priority ?? 0,
-      },
-    }));
-  }
-  return [];
-};
-
-/** 前端 PathRule[] 转回后端 {path: rule} 对象形态 —— 出口转换（保存）。 */
-const toPathRulesObject = (rules: PathRule[]): Record<string, RateLimitRule> =>
-  Object.fromEntries(
-    rules.map((r) => [
-      r.path,
-      { requests: r.rule.requests, window_secs: r.rule.window_secs, priority: r.rule.priority },
-    ])
-  );
 
 const RateLimitConfigPage: React.FC = () => {
   const theme = useTheme();
@@ -145,9 +93,9 @@ const RateLimitConfigPage: React.FC = () => {
   const configQuery = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.ADMIN_RATE_LIMIT_CONFIG_BASE,
     queryFn: async () => {
-      const res = await apiClient.core.get<RateLimitConfig>('/iam/v1/rate-limit/config');
+      const res = await rateLimitConfigApi.get();
       if (res.success && res.data) {
-        return { ...res.data, path_rules: toPathRulesArray(res.data.path_rules) };
+        return res.data;
       }
       return DEFAULT_CONFIG;
     },
@@ -157,9 +105,7 @@ const RateLimitConfigPage: React.FC = () => {
   const antiReplayQuery = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.ADMIN_ANTI_REPLAY_CONFIG_BASE,
     queryFn: async () => {
-      const res = await apiClient.core.get<AntiReplayConfig>(
-        '/iam/v1/rate-limit/config/anti-replay'
-      );
+      const res = await rateLimitConfigApi.getAntiReplay();
       if (res.success && res.data) {
         return res.data;
       }
@@ -182,10 +128,7 @@ const RateLimitConfigPage: React.FC = () => {
 
   const saveMutation = useMutation({
     mutationFn: async (next: RateLimitConfig) => {
-      const res = await apiClient.core.put<RateLimitConfig>('/iam/v1/rate-limit/config', {
-        ...next,
-        path_rules: toPathRulesObject(next.path_rules),
-      });
+      const res = await rateLimitConfigApi.update(next);
       return res;
     },
     onSuccess: (res) => {
@@ -220,10 +163,7 @@ const RateLimitConfigPage: React.FC = () => {
 
   const saveAntiReplayMutation = useMutation({
     mutationFn: async (next: AntiReplayConfig) => {
-      const res = await apiClient.core.put<AntiReplayConfig>(
-        '/iam/v1/rate-limit/config/anti-replay',
-        next
-      );
+      const res = await rateLimitConfigApi.updateAntiReplay(next);
       return res;
     },
     onSuccess: (res) => {
@@ -258,12 +198,14 @@ const RateLimitConfigPage: React.FC = () => {
 
   const resetMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiClient.core.post<RateLimitConfig>('/iam/v1/rate-limit/config', {});
+      // 恢复默认必须由后端决定默认值：此前这里 POST 原路径（只挂 GET/PUT）必然 405，
+      // 且页面自带的 DEFAULT_CONFIG 与后端默认早已漂移。
+      const res = await rateLimitConfigApi.reset();
       return res;
     },
     onSuccess: (res) => {
       if (res.success && res.data) {
-        setConfig({ ...res.data, path_rules: toPathRulesArray(res.data.path_rules) });
+        setConfig(res.data);
         addNotification({
           title: t('admin.rate_limit_config_page.reset_done'),
           message: t('admin.rate_limit_config_page.rate_limit_config_reset'),

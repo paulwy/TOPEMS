@@ -1,10 +1,11 @@
 // 限流 / 非重放配置管理端点（前端 admin RateLimitConfigPage 契约）
 // GET/PUT /iam/v1/rate-limit/config           —— 读写多维度限流配置（内存态，进程内生效）
+// POST    /iam/v1/rate-limit/config/reset     —— 恢复出厂默认（默认值以后端 RateLimitConfig::default 为准）
 // GET/PUT /iam/v1/rate-limit/config/anti-replay —— 读写非重放配置
 
 use axum::{
     extract::State,
-    routing::{get, put},
+    routing::{get, post, put},
     Json, Router,
 };
 
@@ -18,6 +19,7 @@ pub fn rate_limit_config_routes(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/rate-limit/config", get(get_rate_limit_config))
         .route("/rate-limit/config", put(update_rate_limit_config))
+        .route("/rate-limit/config/reset", post(reset_rate_limit_config))
         .route(
             "/rate-limit/config/anti-replay",
             get(get_anti_replay_config),
@@ -75,6 +77,31 @@ pub async fn update_rate_limit_config(
     state.rate_limit_middleware.update_config(next).await;
     let cfg = state.rate_limit_middleware.config().await;
     ApiResponse::success(cfg, "更新成功")
+}
+
+/// 恢复出厂默认限流配置。
+///
+/// 前端「恢复默认」按钮此前发的是 `POST /iam/v1/rate-limit/config`（该路径只挂了 GET/PUT），
+/// 必然 405；而且页面里的 DEFAULT_CONFIG 与后端默认值早已不一致（tenant 2000 vs 500 等），
+/// 让前端自己拼默认值只会把口径错列写进运行时。默认值只由后端 `Default` 说了算。
+#[utoipa::path(
+    post,
+    path = "/iam/v1/rate-limit/config/reset",
+    tag = "Core-System",
+    security(("BearerAuth" = ["system:write"])),
+    responses(
+        (status = 200, description = "恢复默认限流配置并返回生效值"),
+        (status = 500, description = "服务内部错误")
+    ),
+)]
+pub async fn reset_rate_limit_config(
+    State(state): State<AppState>,
+) -> ApiResponse<RateLimitConfig> {
+    let mut next = RateLimitConfig::default();
+    next.updated_at = Some(chrono::Utc::now());
+    state.rate_limit_middleware.update_config(next).await;
+    let cfg = state.rate_limit_middleware.config().await;
+    ApiResponse::success(cfg, "已恢复默认配置")
 }
 
 #[utoipa::path(
