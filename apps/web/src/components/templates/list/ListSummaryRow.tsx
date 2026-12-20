@@ -50,7 +50,7 @@ export function ListSummaryRow<T>({
   return (
     <TableRow
       sx={{
-        bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'grey.50',
+        bgcolor: theme.palette.mode === 'dark' ? 'glass.bgLight' : 'var(--surface-2)',
         fontWeight: 600,
       }}
     >

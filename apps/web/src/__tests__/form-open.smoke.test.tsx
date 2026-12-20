@@ -82,18 +82,35 @@ vi.mock('@/api/qms/inspection', () => ({
 }));
 vi.mock('@/api/crm/customer', () => ({
   customerApi: {
-    list: vi.fn(async () => samples.crm),
-    create: vi.fn(async (d: unknown) => ({ data: { id: 'new', ...(d as object) } })),
-    update: vi.fn(async () => ({ data: {} })),
-    delete: vi.fn(async () => ({ data: {} })),
+    list: vi.fn(async () => ({
+      success: true,
+      data: { customers: samples.crm, total: samples.crm.length, items: samples.crm },
+    })),
+    create: vi.fn(async (d: unknown) => ({ success: true, data: { id: 'new', ...(d as object) } })),
+    update: vi.fn(async () => ({ success: true, data: {} })),
+    delete: vi.fn(async () => ({ success: true, data: {} })),
   },
 }));
 vi.mock('@/api/erp/core/salesOrder', () => ({
   salesOrderApi: {
-    list: vi.fn(async () => samples.erp),
-    create: vi.fn(async (d: unknown) => ({ data: { id: 'new', ...(d as object) } })),
-    update: vi.fn(async () => ({ data: {} })),
-    delete: vi.fn(async () => ({ data: {} })),
+    list: vi.fn(async () => ({
+      success: true,
+      data: { orders: samples.erp, total: samples.erp.length },
+    })),
+    stats: vi.fn(async () => ({
+      success: true,
+      data: {
+        by_status: [{ status: 'confirmed', count: samples.erp.length }],
+        total: samples.erp.length,
+      },
+    })),
+    create: vi.fn(async (d: unknown) => ({ success: true, data: { id: 'new', ...(d as object) } })),
+    update: vi.fn(async () => ({ success: true, data: {} })),
+    delete: vi.fn(async () => ({ success: true, data: {} })),
+    approve: vi.fn(async () => ({ success: true, data: {} })),
+    ship: vi.fn(async () => ({ success: true, data: {} })),
+    complete: vi.fn(async () => ({ success: true, data: {} })),
+    cancel: vi.fn(async () => ({ success: true, data: {} })),
   },
 }));
 vi.mock('@/api/wms/inbound', () => ({

@@ -550,7 +550,7 @@ const LineageAnalyticsPage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('node_name')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('entity_type')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('direct')}</TableCell>
@@ -762,7 +762,7 @@ const LineageAnalyticsPage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('source_type')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('target_type')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('condition')}</TableCell>
@@ -873,7 +873,7 @@ const LineageAnalyticsPage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('source_entity')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('target_entity')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('action')}</TableCell>

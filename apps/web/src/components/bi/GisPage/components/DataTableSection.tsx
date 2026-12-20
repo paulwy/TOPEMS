@@ -108,7 +108,7 @@ export const DataTableSection: React.FC<DataTableSectionProps> = ({
       sx={{
         border: 1,
         borderColor: 'divider',
-        borderRadius: 1.5,
+        borderRadius: 'var(--radius-md, 8px)',
         overflow: 'hidden',
       }}
     >
@@ -117,7 +117,7 @@ export const DataTableSection: React.FC<DataTableSectionProps> = ({
           p: 2,
           borderBottom: 1,
           borderColor: 'divider',
-          bgcolor: 'grey.50',
+          bgcolor: 'var(--surface-2)',
         }}
       >
         <Stack
@@ -171,7 +171,7 @@ export const DataTableSection: React.FC<DataTableSectionProps> = ({
                 height: 64,
                 mx: 'auto',
                 mb: 2,
-                bgcolor: 'grey.100',
+                bgcolor: 'var(--surface-2)',
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',

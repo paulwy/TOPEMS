@@ -247,7 +247,7 @@ export default function SupplierCertEscalationDialog({
                     sx={{
                       border: 1,
                       borderColor: 'divider',
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       px: 2,
                       py: 1,
                       minWidth: 120,

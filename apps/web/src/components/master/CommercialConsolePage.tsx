@@ -460,7 +460,7 @@ const CommercialConsolePage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('product_name')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('tier')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('price_monthly')}</TableCell>
@@ -577,7 +577,7 @@ const CommercialConsolePage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('product_id')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('tenant_id')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('tier')}</TableCell>
@@ -731,7 +731,7 @@ const CommercialConsolePage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('tenant_id')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('period')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('total_amount')}</TableCell>
@@ -808,7 +808,7 @@ const CommercialConsolePage: React.FC = () => {
                 <TableContainer sx={{ mb: 2 }}>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('tier')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('cost_per_request')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('cost_per_mb')}</TableCell>
@@ -960,7 +960,7 @@ const CommercialConsolePage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('tenant_id')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('metric')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('measured_value')}</TableCell>
@@ -1021,7 +1021,7 @@ const CommercialConsolePage: React.FC = () => {
                 <TableContainer>
                   <Table size='small'>
                     <TableHead>
-                      <TableRow sx={{ backgroundColor: 'grey.100' }}>
+                      <TableRow sx={{ backgroundColor: 'var(--surface-2)' }}>
                         <TableCell sx={{ fontWeight: 600 }}>{t('tenant_id')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('incident_type')}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{t('duration_min')}</TableCell>

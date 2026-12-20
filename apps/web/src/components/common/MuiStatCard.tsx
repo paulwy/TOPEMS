@@ -98,7 +98,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   const content = (
     <Card
       sx={{
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
         transition: 'all 0.2s ease-in-out',
         overflow: 'hidden',
@@ -235,7 +235,7 @@ export const StatCard: React.FC<StatCardProps> = ({
                 width: 48,
                 height: 48,
                 flexShrink: 0,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

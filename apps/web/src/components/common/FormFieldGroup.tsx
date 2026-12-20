@@ -37,7 +37,7 @@ const FormFieldGroup: React.FC<FormFieldGroupProps> = ({
       sx={{
         border: '1px solid',
         borderColor: 'divider',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         p: 0,
         m: 0,
         overflow: 'hidden',
@@ -52,7 +52,7 @@ const FormFieldGroup: React.FC<FormFieldGroupProps> = ({
           gap: 1,
           px: 2,
           py: 1.5,
-          bgcolor: 'grey.50',
+          bgcolor: 'var(--surface-2)',
           borderBottom: expanded ? 1 : 0,
           borderColor: 'divider',
           width: '100%',

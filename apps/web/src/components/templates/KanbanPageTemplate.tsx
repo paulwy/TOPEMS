@@ -302,7 +302,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
           flexWrap: 'wrap',
         }}
       >
-        <Paper sx={{ p: 2, borderRadius: 2, minWidth: 120 }}>
+        <Paper sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)', minWidth: 120 }}>
           <Typography
             variant='caption'
             color='text.secondary'
@@ -316,7 +316,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
             {computedStats.totalCards}
           </Typography>
         </Paper>
-        <Paper sx={{ p: 2, borderRadius: 2, minWidth: 120 }}>
+        <Paper sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)', minWidth: 120 }}>
           <Typography
             variant='caption'
             color='text.secondary'
@@ -330,7 +330,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
             {computedStats.totalColumns}
           </Typography>
         </Paper>
-        <Paper sx={{ p: 2, borderRadius: 2, minWidth: 120 }}>
+        <Paper sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)', minWidth: 120 }}>
           <Typography
             variant='caption'
             color='error'
@@ -344,7 +344,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
             {computedStats.overdueCards}
           </Typography>
         </Paper>
-        <Paper sx={{ p: 2, borderRadius: 2, minWidth: 120 }}>
+        <Paper sx={{ p: 2, borderRadius: 'var(--radius-md, 8px)', minWidth: 120 }}>
           <Typography
             variant='caption'
             color='success'
@@ -397,7 +397,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
                 {
                   width: '100%',
                   padding: `${designTokens.spacing.sm}px 12px ${designTokens.spacing.sm}px 40px`,
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                   border: '1px solid',
                   borderColor: theme.palette.divider,
                   fontSize: designTokens.typography.fontSize.scale['0.875rem'],
@@ -442,7 +442,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
         onDragEnd={handleDragEnd}
         sx={{
           p: 2,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           cursor: 'pointer',
           marginBottom: 1,
           opacity: isDragging ? 0.5 : 1,
@@ -533,8 +533,8 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
               sx={{
                 width: '100%',
                 height: 4,
-                bgcolor: theme.palette.mode === 'dark' ? 'glass.topLight' : 'grey.200',
-                borderRadius: 2,
+                bgcolor: theme.palette.mode === 'dark' ? 'glass.topLight' : 'var(--surface-3)',
+                borderRadius: 'var(--radius-md, 8px)',
                 overflow: 'hidden',
               }}
             >
@@ -543,7 +543,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
                   width: `${(card.subtasks.completed / card.subtasks.total) * 100}%`,
                   height: '100%',
                   bgcolor: 'primary.main',
-                  borderRadius: 2,
+                  borderRadius: 'var(--radius-md, 8px)',
                 }}
               />
             </Box>
@@ -627,7 +627,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
       >
         <Paper
           sx={{
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             flexDirection: 'column',
             height: '100%',
@@ -729,7 +729,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
                   key={index}
                   variant='rectangular'
                   height={80}
-                  sx={{ borderRadius: 2, mb: 1 }}
+                  sx={{ borderRadius: 'var(--radius-md, 8px)', mb: 1 }}
                 />
               ))
             ) : isCollapsed ? (
@@ -801,7 +801,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
           >
             <Paper
               sx={{
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 p: 2,
                 border: '2px dashed',
                 borderColor: 'divider',

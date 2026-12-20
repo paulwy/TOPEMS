@@ -127,7 +127,7 @@ function ThemePresetSwitcher({ sx }: ThemePresetSwitcherProps) {
               elevation={0}
               sx={{
                 border: `2px solid ${activePreset === preset.id ? preset.primary?.main || 'primary.main' : 'transparent'}`,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 transition: 'border-color 0.2s',
               }}
             >
@@ -150,7 +150,7 @@ function ThemePresetSwitcher({ sx }: ThemePresetSwitcherProps) {
                         sx={{
                           width: 24,
                           height: 24,
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           backgroundColor: color || 'grey.300',
                         }}
                       />

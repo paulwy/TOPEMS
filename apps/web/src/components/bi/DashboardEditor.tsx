@@ -432,7 +432,7 @@ export const DashboardEditor: React.FC<{
   );
 
   return (
-    <Box sx={{ display: 'flex', height: '100vh', backgroundColor: 'grey.100' }}>
+    <Box sx={{ display: 'flex', height: '100vh', backgroundColor: 'var(--surface-2)' }}>
       <Box sx={{ flex: 1, p: 3, overflow: 'auto' }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -521,7 +521,7 @@ export const DashboardEditor: React.FC<{
             position: 'relative',
             minHeight: GRID_ROWS * CELL_HEIGHT,
             backgroundColor: 'background.paper',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             boxShadow: 1,
             overflow: 'hidden',
           }}
@@ -568,7 +568,7 @@ export const DashboardEditor: React.FC<{
                 height: widget.h * CELL_HEIGHT - 8,
                 margin: 4,
                 backgroundColor: 'background.paper',
-                borderRadius: 1.5,
+                borderRadius: 'var(--radius-md, 8px)',
                 boxShadow:
                   selectedWidgetId === widget.id
                     ? `0 0 0 2px primary.light, 0 4px 6px -1px ${alpha(theme.palette.common.black, 0.1)}`
@@ -1101,7 +1101,7 @@ export const DashboardEditor: React.FC<{
                         gap: 1,
                         border: 1,
                         borderColor: 'divider',
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         p: 1,
                       }}
                     >
