@@ -338,7 +338,7 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
             sx={{
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               p: 1.5,
               mb: 1.5,
               backgroundColor: 'action.hover',

@@ -550,7 +550,7 @@ const PluginUploadPage: React.FC = () => {
                         sx={{
                           width: 56,
                           height: 56,
-                          borderRadius: 3,
+                          borderRadius: 'var(--radius-lg, 12px)',
                           background: `linear-gradient(135deg, ${designTokens.colors.primary.light} 0%, ${designTokens.colors.primary.main} 100%)`,
                           display: 'flex',
                           alignItems: 'center',

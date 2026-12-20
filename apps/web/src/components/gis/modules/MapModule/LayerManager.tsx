@@ -21,10 +21,10 @@ const LayerToggle: React.FC<LayerToggleProps> = ({ label, icon: _, checked, onCh
       alignItems: 'center',
       gap: 2,
       cursor: 'pointer',
-      '&:hover': { bgcolor: 'grey.50' },
+      '&:hover': { bgcolor: 'var(--surface-2)' },
       px: 2,
       py: 1,
-      borderRadius: 1,
+      borderRadius: 'var(--radius-sm, 4px)',
     }}
     onClick={() => onChange(!checked)}
   >
@@ -74,7 +74,7 @@ const LayerManager: React.FC<LayerManagerProps> = ({
         position: 'absolute',
         top: 16,
         right: 16,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         boxShadow: 2,
         overflow: 'hidden',
       }}
@@ -88,7 +88,7 @@ const LayerManager: React.FC<LayerManagerProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          '&:hover': { bgcolor: 'grey.50' },
+          '&:hover': { bgcolor: 'var(--surface-2)' },
           textTransform: 'none',
           bgcolor: 'transparent',
         }}

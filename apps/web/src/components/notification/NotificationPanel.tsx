@@ -144,7 +144,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
         marginTop: 8,
         width: 384,
         backgroundColor: 'var(--bg-elevated)',
-        borderRadius: 8,
+        borderRadius: 'var(--radius-md, 8px)',
         boxShadow: designTokens.shadows['2xl'],
         border: '1px solid var(--divider)',
         zIndex: designTokens.zIndex.overlay,
@@ -189,7 +189,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               color: theme.palette.text.secondary,
               backgroundColor: 'transparent',
               border: 'none',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
               transition: 'all 0.15s',
             }}
@@ -204,7 +204,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               color: theme.palette.text.secondary,
               backgroundColor: 'transparent',
               border: 'none',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
               transition: 'all 0.15s',
             }}
@@ -219,7 +219,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
               color: theme.palette.text.secondary,
               backgroundColor: 'transparent',
               border: 'none',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
               transition: 'all 0.15s',
             }}
@@ -287,7 +287,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
                 backgroundColor: theme.palette.error.main,
                 color: `${designTokens.colors.common.white}`,
                 fontSize: 12,
-                borderRadius: 9999,
+                borderRadius: 'var(--radius-full, 9999px)',
                 padding: `${designTokens.spacing.xs} 6px`,
               }}
             >
@@ -393,7 +393,7 @@ const NotificationPanel: React.FC<NotificationPanelProps> = ({ onClose, onUnread
           style={{
             padding: 12,
             borderTop: '1px solid var(--divider)',
-            backgroundColor: theme.palette.grey[50],
+            backgroundColor: 'var(--surface-2)',
           }}
         >
           <a

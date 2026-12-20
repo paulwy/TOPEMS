@@ -157,7 +157,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
       const segment = row as unknown as CustomerSegment;
       return (
         <Box sx={{ pt: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <Paper sx={{ p: 2, bgcolor: 'grey.50' }}>
+          <Paper sx={{ p: 2, bgcolor: 'var(--surface-2)' }}>
             <Typography
               variant='subtitle2'
               gutterBottom
@@ -187,7 +187,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
               </Typography>
             )}
           </Paper>
-          <Paper sx={{ p: 2, bgcolor: 'grey.50' }}>
+          <Paper sx={{ p: 2, bgcolor: 'var(--surface-2)' }}>
             <Typography
               variant='subtitle2'
               gutterBottom
@@ -199,8 +199,8 @@ const CRMCustomerSegmentationPage: React.FC = () => {
               sx={{
                 mt: 1,
                 p: 1.5,
-                bgcolor: 'grey.100',
-                borderRadius: 1,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-sm, 4px)',
                 fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                 overflow: 'auto',
                 whiteSpace: 'pre-wrap',
@@ -241,13 +241,13 @@ const CRMCustomerSegmentationPage: React.FC = () => {
               mb: 3,
             }}
           >
-            <Box sx={{ bgcolor: 'primary.50', borderRadius: 3, p: 3 }}>
+            <Box sx={{ bgcolor: 'primary.50', borderRadius: 'var(--radius-lg, 12px)', p: 3 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Box
                   sx={{
                     width: 48,
                     height: 48,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     bgcolor: 'primary.main',
                     display: 'flex',
                     alignItems: 'center',
@@ -275,13 +275,13 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                 </Box>
               </Box>
             </Box>
-            <Box sx={{ bgcolor: 'success.50', borderRadius: 3, p: 3 }}>
+            <Box sx={{ bgcolor: 'success.50', borderRadius: 'var(--radius-lg, 12px)', p: 3 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Box
                   sx={{
                     width: 48,
                     height: 48,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     bgcolor: 'success.main',
                     display: 'flex',
                     alignItems: 'center',
@@ -309,13 +309,13 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                 </Box>
               </Box>
             </Box>
-            <Box sx={{ bgcolor: 'warning.50', borderRadius: 3, p: 3 }}>
+            <Box sx={{ bgcolor: 'warning.50', borderRadius: 'var(--radius-lg, 12px)', p: 3 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <Box
                   sx={{
                     width: 48,
                     height: 48,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     bgcolor: 'warning.main',
                     display: 'flex',
                     alignItems: 'center',
@@ -364,7 +364,7 @@ const CRMCustomerSegmentationPage: React.FC = () => {
                   height: 340,
                   border: '1px solid',
                   borderColor: 'divider',
-                  borderRadius: 2,
+                  borderRadius: 'var(--radius-md, 8px)',
                   overflow: 'hidden',
                 }}
               >

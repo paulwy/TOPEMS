@@ -136,7 +136,7 @@ const TreeNodeComponent: React.FC<{
           py: 1,
           px: 1.5,
           cursor: 'pointer',
-          '&:hover': { bgcolor: 'grey.100' },
+          '&:hover': { bgcolor: 'var(--surface-2)' },
           pl: level * 3 + 1.5,
         }}
         onClick={() => hasChildren && onToggle(node.id)}
@@ -543,7 +543,9 @@ export default function CompanyStructurePage() {
                   {i18n.t('pages.company_structure_page.k1')}
                 </Typography>
               ) : treeData?.data ? (
-                <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                <Box
+                  sx={{ border: 1, borderColor: 'divider', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <TreeNodeComponent
                     node={treeData.data}
                     level={0}
@@ -618,7 +620,7 @@ export default function CompanyStructurePage() {
                       {count}
                     </Typography>
                   </Box>
-                  <Box sx={{ p: 1.5, borderRadius: '50%', bgcolor: 'grey.100' }}>
+                  <Box sx={{ p: 1.5, borderRadius: '50%', bgcolor: 'var(--surface-2)' }}>
                     <Building2 sx={{ width: 24, height: 24 }} />
                   </Box>
                 </Box>

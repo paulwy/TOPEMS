@@ -24,7 +24,48 @@ export const supplierApi = {
     if (params?.category) searchParams.set('category', params.category);
 
     const queryString = searchParams.toString();
-    return apiClient.erp.get(`/suppliers${queryString ? `?${queryString}` : ''}`);
+    // 后端 /erp/suppliers 返回 PaginatedResponse { items, total, page, page_size, total_pages }；
+    // 历史类型写的是 suppliers，这里归一两种形态，避免下拉拿到 undefined。
+    const res = await apiClient.erp.get<
+      | {
+          suppliers?: Supplier[];
+          items?: Supplier[];
+          total?: number;
+          page?: number;
+          page_size?: number;
+        }
+      | Supplier[]
+    >(`/suppliers${queryString ? `?${queryString}` : ''}`);
+    const d = res.data as unknown;
+    if (Array.isArray(d)) {
+      return {
+        ...res,
+        data: {
+          suppliers: d,
+          total: d.length,
+          page: params?.page ?? 1,
+          page_size: params?.pageSize ?? d.length,
+        },
+      };
+    }
+    const obj =
+      (d as {
+        suppliers?: Supplier[];
+        items?: Supplier[];
+        total?: number;
+        page?: number;
+        page_size?: number;
+      }) ?? {};
+    const suppliers = obj.suppliers ?? obj.items ?? [];
+    return {
+      ...res,
+      data: {
+        suppliers,
+        total: obj.total ?? suppliers.length,
+        page: obj.page ?? params?.page ?? 1,
+        page_size: obj.page_size ?? params?.pageSize ?? suppliers.length,
+      },
+    };
   },
 
   async get(id: string): Promise<ApiResponse<Supplier>> {

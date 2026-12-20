@@ -43,13 +43,15 @@ const TemplateList: React.FC<TemplateListProps> = ({
           onClick={onShowCreateTemplateModal}
           variant='contained'
           startIcon={<Plus sx={{ width: 16, height: 16 }} />}
-          sx={{ borderRadius: 3, textTransform: 'none' }}
+          sx={{ borderRadius: 'var(--radius-lg, 12px)', textTransform: 'none' }}
         >
           {i18n.t('pages.template_list.k5')}
         </Button>
       </Box>
 
-      <Box sx={{ bgcolor: 'background.paper', borderRadius: 3, boxShadow: 1 }}>
+      <Box
+        sx={{ bgcolor: 'background.paper', borderRadius: 'var(--radius-lg, 12px)', boxShadow: 1 }}
+      >
         {templates.length === 0 ? (
           <Box sx={{ p: 6, textAlign: 'center' }}>
             <LayoutTemplate
@@ -65,7 +67,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
             <Button
               onClick={onShowCreateTemplateModal}
               variant='contained'
-              sx={{ mt: 2, borderRadius: 3 }}
+              sx={{ mt: 2, borderRadius: 'var(--radius-lg, 12px)' }}
             >
               {i18n.t('pages.template_list.k2')}
             </Button>
@@ -82,7 +84,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
             {templates.map((template) => (
               <Box
                 key={template.id}
-                sx={{ p: 3, '&:hover': { bgcolor: 'grey.50' } }}
+                sx={{ p: 3, '&:hover': { bgcolor: 'var(--surface-2)' } }}
               >
                 <Box
                   sx={{
@@ -160,7 +162,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                       sx={{
                         color: 'primary.main',
                         '&:hover': { bgcolor: 'primary.50' },
-                        borderRadius: 3,
+                        borderRadius: 'var(--radius-lg, 12px)',
                       }}
                     >
                       {i18n.t('pages.template_list.k9')}
@@ -172,7 +174,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                       sx={{
                         color: 'info.700',
                         '&:hover': { bgcolor: 'info.50' },
-                        borderRadius: 3,
+                        borderRadius: 'var(--radius-lg, 12px)',
                       }}
                     >
                       {i18n.t('pages.template_list.k4')}
@@ -183,7 +185,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                       sx={{
                         color: 'error.main',
                         '&:hover': { bgcolor: 'error.50' },
-                        borderRadius: 3,
+                        borderRadius: 'var(--radius-lg, 12px)',
                         p: 1,
                         minWidth: 'auto',
                       }}

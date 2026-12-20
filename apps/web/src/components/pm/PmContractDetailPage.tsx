@@ -94,7 +94,7 @@ const PmContractDetailPage: React.FC = () => {
     if (status === 'pending') {
       return { bgcolor: 'warning.100', color: theme.palette.yellow[700] };
     }
-    return { bgcolor: 'grey.100', color: 'grey.700' };
+    return { bgcolor: 'var(--surface-2)', color: 'grey.700' };
   };
   const getPaymentStatusSx = (status?: string) => {
     if (status === 'paid') {
@@ -106,7 +106,7 @@ const PmContractDetailPage: React.FC = () => {
     if (status === 'overdue') {
       return { bgcolor: 'error.50', color: theme.palette.error[800] };
     }
-    return { bgcolor: 'grey.100', color: 'grey.700' };
+    return { bgcolor: 'var(--surface-2)', color: 'grey.700' };
   };
   const overviewContent = useMemo(() => {
     if (!contract) return null;
@@ -326,7 +326,7 @@ const PmContractDetailPage: React.FC = () => {
                   key={milestone.id}
                   sx={{
                     border: '1px solid var(--divider)',
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     p: 2,
                     transition: 'border-color 0.2s',
                     '&:hover': { borderColor: theme.palette.primary[300] },
@@ -419,7 +419,7 @@ const PmContractDetailPage: React.FC = () => {
                   {payments.map((payment: ContractPaymentSchedule) => (
                     <TableRow
                       key={payment.id}
-                      sx={{ '&:hover': { bgcolor: 'grey.50' } }}
+                      sx={{ '&:hover': { bgcolor: 'var(--surface-2)' } }}
                     >
                       <TableCell sx={{ fontWeight: 500 }}>
                         {i18n.t('pages.pm_contract_detail_page.index1_0')}

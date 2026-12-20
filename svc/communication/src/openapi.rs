@@ -189,6 +189,7 @@ fn _health() {}
         crate::notification::broadcast_notification,
         crate::notification::mark_all_as_read,
         crate::notification::mark_as_unread,
+        crate::notification::set_notification_starred,
         crate::notification::bulk_mark_read,
         crate::notification::bulk_delete,
         crate::notification::archive_notification,
@@ -223,6 +224,11 @@ fn _health() {}
         (name = "email",        description = "邮件发送渠道 API"),
         (name = "sms",          description = "短信发送渠道 API"),
         (name = "wechat",       description = "企业微信/钉钉 IM 渠道 API")
+    ),
+    components(
+        schemas(
+            crate::models::ArchiveConfig,
+        )
     ),
     info(
         title       = "TOPEMS Communication API",
