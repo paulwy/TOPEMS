@@ -4,8 +4,10 @@ use axum::{
     response::IntoResponse,
     Json,
 };
+use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use topems_shared_core::response::ApiResponse;
+use uuid::Uuid;
 
 use topems_shared_auth::auth::AuthState;
 use topems_shared_core::error::TopemsError;
@@ -449,13 +451,117 @@ pub async fn get_attendance_record_by_id(
     }
 }
 
-/// 新建考勤记录（前端 POST /attendance → 占位兜底，页面未接入）
+/// 移动端考勤写请求。前端字段是 camelCase（`checkInTime` / `checkOutTime` / `note`），
+/// HRM 的入参是 snake_case（`check_in` / `check_out` / `notes`），这里一并接住。
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct MobileAttendancePayload {
+    /// `YYYY-MM-DD` 或 RFC3339；新建必填。
+    pub date: Option<String>,
+    #[serde(alias = "checkIn", alias = "checkInTime", alias = "check_in_time")]
+    pub check_in: Option<String>,
+    #[serde(alias = "checkOut", alias = "checkOutTime", alias = "check_out_time")]
+    pub check_out: Option<String>,
+    pub status: Option<String>,
+    #[serde(alias = "note")]
+    pub notes: Option<String>,
+    pub work_hours: Option<f64>,
+}
+
+/// `date` 兼容 `YYYY-MM-DD` 与 RFC3339，统一成 UTC 零点 / 给定时点。
+fn parse_attendance_date(raw: &str) -> Option<chrono::DateTime<Utc>> {
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(raw) {
+        return Some(dt.with_timezone(&Utc));
+    }
+    chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+        .ok()
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .map(|d| d.and_utc())
+}
+
+/// 组装 HRM `CreateAttendanceRequest`。`date` 缺失或非法时返回原因，由 handler 转 400。
+fn build_create_body(
+    employee_id: Uuid,
+    payload: &MobileAttendancePayload,
+) -> Result<serde_json::Value, String> {
+    let raw = payload
+        .date
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| "date 不能为空（支持 YYYY-MM-DD 或 RFC3339）".to_string())?;
+    let date = parse_attendance_date(raw)
+        .ok_or_else(|| format!("date 不是合法日期（支持 YYYY-MM-DD 或 RFC3339）：{raw}"))?;
+    Ok(serde_json::json!({
+        "employee_id": employee_id,
+        "date": date.to_rfc3339(),
+        "check_in": payload.check_in,
+        "check_out": payload.check_out,
+        "status": payload.status,
+        "work_hours": payload.work_hours,
+        "notes": payload.notes,
+    }))
+}
+
+/// 组装 HRM `UpdateAttendanceRequest`：只带本次真要改的字段，
+/// 不把未提供的字段写成 null（否则 HRM 侧会把既有值覆盖为空）。
+fn build_update_body(payload: &MobileAttendancePayload) -> serde_json::Value {
+    let mut body = serde_json::Map::new();
+    if let Some(v) = payload.check_in.as_ref() {
+        body.insert("check_in".to_string(), serde_json::json!(v));
+    }
+    if let Some(v) = payload.check_out.as_ref() {
+        body.insert("check_out".to_string(), serde_json::json!(v));
+    }
+    if let Some(v) = payload.status.as_ref() {
+        body.insert("status".to_string(), serde_json::json!(v));
+    }
+    if let Some(v) = payload.notes.as_ref() {
+        body.insert("notes".to_string(), serde_json::json!(v));
+    }
+    if let Some(v) = payload.work_hours {
+        body.insert("work_hours".to_string(), serde_json::json!(v));
+    }
+    serde_json::Value::Object(body)
+}
+
+/// 从 HRM 返回的考勤记录里取 `employee_id`（兼容蛇形/驼峰与字符串/对象）：
+/// list 口径是 `{"items":[...]}`，详情口径是 `{"data": {...}}`。
+fn extract_employee_id(value: &serde_json::Value) -> Option<Uuid> {
+    fn pick(v: &serde_json::Value) -> Option<Uuid> {
+        ["employee_id", "employeeId"]
+            .iter()
+            .find_map(|k| v.get(*k))
+            .and_then(|v| v.as_str())
+            .and_then(|s| Uuid::parse_str(s).ok())
+    }
+    let data = value.get("data").unwrap_or(value);
+    pick(data).or_else(|| {
+        data.get("items")
+            .and_then(|v| v.as_array())
+            .and_then(|arr| arr.first())
+            .and_then(pick)
+    })
+}
+
+/// 新建考勤记录：按登录用户解析员工档案后写入 HRM。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/attendance",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数非法或当前账号未绑定员工档案"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn create_attendance_record(
     State(auth_state): State<AuthState>,
+    State(client): State<TypedServiceClient<HrmApi>>,
     headers: HeaderMap,
-    Json(_payload): Json<serde_json::Value>,
+    Json(payload): Json<MobileAttendancePayload>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
+    let user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
         Ok(id) => id,
         Err(_) => {
             return (
@@ -464,16 +570,21 @@ pub async fn create_attendance_record(
             );
         }
     };
-    (
-        StatusCode::OK,
-        ApiResponse::success(
-            serde_json::Value::Null,
-            "考勤记录已登记（占位实现，待页面接入补全）",
-        ),
-    )
+    let employee_id = match resolve_employee_id(&client, &user_id).await {
+        Ok(id) => id,
+        Err(resp) => return resp,
+    };
+    let body = match build_create_body(employee_id, &payload) {
+        Ok(body) => body,
+        Err(msg) => return (StatusCode::BAD_REQUEST, ApiResponse::bad_request(&msg)),
+    };
+    match client.create_attendance_record(&body).await {
+        Ok(data) => (StatusCode::OK, ApiResponse::success(data, "考勤记录已登记")),
+        Err(e) => (StatusCode::OK, downstream_error(&e, "新建考勤记录")),
+    }
 }
 
-/// 更新考勤记录（前端 PUT /attendance/{id} → 占位兜底）
+/// 更新考勤记录：只允许改本人档案下的记录。
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["mobile:write"])),
@@ -482,16 +593,18 @@ pub async fn create_attendance_record(
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),
+        (status = 403, description = "无权修改他人考勤记录"),
         (status = 404, description = "Not found")
     )
 )]
 pub async fn update_attendance_record(
     State(auth_state): State<AuthState>,
+    State(client): State<TypedServiceClient<HrmApi>>,
     headers: HeaderMap,
-    Path(_id): Path<String>,
-    Json(_payload): Json<serde_json::Value>,
+    Path(id): Path<String>,
+    Json(payload): Json<MobileAttendancePayload>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
+    let user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
         Ok(id) => id,
         Err(_) => {
             return (
@@ -500,16 +613,39 @@ pub async fn update_attendance_record(
             );
         }
     };
-    (
-        StatusCode::OK,
-        ApiResponse::success(
-            serde_json::Value::Null,
-            "考勤记录已更新（占位实现，待页面接入补全）",
-        ),
-    )
+    let record_id = match Uuid::parse_str(id.trim()) {
+        Ok(v) => v,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                ApiResponse::bad_request("考勤记录 ID 不是合法 UUID"),
+            );
+        }
+    };
+    let employee_id = match resolve_employee_id(&client, &user_id).await {
+        Ok(id) => id,
+        Err(resp) => return resp,
+    };
+    match ensure_own_record(&client, record_id, employee_id).await {
+        Ok(()) => {}
+        Err(resp) => return resp,
+    }
+    let body = build_update_body(&payload);
+    if body.as_object().is_some_and(|o| o.is_empty()) {
+        return (
+            StatusCode::BAD_REQUEST,
+            ApiResponse::bad_request(
+                "没有可更新的字段（check_in/check_out/status/notes/work_hours）",
+            ),
+        );
+    }
+    match client.update_attendance_record(record_id, &body).await {
+        Ok(data) => (StatusCode::OK, ApiResponse::success(data, "考勤记录已更新")),
+        Err(e) => (StatusCode::OK, downstream_error(&e, "更新考勤记录")),
+    }
 }
 
-/// 删除考勤记录（前端 DELETE /attendance/{id} → 占位兜底）
+/// 删除考勤记录（软删）：同样只允许本人档案下的记录。
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["mobile:write"])),
@@ -518,15 +654,17 @@ pub async fn update_attendance_record(
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request"),
+        (status = 403, description = "无权删除他人考勤记录"),
         (status = 404, description = "Not found")
     )
 )]
 pub async fn delete_attendance_record(
     State(auth_state): State<AuthState>,
+    State(client): State<TypedServiceClient<HrmApi>>,
     headers: HeaderMap,
-    Path(_id): Path<String>,
+    Path(id): Path<String>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
+    let user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
         Ok(id) => id,
         Err(_) => {
             return (
@@ -535,13 +673,72 @@ pub async fn delete_attendance_record(
             );
         }
     };
-    (
-        StatusCode::OK,
-        ApiResponse::success(
-            serde_json::Value::Null,
-            "考勤记录已删除（占位实现，待页面接入补全）",
-        ),
-    )
+    let record_id = match Uuid::parse_str(id.trim()) {
+        Ok(v) => v,
+        Err(_) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                ApiResponse::bad_request("考勤记录 ID 不是合法 UUID"),
+            );
+        }
+    };
+    let employee_id = match resolve_employee_id(&client, &user_id).await {
+        Ok(id) => id,
+        Err(resp) => return resp,
+    };
+    match ensure_own_record(&client, record_id, employee_id).await {
+        Ok(()) => {}
+        Err(resp) => return resp,
+    }
+    match client.delete_attendance_record(record_id).await {
+        Ok(data) => (StatusCode::OK, ApiResponse::success(data, "考勤记录已删除")),
+        Err(e) => (StatusCode::OK, downstream_error(&e, "删除考勤记录")),
+    }
+}
+
+/// IAM user_id → HRM 员工档案。未绑定（或员工已删除）时返回 400 而不是写一条无主的考勤。
+async fn resolve_employee_id(
+    client: &TypedServiceClient<HrmApi>,
+    user_id: &str,
+) -> Result<Uuid, (StatusCode, ApiResponse<serde_json::Value>)> {
+    let parsed = Uuid::parse_str(user_id.trim()).map_err(|_| {
+        (
+            StatusCode::BAD_REQUEST,
+            ApiResponse::bad_request("登录态里的用户 ID 不是合法 UUID"),
+        )
+    })?;
+    match client.get_directory_by_user(parsed).await {
+        Ok(Some(entry)) => Ok(entry.employee_id),
+        Ok(None) => Err((
+            StatusCode::BAD_REQUEST,
+            ApiResponse::bad_request(
+                "当前账号未绑定员工档案，无法登记考勤：请先在 HRM 绑定员工与账号",
+            ),
+        )),
+        Err(e) => Err((StatusCode::OK, downstream_error(&e, "查询员工档案"))),
+    }
+}
+
+/// 校验记录归属：查不到 → 404；员工不一致 → 403。
+async fn ensure_own_record(
+    client: &TypedServiceClient<HrmApi>,
+    record_id: Uuid,
+    employee_id: Uuid,
+) -> Result<(), (StatusCode, ApiResponse<serde_json::Value>)> {
+    match client.get_attendance_record(record_id).await {
+        Ok(value) => match extract_employee_id(&value) {
+            Some(owner) if owner == employee_id => Ok(()),
+            Some(_) => Err((
+                StatusCode::FORBIDDEN,
+                ApiResponse::error(403, "无权操作他人的考勤记录"),
+            )),
+            None => Err((
+                StatusCode::NOT_FOUND,
+                ApiResponse::not_found("考勤记录不存在"),
+            )),
+        },
+        Err(e) => Err((StatusCode::OK, downstream_error(&e, "查询考勤记录"))),
+    }
 }
 
 #[utoipa::path(
@@ -759,6 +956,85 @@ pub async fn apply_leave(
                 ApiResponse::unavailable("上游服务未接入：HRM，请假申请未执行"),
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod mobile_attendance_write_tests {
+    use super::*;
+
+    fn payload(date: Option<&str>) -> MobileAttendancePayload {
+        MobileAttendancePayload {
+            date: date.map(str::to_string),
+            check_in: Some("09:00".to_string()),
+            check_out: Some("18:00".to_string()),
+            status: Some("normal".to_string()),
+            notes: Some("补录".to_string()),
+            work_hours: Some(8.0),
+        }
+    }
+
+    #[test]
+    fn camel_case_payload_is_accepted() {
+        let p: MobileAttendancePayload = serde_json::from_str(
+            r#"{"date":"2026-12-14","checkInTime":"09:00","checkOutTime":"18:00","note":"补录"}"#,
+        )
+        .expect("可反序列化");
+        assert_eq!(p.check_in.as_deref(), Some("09:00"));
+        assert_eq!(p.check_out.as_deref(), Some("18:00"));
+        assert_eq!(p.notes.as_deref(), Some("补录"));
+    }
+
+    #[test]
+    fn create_body_requires_date() {
+        let employee = Uuid::new_v4();
+        let err = build_create_body(employee, &MobileAttendancePayload::default()).unwrap_err();
+        assert!(err.contains("date"));
+        let err = build_create_body(employee, &payload(Some("2026-13-01"))).unwrap_err();
+        assert!(err.contains("合法日期"), "非法日期必须报错：{err}");
+    }
+
+    #[test]
+    fn create_body_date_only_becomes_midnight_utc() {
+        let employee = Uuid::new_v4();
+        let body = build_create_body(employee, &payload(Some("2026-12-14"))).expect("合法");
+        assert_eq!(body["employee_id"], serde_json::json!(employee));
+        assert_eq!(body["date"], serde_json::json!("2026-12-14T00:00:00+00:00"));
+        assert_eq!(body["check_in"], serde_json::json!("09:00"));
+    }
+
+    #[test]
+    fn create_body_keeps_rfc3339_instant() {
+        let employee = Uuid::new_v4();
+        let body =
+            build_create_body(employee, &payload(Some("2026-12-14T08:30:00+08:00"))).expect("合法");
+        assert_eq!(body["date"], serde_json::json!("2026-12-14T00:30:00+00:00"));
+    }
+
+    #[test]
+    fn update_body_only_carries_given_fields() {
+        let sparse = MobileAttendancePayload {
+            check_in: Some("09:05".to_string()),
+            ..Default::default()
+        };
+        let body = build_update_body(&sparse);
+        assert_eq!(body, serde_json::json!({"check_in": "09:05"}));
+        assert!(build_update_body(&MobileAttendancePayload::default())
+            .as_object()
+            .is_some_and(|o| o.is_empty()));
+    }
+
+    #[test]
+    fn extract_employee_id_handles_envelope_and_items() {
+        let id = Uuid::new_v4();
+        let direct = serde_json::json!({"data": {"employee_id": id.to_string()}});
+        assert_eq!(extract_employee_id(&direct), Some(id));
+        let items = serde_json::json!({"items": [{"employeeId": id.to_string()}]});
+        assert_eq!(extract_employee_id(&items), Some(id));
+        assert_eq!(
+            extract_employee_id(&serde_json::json!({"data": null})),
+            None
+        );
     }
 }
 

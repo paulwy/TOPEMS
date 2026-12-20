@@ -261,7 +261,11 @@ const DataAnalysisPage = () => {
                 ].map((metric, idx) => (
                   <Box
                     key={idx}
-                    sx={{ p: 2, backgroundColor: 'var(--surface-2)', borderRadius: 1 }}
+                    sx={{
+                      p: 2,
+                      backgroundColor: 'var(--surface-2)',
+                      borderRadius: 'var(--radius-sm, 4px)',
+                    }}
                   >
                     <Typography
                       variant='caption'

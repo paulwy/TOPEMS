@@ -344,64 +344,53 @@ describe('FinanceReceiptPage（createCrudPageAdapter + update/delete no-op 桩�
   });
 });
 
-describe('RsMilestonePage（动态 schema + 手写 adapter：固定 create payload / update/delete 恒定抛）', () => {
+describe('RsMilestonePage（全局接口未接入：空列表 + 只读 + 写操作拒绝）', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('经 CrudPage 渲染（动态 schema + breadcrumbs）', () => {
+  it('经 CrudPage 渲染（动态 schema + breadcrumbs + 建设中提示）', () => {
     render(<RsMilestonePage />);
 
     expect(screen.getByTestId('crud-page')).toBeInTheDocument();
     expect(mockCrudPage).toHaveBeenCalledWith(
       expect.objectContaining({
         schema: { name: 'milestoneSchema' },
+        readOnly: true,
         breadcrumbs: [
           { label: 'rd.rs_milestone_page.k5', href: '/rd' },
           { label: 'rd.rs_milestone_page.k4' },
         ],
       })
     );
+
+    const props = mockCrudPage.mock.calls[0][0];
+    expect(props.headerContent.props['data-testid']).toBe('rd-milestone-construction-notice');
   });
 
-  it('list 参数归一化 + builds 解包', async () => {
+  it('list 固定空集且不调用 builds 接口', async () => {
     render(<RsMilestonePage />);
     const props = mockCrudPage.mock.calls[0][0];
 
     const result = await props.apiAdapter.list({ page: 2, pageSize: 20, search: '甲' });
 
-    expect(rdApi.listBuilds).toHaveBeenCalledWith({
-      page: 2,
-      page_size: 20,
-      search: '甲',
-    });
-    expect(result).toEqual({ data: expect.any(Array), total: 1 });
+    expect(rdApi.listBuilds).not.toHaveBeenCalled();
+    expect(result).toEqual({ data: [], total: 0 });
   });
 
-  it('create 固定 payload 委托；update/delete 恒定抛', async () => {
+  it('create/update/delete 均拒绝且不调用 createBuild', async () => {
     render(<RsMilestonePage />);
     const props = mockCrudPage.mock.calls[0][0];
 
-    await expect(props.apiAdapter.create({})).resolves.toEqual(expect.any(Object));
-    expect(rdApi.createBuild).toHaveBeenCalledWith({
-      project_id: 'default',
-      branch: 'main',
-      commit_hash: 'HEAD',
-      build_type: 'manual',
-    });
-
-    await expect(props.apiAdapter.update('build-1', {})).rejects.toThrow('rd.rs_milestone_page.k2');
-    await expect(props.apiAdapter.delete('build-1')).rejects.toThrow('rd.rs_milestone_page.k3');
-  });
-
-  it('list 失败抛页面自有 key', async () => {
-    rdApi.listBuilds.mockResolvedValueOnce({ success: false, data: null });
-
-    render(<RsMilestonePage />);
-    const props = mockCrudPage.mock.calls[0][0];
-
-    await expect(props.apiAdapter.list({ page: 1, pageSize: 10 })).rejects.toThrow(
-      'rd.rs_milestone_page.k0'
+    await expect(props.apiAdapter.create({})).rejects.toThrow(
+      'rd.rs_milestone_page.construction_notice'
     );
+    await expect(props.apiAdapter.update('milestone-1', {})).rejects.toThrow(
+      'rd.rs_milestone_page.construction_notice'
+    );
+    await expect(props.apiAdapter.delete('milestone-1')).rejects.toThrow(
+      'rd.rs_milestone_page.construction_notice'
+    );
+    expect(rdApi.createBuild).not.toHaveBeenCalled();
   });
 });

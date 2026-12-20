@@ -27,7 +27,7 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
   const theme = useTheme();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data: instrument, isPending: loadingInstrument } = useQuery({
+  const { data: instrument, isLoading: loadingInstrument } = useQuery({
     queryKey: QUERY_KEYS.LIMS.INSTRUMENT(id || ''),
     queryFn: async () => {
       if (!id) return null;
@@ -258,7 +258,7 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
       </Box>
     );
   }, [instrument]);
-  if (loadingInstrument) {
+  if (id && loadingInstrument) {
     return (
       <Box
         sx={{
@@ -276,7 +276,7 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
       </Box>
     );
   }
-  if (!instrument) {
+  if (id && !instrument) {
     return (
       <Box
         sx={{
@@ -343,7 +343,7 @@ const MaintenanceStatsCard: React.FC = () => {
               textAlign: 'center',
               p: 2,
               bgcolor: 'success.50',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography
@@ -364,7 +364,7 @@ const MaintenanceStatsCard: React.FC = () => {
               textAlign: 'center',
               p: 2,
               bgcolor: 'primary.100',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography
@@ -385,7 +385,7 @@ const MaintenanceStatsCard: React.FC = () => {
               textAlign: 'center',
               p: 2,
               bgcolor: 'info.100',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography
@@ -406,7 +406,7 @@ const MaintenanceStatsCard: React.FC = () => {
               textAlign: 'center',
               p: 2,
               bgcolor: 'warning.100',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Typography

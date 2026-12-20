@@ -201,7 +201,15 @@ export default defineConfig({
       'tests/admin-module.spec.ts',
       'tests/websocket.spec.ts',
     ],
-    testTimeout: 30000,
+    // 超时按环境分档（K71）：CI 的 self-hosted 宿主是多 lane 共租（同一台机
+    // 上同时跑 12 条 runner + io/lane 池作业，负载常年在几十），jsdom 用例的
+    // 实际耗时会被 CPU 争抢拉长 2~3 倍。30s 在本地够用，在共租宿主上会把
+    // 「本来几秒钟」的用例判成 `Test timed out in 30000ms`，且每次红的是不同
+    // 用例（BIComparisonPage / MesAnalyticsNoFakeData / HRM 绩效列表…），
+    // 归因成本极高。放宽到 60s 不掩盖断言失败，只给被抢占的机器留余量；
+    // 本地仍保持 30s，避免真正的死循环拖慢开发回路。
+    testTimeout: process.env.CI ? 60000 : 30000,
+    hookTimeout: process.env.CI ? 60000 : 30000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'json-summary'],

@@ -356,7 +356,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
           ) : undefined
         }
         sx={{
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           alignItems: 'center',
           ...sx,
         }}
@@ -400,7 +400,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
       <Card
         onClick={onClick}
         sx={{
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           border: '1px solid',
           borderColor: config.borderColor,
           bgcolor: config.bgColor,
@@ -551,7 +551,7 @@ export const AlertCard: React.FC<AlertCardProps> = ({
         alignItems: 'flex-start',
         gap: sizeStyles.gap,
         p: sizeStyles.padding,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         border: '1px solid',
         borderColor: config.borderColor,
         bgcolor: config.bgColor,

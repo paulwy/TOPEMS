@@ -53,6 +53,8 @@ pub struct ListWorkStationsQuery {
 pub struct CreateWorkStationRequest {
     pub station_no: Option<String>,
     pub name: String,
+    /// 初始状态；缺省走 `WorkStationStatus::DEFAULT`，非白名单值 400
+    pub status: Option<String>,
     pub workshop_id: Option<String>,
     pub location: Option<String>,
     pub capacity: Option<i32>,
@@ -98,6 +100,30 @@ pub struct ListWorkStationsResponse {
     pub total: i64,
     pub page: i32,
     pub page_size: i32,
+}
+
+/// 解析创建请求的初始状态：缺省取 `WorkStationStatus::DEFAULT`，非白名单值返回错误文案。
+///
+/// 与 `update_work_station` 共用同一份值域（`WorkStationStatus::DB_VALUES`），
+/// 避免「表单能选、后端不接」或「后端接了、库上 CHECK 拒」的两头错位。
+fn resolve_create_status(raw: Option<&str>) -> Result<WorkStationStatus, &'static str> {
+    match raw {
+        Some(s) => WorkStationStatus::from_db_str(s)
+            .ok_or("无效的工位状态（仅支持 available / active / inactive）"),
+        None => Ok(WorkStationStatus::DEFAULT),
+    }
+}
+
+/// 生成缺省工位号：`WS` + `yyyymmdd` + 4 位随机数。
+///
+/// 唯一性由 `mes.work_stations.station_no` 的 UNIQUE 约束兜底；
+/// 这里只保证格式稳定、可读、按天可分段。
+fn generate_station_no(now: DateTime<Utc>) -> String {
+    format!(
+        "WS{}{:04}",
+        now.format("%Y%m%d"),
+        rand::random::<u16>() % 10000
+    )
 }
 
 fn naive_to_utc(dt: Option<DateTime<Utc>>) -> DateTime<Utc> {
@@ -330,13 +356,13 @@ pub async fn create_work_station(
     }
 
     let now = Utc::now();
-    let station_no = req.station_no.unwrap_or_else(|| {
-        format!(
-            "WS{}{:04}",
-            now.format("%Y%m%d"),
-            rand::random::<u16>() % 10000
-        )
-    });
+    let station_no = req
+        .station_no
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| generate_station_no(now));
 
     let workshop_id = req
         .workshop_id
@@ -353,6 +379,11 @@ pub async fn create_work_station(
     let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
         Ok(t) => t,
         Err(resp) => return resp,
+    };
+
+    let status = match resolve_create_status(req.status.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(msg),
     };
 
     let mut guard = txn_arc.lock().await;
@@ -386,7 +417,7 @@ pub async fn create_work_station(
     .bind(&req.name)
     .bind(workshop_id)
     .bind(&req.location)
-    .bind(WorkStationStatus::DEFAULT.as_db_str())
+    .bind(status.as_db_str())
     .bind(req.capacity.unwrap_or(1))
     .bind(equipment_id)
     .bind(process_id)
@@ -899,5 +930,49 @@ mod tests {
     fn datetime_to_string_none_valid() {
         let s = datetime_to_string(None);
         assert!(s.is_empty());
+    }
+
+    #[test]
+    fn resolve_create_status_defaults_to_active() {
+        assert_eq!(resolve_create_status(None), Ok(WorkStationStatus::Active));
+    }
+
+    #[test]
+    fn resolve_create_status_accepts_whitelist_case_insensitive() {
+        for (raw, want) in [
+            ("available", WorkStationStatus::Available),
+            ("ACTIVE", WorkStationStatus::Active),
+            (" Inactive ", WorkStationStatus::Inactive),
+        ] {
+            assert_eq!(resolve_create_status(Some(raw)), Ok(want), "raw={raw}");
+        }
+    }
+
+    #[test]
+    fn resolve_create_status_rejects_unknown_like_idle_offline_maintenance() {
+        // 前端旧表单曾提交这四个值，库上 CHECK 会拒；必须在入口 400 而不是 500
+        for raw in ["idle", "offline", "maintenance", "", "enabled"] {
+            assert!(
+                resolve_create_status(Some(raw)).is_err(),
+                "raw={raw:?} 不应被接受"
+            );
+        }
+    }
+
+    #[test]
+    fn generate_station_no_matches_documented_format() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 18, 8, 0, 0).unwrap();
+        let no = generate_station_no(now);
+        assert!(no.starts_with("WS20261218"), "got {no}");
+        assert_eq!(no.len(), 2 + 8 + 4, "got {no}");
+        assert!(no[10..].chars().all(|c| c.is_ascii_digit()), "got {no}");
+    }
+
+    #[test]
+    fn generate_station_no_is_randomized_within_day() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 18, 8, 0, 0).unwrap();
+        let set: std::collections::BTreeSet<String> =
+            (0..64).map(|_| generate_station_no(now)).collect();
+        assert!(set.len() > 1, "64 次生成只得到 1 个值，随机源异常");
     }
 }

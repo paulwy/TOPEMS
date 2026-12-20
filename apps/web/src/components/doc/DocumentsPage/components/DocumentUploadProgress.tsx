@@ -44,7 +44,7 @@ const DocumentUploadProgress: React.FC<DocumentUploadProgressProps> = ({ uploadP
             sx={{
               width: '100%',
               bgcolor: 'primary.200',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               height: 8,
             }}
           >
@@ -52,7 +52,7 @@ const DocumentUploadProgress: React.FC<DocumentUploadProgressProps> = ({ uploadP
               sx={{
                 bgcolor: 'primary.main',
                 height: 8,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 transition: 'width 0.3s',
                 width: `${uploadProgress}%`,
               }}

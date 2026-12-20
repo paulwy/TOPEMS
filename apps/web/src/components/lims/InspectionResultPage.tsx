@@ -6,16 +6,76 @@ import { ListPageTemplate } from '@/components/templates';
 import type { ColumnDef } from '@/components/templates/list/types';
 import { useTranslation } from 'react-i18next';
 import { recordApi } from '@/api/lims';
+import type { InspectionRecord, InspectionRecordListData } from '@/api/lims/types';
+import { conclusionLabel } from '@/schemas/lims/conclusion';
+import { formatDateTimeCell } from '@/schema-dsl/formatDate';
 
 type InspectionResult = {
   id: string;
-  sample_no: string;
-  item_name: string;
+  recordNo: string;
+  taskNo: string;
+  itemName: string;
   result: string;
-  status: string;
+  conclusion: string;
   inspector: string;
-  inspection_date: string;
+  inspectionDate: string;
 };
+
+type ExtractedList = {
+  rows: InspectionRecord[];
+  total?: number;
+};
+
+function readTestDataString(testData: unknown, keys: string[]): string {
+  if (!testData || typeof testData !== 'object') return '';
+
+  const record = testData as Record<string, unknown>;
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value;
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  }
+  return '';
+}
+
+function extractList(data: InspectionRecordListData | undefined): ExtractedList {
+  if (Array.isArray(data)) {
+    return { rows: data };
+  }
+
+  if (data && Array.isArray(data.items)) {
+    const paginationTotal = (data as { pagination?: { total?: unknown } }).pagination?.total;
+    const total =
+      typeof data.total === 'number'
+        ? data.total
+        : typeof paginationTotal === 'number'
+          ? paginationTotal
+          : undefined;
+    return { rows: data.items, total };
+  }
+
+  throw new Error('Invalid inspection record list payload');
+}
+
+function mapRecord(record: InspectionRecord, index: number): InspectionResult {
+  const itemName =
+    readTestDataString(record.test_data, ['step_name', 'item_name', 'name', 'test_item']) ||
+    record.step_name ||
+    '';
+  const result =
+    readTestDataString(record.test_data, ['result', 'value', 'conclusion']) || record.result || '';
+
+  return {
+    id: record.id || record.record_no || record.task_id || `inspection-record-${index}`,
+    recordNo: record.record_no || '-',
+    taskNo: record.task_no || record.task_id || '-',
+    itemName: itemName || '-',
+    result: result || '-',
+    conclusion: conclusionLabel(record.conclusion),
+    inspector: record.recorded_by || record.inspector || '-',
+    inspectionDate: formatDateTimeCell(record.recorded_at) || '-',
+  };
+}
 
 export default function InspectionResultPage() {
   const { t } = useTranslation();
@@ -24,35 +84,42 @@ export default function InspectionResultPage() {
   const [data, setData] = useState<InspectionResult[]>([]);
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
+    setError(null);
     try {
-      const r = await recordApi.list({ page: page + 1, pageSize });
-      if (r.success && r.data) {
-        setData(
-          r.data.items.map((rec) => ({
-            id: rec.id,
-            sample_no: rec.task_id,
-            item_name: rec.step_name,
-            result: rec.result,
-            status: rec.conclusion,
-            inspector: rec.inspector,
-            inspection_date: rec.recorded_at,
-          }))
-        );
-        setTotal(r.data.total);
+      const response = await recordApi.list({
+        page: page + 1,
+        page_size: pageSize,
+      });
+
+      if (response.success === false) {
+        throw new Error(response.message || 'Request failed');
+      }
+
+      const extracted = extractList(response.data);
+      const rows = extracted.rows.map(mapRecord);
+      setData(rows);
+
+      if (typeof extracted.total === 'number') {
+        setTotal(extracted.total);
+      } else if (rows.length === pageSize) {
+        // 当前后端直接返回数组且未提供 total；满页时仅用于启用下一页，
+        // 最后一页会在拿到少于 pageSize 的数据后收敛。
+        setTotal((page + 1) * pageSize);
       } else {
-        setData([]);
-        setTotal(0);
+        setTotal(page * pageSize + rows.length);
       }
     } catch {
       setData([]);
       setTotal(0);
+      setError(t('lims.inspection_result_page.load_failed'));
     } finally {
       setIsLoading(false);
     }
-  }, [page, pageSize]);
+  }, [page, pageSize, t]);
 
   useEffect(() => {
     void load();
@@ -61,14 +128,19 @@ export default function InspectionResultPage() {
   const columns: ColumnDef<InspectionResult>[] = useMemo(
     () => [
       {
-        id: 'sample_no',
-        label: t('lims.inspection_result_page.col_sample_no'),
-        render: (row) => <Typography sx={{ fontWeight: 500 }}>{row.sample_no}</Typography>,
+        id: 'recordNo',
+        label: t('lims.inspection_result_page.col_record_no'),
+        render: (row) => <Typography sx={{ fontWeight: 500 }}>{row.recordNo}</Typography>,
       },
       {
-        id: 'item_name',
+        id: 'taskNo',
+        label: t('lims.inspection_result_page.col_task_no'),
+        render: (row) => <span>{row.taskNo}</span>,
+      },
+      {
+        id: 'itemName',
         label: t('lims.inspection_result_page.col_item_name'),
-        render: (row) => <span>{row.item_name}</span>,
+        render: (row) => <span>{row.itemName}</span>,
       },
       {
         id: 'result',
@@ -81,12 +153,12 @@ export default function InspectionResultPage() {
         ),
       },
       {
-        id: 'status',
+        id: 'conclusion',
         label: t('lims.inspection_result_page.col_status'),
         render: (row) => (
           <span className={styles.il2}>
             <AlertCircle size={14} />
-            {row.status}
+            {row.conclusion}
           </span>
         ),
       },
@@ -101,12 +173,12 @@ export default function InspectionResultPage() {
         ),
       },
       {
-        id: 'inspection_date',
+        id: 'inspectionDate',
         label: t('lims.inspection_result_page.col_inspection_date'),
         render: (row) => (
           <span className={styles.il4}>
             <Calendar size={14} />
-            {row.inspection_date}
+            {row.inspectionDate}
           </span>
         ),
       },
@@ -120,6 +192,8 @@ export default function InspectionResultPage() {
       columns={columns}
       data={data}
       loading={isLoading}
+      error={error ?? undefined}
+      onRefresh={load}
       pagination={{
         page,
         pageSize,
@@ -131,7 +205,7 @@ export default function InspectionResultPage() {
           setPage(0);
         },
       }}
-      emptyMessage={t('pages.inspection_result_page.k0')}
+      emptyMessage={t('lims.inspection_result_page.empty')}
     />
   );
 }

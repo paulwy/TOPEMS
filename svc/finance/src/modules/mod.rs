@@ -38,6 +38,9 @@ pub mod settlement_v55;
 pub mod tax_v56;
 pub mod treasury_v58;
 pub mod voucher_template;
+
+// 参数类型只在 voucher_template 定义一处，这里重导出，避免两份定义各自漂移。
+pub use voucher_template::{ExportQueryParams, UsageStatsQueryParams};
 pub mod voucher_template_entries;
 
 use axum::{
@@ -98,9 +101,46 @@ fn parse_period_ym(period: &str) -> Option<(i32, i32)> {
     Some((year, month))
 }
 
+/// `GET /api/finance/accounts` 的筛选项 + 分页。每个字段都必须落到 SQL 谓词
+/// （见 `AccountFilter`），不允许「声明了却忽略」。
 #[derive(Debug, Deserialize, IntoParams)]
 pub struct AccountQueryParams {
+    #[serde(alias = "parentId")]
     parent_id: Option<Uuid>,
+    /// `account_type` 枚举列；前端历史上用 `category`/`type` 指它，一并接住。
+    #[serde(alias = "accountType", alias = "type")]
+    account_type: Option<String>,
+    /// `category` 文本列（与 `account_type` 是两列，别混）。
+    category: Option<String>,
+    level: Option<i32>,
+    status: Option<String>,
+    is_detail: Option<bool>,
+    #[serde(alias = "search")]
+    keyword: Option<String>,
+    page: Option<i64>,
+    page_size: Option<i64>,
+}
+
+impl From<AccountQueryParams> for crate::services::finance::account::AccountFilter {
+    fn from(p: AccountQueryParams) -> Self {
+        let mut filter = Self {
+            parent_id: p.parent_id,
+            account_type: p.account_type,
+            category: p.category,
+            level: p.level,
+            status: p.status,
+            is_detail: p.is_detail,
+            keyword: p.keyword,
+            page: p.page,
+            page_size: p.page_size,
+        };
+        // 空串一律按未传处理，避免 `?keyword=` 生成 ILIKE '%%' 之外的歧义
+        filter.account_type = filter.account_type.filter(|v| !v.trim().is_empty());
+        filter.category = filter.category.filter(|v| !v.trim().is_empty());
+        filter.status = filter.status.filter(|v| !v.trim().is_empty());
+        filter.keyword = filter.keyword.filter(|v| !v.trim().is_empty());
+        filter
+    }
 }
 
 #[derive(Debug, Deserialize, IntoParams, ToSchema)]
@@ -407,16 +447,19 @@ pub async fn get_account_balances(
     security(("BearerAuth" = ["finance:account:read"])),
     path = "/api/finance/accounts",
     tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/finance/accounts"), (status = 500, description = "服务内部错误")),
+    responses(
+        (status = 200, description = "科目分页列表（items/total/page/page_size/total_pages）"),
+        (status = 500, description = "服务内部错误")
+    ),
 )]
 pub async fn list_accounts(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
 
-    Query(_params): Query<AccountQueryParams>,
+    Query(params): Query<AccountQueryParams>,
     headers: HeaderMap,
-) -> ApiResponse<Vec<Account>> {
+) -> ApiResponse<topems_shared_core::response::PaginatedResponse<Account>> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return crate::shared::err_resp(TopemsError::DatabaseTransaction(
@@ -431,8 +474,27 @@ pub async fn list_accounts(
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
     let locale = Locale::from_headers(&headers).as_sql();
-    match service.list_accounts(tenant_id, locale, txn).await {
-        Ok(accounts) => ApiResponse::success(accounts, "查询成功"),
+    let filter: crate::services::finance::account::AccountFilter = params.into();
+    let total = match service.count_accounts(tenant_id, &filter, txn).await {
+        Ok(v) => v,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+    match service.list_accounts(tenant_id, &filter, locale, txn).await {
+        Ok(items) => {
+            let page = filter.page.unwrap_or(1).max(1);
+            let page_size = filter.limit();
+            let total_pages = topems_shared_core::response::total_pages_of(total, page_size);
+            ApiResponse::success(
+                topems_shared_core::response::PaginatedResponse {
+                    items,
+                    total,
+                    page,
+                    page_size,
+                    total_pages,
+                },
+                "查询成功",
+            )
+        }
         Err(e) => crate::shared::err_resp(e),
     }
 }
@@ -3157,12 +3219,6 @@ pub async fn match_template_handler(
     }
 }
 
-#[derive(Debug, Deserialize)]
-pub struct UsageStatsQueryParams {
-    pub start_date: Option<String>,
-    pub end_date: Option<String>,
-}
-
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:voucher:read"])),
@@ -3181,7 +3237,7 @@ pub async fn get_template_usage_stats_handler(
     Extension(_claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(template_id): Path<Uuid>,
-    Query(_params): Query<UsageStatsQueryParams>,
+    Query(params): Query<UsageStatsQueryParams>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -3209,11 +3265,17 @@ pub async fn get_template_usage_stats_handler(
             return crate::shared::err_resp(e);
         }
     };
+    let (range_start, range_end) = match parse_usage_period(&params) {
+        Ok(r) => r,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let generated_voucher_count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
-        "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE template_id = $1"
+        "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE template_id = $1 AND ($2::timestamptz IS NULL OR created_at >= $2::timestamptz) AND ($3::timestamptz IS NULL OR created_at < $3::timestamptz)"
     ))
     .bind(template_id)
+    .bind(range_start)
+    .bind(range_end)
     .fetch_one(&mut scope)
     .await
     {
@@ -3243,6 +3305,10 @@ pub async fn get_template_usage_stats_handler(
             "usage_count": rule_count,
             "generated_voucher_count": generated_voucher_count,
             "last_used_at": last_used_at,
+            "period": {
+                "start_date": params.start_date,
+                "end_date": params.end_date,
+            },
         }),
         "查询成功",
     )
@@ -3624,11 +3690,6 @@ pub async fn reorder_template_entries_handler(
 
 // ========== 模板导入导出 ==========
 
-#[derive(Debug, Deserialize)]
-pub struct ExportQueryParams {
-    pub format: Option<String>,
-}
-
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:voucher:read"])),
@@ -3648,7 +3709,7 @@ pub async fn export_template_handler(
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
 
     Path(template_id): Path<Uuid>,
-    Query(_params): Query<ExportQueryParams>,
+    Query(params): Query<ExportQueryParams>,
 ) -> axum::response::Response {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -3658,6 +3719,18 @@ pub async fn export_template_handler(
         .into_response();
     };
 
+    let format = params
+        .format
+        .as_deref()
+        .unwrap_or("json")
+        .trim()
+        .to_ascii_lowercase();
+    if format != "json" {
+        return ApiResponse::<serde_json::Value>::bad_request(&format!(
+            "暂仅支持 format=json，收到 format={format}；如需其它格式需先确定模板导出序列化契约"
+        ))
+        .into_response();
+    }
     let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
     {
         Ok(t) => t,
@@ -9275,6 +9348,40 @@ fn parse_expense_date(raw: &str) -> Option<DateTime<Utc>> {
         .map(|d| d.and_utc())
 }
 
+/// 解析 `usage-stats` 的 `start_date` / `end_date`：
+/// 两端均为可选，支持 `YYYY-MM-DD` 与 RFC3339；`start_date` 按当天 00:00，
+/// `end_date` 按「次日 00:00」转成开区间上界，使整天/带时分两种口径都能覆盖。
+fn parse_usage_period(
+    params: &UsageStatsQueryParams,
+) -> Result<(Option<DateTime<Utc>>, Option<DateTime<Utc>>), String> {
+    let start = match params.start_date.as_deref() {
+        None | Some("") => None,
+        Some(raw) => Some(parse_expense_date(raw).ok_or_else(|| {
+            format!("start_date 不是合法日期（支持 YYYY-MM-DD 或 RFC3339）：{raw}")
+        })?),
+    };
+    let end = match params.end_date.as_deref() {
+        None | Some("") => None,
+        Some(raw) => {
+            let parsed = parse_expense_date(raw).ok_or_else(|| {
+                format!("end_date 不是合法日期（支持 YYYY-MM-DD 或 RFC3339）：{raw}")
+            })?;
+            // 纯日期按整天算；带时分的按给定时分算，直接作为开区间上界。
+            Some(if raw.len() == 10 {
+                parsed + chrono::Duration::days(1)
+            } else {
+                parsed
+            })
+        }
+    };
+    if let (Some(s), Some(e)) = (start, end) {
+        if s >= e {
+            return Err("start_date 必须早于 end_date".to_string());
+        }
+    }
+    Ok((start, end))
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["finance:expense_approval:read"])),
@@ -11847,6 +11954,122 @@ mod expense_item_tests {
         let rows: Vec<_> = (0..101).map(|_| item(Some(1.0), Some("other"))).collect();
         let err = parse_expense_items(&rows).unwrap_err();
         assert!(err.contains("100"));
+    }
+}
+
+#[cfg(test)]
+mod usage_period_tests {
+    use super::*;
+
+    fn params(start: Option<&str>, end: Option<&str>) -> UsageStatsQueryParams {
+        UsageStatsQueryParams {
+            start_date: start.map(str::to_string),
+            end_date: end.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn absent_period_is_unbounded() {
+        let (s, e) = parse_usage_period(&params(None, None)).expect("合法");
+        assert!(s.is_none() && e.is_none());
+        let (s, e) = parse_usage_period(&params(Some(""), Some(""))).expect("空串等同缺省");
+        assert!(s.is_none() && e.is_none());
+    }
+
+    #[test]
+    fn date_only_end_covers_whole_day() {
+        let (s, e) =
+            parse_usage_period(&params(Some("2026-12-01"), Some("2026-12-31"))).expect("合法");
+        assert_eq!(
+            s,
+            NaiveDate::from_ymd_opt(2026, 12, 1).map(|d| d.and_hms_opt(0, 0, 0).unwrap().and_utc())
+        );
+        // 纯日期上界取「次日 00:00」，使 2026-12-31 23:59 的凭证仍落在区间内
+        assert_eq!(
+            e,
+            NaiveDate::from_ymd_opt(2027, 1, 1).map(|d| d.and_hms_opt(0, 0, 0).unwrap().and_utc())
+        );
+    }
+
+    #[test]
+    fn rfc3339_keeps_given_instant() {
+        let (_, e) = parse_usage_period(&params(None, Some("2026-12-31T12:00:00Z"))).expect("合法");
+        assert_eq!(e.unwrap().to_rfc3339(), "2026-12-31T12:00:00+00:00");
+    }
+
+    #[test]
+    fn invalid_date_is_rejected() {
+        let err = parse_usage_period(&params(Some("2026-13-01"), None)).unwrap_err();
+        assert!(err.contains("start_date"));
+        let err = parse_usage_period(&params(None, Some("不是日期"))).unwrap_err();
+        assert!(err.contains("end_date"));
+    }
+
+    #[test]
+    fn start_after_end_is_rejected() {
+        let err = parse_usage_period(&params(Some("2026-12-31"), Some("2026-12-01"))).unwrap_err();
+        assert!(err.contains("必须早于"));
+        // 同日不算空区间：end 是开区间上界（次日 00:00），整天有效
+        let (s, e) =
+            parse_usage_period(&params(Some("2026-12-01"), Some("2026-12-01"))).expect("同日合法");
+        assert!(s < e);
+    }
+}
+
+#[cfg(test)]
+mod account_query_tests {
+    use super::*;
+
+    fn parse(json: &str) -> AccountQueryParams {
+        serde_json::from_str(json).expect("参数可反序列化")
+    }
+
+    #[test]
+    fn camel_case_aliases_are_accepted() {
+        let p =
+            parse(r#"{"parentId":"11111111-1111-1111-1111-111111111111","accountType":"asset"}"#);
+        assert!(p.parent_id.is_some());
+        assert_eq!(p.account_type.as_deref(), Some("asset"));
+    }
+
+    #[test]
+    fn legacy_type_and_search_aliases_still_work() {
+        let p = parse(r#"{"type":"liability","search":"银行"}"#);
+        assert_eq!(p.account_type.as_deref(), Some("liability"));
+        assert_eq!(p.keyword.as_deref(), Some("银行"));
+    }
+
+    #[test]
+    fn blank_filters_are_dropped() {
+        let filter: crate::services::finance::account::AccountFilter =
+            parse(r#"{"keyword":"   ","status":"","category":"","page":2,"page_size":20}"#).into();
+        assert!(filter.keyword.is_none(), "空关键词不得变成 ILIKE '%%'");
+        assert!(filter.status.is_none());
+        assert!(filter.category.is_none());
+        assert_eq!(filter.offset(), 20, "page=2/size=20 的 offset 应为 20");
+    }
+
+    #[test]
+    fn default_page_size_keeps_full_chart_of_accounts() {
+        let filter: crate::services::finance::account::AccountFilter = parse("{}").into();
+        assert_eq!(filter.offset(), 0);
+        assert_eq!(
+            filter.limit(),
+            crate::services::finance::account::ACCOUNT_PAGE_SIZE_DEFAULT
+        );
+    }
+
+    #[test]
+    fn page_size_is_clamped() {
+        let too_big: crate::services::finance::account::AccountFilter =
+            parse(r#"{"page_size":99999}"#).into();
+        assert_eq!(
+            too_big.limit(),
+            crate::services::finance::account::ACCOUNT_PAGE_SIZE_MAX
+        );
+        let zero: crate::services::finance::account::AccountFilter =
+            parse(r#"{"page_size":0}"#).into();
+        assert_eq!(zero.limit(), 1, "0 应被夹到 1，不能 LIMIT 0 返回空页");
     }
 }
 

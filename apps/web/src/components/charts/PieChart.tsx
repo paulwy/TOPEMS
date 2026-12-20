@@ -75,7 +75,7 @@ export const PieChartComponent: React.FC<PieChartProps> = ({ data, title }) => {
             contentStyle={{
               backgroundColor: chartTheme.tooltipBg,
               border: `1px solid ${chartTheme.borderColor}`,
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               padding: 12,
             }}
           />

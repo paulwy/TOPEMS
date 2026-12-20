@@ -876,6 +876,7 @@
   "bi.bi_index_page.empty": "暂无数据",
   "bi.data_analysis_page.avg_order_value": "客单价",
   "bi.bi_analytics_page.no_source": "数据源未接入",
+  "bi.bi_analytics_page.not_connected_hint": "BI 分析数据源尚未接入，暂不展示统计指标；待对应领域数据接入后自动恢复。",
   "bi.drilldown_page.k0": "下钻路径",
   "bi.drilldown_page.k1": "按路径定义的层级逐层下钻或上卷，执行结果可在对话框内查看",
   "bi.drilldown_page.k2": "刷新",

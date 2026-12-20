@@ -1611,7 +1611,7 @@ pub async fn get_tenant_users(
         match (params.search, params.role, params.status) {
         (Some(s), Some(r), Some(st)) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 AND status = $4 ORDER BY created_at DESC LIMIT $5 OFFSET $6"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 AND status = $4 ORDER BY created_at DESC LIMIT $5 OFFSET $6"
             )
             .bind(tenant_id)
             .bind(format!("%{}%", s))
@@ -1624,7 +1624,7 @@ pub async fn get_tenant_users(
         }
         (Some(s), Some(r), None) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND role = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
             )
             .bind(tenant_id)
             .bind(format!("%{}%", s))
@@ -1636,7 +1636,7 @@ pub async fn get_tenant_users(
         }
         (Some(s), None, Some(st)) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
             )
             .bind(tenant_id)
             .bind(format!("%{}%", s))
@@ -1648,7 +1648,7 @@ pub async fn get_tenant_users(
         }
         (None, Some(r), Some(st)) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND role = $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND role = $2 AND status = $3 ORDER BY created_at DESC LIMIT $4 OFFSET $5"
             )
             .bind(tenant_id)
             .bind(r)
@@ -1660,7 +1660,7 @@ pub async fn get_tenant_users(
         }
         (Some(s), None, None) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND email ILIKE $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
             )
             .bind(tenant_id)
             .bind(format!("%{}%", s))
@@ -1671,7 +1671,7 @@ pub async fn get_tenant_users(
         }
         (None, Some(r), None) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND role = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND role = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
             )
             .bind(tenant_id)
             .bind(r)
@@ -1682,7 +1682,7 @@ pub async fn get_tenant_users(
         }
         (None, None, Some(st)) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND status = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4"
             )
             .bind(tenant_id)
             .bind(st)
@@ -1693,7 +1693,7 @@ pub async fn get_tenant_users(
         }
         (None, None, None) => {
             sqlx::query_as(
-                "SELECT id, tenant_id, user_id, created_at, last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) ORDER BY created_at DESC LIMIT $2 OFFSET $3"
+                "SELECT id, tenant_id, user_id, COALESCE(email, '') AS email, COALESCE(role, 'member') AS role, COALESCE(status, 'active') AS status, created_at::timestamptz AS created_at, last_login::timestamptz AS last_login  FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) ORDER BY created_at DESC LIMIT $2 OFFSET $3"
             )
             .bind(tenant_id)
             .bind(page_size)
@@ -1715,7 +1715,7 @@ pub async fn get_tenant_users(
     };
 
     let total_result: Result<i64, sqlx::Error> = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
+        "SELECT COUNT(*)::int FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -2026,7 +2026,7 @@ pub async fn get_tenant_stats(
         }
     };
     let total_users: i32 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
+        "SELECT COUNT(*)::int FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
     )
     .bind(id)
     .fetch_one(&mut scope)
@@ -2042,7 +2042,7 @@ pub async fn get_tenant_stats(
         }
     };
     let active_users: i32 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND status = 'active'",
+        "SELECT COUNT(*)::int FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1) AND status = 'active'",
     )
     .bind(id)
     .fetch_one(&mut scope)
@@ -2059,7 +2059,7 @@ pub async fn get_tenant_stats(
     };
     let storage_used_gb: f64 = match sqlx::query_scalar(
         r#"
-        SELECT COALESCE(SUM(storage_used_mb), 0) / 1024.0 
+        SELECT (COALESCE(SUM(storage_used_mb), 0) / 1024.0)::float8 
         FROM public.core_tenant_usage 
         WHERE ($1::uuid IS NULL OR tenant_id = $1) AND period_end >= CURRENT_DATE
         "#,
@@ -2079,7 +2079,7 @@ pub async fn get_tenant_stats(
     };
     let api_requests_today: i64 = match sqlx::query_scalar(
         r#"
-        SELECT COALESCE(SUM(api_calls_count), 0) 
+        SELECT COALESCE(SUM(api_calls_count), 0)::bigint 
         FROM public.core_tenant_usage 
         WHERE ($1::uuid IS NULL OR tenant_id = $1) AND period_start <= CURRENT_DATE AND period_end >= CURRENT_DATE
         "#,
@@ -2152,7 +2152,7 @@ pub async fn get_usage_metrics(
         }
     };
     let users_count: i32 = match sqlx::query_scalar(
-        "SELECT COUNT(*) FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
+        "SELECT COUNT(*)::int FROM public.core_tenant_users WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR tenant_id = $1)",
     )
     .bind(id)
     .fetch_one(&mut scope)
@@ -2169,7 +2169,7 @@ pub async fn get_usage_metrics(
     };
     let storage_used_gb: f64 = match sqlx::query_scalar(
         r#"
-        SELECT COALESCE(SUM(storage_used_mb), 0) / 1024.0 
+        SELECT (COALESCE(SUM(storage_used_mb), 0) / 1024.0)::float8 
         FROM public.core_tenant_usage 
         WHERE ($1::uuid IS NULL OR tenant_id = $1) AND period_end >= CURRENT_DATE
         "#,
@@ -2189,7 +2189,7 @@ pub async fn get_usage_metrics(
     };
     let api_requests_today: i64 = match sqlx::query_scalar(
         r#"
-        SELECT COALESCE(SUM(api_calls_count), 0) 
+        SELECT COALESCE(SUM(api_calls_count), 0)::bigint 
         FROM public.core_tenant_usage 
         WHERE ($1::uuid IS NULL OR tenant_id = $1) AND period_start <= CURRENT_DATE AND period_end >= CURRENT_DATE
         "#,
@@ -5231,13 +5231,20 @@ pub async fn get_tenant_analytics_overview(
         "SELECT COALESCE(users_count,0) AS users, COALESCE(storage_used_mb,0) AS storage_mb, COALESCE(api_calls_count,0) AS api_calls FROM public.core_tenant_usage WHERE tenant_id = $1 ORDER BY period_start DESC LIMIT 1",
     )
     .bind(tenant_id)
-    .fetch_one(&mut scope)
+    // 没有任何用量行的租户是常态（新租户/未开计费），不是内部错误：
+    // 原来用 fetch_one，RowNotFound 被当成 500 返回。
+    .fetch_optional(&mut scope)
     .await
     {
-        Ok(r) => serde_json::json!({
+        Ok(Some(r)) => serde_json::json!({
             "users": r.get::<i32, _>("users"),
             "storage_mb": r.get::<i64, _>("storage_mb"),
             "api_calls": r.get::<i64, _>("api_calls"),
+        }),
+        Ok(None) => serde_json::json!({
+            "users": 0,
+            "storage_mb": 0,
+            "api_calls": 0,
         }),
         Err(e) => {
             tracing::error!(error = %e, "租户分析用量读取失败");
@@ -5248,7 +5255,7 @@ pub async fn get_tenant_analytics_overview(
         }
     };
     let members: i64 = match sqlx::query(
-        "SELECT COUNT(*) FROM public.core_tenant_users WHERE tenant_id = $1 AND deleted_at IS NULL",
+        "SELECT COUNT(*)::int FROM public.core_tenant_users WHERE tenant_id = $1 AND deleted_at IS NULL",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -5679,7 +5686,7 @@ pub async fn get_tenant_real_time(
         }
     };
     let active: i64 = match sqlx::query(
-        "SELECT COUNT(*) FROM public.core_tenant_users WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'active'",
+        "SELECT COUNT(*)::int FROM public.core_tenant_users WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'active'",
     )
     .bind(tenant_id)
     .fetch_one(&mut scope)
@@ -5852,7 +5859,7 @@ pub async fn collect_tenant_usage(
     let result = sqlx::query(
         r#"INSERT INTO public.core_tenant_usage (id, tenant_id, users_count, storage_used_mb, api_calls_count, period_start, period_end, base_cost)
         SELECT gen_random_uuid(), t.id,
-               (SELECT COUNT(*) FROM public.core_tenant_users u WHERE u.tenant_id = t.id AND u.deleted_at IS NULL),
+               (SELECT COUNT(*)::int FROM public.core_tenant_users u WHERE u.tenant_id = t.id AND u.deleted_at IS NULL),
                (SELECT COALESCE(SUM(f.size)::bigint / 1048576, 0) FROM public.core_files f WHERE f.tenant_id = t.id AND f.deleted_at IS NULL),
                (SELECT COUNT(*) FROM public.audit_logs a JOIN public.core_tenant_users u ON a.user_id = u.user_id AND u.tenant_id = t.id
                 WHERE a.created_at >= date_trunc('month', now())),

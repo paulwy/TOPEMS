@@ -288,7 +288,7 @@ const LimsSampleDetailPage: React.FC = () => {
               key={task.id}
               sx={{
                 cursor: 'pointer',
-                '&:hover': { bgcolor: 'grey.50' },
+                '&:hover': { bgcolor: 'var(--surface-2)' },
               }}
               onClick={() => navigate(`${LIMS_PATHS.taskDetail}?id=${task.id}`)}
             >
@@ -434,8 +434,8 @@ const LimsSampleDetailPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2,
-                bgcolor: 'grey.50',
-                borderRadius: 3,
+                bgcolor: 'var(--surface-2)',
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Typography
@@ -459,7 +459,7 @@ const LimsSampleDetailPage: React.FC = () => {
                 textAlign: 'center',
                 p: 2,
                 bgcolor: 'success.50',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Typography
@@ -483,7 +483,7 @@ const LimsSampleDetailPage: React.FC = () => {
                 textAlign: 'center',
                 p: 2,
                 bgcolor: 'error.50',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Typography
@@ -507,7 +507,7 @@ const LimsSampleDetailPage: React.FC = () => {
                 textAlign: 'center',
                 p: 2,
                 bgcolor: 'warning.50',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             >
               <Typography

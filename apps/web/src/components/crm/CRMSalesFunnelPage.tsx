@@ -263,7 +263,7 @@ const CRMSalesFunnelPage: React.FC = () => {
                   <LinearProgress
                     variant='determinate'
                     value={progressValue}
-                    sx={{ height: 6, borderRadius: 3 }}
+                    sx={{ height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
                   />
                 </CardContent>
               </Card>

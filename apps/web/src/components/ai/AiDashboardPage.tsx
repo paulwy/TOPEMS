@@ -82,7 +82,7 @@ const QuickAction: React.FC<QuickActionProps> = ({ label, icon, color, onClick, 
     <Box
       sx={{
         p: 3,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         border: 1,
         borderColor: 'divider',
         cursor: 'pointer',
@@ -100,7 +100,7 @@ const QuickAction: React.FC<QuickActionProps> = ({ label, icon, color, onClick, 
         sx={{
           width: 56,
           height: 56,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           bgcolor: alpha(colorMap[color as keyof typeof colorMap], 0.14),
           color:
             theme.palette.mode === 'dark'
@@ -158,7 +158,7 @@ const RecentItem: React.FC<RecentItemProps> = ({ title, description, status, typ
         alignItems: 'center',
         gap: 2,
         p: 2,
-        borderRadius: 1.5,
+        borderRadius: 'var(--radius-md, 8px)',
         border: 1,
         borderColor: 'divider',
         cursor: 'pointer',
@@ -174,7 +174,7 @@ const RecentItem: React.FC<RecentItemProps> = ({ title, description, status, typ
         sx={{
           width: 36,
           height: 36,
-          borderRadius: 1,
+          borderRadius: 'var(--radius-sm, 4px)',
           bgcolor: 'primary.50',
           display: 'flex',
           alignItems: 'center',
@@ -220,7 +220,7 @@ const FeatureCard: React.FC<FeatureCardProps> = ({
     <Paper
       sx={{
         p: 4,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         border: 1,
         borderColor: 'divider',
         background: `linear-gradient(135deg, ${color}15 0%, ${color}05 100%)`,
@@ -231,7 +231,7 @@ const FeatureCard: React.FC<FeatureCardProps> = ({
           sx={{
             width: 56,
             height: 56,
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             bgcolor: `${color}20`,
             display: 'flex',
             alignItems: 'center',
@@ -538,17 +538,26 @@ export const AiDashboardPage: React.FC = () => {
     [navigate, theme.palette, t]
   );
 
-  const handleRefresh = useCallback(() => {
+  // 刷新按钮要真的重新拉三个查询：此前是 setTimeout + 成功提示，属于假刷新。
+  const handleRefresh = useCallback(async () => {
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await Promise.all([statsQuery.refetch(), recentConvQuery.refetch()]);
       addNotification({
         title: t('ai.dashboard.message.refresh_success_title'),
         message: t('ai.dashboard.message.refresh_success_body'),
         type: 'success',
       });
-    }, 500);
-  }, [addNotification, t]);
+    } catch (err) {
+      addNotification({
+        title: t('ai.dashboard.message.refresh_failed_title'),
+        message: (err as Error)?.message || t('ai.dashboard.message.refresh_failed_body'),
+        type: 'error',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [addNotification, recentConvQuery, statsQuery, t]);
 
   const handleRecommendationSelect = useCallback(
     (recommendation: AIRecommendation) => {
@@ -599,7 +608,7 @@ export const AiDashboardPage: React.FC = () => {
           sx={{
             p: 4,
             mb: 4,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.secondary.main} 100%)`,
             color: 'common.white',
           }}
@@ -623,7 +632,7 @@ export const AiDashboardPage: React.FC = () => {
               sx={{
                 bgcolor: 'background.paper',
                 color: 'primary.main',
-                '&:hover': { bgcolor: 'grey.100' },
+                '&:hover': { bgcolor: 'var(--surface-2)' },
               }}
               onClick={() => navigate(AI_PATHS.chat)}
             >
@@ -692,7 +701,7 @@ export const AiDashboardPage: React.FC = () => {
           >
             {t('ai.dashboard.section.usage_trend')}
           </Typography>
-          <Paper sx={{ p: 4, borderRadius: 2 }}>
+          <Paper sx={{ p: 4, borderRadius: 'var(--radius-md, 8px)' }}>
             <Box
               sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}
             >

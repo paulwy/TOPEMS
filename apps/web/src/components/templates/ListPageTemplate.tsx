@@ -1895,23 +1895,38 @@ export function ListPageTemplate<
                   const hiddenActions = isMobile ? actions.slice(2) : [];
                   return (
                     <>
-                      {visibleActions.map((action, index) => (
-                        <Button
-                          key={index}
-                          variant={action.variant || 'contained'}
-                          size='small'
-                          data-testid={action.testId}
-                          startIcon={!isMobile ? action.icon : undefined}
-                          onClick={action.onClick}
-                          sx={{ whiteSpace: 'nowrap' }}
-                        >
-                          {!isMobile
-                            ? action.label
-                            : action.label && action.label.length > 4
-                              ? action.label.slice(0, 4)
-                              : action.label}
-                        </Button>
-                      ))}
+                      {visibleActions.map((action, index) => {
+                        const isTruncated =
+                          isMobile && Boolean(action.label) && action.label.length > 4;
+                        const button = (
+                          <Button
+                            key={index}
+                            variant={action.variant || 'contained'}
+                            size='small'
+                            data-testid={action.testId}
+                            startIcon={!isMobile ? action.icon : undefined}
+                            onClick={action.onClick}
+                            aria-label={action.label}
+                            sx={{ whiteSpace: 'nowrap' }}
+                          >
+                            {!isMobile
+                              ? action.label
+                              : isTruncated
+                                ? action.label.slice(0, 4)
+                                : action.label}
+                          </Button>
+                        );
+                        return isTruncated ? (
+                          <Tooltip
+                            key={index}
+                            title={action.label}
+                          >
+                            {button}
+                          </Tooltip>
+                        ) : (
+                          button
+                        );
+                      })}
                       {hiddenActions.length > 0 && (
                         <>
                           <Tooltip title={i18n.t('templates.list_page_template.k35')}>
@@ -2021,7 +2036,7 @@ export function ListPageTemplate<
                   p: 2,
                   border: 1,
                   borderColor: 'divider',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 0.5,
@@ -2084,7 +2099,14 @@ export function ListPageTemplate<
       {/* 视图切换工具栏（仅当有多种视图模式时显示） */}
       {effectiveViewModes.length > 1 && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-          <Box sx={{ display: 'inline-flex', bgcolor: 'action.hover', borderRadius: 2, p: 0.5 }}>
+          <Box
+            sx={{
+              display: 'inline-flex',
+              bgcolor: 'action.hover',
+              borderRadius: 'var(--radius-md, 8px)',
+              p: 0.5,
+            }}
+          >
             {effectiveViewModes.map((mode) => (
               <Tooltip
                 key={mode}
@@ -2103,7 +2125,7 @@ export function ListPageTemplate<
                       : i18n.t('templates.list_page_template.k39')
                   }
                   sx={{
-                    borderRadius: 1.5,
+                    borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: effectiveViewMode === mode ? 'background.paper' : 'transparent',
                     boxShadow: effectiveViewMode === mode ? 1 : 'none',
                     color: effectiveViewMode === mode ? 'primary.main' : 'text.secondary',
@@ -2125,7 +2147,7 @@ export function ListPageTemplate<
 
       {/* 数据展示：移动端使用卡片视图，桌面端根据 viewMode 切换 */}
       {shouldUseMobileCard ? (
-        <Paper sx={{ borderRadius: 3, overflow: 'hidden' }}>
+        <Paper sx={{ borderRadius: 'var(--radius-lg, 12px)', overflow: 'hidden' }}>
           {renderMobileCardView()}
           {renderPagination()}
         </Paper>
@@ -2192,7 +2214,7 @@ export function ListPageTemplate<
               {data.map((row, index) => (
                 <Paper
                   key={getRowId?.(row) ?? index}
-                  sx={{ borderRadius: 3, p: 2 }}
+                  sx={{ borderRadius: 'var(--radius-lg, 12px)', p: 2 }}
                 >
                   {renderCardItem(row, index)}
                 </Paper>
@@ -2206,7 +2228,7 @@ export function ListPageTemplate<
         <TableContainer
           component={Paper}
           // 窄视口下显式允许横向滚动，避免列被容器裁掉（A-16）
-          sx={{ borderRadius: 3, overflowX: 'auto' }}
+          sx={{ borderRadius: 'var(--radius-lg, 12px)', overflowX: 'auto' }}
         >
           <Table>
             {renderTableHead()}
@@ -2263,7 +2285,7 @@ export function ListPageTemplate<
       <Dialog
         open={confirmDialogOpen}
         onClose={handleCancelConfirm}
-        sx={{ '& .MuiDialog-paper': { borderRadius: 2, minWidth: 400 } }}
+        sx={{ '& .MuiDialog-paper': { borderRadius: 'var(--radius-md, 8px)', minWidth: 400 } }}
       >
         <DialogTitle sx={{ fontWeight: 600 }}>
           {i18n.t('templates.listPage.k5')}
@@ -2297,7 +2319,7 @@ export function ListPageTemplate<
       {/* 批量操作进度显示 */}
       <Dialog
         open={batchOperationState.isProcessing}
-        sx={{ '& .MuiDialog-paper': { borderRadius: 2, minWidth: 400 } }}
+        sx={{ '& .MuiDialog-paper': { borderRadius: 'var(--radius-md, 8px)', minWidth: 400 } }}
       >
         <DialogTitle sx={{ fontWeight: 600 }}>
           {batchOperationState.isCancelled
@@ -2323,7 +2345,7 @@ export function ListPageTemplate<
           <LinearProgress
             variant='determinate'
             value={(batchOperationState.processed / batchOperationState.total) * 100}
-            sx={{ height: 8, borderRadius: 4 }}
+            sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
           />
         </DialogContent>
         <DialogActions sx={{ gap: 2 }}>

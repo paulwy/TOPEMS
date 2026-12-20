@@ -315,19 +315,19 @@ export interface ShipItemRequest {
 
 export interface StockTake {
   id: string;
-  warehouse_id: string;
+  warehouse_id?: string;
   warehouse_name?: string;
   location_id?: string;
   location_code?: string;
   location_name?: string;
   stock_take_number: string;
-  stock_take_type: string;
+  stock_take_type?: string;
   status: string;
   planned_date?: string;
   actual_date?: string;
-  totalitems?: number;
-  counteditems?: number;
-  discrepancyitems?: number;
+  total_items?: number;
+  counted_items?: number;
+  discrepancy_items?: number;
   total_quantity?: number;
   counted_quantity?: number;
   discrepancy_quantity?: number;
@@ -359,7 +359,7 @@ export interface StockTakeItem {
   unit: string;
   unit_price?: number;
   discrepancy_value?: number;
-  quality_status: StockTakeItemQualityStatus;
+  quality_status?: StockTakeItemQualityStatus;
   status: 'pending' | 'completed';
   counter?: string;
   counting_time?: string;
@@ -369,10 +369,10 @@ export interface StockTakeItem {
   discrepancy_notes?: string;
   adjustment_required?: boolean;
   adjustment_quantity?: number;
-  adjustment_status: 'pending' | 'completed';
+  adjustment_status?: 'pending' | 'completed';
   remarks?: string;
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface CreateStockTakeRequest {
@@ -383,7 +383,7 @@ export interface CreateStockTakeRequest {
 }
 
 export interface CreateStockTakeItemRequest {
-  inventoryitem_id: string;
+  inventory_item_id: string;
   expected_quantity: number;
   actual_quantity?: number;
   quality_status?: StockTakeItemQualityStatus;
@@ -491,26 +491,26 @@ export interface UpdateInventoryAlertRuleRequest {
   description?: string;
 }
 
+/** GET /wms/inventory-alerts/records 行结构（键名与后端 inventory_alert.rs 映射一致） */
 export interface InventoryAlertRecord {
   id: string;
-  rule_id: string;
-  rule_name?: string;
+  inventory_id?: string | null;
+  /** 物料编码（后端字段名 material_code，不是 sku） */
+  material_code: string;
+  material_name: string;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  location_id?: string | null;
+  location_code?: string | null;
   alert_type: string;
-  alertlevel: string;
-  warehouse_id?: string;
-  warehouse_name?: string;
-  sku?: string;
-  material_name?: string;
-  location_id?: string;
-  location_code?: string;
-  current_quantity?: number;
-  threshold_quantity?: number;
-  expiry_date?: string;
-  alert_message: string;
+  current_quantity?: number | null;
+  /** 阈值（后端字段名 threshold_value，不是 threshold_quantity） */
+  threshold_value?: number | null;
+  deviation_quantity?: number | null;
+  /** 严重级别（后端字段名 severity，不是 alertlevel） */
+  severity: string;
   status: string;
-  confirmed_by?: string;
-  confirmed_at?: string;
-  confirmation_notes?: string;
+  remarks?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -920,18 +920,29 @@ export interface AuditLogPaginationParams extends PaginationParams {
   end_date?: string;
 }
 
+/** GET /wms/inventory/statistics 响应（键名与后端 `get_inventory_statistics` 一一对应） */
 export interface InventoryStatistics {
-  total_quantity: number;
-  total_value: number;
-  totalitems: number;
+  /** 库存行数 */
+  total_items: number;
+  /** 物料去重数量 */
   total_sku_count: number;
   warehouse_count: number;
   location_count: number;
-  low_stockitems: number;
-  out_of_stockitems: number;
-  over_stockitems?: number;
-  average_turnover_days?: number;
-  turnover_rate?: number;
+  total_quantity: number;
+  total_available: number;
+  total_reserved: number;
+  total_value: number;
+  /** 0 < quantity <= min_quantity，不含缺货 */
+  low_stock_count: number;
+  /** quantity <= 0 */
+  out_of_stock_count: number;
+  /** quantity > max_quantity */
+  over_stock_count: number;
+  /** 近 12 个月出库量 / 期间平均库存量，年化次数 */
+  turnover_rate: number;
+  /** 365 / turnover_rate，无可算数据时为 0 */
+  average_turnover_days: number;
+  warehouse_id?: string | null;
 }
 
 export interface ABCAnalysisItem {

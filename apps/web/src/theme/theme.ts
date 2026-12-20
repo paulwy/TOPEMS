@@ -1086,11 +1086,11 @@ export const createCustomTheme = (): Theme => {
             },
             track: {
               height: 4,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-full, 9999px)',
             },
             rail: {
               height: 4,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               opacity: 0.3,
             },
           },

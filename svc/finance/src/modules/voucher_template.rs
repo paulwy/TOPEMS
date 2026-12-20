@@ -1,7 +1,6 @@
 use axum::{
-    extract::{Extension, Json, Multipart, Path, Query, State},
+    extract::{Extension, Json, Multipart, Path, State},
     http::HeaderMap,
-    response::IntoResponse,
 };
 use rust_decimal::Decimal;
 use serde::Deserialize;
@@ -38,6 +37,21 @@ pub struct ToggleTemplateRequest {
     pub isactive: bool,
 }
 
+/// `/voucher-templates/{id}/usage-stats` 的区间参数：两端可选，
+/// 支持 `YYYY-MM-DD`（按整天）与 RFC3339（按给定时刻）。
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct UsageStatsQueryParams {
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+}
+
+/// `/voucher-templates/{id}/export` 的格式参数：当前仅支持 `json`，
+/// 其它值由 handler 显式 400，不静默按 json 导出。
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct ExportQueryParams {
+    pub format: Option<String>,
+}
+
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct MatchTemplateRequest {
     pub source_module: Option<String>,
@@ -45,17 +59,6 @@ pub struct MatchTemplateRequest {
     pub company_id: Option<String>,
     pub amount: Option<f64>,
     pub extra_data: Option<serde_json::Value>,
-}
-
-#[derive(Debug, Deserialize, IntoParams)]
-pub struct UsageStatsQueryParams {
-    pub start_date: Option<String>,
-    pub end_date: Option<String>,
-}
-
-#[derive(Debug, Deserialize, IntoParams)]
-pub struct ExportQueryParams {
-    pub format: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -203,87 +206,6 @@ pub async fn match_template(
             "未找到匹配的规则",
         ),
     }
-}
-
-pub async fn get_usage_stats(
-    State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
-    Path(template_id): Path<Uuid>,
-    Query(_params): Query<UsageStatsQueryParams>,
-) -> ApiResponse<serde_json::Value> {
-    let mut txn_guard = txn_arc.lock().await;
-    let Some(txn) = txn_guard.as_mut() else {
-        return ApiResponse::server_error("数据库事务上下文缺失");
-    };
-
-    let mut scope = match state.db.scope_with(txn).await {
-        Ok(s) => s,
-        Err(e) => return crate::shared::err_resp(e),
-    };
-    let rule_count: i64 = match sqlx::query_scalar(
-        only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_voucher_generation_rules WHERE mapping_config::jsonb->>'template_id' = $1"),
-    )
-    .bind(template_id.to_string())
-    .fetch_one(&mut scope)
-    .await
-        {
-            Ok(v) => v,
-            Err(e) => {
-                tracing::error!("获取模板使用统计失败: {}", e);
-                return ApiResponse::server_error("获取模板使用统计失败");
-            }
-        };
-    if let Err(e) = scope.commit().await {
-        tracing::error!("get_usage_stats 提交事务失败: {}", e);
-        return ApiResponse::server_error("提交事务失败");
-    }
-    ApiResponse::success(
-        serde_json::json!({
-            "template_id": template_id,
-            "usage_count": rule_count,
-            "generated_voucher_count": 0,
-            "last_used_at": null,
-        }),
-        "查询成功",
-    )
-}
-
-pub async fn export_template(
-    State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
-
-    Path(template_id): Path<Uuid>,
-    Query(_params): Query<ExportQueryParams>,
-) -> axum::response::Response {
-    let mut guard = txn_arc.lock().await;
-    let Some(txn) = guard.as_mut() else {
-        return crate::shared::err_resp::<serde_json::Value, _>(TopemsError::DatabaseTransaction(
-            "请求事务缺失".to_string(),
-        ))
-        .into_response();
-    };
-
-    let tenant_id = get_tenant_id_from_claims(&claims);
-    let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
-    let template = match service
-        .get_voucher_template(tenant_id, template_id, txn)
-        .await
-    {
-        Ok(t) => t,
-        Err(e) => return crate::shared::err_resp::<serde_json::Value, _>(e).into_response(),
-    };
-    let json = serde_json::to_value(template).unwrap_or(serde_json::json!({}));
-    let filename = format!("template-{}.json", template_id);
-    (
-        [(
-            axum::http::header::CONTENT_DISPOSITION,
-            format!("attachment; filename=\"{}\"", filename),
-        )],
-        Json(json),
-    )
-        .into_response()
 }
 
 pub async fn import_template(

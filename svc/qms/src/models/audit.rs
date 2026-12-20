@@ -11,6 +11,17 @@ pub struct AuditPlanQuery {
     pub page_size: Option<i64>,
     pub status: Option<String>,
     pub audit_type: Option<String>,
+    /// 关键字检索：计划编号 / 标题 / 审核范围
+    pub search: Option<String>,
+}
+
+/// 审核计划分页响应：与 qms 其他列表（8D / 检验 / 纠正措施）同形
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ListAuditPlansResponse {
+    pub plans: Vec<AuditPlan>,
+    pub total: i64,
+    pub page: i64,
+    pub page_size: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -97,6 +108,17 @@ pub struct CreateAuditPlanRequest {
     pub created_by: Option<String>,
 }
 
+/// 编辑审核计划（仅 draft 可改）。未传的字段保持原值。
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct UpdateAuditPlanRequest {
+    pub title: Option<String>,
+    pub audit_type: Option<String>,
+    pub scope: Option<String>,
+    pub standard_id: Option<String>,
+    pub scheduled_start: Option<String>,
+    pub scheduled_end: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct CreateAuditTaskRequest {
     pub title: String,
@@ -137,6 +159,7 @@ mod tests {
             page_size: Some(10),
             status: None,
             audit_type: None,
+            search: Some("内审".to_string()),
         });
     }
 

@@ -117,4 +117,3 @@ bash scripts/migration/apply-forward.sh --db topems_prod --prod \
 ## 应用口径（已完成）
 
 生产应用经单独指令与窗口票据执行（DROP 属高危写），带 `--allow-destructive=20261211224628`（`destructive-gate: allow` 已写在 SQL 里）。应用后迁移文件内容与账本 checksum 绑定，任何改动（哪怕只加注释）都会让 sqlx 报 `previously applied but has been modified`，因此本 PR 不再回改 SQL，只在 manifest 证据、回滚脚本、下游资产与本文档上收口。
->>>>>>> 3a374c0f8c (fix(db): iam 遗留角色归档收口（manifest 证据/回滚默认值/门禁与状态资产同步）)

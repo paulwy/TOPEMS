@@ -182,7 +182,7 @@ const PhotoCapture: React.FC<PhotoCaptureProps> = ({
                   px: 16,
                   py: 8,
                   bgcolor: 'grey.700',
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                   color: 'common.white',
                   '&:hover': { bgcolor: 'text.secondary' },
                 }}

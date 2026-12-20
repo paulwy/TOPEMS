@@ -42,15 +42,32 @@ ROOT = Path(__file__).resolve().parents[2]
 
 WRITE_RE = re.compile(r"\b(INSERT\s+INTO|UPDATE\s+[\w.\"]+|DELETE\s+FROM)\b", re.I)
 TXN_MARKERS = ("txn_arc", "RlsTxnCell", "Transaction<'static, Postgres>")
+# 判据口径（2026-12-14 修订之二）
+# --------------------------------
+# 上一版只认 `ApiResponse::error(4xx)` / `server_error` / `from(TopemsError)` /
+# `StatusCode::*`，把 `ApiResponse::bad_request / not_found / conflict / forbidden /
+# unauthorized / unprocessable / not_implemented / unavailable / bad_gateway` 以及
+# `api_error(4xx, …)` 全漏掉了——而这些便捷构造器才是仓内写端点的常用写法，
+# 于是「写入后返回 4xx」的主路径长期不在判据里（实测补上后新增 181 处候选）。
 NON_2XX_RE = re.compile(
     r"ApiResponse::error\(\s*[45]\d\d"
-    r"|ApiResponse::server_error"
+    r"|ApiResponse::(?:server_error|bad_request|not_found|unauthorized|forbidden|"
+    r"conflict|unprocessable|not_implemented|unavailable|bad_gateway)\b"
     r"|ApiResponse::from\(\s*TopemsError"
+    r"|api_error\(\s*[45]\d\d"
     r"|StatusCode::(?:BAD_REQUEST|UNAUTHORIZED|FORBIDDEN|NOT_FOUND|CONFLICT|"
     r"UNPROCESSABLE_ENTITY|TOO_MANY_REQUESTS|INTERNAL_SERVER_ERROR|BAD_GATEWAY|"
     r"SERVICE_UNAVAILABLE|GATEWAY_TIMEOUT)"
 )
 ROLLBACK_RE = re.compile(r"(\.rollback\(\)|guard\.take\(\))")
+# 「写入未命中行」守卫：命中这些形状说明写入没有产生数据，后续 404/409 不构成丢数据。
+NO_WRITE_GUARD_RE = re.compile(
+    r"rows_affected\(\)\s*(?:==|>|<=|<)\s*[01]\b"
+    r"|(?:Ok\()?None\)?\s*=>"
+    r"|\.is_none\(\)"
+    # `let Some(x) = row else { … }`（let-else 守卫）；`if let Some(t) = …` 是普通条件，不算
+    r"|(?<!if )let\s+Some\([^)]*\)\s*="
+)
 FN_RE = re.compile(r"^\s*(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)\s*[<(]")
 ALLOWLIST = ROOT / "scripts" / "ci" / "txn-write-non2xx-allowlist.json"
 
@@ -208,6 +225,12 @@ def scan_text(rel: str, text: str, allow: set[tuple[str, str]]) -> list[str]:
         between = after[: hit.start()]
         if ROLLBACK_RE.search(between):
             continue
+        # 「未命中行」守卫：写入本身没落到任何行，报 404/409 不涉及丢数据。
+        #   - rows_affected() == 0 / < 1：UPDATE/DELETE 未命中
+        #   - rows_affected() > 0：404 落在 >0 的 else 分支里（先 commit 再判命中）
+        #   - Ok(None) / None => / let Some(..) else：fetch_optional 未命中
+        if NO_WRITE_GUARD_RE.search(between):
+            continue
         if (rel, name) in allow:
             continue
         line_no = start + body[: write.start()].count("\n")
@@ -274,7 +297,88 @@ async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
         True,
     ),
     (
-        "⑤ 真 SQL 写入后先 rollback 再 404 → 不判红",
+        "⑤ 便捷构造器 ApiResponse::bad_request（此前未纳入判据）→ 判红",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    sqlx::query("UPDATE rs.project_phases SET progress = $2 WHERE id = $1")
+        .execute(&mut scope).await?;
+    return ApiResponse::bad_request("参数不合法");
+}
+''',
+        True,
+    ),
+    (
+        "⑥ 便捷构造器 ApiResponse::conflict 后无 rollback → 判红",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    sqlx::query("DELETE FROM public.core_tenant_users WHERE user_id = $1")
+        .execute(&mut scope).await?;
+    ApiResponse::conflict("并发冲突")
+}
+''',
+        True,
+    ),
+    (
+        "⑦ rows_affected()==0 → 409 是「没写进去」，不判红",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    let r = sqlx::query("UPDATE qms.qa_eightd_reports SET title = $2 WHERE id = $1")
+        .execute(&mut scope).await?;
+    match r {
+        r if r.rows_affected() == 0 => ApiResponse::conflict("状态已变化"),
+        _ => ApiResponse::success(()),
+    }
+}
+''',
+        False,
+    ),
+    (
+        "⑧ UPDATE ... RETURNING 的 Ok(None) → 404 是「没命中」，不判红",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    match sqlx::query("UPDATE mobile.oa_meetings SET title = $1 WHERE id = $2 RETURNING *")
+        .fetch_optional(&mut scope).await
+    {
+        Ok(Some(_)) => ApiResponse::success(()),
+        Ok(None) => ApiResponse::not_found("会议不存在"),
+    }
+}
+''',
+        False,
+    ),
+    (
+        "⑨ let Some(row) = … else 守卫 → 404 不判红；if let Some 是普通条件，仍按 400 判红",
+        '''
+async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    let row = sqlx::query("UPDATE mdm.x SET status = 'approved' WHERE id = $1 RETURNING id")
+        .fetch_optional(&mut scope).await.unwrap_or(None);
+    let Some(_row) = row else {
+        return ApiResponse::not_found("未找到");
+    };
+    ApiResponse::success(())
+}
+
+async fn g(Extension(txn_arc): Extension<RlsTxnCell>) {
+    let mut scope = state.db.scope_with(txn).await?;
+    let r = sqlx::query("UPDATE rs.project_milestones SET status = $2 WHERE id = $1")
+        .fetch_one(&mut scope).await?;
+    if let Some(target) = want {
+        if r.status != target {
+            return ApiResponse::bad_request("非法流转");
+        }
+    }
+    ApiResponse::success(())
+}
+''',
+        True,
+    ),
+    (
+        "⑩ 真 SQL 写入后先 rollback 再 404 → 不判红",
         '''
 async fn h(Extension(txn_arc): Extension<RlsTxnCell>) {
     let mut scope = state.db.scope_with(txn).await?;

@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { Alert, Box, Button, Paper, Tab, Tabs, TextField, Typography } from '@mui/material';
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  Paper,
+  Tab,
+  Tabs,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { Play } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { PageContainer } from '@/components/common';
@@ -11,6 +21,13 @@ import i18n from '@/i18n';
 type Mode = 'buffer' | 'intersect' | 'union';
 
 const SAMPLE_POINT = '{"type":"Point","coordinates":[114.5,38.0]}';
+const COMMON_UNITS = ['meters', 'kilometers', 'degrees'] as const;
+
+const getUnitLabel = (unit: string): string => {
+  const key = `gis.spatial_page.unit_${unit}`;
+  const translated = i18n.t(key);
+  return translated === key ? unit : translated;
+};
 
 const parseJson = (raw: string): { ok: true; value: unknown } | { ok: false } => {
   try {
@@ -28,6 +45,7 @@ const SpatialAnalysisPage: React.FC = () => {
   const [geometry2, setGeometry2] = useState(SAMPLE_POINT);
   const [distance, setDistance] = useState('1000');
   const [unit, setUnit] = useState('meters');
+  const [unitInput, setUnitInput] = useState(() => getUnitLabel('meters'));
   const [result, setResult] = useState<SpatialAnalysisResult | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -126,11 +144,31 @@ const SpatialAnalysisPage: React.FC = () => {
                 type='number'
                 sx={{ minWidth: 200 }}
               />
-              <TextField
-                label={i18n.t('gis.spatial_page.unit')}
+              <Autocomplete
+                freeSolo
+                options={COMMON_UNITS}
                 value={unit}
-                onChange={(event) => setUnit(event.target.value)}
-                helperText='meters / kilometers / degrees'
+                inputValue={unitInput}
+                onInputChange={(_event, value, reason) => {
+                  setUnitInput(value);
+                  if (reason === 'input') {
+                    setUnit(value);
+                  }
+                }}
+                onChange={(_event, value) => {
+                  const nextUnit = value ?? '';
+                  setUnit(nextUnit);
+                  setUnitInput(nextUnit ? getUnitLabel(nextUnit) : '');
+                }}
+                getOptionLabel={getUnitLabel}
+                isOptionEqualToValue={(option, value) => option === value}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label={i18n.t('gis.spatial_page.unit')}
+                    helperText={i18n.t('gis.spatial_page.unit_hint')}
+                  />
+                )}
                 sx={{ minWidth: 200 }}
               />
             </Box>
@@ -186,7 +224,7 @@ const SpatialAnalysisPage: React.FC = () => {
               m: 0,
               p: 1.5,
               bgcolor: 'action.hover',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               maxHeight: 420,
               overflow: 'auto',
               fontSize: 12,

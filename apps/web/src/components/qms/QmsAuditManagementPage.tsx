@@ -15,8 +15,7 @@ const apiAdapter: CrudApiAdapter<AuditPlan> = {
     if (!res.success) {
       throw new Error(res.message || i18n.t('qms.qms_audit_management_page.k0'));
     }
-    const data = res.data || [];
-    return { data, total: data.length };
+    return { data: res.data.plans, total: res.data.total };
   },
   create: async (data) => {
     const res = await apiClient.qms.post<AuditPlan>('/audit-plans', {
@@ -66,7 +65,7 @@ function AuditStatsCards({ rows }: { rows: AuditPlan[] }) {
                 width: 40,
                 height: 40,
                 bgcolor: 'primary.100',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -102,7 +101,7 @@ function AuditStatsCards({ rows }: { rows: AuditPlan[] }) {
                 width: 40,
                 height: 40,
                 bgcolor: 'secondary.100',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -138,7 +137,7 @@ function AuditStatsCards({ rows }: { rows: AuditPlan[] }) {
                 width: 40,
                 height: 40,
                 bgcolor: 'success.50',
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

@@ -97,7 +97,7 @@ export default function PdmBatchPage() {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'cyan.main',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
             <Typography
@@ -113,7 +113,7 @@ export default function PdmBatchPage() {
               {stats.total}
             </Typography>
           </Box>
-          <Box sx={{ p: 2, bgcolor: 'warning.100', borderRadius: 3 }}>
+          <Box sx={{ p: 2, bgcolor: 'warning.100', borderRadius: 'var(--radius-lg, 12px)' }}>
             <Typography
               variant='body2'
               sx={{ color: 'slate.600' }}
@@ -127,7 +127,7 @@ export default function PdmBatchPage() {
               {stats.planning}
             </Typography>
           </Box>
-          <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
+          <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-lg, 12px)' }}>
             <Typography
               variant='body2'
               sx={{ color: 'slate.600' }}
@@ -147,7 +147,7 @@ export default function PdmBatchPage() {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'success.main',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
             <Typography

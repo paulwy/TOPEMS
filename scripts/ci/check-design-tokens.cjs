@@ -57,6 +57,7 @@ const IGNORED_PATH_PARTS = [
   '/theme/theme.',
   // token 定义文件本身（误报）：它们是 token 源，不是使用方
   '/theme/redesign-tokens.',
+  '/theme/semantic-surfaces.css',
   '/theme/redesign-global.',
   '/theme/generated-tokens.',
   'packages/shared-components/src/theme/',
@@ -101,6 +102,9 @@ const PATTERNS = [
     regex: /boxShadow\s*:\s*['"][^'"]*(?:rgba|#|\d+px)[^'"]*['"]/g,
   },
 ];
+
+const CANVAS_COLOR_API =
+  /\.(fillStyle|strokeStyle|shadowColor)\s*=|\.addColorStop\s*\(/;
 
 const args = process.argv.slice(2);
 const strict = args.includes('--strict');
@@ -181,7 +185,17 @@ function collectFindings(filePath) {
       return;
     }
 
+    // Canvas 2D 上下文的颜色是栅格化像素值（fillStyle/strokeStyle/shadowColor/
+    // 渐变 addColorStop），不是主题/设计 token；对颜色规则豁免，其余规则仍照常扫描。
+    const canvasColorLine = CANVAS_COLOR_API.test(trimmed);
+
     for (const pattern of PATTERNS) {
+      if (
+        canvasColorLine &&
+        (pattern.id === 'hardcoded-color' || pattern.id === 'rgb-color')
+      ) {
+        continue;
+      }
       pattern.regex.lastIndex = 0;
       const matches = [...trimmed.matchAll(pattern.regex)];
       matches.forEach((match) => {
@@ -228,9 +242,31 @@ function selftest() {
     const dj = JSON.parse(dirty.stdout || '{}');
     if (!(dj.findings || []).some((f) => f.rule === 'hardcoded-color')) fails.push('未报 hardcoded-color 规则');
 
+    fs.rmSync(path.join(src, 'dirty.tsx'), { force: true }); // 先清置红用例，避免残留 findings 干扰后续夹具
+
+    // 反证 canvas 2D 上下文颜色豁免：fillStyle 硬编码白 / 渐变 addColorStop rgba
+    // 是栅格化像素值，必须 0 findings；同文件不能夹带普通 UI 颜色。
+    fs.writeFileSync(
+      path.join(src, 'canvas.tsx'),
+      [
+        'const canvas = document.createElement("canvas");',
+        'const ctx = canvas.getContext("2d");',
+        'ctx.fillStyle = "#ffffff";',
+        'ctx.fillRect(0, 0, canvas.width, canvas.height);',
+        'const gradient = ctx.createLinearGradient(0, 0, 0, 100);',
+        'gradient.addColorStop(0, "rgba(0, 128, 255, 0.5)");',
+      ].join('\n') + '\n'
+    );
+    const canvasRun = run();
+    if (canvasRun.status !== 0) fails.push(`canvas 上下文颜色被误报 exit=${canvasRun.status}`);
+    const cj = JSON.parse(canvasRun.stdout || '{}');
+    if ((cj.findings || []).some((f) => f.rule === 'hardcoded-color' || f.rule === 'rgb-color')) {
+      fails.push('canvas fillStyle/addColorStop 仍被颜色规则命中');
+    }
+    fs.rmSync(path.join(src, 'canvas.tsx'), { force: true });
+
     // 反证扩展名过滤：locale/JSON 里的图例文本 "#003" 不是颜色声明，必须 0 findings。
     // 2026-12-09 en/gis.json:412-414 曾因缺该过滤在 --staged 下误报 3 处，全量模式覆盖不到。
-    fs.rmSync(path.join(src, 'dirty.tsx'), { force: true }); // 清掉上一个用例，避免残留 findings 干扰
     fs.writeFileSync(path.join(src, 'legend.json'), '{"legend":{"k1":"#003","k2":"#005"}}\n');
     const jsonRun = run();
     if (jsonRun.status !== 0) fails.push(`JSON 图例文本被当硬编码颜色 exit=${jsonRun.status}`);
@@ -244,7 +280,7 @@ function selftest() {
     for (const f of fails) console.error('  - ' + f);
     return 1;
   }
-  console.log('[design-tokens-selftest] SELFTEST PASS：token 写法放行 / 硬编码颜色置红 / JSON 图例文本不误报');
+  console.log('[design-tokens-selftest] SELFTEST PASS：token 写法放行 / 硬编码颜色置红 / canvas 上下文颜色豁免 / JSON 图例文本不误报');
   return 0;
 }
 

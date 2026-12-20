@@ -329,7 +329,7 @@ const RsSettingsPage: React.FC = () => {
                   selected={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   sx={{
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     mb: 0.5,
                     '&.Mui-selected': {
                       bgcolor: 'primary.main',

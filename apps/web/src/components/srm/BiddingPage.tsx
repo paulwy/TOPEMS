@@ -234,7 +234,7 @@ const BiddingPage: React.FC = () => {
             key={stat.label}
             sx={(t) => ({
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               // 实色 .light 在暗色下会变成「浅底 + 浅字」，改用主色 12% 薄膜 + 语义左边框
               bgcolor: 'action.hover',
               borderLeft: `3px solid ${(t.palette as unknown as Record<string, { main: string }>)[stat.color]?.main ?? t.palette.text.secondary}`,

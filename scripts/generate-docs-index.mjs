@@ -30,8 +30,13 @@ function walkMd(dir) {
   return out;
 }
 
+// 跨平台稳定：路径分隔符统一成 /（Windows 的 relative() 返回 \，会把目录月判据整条打空）
+const posixRel = (abs) => relative(AUDIT_DIR, abs).split('\\').join('/');
+// 跨平台稳定：钉死 en 排序，不跟随系统 locale（Windows zh-CN 与 Linux en-US 对中英混排的顺序不同）
+const cmp = (a, b) => a.localeCompare(b, 'en');
+
 const monthKey = (abs) => {
-  const rel = relative(AUDIT_DIR, abs);
+  const rel = posixRel(abs);
   const dirMonth = rel.match(/^(\d{4}-\d{2})\//);
   if (dirMonth) return dirMonth[1];
   const m = basename(abs).match(DATE_RE);
@@ -51,9 +56,9 @@ for (const abs of auditFiles) {
   if (!groups.has(k)) groups.set(k, []);
   groups.get(k).push(abs);
 }
-for (const arr of groups.values()) arr.sort((a, b) => dayKey(b).localeCompare(dayKey(a)) || basename(a).localeCompare(basename(b)));
+for (const arr of groups.values()) arr.sort((a, b) => cmp(dayKey(b), dayKey(a)) || cmp(basename(a), basename(b)));
 
-const monthOrder = [...groups.keys()].sort((a, b) => (a === 'undated' ? 1 : b === 'undated' ? -1 : b.localeCompare(a)));
+const monthOrder = [...groups.keys()].sort((a, b) => (a === 'undated' ? 1 : b === 'undated' ? -1 : cmp(b, a)));
 
 let auditMd = `# 审计与交付报告索引
 
@@ -70,7 +75,7 @@ for (const k of monthOrder) {
   const label = k === 'undated' ? '未标日期' : k;
   auditMd += `## ${label}（${arr.length}）\n\n`;
   for (const abs of arr) {
-    const rel = relative(AUDIT_DIR, abs).split('\\').join('/');
+    const rel = posixRel(abs);
     auditMd += `- [${basename(abs, '.md')}](<./${rel}>)\n`;
   }
   auditMd += '\n';
@@ -109,7 +114,18 @@ const targets = [
   [join(QUALITY_DIR, 'README.md'), qualityMd, 'docs/quality/README.md'],
 ];
 
-const stale = targets.filter(([file, next]) => !existsSync(file) || readFileSync(file, 'utf8') !== next);
+// 行尾无关：checkout 出来的文件可能是 CRLF（core.autocrlf=true），比较前统一成 LF
+const readNormalized = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+// 写回时沿用文件现有行尾，避免在 autocrlf 仓库里凭空产生 " M"
+const eolOf = (file) => {
+  try {
+    return readFileSync(file, 'utf8').includes('\r\n') ? '\r\n' : '\n';
+  } catch {
+    return '\n';
+  }
+};
+
+const stale = targets.filter(([file, next]) => !existsSync(file) || readNormalized(file) !== next);
 
 if (CHECK) {
   if (stale.length) {
@@ -120,7 +136,7 @@ if (CHECK) {
   }
   console.log(`[Gate DOCS-INDEX] PASS：audit ${auditFiles.length} 份 / quality 活文档 ${qualityFiles.length} 份`);
 } else {
-  for (const [file, next] of targets) writeFileSync(file, next);
+  for (const [file, next] of targets) writeFileSync(file, next.split('\n').join(eolOf(file)));
   console.log(`✅ audit 索引：${auditFiles.length} 份（${monthOrder.length} 组）→ docs/audit/README.md`);
   console.log(`✅ quality 索引：活文档 ${qualityFiles.length} 份 → docs/quality/README.md`);
 }

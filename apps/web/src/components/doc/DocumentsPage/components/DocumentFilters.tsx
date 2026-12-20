@@ -56,7 +56,7 @@ const DocumentFilters: React.FC<DocumentFiltersProps> = ({
           style={{
             backgroundColor: 'transparent',
             border: 'none',
-            borderRadius: 8,
+            borderRadius: 'var(--radius-md, 8px)',
             padding: `${designTokens.spacing.sm} 12px`,
             fontSize: designTokens.typography.fontSize.scale['0.875rem'],
           }}

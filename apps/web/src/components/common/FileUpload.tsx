@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import styles from './FileUpload.module.css';
 import { logger } from '@/utils/logger';
 import {
@@ -24,10 +24,9 @@ import {
   Download,
   Check,
   AlertCircle,
-  Pause,
-  Play,
 } from 'lucide-react';
 import { designTokens } from '@topems/tokens';
+import { fileApi, type UploadOptions } from '@/api/file';
 
 /**
  * 文件上传组件属性
@@ -53,6 +52,13 @@ interface FileUploadProps {
   className?: string;
   /** 上传按钮文本 */
   uploadText?: string;
+  /** 归属业务对象：上传后附件挂在哪个实体上（透传给文件服务） */
+  uploadOptions?: UploadOptions;
+  /**
+   * 自定义上传实现，返回可直接回填表单的 URL。
+   * 默认走 unified-core 文件服务（`POST /api/core/file/upload`）。
+   */
+  uploadFile?: (file: File) => Promise<string>;
 }
 
 interface UploadFile {
@@ -62,9 +68,24 @@ interface UploadFile {
   type: string;
   url?: string;
   progress: number;
-  status: 'pending' | 'uploading' | 'completed' | 'error' | 'paused';
+  status: 'pending' | 'uploading' | 'completed' | 'error';
   error?: string;
 }
+
+/** 文件服务 `POST /api/core/file/upload` 的 data 形状（见 svc/unified-core/src/modules/file/upload.rs） */
+interface UploadedFilesPayload {
+  files?: Array<{ id?: string; name?: string; path?: string; url?: string }>;
+  failed?: string[];
+}
+
+/** 从 axios 错误里取出服务端说明，取不到才退回通用文案 */
+const describeUploadError = (error: unknown): string => {
+  const maybe = error as {
+    response?: { data?: { message?: string } };
+    message?: string;
+  };
+  return maybe?.response?.data?.message || maybe?.message || i18n.t('shared.file_upload.k6');
+};
 
 // styled() retained: dynamic custom props (isDragging, isDisabled) require shouldForwardProp
 const UploadArea = styled(Box, {
@@ -114,6 +135,8 @@ const FileUpload: React.FC<FileUploadProps> = ({
   disabled = false,
   className,
   uploadText: _uploadText = i18n.t('shared.file_upload.k0'),
+  uploadOptions,
+  uploadFile,
 }) => {
   const [files, setFiles] = useState<UploadFile[]>(
     value.map((url, index) => {
@@ -172,6 +195,85 @@ const FileUpload: React.FC<FileUploadProps> = ({
     [accept]
   );
 
+  const entityType = uploadOptions?.entity_type;
+  const entityId = uploadOptions?.entity_id;
+  const folderId = uploadOptions?.folder_id;
+
+  /**
+   * 把 File 换成可回填的 URL：优先用调用方注入的上传实现，
+   * 否则走 unified-core 文件服务的 `POST /api/core/file/upload`。
+   */
+  const resolveUploadUrl = useCallback(
+    async (file: File): Promise<string> => {
+      if (uploadFile) {
+        const url = await uploadFile(file);
+        if (!url) throw new Error(i18n.t('shared.file_upload.no_url'));
+        return url;
+      }
+
+      const response = await fileApi.upload<UploadedFilesPayload>(file, {
+        entity_type: entityType,
+        entity_id: entityId,
+        folder_id: folderId,
+      });
+      if (!response.success) {
+        throw new Error(response.message || i18n.t('shared.file_upload.k6'));
+      }
+      const uploaded = response.data?.files?.[0];
+      const url = uploaded?.url || uploaded?.path;
+      if (!url) throw new Error(i18n.t('shared.file_upload.no_url'));
+      return url;
+    },
+    [entityId, entityType, folderId, uploadFile]
+  );
+
+  /**
+   * 只在「已完成文件集合」真的变化时回抛 onChange：
+   * 上传中的中间态不写表单，避免把半成品 URL 或空值交给调用方。
+   */
+  const emittedRef = useRef<string>(value.join('|'));
+  useEffect(() => {
+    if (!onChange) return;
+    const urls = files.filter((f) => f.status === 'completed' && f.url).map((f) => f.url as string);
+    const signature = urls.join('|');
+    if (signature === emittedRef.current) return;
+    emittedRef.current = signature;
+    onChange(urls);
+  }, [files, onChange]);
+
+  /**
+   * 上传单个文件。此前这里是 `setTimeout(800)` 后把 URL 写成
+   * `URL.createObjectURL(new Blob([]))`——即一个空 Blob 的死链，
+   * 表单拿到的是不可访问的地址，文件从未离开浏览器。
+   */
+  const uploadOne = useCallback(
+    async (fileId: string, file: File) => {
+      setFiles((prev) =>
+        prev.map((f) => (f.id === fileId ? { ...f, status: 'uploading' as const } : f))
+      );
+
+      try {
+        const url = await resolveUploadUrl(file);
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.id === fileId
+              ? { ...f, progress: 100, status: 'completed' as const, url, error: undefined }
+              : f
+          )
+        );
+      } catch (error) {
+        const message = describeUploadError(error);
+        logger.error(`${i18n.t('shared.file_upload.k6')}: ${file.name} - ${message}`);
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.id === fileId ? { ...f, status: 'error' as const, error: message } : f
+          )
+        );
+      }
+    },
+    [resolveUploadUrl]
+  );
+
   /**
    * 处理文件选择
    */
@@ -190,16 +292,12 @@ const FileUpload: React.FC<FileUploadProps> = ({
         }
 
         if (!validateFileType(file)) {
-          logger.warn(
-            `${i18n.t('components.file_upload.k0')}${file.name}${i18n.t('components.file_upload.k1')}`
-          );
+          logger.warn(i18n.t('shared.file_upload.type_error', { name: file.name }));
           return;
         }
 
         if (file.size > maxSize * 1024 * 1024) {
-          logger.warn(
-            `${i18n.t('components.file_upload.k2')}${file.name}${i18n.t('components.file_upload.k3')}${maxSize}MB`
-          );
+          logger.warn(i18n.t('shared.file_upload.size_error', { name: file.name, maxSize }));
           return;
         }
 
@@ -221,68 +319,22 @@ const FileUpload: React.FC<FileUploadProps> = ({
         status: 'pending' as const,
       }));
 
-      const updatedFiles = [...files, ...newFiles];
-      setFiles(updatedFiles);
+      setFiles((prev) => [...prev, ...newFiles]);
 
-      // 模拟上传
-      newFiles.forEach((newFile) => {
-        simulateUpload(newFile.id);
+      // 真实上传：逐个送到文件服务，成功的才回填 URL，失败的标红并给出服务端原因
+      newFiles.forEach((newFile, index) => {
+        void uploadOne(newFile.id, validFiles[index]!);
       });
-
-      onChange?.(updatedFiles.filter((f) => f.url).map((f) => f.url!));
     },
 
-    [files, maxCount, maxSize, maxTotalSize, onChange, validateFileType]
+    [files, maxCount, maxSize, maxTotalSize, validateFileType, uploadOne]
   );
-
-  /**
-   * 模拟上传过程（无真实进度，仅展示 uploading 状态）
-   */
-  const simulateUpload = (fileId: string) => {
-    setFiles((prev) =>
-      prev.map((f) => (f.id === fileId ? { ...f, status: 'uploading' as const } : f))
-    );
-
-    // 无真实上传进度，不伪造百分比；仅延时后标记完成
-    setTimeout(() => {
-      setFiles((prev) =>
-        prev.map((f) =>
-          f.id === fileId
-            ? {
-                ...f,
-                progress: 100,
-                status: 'completed' as const,
-                url: URL.createObjectURL(new Blob([])),
-              }
-            : f
-        )
-      );
-    }, 800);
-  };
 
   /**
    * 处理删除文件
    */
   const handleDelete = (id: string) => {
-    const updatedFiles = files.filter((f) => f.id !== id);
-    setFiles(updatedFiles);
-    onChange?.(updatedFiles.filter((f) => f.url).map((f) => f.url!));
-  };
-
-  /**
-   * 处理暂停/继续上传
-   */
-  const handlePause = (id: string) => {
-    setFiles((prev) =>
-      prev.map((f) =>
-        f.id === id
-          ? {
-              ...f,
-              status: f.status === 'paused' ? 'uploading' : 'paused',
-            }
-          : f
-      )
-    );
+    setFiles((prev) => prev.filter((f) => f.id !== id));
   };
 
   /**
@@ -322,8 +374,6 @@ const FileUpload: React.FC<FileUploadProps> = ({
         return 'success';
       case 'error':
         return 'error';
-      case 'paused':
-        return 'warning';
       default:
         return 'primary';
     }
@@ -338,8 +388,6 @@ const FileUpload: React.FC<FileUploadProps> = ({
         return <Check size={16} />;
       case 'error':
         return <AlertCircle size={16} />;
-      case 'paused':
-        return <Play size={16} />;
       default:
         return null;
     }
@@ -370,9 +418,11 @@ const FileUpload: React.FC<FileUploadProps> = ({
           color='text.secondary'
           sx={{ mt: 0.5 }}
         >
-          {i18n.t('components.file_upload.k0')} {maxCount} {i18n.t('components.file_upload.k1')}{' '}
-          {maxSize}
-          {i18n.t('components.file_upload.mb_2')} {maxTotalSize}MB
+          {i18n.t('shared.file_upload.limit_hint', {
+            maxCount,
+            maxSize,
+            maxTotal: maxTotalSize,
+          })}
         </Typography>
         {accept.length > 0 && (
           <Box
@@ -414,7 +464,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
             '& .MuiListItem-root': {
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 1,
               p: `${designTokens.spacing.sm} 12px`,
             },
@@ -429,7 +479,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
                 p: 1,
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 mt: 1,
               }}
             >
@@ -441,8 +491,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
                     <Typography variant='caption'>{formatSize(file.size)}</Typography>
                     {file.status === 'uploading' && (
                       <LinearProgress
-                        variant='determinate'
-                        value={file.progress}
+                        variant='indeterminate'
                         sx={{ flex: 1, maxWidth: 100 }}
                       />
                     )}
@@ -451,7 +500,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
                         variant='caption'
                         color='success.700'
                       >
-                        {i18n.t('components.file_upload.k0')}
+                        {i18n.t('shared.file_upload.done')}
                       </Typography>
                     )}
                     {file.status === 'error' && (
@@ -462,14 +511,6 @@ const FileUpload: React.FC<FileUploadProps> = ({
                         {file.error || i18n.t('shared.file_upload.k6')}
                       </Typography>
                     )}
-                    {file.status === 'paused' && (
-                      <Typography
-                        variant='caption'
-                        color='warning.700'
-                      >
-                        {i18n.t('components.file_upload.k1')}
-                      </Typography>
-                    )}
                   </Box>
                 }
               />
@@ -478,7 +519,11 @@ const FileUpload: React.FC<FileUploadProps> = ({
                   size='small'
                   icon={getStatusIcon(file.status) || undefined}
                   label={
-                    file.status === 'uploading' ? `${Math.round(file.progress)}%` : file.status
+                    file.status === 'completed'
+                      ? i18n.t('shared.file_upload.done')
+                      : file.status === 'error'
+                        ? i18n.t('shared.file_upload.k6')
+                        : i18n.t('shared.file_upload.uploading')
                   }
                   color={getStatusColor(file.status)}
                   variant={file.status === 'uploading' ? 'outlined' : 'filled'}
@@ -490,15 +535,6 @@ const FileUpload: React.FC<FileUploadProps> = ({
                     aria-label={i18n.t('shared.file_upload.k7')}
                   >
                     <Download size={16} />
-                  </IconButton>
-                )}
-                {(file.status === 'uploading' || file.status === 'paused') && (
-                  <IconButton
-                    size='small'
-                    onClick={() => handlePause(file.id)}
-                    aria-label={i18n.t('shared.file_upload.k8')}
-                  >
-                    {file.status === 'paused' ? <Play size={16} /> : <Pause size={16} />}
                   </IconButton>
                 )}
                 <IconButton

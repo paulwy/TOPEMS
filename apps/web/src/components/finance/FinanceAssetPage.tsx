@@ -57,7 +57,8 @@ const FinanceAssetPage: React.FC = () => {
         const statusFilter = (params?.status as string) || undefined;
 
         const queryParams: Record<string, unknown> = {
-          category: 'asset',
+          // account_type 是枚举列；界面「科目类别」筛选走它（category 是另一列文本）
+          accountType: 'asset',
           page,
           page_size: pageSize,
         };
@@ -360,7 +361,9 @@ const FinanceAssetPage: React.FC = () => {
               spacing={3}
               sx={{ pt: 2 }}
             >
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   color='text.secondary'
@@ -374,7 +377,9 @@ const FinanceAssetPage: React.FC = () => {
                   {depreciationTarget.name}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   color='text.secondary'
@@ -392,7 +397,7 @@ const FinanceAssetPage: React.FC = () => {
                 sx={{
                   p: 2,
                   bgcolor: 'success.50',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   textAlign: 'center',
                 }}
               >

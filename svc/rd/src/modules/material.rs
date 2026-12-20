@@ -144,7 +144,8 @@ pub async fn list_material_tests(
         SELECT id, project_id, experiment_id, material_name, supplier, batch_number,
                test_results, conclusion, tested_by, tested_at, created_at
         FROM rs.material_tests
-        WHERE ($1::text IS NULL OR material_name ILIKE $1 OR batch_number ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR material_name ILIKE $1 OR batch_number ILIKE $1)
           AND ($2::uuid IS NULL OR project_id = $2)
           AND ($3::uuid IS NULL OR experiment_id = $3)
         ORDER BY tested_at DESC

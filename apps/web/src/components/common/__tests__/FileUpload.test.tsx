@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import React from 'react';
 
@@ -19,11 +19,13 @@ const i18nMap = vi.hoisted(
       'shared.file_upload.k7': '下载',
       'shared.file_upload.k8': '执行',
       'shared.file_upload.k9': '关闭',
-      'components.file_upload.k0': '最多',
-      'components.file_upload.k1': '个文件，单个不超过',
-      'components.file_upload.k2': '文件',
-      'components.file_upload.k3': '超过大小限制',
-      'components.file_upload.mb_2': 'MB，总计不超过',
+      'shared.file_upload.limit_hint':
+        '最多 {{maxCount}} 个文件，单个不超过 {{maxSize}}MB，总计不超过 {{maxTotal}}MB',
+      'shared.file_upload.type_error': '{{name}} 类型不允许',
+      'shared.file_upload.size_error': '{{name}} 超过 {{maxSize}}MB 限制',
+      'shared.file_upload.uploading': '上传中',
+      'shared.file_upload.done': '已上传',
+      'shared.file_upload.no_url': '上传成功但未返回文件地址',
     }) as Record<string, string>
 );
 
@@ -57,6 +59,13 @@ vi.mock('@/i18n', () => ({
       return i18nMap[key] ?? key;
     },
   },
+}));
+
+const fileServiceUpload = vi.hoisted(() => vi.fn());
+
+vi.mock('@/api/file', () => ({
+  fileApi: { upload: fileServiceUpload },
+  attachmentApi: {},
 }));
 
 vi.mock('@/store', () => ({
@@ -101,20 +110,6 @@ vi.mock('@/utils/logger', () => ({
     setLevel: vi.fn(),
   },
 }));
-
-// jsdom 中 URL.createObjectURL 可能未定义，提供 mock
-const originalCreateObjectURL = URL.createObjectURL;
-beforeEach(() => {
-  if (!URL.createObjectURL) {
-    URL.createObjectURL = vi.fn(() => 'blob:mock-url');
-  }
-});
-
-afterEach(() => {
-  if (originalCreateObjectURL) {
-    URL.createObjectURL = originalCreateObjectURL;
-  }
-});
 
 const createMockFile = (name: string, size: number, type: string = 'text/plain'): File => {
   return new File(['test content'], name, { type });
@@ -167,14 +162,69 @@ describe('FileUpload', () => {
     expect(screen.getByText(/最多 5 个文件，单个不超过 2MB，总计不超过 20MB/)).toBeInTheDocument();
   });
 
-  it('calls onChange when a file is selected', () => {
+  it('calls onChange with the uploaded URL after a real upload succeeds', async () => {
     const handleChange = vi.fn();
-    const { container } = renderWithProviders(<FileUpload onChange={handleChange} />);
+    const uploadFile = vi.fn(async () => 'https://files.example.com/test.txt');
+    const { container } = renderWithProviders(
+      <FileUpload
+        onChange={handleChange}
+        uploadFile={uploadFile}
+      />
+    );
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, {
       target: { files: [createMockFile('test.txt', 1024)] },
     });
-    expect(handleChange).toHaveBeenCalled();
+
+    await waitFor(() => expect(uploadFile).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(handleChange).toHaveBeenCalledWith(['https://files.example.com/test.txt'])
+    );
+  });
+
+  it('uses the file service by default and回填服务端返回的 path', async () => {
+    fileServiceUpload.mockResolvedValueOnce({
+      success: true,
+      code: 0,
+      message: 'ok',
+      data: { files: [{ path: '/api/core/file/attachments/abc/download' }], failed: [] },
+    });
+    const handleChange = vi.fn();
+    const { container } = renderWithProviders(
+      <FileUpload
+        onChange={handleChange}
+        uploadOptions={{ entity_type: 'pm_project', entity_id: 'p-1' }}
+      />
+    );
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [createMockFile('spec.pdf', 2048, 'application/pdf')] },
+    });
+
+    await waitFor(() =>
+      expect(handleChange).toHaveBeenCalledWith(['/api/core/file/attachments/abc/download'])
+    );
+    expect(fileServiceUpload).toHaveBeenCalledWith(
+      expect.any(File),
+      expect.objectContaining({ entity_type: 'pm_project', entity_id: 'p-1' })
+    );
+  });
+
+  it('surfaces the server message and keeps onChange untouched when upload fails', async () => {
+    fileServiceUpload.mockRejectedValueOnce({
+      response: { data: { message: '文件大小超过限制（最大50MB）' } },
+    });
+    const handleChange = vi.fn();
+    const { container } = renderWithProviders(<FileUpload onChange={handleChange} />);
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [createMockFile('big.zip', 4096)] },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByText('文件大小超过限制（最大50MB）')).toBeInTheDocument()
+    );
+    expect(handleChange).not.toHaveBeenCalled();
   });
 
   it('renders existing files when value is provided', () => {

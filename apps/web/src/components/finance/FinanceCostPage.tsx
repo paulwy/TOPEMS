@@ -44,7 +44,8 @@ const FinanceCostPage: React.FC = () => {
         const statusFilter = (params?.status as string) || undefined;
 
         const queryParams: Record<string, unknown> = {
-          category: 'cost',
+          // account_type 是枚举列；界面「科目类别」筛选走它（category 是另一列文本）
+          accountType: 'cost',
           page,
           page_size: pageSize,
         };
@@ -282,7 +283,9 @@ const FinanceCostPage: React.FC = () => {
                   gap: 2,
                 }}
               >
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     color='text.secondary'
@@ -296,7 +299,9 @@ const FinanceCostPage: React.FC = () => {
                     {analysisTarget.code}
                   </Typography>
                 </Box>
-                <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     color='text.secondary'
@@ -317,7 +322,7 @@ const FinanceCostPage: React.FC = () => {
                   bgcolor: 'var(--surface-2)',
                   borderLeft: '3px solid',
                   borderColor: 'primary.main',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                 }}
               >
                 <Typography
@@ -349,7 +354,7 @@ const FinanceCostPage: React.FC = () => {
                     bgcolor: 'var(--surface-2)',
                     borderLeft: '3px solid',
                     borderColor: 'success.main',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Typography
@@ -374,7 +379,7 @@ const FinanceCostPage: React.FC = () => {
                     bgcolor: 'var(--surface-2)',
                     borderLeft: '3px solid',
                     borderColor: 'error.main',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 >
                   <Typography
@@ -395,7 +400,9 @@ const FinanceCostPage: React.FC = () => {
                 </Box>
               </Box>
               {analysisTarget.description && (
-                <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>
+                <Box
+                  sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+                >
                   <Typography
                     variant='body2'
                     color='text.secondary'

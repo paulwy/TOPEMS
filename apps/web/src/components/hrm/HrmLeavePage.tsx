@@ -98,7 +98,7 @@ const HrmLeavePage: React.FC = () => {
           const rejected = items.filter((i) => i.status === 'rejected').length;
 
           return (
-            <Card sx={{ mb: 3, borderRadius: 3 }}>
+            <Card sx={{ mb: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
               <CardContent sx={{ p: 2 }}>
                 <StatCardGroup
                   stats={[

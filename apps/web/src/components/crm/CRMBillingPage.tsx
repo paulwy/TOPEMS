@@ -209,7 +209,7 @@ const CRMBillingPage: React.FC = () => {
         <Paper
           elevation={0}
           sx={{
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             border: `1px solid ${theme.palette.divider}`,
             overflow: 'hidden',
           }}
@@ -295,11 +295,11 @@ const CRMBillingPage: React.FC = () => {
                               value={pct}
                               sx={{
                                 height: 10,
-                                borderRadius: 5,
-                                bgcolor: theme.palette.grey[200],
+                                borderRadius: 'var(--radius-full, 9999px)',
+                                bgcolor: 'var(--surface-3)',
                                 '& .MuiLinearProgress-bar': {
                                   bgcolor: colors.main,
-                                  borderRadius: 5,
+                                  borderRadius: 'var(--radius-full, 9999px)',
                                 },
                               }}
                             />
@@ -346,7 +346,7 @@ const CRMBillingPage: React.FC = () => {
                           <LinearProgress
                             variant='determinate'
                             value={(b.count / maxAgingCount) * 100}
-                            sx={{ height: 8, borderRadius: 4 }}
+                            sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                           />
                         </Box>
                       ))}
@@ -392,11 +392,11 @@ const CRMBillingPage: React.FC = () => {
                               value={(item.amount / maxTop) * 100}
                               sx={{
                                 height: 6,
-                                borderRadius: 3,
-                                bgcolor: theme.palette.grey[200],
+                                borderRadius: 'var(--radius-lg, 12px)',
+                                bgcolor: 'var(--surface-3)',
                                 '& .MuiLinearProgress-bar': {
                                   bgcolor: c.main,
-                                  borderRadius: 3,
+                                  borderRadius: 'var(--radius-lg, 12px)',
                                 },
                               }}
                             />
@@ -454,7 +454,7 @@ const CRMBillingPage: React.FC = () => {
                     <LinearProgress
                       variant='determinate'
                       value={(b.count / maxAgingCount) * 100}
-                      sx={{ height: 10, borderRadius: 5 }}
+                      sx={{ height: 10, borderRadius: 'var(--radius-full, 9999px)' }}
                     />
                   </Paper>
                 ))}

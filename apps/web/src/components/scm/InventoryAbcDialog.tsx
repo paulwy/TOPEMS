@@ -130,7 +130,7 @@ const InventoryAbcDialog: React.FC<InventoryAbcDialogProps> = ({ open, onClose, 
                       <LinearProgress
                         variant='determinate'
                         value={Math.min(Number(row.value_percentage ?? 0), 100)}
-                        sx={{ flex: 1, height: 6, borderRadius: 3 }}
+                        sx={{ flex: 1, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
                       />
                       <Typography
                         variant='caption'

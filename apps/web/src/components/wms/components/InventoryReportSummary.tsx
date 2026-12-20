@@ -142,7 +142,7 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
                 variant='h4'
                 sx={{ fontWeight: 700 }}
               >
-                {statistics?.out_of_stockitems || 0}
+                {statistics?.out_of_stock_count || 0}
               </Typography>
               <Typography
                 variant='caption'
@@ -166,7 +166,7 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
                 variant='h4'
                 sx={{ fontWeight: 700 }}
               >
-                {statistics?.low_stockitems || 0}
+                {statistics?.low_stock_count || 0}
               </Typography>
               <Typography
                 variant='caption'
@@ -245,12 +245,19 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
             spacing={2}
           >
             <Grid size={{ xs: 6, md: 3 }}>
-              <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  p: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='h5'
                   sx={{ fontWeight: 700 }}
                 >
-                  {statistics?.low_stockitems || 0}
+                  {statistics?.low_stock_count || 0}
                 </Typography>
                 <Typography
                   variant='body2'
@@ -261,12 +268,19 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
               </Box>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  p: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='h5'
                   sx={{ fontWeight: 700 }}
                 >
-                  {statistics?.out_of_stockitems || 0}
+                  {statistics?.out_of_stock_count || 0}
                 </Typography>
                 <Typography
                   variant='body2'
@@ -277,12 +291,19 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
               </Box>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  p: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='h5'
                   sx={{ fontWeight: 700 }}
                 >
-                  {statistics?.over_stockitems || 0}
+                  {statistics?.over_stock_count || 0}
                 </Typography>
                 <Typography
                   variant='body2'
@@ -293,12 +314,19 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
               </Box>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  p: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='h5'
                   sx={{ fontWeight: 700 }}
                 >
-                  {(statistics?.low_stockitems || 0) + (statistics?.out_of_stockitems || 0)}
+                  {(statistics?.low_stock_count || 0) + (statistics?.out_of_stock_count || 0)}
                 </Typography>
                 <Typography
                   variant='body2'
