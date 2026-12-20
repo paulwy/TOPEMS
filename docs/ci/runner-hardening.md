@@ -433,6 +433,53 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 - 有 `failed to create directory .*preprocessor.* Permission denied` → 坑 B。
 
 **排查顺手要看的**：`pgrep -u $(id -u) -x sccache` 拿到 PID 后，`tr '\0' '\n' < /proc/<pid>/environ | grep SCCACHE_DIR` 看现役服务端到底在用哪个目录 —— 这一条比任何日志都直接。
+## 八、sccache 是宿主级单例：缓存目录不能落在 checkout 里
+
+**症状**：同一台宿主上的 Rust 作业随机在 1 分钟级失败，换台机器就绿。日志里只有一句
+
+```
+warning: aws-lc-sys@0.45.0: sccache: error: failed to execute compile
+##[error]Process completed with exit code 101.
+```
+
+看起来像 C 工具链问题（出错的总是一条 `.S` 汇编），其实是缓存目录不见了。
+
+**根因**：sccache 在一台宿主机上**只有一个 server**，固定监听 `127.0.0.1:4226`，由第一个用它的 job
+拉起来后一直复用。而 workflow 曾经写 `SCCACHE_DIR: ${{ github.workspace }}/.sccache` —— 这个目录在
+checkout 里面，下一个 job 的 `git clean -ffdx` 一跑就没了；server 还活着，但它的缓存目录已经是空洞，
+之后每次编译都回 `failed to execute compile`，直到有人把 server 杀掉。
+
+**判别**（30 秒）：
+
+```bash
+ss -ltnp | grep 4226                 # 全机只有一个 sccache server，看它属于哪个 lane
+head -3 /usr/local/bin/sccache       # 入口是否已经把 SCCACHE_DIR 钉到稳定目录
+ps -eo pid,etime,args | grep '[s]ccache.real$'   # server 的启动者与存活时长
+```
+
+如果 `ss` 显示 server 只监听一个端口、且 `SCCACHE_DIR` 指向某个 `_work-N/TOPEMS/TOPEMS/.sccache`，
+就是这个坑。
+
+**修法**（两侧都要）：
+
+1. **workflow 不再指定 `SCCACHE_DIR`**：留空即用 `~/.cache/sccache`，那是宿主上的稳定路径，
+   跨 job、跨 lane 复用，也不在 checkout 里。`SCCACHE_CACHE_SIZE` 保留。
+2. **宿主侧把入口归一**：`ops/runner/sccache-guard.sh` 把 `/usr/local/bin/sccache` 与各 lane 的
+   `_tool/sccache/*/x64/sccache` 包一层，`SCCACHE_DIR` 钉到 `/opt/gh/sccache`；配
+   `ops/runner/sccache-guard.{service,timer}` 每分钟跑一次，新自举出来的 lane 也会被纠正。
+   装好后 `systemctl daemon-reload && systemctl enable --now sccache-guard.timer`。
+
+**还有一半：别让单个 job 把共用 server 停掉**。`mozilla-actions/sccache-action` 的 post 步骤会调
+`sccache --stop-server` 收尾。server 是宿主级的，这一停会把**同宿主其它 lane 正在编译**的任务一起打断，
+日志表现为某条 lane 卡住几分钟后同样报 `failed to execute compile`（实测 server 存活时间只有几分钟、
+pid 一直在变，就是被各 job 轮流停掉的）。所以 `sccache-guard.sh` 生成的 wrapper 会把 `--stop-server`
+直接吞掉：共用 server 只允许人手工停。
+
+**换完要杀一次旧 server**：现有 server 还绑在已经消失的目录上，`pkill -f 'sccache.real$'` 让它按新
+目录重启（客户端会自动拉起，不需要手工 `--start-server`）。
+
+**验收**：同一条 PR 重跑 `Rust Lint`，日志里 `Cache hits` 增长、不再出现 `failed to execute compile`；
+`ss -ltnp | grep 4226` 的 server 启动时间早于最近若干 job，说明它跨 job 稳定复用。
 
 ## 九、验收
 

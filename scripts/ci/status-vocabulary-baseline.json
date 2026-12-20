@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T21:29:33.355Z",
+  "generated_at": "2026-12-20T21:38:38.173Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -595,8 +595,8 @@
           "count": 4,
           "covered": true,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:125",
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:217",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:127",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
             "apps/web/src/components/crm/CrmContractRedesignPage.tsx:306"
           ]
         },
@@ -684,7 +684,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:221",
             "svc/crm/src/modules/sales_forecast_status.rs:38"
           ]
         },
@@ -5558,8 +5558,8 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:125",
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:217",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:127",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
             "apps/web/src/components/crm/CrmContractRedesignPage.tsx:306"
           ]
         },
@@ -5779,7 +5779,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:219",
+            "apps/web/src/components/crm/CRMSalesForecastPage.tsx:221",
             "svc/crm/src/modules/sales_forecast_status.rs:38"
           ]
         },

@@ -10,6 +10,18 @@
       "success": "Success",
       "delete_success": "Deleted successfully"
     },
+    "period": {
+      "label": "Period",
+      "all": "All",
+      "wtd": "This week",
+      "mtd": "This month",
+      "qtd": "This quarter",
+      "ytd": "This year",
+      "d7": "Last 7 days",
+      "d30": "Last 30 days",
+      "d90": "Last 90 days",
+      "m12": "Last 12 months"
+    },
     "dashboard": {
       "title": "CRM Dashboard",
       "kpi_customers": "Customer",
@@ -578,12 +590,6 @@
     },
     "return_detail_page": {
       "k0": "Return Detail"
-    },
-    "period": {
-      "mtd": "Month to Date",
-      "qtd": "Quarter to Date",
-      "ytd": "Year to Date",
-      "r12": "Last 12 Months"
     },
     "opportunity_redesign": {
       "stage_qualified": "Confirmed"

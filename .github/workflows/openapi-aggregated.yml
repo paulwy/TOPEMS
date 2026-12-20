@@ -28,7 +28,7 @@ env:
   # 网络：git 传输由宿主侧 shim 负责（局域网只读镜像 → 代理兜底），workflow 不再注入镜像地址。
   CARGO_TERM_COLOR: always
   RUSTC_WRAPPER: sccache
-  SCCACHE_DIR: ${{ github.workspace }}/.sccache
+  # 同 ci.yml：sccache server 是宿主级单例，目录不能落在 checkout 里
   SCCACHE_CACHE_SIZE: "50G"
   CARGO_INCREMENTAL: 0
 
