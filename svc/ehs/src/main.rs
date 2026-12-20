@@ -66,9 +66,15 @@ async fn main() -> anyhow::Result<()> {
     let jwt_secret = ctx.auth_state.jwt_secret.clone();
     // U10 降级治理：令牌签发/构建失败时不再 .expect panic，降级为同地址 tokenless 客户端并
     // 告警；下游 unified-core(workflow) 不可达仅影响隐患/事故审批流，主服务继续启动。
-    let workflow_client = match TypedServiceClient::<WorkflowApi>::from_env_default()
-        .and_then(|c| c.with_service_token(&jwt_secret, "ehs-service", &["workflow:read"]))
-    {
+    let workflow_client = match TypedServiceClient::<WorkflowApi>::from_env_default().and_then(
+        |c| {
+            c.with_service_token(
+                &jwt_secret,
+                "ehs-service",
+                &["workflow:read", "workflow:write"],
+            )
+        },
+    ) {
         Ok(client) => {
             tracing::info!(
                 "🔗 工作流服务客户端初始化成功（service token）: {}",

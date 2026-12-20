@@ -264,7 +264,7 @@ const ReturnDetailPage: React.FC = () => {
                     width: 32,
                     height: 2,
                     bgcolor: isCompleted ? theme.palette.success.main : 'divider',
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                   }}
                 />
               )}

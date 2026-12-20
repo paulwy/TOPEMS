@@ -227,7 +227,7 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
               minWidth: 18,
               height: 18,
               padding: '0 5px',
-              borderRadius: 9,
+              borderRadius: 'var(--radius-full, 9999px)',
               backgroundColor: badgeColorMap[badgeColor] || badgeColorMap.error,
               color: 'var(--text-inverse)',
               fontSize: '11px',

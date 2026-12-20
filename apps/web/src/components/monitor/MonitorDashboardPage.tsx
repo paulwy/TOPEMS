@@ -936,7 +936,7 @@ export const MonitorDashboardPage: React.FC = () => {
         onRefresh={handleRefresh}
       >
         <Box sx={{ mt: 3 }}>
-          <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
+          <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', overflow: 'hidden' }}>
             <Box
               sx={{
                 p: 2,
@@ -991,7 +991,12 @@ export const MonitorDashboardPage: React.FC = () => {
                           {Array.from({ length: 4 }).map((_, cellIndex) => (
                             <TableCell key={cellIndex}>
                               <Box
-                                sx={{ width: 80, height: 20, bgcolor: 'grey.200', borderRadius: 1 }}
+                                sx={{
+                                  width: 80,
+                                  height: 20,
+                                  bgcolor: 'var(--surface-3)',
+                                  borderRadius: 'var(--radius-sm, 4px)',
+                                }}
                               />
                             </TableCell>
                           ))}

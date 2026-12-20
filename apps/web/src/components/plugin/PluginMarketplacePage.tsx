@@ -108,7 +108,7 @@ const PluginCard: React.FC<PluginCardProps> = ({ plugin, healthStatus, onViewDet
         flexDirection: 'column',
         '&:hover': { boxShadow: 4 },
         transition: 'box-shadow 0.3s ease',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
       }}
     >
       <CardContent sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -120,7 +120,7 @@ const PluginCard: React.FC<PluginCardProps> = ({ plugin, healthStatus, onViewDet
               sx={{
                 width: 48,
                 height: 48,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.primary.main} 100%)`,
                 display: 'flex',
                 alignItems: 'center',
@@ -386,7 +386,7 @@ const PluginDetailModal: React.FC<{
       onClose={onClose}
       maxWidth='lg'
       fullWidth
-      sx={{ borderRadius: 3 }}
+      sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
     >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
@@ -394,7 +394,7 @@ const PluginDetailModal: React.FC<{
             sx={{
               width: 48,
               height: 48,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.primary.main} 100%)`,
               display: 'flex',
               alignItems: 'center',
@@ -471,7 +471,11 @@ const PluginDetailModal: React.FC<{
                   versions.map((v) => (
                     <Box
                       key={v.id}
-                      sx={{ p: 3, bgcolor: 'grey.50', borderRadius: 1 }}
+                      sx={{
+                        p: 3,
+                        bgcolor: 'var(--surface-2)',
+                        borderRadius: 'var(--radius-sm, 4px)',
+                      }}
                     >
                       <Box
                         sx={{
@@ -540,7 +544,11 @@ const PluginDetailModal: React.FC<{
                   reviews.map((review) => (
                     <Box
                       key={review.id}
-                      sx={{ p: 4, bgcolor: 'grey.50', borderRadius: 1 }}
+                      sx={{
+                        p: 4,
+                        bgcolor: 'var(--surface-2)',
+                        borderRadius: 'var(--radius-sm, 4px)',
+                      }}
                     >
                       <Box
                         sx={{
@@ -992,7 +1000,7 @@ const PluginMarketplacePage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.primary.main} 100%)`,
                 display: 'flex',
                 alignItems: 'center',
@@ -1176,7 +1184,7 @@ const PluginMarketplacePage: React.FC = () => {
                   sx={{
                     width: 56,
                     height: 56,
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     background: `linear-gradient(135deg, ${designTokens.colors.primary.light} 0%, ${designTokens.colors.primary.main} 100%)`,
                     display: 'flex',
                     alignItems: 'center',

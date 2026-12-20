@@ -118,7 +118,7 @@ export default function VehicleUtilizationPage() {
       showCharts={false}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <Paper sx={{ p: 3, borderRadius: 3 }}>
+        <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='subtitle1'
             sx={{ fontWeight: 600, mb: 2 }}
@@ -163,7 +163,7 @@ export default function VehicleUtilizationPage() {
           </ResponsiveContainer>
         </Paper>
 
-        <Paper sx={{ p: 3, borderRadius: 3 }}>
+        <Paper sx={{ p: 3, borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='subtitle1'
             sx={{ fontWeight: 600, mb: 2 }}

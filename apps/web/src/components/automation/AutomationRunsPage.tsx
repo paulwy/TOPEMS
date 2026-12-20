@@ -290,7 +290,7 @@ export const AutomationRunsPage: React.FC = () => {
                   </Stack>
                   <Paper
                     variant='outlined'
-                    sx={{ p: 1, mt: 0.5, bgcolor: 'grey.50' }}
+                    sx={{ p: 1, mt: 0.5, bgcolor: 'var(--surface-2)' }}
                   >
                     <Typography
                       variant='body2'

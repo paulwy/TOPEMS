@@ -53,7 +53,7 @@ runs:
             Linux)
               # self-hosted lane：apt 不可用/被墙，protoc 从 ghfast 镜像取官方 release
               if [ "${RUNNER_ENVIRONMENT:-github-hosted}" = "self-hosted" ]; then
-                # [K54] 镜像随时会下线（ghfast.top 已下过一次），原来单源 curl 没有超时：
+                # [K56] 镜像随时会下线（ghfast.top 已下过一次），原来单源 curl 没有超时：
                 # 一旦挂住，job 会静默吊到 6 小时上限占着 lane（2026-12-12 Rust Tests 卡在
                 # setup-rust 30 分钟即此形态）。改成多源 + 连接/总时长硬上限，最坏 3 分钟内
                 # 失败并给出可执行下一步，而不是无声占用。
@@ -69,7 +69,7 @@ runs:
                   echo "protoc 源不可用，换下一个：$base"
                 done
                 if [ "$PROTOC_OK" != 1 ]; then
-                  # [K54 补] 不再 exit 1：宿主缺 protoc 时会把整条 CI 的前置拖红（实测 ws10
+                  # [K56 补] 不再 exit 1：宿主缺 protoc 时会把整条 CI 的前置拖红（实测 ws10
                   # 8 个 runner 的宿主都没有 protoc，且 ghfast/直连双挂，Rust 与 HRM 两条
                   # gate 都在本步直接红，与改动内容无关）。改为降级：真正需要 protoc 的
                   # crate（prost-build 类）会在 cargo 阶段自己报错，责任边界更清楚。
@@ -196,7 +196,16 @@ runs:
         if [ -z "${jobs:-}" ]; then
           mem_gb=$(( mem_kb / 1024 / 1024 ))
           lanes=0
-          for d in /opt/gh/runner-*; do [ -f "$d/.runner" ] && lanes=$((lanes + 1)); done
+          # 池内同时存在两种目录布局：/opt/gh/runner-* 与 $HOME/actions-runner-*（另有 $HOME/runner-*），
+          # 只扫前者会在后者宿主上命中 0，退化成 jobs=nproc 完全不限流。
+          for d in /opt/gh/runner-* "$HOME"/actions-runner-* "$HOME"/runner-*; do
+              [ -f "$d/.runner" ] && lanes=$((lanes + 1))
+          done
+          # 目录都没匹配到时，按实际监听进程数兜底计数
+          if [ "$lanes" -eq 0 ]; then
+              lanes=$(pgrep -fc 'bin/Runner.Listener run' 2>/dev/null || true)
+              [ "${lanes:-0}" -ge 1 ] || lanes=0
+          fi
           [ "$lanes" -ge 1 ] || lanes=1
           cores_per=$(( (cpus + lanes - 1) / lanes ))
           ram_jobs=$(( mem_gb / lanes / 3 ))
@@ -204,6 +213,10 @@ runs:
           jobs=$cores_per
           [ "$ram_jobs" -lt "$jobs" ] && jobs=$ram_jobs
           [ "$jobs" -ge 1 ] || jobs=1
+          # 多核宿主只探测到 1 条 lane，多半是漏认目录布局：按单核/lane 估偏保守，告警便于排查
+          if [ "$lanes" -eq 1 ] && [ "$cpus" -ge 8 ]; then
+              echo "::warning::lane 探测只命中 1 条（cpus=${cpus}），可能漏认 runner 目录布局；CARGO_BUILD_JOBS=${jobs} 按单核/lane 估算"
+          fi
           echo "[setup-rust] cpus=${cpus} mem=${mem_gb}G lanes=${lanes} -> CARGO_BUILD_JOBS=${jobs}"
           echo "CARGO_BUILD_JOBS=$jobs" >> "$GITHUB_ENV"
         fi

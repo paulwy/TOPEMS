@@ -126,6 +126,53 @@ pgrep -fc actions-runner-3/bin          # 只有 2（Listener×2）说明没在�
 
 确认是「真幽灵」才 `sudo -n systemctl restart <unit>`；一次只重启一个，重启后等 60s 再看 `busy`。`runner-health-guard.sh` 对此只做信息展示（`busy=N`），不做自动处置。
 
+### 原生绑定：`pnpm install` 成功 ≠ 装上了
+
+**症状**：`pnpm install --frozen-lockfile` 打印 `Done in 7.9s`，紧接着 vitest 启动就 `Cannot find native binding`，提示里只有一句「npm 有 optional 依赖的 bug」+ `@rolldown/binding-linux-x64-gnu`，看不出是哪台机器的问题。2026-12-14 WS03（`topems-ws03-03`）上 `Frontend Tests (shard-2/5)` 就是这么红的，30~40 秒结束，看上去像测试失败。
+
+**根因（两条，都在这台机器上打过）**：
+
+1. **宿主 node 太旧**——`@rolldown/binding-*` 的 `engines` 是 `^20.19.0 || >=22.12.0`，pnpm 会**按 engines 静默跳过**这些 optionalDependencies。WS03 上 `node v22.11.0` 一个绑定都不装（`pnpm install` 只装 3 个包，`Done in 940ms`）；把宿主 node 升到 `v22.23.5` 后同一份 lockfile 立刻装上 `@rolldown+binding-linux-x64-gnu@1.1.5`。`ci.yml` 里 `setup-node` 带 `if: runner.environment == 'github-hosted'`，自建宿主不参与这一步，于是 CI 直接用宿主 node —— 宿主 node 就是 CI 的 node。
+2. **`node_modules` 自认为装过**——`.modules.yaml` 记着「已装」而虚拟 store 里那条是残的时候，`pnpm install` 是 no-op，缺的绑定永远不补。
+
+**修法**：装完立刻自证一次，缺了强制重链一次，再缺就带主机名报错——`scripts/ci/ensure-native-bindings.mjs`，已接在 `Frontend Tests` 与 `Frontend Coverage` 两个 job 的 `Install dependencies` 之后：
+
+```bash
+node scripts/ci/ensure-native-bindings.mjs   # 0=齐全或已自愈；1=重链后仍缺（附 host/platform）
+```
+
+自愈后仍缺时，脚本会打印处置命令（`rm -rf node_modules && pnpm install --frozen-lockfile`）。**别把它当测试失败排查**，看到 `[native-bindings] ✗` 就是宿主依赖树坏了，与改动无关。
+
+### 宿主基线：一台机器一份，别靠记忆
+
+上面这条根因的源头不在仓库里，而在**每台宿主各自的 node**。同一天里 WS03（node 22.11.0，太旧）和 WS07（**根本没装 node**）各踩一次，说明这类缺口必须能一次查全、一次补全：
+
+```bash
+ops/runner/host-baseline.sh --check     # 只读体检，有缺口退 1
+ops/runner/host-baseline.sh --apply     # 补齐，可重复执行
+```
+
+覆盖四件事（都是 `--check` 直读现状，不看声明）：
+
+| 项 | 判据 | 缺了的后果 |
+|----|------|------------|
+| node | `>= TOPEMS_NODE_MIN`（默认 22.12.0），建议对齐 `ci.yml` 的 `NODE_VERSION` | pnpm 按 `engines` 静默跳过 `@rolldown/binding-*`，或直接 `node: command not found` |
+| git | `http.version=HTTP/1.1`、`postBuffer=524288000`、`lowSpeedLimit=0`、`lowSpeedTime=999999` | 弱链路上 checkout 报 `RPC failed; curl 92/56 … early EOF`，job 死在 `git checkout`，与代码无关 |
+| cc / gcc | 至少 `cc` 或 `gcc` 之一在 PATH；`ld`、`pkg-config` 同步检查 | Rust job 编第一个 build script 就 `error: linker \`cc\` not found`，Rust Lint / Gate L / Rust Smoke 一起红，看上去像代码编不过 |
+| protoc | 有则打印版本，无则给 apt 命令（不算硬缺口） | `setup-rust` 走降级分支，个别契约门禁会缺 protoc |
+
+`--apply` 只做幂等动作：从镜像装 node 到 `/usr/local/lib/nodejs/node-v<ver>-linux-x64` 并把 `node/npm/npx/corepack` 软链到 `/usr/local/bin`（旧 node 备份为 `node.bak-old`），缺编译器时装 `build-essential pkg-config`，再写四条 git 配置；不动 systemd 单元、不重启 runner。
+
+2026-12-14 实测（同一天里三台各缺一样，正好说明为什么要一条命令查全）：
+
+| 宿主 | 开工前 | 处理后 |
+|------|--------|--------|
+| WS03 | node 22.11.0（pnpm 跳过原生绑定） | node 22.23.5，其余本就齐 |
+| WS07 | **无 node**、**无 cc**、无 protoc | node 22.23.5 + `build-essential`(gcc 15.2.0) + `protobuf-compiler 3.21.12` |
+| WS09 / WS10 | 整机不在网 | 恢复后跑 `--apply` 复核 |
+
+两台 `--check` 现均全绿；`cc` 缺的后果在 #1773 那轮 `OpenAPI Contract Gate（W6-C）` 上直接可见（`exit code 101` + `linker cc not found`）。
+
 ## 四、巡检与远程重启
 
 ```bash
@@ -314,8 +361,9 @@ Get-ScheduledTask | ForEach-Object { $n = $_.TaskName; $_.Actions |
 - **以 SYSTEM 运行**：`/ru SYSTEM` 建的保活任务起不来 WSL（SYSTEM 账户没有 WSL 会话上下文），
   同样秒退成 `Ready`。必须用登录用户：`/ru admin /rp <口令> /sc onlogon /rl HIGHEST`。
 
-判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 必须是 `267009`（正在运行）**，
-`Ready` + `-1` 就是没起来。
+判据一句话：**`schtasks /query /tn <任务> /fo list /v` 里 `Last Result` 为 `267009`（正在运行）**；
+退出码 `0` 为正常退出，`-1` / `0xFFFFFFFF` / 非 0 就是没起来。保活是长驻任务，`Ready`（已退出）本身也属异常。
+审计脚本 `wsl-fleet-audit.ps1` 第 3 项已用 `Get-ScheduledTaskInfo` 的 `LastTaskResult` 一并判定，不只看 State。
 
 #### Windows 监听器接走 Linux 作业
 
@@ -416,9 +464,30 @@ gh api repos/paulwy/TOPEMS/actions/jobs/<job>/logs | grep -E "sccache-action|pre
 | `ws07` | `192.168.130.9` | admin | |
 | `ws08` | `192.168.130.11` | admin | |
 | `ws09` | `192.168.130.3` | admin | 送修后接回 |
-| `ws10` | `192.168.130.4` | pc | 非 admin 用户，密钥 `~/Documents/ws09_for_mac` |
+| `ws10` | `192.168.130.4` | admin | 两把部署密钥均授权：`id_ed25519_topems`（topems-deploy，config 默认）、`ws09_for_mac`（mac-to-ws09）备用；`pc` 为日常开发账号，不走 SSH 运维 |
 
 运维脚本与文档一律用 `~/.ssh/config` 里的主机别名（如 `RUNNER_SSH_HOST=ws04`），不要写死 IP；别名的 `HostName` 已更新，旧 IP 以注释保留在配置中。2026-12-11/14 的历史方案文档（`Runner优化方案-*.md`、`WS04-compact-runbook-*.md`）里的 110 地址只代表当时拓扑，不再作为现行连接信息。
+
+### 10.1 密钥归属：日常运维从 ws04 起，air 只留备用
+
+2026-12-20 从 ws04 的 WSL（用户 `tykj`）逐台实测，8 台全通：
+
+```
+ssh -i ~/.ssh/id_ed25519_topems -o StrictHostKeyChecking=no admin@<ip> hostname
+192.168.130.10→WS01  130.8→WS03  130.6→WS04  130.5→WS06
+192.168.130.9 →WS07  130.11→WS08 130.3→WS09  130.4→WS10
+```
+
+- ws04（WSL `tykj`）持有 `~/.ssh/id_ed25519_topems`、`~/.ssh/id_ws_pool`、`~/.ssh/id_topems_pool`，已足以覆盖全机群；`ops/runner/lane-reconcile.sh:119` 用的就是 `id_ws_pool`。**机群运维的入口是 ws04，不是开发机。**
+- ws04 的 WSL **没有 `id_ed25519` 默认身份**，`~/.ssh/config` 里也只有 `ws10` 一条带 `IdentityFile`：不带 `-i` 直接 `ssh admin@<ip>` 会 `Permission denied`。新写的脚本和手工命令都要显式 `-i`。
+- 迁网段后 130 段的宿主键没补进 `known_hosts`（`ws10` 别名已设 `StrictHostKeyChecking no`，其余没有）：不关主机键校验会整片失败。第一次批量探测就栽在这两条上——报的是 `FAIL`，实际是主机键校验 + 缺 `-i`，不是授权问题，排查时先分清。
+- air（开发机）的 `~/Documents/ws09_for_mac`（mac-to-ws09）退为**备用**通道，不再作为日常入口。从 air 临时运维走跳板：
+
+  ```
+  ssh ws04 'wsl.exe -d Ubuntu -e bash -lc "ssh -i ~/.ssh/id_ed25519_topems admin@<ip> <cmd>"'
+  ```
+
+- 屏幕共享与本条无关：macOS 屏幕共享走系统账号 + Bonjour，Windows 侧是 RDP，都不经过 SSH 私钥；air 上也没有任何端口转发/跳板配置（`~/.ssh/config` 无 `LocalForward`/`ProxyJump`）能把屏幕共享挂到 SSH 上。
 
 ## 十一、多 lane 复用一台机：rustc 内存超订会伪装成 SIGSEGV / ICE
 
@@ -451,7 +520,7 @@ ICE 里那条 `generics_of: unexpected node kind Crate(...)` 是同一根因的�
 **修法**（`.github/actions/setup-rust`，仅 self-hosted，机器与 lane 数自动探测）：
 
 ```
-lanes       = /opt/gh/runner-*/ 里存在 .runner 的目录数（缺省 1）
+lanes       = /opt/gh/runner-*、$HOME/actions-runner-*、$HOME/runner-* 里存在 .runner 的目录数；都未命中时按 `pgrep -fc 'bin/Runner.Listener run'` 兜底（缺省 1）
 cores_per   = ceil(nproc / lanes)
 ram_jobs    = floor((MemTotal / lanes) / 3G)     # 每 rustc 预留 3G
 CARGO_BUILD_JOBS      = clamp(min(cores_per, ram_jobs), 1, nproc)
@@ -476,3 +545,311 @@ free -g; nproc
 grep -c SIGSEGV "$JOB_LOG"                        # >0 且同机多 job 同时红 → 先算账
 journalctl -k | grep -i 'oom\|killed process'     # 内核 OOM killer 记录（可能为空）
 ```
+
+## 十二、告警通道与冷备（2026-12-20）
+
+看门狗、控制面、告警这三样以前**只活在机器上，仓库里没有副本**——正是 §七「宿主侧副本会静默漂移」那类问题。
+本轮把它们入库（`ops/runner/{runner-watchdog,lane-reconcile,alert-test}.sh`）并顺手修掉三处真故障。
+
+### 链路
+
+```
+8 台 /usr/local/sbin/topems-runner-watchdog.sh   (systemd timer, 5min, root)
+      └─ 日志 /var/log/topems-runner-watchdog.log （0644，跨机可读）
+            └─ ws04 /home/tykj/.local/bin/topems-lane-reconcile.sh (timer, 5min, User=tykj, 有 gh + token)
+                  ├─ GitHub Issue（标签 ci-alert）：一事故一张单，1 小时最多追加一条评论
+                  └─ 可选：飞书群机器人（WEBHOOK）
+```
+
+**为什么凭据只在 ws04**：7 台宿主只写日志，不落任何 token。Issue 通道自带通知、时间线与可审计性，
+比往 8 台扩散 PAT 安全得多。飞书是**可选**第二路，留空完全不影响告警送达。
+
+### 本轮修掉的三处
+
+1. **ws01 的看门狗根本起不来**：`systemd` oneshot 在 ws01 上没有 `HOME`，脚本 `set -u` 下走到
+   `"$HOME"/actions-runner-*` 直接 `HOME: unbound variable` → `status=1/FAILURE`，那台机器等于**无监控**。
+   修法：脚本改 `${HOME:-/root}`，8 台 unit 统一补 `Environment=HOME=/root`。
+2. **ws01 不在汇聚名单里**：`collect_host_alerts` 的循环是 `ws04 ws03 ws06 ws07 ws08 ws09 ws10`，
+   8 台里唯独 ws01 不被收集。已补。
+3. **ws06/ws08 走 `sshpass -p 123456`**：明文密码写在脚本里。池私钥本来就能连这两台（本轮所有下发都是 key），
+   已改成 `$KEY`，密码不再出现在任何脚本里。
+
+附带：日志 `chmod 0644`（否则跨机 `tail` 会因属主 root 读不到，被误报成「不可达」）；
+「无日志或不可达」改成「无告警行（日志为空或不可达）」——0 字节通常只是这台机器没告警，不是失联。
+
+### 飞书 webhook 怎么开
+
+```bash
+topems-alert-test.sh                       # 看当前通道状态
+topems-alert-test.sh https://open.feishu.cn/open-apis/bot/v2/hook/<id>
+```
+
+第二条会**先发一条真实测试消息**（群里有反应才算成功），再把 URL 写进
+`/etc/topems-runner-watchdog.conf` 与 `/home/tykj/.config/topems-lane-reconcile.conf` 两处。
+没有 URL 就不填，Issue 通道照常工作。
+
+### ws09 冷备
+
+ws09 已装 `gh` + `topems-lane-reconcile.sh`（`STANDBY=1`：同一缺口持续 15 分钟才动手），timer 每 5 分钟跑。
+**token 槽故意留空**：`/home/tykj/.config/topems-gh-token.env`（0600）。
+
+留空是为了防**脑裂**——两个控制面同时补建 lane 会重复注册。缺 token 时脚本只输出
+`gh api 失败，本轮跳过`，不影响 ws04 主控。
+
+接管（ws04 不可用时）：
+
+```bash
+# 1) 在 ws09 上填 token（repo 范围即可：开 issue + 生成 runner 注册 token 都用它）
+printf 'GH_TOKEN=%s\n' '<pat>' | sudo tee /home/tykj/.config/topems-gh-token.env
+sudo chown tykj:tykj /home/tykj/.config/topems-gh-token.env && sudo chmod 600 $_
+# 2) 立刻跑一轮，确认拿到 online/need
+sudo systemctl start topems-lane-reconcile.service
+tail -5 /home/tykj/.local/state/topems-lane-reconcile.log
+```
+
+ws09 无 token 也能做的：读公开 API（仓库是 public，实测 0.73s）、本地全量镜像服务、
+codeload 缓存、看门狗——即「看」不需要凭据，「动手」才需要。
+## 十三、运行日志留存与本地归档（2026-12-20）
+
+起因：排障时抓一条一小时前的 job 日志，拿到 `BlobNotFound`，据此怀疑「日志只留 47 分钟」。查完发现**结论是错的**，
+但真正的坑在别处（抓取姿势 + 无本地副本），这一节把两件事都定死。
+
+### 13.1 先证伪：留存不是 47 分钟
+
+三个坑要按顺序绕开，否则取证本身就是错的：
+
+1. **`HEAD` 打日志接口恒 401**。`/actions/jobs/<id>/logs` 是靠 `302` 跳到签名 blob 的，
+   `HEAD` 不带跳转体，一律 401——用 HEAD 探活会得出「日志全没了」的假结论。必须
+   `curl -sL`（GET + 跟随重定向）。
+2. **`run` 级 zip 和 `job` 级日志是两个端点**，`runs/<id>/logs` 200 不代表 `jobs/<id>/logs` 也可用，
+   反之亦然。两个都要测。
+3. `gh api` 返回的 `logs_url` 字段并不总是存在，拼 URL 时用
+   `https://api.github.com/repos/<repo>/actions/jobs/<job_id>/logs` 最稳。
+
+实测（2026-12-20，仓库 `paulwy/TOPEMS`）：
+
+| 样本 | 结果 |
+| --- | --- |
+| 最近 24h 已完成 run，199 个，逐个 GET run zip | 200 × 199，0 失败 |
+| 按龄分层（<1h / 1–6h / 6–24h） | 21 / 50 / 128，全 200 |
+| 1–3d、3–7d、7–14d、14–30d、30–60d、60–90d，每窗 6 个 | 36 个全 200 |
+| 90d+（2026-09-21 的 run `35669436477`） | **404 BlobNotFound** |
+| 刚结束 6–7 分钟的 run（run zip + job log） | 200（不是「还在打包」） |
+
+结论：**保留期就是 GitHub 默认的 90 天**，不存在「47 分钟就没了」。那次 `BlobNotFound` 是单次抓取
+（大概率用了 HEAD，或那一个 job 的 blob 当时异常），**不是留存策略问题**——所以对策不是去调留存
+（public 仓库上限就是 90 天，且 `repos/<repo>/actions/permissions` 这类接口用普通 token 直接 403），
+而是**别把排障的唯一副本放在 GitHub 上**。
+
+### 13.2 落地：失败 run 的日志落本地
+
+```bash
+topems-log-archive.sh              # 常规轮：最近 7 天 failure/cancelled/timed_out/startup_failure，缺什么补什么
+topems-log-archive.sh --run <id>   # 按需：任意一个 run（成功也拉），排障时手动补
+```
+
+- 脚本 `ops/runner/log-archive.sh` → 宿主 `/home/tykj/.local/bin/topems-log-archive.sh`
+- 定时 `topems-log-archive.timer`（`OnBootSec=5min`，`OnUnitActiveSec=15min`，`User=tykj`，`Environment=HOME=/home/tykj`）
+- 产物 `/home/tykj/gh-log-archive/YYYY-MM/<run_id>-<conclusion>.zip`（run zip 内含每个 job 的 `.txt`）
+- 状态 `/home/tykj/.local/state/log-archive.tsv`（`run_id \t conclusion \t 文件 \t 字节`），已归档的不重复下载
+- 日志 `/home/tykj/.local/state/log-archive.log`
+- 保留 **60 天**（`find -mtime +60 -delete`），比 GitHub 短是有意的：本地的价值是「出事那几天随时能翻」，
+  不是长期仓库；60 天到期后 GitHub 那份仍在（仍在其 90 天窗口内）
+- 磁盘守卫：可用空间 `< 5G` 时本轮直接跳过并记 `SKIP`，不参与把盘写满
+- 只归档失败类 run：成功的 run 没有排障价值，全量归档一天就是几百 MB
+
+首轮实测：最近 7 天 12 个失败/取消 run 全部落地，合计 **4.5 MB**（单个 12 KB – 1.0 MB），
+`--run 50557780171` 按需拉取 8.6 KB，`unzip -l` 可见 `0_...txt`、`1_Quality Gate.txt`、`7_ci-fast.txt` 等逐 job 日志。
+
+### 13.3 复核
+
+```bash
+systemctl is-active topems-log-archive.timer
+tail -3 /home/tykj/.local/state/log-archive.log
+du -sh /home/tykj/gh-log-archive; find /home/tykj/gh-log-archive -name '*.zip' | wc -l
+topems-log-archive.sh --run <失败的 run_id>     # 想立刻拿某一次
+```
+
+取日志的正确姿势（排障时直接抄）：
+
+```bash
+TOK=$(gh auth token)
+curl -sL -H "Authorization: Bearer $TOK" \
+  "https://api.github.com/repos/paulwy/TOPEMS/actions/runs/<run_id>/logs" -o run.zip
+curl -sL -H "Authorization: Bearer $TOK" \
+  "https://api.github.com/repos/paulwy/TOPEMS/actions/jobs/<job_id>/logs" -o job.txt
+```
+### 13.4 踩坑：脚本下发时「脚本 + 负载同走 stdin」会吞字节
+
+本轮把修好的脚本推 8 台时先用了这种写法：
+
+```bash
+cat a.sh b.sh | ssh host 'bash -s'   # 想让远端顺序落两个文件 —— 错
+# 或者
+ssh host 'bash -s' < script.sh < payload.sh   # 两次重定向，后一个覆盖前一个 —— 更错
+```
+
+后果：`bash -s` 先把 stdin 当脚本解析，脚本里的 `cat > /tmp/x.sh` 又去读同一根管道，
+两边抢同一个流 → 一边拿到「两个文件连在一起」（ws04 的 watchdog 被写成 14920B 的合并体），
+另一边拿到空文件（ws04 的 `lane-reconcile` 变成 0 字节）。`bash -n` 对空文件是**通过**的，
+所以语法校验也拦不住。远端还报 `need + : syntax error`——那是合并体被当脚本来解析的副作用。
+
+正确姿势，二选一：
+
+1. **负载走 scp，stdin 只喂脚本**：`scp x.sh admin@host:C:/Temp/x.sh` 再 `ssh host 'bash -s' < install.sh`；
+2. **stdin 直接就是文件内容**：`ssh host 'bash -c "cat > /tmp/x; sudo -n install -m0755 /tmp/x <目标>"' < x.sh`。
+
+验收不能只看 `bash -n`，要**比对 md5 + 字节数**：本轮 8 台最终都是
+`8270e05c4217478a9b2365edaf5652a6 / 3629B`，与仓库副本逐字节一致。
+
+顺带一条：这类事故的发现成本远高于预防成本——ws04 被写坏后 3 分钟内就自查出来了（控制面跑一轮
+`run online=42 need=42`，看门狗 `rc=0`），但这个窗口里 ws04 是**没有 lane 补建和看门狗**的。
+所以下发脚本必须**先落新版到临时路径、校验、再原子替换**，并且下发后立刻跑一轮冒烟。
+### 13.5 权限面：webhook 等同口令，别再放 /tmp
+
+self-check 时发现两处「配好了但没管住」：
+
+| 位置 | 原来的样子 | 现在 |
+| --- | --- | --- |
+| `/tmp/webhook_push.sh`、`/tmp/ws09_webhook.sh` | 明文 webhook，`0644`，**本机任何用户可读**（等于把群机器人发言权放出去） | 已删；下发脚本改成运行时传参，不再把 URL 写进临时文件 |
+| ws04 `~/.config/topems-lane-reconcile.conf` | `0644 tykj:tykj`（同机任意用户可读） | `0600 tykj:tykj` |
+| 8 台 `/etc/topems-runner-watchdog.conf` | 已 `0640 root:root` | 不变（root 运行，tykj 读不到） |
+
+顺带澄清一处我自己说错的话：**main 上的 ShellCheck 是 `skipped`，不是 `failed`**（这道门只对 PR 跑）。
+所以 #1947 合并**没有**把 main 弄红；真实风险是「下一个动 `ops/runner/*.sh` 的 PR 会被 SC1090 拦住」。
+#1950 的作用就是这个，别把它当成救火。
+### 13.6 五项收口（2026-12-20 下午）
+
+| # | 做了什么 | 关键数字 / 依据 |
+| --- | --- | --- |
+| 1 | 归档节奏 **15min → 2min** | 我现在是「分钟级近似事件驱动」，不是真事件：真事件（`workflow_run completed`）要在自托管 lane 上跑，得给 ws04 加 host 级标签，还会跟 CI 抢 lane，收益不抵复杂度。2 分钟一轮的代价只是每轮 1 次列表 API（`new=0` 时 0 次下载），实测 09:38 / 09:40 两轮均 `failure_runs=9 new=0 fail=0` |
+| 2 | 归档器加 `--run <id> --force`，并额外存 `--log-failed` 摘要 | 同一个 run：zip 115 KB、失败摘要 **48 KB**——排障先看 txt，需要细节再解 zip |
+| 3 | 归档连续失败 **≥3 轮**发飞书 | `/home/tykj/.local/state/log-archive.failcount` 计数，成功即归零。此前 token 过期只会写 `FAIL` 日志，没人看得见 |
+| 4 | 看门狗阈值**分档**：默认 `150/240`，heavy 宿主（ws10/ws09）`180/300` | 依据是今天真实数据：正常 job 跑过 **92 / 95 / 97 / 114 / 119 分钟**。旧的 `WARN 90 / KILL 120` 意味着**119 分钟那条差 1 分钟就被 KILL**——这是会误杀正常 gate 的 |
+| 5 | webhook 走 systemd **EnvironmentFile** | `/etc/topems-webhook.env`（`0600 root:root`）+ 看门狗 unit drop-in `10-webhook.conf`；`/etc/topems-runner-watchdog.conf` 里的 `WEBHOOK=` 行已删（口令不再躺在会被备份/复制的配置文件里）。控制面侧对应 `~/.config/topems-webhook.env`（`0600 tykj`） |
+
+验收（8 台一致，实测）：
+
+```
+env=600 envkey=1 dropin=yes conf_hook=0 envfiles=/etc/topems-webhook.env
+watchdog md5=9179f446…（8 台同）
+systemd-run --property=EnvironmentFile=… → have_webhook=yes（证明 systemd 上下文真读到了）
+控制面合成 ALERT → #1951 建单，日志 0 条 webhook 失败
+阈值分档：WS04/WS03 → 150/240，WS10/WS09 → 180/300
+```
+
+脚本版本：`runner-watchdog.sh` v3、`lane-reconcile.sh` v7、`log-archive.sh` v2、`webhook-rollout.sh` v2。
+
+### 13.7 codeload 上游 IP「抖动」根治（2026-12-20 晚）
+
+**现象**：`topems-codeload-upstream-refresh.timer`（15min）每轮都在两个 IP 之间来回切，并且每切一次就 `reload nginx`：
+
+```
+08:02  20.247.166.65 -> 57.155.223.241
+08:18  57.155.223.241 -> 20.6.7.16
+08:33  20.6.7.16 -> 20.247.166.65
+09:03  20.247.166.65 -> 20.6.7.16
+09:48  20.6.7.16 -> 20.247.166.65
+```
+
+**根因（实测，不是猜）**：阿里 DoH 对 `codeload.github.com` **基本只回 1 条 A 记录**，而且这条记录在几个 IP 之间轮换——连查 5 次得到 `20.247.166.65`（4 次）/ `20.205.243.165`（1 次）。v1 的判据是「当前 IP ≠ DoH 返回的第一条就换」，于是**每次 DNS 轮换都被当成上游变了**。四个候选 IP 其实全是活的（`robots.txt` 均 404，属正常）：
+
+```
+20.6.7.16        404  0.60 / 0.71 / 0.60 s
+20.205.243.165   404  0.99 / 0.62 / 0.80 s
+20.247.166.65    404  0.97 / 0.59 / 0.62 s
+57.155.223.241   404  0.47 / 0.47 / 0.46 s   ← 最快，但不在多数 DoH 答案里
+```
+
+**v2 试错（写下来免得再走一遍）**：「粘性 + 延迟 30% 滞回 + 单次探活判死」。ws04 连跑两次换了两次（`20.247 -> 20.6.7 -> 20.205`），8 台各落一个 IP。原因很土：单次 `curl --resolve` 拿到 `000` 不等于上游死了，在这个「本来就直连 GitHub 不稳」的环境里，**拿延迟/单次探活当选主依据，等于把噪声当信号**。
+
+**v4（已上线 8 台）**：只认「活着没」这一件事，其余全部去掉。
+
+| 规则 | 作用 |
+| --- | --- |
+| 候选集 = `/var/lib/topems-codeload-upstream.ips`（持久化，最多 8 条）∪ 本次 3 次 DoH 结果 | DNS 只回 1 条也不会把已知可用 IP 丢掉；候选表顺序固定，8 台收敛到同一个 |
+| 当前 IP 探活通过（两次尝试任一拿到 HTTP 码）→ 一律不动、失败计数清零 | **不看 DNS、不比延迟**，从机制上不可能抖 |
+| 当前 IP 连续 3 轮（≈45min）不通 → 按候选表顺序换到第一个能探通的 | 真死能自愈，冷启动死 IP 也能脱身 |
+
+验收（8 台）：
+
+```
+WS01/03/04/06/07/08/09/10  ip=20.247.166.65  md5=82b5791c…  连跑两次 changed=no
+timer active，09:55 之后无新增切换日志
+```
+
+代价：上游真换 IP 时最多晚 45 分钟才发现（原先 15 分钟）。这个代价换「零抖动」是划算的——抖动一次就是一次 `reload nginx`，切换瞬间的 502 比晚 45 分钟严重得多。
+
+### 13.8 全量体检：负载分布（2026-12-19 ~ 12-20，120 个 run / 878 个 job）
+
+| 项 | 数字 |
+| --- | --- |
+| 真正执行的自托管 job | **88** |
+| 真正执行的 GitHub 托管 job（`ubuntu-latest`） | **209**（占 70%） |
+| `skipped`（`if` 条件不满足，从未分配 runner） | 581 —— **不是失败**，别被 API 里的空 `conclusion` 吓到 |
+| 自托管 job 排队最久 | **14 min**（`Frontend Tests (shard-5)`，ws04）；p90 在个位数分钟 |
+| 42 条 lane 的利用率 | 1133 lane-min / (42×2880) ≈ **0.9%** |
+
+按宿主：
+
+| 宿主 | job | 忙碌 min | 排队合计 min | lane |
+| --- | --- | --- | --- | --- |
+| ws10 | 40 | 459 | 38 | 14 |
+| ws04 | 17 | 356 | 28 | 9 |
+| ws09 | 13 | 96 | 4 | 6 |
+| ws08 | 7 | 43 | 12 | 2 |
+| ws07 | 4 | 58 | 7 | 4 |
+| ws03 | 4 | 56 | 0 | 4 |
+| ws06 | 2 | 40 | 0 | 2 |
+| ws01 | 1 | 25 | 0 | 1 |
+
+结论：**分工是按「lane 数 ∝ 机器能力」配的，实际接单比例也基本对得上**（ws10 40 job/14 lane、ws04 17/9、ws09 13/6，单 lane 接单 2–3 个；小机 1–1），没有单机压死或单机空转。真问题不是均衡，是**总量太小**：70% 的 job 还跑在 GitHub 托管机上，pool 整体利用率不到 1%。
+
+### 13.9 归档器 v3：并发锁 / 每轮上限 / 空日志标记（2026-12-20 晚）
+
+7 天切片上线后暴露三个操作面问题，都在 `log-archive.sh` 里修掉：
+
+| # | 问题（实测证据） | 修法 |
+| --- | --- | --- |
+| 1 | **并发写同一个 run**：`Type=oneshot` 只防 systemd 自己重入，手动 `--run` / 手敲会与 timer 撞车。本轮实测同一 run 连续两条 OK（`49347993141`），`+failed.txt` 1.8MB 写了两遍 | 脚本内 `flock -n`（`~/.local/state/log-archive.lock`），拿不到锁就 `SKIP 已有实例在跑` 退出 |
+| 2 | **首次回填无界**：7 天失败/取消 run ≈ **950 个**（单日实测 136~175），一轮干完远超 2 分钟 timer 周期，期间 timer 空转、排障看不到进度 | `MAX_NEW`（默认 60，可环境变量覆盖）限制每轮新下载数，打满就 `capped=1` 收尾，下一轮接着补 |
+| 3 | **空日志留假文件**：`cancelled` 且无 job 日志的 run，GitHub 返回 **22 字节**空 zip，落盘后状态表记成「已归档」，等于永远不再重试也永远没内容（已发现 5 个） | 尺寸 <1KB 判为空日志：删 zip、落 `<id>-empty.txt` 说明、状态表记 0 字节、返回码 3 单独计数 `empty=` |
+
+冒烟（隔离 ROOT/STATE，不碰线上数据）：
+
+```
+T1 flock：同时起两个 → 第二个 SKIP 已有实例在跑
+T2 上限：MAX_NEW=2  → round done: failure_runs=4 new=2 empty=0 fail=0 capped=1
+T3 空日志：--run 49347380932 --force → EMPTY ... (22B)，落 49347380932-empty.txt 41B，rc=3
+```
+
+`bash -n` + `shellcheck -S warning` 干净；`round done` 行新增 `empty=` / `capped=` 两个字段，便于看回填进度。
+## 十、健康兜底按单元名枚举，别写死 lane 数
+
+ws10 从 8 条 lane 扩到 12 条（`ws10-09..12`）时，宿主上的 `/opt/gh/runner-health.sh` 还停在 `for i in 1..8`：多出来的 4 条死了没人救，现象是「某条 lane 长时间不出队」，日志里没有任何报错。仓库侧同一份脚本因此改为按 `systemctl list-units` 的前缀枚举（`ops/runner/runner-health.sh`），单元增删不用再改脚本。
+
+同一条兜底的三条纪律：
+
+1. **只救 `is-active` 为假的单元。** 对运行中的单元 `systemctl restart` 会 SIGTERM 掉正在跑的作业，GitHub 侧记成 `cancelled`；聚合门禁把「过半 cancelled」判红，一轮批量重启等于给整机所有 PR 同时记一笔假红。
+2. **一轮最多救 1 条**（`RUNNER_HEALTH_MAX_PER_RUN`），其余留给下一轮（timer 5 分钟）。整机同时重启的代价见下条。
+3. **单元数变化后先数一遍**：`systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l`。脚本匹配不到任何单元时会写一条 `WARN`，那通常意味着前缀写错，而不是「全健康」。
+
+2026-12-14 的现场：`journalctl -u 'actions.runner.paulwy-TOPEMS.*'` 里 `06:09` 有 12 条 `Starting Runner listener` 同一分钟出现，跑在该批次上的 job 全部 `cancelled`（`The runner has received a shutdown signal`）。整机级重启不会写进 PR 的红，但会让队列看起来「怎么老是红」——排查顺序应是先看这条时间线，再去看 PR 自己的日志。
+
+## 十一、补启动同样按目录枚举：`for i in 1..8` 会漏掉 9 条以后的 lane
+
+§十 修的是「单元退出了没人 restart」。宿主上还有第二条兜底路径：`/etc/cron.d/topems-ws10-keepalive` 每分钟跑 `/opt/gh/keepalive.sh`，在**监听进程不在**时直接 `setsid nohup ./run.sh` 把 lane 拉起来（systemd 仍以为单元活着、进程被 OOM/kill 掉这种情形，就靠它）。它同样写死了 `for i in 1 2 3 4 5 6 7 8`，ws10 扩到 12 条之后 `runner-9..12` 掉进程没人补。
+
+两条路径的分工要写清楚，否则会互相打架：
+
+| 现象 | 谁管 | 动作 |
+|------|------|------|
+| 单元 `is-active` 为假 | `runner-health.sh`（timer 5min） | `systemctl restart`，一轮最多 1 条 |
+| 单元 active 但 `Runner.Listener` 进程不在 | `runner-start-missing.sh`（cron 1min） | `setsid nohup ./run.sh`，只补缺的 |
+| 单元 active、进程也在 | 都不动 | — |
+
+脚本：`ops/runner/runner-start-missing.sh`（`RUNNER_ROOT` 默认 `/opt/gh`，按 `runner-*` 目录枚举）。宿主侧把 `/opt/gh/keepalive.sh` 改成一行 `exec /opt/gh/runner-start-missing.sh "$@"` 的兼容入口，原脚本留 `.bak-1to8`。
+
+实测（2026-12-14，ws10）：装好后 `--dry-run` 输出 `0 条缺监听进程`，正式跑输出 `[ok] 全部 lane 都有监听进程，未做改动`——12 条全在跑时不产生任何副作用。
+
+**判定顺序**：某条 lane「长时间不出队、日志没报错」时，先 `ls -d /opt/gh/runner-*` 与 `systemctl list-units 'actions.runner.paulwy-TOPEMS.*' --no-legend | wc -l` 比数量；两个数不一致，或者数量比 lane 少，就是这一节的坑。
