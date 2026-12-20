@@ -412,7 +412,7 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
       onClose={onClose}
       maxWidth='md'
       fullWidth
-      slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+      slotProps={{ paper: { sx: { borderRadius: 'var(--radius-md, 8px)' } } }}
     >
       <DialogTitle>
         <Stack

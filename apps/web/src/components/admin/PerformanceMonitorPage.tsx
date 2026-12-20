@@ -191,7 +191,7 @@ const PerformanceMonitorPage: React.FC = () => {
       <div
         style={{
           backgroundColor: theme.palette.background.paper,
-          borderRadius: 8,
+          borderRadius: 'var(--radius-md, 8px)',
           padding: 24,
           marginBottom: 12,
           boxShadow: designTokens.shadows.sm,
@@ -257,7 +257,7 @@ const PerformanceMonitorPage: React.FC = () => {
       <div
         style={{
           backgroundColor: theme.palette.background.paper,
-          borderRadius: 8,
+          borderRadius: 'var(--radius-md, 8px)',
           padding: 24,
           marginBottom: 12,
           boxShadow: designTokens.shadows.sm,
@@ -290,7 +290,7 @@ const PerformanceMonitorPage: React.FC = () => {
                 width: 80,
                 padding: 4,
                 fontSize: designTokens.typography.fontSize.scale['0.875rem'],
-                borderRadius: 4,
+                borderRadius: 'var(--radius-xl, 16px)',
                 border: `1px solid ${theme.palette.grey[300]}`,
               }}
             />
@@ -332,7 +332,7 @@ const PerformanceMonitorPage: React.FC = () => {
                   alignItems: 'center',
                   padding: 16,
                   backgroundColor: 'var(--surface-2)',
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                 }}
               >
                 <div>

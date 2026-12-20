@@ -247,7 +247,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
           style={{
             flex: 1,
             overflow: 'auto',
-            backgroundColor: theme.palette.grey[50],
+            backgroundColor: 'var(--surface-2)',
             position: 'relative',
           }}
         >
@@ -308,7 +308,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                 onClick={onClose}
                 style={{
                   padding: `${designTokens.spacing.sm}px ${designTokens.spacing.md}px`,
-                  backgroundColor: theme.palette.grey[200],
+                  backgroundColor: 'var(--surface-3)',
                   color: theme.palette.grey[700],
                   borderRadius: 'var(--radius-md)',
                   border: 'none',
@@ -333,7 +333,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
           style={{
             padding: 4,
             borderTop: '1px solid var(--divider)',
-            backgroundColor: theme.palette.grey[50],
+            backgroundColor: 'var(--surface-2)',
           }}
         >
           <button
@@ -341,7 +341,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
             style={{
               width: '100%',
               padding: `${designTokens.spacing.sm}px ${designTokens.spacing.md}px`,
-              backgroundColor: theme.palette.grey[200],
+              backgroundColor: 'var(--surface-3)',
               color: theme.palette.grey[700],
               borderRadius: 'var(--radius-md)',
               border: 'none',

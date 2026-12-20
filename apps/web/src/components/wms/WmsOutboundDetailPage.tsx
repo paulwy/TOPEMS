@@ -79,7 +79,7 @@ function StageProgress({ stageIndex }: { stageIndex: number }) {
       <LinearProgress
         variant='determinate'
         value={(stageIndex / (total - 1)) * 100}
-        sx={{ height: 8, borderRadius: 1 }}
+        sx={{ height: 8, borderRadius: 'var(--radius-sm, 4px)' }}
       />
     </Box>
   );

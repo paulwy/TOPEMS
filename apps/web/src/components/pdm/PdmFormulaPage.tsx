@@ -98,7 +98,7 @@ export default function PdmFormulaPage() {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'pink.main',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
             <Typography
@@ -120,7 +120,7 @@ export default function PdmFormulaPage() {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'success.main',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
             <Typography
@@ -142,7 +142,7 @@ export default function PdmFormulaPage() {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'warning.main',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
             <Typography
@@ -164,7 +164,7 @@ export default function PdmFormulaPage() {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: 'primary.main',
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
             }}
           >
             <Typography

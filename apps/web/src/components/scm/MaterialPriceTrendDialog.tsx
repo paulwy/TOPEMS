@@ -337,7 +337,7 @@ export default function MaterialPriceTrendDialog({ open, onClose }: MaterialPric
                           sx={{
                             height,
                             mt: 0.5,
-                            borderRadius: 1,
+                            borderRadius: 'var(--radius-sm, 4px)',
                             bgcolor:
                               (p.changedPct ?? 0) > 2
                                 ? 'error.light'

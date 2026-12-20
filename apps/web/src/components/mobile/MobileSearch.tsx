@@ -53,8 +53,8 @@ export function MobileSearch({
         sx={{
           display: 'flex',
           alignItems: 'center',
-          bgcolor: 'grey.100',
-          borderRadius: 3,
+          bgcolor: 'var(--surface-2)',
+          borderRadius: 'var(--radius-lg, 12px)',
           px: 1.5,
           py: 0.5,
           gap: 1,
@@ -129,7 +129,7 @@ export function MobileSearch({
                   setFocused(false);
                 }}
                 sx={{
-                  borderRadius: 3,
+                  borderRadius: 'var(--radius-lg, 12px)',
                   mx: 0.5,
                   cursor: 'pointer',
                   '&:active': { bgcolor: 'action.hover' },

@@ -679,7 +679,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       p: 1,
                       border: 1,
                       borderColor: current ? 'success.main' : 'divider',
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                     }}
                   >
                     <Typography

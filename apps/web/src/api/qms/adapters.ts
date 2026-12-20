@@ -435,6 +435,7 @@ export const adaptEightDReportToBackend = (
   problem_description: frontend.problemDescription,
   d2_problem_description: frontend.problemDescription,
   severity: frontend.severity,
+  priority: frontend.priority,
   source: frontend.source,
   related_issue_id: frontend.relatedIssueId,
   product_id: frontend.productId,

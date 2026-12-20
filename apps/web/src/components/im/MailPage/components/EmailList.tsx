@@ -275,7 +275,7 @@ const EmailList: React.FC<EmailListProps> = ({
                         }}
                         checked={selectedEmails.length === emails.length}
                         style={{
-                          borderRadius: 4,
+                          borderRadius: 'var(--radius-xl, 16px)',
                           borderColor: theme.palette.grey[300],
                           color: theme.palette.primary.dark,
                         }}
@@ -382,7 +382,7 @@ const EmailList: React.FC<EmailListProps> = ({
                       sx={{
                         borderBottom: 1,
                         borderColor: 'divider',
-                        '&:hover': { bgcolor: 'grey.50' },
+                        '&:hover': { bgcolor: 'var(--surface-2)' },
                       }}
                     >
                       <Box
@@ -400,7 +400,7 @@ const EmailList: React.FC<EmailListProps> = ({
                             }
                           }}
                           style={{
-                            borderRadius: 4,
+                            borderRadius: 'var(--radius-xl, 16px)',
                             borderColor: theme.palette.grey[300],
                             color: theme.palette.primary.dark,
                           }}
