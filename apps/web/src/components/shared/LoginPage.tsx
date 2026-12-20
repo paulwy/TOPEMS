@@ -228,7 +228,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
           mx: 2,
           bgcolor: 'background.paper',
           backdropFilter: 'blur(20px)',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           boxShadow: designTokens.shadows['2xl'],
           overflow: 'hidden',
           animation: 'fadeInUp 0.5s ease-out',
@@ -302,7 +302,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                 }}
                 sx={{
                   '& .MuiOutlinedInput-root': {
-                    borderRadius: 1.5,
+                    borderRadius: 'var(--radius-md, 8px)',
                     '&:hover fieldset': {
                       borderColor: 'primary.main',
                     },
@@ -327,7 +327,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                   fullWidth
                   sx={{
                     '& .MuiOutlinedInput-root': {
-                      borderRadius: 1.5,
+                      borderRadius: 'var(--radius-md, 8px)',
                     },
                   }}
                 />
@@ -376,7 +376,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                 }}
                 sx={{
                   '& .MuiOutlinedInput-root': {
-                    borderRadius: 1.5,
+                    borderRadius: 'var(--radius-md, 8px)',
                     '&:hover fieldset': {
                       borderColor: 'primary.main',
                     },
@@ -494,7 +494,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                 sx={{
                   width: '100%',
                   height: 48,
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                   fontWeight: 600,
                   background: `linear-gradient(135deg, ${theme.palette.secondary[500]} 0%, ${theme.palette.secondary.dark} 100%)`,
                   '&:hover': {

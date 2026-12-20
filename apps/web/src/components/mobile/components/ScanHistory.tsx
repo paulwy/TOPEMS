@@ -45,7 +45,7 @@ const ScanHistory: React.FC<ScanHistoryProps> = ({
           sx={{
             mb: 2,
             '& .MuiOutlinedInput-root': {
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               minHeight: { xs: 44, sm: 48, md: 52 },
             },
           }}
@@ -87,7 +87,7 @@ const ScanHistory: React.FC<ScanHistoryProps> = ({
               width: { xs: 52, sm: 60, md: 64 },
               height: { xs: 52, sm: 60, md: 64 },
               borderRadius: '50%',
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

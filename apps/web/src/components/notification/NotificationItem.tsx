@@ -362,7 +362,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                 color: theme.palette.text.secondary,
                 backgroundColor: 'transparent',
                 border: 'none',
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 cursor: 'pointer',
                 transition: 'all 0.15s',
               }}
@@ -378,7 +378,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
               color: theme.palette.text.secondary,
               backgroundColor: 'transparent',
               border: 'none',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               cursor: 'pointer',
               transition: 'all 0.15s',
             }}
@@ -397,7 +397,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
                 color: theme.palette.text.secondary,
                 backgroundColor: 'transparent',
                 border: 'none',
-                borderRadius: 8,
+                borderRadius: 'var(--radius-md, 8px)',
                 cursor: 'pointer',
                 transition: 'all 0.15s',
               }}

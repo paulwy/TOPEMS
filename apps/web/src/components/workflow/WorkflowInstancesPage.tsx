@@ -298,7 +298,7 @@ export const WorkflowInstancesPage: React.FC = () => {
               bgcolor: 'var(--surface-2)',
               borderLeft: '3px solid',
               borderColor: `${item.color}.main`,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>

@@ -3,6 +3,9 @@ import styles from './FileUpload.module.css';
 import { clsx as cx, clsx } from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Upload, X, File, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { uploadAndResolveUrl } from '@/api/file';
+import type { UploadOptions } from '@/api/file';
+import { getErrorMessage } from '@/utils/errors';
 
 export interface UploadFile {
   id: string;
@@ -33,8 +36,15 @@ export interface FileUploadProps {
   disabled?: boolean;
   /** 是否显示文件列表 */
   showFileList?: boolean;
-  /** 自定义上传函数（返回 Promise） */
+  /** 自定义上传函数（返回 Promise）；不传时默认上传到平台文件服务 */
   customRequest?: (file: File) => Promise<{ url?: string }>;
+  /** 默认上传的附加参数（归属业务对象/目录），仅在未传 customRequest 且未延迟上传时生效 */
+  uploadOptions?: UploadOptions;
+  /**
+   * 延迟上传：选中后只登记文件、保持 `pending`，由父组件在业务提交成功后再上传。
+   * 适用于附件必须绑定业务主键（如工单 id）才知道挂到哪个对象的场景。
+   */
+  deferredUpload?: boolean;
   /** 上传区域提示文字 */
   hint?: string;
   /** 自定义类名 */
@@ -65,6 +75,8 @@ export const FileUpload: React.FC<FileUploadProps> = ({
   disabled = false,
   showFileList = true,
   customRequest,
+  uploadOptions,
+  deferredUpload = false,
   hint,
   className,
   style,
@@ -128,43 +140,46 @@ export const FileUpload: React.FC<FileUploadProps> = ({
       const allFiles = [...value, ...newFiles];
       updateFiles(allFiles);
 
-      // 上传文件
-      if (customRequest) {
-        for (const uploadFile of newFiles) {
-          if (uploadFile.status === 'error') continue;
+      // 延迟上传模式下文件保持 pending，交给父组件在业务提交后统一上传
+      if (deferredUpload) return;
 
-          const updatedFiles = allFiles.map((f) =>
-            f.id === uploadFile.id ? { ...f, status: 'uploading' as const, progress: 0 } : f
+      // 默认走平台文件服务；调用方可用 customRequest 覆盖
+      const request =
+        customRequest ??
+        (async (file: File) => ({ url: await uploadAndResolveUrl(file, uploadOptions) }));
+
+      for (const uploadFile of newFiles) {
+        if (uploadFile.status === 'error') continue;
+
+        const updatedFiles = allFiles.map((f) =>
+          f.id === uploadFile.id ? { ...f, status: 'uploading' as const, progress: 0 } : f
+        );
+        updateFiles(updatedFiles);
+
+        try {
+          const result = await request(uploadFile.file);
+          if (!result.url) throw new Error(t('components.file_upload.upload_failed'));
+          const successFiles = updatedFiles.map((f) =>
+            f.id === uploadFile.id
+              ? { ...f, status: 'success' as const, progress: 100, url: result.url }
+              : f
           );
-          updateFiles(updatedFiles);
-
-          try {
-            const result = await customRequest(uploadFile.file);
-            const successFiles = updatedFiles.map((f) =>
-              f.id === uploadFile.id
-                ? { ...f, status: 'success' as const, progress: 100, url: result.url }
-                : f
-            );
-            updateFiles(successFiles);
-          } catch (err) {
-            const errorFiles = updatedFiles.map((f) =>
-              f.id === uploadFile.id
-                ? {
-                    ...f,
-                    status: 'error' as const,
-                    error:
-                      err instanceof Error
-                        ? err.message
-                        : t('components.file_upload.upload_failed'),
-                  }
-                : f
-            );
-            updateFiles(errorFiles);
-          }
+          updateFiles(successFiles);
+        } catch (err) {
+          const errorFiles = updatedFiles.map((f) =>
+            f.id === uploadFile.id
+              ? {
+                  ...f,
+                  status: 'error' as const,
+                  error: getErrorMessage(err) || t('components.file_upload.upload_failed'),
+                }
+              : f
+          );
+          updateFiles(errorFiles);
         }
       }
     },
-    [value, maxCount, validateFile, customRequest, updateFiles]
+    [value, maxCount, validateFile, customRequest, uploadOptions, deferredUpload, updateFiles, t]
   );
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -301,6 +316,9 @@ export const FileUpload: React.FC<FileUploadProps> = ({
                 <div className={styles.il13}>{file.name}</div>
                 <div className={styles.il14}>
                   {formatFileSize(file.size)}
+                  {file.status === 'pending' && !file.error && (
+                    <span className={styles.il15}>{t('components.file_upload.pending')}</span>
+                  )}
                   {file.error && <span className={styles.il15}>{file.error}</span>}
                 </div>
                 {file.status === 'uploading' && file.progress !== undefined && (

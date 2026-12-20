@@ -63,7 +63,9 @@ const VoucherDetailTabs: React.FC<VoucherDetailTabsProps> = (vm) => {
                 gap: 2,
               }}
             >
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -77,7 +79,9 @@ const VoucherDetailTabs: React.FC<VoucherDetailTabsProps> = (vm) => {
                   {currentVoucher.voucher_number}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -91,7 +95,9 @@ const VoucherDetailTabs: React.FC<VoucherDetailTabsProps> = (vm) => {
                   {currentVoucher.voucher_date?.split('T')[0]}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -101,7 +107,7 @@ const VoucherDetailTabs: React.FC<VoucherDetailTabsProps> = (vm) => {
                 <Box sx={{ mt: 0.5 }}>{renderStatusBadge(currentVoucher.status)}</Box>
               </Box>
             </Box>
-            <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+            <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
               <Typography
                 variant='body2'
                 sx={{ color: 'text.secondary', mb: 0.5 }}
@@ -117,7 +123,9 @@ const VoucherDetailTabs: React.FC<VoucherDetailTabsProps> = (vm) => {
                 gap: 2,
               }}
             >
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -126,7 +134,9 @@ const VoucherDetailTabs: React.FC<VoucherDetailTabsProps> = (vm) => {
                 </Typography>
                 <Typography sx={{ fontWeight: 500 }}>{currentVoucher.maker_name || '-'}</Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -137,7 +147,9 @@ const VoucherDetailTabs: React.FC<VoucherDetailTabsProps> = (vm) => {
                   {currentVoucher.checker_name || '-'}
                 </Typography>
               </Box>
-              <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}
+              >
                 <Typography
                   variant='body2'
                   sx={{ color: 'text.secondary' }}
@@ -160,7 +172,7 @@ const VoucherDetailTabs: React.FC<VoucherDetailTabsProps> = (vm) => {
               >
                 <Table size='small'>
                   <TableHead>
-                    <TableRow sx={{ bgcolor: 'grey.50' }}>
+                    <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                       <TableCell sx={{ width: 60, fontWeight: 'bold' }}>
                         {i18n.t('erp.voucher_mgmt.label.line_number')}
                       </TableCell>

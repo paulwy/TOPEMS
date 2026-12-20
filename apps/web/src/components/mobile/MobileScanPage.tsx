@@ -228,7 +228,7 @@ const MobileScanPage: React.FC = () => {
               position: 'relative',
               width: '100%',
               aspectRatio: '4/3',
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               overflow: 'hidden',
               mb: 3,
               backgroundColor: theme.palette.grey[900],
@@ -433,10 +433,10 @@ const MobileScanPage: React.FC = () => {
                 sx={{
                   width: 52,
                   height: 52,
-                  bgcolor: 'grey.100',
+                  bgcolor: 'var(--surface-2)',
                   color: 'text.primary',
                   '&:hover': {
-                    bgcolor: 'grey.200',
+                    bgcolor: 'var(--surface-3)',
                   },
                 }}
                 aria-label={i18n.t('mobile.mobile_scan_page.k29')}
@@ -455,10 +455,10 @@ const MobileScanPage: React.FC = () => {
                 sx={{
                   width: 52,
                   height: 52,
-                  bgcolor: 'grey.100',
+                  bgcolor: 'var(--surface-2)',
                   color: 'text.primary',
                   '&:hover': {
-                    bgcolor: 'grey.200',
+                    bgcolor: 'var(--surface-3)',
                   },
                 }}
                 onClick={() => setActiveTab(2)}
@@ -479,7 +479,7 @@ const MobileScanPage: React.FC = () => {
               elevation={0}
               sx={{
                 p: 2,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 border: 1,
                 borderColor: 'divider',
               }}
@@ -495,7 +495,7 @@ const MobileScanPage: React.FC = () => {
                   sx={{
                     width: 48,
                     height: 48,
-                    borderRadius: 1.5,
+                    borderRadius: 'var(--radius-md, 8px)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -539,7 +539,7 @@ const MobileScanPage: React.FC = () => {
               sx={{
                 mb: 2,
                 '& .MuiOutlinedInput-root': {
-                  borderRadius: 2,
+                  borderRadius: 'var(--radius-md, 8px)',
                   minHeight: 44,
                 },
               }}
@@ -581,7 +581,7 @@ const MobileScanPage: React.FC = () => {
                   width: 64,
                   height: 64,
                   borderRadius: '50%',
-                  bgcolor: 'grey.100',
+                  bgcolor: 'var(--surface-2)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -666,7 +666,7 @@ const MobileScanPage: React.FC = () => {
             elevation={0}
             sx={{
               p: 3,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               border: 1,
               borderColor: 'divider',
             }}

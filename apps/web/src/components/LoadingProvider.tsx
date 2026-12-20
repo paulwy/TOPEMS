@@ -148,7 +148,7 @@ const SkeletonCard: React.FC<{ avatar?: boolean; actions?: number }> = memo(
                 variant='rectangular'
                 width={60}
                 height={32}
-                sx={{ borderRadius: 1 }}
+                sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
                 animation='wave'
               />
             ))}
@@ -211,10 +211,10 @@ const LinearProgressBar: React.FC<{ progress: number }> = memo(({ progress }) =>
       value={progress}
       sx={{
         height: 6,
-        borderRadius: 3,
-        backgroundColor: 'grey.200',
+        borderRadius: 'var(--radius-lg, 12px)',
+        backgroundColor: 'var(--surface-3)',
         '& .MuiLinearProgress-bar': {
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
         },
       }}
     />
@@ -321,7 +321,7 @@ const FullscreenLoader: React.FC<{
         elevation={8}
         sx={{
           p: 4,
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',

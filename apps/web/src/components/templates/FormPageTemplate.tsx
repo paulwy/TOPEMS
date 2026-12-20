@@ -1095,7 +1095,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
     return (
       <Paper
         key={section.id}
-        sx={{ borderRadius: 3, mb: 3, overflow: 'hidden' }}
+        sx={{ borderRadius: 'var(--radius-lg, 12px)', mb: 3, overflow: 'hidden' }}
       >
         {/* 区块标题 */}
         <Box
@@ -1176,7 +1176,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
                     <Skeleton
                       variant='rectangular'
                       height={56}
-                      sx={{ borderRadius: 1.5 }}
+                      sx={{ borderRadius: 'var(--radius-md, 8px)' }}
                     />
                   </Grid>
                 ))}
@@ -1262,7 +1262,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
           variant='determinate'
           value={formProgress}
           color={formProgress === 100 ? 'success' : 'primary'}
-          sx={{ borderRadius: 1, height: 8 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)', height: 8 }}
         />
       </Box>
     );
@@ -1293,7 +1293,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
     <Paper
       sx={{
         p: 2,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -1518,7 +1518,7 @@ export const FormPageTemplate: React.FC<FormPageTemplateProps> = ({
                 sx={{
                   p: 2,
                   mb: 1,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   border: '1px solid',
                   borderColor: 'divider',
                   cursor: 'pointer',

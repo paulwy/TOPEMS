@@ -264,7 +264,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
                 {
                   width: '100%',
                   padding: `${designTokens.spacing.sm}px 12px ${designTokens.spacing.sm}px 40px`,
-                  borderRadius: 8,
+                  borderRadius: 'var(--radius-md, 8px)',
                   border: '1px solid',
                   borderColor: theme.palette.divider,
                   fontSize: designTokens.typography.fontSize.scale['0.875rem'],
@@ -325,7 +325,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
             cursor: node.onClick ? 'pointer' : 'default',
             '&:hover': node.onClick ? { bgcolor: 'action.hover' } : {},
             padding: isChild ? '8px 0 8px 24px' : '8px 0',
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
           }}
           onClick={node.onClick}
         >
@@ -360,7 +360,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
                 sx={{
                   width: 32,
                   height: 32,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -464,7 +464,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
                         sx={{
                           height: 18,
                           fontSize: designTokens.typography.fontSize.scale['0.6rem'],
-                          bgcolor: tag.color || 'grey.100',
+                          bgcolor: tag.color || 'var(--surface-2)',
                           color: tag.color || 'grey.700',
                         }}
                       />
@@ -530,7 +530,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
     return (
       <Paper
         key={group.id}
-        sx={{ borderRadius: 2, overflow: 'hidden', mb: 2 }}
+        sx={{ borderRadius: 'var(--radius-md, 8px)', overflow: 'hidden', mb: 2 }}
       >
         <Box
           sx={{
@@ -551,7 +551,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -594,7 +594,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
                 key={index}
                 variant='rectangular'
                 height={60}
-                sx={{ borderRadius: 1, mb: 1 }}
+                sx={{ borderRadius: 'var(--radius-sm, 4px)', mb: 1 }}
               />
             ))
           ) : group.nodes.length === 0 ? (
@@ -634,7 +634,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
     }
 
     return (
-      <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
+      <Paper sx={{ borderRadius: 'var(--radius-md, 8px)', overflow: 'hidden' }}>
         <Box sx={{ p: 3 }}>
           {loading ? (
             Array.from({ length: 5 }).map((_, index) => (
@@ -642,7 +642,7 @@ export const TimelinePageTemplate: React.FC<TimelinePageTemplateProps> = ({
                 key={index}
                 variant='rectangular'
                 height={80}
-                sx={{ borderRadius: 1, mb: 2 }}
+                sx={{ borderRadius: 'var(--radius-sm, 4px)', mb: 2 }}
               />
             ))
           ) : nodes.length === 0 ? (

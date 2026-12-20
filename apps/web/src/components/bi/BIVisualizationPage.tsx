@@ -646,7 +646,7 @@ const BIVisualizationPage = () => {
                 p: 1.5,
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 cursor: 'grab',
                 transition: 'all 0.2s',
                 '&:hover': {
@@ -834,7 +834,7 @@ const BIVisualizationPage = () => {
                               maxHeight: 140,
                               overflow: 'auto',
                               bgcolor: 'action.hover',
-                              borderRadius: 1,
+                              borderRadius: 'var(--radius-sm, 4px)',
                               fontSize: 11,
                             }}
                           >
@@ -1020,7 +1020,7 @@ const BIVisualizationPage = () => {
                             gap: 1,
                             border: 1,
                             borderColor: 'divider',
-                            borderRadius: 1,
+                            borderRadius: 'var(--radius-sm, 4px)',
                             p: 1,
                           }}
                         >
@@ -1186,7 +1186,7 @@ const BIVisualizationPage = () => {
                           maxHeight: 160,
                           overflow: 'auto',
                           bgcolor: 'action.hover',
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           fontSize: 12,
                         }}
                       >
@@ -1203,7 +1203,7 @@ const BIVisualizationPage = () => {
                         maxHeight: 160,
                         overflow: 'auto',
                         bgcolor: 'action.hover',
-                        borderRadius: 1,
+                        borderRadius: 'var(--radius-sm, 4px)',
                         fontSize: 12,
                       }}
                     >
@@ -1342,7 +1342,7 @@ const BIVisualizationPage = () => {
           sx={{
             flex: 1,
             bgcolor: 'background.paper',
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
             m: 1,
             overflow: 'auto',
             position: 'relative',
@@ -1389,8 +1389,8 @@ const BIVisualizationPage = () => {
                     height: comp.height,
                     border: '2px solid',
                     borderColor: selectedComponent === comp.id ? 'primary.main' : 'transparent',
-                    borderRadius: 1,
-                    bgcolor: 'grey.50',
+                    borderRadius: 'var(--radius-sm, 4px)',
+                    bgcolor: 'var(--surface-2)',
                     cursor: 'move',
                     transition: 'border-color 0.2s',
                     '&:hover': {
