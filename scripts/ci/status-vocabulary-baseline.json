@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T07:12:28.604Z",
+  "generated_at": "2026-12-20T08:06:43.285Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -1983,17 +1983,27 @@
       "note": "该 schema 无任何 status 约束"
     },
     "mes": {
-      "value_count": 35,
-      "occurrences": 117,
+      "value_count": 36,
+      "occurrences": 119,
       "values": [
         {
           "value": "in_progress",
           "count": 13,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:344",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:428",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:721"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:445",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:529",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:822"
+          ]
+        },
+        {
+          "value": "active",
+          "count": 11,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/mes/CapacityPage.tsx:206",
+            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
+            "apps/web/src/components/mes/MaterialBOMPage.tsx:200"
           ]
         },
         {
@@ -2001,19 +2011,9 @@
           "count": 11,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:345",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:426",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:719"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 10,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/mes/CapacityPage.tsx:206",
-            "apps/web/src/components/mes/EnergyManagementPage.tsx:512",
-            "apps/web/src/components/mes/MaterialBOMPage.tsx:200"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:446",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:527",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:820"
           ]
         },
         {
@@ -2023,7 +2023,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:346"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:447"
           ]
         },
         {
@@ -2121,7 +2121,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:840",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:941",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -2268,6 +2268,16 @@
           ]
         },
         {
+          "value": "rejected",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:385",
+            "svc/mes/src/modules/anomaly_detection.rs:1228",
+            "svc/mes/src/modules/anomaly_detection.rs:1536"
+          ]
+        },
+        {
           "value": "in_use",
           "count": 1,
           "covered": false,
@@ -2322,7 +2332,7 @@
           ]
         }
       ],
-      "uncovered_count": 23,
+      "uncovered_count": 24,
       "note": ""
     },
     "mobile": {
@@ -4239,7 +4249,7 @@
     },
     "ui": {
       "value_count": 7,
-      "occurrences": 26,
+      "occurrences": 27,
       "values": [
         {
           "value": "running",
@@ -4256,9 +4266,9 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:306",
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:322",
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:328"
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:324",
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:340",
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:346"
           ]
         },
         {
@@ -4285,16 +4295,17 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:134",
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:154"
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:152",
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:173"
           ]
         },
         {
           "value": "pending",
-          "count": 1,
+          "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:13"
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:319",
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:16"
           ]
         },
         {
@@ -4302,7 +4313,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/ui/primitives/FileUpload.tsx:145"
+            "apps/web/src/components/ui/primitives/FileUpload.tsx:164"
           ]
         }
       ],
@@ -8270,9 +8281,9 @@
           "count": 23,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:345",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:426",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:719"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:446",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:527",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:820"
           ]
         },
         {
@@ -8280,9 +8291,9 @@
           "count": 22,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:344",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:428",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:721"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:445",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:529",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:822"
           ]
         },
         {
@@ -8302,7 +8313,7 @@
           "samples": [
             "apps/web/src/components/mes/MaterialIssuePage.tsx:157",
             "apps/web/src/components/mes/MaterialReturnPage.tsx:157",
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:346"
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:447"
           ]
         },
         {
@@ -8390,9 +8401,9 @@
           "count": 4,
           "covered": false,
           "samples": [
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:385",
             "svc/mes/src/modules/anomaly_detection.rs:1228",
-            "svc/mes/src/modules/anomaly_detection.rs:1536",
-            "svc/mes/src/modules/quality_traceability_status.rs:19"
+            "svc/mes/src/modules/anomaly_detection.rs:1536"
           ]
         },
         {
@@ -8470,7 +8481,7 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "apps/web/src/components/mes/MesWorkOrderPage.tsx:840",
+            "apps/web/src/components/mes/MesWorkOrderPage.tsx:941",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:137",
             "apps/web/src/components/mes/ProductionOrderManagementPage.tsx:154"
           ]
@@ -11834,9 +11845,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 517,
+    "frontend_values": 518,
     "backend_values": 706,
-    "uncovered_values": 863,
+    "uncovered_values": 864,
     "db_constrained_columns": 174
   }
 }
