@@ -956,7 +956,7 @@ pub async fn rollback_version(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/preview",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
@@ -1012,7 +1012,7 @@ pub async fn preview_form(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["workflow:read"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/form-definitions/{id}/validate",
     params(("id" = String, Path, description = "表单定义 ID")),
     tag = "flow",
