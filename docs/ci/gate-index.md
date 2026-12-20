@@ -290,7 +290,7 @@
 
 - `web-contract-smoke` — `STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/api/|apps/web/src/utils/apiPath.ts|svc/server/src/|lib/shared-service-client/src/)' || true)`
 
-## pre-push（70 条）
+## pre-push（71 条）
 
 ### architecture（1 条）
 
@@ -448,8 +448,9 @@
 
 - `cargo-test-workspace` — `if [ -z "${TOPEMS_PUSH_TEST:-}" ]; then`
 
-### security（2 条）
+### security（3 条）
 
+- `push-url-credentials` — `bash scripts/ci/check-push-url.sh {1} {2}`
 - `rust-audit-invariants` — `python3 scripts/ci/check-rust-audit-invariants.py`
 - `plugin-token-enforce` — `python3 scripts/audit-plugin-token-enforce.py --readiness`
 

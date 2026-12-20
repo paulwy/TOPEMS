@@ -119,6 +119,7 @@ run "仓库层 nil 租户绑定" node scripts/ci/check-repo-tenant-nil-bind.cjs 
 run "账本核销（owner/超期/陈旧键）" node scripts/ci/check-ledger-staleness.mjs --selftest
 run "launchd 明文密钥" bash scripts/ci/check-launchd-secrets.sh --selftest
 run "本机 pg_hba 认证策略" bash scripts/ci/check-pg-auth-hardening.sh --selftest
+run "推送 URL 明文凭证" bash scripts/ci/check-push-url.sh --selftest
 run "菜单前后端对账" python3 scripts/audit_menu_consistency.py --selftest
 run "上游重复依赖" python3 scripts/ci/check-duplicate-upstream.py --selftest
 run "docker 构建上下文" python3 scripts/ci/check-docker-build-context.py --selftest

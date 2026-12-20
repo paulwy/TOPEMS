@@ -3140,9 +3140,19 @@ jobs:
       # #394 修改已提交的 20260831191000 才得以一路绿进 main。
       # 本作业默认 fetch-depth: 1（PR 场景只取 merge ref，没有 origin/main），故显式补拉基准树。
       - name: Fetch base branch for migration gate
+        # 不要把 --depth=1 的 fetch 落到已存在的 refs/remotes/origin/<base>：自托管 runner 的
+        # checkout 已建出该 ref（指向 PR base 的旧提交），在同一 ref 上做浅更新会以
+        # `error: fetching ref refs/remotes/origin/main failed: reference already exists`
+        # 退出 1（git 2.53 + 浅仓库 + 已存在远程跟踪 ref；2026-12-19 run 50499411413 在
+        # #1929 上实测，同期 17 个 PR 同一条红，与本 PR 的迁移内容无关）。
+        # 改为只写 FETCH_HEAD、再用本地 update-ref 落地：全程没有「更新既有 ref」的事务，
+        # 宿主侧 git shim 重试同一条命令也不会撞 ref 已存在。
         run: |
           BASE="${{ github.base_ref || 'main' }}"
-          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          git fetch --no-tags --depth=1 origin "refs/heads/${BASE}"
+          SHA="$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
+          git update-ref "refs/remotes/origin/${BASE}" "${SHA}"
+          echo "base ref ${BASE} -> $(git rev-parse --short "refs/remotes/origin/${BASE}")"
 
       - name: Static check — migration integrity
         run: node scripts/check-migrations.mjs
@@ -3629,6 +3639,7 @@ jobs:
     steps:
       - id: checkout-attempt-1
         uses: actions/checkout@v5
+        # nonblocking-ok: checkout 重试阶梯——失败由 attempt-2/3 兜底，三次全失败时 attempt-3 无 continue-on-error 直接判红，红不会被吞
         continue-on-error: true
         with:
           # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
@@ -3643,6 +3654,7 @@ jobs:
       - id: checkout-attempt-2
         if: steps.checkout-attempt-1.outcome == 'failure'
         uses: actions/checkout@v5
+        # nonblocking-ok: 同上，重试阶梯的第 2 级；末级 attempt-3 失败即整步判红
         continue-on-error: true
         with:
           # 自证要跑 git 相关分支（gitleaks 自测扫最近提交），并读 lefthook.yml
