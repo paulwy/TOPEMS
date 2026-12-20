@@ -245,7 +245,14 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
             spacing={2}
           >
             <Grid size={{ xs: 6, md: 3 }}>
-              <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  p: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='h5'
                   sx={{ fontWeight: 700 }}
@@ -261,7 +268,14 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
               </Box>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  p: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='h5'
                   sx={{ fontWeight: 700 }}
@@ -277,7 +291,14 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
               </Box>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  p: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='h5'
                   sx={{ fontWeight: 700 }}
@@ -293,7 +314,14 @@ const InventoryReportSummary: React.FC<InventoryReportSummaryProps> = ({
               </Box>
             </Grid>
             <Grid size={{ xs: 6, md: 3 }}>
-              <Box sx={{ textAlign: 'center', p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  p: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='h5'
                   sx={{ fontWeight: 700 }}

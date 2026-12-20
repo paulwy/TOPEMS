@@ -141,7 +141,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                 sx={{
                   width: 32,
                   height: 32,
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                   backgroundColor: isActive ? 'primary.main' : 'grey.100',
                   display: 'flex',
                   alignItems: 'center',
@@ -244,7 +244,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
               sx={{
                 width: 32,
                 height: 32,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 backgroundColor: 'action.disabledBackground',
                 display: 'flex',
                 alignItems: 'center',
@@ -274,8 +274,8 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
             sx={{
               display: 'flex',
               alignItems: 'center',
-              backgroundColor: 'grey.100',
-              borderRadius: 1,
+              backgroundColor: 'var(--surface-2)',
+              borderRadius: 'var(--radius-sm, 4px)',
               px: 2,
               py: 1.25,
               gap: 1,
@@ -339,7 +339,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ open, onClose, onOpen }) =
                     sx={{
                       width: 32,
                       height: 32,
-                      borderRadius: 1.5,
+                      borderRadius: 'var(--radius-md, 8px)',
                       backgroundColor:
                         location.pathname === DASHBOARD_PATHS.dashboard
                           ? 'primary.main'

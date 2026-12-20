@@ -411,7 +411,12 @@ const BusinessToolPermissionPage: React.FC = () => {
               </Box>
 
               <TableContainer
-                sx={{ mt: 2, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
+                sx={{
+                  mt: 2,
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
               >
                 <Table size='small'>
                   <TableHead>

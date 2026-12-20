@@ -146,7 +146,7 @@ const DesktopMonitorPage = () => {
           <LinearProgress
             variant='determinate'
             value={successRate}
-            sx={{ height: 6, borderRadius: 3 }}
+            sx={{ height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
             color='success'
           />
           <Typography
@@ -174,7 +174,7 @@ const DesktopMonitorPage = () => {
           <LinearProgress
             variant='determinate'
             value={failureRate}
-            sx={{ height: 6, borderRadius: 3 }}
+            sx={{ height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
             color='error'
           />
           <Typography
@@ -338,9 +338,9 @@ const DesktopMonitorPage = () => {
                     component='pre'
                     sx={{
                       fontSize: 12,
-                      bgcolor: 'grey.50',
+                      bgcolor: 'var(--surface-2)',
                       p: 2,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       overflow: 'auto',
                       m: 0,
                     }}

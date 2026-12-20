@@ -203,13 +203,8 @@ export default function QmsAuditPlanDetailPage() {
         // 后端 complete_audit_plan 是直接置 completed，不带审批校验
         await auditApi.completeAuditPlan(plan.id);
       } else if (targetStatus === 'cancelled') {
-        // 后端未注册 /audit-plans/{id}/cancel，前端不假装成功
-        addNotification({
-          type: 'warning',
-          title: i18n.t('qms.qms_audit_plan_detail_page.k32'),
-          message: i18n.t('qms.qms_audit_plan_detail_page.k33'),
-        });
-        return;
+        // 审核计划不做删除（审计留痕），误建/中止走 cancel，由后端 FSM 校验前置状态
+        await auditApi.cancelAuditPlan(plan.id);
       } else {
         return;
       }
@@ -234,21 +229,30 @@ export default function QmsAuditPlanDetailPage() {
 
   const tabs = useMemo<TabConfig[]>(() => {
     if (!plan) return [];
+    // 字段严格取自后端 qms::models::AuditPlan（qa_audit_plans 真实列）。
+    // 历史版本展示的 主审核员/涉及部门/审核组成员 在该表里没有列，永远是空值。
     const basicInfoFields: DetailField[] = [
       { label: i18n.t('qms.qms_audit_plan_detail_page.k5'), value: plan.plan_no },
       { label: i18n.t('qms.qms_audit_plan_detail_page.k6'), value: plan.audit_type },
-      { label: i18n.t('qms.qms_audit_plan_detail_page.k7'), value: plan.auditor },
       { label: i18n.t('qms.qms_audit_plan_detail_page.k8'), value: plan.scope ?? '-' },
+      { label: i18n.t('qms.qms_audit_plan_detail_page.k47'), value: plan.standard_id ?? '-' },
       {
-        label: i18n.t('qms.qms_audit_plan_detail_page.k9'),
-        value: plan.departments.join('、') || '-',
+        label: i18n.t('qms.qms_audit_plan_detail_page.k11'),
+        value: formatDate(plan.scheduled_start ?? ''),
       },
       {
-        label: i18n.t('qms.qms_audit_plan_detail_page.k10'),
-        value: plan.auditors.join('、') || '-',
+        label: i18n.t('qms.qms_audit_plan_detail_page.k12'),
+        value: formatDate(plan.scheduled_end ?? ''),
       },
-      { label: i18n.t('qms.qms_audit_plan_detail_page.k11'), value: formatDate(plan.start_date) },
-      { label: i18n.t('qms.qms_audit_plan_detail_page.k12'), value: formatDate(plan.end_date) },
+      {
+        label: i18n.t('qms.qms_audit_plan_detail_page.k48'),
+        value: formatDate(plan.actual_start ?? ''),
+      },
+      {
+        label: i18n.t('qms.qms_audit_plan_detail_page.k49'),
+        value: formatDate(plan.actual_end ?? ''),
+      },
+      { label: i18n.t('qms.qms_audit_plan_detail_page.k50'), value: plan.created_by ?? '-' },
     ];
 
     return [

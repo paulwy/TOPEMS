@@ -207,7 +207,7 @@ const ReportBuilderPage = () => {
               sx={{
                 width: 40,
                 height: 40,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 backgroundColor: theme.palette.warning[50],
                 display: 'flex',
                 alignItems: 'center',
@@ -530,8 +530,8 @@ const ReportBuilderPage = () => {
                         <Box
                           sx={{
                             height: 100,
-                            backgroundColor: theme.palette.grey[50],
-                            borderRadius: 1,
+                            backgroundColor: 'var(--surface-2)',
+                            borderRadius: 'var(--radius-sm, 4px)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -585,7 +585,14 @@ const ReportBuilderPage = () => {
                   <MenuItem value='ds-003'>{i18n.t('bi.report_builder_page.k38')}</MenuItem>
                 </Select>
               </FormControl>
-              <Box sx={{ mt: 3, p: 3, backgroundColor: theme.palette.grey[50], borderRadius: 1 }}>
+              <Box
+                sx={{
+                  mt: 3,
+                  p: 3,
+                  backgroundColor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='body2'
                   color='text.secondary'
@@ -635,7 +642,14 @@ const ReportBuilderPage = () => {
                 onChange={(e) => setScheduleEmail(e.target.value)}
                 sx={{ mb: 3 }}
               />
-              <Box sx={{ mt: 3, p: 3, backgroundColor: theme.palette.grey[50], borderRadius: 1 }}>
+              <Box
+                sx={{
+                  mt: 3,
+                  p: 3,
+                  backgroundColor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
+                }}
+              >
                 <Typography
                   variant='body2'
                   color='text.secondary'

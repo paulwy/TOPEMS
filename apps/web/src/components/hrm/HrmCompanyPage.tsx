@@ -137,7 +137,7 @@ const HrmCompanyPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'primary.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -159,7 +159,7 @@ const HrmCompanyPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -175,7 +175,7 @@ const HrmCompanyPage: React.FC = () => {
             {active}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}
@@ -195,7 +195,7 @@ const HrmCompanyPage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -277,7 +277,9 @@ const HrmCompanyPage: React.FC = () => {
                 mb: 3,
               }}
             >
-              <Box sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 2 }}>
+              <Box
+                sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}
+              >
                 <Typography
                   variant='caption'
                   color='text.secondary'
@@ -291,7 +293,9 @@ const HrmCompanyPage: React.FC = () => {
                   {companyDepts.length}
                 </Typography>
               </Box>
-              <Box sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 2 }}>
+              <Box
+                sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}
+              >
                 <Typography
                   variant='caption'
                   color='text.secondary'
@@ -306,7 +310,9 @@ const HrmCompanyPage: React.FC = () => {
                 </Typography>
               </Box>
               {company.registration_number && (
-                <Box sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 2 }}>
+                <Box
+                  sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}
+                >
                   <Typography
                     variant='caption'
                     color='text.secondary'
@@ -322,7 +328,9 @@ const HrmCompanyPage: React.FC = () => {
                 </Box>
               )}
               {company.tax_number && (
-                <Box sx={{ bgcolor: 'grey.50', borderRadius: 3, p: 2 }}>
+                <Box
+                  sx={{ bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)', p: 2 }}
+                >
                   <Typography
                     variant='caption'
                     color='text.secondary'
@@ -416,9 +424,9 @@ const HrmCompanyPage: React.FC = () => {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         p: 1.5,
-                        bgcolor: 'grey.50',
-                        borderRadius: 1,
-                        '&:hover': { bgcolor: 'grey.100' },
+                        bgcolor: 'var(--surface-2)',
+                        borderRadius: 'var(--radius-sm, 4px)',
+                        '&:hover': { bgcolor: 'var(--surface-2)' },
                       }}
                     >
                       <Box>
