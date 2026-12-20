@@ -611,3 +611,29 @@ curl -sL -H "Authorization: Bearer $TOK" \
 curl -sL -H "Authorization: Bearer $TOK" \
   "https://api.github.com/repos/paulwy/TOPEMS/actions/jobs/<job_id>/logs" -o job.txt
 ```
+### 13.4 踩坑：脚本下发时「脚本 + 负载同走 stdin」会吞字节
+
+本轮把修好的脚本推 8 台时先用了这种写法：
+
+```bash
+cat a.sh b.sh | ssh host 'bash -s'   # 想让远端顺序落两个文件 —— 错
+# 或者
+ssh host 'bash -s' < script.sh < payload.sh   # 两次重定向，后一个覆盖前一个 —— 更错
+```
+
+后果：`bash -s` 先把 stdin 当脚本解析，脚本里的 `cat > /tmp/x.sh` 又去读同一根管道，
+两边抢同一个流 → 一边拿到「两个文件连在一起」（ws04 的 watchdog 被写成 14920B 的合并体），
+另一边拿到空文件（ws04 的 `lane-reconcile` 变成 0 字节）。`bash -n` 对空文件是**通过**的，
+所以语法校验也拦不住。远端还报 `need + : syntax error`——那是合并体被当脚本来解析的副作用。
+
+正确姿势，二选一：
+
+1. **负载走 scp，stdin 只喂脚本**：`scp x.sh admin@host:C:/Temp/x.sh` 再 `ssh host 'bash -s' < install.sh`；
+2. **stdin 直接就是文件内容**：`ssh host 'bash -c "cat > /tmp/x; sudo -n install -m0755 /tmp/x <目标>"' < x.sh`。
+
+验收不能只看 `bash -n`，要**比对 md5 + 字节数**：本轮 8 台最终都是
+`8270e05c4217478a9b2365edaf5652a6 / 3629B`，与仓库副本逐字节一致。
+
+顺带一条：这类事故的发现成本远高于预防成本——ws04 被写坏后 3 分钟内就自查出来了（控制面跑一轮
+`run online=42 need=42`，看门狗 `rc=0`），但这个窗口里 ws04 是**没有 lane 补建和看门狗**的。
+所以下发脚本必须**先落新版到临时路径、校验、再原子替换**，并且下发后立刻跑一轮冒烟。
