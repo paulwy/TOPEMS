@@ -181,7 +181,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
     return (
       <Card
         variant='outlined'
-        sx={{ borderRadius: 3, height: '100%' }}
+        sx={{ borderRadius: 'var(--radius-lg, 12px)', height: '100%' }}
       >
         <CardContent>
           <Skeleton
@@ -207,7 +207,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
     <Card
       variant='outlined'
       sx={{
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         height: '100%',
         transition: 'transform 0.2s, box-shadow 0.2s',
         '&:hover': {
@@ -255,7 +255,7 @@ export const StatCard: React.FC<StatCardConfig> = ({
               sx={{
                 width: 44,
                 height: 44,
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -289,7 +289,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
     return (
       <Card
         variant='outlined'
-        sx={{ borderRadius: 3, height: '100%' }}
+        sx={{ borderRadius: 'var(--radius-lg, 12px)', height: '100%' }}
       >
         <CardContent>
           <Skeleton
@@ -312,7 +312,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
     return (
       <Card
         variant='outlined'
-        sx={{ borderRadius: 3, height: '100%' }}
+        sx={{ borderRadius: 'var(--radius-lg, 12px)', height: '100%' }}
       >
         <CardContent sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
           <Typography
@@ -331,7 +331,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
     return (
       <Card
         variant='outlined'
-        sx={{ borderRadius: 3, height: '100%' }}
+        sx={{ borderRadius: 'var(--radius-lg, 12px)', height: '100%' }}
       >
         <CardContent>
           <Typography
@@ -500,7 +500,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
                       sx={{
                         width: 8,
                         height: 8,
-                        borderRadius: 0.5,
+                        borderRadius: 'var(--radius-xs, 2px)',
                         flexShrink: 0,
                         bgcolor: colors[i % colors.length],
                       }}
@@ -563,7 +563,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
     <Card
       variant='outlined'
       sx={{
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         height: '100%',
         minHeight: isMain ? height : height,
       }}
@@ -588,7 +588,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
                 color: 'common.white',
                 px: 1,
                 py: 0.5,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 fontSize: 12,
                 zIndex: (theme) => theme.zIndex.contentLayer,
               }}
@@ -644,7 +644,7 @@ const DataTable: React.FC<{ table: DataTableConfig }> = ({ table }) => {
   return (
     <Card
       variant='outlined'
-      sx={{ borderRadius: 3 }}
+      sx={{ borderRadius: 'var(--radius-lg, 12px)' }}
     >
       <CardContent sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Box

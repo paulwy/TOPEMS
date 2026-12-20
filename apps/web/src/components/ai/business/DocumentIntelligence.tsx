@@ -127,7 +127,7 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
         sx={{
           p: 4,
           textAlign: 'center',
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           border: 2,
           borderStyle: isDragging ? 'solid' : 'dashed',
           borderColor: isDragging ? theme.palette.primary.main : 'divider',
@@ -192,10 +192,16 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
       {/* 文档信息头部 */}
       <Paper
         elevation={2}
-        sx={{ p: 2.5, mb: 2, borderRadius: 2 }}
+        sx={{ p: 2.5, mb: 2, borderRadius: 'var(--radius-md, 8px)' }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-          <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: `${theme.palette.primary.main}10` }}>
+          <Box
+            sx={{
+              p: 1.5,
+              borderRadius: 'var(--radius-md, 8px)',
+              bgcolor: `${theme.palette.primary.main}10`,
+            }}
+          >
             <FileText
               size={28}
               style={{ color: theme.palette.primary.main }}
@@ -288,7 +294,7 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
       {/* 标签页 */}
       <Paper
         elevation={2}
-        sx={{ borderRadius: 2, overflow: 'hidden' }}
+        sx={{ borderRadius: 'var(--radius-md, 8px)', overflow: 'hidden' }}
       >
         <Tabs
           value={activeTab}
@@ -324,7 +330,12 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
               {document.content ? (
                 <Paper
                   variant='outlined'
-                  sx={{ p: 2, maxHeight: 500, overflow: 'auto', borderRadius: 1 }}
+                  sx={{
+                    p: 2,
+                    maxHeight: 500,
+                    overflow: 'auto',
+                    borderRadius: 'var(--radius-sm, 4px)',
+                  }}
                 >
                   <Typography
                     variant='body2'
@@ -365,7 +376,11 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
                     </Box>
                     <Paper
                       variant='outlined'
-                      sx={{ p: 2, borderRadius: 1, bgcolor: `${theme.palette.primary.main}05` }}
+                      sx={{
+                        p: 2,
+                        borderRadius: 'var(--radius-sm, 4px)',
+                        bgcolor: `${theme.palette.primary.main}05`,
+                      }}
                     >
                       <Typography
                         variant='body1'
@@ -392,7 +407,12 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
                         <Paper
                           key={i}
                           variant='outlined'
-                          sx={{ p: 1.5, borderRadius: 1, display: 'flex', gap: 1 }}
+                          sx={{
+                            p: 1.5,
+                            borderRadius: 'var(--radius-sm, 4px)',
+                            display: 'flex',
+                            gap: 1,
+                          }}
                         >
                           <Chip
                             label={`#${i + 1}`}
@@ -622,7 +642,7 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
                           <Paper
                             key={i}
                             variant='outlined'
-                            sx={{ p: 1.5, borderRadius: 1 }}
+                            sx={{ p: 1.5, borderRadius: 'var(--radius-sm, 4px)' }}
                           >
                             <Typography variant='body2'>
                               {highlightText(line, searchQuery)}

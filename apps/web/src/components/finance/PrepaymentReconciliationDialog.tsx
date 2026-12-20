@@ -169,7 +169,7 @@ export default function PrepaymentReconciliationDialog({
 
             <Table size='small'>
               <TableHead>
-                <TableRow sx={{ bgcolor: 'grey.100' }}>
+                <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
                   <TableCell sx={{ fontWeight: 600 }}>{t('finance.prepayment.k44')}</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>{t('finance.prepayment.k2')}</TableCell>
                   <TableCell sx={{ fontWeight: 600 }}>{t('finance.prepayment.k46')}</TableCell>

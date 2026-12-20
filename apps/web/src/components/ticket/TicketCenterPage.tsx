@@ -204,7 +204,7 @@ const TicketDetailContent: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
             )}
           </Typography>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2 }}>
-            <Paper sx={{ p: 1.5, borderRadius: 2 }}>
+            <Paper sx={{ p: 1.5, borderRadius: 'var(--radius-md, 8px)' }}>
               <Typography
                 variant='caption'
                 color='text.secondary'
@@ -226,7 +226,7 @@ const TicketDetailContent: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
                   : '-'}
               </Typography>
             </Paper>
-            <Paper sx={{ p: 1.5, borderRadius: 2 }}>
+            <Paper sx={{ p: 1.5, borderRadius: 'var(--radius-md, 8px)' }}>
               <Typography
                 variant='caption'
                 color='text.secondary'
@@ -248,7 +248,7 @@ const TicketDetailContent: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
                   : '-'}
               </Typography>
             </Paper>
-            <Paper sx={{ p: 1.5, borderRadius: 2 }}>
+            <Paper sx={{ p: 1.5, borderRadius: 'var(--radius-md, 8px)' }}>
               <Typography
                 variant='caption'
                 color='text.secondary'
@@ -269,7 +269,7 @@ const TicketDetailContent: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
                 {formatDuration(sla.time_remaining_minutes, t)}
               </Typography>
             </Paper>
-            <Paper sx={{ p: 1.5, borderRadius: 2 }}>
+            <Paper sx={{ p: 1.5, borderRadius: 'var(--radius-md, 8px)' }}>
               <Typography
                 variant='caption'
                 color='text.secondary'
@@ -319,7 +319,7 @@ const TicketDetailContent: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
                       gap: 1,
                       p: 1,
                       bgcolor: 'action.hover',
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                     }}
                   >
                     <Chip
@@ -349,7 +349,7 @@ const TicketDetailContent: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
         {comments.map((c) => (
           <Box
             key={c.id}
-            sx={{ bgcolor: 'action.hover', p: 1.5, borderRadius: 1 }}
+            sx={{ bgcolor: 'action.hover', p: 1.5, borderRadius: 'var(--radius-sm, 4px)' }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
               <Avatar sx={{ width: 24, height: 24, fontSize: 12 }}>
@@ -482,7 +482,7 @@ const TicketCenterPage: React.FC = () => {
         {statCards.map((card) => (
           <Paper
             key={card.label}
-            sx={{ flex: '1 1 160px', minWidth: 140, p: 1.5, borderRadius: 2 }}
+            sx={{ flex: '1 1 160px', minWidth: 140, p: 1.5, borderRadius: 'var(--radius-md, 8px)' }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Avatar sx={{ bgcolor: card.color, width: 36, height: 36 }}>

@@ -63,3 +63,32 @@ crate_pkg_name() {
   [ -n "$pkg" ] || return 1
   printf '%s\n' "$pkg"
 }
+
+# 返回 crate 目录对应的 Cargo.toml 路径（标准输出）；找不到 rc=1。
+crate_manifest_path() {
+  local dir="${1:-}" root="${2:-}" toml=""
+
+  [ -n "$dir" ] || return 1
+  if [ -z "$root" ]; then
+    root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)" || return 1
+  fi
+
+  case "$dir" in
+    */Cargo.toml) toml="$dir" ;;
+    svc/* | lib/* | tools/* | apps/server/*) toml="$root/$dir/Cargo.toml" ;;
+    *) return 1 ;;
+  esac
+
+  [ -f "$toml" ] || return 1
+  printf '%s\n' "$toml"
+}
+
+# 该 crate 是否是独立 workspace（Cargo.toml 自带 `[workspace]` 段）。
+# 独立 manifest 不在主仓 members 里，不能用主仓 `cargo clippy -p <pkg>`（会报
+# 「did not match any packages」），须 `--manifest-path` 单独跑。现状仅 tools/route-graph
+# （2026-12-19 preflight clippy 对它报未匹配包）。
+crate_is_standalone_ws() {
+  local toml
+  toml="$(crate_manifest_path "$1" "${2:-}")" || return 1
+  grep -qE '^\[workspace\]' "$toml"
+}

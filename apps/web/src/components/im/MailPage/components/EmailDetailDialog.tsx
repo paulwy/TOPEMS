@@ -131,7 +131,7 @@ const EmailDetailDialog: React.FC<EmailDetailDialogProps> = ({
                 sx={{
                   p: 2,
                   bgcolor: 'error.50',
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   border: 1,
                   borderColor: 'error.main',
                 }}
@@ -167,8 +167,8 @@ const EmailDetailDialog: React.FC<EmailDetailDialogProps> = ({
                 sx={{
                   mt: 1,
                   p: 2,
-                  bgcolor: 'grey.100',
-                  borderRadius: 1,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
                   fontSize: designTokens.typography.fontSize.scale['0.875rem'],
                   whiteSpace: 'pre-wrap',
                   maxHeight: 256,

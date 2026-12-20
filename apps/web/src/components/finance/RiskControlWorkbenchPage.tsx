@@ -1391,7 +1391,12 @@ const RiskControlWorkbenchPage: React.FC = () => {
         </Typography>
         <Box
           component='pre'
-          sx={{ p: 2, bgcolor: 'action.hover', borderRadius: 1, overflow: 'auto' }}
+          sx={{
+            p: 2,
+            bgcolor: 'action.hover',
+            borderRadius: 'var(--radius-sm, 4px)',
+            overflow: 'auto',
+          }}
         >
           {summaryQuery.data
             ? JSON.stringify(summaryQuery.data, null, 2)

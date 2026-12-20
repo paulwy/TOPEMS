@@ -9,6 +9,20 @@
 - 生成器：`svc/server/src/bin/openapi_gen.rs`，bin 名 `openapi-gen`，package `topems-server`。
 - 合并策略（生成器内置）：以磁盘 `docs/api/openapi.json` 为 base（base 优先，保留手工精选描述），并入各域 crate 的 utoipa `ApiDoc`；默认开启 prune，仅保留「注解集 ∪ SERVER_OWNED 白名单 ∪ legacy 清单」中的路径，未注解的幽灵路径裁掉。
 - 注意：`scripts/openapi/generate.sh --extract` 产出的是 `docs/api/openapi-aggregated.json`（聚合占位快照），**不刷新本文件**，不要混用。
+- **契约字段（`responses` / `requestBody`）默认不刷新**：base 优先会把手工快照里的旧 `responses` 整段保留，
+  于是「给已有端点新增 400/409、补了 `#[utoipa::path(responses(...))]` 后重跑生成器」不会生效。
+  默认模式下生成器会统计并打印一行缺口：
+  `提示：N 处 responses 状态码仅存在于注解、未进 spec（要落地跑 --refresh-contract）`。
+  需要让 spec 与代码对账时，显式加开关：
+  ```bash
+  cargo run --release -p topems-server --bin openapi-gen -- --refresh-contract
+  ```
+  规则：**状态码逐码合并** —— 注解声明的码以注解为准（新增/改正都会落地），注解没声明的码保留 base
+  （401/403/500 多由中间件产生、注解通常不写，整段替换会把它们抹掉）。退出前会打印
+  `注解新增 / 覆盖 / 仅 base 保留` 三类计数与明细（日志按 path+method+码去重）。
+  `· ...仅 base 有` 的条目要人工判断是否幽灵码：确认后再决定是补注解还是从快照删除，
+  **不要为了让计数变绿直接整段覆盖**。
+- 提示：`--refresh-contract` 是一次性对账动作，不允许常态化掩盖注解缺失；常规重生成保持默认开关。
 - 本流程只动 spec 快照与已有注解；不做付费扩容、不部署自托管 runner。
 
 ## 1. 前置准备

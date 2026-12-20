@@ -186,7 +186,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
       slotProps={{
         paper: {
           sx: {
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             boxShadow: designTokens.shadows['2xl'],
             maxHeight: '90vh',
           },
@@ -254,7 +254,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                 onClick={() => setSelectedFormat(format.id)}
                 sx={{
                   p: 2,
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                   border: 2,
                   display: 'flex',
                   flexDirection: 'column',
@@ -270,7 +270,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                 <Box
                   sx={{
                     p: 1,
-                    borderRadius: 1,
+                    borderRadius: 'var(--radius-sm, 4px)',
                     bgcolor: selectedFormat === format.id ? format.color : 'action.hover',
                     color:
                       selectedFormat === format.id
@@ -322,7 +322,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
               justifyContent: 'space-between',
               p: 2,
               bgcolor: 'action.hover',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -352,7 +352,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
               justifyContent: 'space-between',
               p: 2,
               bgcolor: 'action.hover',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           >
             <Box>
@@ -394,7 +394,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
               placeholder={i18n.t('components.enhanced_export_modal.k9')}
               sx={{
                 '& .MuiOutlinedInput-root': {
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                 },
               }}
             />
@@ -411,7 +411,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
             justifyContent: 'space-between',
             p: 2,
             bgcolor: 'action.hover',
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
             '&:hover': { bgcolor: 'action.selected' },
           }}
         >
@@ -510,7 +510,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                       m: 0,
                       p: 1,
                       border: 1,
-                      borderRadius: 1,
+                      borderRadius: 'var(--radius-sm, 4px)',
                       borderColor: selectedColumns.includes(column) ? 'primary.main' : 'divider',
                       bgcolor: selectedColumns.includes(column) ? 'primary.50' : 'background.paper',
                       '&:hover': { borderColor: 'primary.main' },
@@ -560,7 +560,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
               onClick={onClose}
               disabled={isExporting}
               variant='outlined'
-              sx={{ borderRadius: 1.5 }}
+              sx={{ borderRadius: 'var(--radius-md, 8px)' }}
             >
               {i18n.t('components.enhanced_export_modal.k14')}
             </Button>
@@ -578,7 +578,7 @@ const EnhancedExportModal: React.FC<EnhancedExportModalProps> = ({
                   <Download size={16} />
                 )
               }
-              sx={{ borderRadius: 1.5 }}
+              sx={{ borderRadius: 'var(--radius-md, 8px)' }}
             >
               {isExporting
                 ? i18n.t('components.enhanced_export_modal.k15')
