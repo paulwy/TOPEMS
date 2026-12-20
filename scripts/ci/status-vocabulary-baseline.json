@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T03:30:19.657Z",
+  "generated_at": "2026-12-20T05:30:25.881Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -962,18 +962,8 @@
     },
     "erp": {
       "value_count": 28,
-      "occurrences": 63,
+      "occurrences": 53,
       "values": [
-        {
-          "value": "success",
-          "count": 10,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:342",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:611"
-          ]
-        },
         {
           "value": "draft",
           "count": 8,
@@ -1035,16 +1025,6 @@
           ]
         },
         {
-          "value": "failed",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/AuditLogPage.tsx:242",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
-            "svc/erp/src/modules/master_data_sync.rs:43"
-          ]
-        },
-        {
           "value": "all",
           "count": 2,
           "covered": false,
@@ -1100,6 +1080,25 @@
             "apps/web/src/components/erp/AnnouncementPage.tsx:30",
             "svc/erp/src/models/announcement.rs:72",
             "svc/erp/src/modules/announcement.rs:565"
+          ]
+        },
+        {
+          "value": "success",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/AuditLogPage.tsx:241",
+            "svc/erp/src/modules/asset.rs:876",
+            "svc/erp/src/modules/dict.rs:1298"
+          ]
+        },
+        {
+          "value": "failed",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/erp/AuditLogPage.tsx:242",
+            "svc/erp/src/modules/master_data_sync.rs:43"
           ]
         },
         {
@@ -5446,8 +5445,8 @@
           "count": 6,
           "covered": true,
           "samples": [
-            "svc/communication/src/im_location.rs:477",
-            "svc/communication/src/im_location.rs:684",
+            "svc/communication/src/im_location.rs:483",
+            "svc/communication/src/im_location.rs:690",
             "svc/communication/src/notification.rs:7557"
           ]
         },
@@ -5457,8 +5456,8 @@
           "covered": true,
           "samples": [
             "svc/communication/src/im_location.rs:294",
-            "svc/communication/src/im_location.rs:1068",
-            "svc/communication/src/im_location.rs:1189"
+            "svc/communication/src/im_location.rs:1074",
+            "svc/communication/src/im_location.rs:1195"
           ]
         },
         {
@@ -5484,8 +5483,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/communication/src/im_location.rs:454",
-            "svc/communication/src/im_location.rs:676"
+            "svc/communication/src/im_location.rs:460",
+            "svc/communication/src/im_location.rs:682"
           ]
         },
         {
@@ -6251,8 +6250,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:241",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:342",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:611"
+            "svc/erp/src/modules/asset.rs:876",
+            "svc/erp/src/modules/dict.rs:1298"
           ]
         },
         {
@@ -6642,7 +6641,6 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/erp/AuditLogPage.tsx:242",
-            "apps/web/src/components/erp/DatabaseManagementPage.tsx:118",
             "svc/erp/src/modules/master_data_sync.rs:43"
           ]
         },
