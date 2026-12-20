@@ -56,7 +56,7 @@ export function MobileCardView<T>({
             key={i}
             variant='rectangular'
             height={120}
-            sx={{ borderRadius: 1 }}
+            sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
           />
         ))}
       </Box>
@@ -132,7 +132,7 @@ export function MobileCardView<T>({
               bgcolor: 'background.paper',
               border: 1,
               borderColor: isSelected ? 'primary.main' : 'divider',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               p: 1.5,
               minHeight: 44,
               '&:active': onRowClick ? { bgcolor: 'action.hover' } : {},

@@ -143,7 +143,7 @@ const InboundStatsCards: React.FC<InboundStatsCardsProps> = ({ onOpenReceipt }) 
             flex: 1,
             border: '1px solid',
             borderColor: 'divider',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             cursor: 'clickable' in c && c.clickable ? 'pointer' : 'default',
             '&:hover':
               'clickable' in c && c.clickable ? { borderColor: 'success.main' } : undefined,

@@ -306,6 +306,7 @@ pub struct OutboundOrder {
             Inventory,
             InboundOrder,
             OutboundOrder,
+            crate::models::TransferLocationRequest,
         ),
     ),
     tags(

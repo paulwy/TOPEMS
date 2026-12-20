@@ -187,7 +187,7 @@ export default function PoHealthTrendDialog({ open, onClose }: PoHealthTrendDial
                         sx={{
                           flex: 1,
                           height: 10,
-                          borderRadius: 1,
+                          borderRadius: 'var(--radius-sm, 4px)',
                           bgcolor: 'action.hover',
                           position: 'relative',
                           overflow: 'hidden',

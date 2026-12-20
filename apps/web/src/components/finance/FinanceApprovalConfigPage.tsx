@@ -124,7 +124,7 @@ function NodesTable({ nodes }: { nodes: ApprovalNode[] }) {
   const { t } = useTranslation('finance');
   if (!nodes || nodes.length === 0) {
     return (
-      <Paper sx={{ p: 3, textAlign: 'center', bgcolor: 'grey.50' }}>
+      <Paper sx={{ p: 3, textAlign: 'center', bgcolor: 'var(--surface-2)' }}>
         <Typography
           variant='body2'
           color='text.secondary'
@@ -139,7 +139,7 @@ function NodesTable({ nodes }: { nodes: ApprovalNode[] }) {
     <TableContainer component={Paper}>
       <Table size='small'>
         <TableHead>
-          <TableRow sx={{ bgcolor: 'grey.50' }}>
+          <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
             <TableCell sx={{ fontWeight: 600 }}>
               {t('finance.finance_approval_config_page.k8')}
             </TableCell>

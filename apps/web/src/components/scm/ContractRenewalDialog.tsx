@@ -505,7 +505,7 @@ export default function ContractRenewalDialog({
                           variant='determinate'
                           value={Math.min(100, Math.max(0, row.executionRate))}
                           color={rateColor(row.executionRate)}
-                          sx={{ flex: 1, height: 6, borderRadius: 3 }}
+                          sx={{ flex: 1, height: 6, borderRadius: 'var(--radius-lg, 12px)' }}
                         />
                         <Typography
                           variant='caption'

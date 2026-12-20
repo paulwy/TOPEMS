@@ -148,8 +148,8 @@ const PluginDetailSidebar: React.FC<PluginDetailSidebarProps> = ({
                   sx={{
                     flexGrow: 1,
                     height: 8,
-                    bgcolor: 'grey.200',
-                    borderRadius: 4,
+                    bgcolor: 'var(--surface-3)',
+                    borderRadius: 'var(--radius-xl, 16px)',
                     overflow: 'hidden',
                   }}
                 >
@@ -158,7 +158,7 @@ const PluginDetailSidebar: React.FC<PluginDetailSidebarProps> = ({
                       width: `${percent}%`,
                       height: '100%',
                       bgcolor: 'warning.main',
-                      borderRadius: 4,
+                      borderRadius: 'var(--radius-xl, 16px)',
                       transition: 'width 0.3s ease',
                     }}
                   />

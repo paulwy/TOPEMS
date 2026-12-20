@@ -220,7 +220,7 @@ export const DateRangeQuickSelect: React.FC<DateRangeQuickSelectProps> = ({
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         sx={{
           '& .MuiPaper-root': {
-            borderRadius: 1,
+            borderRadius: 'var(--radius-sm, 4px)',
             minWidth: 200,
             boxShadow: 2,
           },

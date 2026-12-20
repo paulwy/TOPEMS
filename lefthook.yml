@@ -98,6 +98,17 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-gate-defect-entries.mjs --check
 
+    # [Gate BUILD-ID] 构建身份链路（2026-12-19）：/api/info 自报提交号，install-release
+    # 用它与包内 VERSION 对账。这条链横跨 build.rs / 两个 Dockerfile / docker-build.yml /
+    # fastlane / install-release，断了**不会**让编译失败，只会让生产静默不报身份，
+    # 与「老二进制」外观完全一样。所以对链路两端任何改动都跑一遍静态一致性检查。
+    build-identity:
+      tags: release build
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(lib/shared-core/(build\.rs|src/api_version\.rs)|deploy/docker/Dockerfile|scripts/release/(fastlane|install)-release\.sh|scripts/ops/remote-release\.sh|\.github/workflows/docker-build\.yml)' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/ci/check-build-identity.mjs
+
     # [Gate MANIFEST-DRIFT-PRECOMMIT] 迁移登记前置到 commit 时：
     # 2026-12-07 一天内两次「作者新加迁移没登记 manifest/checksums → 合进 main 后
     # 所有人推送都被 manifest-drift 拦」。pre-push 才拦太晚（作者已合、主干预热），
@@ -225,7 +236,15 @@ pre-commit:
           printf '\033[33m[Gate RNA] SKIP\033[0m 本机未构建 route-graph（CI 侧 --strict 会跑）\n'
           exit 0
         fi
-        python3 scripts/ci/check-route-annotation-paths.py
+        # 两个注解门禁共用一次全仓 AST 扫描：各扫一遍会把钩子从 ~5 分钟拖到 ~15 分钟
+        # （2026-12-12 首次提交实测 openapi-gate 512s + route-annotation-gate 852s）。
+        BIN=target/release/route-graph
+        [ -x "$BIN" ] || BIN=target/debug/route-graph
+        "$BIN" --repo . --out target/route-graph-live.csv || exit 1
+        python3 scripts/ci/check-route-annotation-paths.py --live-csv target/route-graph-live.csv || exit 1
+        # 注解 security 码 vs 真实路由权限门（route-graph 新增 perm 列）；
+        # 按文件计数基线只降不升，见 docs/api/annotation-gate-baseline.json。
+        python3 scripts/ci/check-annotation-gate-consistency.py --live-csv target/route-graph-live.csv --strict || exit 1
 
     # [Gate A11Y] aria-label 覆盖率（W6-D，2026-11-07 接线）
     # 存量 47 条 / 17 文件已冻结在 scripts/ci/a11y-baseline.json，
@@ -1000,6 +1019,12 @@ pre-push:
   #       产物，冷缓存/全量场景显著提速）；未装时静默跳过，不影响门禁语义。
   parallel: false
   commands:
+    # [Gate PUSHURL] 推送 URL 不得内嵌凭证：token 拼进命令行会被本机任何进程（ps）读到，
+    # 也会落进 shell 历史/CI 日志（2026-12-20 实测一次）。纯本地毫秒级，置于所有重门禁之前。
+    push-url-credentials:
+      tags: security
+      run: bash scripts/ci/check-push-url.sh {1} {2}
+
     # [Gate SC] Shellcheck 全量防线（秒级，置于 cargo 门禁前快速失败）
     # P1-1 清零 195→0 后固化：任何脚本改动带告警，push 直接阻断，
     # 不浪费后续 cargo check/clippy/test 数分钟时间。

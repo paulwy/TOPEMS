@@ -651,8 +651,8 @@ const AuditLogPage: React.FC = () => {
               <Box
                 sx={{
                   display: 'flex',
-                  bgcolor: 'grey.100',
-                  borderRadius: 2,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-md, 8px)',
                   p: 0.5,
                 }}
               >

@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::models::{
     CreateSerialNumberRequest, SerialNumber, SerialNumberQueryParams, SerialNumberStatistics,
-    UpdateSerialNumberRequest,
+    TransferLocationRequest, UpdateSerialNumberRequest,
 };
 use crate::modules::serial_number_status::{SerialNumberQualityStatus, SerialNumberStatus};
 use crate::modules::ApiState;
@@ -827,12 +827,17 @@ pub async fn get_serial_number_statistics(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["wms:transfer:write"])),
+    // 本服务权限粒度只有 wms:read / wms:write（见 shared/permission.rs 的映射），
+    // 此前注解写 wms:transfer:write 在权限表里根本不存在，与真实校验口径不一致。
+    security(("BearerAuth" = ["wms:write"])),
     path = "/serial-numbers/{id}/transfer-location",
     tag = "serial_number",
     operation_id = "transfer_location",
+    request_body = TransferLocationRequest,
     responses(
-        (status = 200, description = "OK"),
+        (status = 200, description = "移库成功，返回更新后的序列号"),
+        (status = 400, description = "序列号 ID 非法、目标库位缺失/不存在/跨仓"),
+        (status = 409, description = "序列号状态不允许移库，或目标库位已冻结"),
     ),
 )]
 pub async fn transfer_location(
@@ -840,7 +845,7 @@ pub async fn transfer_location(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Json(data): Json<serde_json::Value>,
+    Json(req): Json<TransferLocationRequest>,
 ) -> ApiResponse<SerialNumber> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -866,16 +871,63 @@ pub async fn transfer_location(
         }
     };
 
-    let to_location_id = match data
-        .get("to_location_id")
-        .and_then(|v| v.as_str())
-        .and_then(|s| Uuid::parse_str(s).ok())
-    {
-        Some(id) => id,
-        None => {
-            return ApiResponse::bad_request("缺少合法的目标库位 to_location_id");
+    // 目标库位必须在同一租户、同一仓库、未删除、启用且未冻结——
+    // 此前只 UPDATE location_id，跨仓库/冻结库位/不存在的 UUID 都会「成功」。
+    let target = sqlx::query(
+        r#"
+        SELECT id, warehouse_id, COALESCE(is_active, true) AS is_active,
+               COALESCE(is_blocked, false) AS is_blocked
+        FROM wms.locations
+        WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        "#,
+    )
+    .bind(req.to_location_id)
+    .bind_tenant_scope(&tenant_scope)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let (target_warehouse, target_active, target_blocked) = match target {
+        Ok(Some(row)) => (
+            row.try_get::<Option<Uuid>, _>("warehouse_id")
+                .ok()
+                .flatten(),
+            row.try_get::<bool, _>("is_active").unwrap_or(true),
+            row.try_get::<bool, _>("is_blocked").unwrap_or(false),
+        ),
+        Ok(None) => return ApiResponse::bad_request("目标库位不存在或不属于当前租户"),
+        Err(e) => {
+            tracing::error!("查询目标库位失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("查询目标库位失败".to_string()));
         }
     };
+    if target_blocked {
+        return ApiResponse::conflict("目标库位已冻结，不允许移入");
+    }
+    if !target_active {
+        return ApiResponse::conflict("目标库位已停用，不允许移入");
+    }
+
+    let current = sqlx::query("SELECT warehouse_id FROM wms.serial_numbers WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL AND status IN ('in_stock', 'reserved')")
+        .bind(serial_id)
+        .bind_tenant_scope(&tenant_scope)
+        .fetch_optional(&mut **txn)
+        .await;
+    let current_warehouse = match current {
+        Ok(Some(row)) => row
+            .try_get::<Option<Uuid>, _>("warehouse_id")
+            .ok()
+            .flatten(),
+        Ok(None) => return ApiResponse::conflict("序列号不存在或当前状态不允许转移库位"),
+        Err(e) => {
+            tracing::error!("查询序列号所属仓库失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("转移库位失败".to_string()));
+        }
+    };
+    if let (Some(from), Some(to)) = (current_warehouse, target_warehouse) {
+        if from != to {
+            return ApiResponse::bad_request("目标库位与序列号不在同一仓库，请走调拨单");
+        }
+    }
 
     let result = sqlx::query_as::<_, SerialNumber>(only_own_schema_query!(
         "wms",
@@ -888,7 +940,7 @@ pub async fn transfer_location(
         RETURNING *
         "#
     ))
-    .bind(to_location_id)
+    .bind(req.to_location_id)
     .bind(serial_id)
     .bind_tenant_scope(&tenant_scope)
     .fetch_one(&mut **txn)

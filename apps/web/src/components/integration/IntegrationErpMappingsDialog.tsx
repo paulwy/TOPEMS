@@ -243,7 +243,7 @@ export const IntegrationErpMappingsDialog: React.FC<Props> = ({
         {form && (
           <Paper
             variant='outlined'
-            sx={{ p: 2, mb: 2, borderRadius: 2 }}
+            sx={{ p: 2, mb: 2, borderRadius: 'var(--radius-md, 8px)' }}
           >
             <Box
               sx={{

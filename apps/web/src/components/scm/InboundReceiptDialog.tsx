@@ -149,7 +149,7 @@ export default function InboundReceiptDialog({
                   flex: 1,
                   border: '1px solid',
                   borderColor: 'divider',
-                  borderRadius: 2,
+                  borderRadius: 'var(--radius-md, 8px)',
                 }}
               >
                 <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{c.label}</Box>

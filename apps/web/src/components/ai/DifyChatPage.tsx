@@ -467,7 +467,7 @@ export const DifyChatPage: React.FC = () => {
               p: 1.5,
               m: 1,
               cursor: 'pointer',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
               border: 1,
               borderColor: selectedConversationId === conv.id ? 'primary.main' : 'transparent',
               bgcolor: selectedConversationId === conv.id ? 'primary.50' : 'transparent',
@@ -487,7 +487,7 @@ export const DifyChatPage: React.FC = () => {
                 sx={{
                   width: 24,
                   height: 24,
-                  borderRadius: 0.5,
+                  borderRadius: 'var(--radius-xs, 2px)',
                   bgcolor: 'primary.50',
                   display: 'flex',
                   alignItems: 'center',

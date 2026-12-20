@@ -236,6 +236,16 @@ impl TypedServiceClient<WorkflowApi> {
             .await
     }
 
+    /// 按实例 id 作废（取消）。用于业务侧补偿：实例已建成、但业务状态推进失败时，
+    /// 把审批单作废，避免留下一个「没人能处理」的实例。
+    pub async fn cancel_instance(&self, id: Uuid) -> ServiceClientResult<WorkflowInstance> {
+        self.post_and_unwrap(
+            &self.build_path(&format!("/instances/{id}/cancel")),
+            &serde_json::json!({}),
+        )
+        .await
+    }
+
     /// 获取流程实例详情
     pub async fn get_instance(&self, instance_id: Uuid) -> ServiceClientResult<WorkflowInstance> {
         let path = format!("/instances/{}", instance_id);

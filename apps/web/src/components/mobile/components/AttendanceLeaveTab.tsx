@@ -67,7 +67,7 @@ export const AttendanceLeaveTab: React.FC<AttendanceLeaveTabProps> = ({
               width: 64,
               height: 64,
               borderRadius: '50%',
-              bgcolor: 'grey.100',
+              bgcolor: 'var(--surface-2)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -100,7 +100,7 @@ export const AttendanceLeaveTab: React.FC<AttendanceLeaveTabProps> = ({
                   mx: 2,
                   mb: 2,
                   p: 2,
-                  borderRadius: 2,
+                  borderRadius: 'var(--radius-md, 8px)',
                   border: 1,
                   borderColor: 'divider',
                 }}

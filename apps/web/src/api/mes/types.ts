@@ -156,33 +156,64 @@ export interface UpdateProductionProcessRequest {
   status?: string;
 }
 
+/**
+ * 工位：与 `svc/mes/src/modules/work_station.rs::WorkStationResponse` 对齐。
+ * 编码字段后端叫 `station_no`（历史上前端写成 `code`，导致列表编码列恒空、
+ * 新建时编码被静默丢弃）；`supervisor` 后端没有该列，已移除。
+ */
 export interface WorkStation {
   id: string;
+  /** 工位编码 */
+  station_no?: string;
   name: string;
+  workshop_id?: string;
+  workshop_name?: string;
+  /** @deprecated 后端不返回 code；读编码请用 station_no（保留仅为兼容旧调用方） */
   code?: string;
   location?: string;
   capacity?: number;
-  status: string;
-  supervisor?: string;
+  /** 生命周期态，取值集合见 WORK_STATION_STATUSES */
+  status: WorkStationStatus;
+  equipment_id?: string;
+  equipment_name?: string;
+  process_id?: string;
+  process_name?: string;
+  description?: string;
   created_at: string;
   updated_at: string;
 }
 
+/**
+ * `mes.work_stations.status` 的唯一取值集合（库上有 CHECK 约束锁死，
+ * 历史的前端 active/idle/maintenance/offline 是另一套，写入即违反约束）。
+ * 运行时数组见 `@/api/mes/workStation` 的 WORK_STATION_STATUSES。
+ */
+export type WorkStationStatus = 'available' | 'active' | 'inactive';
+
 export interface CreateWorkStationRequest {
+  /** 留空由后端生成 WS+日期+4 位 */
+  station_no?: string;
   name: string;
-  code: string;
+  /** 初始状态；缺省后端取 active */
+  status?: WorkStationStatus;
+  workshop_id?: string;
   location?: string;
   capacity?: number;
-  supervisor?: string;
+  equipment_id?: string;
+  process_id?: string;
+  description?: string;
 }
 
+/** 工位号创建后不可改（后端 update 不接收 station_no） */
 export interface UpdateWorkStationRequest {
   name?: string;
-  code?: string;
   location?: string;
   capacity?: number;
-  status?: string;
-  supervisor?: string;
+  status?: WorkStationStatus;
+  workshop_id?: string;
+  equipment_id?: string;
+  process_id?: string;
+  description?: string;
 }
 
 export interface ProductionRecord {
@@ -753,22 +784,32 @@ export interface EquipmentEfficiencyAnalysis {
   }>;
 }
 
+/**
+ * 在制品。字段与后端 `WipResponse` 逐项对齐：
+ * 后端返回 `wip_no / order_no / current_process_* / current_work_station_* / start_time /
+ * last_transfer_time / notes`，此前前端写的是 `order_number / process_name /
+ * work_station_name / inbound_time / outbound_time / remarks`，列表里工序、工位、
+ * 订单号三列一直是空，备注也读不到。
+ */
 export interface Wip {
   id: string;
-  order_id: string;
-  order_number?: string;
-  process_id?: string;
-  process_name?: string;
-  work_station_id?: string;
-  work_station_name?: string;
+  wip_no: string;
+  order_id?: string;
+  order_no?: string;
+  product_id?: string;
+  product_name?: string;
+  product_code?: string;
   quantity: number;
-  unit?: string;
-  batch_no?: string;
+  current_process_id?: string;
+  current_process_name?: string;
+  current_work_station_id?: string;
+  current_work_station_name?: string;
   status: string;
-  inbound_time?: string;
-  outbound_time?: string;
+  batch_no?: string;
+  start_time?: string;
+  last_transfer_time?: string;
   operator?: string;
-  remarks?: string;
+  notes?: string;
   created_at: string;
   updated_at: string;
 }
@@ -781,46 +822,53 @@ export interface CreateWipRequest {
   unit?: string;
   batch_no?: string;
   operator?: string;
-  remarks?: string;
+  notes?: string;
 }
 
+/** 后端 `UpdateWipRequest` 只接受这四个字段，其余列不可改 */
 export interface UpdateWipRequest {
   quantity?: number;
   status?: string;
-  inbound_time?: string;
-  outbound_time?: string;
-  operator?: string;
-  remarks?: string;
+  batch_no?: string;
+  notes?: string;
 }
 
+/** 与后端 `WipTransferResponse` 对齐（后端无 unit/status/created_at） */
 export interface WipTransfer {
   id: string;
   transfer_no: string;
   wip_id: string;
-  from_work_station_id?: string;
-  from_work_station_name?: string;
-  to_work_station_id?: string;
-  to_work_station_name?: string;
   from_process_id?: string;
   from_process_name?: string;
+  from_work_station_id?: string;
+  from_work_station_name?: string;
   to_process_id?: string;
   to_process_name?: string;
+  to_work_station_id?: string;
+  to_work_station_name?: string;
   quantity: number;
-  unit?: string;
-  operator: string;
   transfer_time: string;
-  status: string;
-  remarks?: string;
-  created_at: string;
+  operator?: string;
+  transfer_type: string;
+  notes?: string;
 }
 
+/**
+ * 与后端 `CreateWipTransferRequest` 对齐。
+ * - 目标工序/工位至少填一个，且不能与当前位置完全相同；
+ * - `quantity` 必须等于 WIP 当前数量（整批转移），拆批请先拆分 WIP；
+ * - `from_*` 传入即做乐观并发校验（不一致返回 409）。
+ */
 export interface TransferWipRequest {
   wip_id: string;
-  to_work_station_id?: string;
+  from_process_id?: string;
+  from_work_station_id?: string;
   to_process_id?: string;
+  to_work_station_id?: string;
   quantity: number;
-  operator: string;
-  remarks?: string;
+  transfer_type?: string;
+  operator?: string;
+  notes?: string;
 }
 
 export interface WipStatistics {
@@ -925,28 +973,47 @@ export interface WorkOrder {
   updated_at: string;
 }
 
+/**
+ * 创建工单入参：与 `svc/mes/src/modules/work_order.rs::CreateWorkOrderRequest`
+ * 逐字段一致（2026-12-18 对齐；此前这里按已废弃的 models 副本写成
+ * `order_id + quantity`，真实 handler 要 `work_order_no + planned_quantity`，
+ * 按旧类型提交必 400）。
+ */
 export interface CreateWorkOrderRequest {
-  order_id: string;
-  process_id?: string;
+  /** 工单号，租户内唯一 */
+  work_order_no: string;
+  /** 上游生产订单 id（可空，不是必填外键） */
+  order_id?: string;
+  order_no?: string;
+  product_code: string;
+  product_name: string;
   work_station_id?: string;
+  process_id?: string;
+  planned_quantity: number;
+  plan_start_date?: string;
+  plan_end_date?: string;
   team_id?: string;
-  quantity: number;
-  planned_start_time?: string;
-  planned_end_time?: string;
+  operator?: string;
+  /** 整数字符串：0=常规 1=高 2=低 */
   priority?: string;
   remark?: string;
 }
 
 export interface UpdateWorkOrderRequest {
+  work_order_no?: string;
+  order_id?: string;
+  order_no?: string;
+  product_code?: string;
+  product_name?: string;
   work_station_id?: string;
+  process_id?: string;
+  planned_quantity?: number;
+  completed_quantity?: number;
+  plan_start_date?: string;
+  plan_end_date?: string;
   team_id?: string;
-  quantity?: number;
-  planned_start_time?: string;
-  planned_end_time?: string;
-  actual_start_time?: string;
-  actual_end_time?: string;
+  operator?: string;
   priority?: string;
-  status?: string;
   remark?: string;
 }
 

@@ -156,7 +156,7 @@ const MrpPlanSuggestionsDialog: React.FC<MrpPlanSuggestionsDialogProps> = ({
                 sx={{
                   maxHeight: 460,
                   border: `1px solid ${ct.border.default}`,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                 }}
               >
                 <Table
