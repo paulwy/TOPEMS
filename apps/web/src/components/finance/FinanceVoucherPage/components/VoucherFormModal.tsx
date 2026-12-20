@@ -214,8 +214,8 @@ const VoucherFormModal: React.FC<VoucherFormModalProps> = ({
                   alignItems: 'center',
                   gap: 1,
                   p: 1.5,
-                  bgcolor: 'grey.50',
-                  borderRadius: 1,
+                  bgcolor: 'var(--surface-2)',
+                  borderRadius: 'var(--radius-sm, 4px)',
                 }}
               >
                 <Typography

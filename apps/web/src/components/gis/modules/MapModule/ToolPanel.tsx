@@ -80,7 +80,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
         position: 'absolute',
         top: 16,
         left: 16,
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         boxShadow: 2,
         overflow: 'hidden',
       }}
@@ -99,7 +99,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -118,7 +118,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
               height: 16,
               border: 2,
               borderColor: 'grey.700',
-              borderRadius: 1,
+              borderRadius: 'var(--radius-sm, 4px)',
             }}
           />
           <Typography variant='caption'>{i18n.t('components.tool_panel.k1')}</Typography>
@@ -128,7 +128,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -151,7 +151,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -174,7 +174,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -195,7 +195,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -217,7 +217,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -242,13 +242,13 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
               sx={{
                 width: '100%',
                 p: 2,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 2,
-                bgcolor: 'grey.100',
+                bgcolor: 'var(--surface-2)',
                 color: 'grey.700',
-                '&:hover': { bgcolor: 'grey.200' },
+                '&:hover': { bgcolor: 'var(--surface-3)' },
                 textTransform: 'none',
               }}
               title={i18n.t('components.tool_panel.k12')}
@@ -263,7 +263,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
             sx={{
               width: '100%',
               p: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               display: 'flex',
               alignItems: 'center',
               gap: 2,
@@ -285,7 +285,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
             sx={{
               width: '100%',
               p: 2,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               display: 'flex',
               alignItems: 'center',
               gap: 2,
@@ -306,7 +306,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -326,7 +326,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -345,7 +345,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -366,7 +366,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -390,7 +390,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -411,7 +411,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
               sx={{
                 width: '100%',
                 p: 1.5,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 textAlign: 'left',
                 bgcolor: heatmapMode === 'density' ? 'error.50' : 'transparent',
                 color: heatmapMode === 'density' ? 'error.700' : 'text.secondary',
@@ -429,7 +429,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
               sx={{
                 width: '100%',
                 p: 1.5,
-                borderRadius: 1,
+                borderRadius: 'var(--radius-sm, 4px)',
                 textAlign: 'left',
                 bgcolor: heatmapMode === 'status' ? 'error.50' : 'transparent',
                 color: heatmapMode === 'status' ? 'error.700' : 'text.secondary',
@@ -450,7 +450,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,
@@ -470,7 +470,7 @@ const ToolPanel: React.FC<ToolPanelProps> = ({
           sx={{
             width: '100%',
             p: 2,
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             display: 'flex',
             alignItems: 'center',
             gap: 2,

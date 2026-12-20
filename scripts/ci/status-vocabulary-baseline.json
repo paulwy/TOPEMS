@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T09:50:38.751Z",
+  "generated_at": "2026-12-20T10:35:58.543Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -889,7 +889,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardDetailPage.tsx:323",
             "svc/ehs/src/modules/data_sync.rs:534",
-            "svc/ehs/src/modules/hazard.rs:440"
+            "svc/ehs/src/modules/hazard.rs:448"
           ]
         },
         {
@@ -3043,9 +3043,19 @@
       "note": ""
     },
     "qms": {
-      "value_count": 28,
-      "occurrences": 131,
+      "value_count": 27,
+      "occurrences": 134,
       "values": [
+        {
+          "value": "cancelled",
+          "count": 22,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
+          ]
+        },
         {
           "value": "completed",
           "count": 19,
@@ -3057,18 +3067,8 @@
           ]
         },
         {
-          "value": "cancelled",
-          "count": 19,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
-          ]
-        },
-        {
           "value": "in_progress",
-          "count": 17,
+          "count": 18,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:27",
@@ -3078,7 +3078,7 @@
         },
         {
           "value": "closed",
-          "count": 14,
+          "count": 13,
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:57",
@@ -3133,7 +3133,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
             "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:331"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:348"
           ]
         },
         {
@@ -3142,8 +3142,18 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:71",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:328",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:80"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:345",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:81"
+          ]
+        },
+        {
+          "value": "planned",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:433",
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:67",
+            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:315"
           ]
         },
         {
@@ -3173,7 +3183,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
             "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
-            "svc/qms/src/models/audit.rs:284"
+            "svc/qms/src/models/audit.rs:295"
           ]
         },
         {
@@ -3213,15 +3223,6 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:159",
             "apps/web/src/components/qms/QmsApqpProjectDetailPage.tsx:202"
-          ]
-        },
-        {
-          "value": "planned",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:70",
-            "apps/web/src/components/qms/QmsAuditRedesignPage.tsx:289"
           ]
         },
         {
@@ -3296,14 +3297,6 @@
           ]
         },
         {
-          "value": "d1",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/qms/QmsEightDRedesignPage.tsx:71"
-          ]
-        },
-        {
           "value": "contained",
           "count": 1,
           "covered": false,
@@ -3312,7 +3305,7 @@
           ]
         }
       ],
-      "uncovered_count": 13,
+      "uncovered_count": 12,
       "note": ""
     },
     "rd": {
@@ -4461,7 +4454,7 @@
           "count": 8,
           "covered": false,
           "samples": [
-            "apps/web/src/api/qms/audit.ts:143",
+            "apps/web/src/api/qms/audit.ts:165",
             "apps/web/src/api/qms/index.ts:246",
             "apps/web/src/api/qms/index.ts:274"
           ]
@@ -5588,7 +5581,7 @@
           "samples": [
             "svc/crm/src/modules/audit.rs:361",
             "svc/crm/src/modules/audit.rs:384",
-            "svc/crm/src/modules/contact.rs:849"
+            "svc/crm/src/modules/contact.rs:855"
           ]
         },
         {
@@ -5862,7 +5855,7 @@
           "samples": [
             "apps/web/src/components/ehs/EhsHazardDetailPage.tsx:323",
             "svc/ehs/src/modules/data_sync.rs:534",
-            "svc/ehs/src/modules/hazard.rs:440"
+            "svc/ehs/src/modules/hazard.rs:448"
           ]
         },
         {
@@ -9841,8 +9834,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "qms": {
-      "value_count": 25,
-      "occurrences": 119,
+      "value_count": 23,
+      "occurrences": 117,
       "values": [
         {
           "value": "in_progress",
@@ -9870,8 +9863,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:71",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:328",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:80"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:345",
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:81"
           ]
         },
         {
@@ -9911,7 +9904,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:38",
             "apps/web/src/components/qms/QmsInspectionDetailPage.tsx:127",
-            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:331"
+            "apps/web/src/components/qms/QmsInspectionRedesignPage.tsx:348"
           ]
         },
         {
@@ -9922,16 +9915,6 @@
             "apps/web/src/components/qms/FSMActionButtons.tsx:57",
             "apps/web/src/components/qms/FSMActionButtons.tsx:109",
             "apps/web/src/components/qms/FSMActionButtons.tsx:142"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 4,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
-            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
           ]
         },
         {
@@ -9955,6 +9938,16 @@
           ]
         },
         {
+          "value": "approved",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "svc/qms/src/modules/apqp_approval_status.rs:21",
+            "svc/qms/src/modules/qms_status.rs:89",
+            "svc/qms/src/modules/quality_issue.rs:724"
+          ]
+        },
+        {
           "value": "verified",
           "count": 3,
           "covered": true,
@@ -9962,6 +9955,16 @@
             "apps/web/src/components/qms/FSMActionButtons.tsx:76",
             "apps/web/src/components/qms/FSMActionButtons.tsx:104",
             "apps/web/src/components/qms/FSMActionButtons.tsx:134"
+          ]
+        },
+        {
+          "value": "cancelled",
+          "count": 3,
+          "covered": true,
+          "samples": [
+            "apps/web/src/components/qms/FSMActionButtons.tsx:48",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:53",
+            "apps/web/src/components/qms/FSMActionButtons.tsx:67"
           ]
         },
         {
@@ -9981,7 +9984,7 @@
           "samples": [
             "apps/web/src/components/qms/FSMActionButtons.tsx:85",
             "apps/web/src/components/qms/QmsAuditPlanDetailPage.tsx:198",
-            "svc/qms/src/models/audit.rs:284"
+            "svc/qms/src/models/audit.rs:295"
           ]
         },
         {
@@ -9991,15 +9994,6 @@
           "samples": [
             "svc/qms/src/models/quality_standard.rs:238",
             "svc/qms/src/modules/quality_dashboard.rs:878"
-          ]
-        },
-        {
-          "value": "approved",
-          "count": 2,
-          "covered": true,
-          "samples": [
-            "svc/qms/src/modules/apqp_approval_status.rs:21",
-            "svc/qms/src/modules/qms_status.rs:89"
           ]
         },
         {
@@ -10062,25 +10056,9 @@
           "samples": [
             "svc/qms/src/modules/qms_plugin.rs:245"
           ]
-        },
-        {
-          "value": "error",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/qms/src/modules/quality_issue.rs:40"
-          ]
-        },
-        {
-          "value": "unknown",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "svc/qms/src/modules/quality_issue.rs:41"
-          ]
         }
       ],
-      "uncovered_count": 10,
+      "uncovered_count": 8,
       "note": ""
     },
     "rd": {
@@ -11024,7 +11002,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1546"
+            "svc/srm/src/modules/supplier.rs:1549"
           ]
         },
         {
@@ -11032,7 +11010,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/srm/src/modules/supplier.rs:1694"
+            "svc/srm/src/modules/supplier.rs:1682"
           ]
         },
         {
@@ -11890,9 +11868,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 522,
-    "backend_values": 708,
-    "uncovered_values": 870,
+    "frontend_values": 521,
+    "backend_values": 706,
+    "uncovered_values": 867,
     "db_constrained_columns": 174
   }
 }

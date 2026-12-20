@@ -64,7 +64,7 @@ const ModuleCard = ({
       sx={{
         position: 'relative',
         bgcolor: 'background.paper',
-        borderRadius: 3,
+        borderRadius: 'var(--radius-lg, 12px)',
         boxShadow: 1,
         border: '1px solid',
         borderColor: 'divider',
@@ -414,7 +414,7 @@ const BIAnalyticsPage = () => {
               <Skeleton sx={{ height: 16, width: 96 }} />
             </Box>
           </Box>
-          <Skeleton sx={{ height: 64, width: '100%', borderRadius: 3 }} />
+          <Skeleton sx={{ height: 64, width: '100%', borderRadius: 'var(--radius-lg, 12px)' }} />
           <Box
             sx={{
               display: 'grid',
@@ -429,10 +429,10 @@ const BIAnalyticsPage = () => {
               sx={{
                 gridColumn: { lg: 'span 2' },
                 height: 320,
-                borderRadius: 3,
+                borderRadius: 'var(--radius-lg, 12px)',
               }}
             />
-            <Skeleton sx={{ height: 320, borderRadius: 3 }} />
+            <Skeleton sx={{ height: 320, borderRadius: 'var(--radius-lg, 12px)' }} />
           </Box>
           <Box
             sx={{
@@ -448,7 +448,7 @@ const BIAnalyticsPage = () => {
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <Skeleton
                 key={i}
-                sx={{ height: 160, borderRadius: 3 }}
+                sx={{ height: 160, borderRadius: 'var(--radius-lg, 12px)' }}
               />
             ))}
           </Box>
@@ -660,7 +660,7 @@ const BIAnalyticsPage = () => {
         <Box
           sx={{
             bgcolor: 'background.paper',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
             boxShadow: 1,
             border: '1px solid',
             borderColor: 'divider',
@@ -728,7 +728,7 @@ const BIAnalyticsPage = () => {
                   bgcolor: overview ? 'success.50' : 'warning.50',
                   color: overview ? 'success.700' : 'warning.700',
                   fontWeight: 600,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                 }}
               >
                 {overview ? t('bi.bi_analytics_page.k8') : t('bi.bi_analytics_page.no_source')}
@@ -758,7 +758,7 @@ const BIAnalyticsPage = () => {
                   bgcolor: overview ? 'success.50' : 'warning.50',
                   color: overview ? 'success.700' : 'warning.700',
                   fontWeight: 600,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                 }}
               >
                 {overview ? t('bi.bi_analytics_page.k10') : t('bi.bi_analytics_page.no_source')}

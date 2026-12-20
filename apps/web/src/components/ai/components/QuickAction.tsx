@@ -24,7 +24,7 @@ export const QuickAction: React.FC<QuickActionData> = ({
     <Box
       sx={{
         p: 3,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         border: 1,
         borderColor: 'divider',
         cursor: 'pointer',
@@ -42,7 +42,7 @@ export const QuickAction: React.FC<QuickActionData> = ({
         sx={{
           width: 56,
           height: 56,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           bgcolor: alpha(colorMap[color as keyof typeof colorMap], 0.14),
           color:
             theme.palette.mode === 'dark'

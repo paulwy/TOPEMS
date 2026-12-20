@@ -46,7 +46,7 @@ export const LayoutPanel: React.FC<LayoutPanelProps> = ({
         <Button
           variant={layout.type === 'table' ? 'contained' : 'outlined'}
           onClick={() => handleLayoutChange('table')}
-          sx={{ borderRadius: 1 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
         >
           <Table sx={{ width: 16, height: 16, mr: 1 }} />
           {i18n.t('components.layout_panel.k1')}
@@ -54,7 +54,7 @@ export const LayoutPanel: React.FC<LayoutPanelProps> = ({
         <Button
           variant={layout.type === 'chart' ? 'contained' : 'outlined'}
           onClick={() => handleLayoutChange('chart')}
-          sx={{ borderRadius: 1 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
         >
           <BarChart3 sx={{ width: 16, height: 16, mr: 1 }} />
           {i18n.t('components.layout_panel.k2')}
@@ -62,7 +62,7 @@ export const LayoutPanel: React.FC<LayoutPanelProps> = ({
         <Button
           variant={layout.type === 'card' ? 'contained' : 'outlined'}
           onClick={() => handleLayoutChange('card')}
-          sx={{ borderRadius: 1 }}
+          sx={{ borderRadius: 'var(--radius-sm, 4px)' }}
         >
           <LayoutGrid sx={{ width: 16, height: 16, mr: 1 }} />
           {i18n.t('components.layout_panel.k3')}
@@ -70,7 +70,7 @@ export const LayoutPanel: React.FC<LayoutPanelProps> = ({
       </Box>
 
       {layout.type === 'chart' && (
-        <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
           <Typography
             variant='body2'
             sx={{ fontWeight: 500, mb: 2 }}
@@ -211,7 +211,7 @@ export const LayoutPanel: React.FC<LayoutPanelProps> = ({
       )}
 
       {layout.type === 'card' && (
-        <Box sx={{ p: 2, bgcolor: 'grey.50', borderRadius: 1 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-sm, 4px)' }}>
           <Typography
             variant='body2'
             sx={{ fontWeight: 500, mb: 2 }}

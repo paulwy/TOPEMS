@@ -70,7 +70,7 @@ const VoucherTable: React.FC<VoucherTableProps> = (vm) => {
       <TableContainer>
         <Table>
           <TableHead>
-            <TableRow sx={{ bgcolor: 'grey.50' }}>
+            <TableRow sx={{ bgcolor: 'var(--surface-2)' }}>
               <TableCell sx={{ fontWeight: 'bold' }}>
                 {i18n.t('erp.voucher_mgmt.label.voucher_number')}
               </TableCell>

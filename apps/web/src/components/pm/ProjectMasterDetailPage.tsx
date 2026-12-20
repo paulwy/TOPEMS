@@ -169,7 +169,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   bgcolor: 'primary.50',
                   display: 'flex',
                   alignItems: 'center',
@@ -200,7 +200,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   bgcolor: 'success.50',
                   display: 'flex',
                   alignItems: 'center',
@@ -234,7 +234,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   bgcolor: 'info.50',
                   display: 'flex',
                   alignItems: 'center',
@@ -265,7 +265,7 @@ export const ProjectMasterDetailPage: React.FC = () => {
                 sx={{
                   width: 36,
                   height: 36,
-                  borderRadius: 1,
+                  borderRadius: 'var(--radius-sm, 4px)',
                   bgcolor: 'warning.50',
                   display: 'flex',
                   alignItems: 'center',
@@ -300,14 +300,20 @@ export const ProjectMasterDetailPage: React.FC = () => {
         </Typography>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Box
-            sx={{ flex: 1, height: 8, bgcolor: 'grey.200', borderRadius: 4, overflow: 'hidden' }}
+            sx={{
+              flex: 1,
+              height: 8,
+              bgcolor: 'var(--surface-3)',
+              borderRadius: 'var(--radius-xl, 16px)',
+              overflow: 'hidden',
+            }}
           >
             <Box
               sx={{
                 width: `${item.progress}%`,
                 height: '100%',
                 bgcolor: item.status === 'completed' ? 'success.main' : 'primary.main',
-                borderRadius: 4,
+                borderRadius: 'var(--radius-xl, 16px)',
                 transition: 'width 0.3s',
               }}
             />

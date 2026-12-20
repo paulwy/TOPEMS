@@ -52,8 +52,8 @@ export const MobileProductionReportDialog: React.FC<MobileProductionReportDialog
               elevation={0}
               sx={{
                 p: 1.5,
-                borderRadius: 1.5,
-                bgcolor: 'grey.50',
+                borderRadius: 'var(--radius-md, 8px)',
+                bgcolor: 'var(--surface-2)',
               }}
             >
               <Typography

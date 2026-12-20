@@ -21,7 +21,7 @@ const TabSwitcher: React.FC<TabSwitcherProps> = ({ activeTab, onTabChange, templ
         sx={{
           display: 'inline-flex',
           bgcolor: 'background.paper',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           boxShadow: 1,
           p: 1,
         }}
@@ -29,7 +29,7 @@ const TabSwitcher: React.FC<TabSwitcherProps> = ({ activeTab, onTabChange, templ
         <Button
           variant={activeTab === 'reports' ? 'contained' : 'text'}
           onClick={() => onTabChange('reports')}
-          sx={{ borderRadius: 1.5, textTransform: 'none' }}
+          sx={{ borderRadius: 'var(--radius-md, 8px)', textTransform: 'none' }}
         >
           <FileText sx={{ width: 16, height: 16, mr: 1 }} />
           {i18n.t('pages.tab_switcher.k0')}
@@ -44,7 +44,7 @@ const TabSwitcher: React.FC<TabSwitcherProps> = ({ activeTab, onTabChange, templ
               refetchType: 'active',
             });
           }}
-          sx={{ borderRadius: 1.5, textTransform: 'none' }}
+          sx={{ borderRadius: 'var(--radius-md, 8px)', textTransform: 'none' }}
         >
           <LayoutTemplate sx={{ width: 16, height: 16, mr: 1 }} />
           {i18n.t('pages.tab_switcher.k1')} ({templatesCount})

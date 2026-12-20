@@ -138,7 +138,7 @@ const ForceChangePasswordPage: React.FC = () => {
           my: 8,
           bgcolor: 'background.paper',
           backdropFilter: 'blur(20px)',
-          borderRadius: 3,
+          borderRadius: 'var(--radius-lg, 12px)',
           boxShadow: designTokens.shadows['2xl'],
           overflow: 'hidden',
           animation: 'fadeInUp 0.5s ease-out',

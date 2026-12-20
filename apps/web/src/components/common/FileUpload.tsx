@@ -464,7 +464,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
             '& .MuiListItem-root': {
               border: '1px solid',
               borderColor: 'divider',
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 1,
               p: `${designTokens.spacing.sm} 12px`,
             },
@@ -479,7 +479,7 @@ const FileUpload: React.FC<FileUploadProps> = ({
                 p: 1,
                 border: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 mt: 1,
               }}
             >
