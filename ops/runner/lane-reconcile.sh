@@ -18,6 +18,7 @@ STATE=/home/tykj/.local/state/topems-lane-deficit.tsv
 CURSOR=/home/tykj/.local/state/alert-cursor.tsv
 THROTTLE=/home/tykj/.local/state/issue-throttle.tsv
 REGISTRY=/home/tykj/.local/state/alert-issues.tsv
+# shellcheck source=/dev/null  # 配置文件路径运行时决定（宿主各机不同），壳层无法静态跟随
 [ -r "$CONF" ] && . "$CONF"
 WEBHOOK=${WEBHOOK:-}
 mkdir -p "$(dirname "$LOG")"; touch "$LOG" "$CURSOR" "$THROTTLE" "$REGISTRY"
@@ -75,7 +76,7 @@ $*"
 
 # 汇聚各机看门狗日志里新出现的 ALERT / 重启失败行（WARN 的 >90min 不进 issue，避免刷屏）
 collect_host_alerts(){
-  local H raw lines ts key host_tag
+  local H raw lines ts key
   for H in ws04 ws01 ws03 ws06 ws07 ws08 ws09 ws10; do
     if [ "$H" = "ws04" ]; then
       raw=$(sudo -n tail -n 200 /var/log/topems-runner-watchdog.log 2>/dev/null)

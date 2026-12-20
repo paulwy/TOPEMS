@@ -2,6 +2,7 @@
 # TOPEMS runner 看门狗（v2：HOME 兜底 + 日志 0644，供 ws04 控制面跨机汇聚）：job 卡死 / 单元无 listener / 磁盘水位
 set -uo pipefail
 CONF=/etc/topems-runner-watchdog.conf
+# shellcheck source=/dev/null  # 配置文件路径运行时决定（宿主各机不同），壳层无法静态跟随
 [ -r "$CONF" ] && . "$CONF"
 WARN_MIN=${WARN_MIN:-90}
 KILL_MIN=${KILL_MIN:-120}
