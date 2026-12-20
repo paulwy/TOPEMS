@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T21:39:51.473Z",
+  "generated_at": "2026-12-20T21:41:59.104Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -11222,8 +11222,8 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/middleware/versioning.rs:830",
-            "svc/unified-core/src/modules/doc/services/governance.rs:364",
-            "svc/unified-core/src/modules/doc/services/governance.rs:473"
+            "svc/unified-core/src/modules/doc/services/governance.rs:443",
+            "svc/unified-core/src/modules/doc/services/governance.rs:552"
           ]
         },
         {
@@ -11231,7 +11231,7 @@
           "count": 21,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:684",
+            "svc/unified-core/src/modules/doc/services/governance.rs:763",
             "svc/unified-core/src/modules/flow/approval.rs:364",
             "svc/unified-core/src/modules/flow/approval.rs:487"
           ]
@@ -11352,7 +11352,7 @@
           "covered": false,
           "samples": [
             "svc/unified-core/src/modules/automation/mod.rs:1098",
-            "svc/unified-core/src/modules/doc/services/governance.rs:834",
+            "svc/unified-core/src/modules/doc/services/governance.rs:913",
             "svc/unified-core/src/modules/flow/workflow_instance_status.rs:39"
           ]
         },
@@ -11380,7 +11380,7 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "svc/unified-core/src/modules/doc/services/governance.rs:472",
+            "svc/unified-core/src/modules/doc/services/governance.rs:551",
             "svc/unified-core/src/modules/menu/menu_status.rs:21"
           ]
         },
