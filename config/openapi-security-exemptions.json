@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated": "2026-12-19",
-  "policy": "security((\"BearerAuth\" = [])) 表示该端点需要 Bearer 认证但不要求 OAuth scope（JWT-only），并非匿名访问。本台账对存量空 scope 做端点级治理：棘轮 scripts/ci/check-openapi-security-ratchet.py 对每个真实 #[utoipa::path] 命中，按 method+path 匹配 jwt_only/blocked；未登记即 FAIL（新增漏标必须补真实权限码，或在此显式登记并写明理由）。blocked 为暂不能补码的挂起项，分两类：① 完全匿名缺认证/权限门；② 已通过 Bearer 认证（JWT-only）但缺对象级/成员归属授权（member-check-pending）；起因含缺种子码/运行时门/跨域/公开双通道，需先完成 required_action，不得凭空造码造成声明与执行两张皮。false_positives 为注释/测试字符串，由注释感知扫描自动排除。source 仅用于审计，不参与匹配（匹配键为 method+path）。 jwt_only 允许并存非 Bearer 凭证通道（如设备 X-Device-Token APIKey）：只要 Bearer 通道本身不要求 OAuth scope，即按 JWT-only 登记并在 reason 注明另一通道。 jwt_only 亦涵盖 handler 内强制服务身份/超管的内部系统读/回填端点（无单一业务域 OAuth 码）；其身份门在运行时显式执行，而非仅靠网关或网络隔离。 blocked 亦可承载两类挂起：① security(()) 完全匿名但运行时认证/权限门暂缺；② 已 Bearer 认证、仅缺房间/资源成员等对象级授权。与 public 的区别是 public 为制度上确认无需认证，blocked 为带 required_action 的临时挂起（脚本强制 required_action 非空并在 PASS 中 WARN）；门补齐后须把注解改为 BearerAuth 空 scope 或具体码、迁移到 jwt_only 并删除 blocked 条目。",
+  "updated": "2026-12-08",
+  "policy": "security((\"BearerAuth\" = [])) 表示该端点需要 Bearer 认证但不要求 OAuth scope（JWT-only），并非匿名访问。本台账对存量空 scope 做端点级治理：棘轮 scripts/ci/check-openapi-security-ratchet.py 对每个真实 #[utoipa::path] 命中，按 method+path 匹配 jwt_only/blocked；未登记即 FAIL（新增漏标必须补真实权限码，或在此显式登记并写明理由）。blocked 为暂不能补码的挂起项（缺种子码/运行时门/跨域/公开双通道），需先完成 required_action，不得凭空造码造成声明与执行两张皮。false_positives 为注释/测试字符串，由注释感知扫描自动排除。source 仅用于审计，不参与匹配（匹配键为 method+path）。 jwt_only 允许并存非 Bearer 凭证通道（如设备 X-Device-Token APIKey）：只要 Bearer 通道本身不要求 OAuth scope，即按 JWT-only 登记并在 reason 注明另一通道。 jwt_only 亦涵盖 handler 内强制服务身份/超管的内部系统读/回填端点（无单一业务域 OAuth 码）；其身份门在运行时显式执行，而非仅靠网关或网络隔离。",
   "classes": {
     "auth-lifecycle": "认证生命周期：登录/登出/刷新/找回/重置/令牌校验/会话/密码策略，仅 JWT、无模块 scope。",
     "personal-self": "登录用户自有资源（资料/偏好/头像/改密、评论收藏、IM 个人消息与联系人、AI 个人历史与收藏、门户置顶），按 Claims+租户/归属隔离，无细粒度模块码。",
@@ -9,10 +9,7 @@
     "public-health": "无需登录的健康检查或根占位。",
     "device-ownership": "设备上报双通道：Bearer JWT 通道由 handler 校验设备归属租户（超管豁免），无模块 OAuth scope；另有 X-Device-Token 设备凭证通道（明文 sha256 摘要比对 gis.devices.device_token），属设备 APIKey 而非 OAuth scope。Bearer 空 scope 部分按 JWT-only 登记，设备通道的 OpenAPI apiKey scheme/OR 表达为独立文档增强。",
     "service-backfill": "服务间启动回填/系统只读通道：调用方为 search 等服务的服务令牌（issue_service_token，role=service、permissions=[\"*\"]）或超级管理员；handler 内显式校验身份，普通业务用户即使有模块读码也被拒。Bearer 通道无 OAuth scope，按 JWT-only 登记。",
-    "org-directory": "企业组织架构只读目录（姓名/部门/职位等非敏感字段）：认证用户按租户可见，仅返回已绑定 IAM 账号（user_id 非空）的在职员工，无模块 OAuth scope；不返回手机/证件/薪资等敏感字段。",
-    "public-endpoint": "明确无需认证的公开端点：服务根信息页、插件/服务探活、就绪探针、SSE 连接（认证前建立）、认证生命周期入口、前端灰度配置下发。security(()) 表达「完全不要求 Bearer」，与 jwt_only 的空 scope 不同。",
-    "anonymous-pending-auth": "注解为 security(()) 完全匿名、但运行时认证/权限门暂缺的挂起项；必须填写 required_action（补 JWT/权限门，或给出部署层访问限制的实测证据），完成后迁移到 jwt_only/public 并删除本条目，不得作为长期合法匿名。",
-    "member-check-pending": "已通过 JWT 认证、但缺房间/资源成员归属校验的挂起项；与 anonymous-pending-auth（完全匿名、连认证层都缺）不同，认证层已具备，仅缺细粒度归属门。"
+    "org-directory": "企业组织架构只读目录（姓名/部门/职位等非敏感字段）：认证用户按租户可见，仅返回已绑定 IAM 账号（user_id 非空）的在职员工，无模块 OAuth scope；不返回手机/证件/薪资等敏感字段。"
   },
   "jwt_only": [
     {
@@ -166,6 +163,15 @@
       "module": "communication",
       "source": "svc/communication/src/im_location.rs:714",
       "class": "personal-self"
+    },
+    {
+      "method": "GET",
+      "path": "/api/finance",
+      "handler": "home",
+      "module": "finance",
+      "source": "svc/finance/src/main.rs:275",
+      "class": "public-health",
+      "note": "服务根占位端点，无模块 scope。"
     },
     {
       "method": "GET",
@@ -540,146 +546,11 @@
       "note": "IM 通讯录消费的企业只读目录（对外完整路径 /api/hrm/directory）；main.rs 中仅挂 tenant_middleware，不经过 require_module_access/require_scope_write，JWT 由 bootstrap 统一认证。字段白名单且不做解密。"
     }
   ],
-  "blocked": [
-    {
-      "method": "GET",
-      "path": "/api/dashboard/financial-summary",
-      "handler": "financial_summary",
-      "module": "server",
-      "source": "svc/server/src/modules/dashboard_module.rs:54",
-      "class": "anonymous-pending-auth",
-      "since": "2026-12-19",
-      "reason": "Phase B 进程内 trait 演示模块，但 merge_routes()（svc/server/src/registry.rs:174）未挂全局认证层、DashboardModule.routes() 也无 auth_middleware；生产 nginx 将 /api/* 全量代理到 topems-server:8099，总资产数据当前匿名可达，不能按 public 合法化。",
-      "required_action": "上线前二选一：① 为 dashboard 路由补 auth_middleware（JWT-only，注解改 security((\"BearerAuth\" = [])) 并转 jwt_only）或 finance:read 细码门（注解同步带码、确认角色授予）；② 若确认仅本机回环/内网演示且不对外，在部署层显式限制访问并把实测证据写入本条目。完成后迁移台账并删除本 blocked 条目。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/dashboard/account/{code}",
-      "handler": "account_balance",
-      "module": "server",
-      "source": "svc/server/src/modules/dashboard_module.rs:93",
-      "class": "anonymous-pending-auth",
-      "since": "2026-12-19",
-      "reason": "同 financial-summary：运行时无认证层，指定科目余额属敏感财务数据，不能按 public 合法化。",
-      "required_action": "同 financial-summary：补 JWT/finance:read 门并同步注解与台账，或提供部署层访问限制的实测证据；完成后删除本 blocked 条目。"
-    },
-    {
-      "method": "GET",
-      "path": "/im/locations/rooms/{chat_id}/messages",
-      "handler": "list_location_messages",
-      "module": "communication",
-      "source": "svc/communication/src/im_location.rs:345",
-      "class": "member-check-pending",
-      "since": "2026-12-19",
-      "reason": "已 JWT 认证，但 handler 仅按 chat_id 过滤 + 租户级 RLS，签名未取 Claims、未校验当前用户是该房间成员（im_room_members）；任一登录用户知道 chat_id 即可读任意房间的位置消息。台账原先误标 personal-self（按 Claims+归属隔离），与实现不符，先挂起，不得按「已归属隔离」放行。",
-      "required_action": "补房间成员归属校验：复用 svc::require_room_access(conn, chat_id, claims.user_id(), claims.is_superuser)，非成员返回 403；校验落地后从 blocked 迁移到 jwt_only（personal-self）并删除本条目。"
-    }
-  ],
+  "blocked": [],
   "false_positives": [
     {
       "source": "svc/scm/src/permission_contract_ratchet.rs:12",
       "reason": "文档注释/测试字符串中的禁止说明，非真实 utoipa 注解；棘轮注释感知扫描自动排除。"
-    }
-  ],
-  "public": [
-    {
-      "method": "GET",
-      "path": "/api/crm/plugins/info",
-      "handler": "get_plugin_info",
-      "module": "crm",
-      "source": "svc/crm/src/modules/crm_plugin.rs:39",
-      "class": "public-endpoint",
-      "reason": "插件元信息（名称/版本/描述），无租户业务数据；供前端插件市场与健康探测在认证前加载。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/crm/plugins/health",
-      "handler": "plugin_health_check",
-      "module": "crm",
-      "source": "svc/crm/src/modules/crm_plugin.rs:134",
-      "class": "public-endpoint",
-      "reason": "插件存活探针，仅返回健康状态，无业务数据；供负载均衡/就绪检查在认证前访问。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/finance",
-      "handler": "home",
-      "module": "finance",
-      "source": "svc/finance/src/main.rs:280",
-      "class": "public-endpoint",
-      "reason": "finance 服务根信息页，仅返回静态服务名/模块清单/健康路径文本，无账务数据（svc/finance/src/main.rs:280 home）。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/dashboard/info",
-      "handler": "dashboard_info",
-      "module": "server",
-      "source": "svc/server/src/modules/dashboard_module.rs:133",
-      "class": "public-endpoint",
-      "reason": "仅返回模块数/调用链等非敏感元信息，无财务或租户业务数据。硬约束：一旦装配层为该路由补全局认证，必须在同一次 PR 内把本条迁移到 jwt_only；不得只改注解而留本条在 public。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/server/ready",
-      "handler": "server_ready",
-      "module": "server",
-      "source": "svc/server/src/platform_module.rs:101",
-      "class": "public-endpoint",
-      "reason": "就绪探针：仅返回依赖模块是否就绪及降级模块名，无租户/业务数据；供编排系统在认证前探测。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/server/modules",
-      "handler": "server_modules",
-      "module": "server",
-      "source": "svc/server/src/platform_module.rs:130",
-      "class": "public-endpoint",
-      "reason": "模块注册清单与健康状态（启动元数据，无租户业务数据）。硬约束：一旦装配层补全局认证，必须在同一次 PR 内把本条迁移到 jwt_only；不得只改注解而留本条在 public。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/canary/config",
-      "handler": "canary_config",
-      "module": "server",
-      "source": "svc/server/src/registry.rs:392",
-      "class": "public-endpoint",
-      "reason": "微前端灰度配置下发，当前恒为空数组（无敏感配置）；前端登录前据此决定加载哪些微前端。硬约束：若配置开始承载按租户或敏感内容，须在同一次 PR 补认证并把本条迁移到 jwt_only/blocked，不得只改注解。"
-    },
-    {
-      "method": "GET",
-      "path": "/api/sse/connect",
-      "handler": "sse_connect_handler",
-      "module": "unified-core",
-      "source": "svc/unified-core/src/routes/sse.rs:132",
-      "class": "public-endpoint",
-      "reason": "认证前建立的 SSE 长连接，凭一次性随机 session_id 作为投递能力凭证（svc/unified-core/src/routes/sse.rs:132）；若后续事件承载用户私有数据，须在装配层补认证并转 jwt_only/blocked。"
-    },
-    {
-      "method": "POST",
-      "path": "/api/sse/session/{session_id}",
-      "handler": "sse_session_handler",
-      "module": "unified-core",
-      "source": "svc/unified-core/src/routes/sse.rs:207",
-      "class": "public-endpoint",
-      "reason": "凭 connect 首帧下发的一次性 session_id 向该会话投递事件（能力令牌式，无 Bearer）；若事件含用户私有数据或需防注入，应补认证/会话归属校验后转 jwt_only/blocked。"
-    },
-    {
-      "method": "POST",
-      "path": "/iam/auth/login",
-      "handler": "login",
-      "module": "unified-core",
-      "source": "svc/unified-core/src/modules/iam/auth.rs:205",
-      "class": "public-endpoint",
-      "reason": "认证生命周期入口（登录换取 JWT），制度上必须匿名可达；不返回业务数据。"
-    },
-    {
-      "method": "POST",
-      "path": "/iam/auth/register",
-      "handler": "register",
-      "module": "unified-core",
-      "source": "svc/unified-core/src/modules/iam/auth.rs:629",
-      "class": "public-endpoint",
-      "reason": "认证生命周期入口（注册）。路由匿名可达，但自助注册由环境变量 REGISTER_ENABLED 控制：默认 false（关闭），未开放时返回 403「自助注册未开放」；开放时账号落 status=pending，须管理员激活并分配角色/租户后方可登录。开放与否由部署层 REGISTER_ENABLED 开关控制，不在路由层鉴权。"
     }
   ]
 }

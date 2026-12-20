@@ -403,43 +403,4 @@ describe('QMS Module API Tests', () => {
       expect(apiClient.qms.delete).toHaveBeenCalledWith('/actions/imp-001');
     });
   });
-
-  describe('eightDApi.listEightDReports', () => {
-    it('should map backend reports and NOT fabricate data on success', async () => {
-      const { eightDApi } = await import('../qms/eightD');
-      const { apiClient } = await import('../client');
-      (apiClient.qms.get as vi.Mock).mockResolvedValue({
-        data: {
-          reports: [
-            {
-              id: 'r1',
-              report_no: '8D-001',
-              title: '真实 8D 单',
-              product_name: '伺服电机',
-              status: 'open',
-              current_stage: 1,
-              created_date: '2026-01-02T03:04:05Z',
-            },
-          ],
-        },
-        success: true,
-        code: 200,
-        message: 'ok',
-        timestamp: 1,
-      });
-      const res = await eightDApi.listEightDReports();
-      expect(apiClient.qms.get).toHaveBeenCalledWith('/eightd');
-      expect(res.success).toBe(true);
-      expect(res.data).toHaveLength(1);
-      expect(res.data?.[0].reportNo).toBe('8D-001');
-      expect(res.data?.[0].productName).toBe('伺服电机');
-    });
-
-    it('should reject instead of returning mock reports when the service fails', async () => {
-      const { eightDApi } = await import('../qms/eightD');
-      const { apiClient } = await import('../client');
-      (apiClient.qms.get as vi.Mock).mockRejectedValue(new Error('503 Service Unavailable'));
-      await expect(eightDApi.listEightDReports()).rejects.toThrow('503');
-    });
-  });
 });

@@ -475,10 +475,7 @@ if [ "$DO_FRONTEND" = true ]; then
       bash "$PUBLISH_WEB" || error "前端发布失败（HEAD 非 origin/main 时需 --allow-non-main）"
     fi
   else
-    # 远端模式（PROD_HOST 非空）：目标机上没有本仓库，保留原有 ssh + rsync 路径。
-    # 注意：这条远端路径的 raw ln -sfn 绕过了本机 switch-web-link.sh 收口与
-    # VERSION/日志 provenance 判据；生产为本机模式（PROD_HOST 为空），此分支仅
-    # 保留给远端兜底，新发布一律走本机 publish-web.sh。
+    # 远端模式（PROD_HOST 非空）：目标机上没有本仓库，保留原有 ssh + rsync 路径
     cd apps/web && pnpm build 2>&1 | tail -5
     DIST_DIR="./dist"
     PROD_DIST_NAME="topems-${COMMIT}-$(date +%Y%m%d)"

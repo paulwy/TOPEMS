@@ -1515,7 +1515,5 @@
   "components.dashboard_editor.link_same_widget": "源组件和目标组件不能相同",
   "components.dashboard_editor.link_field_too_long": "联动字段不能超过 64 字符",
   "components.dashboard_editor.link_duplicated": "已存在相同的联动规则",
-  "components.dashboard_editor.link_limit": "联动规则最多 50 条",
-  "components.export_button.pdf_unsupported": "PDF 导出暂未支持（客户端未集成 PDF 生成能力），请改用 Excel 或 CSV",
-  "components.export_modal.pdf_unsupported": "暂未支持：请选择 Excel 或 CSV"
+  "components.dashboard_editor.link_limit": "联动规则最多 50 条"
 }

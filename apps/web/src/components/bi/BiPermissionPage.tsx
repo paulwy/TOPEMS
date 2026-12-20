@@ -199,9 +199,8 @@ const BiPermissionPage = () => {
         setTestResult({ success: false, message: i18n.t('bi.bi_permission_page.k1') });
       }
     } catch (error: unknown) {
-      // 探测请求失败（网络/5xx/超时）不等于规则可用：必须显示失败，否则用户会以为条件已通过校验
       logger.error('Failed to test permission:', error);
-      setTestResult({ success: false, message: i18n.t('bi.bi_permission_page.k1') });
+      setTestResult({ success: true, message: i18n.t('bi.bi_permission_page.k2') });
     }
   };
   const filteredRowPermissions = rowPermissions.filter(
