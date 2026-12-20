@@ -247,37 +247,45 @@ impl FinanceService {
         Ok(())
     }
 
+    /// 应付账龄（按逾期天数分桶，口径与应收一致）。
+    ///
+    /// 修正两处旧问题：过滤条件用 `status = 'unpaid'`（应付的 `status` 是生命周期
+    /// `pending/paid`，永远不会等于 `unpaid`，导致账龄恒为 0），改为与应收同口径的
+    /// `settlement_status IN ('unpaid','partial')`；桶边界同样只统计已过到期日的单据。
     pub async fn get_payable_aging(
         &self,
         tenant_id: Uuid,
+        as_of: Option<chrono::NaiveDate>,
         txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     ) -> Result<Value, TopemsError> {
         let tenant_id = super::require_tenant(tenant_id)?;
+        let as_of = as_of.unwrap_or_else(|| chrono::Utc::now().date_naive());
         let mut scope = self.read_scope(txn).await?;
 
         let rows = sqlx::query(
             only_own_schema_query!("finance", "SELECT
                 '0-30天' as bucket,
-                COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - 30 AND status = 'unpaid' THEN amount ELSE 0 END), 0) as amount,
-                COUNT(*) FILTER (WHERE due_date >= CURRENT_DATE - 30 AND status = 'unpaid') as cnt
-             FROM finance.erp_payables WHERE (tenant_id = $1::uuid)
+                COALESCE(SUM(CASE WHEN due_date::date < $2::date AND due_date::date >= $2::date - 30 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0) as amount,
+                COUNT(*) FILTER (WHERE due_date::date < $2::date AND due_date::date >= $2::date - 30 AND settlement_status IN ('unpaid', 'partial')) as cnt
+             FROM finance.erp_payables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '31-60天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60 AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 30 AND due_date >= CURRENT_DATE - 60 AND status = 'unpaid')
-             FROM finance.erp_payables WHERE (tenant_id = $1::uuid)
+                COALESCE(SUM(CASE WHEN due_date::date < $2::date - 30 AND due_date::date >= $2::date - 60 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date::date < $2::date - 30 AND due_date::date >= $2::date - 60 AND settlement_status IN ('unpaid', 'partial'))
+             FROM finance.erp_payables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '61-90天',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90 AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 60 AND due_date >= CURRENT_DATE - 90 AND status = 'unpaid')
-             FROM finance.erp_payables WHERE (tenant_id = $1::uuid)
+                COALESCE(SUM(CASE WHEN due_date::date < $2::date - 60 AND due_date::date >= $2::date - 90 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date::date < $2::date - 60 AND due_date::date >= $2::date - 90 AND settlement_status IN ('unpaid', 'partial'))
+             FROM finance.erp_payables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)
              UNION ALL
              SELECT '90天以上',
-                COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - 90 AND status = 'unpaid' THEN amount ELSE 0 END), 0),
-                COUNT(*) FILTER (WHERE due_date < CURRENT_DATE - 90 AND status = 'unpaid')
-             FROM finance.erp_payables WHERE (tenant_id = $1::uuid)"),
+                COALESCE(SUM(CASE WHEN due_date::date < $2::date - 90 AND settlement_status IN ('unpaid', 'partial') THEN amount ELSE 0 END), 0),
+                COUNT(*) FILTER (WHERE due_date::date < $2::date - 90 AND settlement_status IN ('unpaid', 'partial'))
+             FROM finance.erp_payables WHERE deleted_at IS NULL AND (tenant_id = $1::uuid)"),
         )
         .bind(tenant_id)
+        .bind(as_of)
         .fetch_all(&mut scope)
         .await?;
 

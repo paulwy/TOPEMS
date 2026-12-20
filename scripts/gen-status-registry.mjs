@@ -71,7 +71,7 @@ function render({ constraints, enumTypes, uncovered, version }) {
   lines.push(' * AUTO-GENERATED — 不要手改。');
   lines.push(` * 来源：docs/database/status-check-catalog.json (catalog_version ${version})`);
   lines.push(' * 生成：node scripts/gen-status-registry.mjs --write');
-  lines.push(' * 校验：node scripts/gen-status-enums.mjs --gate（pre-commit）');
+  lines.push(' * 校验：node scripts/check-status-enums.mjs --gate（pre-commit）');
   lines.push(' *');
   lines.push(' * 用法：');
   lines.push(" *   import { STATUS_CONSTRAINTS, type StatusValueOf } from '@topems/shared-types';");

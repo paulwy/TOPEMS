@@ -1,13 +1,16 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
+import { fireEvent, renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
+import { dataAssetCatalogApiV66 } from '@/api/master-data/dataAssetCatalogV66';
 
 import DataAssetCatalogPage from '../DataAssetCatalogPage';
 
 // 手写 MUI 页面：直接消费 dataAssetCatalogApiV66（非模板），
 // listAssets 取 res.data.items / res.data.total；getDashboard 取 res.data。
 vi.mock('@/api/master-data/dataAssetCatalogV66', () => ({
+  V60_OBJECT_TYPES: ['table', 'field', 'entity', 'model'],
   dataAssetCatalogApiV66: {
+    createAsset: vi.fn().mockResolvedValue({ success: true }),
     listAssets: vi.fn().mockResolvedValue({
       success: true,
       data: {
@@ -67,6 +70,28 @@ describe('DataAssetCatalogPage', () => {
     await waitFor(() => {
       expect(screen.getByText('客户主数据宽表')).toBeInTheDocument();
       expect(screen.getByText('dim_customer')).toBeInTheDocument();
+    });
+  });
+
+  it('creates an asset through the real API and blocks missing owner', async () => {
+    renderWithProviders(<DataAssetCatalogPage />);
+
+    fireEvent.click(screen.getByRole('button', { name: '新建资产' }));
+    const nameInput = await screen.findByLabelText(/资产名称/);
+    fireEvent.change(nameInput, { target: { value: '新资产A' } });
+
+    // 负责人缺失时不发请求
+    fireEvent.click(screen.getByRole('button', { name: '创建' }));
+    expect(dataAssetCatalogApiV66.createAsset).not.toHaveBeenCalled();
+    expect(await screen.findByText('请填写负责人')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/负责人/), { target: { value: '李四' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建' }));
+
+    await waitFor(() => {
+      expect(dataAssetCatalogApiV66.createAsset).toHaveBeenCalledWith(
+        expect.objectContaining({ name: '新资产A', owner: '李四', object_type: 'table' })
+      );
     });
   });
 });

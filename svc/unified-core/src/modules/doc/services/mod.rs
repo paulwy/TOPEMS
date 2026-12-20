@@ -5,5 +5,7 @@ pub mod template;
 
 pub use document::{CheckoutOutcome, DocumentService, LockOutcome, RestoreVersionResult};
 pub use folder::FolderService;
-pub use governance::{DecideOutcome, DocGovernanceService};
+pub use governance::{
+    CopyOutcome, DecideOutcome, DocGovernanceService, MoveOutcome, PurgeOutcome, SortOutcome,
+};
 pub use template::TemplateService;

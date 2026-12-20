@@ -173,6 +173,10 @@ async fn main() -> anyhow::Result<()> {
             put(notification::mark_as_unread),
         )
         .route(
+            "/notification/notifications/{id}/star",
+            put(notification::set_notification_starred),
+        )
+        .route(
             "/notification/notifications/bulk-read",
             post(notification::bulk_mark_read),
         )
@@ -187,6 +191,10 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/notification/notifications/{id}/unarchive",
             post(notification::unarchive_notification),
+        )
+        .route(
+            "/notification/notifications/read",
+            delete(notification::delete_read_notifications),
         )
         .route(
             "/notification/notifications/{id}",

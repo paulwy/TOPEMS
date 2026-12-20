@@ -16,7 +16,10 @@ export const ASSET_PATHS = {
   list: '/asset/list',
   categories: '/asset/categories',
   depreciation: '/asset/depreciation',
+  /** 调拨单台账（默认入口：看单、审批、驳回、撤回） */
   transfers: '/asset/transfers',
+  /** 新建调拨单表单 */
+  transferNew: '/asset/transfers/new',
 } as const;
 
 export const assetModuleConfig: RouteModuleConfig = {
@@ -99,16 +102,38 @@ export const assetModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2,
     {
+      // 台账是调拨模块的默认入口：只看「有哪些调拨单、批没批」，
+      // 新建表单单独一页（子路径），避免进模块就落在输入框上。
       path: ASSET_PATHS.transfers,
-      element: lazyWithRetry(() => import('@/components/asset/TransferPage'), 'TransferPage'),
+      element: lazyWithRetry(
+        () => import('@/components/asset/AssetTransferLedgerPage'),
+        'AssetTransferLedgerPage'
+      ),
       module: 'asset',
       code: 'asset-transfers',
       get title() {
         return i18n.t('asset.nav.asset-transfers');
       },
       titleKey: 'asset.nav.asset-transfers',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['asset:transfer:read'],
+      action: 'read',
+    } satisfies RouteConfigV2,
+    {
+      path: ASSET_PATHS.transferNew,
+      element: lazyWithRetry(() => import('@/components/asset/TransferPage'), 'TransferPage'),
+      module: 'asset',
+      code: 'asset-transfers-new',
+      get title() {
+        return i18n.t('asset.nav.asset-transfer-new');
+      },
+      titleKey: 'asset.nav.asset-transfer-new',
       template: 'form',
       group: 'process',
+      parentPath: ASSET_PATHS.transfers,
+      // 权限码只登记了 asset:transfer:read：不为一个新页面发明未登记的码，
+      // 真正的写权限由后端 check_permission(ModulePermission::AssetWrite) 把关。
       requiredPermissions: ['asset:transfer:read'],
       action: 'read',
     } satisfies RouteConfigV2,

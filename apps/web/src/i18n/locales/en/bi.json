@@ -338,7 +338,7 @@
   "bi.report_builder_page.k10": "Monthly HR data report, includes hires, leavers, staffing structure, etc.",
   "bi.report_builder_page.k11": "Zhao Liu",
   "bi.report_builder_page.k12": "Report exported successfully!",
-  "bi.report_builder_page.k13": "Report exported successfully! (simulated)",
+  "bi.report_builder_page.k13": "Report export failed",
   "bi.report_builder_page.k15": "Click the button above to create your first report",
   "bi.report_builder_page.k16": "Report Name",
   "bi.report_builder_page.k17": "Type",
@@ -1019,5 +1019,15 @@
   "bi.bi_visualization_page.realtime_refresh": "Refresh real-time data",
   "bi.bi_visualization_page.realtime_loading": "Loading…",
   "bi.bi_visualization_page.realtime_cached": "Cached",
-  "bi.bi_visualization_page.realtime_failed": "Failed to load real-time data"
+  "bi.bi_visualization_page.realtime_failed": "Failed to load real-time data",
+  "bi.report_builder_page.feedback_export_failed": "Report export failed",
+  "bi.report_builder_page.feedback_delete_failed": "Failed to delete report",
+  "bi.report_builder_page.feedback_delete_success": "Report deleted",
+  "bi.report_builder_page.feedback_save_failed": "Failed to save report",
+  "bi.report_builder_page.feedback_save_success": "Report saved",
+  "bi.report_builder_page.confirm_delete_title": "Delete report",
+  "bi.report_builder_page.confirm_delete_body": "This cannot be undone. Delete this report?",
+  "bi.report_builder_page.button_confirm": "Confirm Delete",
+  "bi.report_builder_page.button_cancel": "Cancel",
+  "bi.report_builder_page.preview_unavailable": "Preview is not available until the report execution engine is connected"
 }
