@@ -18,20 +18,28 @@ usage() {
 TXT
 }
 
-# 打码后输出，避免门禁自己把 token 又打印一遍
-mask() { printf '%s' "$1" | sed -E 's#(://)[^@/]*@#\1***@#'; }
+# 打码后输出，避免门禁自己把 token 又打印一遍。
+# 两层：userinfo（://user:pass@）与裸 token 片段。只打 userinfo 会漏掉
+# `...git?access_token=ghp_xxx` 这种 query 写法——那正是本门禁要防的形态之一。
+mask() {
+  printf '%s' "$1" \
+    | sed -E 's#(://)[^@/]*@#\1***@#' \
+    | sed -E 's/(gh[pousr]_|github_pat_)[A-Za-z0-9_]+/\1***/g'
+}
 
 # 返回 0 表示 URL 里带明文凭证
 url_has_credentials() {
   local url="$1"
 
-  # 裸 token 片段（GitHub 各类前缀），无论出现在哪个位置都算
-  case "$url" in
-    *x-access-token* | *gho_* | *ghp_* | *ghs_* | *ghu_* | *ghr_* | *github_pat_*) return 0 ;;
-  esac
+  # 1) 裸 token 片段：前缀 + 足够长的随机串（GitHub PAT 尾巴 36 位、pat 系 80+ 位）。
+  #    带长度下限是为了不误伤路径里恰好含 `gho_` 字样的仓库名（如 /o/gho_kit.git）。
+  if [[ "$url" =~ (gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,} ]]; then return 0; fi
+  case "$url" in *x-access-token*) return 0 ;; esac
 
-  # http(s)://user[:pass]@host。ssh://git@host 与 scp 风格 git@host:path 不含口令，不拦。
-  if [[ "$url" =~ ^https?://[^/@]+@ ]]; then return 0; fi
+  # 2) http(s)://user:pass@host。要求 userinfo 里有冒号：`https://user@host` 只带用户名，
+  #    用户名不是秘密（凭证由助手/keyring 补），拦它只会挡住正常开发机。
+  #    ssh://git@host 与 scp 风格 git@host:path 同样不含口令，不拦。
+  if [[ "$url" =~ ^https?://[^/@]+:[^/@]*@ ]]; then return 0; fi
 
   return 1
 }
@@ -51,9 +59,15 @@ report() {
 
 selftest() {
   local -i pass=0 total=0
-  local url want got
+  # 用例里的假凭证在运行时拼出来：源码里不出现「前缀 + 36 位尾巴」的字面量，
+  # 否则 gitleaks 会把自证用例当成真泄漏（仓库有 baseline，只冻结存量，新增照红）。
+  local fake_tail="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" # 36 位，与真实 PAT 尾巴同长
+  local fake_tok="gho_${fake_tail}" fake_pat="ghp_${fake_tail}"
+  local url want got masked
   while IFS='|' read -r url want; do
     [[ -z "$url" ]] && continue
+    url="${url//@TOK@/$fake_tok}"
+    url="${url//@PAT@/$fake_pat}"
     got=0
     url_has_credentials "$url" && got=1
     total+=1
@@ -63,16 +77,33 @@ selftest() {
       printf 'FAIL  %s（期望 %d，实际 %d）\n' "$url" "$want" "$got" >&2
     fi
   done <<'CASES'
-https://x-access-token:gho_abc@github.com/o/r.git|1
-https://gho_abc@github.com/o/r.git|1
+https://x-access-token:@TOK@@github.com/o/r.git|1
+https://@TOK@@github.com/o/r.git|1
 https://user:pass@github.com/o/r.git|1
-https://user@github.com/o/r.git|1
+https://github.com/o/r.git?access_token=@PAT@|1
+https://user@github.com/o/r.git|0
+https://github.com/o/gho_kit.git|0
 https://github.com/o/r.git|0
 http://github.com/o/r.git|0
 git@github.com:o/r.git|0
 ssh://git@github.com/o/r.git|0
 /Users/air/TOPEMS|0
 CASES
+
+  # 打码自证：report 打出来的正文里不得残留 token 明文（含 query 写法）
+  for probe in \
+    "https://x-access-token:${fake_tok}@github.com/o/r.git" \
+    "https://github.com/o/r.git?access_token=${fake_pat}" \
+    'https://user:pass@github.com/o/r.git'; do
+    total+=1
+    masked=$(mask "$probe")
+    if [[ "$masked" == *"$fake_tail"* || "$masked" == *":pass@"* ]]; then
+      printf 'FAIL  打码后仍残留凭证明文：%s\n' "$masked" >&2
+    else
+      pass+=1
+    fi
+  done
+
   printf 'PASS  selftest %d / %d\n' "$pass" "$total"
   [[ "$pass" -eq "$total" ]]
 }
@@ -86,7 +117,9 @@ main() {
   local remote="${1:-}" url="${2:-}"
   local configured="" name
 
-  # pre-push 会把 ref 列表写到 stdin；读掉，避免上游收到 SIGPIPE
+  # pre-push 会把 ref 列表写到 stdin；读掉，避免上游收到 SIGPIPE。
+  # 注意：本仓库当前没有 use_stdin: true 的 pre-push 步骤（且 parallel: false、本条排第一）；
+  # 将来若新增要读 ref 列表的步骤，本条必须移到末尾或改读后转发。
   cat >/dev/null 2>&1 || true
 
   if [[ -n "$url" ]] && url_has_credentials "$url"; then
