@@ -145,6 +145,25 @@ case "$SUB" in
     if [ -f "$LEDGER" ]; then
       echo "last_ledger: $(tail -1 "$LEDGER" 2>/dev/null || true)"
     fi
+    # 生产进程自报的构建号（2026-12-19 新增）：账本里的 commit 是「air 认为它打了什么」，
+    # 这一行才是「进程实际在跑什么」。老二进制没有 build 字段时显示 <absent>，
+    # 与「装着装着被覆盖」区分开：absent 说明版本太老，不该和「报了别的提交」混为一谈。
+    echo "runtime_build: $(curl -sk --max-time 5 https://localhost/api/info 2>/dev/null \
+      | /usr/bin/python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("<unreachable>")
+    raise SystemExit(0)
+b = d.get("build") or {}
+sha = b.get("sha") or ""
+if not sha:
+    print("<absent>")
+else:
+    print("%s ref=%s built_at=%s dirty=%s" % (
+        sha[:9], b.get("ref") or "-", b.get("built_at") or "-", 1 if b.get("dirty") else 0))
+' 2>/dev/null || echo '<error>')"
     if [ -x "$LOCK" ]; then
       bash "$LOCK" status 2>&1 | sed 's/^/lock: /' || true
     fi

@@ -74,12 +74,21 @@ if (-not $ka) {
     if ("$($ka.Principal.UserId)" -match '(?i)SYSTEM|S-1-5-18') {
         Add-Problem "保活任务以 SYSTEM 运行：SYSTEM 账户用不了 WSL，任务会秒退（改用登录用户）"
     }
+    # LastTaskResult：267009 (0x41301)=任务正在运行；0=正常退出；其余（-1/0xFFFFFFFF/非 0）=上次没起来。
+    # 只判 State 会把「Ready + -1」这种任务在、一次没起来的形态打成 Ok，必须连同结果一起判。
+    $kaInfo = Get-ScheduledTaskInfo -TaskName $KeepAliveTask -ErrorAction SilentlyContinue
+    $lastResult = if ($kaInfo) { [int64]$kaInfo.LastTaskResult } else { $null }
+    $taskRunning = 267009
     if ("$($ka.State)" -ne 'Running' -and "$($ka.State)" -ne 'Ready') {
         Add-Problem "保活任务 $KeepAliveTask 状态异常：$($ka.State)"
+    } elseif ($null -ne $lastResult -and $lastResult -ne 0 -and $lastResult -ne $taskRunning) {
+        Add-Problem "保活任务 $KeepAliveTask 上次执行结果 LastTaskResult=$lastResult（任务在但没起来；运行中应为 267009，退出码 0 为正常退出）"
+    } elseif ("$($ka.State)" -eq 'Ready' -and $lastResult -eq 0) {
+        Add-Problem "保活任务 $KeepAliveTask 已退出（Ready，LastTaskResult=0）：长驻保活不应退出，distro 会被带走"
     } elseif ("$($ka.State)" -eq 'Ready' -and -not $kaDistro) {
         # 已经在上面的 distro 检查里报过，这里不重复
     } else {
-        Ok "保活任务 $KeepAliveTask = $($ka.State)（distro=$kaDistro, user=$($ka.Principal.UserId)）"
+        Ok "保活任务 $KeepAliveTask = $($ka.State)（LastTaskResult=$lastResult, distro=$kaDistro, user=$($ka.Principal.UserId)）"
     }
 }
 
