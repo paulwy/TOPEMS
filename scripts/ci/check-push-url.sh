@@ -59,9 +59,15 @@ report() {
 
 selftest() {
   local -i pass=0 total=0
+  # 用例里的假凭证在运行时拼出来：源码里不出现「前缀 + 36 位尾巴」的字面量，
+  # 否则 gitleaks 会把自证用例当成真泄漏（仓库有 baseline，只冻结存量，新增照红）。
+  local fake_tail="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" # 36 位，与真实 PAT 尾巴同长
+  local fake_tok="gho_${fake_tail}" fake_pat="ghp_${fake_tail}"
   local url want got masked
   while IFS='|' read -r url want; do
     [[ -z "$url" ]] && continue
+    url="${url//@TOK@/$fake_tok}"
+    url="${url//@PAT@/$fake_pat}"
     got=0
     url_has_credentials "$url" && got=1
     total+=1
@@ -71,10 +77,10 @@ selftest() {
       printf 'FAIL  %s（期望 %d，实际 %d）\n' "$url" "$want" "$got" >&2
     fi
   done <<'CASES'
-https://x-access-token:gho_16C7e42F292c6912E7710c838347Ae178B4a@github.com/o/r.git|1
-https://gho_16C7e42F292c6912E7710c838347Ae178B4a@github.com/o/r.git|1
+https://x-access-token:@TOK@@github.com/o/r.git|1
+https://@TOK@@github.com/o/r.git|1
 https://user:pass@github.com/o/r.git|1
-https://github.com/o/r.git?access_token=ghp_16C7e42F292c6912E7710c838347Ae178B4a|1
+https://github.com/o/r.git?access_token=@PAT@|1
 https://user@github.com/o/r.git|0
 https://github.com/o/gho_kit.git|0
 https://github.com/o/r.git|0
@@ -86,12 +92,12 @@ CASES
 
   # 打码自证：report 打出来的正文里不得残留 token 明文（含 query 写法）
   for probe in \
-    'https://x-access-token:gho_16C7e42F292c6912E7710c838347Ae178B4a@github.com/o/r.git' \
-    'https://github.com/o/r.git?access_token=ghp_16C7e42F292c6912E7710c838347Ae178B4a' \
+    "https://x-access-token:${fake_tok}@github.com/o/r.git" \
+    "https://github.com/o/r.git?access_token=${fake_pat}" \
     'https://user:pass@github.com/o/r.git'; do
     total+=1
     masked=$(mask "$probe")
-    if [[ "$masked" == *gho_16C7* || "$masked" == *ghp_16C7* || "$masked" == *:pass@* ]]; then
+    if [[ "$masked" == *"$fake_tail"* || "$masked" == *":pass@"* ]]; then
       printf 'FAIL  打码后仍残留凭证明文：%s\n' "$masked" >&2
     else
       pass+=1
