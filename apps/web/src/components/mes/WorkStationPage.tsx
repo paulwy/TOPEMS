@@ -18,9 +18,11 @@ const apiAdapter = createCrudPageAdapter<WorkStation>(
 export default function WorkStationPage() {
   const renderStats = (rows: WorkStation[]) => {
     const total = rows.length;
+    // 工位状态只有库上 CHECK 允许的三个值（available/active/inactive）；
+    // 历史统计按 idle/maintenance 取值恒为 0，这里按真实值域重算。
     const active = rows.filter((w) => w.status === 'active').length;
-    const idle = rows.filter((w) => w.status === 'idle').length;
-    const maintenance = rows.filter((w) => w.status === 'maintenance').length;
+    const available = rows.filter((w) => w.status === 'available').length;
+    const inactive = rows.filter((w) => w.status === 'inactive').length;
     return (
       <Box
         sx={{
@@ -30,7 +32,7 @@ export default function WorkStationPage() {
           mb: 3,
         }}
       >
-        <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'var(--surface-2)', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}
@@ -50,7 +52,7 @@ export default function WorkStationPage() {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -72,7 +74,7 @@ export default function WorkStationPage() {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Typography
@@ -85,10 +87,10 @@ export default function WorkStationPage() {
             variant='h5'
             sx={{ fontWeight: 700 }}
           >
-            {idle}
+            {available}
           </Typography>
         </Box>
-        <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 3 }}>
+        <Box sx={{ p: 2, bgcolor: 'primary.100', borderRadius: 'var(--radius-lg, 12px)' }}>
           <Typography
             variant='body2'
             sx={{ color: 'text.secondary' }}
@@ -99,7 +101,7 @@ export default function WorkStationPage() {
             variant='h5'
             sx={{ fontWeight: 700 }}
           >
-            {maintenance}
+            {inactive}
           </Typography>
         </Box>
       </Box>

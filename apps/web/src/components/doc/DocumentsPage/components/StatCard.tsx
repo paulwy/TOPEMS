@@ -55,7 +55,7 @@ const StatCard: React.FC<StatCardProps> = ({ icon: Icon, title, value, color }) 
             sx={{
               width: 48,
               height: 48,
-              borderRadius: 3,
+              borderRadius: 'var(--radius-lg, 12px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

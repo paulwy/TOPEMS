@@ -82,7 +82,7 @@ export const BarChartComponent: React.FC<BarChartProps> = ({
             contentStyle={{
               backgroundColor: chartTheme.tooltipBg,
               border: `1px solid ${chartTheme.borderColor}`,
-              borderRadius: 8,
+              borderRadius: 'var(--radius-md, 8px)',
               padding: 12,
             }}
             {...(tooltipFormatter ? { formatter: tooltipFormatter as never } : {})}

@@ -82,7 +82,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({
           alignItems: 'center',
           px: 2,
           py: 0.5,
-          borderRadius: 2,
+          borderRadius: 'var(--radius-md, 8px)',
           backgroundColor: alpha(theme.palette.text.primary, isDark ? 0.08 : 0.04),
           border: `1px solid ${alpha(theme.palette.divider, 0.6)}`,
           transition: theme.transitions.create(['box-shadow', 'border-color']),

@@ -52,7 +52,7 @@ export const HeaderLogo: React.FC<HeaderLogoProps> = ({
           sx={{
             width: 36,
             height: 36,
-            borderRadius: 1.5,
+            borderRadius: 'var(--radius-md, 8px)',
             background: `linear-gradient(135deg, ${designTokens.colors.primary.main} 0%, ${designTokens.colors.secondary.main} 100%)`,
             display: 'flex',
             alignItems: 'center',

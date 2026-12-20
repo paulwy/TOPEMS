@@ -45,7 +45,8 @@ pub use api::{
 };
 pub use api_version::{
     api_prefix, create_api_info, create_api_info_router, get_api_info_handler,
-    register_routes_with_legacy_alias, versioned_router, ApiInfo, ApiVersionInfo,
+    register_routes_with_legacy_alias, versioned_router, ApiInfo, ApiVersionInfo, BuildInfo,
+    BUILD_HEADER,
 };
 pub use common_types::{ApprovalStatus, ResourceType};
 pub use compression::{CompressionAlgorithm, CompressionConfig, CompressionMiddleware};

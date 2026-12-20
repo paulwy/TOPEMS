@@ -47,6 +47,7 @@ import {
   inventoryApi,
 } from '@/api/mobile';
 import { apiLogger } from '@/utils/logger';
+import { getInventoryLocationLabel, getInventoryStatusLabel } from './inventoryDisplay';
 import { useQuery } from '@tanstack/react-query';
 import { MOBILE_PATHS } from '@/module-configs/mobile/config';
 import { MobilePageTemplate } from '@/components/templates';
@@ -159,23 +160,16 @@ const MobileInventoryPage: React.FC = () => {
   const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
     setActiveTab(newValue);
   };
-  const getStatusLabel = (status: string) => {
-    const map: Record<string, string> = {
-      normal: i18n.t('mobile.mobile_inventory_page.k29'),
-      low_stock: i18n.t('mobile.mobile_inventory_page.k30'),
-      out_of_stock: i18n.t('mobile.mobile_inventory_page.k31'),
-      frozen: i18n.t('mobile.mobile_inventory_page.k32'),
-      pending: i18n.t('mobile.mobile_inventory_page.k33'),
-      in_progress: i18n.t('mobile.mobile_inventory_page.k34'),
-      completed: i18n.t('mobile.mobile_inventory_page.k35'),
-    };
-    return map[status] || status;
-  };
+  const getStatusLabel = (status: string) => getInventoryStatusLabel(status, i18n.t);
   const getStatusColor = (status: string) => {
     const map: Record<string, 'success' | 'warning' | 'error' | 'info' | 'primary' | 'default'> = {
       normal: 'success',
+      qualified: 'success',
       low_stock: 'warning',
+      pending_quality: 'warning',
+      quality_pending: 'warning',
       out_of_stock: 'error',
+      unqualified: 'error',
       frozen: 'info',
       pending: 'warning',
       in_progress: 'primary',
@@ -300,7 +294,7 @@ const MobileInventoryPage: React.FC = () => {
             sx={{
               mb: 2,
               '& .MuiOutlinedInput-root': {
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 minHeight: 44,
               },
             }}
@@ -385,7 +379,8 @@ const MobileInventoryPage: React.FC = () => {
                             variant='caption'
                             color='text.secondary'
                           >
-                            {i18n.t('pages.mobile_inventory_page.k0')}: {item.location}
+                            {i18n.t('pages.mobile_inventory_page.k0')}:{' '}
+                            {getInventoryLocationLabel(item, i18n.t)}
                           </Typography>
                         </Box>
                       }
@@ -445,7 +440,7 @@ const MobileInventoryPage: React.FC = () => {
                         mx: 2,
                         my: 1,
                         p: 2,
-                        borderRadius: 2,
+                        borderRadius: 'var(--radius-md, 8px)',
                         border: 1,
                         borderColor: 'divider',
                       }}
@@ -527,8 +522,8 @@ const MobileInventoryPage: React.FC = () => {
                           sx={{
                             width: '100%',
                             height: 6,
-                            bgcolor: 'grey.200',
-                            borderRadius: 3,
+                            bgcolor: 'var(--surface-3)',
+                            borderRadius: 'var(--radius-lg, 12px)',
                             overflow: 'hidden',
                           }}
                         >
@@ -537,7 +532,7 @@ const MobileInventoryPage: React.FC = () => {
                               width: `${(task.counted_items / task.total_items) * 100}%`,
                               height: '100%',
                               bgcolor: 'primary.main',
-                              borderRadius: 3,
+                              borderRadius: 'var(--radius-lg, 12px)',
                               transition: 'width 0.3s',
                             }}
                           />

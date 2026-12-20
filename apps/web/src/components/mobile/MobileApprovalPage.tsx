@@ -389,7 +389,7 @@ const MobileApprovalPage: React.FC = () => {
             elevation={0}
             sx={{
               p: 2.5,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 2,
               border: 1,
               borderColor: 'divider',
@@ -400,7 +400,7 @@ const MobileApprovalPage: React.FC = () => {
                 sx={{
                   width: 48,
                   height: 48,
-                  borderRadius: 1.5,
+                  borderRadius: 'var(--radius-md, 8px)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -467,7 +467,7 @@ const MobileApprovalPage: React.FC = () => {
             elevation={0}
             sx={{
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 2,
               border: 1,
               borderColor: 'divider',
@@ -515,7 +515,7 @@ const MobileApprovalPage: React.FC = () => {
             elevation={0}
             sx={{
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 2,
               border: 1,
               borderColor: 'divider',
@@ -538,7 +538,7 @@ const MobileApprovalPage: React.FC = () => {
             elevation={0}
             sx={{
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 2,
               border: 1,
               borderColor: 'divider',
@@ -644,7 +644,7 @@ const MobileApprovalPage: React.FC = () => {
             elevation={0}
             sx={{
               p: 2,
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               mb: 3,
               border: 1,
               borderColor: 'divider',
@@ -665,7 +665,7 @@ const MobileApprovalPage: React.FC = () => {
               onChange={(e) => setApprovalComment(e.target.value)}
               sx={{
                 '& .MuiOutlinedInput-root': {
-                  borderRadius: 2,
+                  borderRadius: 'var(--radius-md, 8px)',
                 },
               }}
             />
@@ -736,7 +736,7 @@ const MobileApprovalPage: React.FC = () => {
           sx={{
             mb: 2,
             '& .MuiOutlinedInput-root': {
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               minHeight: 44,
             },
           }}
@@ -813,7 +813,7 @@ const MobileApprovalPage: React.FC = () => {
                 width: 64,
                 height: 64,
                 borderRadius: '50%',
-                bgcolor: 'grey.100',
+                bgcolor: 'var(--surface-2)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -863,7 +863,7 @@ const MobileApprovalPage: React.FC = () => {
                               sx={{
                                 width: 36,
                                 height: 36,
-                                borderRadius: 1.5,
+                                borderRadius: 'var(--radius-md, 8px)',
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',

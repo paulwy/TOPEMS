@@ -45,7 +45,7 @@ const VoucherImportModal: React.FC<VoucherImportModalProps> = ({ open, onClose, 
       }}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-        <Box sx={{ p: 2, bgcolor: 'blue.50', borderRadius: 1 }}>
+        <Box sx={{ p: 2, bgcolor: 'blue.50', borderRadius: 'var(--radius-sm, 4px)' }}>
           <AlertCircle sx={{ width: 20, height: 20, color: 'blue.600', mb: 1 }} />
           <Typography
             variant='body2'

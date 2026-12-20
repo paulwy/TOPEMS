@@ -27,7 +27,7 @@ export const StatCard: React.FC<StatCardData> = ({
     <Paper
       sx={{
         p: 3,
-        borderRadius: 2,
+        borderRadius: 'var(--radius-md, 8px)',
         cursor: onClick ? 'pointer' : 'default',
         transition: 'all 0.2s',
         '&:hover': onClick ? { boxShadow: 2, borderColor: colors.border } : {},
@@ -43,7 +43,7 @@ export const StatCard: React.FC<StatCardData> = ({
           sx={{
             width: 44,
             height: 44,
-            borderRadius: 1.5,
+            borderRadius: 'var(--radius-md, 8px)',
             bgcolor: colors.bg,
             display: 'flex',
             alignItems: 'center',

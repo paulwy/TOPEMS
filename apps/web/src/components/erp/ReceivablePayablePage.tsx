@@ -97,7 +97,13 @@ const ReceivablePayablePage: React.FC = () => {
           mb: 3,
         }}
       >
-        <Box sx={{ p: 2, bgcolor: theme.palette.secondary[100], borderRadius: 3 }}>
+        <Box
+          sx={{
+            p: 2,
+            bgcolor: theme.palette.secondary[100],
+            borderRadius: 'var(--radius-lg, 12px)',
+          }}
+        >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
             {activeTab === 0 ? (
               <ArrowUpRight
@@ -127,7 +133,7 @@ const ReceivablePayablePage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'success.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 1 }}>
@@ -143,7 +149,7 @@ const ReceivablePayablePage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'warning.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 1 }}>
@@ -159,7 +165,7 @@ const ReceivablePayablePage: React.FC = () => {
             bgcolor: 'var(--surface-2)',
             borderLeft: '3px solid',
             borderColor: 'error.main',
-            borderRadius: 3,
+            borderRadius: 'var(--radius-lg, 12px)',
           }}
         >
           <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 1 }}>

@@ -28,7 +28,7 @@ const ReportList: React.FC<ReportListProps> = ({
   onDelete,
 }) => {
   return (
-    <Box sx={{ bgcolor: 'background.paper', borderRadius: 3, boxShadow: 1 }}>
+    <Box sx={{ bgcolor: 'background.paper', borderRadius: 'var(--radius-lg, 12px)', boxShadow: 1 }}>
       <Box sx={{ p: 3, borderBottom: 1, borderColor: 'grey.200' }}>
         <Typography
           variant='h6'
@@ -60,7 +60,7 @@ const ReportList: React.FC<ReportListProps> = ({
             <Button
               onClick={onShowBuilder}
               variant='contained'
-              sx={{ mt: 2, borderRadius: 3 }}
+              sx={{ mt: 2, borderRadius: 'var(--radius-lg, 12px)' }}
             >
               {i18n.t('pages.report_list.k1')}
             </Button>
@@ -69,7 +69,7 @@ const ReportList: React.FC<ReportListProps> = ({
           reports.map((report) => (
             <Box
               key={report.id}
-              sx={{ p: 3, '&:hover': { bgcolor: 'grey.50' } }}
+              sx={{ p: 3, '&:hover': { bgcolor: 'var(--surface-2)' } }}
             >
               <Box
                 sx={{
@@ -105,7 +105,7 @@ const ReportList: React.FC<ReportListProps> = ({
                       label={`${report.row_count} ${i18n.t('pages.report_list.k5')}`}
                       size='small'
                       sx={{
-                        bgcolor: 'grey.100',
+                        bgcolor: 'var(--surface-2)',
                         color: 'grey.700',
                         borderRadius: '50%',
                       }}
@@ -166,7 +166,7 @@ const ReportList: React.FC<ReportListProps> = ({
                     sx={{
                       color: 'info.700',
                       '&:hover': { bgcolor: 'info.50' },
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                     }}
                   >
                     {i18n.t('pages.report_list.k3')}
@@ -178,7 +178,7 @@ const ReportList: React.FC<ReportListProps> = ({
                     sx={{
                       color: 'success.700',
                       '&:hover': { bgcolor: 'success.50' },
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                     }}
                   >
                     {i18n.t('pages.report_list.k4')}
@@ -189,7 +189,7 @@ const ReportList: React.FC<ReportListProps> = ({
                     sx={{
                       color: 'error.main',
                       '&:hover': { bgcolor: 'error.50' },
-                      borderRadius: 3,
+                      borderRadius: 'var(--radius-lg, 12px)',
                       p: 1,
                       minWidth: 'auto',
                     }}

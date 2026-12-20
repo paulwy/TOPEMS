@@ -16,9 +16,9 @@ const LayerToggle: React.FC<{
       gap: 1,
       cursor: 'pointer',
       padding: `${designTokens.spacing.xs} ${designTokens.spacing.sm}px`,
-      borderRadius: 1,
+      borderRadius: 'var(--radius-sm, 4px)',
       '&:hover': {
-        backgroundColor: 'grey.50',
+        backgroundColor: 'var(--surface-2)',
       },
     }}
     onClick={() => onChange(!checked)}

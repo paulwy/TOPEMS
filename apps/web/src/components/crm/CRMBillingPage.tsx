@@ -18,6 +18,7 @@ import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import { crmApi, crmAnalyticsApi } from '@/api/crm';
 import type { BillingRecord, Period } from '@/api/crm';
 import { billingSchema } from '@/schemas/crm';
+import CrmPeriodSelector, { CRM_PERIOD_DEFAULT } from './CrmPeriodSelector';
 
 const statusColorMap: Record<string, { main: string; light: string }> = {
   paid: { main: 'success.main', light: 'success.light' },
@@ -30,7 +31,7 @@ const CRMBillingPage: React.FC = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const [activeTab, setActiveTab] = useState('overview');
-  const [period] = useState<Period>('MTD');
+  const [period, setPeriod] = useState<Period>(CRM_PERIOD_DEFAULT);
 
   // 真实聚合：GET /api/crm/analytics/billing → { status_pie:[{status,count,amount}], top_customers:[{name,value}], aging:[{name,value(=count)}] }
   const billingAnalyticsQuery = useQuery({
@@ -156,6 +157,12 @@ const CRMBillingPage: React.FC = () => {
     <PageContainer
       title={t('crm.billing.title')}
       subtitle={t('crm.billing.subtitle')}
+      headerActions={
+        <CrmPeriodSelector
+          period={period}
+          onChange={setPeriod}
+        />
+      }
     >
       <Stack spacing={3}>
         <Stack
@@ -202,7 +209,7 @@ const CRMBillingPage: React.FC = () => {
         <Paper
           elevation={0}
           sx={{
-            borderRadius: 2,
+            borderRadius: 'var(--radius-md, 8px)',
             border: `1px solid ${theme.palette.divider}`,
             overflow: 'hidden',
           }}
@@ -288,11 +295,11 @@ const CRMBillingPage: React.FC = () => {
                               value={pct}
                               sx={{
                                 height: 10,
-                                borderRadius: 5,
-                                bgcolor: theme.palette.grey[200],
+                                borderRadius: 'var(--radius-full, 9999px)',
+                                bgcolor: 'var(--surface-3)',
                                 '& .MuiLinearProgress-bar': {
                                   bgcolor: colors.main,
-                                  borderRadius: 5,
+                                  borderRadius: 'var(--radius-full, 9999px)',
                                 },
                               }}
                             />
@@ -339,7 +346,7 @@ const CRMBillingPage: React.FC = () => {
                           <LinearProgress
                             variant='determinate'
                             value={(b.count / maxAgingCount) * 100}
-                            sx={{ height: 8, borderRadius: 4 }}
+                            sx={{ height: 8, borderRadius: 'var(--radius-xl, 16px)' }}
                           />
                         </Box>
                       ))}
@@ -385,11 +392,11 @@ const CRMBillingPage: React.FC = () => {
                               value={(item.amount / maxTop) * 100}
                               sx={{
                                 height: 6,
-                                borderRadius: 3,
-                                bgcolor: theme.palette.grey[200],
+                                borderRadius: 'var(--radius-lg, 12px)',
+                                bgcolor: 'var(--surface-3)',
                                 '& .MuiLinearProgress-bar': {
                                   bgcolor: c.main,
-                                  borderRadius: 3,
+                                  borderRadius: 'var(--radius-lg, 12px)',
                                 },
                               }}
                             />
@@ -447,7 +454,7 @@ const CRMBillingPage: React.FC = () => {
                     <LinearProgress
                       variant='determinate'
                       value={(b.count / maxAgingCount) * 100}
-                      sx={{ height: 10, borderRadius: 5 }}
+                      sx={{ height: 10, borderRadius: 'var(--radius-full, 9999px)' }}
                     />
                   </Paper>
                 ))}

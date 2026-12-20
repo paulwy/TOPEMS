@@ -88,7 +88,7 @@ const GisContent: React.FC = () => {
   ];
 
   const getStatusStyle = (status: string) => {
-    if (!status) return { bgcolor: 'grey.100', color: 'grey.600' };
+    if (!status) return { bgcolor: 'var(--surface-2)', color: 'grey.600' };
     const s = status.toLowerCase();
     if (s.includes('active') || s.includes(t('gis.index.k7')))
       return { bgcolor: 'success.50', color: 'var(--success-text)' };
@@ -96,7 +96,7 @@ const GisContent: React.FC = () => {
       return { bgcolor: 'warning.50', color: 'var(--warning-text)' };
     if (s.includes('inactive') || s.includes(t('gis.index.k9')))
       return { bgcolor: 'error.50', color: 'error.700' };
-    return { bgcolor: 'grey.100', color: 'grey.600' };
+    return { bgcolor: 'var(--surface-2)', color: 'grey.600' };
   };
 
   const StatusChip: React.FC<{ status: string }> = ({ status }) => {
@@ -691,8 +691,8 @@ const GisContent: React.FC = () => {
                   bgcolor: 'background.paper',
                   border: 1,
                   borderColor: 'grey.200',
-                  borderRadius: 2,
-                  '&:hover': { bgcolor: 'grey.50' },
+                  borderRadius: 'var(--radius-md, 8px)',
+                  '&:hover': { bgcolor: 'var(--surface-2)' },
                   textTransform: 'none',
                 }}
               >
@@ -753,7 +753,7 @@ const GisContent: React.FC = () => {
           >
             <Paper
               sx={{
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
                 boxShadow: 1,
                 border: 1,
@@ -765,7 +765,7 @@ const GisContent: React.FC = () => {
                   sx={{
                     width: 40,
                     height: 40,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: 'success.50',
                     display: 'flex',
                     alignItems: 'center',
@@ -795,7 +795,7 @@ const GisContent: React.FC = () => {
             </Paper>
             <Paper
               sx={{
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
                 boxShadow: 1,
                 border: 1,
@@ -807,7 +807,7 @@ const GisContent: React.FC = () => {
                   sx={{
                     width: 40,
                     height: 40,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: 'indigo.light',
                     display: 'flex',
                     alignItems: 'center',
@@ -837,7 +837,7 @@ const GisContent: React.FC = () => {
             </Paper>
             <Paper
               sx={{
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
                 boxShadow: 1,
                 border: 1,
@@ -849,7 +849,7 @@ const GisContent: React.FC = () => {
                   sx={{
                     width: 40,
                     height: 40,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: 'warning.50',
                     display: 'flex',
                     alignItems: 'center',
@@ -879,7 +879,7 @@ const GisContent: React.FC = () => {
             </Paper>
             <Paper
               sx={{
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
                 boxShadow: 1,
                 border: 1,
@@ -891,7 +891,7 @@ const GisContent: React.FC = () => {
                   sx={{
                     width: 40,
                     height: 40,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: 'secondary.100',
                     display: 'flex',
                     alignItems: 'center',
@@ -921,7 +921,7 @@ const GisContent: React.FC = () => {
             </Paper>
             <Paper
               sx={{
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
                 boxShadow: 1,
                 border: 1,
@@ -933,7 +933,7 @@ const GisContent: React.FC = () => {
                   sx={{
                     width: 40,
                     height: 40,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: 'secondary.100',
                     display: 'flex',
                     alignItems: 'center',
@@ -963,7 +963,7 @@ const GisContent: React.FC = () => {
             </Paper>
             <Paper
               sx={{
-                borderRadius: 2,
+                borderRadius: 'var(--radius-md, 8px)',
                 p: 4,
                 boxShadow: 1,
                 border: 1,
@@ -975,7 +975,7 @@ const GisContent: React.FC = () => {
                   sx={{
                     width: 40,
                     height: 40,
-                    borderRadius: 2,
+                    borderRadius: 'var(--radius-md, 8px)',
                     bgcolor: theme.palette.teal[100],
                     display: 'flex',
                     alignItems: 'center',
@@ -1007,7 +1007,7 @@ const GisContent: React.FC = () => {
 
           <Paper
             sx={{
-              borderRadius: 2,
+              borderRadius: 'var(--radius-md, 8px)',
               boxShadow: 1,
               border: 1,
               borderColor: 'grey.100',
@@ -1084,7 +1084,7 @@ const GisContent: React.FC = () => {
                     height: 600,
                     border: 1,
                     borderColor: 'grey.200',
-                    borderRadius: 3,
+                    borderRadius: 'var(--radius-lg, 12px)',
                     overflow: 'hidden',
                   }}
                 >

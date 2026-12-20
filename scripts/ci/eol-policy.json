@@ -1,0 +1,39 @@
+{
+  "$comment": "字节敏感资产的行尾策略——唯一来源。check-eol.mjs 与 normalize-eol.py 都只读这份清单；.gitattributes 必须覆盖这里点名的每一类，由 `node scripts/ci/check-eol.mjs --policy-check` 用 git check-attr 校验。.gitattributes 可以比本清单更宽（例如全仓 *.sql 已是既有规则），但不得更窄。",
+  "max_bytes": 4194304,
+  "rules": [
+    {
+      "dir": ".",
+      "exts": [".sh"],
+      "recursive": true,
+      "why": "Shell 脚本由 bash 直接执行，CRLF 会让 shebang 解析失败"
+    },
+    {
+      "dir": "database",
+      "exts": [".sql", ".txt", ".yaml", ".yml", ".json"],
+      "recursive": true,
+      "why": "迁移 SQL 与 checksums/manifest 被 sqlx 与门禁按字节校验"
+    },
+    {
+      "dir": "scripts/ci",
+      "exts": [".json"],
+      "recursive": false,
+      "why": "棘轮基线与白名单按内容比对"
+    },
+    {
+      "dir": "docs/database",
+      "exts": [".json", ".md", ".sql"],
+      "recursive": true,
+      "why": "状态词表、K 账本与 status-check 候选 SQL，按文本比对"
+    },
+    {
+      "dir": ".github/workflows",
+      "exts": [".yml", ".yaml"],
+      "recursive": false,
+      "why": "CI 定义，CRLF 会让 diff 噪声掩盖真实改动"
+    }
+  ],
+  "exclude_dirs": [
+    "database/baseline"
+  ]
+}

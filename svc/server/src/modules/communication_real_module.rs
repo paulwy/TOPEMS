@@ -371,6 +371,10 @@ impl CommunicationRealModule {
                     put(notification::mark_as_unread),
                 )
                 .route(
+                    "/notifications/{id}/star",
+                    put(notification::set_notification_starred),
+                )
+                .route(
                     "/notifications/{id}/archive",
                     post(notification::archive_notification),
                 )

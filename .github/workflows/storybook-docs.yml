@@ -70,7 +70,8 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          mirror: https://npmmirror.com/mirrors/node
+          # 不指定 mirror：npmmirror 的 index.json 落后于 nodejs.org 的正式发布，
+          # 精确版本号会报 "Unable to find Node version"（2026-12-18 实测）。
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
