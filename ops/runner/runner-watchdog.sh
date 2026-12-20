@@ -1,12 +1,15 @@
 #!/bin/bash
-# TOPEMS runner 看门狗（v2：HOME 兜底 + 日志 0644，供 ws04 控制面跨机汇聚）：job 卡死 / 单元无 listener / 磁盘水位
+# TOPEMS runner 看门狗（v3：阈值分档 + webhook 走 EnvironmentFile；v2：HOME 兜底 + 日志 0644）：job 卡死 / 单元无 listener / 磁盘水位
 set -uo pipefail
 CONF=/etc/topems-runner-watchdog.conf
 # shellcheck source=/dev/null  # 配置文件路径运行时决定（宿主各机不同），壳层无法静态跟随
 [ -r "$CONF" ] && . "$CONF"
-WARN_MIN=${WARN_MIN:-90}
-KILL_MIN=${KILL_MIN:-120}
-WEBHOOK=${WEBHOOK:-}
+WARN_MIN=${WARN_MIN:-150}
+KILL_MIN=${KILL_MIN:-240}
+WEBHOOK=${WEBHOOK:-${TOPEMS_WEBHOOK:-}}   # 优先 conf，其次 systemd EnvironmentFile（/etc/topems-webhook.env）
+HEAVY_HOSTS=${HEAVY_HOSTS:-ws10 ws09}
+HEAVY_WARN_MIN=${HEAVY_WARN_MIN:-180}
+HEAVY_KILL_MIN=${HEAVY_KILL_MIN:-300}
 DISK_WARN=${DISK_WARN:-85}
 LANE_WARN_GB=${LANE_WARN_GB:-20}
 LOG=/var/log/topems-runner-watchdog.log
@@ -15,6 +18,10 @@ mkdir -p "$(dirname "$LOG")" 2>/dev/null
 touch "$LOG" 2>/dev/null
 chmod 0644 "$LOG" 2>/dev/null
 HOST=$(hostname -s 2>/dev/null || echo host)
+# 分档：heavy 宿主的长 gate（ws10/ws09）不该按通用阈值判卡死
+for hh in $HEAVY_HOSTS; do
+  [ "$(printf '%s' "$hh" | tr 'a-z' 'A-Z')" = "$(printf '%s' "$HOST" | tr 'a-z' 'A-Z')" ] && { WARN_MIN=$HEAVY_WARN_MIN; KILL_MIN=$HEAVY_KILL_MIN; }
+done
 
 say(){ echo "$(date '+%F %T') [$HOST] $*" >> "$LOG"; }
 alert(){

@@ -1,5 +1,5 @@
 #!/bin/bash
-# TOPEMS lane reconcile v6
+# TOPEMS lane reconcile v7（webhook 走 env 文件；v6：汇聚名单/私钥/文案）
 #   主控：WS04 WSL（无 STANDBY，立即补建）
 #   冷备：WS09（STANDBY=1，同一缺口持续 15 分钟才动手；缺 gh/密钥时只告警）
 #   v4：区分「目录缺」与「注册被 GitHub 侧回收」，后者原地重注册
@@ -20,7 +20,14 @@ THROTTLE=/home/tykj/.local/state/issue-throttle.tsv
 REGISTRY=/home/tykj/.local/state/alert-issues.tsv
 # shellcheck source=/dev/null  # 配置文件路径运行时决定（宿主各机不同），壳层无法静态跟随
 [ -r "$CONF" ] && . "$CONF"
+ENVF=${TOPEMS_WEBHOOK_ENV:-/home/tykj/.config/topems-webhook.env}
+# webhook：conf 优先（$CONF 已在上面 source），conf 没给才回落到 env 文件。
+# env 文件存在但缺 TOPEMS_WEBHOOK= 键（改键名 / 空值 / 半截文件）时，不得把 conf 里的值冲空。
 WEBHOOK=${WEBHOOK:-}
+if [ -z "$WEBHOOK" ] && [ -r "$ENVF" ]; then
+  _webhook_env=$(grep -m1 '^TOPEMS_WEBHOOK=' "$ENVF" 2>/dev/null | cut -d= -f2-)
+  [ -n "$_webhook_env" ] && WEBHOOK=$_webhook_env
+fi
 mkdir -p "$(dirname "$LOG")"; touch "$LOG" "$CURSOR" "$THROTTLE" "$REGISTRY"
 say(){ echo "$(date '+%F %T') $*" >> "$LOG"; }
 
