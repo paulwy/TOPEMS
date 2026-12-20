@@ -4433,6 +4433,7 @@ jobs:
       - slow-db-startup-test
       - nightly-failure-notify
       - environment-check
+      - api-contract-gate
       - ci-fast
       - core-menu-tenant-gate
       - prod-ledger-gate
