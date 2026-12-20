@@ -38,8 +38,10 @@ const samples = {
   stocktake: [
     {
       id: 'st1',
+      stock_take_number: 'ST-20261015-001',
       take_no: 'ST-20261015-001',
       stock_take_no: 'ST-20261015-001',
+      warehouse_id: 'w1',
       status: 'completed',
       warehouse: '主仓',
       created_at: '2026-10-15T08:00:00Z',
@@ -138,7 +140,25 @@ vi.mock('@/api/wms/inventory', () => ({
   inventoryApi: { list: vi.fn(async () => samples.wmsInv) },
 }));
 vi.mock('@/api/wms/stocktake', () => ({
-  stockTakeApi: { list: vi.fn(async () => samples.stocktake), create: vi.fn(), update: vi.fn() },
+  stockTakeApi: {
+    // 页面读 res.data.stock_takes / res.data.total（不是裸数组），mock 必须同形，
+    // 否则 listQuery 恒为空、页面停在「暂无盘点」，测试反而变成假阳性陷阱。
+    list: vi.fn(async () => ({
+      success: true,
+      data: { stock_takes: samples.stocktake, total: samples.stocktake.length },
+    })),
+    listItems: vi.fn(async () => ({ success: true, data: [] })),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
+}));
+vi.mock('@/api/wms/warehouse', () => ({
+  warehouseApi: {
+    list: vi.fn(async () => ({
+      success: true,
+      data: { items: [{ id: 'w1', name: '主仓', code: 'WH-001' }] },
+    })),
+  },
 }));
 vi.mock('@/api/wms/location', () => ({
   locationApi: { list: vi.fn(async () => samples.location), create: vi.fn(), update: vi.fn() },
