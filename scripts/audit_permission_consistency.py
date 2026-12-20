@@ -7,10 +7,11 @@
   1) DB   public.core_permissions.code        —— 运行时权威（RBAC 判定读它；
           生产库实测 public 1636 行 / iam 0 行，代码里 40 处只读 public.*，
           治理迁移 20261027200000_core_schema_duplicates_cleanup.sql 也明文定义 public 为权威。
-          `iam` 侧的同名表是早期归位尝试留下的副本，脚本按「有数据的一份」取并打印口径）
+          `iam` 侧的同名表是早期归位尝试留下的副本：脚本按「空副本 vs 有数据」裁决，
+          两份都非空且行数不同时判红，要求先用 --db-schema 指认权威）
   2) BE   svc/lib 里的 require_permission / check_permission / has_permission 字面量
   3) FE   apps/web/src/config/permissions.ts 的 generated 块（由迁移生成）
-          + iam.core_menus.permissions->>'permission'（菜单可见性依赖它）
+          + public.core_menus.permissions->>'permission'（菜单可见性依赖它）
 
 已有工具只覆盖其中两段：
   - scripts/ci/gen-permissions.mjs       迁移 ↔ FE 常量（--check 已接入 lefthook）
@@ -218,8 +219,9 @@ def load_fe_declared() -> set:
 
 # 权威 schema 是 `public`（2026-12-13 生产库只读实测：public.core_permissions 1636 行、
 # iam.core_permissions 0 行；public.core_menus 509 行、iam.core_menus 表不存在）。
-# `iam` 侧是早期归位尝试留下的副本，可能是空表。本脚本不写死 public：两份都存在时
-# 取**有数据的一份**并在报告里打印两边行数，行数相同（真·双份）时取 public 并标注。
+# `iam` 侧是早期归位尝试留下的副本，可能是空表。裁决分三档，不静默选：
+#   只有一份存在 → 用它；一份空副本 + 一份有数据 → 用有数据的那份并标注；
+#   两份都非空且行数不同（真漂移）→ 落 error，要求人工确认后用 --db-schema 指权威。
 SCHEMA_CANDIDATES = ('iam', 'public')
 AUTHORITATIVE_SCHEMA = 'public'
 
@@ -228,18 +230,33 @@ def resolve_relation_schema(table: str, counts: dict[str, int]) -> tuple[str | N
     """裁决同名表的权威 schema。
 
     counts = {schema: 行数}，只含「实际存在且可读」的表。
-    返回 (schema, error, note)。error 非空时调用方必须落 db_state=error，不得回退到另一份。
+    返回 (schema, error, note)：
+      - 只有一份存在 → (该份, None, 'unique')；
+      - 一份 0 行（空副本）+ 另一份有数据 → (有数据的一份, None, 'dual_copy' / 'dual_copy_fallback')；
+      - 两份都非空且行数不同 → (None, 错误文本, 'dual_copy_conflict')，调用方必须落 db_state=error，
+        不得回退到任何一份——这种情况是真实漂移，脚本无权替人挑权威；
+      - 两份都为空 → (None, 错误文本, 'empty_tables')；
+      - 两份同数 → (public, None, 'ambiguous_same_rows')。
+    已人工确认权威时用 --db-schema 强制指定，直接绕过本裁决。
     """
     if not counts:
         return None, f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 均不存在或不可读', 'missing'
     if len(counts) == 1:
         return next(iter(counts)), None, 'unique'
     detail = ' / '.join(f'{s}={n}' for s, n in sorted(counts.items()))
-    if len(set(counts.values())) > 1:
-        # 有数据的一份才是审计要比对的对象；行数少/为 0 的那份是空副本。
-        pick = max(counts, key=lambda k: (counts[k], k == AUTHORITATIVE_SCHEMA))
+    nonzero = [s for s, n in counts.items() if n > 0]
+    if len(nonzero) == 1:
+        # 一份为空副本、另一份有数据（2026-12-13 生产库形态 iam=0 / public=1636）
+        pick = nonzero[0]
         kind = 'dual_copy' if pick == AUTHORITATIVE_SCHEMA else 'dual_copy_fallback'
         return pick, None, f'{kind}({detail})'
+    if not nonzero:
+        return None, f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 两份都是空表（{detail}），无法判定权威', 'empty_tables'
+    if len(set(counts.values())) > 1:
+        return None, (
+            f'{table} 在 {"/".join(SCHEMA_CANDIDATES)} 两份都非空且行数不同（{detail}），'
+            '禁止静默选一；请先确认权威 schema，再以 --db-schema 显式指定'
+        ), 'dual_copy_conflict'
     return AUTHORITATIVE_SCHEMA, None, f'ambiguous_same_rows({detail})'
 
 
@@ -587,6 +604,11 @@ def selftest() -> int:
         ({'iam': 0, 'public': 1636}, ('public', None, 'dual_copy')),
         # 反向：public 空、iam 有数据 → 取 iam（有数据的一份），档位要能看出不是正常态
         ({'iam': 1636, 'public': 0}, ('iam', None, 'dual_copy_fallback')),
+        # 两份都为空：不假装选了一份，落 error
+        ({'iam': 0, 'public': 0}, (None, 'err', 'empty_tables')),
+        # 反证：两份都非空且行数不同（真漂移）→ 必须报错，禁止静默选大
+        ({'iam': 1635, 'public': 1636}, (None, 'err', 'dual_copy_conflict')),
+        ({'iam': 1636, 'public': 1635}, (None, 'err', 'dual_copy_conflict')),
     ]
     for counts, (want_schema, want_err, want_kind) in schema_cases:
         got_schema, got_err, kind = resolve_relation_schema('core_permissions', counts)
@@ -596,6 +618,9 @@ def selftest() -> int:
             bad.append(f'schema 报错口径错误 {counts}：得到 {got_err}')
         if want_kind not in kind:
             bad.append(f'schema 裁决档位错误 {counts}：{kind} vs {want_kind}')
+        if want_kind == 'dual_copy_conflict':
+            if not (got_err and '禁止静默选一' in got_err and '--db-schema' in got_err):
+                bad.append(f'真漂移错误文本不合格 {counts}：{got_err!r}（要求写明禁止静默选一 + --db-schema）')
 
     if bad:
         print('[PERM] SELFTEST FAIL', file=sys.stderr)
@@ -603,7 +628,7 @@ def selftest() -> int:
             print(f'  - {b}', file=sys.stderr)
         return 1
     print('[PERM] SELFTEST PASS：调用体括号配平 / 定义跳过 / cfg(test) 剥离 / 注解与码形态'
-          ' / schema 裁决（唯一·空副本取有数据一份·同数取 public）')
+          ' / schema 裁决（唯一·空副本取有数据一份·同数取 public·双非空不同数报错·两空报错）')
     return 0
 
 
