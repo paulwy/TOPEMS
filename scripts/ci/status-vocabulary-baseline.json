@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T11:55:28.537Z",
+  "generated_at": "2026-12-20T11:57:31.097Z",
   "frontend": {
     "admin": {
       "value_count": 14,
@@ -961,17 +961,17 @@
       "note": ""
     },
     "erp": {
-      "value_count": 28,
-      "occurrences": 53,
+      "value_count": 24,
+      "occurrences": 48,
       "values": [
         {
           "value": "draft",
-          "count": 8,
+          "count": 7,
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AnnouncementPage.tsx:31",
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:75",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79",
+            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
           ]
         },
         {
@@ -1120,44 +1120,6 @@
           ]
         },
         {
-          "value": "confirmed",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:310",
-            "svc/erp/src/models/material.rs:910",
-            "svc/erp/src/models/meeting_room.rs:175"
-          ]
-        },
-        {
-          "value": "shipped",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:311",
-            "svc/erp/src/models/material.rs:977",
-            "svc/erp/src/modules/sales_order_status.rs:58"
-          ]
-        },
-        {
-          "value": "cancelled",
-          "count": 1,
-          "covered": true,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
-            "svc/erp/src/models/meeting_room.rs:221",
-            "svc/erp/src/models/production_order.rs:161"
-          ]
-        },
-        {
-          "value": "delivered",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:330"
-          ]
-        },
-        {
           "value": "inactive",
           "count": 1,
           "covered": true,
@@ -1230,7 +1192,7 @@
           ]
         }
       ],
-      "uncovered_count": 21,
+      "uncovered_count": 19,
       "note": ""
     },
     "finance": {
@@ -6174,8 +6136,8 @@
           "covered": true,
           "samples": [
             "apps/web/src/components/erp/AnnouncementPage.tsx:31",
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:75",
-            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79"
+            "apps/web/src/components/erp/PurchaseOrderPage.tsx:79",
+            "apps/web/src/components/erp/ReceivablePayablePage.tsx:88"
           ]
         },
         {
@@ -6203,9 +6165,9 @@
           "count": 8,
           "covered": true,
           "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:310",
             "svc/erp/src/models/material.rs:910",
-            "svc/erp/src/models/meeting_room.rs:175"
+            "svc/erp/src/models/meeting_room.rs:175",
+            "svc/erp/src/modules/consolidation/elimination_flow.rs:561"
           ]
         },
         {
@@ -6213,9 +6175,9 @@
           "count": 8,
           "covered": true,
           "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:313",
             "svc/erp/src/models/meeting_room.rs:221",
-            "svc/erp/src/models/production_order.rs:161"
+            "svc/erp/src/models/production_order.rs:161",
+            "svc/erp/src/modules/consolidation_report_approval_status.rs:47"
           ]
         },
         {
@@ -6381,7 +6343,6 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/erp/ErpSalesOrderRedesignPage.tsx:311",
             "svc/erp/src/models/material.rs:977",
             "svc/erp/src/modules/sales_order_status.rs:58"
           ]
@@ -11868,9 +11829,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 29,
-    "frontend_values": 521,
+    "frontend_values": 517,
     "backend_values": 706,
-    "uncovered_values": 867,
+    "uncovered_values": 865,
     "db_constrained_columns": 174
   }
 }
